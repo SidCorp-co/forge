@@ -1,11 +1,9 @@
-// Scheduled checks a channel agent runs (REQ-77 BC-13): the AdminHub morning check, and any other the
-// binding's `agent.checks` names. Each check fires once a day at its time (UTC) as a message core
-// writes into its group's record, thread `check:<name>:<date>`, and goes to the agent like any
-// message. The agent answers it with `check_result`: a finding core posts as one message in the
-// group's report thread (ISS-1227, `report-thread.ts`), never its top level, or none, and nothing is
-// posted. One result per firing, whoever sends it; a check turn that fails posts nothing in the group.
-// A morning reminder of what waits on a person fires the same way in any room (ISS-1343,
-// `wait-reminder.ts`), and its result posts in its project's technical channel.
+// A check's result (`check_result`): the finding a firing's agent answers with, which core posts as one
+// message in the group's report thread (ISS-1227, `report-thread.ts`), never its top level, or none,
+// and nothing is posted. One result per firing, whoever sends it. A morning reminder of what waits on
+// a person fires in any room (ISS-1343, `wait-reminder.ts`), and its result posts in its project's
+// technical channel. A voiced binding's `masterVoice.checks` are config its master reads (ISS-2027):
+// core fires none.
 
 import type { SupportCheck, SupportGrants } from '@forge/contracts/support';
 import { and, eq, isNotNull } from 'drizzle-orm';
@@ -28,80 +26,6 @@ import { type ReminderDirect, reminderResult } from './wait-reminder-post.js';
 function utcParts(now: Date): { day: string; time: string } {
   const iso = now.toISOString();
   return { day: iso.slice(0, 10), time: iso.slice(11, 16) };
-}
-
-/**
- * What the agent is handed when a check fires: the tracker reads over every project it follows
- * (ISS-874), and the production reads the room's grant declares (ISS-871), by name only.
- */
-export function checkNote(
-  check: SupportCheck,
-  thread: string,
-  grants: SupportGrants,
-  projects: readonly string[],
-): string {
-  const reads = grants.abilities.includes('ops_reads') ? (grants.reads ?? []) : [];
-  const production = reads.length
-    ? ` Read production with support.read { name, args?, check: "${thread}" }, through the reads this room is granted: ${reads.map((r) => r.name).join(', ')} (your brief lists what each takes).`
-    : '';
-  return [
-    `Scheduled check \`${check.name}\` for channel ${check.rid}:`,
-    check.ask,
-    `Answer it with support.check_result { check: "${thread}", finding }: the one finding to post in the channel when something is wrong, or finding null when nothing is, and nothing is posted. Write the finding as the persona speaks, its language and its length. Read the tracker with support.issues, support.releases and support.requirements { project }, for each project you follow: ${projects.join(', ')}.${production} Post nothing else for this check.`,
-  ].join('\n\n');
-}
-
-/** The checks due in this room now: its group's, past their time today. */
-export function dueChecks(
-  checks: readonly SupportCheck[],
-  rid: string,
-  now: Date,
-): { check: SupportCheck; thread: string }[] {
-  const { day, time } = utcParts(now);
-  return checks
-    .filter((c) => c.rid === rid && c.at <= time)
-    .map((check) => ({ check, thread: checkThreadOf(check.name, day) }));
-}
-
-/**
- * The checks sweep (a process timer, every minute): each check due today and not fired yet is
- * recorded once — the firing's `message_in` is unique per room and thread, so two cores fire it once —
- * and handed to the agent at once.
- */
-export async function fireDueChecks(now = new Date()): Promise<number> {
-  const rooms = await db
-    .select()
-    .from(supportRooms)
-    .where(and(eq(supportRooms.kind, 'agent'), isNotNull(supportRooms.sessionId)));
-  let fired = 0;
-  for (const room of rooms) {
-    const config = await supportConfigOf(room);
-    const checks = config?.checks ?? [];
-    const due = dueChecks(checks, room.rid, now);
-    if (due.length === 0) continue;
-    const projects = (await projectsInScope(room)).map((p) => p.slug);
-    for (const { check, thread } of due) {
-      const row = await insertAction({
-        roomId: room.id,
-        projectId: room.projectId,
-        conversationId: null,
-        thread,
-        kind: 'message_in',
-        actorKind: 'core',
-        input: {
-          note: checkNote(check, thread, grantsOf(config), projects),
-          check: check.name,
-        },
-        externalId: thread,
-      });
-      if (!row) continue;
-      fired += 1;
-      await deliverWaiting(room.id).catch((err) =>
-        logger.error({ err, roomId: room.id, thread }, 'support: a fired check was not handed on'),
-      );
-    }
-  }
-  return fired;
 }
 
 /** The firing a result names, in this room: a message core wrote under that check thread. */

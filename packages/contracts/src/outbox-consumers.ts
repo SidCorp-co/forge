@@ -140,7 +140,6 @@ export const OUTBOX_CONSUMERS = {
 		"steward",
 		"master-wake",
 		"support-results",
-		"support-release-notes",
 		"support-release-replay",
 		"org-activity",
 		"paused-run-wedge-resolve",

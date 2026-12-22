@@ -22,12 +22,8 @@ import { roomAuth, threadConversationOf } from './thread.js';
 
 export const STALL_THREAD_PREFIX = 'stall-';
 
-/** The agent room a project's stalls are handed in: its owner's room, else its first. */
-async function agentRoomOf(rooms: RoomRow[]): Promise<RoomRow | null> {
-  for (const room of rooms) {
-    const ownerRoom = (await supportConfigOf(room))?.ownerRoom;
-    if (ownerRoom === room.rid) return room;
-  }
+/** The agent room a project's stalls are handed in: its first. */
+function agentRoomOf(rooms: RoomRow[]): RoomRow | null {
   return rooms[0] ?? null;
 }
 

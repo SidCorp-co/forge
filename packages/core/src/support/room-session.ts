@@ -40,13 +40,9 @@ export async function roomWithSession(roomId: string): Promise<RoomRow | null> {
       ? config?.operations
         ? ({ kind: 'operations', scope: config.operations.scope } as const)
         : null
-      : room.kind === 'agent'
-        ? config?.agent
-          ? ({ kind: 'agent', agent: config.agent } as const)
-          : null
-        : config?.support
-          ? ({ kind: 'support', support: config.support } as const)
-          : null;
+      : config?.support
+        ? ({ kind: 'support', support: config.support } as const)
+        : null;
   if (!declared) return room;
   return ensureSupportRoom({
     projectId: room.projectId,

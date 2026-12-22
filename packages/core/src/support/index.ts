@@ -27,7 +27,6 @@ import { briefGrantRefusals } from './brief-grant.js';
 import { registerSupportCaseAnswer } from './case-answer.js';
 import { sweepStrandedAnswers } from './case-answer-sweep.js';
 import { repointVoicedRoomCases } from './case-repoint.js';
-import { fireDueChecks } from './checks.js';
 import { takeDeciderDmReply } from './decider-dm-reply.js';
 import { sendDirectTurn } from './direct-turn.js';
 import { deliverWaiting, drainSupportRooms } from './dispatch.js';
@@ -43,11 +42,6 @@ import { ownerRoundPort } from './owner-round.js';
 import { sweepOwnerWaits } from './owner-wait-surface.js';
 import { tellAllPromises } from './promise-watch.js';
 import { handQuestionToChannelAgent } from './question-task.js';
-import {
-  deliverReleaseNotes,
-  noteReleaseShipped,
-  registerSupportReleaseNotes,
-} from './release-notes.js';
 import { registerSupportReplay } from './reply-replay-release.js';
 import { registerSupportResults, tellAllResults } from './result.js';
 import { roomAccountGrant } from './room-grant.js';
@@ -98,18 +92,16 @@ export { forgeSupportTool, SUPPORT_TOOL_READS } from './tool.js';
 export async function followSupportResults(): Promise<void> {
   await tellAllResults();
   await tellAllPromises();
-  await deliverReleaseNotes();
   // work that stands still past its threshold goes to the room agent, no one asking (ISS-1517)
   await wakeOnStalls();
 }
 
 /**
- * The scheduled checks sweep (a process timer, every minute): each channel agent's checks due today,
- * each project's morning reminder of what waits on a person (ISS-1343), and the prompt of a wait on
+ * The scheduled checks sweep (a process timer, every minute): each
+ * project's morning reminder of what waits on a person (ISS-1343), and the prompt of a wait on
  * the owner into his technical thread (ISS-1609).
  */
 export async function fireScheduledChecks(): Promise<void> {
-  await fireDueChecks();
   await fireWaitReminders();
   // a wait on the owner reaches his technical thread soon after it begins, not only in the morning (ISS-1609)
   await sweepOwnerWaits();
@@ -147,12 +139,9 @@ async function repointVoicedRoomCasesEachSweep(): Promise<void> {
 }
 
 export {
-  deliverReleaseNotes,
   expireSupportFixes,
-  fireDueChecks,
   fireWaitReminders,
   handOwnerNotice,
-  noteReleaseShipped,
   ownerBellOf,
   recoverLostTurns,
   retryLatePromises,
@@ -213,7 +202,6 @@ export function registerSupportConsumers(): void {
   // a master's say in a case reaches the thread its room agent asked from (ISS-1606)
   registerSupportCaseAnswer();
   // a release reaching production, handed to each opted-in room's agent (ISS-854)
-  registerSupportReleaseNotes();
   // a release that touched a room agent file replays its replies over the stored fixtures (ISS-1528)
   registerSupportReplay();
   // a secret a thread asked for, told there once its slot holds a value (ISS-1348)
