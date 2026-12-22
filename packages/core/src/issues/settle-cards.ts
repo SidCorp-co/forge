@@ -1,6 +1,7 @@
 // The capability card of the settle door (ISS-1538), kept beside the issue cards it is spread into.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
+import { GATE_LOG_CARDS } from './gate-log-cards.js';
 import { UNDO_CARDS } from './undo-cards.js';
 import { WATCH_CARDS } from './watches/watch-cards.js';
 
@@ -36,4 +37,5 @@ export const SETTLE_CARDS = {
   ...WATCH_CARDS,
   // and the undo door's (ISS-1698)
   ...UNDO_CARDS,
+  ...GATE_LOG_CARDS,
 } satisfies Record<string, CapabilityCardBody>;

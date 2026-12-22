@@ -192,7 +192,8 @@ export const ISSUE_SCENARIOS: readonly CardScenario[] = [
     card: 'POST /api/issues/:id/gate-log',
     source:
       'REQ-137 BC-5, ISS-1993: a landing is proven by the gate run at the landed commit, whose last line is its own word, not a tail someone read',
-    situation: 'A merge mark is refused MERGE_GATE_LOG_MISSING on a project that declares its merge check',
+    situation:
+      'A merge mark is refused MERGE_GATE_LOG_MISSING on a project that declares its merge check',
     bad: 'a tail of the gate was pasted as the log, or GATE_EXIT=0 was typed by hand',
     good: 'run the gate as `gate; echo GATE_EXIT=$?` at the landed commit and send head with the whole log',
     teaches: [/whole log/i, /GATE_LOG_NO_EXIT_LINE/, /GATE_EXIT=<code>/],
@@ -202,7 +203,8 @@ export const ISSUE_SCENARIOS: readonly CardScenario[] = [
     card: 'POST /api/questions/:id/product-decider',
     source:
       'REQ-136 BC-10, ISS-1978: a product question asked before a decider was named waited on a member who never saw it',
-    situation: 'An open question a person owes is waiting on a member who is not the project’s product decider',
+    situation:
+      'An open question a person owes is waiting on a member who is not the project’s product decider',
     bad: 'it was voided and asked again, losing its rounds, or left for the wrong member',
     good: 'route it to the decider as a project admin; it keeps its rounds and is put to them',
     teaches: [/keeps its rounds/i, /QUESTION_PRODUCT_DECIDER_UNNAMED/],
