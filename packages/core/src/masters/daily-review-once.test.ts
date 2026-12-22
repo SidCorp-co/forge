@@ -14,7 +14,10 @@ vi.mock('../db/client.js', () => {
     },
   };
 });
-vi.mock('../db/schema.js', () => ({ terminalAgentSessionStatuses: [] }));
+vi.mock('../db/schema.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../db/schema.js')>()),
+  terminalAgentSessionStatuses: [],
+}));
 vi.mock('../devices/index.js', () => ({ masterSilentSql: () => ({}) }));
 vi.mock('../issues/index.js', () => ({ unwitnessedWatchLine: async () => null }));
 vi.mock('./ports.js', () => ({ mastersPorts: () => ({ replyMetricsLine: async () => null }) }));

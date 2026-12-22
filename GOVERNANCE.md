@@ -142,5 +142,5 @@ reported on its issue and escalated, with what was tried. See
 ## Changing this file
 
 Governance changes are decisions, so they arrive with an ADR in [`docs/adr/`](docs/adr/) recording
-what changed and why. A decision that supersedes an earlier one gets a new ADR; the old one is left
-standing.
+what changed and why. A decision that supersedes an earlier one gets a new ADR, and the old one is deleted in the same
+change (see the ADR README); the new ADR carries the why.
