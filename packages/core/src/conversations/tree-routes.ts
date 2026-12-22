@@ -109,9 +109,9 @@ conversationTreeRoutes.get(
   async (c) => {
     const { id } = c.req.valid('param');
     await readableConversation(id, c.get('userId'));
-    const { state, scope, archived } = c.req.valid('query');
+    const { state, archived } = c.req.valid('query');
     const states = state === undefined ? undefined : Array.isArray(state) ? state : [state];
-    return c.json({ nodes: await readNodes(await viewerOf(id), { states, scope, archived }) });
+    return c.json({ nodes: await readNodes(await viewerOf(id), { states, archived }) });
   },
 );
 

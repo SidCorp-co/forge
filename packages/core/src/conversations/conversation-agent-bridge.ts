@@ -37,8 +37,10 @@ import {
   readConversationAgentMeta,
 } from './conversation-agent-meta.js';
 import { agentTurnOfSession } from './conversation-agent-stage.js';
+import { declinedTurn } from './decline.js';
 import { codeAuthored, conversationTransport, type ScreenedMessage, screened } from './ports.js';
-import { recordDeliveredReply } from './transcript.js';
+import { recordDeliveredReply, recordSilence } from './transcript.js';
+import { unplacedRefusal, windowPlacement } from './tree-completion.js';
 
 type SessionRow = typeof agentSessions.$inferSelect;
 
@@ -46,9 +48,12 @@ type SessionRow = typeof agentSessions.$inferSelect;
  * What the venue is told: the screened reply with the blocks it releases, a notice that the screen
  * held the reply the session wrote (its blocks held with it), or — only where the session left no
  * reply at all — what its failure was: a crash, a timeout naming its limit, a box that cannot confine
- * a chat, and the door's own failure sentence only where its cause names none of them.
+ * a chat, and the door's own failure sentence only where its cause names none of them. `silent` is a
+ * session that declined to reply (`decline.ts`) with every message of its window placed in the room's
+ * tree (REQ-143 BC-3): nothing is posted, and the silence is recorded.
  */
 type Outcome =
+  | { kind: 'silent' }
   | { kind: 'answered'; message: ScreenedMessage; blocks: readonly StagedBlock[] }
   | { kind: 'held'; message: ScreenedMessage; held: HeldReply }
   | { kind: 'failed'; message: ScreenedMessage; failure: string };
@@ -215,6 +220,16 @@ function heldNotice(meta: ConversationAgentMeta, held: HeldReply): string {
   return `The agent wrote a reply, but the reply check held it back. ${heldBecause(held.refusals)} ${HELD_REPLY_IS[meta.door]}`;
 }
 
+/**
+ * A session that declined: complete as silence only once every message of its window is placed
+ * (`tree-completion.ts`), else a failure naming the unplaced ones, shown as the door's failed line.
+ */
+async function declinedOutcome(meta: ConversationAgentMeta): Promise<Outcome> {
+  const refusal = unplacedRefusal(meta.windowId, await windowPlacement(meta.windowId));
+  if (!refusal) return { kind: 'silent' };
+  return { kind: 'failed', message: codeAuthored(meta.replies.failed), failure: refusal };
+}
+
 async function composeOutcome(
   session: SessionRow,
   meta: ConversationAgentMeta,
@@ -240,6 +255,7 @@ async function composeOutcome(
           : `the session ended ${session.status}`,
     };
   }
+  if (declinedTurn(text)) return await declinedOutcome(meta);
   const turn = agentTurnReads(messages);
   const verdict = await withRepairs(meta.door, [text], {
     screen: () =>
@@ -374,6 +390,10 @@ async function deliverConversationAgentReplyOnce(session: SessionRow): Promise<v
   }
 
   const outcome = await composeOutcome(session, meta, staged);
+  if (outcome.kind === 'silent') {
+    await settleSilently(session, meta, staged, transport);
+    return;
+  }
   const { message } = outcome;
   if (outcome.kind === 'held') {
     await setSessionMarkerField(session.id, CONVERSATION_AGENT_MARKER, 'held', outcome.held);
@@ -415,6 +435,30 @@ async function deliverConversationAgentReplyOnce(session: SessionRow): Promise<v
       logger.warn(
         { err, sessionId: session.id, conversationId: meta.conversationId },
         'conversation-agent-bridge: delivered, but the settled event was not published',
+      ),
+    );
+}
+
+/** A declined, fully placed turn: the silence is the record, nothing is posted, and the turn is delivered. */
+async function settleSilently(
+  session: SessionRow,
+  meta: ConversationAgentMeta,
+  staged: readonly StagedBlock[],
+  transport: NonNullable<ReturnType<typeof conversationTransport>>,
+): Promise<void> {
+  await stampDropped(session, meta, staged, 'the turn declined to reply, so nothing went out');
+  await recordSilence({
+    conversationId: meta.conversationId,
+    projectId: meta.venue.projectId,
+    reason: 'nothing-to-say',
+  });
+  await stampDelivered(session.id);
+  await transport
+    .notifySettled?.(meta.venue)
+    .catch((err: unknown) =>
+      logger.warn(
+        { err, sessionId: session.id, conversationId: meta.conversationId },
+        'conversation-agent-bridge: declined, but the settled event was not published',
       ),
     );
 }

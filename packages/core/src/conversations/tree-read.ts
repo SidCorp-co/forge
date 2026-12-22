@@ -55,11 +55,15 @@ import {
 function visibleIn(
   viewer: Pick<Channel, 'id' | 'shape'>,
   cols: { conversationId: Parameters<typeof eq>[0]; visibility: Parameters<typeof eq>[0] },
+  projectWide?: SQL,
 ): SQL {
   const own = eq(cols.conversationId, viewer.id);
-  if (viewer.shape === 'direct') return own;
-  return or(own, eq(cols.visibility, 'group')) as SQL;
+  if (viewer.shape === 'direct' || !projectWide) return own;
+  return or(own, and(eq(cols.visibility, 'group'), projectWide)) as SQL;
 }
+
+const projectWideAsk = sql`${conversationAsks.personKey} LIKE 'user:%'`;
+const projectWideDecision = isNotNull(conversationDecisions.decidedByUserId);
 
 const inProjects = (col: Parameters<typeof eq>[0], scope: readonly string[]): SQL =>
   scope.length === 0 ? sql`false` : (inArray(col as never, [...scope]) as SQL);
@@ -83,18 +87,12 @@ export async function readNodes(
   viewer: Channel,
   opts: {
     states?: readonly TreeNodeState[] | undefined;
-    scope?: 'channel' | 'project' | undefined;
     archived?: 'include' | 'only' | undefined;
   },
 ): Promise<TreeNodeView[]> {
   const states = opts.states && opts.states.length > 0 ? [...opts.states] : ['open', 'waiting'];
-  const where =
-    opts.scope === 'project'
-      ? and(
-          inProjects(conversationNodes.projectId, viewer.scope),
-          visibleIn(viewer, conversationNodes),
-        )
-      : eq(conversationNodes.conversationId, viewer.id);
+  // a point is its own room's alone: what another room's agent understood stays in that room
+  const where = eq(conversationNodes.conversationId, viewer.id);
   const rows = await db
     .select()
     .from(conversationNodes)
@@ -118,7 +116,7 @@ export async function readOpenAsks(viewer: Channel): Promise<TreeAskView[]> {
       and(
         inArray(conversationAsks.state, ['reserved', 'sent']),
         inProjects(conversationAsks.projectId, viewer.scope),
-        visibleIn(viewer, conversationAsks),
+        visibleIn(viewer, conversationAsks, projectWideAsk),
       ),
     )
     .orderBy(asc(conversationAsks.reservedAt))
@@ -134,7 +132,7 @@ export async function readEffectiveDecisions(viewer: Channel): Promise<TreeDecis
       and(
         eq(conversationDecisions.state, 'effective'),
         inProjects(conversationDecisions.projectId, viewer.scope),
-        visibleIn(viewer, conversationDecisions),
+        visibleIn(viewer, conversationDecisions, projectWideDecision),
       ),
     )
     .orderBy(asc(conversationDecisions.createdAt))
@@ -319,7 +317,7 @@ export async function readPrecedents(
       and(
         eq(conversationDecisions.state, 'effective'),
         inProjects(conversationDecisions.projectId, scope),
-        visibleIn(viewer, conversationDecisions),
+        visibleIn(viewer, conversationDecisions, projectWideDecision),
       ),
     )
     .orderBy(desc(conversationDecisions.createdAt))

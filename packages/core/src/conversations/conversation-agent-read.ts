@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { noTurnCredentialDeviceReason, pickTurnCredentialDevice } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
 import { agentSessions } from '../db/schema.js';
@@ -32,6 +32,38 @@ export async function hasInFlightConversationAgentTurn(
     )
     .limit(1);
   return rows.length > 0;
+}
+
+/**
+ * A room's receiver session (REQ-143 BC-1): the Claude Code conversation its earlier turns kept, so
+ * the next message of the room is answered from where that room left off and no other room's. It is
+ * the room's latest turn session that ran to completion and holds a conversation to resume; one that
+ * failed is never resumed, so a broken thread cannot be picked up again and again. Another room's
+ * session is never returned: the lookup is by the room's own marker.
+ */
+export async function channelReceiverOf(
+  projectId: string,
+  conversationId: string,
+): Promise<{ sessionId: string; claudeSessionId: string; deviceId: string | null } | null> {
+  const [row] = await db
+    .select({
+      id: agentSessions.id,
+      claudeSessionId: agentSessions.claudeSessionId,
+      deviceId: agentSessions.deviceId,
+    })
+    .from(agentSessions)
+    .where(
+      and(
+        eq(agentSessions.projectId, projectId),
+        eq(agentSessions.status, 'completed'),
+        isNotNull(agentSessions.claudeSessionId),
+        sql`${agentSessions.metadata} -> ${CONVERSATION_AGENT_MARKER}::text ->> 'conversationId' = ${conversationId}`,
+      ),
+    )
+    .orderBy(desc(agentSessions.createdAt))
+    .limit(1);
+  if (!row?.claudeSessionId) return null;
+  return { sessionId: row.id, claudeSessionId: row.claudeSessionId, deviceId: row.deviceId };
 }
 
 /**

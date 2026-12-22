@@ -41,6 +41,7 @@ vi.mock('../issues/index.js', () => ({
 }));
 vi.mock('./conversation-agent-read.js', () => ({
   hasInFlightConversationAgentTurn: async () => false,
+  channelReceiverOf: async () => null,
 }));
 
 const { startConversationAgentTurn, notDispatchedCause } = await import('./conversation-agent.js');

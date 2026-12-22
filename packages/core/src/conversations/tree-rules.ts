@@ -81,12 +81,16 @@ export function personKeyOf(person: {
 export const visibilityOfShape = (shape: string): TreeVisibility =>
   shape === 'direct' ? 'private' : 'group';
 
+export const askIsProjectWide = (personKey: string): boolean => personKey.startsWith('user:');
+export const decisionIsProjectWide = (decidedByUserId: string | null): boolean =>
+  decidedByUserId !== null;
+
 export function visibleTo(
   viewer: { id: string; shape: string },
-  row: { conversationId: string; visibility: TreeVisibility },
+  row: { conversationId: string; visibility: TreeVisibility; projectWide: boolean },
 ): boolean {
   if (row.conversationId === viewer.id) return true;
-  return row.visibility === 'group' && viewer.shape !== 'direct';
+  return row.projectWide && row.visibility === 'group' && viewer.shape !== 'direct';
 }
 
 /** A hash of a whole request, so a repeat with another body is told from a repeat of the same one. */

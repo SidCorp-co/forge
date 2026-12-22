@@ -267,12 +267,11 @@ export type RecordDecisionRequest = z.infer<typeof recordDecisionRequestSchema>;
 export const TREE_ARCHIVED_READS = ["include", "only"] as const;
 
 export const TREE_NODES_SHAPE =
-	"?state=open|waiting|decided|closed|dropped (repeatable), ?scope=channel|project, ?archived=include|only";
+	"?state=open|waiting|decided|closed|dropped (repeatable), ?archived=include|only";
 export const treeNodesQuerySchema = z.strictObject({
 	state: z
 		.union([z.enum(TREE_NODE_STATES), z.array(z.enum(TREE_NODE_STATES))])
 		.optional(),
-	scope: z.enum(["channel", "project"]).optional(),
 	archived: z.enum(TREE_ARCHIVED_READS).optional(),
 });
 

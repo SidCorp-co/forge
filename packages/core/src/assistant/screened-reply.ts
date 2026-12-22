@@ -5,6 +5,7 @@ import {
   heldPartNotice,
   heldPartSchema,
 } from '@forge/contracts/reply-check';
+import { declinedTail, declinedTurn } from '../conversations/decline.js';
 import {
   codeAuthored,
   confidentLanguageOf,
@@ -39,27 +40,7 @@ import type { TurnBlockStage } from './turn-stage.js';
 /** The head of the door's corrective retry, the retry turn's query: history reads a screen repair by it (ISS-1053). */
 export const CORRECTIVE_PREFIX = '[SYSTEM CHECK — not from the user]';
 
-/**
- * What a turn says when it has nothing to add.
- */
-const NOTHING_TO_ADD = '(nothing to add)';
-
-/**
- * Did the model decline this turn? Case, punctuation and whatever it added after
- * the sentinel are the model's; the judgement is not.
- */
-export function declinedTurn(text: string): boolean {
-  return text.trim().toLowerCase().startsWith(NOTHING_TO_ADD);
-}
-
-/** What the model wrote after the sentinel, for the log; empty when it wrote nothing more. */
-export function declinedTail(text: string): string {
-  const trimmed = text.trim();
-  return trimmed
-    .slice(NOTHING_TO_ADD.length)
-    .replace(/^[\s.!—–-]+/, '')
-    .trim();
-}
+export { declinedTail, declinedTurn };
 
 const correctiveMessage = (refusals: readonly MessageRefusal[]): string =>
   `${CORRECTIVE_PREFIX} Your previous reply cannot be sent as-is: ${refusals.map((r) => r.why).join('; ')}. Rewrite it now, keep only verified facts, actually CALL the tools if work is needed, cite issue ids/links only exactly as tools returned them, and reply in the language of your previous reply.`;

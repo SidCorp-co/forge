@@ -35,14 +35,16 @@ analysis, and no rule fixes it.
    \`placed: false\` with an empty path; \`GET …/tree/unplaced\` lists the ones no placement covers.
 2. Read it as the person would: an open ask on the branch means they were already asked, a decision
    means it is settled and a contradicting line is theirs to retract, not yours to follow.
-3. **You decide whether to read further.** \`GET …/tree/nodes\` lists the room's open points (add
-   \`?scope=project\` for the project's other rooms' group points), and \`GET …/tree/branch?node=<point>\`
+3. **You decide whether to read further.** \`GET …/tree/nodes\` lists the room's open points (a room's
+   points are its own: another room's are never handed to it), and \`GET …/tree/branch?node=<point>\`
    reads any one of them, earlier or later than this message's. Read another branch where the message
    points at it or the main branch leaves the answer open; skip it where the branch already holds
    what you need. Nothing in code picks the branch for you.
 4. After you handled the message, place it (\`POST …/tree/place\`): open, attach, update or close a
    point, in your own words, exact identifiers, amounts and names in \`fields\`. A message that needs
-   no reply (an "ok", an approval) is placed too, so its handling is on the record.
+   no reply (an "ok", an approval) is placed too, and you then reply \`(nothing to add)\`: the turn
+   completes silent only once every message of its window is placed, and a turn that declines with
+   a message unplaced fails, naming the messages it left unplaced.
 
 ### Before any question to a person: look up the precedent
 

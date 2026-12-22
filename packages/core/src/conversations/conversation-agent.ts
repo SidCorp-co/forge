@@ -29,7 +29,8 @@ import {
   type ConversationAgentTurnArgs,
   type ConversationAgentTurnResult,
 } from './conversation-agent-meta.js';
-import { hasInFlightConversationAgentTurn } from './conversation-agent-read.js';
+import { channelReceiverOf, hasInFlightConversationAgentTurn } from './conversation-agent-read.js';
+import { NOTHING_TO_ADD } from './decline.js';
 
 type SessionRow = typeof agentSessions.$inferSelect;
 type Authorised = Extract<Awaited<ReturnType<typeof resolveSessionAuthority>>, { ok: true }>;
@@ -82,6 +83,8 @@ export function createAgentSession(input: {
   userId: string;
   title: string;
   parentSessionId?: string;
+  /** The Claude Code conversation the session resumes: the room's receiver thread (REQ-143 BC-1). */
+  claudeSessionId?: string;
   marker: ConversationAgentMeta;
   lensOverride?: unknown;
   progressFacts: unknown;
@@ -91,6 +94,7 @@ export function createAgentSession(input: {
     userId: input.userId,
     title: input.title,
     ...(input.parentSessionId ? { parentSessionId: input.parentSessionId } : {}),
+    ...(input.claudeSessionId ? { claudeSessionId: input.claudeSessionId } : {}),
     runKind: 'system',
     runMetadata: {
       source: CONVERSATION_AGENT_RUN_SOURCE,
@@ -192,10 +196,24 @@ export async function startConversationAgentTurn(
 
   const progress = await computeProjectProgress(projectId);
   const marker = markerOf(args, asker);
+  // the room's own receiver session: this room's earlier turns' Claude Code conversation, resumed
+  // where the box that kept it answers, so the room is answered from where it left off and tools
+  // and knowledge stay the one agent kind's, shared by every room. Another box cannot resume it:
+  // that turn starts the room's thread afresh from the transcript, chained to the receiver.
+  const receiver = await channelReceiverOf(projectId, args.conversationId);
+  const resumes = receiver !== null && receiver.deviceId === deviceId;
+  if (receiver && !resumes) {
+    logger.info(
+      { conversationId: args.conversationId, receiverSessionId: receiver.sessionId, deviceId },
+      "conversation-agent: the room's receiver thread lives on another box; this turn starts it afresh",
+    );
+  }
   const session = await createAgentSession({
     projectId,
     userId: asker.userId,
     title: `Chat: ${spoken.question.slice(0, TITLE_MAX)}`,
+    ...(receiver ? { parentSessionId: receiver.sessionId } : {}),
+    ...(resumes ? { claudeSessionId: receiver.claudeSessionId } : {}),
     marker,
     lensOverride: args.forceLenses ? [...args.forceLenses] : undefined,
     progressFacts: progress && {
@@ -231,6 +249,8 @@ export async function startConversationAgentTurn(
       authorised,
       attachmentIds: carried.ids,
       message: buildConversationAgentPrompt({
+        resumed: resumes,
+        conversationId: args.conversationId,
         persona: args.persona,
         conversationContext: spoken.conversationContext,
         pageContext: spoken.pageContext,
@@ -268,6 +288,9 @@ export async function startConversationAgentTurn(
  * The prompt a runner-hosted conversation turn runs.
  */
 function buildConversationAgentPrompt(args: {
+  /** The room's receiver thread is resumed: the persona and the earlier messages are already in it. */
+  resumed: boolean;
+  conversationId: string;
   persona: string;
   conversationContext?: string | null | undefined;
   pageContext?: Record<string, unknown> | null | undefined;
@@ -275,8 +298,8 @@ function buildConversationAgentPrompt(args: {
   askedByLabel?: string | null | undefined;
   progressFacts?: string | null | undefined;
 }): string {
-  const lines = [args.persona];
-  const conversation = args.conversationContext?.trim();
+  const lines = args.resumed ? [] : [args.persona];
+  const conversation = args.resumed ? undefined : args.conversationContext?.trim();
   if (conversation) {
     lines.push(
       `Conversation context — the discussion that led to this message (if it references older matter, use the available history tools before concluding):\n${conversation}`,
@@ -288,6 +311,9 @@ function buildConversationAgentPrompt(args: {
   }
   const progressFacts = args.progressFacts?.trim();
   if (progressFacts) lines.push(progressFacts);
+  lines.push(
+    `This room's argument tree is /api/conversations/${args.conversationId}/tree: read the guide first (forge-runner api guides/channel-tree.md), place each message you handled, and where a message needs no reply place it and reply "${NOTHING_TO_ADD}".`,
+  );
   lines.push(`${args.askedByLabel ? `${args.askedByLabel} asks: ` : ''}"${args.question}"`);
   lines.push(
     'Produce your FINAL user-facing reply now — it is delivered to the room verbatim, exactly as you write it. No fenced JSON, no meta-commentary about what you are about to do.',

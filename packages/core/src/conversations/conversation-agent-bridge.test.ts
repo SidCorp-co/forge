@@ -19,6 +19,8 @@ let transcript: unknown[] = [];
 let issueLookupFailed = false;
 let recordFails = false;
 const recordedAsDelivery: unknown[] = [];
+const silences: string[] = [];
+let placement: unknown = { found: true, checked: 1, unplaced: [] };
 
 vi.mock('../agent-sessions/index.js', async () => {
   const { messageRoleToTurnRole } = await import('../agent-sessions/turns-helpers.js');
@@ -63,7 +65,15 @@ vi.mock('./conversation-agent-failover.js', () => ({
   redispatchConversationAgentTurn: async () => ({ ok: false, status: 'exhausted' }),
 }));
 
+vi.mock('./tree-completion.js', async () => {
+  const real = await vi.importActual<typeof import('./tree-completion.js')>('./tree-completion.js');
+  return { ...real, windowPlacement: async () => placement };
+});
+
 vi.mock('./transcript.js', () => ({
+  recordSilence: async (row: { reason: string }) => {
+    silences.push(row.reason);
+  },
   recordDeliveredReply: async (row: { text: string; isTheDelivery?: boolean }) => {
     recordedAsDelivery.push(row.isTheDelivery);
     if (recordFails && row.isTheDelivery) throw new Error('the transcript write failed');
@@ -135,6 +145,8 @@ beforeEach(() => {
   issueLookupFailed = false;
   recordFails = false;
   recordedAsDelivery.length = 0;
+  silences.length = 0;
+  placement = { found: true, checked: 1, unplaced: [] };
 });
 
 // A web room shows only its transcript, so the row is the delivery: a write that fails is a reply
@@ -149,6 +161,53 @@ describe('a web reply whose transcript write fails', () => {
     expect(recorded).toEqual([]);
     expect(stamped('deliveredAt')).toEqual([]);
     expect(stamped('failure')).toEqual(['the reply could not be delivered to this room']);
+  });
+});
+
+// REQ-143 BC-3: a message needing no reply completes only once it is placed.
+describe('a session that declines to reply completes only once its window is placed', () => {
+  it('posts nothing and records the silence when every message of the window is placed', async () => {
+    transcript = said('(nothing to add) — thanks, noted.');
+    await deliver?.(session('completed'));
+    expect(delivered).toEqual([]);
+    expect(recorded).toEqual([]);
+    expect(silences).toEqual(['nothing-to-say']);
+    expect(stamped('deliveredAt')).toHaveLength(1);
+    expect(stamped('failure')).toEqual([]);
+  });
+
+  it('fails by name, listing the unplaced messages, when one is not placed', async () => {
+    placement = { found: true, checked: 2, unplaced: [{ id: 'm-7', seq: 7 }] };
+    transcript = said('(nothing to add)');
+    await deliver?.(session('completed'));
+    expect(silences).toEqual([]);
+    expect(delivered).toEqual([FAILED]);
+    const [failure] = stamped('failure') as string[];
+    expect(failure).toMatch(/^TREE_MESSAGE_NOT_PLACED: .*1 of 2 message\(s\) unplaced \(m-7\)/);
+  });
+
+  it('fails by name when the window is not in the record, or holds no message to place', async () => {
+    for (const [p, says] of [
+      [{ found: false }, 'is not in the room'],
+      [{ found: true, checked: 0, unplaced: [] }, 'holds no inbound message'],
+    ] as const) {
+      placement = p;
+      stamps.length = 0;
+      delivered.length = 0;
+      transcript = said('(nothing to add)');
+      await deliver?.(session('completed'));
+      expect(silences).toEqual([]);
+      expect(delivered).toEqual([FAILED]);
+      expect(String(stamped('failure')[0])).toContain(says);
+    }
+  });
+
+  it('answers a real reply as ever, whatever the placement says', async () => {
+    placement = { found: true, checked: 1, unplaced: [{ id: 'm-1', seq: 1 }] };
+    transcript = said(HELD);
+    await deliver?.(session('completed'));
+    expect(delivered).toEqual([HELD]);
+    expect(silences).toEqual([]);
   });
 });
 
