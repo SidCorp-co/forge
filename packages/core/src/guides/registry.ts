@@ -42,6 +42,7 @@ import { RECORDS_GUIDE } from './records-guide.js';
 import { RELEASE_TAGS_GUIDE } from './release-tags-guide.js';
 import { REQUIREMENT_LIFECYCLE_GUIDE } from './requirements-guide.js';
 import { ROOM_AGENT_GUIDE } from './room-agent-guide.js';
+import { ROOM_REPLY_GUIDE } from './room-reply-guide.js';
 import { RUNS_AND_MASTERS_GUIDE } from './runs-guide.js';
 import { SCRIPT_SCHEDULES_GUIDE } from './script-schedules-guide.js';
 import { SUGGESTIONS_GUIDE } from './suggestions-guide.js';
@@ -416,6 +417,7 @@ section, which is why this migration is what turns the feature on.`,
   QA_GUIDE,
   LINK_CHAT_GUIDE,
   ROOM_AGENT_GUIDE,
+  ROOM_REPLY_GUIDE,
   CHANNEL_TREE_GUIDE,
   PRODUCT_ROLE_GUIDE,
   FORGE_MASTER_GUIDE,

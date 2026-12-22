@@ -28,8 +28,20 @@ describe('the draft check before a post', () => {
     expect(draftFacts({ ...base, text: 'Done.' }).note).toContain('keeps both limits');
   });
 
-  it('a room that is not an operations room has no line bar here', () => {
+  it('a room that is not an operations room keeps 5 lines, and a 6th names the room-reply shape', () => {
     expect(draftFacts({ ...base, operations: false, text: 'a\nb\nc\nd\ne' }).flags).toEqual([]);
+    const out = draftFacts({ ...base, operations: false, text: 'a\nb\nc\nd\ne\nf' });
+    expect(out.flags).toEqual([
+      expect.stringContaining('off the room-reply shape: it runs 6 lines'),
+    ]);
+  });
+
+  it('planted red: an option block with no recommendation is named in any room, and once in an operations room', () => {
+    const text = 'Which rule?\n1) Flat - simple\n2) Weight - fair';
+    expect(draftFacts({ ...base, operations: false, text }).flags.join()).toContain(
+      'option block with no line recommending',
+    );
+    expect(draftFacts({ ...base, text }).flags).toHaveLength(1);
   });
 
   it('planted red: a second post 4 min after the last, the person silent, names the budget and the edit', () => {

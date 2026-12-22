@@ -27,7 +27,7 @@ export function longReplyIn(text: string): string | null {
 const OPTION_MARK = /(?<![\p{L}\p{N}_])\(?([1-4]|[a-d])\)(?=\s)/giu;
 
 /** A word of a recommendation: the agent names the option it would take. */
-const RECOMMENDS =
+export const RECOMMENDS =
   /(?<![\p{L}\p{N}_])(?:đề\s+xuất|khuyên|nên\s+chọn|em\s+chọn|recommend\w*|i(?:'d|\s+would)\s+(?:go|pick|choose)|my\s+pick)(?![\p{L}\p{N}_])/iu; // i18n-allow: the Vietnamese words of a recommendation
 
 /** A word of an act that cannot be undone, or that spends something: a menu is the owner's there. */
