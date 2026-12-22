@@ -73,19 +73,22 @@ fn read_disabled(home: &ClaudeHome, dir: &Path) -> Option<Vec<String>> {
 fn the_known_list_joins_claude_ai_connectors_user_servers_and_plugin_servers() {
     let s = Scratch::new();
     let home = seeded(&s);
-    assert_eq!(
-        known(&home),
-        [
-            "claude.ai Box",
-            "claude.ai Gmail",
-            "claude.ai Slack",
-            "coview",
-            "plugin:claude-for-nonprofits:canva",
-            "plugin:productivity:notion",
-            "plugin:productivity:slack",
-            "sidcorp"
-        ]
-    );
+    let known = known(&home);
+    let disk = [
+        "claude.ai Box",
+        "claude.ai Gmail",
+        "claude.ai Slack",
+        "coview",
+        "plugin:claude-for-nonprofits:canva",
+        "plugin:productivity:notion",
+        "plugin:productivity:slack",
+        "sidcorp",
+    ];
+    let mut want: Vec<String> = disk.iter().map(|s| (*s).to_string()).collect();
+    want.extend(connector_policy::owner_named());
+    want.sort();
+    want.dedup();
+    assert_eq!(known, want);
 }
 
 #[test]
@@ -311,4 +314,101 @@ fn an_edit_to_the_runners_config_reaches_the_next_placement_without_a_restart() 
 
     std::env::remove_var("CLAUDE_CONFIG_DIR");
     std::env::remove_var("FORGE_RUNNER_CONFIG_DIR");
+}
+
+/// How claude.ai syncs a plugin into `plugins/synced`: `<org>_<bucket>/<plugin>[~gN]/` with the
+/// plugin manifest and `.mcp.json`, never listed in `installed_plugins.json`.
+fn sync_plugin(home: &ClaudeHome, bucket: &str, dir: &str, name: &str, servers: &[&str]) {
+    let root = home.dir.join("plugins/synced").join(bucket).join(dir);
+    std::fs::create_dir_all(root.join(".claude-plugin")).unwrap();
+    std::fs::write(
+        root.join(".claude-plugin/plugin.json"),
+        json!({"name": name}).to_string(),
+    )
+    .unwrap();
+    let map: serde_json::Map<String, Value> = servers
+        .iter()
+        .map(|s| ((*s).to_string(), json!({"type": "http"})))
+        .collect();
+    std::fs::write(
+        root.join(".mcp.json"),
+        json!({"mcpServers": map}).to_string(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_plugin_synced_from_the_account_is_known_under_its_manifest_name_once() {
+    let s = Scratch::new();
+    let home = seeded(&s);
+    sync_plugin(
+        &home,
+        "org_a",
+        "claude-for-nonprofits",
+        "claude-for-nonprofits",
+        &["google-drive", "kindora"],
+    );
+    sync_plugin(
+        &home,
+        "org_b",
+        "claude-for-nonprofits~g2",
+        "claude-for-nonprofits",
+        &["google-drive", "granola"],
+    );
+    std::fs::create_dir_all(home.dir.join("plugins/synced/.bucket-org_a")).unwrap();
+    let known = known(&home);
+    for name in [
+        "plugin:claude-for-nonprofits:google-drive",
+        "plugin:claude-for-nonprofits:kindora",
+        "plugin:claude-for-nonprofits:granola",
+    ] {
+        assert_eq!(
+            known.iter().filter(|k| *k == name).count(),
+            1,
+            "{name}: {known:?}"
+        );
+    }
+}
+
+#[test]
+fn a_connector_the_owner_named_is_known_and_so_can_be_denied_before_the_account_has_shown_it() {
+    let s = Scratch::new();
+    let home = s.home();
+    std::fs::create_dir_all(&home.dir).unwrap();
+    for name in ["claude.ai Asana", "claude.ai Gmail"] {
+        let runner = ConnectorPolicy {
+            allow: None,
+            deny: Some(vec![name.into()]),
+        };
+        let (_, resolved) = resolve(&home, None, Some(&runner));
+        let (_, off) = resolved.unwrap_or_else(|e| panic!("{name} refused: {e}"));
+        assert_eq!(off, [name], "{name} is not written off");
+    }
+}
+
+#[test]
+fn the_built_in_default_reaches_a_synced_plugin_server_and_an_owner_named_connector() {
+    let s = Scratch::new();
+    let home = seeded(&s);
+    sync_plugin(
+        &home,
+        "org_a",
+        "claude-for-nonprofits",
+        "claude-for-nonprofits",
+        &["google-drive", "kindora", "granola"],
+    );
+    let checkout = s.0.join("repo");
+    std::fs::create_dir_all(&checkout).unwrap();
+    let p = place_in(&home, None, "demo", &[&checkout], None, None);
+    assert_eq!(p.outcome, Ok(true), "{}", p.says("demo"));
+    let off = read_disabled(&home, &checkout).unwrap();
+    for gone in [
+        "claude.ai Asana",
+        "plugin:claude-for-nonprofits:google-drive",
+        "plugin:claude-for-nonprofits:kindora",
+        "plugin:claude-for-nonprofits:granola",
+    ] {
+        assert!(off.contains(&gone.to_string()), "{gone} stays on: {off:?}");
+    }
+    assert!(!off.contains(&"claude.ai Gmail".to_string()), "{off:?}");
 }

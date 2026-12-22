@@ -115,6 +115,20 @@ pub fn builtin_default() -> ConnectorPolicy {
     }
 }
 
+/// The exact connector names the owner's lists carry (keep and off). The account's own claude.ai
+/// connector list is served to Claude Code over the network and is not on disk, so a connector the
+/// account has never connected here is otherwise unknowable offline; these are the ones a person
+/// has already named, which a policy may therefore switch off or on.
+pub fn owner_named() -> Vec<String> {
+    let deny = builtin_default().deny.unwrap_or_default();
+    OWNER_KEEP
+        .iter()
+        .map(|s| (*s).to_string())
+        .chain(deny)
+        .filter(|n| n.starts_with("claude.ai ") && !n.contains('*'))
+        .collect()
+}
+
 impl ConnectorPolicy {
     /// A policy as a project document or a request body carries it. Anything else than an object
     /// with `allow` and/or `deny` string arrays is refused naming the field and the valid shape.
