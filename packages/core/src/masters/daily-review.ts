@@ -12,7 +12,7 @@ import { FORGE_SAYS, requestSessionSend } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { masterSilentSql } from '../devices/index.js';
-import { guideRef } from '../guides/guide-ref.js';
+import { guideRef } from '../guides/index.js';
 import { unwitnessedWatchLine } from '../issues/index.js';
 import { mastersPorts } from './ports.js';
 
