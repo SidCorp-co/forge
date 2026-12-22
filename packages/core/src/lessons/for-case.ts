@@ -42,7 +42,9 @@ export function rankLessons(
   const weight = (t: string) => Math.log(1 + held.length / (df.get(t) ?? 1));
   return held
     .map(({ e, terms }) => {
-      const shared = [...terms.keys()].filter((t) => wanted.has(t)).sort((a, b) => weight(b) - weight(a));
+      const shared = [...terms.keys()]
+        .filter((t) => wanted.has(t))
+        .sort((a, b) => weight(b) - weight(a));
       return { e, shared, score: shared.reduce((n, t) => n + weight(t), 0) };
     })
     .filter((x) => x.shared.length >= MIN_SHARED)

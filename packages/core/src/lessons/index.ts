@@ -43,6 +43,7 @@ export {
   rejectLesson,
   retireLesson,
 } from './decide.js';
+export { HANDED_LESSONS, lessonsForCase, rankLessons } from './for-case.js';
 export {
   checksOwed,
   deferConfusion,
@@ -92,4 +93,3 @@ export {
   teachingOf,
   withDelta,
 } from './scenario-replay.js';
-export { HANDED_LESSONS, lessonsForCase, rankLessons } from './for-case.js';

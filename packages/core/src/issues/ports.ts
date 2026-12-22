@@ -405,11 +405,7 @@ interface IssuePorts {
       by: { userId: string | null; agency: 'human' | 'agent' };
     },
   ) => Promise<string | null>;
-  lessonsForCase: (input: {
-    projectId: string;
-    key: string;
-    text: string;
-  }) => Promise<CaseLessons>;
+  lessonsForCase: (input: { projectId: string; key: string; text: string }) => Promise<CaseLessons>;
   /** Why a fast-lane merge check may not stand for this issue, or null (`fast-lane/index.ts`, REQ-39 BC-7). */
   fastLaneMergeRefusal: (
     args: MergeCheckOf,
