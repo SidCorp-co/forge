@@ -15,7 +15,7 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { STATE_READ_TOOLS } from './dated-reads.js';
 
-const USER_ROOM_KINDS = ['support', 'agent'] as const;
+const USER_ROOM_KINDS = ['support'] as const;
 
 /** The tools whose act in a turn is an investigation besides a state read: a case said to a master. */
 const ASKING_TOOLS = ['case_say'] as const;

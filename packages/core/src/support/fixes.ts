@@ -19,7 +19,6 @@ import { logger } from '../lib/logger.js';
 import { runConfirmed } from './ability-run.js';
 import { memberMessage } from './channel-store.js';
 import {
-  changeWaitsOnRole,
   mayConfirmChange,
   type RequestConsent,
   requestIsConsent,
@@ -48,12 +47,10 @@ import {
 const CONFIRMER_KINDS = new Set<ProposalRow['kind']>(['build', 'deploy', 'command']);
 
 /**
- * Whether a change waits on a confirmer rather than on its asker: a build, a deploy or a host
- * command anywhere, and in a channel agent's group a product-API fix too, since every change to a
- * running system there waits on a member whose role allows it (REQ-77 BC-10).
+ * Whether a change waits on a confirmer rather than on its asker: a build, a deploy or a host command.
  */
-const waitsOnConfirmer = (room: RoomRow, fix: ProposalRow): boolean =>
-  CONFIRMER_KINDS.has(fix.kind) || (changeWaitsOnRole(room) && fix.kind === 'fix');
+const waitsOnConfirmer = (_room: RoomRow, fix: ProposalRow): boolean =>
+  CONFIRMER_KINDS.has(fix.kind);
 
 /** What an agreement came to, as the session is handed it to tell the thread in its own words. */
 export type Agreed =

@@ -12,7 +12,7 @@ import { db } from '../db/client.js';
 import { supportActions, supportOwnerConsents } from '../db/schema-support.js';
 import { readSupportApis } from '../integrations/support-api/index.js';
 import { memberMessage } from './channel-store.js';
-import { granters, grantsOf, supportConfigOf } from './grants.js';
+import { granters } from './grants.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { insertAction, type RoomRow } from './store.js';
 

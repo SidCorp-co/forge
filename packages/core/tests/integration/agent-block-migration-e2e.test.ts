@@ -67,7 +67,9 @@ const failureOf = (run: Promise<void>) =>
   );
 
 const grants = { abilities: [], owner: 'u-owner', confirmers: ['tung'] };
-const checks = [{ name: 'morning-check', rid: 'G1', at: '01:30', ask: 'Read the dashboard and report.' }];
+const checks = [
+  { name: 'morning-check', rid: 'G1', at: '01:30', ask: 'Read the dashboard and report.' },
+];
 const home = () => `p-${projectId.slice(0, 8)}`;
 
 describe('0758: a room has one voice and the agent block is gone', () => {
@@ -95,7 +97,10 @@ describe('0758: a room has one voice and the agent block is gone', () => {
       masterVoice: { projects: ['a', 'b'], readers: 'team' },
     });
     const empty = await binding('null-block', { rids: ['G5'], agent: null });
-    const untouched = await binding('voice-only', { rids: ['G6'], masterVoice: { projects: ['a'] } });
+    const untouched = await binding('voice-only', {
+      rids: ['G6'],
+      masterVoice: { projects: ['a'] },
+    });
 
     await m.migrate();
 
@@ -158,7 +163,10 @@ describe('0758: a room has one voice and the agent block is gone', () => {
       rids: ['G7'],
       agent: { readers: 'team', checks },
     });
-    const alien = await binding('alien-key', { rids: ['G8'], agent: { readers: 'team', mystery: 1 } });
+    const alien = await binding('alien-key', {
+      rids: ['G8'],
+      agent: { readers: 'team', mystery: 1 },
+    });
     const notObject = await binding('not-object', { rids: ['G9'], agent: 'on' });
 
     const failure = await failureOf(m.migrate());

@@ -145,28 +145,3 @@ describe('the room agent’s ask of a master lands in a case, and the answer ret
     expect(JSON.stringify(threads.body)).not.toContain('openAsks');
   });
 });
-
-describe('the owner is asked only for a case that waits on him', () => {
-  it('an ask with no case is refused by name and posts nothing', async () => {
-    const before = w.stand.linesIn('D-alice').length + w.stand.linesIn(w.stand.rid).length;
-    let out: Json = {};
-    await w.hear(
-      () => w.stand.say(w.stand.bob, 'can the owner decide the export format?'),
-      async (_t, act, message) => {
-        out = await act({
-          action: 'ask_owner',
-          thread: message().thread,
-          question: 'CSV or XLSX for the export? I recommend CSV.',
-        });
-      },
-    );
-    expect(code(out), JSON.stringify(out)).toBe('SUPPORT_OWNER_CASE_REQUIRED');
-    expect(refusalDetail(out)).toContain('waitOn: { role: owner }');
-    expect(w.stand.linesIn('D-alice').length + w.stand.linesIn(w.stand.rid).length).toBe(before);
-    expect(
-      await rows(
-        sql`SELECT 1 FROM support_actions WHERE kind = 'routed' AND tool = 'ask_owner' AND input ->> 'question' LIKE 'CSV or XLSX%'`,
-      ),
-    ).toEqual([]);
-  });
-});

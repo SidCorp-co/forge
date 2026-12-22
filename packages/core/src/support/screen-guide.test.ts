@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
-import { agentOpening, supportBrief } from './prompt.js';
+import { supportBrief } from './prompt.js';
 
 // ISS-1251: the brief is a map naming the room agent's guide, where each line's detail now lives;
 // what the agent is taught is the brief and that guide together
@@ -18,15 +18,7 @@ const taught = (b: string): string => {
 
 const flat = (s: string): string => s.split(/\s+/).join(' ');
 
-const briefs = [
-  supportBrief({ projectName: 'P', product: null, tools: [] }),
-  supportBrief({
-    projectName: 'P',
-    product: null,
-    tools: [],
-    opening: agentOpening({ projectName: 'P', product: null, channels: ['#g'], ownerMode: false }),
-  }),
-].map(flat);
+const briefs = [supportBrief({ projectName: 'P', product: null, tools: [] })].map(flat);
 
 describe('a person asking about a screen is shown that screen', () => {
   it('the room brief has the assistant say the steps in words, and promise the guide only once the request record landed', () => {

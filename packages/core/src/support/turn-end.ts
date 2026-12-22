@@ -16,24 +16,20 @@ import { lastTurnOf } from './last-turn.js';
 import { handLimitToBot } from './limit-handed.js';
 import { raiseLoginFailure } from './login-failed.js';
 import type { SessionRow } from './room-session.js';
-import { agentMarkerOf } from './rooms.js';
-import { roomById, roomsOfSession } from './store.js';
+import { roomById } from './store.js';
 import { recordUnpostedTells } from './tell-outcome.js';
 import { lastSessionAct } from './turn-acts.js';
 import { recordUnanswered, retryOrTell } from './turn-retry.js';
 
 /**
- * The bridge a support session's turn end fires: the room's waiting messages go next. A channel
- * agent's session answers every group of its binding, so each of them is handed on (REQ-77).
+ * The bridge a support session's turn end fires: the room's waiting messages go next.
  */
 export async function onSupportTurnEnded(row: SessionRow): Promise<void> {
   const marker = (row.metadata as Record<string, unknown> | null)?.supportRoom as
     | { roomId?: unknown }
     | undefined;
   if (typeof marker?.roomId !== 'string') return;
-  const served = agentMarkerOf(row.metadata)
-    ? (await roomsOfSession(row.id)).map((r) => r.id)
-    : [marker.roomId];
+  const served = [marker.roomId];
   for (const roomId of served) {
     // a turn that ended asking for a login is told once, in the technical channel (ISS-1525)
     const asked = await roomById(roomId);

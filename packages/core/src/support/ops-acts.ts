@@ -5,10 +5,7 @@
 // (`ops-writes.ts`). A channel agent's room has the reads alone, over its own project (ISS-844): its
 // writes go through the support doors (record, route, ask_owner), never an operations write.
 
-import {
-  OPERATIONS_ACTION_GRANT,
-  type OperationsAction,
-} from '@forge/contracts/support-operations';
+import type { OperationsAction } from '@forge/contracts/support-operations';
 import { feedbackRead } from './ops-feedback-read.js';
 import { issuesRead, projectsRead, releasesRead, requirementsRead } from './ops-reads.js';
 import { readPublicPage } from './ops-research.js';
@@ -25,18 +22,11 @@ export async function operationsAct(
   room: RoomRow,
   input: OperationsActInput,
 ): Promise<OpsOutcome<unknown>> {
-  // a channel agent reads its own project as an operations room scoped to it does (FB-448): its
-  // morning check and every status question are answered from the tracker, not from a refusal
-  if (room.kind === 'agent' && OPERATIONS_ACTION_GRANT[input.action] === 'read') {
-    return act(room, input);
-  }
   if (room.kind !== 'operations') {
     return no(
       'OPS_NOT_AN_OPERATIONS_ROOM',
       '/action',
-      room.kind === 'agent'
-        ? `${input.action} is an operations room's write; a channel agent writes through support.record, support.route and support.ask_owner, and reads projects, issues, feedback, releases and requirements`
-        : `${input.action} is an operations room's act, and this room is a support group`,
+      `${input.action} is an operations room's act, and this room is a support group`,
     );
   }
   const role = await roleOfRoom(room);

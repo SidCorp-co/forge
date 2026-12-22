@@ -47,7 +47,7 @@ vi.mock('./store.js', () => ({ insertAction: async () => undefined }));
 
 import { caseAct } from './case-act.js';
 
-const room = { id: 'r1', projectId: 'home', principalUserId: 'u1', kind: 'agent' } as RoomRow;
+const room = { id: 'r1', projectId: 'home', principalUserId: 'u1', kind: 'support' } as RoomRow;
 const ask = {
   action: 'case_say',
   title: 'V3 and V4',

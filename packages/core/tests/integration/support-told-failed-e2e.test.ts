@@ -9,7 +9,6 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { toldFailedAnywhere } from '../../src/support/delivery.js';
 import { unansweredMessages } from '../../src/support/room-session-watch.js';
 import { readThread } from '../../src/support/service.js';
 import { roomById } from '../../src/support/store.js';
@@ -65,37 +64,6 @@ describe('unansweredMessages over the real statement (rule: addressed-elsewhere-
     expect(owed).not.toContain(other);
     expect(owed).not.toContain(settled);
     expect(owed).not.toContain(young);
-  }, 60_000);
-});
-
-describe('toldFailedAnywhere over the real statement', () => {
-  it('reads a message told through its twin in another room of the group (the same chat message id), and not an unrelated one', async () => {
-    // a shared group holds one row per binding for one chat message: the twin lives in another room
-    const [twinRoom] = await rows<{ id: string }>(sql`
-      INSERT INTO support_rooms (project_id, binding_id, connection_id, rid, kind, principal_user_id)
-      SELECT project_id, binding_id, connection_id, ${`twin-${randomUUID()}`}, 'agent', principal_user_id
-        FROM support_rooms WHERE id = ${roomId}::uuid
-      RETURNING id`);
-    const twinRoomId = String(twinRoom?.id);
-    const ext = `x-${randomUUID()}`;
-    const a = await message(`t-${randomUUID()}`, { text: 'a', addressed: 'you' }, 5, ext);
-    const lone = await message(
-      `t-${randomUUID()}`,
-      { text: 'b', addressed: 'you' },
-      5,
-      `x-${randomUUID()}`,
-    );
-    const [twin] = await rows<{ id: string }>(sql`
-      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, input, external_id)
-      VALUES (${twinRoomId}::uuid, ${projectId}::uuid, 'th', 'message_in', 'member', 'alice', '{"text":"a"}'::jsonb, ${ext})
-      RETURNING id`);
-    await rows(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, output)
-      VALUES (${twinRoomId}::uuid, ${projectId}::uuid, 'th', 'refused', 'core', 'turn_failed', ${JSON.stringify({ messages: [String(twin?.id)] })}::jsonb)`);
-    const told = await toldFailedAnywhere(roomId, [
-      { id: a, externalId: ext },
-      { id: lone, externalId: 'unrelated' },
-    ]);
-    expect([...told]).toEqual([a]);
   }, 60_000);
 });
 

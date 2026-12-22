@@ -14,22 +14,18 @@ import { outsideTokenScope } from '../credentials/pat-scope.js';
 import { db } from '../db/client.js';
 import { agentQuestions, isChoiceStep } from '../db/schema-questions.js';
 import { supportActions } from '../db/schema-support.js';
-import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
-import { markUntrusted } from '../lib/untrusted-text.js';
 import { namedHolders } from '../permissions/index.js';
 import { answerAs } from '../questions/index.js';
 import { memberMessage } from './channel-store.js';
-import { deliverWaiting } from './dispatch.js';
-import { granters, readersOf } from './grants.js';
+import { granters } from './grants.js';
 import { type KeptAnswer, keepOwnerAnswer, ownerRoleGap, ownerSetupStep } from './kept-answers.js';
 import { no, type Outcome } from './outcome.js';
 import { ownerForProject } from './owner-of-thread.js';
 import { ownerOwedQuestion } from './owner-owed.js';
 import { chatIdsOf } from './product-decider-delivery.js';
 import type { Refusal } from './refusals.js';
-import { heldRoomsOfProject } from './rooms.js';
-import { isQuestionThread, questionThreadOf } from './rules.js';
+import { isQuestionThread } from './rules.js';
 import { namingStep } from './setup-step.js';
 import { insertAction, type RoomRow } from './store.js';
 import { citableRoomOf } from './technical-thread-room.js';
@@ -46,47 +42,14 @@ const passedOn = <T>(
 });
 
 /**
- * The room of the project's channel agent a parked question is handed to: one the team reads where
- * there is one, its record being no users' room's; or null with no channel agent.
+ * A parked question is handed to no room agent any more (ISS-2027): the project's channel agent is
+ * retired and its master answers through the questions door, so a round is handed to nobody here and
+ * the caller reads `none`.
  */
-export async function agentRoomOf(projectId: string): Promise<RoomRow | null> {
-  const rooms = (await heldRoomsOfProject(projectId)).filter((r) => r.kind === 'agent');
-  for (const room of rooms) if ((await readersOf(room)) === 'team') return room;
-  return rooms[0] ?? null;
-}
-
-/** The task, as the agent reads it: what to do first, the round, and the record about it. */
-function taskNote(thread: string, r: ChannelAgentRound): string {
-  return [
-    `A run is parked on a question (Forge question ${r.questionId}, round ${r.round}). First answer it from the record below, or read more with support.issues and support.requirements: where the record settles it, call support.answer_question { thread: "${thread}", source, option | answer } and post nothing. Only if the owner is truly needed, put it to the owner's seat in a case first (support.case_say { title, body, thread, waitOn: { role: owner }, options, recommendation }), then ask once with support.ask_owner { thread: "${thread}", question, case, forgeQuestion: "${r.questionId}" }, in the persona's language and plain words with no code: it goes to the project's technical channel, and his reply there reaches this thread. Post this question nowhere else.`,
-    // the run's question and the record (feedback a member wrote among it) are data, framed (ISS-1425)
-    markUntrusted(r.facts, { source: 'the parked question, as the run wrote it' }),
-    `The record:\n${markUntrusted(JSON.stringify(r.record), { source: 'the record about the question' })}`,
-  ].join('\n\n');
-}
-
-/**
- * Hand a round to the project's channel agent, once: `none` where the project has none.
- */
-export async function handQuestionToChannelAgent(r: ChannelAgentRound): Promise<'none' | 'handed'> {
-  const room = await agentRoomOf(r.projectId);
-  if (room === null) return 'none';
-  const thread = questionThreadOf(r.questionId, r.round);
-  // unique per room and thread: a round handed before is not handed again
-  await insertAction({
-    roomId: room.id,
-    projectId: room.projectId,
-    conversationId: null,
-    thread,
-    kind: 'message_in',
-    actorKind: 'core',
-    input: { note: taskNote(thread, r), forgeQuestion: r.questionId, round: r.round },
-    externalId: thread,
-  });
-  await deliverWaiting(room.id).catch((err) =>
-    logger.error({ err, roomId: room.id, thread }, 'support: a parked question was not handed on'),
-  );
-  return 'handed';
+export async function handQuestionToChannelAgent(
+  _r: ChannelAgentRound,
+): Promise<'none' | 'handed'> {
+  return 'none';
 }
 
 /** The question a `question-` thread of this room was handed, or null. */
