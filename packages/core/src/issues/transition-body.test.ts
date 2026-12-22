@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { composeLayers } from '../assistant/prompt/layer.js';
 import { METHOD_LAYERS } from '../assistant/prompt/layers.js';
 import { provideAssistantMethod } from '../guides/assistant-method-guide.js';
-import { getGuide, listGuides } from '../guides/registry.js';
+import { getCodeGuide, listGuides } from '../guides/registry.js';
 import { cardText } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import {
@@ -172,7 +172,7 @@ provideAssistantMethod(composeLayers(METHOD_LAYERS));
 
 /** Every text served to a reader that may teach the move: each guide, and each prompt text a run is handed. */
 const SERVED: ReadonlyArray<readonly [string, string]> = [
-  ...listGuides().map(({ slug }) => [slug, getGuide(slug)?.body ?? ''] as const),
+  ...listGuides().map(({ slug }) => [slug, getCodeGuide(slug)?.body ?? ''] as const),
   ...FORGE_FACTS.map((f) => [`fact ${f.id}`, f.render()] as const),
   ['drive rules', DRIVE_RULES_TEXT],
   ['drive tool reference', DRIVE_TOOL_REFERENCE_TEXT],
@@ -244,7 +244,7 @@ describe('the guides name only transition fields the route takes (ISS-566)', () 
       expect(card, `the transition card no longer names \`${field}\``).toContain(`\`${field}\``);
       expect(TRANSITION_BODY_FIELDS).toContain(field);
     }
-    expect(getGuide('pipeline-and-issue-lifecycle')?.doors).toContain(
+    expect(getCodeGuide('pipeline-and-issue-lifecycle')?.doors).toContain(
       'POST /api/issues/:id/transition',
     );
   });
@@ -313,7 +313,7 @@ describe('refuseUnknownTransitionKeys', () => {
   });
 
   it('answers with the code the lifecycle guide names for a field the body does not take', () => {
-    const guide = getGuide('pipeline-and-issue-lifecycle')?.body ?? '';
+    const guide = getCodeGuide('pipeline-and-issue-lifecycle')?.body ?? '';
     const taught = /the body does not take it is refused `([A-Z_]+)`/.exec(guide)?.[1];
     expect(ISSUE_TRANSITION_REFUSAL_CODES).toContain(taught);
     expect(refusalOf({ toStatus: 'on_hold', note: 'paused' })?.refusals[0]?.code).toBe(taught);

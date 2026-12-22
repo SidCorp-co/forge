@@ -6,11 +6,11 @@
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { getGuide } from './registry.js';
+import { getCodeGuide } from './registry.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
-const guide = getGuide('room-agent');
+const guide = getCodeGuide('room-agent');
 const GO =
   'answers with a go-ahead in a thread, in any language ("as you recommend", "handle it now")';
 const prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');

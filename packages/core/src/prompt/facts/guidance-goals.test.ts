@@ -3,7 +3,7 @@
 // kernel each one sat beside is pinned present, so a cut that took the kernel with it goes red too.
 
 import { describe, expect, it } from 'vitest';
-import { getGuide } from '../../guides/index.js';
+import { getCodeGuide } from '../../guides/index.js';
 import { ABOUT_WORDS } from '../../steward/lessons-classify.js';
 import { DRIVE_RULES_TEXT } from './drive-rules.js';
 import { issueDoorCards } from './issue-doors.js';
@@ -161,10 +161,10 @@ describe('the orientation affordances are judgement guidance, with the refusals 
   });
 
   it('the issue guides route a residual to an owner, an issue of its own among them', () => {
-    const issue = flat(getGuide('what-is-an-issue')?.body ?? '');
+    const issue = flat(getCodeGuide('what-is-an-issue')?.body ?? '');
     expect(issue).not.toContain('Filing a NEW issue is not on that list');
     expect(issue).toContain('It is separate work');
-    const setup = getGuide('agent-setup')?.body ?? '';
+    const setup = getCodeGuide('agent-setup')?.body ?? '';
     expect(setup).not.toContain('### Red flags');
     expect(setup).not.toContain('plan-by-hand');
   });
@@ -175,7 +175,7 @@ describe('the orientation affordances are judgement guidance, with the refusals 
 // a standalone technical defect is debt for Audit, an issue of its own only for priority, handoff or
 // tracking, and the fix carries only what it needs. The texts draw each place, with examples.
 describe('the texts an agent reads give each finding its place', () => {
-  const issue = flat(getGuide('what-is-an-issue')?.body ?? '');
+  const issue = flat(getCodeGuide('what-is-an-issue')?.body ?? '');
   const affordances = flat(OPERATING_AFFORDANCES_TEXT);
 
   it('the orientation table routes a product finding to Feedback, a standalone defect to the debt ledger, and a needed one into the fix', () => {
@@ -257,14 +257,16 @@ describe('the texts an agent reads give each finding its place', () => {
   });
 
   it('the other issue guides point a finding to its place', () => {
-    expect(flat(getGuide('writing-an-issue')?.body ?? '')).toContain(
+    expect(flat(getCodeGuide('writing-an-issue')?.body ?? '')).toContain(
       '**A technical backlog item is the first shape** — filed only for priority, handoff or independent tracking',
     );
-    expect(flat(getGuide('writing-an-issue')?.body ?? '')).toContain('**Write one outcome.**');
-    expect(flat(getGuide('pipeline-and-issue-lifecycle')?.body ?? '')).toContain(
+    expect(flat(getCodeGuide('writing-an-issue')?.body ?? '')).toContain('**Write one outcome.**');
+    expect(flat(getCodeGuide('pipeline-and-issue-lifecycle')?.body ?? '')).toContain(
       "An agent's own finding goes to its place first",
     );
-    expect(flat(getGuide('issue-flow')?.body ?? '')).toContain('Separate work goes to its place');
+    expect(flat(getCodeGuide('issue-flow')?.body ?? '')).toContain(
+      'Separate work goes to its place',
+    );
     expect(flat(DRIVE_RULES_TEXT)).toContain(
       'a product finding (it adds an expectation no requirement holds) to Feedback',
     );

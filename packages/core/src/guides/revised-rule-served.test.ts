@@ -17,7 +17,7 @@ import { agentOpening } from '../support/prompt.js';
 import { REPLY_CARD } from '../support/reply-card.js';
 import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { WORK_ACT_CARDS } from '../support/work-cards.js';
-import { getGuide } from './registry.js';
+import { getCodeGuide } from './registry.js';
 import { servedGuideBody } from './served.js';
 
 const flat = (text: string) => text.split(/\s+/).join(' ');
@@ -59,7 +59,7 @@ function revisedRuleViolations(rule: RevisedRule, surfaces: Surface[]): string[]
 }
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
-const guide = getGuide('room-agent');
+const guide = getCodeGuide('room-agent');
 
 const servedRoomSurfaces = (): Surface[] => [
   { name: 'guide room-agent', text: guide ? servedGuideBody(guide) : '' },

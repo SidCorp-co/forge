@@ -8,7 +8,7 @@ import {
   slugFromGuidePath,
 } from '@forge/contracts/guide-addresses';
 import { AUTH_COOKIE_NAME, cookieValues } from '../credentials/cookie.js';
-import { getGuide } from '../guides/index.js';
+import { guideExists } from '../guides/index.js';
 import type { WebBuild } from './build.js';
 
 /** This app's own fetch, so a gate asks core in-process what a browser would ask it over HTTP. */
@@ -40,7 +40,7 @@ export function guidesGate(path: string, url: URL, origin: string, build: WebBui
       ? notFoundDocument(refusalDocument(asked.refusal, index))
       : null;
   }
-  if (GUIDE_SLUG.test(slug) && getGuide(slug)) return null;
+  if (GUIDE_SLUG.test(slug) && guideExists(slug)) return null;
   const refusal = {
     heading: missingGuideHeading(slug),
     body: missingGuideBody(`${origin}/api/guides`),

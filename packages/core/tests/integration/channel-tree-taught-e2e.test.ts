@@ -1,22 +1,26 @@
 // @direct-test-of packages/core/src/guides/channel-tree-guide.ts
 // @direct-test-of packages/core/src/conversations/cards.ts
 // @direct-test-of packages/core/src/assistant/prompt/door-rocketchat.ts
-// ISS-2040 (REQ-143 BC-4, BC-7, BC-8): the receiving agent is taught, in the text it reads, to read its
-import { describe, expect, it } from 'vitest';
-import { ROCKETCHAT_DOOR_LAYER } from '../assistant/prompt/door-rocketchat.js';
-import { provideDoorCatalog } from '../lib/door-catalog.js';
-import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { getGuide } from './registry.js';
-import { servedGuideBody } from './served.js';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { ROCKETCHAT_DOOR_LAYER } from '../../src/assistant/prompt/door-rocketchat.js';
+import { getGuide } from '../../src/guides/registry.js';
+import { servedGuideBody } from '../../src/guides/served.js';
+import { provideDoorCatalog } from '../../src/lib/door-catalog.js';
+import { servedDoorCatalog } from '../../src/mcp/door-catalog.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
-const prose = (slug: string) => {
-  const guide = getGuide(slug);
+const prose = async (slug: string) => {
+  const guide = await getGuide(slug);
   return (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
 };
 
 describe('the receiving agent is taught the tree', () => {
-  const guide = prose('channel-tree');
+  let guide = '';
+  let roomAgent = '';
+  beforeAll(async () => {
+    guide = await prose('channel-tree');
+    roomAgent = await prose('room-agent');
+  });
 
   it('says to read the message’s branch first and that the agent chooses whether to read another', () => {
     for (const said of [
@@ -67,6 +71,6 @@ describe('the receiving agent is taught the tree', () => {
 
   it('is pointed at from the room door and from the room agent guide', () => {
     expect(ROCKETCHAT_DOOR_LAYER.text).toContain('forge guide channel-tree');
-    expect(prose('room-agent')).toContain('tree/precedents');
+    expect(roomAgent).toContain('tree/precedents');
   });
 });

@@ -6,11 +6,11 @@
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { getGuide } from './registry.js';
+import { getCodeGuide } from './registry.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
-const guide = getGuide('room-agent');
+const guide = getCodeGuide('room-agent');
 const prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
 
 describe('a room agent is taught what to do with an upload it cannot read or attach', () => {

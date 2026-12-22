@@ -221,6 +221,7 @@ export const RULES = [
       /^packages\/contracts\/src\/support-channel\.ts$/,
       /^packages\/core\/tests\//,
       /^packages\/core\/src\/support\/master-voice\.test\.ts$/,
+      /^scripts\/lib\/retired-model\.test\.mjs$/,
     ],
     exts: [...TS_EXT],
     why: 'ISS-2027 (REQ-140 BC-3) retired the `roomSession` binding block: a room has one voice, its project master (`masterVoice`, `support/master-voice.ts`). The contract refuses the key by name and migration 0755 moved every binding that held it, so nothing reads or writes it. Name `masterVoice` instead.',

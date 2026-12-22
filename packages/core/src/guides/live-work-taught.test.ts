@@ -18,11 +18,11 @@ import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { NOT_A_GO } from '../support/keep-moving.js';
 import { STALL_FIRST, STALL_KINDS } from '../support/stall.js';
 import { SYSTEM_ACT_CARDS } from '../support/system-cards.js';
-import { getGuide } from './registry.js';
+import { getCodeGuide } from './registry.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
-const guide = getGuide('room-agent');
+const guide = getCodeGuide('room-agent');
 const prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
 
 describe('the room agent is taught to read the live work, act first and speak as one team (ISS-1516)', () => {

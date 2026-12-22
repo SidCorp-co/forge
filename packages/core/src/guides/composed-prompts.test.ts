@@ -9,7 +9,7 @@ import { METHOD_LAYERS } from '../assistant/prompt/layers.js';
 import { masterWork, owedLine } from '../masters/owed.js';
 import { provideAssistantMethod } from './assistant-method-guide.js';
 import { type GuideSlug, guideCall } from './guide-ref.js';
-import { getGuide, listGuides } from './registry.js';
+import { getCodeGuide, listGuides } from './registry.js';
 
 /** A project with a run slot free: the admissible line asks for a build (ISS-1297). */
 const FREE = { held: 1, inUse: 0 };
@@ -56,7 +56,7 @@ function longestSharedRun(text: string, body: string): string {
 function restated(text: string, source?: GuideSlug): string[] {
   return listGuides()
     .filter(({ slug }) => slug !== source)
-    .map(({ slug }) => ({ slug, run: longestSharedRun(text, getGuide(slug)?.body ?? '') }))
+    .map(({ slug }) => ({ slug, run: longestSharedRun(text, getCodeGuide(slug)?.body ?? '') }))
     .filter(({ run }) => words(run).length >= RESTATED_WORDS)
     .map(({ slug, run }) => `${slug}: "${run}"`);
 }
@@ -192,7 +192,7 @@ describe('the master nudge names a guide by slug, never restates one', () => {
       const line = owedLine({ ...none, [kind]: [OWED_KINDS[kind].item] });
       const section = /guides\/forge-master\.md`, its \*([^*]+)\*/.exec(line)?.[1];
       expect(section, line).toBeDefined();
-      expect(getGuide('forge-master')?.body).toContain(`**${section}`);
+      expect(getCodeGuide('forge-master')?.body).toContain(`**${section}`);
     },
   );
 });
@@ -201,7 +201,7 @@ describe('the chat system prompt is the source of its method guide, and restates
   const prompt = webConversationPersona('Demo', 'demo', 'a person');
 
   it('carries answering-as-the-assistant as the very text the guide is rendered from', () => {
-    expect(getGuide('answering-as-the-assistant')?.body).toBe(METHOD);
+    expect(getCodeGuide('answering-as-the-assistant')?.body).toBe(METHOD);
     expect(prompt).toContain(METHOD);
   });
 

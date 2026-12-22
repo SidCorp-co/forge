@@ -12,7 +12,7 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { integrationGuides } from '../db/schema.js';
-import { getGuide as getCodeGuide } from './registry.js';
+import { getGuide } from './registry.js';
 import type { ForgeGuide } from './types.js';
 
 const INTEGRATION_GUIDE_SLUG_PREFIX = 'integration-';
@@ -61,6 +61,7 @@ async function loadOrgGuide(orgId: string, provider: string): Promise<Integratio
 export async function resolveGuide(
   slug: string,
   orgId: string | null,
+  projectId?: string,
 ): Promise<ForgeGuide | undefined> {
   const provider = providerFromGuideSlug(slug);
   if (provider && orgId) {
@@ -76,7 +77,7 @@ export async function resolveGuide(
       };
     }
   }
-  return getCodeGuide(slug);
+  return getGuide(slug, projectId);
 }
 /** Providers this org has a guide for — drives the "Full guide:" pointer. */
 export async function loadOrgGuideProviders(orgId: string): Promise<Set<string>> {

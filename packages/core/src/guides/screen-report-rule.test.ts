@@ -8,7 +8,7 @@ import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { roomConductLines } from '../support/room-conduct.js';
 import type { GuideSlug } from './guide-ref.js';
-import { getGuide, listGuides } from './registry.js';
+import { getCodeGuide, getGuide, listGuides } from './registry.js';
 import { MARK_A_BOX_SHOT, SCREEN_REPORT_RULE } from './screen-report-rule.js';
 import { servedGuideBody } from './served.js';
 
@@ -16,7 +16,7 @@ provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new 
 
 const flat = (text: string) => text.split(/\s+/).join(' ');
 const served = (slug: GuideSlug) => {
-  const guide = getGuide(slug);
+  const guide = getCodeGuide(slug);
   if (!guide) throw new Error(`no guide ${slug}`);
   return flat(servedGuideBody(guide));
 };
@@ -67,9 +67,9 @@ describe('one rule for showing a screen matter, in the same words (REQ-135)', ()
     expect(flat(roomConductLines('https://x').join('\n'))).toContain('in its blur list');
   });
 
-  it('no served guide tells an agent to describe a layout in prose or pixels', () => {
+  it('no served guide tells an agent to describe a layout in prose or pixels', async () => {
     for (const { slug } of listGuides()) {
-      const guide = getGuide(slug);
+      const guide = await getGuide(slug);
       if (!guide) throw new Error(`no guide ${slug}`);
       let body: string;
       try {

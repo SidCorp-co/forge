@@ -6,7 +6,7 @@
 // shipped guide works through beneath it (`guides/served.ts`): a kept body changes the method, never
 // an act's card, which is the one text teaching that act. Read on the agent's call; nothing is posted.
 
-import { getGuide, servedGuideBody } from '../guides/index.js';
+import { getCodeGuide, servedGuideBody } from '../guides/index.js';
 import { readKnowledgeEntry } from '../knowledge/index.js';
 import type { Outcome } from './outcome.js';
 import { noteRoomReached } from './room-reaches.js';
@@ -38,14 +38,14 @@ export async function roomGuideOf(
 
 /** The body of the guide Forge ships, without a project's own entry or the act cards: what a replay reads. */
 export function shippedRoomGuideBody(): string {
-  const shipped = getGuide(SHIPPED_ROOM_GUIDE);
+  const shipped = getCodeGuide(SHIPPED_ROOM_GUIDE);
   if (!shipped)
     throw new Error(`support: the shipped guide ${SHIPPED_ROOM_GUIDE} is not registered`);
   return shipped.body;
 }
 
 async function guideOf(room: Pick<RoomRow, 'projectId'>): Promise<{ ok: true; value: RoomGuide }> {
-  const shipped = getGuide(SHIPPED_ROOM_GUIDE);
+  const shipped = getCodeGuide(SHIPPED_ROOM_GUIDE);
   if (!shipped)
     throw new Error(`support: the shipped guide ${SHIPPED_ROOM_GUIDE} is not registered`);
   const kept = await readKnowledgeEntry(room.projectId, ROOM_GUIDE_SLUG);

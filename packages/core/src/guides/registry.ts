@@ -16,6 +16,7 @@ import {
   ALWAYS_INJECT_ENFORCEMENT_NOTE,
   ALWAYS_INJECT_GUARANTEE_NOTE,
 } from '@forge/contracts/knowledge';
+import { guideTeachingSlug, taughtText } from '../knowledge/index.js';
 import { ASSISTANT_METHOD_GUIDE } from './assistant-method-guide.js';
 import { BOXES_GUIDE } from './boxes-guide.js';
 import { CHANNEL_TREE_GUIDE } from './channel-tree-guide.js';
@@ -46,11 +47,11 @@ import { ROOM_REPLY_GUIDE } from './room-reply-guide.js';
 import { RUNS_AND_MASTERS_GUIDE } from './runs-guide.js';
 import { SCRIPT_SCHEDULES_GUIDE } from './script-schedules-guide.js';
 import { SUGGESTIONS_GUIDE } from './suggestions-guide.js';
-import type { CoreGuide, ForgeGuide } from './types.js';
+import type { CoreGuide, ForgeGuide, TaughtGuide } from './types.js';
 import { WORKFLOW_DESIGN_GUIDE } from './workflow-design-guide.js';
 import { WORKFLOW_TEMPLATES_GUIDE } from './workflow-templates-guide.js';
 
-const FORGE_GUIDES: readonly CoreGuide[] = [
+const FORGE_GUIDES: readonly (CoreGuide | TaughtGuide)[] = [
   {
     slug: 'project-settings-and-test-credentials',
     audience: 'agent',
@@ -423,7 +424,11 @@ section, which is why this migration is what turns the feature on.`,
   FORGE_MASTER_GUIDE,
 ] as const;
 
-const GUIDE_BY_SLUG = new Map<string, ForgeGuide>(FORGE_GUIDES.map((g) => [g.slug, g]));
+const GUIDE_BY_SLUG = new Map<string, CoreGuide | TaughtGuide>(
+  FORGE_GUIDES.map((g) => [g.slug, g]),
+);
+
+const isTaught = (g: CoreGuide | TaughtGuide): g is TaughtGuide => 'taught' in g;
 
 /** The guides an index lists first, in this order: where every role starts, then the Product's. */
 const LISTED_FIRST: readonly string[] = ['agent-setup', 'product-role'];
@@ -445,7 +450,27 @@ export function listGuides(): Array<Omit<ForgeGuide, 'body'>> {
     }));
 }
 
-/** Full guide by slug, or `undefined` if unknown. */
-export function getGuide(slug: string): ForgeGuide | undefined {
-  return GUIDE_BY_SLUG.get(slug);
+export function guideExists(slug: string): boolean {
+  return GUIDE_BY_SLUG.has(slug);
+}
+
+export function getGuideMeta(slug: string): Omit<ForgeGuide, 'body'> | undefined {
+  const guide = GUIDE_BY_SLUG.get(slug);
+  if (!guide) return undefined;
+  const { slug: s, audience, title, summary, index, version, doors } = guide;
+  return { slug: s, audience, title, summary, index, version, ...(doors ? { doors } : {}) };
+}
+
+export function getCodeGuide(slug: string): ForgeGuide | undefined {
+  const guide = GUIDE_BY_SLUG.get(slug);
+  return guide && !isTaught(guide) ? guide : undefined;
+}
+
+export async function getGuide(slug: string, projectId?: string): Promise<ForgeGuide | undefined> {
+  const guide = GUIDE_BY_SLUG.get(slug);
+  if (!guide) return undefined;
+  if (!isTaught(guide)) return guide;
+  const text = await taughtText(guideTeachingSlug(slug), projectId);
+  const { taught: _taught, ...meta } = guide;
+  return { ...meta, body: text.body, version: text.version };
 }

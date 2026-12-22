@@ -2,7 +2,7 @@
 // project holds, read now. A project's holdings that cannot be read are said as unread, never left out.
 
 import type { CapabilityAudience } from '@forge/contracts/capability-check';
-import { getGuide, listGuides } from '../guides/index.js';
+import { getGuideMeta, listGuides } from '../guides/index.js';
 import { logger } from '../lib/logger.js';
 import { type Holdings, readHoldings } from './holdings.js';
 import { capabilityIndexText, type IndexedGuide } from './index-text.js';
@@ -12,7 +12,7 @@ export function agentGuides(): IndexedGuide[] {
   return listGuides()
     .filter((g) => g.audience === 'agent')
     .map((g) => {
-      const guide = getGuide(g.slug);
+      const guide = getGuideMeta(g.slug);
       if (!guide?.index) {
         throw new Error(
           `capabilities: guide ${g.slug} declares no index line (gives, when) in the registry`,

@@ -5,7 +5,7 @@
 // it leaves out.
 
 import { describe, expect, it } from 'vitest';
-import { getGuide, listGuides } from '../guides/index.js';
+import { getGuideMeta, listGuides } from '../guides/index.js';
 import { INDEX_GIVES_MAX, INDEX_WHEN_MAX } from '../guides/types.js';
 import { agentGuides } from './for-prompt.js';
 import type { Holdings } from './holdings.js';
@@ -96,14 +96,14 @@ describe('the capability index (ISS-1693)', () => {
     );
     expect(text).not.toContain('…');
     for (const g of listGuides()) {
-      const index = getGuide(g.slug)?.index;
+      const index = getGuideMeta(g.slug)?.index;
       expect(index?.gives.length, `${g.slug} gives`).toBeGreaterThan(0);
       expect(index?.gives.length, `${g.slug} gives`).toBeLessThanOrEqual(INDEX_GIVES_MAX);
       expect(index?.when.length, `${g.slug} when`).toBeGreaterThan(0);
       expect(index?.when.length, `${g.slug} when`).toBeLessThanOrEqual(INDEX_WHEN_MAX);
     }
     // the count is the guide's own other doors: a door the boxes guide gains moves it, never this line
-    const boxDoors = getGuide('boxes')?.doors ?? [];
+    const boxDoors = getGuideMeta('boxes')?.doors ?? [];
     expect(text).toContain(
       `- boxes: a watchable browser, android or desktop; when you build or judge a screen → POST projects/:id/boxes (+${boxDoors.length - 1})`,
     );

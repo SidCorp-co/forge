@@ -155,7 +155,7 @@ const GUIDE = 'guide:';
  * describe or a refusal gives it: `guide:index` lists the corpus, `guide:<slug>` reads one whole.
  * The corpus is public, so no project fence applies.
  */
-function fetchGuide(id: string): FetchedRecord {
+async function fetchGuide(id: string): Promise<FetchedRecord> {
   const slug = id.slice(GUIDE.length);
   if (slug === 'index') {
     const guides = listGuides();
@@ -167,7 +167,7 @@ function fetchGuide(id: string): FetchedRecord {
       metadata: { count: guides.length },
     };
   }
-  const guide = getGuide(slug);
+  const guide = await getGuide(slug);
   if (!guide) {
     return refused(
       'MCP_FETCH_GUIDE_UNKNOWN',

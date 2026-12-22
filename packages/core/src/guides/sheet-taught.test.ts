@@ -8,12 +8,12 @@
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { getGuide } from './registry.js';
+import { getCodeGuide } from './registry.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const prose = (slug: string) => {
-  const guide = getGuide(slug);
+  const guide = getCodeGuide(slug);
   return (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
 };
 

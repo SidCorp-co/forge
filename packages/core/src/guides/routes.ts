@@ -54,6 +54,7 @@ projectGuideRoutes.get(
     const guide = await resolveGuide(
       isMarkdown ? raw.slice(0, -3) : raw,
       await findProjectOrgId(projectId),
+      projectId,
     );
     if (!guide) {
       throw new HTTPException(404, { message: validSlugsMessage(), cause: { code: 'NOT_FOUND' } });
@@ -176,7 +177,7 @@ guideRoutes.get(
 // Hono routes `:slug` as a literal path segment — it will NOT split
 // `deploy-safety.md` into a separate `.md` route. Strip the suffix inside
 // this one handler instead and switch the response shape/content-type.
-guideRoutes.get('/guides/:slug', GUIDE_CORPUS, noQuery, (c) => {
+guideRoutes.get('/guides/:slug', GUIDE_CORPUS, noQuery, async (c) => {
   const raw = c.req.param('slug');
   const isMarkdown = raw.endsWith('.md');
   const slug = isMarkdown ? raw.slice(0, -3) : raw;
@@ -185,7 +186,7 @@ guideRoutes.get('/guides/:slug', GUIDE_CORPUS, noQuery, (c) => {
   const guide =
     slug === GUIDE_INDEX.slug
       ? { ...GUIDE_INDEX, body: guideIndexBody(listGuides()) }
-      : getGuide(slug);
+      : await getGuide(slug);
   if (!guide) {
     throw new HTTPException(404, {
       message: validSlugsMessage(),

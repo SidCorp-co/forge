@@ -11,7 +11,7 @@ import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { OPERATING_AFFORDANCES_TEXT } from '../prompt/facts/registry.js';
 import type { GuideSlug } from './guide-ref.js';
-import { getGuide, listGuides } from './registry.js';
+import { getCodeGuide, getGuide, listGuides } from './registry.js';
 import { guideRoutes } from './routes.js';
 import { servedGuideBody } from './served.js';
 
@@ -23,7 +23,7 @@ const SKILL = readFileSync(
   'utf8',
 );
 const served = (slug: GuideSlug) => {
-  const guide = getGuide(slug);
+  const guide = getCodeGuide(slug);
   if (!guide) throw new Error(`no guide ${slug}`);
   return flat(servedGuideBody(guide));
 };
@@ -399,11 +399,13 @@ describe('one way of writing the master decides what can be undone (REQ-133)', (
     ].map((path) => [path, source(path)]),
   );
 
-  it('no guide or prompt sends a choice to a product person or says "direction" unqualified', () => {
+  it('no guide or prompt sends a choice to a product person or says "direction" unqualified', async () => {
     const all: Record<string, string> = { ...TEXTS, DISPATCH, ...PROMPTS };
     for (const { slug } of listGuides()) {
       try {
-        all[slug] = served(slug as GuideSlug);
+        const guide = await getGuide(slug);
+        if (!guide) throw new Error(`no guide ${slug}`);
+        all[slug] = flat(servedGuideBody(guide));
       } catch (error) {
         // only the guide whose body the process entry provides is unservable here
         if (!String(error).includes('was not provided')) throw error;

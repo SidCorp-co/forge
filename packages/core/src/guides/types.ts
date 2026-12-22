@@ -33,3 +33,5 @@ export type CoreGuide = ForgeGuide & {
   slug: GuideSlug;
   index: { gives: string; when: string };
 };
+
+export type TaughtGuide = Omit<CoreGuide, 'body'> & { taught: true };

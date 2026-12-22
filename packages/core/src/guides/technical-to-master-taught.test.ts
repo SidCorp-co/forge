@@ -6,13 +6,13 @@
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { getGuide } from './registry.js';
+import { getCodeGuide } from './registry.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const flat = (text: string) => text.split(/\s+/).join(' ');
 const read = (slug: string) => {
-  const g = getGuide(slug);
+  const g = getCodeGuide(slug);
   return flat(g ? servedGuideBody(g) : '');
 };
 

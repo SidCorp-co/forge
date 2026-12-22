@@ -56,17 +56,9 @@
       "literals": 2,
       "bytes": 9716
     },
-    "packages/core/src/guides/channel-tree-guide.ts": {
-      "literals": 1,
-      "bytes": 4721
-    },
     "packages/core/src/guides/cleanup-audit-guide.ts": {
-      "literals": 2,
-      "bytes": 5450
-    },
-    "packages/core/src/guides/conformance-guide.ts": {
       "literals": 1,
-      "bytes": 3926
+      "bytes": 460
     },
     "packages/core/src/guides/dispatch-guide.ts": {
       "literals": 2,
@@ -92,10 +84,6 @@
       "literals": 6,
       "bytes": 58419
     },
-    "packages/core/src/guides/link-chat-guide.ts": {
-      "literals": 1,
-      "bytes": 5575
-    },
     "packages/core/src/guides/master-guide.ts": {
       "literals": 2,
       "bytes": 39509
@@ -105,8 +93,8 @@
       "bytes": 7492
     },
     "packages/core/src/guides/monitoring-guide.ts": {
-      "literals": 2,
-      "bytes": 9000
+      "literals": 1,
+      "bytes": 355
     },
     "packages/core/src/guides/product-role-guide.ts": {
       "literals": 1,
