@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createChatSessionRow, transitionSessions } from '../../src/agent-sessions/index.js';
 import { writeTranscript } from '../../src/agent-sessions/turns-helpers.js';
 import { channelReceiverOf } from '../../src/conversations/conversation-agent-read.js';
+import { UNPLACED_NOTICE } from '../../src/conversations/decline.js';
 import { windowPlacement } from '../../src/conversations/tree-completion.js';
 import { db } from '../../src/db/client.js';
 import { agentSessions } from '../../src/db/schema.js';
@@ -166,7 +167,8 @@ describe('a message needing no reply completes only once placed (BC-3)', () => {
     expect(String(turn?.reason)).toContain(msg);
     const read = (await api(w.ownerTok, 'GET', `/api/conversations/${roomId}`)).body;
     const said = (read.messages as Body[]).map((m) => String(m.content));
-    expect(said).toContain(FAILED);
+    expect(said).toContain(UNPLACED_NOTICE);
+    expect(said).not.toContain(FAILED);
   });
 
   it('completes it as silence, posting nothing, once the message is placed; placing twice is one node', async () => {

@@ -48,6 +48,7 @@ import {
   evidenceRefusal,
   messageOf,
   nodeView,
+  onlyTheActorRefusal,
   projectOf,
   refuse,
   resolvePerson,
@@ -312,6 +313,7 @@ export async function recordDecision(
   actorUserId: string,
   conversationId: string,
   req: RecordDecisionRequest,
+  opts: { onlyAsActor?: boolean } = {},
 ): Promise<TreeOutcome<TreeDecisionView & { already: boolean; replaced: string | null }>> {
   try {
     return await db.transaction(async (tx) => {
@@ -329,6 +331,8 @@ export async function recordDecision(
       const who = await resolvePerson(tx, channel, req.decidedBy, '/decidedBy');
       if ('refusal' in who) return { ok: false as const, refusals: [who.refusal] };
       const person = who.person;
+      const notActor = opts.onlyAsActor ? onlyTheActorRefusal(person, actorUserId) : null;
+      if (notActor) return { ok: false as const, refusals: [notActor] };
 
       const evidence = [...new Set(req.evidence)];
       const unproven = await evidenceRefusal(tx, conversationId, person, evidence, req.statement);

@@ -23,6 +23,8 @@ export interface AgreementWorld {
   projectId: string;
   projectSlug: string;
   owner: string;
+  /** The member the room is shared with. */
+  memberId: string;
   roomId: string;
   workflowId: string;
   /** A requirement the owner drafted directly, for records to link to. */
@@ -162,6 +164,7 @@ export async function openAgreementWorld(firstQuestion: string): Promise<Agreeme
     projectId,
     projectSlug: project.slug,
     owner,
+    memberId: member,
     roomId,
     workflowId,
     reqKey,

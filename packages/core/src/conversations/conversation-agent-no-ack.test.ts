@@ -32,6 +32,9 @@ vi.mock('../agent-sessions/index.js', () => ({
   dispatchChatTurn: async () => ({ id: 's-1' }),
   transitionSessions: async () => ({ rows: [] }),
 }));
+vi.mock('./tree-completion.js', () => ({
+  windowPlacement: async () => ({ found: true, checked: 1, unplaced: [{ id: 'm-1', seq: 1 }] }),
+}));
 vi.mock('../lib/data-egress.js', () => ({
   egressShown: async (_p: string, _k: string, shown: Record<string, unknown>) => shown,
 }));

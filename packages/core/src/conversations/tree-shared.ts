@@ -302,3 +302,13 @@ export async function evidenceRefusal(
   }
   return null;
 }
+
+/** From chat a decision is recorded only as the person the credential answers (ISS-2039). */
+export function onlyTheActorRefusal(person: RoomPerson, actorUserId: string): TreeRefusal | null {
+  if (person.userId === actorUserId) return null;
+  return {
+    code: 'TREE_DECISION_NOT_YOURS',
+    path: '/decidedBy',
+    detail: `from chat a decision is recorded only as the person who is speaking in this room, on their own message; ${person.label ?? person.key} is not them, so nothing was recorded. A message of someone else is never a decision of theirs: ask them to say it here themselves`,
+  };
+}

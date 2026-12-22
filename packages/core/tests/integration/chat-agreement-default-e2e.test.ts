@@ -154,13 +154,39 @@ describe("an Agent session's write the judge found unheld is held or refused by 
     });
     expect(codeOf(reserved)).not.toBe('CHAT_WRITE_REFUSED');
     expect(reserved.status, JSON.stringify(reserved.json)).toBe(201);
-    const decision = await w.say(
-      'agent',
-      'POST',
-      `/api/conversations/${w.roomId}/tree/decisions`,
-      {},
+  });
+
+  it('lets the room receiver record, and replace, only the decision of the person it answers (ISS-2039)', async () => {
+    const [said] = await rows<{ id: string }>(
+      sql`INSERT INTO conversation_messages (conversation_id, seq, role, content, author_user_id, author_key)
+          VALUES (${w.roomId}, (SELECT coalesce(max(seq), 0) + 1 FROM conversation_messages WHERE conversation_id = ${w.roomId}), 'user', 'Make the poster blue, I decide.', ${w.owner}, ${w.owner})
+          RETURNING id`,
     );
-    expect(codeOf(decision)).toBe('CHAT_WRITE_REFUSED');
+    const door = `/api/conversations/${w.roomId}/tree/decisions`;
+    const mine = {
+      decidedBy: w.owner,
+      subject: 'poster colour',
+      statement: 'Poster stays blue',
+      evidence: [said?.id],
+      basis: 'stated',
+    };
+    // the agent is not refused by the chat write rule, and cannot record someone else's decision
+    const others = await w.say('agent', 'POST', door, { ...mine, decidedBy: w.memberId });
+    expect(codeOf(others)).toBe('TREE_DECISION_NOT_YOURS');
+    expect(detailOf(others)).toContain('only as the person who is speaking');
+    const first = await w.say('agent', 'POST', door, mine);
+    expect(first.status, JSON.stringify(first.json)).toBe(201);
+    // the person changes their own decision: recorded, replacing the standing one
+    const changed = await w.say('agent', 'POST', door, {
+      ...mine,
+      statement: 'Poster becomes grey instead',
+      replaces: first.json.id,
+    });
+    expect(changed.status, JSON.stringify(changed.json)).toBe(201);
+    expect(changed.json.replaced).toBe(first.json.id);
+    // an agent that restates the old one without naming it does not flip anything
+    const flip = await w.say('agent', 'POST', door, { ...mine, statement: 'Poster is green now' });
+    expect(codeOf(flip)).toBe('TREE_DECISION_REPLACES_MISSING');
   });
 
   it('refuses a write route nobody named, as an unlisted write', async () => {

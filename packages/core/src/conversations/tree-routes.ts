@@ -27,6 +27,8 @@ import {
 } from '@forge/contracts/conversation-tree';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
+import { chatDoorOfToken } from '../agent-sessions/index.js';
+import { currentPatScope } from '../credentials/pat-scope.js';
 import { db } from '../db/client.js';
 import { loadProjectAccess } from '../lib/authz.js';
 import { refused } from '../lib/refusal.js';
@@ -245,7 +247,13 @@ conversationTreeRoutes.post(
     const { id } = c.req.valid('param');
     const userId = c.get('userId');
     await writableConversation(id, userId);
-    const outcome = await recordDecision(userId, id, c.req.valid('json'));
+    // a chat credential (a room's receiver) records a decision only as the person it answers: the
+    // door still weighs their message and who may replace what stands, and no one else is recorded
+    const scope = currentPatScope();
+    const asChat = scope ? (await chatDoorOfToken(scope.tokenId)) !== null : false;
+    const outcome = await recordDecision(userId, id, c.req.valid('json'), {
+      onlyAsActor: asChat,
+    });
     return answer(c, outcome, outcome.ok && !outcome.value.already);
   },
 );

@@ -50,11 +50,11 @@ describe('a REST write is held, passed or refused, and never let through unnamed
     expect(rest('POST', '/api/conversations/:id/blocks').verdict).toBe('pass');
   });
 
-  it("passes the room receiver's own tree writes, and still refuses a decision the tree records (ISS-2039)", () => {
+  it("passes the room receiver's own tree writes, and passes the decision of the person speaking, whose door holds it to that person (ISS-2039)", () => {
     for (const route of TREE_BOOKKEEPING) {
       expect(rest('POST', route).verdict, route).toBe('pass');
     }
-    expect(rest('POST', '/api/conversations/:id/tree/decisions').verdict).toBe('refuse');
+    expect(rest('POST', '/api/conversations/:id/tree/decisions').verdict).toBe('pass');
     expect(rest('POST', '/api/projects/:id/requirements/:req/agree').verdict).toBe('refuse');
   });
 
@@ -268,6 +268,11 @@ const ALLOWED: readonly { why: string; rest: readonly string[]; tools: readonly 
   {
     why: "the room receiver's own bookkeeping of the room's messages (placing one, reserving, sending or settling an ask, archiving a closed point): the room's own record of what it handled, which makes no decision and changes no project record (ISS-2039)",
     rest: TREE_BOOKKEEPING.map((r) => `POST ${r}`),
+    tools: [],
+  },
+  {
+    why: "a decision the person speaking in the room states in their own message, recorded or replaced as them: the door records it only for the credential's own person, on their own message, and weighs who may replace what stands (tree-ledgers.ts:recordDecision, onlyAsActor), so an agent can neither flip a decision nor record another person's (ISS-2039)",
+    rest: ['POST /api/conversations/:id/tree/decisions'],
     tools: [],
   },
   {

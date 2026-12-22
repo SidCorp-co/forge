@@ -37,7 +37,7 @@ import {
   readConversationAgentMeta,
 } from './conversation-agent-meta.js';
 import { agentTurnOfSession } from './conversation-agent-stage.js';
-import { declinedTurn } from './decline.js';
+import { declinedTurn, UNPLACED_NOTICE } from './decline.js';
 import { codeAuthored, conversationTransport, type ScreenedMessage, screened } from './ports.js';
 import { recordDeliveredReply, recordSilence } from './transcript.js';
 import { unplacedRefusal, windowPlacement } from './tree-completion.js';
@@ -221,7 +221,9 @@ function heldNotice(meta: ConversationAgentMeta, held: HeldReply): string {
 async function declinedOutcome(meta: ConversationAgentMeta): Promise<Outcome> {
   const refusal = unplacedRefusal(meta.windowId, await windowPlacement(meta.windowId));
   if (!refusal) return { kind: 'silent' };
-  return { kind: 'failed', message: codeAuthored(meta.replies.failed), failure: refusal };
+  // the turn chose to say nothing, so the person is not told it "ended without an answer": the message
+  // stays on the room's unplaced list, which the next turn's brief names, and the failure is stamped
+  return { kind: 'failed', message: codeAuthored(UNPLACED_NOTICE), failure: refusal };
 }
 
 async function composeOutcome(

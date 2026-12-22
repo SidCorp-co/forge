@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StagedBlock } from '../lib/staged-block.js';
 import { facts } from '../messaging/facts.js';
+import { UNPLACED_NOTICE } from './decline.js';
 
 const stamps: Array<{ field: string; value: unknown }> = [];
 const delivered: string[] = [];
@@ -180,7 +181,8 @@ describe('a session that declines to reply completes only once its window is pla
     transcript = said('(nothing to add)');
     await deliver?.(session('completed'));
     expect(silences).toEqual([]);
-    expect(delivered).toEqual([FAILED]);
+    expect(delivered).toEqual([UNPLACED_NOTICE]);
+    expect(delivered).not.toContain(FAILED);
     const [failure] = stamped('failure') as string[];
     expect(failure).toMatch(/^TREE_MESSAGE_NOT_PLACED: .*1 of 2 message\(s\) unplaced \(m-7\)/);
   });
@@ -196,7 +198,7 @@ describe('a session that declines to reply completes only once its window is pla
       transcript = said('(nothing to add)');
       await deliver?.(session('completed'));
       expect(silences).toEqual([]);
-      expect(delivered).toEqual([FAILED]);
+      expect(delivered).toEqual([UNPLACED_NOTICE]);
       expect(String(stamped('failure')[0])).toContain(says);
     }
   });

@@ -6,6 +6,13 @@
 export const NOTHING_TO_ADD = '(nothing to add)';
 
 /**
+ * What the room is told when a turn had nothing to say but left its message unplaced (ISS-2039): not
+ * the "ended without an answer, ask again" of a turn that failed, because the person asked nothing.
+ */
+export const UNPLACED_NOTICE =
+  'Noted. I have not filed this message in the room\u2019s record yet; it is listed as waiting, and my next turn here files it.';
+
+/**
  * Did the turn decline? Case, punctuation and whatever it added after the sentinel are the model's;
  * the judgement is not.
  */

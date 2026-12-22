@@ -30,7 +30,8 @@ import {
   type ConversationAgentTurnResult,
 } from './conversation-agent-meta.js';
 import { channelReceiverOf, hasInFlightConversationAgentTurn } from './conversation-agent-read.js';
-import { NOTHING_TO_ADD } from './decline.js';
+import { toPlaceOf, treeBriefLine } from './tree-brief.js';
+import { windowPlacement } from './tree-completion.js';
 
 type SessionRow = typeof agentSessions.$inferSelect;
 type Authorised = Extract<Awaited<ReturnType<typeof resolveSessionAuthority>>, { ok: true }>;
@@ -252,6 +253,7 @@ export async function startConversationAgentTurn(
         question: spoken.question,
         askedByLabel: args.askedByLabel,
         progressFacts: progress ? buildProgressFactsBlock(progress) : null,
+        toPlace: toPlaceOf(await windowPlacement(args.windowId)),
       }),
       ...(args.forceLenses ? { forceLenses: args.forceLenses } : {}),
     });
@@ -291,6 +293,7 @@ function buildConversationAgentPrompt(args: {
   question: string;
   askedByLabel?: string | null | undefined;
   progressFacts?: string | null | undefined;
+  toPlace: readonly string[];
 }): string {
   const lines = args.resumed ? [] : [args.persona];
   const conversation = args.resumed ? undefined : args.conversationContext?.trim();
@@ -305,9 +308,7 @@ function buildConversationAgentPrompt(args: {
   }
   const progressFacts = args.progressFacts?.trim();
   if (progressFacts) lines.push(progressFacts);
-  lines.push(
-    `This room's message tree is /api/conversations/${args.conversationId}/tree: read the guide first (forge-runner api guides/channel-tree.md), place each message you handled, and where a message needs no reply place it and reply "${NOTHING_TO_ADD}".`,
-  );
+  lines.push(treeBriefLine(args.conversationId, args.toPlace));
   lines.push(`${args.askedByLabel ? `${args.askedByLabel} asks: ` : ''}"${args.question}"`);
   lines.push(
     'Produce your FINAL user-facing reply now — it is delivered to the room verbatim, exactly as you write it. No fenced JSON, no meta-commentary about what you are about to do.',

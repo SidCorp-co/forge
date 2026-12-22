@@ -142,6 +142,11 @@ export const NOT_A_BUSINESS_WRITE: readonly NotABusinessWrite[] = [
     tools: [],
   },
   {
+    why: "a decision the person speaking in the room states in their own message, recorded or replaced as them: the door records it only for the credential's own person, on their own message, and weighs who may replace what stands (tree-ledgers.ts:recordDecision, onlyAsActor), so an agent can neither flip a decision nor record another person's (ISS-2039)",
+    rest: ['POST /api/conversations/:id/tree/decisions'],
+    tools: [],
+  },
+  {
     why: "a read of this room's own past",
     rest: [],
     tools: [HISTORY_TOOL_NAME, QUOTE_CONTEXT_TOOL_NAME, TRANSCRIPT_SEARCH_TOOL_NAME],
