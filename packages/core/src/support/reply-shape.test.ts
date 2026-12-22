@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { FORGE_MASTER_GUIDE } from '../guides/master-guide.js';
-import { getGuide } from '../guides/registry.js';
+import { getCodeGuide } from '../guides/registry.js';
 import { ROOM_REPLY_GUIDE } from '../guides/room-reply-guide.js';
 import { operationsBrief } from './ops-prompt.js';
 import { supportBrief } from './prompt.js';
@@ -26,7 +26,7 @@ describe('a room post keeps the shape the guide room-reply teaches (REQ-112)', (
 
 describe('every writer to a room is sent to the guide (ISS-2045 criterion 1)', () => {
   it('serves the guide, and the room brief, the operations brief and the master guide each name it', () => {
-    expect(getGuide('room-reply')?.body).toBe(ROOM_REPLY_GUIDE.body);
+    expect(getCodeGuide('room-reply')?.body).toBe(ROOM_REPLY_GUIDE.body);
     const support = supportBrief({ projectName: 'P', product: null, tools: [] });
     const operations = operationsBrief({
       role: { name: 'ops', persona: 'You are ops.', grants: ['read'] } as unknown as Parameters<
