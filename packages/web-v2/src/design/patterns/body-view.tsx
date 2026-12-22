@@ -65,7 +65,6 @@ interface BodyViewProps {
   record?: ForgeRecordView | null;
   /** Which reading this project is drawn under; `product` where unknown. */
   recordLens?: RecordLens;
-  /** A person's reading: the record and the prose around it go through `personText` (REQ-43 BC-7). */
   plain?: boolean;
   /** The tree core parsed, from `descriptionNodes` or a comment's `nodes`. */
   nodes?: BodyNode[] | null;

@@ -49,7 +49,6 @@ function NoteLine({ text, cites, slug }: { text: string; cites: readonly Steward
   return <p className="text-13">{parts}</p>;
 }
 
-/** `plain` reads the note as a person does: a line is cut to what holds no code, path or id, and none left draws nothing (REQ-43 BC-9, BC-7). */
 export function StewardNoteLines({ note, slug, className, plain = false }: { note: StewardNote | null; slug: string; className?: string; plain?: boolean }) {
   const t = useCopy();
   if (!note || note.stale) return null;
