@@ -146,6 +146,23 @@ describe("an Agent session's write the judge found unheld is held or refused by 
     expect(said).toContain('channel document');
   });
 
+  it("lets an Agent session answering the room keep the room's own tree (ISS-2039)", async () => {
+    const reserved = await w.say('agent', 'POST', `/api/conversations/${w.roomId}/tree/asks`, {
+      person: w.owner,
+      subject: 'which release goes first',
+      statement: 'Which release should go first?',
+    });
+    expect(codeOf(reserved)).not.toBe('CHAT_WRITE_REFUSED');
+    expect(reserved.status, JSON.stringify(reserved.json)).toBe(201);
+    const decision = await w.say(
+      'agent',
+      'POST',
+      `/api/conversations/${w.roomId}/tree/decisions`,
+      {},
+    );
+    expect(codeOf(decision)).toBe('CHAT_WRITE_REFUSED');
+  });
+
   it('refuses a write route nobody named, as an unlisted write', async () => {
     refusedAs(
       await w.say('agent', 'POST', at('/labels'), { name: 'from-chat' }),

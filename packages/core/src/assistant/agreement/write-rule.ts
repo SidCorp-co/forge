@@ -131,6 +131,17 @@ export const NOT_A_BUSINESS_WRITE: readonly NotABusinessWrite[] = [
     tools: [],
   },
   {
+    why: "the room receiver's own bookkeeping of the room's messages (placing one, reserving, sending or settling an ask, archiving a closed point): the room's own record of what it handled, which makes no decision and changes no project record (ISS-2039)",
+    rest: [
+      'POST /api/conversations/:id/tree/place',
+      'POST /api/conversations/:id/tree/asks',
+      'POST /api/conversations/:id/tree/asks/:askId/sent',
+      'POST /api/conversations/:id/tree/asks/:askId/settle',
+      'POST /api/conversations/:id/tree/nodes/:node/archive',
+    ],
+    tools: [],
+  },
+  {
     why: "a read of this room's own past",
     rest: [],
     tools: [HISTORY_TOOL_NAME, QUOTE_CONTEXT_TOOL_NAME, TRANSCRIPT_SEARCH_TOOL_NAME],
