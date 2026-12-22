@@ -32,6 +32,7 @@ import { and, exists, inArray, or, type SQL, type SQLWrapper, sql } from 'drizzl
 import { PAT_PERMISSION_ALL } from '../credentials/pat-permissions.js';
 import { currentPatScope, fencedProjectIds } from '../credentials/pat-scope.js';
 import { db } from '../db/client.js';
+import { rowsOf, uuidArray } from '../db/raw-sql.js';
 import { rowsPerId, rowsPerProject } from '../db/read-memo.js';
 import { type OrgMemberRole, organizationMembers, projectMembers } from '../db/schema.js';
 import {
@@ -321,21 +322,17 @@ function orgAdminsOf(
 async function orgAdminsRead(
   projectIds: readonly string[],
 ): Promise<Array<{ projectId: string; userId: string }>> {
-  const orgOf = await permissionsPort('projectOrgIds')(projectIds);
-  const orgIds = [...new Set(orgOf.values())];
-  if (orgIds.length === 0) return [];
-  const admins = await db
-    .select({ orgId: organizationMembers.orgId, userId: organizationMembers.userId })
-    .from(organizationMembers)
-    .where(
-      and(
-        inArray(organizationMembers.orgId, orgIds),
-        inArray(organizationMembers.role, ['owner', 'admin']),
-      ),
-    );
-  return [...orgOf].flatMap(([projectId, orgId]) =>
-    admins.filter((a) => a.orgId === orgId).map((a) => ({ projectId, userId: a.userId })),
+  if (projectIds.length === 0) return [];
+  const orgOf = permissionsPort('projectOrgIdSql')(sql`asked.id`);
+  const rows = rowsOf<{ project_id: string; user_id: string }>(
+    await db.execute(sql`
+      SELECT asked.id AS project_id, ${organizationMembers.userId} AS user_id
+      FROM unnest(${uuidArray(projectIds)}) AS asked(id)
+      JOIN ${organizationMembers} ON ${organizationMembers.orgId} = ${orgOf}
+      WHERE ${organizationMembers.role} IN ('owner', 'admin')
+    `),
   );
+  return rows.map((r) => ({ projectId: r.project_id, userId: r.user_id }));
 }
 
 /**

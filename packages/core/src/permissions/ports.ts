@@ -12,8 +12,6 @@ import { portSlot } from '../lib/port-slot.js';
 interface PermissionsPorts {
   /** A project's org as a SQL expression over a project id; null where no such project exists. */
   projectOrgIdSql(projectId: SQLWrapper): SQL;
-  /** The org of each of these projects that exists, keyed by project id. */
-  projectOrgIds(projectIds: readonly string[]): Promise<Map<string, string>>;
   /** Which of these accounts are agent accounts, read on the executor given. */
   agentAccountsAmong(userIds: readonly string[], executor?: Tx): Promise<Set<string>>;
   /** The project's gate profile (`project-config:readGateProfile`). */

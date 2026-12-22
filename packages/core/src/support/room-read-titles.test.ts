@@ -288,6 +288,11 @@ const RAW_READS: { file: string; at: string; why: string }[] = [
     why: "the column select; its one use in the room's brief goes through titleWords",
   },
   {
+    file: 'owner-notice.ts',
+    at: 'name: projects.name',
+    why: "the column select; its one use in the owner notice's note goes through titleWords",
+  },
+  {
     file: 'reply-replay-store.ts',
     at: 'title: knowledgeEntries.title',
     why: 'the glossary titles read to mask names in a fixture export; they reach no room',

@@ -16,6 +16,7 @@ import { logger } from '../lib/logger.js';
 import { projectCreatorOf } from '../projects/index.js';
 import { deliverWaiting } from './dispatch.js';
 import { sharedRoomOf } from './project-thread.js';
+import { titleWords } from './room-read-words.js';
 import { checkThreadOf } from './rules.js';
 import { insertAction, roomsOfProject } from './store.js';
 import { reminderRouteOf } from './wait-reminder.js';
@@ -123,7 +124,7 @@ export async function handOwnerNotice(
     actorKind: 'core',
     input: {
       note: [
-        `Owner notice for ${project.name} (${project.slug}).`,
+        `Owner notice for ${titleWords(project.name, 'project')} (${project.slug}).`,
         `Answer it with support.check_result { check: "${thread}", finding }: one post, in ${where}; finding null when the record already settles every line, and nothing is posted.`,
         notice.ask,
         'Lines:',

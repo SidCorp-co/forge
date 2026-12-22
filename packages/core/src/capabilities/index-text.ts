@@ -11,12 +11,12 @@ import type { CapabilityAudience } from '@forge/contracts/capability-check';
 import type { Holdings } from './holdings.js';
 
 /**
- * The most characters the index takes in any prompt (ISS-1693 criterion 1, about 1k tokens). The 35 guide
- * lines are whole and take about 3.5k; the head, the tail and the bounded holdings take the rest. Priced:
- * 4500, not 4000, because a guide line is never cut, and the holdings lines are bounded (NAMED_MAX names a
- * kind, the rest counted) so no project overruns it. The next guide that does not fit is folded, not paid for here.
+ * The most characters the index takes in any prompt (ISS-1693 criterion 1). The 37 guide lines are
+ * whole and take about 3.8k; the head, the tail and the bounded holdings (NAMED_MAX names a kind, the
+ * rest counted) take the rest. Priced (ISS-2032): 4800, not 4500, for the room-reply and channel-tree
+ * guides, about 75 tokens in every master and room prompt; it ends when two guides fold into others.
  */
-export const CAPABILITY_INDEX_MAX_CHARS = 4500;
+export const CAPABILITY_INDEX_MAX_CHARS = 4800;
 
 /** How many of one kind of holding a line names before it counts the rest and points at the check door. */
 const NAMED_MAX = 2;

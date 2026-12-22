@@ -93,7 +93,8 @@ export class SupportWorld {
     ) => {
       if (msg === 'support: the turn did not reach its box') {
         const { err, roomId } = (obj ?? {}) as { err?: unknown; roomId?: unknown };
-        const why = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+        const cause = err instanceof Error && err.cause ? ` caused by ${String(err.cause)}` : '';
+        const why = err instanceof Error ? `${err.name}: ${err.message}${cause}` : String(err);
         this.undelivered.push({ at: new Date().toISOString(), roomId, why });
       }
       if (msg === 'rocketchat: support message failed') {

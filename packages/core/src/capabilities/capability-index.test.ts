@@ -118,7 +118,9 @@ describe('the capability index (ISS-1693)', () => {
       gives: 'A thing.',
       when: 'you need it',
     }));
-    expect(() => build('master', { guides: many })).toThrow(/over its budget of 4500/);
+    expect(() => build('master', { guides: many })).toThrow(
+      new RegExp(`over its budget of ${CAPABILITY_INDEX_MAX_CHARS}`),
+    );
   });
 
   it('says what the project holds by name: the Forge Box, the test account and the stray test secret', () => {
