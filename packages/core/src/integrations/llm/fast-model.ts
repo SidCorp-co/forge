@@ -93,15 +93,23 @@ async function callLiteLlm(
       return null;
     }
     const text = result.text.trim() || null;
-    if (text) return text;
-    if (result.finishReason === 'length' && attempt === 0) {
+    if (result.finishReason === 'length') {
+      if (attempt === 0) {
+        const retryBudget = Math.max(EXHAUSTED_RETRY_TOKENS, budget * 2);
+        logger.warn(
+          { budget, retryBudget, model, partialChars: text?.length ?? 0 },
+          'memory.llm: answer cut at the token budget, retrying once with a larger budget',
+        );
+        budget = retryBudget;
+        continue;
+      }
       logger.warn(
-        { budget, retryBudget: EXHAUSTED_RETRY_TOKENS, model },
-        'memory.llm: token budget exhausted before any output, retrying once with a larger budget',
+        { finishReason: 'length', budget, model, partialChars: text?.length ?? 0 },
+        'memory.llm: LLM_ANSWER_CUT_AT_BUDGET refused a text answer cut at its token budget twice; it is never used as complete',
       );
-      budget = EXHAUSTED_RETRY_TOKENS;
-      continue;
+      return null;
     }
+    if (text) return text;
     logger.warn(
       { finishReason: result.finishReason, budget, model },
       'memory.llm: completion returned no text',
