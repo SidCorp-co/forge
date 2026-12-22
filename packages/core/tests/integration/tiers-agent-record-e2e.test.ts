@@ -1,10 +1,5 @@
 /**
- * One agent act per resource tier, on scratch resources, read by a person (ISS-2036, REQ-141 BC-5):
- * the project's master configures a variable and orders a restart on a sandbox, a development, a
- * staging and a production resource, and each answer is what core said for that tier. Inside the tier
- * the act runs at once; past it core answers TIER_ACT_EXCEEDS naming the tier, the act and who grants
- * it, and the agent takes the route that answer advises. With TIER_RECORD_OUT set the run writes the
- * record as a markdown file.
+ * One agent act per resource tier on scratch resources, read by a person (ISS-2036, REQ-141 BC-5).
  *
  * @direct-test-of packages/core/src/project-config/tiers.ts
  * @direct-test-of packages/core/src/project-config/variables-service.ts
