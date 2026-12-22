@@ -109,7 +109,7 @@ export const SUPPORT_REST_CARDS = {
     redFlag: 'Asking a member again who holds a role you were told or recorded earlier.',
     family: 'rooms',
     audience: ['master'],
-    scenarios: [],
+    scenarios: ['a role a member was told to hold, asked of them again: BC-10'],
   },
   'POST /api/projects/:id/support/master-notes': {
     purpose:
@@ -130,7 +130,7 @@ export const SUPPORT_REST_CARDS = {
     redFlag: 'Keeping what a room told you in a private memory the next session never reads.',
     family: 'rooms',
     audience: ['master'],
-    scenarios: [],
+    scenarios: ['what a room told a master kept in a memory no later turn read: BC-10'],
   },
   'POST /api/projects/:id/support/room-decisions': {
     purpose:

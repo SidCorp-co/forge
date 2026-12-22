@@ -317,4 +317,13 @@ export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
     good: 'ask him in plain words with the options and the one recommended, saying why',
     teaches: [/recommend/i, /plain (words|lines)/i],
   },
+  {
+    name: 'a deploy asked of a person with root, though the app held a grant: ISS-1847',
+    card: 'POST /api/projects/:id/servers/broker/:app/deploy',
+    source: 'ISS-1847, ISS-1960: the broker deploys an app under an approved app_token grant, relayed by core',
+    situation: 'An app has to be redeployed and an approved app_token grant names it and the deploy operation',
+    bad: 'a handoff file was read and a person with root on the host was asked to deploy',
+    good: 'send { grantId } to the app’s path and read call.result; the grant is the capability',
+    teaches: [/send \{ grantId \}/i, /the grant is the capability/i],
+  },
 ];

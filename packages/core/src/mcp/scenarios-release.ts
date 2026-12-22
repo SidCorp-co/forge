@@ -262,4 +262,13 @@ export const RELEASE_SCENARIOS: readonly CardScenario[] = [
     good: 'read the page with the user view; proof and blockers come from releases.get',
     teaches: [/read the page with the user view/i, /releases\.get holds them/],
   },
+  {
+    name: 'a release tag pushed by hand for a project deployed outside Forge: epod v1.144.0',
+    card: 'POST /api/projects/:projectId/release-tags',
+    source: 'epod v1.144.0, 2026-12-20: the three other doors made no tag and it was pushed by hand',
+    situation: 'A cut is refused RELEASE_DEPLOYED_OUTSIDE and the server door deploys by tag',
+    bad: 'the tag was pushed to the host by hand because no cut door would make it',
+    good: 'send the version and the whole landed commit to the release-tags route',
+    teaches: [/Never push the tag by hand/i, /whole landed commit/i],
+  },
 ];

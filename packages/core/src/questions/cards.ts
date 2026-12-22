@@ -82,6 +82,25 @@ export const QUESTION_REST_CARDS = {
       'the Google-connect choice put to the owner: two options, a recommendation',
     ],
   },
+  'POST /api/questions/:id/product-decider': {
+    purpose: 'Re-routes an open question a person owes to the project’s named product decider.',
+    situations: [
+      {
+        when: 'an open question waits on a member who is not the project’s product decider and the answer is a product choice',
+        do: 'route it as a project admin: it is then owed by the decider, Needs you and the reminders name them, and it is put to them where they read it',
+        watch:
+          'a question already answered or voided is refused QUESTION_NOT_OPEN, one owed by an agent QUESTION_SHAPE_INVALID, and a project that names no decider QUESTION_PRODUCT_DECIDER_UNNAMED',
+      },
+    ],
+    practice: [
+      'The question keeps its rounds and its history; only who owes the answer changes, so nothing is voided or asked again.',
+    ],
+    example: {},
+    redFlag: 'Voiding a product question and asking it again to move it to the decider.',
+    family: 'issue-order',
+    audience: ['master'],
+    scenarios: ['a product question left on a person who is not the decider: ISS-1978'],
+  },
   'POST /api/questions/:id/void': {
     purpose: 'Withdraws an open question that no longer needs an answer, saying why.',
     situations: [

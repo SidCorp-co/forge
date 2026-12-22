@@ -276,4 +276,22 @@ export const ROOM_WORK_SCENARIOS: readonly CardScenario[] = [
     good: 'read each public docs page with support.research and answer naming the page',
     teaches: [/support\.research/, /naming the page/i],
   },
+  {
+    name: 'a role a member was told to hold, asked of them again: BC-10',
+    card: 'POST /api/projects/:id/support/master-members',
+    source: 'BC-10, judge round 2: a master had no door to write a role, and the next turn asked who held it again',
+    situation: 'A person says what a member is for in a group of the project',
+    bad: 'the role stayed in the turn, and a later turn or room asked the same question again',
+    good: 'record it once with the group, the member’s chat username and roles; later turns read it as records',
+    teaches: [/record it once/i, /chat username/i],
+  },
+  {
+    name: 'what a room told a master kept in a memory no later turn read: BC-10',
+    card: 'POST /api/projects/:id/support/master-notes',
+    source: 'BC-10, judge round 2: a room’s standing fact was kept in a private memory the next session never read',
+    situation: 'Something about a room will matter in a later turn',
+    bad: 'the fact went to a private memory, and the next turn asked the room again',
+    good: 'write one short note on the group, which the context door reads back to every later turn',
+    teaches: [/one short note/i, /context door/i],
+  },
 ];
