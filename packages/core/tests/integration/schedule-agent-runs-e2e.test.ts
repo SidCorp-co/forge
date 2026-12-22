@@ -26,13 +26,6 @@ import { SessionBox, SUPPORT_BOX_CAPS } from '../helpers/support-session-box.js'
  * @direct-test-of packages/core/src/owner-summary-sweep.ts
  */
 
-// REQ-139 (ISS-2047) end to end on a real database, with core served and a stand-in box: a gated
-// prompt schedule starts no session on a read that found nothing, a gate that says neither is a loud
-// failure, a woken run posts its four-line record (an action with no evidence is refused), a run that
-// ends without one is flagged to the owner, three runs in a row without an action stretch the
-// schedule's interval and, at the longest stretch, end it, an action brings it back, and the day's
-// share of runs that acted is in the owner's evening message.
-
 type Row = Record<string, unknown>;
 const rows = async (q: ReturnType<typeof sql>) => [...(await db.execute(q))] as Row[];
 
@@ -102,7 +95,6 @@ const fire = async (fireId: string) => {
   return f;
 };
 
-/** A woken run that ended: its session completed, with or without the record it owes. */
 const runAndEnd = async (scheduleId: string, record_?: ReturnType<typeof record>) => {
   const fireId = await run(scheduleId);
   const f = await fire(fireId);
@@ -236,17 +228,14 @@ describe('a scheduled run ends in a four-line record (criterion 2)', () => {
 describe('runs that take no action stretch a schedule and then end it (criterion 3)', () => {
   it('three no-op runs double the interval, an action brings it back, the longest stretch ends it', async () => {
     const id = await create('idle watch', WAKE);
-    // enabled so the sweep reads it; its next slot is never claimed here (the tick is not running)
     await api(owner, 'PUT', `/api/schedules/${id}`, { enabled: true });
     expect((await schedule(id)).interval_factor).toBe(1);
 
-    // two no-op runs are not three
     await runAndEnd(id, record(false));
     await runAndEnd(id, record(false));
     await sweepAgentRuns();
     expect((await schedule(id)).interval_factor).toBe(1);
 
-    // the third makes it, whether it left a record or not
     await runAndEnd(id);
     const swept = await sweepAgentRuns();
     expect(swept.stretched).toBe(1);
@@ -254,12 +243,10 @@ describe('runs that take no action stretch a schedule and then end it (criterion
     expect(stretched.interval_factor).toBe(2);
     expect(String(stretched.adjusted_note)).toContain('its last 3 runs took no action');
 
-    // an action returns it to its cron as written
     await runAndEnd(id, record(true));
     expect((await sweepAgentRuns()).restored).toBe(1);
     expect((await schedule(id)).interval_factor).toBe(1);
 
-    // and the stretches go on 2, 4, 8, after which three more end it, naming why
     for (const expected of [2, 4, 8]) {
       for (let i = 0; i < 3; i++) await runAndEnd(id, record(false));
       await sweepAgentRuns();
@@ -271,7 +258,6 @@ describe('runs that take no action stretch a schedule and then end it (criterion
     expect(ended).toMatchObject({ enabled: false, next_run_at: null });
     expect(String(ended.adjusted_note)).toContain('ended');
 
-    // a person turning it on again starts from the cron as written
     await api(owner, 'PUT', `/api/schedules/${id}`, { enabled: true });
     expect(await schedule(id)).toMatchObject({ enabled: true, interval_factor: 1 });
   }, 120_000);

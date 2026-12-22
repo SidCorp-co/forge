@@ -1,8 +1,3 @@
-// The four-line record a scheduled agent run ends in (ISS-2047, REQ-139): the brief that teaches the
-// run to post it, and the door that keeps it on the run's fire. Core takes no step on the run's behalf:
-// a run that posts none is flagged to the schedule's owner by `agent-runs.ts`, its fire still the
-// session's own end.
-
 import {
   type ScheduleRefusalCode,
   type ScheduleRunRecord,
@@ -18,7 +13,6 @@ export { scheduleRunRecordSchema };
 
 const refuse = refuser<ScheduleRefusalCode>('SCHEDULE_REFUSED');
 
-/** What a prompt schedule's session is told, after its prompt, about how its run ends. */
 export function runRecordBrief(fireId: string): string {
   return `---
 This is a scheduled run, fire ${fireId}. End it by posting its run record once, before your turn ends:
@@ -31,7 +25,6 @@ forge-runner api schedules/runs/${fireId}/record -X POST -d '{ "delta": "...", "
 Reading and reporting status is not an action. A run that ends with no record is flagged to this schedule's owner, and three runs in a row that took no action stretch the schedule's interval or end it.`;
 }
 
-/** Keep a run's record on its fire, refusing by name what cannot stand. */
 export async function postRunRecord(args: {
   fireId: string;
   record: ScheduleRunRecord;

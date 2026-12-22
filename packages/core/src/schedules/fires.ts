@@ -96,7 +96,6 @@ export async function settleFire(fireId: string, settlement: FireSettlement): Pr
     error: settlement.status === 'failed' ? settlement.error : null,
   };
   if (settlement.output !== undefined) set.output = settlement.output;
-  // a skipped fire carries a record too: a gate script that found no change is a fire that read
   if (settlement.reads !== undefined) {
     set.runAs = settlement.runAs ?? null;
     set.reads = settlement.reads;
@@ -120,10 +119,6 @@ export async function settleFire(fireId: string, settlement: FireSettlement): Pr
   return rows.length > 0;
 }
 
-/**
- * What a gate script read before it woke its schedule's session (ISS-2047): kept on the fire the
- * session then settles, so a woken run shows what woke it as a skipped one shows what it found.
- */
 export async function recordGateRead(
   fireId: string,
   read: ScriptFireRecord & { output: string },
@@ -143,11 +138,6 @@ export async function recordGateRead(
 
 export type RecordRefusal = 'not-an-agent-run' | 'run-ended' | 'unknown-fire';
 
-/**
- * The run record a scheduled agent run posts before its turn ends (ISS-2047): kept on its fire
- * while the fire runs, a later one superseding an earlier. A fire that started no session, or has
- * ended, takes none.
- */
 export async function recordRunRecord(
   fireId: string,
   record: ScheduleRunRecord,
