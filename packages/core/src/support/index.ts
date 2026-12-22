@@ -38,7 +38,7 @@ import { retryLatePromises } from './late-promise.js';
 import { recoverLostTurns } from './lost-turns.js';
 import { carryVoicedRoomBacklogs } from './master-voice-backlog.js';
 import { sweepStaleNotes } from './master-voice-stale.js';
-import { handOwnerNotice, ownerBellOf } from './owner-notice.js';
+import { handOwnerNotice, ownerBellOf, ownerNoticeInWindow } from './owner-notice.js';
 import { ownerRoundPort } from './owner-round.js';
 import { sweepOwnerWaits } from './owner-wait-surface.js';
 import { tellAllPromises } from './promise-watch.js';
@@ -154,6 +154,7 @@ export {
   handOwnerNotice,
   noteReleaseShipped,
   ownerBellOf,
+  ownerNoticeInWindow,
   recoverLostTurns,
   retryLatePromises,
   tellAllResults,

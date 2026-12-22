@@ -179,7 +179,6 @@ export const namesWhatItWaitsOn = (d: {
   why: string;
 }): boolean => d.condition !== null || claimsAWait(`${d.decision ?? ''} ${d.why}`);
 
-/** A wait on a person the words claim: "no person owes an answer" is the master saying there is none. */
 function claimsAWait(text: string): boolean {
   const all = new RegExp(OWES.source, 'gi');
   for (const m of text.matchAll(all)) {
@@ -201,7 +200,6 @@ export function heldByDecision<D extends { issueId: string; until: Date | null }
   const latest = new Map<string, Date | null>();
   for (const d of decisions) {
     if (latest.has(d.issueId)) continue;
-    // the newest decision speaks for the issue: an older one that named a wait never outlives it
     latest.set(d.issueId, namesAWait(d) ? d.until : null);
   }
   return new Set(

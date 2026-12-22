@@ -15,6 +15,12 @@ import { findBindingWithConnectionById } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
 import { projectCreatorOf } from '../projects/index.js';
 import { deliverWaiting } from './dispatch.js';
+import {
+  isWindowedNotice,
+  noticeCheckOf,
+  noticeInWindow,
+  STALE_DIGEST_WINDOW_MS,
+} from './owner-notice-window.js';
 import { sharedRoomOf } from './project-thread.js';
 import { titleWords } from './room-read-words.js';
 import { checkThreadOf } from './rules.js';
@@ -93,7 +99,7 @@ export async function handOwnerNotice(
     }
     return false;
   }
-  const check = `${notice.kind}-${project.slug}`;
+  const check = noticeCheckOf(notice.kind, project.slug);
   const firing = notice.key
     ? createHash('sha1').update(notice.key).digest('hex').slice(0, 12)
     : keyOf(now.toISOString().slice(0, 10), notice.lines);
@@ -140,4 +146,22 @@ export async function handOwnerNotice(
     logger.error({ err, roomId: room.id, thread }, 'owner notice: handing it on failed'),
   );
   return true;
+}
+
+export async function ownerNoticeInWindow(
+  projectId: string,
+  kind: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const [project] = await db
+    .select({ slug: projects.slug })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  if (!project || !isWindowedNotice(kind)) return false;
+  return (
+    (await noticeInWindow(noticeCheckOf(kind, project.slug), STALE_DIGEST_WINDOW_MS, now, {
+      posted: false,
+    })) !== null
+  );
 }

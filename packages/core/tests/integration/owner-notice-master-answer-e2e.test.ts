@@ -20,6 +20,7 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
 const w = new AgentWorld();
 const rw = reminderWorld(w);
+let master: Awaited<ReturnType<typeof supportMaster>>;
 
 beforeAll(async () => {
   await rw.open();
@@ -44,7 +45,7 @@ describe('a stale-issue notice in a room its master voices (ISS-1855 REQ-130 BC-
     const [notice] = await rows<{ thread: string }>(sql`
       SELECT thread FROM support_actions WHERE input -> 'ownerNotice' ->> 'kind' = 'stale-issues'
        AND kind = 'message_in' AND thread LIKE 'check:stale-issues-%' LIMIT 1`);
-    const master = await supportMaster(w.projectId);
+    master = await supportMaster(w.projectId);
     const [issue] = await rows<{ title: string }>(
       sql`SELECT title FROM issues WHERE id = ${rw.state.issueId}::uuid`,
     );
@@ -57,6 +58,35 @@ describe('a stale-issue notice in a room its master voices (ISS-1855 REQ-130 BC-
     expect(told).toHaveLength(1);
     const [row] = await rows<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM support_actions WHERE kind = 'check_posted' AND thread = ${notice?.thread}`);
+    expect(row?.n).toBe(1);
+  });
+
+  it('posts one digest a window: a second firing is handed no second time, and a second answer posts nothing (ISS-2072)', async () => {
+    const [first] = await rows<{ thread: string; room_id: string; project_id: string }>(sql`
+      SELECT thread, room_id, project_id FROM support_actions WHERE kind = 'message_in'
+       AND input -> 'ownerNotice' ->> 'kind' = 'stale-issues' LIMIT 1`);
+    await db.execute(
+      sql`UPDATE issues SET created_at = now() - interval '31 hours' WHERE id = ${rw.state.issueId}::uuid`,
+    );
+    expect(await tellStaleIssues(new Date(Date.now() + 120_000))).toBe(0);
+    const thread = `${first?.thread.slice(0, first.thread.lastIndexOf(':') + 1)}abcdef012345`;
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
+      VALUES (${first?.room_id}::uuid, ${first?.project_id}::uuid, ${thread}, 'message_in', 'core',
+              ${JSON.stringify({ ownerNotice: { kind: 'stale-issues', lines: ['x'], projectId: first?.project_id } })}::jsonb, ${thread})`);
+    expect(master).toBeDefined();
+    const url = `/api/projects/${w.projectId}/support/session/check-results`;
+    const res = await api(master.token, 'POST', url, {
+      check: thread,
+      finding: 'the same digest again',
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.posted).toBeNull();
+    expect(
+      w.stand.linesIn(rw.state.ops).filter((l) => l.text.includes('the same digest again')),
+    ).toHaveLength(0);
+    const [row] = await rows<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM support_actions WHERE kind = 'check_posted' AND thread LIKE 'check:stale-issues-%'`);
     expect(row?.n).toBe(1);
   });
 });
