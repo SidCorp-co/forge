@@ -1,5 +1,3 @@
-// A contract nobody waits on draws no Waiting on cell: "Nobody · No consumer" is two empties in a row,
-// and the facts line already says how many consumers there are (REQ-43 BC-6, ISS-496).
 // @direct-test-of packages/web-v2/src/features/contracts/components/contracts-screen.tsx
 
 import { waitingOn } from "@forge/contracts/standing";
