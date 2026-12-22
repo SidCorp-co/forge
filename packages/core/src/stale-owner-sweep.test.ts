@@ -7,13 +7,17 @@ const handOwnerNotice = vi.hoisted(() =>
   vi.fn(async (_n: { key: string; lines: string[]; ask: string }) => true),
 );
 const emitNotification = vi.hoisted(() => vi.fn(async (_n: { body: string }) => undefined));
+const lastDigest = vi.hoisted(() => ({ at: null as Date | null }));
 
 vi.mock('./issues/index.js', () => ({
   STALE_OWNER_HOURS: 24,
   staleIssuesOf: async () => stale.items,
 }));
 vi.mock('./projects/index.js', () => ({ projectCreatorOf: async () => 'owner-1' }));
-vi.mock('./notifications/index.js', () => ({ emitNotification }));
+vi.mock('./notifications/index.js', () => ({
+  emitNotification,
+  lastStaleDigestAt: async () => lastDigest.at,
+}));
 vi.mock('./support/index.js', () => ({ handOwnerNotice }));
 
 import { tellStaleIssues } from './stale-owner-sweep.js';
@@ -49,6 +53,7 @@ beforeEach(() => {
   project = `p${Math.random()}`;
   handOwnerNotice.mockClear();
   emitNotification.mockClear();
+  lastDigest.at = null;
 });
 
 describe('tellStaleIssues', () => {
@@ -99,7 +104,7 @@ describe('tellStaleIssues', () => {
     const more = lines.at(-1) ?? '';
     expect(items.join('\n').length).toBeLessThanOrEqual(3000);
     expect(items.length).toBeGreaterThan(10);
-    expect(more).toBe(`and ${198 - items.length} more`);
+    expect(more).toMatch(new RegExp(`^and ${198 - items.length} more: the full list is `));
     expect(ask).toMatch(/every line/i);
     expect(ask).toMatch(/title/i);
     expect(ask).toMatch(/4000/);
@@ -111,5 +116,30 @@ describe('tellStaleIssues', () => {
     const facts = [...firstNotice().lines, firstBell().body].join('\n');
     expect(facts).not.toMatch(/slot|queue/i);
     expect(facts).toContain('nothing blocks it');
+  });
+});
+
+describe('what a restart and a long list must not lose (ISS-2072)', () => {
+  it('points the last line at the full list when the lines do not all fit', async () => {
+    stale.items = Array.from({ length: 200 }, (_, i) => item(i + 1));
+    await tellStaleIssues();
+    const { lines } = firstNotice();
+    expect(lines.at(-1)).toMatch(/^and \d+ more: the full list is .*\/issues\/stale$/);
+  });
+
+  it('keeps the hour across a restart: a digest recorded 10 minutes ago is not repeated for a smaller set', async () => {
+    const now = new Date('2026-12-22T10:00:00Z');
+    lastDigest.at = new Date(now.getTime() - 10 * 60_000);
+    stale.items = [item(1), item(2)];
+    await tellStaleIssues(now);
+    expect(handOwnerNotice).not.toHaveBeenCalled();
+  });
+
+  it('after a restart still tells at once of an item that crossed 24 h since the last digest', async () => {
+    const now = new Date('2026-12-22T10:00:00Z');
+    lastDigest.at = new Date('2026-12-21T10:00:00Z');
+    stale.items = [{ ...item(1), lastActivityAt: '2026-12-21T12:00:00.000Z' }];
+    await tellStaleIssues(now);
+    expect(handOwnerNotice).toHaveBeenCalledTimes(1);
   });
 });
