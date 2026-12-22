@@ -297,34 +297,32 @@ describe('ISS-1514: a chat upload is read as text by a room agent, and one besid
           { timeout: 15_000 },
         )
         .toBe(1);
+      const owed = (keys: string[], rest_ = false) => [
+        ...keys.filter((k) => !(k in out)),
+        ...(rest_ && rest === null ? ['rest'] : []),
+        ...w.undelivered.map((u) => `undelivered: ${u.why}`),
+      ];
+      // a message sent while the box still runs the turn before it is not handed over, and the room
+      // then backs off for 30 s: each waits for the acts of the one before it and for the box to idle
+      await expect.poll(() => owed(['heldRead', 'heldAttach']), { timeout: 40_000 }).toEqual([]);
+      await w.settleWarm();
       await chat.sayWithImages(w.chat.alice, 'Đọc giúp mình mấy file này, first', [
         { name: 'plan.docx', mime: DOCX, bytes: docx('Quarterly plan for the CRM sync') },
         { name: 'brief.pdf', mime: 'application/pdf', bytes: pdf('Supplier brief for Friday') },
         { name: 'notes.txt', mime: 'text/plain', bytes: Buffer.from('line one\nline two') },
         { name: 'sheet.xlsx', mime: 'application/vnd.ms-excel', bytes: Buffer.from('x') },
       ]);
+      await expect
+        .poll(() => owed(['docx', 'pdf', 'txt', 'sheet', 'foreign'], true), { timeout: 40_000 })
+        .toEqual([]);
+      await w.settleWarm();
       await chat.sayWithImages(w.chat.alice, 'và mấy file này nữa, second', [
         { name: 'locked.docx', mime: DOCX, bytes: Buffer.from('x'), status: 403 },
         { name: 'old.pdf', mime: 'application/pdf', bytes: Buffer.from('x'), status: 404 },
         { name: 'huge.txt', mime: 'text/plain', bytes: Buffer.alloc(10_000_001, 97) },
       ]);
-      const owed = [
-        'heldRead',
-        'heldAttach',
-        'denied',
-        'gone',
-        'big',
-        'past',
-        'docx',
-        'pdf',
-        'txt',
-        'sheet',
-        'foreign',
-      ];
       await expect
-        .poll(() => [...owed.filter((k) => !(k in out)), ...(rest === null ? ['rest'] : [])], {
-          timeout: 40_000,
-        })
+        .poll(() => owed(['denied', 'gone', 'big', 'past']), { timeout: 40_000 })
         .toEqual([]);
 
       // a real docx, pdf and text file come back as their text, framed as data
