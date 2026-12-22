@@ -221,3 +221,45 @@ describe('no issue asks its reader to act', () => {
     }
   });
 });
+
+// ISS-1936 c1, ISS-1863 c3 (live judge, dev.1131): a hold kept on a person who is not the viewer is
+// no one's "You", and a hold whose words name the BA is that person's, never the master's.
+describe('a hold that waits on someone other than the master', () => {
+  it('a kept hold stated on a person is no member’s Needs you, and names the people who may answer', () => {
+    for (const waitsOn of ['person', 'ba', 'peer'] as const) {
+      const s = deriveIssueStanding({
+        ...input('needs_info', ['Ana', 'Bao']),
+        answered: {
+          hold: { reason: 'Tuyen has not confirmed the columns', waitsOn },
+          resume: { kind: 'held' },
+        } as NonNullable<IssueStandingInput['answered']>,
+      });
+      expect(s.waitingOn.kind, waitsOn).toBe('person');
+      expect(s.waitingOn.says.who.key, waitsOn).not.toBe('issues.standing.who.supply');
+    }
+  });
+
+  it('a kept hold naming the orchestrator stays the reader’s to supply', () => {
+    const s = deriveIssueStanding({
+      ...input('needs_info', ['Ana']),
+      answered: {
+        hold: { reason: 'the orchestrator mints the role' },
+        resume: { kind: 'held' },
+      } as NonNullable<IssueStandingInput['answered']>,
+    });
+    expect(s.waitingOn.says.who.key).toBe('issues.standing.who.supply');
+  });
+
+  it('an agent hold that says the BA answers waits on a person, not the master', () => {
+    const s = deriveIssueStanding({
+      ...input('on_hold', ['Ana']),
+      park: { reason: 'Held until 2026-12-23 or until BA tuyendtb answers', byAgent: true },
+    });
+    expect(s.waitingOn.kind).toBe('person');
+    const plain = deriveIssueStanding({
+      ...input('on_hold', ['Ana']),
+      park: { reason: 'retry after the deploy', byAgent: true },
+    });
+    expect(plain.waitingOn.kind).toBe('master');
+  });
+});

@@ -243,15 +243,16 @@ describe('a park names the one member it is asked of (ISS-1863, FB-1160)', () =>
     expect(wait?.owes.map((o) => o.userId)).toEqual([askedMember]);
   });
 
-  it('a park naming nobody still asks every writer, as before', async () => {
+  it('a park naming nobody is asked of the owner alone, never every writer (ISS-1936)', async () => {
     const issue = await plantIssue();
     const q = await park(issue.id, {
       reason: 'Which of the two?',
       waitingKind: 'needs_answer',
       needs: 'which of the two',
     });
-    expect(await needsYouOf('asked')).toContain(q.id);
-    expect(await needsYouOf('other')).toContain(q.id);
+    expect(await needsYouOf('owner')).toContain(q.id);
+    expect(await needsYouOf('asked')).not.toContain(q.id);
+    expect(await needsYouOf('other')).not.toContain(q.id);
   });
 
   it('an account that is no member of the project is refused by name, writing nothing', async () => {

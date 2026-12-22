@@ -220,7 +220,8 @@ describe('a needs_info park changes its waiting kind without leaving needs_info'
       waitingKind: 'needs_decision',
     });
     expect((await parkOf(issue.id)).owes).toBe('decision');
-    expect((await standingOf(issue.key)).owed).toBe('issues.standing.who.decision');
+    // a park that names nobody is asked of the owner by name: a person's wait, not an answer owed
+    expect((await standingOf(issue.key)).owed).toBe('');
   });
 
   it('takes a person re-kinding the park, which asks nothing, and the standing reads the new kind', async () => {
