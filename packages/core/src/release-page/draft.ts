@@ -57,6 +57,7 @@ function systemPrompt(
     '- Write a highlight only for a requirement whose "Shown by" line names a clip or picture, and claim at least one code that line lists: every highlight shows one, and a requirement without one gets none.',
     `- "title" is at most ${RELEASE_HIGHLIGHT_TITLE_MAX} characters; "body" is at most ${RELEASE_HIGHLIGHT_BODY_WORDS_MAX} words saying what the reader can now do.`,
     '- "claims" names at least one code, and only codes listed as claimable for that requirement.',
+    '- Write for a person using the product, never an engineer: no pixel widths, no internal terms (cut, criteria, chips, probes, ids), no codes; say what changed for them in plain words.',
     "- Every number you write appears in that requirement's record or in the version, as written there.",
     '',
     contentLanguageBlock(language, 'artifact'),

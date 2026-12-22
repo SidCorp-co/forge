@@ -1,0 +1,1 @@
+**A decision unanswered for 14 days no longer proposes a defer or drop core refuses.** The proposal skips a requirement with issues in work, offering the decision's own drop instead; release highlights are drafted in plain words.
