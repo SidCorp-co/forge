@@ -308,9 +308,24 @@ describe('ISS-1514: a chat upload is read as text by a room agent, and one besid
         { name: 'old.pdf', mime: 'application/pdf', bytes: Buffer.from('x'), status: 404 },
         { name: 'huge.txt', mime: 'text/plain', bytes: Buffer.alloc(10_000_001, 97) },
       ]);
+      const owed = [
+        'heldRead',
+        'heldAttach',
+        'denied',
+        'gone',
+        'big',
+        'past',
+        'docx',
+        'pdf',
+        'txt',
+        'sheet',
+        'foreign',
+      ];
       await expect
-        .poll(() => Object.keys(out).length === 11 && rest !== null, { timeout: 40_000 })
-        .toBe(true);
+        .poll(() => [...owed.filter((k) => !(k in out)), ...(rest === null ? ['rest'] : [])], {
+          timeout: 40_000,
+        })
+        .toEqual([]);
 
       // a real docx, pdf and text file come back as their text, framed as data
       for (const [key, said] of [
