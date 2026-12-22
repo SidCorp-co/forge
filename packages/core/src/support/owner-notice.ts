@@ -11,11 +11,15 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projects } from '../db/schema.js';
 import { supportActions } from '../db/schema-support.js';
+import { findBindingWithConnectionById } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
+import { projectCreatorOf } from '../projects/index.js';
 import { deliverWaiting } from './dispatch.js';
+import { sharedRoomOf } from './project-thread.js';
 import { checkThreadOf } from './rules.js';
-import { insertAction } from './store.js';
+import { insertAction, roomsOfProject } from './store.js';
 import { reminderRouteOf } from './wait-reminder.js';
+import { warmSupportRoom } from './warm.js';
 
 export interface OwnerNotice {
   projectId: string;
@@ -25,7 +29,20 @@ export interface OwnerNotice {
   lines: readonly string[];
   /** What the agent is asked to do with them, one paragraph. */
   ask: string;
+  /** What one firing is, apart from its words: the item and the threshold it crossed, so a changed count of hours is not a new firing. */
+  key?: string;
 }
+
+/** The account a bell for the project's owner goes to: the person who owns its room binding, else the project's creator. */
+export async function ownerBellOf(projectId: string): Promise<string | null> {
+  for (const room of await roomsOfProject(projectId)) {
+    const pair = await findBindingWithConnectionById(room.bindingId);
+    if (pair?.connection.ownerType === 'user') return pair.connection.ownerId;
+  }
+  return projectCreatorOf(projectId);
+}
+
+const owedLogged = new Set<string>();
 
 /** The firing's key: the day and a short digest of its lines, so a changed set is handed again. */
 const keyOf = (day: string, lines: readonly string[]) =>
@@ -46,16 +63,35 @@ export async function handOwnerNotice(
     .where(eq(projects.id, notice.projectId))
     .limit(1);
   if (!project) return false;
-  const route = await reminderRouteOf(project.id);
+  let route = await reminderRouteOf(project.id);
   if (!route.ok) {
-    logger.warn(
-      { projectId: project.id, kind: notice.kind, code: route.refusals[0]?.code },
-      'support: an owner notice has no chat to go to; its bell notice stands',
-    );
+    const shared = await sharedRoomOf(project.id);
+    if (shared && !shared.sessionId) {
+      await warmSupportRoom(shared.id, 'bindings').catch((err) =>
+        logger.error(
+          { err, roomId: shared.id },
+          'owner notice: warming the operations room failed',
+        ),
+      );
+      route = await reminderRouteOf(project.id);
+    }
+  }
+  if (!route.ok) {
+    const owed = `${project.id}:${notice.kind}:${notice.key ?? ''}`;
+    if (!owedLogged.has(owed)) {
+      owedLogged.add(owed);
+      logger.warn(
+        { projectId: project.id, kind: notice.kind, code: route.refusals[0]?.code },
+        'support: an owner notice is owed until its chat has a session; its bell notice stands and the sweep hands it again',
+      );
+    }
     return false;
   }
   const check = `${notice.kind}-${project.slug}`;
-  const thread = checkThreadOf(check, keyOf(now.toISOString().slice(0, 10), notice.lines));
+  const firing = notice.key
+    ? createHash('sha1').update(notice.key).digest('hex').slice(0, 12)
+    : keyOf(now.toISOString().slice(0, 10), notice.lines);
+  const thread = checkThreadOf(check, firing);
   const { room } = route.value;
   const [seen] = await db
     .select({ id: supportActions.id })

@@ -33,6 +33,8 @@ export interface ParkWaitFacts {
   waitsOn?: { party: WaitsOnParty; who?: string | undefined } | undefined;
   /** The project's members other than its owner, by name: a name in `needs` is that person's wait (ISS-1936). */
   people?: readonly string[] | undefined;
+  /** The same members with their accounts: a member a park names is asked, never the master (ISS-1863). */
+  members?: readonly { userId: string; name: string }[] | undefined;
 }
 
 /** Who owes a park's question, and why: the transition's answer says both (ISS-1292). */
@@ -165,25 +167,37 @@ export const namesAPersonWhoSupplies = (
   NAMES_THE_OWNER.test(withoutNegatedOwner(text ?? '')) ||
   otherPartyNamedBy(text, people) !== null;
 
+const memberNamed = (name: string | null | undefined, f: ParkWaitFacts) => {
+  const hit = personNamedBy(
+    name,
+    f.members?.map((m) => m.name),
+  );
+  return hit ? f.members?.find((m) => m.name === hit) : undefined;
+};
+
+const askedOfMember = (f: ParkWaitFacts, asked: { userId: string; name: string }): ParkOwed => {
+  // the park names its answerer: that is a person's question whatever its words say, and Needs you,
+  // the waits list and the owner-wait hand-over ask only them (ISS-1863)
+  const kind = f.waitingKind ? PERSON_OWES[f.waitingKind] : 'it waits on a person';
+  return {
+    blockerKind: 'human',
+    because: `${kind}, and ${asked.name} owes it, so no other member is asked`,
+    askedOfUserId: asked.userId,
+  };
+};
+
 /** Who owes the question a park mints, and why. */
 export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
   if (f.awaitsMerge) return { blockerKind: 'machine', because: 'its own merge mark answers it' };
-  if (f.askedOf) {
-    // the park names its answerer: that is a person's question whatever its words say, and Needs you,
-    // the waits list and the owner-wait hand-over ask only them (ISS-1863)
-    const kind = f.waitingKind ? PERSON_OWES[f.waitingKind] : 'it waits on a person';
-    return {
-      blockerKind: 'human',
-      because: `${kind}, and ${f.askedOf.name} owes it, so no other member is asked`,
-      askedOfUserId: f.askedOf.userId,
-    };
-  }
+  if (f.askedOf) return askedOfMember(f, f.askedOf);
   if (f.waitsOn) {
     // the agent stated whom it waits on: that is the answer, and `needs` is not read (ISS-1865)
     const name = f.waitsOn.who?.trim() || PARTY_LABEL[f.waitsOn.party];
     if (f.waitsOn.party === 'owner') {
       return { blockerKind: 'human', because: `it waits on ${name}, who owes it` };
     }
+    const member = f.waitsOn.party === 'master' ? undefined : memberNamed(f.waitsOn.who, f);
+    if (member) return askedOfMember(f, member);
     return {
       blockerKind: 'master_or_peer',
       because: `it waits on ${name}, so no owner is asked`,
@@ -197,6 +211,10 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
       because: `guessed from "${orchestrator[0]}" in needs: the orchestrator supplies it`,
     };
   }
+  const asked = NAMES_THE_OWNER.test(withoutNegatedOwner(f.needs ?? ''))
+    ? undefined
+    : memberNamed(f.needs, f);
+  if (asked) return askedOfMember(f, asked);
   const party = otherPartyNamedBy(f.needs, f.people);
   if (party) {
     return {

@@ -12,8 +12,7 @@ import { terminalAgentSessionStatuses } from './db/schema.js';
 import { readAdmissibleForProjects } from './devices/index.js';
 import { logger } from './lib/logger.js';
 import { emitNotification } from './notifications/index.js';
-import { projectCreatorOf } from './projects/index.js';
-import { handOwnerNotice } from './support/index.js';
+import { handOwnerNotice, ownerBellOf } from './support/index.js';
 import { wakeMastersForProject } from './ws/index.js';
 
 /** Minutes a master may sit idle beside admissible work before it is nudged (BC-6). */
@@ -107,7 +106,7 @@ export async function sweepIdleMasters(now: Date = new Date()): Promise<IdleSwee
         out.nudged += 1;
       }
       if (idleStageOf(m.minutes) !== 'owner') continue;
-      const owner = await projectCreatorOf(m.projectId);
+      const owner = await ownerBellOf(m.projectId);
       if (!owner) continue;
       const line = `${key} ${issue.title ?? ''}: the master has had no run for ${m.minutes} min beside admissible work`;
       await emitNotification({
@@ -123,6 +122,7 @@ export async function sweepIdleMasters(now: Date = new Date()): Promise<IdleSwee
       await handOwnerNotice({
         projectId: m.projectId,
         kind: 'idle-master',
+        key: `idle-master:${stretch}`,
         lines: [line],
         ask: 'The project master has sat 2 hours with work it may take and no run. Tell the owner in one line, in his language and your own words, which issue waits; do not promise a time.',
       });

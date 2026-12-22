@@ -13,7 +13,6 @@ import { handOwnerNotice } from './support/index.js';
 export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
   let told = 0;
   const owners = new Map<string, string | null>();
-  const lines = new Map<string, string[]>();
   for (const stale of await staleIssuesOf(null, now, STALE_OWNER_HOURS)) {
     if (!owners.has(stale.projectId))
       owners.set(stale.projectId, await projectCreatorOf(stale.projectId));
@@ -32,23 +31,18 @@ export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
       dedupeKey: `stale-issue:${stale.issueId}:${stale.lastActivityAt}`,
     });
     told += 1;
-    const held = lines.get(stale.projectId) ?? [];
-    held.push(
-      `${stale.key} ${stale.title}: silent ${stale.hours} h at ${stale.status}, held by ${holder}`,
-    );
-    lines.set(stale.projectId, held);
-  }
-  // the bell above is the backstop; the chat the owner reads is handed the same lines, once (BC-2)
-  for (const [projectId, held] of lines) {
     try {
       await handOwnerNotice({
-        projectId,
+        projectId: stale.projectId,
         kind: 'stale-issues',
-        lines: held,
-        ask: 'Each line is an issue nothing blocks and nobody owes an answer on, silent 24 hours or more. Tell the owner, one line per issue, in his language and your own words: the issue, how long it sat, who holds it. Do not promise a time; the master is nudged separately.',
+        key: `stale:${stale.issueId}:${STALE_OWNER_HOURS}:${stale.lastActivityAt}`,
+        lines: [
+          `${stale.key} ${stale.title}: silent ${stale.hours} h at ${stale.status}, held by ${holder}`,
+        ],
+        ask: 'The line is an issue nothing blocks and nobody owes an answer on, silent 24 hours or more. Tell the owner in one line, in his language and your own words: the issue, how long it sat, who holds it. Do not promise a time; the master is nudged separately.',
       });
     } catch (err) {
-      logger.error({ err, projectId }, 'stale-owner-sweep: the chat notice failed');
+      logger.error({ err, issue: stale.issueId }, 'stale-owner-sweep: the chat notice failed');
     }
   }
   return told;

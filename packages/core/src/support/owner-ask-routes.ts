@@ -12,9 +12,8 @@ import { logger } from '../lib/logger.js';
 import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
-import { emitNotification } from '../notifications/index.js';
 import { requiresOnParam } from '../permissions/index.js';
-import { projectCreatorOf } from '../projects/index.js';
+import { tellLatePromise } from './late-promise.js';
 import {
   fileOwnerAsk,
   type OwnerAskRow,
@@ -22,7 +21,6 @@ import {
   slippedAsk,
   updateOwnerAsk,
 } from './owner-ask-store.js';
-import { handOwnerNotice } from './owner-notice.js';
 import { type PromiseFlag, promiseFlagOf } from './promise-flag.js';
 
 const projectParam = zValidator(
@@ -69,27 +67,8 @@ export async function flagLatePromise(
     issueId: ask.issueId,
   });
   if (!flag) return null;
-  const line = `${ask.carriedBy} promised ${flag.day} for "${ask.what.slice(0, 160)}" and named nothing that blocks or waits`;
   try {
-    const owner = await projectCreatorOf(projectId);
-    if (owner) {
-      await emitNotification({
-        userId: owner,
-        projectId,
-        ...(ask.issueId ? { issueId: ask.issueId } : {}),
-        type: 'ops_alert',
-        severity: 'warning',
-        title: `A promise for ${flag.day} names nothing that blocks`,
-        body: line,
-        dedupeKey: `late-promise:${ask.id}:${ask.dueAt.toISOString()}`,
-      });
-    }
-    await handOwnerNotice({
-      projectId,
-      kind: 'late-promise',
-      lines: [line],
-      ask: 'An agent promised the owner a later day on work nothing blocks. Put it to him in one line, in his language and your own words: what was promised and that a later day needs a stated blocker, which the agent has been asked to name or drop.',
-    });
+    await tellLatePromise(projectId, ask, flag);
   } catch (err) {
     logger.error({ err, projectId, ask: ask.id }, 'owner-asks: the late-promise flag failed');
   }

@@ -10,12 +10,14 @@ import { ownerSummaryDue, tellOwnerSummaries } from './owner-summary-sweep.js';
 import { reapStoodDownEmptyRuns } from './pipeline/index.js';
 import type { Timer } from './schedules/index.js';
 import { tellStaleIssues } from './stale-owner-sweep.js';
+import { retryLatePromises } from './support/index.js';
 
 export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
   failuresTold: number;
   runsReaped: number;
   daysTold: number;
   staleTold: number;
+  latePromisesTold: number;
   summariesTold: number;
   idleNudged: number;
   idleOwnersTold: number;
@@ -43,6 +45,7 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
     ),
     daysTold: await part('token-days', () => tellTokenDays(now), 0),
     staleTold: await part('stale-issues', () => tellStaleIssues(now), 0),
+    latePromisesTold: await part('late-promises', () => retryLatePromises(now), 0),
     summariesTold: await part(
       'owner-summary',
       async () => (ownerSummaryDue(now) ? tellOwnerSummaries(now) : 0),
@@ -63,6 +66,7 @@ export const masterHealthTimer: Timer = {
         out.runsReaped +
         out.daysTold +
         out.staleTold +
+        out.latePromisesTold +
         out.summariesTold +
         out.idleNudged +
         out.idleOwnersTold >

@@ -7,17 +7,26 @@ import { db } from '../db/client.js';
 import { projectMembers, projects, users } from '../db/schema.js';
 import type { DrizzleTx } from './dependency-executor.js';
 
-export async function projectPeopleOf(
+export async function projectMembersOf(
   projectId: string,
   exec: DrizzleTx | typeof db = db,
-): Promise<string[]> {
+): Promise<{ userId: string; name: string }[]> {
   const rows = await exec
-    .select({ name: users.displayName })
+    .select({ userId: users.id, name: users.displayName })
     .from(projectMembers)
     .innerJoin(users, eq(users.id, projectMembers.userId))
     .innerJoin(projects, eq(projects.id, projectMembers.projectId))
     .where(
       and(eq(projectMembers.projectId, projectId), ne(projectMembers.userId, projects.createdBy)),
     );
-  return rows.map((r) => r.name?.trim() ?? '').filter((n) => n.length >= 3);
+  return rows
+    .map((r) => ({ userId: r.userId, name: r.name?.trim() ?? '' }))
+    .filter((m) => m.name.length >= 3);
+}
+
+export async function projectPeopleOf(
+  projectId: string,
+  exec: DrizzleTx | typeof db = db,
+): Promise<string[]> {
+  return (await projectMembersOf(projectId, exec)).map((m) => m.name);
 }

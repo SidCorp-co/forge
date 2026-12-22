@@ -337,3 +337,36 @@ describe('a hold kept on a person leaves the stale clock (ISS-1936 criterion 3)'
     expect(holdWaitsOnAPerson({ reason: 'retry after the deploy', waitsOn: 'master' })).toBe(false);
   });
 });
+
+describe('a park that names a member is that member’s, never the master’s (ISS-1863 c3)', () => {
+  const members = [{ userId: 'u-tuyen', name: 'Tuyền' }]; // i18n-allow: a member's display name as the chat shows it
+  const named = { ...base, waitingKind: 'needs_decision' as const, members };
+
+  it('a stated person naming a member is asked of that member', () => {
+    const owed = parkOwedBy({
+      ...named,
+      needs: 'ISS-14 hours',
+      waitsOn: { party: 'person', who: 'Tuyen' },
+    });
+    expect(owed).toMatchObject({ blockerKind: 'human', askedOfUserId: 'u-tuyen' });
+  });
+
+  it('words naming the member with no party stated are asked of that member', () => {
+    const owed = parkOwedBy({
+      ...named,
+      needs: 'Tuyen decides the opening hours; the owner is not asked',
+    });
+    expect(owed).toMatchObject({ blockerKind: 'human', askedOfUserId: 'u-tuyen' });
+  });
+
+  it('a role with no member, a stated master and a stated owner keep their reading', () => {
+    const kind = (waitsOn: { party: 'ba' | 'master' | 'owner'; who?: string }) =>
+      parkOwedBy({ ...named, needs: 'x', waitsOn });
+    expect(kind({ party: 'ba', who: 'the BA' }).blockerKind).toBe('master_or_peer');
+    expect(kind({ party: 'master', who: 'Tuyen' }).blockerKind).toBe('master_or_peer');
+    expect(kind({ party: 'owner' })).toEqual({
+      blockerKind: 'human',
+      because: 'it waits on the owner, who owes it',
+    });
+  });
+});

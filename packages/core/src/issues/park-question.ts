@@ -18,7 +18,7 @@ import { landedSql } from './host-landing.js';
 import { activeIssuePrefix, heldIssuePrefixes } from './issue-prefix-read.js';
 import { issuesNamedBy, type ParkBlockerKind, parkOwedBy, seqOfNamed } from './park-owed.js';
 import { askParkQuestion, pendingDesignOfPark, personOwesAnAnswer } from './ports.js';
-import { projectPeopleOf } from './project-people.js';
+import { projectMembersOf } from './project-people.js';
 
 const DECISION_KIND: WaitingKind = 'needs_decision';
 const refuseAskedOf = refuser<QuestionRefusalCode>('QUESTION_REFUSED');
@@ -143,6 +143,7 @@ async function parkOwedOf(input: MintParkQuestionInput, tx: DrizzleTx, needs: st
   const ownSeq = own?.issSeq ?? 0;
   const named = issuesNamedBy(needs ?? '', prefixes, ownSeq);
   const askedOf = await askedOfMember(input, tx);
+  const members = await projectMembersOf(input.issue.projectId, tx);
   return parkOwedBy({
     askedOf,
     waitsOn: input.options.waitsOn
@@ -154,7 +155,8 @@ async function parkOwedOf(input: MintParkQuestionInput, tx: DrizzleTx, needs: st
     prefixes,
     ownSeq,
     shipped: await shippedAmong(tx, input.issue.projectId, named),
-    people: await projectPeopleOf(input.issue.projectId, tx),
+    people: members.map((m) => m.name),
+    members,
   });
 }
 
