@@ -47,6 +47,11 @@ RUN VITE_SENTRY_DSN=$VITE_SENTRY_DSN VITE_WS_URL=$VITE_WS_URL WEB_V2_BASE_PATH=$
 # from the root manifest, so it is written here, for this step: the install above stays strict.
 RUN node -e "const fs=require('fs');const m=JSON.parse(fs.readFileSync('package.json','utf8'));m.pnpm.allowNonAppliedPatches=true;fs.writeFileSync('package.json',JSON.stringify(m,null,2)+'\n')" \
     && pnpm deploy --filter=@forge/core --prod /prod/core
+# pnpm 9 deploy drops patchedDependencies, so the one core's install applies (postgres's null-socket
+# write, ISS-2050) is applied to the deployed copy here; a postgres that no longer takes it fails the build.
+RUN apk add --no-cache patch \
+    && patch -p1 -d /prod/core/node_modules/postgres < packages/core/patches/postgres@3.4.9.patch \
+    && grep -q "socket === null" /prod/core/node_modules/postgres/src/connection.js
 
 # ----- Runtime stage: minimal node + the deployed app -----
 FROM node:22-alpine AS runtime
