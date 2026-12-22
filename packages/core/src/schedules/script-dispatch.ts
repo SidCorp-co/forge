@@ -8,7 +8,13 @@
 // and ctx.state is what the last successful firing left (BC-3), written back only when this one
 // succeeds. Every call, filing and state change is recorded on the fire.
 
-import { type ScriptOpsDeclaration, storedScriptOpsSchema } from '@forge/contracts/script-sandbox';
+import {
+  type ScriptFiling,
+  type ScriptOpsCall,
+  type ScriptOpsDeclaration,
+  type ScriptRead,
+  storedScriptOpsSchema,
+} from '@forge/contracts/script-sandbox';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { schedules } from '../db/schema.js';
@@ -21,6 +27,7 @@ import { scheduledAsker } from './scheduled-session.js';
 import { openFiler } from './script-feedback.js';
 import { openOpsCaller, opsRefusals } from './script-ops.js';
 
+const GATE_NO_VERDICT = 'SCHEDULE_GATE_NO_VERDICT';
 const SCRIPT_WALL_MS = 30_000;
 const SCRIPT_MEMORY_MB = 64;
 const MAX_OUTPUT_CHARS = 16_000;
@@ -43,14 +50,57 @@ async function doorsOf(
   return { ops: row?.ops ?? null, state: row?.state ?? null };
 }
 
-export async function routeScheduleScriptFire(
+/** What a gate script read and said: the schedule's session starts on `wake`, never otherwise. */
+export interface GateWake {
+  wake: { why: string | null; output: string; record: ScriptRecord };
+}
+
+type ScriptRecord = {
+  runAs: string | null;
+  reads: ScriptRead[];
+  opsCalls: ScriptOpsCall[];
+  filings: ScriptFiling[];
+  stateAfter: Record<string, unknown> | null;
+};
+
+/**
+ * A `prompt` schedule's gate (ISS-2047, REQ-139): its script runs first, on the same sandbox, ops,
+ * filings and state as a script schedule, and the session starts only where it returns
+ * `{ wake: true, why? }`. `{ wake: false }` settles the fire `skipped` for `no-change`, and a
+ * return that is neither fails it `SCHEDULE_GATE_NO_VERDICT`, naming what came back.
+ */
+export function readScheduleGate(
+  input: DispatchScheduleInput,
+  fireId: string,
+): Promise<RoutedFire | GateWake> {
+  return fireScript(input, fireId, true);
+}
+
+export function routeScheduleScriptFire(
   input: DispatchScheduleInput,
   fireId: string,
 ): Promise<RoutedFire> {
+  return fireScript(input, fireId, false) as Promise<RoutedFire>;
+}
+
+function verdictOf(value: unknown): { wake: boolean; why: string | null } | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const v = value as { wake?: unknown; why?: unknown };
+  if (typeof v.wake !== 'boolean') return null;
+  return { wake: v.wake, why: typeof v.why === 'string' && v.why.trim() ? v.why.trim() : null };
+}
+
+async function fireScript(
+  input: DispatchScheduleInput,
+  fireId: string,
+  gate: boolean,
+): Promise<RoutedFire | GateWake> {
   const { schedule } = input;
 
   if (!schedule.script) {
-    const error = 'this script-kind schedule has no script';
+    const error = gate
+      ? 'this prompt schedule is gated and has no script'
+      : 'this script-kind schedule has no script';
     return {
       result: { ok: false, reason: 'run-failed', status: 'failed', error },
       settle: { status: 'failed', error },
@@ -174,8 +224,23 @@ export async function routeScheduleScriptFire(
       settle: { status: 'failed', error, output, ...record },
     };
   }
+  if (!gate) {
+    return {
+      result: { ok: true, sessionId: null, status: 'success', resolvedProjectId },
+      settle: { status: 'success', output, ...record },
+    };
+  }
+  const verdict = verdictOf(outcome.value);
+  if (!verdict) {
+    const error = `${GATE_NO_VERDICT}: the gate script of "${schedule.name ?? 'this schedule'}" returned ${JSON.stringify(outcome.value ?? null)?.slice(0, 200)}; it ends with \`return { wake: false }\` where nothing changed and no threshold was crossed, or \`return { wake: true, why: '<what changed>' }\` where the agent is owed a look. No session was started`;
+    return {
+      result: { ok: false, reason: 'run-failed', status: 'failed', error },
+      settle: { status: 'failed', error, output, refusal: GATE_NO_VERDICT, ...record },
+    };
+  }
+  if (verdict.wake) return { wake: { why: verdict.why, output, record } };
   return {
-    result: { ok: true, sessionId: null, status: 'success', resolvedProjectId },
-    settle: { status: 'success', output, ...record },
+    result: { ok: true, sessionId: null, status: 'skipped', resolvedProjectId },
+    settle: { status: 'skipped', reason: 'no-change', output, ...record },
   };
 }

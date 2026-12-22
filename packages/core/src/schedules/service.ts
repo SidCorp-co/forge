@@ -26,11 +26,13 @@ function assertOps(
   ops: ScriptOpsDeclaration | null | undefined,
   kind: ScheduleKind,
   targetProjectSlug: string | null | undefined,
+  hasScript = kind === 'script',
 ): void {
   if (ops == null) return;
-  if (kind !== 'script')
+  // a prompt schedule's script is its gate (ISS-2047): it reads the business state through the same declared calls
+  if (kind !== 'script' && !(kind === 'prompt' && hasScript))
     throw badRequest(
-      `ops must be omitted when kind is "${kind}": only a script schedule calls its project's forge-ops target`,
+      `ops must be omitted when kind is "${kind}"${kind === 'prompt' ? ' and the schedule has no script' : ''}: only a script schedule, or a prompt schedule's gate script, calls its project's forge-ops target`,
     );
   if (targetProjectSlug) {
     throw badRequest(
@@ -192,7 +194,7 @@ export async function createSchedule(input: CreateScheduleInput, actorUserId: st
       'targetProjectSlug must be omitted when kind is "daily_review": it hands its own project\'s master the review',
     );
   }
-  assertOps(input.ops, kind, input.targetProjectSlug);
+  assertOps(input.ops, kind, input.targetProjectSlug, input.script != null);
   const params =
     kind === 'status_report'
       ? await statusReportParamsOf(input.projectId, input.params)
@@ -209,7 +211,7 @@ export async function createSchedule(input: CreateScheduleInput, actorUserId: st
       cron: input.cron,
       prompt: kind === 'script' ? null : (input.prompt ?? null),
       kind,
-      script: kind === 'script' ? (input.script ?? null) : null,
+      script: kind === 'script' || kind === 'prompt' ? (input.script ?? null) : null,
       enabled,
       targetProjectSlug: input.targetProjectSlug ?? null,
       nextRunAt,
@@ -254,7 +256,14 @@ export async function updateSchedule(id: string, patch: UpdateSchedulePatch, act
   // never end up kind='script' with no script (or kind='prompt' with no
   // prompt), which would make every future dispatch fail silently at runtime.
   const effectiveKind: ScheduleKind = patch.kind ?? row.kind;
-  const effectiveScript = patch.script !== undefined ? patch.script : row.script;
+  // a script schedule turned into a prompt one does not keep its script as a gate it never asked for:
+  // the gate is a script the save names
+  const effectiveScript =
+    patch.script !== undefined
+      ? patch.script
+      : row.kind === 'script' && effectiveKind === 'prompt'
+        ? null
+        : row.script;
   const effectivePrompt = patch.prompt !== undefined ? patch.prompt : row.prompt;
   if (effectiveKind === 'script' && !effectiveScript) {
     throw badRequest('script is required when kind is "script"');
@@ -279,7 +288,7 @@ export async function updateSchedule(id: string, patch: UpdateSchedulePatch, act
   // the declaration as it will stand is read again whole: a patch that only moves the kind or the
   // target must not leave ops a script schedule could not keep
   const effectiveOps = patch.ops !== undefined ? patch.ops : row.ops;
-  assertOps(effectiveOps, effectiveKind, effectiveTarget);
+  assertOps(effectiveOps, effectiveKind, effectiveTarget, effectiveScript != null);
   assertTimeZone(patch.timeZone);
   const timeZone = patch.timeZone !== undefined ? patch.timeZone : row.timeZone;
 
@@ -287,15 +296,17 @@ export async function updateSchedule(id: string, patch: UpdateSchedulePatch, act
   if (patch.name !== undefined) updates.name = patch.name;
   if (patch.prompt !== undefined) updates.prompt = patch.prompt;
   if (patch.kind !== undefined) updates.kind = patch.kind;
-  if (patch.script !== undefined) updates.script = patch.script;
+  if (effectiveScript !== row.script) updates.script = effectiveScript;
   if (patch.targetProjectSlug !== undefined) updates.targetProjectSlug = patch.targetProjectSlug;
   if (patch.params !== undefined || effectiveKind === 'status_report') {
     updates.params = effectiveParams ?? null;
   }
   if (patch.timeZone !== undefined) updates.timeZone = patch.timeZone;
   if (patch.ops !== undefined) updates.ops = patch.ops;
-  // a schedule that is no longer a script keeps no script state
-  if (effectiveKind !== 'script') updates.scriptState = null;
+  // a schedule that is no longer a script, nor a prompt schedule with a gate script, keeps no script state
+  if (effectiveKind !== 'script' && !(effectiveKind === 'prompt' && effectiveScript != null)) {
+    updates.scriptState = null;
+  }
 
   const cron = patch.cron ?? row.cron;
   const enabled = patch.enabled ?? row.enabled;
@@ -312,9 +323,16 @@ export async function updateSchedule(id: string, patch: UpdateSchedulePatch, act
     if (patch.cron !== undefined) updates.cron = patch.cron;
   }
   if (patch.enabled !== undefined) updates.enabled = patch.enabled;
+  // a person's save of the cron, or turning a schedule on, is a new decision about its interval: a
+  // stretch core made on its own runs (ISS-2047) is not carried into it
+  const factor =
+    patch.cron !== undefined || patch.enabled === true || patch.timeZone !== undefined
+      ? 1
+      : row.intervalFactor;
+  if (factor !== row.intervalFactor) updates.intervalFactor = factor;
 
   if (patch.cron !== undefined || patch.enabled !== undefined || patch.timeZone !== undefined) {
-    updates.nextRunAt = enabled ? nextRunFor(cron, new Date(), timeZone) : null;
+    updates.nextRunAt = enabled ? nextRunFor(cron, new Date(), timeZone, factor) : null;
   }
 
   const [updated] = await db.update(schedules).set(updates).where(eq(schedules.id, id)).returning();

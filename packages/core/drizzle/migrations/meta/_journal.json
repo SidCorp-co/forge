@@ -4845,6 +4845,13 @@
       "when": 1848960000000,
       "tag": "0764_one_machine_hold_per_runner_box_names_its_holder_reason_and_end_time",
       "breakpoints": true
+    },
+    {
+      "idx": 765,
+      "version": "7",
+      "when": 1849046400000,
+      "tag": "0765_a_scheduled_agent_run_ends_in_a_record_and_a_quiet_schedule_stretches",
+      "breakpoints": true
     }
   ]
 }

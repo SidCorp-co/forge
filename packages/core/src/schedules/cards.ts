@@ -20,6 +20,10 @@ export const SCHEDULE_REST_CARDS = {
         when: 'a project wants a daily or weekly summary of how it stands',
         do: 'create a status_report or prompt schedule on the cron it asks for',
       },
+      {
+        when: 'a prompt schedule would only re-read the same state on most runs',
+        do: 'give it a script that returns { wake: true, why } on a change and { wake: false } otherwise, so no session starts on nothing (guide script-schedules)',
+      },
     ],
     practice: [
       'A script files a breach only when the previous firing saw it too, under a stable signalKey.',
@@ -39,6 +43,35 @@ export const SCHEDULE_REST_CARDS = {
     family: 'setup',
     audience: ['master'],
     scenarios: ['monitoring written as a watch script: ISS-1225'],
+  },
+  'POST /api/schedules/runs/:fire/record': {
+    purpose:
+      'Ends a scheduled agent run: its delta, conclusion, action taken with evidence, and what comes next.',
+    situations: [
+      {
+        when: 'your brief names a scheduled run (fire id) and your turn is about to end',
+        do: 'post the record once: what changed, what you concluded, what you did with its evidence or why nothing and what would make action due, and what happens next, by whom and when',
+      },
+    ],
+    practice: [
+      'Reading or reporting status is not an action: taken is true only for a change you made, with its id, sha or message in evidence.',
+      'A run that ends with no record is flagged to the schedule’s owner; three runs in a row with no action stretch its interval.',
+    ],
+    example: {
+      delta: 'Two orders newly stuck past their window since the last run.',
+      conclusion: 'Both are the same import failure, not two.',
+      action: { taken: true, said: 'Filed the import failure once.', evidence: 'ISS-2101' },
+      next: {
+        what: 'Read the import after its next batch',
+        who: 'this schedule',
+        when: 'next run',
+      },
+    },
+    redFlag:
+      'Ending a run with a status printout and no record, or taken: true with nothing behind it.',
+    family: 'setup',
+    audience: ['run'],
+    scenarios: [],
   },
   'PUT /api/schedules/:id': {
     purpose:

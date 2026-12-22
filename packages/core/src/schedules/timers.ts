@@ -89,7 +89,9 @@ export async function runScheduleTickOnce(now: Date = new Date()): Promise<strin
       // skips that schedule silently on every tick.
       const claimed = await db
         .update(schedules)
-        .set({ nextRunAt: nextRunFor(schedule.cron, now, schedule.timeZone) })
+        .set({
+          nextRunAt: nextRunFor(schedule.cron, now, schedule.timeZone, schedule.intervalFactor),
+        })
         .where(
           and(
             eq(schedules.id, schedule.id),

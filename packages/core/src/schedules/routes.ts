@@ -1,11 +1,13 @@
+import { scheduleRunRecordSchema } from '@forge/contracts/schedules';
 import { scriptOpsSchema } from '@forge/contracts/script-sandbox';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { scheduleKinds } from '../db/schema.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { idParamSchema } from '../middleware/route-errors.js';
-import { zValidator } from '../middleware/zod-validator.js';
+import { strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnResolved } from '../permissions/index.js';
+import { postRunRecord } from './run-record.js';
 import {
   createSchedule,
   deleteSchedule,
@@ -116,13 +118,6 @@ const updateSchema = z
         message: 'prompt must be omitted when kind is "script"',
       });
     }
-    if (data.kind === 'prompt' && data.script !== undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['script'],
-        message: 'script must be omitted when kind is "prompt"',
-      });
-    }
   });
 
 export const scheduleRoutes = new Hono<{ Variables: AuthVars }>();
@@ -131,6 +126,7 @@ scheduleRoutes.use('*', requireAuth(), assertEmailVerified());
 const QUERY_PROJECT = 'the project `?projectId=` names';
 const BODY_PROJECT = 'the project the body’s `projectId` names';
 const SCHEDULE_PROJECT = 'the project of the schedule `:id` names';
+const FIRE_PROJECT = 'the project of the fire `:fire` names';
 
 scheduleRoutes.get(
   '/',
@@ -195,4 +191,24 @@ scheduleRoutes.post(
     });
     return c.json(result, 202);
   },
+);
+
+// the four-line record a scheduled agent run ends in (ISS-2047, REQ-139); `/runs/...` never reads as a schedule id
+scheduleRoutes.post(
+  '/runs/:fire/record',
+  zValidator('param', z.object({ fire: z.uuid() }).strict()),
+  requiresOnResolved('project.write', FIRE_PROJECT),
+  strictBody(
+    scheduleRunRecordSchema,
+    '{ delta, conclusion, action: { taken, said, evidence? }, next: { what, who, when } } is the record a scheduled agent run ends in (REQ-139); evidence is required where action.taken is true',
+  ),
+  async (c) =>
+    c.json(
+      await postRunRecord({
+        fireId: c.req.valid('param').fire,
+        record: c.req.valid('json'),
+        userId: c.get('userId'),
+      }),
+      201,
+    ),
 );

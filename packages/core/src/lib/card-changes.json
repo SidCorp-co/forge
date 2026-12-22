@@ -960,14 +960,19 @@
     "by": "ISS-1251"
   },
   "POST /api/schedules": {
-    "hash": "fbee213d12ca41f5",
-    "on": "2026-12-17",
-    "by": "ISS-1870"
+    "hash": "75cb96e6e30f1be3",
+    "on": "2026-12-22",
+    "by": "ISS-2047"
   },
   "POST /api/schedules/:id/run": {
     "hash": "eaf7e312fedcd11a",
     "on": "2026-11-17",
     "by": "ISS-1251"
+  },
+  "POST /api/schedules/runs/:fire/record": {
+    "hash": "58ce132d16fd2a0d",
+    "on": "2026-12-22",
+    "by": "ISS-2047"
   },
   "PUT /api/admin/teaching/:slug": {
     "hash": "d65d9290be2f35cd",

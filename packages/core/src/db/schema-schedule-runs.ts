@@ -1,3 +1,4 @@
+import type { ScheduleRunRecord } from '@forge/contracts/schedules';
 import {
   SCHEDULE_RUN_SKIP_REASONS,
   SCHEDULE_RUN_STATUSES,
@@ -56,12 +57,21 @@ export const scheduleRuns = pgTable(
     filings: jsonb('filings'),
     /** The state a script fire left where it changed it; null where it did not. */
     stateAfter: jsonb('state_after'),
+    /** The four-line record a scheduled agent run posted before its turn ended (ISS-2047); null where it posted none. */
+    runRecord: jsonb('run_record').$type<ScheduleRunRecord>(),
+    /** When the schedule's owner was told this settled agent run left no record. */
+    recordFlaggedAt: timestamp('record_flagged_at', { withTimezone: true }),
+    /** When the sweep counted this settled run toward its schedule's no-action streak. */
+    judgedAt: timestamp('judged_at', { withTimezone: true }),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
     scheduleCreatedIdx: index('schedule_runs_schedule_created_idx').on(t.scheduleId, t.createdAt),
+    unjudgedIdx: index('schedule_runs_unjudged_idx')
+      .on(t.createdAt)
+      .where(sql`judged_at IS NULL AND session_id IS NOT NULL`),
     sessionUq: uniqueIndex('schedule_runs_session_uq')
       .on(t.sessionId)
       .where(sql`session_id IS NOT NULL`),
@@ -88,6 +98,10 @@ export const scheduleRuns = pgTable(
     scriptRecordChk: check(
       'schedule_runs_script_record_chk',
       sql`(${t.opsCalls} IS NULL OR jsonb_typeof(${t.opsCalls}) = 'array') AND (${t.filings} IS NULL OR jsonb_typeof(${t.filings}) = 'array') AND (${t.stateAfter} IS NULL OR jsonb_typeof(${t.stateAfter}) = 'object')`,
+    ),
+    runRecordChk: check(
+      'schedule_runs_run_record_chk',
+      sql`${t.runRecord} IS NULL OR jsonb_typeof(${t.runRecord}) = 'object'`,
     ),
     finishedChk: check(
       'schedule_runs_finished_chk',

@@ -1,7 +1,17 @@
 import { SCHEDULE_KINDS } from '@forge/contracts/schedules';
 import type { ScriptOpsDeclaration } from '@forge/contracts/script-sandbox';
 import { relations, sql } from 'drizzle-orm';
-import { boolean, check, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { users } from './schema-auth.js';
 import { projects } from './schema-projects.js';
 
@@ -38,6 +48,11 @@ export const schedules = pgTable(
      * is gone, which refuses the run by name until an admin saves it again.
      */
     ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
+    /** How many cron slots one run now spans (ISS-2047): 1 as written, doubled each time its runs took no action three times running. */
+    intervalFactor: integer('interval_factor').notNull().default(1),
+    /** When core last stretched or ended this schedule on its own, and why; a person's save of the cron clears the factor, not the note. */
+    adjustedAt: timestamp('adjusted_at', { withTimezone: true }),
+    adjustedNote: text('adjusted_note'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -46,7 +61,11 @@ export const schedules = pgTable(
     nextRunAtIdx: index('schedules_next_run_at_idx').on(t.nextRunAt).where(sql`enabled = true`),
     scriptDoorsChk: check(
       'schedules_script_doors_chk',
-      sql`(${t.ops} IS NULL OR (${t.kind} = 'script' AND jsonb_typeof(${t.ops}) = 'object')) AND (${t.scriptState} IS NULL OR (${t.kind} = 'script' AND jsonb_typeof(${t.scriptState}) = 'object' AND octet_length(${t.scriptState}::text) <= 16384))`,
+      sql`(${t.ops} IS NULL OR (${t.kind} IN ('script', 'prompt') AND jsonb_typeof(${t.ops}) = 'object')) AND (${t.scriptState} IS NULL OR (${t.kind} IN ('script', 'prompt') AND jsonb_typeof(${t.scriptState}) = 'object' AND octet_length(${t.scriptState}::text) <= 16384))`,
+    ),
+    intervalFactorChk: check(
+      'schedules_interval_factor_chk',
+      sql`${t.intervalFactor} >= 1 AND ${t.intervalFactor} <= 8`,
     ),
   }),
 );

@@ -22,7 +22,7 @@ export const SCRIPT_SCHEDULES_GUIDE: CoreGuide = {
   },
   summary:
     "A script schedule runs a check no standard tool does (a business read) through read-only calls it declares on the forge-ops target, keeps a small state between firings and files deduplicated feedback on a breach seen twice, with no agent session. Production monitoring is the monitoring guide's.",
-  version: 5,
+  version: 6,
   body: `## Script schedules: business reads that file a confirmed breach
 
 A \`script\` schedule runs a JavaScript script in Forge's sandbox on its cron, with no agent session:
@@ -77,6 +77,27 @@ monitoring (up, latency, errors, disk) is never a script: it is the Prometheus i
 5. **Read the record, not the output.** Each firing's run history keeps every call by name with its
    outcome, every filing (the item filed or joined, or why it was refused) and the state it left:
    \`GET /api/projects/:id/automation/fires/:fireId\`, the newest under \`/automation/standing\`.
+
+### Wake an agent only on a change (a prompt schedule's gate)
+A \`prompt\` schedule that only re-reads the same state and prints it is a wake that earned nothing.
+Give it a \`script\` (and \`ops\`, as above) and it reads first: the session starts only when the script
+returns \`{ wake: true, why: '<what changed or crossed>' }\`, and the agent is told \`why\`.
+\`{ wake: false }\` ends the fire \`skipped\` for \`no-change\`, with no session and no tokens. A return that
+is neither fails the fire \`SCHEDULE_GATE_NO_VERDICT\`, naming what came back; nothing is silently woken or
+silently let sleep. Keep \`ctx.state\` as the last read so the script can tell a change from a standing
+condition. A schedule with no script wakes its agent on every cron slot.
+
+### A scheduled run ends in a four-line record
+A \`prompt\` schedule's session is told its fire id and ends by posting
+\`POST /api/schedules/runs/:fire/record { delta, conclusion, action: { taken, said, evidence? }, next: { what, who, when } }\`:
+what changed since the last run, what it concluded, the action taken with its evidence (an id, a sha, a
+message; reading or reporting status is not an action) or, where none, why and what would make action due,
+and what comes next, by whom and when. \`taken: true\` with no \`evidence\` is refused
+\`SCHEDULE_RECORD_NO_EVIDENCE\`. A run that ends with no record is flagged to the schedule's owner.
+Three runs in a row that took no action double the schedule's interval (up to eight slots), and three more
+at the longest stretch end it; each is written on the schedule (\`adjustedNote\`), and the first run that acts
+brings the cron back as written. Saving the cron, or turning the schedule on, resets the stretch. The share of
+the day's runs that acted is in the owner's evening message.
 
 ### Turning one on
 1. \`POST /api/schedules { projectId, name, kind: "script", cron, script, params, ops }\`, as the
