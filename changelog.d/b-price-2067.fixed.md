@@ -1,1 +1,0 @@
-**A session on Opus, Sonnet or Haiku 5.x no longer reads as costing $0.** Those models now carry their table prices, a model with no price is named unpriced in the session cost read, and zero-cost rows are recomputed.

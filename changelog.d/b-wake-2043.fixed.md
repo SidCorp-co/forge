@@ -1,1 +1,0 @@
-**An owner message in a thread its project's master owns stays owed until the master answers.** His seat on the project and another bot's reply beside him no longer read as an answer, and the boot sweep keeps its block.

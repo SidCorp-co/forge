@@ -1,1 +1,0 @@
-**An agent's reach follows the tier of what it acts on.** Each environment and server reads as sandbox, development, staging or production; `tiers` in the project policy sets what each allows, and an act past it is refused `TIER_ACT_EXCEEDS`.

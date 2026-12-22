@@ -1,1 +1,0 @@
-**A production write is no longer a question to a person.** The tier holds it: core answers TIER_ACT_EXCEEDS and the approval waits. Guides, the master skill and the read-before-asking text teach the tier and its refusal.

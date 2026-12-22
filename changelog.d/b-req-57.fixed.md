@@ -1,1 +1,0 @@
-**A run a box declares to build an issue is refused when its requirement has drifted.** The open answers `REQUIREMENT_REVISION_NOT_CURRENT` where the head is not current or the latest baseline pins another revision, as a claimed job already did.

@@ -1,1 +1,0 @@
-**The macOS runner builds again (ISS-2056).** The run-confinement prefix now exists on every platform, so the runner release publishes its install manifest again; a box that cannot confine still refuses the run first.

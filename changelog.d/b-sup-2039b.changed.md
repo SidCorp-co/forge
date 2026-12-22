@@ -1,1 +1,0 @@
-**A channel's receiver answers from its own session and keeps customer rooms apart.** A room resumes its thread; a declined message completes only once placed; a group room reads only its own points and the team's decisions and asks (ISS-2039).

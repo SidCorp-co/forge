@@ -1,1 +1,0 @@
-**A product decider's reply in the direct message their question was put to them in now answers it.** The reply is recorded in the question's thread for the channel agent to cite; any other direct message stays unbound.

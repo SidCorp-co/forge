@@ -1,1 +1,0 @@
-**Pages stop explaining and repeating themselves.** Who may change a connection shows on hover, a stuck issue says its state and date once, a dropped one reads Dropped in both views, and a failed-deploy gate change is one line.

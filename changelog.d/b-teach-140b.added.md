@@ -1,1 +1,0 @@
-**What teaches an agent changes without a release.** Five guides read from validated snapshots at platform, org and project tier: a write is a candidate, a failed check names its rule, activation is atomic, one call rolls back (ISS-2026).

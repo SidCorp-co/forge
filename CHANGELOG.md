@@ -9,6 +9,79 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1129] - 2026-12-22
+
+Accounts are created by invitation or an organization admin, not by public sign-up
+
+### Added
+
+- **An unchanged unit test is not run again once a trusted writer is declared.** The merge check reads a signed pass keyed on the test's inputs and reports it as inherited, apart from fresh, base-red, flaky and not run.
+- **A code file may carry at most 2% comment lines.** `pnpm verify` now refuses a file over it by name, leaving out directives and generated files; the files already over are frozen on a baseline that only falls.
+- **An issue read now hands the lessons that match the case.** `lessons` on the issue lists the nearest approved lessons with the words that matched, and counts a reuse hit each time a handed lesson is cited in `Lessons applied:`.
+- **A project or a runner now decides which MCP connectors a session carries.** The runner switches off the policy's connectors per checkout when it places a pane or run, and refuses unknown names; the owner's off list is the default.
+- **Idle masters and late promises now reach the owner's chat.** A master with takeable work and no run for an hour is nudged, its owner told at two; a later-day promise naming no blocker is flagged.
+- **A channel receiver places each message in a tree.** A message is placed once as the agent's own wording; a repeat ask names the earlier one; a decision holds until its person replaces it; private rows never reach group rooms.
+- **A room's agent looks up what people already decided before it asks.** `tree/precedents` matches decisions by kind, subject and person, `tree/branch` takes a point, and a closed point leaves the default read after a week, never while an ask waits.
+- **A project reader can now read how many questions each receiver case cost and how many decisions a person reversed.** A point already waiting on a person now refuses a second ask of them, whatever its subject says.
+- **Room posts now share one reply shape.** The guide room-reply asks for the outcome first in five lines, a question as one block with a recommendation, and a picture for a screen or flow; draft_check reads a draft against it.
+- **A room decision now says who made it and which decision it replaces.** A replacement names the standing decision or is refused by name, and the tree shadow counts person-reversals of what the agent decided, per case and project (ISS-2052).
+- **A new teaching literal in core source is refused.** `check-teaching-literals` holds each guide, prompt or persona text still in core at its measured size, so adding to one is red and the baseline only falls (ISS-2026).
+- **What teaches an agent changes without a release.** Five guides read from validated snapshots at platform, org and project tier: a write is a candidate, a failed check names its rule, activation is atomic, one call rolls back (ISS-2026).
+
+### Changed
+
+- **`pnpm verify --cheap` states its time.** It prints what the pre-push run took against its 120 s, and says when it ran over.
+- **A Coolify rollback runs the kept image and reports what ran.** A refused monitoring credential reads `MONITORING_PERMISSION_LOST` on readiness, the project monitoring read and the query door.
+- **An issue waiting on a question asked of one member now names that member.** Where a product decider owes the answer, the issue's wait and the room's list of waits name them, not every project writer.
+- **A channel's receiver answers from its own session and keeps customer rooms apart.** A room resumes its thread; a declined message completes only once placed; a group room reads only its own points and the team's decisions and asks (ISS-2039).
+- **One agent loop, held at the gate.** Core source that opens a chat stream or feeds a tool result back outside `runTurnEvents` is refused as `second-agent-loop`, and the retired `roomSession` key as `room-session-block` (ISS-2027).
+- **A production write is no longer a question to a person.** The tier holds it: core answers TIER_ACT_EXCEEDS and the approval waits. Guides, the master skill and the read-before-asking text teach the tier and its refusal.
+- **An agent's reach follows the tier of what it acts on.** Each environment and server reads as sandbox, development, staging or production; `tiers` in the project policy sets what each allows, and an act past it is refused `TIER_ACT_EXCEEDS`.
+- **Pages read as state.** Release rows drop their criteria count, empty waits say one word or nothing, and a step's drawer hides agent-written codes in the person's view.
+- **Pages read as state.** A stuck issue's banner and steward note follow Now and Done by, record cards hide commits and files, past shares and waits fold, and core's page sentences fit the budget.
+- **Pages stop explaining and repeating themselves.** Who may change a connection shows on hover, a stuck issue says its state and date once, a dropped one reads Dropped in both views, and a failed-deploy gate change is one line.
+- **A master voicing a room now looks first, reads every picture, shows only what opens in the chat and keeps replies short.** The forge-master guide and master-posts card carry what the room agent was taught.
+
+### Fixed
+
+- **Sign-up is by invitation.** `POST /api/auth/register` answers `REGISTRATION_CLOSED` (403) unless an invitation token names the address, so it no longer reveals whether an email is registered; the sign-up page reads "By invitation".
+- **A draft release's standing no longer asks the source host for its head.** Release lists, Needs you and the master's owed acts read it from Forge's landing records; only the cut door asks the host (ISS-2038).
+- **A person's release reads send fewer dependent statements, and two door cards are written.** A landing's basis, builds and criteria are asked beside one another; the gate-log and product-decider doors carry cards (ISS-2038).
+- **A person's attention read no longer reads a project's org twice.** The access check and the holders of a permission share the one read (ISS-2038).
+- **The owner's 24-hour stale notice reaches the operations room even when it holds no session.** A master-voiced room carries it to its master; a room awaiting a session keeps it waiting, instead of the notice reaching nowhere.
+- **A database connection that closes under an open transaction now fails that request by name.** Before, the process exited on the statement written next; it now rejects with `CONNECTION_CLOSED` and core keeps running.
+- **Owner notices are told once per issue and reach the chat.** A stale-issue notice no longer repeats as its hours change, a notice waits for the operations room's session, and a late promise rings the binding's owner (ISS-1855, ISS-2042, ISS-1863).
+- **A git credential ask now refuses a path of neither shape by name.** One parser reads GitHub owner/repo and GitLab namespace paths of any depth for the door and the relay, and the refusal no longer blames credential.useHttpPath (ISS-2055).
+- **A repeated case is handed the lesson it repeats, not lessons that share only ordinary words.** Words held by a fifth of the lessons weigh nothing, and only the case's heaviest words count.
+- **A fast-model answer cut at its token budget is no longer taken as complete.** It is retried once at a larger budget and refused by name (LLM_ANSWER_CUT_AT_BUDGET) if cut again; consolidation, extraction, reconcile and titles store nothing from it (ISS-2068).
+- **The nightly whole suite on dev reads red only for what is still broken.** Stale expectations such as `packages/web-v2/src/test/list-states.test.tsx` and `packages/core/tests/integration/mark-takes-agents-word-e2e.test.ts` follow the code; `scripts/README.md` says what a red nightly does.
+- **A session on Opus, Sonnet or Haiku 5.x no longer reads as costing $0.** Those models now carry their table prices, a model with no price is named unpriced in the session cost read, and zero-cost rows are recomputed.
+- **A decision unanswered for 14 days no longer proposes a defer or drop core refuses.** The proposal skips a requirement with issues in work, offering the decision's own drop instead; release highlights are drafted in plain words.
+- **A run a box declares to build an issue is refused when its requirement has drifted.** The open answers `REQUIREMENT_REVISION_NOT_CURRENT` where the head is not current or the latest baseline pins another revision, as a claimed job already did.
+- **The git credential helper no longer sends a relay request to the wrong core.** For a relay request to a host other than its core_url, it refuses naming both hosts and the config file, sending no device credential (ISS-2055).
+- **The macOS runner builds again (ISS-2056).** The run-confinement prefix now exists on every platform, so the runner release publishes its install manifest again; a box that cannot confine still refuses the run first.
+- **A raised `max_subagents` or `max_job_panes` reaches core within one sweep, with no daemon restart.** The sweep reads both from config.toml again; a field that does not parse keeps the value held and is named in the log.
+- **A master beside a builder job on its box reads testing credentials through a run it declared.** A run over no issue is read as the live master and recorded; a bare job credential is refused naming `run declare` (ISS-1659).
+- **A failed database backup now says why and keeps no file; an app reaching its database over the network is dumped from a pinned client image.** The app's `DATABASE_URL` is read in place and never written down.
+- **The attention and home reads are back inside their wave ceilings, the support notice names its project in plain words, and the capability index budget is priced for two more guides.** One statement reads a project's holders (ISS-2032).
+- **A stale-issue owner notice can be answered by the check id it states.** The check-results door took only a date, and refused the notice's own id; it now takes the day, day-and-digest and item-digest ids (ISS-1855).
+- **A project's master answers an owner notice through the door the notice names.** `support.check_result` now admits the master for a firing its rooms hold, so the 24-hour stale-issue line reaches the owner's thread (ISS-1855).
+- **A product decider's reply in the direct message their question was put to them in now answers it.** The reply is recorded in the question's thread for the channel agent to cite; any other direct message stays unbound.
+- **A dev push passes its merge check again.** The conversation tree signals a rollback with a plain Error, and the run-given read lives in `devices` beside its one caller (ISS-2014).
+- **A member's recorded room decision now settles a person's question.** Any human member of the project or its organisation counts, found by account id, handle, name or email; agents and service accounts are still refused QUESTION_SOURCE_NOT_PERSON.
+- **A master refused at the room session is told the door its room accepts.** master-posts for a converted room, master-tells for another, both where the room is not named.
+- **A reworded question to a person already waiting is refused.** An ask naming no point is checked against that person's outstanding asks in the room, naming the earlier ask and its time; with none, it opens its own point.
+- **GOVERNANCE.md states the release-number rule in force.** A version names one roster kept across its attempts and is worn again until something outside Forge carries it; the superseded ADR 0010 is no longer cited (ISS-2030).
+- **An owner message in a thread its project's master owns stays owed until the master answers.** His seat on the project and another bot's reply beside him no longer read as an answer, and the boot sweep keeps its block.
+
+### Removed
+
+- **A room has one voice: its project's master.** The `roomSession` binding block, its delegation and `master_ask` are gone; a binding naming `roomSession` is refused by name, and migration 0755 moves each onto `masterVoice` or aborts naming the row (ISS-2027).
+
+### Security
+
+- **A dispatched run can start confined (ISS-2056).** With `[runner] confine_runs = true` its pane sees only its checkout, tools and grant, not the box user's SSH keys; a box that cannot confine refuses it `BOX_CANNOT_CONFINE_RUN`. Off by default.
+
 ## [0.4.0-dev.1124] - 2026-12-21
 
 Masters check screens in a signed-in Forge Box before saying they have no browser

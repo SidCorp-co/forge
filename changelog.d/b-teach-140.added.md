@@ -1,1 +1,0 @@
-**A new teaching literal in core source is refused.** `check-teaching-literals` holds each guide, prompt or persona text still in core at its measured size, so adding to one is red and the baseline only falls (ISS-2026).

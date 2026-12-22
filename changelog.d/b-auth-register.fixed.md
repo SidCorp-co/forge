@@ -1,1 +1,0 @@
-**Sign-up is by invitation.** `POST /api/auth/register` answers `REGISTRATION_CLOSED` (403) unless an invitation token names the address, so it no longer reveals whether an email is registered; the sign-up page reads "By invitation".

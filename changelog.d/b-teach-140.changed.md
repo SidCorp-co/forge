@@ -1,1 +1,0 @@
-**One agent loop, held at the gate.** Core source that opens a chat stream or feeds a tool result back outside `runTurnEvents` is refused as `second-agent-loop`, and the retired `roomSession` key as `room-session-block` (ISS-2027).

@@ -1,1 +1,0 @@
-**Owner notices are told once per issue and reach the chat.** A stale-issue notice no longer repeats as its hours change, a notice waits for the operations room's session, and a late promise rings the binding's owner (ISS-1855, ISS-2042, ISS-1863).

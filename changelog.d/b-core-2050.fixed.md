@@ -1,1 +1,0 @@
-**A database connection that closes under an open transaction now fails that request by name.** Before, the process exited on the statement written next; it now rejects with `CONNECTION_CLOSED` and core keeps running.
