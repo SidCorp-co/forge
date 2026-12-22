@@ -1,6 +1,4 @@
 // ISS-2068: a text answer cut at its token budget (finish_reason "length") with non-empty text was
-// returned as complete. A fake OpenAI-compatible gateway answers it for each text-path caller's
-// surface and budget: it is retried once at a larger budget, and refused by name when cut again.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
