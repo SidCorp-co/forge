@@ -4817,6 +4817,13 @@
       "when": 1848355200000,
       "tag": "0757_five_x_model_usage_is_priced_and_the_zero_cost_rows_are_recomputed",
       "breakpoints": true
+    },
+    {
+      "idx": 758,
+      "version": "7",
+      "when": 1848441600000,
+      "tag": "0758_the_agent_block_becomes_the_master_voice_and_owner_room_and_announce_are_gone",
+      "breakpoints": true
     }
   ]
 }

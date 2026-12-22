@@ -102,7 +102,7 @@ export async function handleSupportMessage(input: {
   // (ISS-1885); every other room has never taken one
   if (input.m.isEdited && !(await masterVoiceOf({ bindingId: route.bindingId }))) return;
   // an operations room runs under the default limits
-  const config: SupportRoomConfig = route.support ?? route.agent ?? {};
+  const config: SupportRoomConfig = route.support ?? {};
   if (input.shape !== 'group') {
     // a support binding names a group; a direct room bound so is refused, never answered as one
     logger.error(
@@ -118,9 +118,7 @@ export async function handleSupportMessage(input: {
     rid: input.m.rid,
     room: route.operations
       ? { kind: 'operations', scope: route.operations.scope }
-      : route.agent
-        ? { kind: 'agent', agent: route.agent }
-        : { kind: 'support', support: config },
+      : { kind: 'support', support: config },
   });
   // a posted secret never reaches a record: the message is recorded and handed on without it (REQ-75
   // r6 BC-40), read by its label in English or Vietnamese, as account credentials written in chat

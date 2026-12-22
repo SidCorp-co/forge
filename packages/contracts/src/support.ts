@@ -444,6 +444,17 @@ export const masterVoiceSchema = z.strictObject({
 	readers: z.enum(SUPPORT_READERS).optional(),
 	/** Which messages wake the master; `every-message` when absent. */
 	answers: z.enum(SUPPORT_ANSWERS).optional(),
+	/** What the voiced rooms' master is held to, read as the master's own policy (ISS-2027): limits as `support` carries them. */
+	limits: supportLimitsSchema.optional(),
+	/** The daily checks the room's master is asked to run, as config it reads; core fires none (ISS-2027). */
+	checks: z
+		.array(supportCheckSchema)
+		.max(10)
+		.refine(
+			(checks) => new Set(checks.map((c) => c.name)).size === checks.length,
+			"a check is named once",
+		)
+		.optional(),
 	/** One group's own `readers` and `answers` over the binding's, by room id: a team group beside user ones. */
 	rooms: z
 		.record(
@@ -468,52 +479,6 @@ export const supportRoomConfigSchema = z.strictObject({
 	answers: z.enum(SUPPORT_ANSWERS).optional(),
 	grants: supportGrantsSchema.optional(),
 	limits: supportLimitsSchema.optional(),
-	/**
-	 * What the room's agent is handed to tell the room (ISS-854): `releases`, each release that reaches
-	 * production, as its user-facing notes, for the agent to write in its own words. Off when absent.
-	 */
-	announce: z.strictObject({ releases: z.boolean().optional() }).optional(),
-	/**
-	 * The group, one of the binding's `rids`, where a channel agent asks the owner (`agent` block
-	 * only, ISS-872): `ask_owner` posts nowhere else, and this group's readers are the owner, whatever
-	 * `readers` says of the others.
-	 */
-	ownerRoom: z.string().min(1).max(200).optional(),
-	/**
-	 * The sibling projects a channel agent follows besides its home project (`agent` block only,
-	 * ISS-874), by slug, each of the home project's organization: it reads each one's tracker,
-	 * knowledge and code, and files a record to the one it names. The home project is always in the
-	 * set and is not named here.
-	 */
-	projects: z
-		.array(supportProjectSlugSchema)
-		.min(1)
-		.max(SUPPORT_AGENT_PROJECTS_MAX)
-		.refine((p) => new Set(p).size === p.length, "a project is named once")
-		.optional(),
-	/**
-	 * Per group, who reads it and which messages reach the agent (`agent` block only, ISS-874), by
-	 * rid, each one of the binding's `rids`: one agent hears every message of a users' group and only
-	 * mentions in a team group. A group named nowhere here takes `readers` and `answers` above.
-	 */
-	rooms: z
-		.record(
-			z.string().min(1).max(200),
-			z.strictObject({
-				readers: z.enum(SUPPORT_READERS).optional(),
-				answers: z.enum(SUPPORT_ANSWERS).optional(),
-			}),
-		)
-		.optional(),
-	/** Scheduled checks: a channel agent's (`agent` block) only (REQ-77 BC-13). */
-	checks: z
-		.array(supportCheckSchema)
-		.max(10)
-		.refine(
-			(checks) => new Set(checks.map((c) => c.name)).size === checks.length,
-			"a check is named once",
-		)
-		.optional(),
 });
 export type SupportRoomConfig = z.infer<typeof supportRoomConfigSchema>;
 
@@ -522,10 +487,15 @@ export type SupportRoomConfig = z.infer<typeof supportRoomConfigSchema>;
  * else the block's, else every message. Core's room reads and its binding check both read this one.
  */
 export function answersOfBlock(
-	block: Pick<SupportRoomConfig, "answers" | "rooms"> | null | undefined,
+	block:
+		| Pick<SupportRoomConfig, "answers">
+		| Pick<MasterVoiceConfig, "answers" | "rooms">
+		| null
+		| undefined,
 	rid: string,
 ): SupportAnswers {
-	return block?.rooms?.[rid]?.answers ?? block?.answers ?? "every-message";
+	const rooms = block && "rooms" in block ? block.rooms : undefined;
+	return rooms?.[rid]?.answers ?? block?.answers ?? "every-message";
 }
 
 /**
