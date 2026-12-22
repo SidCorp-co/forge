@@ -1,7 +1,4 @@
 /**
- * ISS-2070: Forge opens no account to the public and no public door tells a registered email from
- * an unregistered one. An account comes by an invitation's token, an org admin, or an OAuth sign-in.
- *
  * @direct-test-of packages/core/src/auth/register.ts
  * @direct-test-of packages/core/src/auth/login.ts
  */

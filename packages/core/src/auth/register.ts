@@ -28,7 +28,6 @@ const closed = () =>
     'accounts are not opened to the public; one comes by an invitation to this address or from an org admin',
   );
 
-/** True when `token` is an open org or project invitation sent to `email`. */
 async function invitationNamesEmail(token: string | undefined, email: string): Promise<boolean> {
   if (token === undefined) return false;
   const row = (await orgInvitationByToken(token)) ?? (await projectInvitationByToken(token));
@@ -91,8 +90,7 @@ authRoutes.post(
         const token = await issueVerificationToken(row.userId);
         await sendVerificationEmail(row.email, token);
       } catch (sendErr) {
-        // Email delivery failure must not roll back registration. User can
-        // still log in; resend endpoint is planned as a follow-up.
+        // delivery failure must not roll back registration
         logger.error({ err: sendErr, userId: row.userId }, 'failed to send verification email');
       }
 
