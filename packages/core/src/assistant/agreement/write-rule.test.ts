@@ -38,6 +38,20 @@ describe('a REST write is held, passed or refused, and never let through unnamed
     expect(rest('POST', '/api/conversations/:id/blocks').verdict).toBe('pass');
   });
 
+  it("passes the room receiver's own tree writes, and still refuses a decision the tree records (ISS-2039)", () => {
+    for (const route of [
+      '/api/conversations/:id/tree/place',
+      '/api/conversations/:id/tree/asks',
+      '/api/conversations/:id/tree/asks/:askId/sent',
+      '/api/conversations/:id/tree/asks/:askId/settle',
+      '/api/conversations/:id/tree/nodes/:node/archive',
+    ]) {
+      expect(rest('POST', route).verdict, route).toBe('pass');
+    }
+    expect(rest('POST', '/api/conversations/:id/tree/decisions').verdict).toBe('refuse');
+    expect(rest('POST', '/api/projects/:id/requirements/:req/agree').verdict).toBe('refuse');
+  });
+
   it('refuses each family the judge found written with no card, by its family', () => {
     expect(familyOf(rest('DELETE', '/api/projects/:id'))).toBe('project deletion');
     expect(familyOf(rest('DELETE', '/api/issues/:id'))).toBe('issue deletion');
@@ -243,6 +257,17 @@ const ALLOWED: readonly { why: string; rest: readonly string[]; tools: readonly 
   {
     why: 'the plain line a person decides a proposal from, on the proposal this session made: it writes no record, and the card still waits on their press (ISS-1006)',
     rest: ['POST /api/conversations/:id/proposals/:pid/plain'],
+    tools: [],
+  },
+  {
+    why: "the room receiver's own bookkeeping of the room's messages (placing one, reserving, sending or settling an ask, archiving a closed point): the room's own record of what it handled, which makes no decision and changes no project record (ISS-2039)",
+    rest: [
+      'POST /api/conversations/:id/tree/place',
+      'POST /api/conversations/:id/tree/asks',
+      'POST /api/conversations/:id/tree/asks/:askId/sent',
+      'POST /api/conversations/:id/tree/asks/:askId/settle',
+      'POST /api/conversations/:id/tree/nodes/:node/archive',
+    ],
     tools: [],
   },
   {

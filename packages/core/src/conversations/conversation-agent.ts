@@ -306,7 +306,7 @@ function buildConversationAgentPrompt(args: {
   const progressFacts = args.progressFacts?.trim();
   if (progressFacts) lines.push(progressFacts);
   lines.push(
-    `This room's argument tree is /api/conversations/${args.conversationId}/tree: read the guide first (forge-runner api guides/channel-tree.md), place each message you handled, and where a message needs no reply place it and reply "${NOTHING_TO_ADD}".`,
+    `This room's message tree is /api/conversations/${args.conversationId}/tree: read the guide first (forge-runner api guides/channel-tree.md), place each message you handled, and where a message needs no reply place it and reply "${NOTHING_TO_ADD}".`,
   );
   lines.push(`${args.askedByLabel ? `${args.askedByLabel} asks: ` : ''}"${args.question}"`);
   lines.push(
