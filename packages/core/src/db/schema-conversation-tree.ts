@@ -4,6 +4,7 @@
 
 import {
   TREE_ASK_STATES,
+  TREE_DECISION_BASES,
   TREE_DECISION_STATES,
   TREE_NODE_KINDS,
   TREE_NODE_STATES,
@@ -205,6 +206,7 @@ export const conversationDecisions = pgTable(
     evidence: uuid('evidence').array().notNull(),
     nodeId: uuid('node_id').references(() => conversationNodes.id, { onDelete: 'set null' }),
     state: text('state', { enum: TREE_DECISION_STATES }).notNull().default('effective'),
+    basis: text('basis', { enum: TREE_DECISION_BASES }).notNull().default('stated'),
     visibility: text('visibility', { enum: TREE_VISIBILITIES }).notNull(),
     supersededBy: uuid('superseded_by').references((): AnyPgColumn => conversationDecisions.id, {
       onDelete: 'set null',
@@ -225,6 +227,10 @@ export const conversationDecisions = pgTable(
     stateChk: check(
       'conversation_decisions_state_chk',
       sql`${t.state} IN (${inList(TREE_DECISION_STATES)})`,
+    ),
+    basisChk: check(
+      'conversation_decisions_basis_chk',
+      sql`${t.basis} IN (${inList(TREE_DECISION_BASES)})`,
     ),
     visibilityChk: check(
       'conversation_decisions_visibility_chk',

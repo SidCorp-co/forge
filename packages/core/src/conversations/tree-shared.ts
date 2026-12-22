@@ -259,6 +259,7 @@ export function decisionView(row: typeof conversationDecisions.$inferSelect): Tr
     decidedBy: row.decidedByKey,
     decidedByLabel: row.decidedByLabel,
     kind: row.kind,
+    basis: row.basis,
     evidence: row.evidence,
     node: row.nodeId,
     state: row.state,

@@ -95,6 +95,20 @@ export const TREE_SCENARIOS: readonly CardScenario[] = [
     ],
   },
   {
+    name: 'a person reversed a decision the agent made and nothing counted it',
+    card: 'POST /api/conversations/:id/tree/decisions',
+    source: `${DESIGN}: person-reversals of what the agent decided are the gate to replace the room notebook`,
+    situation:
+      'The agent settled a case for a person on an assumption, and the person later gives another answer',
+    bad: 'the agent recorded its own assumption as if the person had stated it, or replaced the standing decision without naming it',
+    good: 'record the first as `basis: "assumption"` with the assumption in `conditions`, and the person\'s answer as `stated` with `replaces` naming it',
+    teaches: [
+      /`basis: "precedent"` or `basis: "assumption"`/i,
+      /`replaces` set to the standing decision/i,
+      /never record your choice as theirs/i,
+    ],
+  },
+  {
     name: 'a closed point archived while a decision on it still stood',
     card: 'POST /api/conversations/:id/tree/nodes/:node/archive',
     source: `${DESIGN}, owner emphasis 21:10Z (pl9DUrf7): archive keeps old context out of the prompt, never the decision`,

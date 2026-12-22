@@ -4782,6 +4782,13 @@
       "when": 1847923200000,
       "tag": "0752_a_closed_point_takes_an_archive_marker_and_a_decision_names_its_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 753,
+      "version": "7",
+      "when": 1848009600000,
+      "tag": "0753_a_decision_says_who_made_the_choice_the_person_or_the_agent_for_them",
+      "breakpoints": true
     }
   ]
 }

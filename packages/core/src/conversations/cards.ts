@@ -138,11 +138,20 @@ export const CONVERSATION_TREE_REST_CARDS = {
         when: 'a later message or your own reply seems to contradict a decision that stands',
         do: 'read it first (`GET …/tree/decisions`): it holds until the right person replaces it, so ask them or follow it',
       },
+      {
+        when: 'you settle a case yourself for a person, on a precedent that covers it or on an assumption you state',
+        do: 'record it with `basis: "precedent"` or `basis: "assumption"` and say which in `conditions`, so the person replacing it later is counted as a reversal of yours',
+      },
+      {
+        when: 'a person gives a new answer to a subject a decision already stands on',
+        do: 'record it with `replaces` set to the standing decision’s id (read it first), as `basis: "stated"` with their message as evidence',
+      },
     ],
     practice: [
       'A `kind` is what a later precedent lookup finds the decision by: word it as the kind of choice, never the case ("layout approval", not "March layout").',
-      'Evidence must be messages the decider wrote here: TREE_DECISION_EVIDENCE_INVALID names the one that was not.',
-      'Another person’s contrary message replaces nothing: TREE_DECISION_NOT_YOURS names the standing decision.',
+      'Evidence must be messages the decider wrote here (TREE_DECISION_EVIDENCE_INVALID); another person’s contrary message replaces nothing (TREE_DECISION_NOT_YOURS).',
+      'A decision on a subject that already has one names it in `replaces`: TREE_DECISION_REPLACES_MISSING and TREE_DECISION_REPLACES_MISMATCH name the id that stands.',
+      'Your own precedent or assumption (`basis`) never replaces what a person stated (TREE_DECISION_HOLDS); say which it was in `conditions`, never record your choice as theirs.',
     ],
     example: {
       decidedBy: PERSON,
@@ -153,10 +162,13 @@ export const CONVERSATION_TREE_REST_CARDS = {
       project: PROJECT,
     },
     redFlag:
-      'Acting against a decision that stands because a later message sounded different, or recording a decision with no kind.',
+      'Acting against a decision that stands because a later message sounded different, recording a decision with no kind, or recording your own assumption as if the person had stated it.',
     family: 'room.tree',
     audience: ['bot'],
-    scenarios: ['a decision that stood flipped by a later message in another room'],
+    scenarios: [
+      'a decision that stood flipped by a later message in another room',
+      'a person reversed a decision the agent made and nothing counted it',
+    ],
   },
   'POST /api/conversations/:id/tree/nodes/:node/archive': {
     purpose:

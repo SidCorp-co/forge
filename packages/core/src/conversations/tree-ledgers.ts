@@ -299,9 +299,10 @@ export async function settleAsk(
 
 /**
  * Record what a person decided, on the messages they wrote. The first decision on a subject stands;
- * a later one replaces it only if it is the same person's or a project administrator's, and
- * otherwise is refused naming the standing decision (`TREE_DECISION_NOT_YOURS`). The same decision
- * recorded again answers the standing one and writes nothing.
+ * a later one names it (`replaces`) and replaces it only if it is the same person's or a project
+ * administrator's, otherwise refused naming the standing decision (`TREE_DECISION_NOT_YOURS`). A
+ * decision the agent made on a precedent or an assumption never replaces one a person stated. The
+ * same decision recorded again answers the standing one and writes nothing.
  */
 export async function recordDecision(
   actorUserId: string,
@@ -372,6 +373,27 @@ export async function recordDecision(
             value: { ...decisionView(standing), already: true, replaced: null },
           };
         }
+        if (!req.replaces) {
+          return refuse(
+            'TREE_DECISION_REPLACES_MISSING',
+            '/replaces',
+            `"${standing.subject}" already stands as decision ${standing.id}, decided by ${standing.decidedByLabel ?? standing.decidedByKey}: a decision that replaces it names it, \`replaces: "${standing.id}"\`, so the ledger records what it replaced`,
+          );
+        }
+        if (req.replaces !== standing.id) {
+          return refuse(
+            'TREE_DECISION_REPLACES_MISMATCH',
+            '/replaces',
+            `${req.replaces} is not the decision that stands on "${standing.subject}": that is ${standing.id}, so name it`,
+          );
+        }
+        if (req.basis !== 'stated' && standing.basis === 'stated') {
+          return refuse(
+            'TREE_DECISION_HOLDS',
+            '/basis',
+            `"${standing.subject}" was stated by ${standing.decidedByLabel ?? standing.decidedByKey} (decision ${standing.id}), and a precedent or an assumption of the agent does not replace what a person stated: it holds until they or an administrator state a new one`,
+          );
+        }
         const admin =
           person.userId !== null &&
           (await can(actorFor(person.userId), 'project.admin', projectResource(project.project)));
@@ -398,6 +420,13 @@ export async function recordDecision(
           .set({ state: 'superseded', supersededAt: now })
           .where(eq(conversationDecisions.id, standing.id));
       }
+      if (!standing && req.replaces) {
+        return refuse(
+          'TREE_DECISION_REPLACES_MISMATCH',
+          '/replaces',
+          `${req.replaces} is not a decision that stands on "${req.subject}": none does, so record this one without \`replaces\``,
+        );
+      }
       const nodeId = node?.id ?? standing?.nodeId ?? null;
       const [row] = await tx
         .insert(conversationDecisions)
@@ -412,6 +441,7 @@ export async function recordDecision(
           kindKey: req.kind ? keyOf(req.kind) : null,
           statement: req.statement,
           conditions: req.conditions ?? null,
+          basis: req.basis,
           decidedByKey: person.key,
           decidedByLabel: person.label,
           decidedByUserId: person.userId,

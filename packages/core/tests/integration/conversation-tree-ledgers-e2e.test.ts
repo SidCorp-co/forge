@@ -180,6 +180,7 @@ describe('the outstanding-asks ledger (BC-5)', () => {
 describe('the effective-decisions ledger (BC-6)', () => {
   let node = '';
   let first = '';
+  let tuesday = '';
   const decide = (conv: string, tok: string, body: Record<string, unknown>) =>
     call(tok, 'POST', room(conv, '/decisions'), body);
 
@@ -255,6 +256,7 @@ describe('the effective-decisions ledger (BC-6)', () => {
       subject: 'Shipping day',
       statement: 'Orders ship on Mondays from now on',
       evidence: [memberSaid],
+      replaces: first,
     });
     expect([refused.status, code(refused)]).toEqual([403, 'TREE_DECISION_NOT_YOURS']);
     expect(detail(refused)).toContain(first);
@@ -273,9 +275,11 @@ describe('the effective-decisions ledger (BC-6)', () => {
       subject: 'Shipping day',
       statement: 'Orders ship on Tuesdays instead',
       evidence: [ownerSaid],
+      replaces: first,
     });
     expect(replaced.status, detail(replaced)).toBe(201);
     expect(replaced.body).toMatchObject({ replaced: first, state: 'effective', node });
+    tuesday = replaced.body.id as string;
     const [old] = (await db.execute(
       sql`SELECT state, superseded_by AS by FROM conversation_decisions WHERE id = ${first}`,
     )) as unknown as { state: string; by: string }[];
@@ -302,6 +306,7 @@ describe('the effective-decisions ledger (BC-6)', () => {
       subject: 'Shipping day',
       statement: 'Wednesdays',
       evidence: [memberSaid],
+      replaces: tuesday,
     });
     expect(code(viaMember)).toBe('TREE_DECISION_NOT_YOURS');
     const viaOwner = await decide(w.groupA, w.ownerTok, {
@@ -309,6 +314,7 @@ describe('the effective-decisions ledger (BC-6)', () => {
       subject: 'Shipping day',
       statement: 'Orders ship on Thursdays',
       evidence: [adminSaid],
+      replaces: tuesday,
     });
     expect(viaOwner.status, detail(viaOwner)).toBe(201);
   });

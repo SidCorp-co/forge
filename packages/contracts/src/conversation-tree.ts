@@ -47,6 +47,10 @@ export const TREE_ASK_SETTLED_AS = [
 ] as const;
 
 export const TREE_DECISION_STATES = ["effective", "superseded"] as const;
+
+/** Who made the choice: the person (`stated`), or the agent acting for them on a precedent or on an assumption. */
+export const TREE_DECISION_BASES = ["stated", "precedent", "assumption"] as const;
+export type TreeDecisionBasis = (typeof TREE_DECISION_BASES)[number];
 export type TreeDecisionState = (typeof TREE_DECISION_STATES)[number];
 
 export const TREE_LIMITS = {
@@ -97,6 +101,10 @@ export const TREE_REFUSAL_CODES = [
 	"TREE_DECISION_EVIDENCE_INVALID",
 	/** The standing decision was made by another person, and the new one is neither theirs nor an admin's. */
 	"TREE_DECISION_NOT_YOURS",
+	/** A decision stands on this subject and the new one does not name it as the one it replaces. */
+	"TREE_DECISION_REPLACES_MISSING",
+	/** The decision named as replaced is not the one that stands on this subject. */
+	"TREE_DECISION_REPLACES_MISMATCH",
 	/** Only a closed or dropped point takes an archive marker: an open one is still in play. */
 	"TREE_ARCHIVE_NOT_CLOSED",
 	/** An ask still waits on a person at this point: it is never archived while one does. */
@@ -115,6 +123,7 @@ export const TREE_REFUSAL_STATUSES = {
 	TREE_ASK_OUTSTANDING: 409,
 	TREE_ASK_SETTLED: 409,
 	TREE_DECISION_NOT_YOURS: 403,
+	TREE_DECISION_REPLACES_MISMATCH: 409,
 	TREE_ARCHIVE_NOT_CLOSED: 409,
 	TREE_ARCHIVE_ASK_WAITING: 409,
 } as const satisfies RefusalStatuses<TreeRefusalCode>;
@@ -237,8 +246,9 @@ export const settleAskRequestSchema = z.strictObject({
 export type SettleAskRequest = z.infer<typeof settleAskRequestSchema>;
 
 export const RECORD_DECISION_SHAPE =
-	"{ decidedBy: <participant id, user id or external key>, subject, statement, evidence: [<transcript message ids written by decidedBy>], kind?: <the kind of choice, a few words>, scope?, project?, node?, conditions? }";
-export const recordDecisionRequestSchema = z.strictObject({
+	"{ decidedBy: <participant id, user id or external key>, subject, statement, evidence: [<transcript message ids written by decidedBy>], kind?: <the kind of choice, a few words>, basis?: stated | precedent | assumption, replaces?: <the standing decision's id, required where one stands>, scope?, project?, node?, conditions?: <required for precedent and assumption: the precedent cited or the assumption made> }";
+export const recordDecisionRequestSchema = z
+	.strictObject({
 	decidedBy: z.string().trim().min(1).max(200),
 	subject: z
 		.string()
@@ -257,9 +267,17 @@ export const recordDecisionRequestSchema = z.strictObject({
 	evidence: z.array(z.uuid()).min(1).max(TREE_LIMITS.evidenceMax),
 	/** Where it holds ("project" by default): a site, an order, a release. */
 	scope: z.string().trim().min(1).max(TREE_LIMITS.subjectMax).optional(),
+	/** `stated`: the person decided. `precedent` or `assumption`: the agent decided for them, and `conditions` says on what. */
+	basis: z.enum(TREE_DECISION_BASES).default("stated"),
+	/** The decision that stands on this subject, named where this one replaces it. */
+	replaces: z.uuid().optional(),
 	project: z.uuid().optional(),
 	node: z.uuid().optional(),
 	conditions: statementSchema.optional(),
+}).refine((r) => r.basis === "stated" || r.conditions !== undefined, {
+	path: ["conditions"],
+	message:
+		"a decision the agent made on a precedent or an assumption names which in `conditions`",
 });
 export type RecordDecisionRequest = z.infer<typeof recordDecisionRequestSchema>;
 
@@ -382,6 +400,7 @@ export interface TreeDecisionView {
 	decidedByLabel: string | null;
 	/** The kind of choice it settles, as its recorder worded it; null where none was named. */
 	kind: string | null;
+	basis: TreeDecisionBasis;
 	evidence: string[];
 	node: string | null;
 	state: TreeDecisionState;

@@ -1,6 +1,6 @@
-// The shadow reading of the receiver's tree (ISS-2041, REQ-143 BC-10): questions per case, repeated asks and
-// reversed decisions over a project's rooms that hold a tree. It counts rows the doors wrote, writes nothing,
-// posts to no room, replaces no notebook or case, and shows counts and ids, never wording.
+// The shadow reading of the receiver's tree (ISS-2041, REQ-143 BC-10): questions per case, repeated asks,
+// reversed decisions and person-reversals of what the agent decided, over a project's rooms that hold a
+// tree. It counts rows the doors wrote, writes nothing, posts to no room, replaces no notebook or case, and shows counts and ids, never wording.
 
 import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -38,6 +38,10 @@ export interface TreeShadowReport {
     reversals: number;
     reversedByTheSamePerson: number;
     replacedByAnotherPerson: number;
+    agentMade: number;
+    personReversals: number;
+    personReversalRate: number | null;
+    personReversalsPerCase: { case: string; reversals: number }[];
     reversalRate: number | null;
   };
   placements: { total: number; reparents: number; reparentRate: number | null };
@@ -47,7 +51,6 @@ export interface TreeShadowReport {
 const ratio = (n: number, d: number) => (d === 0 ? null : Math.round((n / d) * 1000) / 1000);
 
 const NOT_MEASURED = [
-  'person-reversals of AUTONOMOUS acts: no ledger marks an act the agent took on a precedent or an assumption, so only a person replacing a recorded decision is counted here',
   'asks refused TREE_ASK_OUTSTANDING: a refusal writes no row, so the repeats the kernel stopped are counted by the replay, not here',
 ];
 
@@ -142,6 +145,17 @@ export async function readTreeShadow(
     (d) => d.supersededBy && byId.get(d.supersededBy)?.decidedByKey === d.decidedByKey,
   ).length;
 
+  const agentMade = decisions.filter((d) => d.basis !== 'stated');
+  const reversedCases = new Map<string, number>();
+  let personReversals = 0;
+  for (const d of agentMade) {
+    if (d.state !== 'superseded' || !d.supersededBy) continue;
+    if (byId.get(d.supersededBy)?.basis !== 'stated') continue;
+    personReversals += 1;
+    const key = d.nodeId && parents.has(d.nodeId) ? `node:${climb(d.nodeId)}` : `decision:${d.id}`;
+    reversedCases.set(key, (reversedCases.get(key) ?? 0) + 1);
+  }
+
   const rooms = await roomShapes(
     new Set([
       ...nodes.map((n) => n.room),
@@ -174,6 +188,13 @@ export async function readTreeShadow(
       reversals: superseded.length,
       reversedByTheSamePerson: sameDecider,
       replacedByAnotherPerson: superseded.length - sameDecider,
+      agentMade: agentMade.length,
+      personReversals,
+      personReversalRate: ratio(personReversals, agentMade.length),
+      personReversalsPerCase: [...reversedCases].map(([key, reversals]) => ({
+        case: key,
+        reversals,
+      })),
       reversalRate: ratio(superseded.length, decisions.length),
     },
     placements: {
