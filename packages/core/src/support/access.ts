@@ -11,8 +11,9 @@ import { fencedProjectIds } from '../credentials/pat-scope.js';
 import { fenceReaches } from '../credentials/token-fence.js';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
+import { masterVoiceOf } from './master-voice.js';
 import { refuse } from './refusals.js';
-import { type RoomRow, roomsOfPrincipal } from './store.js';
+import { type RoomRow, roomsOfPrincipal, roomsOfProject } from './store.js';
 import { technicalThreadOf } from './technical-thread-room.js';
 
 /** What an act names that says which of a channel agent's groups it is in. */
@@ -24,9 +25,37 @@ export interface RoomHint {
   anyRoom?: boolean;
 }
 
-/** What a project's master, which holds no room session, uses in place of a room act (ISS-1977). */
-export const MASTER_DOORS =
-  "A project's master answers a parked question with POST /api/questions/<id>/answer (a person's question takes the person's recorded decision as `source: { decision }`), hands a room's agent the facts to say with POST /api/projects/:id/support/master-tells { thread, facts }, and puts a need to the owner with POST /api/projects/:id/support/technical-needs.";
+const ANSWER_DOOR =
+  "A project's master answers a parked question with POST /api/questions/<id>/answer (a person's question takes the person's recorded decision as `source: { decision }`)";
+const TELLS_DOOR =
+  "hands a room's agent the facts to say with POST /api/projects/:id/support/master-tells { thread, facts }";
+const POSTS_DOOR =
+  "posts in the room's thread itself with POST /api/projects/:id/support/master-posts { rid, thread, text }";
+const NEEDS_DOOR = 'puts a need to the owner with POST /api/projects/:id/support/technical-needs';
+
+export type RoomVoicing = 'converted' | 'relayed' | 'either';
+
+/** What a project's master, which holds no room session, uses in place of a room act: the door its room accepts (ISS-1977, ISS-2049). */
+export const masterDoors = (voicing: RoomVoicing): string => {
+  const room =
+    voicing === 'converted'
+      ? `, in a room its binding converted, ${POSTS_DOOR}`
+      : voicing === 'relayed'
+        ? `, ${TELLS_DOOR}`
+        : `, ${TELLS_DOOR} in a room still relayed, and in a room its binding converted ${POSTS_DOOR}`;
+  return `${ANSWER_DOOR}${room}, and ${NEEDS_DOOR}.`;
+};
+
+export const MASTER_DOORS = masterDoors('either');
+
+async function voicingOf(projectId: string, rid: string | undefined): Promise<RoomVoicing> {
+  const rooms = await roomsOfProject(projectId);
+  const named = rid === undefined ? [] : rooms.filter((r) => r.rid === rid);
+  const pool = named.length > 0 ? named : rooms;
+  const voiced = await Promise.all(pool.map(async (r) => Boolean(await masterVoiceOf(r))));
+  if (voiced.length === 0 || voiced.some((v) => v) === voiced.some((v) => !v)) return 'either';
+  return voiced[0] ? 'converted' : 'relayed';
+}
 
 export async function sessionCaller(
   caller: {
@@ -46,7 +75,7 @@ export async function sessionCaller(
   if (rooms.length === 0 || rooms[0]?.projectId !== caller.projectId || !sameSession || !fenced) {
     throw refuse(
       'SUPPORT_NOT_THE_ROOM_SESSION',
-      `only a support group's own session, under the token its current turn was handed, acts here. ${MASTER_DOORS}`,
+      `only a support group's own session, under the token its current turn was handed, acts here. ${masterDoors(await voicingOf(caller.projectId, hint.rid))}`,
     );
   }
   return roomOf(rooms, hint);
