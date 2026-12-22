@@ -40,11 +40,6 @@ export const requirementOf = sql`coalesce(${agentQuestions.requirementId},
 
 export type RequirementLinks = 'none' | 'idle' | 'working';
 
-/**
- * What the issues linked to the requirement a round holds up leave a defer or a drop: `working` (one
- * past draft and not closed) refuses both, `idle` (only drafts or closed ones) refuses the drop,
- * `none` refuses neither (`requirements/deferral-rules.ts`, `acceptance-rules.ts:dropRefusals`).
- */
 export const requirementLinks = sql<RequirementLinks>`(select case
   when exists (select 1 from issues i where i.requirement_id = ${requirementOf}
     and i.status not in ('draft', 'closed', 'dropped')) then 'working'
@@ -173,8 +168,7 @@ export const proposable = (r: Pick<AgedRound, 'requirement' | 'declinable'>): bo
 
 /**
  * What the agent may propose for a requirement a round has held up 14 days: a defer and a drop, each
- * only where the requirement machine has that edge from its status and its linked issues leave the
- * act standing, so a proposal pressed as offered is never refused. Empty means nothing to propose.
+ * only where the machine has that edge and its linked issues leave the act standing: `working` refuses both, `idle` the drop.
  */
 export function escalationActs(
   status: string,
