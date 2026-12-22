@@ -92,14 +92,12 @@ describe('the idle-master sweep (REQ-130 BC-6)', () => {
     const run = randomUUID();
     await db.execute(sql`INSERT INTO pipeline_runs (id, project_id, kind, status, metadata)
       VALUES (${run}, ${p}, 'system', 'running', '{}'::jsonb)`);
-    // the first master began 3 hours ago and was replaced; its successor began a minute ago
     await db.execute(sql`INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status, started_at, created_at)
       VALUES (${p}, ${run}, 'master', 'completed', now() - interval '3 hours', now() - interval '3 hours')`);
     const second =
       (await db.execute(sql`INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status, started_at, created_at)
       VALUES (${p}, ${run}, 'master', 'running', now() - interval '1 minute', now() - interval '1 minute')
       RETURNING id::text AS id`)) as unknown as { id: string }[];
-    // and its pass opened and closed having dispatched nothing
     await db.execute(sql`INSERT INTO master_passes (project_id, master_session_id, verb, started_at, ended_at)
       VALUES (${p}, ${second[0]?.id}, 'triage', now() - interval '30 seconds', now() - interval '10 seconds')`);
     const row = (await idleMasters(new Date())).find((m) => m.projectId === p);

@@ -222,8 +222,6 @@ describe('no issue asks its reader to act', () => {
   });
 });
 
-// ISS-1936 c1, ISS-1863 c3 (live judge, dev.1131): a hold kept on a person who is not the viewer is
-// no one's "You", and a hold whose words name the BA is that person's, never the master's.
 describe('a hold that waits on someone other than the master', () => {
   it('a kept hold stated on a person is no member’s Needs you, and names the people who may answer', () => {
     for (const waitsOn of ['person', 'ba', 'peer'] as const) {

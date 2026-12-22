@@ -34,9 +34,7 @@ export interface ParkWaitFacts {
   /** The project's members other than its owner, by name: a name in `needs` is that person's wait (ISS-1936). */
   people?: readonly string[] | undefined;
   members?: readonly { userId: string; name: string }[] | undefined;
-  /** The project's owner: a park that waits on the owner is asked of that account, never every writer. */
   owner?: { userId: string; name: string } | undefined;
-  /** The member the project's document names as its product decider: a decision no party was stated for is theirs. */
   decider?: { userId: string; name: string } | undefined;
 }
 
@@ -98,11 +96,9 @@ const OTHER_PARTY_WORDS =
 const OTHER_PARTY_ABBREVIATIONS = /\b(?:BA|PM)\b/;
 
 /**
- * The span of a clause that names the owner only to say he is not asked ("do not ask the owner",
- * "the owner should not be asked", "without asking the owner", "no owner needed"): a negated
- * reference is no owner obligation, so it neither vetoes the other party the words name nor reads as
- * one (ISS-1936, ISS-1863, L-364). Clauses end at `;` `.` `,` or a line break, so "do not ask the BA,
- * ask the owner" still asks the owner.
+ * A clause naming the owner only to say he is not asked ("do not ask the owner", "no owner needed"):
+ * no owner obligation, so it neither vetoes the other party named nor reads as one (ISS-1936, L-364).
+ * Clauses end at `;` `.` `,` or a line break.
  */
 const NEGATED_ASK =
   /\bneed(?:n't| not)\b|(?:\b(?:not|never|no|without|nor)\b|n't)\W+(?:\w+\W+){0,3}?(?:ask\w*|need\w*|requir\w*|bother\w*|involv\w*|consult\w*|disturb\w*)\b/i;
@@ -190,7 +186,6 @@ export const namesAPersonWhoSupplies = (
   NAMES_THE_OWNER.test(withoutNegatedOwner(text ?? '')) ||
   otherPartyNamedBy(text, people) !== null;
 
-/** The member the words name: by display name, else by the account id or the email address they carry. */
 const memberNamed = (name: string | null | undefined, f: ParkWaitFacts) => {
   const hit = personNamedBy(
     name,
@@ -264,8 +259,7 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
       because: `it waits on ${awaited.join(', ')} to land; the master follows`,
     };
   }
-  // nothing stated and nothing read: the project's recorded decider owns a decision, else the owner is the
-  // safe default, and the question says it is a default
+  // nothing stated and nothing read: the decider, else the owner, is the safe default the question names
   if (f.decider && f.waitingKind === 'needs_decision') {
     return {
       ...askedOfMember(f, f.decider),

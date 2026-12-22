@@ -10,8 +10,6 @@ import { handOwnerNotice } from './support/index.js';
 const holderOf = (stale: StaleIssue) =>
   stale.holder.kind === 'run' ? `leased to its run on ${stale.holder.label}` : 'no run holds it';
 
-// the finding the agent posts is capped (`supportCheckResultRequestSchema`, 4000 characters): the lines
-// handed to it fill 3000 of them, so one post can carry every line it is handed and the pointer to the rest
 const LINE_CHARS = 3000;
 const toldAt = new Map<string, { at: number; ids: Set<string> }>();
 

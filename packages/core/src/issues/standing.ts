@@ -214,7 +214,6 @@ function agentParkTurn(input: IssueStandingInput): Turn | null {
       ),
     };
   }
-  // the words name the BA or another person as who answers: the master cannot resume it (ISS-1863 c3)
   if (reason && otherPartyNamedBy(reason, input.writers)) {
     return forPerson(input, say('standing.act.none'), say('issues.rule.parked', { why }));
   }
@@ -238,7 +237,6 @@ function answeredParkTurn(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>, p
     return { group: 'stuck', waitingOn: wait('issue', named(w.ref), w.act, rule, w.ref) };
   }
   if (w.on === 'person') {
-    // a hold stated on someone other than the owner is that person's wait: nobody else reads "You"
     if (w.otherParty && !p.askedOf) return forPerson(p, say('standing.act.none'), rule);
     return answerTurn(p, say('issues.standing.who.supply'), rule);
   }

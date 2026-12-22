@@ -16,7 +16,6 @@ export interface AnsweredWait {
   on: 'run' | 'issue' | 'master' | 'person';
   /** What is left is a resume where it stopped, rather than a run reading or another question. */
   resumes: boolean;
-  /** A person other than the owner the answer stated the hold waits on: no member's own turn (ISS-1936). */
   otherParty?: boolean;
   /** The blocking issue's key, where it waits on one. */
   ref: string | null;

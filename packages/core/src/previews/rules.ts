@@ -92,7 +92,6 @@ export function previewPlan(
   subject: PreviewSubjectKind = 'issue',
   /** A POC room's idea (REQ-44 BC-12) takes the reproduce's data: the demo data where declared. */
   throwaway = false,
-  /** The policy's tier declarations: the one reading of an environment's tier (ISS-2034). */
   declared: TierFacts['declared'] = {},
 ): { ok: true; plan: PreviewPlan } | { ok: false; refusal: Refusal } {
   const settings = document?.preview ?? null;

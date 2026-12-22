@@ -3,7 +3,10 @@
 // where the one list names it as not a business write, refused by name otherwise. The integration
 // suite (`tests/integration/chat-agreement-default-e2e.test.ts`) runs it against the real routes.
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { CONTRACTS_DIR } from '../../api-contract/routes.js';
 import { READS_SENT_AS_POST } from '../../lib/reads-sent-as-post.js';
 import {
   DELEGATES_TO_REST,
@@ -14,6 +17,16 @@ import {
   REFUSED_FROM_CHAT,
   refusedWriteText,
 } from './write-rule.js';
+
+const CONTRACT = JSON.parse(
+  readFileSync(resolve(CONTRACTS_DIR, 'forge-api.openapi.json'), 'utf8'),
+) as { paths: Record<string, Record<string, unknown>> };
+
+/** The room tree's POST routes from the registry, but the one that records a decision. */
+const TREE_BOOKKEEPING = Object.entries(CONTRACT.paths)
+  .filter(([p, ops]) => p.startsWith('/api/conversations/{id}/tree/') && ops.post)
+  .map(([p]) => p.replace(/\{(\w+)\}/g, ':$1'))
+  .filter((p) => p !== '/api/conversations/:id/tree/decisions');
 
 const OWNERS_WORD = '{"word":"mở giúp tôi đi","decisions":[]}'; // i18n-allow: the owner's word on dev, 2026-10-22
 
@@ -39,13 +52,7 @@ describe('a REST write is held, passed or refused, and never let through unnamed
   });
 
   it("passes the room receiver's own tree writes, and still refuses a decision the tree records (ISS-2039)", () => {
-    for (const route of [
-      '/api/conversations/:id/tree/place',
-      '/api/conversations/:id/tree/asks',
-      '/api/conversations/:id/tree/asks/:askId/sent',
-      '/api/conversations/:id/tree/asks/:askId/settle',
-      '/api/conversations/:id/tree/nodes/:node/archive',
-    ]) {
+    for (const route of TREE_BOOKKEEPING) {
       expect(rest('POST', route).verdict, route).toBe('pass');
     }
     expect(rest('POST', '/api/conversations/:id/tree/decisions').verdict).toBe('refuse');
@@ -261,13 +268,7 @@ const ALLOWED: readonly { why: string; rest: readonly string[]; tools: readonly 
   },
   {
     why: "the room receiver's own bookkeeping of the room's messages (placing one, reserving, sending or settling an ask, archiving a closed point): the room's own record of what it handled, which makes no decision and changes no project record (ISS-2039)",
-    rest: [
-      'POST /api/conversations/:id/tree/place',
-      'POST /api/conversations/:id/tree/asks',
-      'POST /api/conversations/:id/tree/asks/:askId/sent',
-      'POST /api/conversations/:id/tree/asks/:askId/settle',
-      'POST /api/conversations/:id/tree/nodes/:node/archive',
-    ],
+    rest: TREE_BOOKKEEPING.map((r) => `POST ${r}`),
     tools: [],
   },
   {
@@ -290,8 +291,12 @@ const ALLOWED: readonly { why: string; rest: readonly string[]; tools: readonly 
 describe('the not-a-business-write list is closed', () => {
   it('holds exactly the calls written out here, each with its reason', () => {
     expect(
-      NOT_A_BUSINESS_WRITE.map((e) => ({ why: e.why, rest: [...e.rest], tools: [...e.tools] })),
-    ).toEqual(ALLOWED);
+      NOT_A_BUSINESS_WRITE.map((e) => ({
+        why: e.why,
+        rest: [...e.rest].sort(),
+        tools: [...e.tools],
+      })),
+    ).toEqual(ALLOWED.map((e) => ({ ...e, rest: [...e.rest].sort() })));
   });
 
   it('refuses the business write the judge planted, the project policy, as no list names it', () => {

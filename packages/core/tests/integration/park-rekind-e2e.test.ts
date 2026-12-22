@@ -220,7 +220,6 @@ describe('a needs_info park changes its waiting kind without leaving needs_info'
       waitingKind: 'needs_decision',
     });
     expect((await parkOf(issue.id)).owes).toBe('decision');
-    // a park that names nobody is asked of the owner by name: a person's wait, not an answer owed
     expect((await standingOf(issue.key)).owed).toBe('');
   });
 

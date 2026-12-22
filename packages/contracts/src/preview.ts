@@ -373,9 +373,7 @@ export type StartablePreviewSettings = PreviewSettings & { command: string };
 /**
  * Why `named` cannot be the environment a preview talks to (BC-13): the project does not declare
  * it, or its tier is production. `path` is the pointer of the setting that named it. One reading
- * for the project-document write and for the plan a preview starts from. `tierOf` is the one
- * reading of an environment's tier (`tierOfResource`: the policy's declaration first, then the
- * document's own); without it the document's own `tier` field is read.
+ * for the project-document write and for the plan a preview starts from.
  */
 export function previewEnvironmentProblem(
 	named: string,
