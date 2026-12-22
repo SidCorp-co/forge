@@ -125,7 +125,7 @@ export async function handOwnerNotice(
     input: {
       note: [
         `Owner notice for ${titleWords(project.name, 'project')} (${project.slug}).`,
-        `Answer it with support.check_result { check: "${thread}", finding } (the project's master too: POST /api/projects/${project.id}/support/session/check-results): one post, in ${where}; finding null when the record already settles every line, and nothing is posted.`,
+        `Answer it with support.check_result { check: "${thread}", finding } (over REST: POST /api/projects/${project.id}/support/session/check-results): one post, in ${where}; finding null when the record already settles every line, and nothing is posted.`,
         notice.ask,
         'Lines:',
         ...notice.lines.map((l, i) => `${i + 1}. ${l}`),
