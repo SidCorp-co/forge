@@ -96,8 +96,9 @@ export async function staleIssuesOf(
   `)) as unknown as Row[];
   if (rows.length === 0) return [];
   const decided = heldByDecision(
-    (await reasonedDecisionsOn(rows.map((r) => r.id))).filter(namesWhatItWaitsOn),
+    await reasonedDecisionsOn(rows.map((r) => r.id)),
     now,
+    namesWhatItWaitsOn,
   );
   const withAPerson = await parksKeptWithAPerson(
     rows.filter((r) => r.status === 'needs_info').map((r) => r.id),
@@ -167,6 +168,7 @@ async function parksKeptWithAPerson(ids: readonly string[]): Promise<Set<string>
 
 // A master's own dated "queued" names no blocker, so it must not hide the issue (ISS-2072).
 const PERSON = `(?:owner|orchestrator|operator|BA|vendor|customer|person)`;
+const NEGATED = /\b(?:no|nobody|none|not|never|nor)\b[^.;]{0,20}$/i;
 const OWES = new RegExp(
   `\\bwait(?:s|ing)? (?:on|for) (?:the |an? )?${PERSON}\\b|\\b${PERSON}\\b[^.;]{0,30}\\b(?:decides?|answers?|supplies|provides?|confirms?|approves?|rules?|owes?|must|to (?:decide|answer|supply|confirm))\\b`,
   'i',
@@ -175,19 +177,33 @@ export const namesWhatItWaitsOn = (d: {
   condition: string | null;
   decision: string | null;
   why: string;
-}): boolean => d.condition !== null || OWES.test(`${d.decision ?? ''} ${d.why}`);
+}): boolean => d.condition !== null || claimsAWait(`${d.decision ?? ''} ${d.why}`);
+
+/** A wait on a person the words claim: "no person owes an answer" is the master saying there is none. */
+function claimsAWait(text: string): boolean {
+  const all = new RegExp(OWES.source, 'gi');
+  for (const m of text.matchAll(all)) {
+    if (!NEGATED.test(text.slice(0, m.index))) return true;
+  }
+  return false;
+}
 
 /**
  * The issues whose newest reasoned decision still holds on a date: `until` names a day after `now`.
  * `decisions` is newest first (`reasonedDecisionsOn`), so the first of each issue is its latest; an
  * older one never holds an issue its master has since decided otherwise. A condition holds no clock.
  */
-export function heldByDecision(
-  decisions: readonly { issueId: string; until: Date | null }[],
+export function heldByDecision<D extends { issueId: string; until: Date | null }>(
+  decisions: readonly D[],
   now: Date,
+  namesAWait: (d: D) => boolean = () => true,
 ): Set<string> {
   const latest = new Map<string, Date | null>();
-  for (const d of decisions) if (!latest.has(d.issueId)) latest.set(d.issueId, d.until);
+  for (const d of decisions) {
+    if (latest.has(d.issueId)) continue;
+    // the newest decision speaks for the issue: an older one that named a wait never outlives it
+    latest.set(d.issueId, namesAWait(d) ? d.until : null);
+  }
   return new Set(
     [...latest].filter(([, until]) => until !== null && until > now).map(([id]) => id),
   );
