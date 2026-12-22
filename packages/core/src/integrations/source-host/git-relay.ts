@@ -8,7 +8,7 @@
 import { jwtVerify, SignJWT } from 'jose';
 import { env } from '../../lib/env.js';
 import { resolveApiBaseUrl } from '../index.js';
-import { repositoryPathOf } from './repository-path.js';
+import { repositoryPathOf } from '../../lib/repository-path.js';
 
 const ALG = 'HS256';
 const ISSUER = 'forge.git.relay';

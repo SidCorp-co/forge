@@ -38,7 +38,7 @@ import {
   relayedAskOf,
   signGitRelayTicket,
 } from './git-relay.js';
-import { REPOSITORY_PATH_SHAPES, repositoryPathOf } from './repository-path.js';
+import { REPOSITORY_PATH_SHAPES, repositoryPathOf } from '../../lib/repository-path.js';
 
 const refuse = refuser<GitRefusalCode>('GIT_REFUSED');
 
