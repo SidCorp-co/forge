@@ -24,6 +24,9 @@ import {
 const JOB_CREDENTIAL_SHAPE =
   'The credential that reaches this route is the one a running job holds: issued to the box the job runs on and bound to the job’s project, so it names exactly one live job; or a box’s own credential with the id of a run a master on that box declared (its run id, or core’s session or run id for it) in place of the job id.';
 
+const AMBIGUOUS_WAYS =
+  'A job credential names the box and the project, and this box runs more than one session of the project, so the credential alone proves no one of them. A master or judge proves itself with a run core issued it: `forge-runner run declare --project <project id> --worktree <path>` (with `--issue <ISS-n>` for a run over an issue), then send the same call with the run id it prints in place of `self`. Nothing was read.';
+
 /** The one live job this credential names, which must be the job asked about. */
 export async function credentialJob(
   principal: PatPrincipal,
@@ -31,13 +34,14 @@ export async function credentialJob(
 ): Promise<Refused | { ok: true; jobId: string }> {
   const context = await projectConfigPorts().jobOfCredential(principal);
   if (!context.ok) {
-    return context.reason === 'ambiguous_pipeline_context'
-      ? refuse(422, 'TESTING_SECRETS_JOB_AMBIGUOUS', `${context.detail} Nothing was read.`)
-      : refuse(
-          403,
-          'TESTING_SECRETS_NOT_A_JOB_CREDENTIAL',
-          `${context.detail} ${JOB_CREDENTIAL_SHAPE}`,
-        );
+    if (context.reason === 'ambiguous_pipeline_context') {
+      return refuse(422, 'TESTING_SECRETS_JOB_AMBIGUOUS', `${context.detail} ${AMBIGUOUS_WAYS}`);
+    }
+    return refuse(
+      403,
+      'TESTING_SECRETS_NOT_A_JOB_CREDENTIAL',
+      `${context.detail} ${JOB_CREDENTIAL_SHAPE}`,
+    );
   }
   if (context.context.jobId === null) {
     return refuse(
@@ -249,6 +253,17 @@ async function resolveForDeclaredRun(args: {
 }): Promise<TestingSecretsOutcome> {
   const { principal, profileId, run } = args;
   const judge = `run ${run.runId}`;
+  if (run.issueIds.length === 0 && !run.requirement && !run.review) {
+    const master = await resolveForMaster({
+      principal: { ...principal, deviceId: principal.deviceId ?? '' },
+      profileId,
+      asked: args.asked,
+      environment: args.environment ?? null,
+      project: run.projectId,
+      run: run.runId,
+    });
+    if (master) return master;
+  }
   if (args.environment && (run.review || (run.issueIds.length === 0 && run.requirement))) {
     const at = run.review
       ? 'for review, with the one profile its declaration names'

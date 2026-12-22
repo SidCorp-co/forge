@@ -11,6 +11,7 @@
  * @direct-test-of packages/core/src/project-config/testing-secrets-routes.ts
  */
 
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,6 +19,9 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 7).toString('base64');
 });
 
+import { mintPat } from '../../src/credentials/pat.js';
+import { deviceTokenNameFor } from '../../src/credentials/pat-format.js';
+import { db } from '../../src/db/client.js';
 import { ensureMasterSession } from '../../src/devices/index.js';
 import { projectTestingSecretRefsOfSession } from '../../src/project-config/master-testing-secrets.js';
 import { userToken } from '../helpers/api.js';
@@ -147,5 +151,88 @@ describe('what is no master stays refused by name', () => {
     const token = await userToken(world.ownerId);
     const res = await secrets(token, 'self', `actor=admin&project=${world.projectId}`);
     expect([401, 403]).toContain(res.status);
+  });
+});
+
+describe('a master beside a builder job on its box proves itself with a run core issued it', () => {
+  async function builderBesideMaster(): Promise<string> {
+    const runId = randomUUID();
+    await db.execute(sql`
+      INSERT INTO pipeline_runs (id, project_id, kind, status, started_at)
+      VALUES (${runId}, ${world.projectId}, 'system', 'running', now())`);
+    const [s] = await rows<{ id: string }>(sql`
+      INSERT INTO agent_sessions (project_id, device_id, pipeline_run_id, kind, status, started_at, created_at)
+      VALUES (${world.projectId}, ${world.box}, ${runId}, 'pipeline', 'running', now(), now())
+      RETURNING id`);
+    return s?.id ?? '';
+  }
+
+  const boundBoxToken = async (): Promise<string> =>
+    (
+      await mintPat({
+        userId: world.ownerId,
+        name: `${deviceTokenNameFor(world.box)}-bound`,
+        scopes: ['read', 'write'],
+        permissions: ['*'],
+        boundProjectId: world.projectId,
+        onBehalfOf: world.ownerId,
+        deviceId: world.box,
+      })
+    ).plaintext;
+
+  async function masterRun(): Promise<{ runId: string; session: string }> {
+    const runId = randomUUID();
+    await db.execute(sql`
+      INSERT INTO pipeline_runs (id, project_id, kind, status, started_at, metadata)
+      VALUES (${runId}, ${world.projectId}, 'system', 'running', now(), '{}'::jsonb)`);
+    const [s] = await rows<{ id: string }>(sql`
+      INSERT INTO agent_sessions (project_id, device_id, pipeline_run_id, kind, status, started_at, created_at)
+      VALUES (${world.projectId}, ${world.box}, ${runId}, 'run_session', 'running', now(), now())
+      RETURNING id`);
+    return { runId, session: s?.id ?? '' };
+  }
+
+  it('a bare job credential is refused by name, naming the declared-run step', async () => {
+    await liveMaster();
+    await builderBesideMaster();
+    const res = await secrets(await boundBoxToken(), 'self', 'actor=admin');
+    expect(res.status).toBe(422);
+    expect(codeOf(res.body)).toBe('TESTING_SECRETS_JOB_AMBIGUOUS');
+    expect(JSON.stringify(res.body)).toContain('forge-runner run declare');
+    expect(JSON.stringify(res.body)).toContain('in place of `self`');
+  });
+
+  it('a credential that claims the role of master is refused, never widened', async () => {
+    await liveMaster();
+    await builderBesideMaster();
+    const res = await secrets(await boundBoxToken(), 'self', 'actor=admin&as=master');
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(res.body)).not.toContain(VALUE);
+    const audit = await rows(sql`SELECT 1 FROM project_variable_events WHERE act = 'delivered'`);
+    expect(audit).toHaveLength(0);
+  });
+
+  it('the master declares a run, names its id, and is read as the live master with the grant recorded', async () => {
+    const session = await liveMaster();
+    await builderBesideMaster();
+    const run = await masterRun();
+    const res = await secrets(world.boxToken, run.runId, 'actor=admin');
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({
+      jobId: null,
+      master: { session },
+      secrets: [{ value: VALUE }],
+    });
+    const audit = await rows<{ detail: { testingRead: { run: string } } }>(sql`
+      SELECT detail FROM project_variable_events WHERE act = 'delivered'`);
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.detail.testingRead.run).toBe(run.runId);
+  });
+
+  it('a run over no issue on a box holding no live master is still refused by name', async () => {
+    const run = await masterRun();
+    const res = await secrets(world.boxToken, run.runId, 'actor=admin');
+    expect(res.status).toBe(422);
+    expect(codeOf(res.body)).toBe('TESTING_SECRETS_NOT_LANDED');
   });
 });

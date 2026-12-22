@@ -47,6 +47,7 @@ export async function resolveForMaster(args: {
   asked: SecretChoice | null;
   environment: string | null;
   project: string | null;
+  run?: string | null;
 }): Promise<TestingSecretsOutcome | null> {
   const { principal, profileId } = args;
   const projectId = masterProjectOf(principal, args.project);
@@ -125,6 +126,7 @@ export async function resolveForMaster(args: {
           reader: 'master',
           box: principal.deviceId,
           session,
+          ...(args.run ? { run: args.run } : {}),
           profile: profileId,
           environment,
         },
