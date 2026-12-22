@@ -49,7 +49,7 @@ const passedOn = <T>(
  * The room of the project's channel agent a parked question is handed to: one the team reads where
  * there is one, its record being no users' room's; or null with no channel agent.
  */
-async function agentRoomOf(projectId: string): Promise<RoomRow | null> {
+export async function agentRoomOf(projectId: string): Promise<RoomRow | null> {
   const rooms = (await heldRoomsOfProject(projectId)).filter((r) => r.kind === 'agent');
   for (const room of rooms) if ((await readersOf(room)) === 'team') return room;
   return rooms[0] ?? null;

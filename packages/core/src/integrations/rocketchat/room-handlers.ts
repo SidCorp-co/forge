@@ -52,6 +52,13 @@ const supportSlot = portSlot<SupportRoomHandler>('rocketchat', 'provideSupportRo
 export const provideSupportRoomHandler = supportSlot.provide;
 export const supportRoomHandler = supportSlot.get;
 
+let deciderDm: ((m: RocketChatIncomingMessage) => Promise<boolean>) | null = null;
+export const provideDeciderDmReply = (take: (m: RocketChatIncomingMessage) => Promise<boolean>) => {
+  deciderDm = take;
+};
+export const takeDeciderDmReply = (m: RocketChatIncomingMessage): Promise<boolean> =>
+  deciderDm ? deciderDm(m) : Promise.resolve(false);
+
 /**
  * What the support domain answers the binding door with when a group an outside bot answers is to
  * join a channel agent (REQ-77 BC-16): the refusals naming what still stands before its switch, or

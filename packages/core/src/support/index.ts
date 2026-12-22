@@ -16,6 +16,7 @@ import {
   provideAgentSwitchGate,
   provideBriefGrantGate,
   provideRoomDelegationGate,
+  provideDeciderDmReply,
   provideSupportRoomHandler,
 } from '../integrations/rocketchat/index.js';
 import { provideAccountGrants } from '../lib/authz.js';
@@ -41,6 +42,7 @@ import { handOwnerNotice, ownerBellOf } from './owner-notice.js';
 import { ownerRoundPort } from './owner-round.js';
 import { sweepOwnerWaits } from './owner-wait-surface.js';
 import { tellAllPromises } from './promise-watch.js';
+import { takeDeciderDmReply } from './decider-dm-reply.js';
 import { handQuestionToChannelAgent } from './question-task.js';
 import {
   deliverReleaseNotes,
@@ -180,6 +182,7 @@ export async function recoverSupportRooms(): Promise<void> {
  */
 export function registerSupportRooms(): void {
   provideSupportRoomHandler({ handle: handleSupportMessage });
+  provideDeciderDmReply(takeDeciderDmReply);
   // a group an outside bot answers joins the channel agent only through its switch (REQ-77 BC-16)
   provideAgentSwitchGate(agentSwitchGate);
   provideAgentProjectsGate(agentProjectsGate);

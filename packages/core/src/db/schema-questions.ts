@@ -198,6 +198,7 @@ export const agentQuestions = pgTable(
      * you, the waits list, the morning reminder and the owner-wait hand-over name only this person.
      */
     askedOfUserId: uuid('asked_of_user_id').references(() => users.id, { onDelete: 'set null' }),
+    deciderDmRid: text('decider_dm_rid'),
     blockerKind: text('blocker_kind', { enum: questionBlockerKinds }).notNull(),
     /**
      * Whether its asker judged it serious: irreversible, real money, credentials or a new expectation no requirement holds yet
@@ -242,6 +243,9 @@ export const agentQuestions = pgTable(
   },
   (t) => [
     index('agent_questions_project_status_idx').on(t.projectId, t.status),
+    index('agent_questions_decider_dm_open_idx')
+      .on(t.deciderDmRid)
+      .where(sql`${t.status} = 'open' and ${t.deciderDmRid} is not null`),
     foreignKey({
       name: 'agent_questions_awaits_design_fk',
       columns: [t.awaitsWorkflowId, t.awaitsRevision],

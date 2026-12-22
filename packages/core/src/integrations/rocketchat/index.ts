@@ -65,6 +65,7 @@ export {
   provideAgentProjectsGate,
   provideAgentSwitchGate,
   provideBriefGrantGate,
+  provideDeciderDmReply,
   provideRoomDelegationGate,
   provideRoomHandlers,
   provideSupportRoomHandler,

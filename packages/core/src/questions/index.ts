@@ -56,6 +56,7 @@ export {
 export { decisionOwedBy } from './owed.js';
 export { type AgentOwedQuestion, questionsOwedToAgents } from './owed-to-agents.js';
 export { expirePermissionPrompt } from './permission-prompt.js';
+export { type DmQuestion, openQuestionsOfDm, recordDeciderDm } from './decider-dm.js';
 export { type DeciderDelivery, provideQuestionPorts, type StewardDecisionAnswer } from './ports.js';
 export { type ProjectQuestionsClosed, voidProjectQuestions } from './project-stop.js';
 export {

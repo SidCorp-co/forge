@@ -13,7 +13,7 @@ import { assistantSpeakerLinks, speakerLinkNamings } from '../db/schema-speaker-
 import { directRoomFor } from '../integrations/rocketchat/index.js';
 import { logger } from '../lib/logger.js';
 import { holderNames } from '../permissions/index.js';
-import type { DeciderDelivery } from '../questions/index.js';
+import { type DeciderDelivery, recordDeciderDm } from '../questions/index.js';
 import { heldRoomsOfProject } from './rooms.js';
 import type { RoomRow } from './store.js';
 import { type Destination, postTo, sharedThreadOf } from './technical-channel.js';
@@ -120,8 +120,10 @@ export async function deliverToDecider(args: {
       if (readers !== null && ids.some((id) => readsRoom(readers, id))) {
         const to: Destination = shared.value;
         const posted = await postTo(anchor, to, text);
-        if (posted.ok)
+        if (posted.ok) {
+          await recordDeciderDm(questionId, null);
           return { reached: true, via: 'room', where: 'the project thread of the shared room' };
+        }
       }
     }
     const { auth } = await roomAuth(anchor);
@@ -133,8 +135,12 @@ export async function deliverToDecider(args: {
         continue;
       }
       const posted = await postTo(anchor, { kind: 'dm', rid: direct.rid, user: id }, text);
-      if (posted.ok) return { reached: true, via: 'dm', where: 'a direct message' };
+      if (posted.ok) {
+        await recordDeciderDm(questionId, direct.rid);
+        return { reached: true, via: 'dm', where: 'a direct message' };
+      }
     }
+    await recordDeciderDm(questionId, null);
     return failed(projectId, `they read no room of the project and ${why}`);
   } catch (err) {
     logger.error({ err, projectId, questionId }, 'support: a product question was not delivered');
