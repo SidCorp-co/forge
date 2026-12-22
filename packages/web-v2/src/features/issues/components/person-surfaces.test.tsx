@@ -135,6 +135,34 @@ describe("an issue's Now and Done by (REQ-43 BC-9)", () => {
     }
   });
 
+  it("a dropped issue reads Dropped in the Developer view too, never Done", () => {
+    renderWithQuery(<IssueStateHead standing={standing({ state: "dropped", attentionGroup: "done" })} forecast={undefined} developer design={false} hasFiles={false} />);
+    expect(screen.getByTestId("issue-now")).toHaveTextContent("Dropped");
+    expect(screen.getByTestId("issue-now")).not.toHaveTextContent("Done");
+  });
+
+  it("a stuck issue draws no forecast date beside the date its steward line gives (ISS-496)", () => {
+    const nobodyServes = standing({ attentionGroup: "stuck", times: { actClass: "other", since: "2026-12-01T00:00:00Z", dueAt: "2027-01-04T18:32:55Z", stuck: { code: "nobody_serves", since: "2026-12-01T00:00:00Z", reason: "", via: null, says: { reason: { key: "standing.stuck.blocked" } } }, carriedBy: null, basis: "b" } });
+    const forecast = {
+      kind: "forecast",
+      asOf: "2026-12-02T00:00:00Z",
+      anchoredAt: "2026-12-02T00:00:00Z",
+      confidence: { level: "high", n: 48, spread: 0 },
+      p50At: "2099-01-01T00:00:00Z",
+      p85At: "2099-01-02T00:00:00Z",
+      p50Minutes: 60,
+      p85Minutes: 120,
+      ahead: 0,
+      aheadKeys: [],
+      waitsOn: [],
+      basis: { n: 48, spread: 0 },
+      late: null,
+    } as unknown as Forecast;
+    renderWithQuery(<IssueStateHead standing={nobodyServes} forecast={forecast} developer={false} design={false} hasFiles={false} />);
+    expect(screen.getByTestId("issue-done-by")).toHaveTextContent("No forecast");
+    expect(screen.getByTestId("issue-done-by").textContent).not.toMatch(/20\d\d|Jan|Mon|Tue|Wed|Thu|Fri|Sat|Sun/);
+  });
+
   it("a queued issue with no forecast says so in two words", () => {
     head(standing({ state: "open" }));
     expect(screen.getByTestId("issue-done-by")).toHaveTextContent("No forecast");

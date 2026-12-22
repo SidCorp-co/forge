@@ -429,7 +429,7 @@ describe('BC-13: a failed deploy raises a yolo project, and only a person lowers
       actorKind: 'forge',
       cause: 'deploy_failed',
     });
-    expect(raised.changes[0]?.reason).toContain('the container exited 137');
+    expect(raised.changes[0]?.reason).toBe('The deploy of `production` failed.');
 
     // ISS-823 (REQ-12 BC-20): who lowers it is the permission `gates.lower`, never the writer's kind
     const narrow = async (userId: string, extra: string[] = []) =>

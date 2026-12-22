@@ -6,6 +6,7 @@ import type { ComponentProps } from "react";
 import { DetailLeadEnd, type RecordView, RecordViewSwitch } from "@/design";
 import { IssueBox } from "@/features/boxes";
 import { useIssueForecast } from "@/features/forecast";
+import { useInterfaceLanguage } from "@/lib/i18n/interface-language";
 import { Deliverables } from "@/features/attachments";
 import { IssuePreview } from "@/features/previews";
 import { StewardNoteLines, useStewardNote } from "@/features/standing";
@@ -23,7 +24,7 @@ import { IssueCriteria } from "../issue-criteria";
 import { type LiveAgentState, LiveAgent } from "../live-agent";
 import { IssuePatternList } from "../issue-pattern-list";
 import { IssueDetails } from "./issue-details";
-import { IssueStuckBanner } from "../issue-standing-bits";
+import { IssueStuckBanner, personStuckEffect } from "../issue-standing-bits";
 import { IssueStateHead } from "./issue-state-head";
 
 /** The main column of the page: the state head, the criteria, the preview, the change and the Details. */
@@ -53,6 +54,7 @@ export function IssuePageMain(props: {
   const { issue, projectId, slug, id, canWrite, view, standingQ, blocker, agentState, liveStep } = props;
   const forecast = useIssueForecast(issue.projectId, issue.displayId).data?.forecast;
   const developer = view === "developer";
+  const language = useInterfaceLanguage();
   const standing = standingQ.data?.standing;
   const note = useStewardNote(projectId, "issue", issue.displayId);
   const files = props.attachmentsQ.data ?? [];
@@ -88,7 +90,7 @@ export function IssuePageMain(props: {
             </div>
             {/* a stuck issue says why (REQ-48 BC-5); the steward's note follows it, cut to plain words in a person's view (REQ-43 BC-9) */}
             {standing ? <IssueStuckBanner standing={standing} developer={developer} className="mt-3 rounded-md" /> : null}
-            <StewardNoteLines note={note} slug={slug} plain={!developer} />
+            <StewardNoteLines note={note} slug={slug} plain={!developer} lead={developer || !(standing?.attentionGroup === "stuck" && note?.claims.stuck && personStuckEffect(standing, language))} />
             {developer && blocker ? (
               <div className="mt-3">
                 <BlockerBanner blocker={blocker} slug={slug} />

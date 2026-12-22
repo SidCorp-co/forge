@@ -29,7 +29,7 @@ function labelDecidesFor(binding: Pick<IntegrationSummary, "role">): boolean {
   return binding.role === "deploy";
 }
 
-function Editor({
+export function Editor({
   declared,
   inherited,
   canEdit,
@@ -60,7 +60,7 @@ function Editor({
   return (
     <section className="flex flex-col gap-2">
       <PageSectionTitle>{heading}</PageSectionTitle>
-      <p className="fg-body-sm text-muted">
+      <p className="fg-body-sm text-muted" title={canEdit ? undefined : t(disabledReason)}>
         {declared ? (
           <>
             <span className="font-mono">{declared}</span> — {t("integrations.releaseRunner.declared")}
@@ -98,9 +98,7 @@ function Editor({
             )}
           </div>
         </Field>
-      ) : (
-        <p className="fg-body-sm text-subtle">{t(disabledReason)}</p>
-      )}
+      ) : null}
       {failure && <p className="fg-body-sm text-danger-11">{failure}</p>}
     </section>
   );

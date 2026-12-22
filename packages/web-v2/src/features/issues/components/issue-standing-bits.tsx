@@ -132,6 +132,12 @@ export function stuckStateKey(standing: Pick<IssueStanding, "releaseHold" | "tim
   return known ? (`issues.stuckState.${known}` as const) : ("issues.stuckState.unknown" as const);
 }
 
+export function personStuckEffect(standing: Pick<IssueStanding, "waitingOn">, language: ReturnType<typeof useInterfaceLanguage>): string | null {
+  const w = saidView(standing.waitingOn, language);
+  const text = [w.who, w.act].filter(Boolean).join(" · ");
+  return personRead(text, false) ?? (w.who ? [w.who, personText(w.act)].filter(Boolean).join(" · ") : null);
+}
+
 /**
  * The issue page's Stuck banner (REQ-48 BC-5; ISS-680): a person reads a short state and whom it
  * waits on for what. Core's own sentence (`times.stuck`) and the rule — a hold's code and reason,

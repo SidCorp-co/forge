@@ -79,7 +79,7 @@ export function AgentAccessChoice({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="flex items-center gap-2">
+      <span className="flex items-center gap-2" title={canEdit ? undefined : t(disabledReason ?? "integrations.access.deniedProject")}>
         <Toggle
           aria-label={t("integrations.access.grant")}
           checked={granted}
@@ -89,9 +89,6 @@ export function AgentAccessChoice({
         <span className="fg-body-sm text-fg">{t("integrations.access.grant")}</span>
       </span>
       {granted && <p className="fg-body-sm text-muted">{t(grantedCopy)}</p>}
-      {!canEdit && (
-        <p className="fg-body-sm text-subtle">{t(disabledReason ?? "integrations.access.deniedProject")}</p>
-      )}
       {failure && <p className="fg-body-sm text-danger-11">{failure}</p>}
     </div>
   );

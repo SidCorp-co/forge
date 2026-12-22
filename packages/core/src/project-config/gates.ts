@@ -28,6 +28,7 @@ import { users } from '../db/schema-auth.js';
 import { projectGateChanges } from '../db/schema-gate-changes.js';
 import { actorFor, can, projectResource } from '../permissions/index.js';
 import type { ApiRefusal } from './documents.js';
+import { gateChangeReason } from './gate-change-reason.js';
 import type { ProjectDocument } from './schema.js';
 import {
   readPolicy,
@@ -360,7 +361,7 @@ export async function readGateChanges(projectId: string, limit = 50): Promise<Ga
     actorUserId: c.actorUserId,
     actorName: name ?? email ?? null,
     cause: c.cause,
-    reason: c.reason,
+    reason: gateChangeReason(c.cause, c.reason),
     ref: c.ref,
   }));
 }

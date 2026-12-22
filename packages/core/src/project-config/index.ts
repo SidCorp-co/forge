@@ -24,6 +24,7 @@ export { type ApiRefusal, isRecord, parseVersionedDocument, staleBase } from './
 export { readEnvironmentState } from './environment-state.js';
 export type { EnvironmentState } from './environment-state-schema.js';
 export { readBuilderLimit, readDeliveryShape, readFastDelivery } from './fast-delivery.js';
+export { deployFailedReason } from './gate-change-reason.js';
 export {
   type GateChangeView,
   gateOf,

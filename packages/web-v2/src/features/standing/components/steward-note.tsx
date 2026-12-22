@@ -49,10 +49,23 @@ function NoteLine({ text, cites, slug }: { text: string; cites: readonly Steward
   return <p className="text-13">{parts}</p>;
 }
 
-export function StewardNoteLines({ note, slug, className, plain = false }: { note: StewardNote | null; slug: string; className?: string; plain?: boolean }) {
+export function StewardNoteLines({
+  note,
+  slug,
+  className,
+  plain = false,
+  lead = true,
+}: {
+  note: StewardNote | null;
+  slug: string;
+  className?: string;
+  plain?: boolean;
+  lead?: boolean;
+}) {
   const t = useCopy();
   if (!note || note.stale) return null;
-  const [first, second] = plain ? note.lines.map((l) => personText(l) ?? "") : note.lines;
+  const [read, second] = plain ? note.lines.map((l) => personText(l) ?? "") : note.lines;
+  const first = lead ? read : undefined;
   if (!first && !second) return null;
   return (
     <section aria-label={t("steward.note.label")} className={cn("flex flex-col gap-0.5 border-b border-line-divider py-2 text-fg", className)} data-testid="steward-note">

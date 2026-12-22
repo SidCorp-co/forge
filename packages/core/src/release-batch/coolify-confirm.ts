@@ -25,6 +25,7 @@ import {
   settleDeployTarget,
   targetHoldKey,
 } from '../pipeline/index.js';
+import { deployFailedReason } from '../project-config/index.js';
 import { boss } from '../queue/boss.js';
 import { INTEGRATIONS_QUEUE_NAME } from '../queue/names.js';
 import { resolveReleaseChannels } from './channel.js';
@@ -349,11 +350,7 @@ export async function applyDeploySettlement(
       { runId: data.runId, deploymentUuid: data.deploymentUuid, detail: why },
       'coolify confirm: deploy failed — failing the run',
     );
-    await raiseOnRunIncident(
-      data.runId,
-      'deploy_failed',
-      `deploy of target \`${data.targetLabel}\` (deployment ${data.deploymentUuid}) failed: ${why}`,
-    );
+    await raiseOnRunIncident(data.runId, 'deploy_failed', deployFailedReason(data.targetLabel));
     // the break is repaired forward by an urgent hotfix issue (ISS-1638); where it cannot be filed
     // the run still settles failed, and its failure says so, never silently
     const hotfix = await openDeployBreakHotfixForRun(data.runId, data.targetLabel, why).then(

@@ -62,14 +62,15 @@ export function IssueStateHead({
   // the Developer view's Now is the first draw of what the issue waits on; later lines repeat it no more (REQ-43 BC-5)
   useNowFact(developer && !done, w);
   const eta = forecast && forecast.kind !== "landed" && forecast.kind !== "ended" ? etaOfForecast(forecast, clock) : null;
-  // Done by is a forecast time where there is one and the issue is not overdue; else one word saying why there is none,
+  // Done by is a forecast time where there is one and the issue is not stuck; else one word saying why there is none,
   // the same in both views and drawn for every issue, a closed or dropped one included (REQ-43 BC-9)
   const stuck = standing.attentionGroup === "stuck" && standing.times.stuck;
   const overdue = stuck && standing.times.stuck?.code === "overdue";
-  const timed = eta?.kind === "range" && !overdue ? eta : null;
+  // a stuck issue is forecast as if somebody served it, and the steward's line carries the date it is due: the forecast is not drawn beside it
+  const timed = eta?.kind === "range" && !stuck ? eta : null;
   const word = done
     ? "issues.now.unknown"
-    : stuck ? stuckStateKey(standing) : standing.attentionGroup === "paused" ? "issues.stateLine.paused" : "issues.now.noForecast";
+    : overdue || standing.releaseHold ? stuckStateKey(standing) : standing.attentionGroup === "paused" ? "issues.stateLine.paused" : "issues.now.noForecast";
   const doneBy = (
     <Line label={t("issues.now.doneBy")} testId="issue-done-by">
       {timed ? <EtaInline eta={timed} clock={clock} /> : <span className="text-muted">{t(word)}</span>}
@@ -89,7 +90,7 @@ export function IssueStateHead({
   return (
     <div className="grid gap-1.5 border-b border-line-divider pb-4" data-testid="issue-state-head">
       <Line label={t("issues.now.now")} testId="issue-now">
-        {done ? t("issues.attention.done") : nowText(w)}
+        {done ? t(stateLineKey(standing, design, hasFiles, failing)) : nowText(w)}
       </Line>
       {panels}
       {doneBy}

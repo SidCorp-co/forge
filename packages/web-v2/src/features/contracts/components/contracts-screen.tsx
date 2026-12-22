@@ -80,7 +80,8 @@ const rowOf =
     title: r.title,
     facts: factsLine(r, t),
     state: <StatusBadge family="contractState" value={r.state} />,
-    waitingOn: <WaitingOn w={r.waitingOn} />,
+    // nobody to wait on is two empties in a row ("Nobody", "No consumer"); the facts line carries the consumers (REQ-43 BC-6)
+    waitingOn: r.waitingOn.kind === "none" ? null : <WaitingOn w={r.waitingOn} />,
     owner: <WindowText row={r} />,
     age: r.touchedAt ? { text: formatAge(r.touchedAt), title: t("contracts.lastVersionRecorded", { when: formatStamp(r.touchedAt) }) } : null,
     dim: r.attentionGroup === "steady" && r.state === "deprecated",
