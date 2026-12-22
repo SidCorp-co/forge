@@ -183,3 +183,47 @@ export const precedentRank = (matched: readonly PrecedentMatch[]): number =>
   (matched.includes('kind') ? 4 : 0) +
   (matched.includes('subject') ? 2 : 0) +
   (matched.includes('person') ? 1 : 0);
+
+export function replacementRefusal(
+  standing: {
+    id: string;
+    subject: string;
+    basis: string;
+    decidedByKey: string;
+    decidedByLabel: string | null;
+  } | null,
+  req: { replaces?: string | undefined; basis: string; subject: string },
+): TreeRefusal | null {
+  if (!standing) {
+    return req.replaces
+      ? {
+          code: 'TREE_DECISION_REPLACES_MISMATCH',
+          path: '/replaces',
+          detail: `${req.replaces} is not a decision that stands on "${req.subject}": none does, so record this one without \`replaces\``,
+        }
+      : null;
+  }
+  const by = standing.decidedByLabel ?? standing.decidedByKey;
+  if (!req.replaces) {
+    return {
+      code: 'TREE_DECISION_REPLACES_MISSING',
+      path: '/replaces',
+      detail: `"${standing.subject}" already stands as decision ${standing.id}, decided by ${by}: a decision that replaces it names it, \`replaces: "${standing.id}"\`, so the ledger records what it replaced`,
+    };
+  }
+  if (req.replaces !== standing.id) {
+    return {
+      code: 'TREE_DECISION_REPLACES_MISMATCH',
+      path: '/replaces',
+      detail: `${req.replaces} is not the decision that stands on "${standing.subject}": that is ${standing.id}, so name it`,
+    };
+  }
+  if (req.basis !== 'stated' && standing.basis === 'stated') {
+    return {
+      code: 'TREE_DECISION_HOLDS',
+      path: '/basis',
+      detail: `"${standing.subject}" was stated by ${by} (decision ${standing.id}), and a precedent or an assumption of the agent does not replace what a person stated: it holds until they or an administrator state a new one`,
+    };
+  }
+  return null;
+}

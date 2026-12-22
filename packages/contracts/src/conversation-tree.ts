@@ -49,7 +49,11 @@ export const TREE_ASK_SETTLED_AS = [
 export const TREE_DECISION_STATES = ["effective", "superseded"] as const;
 
 /** Who made the choice: the person (`stated`), or the agent acting for them on a precedent or on an assumption. */
-export const TREE_DECISION_BASES = ["stated", "precedent", "assumption"] as const;
+export const TREE_DECISION_BASES = [
+	"stated",
+	"precedent",
+	"assumption",
+] as const;
 export type TreeDecisionBasis = (typeof TREE_DECISION_BASES)[number];
 export type TreeDecisionState = (typeof TREE_DECISION_STATES)[number];
 
@@ -249,36 +253,37 @@ export const RECORD_DECISION_SHAPE =
 	"{ decidedBy: <participant id, user id or external key>, subject, statement, evidence: [<transcript message ids written by decidedBy>], kind?: <the kind of choice, a few words>, basis?: stated | precedent | assumption, replaces?: <the standing decision's id, required where one stands>, scope?, project?, node?, conditions?: <required for precedent and assumption: the precedent cited or the assumption made> }";
 export const recordDecisionRequestSchema = z
 	.strictObject({
-	decidedBy: z.string().trim().min(1).max(200),
-	subject: z
-		.string()
-		.trim()
-		.min(TREE_LIMITS.subjectMin)
-		.max(TREE_LIMITS.subjectMax),
-	kind: z
-		.string()
-		.trim()
-		.min(TREE_LIMITS.subjectMin)
-		.max(TREE_LIMITS.subjectMax)
-		.optional(),
-	/** What was decided, in the agent's own words. */
-	statement: statementSchema,
-	/** The messages the person decided in: at least one, each written by them. */
-	evidence: z.array(z.uuid()).min(1).max(TREE_LIMITS.evidenceMax),
-	/** Where it holds ("project" by default): a site, an order, a release. */
-	scope: z.string().trim().min(1).max(TREE_LIMITS.subjectMax).optional(),
-	/** `stated`: the person decided. `precedent` or `assumption`: the agent decided for them, and `conditions` says on what. */
-	basis: z.enum(TREE_DECISION_BASES).default("stated"),
-	/** The decision that stands on this subject, named where this one replaces it. */
-	replaces: z.uuid().optional(),
-	project: z.uuid().optional(),
-	node: z.uuid().optional(),
-	conditions: statementSchema.optional(),
-}).refine((r) => r.basis === "stated" || r.conditions !== undefined, {
-	path: ["conditions"],
-	message:
-		"a decision the agent made on a precedent or an assumption names which in `conditions`",
-});
+		decidedBy: z.string().trim().min(1).max(200),
+		subject: z
+			.string()
+			.trim()
+			.min(TREE_LIMITS.subjectMin)
+			.max(TREE_LIMITS.subjectMax),
+		kind: z
+			.string()
+			.trim()
+			.min(TREE_LIMITS.subjectMin)
+			.max(TREE_LIMITS.subjectMax)
+			.optional(),
+		/** What was decided, in the agent's own words. */
+		statement: statementSchema,
+		/** The messages the person decided in: at least one, each written by them. */
+		evidence: z.array(z.uuid()).min(1).max(TREE_LIMITS.evidenceMax),
+		/** Where it holds ("project" by default): a site, an order, a release. */
+		scope: z.string().trim().min(1).max(TREE_LIMITS.subjectMax).optional(),
+		/** `stated`: the person decided. `precedent` or `assumption`: the agent decided for them, and `conditions` says on what. */
+		basis: z.enum(TREE_DECISION_BASES).default("stated"),
+		/** The decision that stands on this subject, named where this one replaces it. */
+		replaces: z.uuid().optional(),
+		project: z.uuid().optional(),
+		node: z.uuid().optional(),
+		conditions: statementSchema.optional(),
+	})
+	.refine((r) => r.basis === "stated" || r.conditions !== undefined, {
+		path: ["conditions"],
+		message:
+			"a decision the agent made on a precedent or an assumption names which in `conditions`",
+	});
 export type RecordDecisionRequest = z.infer<typeof recordDecisionRequestSchema>;
 
 /** `archived`: absent leaves archived points out, `include` adds them, `only` lists just them. */

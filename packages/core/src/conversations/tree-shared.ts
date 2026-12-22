@@ -21,7 +21,12 @@ import {
 } from '../db/schema-conversations.js';
 import type { Executor } from './db-executor.js';
 import { derivedScope } from './scope.js';
-import { isArchived, personKeyOf, visibilityOfShape } from './tree-rules.js';
+import {
+  isArchived,
+  personKeyOf,
+  statementCopiesRefusal,
+  visibilityOfShape,
+} from './tree-rules.js';
 
 export type TreeOutcome<T> = { ok: true; value: T } | { ok: false; refusals: TreeRefusal[] };
 
@@ -267,4 +272,32 @@ export function decisionView(row: typeof conversationDecisions.$inferSelect): Tr
     supersededBy: row.supersededBy,
     decidedAt: iso(row.createdAt),
   };
+}
+
+/** Each evidence message is an inbound message of the room written by the person who decided, and the statement copies none. */
+export async function evidenceRefusal(
+  tx: Executor,
+  conversationId: string,
+  person: RoomPerson,
+  evidence: string[],
+  statement: string,
+): Promise<TreeRefusal | null> {
+  for (const [i, id] of evidence.entries()) {
+    const m = await messageOf(tx, conversationId, id);
+    const byPerson =
+      m &&
+      m.role === 'user' &&
+      ((m.authorUserId && m.authorUserId === person.userId) ||
+        (person.externalKey && m.authorKey === person.externalKey));
+    if (!m || !byPerson) {
+      return {
+        code: 'TREE_DECISION_EVIDENCE_INVALID',
+        path: `/evidence/${i}`,
+        detail: `${id} is ${m ? `a message ${m.role === 'user' ? 'another person wrote' : `of the ${m.role}`}` : 'no message of this room'}: a decision stands on the transcript messages the person who decided wrote, so name those of ${person.label ?? person.key}`,
+      };
+    }
+    const copied = statementCopiesRefusal(statement, m.content, '/statement');
+    if (copied) return copied;
+  }
+  return null;
 }

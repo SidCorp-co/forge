@@ -37,13 +37,14 @@ import {
   isEnded,
   keyOf,
   mayReplaceDecision,
-  statementCopiesRefusal,
+  replacementRefusal,
 } from './tree-rules.js';
 import {
   abort,
   askView,
   channelOf,
   decisionView,
+  evidenceRefusal,
   messageOf,
   nodeView,
   projectOf,
@@ -326,25 +327,9 @@ export async function recordDecision(
       if ('refusal' in who) return { ok: false as const, refusals: [who.refusal] };
       const person = who.person;
 
-      // the evidence: inbound messages of this room, each written by the person who decided
       const evidence = [...new Set(req.evidence)];
-      for (const [i, id] of evidence.entries()) {
-        const m = await messageOf(tx, conversationId, id);
-        const byPerson =
-          m &&
-          m.role === 'user' &&
-          ((m.authorUserId && m.authorUserId === person.userId) ||
-            (person.externalKey && m.authorKey === person.externalKey));
-        if (!m || !byPerson) {
-          return refuse(
-            'TREE_DECISION_EVIDENCE_INVALID',
-            `/evidence/${i}`,
-            `${id} is ${m ? `a message ${m.role === 'user' ? 'another person wrote' : `of the ${m.role}`}` : 'no message of this room'}: a decision stands on the transcript messages the person who decided wrote, so name those of ${person.label ?? person.key}`,
-          );
-        }
-        const copied = statementCopiesRefusal(req.statement, m.content, '/statement');
-        if (copied) return { ok: false as const, refusals: [copied] };
-      }
+      const unproven = await evidenceRefusal(tx, conversationId, person, evidence, req.statement);
+      if (unproven) return { ok: false as const, refusals: [unproven] };
       const node = req.node ? await nodeIn(tx, conversationId, req.node, '/node') : null;
       const scope = req.scope ?? 'project';
       const scopeKey = keyOf(scope);
@@ -362,6 +347,10 @@ export async function recordDecision(
           ),
         )
         .limit(1);
+      if (!standing) {
+        const wrong = replacementRefusal(null, req);
+        if (wrong) return { ok: false as const, refusals: [wrong] };
+      }
       if (standing) {
         const same =
           standing.decidedByKey === person.key &&
@@ -373,27 +362,8 @@ export async function recordDecision(
             value: { ...decisionView(standing), already: true, replaced: null },
           };
         }
-        if (!req.replaces) {
-          return refuse(
-            'TREE_DECISION_REPLACES_MISSING',
-            '/replaces',
-            `"${standing.subject}" already stands as decision ${standing.id}, decided by ${standing.decidedByLabel ?? standing.decidedByKey}: a decision that replaces it names it, \`replaces: "${standing.id}"\`, so the ledger records what it replaced`,
-          );
-        }
-        if (req.replaces !== standing.id) {
-          return refuse(
-            'TREE_DECISION_REPLACES_MISMATCH',
-            '/replaces',
-            `${req.replaces} is not the decision that stands on "${standing.subject}": that is ${standing.id}, so name it`,
-          );
-        }
-        if (req.basis !== 'stated' && standing.basis === 'stated') {
-          return refuse(
-            'TREE_DECISION_HOLDS',
-            '/basis',
-            `"${standing.subject}" was stated by ${standing.decidedByLabel ?? standing.decidedByKey} (decision ${standing.id}), and a precedent or an assumption of the agent does not replace what a person stated: it holds until they or an administrator state a new one`,
-          );
-        }
+        const wrong = replacementRefusal(standing, req);
+        if (wrong) return { ok: false as const, refusals: [wrong] };
         const admin =
           person.userId !== null &&
           (await can(actorFor(person.userId), 'project.admin', projectResource(project.project)));
@@ -419,13 +389,6 @@ export async function recordDecision(
           .update(conversationDecisions)
           .set({ state: 'superseded', supersededAt: now })
           .where(eq(conversationDecisions.id, standing.id));
-      }
-      if (!standing && req.replaces) {
-        return refuse(
-          'TREE_DECISION_REPLACES_MISMATCH',
-          '/replaces',
-          `${req.replaces} is not a decision that stands on "${req.subject}": none does, so record this one without \`replaces\``,
-        );
       }
       const nodeId = node?.id ?? standing?.nodeId ?? null;
       const [row] = await tx
