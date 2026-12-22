@@ -149,8 +149,7 @@ export const CONVERSATION_TREE_REST_CARDS = {
     ],
     practice: [
       'A `kind` is what a later precedent lookup finds the decision by: word it as the kind of choice, never the case ("layout approval", not "March layout").',
-      'Evidence must be messages the decider wrote here (TREE_DECISION_EVIDENCE_INVALID); another person’s contrary message replaces nothing (TREE_DECISION_NOT_YOURS).',
-      'A decision on a subject that already has one names it in `replaces`: TREE_DECISION_REPLACES_MISSING and TREE_DECISION_REPLACES_MISMATCH name the id that stands.',
+      'Evidence is messages the decider wrote here; a contrary message of another person replaces nothing (TREE_DECISION_NOT_YOURS). A decision on a subject that has one names it in `replaces` (TREE_DECISION_REPLACES_MISSING, _MISMATCH).',
       'Your own precedent or assumption (`basis`) never replaces what a person stated (TREE_DECISION_HOLDS); say which it was in `conditions`, never record your choice as theirs.',
     ],
     example: {
