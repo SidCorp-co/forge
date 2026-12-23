@@ -1,6 +1,4 @@
-// A room agent's turn on a paired box is minted for the organization's room-agent account, never as
-// the asker (REQ-137 BC-4, ISS-1993): the dispatch names the agent kind the session writes as.
-// The session kernel is a fake; the real account is read in tests/integration/room-agent-identity-e2e.test.ts.
+// A room agent's turn on a paired box is minted for the room-agent account, never the asker (ISS-1993).
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

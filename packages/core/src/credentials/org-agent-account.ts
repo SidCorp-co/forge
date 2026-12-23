@@ -1,5 +1,3 @@
-// The one agent account of each kind an organization's agents write as (REQ-137 BC-4, BC-6).
-
 import type { ProjectPermission } from '@forge/contracts/permissions';
 import { and, eq } from 'drizzle-orm';
 import { insertAgentAccount, setUserDisplayName } from '../auth/index.js';
@@ -17,19 +15,14 @@ import {
   type TurnCredential,
 } from './turn-credential.js';
 
-/** The name each kind's account is read by in a record. */
+// One account per organization and kind, never per person; the asker stays the token's onBehalfOf.
 export const AGENT_ACCOUNT_NAMES: Record<OrgAgentKind, string> = {
   babo: 'Babo',
   'room-agent': 'Room agent',
 };
 
-/** What an agent account holds on a project it acts in: it writes there, and the person it answers bounds each token. */
 export const AGENT_ACCOUNT_GRANTS: readonly ProjectPermission[] = ['project.write'];
 
-/**
- * The organization's account of this kind, minted on its first turn, and its membership of the
- * project, added on its first turn there. The account is one per organization, never one per person.
- */
 export async function agentAccountOf(projectId: string, kind: OrgAgentKind): Promise<string> {
   const minted = await db.transaction(async (tx) => {
     const [project] = await tx
@@ -65,11 +58,6 @@ export async function agentAccountOf(projectId: string, kind: OrgAgentKind): Pro
   return minted.userId;
 }
 
-/**
- * A turn's token held by the organization's agent account of `kind`, the person it answers kept as
- * its `onBehalfOf`. It never writes where that person could not: one without `project.write`, or
- * whose own token grants no write, is handed the reads alone.
- */
 export async function mintAgentTurnCredential(args: {
   kind: OrgAgentKind;
   authority: TurnAuthority;

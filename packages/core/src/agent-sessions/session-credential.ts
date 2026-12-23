@@ -127,12 +127,6 @@ export async function mintSessionCredential(args: {
   deviceId: string;
   value: SessionAuthority;
   ttlMs?: number;
-  /**
-   * The agent kind the session writes as: the organization's account of that kind holds the token,
-   * the asker kept as its `onBehalfOf`. The box holder's reach is already cut into `value`
-   * (`resolveSessionAuthority`), and the account cuts the asker's own write on top of it. Unset, the
-   * token is the asker's own, which only a person's own interactive session wants.
-   */
   agent?: OrgAgentKind;
 }): Promise<string> {
   await revokeSessionCredential(args.sessionId);
