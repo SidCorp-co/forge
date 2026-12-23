@@ -498,4 +498,22 @@ describe('an Actions gate read through GitHub, where commit statuses answer 403'
     expect(err.refusals[0]?.code).toBe('RELEASE_GATE_CHECK_UNREAD');
     expect(err.refusals[0]?.detail).toContain('HTTP 403');
   });
+
+  it.each([
+    ['red', [actionsRun('failure')], 'red'],
+    ['unread, statuses 403', [], 'debt'],
+  ] as const)(
+    'cuts on a %s gate where it advises, one debt after the deploy re-read',
+    async (_, checkRuns, kind) => {
+      await declareGate(projectId, { type: 'github-check', name: 'gate' }, 'standard');
+      const id = await heldRow('pass');
+      gateHost.github = { checkRuns: [...checkRuns], statusForbidden: true };
+      const cut = await createReleaseBatch({ projectId, issueIds: [id], userId: ownerId });
+      await runCoolifyDeploy({ projectId, pipelineRunId: cut.runId }).catch(() => null);
+      const debts = await openDebts();
+      expect(cut.issueIds).toEqual([id]);
+      expect(debts).toHaveLength(1);
+      expect(debts[0]).toMatchObject({ kind, check_name: 'gate' });
+    },
+  );
 });
