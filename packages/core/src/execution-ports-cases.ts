@@ -52,7 +52,6 @@ async function heardWithContext(projectId: string) {
       },
     });
   }
-  // an ask whose waiting message is closed is still waiting on its person: listed, so no summary says nothing is owed (ISS-1985)
   for (const a of await openAsksOutsideOwed(
     projectId,
     owed.map((m) => m.id),

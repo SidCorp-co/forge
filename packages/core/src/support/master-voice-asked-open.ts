@@ -12,27 +12,17 @@ import {
 } from './master-voice-asked.js';
 import { askedPersonOf } from './master-voice-asked-person.js';
 
-/** How long an ask whose waiting message is closed stays listed while nobody answers it. */
 const OPEN_ASK_LISTED_FOR_MS = 7 * 24 * 3_600_000;
 
-/** An ask still waiting on a person whose waiting message is no longer owed: a note closed beside it, a post that answered the thread. */
 export interface OpenAskOutsideOwed {
-  /** The waiting message the ask answers. */
   id: string;
   rid: string;
   thread: string;
-  /** The ask's words, as recorded. */
   text: string;
-  /** Who it was put to, else null. */
   to: string | null;
   asked: AskedOf;
 }
 
-/**
- * The asks of this project that the owed list does not carry because their waiting message is closed (a note
- * core wrote that a later check result closed, say) yet nobody has answered the person: still open, so the
- * brief lists them as waiting and a summary never says nothing waits on that person (ISS-1985 criteria 4, 6).
- */
 export async function openAsksOutsideOwed(
   projectId: string,
   owedIds: readonly string[],

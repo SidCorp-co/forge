@@ -69,9 +69,6 @@ beforeAll(async () => {
 afterAll(() => w.stop());
 
 describe('an ask the master posted outside the waiting message thread', () => {
-  // ISS-1985 criteria 4 and 6, judged live on dev.1131: the waiting message was closed (a later post in its
-  // thread, here; a check result over a core note, there) before the person answered the ask, and the owed
-  // line then held no trace of it, so a summary said nothing waited on that person.
   it('an open ask whose waiting message is closed is still listed as waiting on its person', async () => {
     const m = await waiting('Ai giữ token Cloudflare vậy ạ?');
     const asked = await post({
@@ -80,7 +77,6 @@ describe('an ask the master posted outside the waiting message thread', () => {
       asks: m.id,
     });
     expect(asked.status, JSON.stringify(asked.body)).toBe(201);
-    // a post in the waiting message's own thread closes it, the ask still unanswered
     expect(
       (await post({ rid: chat.rid, thread: m.thread, text: 'Mình đang hỏi người giữ token.' }))
         .status,
@@ -312,7 +308,6 @@ describe('an unanswered ask raised to the owner', () => {
     );
     expect(mark?.to).toBe(bob?.actor_label);
     await aged(String(mark?.id), m.id);
-    // the member wrote in that thread before the ask, not after it
     await db.execute(
       sql`UPDATE support_actions SET created_at = ${sqlTimestamp(new Date(Date.now() - ASKED_NO_ANSWER_AFTER_MS - 7_200_000))} WHERE external_id = ${there} AND kind = 'message_in'`,
     );
@@ -321,9 +316,6 @@ describe('an unanswered ask raised to the owner', () => {
     expect(digest?.note).toContain(`asked of ${bob?.actor_label}`);
   });
 
-  // ISS-1985 criteria 4, 6 and 8, judged live on ea20924af5: the two asks of 22 December (epod's, orvio's) were
-  // put to the owner on a note core wrote, recorded before an ask kept who it was put to, and marked
-  // "raised to none". They stayed unlisted and unraised: the person is the room's owner, read from the record.
   it('replay: an ask recorded with no person, on a note core wrote and marked raised to none, is listed and then put to the room owner', async () => {
     const m = await waiting('Một ghi chú của hệ thống cho chủ phòng ạ?');
     await db.execute(
@@ -338,11 +330,9 @@ describe('an unanswered ask raised to the owner', () => {
       sql`SELECT id FROM support_actions WHERE tool = 'asked_waiting' AND input->>'of' = ${m.id}`,
     );
     const id = String(mark?.id);
-    // as recorded before the fix: no person, no thread the ask went in, already raised to nobody
     await db.execute(
       sql`UPDATE support_actions SET input = input - 'to' - 'postedThread' - 'postedRid', output = output || jsonb_build_object('raised', jsonb_build_object('at', now()::text, 'to', 'none')) WHERE id = ${id}::uuid`,
     );
-    // its waiting message closes (a later post in its thread) before anyone answers the ask
     expect((await post({ rid: chat.rid, thread: m.thread, text: 'Mình đang hỏi.' })).status).toBe(
       201,
     );
@@ -355,12 +345,10 @@ describe('an unanswered ask raised to the owner', () => {
     const [digest] = await digestsOf(id);
     expect(digest?.note).toContain('asked of bob');
     expect(digest?.note).toContain(ask.toLowerCase().replace(/[.!?\s]+$/u, ''));
-    // raised once: a second sweep puts nothing more to the owner
     expect(await escalateUnansweredAsks()).not.toContain(id);
   });
 
   it('posts nothing to the owner where the record names no asked person, and says so on the ask', async () => {
-    // the room names no owner either, so no one can be named
     await db.execute(
       sql`UPDATE integration_bindings SET config = jsonb_set(config, '{masterVoice,grants}', COALESCE(config->'masterVoice'->'grants', '{}'::jsonb) - 'owner', true) WHERE id = (SELECT binding_id FROM support_rooms WHERE rid = ${chat.rid} LIMIT 1)`,
     );

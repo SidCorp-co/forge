@@ -97,9 +97,6 @@ export async function recordAsked(
     .limit(1);
   if (!row) return 'unknown';
   if (postedThread && postedThread === row.thread) return 'own-thread';
-  // who was asked, read from the record now: the waiting message's author, else (a note core wrote names
-  // no one) the member who last wrote in the thread the ask went in. Where neither exists nothing is
-  // guessed: the ask holds no person and is never raised to the owner (criterion 8).
   const to =
     (row.actorKind === 'member' ? row.actorLabel?.trim() : null) ||
     (postedRid && postedThread ? await lastMemberIn(postedRid, postedThread) : null) ||
@@ -314,8 +311,6 @@ export async function escalateUnansweredAsks(now: Date = new Date()): Promise<st
     .where(
       and(
         eq(supportActions.tool, ASKED_TOOL),
-        // an ask marked "to none" for want of a person is read again: a person the record names now (the room's
-        // owner, for an ask recorded before it kept one) lets it be raised, once
         or(
           isNull(sql`${supportActions.output}->'raised'`),
           sql`${supportActions.output}->'raised'->>'to' = 'none'`,
