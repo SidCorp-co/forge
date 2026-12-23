@@ -27,9 +27,13 @@ fn helper(core_url: &str, host: &str, path: &str) -> (Output, Scratch) {
         r#"{"device_token":"dev-secret"}"#,
     )
     .unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forge-runner"))
-        .args(["git-credential", "get"])
-        .env_clear()
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forge-runner"));
+    command.args(["git-credential", "get"]).env_clear();
+    // Windows opens no socket in a process that does not know its system directory
+    if let Some(root) = std::env::var_os("SystemRoot") {
+        command.env("SystemRoot", root);
+    }
+    let mut child = command
         .env("PATH", "/usr/bin:/bin")
         .env("HOME", &dir)
         .env("FORGE_RUNNER_CONFIG_DIR", &dir)
@@ -72,18 +76,24 @@ fn a_relay_request_for_another_core_is_refused_and_nothing_is_sent() {
 fn a_relay_request_for_its_own_core_is_sent_there() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
-    let mock = std::thread::spawn(move || {
+    let (sent, seen) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
         let (mut conn, _) = listener.accept().unwrap();
         let mut buf = [0u8; 4096];
         let n = std::io::Read::read(&mut conn, &mut buf).unwrap();
         let _ = conn.write_all(
             b"HTTP/1.1 403 Forbidden\r\ncontent-type: application/json\r\ncontent-length: 20\r\nconnection: close\r\n\r\n{\"message\":\"no bind\"}",
         );
-        String::from_utf8_lossy(&buf[..n]).to_string()
+        let _ = sent.send(String::from_utf8_lossy(&buf[..n]).to_string());
     });
     let (out, _s) = helper(&format!("http://{addr}"), &addr.to_string(), RELAY);
-    assert!(!String::from_utf8_lossy(&out.stderr).contains("REFUSED"));
-    let seen = mock.join().unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(!err.contains("REFUSED"), "stderr: {err}");
+    // the helper has ended, so a request it sent is already here: one it never sent fails, naming
+    // what the helper said, where waiting on the listener held the whole run until it was cancelled
+    let seen = seen
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .unwrap_or_else(|_| panic!("the helper sent its core nothing; stderr: {err}"));
     assert!(
         seen.starts_with("POST /api/devices/me/git-credential"),
         "{seen}"
