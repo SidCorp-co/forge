@@ -228,8 +228,6 @@ export async function runCoolifyDeploy(input: {
   if (input.issueId) {
     const runId = await resolveLatestIssueRunId(input.issueId);
     if (!runId) {
-      // ISS-2120: no run behind the issue never answers a bare false. A binding reaching no production
-      // deploys at the branch head with no run; a production one is refused, naming the run it takes.
       const row = resolveIntegrationRow(await activeCoolifyIntegrations(projectId), input);
       if (!row) {
         throw refuseCoolify(
