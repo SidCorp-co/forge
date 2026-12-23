@@ -25,6 +25,7 @@ import { rowOf as accessRowOf } from './access-rows.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
+import { dataReadFault } from './data-read-shape.js';
 import { grantFor } from './grant-cover.js';
 import { machineStanding } from './machine-standing.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
@@ -278,6 +279,7 @@ export async function orderCommand(
   if (versionFault) return { ok: false, refusals: [versionFault] };
   const fault =
     paramsSizeFault(params, 'params') ??
+    dataReadFault(request.action, params) ??
     orderParamsFault(server.kind, request.action, params);
   if (fault) return { ok: false, refusals: [fault] };
   // an approval act (exec, delete_pod, scale, delete) is never Auto: no grant is looked for

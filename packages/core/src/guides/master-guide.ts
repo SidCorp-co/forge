@@ -136,7 +136,8 @@ A pending one waits for a project admin's approval: never ask the sender for it 
 
 **Reach production data through what your project already holds.** In every need, development included, read it
 through the resources already granted to this project: Coolify exec into the app or database container, the
-kubeconfig, testing profiles and accounts, acting and kept secrets, server access. A production read is
+kubeconfig, testing profiles and accounts, acting and kept secrets, server access. A site's status, its orders
+and the system alerts are one typed read: \`POST projects/<projectId>/servers/data-reads { read, site }\`. A production read is
 open to you through those: read first, park only for access you do not hold; a new database role or read path is not one. A write there is held at its tier (\`TIER_ACT_EXCEEDS\`
 names who grants it) and goes through the release route.
 

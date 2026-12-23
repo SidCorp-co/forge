@@ -18,17 +18,12 @@ import { db } from '../db/client.js';
 import { type serverAccessGrants, serverCommands } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
 import { rowOf as grantRowOf, stateOf } from './access-rows.js';
+import { REPLY_WAIT_MS, repliedRow } from './command-wait.js';
 import type { CommandActor } from './commands.js';
 import { withheldText } from './report-shapes.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 
 const at = (code: string, path: string, detail: string): Refusal => ({ code, path, detail });
-
-/** How long a call waits for the agent's reply before it answers as still waiting. */
-export const BROKER_WAIT_MS = 45_000;
-const POLL_MS = 400;
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export type BrokerCall = {
   projectId: string;
@@ -195,7 +190,7 @@ export async function recordBrokerDenial(
 export async function relayBrokerCall(
   call: BrokerCall,
   now: Date = new Date(),
-  waitMs: number = BROKER_WAIT_MS,
+  waitMs: number = REPLY_WAIT_MS,
 ): Promise<ServerOutcome<{ call: ServerBrokerCallView }>> {
   const row = await grantRowOf(call.projectId, call.grantId);
   const refusal = brokerGrantRefusal(row, { ...call, actorId: call.actor.id }, now);
@@ -241,13 +236,5 @@ export async function relayBrokerCall(
     })
     .returning();
   if (!queued) throw new Error('a broker call insert returned no row');
-  const deadline = Date.now() + waitMs;
-  let current = queued;
-  while (current.state === 'approved' || current.state === 'running') {
-    if (Date.now() >= deadline) break;
-    await sleep(POLL_MS);
-    const [again] = await db.select().from(serverCommands).where(eq(serverCommands.id, queued.id));
-    if (again) current = again;
-  }
-  return { ok: true, call: viewOf(current, call) };
+  return { ok: true, call: viewOf(await repliedRow(queued, waitMs), call) };
 }

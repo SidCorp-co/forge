@@ -62,6 +62,7 @@ import {
   rejectCommand,
   reportCommand,
 } from './commands.js';
+import { registerDataReadRoutes } from './data-read-routes.js';
 import { grantAuto, grantsOfProject, revokeAuto } from './grants.js';
 import { metricsOfServer } from './metrics.js';
 import { parityOf } from './parity.js';
@@ -456,3 +457,4 @@ projectServerRoutes.delete(
 
 registerSessionRoutes(projectServerRoutes);
 registerBrokerRoutes(projectServerRoutes);
+registerDataReadRoutes(projectServerRoutes);

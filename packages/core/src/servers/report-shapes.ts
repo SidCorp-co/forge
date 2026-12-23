@@ -171,8 +171,14 @@ function isNoteToken(raw: string): boolean {
   return w.split(/[/+&|]/).every((part) => part === '' || isProseWord(part) || isTypedToken(part));
 }
 
-/** The reads whose result is a machine's own log or event stream: read as a log is, line by line. A status or metrics result stays typed-only (its words are few and fixed). */
-const LOG_ACTIONS: ReadonlySet<string> = new Set(['logs', 'events', 'broker_logs', 'read']);
+/** The reads whose result is a machine's own log or event stream, or the rows of a typed data read: read as a log is, line by line. A status or metrics result stays typed-only (its words are few and fixed). */
+const LOG_ACTIONS: ReadonlySet<string> = new Set([
+  'logs',
+  'events',
+  'broker_logs',
+  'read',
+  'data_read',
+]);
 const LOG_LINE_MAX = 4000;
 
 /** Whether a field is a log read's text: ordinary lines there are shown whole, and only a line that looks like it holds a credential is masked. */

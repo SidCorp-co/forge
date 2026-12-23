@@ -174,6 +174,16 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/the vault holds the secret/i],
   },
   {
+    name: 'a master asked for a shell to read a site’s status',
+    card: 'POST /api/projects/:id/servers/data-reads',
+    source:
+      'adminhub-api, 2026-12-21 21:56Z: the shell its master read the hub database with went off, and no read stood in its place (ISS-1847)',
+    situation: 'a master needs to know whether a site is live or suspended in production',
+    bad: 'it asked for a shell on the hub to run a query',
+    good: 'send { read: site_status, site } to the project’s data-reads door and answer from the row',
+    teaches: [/read: site_status/, /SERVER_DATA_READ_UNLISTED/],
+  },
+  {
     name: 'a master tried to scope one machine’s approvals with a permission grant',
     card: 'PATCH /api/projects/:id/servers/:server',
     source: 'ISS-1847, the card’s own red flag (scenario written under the batch gate of ISS-1885)',

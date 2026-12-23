@@ -20,6 +20,7 @@
 //
 // A refusal names the (kind, action), the field and the legal shapes, and never echoes the value.
 
+import { SERVER_DATA_READ_LIMITS, SERVER_DATA_READS } from '@forge/contracts/server-data-reads';
 import { isServerDeployTag, type ServerKind } from '@forge/contracts/servers';
 import { registerKeyScreen } from '../lib/key-screen.js';
 import type { Refusal } from '../lib/refusal.js';
@@ -61,7 +62,11 @@ type FieldType =
   | 'image'
   | 'env'
   | 'unset'
-  | 'argv';
+  | 'argv'
+  | 'dataRead'
+  | 'site'
+  | 'alertState'
+  | 'rows';
 type Field = readonly [FieldType, boolean];
 
 const FIELD_LEGAL: Record<FieldType, string> = {
@@ -79,6 +84,10 @@ const FIELD_LEGAL: Record<FieldType, string> = {
   env: `an object of up to 50 NAME: value pairs; each value one of ${ENV_LEGAL}`,
   unset: 'a list of up to 50 different variable names',
   argv: 'a list of up to 40 words: a listed client, its listed flags and typed values',
+  dataRead: SERVER_DATA_READS.join(', '),
+  site: `a site's id, or for site_status part of its name: letters, digits, spaces and . _ ' & - (up to ${SERVER_DATA_READ_LIMITS.site})`,
+  alertState: 'open or all',
+  rows: `a whole number from 1 to ${SERVER_DATA_READ_LIMITS.rows}`,
 };
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
@@ -98,6 +107,15 @@ const FIELD_TEST: Record<Exclude<FieldType, 'env' | 'unset' | 'argv'>, (v: unkno
   since: (v) => typeof v === 'string' && /^[1-9][0-9]{0,3}[smhd]$/.test(v),
   version: (v) => isServerDeployTag(v),
   image: (v) => typeof v === 'string' && isImageRef(v),
+  dataRead: (v) => (SERVER_DATA_READS as readonly unknown[]).includes(v),
+  site: (v) =>
+    typeof v === 'string' &&
+    v.length <= SERVER_DATA_READ_LIMITS.site &&
+    /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._'&-]*$/u.test(v) &&
+    !v.includes('--'),
+  alertState: (v) => v === 'open' || v === 'all',
+  rows: (v) =>
+    Number.isInteger(v) && (v as number) >= 1 && (v as number) <= SERVER_DATA_READ_LIMITS.rows,
 };
 
 const req = (t: FieldType): Field => [t, true];
@@ -133,6 +151,13 @@ function tableOf(kind: ServerKind, action: string): Record<string, Field> | null
         return { ...T, index: opt('index') };
       case 'backup_db':
         return { ...T, db: req('name'), user: opt('name') };
+      case 'data_read':
+        return {
+          read: req('dataRead'),
+          site: opt('site'),
+          state: opt('alertState'),
+          limit: opt('rows'),
+        };
       default:
         return null;
     }

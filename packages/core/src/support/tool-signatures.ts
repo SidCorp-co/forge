@@ -75,6 +75,7 @@ export const SIGNATURES = [
   'holds { thread, want } (what Forge holds: accounts, boxes, keys)',
   "tree { thread, door: place|ask|sent|settle|decision|branch|precedents, askId?, payload } (the room's tree of points, guide channel-tree)",
   'sheet { thread, link?, spreadsheetId?, tab?, range?, rows? } (a Google Sheet a person linked: its rows, read-only)',
+  'data_read { thread, read: site_status|site_orders|system_alerts, site?, state?, limit?, service?, project? }',
   'system { project? }',
   'keep_moving { thread, do: nudge|decision|replace_master|redispatch, text?, message?, job?, project? }',
   'workflow { flow?, project? }',

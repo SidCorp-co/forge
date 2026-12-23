@@ -44,6 +44,8 @@ export const SERVER_READ_ACTIONS = [
 	"metrics",
 	/** A named read the machine's operator listed (`migrate-status`, `app-env`): runs at once, the argv is the operator's. */
 	"read",
+	/** A typed read of the project's own store (`server-data-reads.ts`): a closed list, never SQL. */
+	"data_read",
 ] as const;
 export const SERVER_WRITE_ACTIONS = [
 	"set_env",
@@ -98,6 +100,7 @@ const READ_ACTION_KINDS: Record<ServerReadAction, readonly ServerKind[]> = {
 	events: ["docker", "k8s"],
 	metrics: ["docker", "k8s"],
 	read: ["docker", "host"],
+	data_read: ["k8s"],
 };
 
 /**
@@ -179,6 +182,7 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_ACTION_UNSUPPORTED",
 	"SERVER_COMMAND_PARAM_SECRET",
 	"SERVER_COMMAND_PARAM_SHAPE",
+	"SERVER_DATA_READ_UNLISTED",
 	"SERVER_COMMAND_VERSION_INVALID",
 	"SERVER_COMMAND_UNKNOWN",
 	"SERVER_COMMAND_NOT_WAITING",
@@ -587,11 +591,11 @@ export const serverAutoGrantRequestSchema = z.strictObject({
 	granteeId: z.uuid(),
 	expiresAt: z.iso.datetime({ offset: true }),
 	server: z.string().trim().min(1).max(SERVER_LIMITS.name).optional(),
+	service: nameField.optional(),
 });
 export type ServerAutoGrantRequest = z.infer<
 	typeof serverAutoGrantRequestSchema
 >;
-	service: nameField.optional(),
 export const SERVER_AUTO_GRANT_SHAPE = `{ environment: prod, action: ${SERVER_WRITE_ACTIONS.join(" | ")}, granteeId: a project member's user uuid, expiresAt: an ISO time within ${SERVER_AUTO_LIMITS.maxDays} days, server?: the machine's name (left out, every machine of the project's cell), service?: this project's service on that machine (needed when it has several there) }`;
 
 export type ServerAutoGrantView = {
@@ -599,14 +603,14 @@ export type ServerAutoGrantView = {
 	projectId: string;
 	environment: ServerEnvironment;
 	action: ServerWriteAction;
-	grantee: { id: string; name: string };
-	grantedBy: { id: string; name: string } | null;
-	expiresAt: string;
-	/** `active` is the only state a command may run under. */
 	/** The one machine the grant is held to; null covers every machine of the project's cell. */
 	server: string | null;
 	/** The one service of that machine the grant is held to; null where no machine is named. */
 	service: string | null;
+	grantee: { id: string; name: string };
+	grantedBy: { id: string; name: string } | null;
+	expiresAt: string;
+	/** `active` is the only state a command may run under. */
 	state: "active" | "expired" | "revoked";
 	revokedAt: string | null;
 	createdAt: string;

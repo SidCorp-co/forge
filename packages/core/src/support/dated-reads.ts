@@ -10,9 +10,10 @@ import { supportActions } from '../db/schema-support.js';
 
 /**
  * The acts that read what an environment holds now (ISS-1354): a declared read or a run (recorded
- * `diagnose`), a release, issue or deployment read, and a look at a screen.
+ * `diagnose`), a release, issue or deployment read, a look at a screen, and a typed read of the
+ * project's own store.
  */
-export const STATE_READ_TOOLS = ['releases', 'issues', 'deployment', 'look'] as const;
+export const STATE_READ_TOOLS = ['releases', 'issues', 'deployment', 'look', 'data_read'] as const;
 export const stateRead = or(
   eq(supportActions.kind, 'diagnose'),
   and(eq(supportActions.kind, 'operation'), inArray(supportActions.tool, [...STATE_READ_TOOLS])),

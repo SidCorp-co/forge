@@ -195,6 +195,25 @@ the pod's service account (`KUBERNETES_SERVICE_HOST` and `_PORT`), HOME is point
 and the machine names no `kubeconfig` or `context` (refused at start). Outside a pod every command is refused
 `AGENT_NOT_IN_CLUSTER` and nothing runs.
 
+## Typed reads of the project's own store
+
+`data_read { read, site?, state?, limit? }` on a `k8s` machine answers `site_status`, `site_orders` or
+`system_alerts` and nothing else (`src/data-reads.mjs`). It runs at once, with no approval: the read is one
+SELECT written in this agent, its values bound, executed in a pod of the app the project already owns, over
+that app's own database connection, inside `START TRANSACTION READ ONLY`. No database role or credential is
+added and none is printed; a failure answers its class and code (`AGENT_DATA_READ_FAILED`).
+
+The operator names the app on the machine, or on each service where the machine is shared:
+
+```json
+"hub-cnw": { "targets": ["deployment/hub-cnw-api"], "dataReads": { "target": "deployment/hub-cnw-api", "container": "hub-cnw-api" } }
+```
+
+A service without it is refused `AGENT_DATA_READS_UNDECLARED` and never reads its neighbour's. A name outside
+the list, SQL or a write is `AGENT_DATA_READ_UNLISTED`; a field no read takes is `AGENT_PARAM_UNKNOWN`. The
+cluster key needs `create` on `pods/exec`, as `exec` and `backup_db` do. The reads are the hub's schema: the
+app is a Laravel one with its console at the container's working directory and `php` on its path.
+
 ## Standing full rights
 
 A machine that carries one project may declare `standingFullRights` in core. Each claim tells the agent the
@@ -260,6 +279,11 @@ app's endpoint allows no container to be created. `rollback` runs the kept image
 lists it, and reads the image id of the container that runs afterwards: it reports done only when that is the kept image, else
 `AGENT_ROLLBACK_IMAGE_MISMATCH`. A docker-image application is pointed at the kept tag. `AGENT_NO_RETAINED_IMAGE` is refused when none is kept.
 
+`restart` waits for the deployment Coolify queues it as (`GET /deployments/applications/<uuid>`, up to two minutes) and
+reports the application's status, image and, with `shell`, its container's image id and start time, before and after. A
+deployment Coolify ends badly is `AGENT_RESTART_FAILED`; one not ended in that time, or whose state cannot be read, is
+`AGENT_RESTART_UNCONFIRMED`: the restart was sent, so read the status before ordering it again.
+
 A `coolify` machine is the Coolify host adapter: the agent holds the team API token (named by
 `tokenEnv`, an upper-case environment variable NAME; a value there is refused when the agent starts) and
 makes only per-application calls on the application uuids in `targets`. The token reaches every team
@@ -279,11 +303,6 @@ revoke drops the record at once. The old top-level `"broker": { listen, url }` k
 **Broker logs come from the host's containers, not Coolify.** A `logs` call
 would need `read:sensitive` on the Coolify token if it used Coolify's logs API, and that scope reads every team app's
 environment, so the token stays deploy-only. The agent instead asks the machine's `shell.dockerHost`, the read-only proxy,
-`restart` waits for the deployment Coolify queues it as (`GET /deployments/applications/<uuid>`, up to two minutes) and
-reports the application's status, image and, with `shell`, its container's image id and start time, before and after. A
-deployment Coolify ends badly is `AGENT_RESTART_FAILED`; one not ended in that time, or whose state cannot be read, is
-`AGENT_RESTART_UNCONFIRMED`: the restart was sent, so read the status before ordering it again.
-
 for `GET /containers/<name>/logs?stdout=1&stderr=1&tail=<1..500>` of the declared app's containers (found the way `exec`
 finds them); it does not use the docker CLI, which would resolve the name to an id the proxy refuses. The endpoint is
 `unix:///<path>` or `tcp://<host>:<port>`; anything else is refused `AGENT_TARGET_UNREADABLE`. An app whose containers cannot be found, or a machine with no `shell`, is refused

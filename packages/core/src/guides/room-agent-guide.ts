@@ -13,7 +13,7 @@ export const ROOM_AGENT_GUIDE: TaughtGuide = {
   index: { gives: 'a room agent acts, by situation', when: 'you answer a person in a room' },
   summary:
     "A room agent's detail by situation: deciding a message, knowing who it answers, answering, consent, where work stands and handing it over.",
-  version: 33,
+  version: 34,
   // the acts this guide works through, in the order its sections reach them; each card is the one
   // text that teaches its act, so the text says none of it again
   doors: [
@@ -31,6 +31,7 @@ export const ROOM_AGENT_GUIDE: TaughtGuide = {
     'support.file_text',
     'support.attach_file',
     'support.sheet',
+    'support.data_read',
     'support.holds',
     'support.look',
     'support.render',

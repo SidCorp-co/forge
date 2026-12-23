@@ -52,6 +52,31 @@ export const SERVERS_REST_CARDS = {
     family: 'setup',
     audience: ['master'],
   },
+  'POST /api/projects/:id/servers/data-reads': {
+    purpose:
+      'Reads the project’s own production store by name, read-only, answered in the call: a site’s status, a site’s orders, the system-alerts log.',
+    situations: [
+      {
+        when: 'a step needs what production holds about a site now',
+        do: 'send { read: site_status, site: its name or id }; site_orders takes the id it answered; system_alerts lists the open ones, site and state: all optional',
+      },
+      {
+        when: 'the project has several services to read',
+        do: 'name one in `service`; the refusal SERVER_SERVICE_REQUIRED lists them',
+      },
+    ],
+    practice: [
+      'SQL, a write or another table is refused SERVER_DATA_READ_UNLISTED, and a field it does not take by name. Rows carry no customer, amount or token.',
+      'data.state other than succeeded gave no rows: AGENT_DATA_READS_UNDECLARED means the host’s operator has not declared the service’s `dataReads` in the infra agent’s config. Say the check was not made, never what you expected it to say.',
+      'It runs in the app the project already owns, over that app’s connection, in a read-only transaction; each read leaves a history row.',
+    ],
+    example: { read: 'site_status', site: 'MefYu', service: 'hub-cnw' },
+    redFlag:
+      'Ordering exec to run a query, or asking a person for a dump, for what one of these reads answers.',
+    scenarios: ['a master asked for a shell to read a site’s status'],
+    family: 'setup',
+    audience: ['master'],
+  },
   'POST /api/projects/:id/servers/broker/:app/deploy': {
     purpose:
       'Deploys one app you hold an active app_token grant for, through core: no token, file or port is involved, and no approval waits behind the call.',

@@ -11,6 +11,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
+import { mountDataReadSessionRoutes } from './data-read-routes.js';
 import { mountDraftSessionRoutes } from './draft-routes.js';
 import { mountHoldsSessionRoutes } from './holds-routes.js';
 import { act, SESSION_ONLY } from './session-door.js';
@@ -20,6 +21,7 @@ import { mountTreeSessionRoutes } from './tree-routes.js';
 export function mountFileSessionRoutes(app: Hono<{ Variables: AuthVars }>): void {
   // the other document a person hands a room: a Google Sheet's link, read (ISS-1575)
   mountSheetSessionRoutes(app);
+  mountDataReadSessionRoutes(app);
   // and the check of a reply before it posts (ISS-1732)
   mountDraftSessionRoutes(app);
   // and the check of what Forge already holds, asked before a resource is said missing (ISS-1693)

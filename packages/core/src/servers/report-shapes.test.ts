@@ -408,3 +408,21 @@ describe('a deploy before and after keeps the whole image (ISS-1847 BC-7)', () =
     expect(out.image).toContain('[withheld');
   });
 });
+
+describe('the rows of a typed data read are shown whole, a credential in one is not (ISS-1847)', () => {
+  const shown = (line: string) =>
+    withheldText(line, { kind: 'k8s', action: 'data_read', field: 'result' });
+  it.each([
+    'site_status: 1 row(s)',
+    'id: 20437; site: MefYu; platform: Etsy; status: Suspended; active: yes; changed: 2026-12-21 22:00:00',
+    'id: 2; origin: 551002; reference: 88; status: Awaiting Shipment; created: 2026-12-21 05:00:00; modified: none; shipped: none',
+    'id: 1; code: site.platform_token_expired; title: Platform token expired for MefYu; severity: critical; subject: site 20437; times: 14; first_seen: 2026-12-19 00:00:00; last_seen: 2026-12-22 23:00:00; resolved: none; muted_until: none',
+  ])('%s', (line) => {
+    expect(shown(line)).toBe(line);
+  });
+  it('withholds a row that carries a credential', () => {
+    expect(shown(`id: 1; title: auth_token=shpat_${'0123456789abcdef'.repeat(2)}`)).toMatch(
+      /^\[withheld:/,
+    );
+  });
+});

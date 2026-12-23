@@ -45,6 +45,7 @@ import { announce, inferMember, noteCommonIssue, routeNeed } from './channel.js'
 import { ruleFromMessage } from './channel-notebook.js';
 import { sessionChannelView } from './channel-read.js';
 import { checkResult } from './checks.js';
+import { type DataReadActInput, dataReadAct } from './data-read-act.js';
 import { settleLatency } from './delivery.js';
 import { draftCheck } from './draft-check.js';
 import { type FileTextActInput, fileAct } from './file-text.js';
@@ -225,6 +226,7 @@ export type SupportActInput =
   | AttachFileActInput
   | FileTextActInput
   | SheetActInput
+  | DataReadActInput
   | HoldsActInput
   | ({ action: 'draft_check' } & SupportDraftCheckRequest)
   | KeepMovingActInput
@@ -478,6 +480,8 @@ async function act(
       return fileAct(room, input);
     case 'sheet':
       return sheetAct(room, input);
+    case 'data_read':
+      return dataReadAct(room, input);
     case 'draft_check': {
       const { action: _, ...request } = input;
       return draftCheck(room, request);
