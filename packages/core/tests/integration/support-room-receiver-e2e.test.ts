@@ -199,6 +199,22 @@ describe('a message of a bound room goes through the receiver before its master 
   });
 });
 
+describe('a message that is only a picture', () => {
+  it('is placed too, its receiver told that a picture came', async () => {
+    const before = w.box.receiverTurns.length;
+    const { id } = await chat.sayWithImages(chat.bob, '', [{ name: 'a.png', mime: 'image/png' }]);
+    await expect.poll(() => w.box.receiverTurns.length, { timeout: 15_000 }).toBe(before + 1);
+    expect(w.box.receiverTurns.at(-1)?.text).toMatch(/^\{"place":"[^"]+","pictures":1\}$/m);
+    const state = async () =>
+      (
+        await rows<{ state: string }>(
+          sql`SELECT output->'receiver'->>'state' AS state FROM support_actions WHERE external_id = ${id} AND kind = 'message_in'`,
+        )
+      )[0]?.state;
+    await expect.poll(state, { timeout: 15_000 }).toBe('placed');
+  });
+});
+
 describe('a receiver that places nothing never costs the message', () => {
   it('tries twice, then hands it on marked unplaced with the failure on the room’s record', async () => {
     w.box.receiverModel = async () => {};

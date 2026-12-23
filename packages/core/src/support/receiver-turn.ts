@@ -22,6 +22,15 @@ const said = (m: StoredConversationMessage): string =>
     at: m.createdAt.toISOString(),
   });
 
+const carriedBy = (owed: readonly ActionRow[], m: StoredConversationMessage) => {
+  const input = owed.find((r) => r.externalId === m.externalId)?.input;
+  const { images, files } = (input ?? {}) as { images?: unknown[]; files?: { name: string }[] };
+  return {
+    ...(images?.length ? { pictures: images.length } : {}),
+    ...(files?.length ? { files: files.map((f) => f.name) } : {}),
+  };
+};
+
 const section = (title: string, rows: readonly unknown[]): string =>
   `${title}:\n${rows.length ? rows.map((r) => JSON.stringify(r)).join('\n') : '(none)'}`;
 
@@ -59,6 +68,6 @@ export async function receiverTurnText(
         .map(words)
         .join('\n') || '(none)'
     }`,
-    `Place now:\n${toPlace.map((m) => `${JSON.stringify({ place: m.id })}\n${words(m)}`).join('\n')}`,
+    `Place now:\n${toPlace.map((m) => `${JSON.stringify({ place: m.id, ...carriedBy(owed, m) })}\n${words(m)}`).join('\n')}`,
   ].join('\n\n');
 }
