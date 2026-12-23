@@ -7,7 +7,7 @@ vi.hoisted(() => {
 
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
-import { type ReceiverTurn, type TreeCall } from '../helpers/support-receiver-turn.js';
+import type { ReceiverTurn, TreeCall } from '../helpers/support-receiver-turn.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/tree-message-ref.ts
@@ -55,10 +55,22 @@ describe('the place door takes the chat message id the turn hands', () => {
     const calls: Record<string, unknown>[] = [];
     w.box.receiverModel = async (turn: ReceiverTurn, tree: TreeCall) => {
       for (const m of turn.place) {
-        calls.push(await tree('place', { message: m.message, acts: open('A question') }, undefined, m.thread));
+        calls.push(
+          await tree(
+            'place',
+            { message: m.message, acts: open('A question') },
+            undefined,
+            m.thread,
+          ),
+        );
       }
       calls.push(
-        await tree('place', { message: 'NoSuchChatId000', acts: open('x') }, undefined, turn.thread),
+        await tree(
+          'place',
+          { message: 'NoSuchChatId000', acts: open('x') },
+          undefined,
+          turn.thread,
+        ),
       );
     };
     const id = await chat.say(chat.bob, 'is the export done?');
@@ -81,7 +93,12 @@ describe('the place door takes the chat message id the turn hands', () => {
       refusal = JSON.stringify(
         await tree('place', { message: m.message, acts: open('twice') }, undefined, m.thread),
       );
-      await tree('place', { message: m.id, acts: open('by the transcript id') }, undefined, m.thread);
+      await tree(
+        'place',
+        { message: m.id, acts: open('by the transcript id') },
+        undefined,
+        m.thread,
+      );
     };
     const id = await chat.say(chat.bob, 'which one do you mean?');
     await expect.poll(() => placed(id), { timeout: 20_000 }).toBe('placed');
@@ -99,7 +116,10 @@ describe('the guide is sent once per session', () => {
     };
     const before = w.box.receiverTurns.length;
     for (let i = 0; i < TURNS; i += 1) {
-      const id = await chat.say([chat.alice, chat.bob, chat.carol][i % 3] ?? chat.bob, `question ${i}`);
+      const id = await chat.say(
+        [chat.alice, chat.bob, chat.carol][i % 3] ?? chat.bob,
+        `question ${i}`,
+      );
       await expect.poll(() => placed(id), { message: `turn ${i}`, timeout: 20_000 }).toBe('placed');
     }
     const turns = w.box.receiverTurns.slice(before);

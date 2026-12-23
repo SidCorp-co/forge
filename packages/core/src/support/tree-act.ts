@@ -23,8 +23,8 @@ import {
 import { db } from '../db/client.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { refusalOf } from './refusals.js';
-import { withTranscriptIds } from './tree-message-ref.js';
 import type { RoomRow } from './store.js';
+import { withTranscriptIds } from './tree-message-ref.js';
 
 export type TreeActInput = { action: 'tree' } & SupportTreeRequest;
 

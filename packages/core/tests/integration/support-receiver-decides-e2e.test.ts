@@ -228,7 +228,9 @@ describe('a directive is both a decision and a wait', () => {
     let taught = false;
     w.box.receiverModel = async (turn, tree) => {
       const m = turn.place[0];
-      taught = /so is a directive|and so is a directive/.test(turn.text);
+      taught = w.box.receiverTurns.some((t) =>
+        /so is a directive|and so is a directive/.test(t.text),
+      );
       ok(
         await tree(
           'place',

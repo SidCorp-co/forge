@@ -29,8 +29,8 @@ async function transcriptIdOf(conversationId: string, given: string, at: string)
       'SUPPORT_REFUSED',
       at,
       found.length === 0
-        ? `"${given}" is neither a transcript id nor the chat id of a message of this thread: send the \`place\` id you were handed`
-        : `the chat id "${given}" names more than one message of this thread: send the transcript id (the \`place\` id you were handed)`,
+        ? `"${given}" is neither a transcript id nor the chat id of a message of this thread: send the \`place\` id you were given`
+        : `the chat id "${given}" names more than one message of this thread: send the transcript id (the \`place\` id you were given)`,
     ),
   };
 }
