@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/db/
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUTBOX_EVENT_TYPES } from '@forge/contracts/outbox-events';
