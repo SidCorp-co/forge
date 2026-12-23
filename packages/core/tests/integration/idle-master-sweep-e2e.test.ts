@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { api, userToken } from '../helpers/api.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { createTestIssue, createTestProject, createTestUser } from '../helpers/factories.js';
 import { pairTestBox } from '../helpers/paired-box.js';
@@ -149,6 +150,63 @@ describe('the idle-master sweep (REQ-130 BC-6)', () => {
     const row = (await idleMasters(new Date())).find((m) => m.projectId === p);
     expect(row?.minutes).toBeGreaterThanOrEqual(179);
     expect((await sweepIdleMasters(new Date())).ownersTold).toBeGreaterThanOrEqual(1);
+  });
+
+  const idleProject = async (issues: number) => {
+    const p = (await createTestProject(ownerId)).id;
+    const ids: string[] = [];
+    for (let n = 1; n <= issues; n += 1) {
+      const createdAt = new Date(T0 - (10 - n) * 3_600_000);
+      ids.push((await createTestIssue(p, ownerId, n, { status: 'open', createdAt })).id);
+    }
+    const run = randomUUID();
+    await db.execute(sql`INSERT INTO pipeline_runs (id, project_id, kind, status, metadata)
+      VALUES (${run}, ${p}, 'system', 'running', '{}'::jsonb)`);
+    await db.execute(sql`INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status, started_at, created_at)
+      VALUES (${p}, ${run}, 'master', 'running', now() - interval '61 minutes', now() - interval '61 minutes')`);
+    const { deviceId } = await pairTestBox(p, { pairedBy: ownerId, actsAs: null });
+    const { readMasterWork } = await import('../../src/masters/owed.js');
+    const idleSentence = async () =>
+      (await readMasterWork(deviceId, p)).work.nudge.match(
+        /No run of this project has been in flight.*?At 2 hours the owner is told\./,
+      )?.[0] ?? '';
+    return { ids, idleSentence };
+  };
+  const hold = async (issueId: string, until: string) => {
+    const res = await api(await userToken(ownerId), 'POST', `/api/issues/${issueId}/events`, {
+      kind: 'decision',
+      contract: 1,
+      fields: [
+        { key: 'decision', value: 'Keep the hold' },
+        { key: 'why', value: 'the one builder slot is held by run f04aa793' },
+        { key: 'until', value: until },
+      ],
+    });
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+  };
+
+  it("nudges a master whose every issue its own dated decision holds, naming the first and the hold's words (REQ-130 BC-6, ePOD 2026-12-23)", async () => {
+    const { ids, idleSentence } = await idleProject(2);
+    for (const id of ids) await hold(id, '2099-01-01');
+    const said = await idleSentence();
+    expect(said, 'BC-6: a board held whole by its master silenced the idle nudge').toContain(
+      'ISS-1 first',
+    );
+    expect(said).toContain('for 61 minutes');
+    expect(said).toContain('the one builder slot is held by run f04aa793');
+    expect(said).toContain('until 2099-01-01');
+  });
+
+  it('names the first issue no decision holds, and a held one again from the date its hold ends', async () => {
+    const { ids, idleSentence } = await idleProject(2);
+    await hold(String(ids[0]), '2099-01-01');
+    expect(await idleSentence()).toContain('ISS-2 first');
+    await db.execute(sql`UPDATE activity_log
+      SET payload = replace(payload::text, '2099-01-01', '2026-01-01')::jsonb
+      WHERE issue_id = ${ids[0]}`);
+    const lapsed = await idleSentence();
+    expect(lapsed).toContain('ISS-1 first');
+    expect(lapsed).not.toContain('held by run f04aa793');
   });
 
   it('leaves a master alone while a run is in flight or no work is takeable', async () => {

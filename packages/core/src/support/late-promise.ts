@@ -2,6 +2,7 @@
 
 import { and, eq, gt, isNotNull, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { comments } from '../db/schema-comments.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportOwnerAsks } from '../db/schema-support-owner-asks.js';
 import { issueDisplayIds } from '../issues/index.js';
@@ -64,7 +65,11 @@ export async function flagCommentPromise(p: {
   body: string;
 }): Promise<boolean> {
   if (p.authored !== 'agent') return false;
-  const day = laterDayPromised(p.body, new Date());
+  const [written] = await db
+    .select({ at: comments.createdAt })
+    .from(comments)
+    .where(eq(comments.id, p.commentId));
+  const day = laterDayPromised(p.body, written?.at ?? new Date());
   if (!day || (await issueWaits(p.issueId))) return false;
   const key = (await issueDisplayIds([p.issueId])).get(p.issueId) ?? p.issueId;
   return tell({

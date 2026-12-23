@@ -63,6 +63,7 @@ export async function flagLatePromise(
   const flag = await promiseFlagOf({
     dueAt: ask.dueAt,
     what: ask.what,
+    createdAt: ask.createdAt,
     now,
     waitsOn: ask.waitsOn,
     issueId: ask.issueId,
