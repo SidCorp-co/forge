@@ -163,9 +163,7 @@ export class SessionBox {
     turn: Turn,
     act: (args: Record<string, unknown>) => Promise<Record<string, unknown>>,
   ) => Promise<void> = async () => {};
-  /** The room receiver's turns (ISS-2089), apart from `turns`: who places is not who answers. */
   readonly receiverTurns: ReceiverTurn[] = [];
-  /** What the receiver does with a turn; by default it opens a point for each message. */
   receiverModel: (turn: ReceiverTurn, tree: TreeCall) => Promise<void> = placeEach;
   receiverEnd: 'completed' | 'failed' = 'completed';
   /** Set false to keep a turn running (a message then waits for the next turn). */

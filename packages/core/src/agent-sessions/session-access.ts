@@ -147,7 +147,6 @@ export function conversationTurnAskerOf(session: {
 }): string | null | undefined {
   const marker = (session.metadata as Record<string, unknown> | null)?.[CONVERSATION_AGENT_MARKER];
   if (!marker || typeof marker !== 'object') return undefined;
-  // a room's receiver answers no person: it reads as the room's own session does
   if ((marker as { receiver?: unknown }).receiver) return undefined;
   return readSessionAsker((marker as { asker?: unknown }).asker)?.userId ?? session.userId ?? null;
 }

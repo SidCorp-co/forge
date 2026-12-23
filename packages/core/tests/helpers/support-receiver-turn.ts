@@ -4,7 +4,6 @@ import { sql } from 'drizzle-orm';
 import { expect } from 'vitest';
 import { rows } from './factories.js';
 
-/** Every message a room took in is through its receiver: whoever answers now owes it or was handed it. */
 export async function untilReceived(): Promise<void> {
   const waiting = async () =>
     (
@@ -15,7 +14,6 @@ export async function untilReceived(): Promise<void> {
   await expect.poll(waiting, { timeout: 30_000 }).toBe(0);
 }
 
-/** One turn of a room's receiver, as its session reads it. */
 export interface ReceiverTurn {
   sessionId: string;
   token: string;
@@ -23,7 +21,6 @@ export interface ReceiverTurn {
   conversation: string;
   text: string;
   claudeSessionId: string | null;
-  /** The transcript ids it is to place, each with who wrote it and the words. */
   place: { id: string; person: string; text: string }[];
 }
 
@@ -80,7 +77,6 @@ interface ReceiverBox {
   ): Promise<Record<string, unknown>>;
 }
 
-/** The model's acts under the turn's token, then the turn's end as the runner reports it. */
 export async function playReceiver(box: ReceiverBox, turn: ReceiverTurn): Promise<void> {
   await box.receiverModel(turn, (door, payload, askId) =>
     box.call(turn.token, 'forge_call', {

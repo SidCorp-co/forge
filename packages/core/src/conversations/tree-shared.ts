@@ -8,7 +8,7 @@ import type {
   TreeRefusal,
   TreeVisibility,
 } from '@forge/contracts/conversation-tree';
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type {
   conversationAsks,
   conversationDecisions,
@@ -124,10 +124,7 @@ export interface RoomPerson {
   key: string;
 }
 
-/**
- * The live people of a room, each with the key the ledgers know them by. A Rocket.Chat thread records
- * no participants of its own, so whoever wrote in it is one of its people.
- */
+/** The live people of a room, whoever wrote in it under a transport's key among them. */
 export async function peopleOf(
   tx: Executor,
   channel: Pick<Channel, 'id' | 'adapter'>,
@@ -148,11 +145,9 @@ export async function peopleOf(
       ),
     );
   const live = rows.filter((r) => r.removedAt === null);
-  if (channel.adapter === 'rocketchat') {
-    const listed = new Set(rows.map((r) => r.externalKey));
-    for (const w of await writersOf(tx, channel.id)) {
-      if (!listed.has(w.externalKey)) live.push({ ...w, removedAt: null });
-    }
+  const listed = new Set(rows.map((r) => r.externalKey));
+  for (const w of await writersOf(tx, channel.id)) {
+    if (!listed.has(w.externalKey)) live.push({ ...w, removedAt: null });
   }
   return live.flatMap((r) => {
     const key = personKeyOf({
@@ -185,6 +180,7 @@ async function writersOf(tx: Executor, conversationId: string) {
       and(
         eq(conversationMessages.conversationId, conversationId),
         eq(conversationMessages.role, 'user'),
+        isNull(conversationMessages.authorUserId),
         isNotNull(conversationMessages.authorKey),
       ),
     )

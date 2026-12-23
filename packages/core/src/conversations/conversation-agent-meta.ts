@@ -123,7 +123,6 @@ export function heldBecause(refusals: readonly HeldRefusal[]): string {
     .join(' ');
 }
 
-/** The room and messages a receiver turn places before anyone answers; it posts nothing (ISS-2089). */
 export interface RoomReceiverTurn {
   roomId: string;
   thread: string;
