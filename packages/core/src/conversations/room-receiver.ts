@@ -187,7 +187,9 @@ export async function startRoomReceiverTurn(args: {
     });
   } catch (err) {
     const at = new Date().toISOString();
-    const detail = cannotConfineSentence(err) ?? notDispatchedCause(err);
+    const detail =
+      cannotConfineSentence(err) ??
+      `${notDispatchedCause(err)}: ${(err instanceof Error ? err.message : String(err)).slice(0, 300)}`;
     logger.error(
       { err, sessionId: session.id, conversationId },
       'conversations: a room receiver turn did not reach its box',
