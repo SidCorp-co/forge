@@ -342,7 +342,6 @@ jobs:
     outputs:
       web: ${{ steps.filter.outputs.web }}
       core: ${{ steps.filter.outputs.core }}
-      runner: ${{ steps.filter.outputs.runner }}
       docs: ${{ steps.filter.outputs.docs }}
       scripts: ${{ steps.filter.outputs.scripts }}
       proved: ${{ steps.proved.outputs.proved }}
@@ -355,9 +354,9 @@ jobs:
       # `refs/pull/N/merge`. ISS-1370 turns branch protection's `strict` off, so a
       # branch may now merge while behind, and that merge carries a tree no
       # pull_request run built — the tree check below reads it `proved=false`. Re-running
-      # `core`, `web` and `runner` over it buys nothing, and
+      # `core` and `web` over it buys nothing, and
       # measured over 400 runs (2026-09-09..16) it was 88 of them, 22% of all CI.
-      # `core-integration`, `images`, `whole-tree` and `runner-platforms` do NOT
+      # `core-integration`, `images` and `whole-tree` do NOT
       # read it: since ISS-1370 a pull request never runs them, so the push is the
       # only run that does and nothing has proved that tree for them.
       # The two merge-commit reds in that window were both infrastructure, not
@@ -464,7 +463,7 @@ jobs:
             # modules: `node-linker=hoisted` puts every declared package at the repository
             # root, and what a root consumer reaches there undeclared is named by
             # `check-root-dependencies` (ISS-140). It matched no filter, so a change to it skipped `core`,
-            # `web`, `core-integration` and `runner` at once — and a skipped job passes
+            # `web` and `core-integration` at once — and a skipped job passes
             # `ci-passed`, which is the shape `39431309` already cost a production deploy.
             # `pnpm-lock.yaml`, the root `package.json` and `pnpm-workspace.yaml` sit under
             # both for the same reason: they decide which versions web-v2 installs, so a
@@ -501,9 +500,6 @@ jobs:
               # Real Claude Code turns the subagent fold is held on (ISS-1268).
               - 'packages/runner/crates/runner-agent/fixtures/stream-json/agent.jsonl'
               - 'packages/runner/crates/runner-agent/fixtures/stream-json/interrupt.jsonl'
-            runner:
-              - 'packages/runner/**'
-              - '.github/workflows/ci.yml'
             docs:
               - 'docs/**'
               - '**.md'
@@ -609,113 +605,6 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-workspace
       - run: pnpm --filter @forge/core test:integration:ci
-
-  # Merge gate for the Rust runner. It lives inside CI so `ci-passed` can gate
-  # on it via paths-filter: a path-triggered workflow of its own CANNOT be a
-  # required check — a PR not touching the runner would never run it and the
-  # required check would pend forever.
-  # The runner ships a binary for three platforms. Since ISS-1370 a pull
-  # request runs the tests on ubuntu alone and clippies Windows and macOS from
-  # it; the macOS and Windows builds and tests run in `runner-platforms` after
-  # the merge. That is the shape which let two windows-only classes reach
-  # `main` once already — on 2026-09-09 `build (windows-latest)` went red on PR
-  # #336 while `ci-passed` went green (a `cfg(unix)`-only dep used
-  # unconditionally, and a source scan splitting on `"\n}\n"` that under CRLF
-  # measured the whole file) — and it is priced in `.forge/conformance.json`
-  # `$postMerge`. The release builds both binaries itself in
-  # runner-release.yml, so a red leg here is found before or at the release.
-  runner:
-    needs: changes
-    if: needs.changes.outputs.scoped != 'true' && ((needs.changes.outputs.proved != 'true' && needs.changes.outputs.runner == 'true') || github.event_name == 'schedule' || inputs.suite == 'whole')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      # the toolchain rust-toolchain.toml pins, as `pnpm verify`'s runner gates run it (ISS-965)
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: packages/runner
-      # Compile and lint errors for the two platforms a pull request no longer builds on still gate
-      # it (ISS-1370): clippy type-checks every `cfg(windows)` and `cfg(target_os = "macos")` path
-      # without linking, which is the class of #816, an unused import behind `cfg(windows)`. Runtime
-      # differences — CRLF, path separators, temp-dir symlinks — are NOT caught here; they are
-      # `runner-platforms`', after the merge. `ring` and `libsqlite3-sys` compile C in their build
-      # scripts and this image has no Windows or macOS C toolchain, so CC and AR for both targets
-      # are `true`: clippy links nothing, and that vendored C is built for real by
-      # `runner-platforms` and runner-release.yml.
-      - name: Cross-target clippy for Windows and macOS
-        working-directory: packages/runner
-        shell: bash
-        env:
-          CC_x86_64_pc_windows_gnu: 'true'
-          AR_x86_64_pc_windows_gnu: 'true'
-          CC_x86_64_apple_darwin: 'true'
-          AR_x86_64_apple_darwin: 'true'
-        run: |
-          rustup target add x86_64-pc-windows-gnu x86_64-apple-darwin
-          # Both targets run whatever the first says, so one push names every target it breaks.
-          failed=""
-          for target in x86_64-pc-windows-gnu x86_64-apple-darwin; do
-            cargo clippy --workspace --all-targets --target "$target" -- -D warnings || failed="$failed $target"
-          done
-          if [ -n "$failed" ]; then echo "::error::cross-target clippy failed for:$failed"; exit 1; fi
-      # A test that needs a real tmux server fails naming tmux where it is absent, unless
-      # FORGE_TEST_SKIP_TMUX=1 opts the run out and says so: a return that passed green having
-      # asserted nothing is what it replaced. So each leg that compiles those tests installs
-      # tmux — Linux by apt, macOS by brew (neither image promises it) — and none sets the
-      # opt-out. Windows does not compile the module. A confined chat session's test needs
-      # bubblewrap the same way (FORGE_TEST_SKIP_BWRAP=1 is its opt-out, set nowhere here); it is
-      # Linux-only, and the macOS and Windows legs assert the refusal instead. Clippy denies
-      # warnings, here, in runner-release.yml's check job and in scripts/check-runner-gates.mjs
-      # alike: a lint that only warns is read by nobody, and five stood on main that way.
-      - name: Lockfile sync + fmt + clippy + test
-        working-directory: packages/runner
-        shell: bash
-        # Anchored: `runner-platforms` runs this same script by alias, so the two cannot drift.
-        run: &runner-gate |
-          if [ "$RUNNER_OS" = Linux ]; then
-            sudo apt-get update -q && sudo apt-get install -y -q tmux bubblewrap
-            tmux -V
-            bwrap --version
-            # Ubuntu 24.04 images restrict unprivileged user namespaces through AppArmor, so bwrap
-            # starts but cannot raise a network namespace ("loopback: Failed RTM_NEWADDR"). Lift it
-            # for this VM so the confined-chat tests run instead of refusing BWRAP_UNAVAILABLE.
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-            bwrap --unshare-all --ro-bind / / true && echo "bwrap can confine here"
-          elif [ "$RUNNER_OS" = macOS ]; then
-            command -v tmux >/dev/null || brew install tmux
-            tmux -V
-          fi
-          cargo metadata --locked --format-version=1 >/dev/null
-          cargo fmt --check
-          cargo clippy --workspace --all-targets -- -D warnings
-          # every crate runs, so one red run names every crate it breaks, not the first alone
-          cargo test --workspace --no-fail-fast
-
-  # The `runner` gate, by the `*runner-gate` alias, on the two platforms a pull request no longer
-  # waits on (ISS-1370). Post-merge, nightly and on a dispatch; `ci-passed` does not need it,
-  # `$postMerge` names it.
-  runner-platforms:
-    needs: changes
-    if: needs.changes.outputs.scoped != 'true' && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.runner == 'true')
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      # the toolchain rust-toolchain.toml pins, as `pnpm verify`'s runner gates run it (ISS-965)
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: packages/runner
-      - name: Lockfile sync + fmt + clippy + test
-        working-directory: packages/runner
-        shell: bash
-        run: *runner-gate
 
   docs:
     needs: changes
@@ -831,7 +720,7 @@ jobs:
         with:
           workspaces: packages/runner
       # The runner's tests that need a real tmux server or bubblewrap fail naming it where it is
-      # absent, as in the `runner` job's gate above.
+      # absent, as in runner.yml's gate.
       - name: Install tmux and bubblewrap for the runner's direct tests
         if: steps.touched.outputs.runner == 'true'
         shell: bash
@@ -871,10 +760,8 @@ jobs:
         changes,
         web,
         core,
-        runner,
         docs,
         core-integration,
-        runner-platforms,
         images,
         whole-tree,
       ]
@@ -892,10 +779,8 @@ jobs:
             "changes:${{ needs.changes.result }}" \
             "web:${{ needs.web.result }}" \
             "core:${{ needs.core.result }}" \
-            "runner:${{ needs.runner.result }}" \
             "docs:${{ needs.docs.result }}" \
             "core-integration:${{ needs.core-integration.result }}" \
-            "runner-platforms:${{ needs.runner-platforms.result }}" \
             "images:${{ needs.images.result }}" \
             "whole-tree:${{ needs.whole-tree.result }}"; do
             echo "$r"
@@ -969,9 +854,10 @@ jobs:
   # makes CI — not the local pre-push hook, which contributors may not have
   # installed and can bypass — the authoritative merge gate. The blocking
   # signals it enforces today: install-check, lang-check, conformance,
-  # archmap, retired-model, the affected package build(s)+test(s) — the Rust
-  # runner gate on ubuntu among them — and markdown-link integrity. It does
-  # NOT need `core-integration`, `images`, `whole-tree` or `runner-platforms`:
+  # archmap, retired-model, the affected package build(s)+test(s) and
+  # markdown-link integrity. The Rust runner is not here: runner.yml runs it when
+  # somebody dispatches it (owner, 2026-12-23, ISS-2093). It does
+  # NOT need `core-integration`, `images` or `whole-tree`:
   # those run after the merge (ISS-1370), a red there is fixed forward, and
   # `.forge/conformance.json` `$postMerge` holds the list conformance-audit R12
   # compares this one against.
@@ -989,7 +875,6 @@ jobs:
         changes,
         web,
         core,
-        runner,
         docs,
         retired-model,
         archmap,
@@ -1006,7 +891,6 @@ jobs:
             "changes:${{ needs.changes.result }}" \
             "web:${{ needs.web.result }}" \
             "core:${{ needs.core.result }}" \
-            "runner:${{ needs.runner.result }}" \
             "docs:${{ needs.docs.result }}" \
             "retired-model:${{ needs.retired-model.result }}" \
             "archmap:${{ needs.archmap.result }}" \

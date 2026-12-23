@@ -116,9 +116,7 @@ for (const gate of GATES) {
   }
   if (r.status !== 0) {
     console.error(`${r.stdout ?? ''}${r.stderr ?? ''}`.slice(-8000));
-    console.error(
-      `runner-gates: cargo ${gate.label} failed — the ci.yml \`runner\` job runs it too`,
-    );
+    console.error(`runner-gates: cargo ${gate.label} failed — runner.yml's gate runs it too`);
     process.exit(1);
   }
 }

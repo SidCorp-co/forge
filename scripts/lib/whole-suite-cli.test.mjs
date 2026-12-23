@@ -1386,9 +1386,9 @@ describe("the aggregate step's shell, as ci.yml writes it", () => {
   });
 
   it('a failed and a cancelled job are both named', () => {
-    const r = runWith({ core: 'failure', 'runner-platforms': 'cancelled' });
+    const r = runWith({ core: 'failure', images: 'cancelled' });
     expect(r.status).toBe(1);
-    expect(r.stdout).toContain('whole suite red: core runner-platforms');
+    expect(r.stdout).toContain('whole suite red: core images');
   });
 
   it('the loop asserts every job the aggregate needs', () => {

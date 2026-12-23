@@ -57,8 +57,8 @@ served: it folds the fragments and records the version, and reads no suite.
 running them; CI runs them, and `main` takes no merge whose **`ci-passed`** is red — the one
 required check.
 
-**Four jobs run after the merge, not before it** — `core-integration` (four vitest workers),
-`whole-tree`, `images` and the runner's macOS and Windows legs run on every push to `main` and
+**Three jobs run after the merge, not before it** — `core-integration` (four vitest workers),
+`whole-tree` and `images` run on every push to `main` and
 nightly, and `ci-passed` does
 not need them (PRs #814 and #822, filed as ISS-1370 on `main`'s tracker, not forge-dev's; priced in `.forge/conformance.json` `$postMerge`). A red there is fixed forward
 by the next run to land: read `main`'s latest run before you push. To run them on a branch before it lands:
@@ -67,6 +67,12 @@ by the next run to land: read `main`'s latest run before you push. To run them o
 starts a whole suite (REQ-36 BC-17). What `dev` holds of them comes from the daily whole suite
 (`deploy-dev.yml`'s `daily-suite`) and from that dispatch with `--ref dev -f base=dev`; with neither on
 a commit, nobody ran them there.
+
+**The Rust runner has its own workflow** (owner, 2026-12-23; ISS-2093): `.github/workflows/runner.yml`
+runs its tests nightly on Linux over `dev`, and on macOS and Windows on dispatch; no push, pull
+request, whole suite or cut runs them. A change under `packages/runner` dispatches each platform it touched on its branch
+before it lands, `gh workflow run runner.yml -f platform=<linux | macos | windows | all> -f ref=<branch>`,
+and its landing note carries the run's url. Both triggers read the file on `main`, the default branch.
 
 **On `dev`, a push and a pull request run the merge check and nothing else** — the `merge-check`
 job (ISS-472, replacing ISS-118's skip): `pnpm merge-check` on a pull request's head against the
@@ -86,7 +92,7 @@ is the defect.
 web suite are tracked again (ISS-172's QA phase; `pnpm --filter @forge/core test:integration` runs
 every migration on a throwaway Postgres, `pnpm --filter web-v2 test` runs the web suite under jsdom),
 once a day in the whole suite — not in each run, and not at a merge, where only the direct tests
-run. The Rust tests remain.
+run.
 
 **The builds do not typecheck** — `@forge/contracts` and `@forge/core` build with `--noCheck`.
 `pnpm tc:changed` typechecks the packages your branch touched, and every package importing one by
@@ -98,7 +104,7 @@ the shared ones out from the root, and `packages/runner` is cargo. Read them the
 
 ## Every gate, six axes
 
-Every gate but the four `$postMerge` names blocks the merge from `ci-passed`, and **that, not
+Every gate but the three `$postMerge` names blocks the merge from `ci-passed`, and **that, not
 this file, is why they hold** — every threshold, baseline and refusal is enforced by a checker
 `pnpm verify` runs, so none is restated here. Six axes: form, knowledge, relations, behaviour,
 language, record. `record` owns `CHANGELOG.md` and `changelog.d/`: an unreleased entry is its own

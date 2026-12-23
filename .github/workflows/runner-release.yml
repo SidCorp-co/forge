@@ -84,8 +84,8 @@ jobs:
   # commit that fails the same checks the merge gate runs. runner-v0.6.8 shipped
   # while that gate was red (fmt drift); this job makes that impossible:
   # build/release only start after fmt + clippy + tests pass on the released
-  # commit. Single-OS on purpose — the 3-OS matrix already ran in ci.yml's
-  # `runner` job on merge; this is a fast recheck of the exact commit.
+  # commit. Single-OS on purpose, and the only runner tests every release is held
+  # to: the macOS and Windows legs run only where somebody dispatched runner.yml.
   check:
     needs: resolve
     runs-on: ubuntu-latest

@@ -432,7 +432,7 @@ describe('ci.yml runs the whole suite on a schedule or a whole dispatch, and now
   });
 
   it('every job the change filter selects runs in a whole-suite run, which consults no filter', () => {
-    for (const name of ['web', 'core', 'runner', 'docs']) {
+    for (const name of ['web', 'core', 'docs']) {
       expect(ifOf(name)).toContain(`|| ${WHOLE}`);
     }
     expect(job('changes')).toContain(
@@ -440,9 +440,7 @@ describe('ci.yml runs the whole suite on a schedule or a whole dispatch, and now
     );
     const afterMerge =
       "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'";
-    for (const name of ['core-integration', 'runner-platforms']) {
-      expect(ifOf(name)).toContain(afterMerge);
-    }
+    expect(ifOf('core-integration')).toContain(afterMerge);
     // `scoped` is false on a schedule and a dispatch; it is true only on dev's merge path (ISS-472).
     for (const name of ['images', 'whole-tree']) {
       expect(ifOf(name)).toBe(

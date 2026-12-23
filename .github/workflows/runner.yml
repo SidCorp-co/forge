@@ -1,0 +1,104 @@
+name: Runner
+
+# The Rust runner's gate (owner, 2026-12-23, ISS-2093): nightly on Linux, and on Linux, macOS or
+# Windows when somebody dispatches it. No push or pull request starts it, and nothing waits on it.
+# GitHub schedules and dispatches a workflow only from its file on the default branch, `main`, so the
+# nightly run names `dev`, where the work lands; a dispatch's `ref` names any branch, tag or commit:
+#
+#   gh workflow run runner.yml -f platform=windows -f ref=<branch>
+#
+# It publishes nothing. A runner release is runner-autorelease.yml and runner-release.yml, which
+# rechecks fmt, clippy and the tests on Linux itself and reads no run of this workflow.
+run-name: Runner (${{ inputs.platform || 'nightly, linux' }}) on ${{ inputs.ref || (github.event_name == 'schedule' && 'dev') || github.ref_name }}
+
+on:
+  schedule:
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'The platform the change touched'
+        required: true
+        type: choice
+        options: [linux, macos, windows, all]
+      ref:
+        description: 'The branch, tag or commit to test; empty is the branch dispatched from'
+        required: false
+        type: string
+        default: ''
+
+# A newer run of the same platforms on the same ref supersedes the older one, which is cancelled.
+concurrency:
+  group: runner-${{ inputs.platform || 'nightly' }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'schedule' || inputs.platform == 'linux') && '["ubuntu-latest"]' || inputs.platform == 'macos' && '["macos-latest"]' || inputs.platform == 'windows' && '["windows-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || (github.event_name == 'schedule' && 'dev') || github.sha }}
+      - name: The commit under test
+        shell: bash
+        run: echo "$(git rev-parse HEAD) on $RUNNER_OS" | tee -a "$GITHUB_STEP_SUMMARY"
+      # the toolchain rust-toolchain.toml pins, as `pnpm verify`'s runner gates run it (ISS-965)
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/runner
+      # The Linux leg also type-checks every `cfg(windows)` and `cfg(target_os = "macos")` path, the
+      # class of #816, without linking: this image has no C toolchain for either target, so CC and AR
+      # are `true`. Runtime differences (CRLF, path separators, temp-dir symlinks) show only on the
+      # platform's own leg.
+      - name: Cross-target clippy for Windows and macOS
+        if: runner.os == 'Linux'
+        working-directory: packages/runner
+        shell: bash
+        env:
+          CC_x86_64_pc_windows_gnu: 'true'
+          AR_x86_64_pc_windows_gnu: 'true'
+          CC_x86_64_apple_darwin: 'true'
+          AR_x86_64_apple_darwin: 'true'
+        run: |
+          rustup target add x86_64-pc-windows-gnu x86_64-apple-darwin
+          # Both targets run whatever the first says, so one push names every target it breaks.
+          failed=""
+          for target in x86_64-pc-windows-gnu x86_64-apple-darwin; do
+            cargo clippy --workspace --all-targets --target "$target" -- -D warnings || failed="$failed $target"
+          done
+          if [ -n "$failed" ]; then echo "::error::cross-target clippy failed for:$failed"; exit 1; fi
+      # A test that needs a real tmux server fails naming tmux where it is absent, and a confined chat
+      # session's test needs bubblewrap the same way, so each leg that compiles them installs them and
+      # none sets FORGE_TEST_SKIP_TMUX or FORGE_TEST_SKIP_BWRAP. Windows compiles neither. Clippy denies
+      # warnings here as in runner-release.yml and scripts/check-runner-gates.mjs.
+      - name: Lockfile sync + fmt + clippy + test
+        working-directory: packages/runner
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update -q && sudo apt-get install -y -q tmux bubblewrap
+            tmux -V
+            bwrap --version
+            # Ubuntu 24.04 images restrict unprivileged user namespaces through AppArmor, so bwrap
+            # starts but cannot raise a network namespace ("loopback: Failed RTM_NEWADDR"). Lift it
+            # for this VM so the confined-chat tests run instead of refusing BWRAP_UNAVAILABLE.
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            bwrap --unshare-all --ro-bind / / true && echo "bwrap can confine here"
+          elif [ "$RUNNER_OS" = macOS ]; then
+            command -v tmux >/dev/null || brew install tmux
+            tmux -V
+          fi
+          cargo metadata --locked --format-version=1 >/dev/null
+          cargo fmt --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          # every crate runs, so one red run names every crate it breaks, not the first alone
+          cargo test --workspace --no-fail-fast

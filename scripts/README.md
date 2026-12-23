@@ -10,28 +10,34 @@ completes, is ignored, and cannot fail the gate. `archmap` was in exactly that s
 2026-08-13, documented as the relations gate the whole time it could not block anything.
 `verify --ci-parity` now fails on the mismatch.
 
-**Four jobs gate nothing, on purpose, since PRs #814 and #822** (ISS-1370 on `main`'s tracker, not forge-dev's): `core-integration`, `whole-tree`, `images`
-and `runner-platforms` (the runner's macOS and Windows legs) run on every push to `main` and
+**Three jobs gate nothing, on purpose, since PRs #814 and #822** (ISS-1370 on `main`'s tracker, not forge-dev's): `core-integration`, `whole-tree`
+and `images` run on every push to `main` and
 nightly, never on a pull request or a push to `dev` (its evidence is the daily whole suite or a dispatch), and sit outside `ci-passed`'s `needs`. A red there is fixed forward
 by whichever run lands next. The owner ruled it for forge-dev while it is a beta with no production;
-`.forge/conformance.json` `$postMerge` names the four, what the move costs and what ends it, and
+`.forge/conformance.json` `$postMerge` names the three, what the move costs and what ends it, and
 conformance-audit R12 fails on a job that is in no list or in two. **Three more gate no merge
 either**: `whole-suite`, `suite-bisect` and `nightly-fanout` run only in a whole-suite run, declared
 in `$wholeSuite` (ISS-471) — see *whole-suite.mjs* below. So the `selection` row
-below measures after the merge, not before it. The runner's trade is narrower: its
-compile and lint errors for all three targets still gate the pull request, because the ubuntu
-`runner` job clippies `x86_64-pc-windows-gnu` and `x86_64-apple-darwin` too — the class of #816, an
-unused import behind `cfg(windows)`. Only runtime differences — CRLF, path separators, temp-dir
-symlinks, the class of #811 and #813 — wait for `runner-platforms` after the merge. The ending
-condition is the same.
+below measures after the merge, not before it.
+
+**The Rust runner is in no job of `ci.yml`** (owner, 2026-12-23, ISS-2093): `.github/workflows/runner.yml`
+runs its gate nightly on Linux over `dev`, and on Linux, macOS or Windows as a dispatch names. Nothing
+else starts it and nothing waits on it: the whole suite and a release cut run no runner test. When a change must dispatch it is
+[`CLAUDE.md`](../CLAUDE.md)'s, *Commands*. Its Linux leg also clippies `x86_64-pc-windows-gnu` and
+`x86_64-apple-darwin`, the class of #816, an unused import behind `cfg(windows)`; CRLF, path separators and
+temp-dir symlinks, the class of #811 and #813, show only on the platform's own leg. What holds the
+runner unasked is `check-runner-gates.mjs` and the touched modules' tests in dev's merge check, and
+`runner-release.yml`'s own `check` job (fmt, clippy and the whole test run on Linux), which every
+published binary passes first. The price is in
+`$postMerge.$costs`.
 
 `core-integration` runs four vitest workers (`VITEST_MAX_WORKERS: '4'` on the job): on GitHub's
 4-CPU runner `packages/core/vitest.integration.config.ts`'s own count reads one, and each file works
 in its own database cloned from the migrated template, so four share the run's one Postgres.
 
-**The four run on a branch before it lands when somebody asks**:
-`gh workflow run CI --ref <branch> -f base=<the branch it lands on>`. A dispatched run takes all four
-— `core-integration`, `whole-tree`, `images` and both `runner-platforms` legs — with no path filter
+**The three run on a branch before it lands when somebody asks**:
+`gh workflow run CI --ref <branch> -f base=<the branch it lands on>`. A dispatched run takes all three
+— `core-integration`, `whole-tree` and `images` — with no path filter
 deciding, as the nightly one does, and `ci-passed` needs what it needs on a pull
 request. `base` is required and has no default, because every delta-scoped gate measures against it
 and GitHub cannot know where a dispatched branch lands — the dispatch row of the merge-target table

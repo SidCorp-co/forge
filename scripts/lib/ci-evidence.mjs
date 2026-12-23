@@ -7,7 +7,6 @@ import { runIdOf } from './whole-suite.mjs';
 
 export const CI_GATE = 'ci-passed';
 const SCOPED_JOB = 'merge-check';
-const RUNNER_JOB = 'runner';
 
 const short = (sha) => sha.slice(0, 12);
 
@@ -111,7 +110,7 @@ export function takeFromCi({ url, jobs }, { unit, integ, crates }) {
       'direct-tests',
       crates,
       (e) => `runner/${e.crate}`,
-      () => RUNNER_JOB,
+      () => null,
       (e) => [...e.modules.map((m) => m.path), ...e.testTargets.map((t) => t.path)],
     ),
   };
