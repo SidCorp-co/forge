@@ -1,6 +1,6 @@
 -- ISS-1993 (REQ-137 BC-4, BC-6): the one agent account each kind of agent writes as in an
--- organization, so Babo's writes name Babo and not the person it answers or the shared orchestrator
--- account. Minted lazily by `assistant/babo-account.ts`. Insert-only.
+-- organization, so an agent's writes name the agent and not the person it answers or the shared orchestrator
+-- account. Minted lazily by `credentials/org-agent-account.ts`. Insert-only.
 --
 -- The same migration names, on a question an agent asks a person that is no product question, the
 -- member it is addressed to (`agent_questions.addressed_to_user_id`): the project's owner. It narrows
@@ -15,7 +15,7 @@ CREATE TABLE "org_agent_accounts" (
   "kind" text NOT NULL,
   "user_id" uuid NOT NULL,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
-  CONSTRAINT "org_agent_accounts_kind_chk" CHECK ("kind" IN ('babo'))
+  CONSTRAINT "org_agent_accounts_kind_chk" CHECK ("kind" IN ('babo', 'room-agent'))
 );--> statement-breakpoint
 ALTER TABLE "org_agent_accounts" ADD CONSTRAINT "org_agent_accounts_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "org_agent_accounts" ADD CONSTRAINT "org_agent_accounts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
