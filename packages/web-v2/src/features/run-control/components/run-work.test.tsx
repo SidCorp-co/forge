@@ -1,5 +1,4 @@
-// ISS-2094 criterion 16 as a person reads it on a run's row: the work in words, cut by the row with the
-// whole title and every issue behind its hover, and never blank.
+// ISS-2094 criteria 16 and 17 as a person reads them on a run's row.
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -35,7 +34,6 @@ describe("a run's line", () => {
     expect(onRow).not.toHaveBeenCalled();
   });
 
-  // ISS-2094 criterion 17: the name its master gave the run comes before any title
   it("reads by the name its master gave it, its issues and their keys behind the hover", async () => {
     render(<RunWorkLine name="Room chat goes through the receiver" work={[issue(1), issue(2)]} slug="hop" otherwise="Run" />);
     const line = screen.getByTestId("run-work");

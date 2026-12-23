@@ -1,4 +1,4 @@
-// The plain-words name a master declares a run with, and when it is refused (ISS-2094 criterion 17).
+// A bad name answers 400: a box ends the declaration there, where a 422 is sent again every sweep (ISS-2094).
 
 import { RUN_NAME_MAX, runNameFault } from '@forge/contracts/run-work';
 import { RefusalError } from '../lib/refusal.js';
@@ -18,11 +18,6 @@ const FAULTS = {
   },
 } as const;
 
-/**
- * The name a run is stored under, trimmed; null where its box sent none, which an older box does for
- * every run and which names it by its work. A name that says nothing is refused by name, as a fault of
- * the request (400), so a box ends the declaration rather than sending the same name every sweep.
- */
 export function declaredRunName(name: string | undefined): string | null {
   if (name === undefined) return null;
   const fault = runNameFault(name);

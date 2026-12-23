@@ -87,7 +87,6 @@ export interface RunFacts {
     updatedAt: Date;
     device: RunDevice | null;
     name: string | null;
-    /** The plain-words name its master declared the run with. */
     runName: string | null;
   } | null;
   job: {

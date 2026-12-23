@@ -171,7 +171,6 @@ describe('the dispatch guide teaches batches by default', () => {
     );
   });
 
-  // ISS-2094 criterion 18 (owner, 2026-12-23): the screens show each run by its master's name for it
   it('teaches a plain-words name on every run declared, a resumed or direct-mode one too', () => {
     const declare = prose.slice(prose.indexOf('### 6. Declare'), prose.indexOf('### 7. Fold'));
     expect(declare).toContain('**Name every run you declare**');

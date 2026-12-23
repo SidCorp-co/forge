@@ -58,7 +58,6 @@ describe("the name of a run's work", () => {
 	});
 });
 
-// ISS-2094 criterion 17: the words a master names its run by
 describe("a name a run is declared with", () => {
 	it("holds words that say something, up to a row's line, counted in characters", () => {
 		for (const name of [

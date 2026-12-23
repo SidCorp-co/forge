@@ -273,7 +273,6 @@ describe("the project bar names a run by its work (ISS-2094)", () => {
 });
 
 describe("the project bar reads a run by its master's name for it (ISS-2094)", () => {
-  // criterion 17: on the master's own line too, which a run over the pass's issue folds into
   it("says the name on a run's line and on the master's, its issues in the hover", async () => {
     const work = [
       { key: "ISS-1994", title: "Heavy work off the request path", parent: null },

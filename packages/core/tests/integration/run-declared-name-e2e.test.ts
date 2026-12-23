@@ -1,12 +1,6 @@
-/**
- * ISS-2094 criterion 17 (owner, 2026-12-23): the master names each run it declares, in plain words. The
- * name is kept on the run, admitted or queued behind a refusal, and served first by the runs list and
- * the sessions index. An empty name, one past a row's line and a bare list of keys are refused by name
- * at the preflight and at the open, writing nothing; a run given no name reads by its issue's title.
- *
- * @direct-test-of packages/core/src/devices/run-name.ts
- * @direct-test-of packages/core/src/devices/run-session-queued.ts
- */
+// The master names each run it declares; the name is kept, served first, and refused by name where it says nothing (ISS-2094 c17).
+// @direct-test-of packages/core/src/devices/run-name.ts
+// @direct-test-of packages/core/src/devices/run-session-queued.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -55,7 +49,6 @@ beforeAll(async () => {
     });
     ids.push(issue.id);
   }
-  // 4 waits on 3, so a run over it is queued behind that edge
   await db.execute(sql`
     INSERT INTO issue_dependencies (project_id, from_issue_id, to_issue_id, kind)
     VALUES (${projectId}, ${ids[2]}, ${ids[3]}, 'blocks')`);
@@ -71,7 +64,6 @@ afterAll(async () => {
   await closeWorld();
 });
 
-/** A declaration as the box sends it: its own label is the keys, the master's words beside it. */
 const declare = (issueKeys: string[], more: Record<string, unknown> = {}) =>
   api(box, 'POST', '/api/devices/me/run-sessions', {
     projectId,
@@ -89,7 +81,6 @@ const preflight = (runName: string) =>
 const codes = (body: unknown): string[] =>
   (((body as Doc).error?.refusals ?? []) as Doc[]).map((r) => String(r.code));
 
-/** The project's runs by the first issue each carries, as the runs list and the sessions index serve them. */
 async function served() {
   const runs = await api(person, 'GET', `/api/projects/${projectId}/runs/standing?scope=live`);
   expect(runs.status, JSON.stringify(runs.body)).toBe(200);

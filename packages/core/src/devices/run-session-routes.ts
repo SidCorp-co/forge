@@ -58,7 +58,6 @@ const requirementSchema = z
   .regex(/^REQ-[1-9][0-9]{0,9}$/i, 'a requirement key such as `REQ-76`')
   .optional();
 
-/** The name its master gave the run; what it may be is `run-name.ts:declaredRunName`'s to refuse. */
 const runNameSchema = z.string().optional();
 
 const runSessionBodySchema = z.object({
@@ -66,7 +65,6 @@ const runSessionBodySchema = z.object({
   runId: z.string().uuid(),
   issueKeys: z.array(z.string().min(1)).max(16),
   requirement: requirementSchema,
-  /** The box's own label for the run's session: its issue keys, on every box. Never the run's name. */
   name: utf16String(60).min(1),
   runName: runNameSchema,
   // Validated here rather than absorbed: a run is kernel, and a gate condition

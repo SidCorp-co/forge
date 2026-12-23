@@ -139,9 +139,7 @@ export async function openRunSession(args: {
   deviceId: string;
   projectId: string;
   issueKeys: string[];
-  /** The box's own label for the session: the run's issue keys. */
   name: string;
-  /** The plain-words name its master declared the run with (ISS-2094). */
   runName?: string;
   boxRunId?: string;
   gate?: GateCondition;

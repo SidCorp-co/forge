@@ -65,11 +65,8 @@ export const DEVICE_REFUSAL_CODES = [
 	"RUN_REQUIREMENT_UNKNOWN",
 	/** A run declared over a requirement is not a judge's, or names issues beside it (ISS-735). */
 	"RUN_REQUIREMENT_NOT_JUDGED",
-	/** A run's declared name holds no words (ISS-2094). */
 	"RUN_NAME_EMPTY",
-	/** A run's declared name is longer than one line of a row holds (ISS-2094). */
 	"RUN_NAME_TOO_LONG",
-	/** A run's declared name is issue keys alone, which say nothing of the work (ISS-2094). */
 	"RUN_NAME_ONLY_KEYS",
 	/** A login poll named a pairing code this instance holds no row for. */
 	"PAIRING_CODE_GONE",
