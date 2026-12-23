@@ -18,7 +18,6 @@ export type ResourceTier = (typeof RESOURCE_TIERS)[number];
 /** What an undeclared resource reads as, a box apart (`UNDECLARED_BOX_TIER`). */
 export const STRICTEST_TIER: ResourceTier = "production";
 
-/** What an undeclared box reads as: a box is an isolated screen agents build and judge on. */
 export const UNDECLARED_BOX_TIER: ResourceTier = "development";
 
 export const TIER_RESOURCE_KINDS = [

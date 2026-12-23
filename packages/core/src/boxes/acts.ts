@@ -1,10 +1,9 @@
 // Every act on a box goes through core (ISS-1276, ADR 0015), because no tool holds a lock between an
 // agent and a person (measured: agent-browser ran the agent's commands at 13–158 ms while a person
 // clicked). An agent's command is classed read or write by its verb (`BOX_READ_VERBS`, failing
-// closed), a write refused `BOX_HELD_BY_PERSON` while a person holds the box, and otherwise sent to the
-// device as `box.act`; the device's `act` report completes it. The box's tier refuses nothing: a write it
-// has something to say about is recorded with a `warning` (ISS-2034). A person's input is recorded in
-// the same feed, so the agent reads what the person did when the box is handed back.
+// closed), a write refused `BOX_HELD_BY_PERSON` while a person holds the box and never for its tier, which
+// is recorded as its `warning` (ISS-2034), else sent to the device as `box.act`; its `act` report completes
+// it. A person's input is recorded in the same feed, so the agent reads what they did at the hand-back.
 
 import type { BoxControlFrames, BoxInput } from '@forge/contracts/box-wire';
 import { actKindOf, BOX_LIMITS, type BoxActRecord } from '@forge/contracts/boxes';

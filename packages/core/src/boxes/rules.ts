@@ -135,7 +135,6 @@ export function attachFault(
   return null;
 }
 
-/** What an agent's write is recorded with: the mode undeclared, or a declared tier that opens no write to an agent. */
 export function writeWarning(
   read: Pick<Awaited<ReturnType<typeof boxWriteTier>>, 'declared' | 'reach' | 'tier' | 'via'>,
 ): BoxActWarning | null {

@@ -333,7 +333,6 @@ describe('a screen is proven by its builder using it in a box, never by a render
   });
 });
 
-// Owner, 2026-12-23 (ISS-2034): a box is experimental, so nothing holds box use and the machine's own browser is open too.
 describe('no guide or box card holds an agent back from a box or from the machine’s own browser', () => {
   it('the boxes guide says a box is development, its writes are recorded and nothing is refused for its tier', async () => {
     const boxes = await served('boxes');

@@ -350,14 +350,11 @@ export interface BoxRecord {
 export const BOX_ACT_VIA = ["act", "input", "cdp"] as const;
 export type BoxActVia = (typeof BOX_ACT_VIA)[number];
 
-/** `BOX_TIER_UNDECLARED`: no policy declares the box's mode, read as development. `BOX_WRITE_PAST_TIER`: the declared tier opens no write to an agent. */
 export const BOX_ACT_WARNING_CODES = ["BOX_TIER_UNDECLARED", "BOX_WRITE_PAST_TIER"] as const;
 export type BoxActWarningCode = (typeof BOX_ACT_WARNING_CODES)[number];
 
-/** What an agent's write on a box is recorded with where its tier has something to say; the write went through. */
 export interface BoxActWarning {
 	code: BoxActWarningCode;
-	/** The tier the box was read as, and where that reading came from. */
 	tier: ResourceTier;
 	via: string;
 }

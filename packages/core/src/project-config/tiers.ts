@@ -100,7 +100,6 @@ export function tierActExceeds(
   return new RefusalError([tierActRefusal(decision, grantors, instead)], 'TIER_ACT_EXCEEDS');
 }
 
-/** What an agent's act may be held on. A box is not among them: its use is recorded, never held. */
 export type HeldResource = TierResource & { kind: Exclude<TierResourceKind, 'box'> };
 
 export async function requireAgentTier(
@@ -117,10 +116,6 @@ export async function requireAgentTier(
   throw tierActExceeds(decision, grantors, instead);
 }
 
-/**
- * The tier an agent writes on a box of `mode` at, to record beside the write. It never throws for the
- * policy: a text that no longer reads declares no box.
- */
 export async function boxWriteTier(
   projectId: string,
   mode: string,
