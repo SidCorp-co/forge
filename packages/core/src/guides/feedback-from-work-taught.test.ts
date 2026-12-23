@@ -1,5 +1,4 @@
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
-// @direct-test-of packages/core/src/guides/master-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/forge-door/tool.ts
 // @direct-test-of packages/contracts/src/card-families.ts
 // @direct-test-of packages/runner/crates/runner-workspace/assets/forge-master-skill.md
@@ -13,11 +12,11 @@
 import { readFileSync } from 'node:fs';
 import { CARD_FAMILIES } from '@forge/contracts/card-families';
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { doorCatalog, provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { ROOM_ACT_CARDS } from '../support/room-cards.js';
-import { doorNamed, doorsPage, servedGuideBody } from './served.js';
+import { doorNamed, doorsPage } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
@@ -25,7 +24,7 @@ const flat = (text: string) => text.split(/\s+/).join(' ');
 const served = (slug: 'room-agent' | 'forge-master') => {
   const guide = guideAsRead(slug);
   if (!guide) throw new Error(`no guide ${slug}`);
-  return flat(servedGuideBody(guide));
+  return flat(guideWithCards(guide));
 };
 const SKILL = flat(
   readFileSync(

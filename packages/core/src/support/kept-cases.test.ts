@@ -1,6 +1,6 @@
 // @direct-test-of packages/core/src/support/kept-cases.ts
 // @direct-test-of packages/core/src/support/keep-cards.ts
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // ISS-1485 (REQ-107 BC-5; owner ruling 2026-11-28): what the room agent kept is handed to it in the
 // turn by relevance, within a stated size, and never as a precedent. The ranking is the find door's;
 // what is proven here is what core keeps of it and hands over.
@@ -13,8 +13,7 @@ import {
 } from '@forge/contracts/support-keep';
 import { SUPPORT_PRECEDENT_PREFIX } from '@forge/contracts/support-master-tell';
 import { describe, expect, it, vi } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
-import { servedGuideBody } from '../guides/index.js';
+import { guideWithCards, ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { actCard } from './act-cards.js';
@@ -167,7 +166,7 @@ describe('the agent is taught to keep, and where the owner’s precedent stays',
   it('teaches the act on its card and in the guide the agent reads', () => {
     const card = actCard('keep');
     expect(card.situations.map((s) => s.do).join(' ')).toContain('support.keep { thread, topic');
-    const guide = servedGuideBody(ROOM_AGENT_GUIDE).split(/\s+/).join(' ');
+    const guide = guideWithCards(ROOM_AGENT_GUIDE).split(/\s+/).join(' ');
     expect(guide).toContain('you keep with support.keep');
     expect(guide).toContain('a precedent the owner agreed stays his');
     expect(guide).toContain(

@@ -29,7 +29,7 @@
  * @direct-test-of packages/core/src/issues/landing-evidence.ts
  * @direct-test-of packages/core/src/issues/mark-trail.ts
  * @direct-test-of packages/core/src/issues/work-evidence.ts
- * @direct-test-of packages/core/src/guides/issue-flow-guide.ts
+ * @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
  */
 
 import { randomUUID } from 'node:crypto';
@@ -175,7 +175,7 @@ describe('an asserted mark on a repository core cannot read (ISS-575)', () => {
 
 describe('the delivery guide teaches the asserted mark with its commit (ISS-575, ISS-1017)', () => {
   it('directs the whole sha in `commit`, never a commit only in the note, and teaches no refusal for missing evidence', async () => {
-    const r = await box('GET', '/api/guides/issue-flow.md');
+    const r = await box('GET', '/api/guides/issue-flow-land.md');
     expect(r.status).toBe(200);
     const guide = String(r.json?.raw ?? '').replace(/\s+/g, ' ');
     const land = guide.slice(guide.indexOf('### 6. Land, mark, move'));

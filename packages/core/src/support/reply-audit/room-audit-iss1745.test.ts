@@ -2,7 +2,7 @@
 // @direct-test-of packages/core/src/support/reply-audit/judge.ts
 // @direct-test-of packages/core/src/support/room-cards.ts
 // @direct-test-of packages/core/src/support/prompt.ts
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/contracts/src/support-reply-audit.ts
 // ISS-1745 (FB-1048, FB-1049, FB-1050) and ISS-1747 (FB-1050, FB-1051, FB-1097, FB-1113): three audit
 // results the room agent was corrected for that were wrong. (1) `short` failed a technical asker's reply

@@ -1,4 +1,4 @@
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/reply-audit/judge.ts
 // @direct-test-of packages/core/src/support/reply-audit/code-lines.ts
 // @direct-test-of packages/core/src/support/semantic-judge.ts
@@ -9,8 +9,7 @@
 // is a paraphrase of one audited reply; the test goes red on the text and audit served before.
 
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
-import { servedGuideBody } from '../guides/served.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { type AuditedReply, codeFindings } from './reply-audit/judge.js';
@@ -18,7 +17,7 @@ import { INFERENCE_JUDGE_SYSTEM, type JudgeModel, judgeInferenceAsFact } from '.
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const guide = guideAsRead('room-agent');
-const prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+const prose = (guide ? guideWithCards(guide) : '').split(/\s+/).join(' ');
 const reads = { thisTurn: true, earlierAt: null, looked: true, handedOn: true };
 
 describe('the guide separates what was verified from what was inferred (ISS-1815, ISS-1803)', () => {

@@ -1,7 +1,4 @@
-// @direct-test-of packages/core/src/guides/machine-hold-rule.ts
-// @direct-test-of packages/core/src/guides/boxes-guide.ts
-// @direct-test-of packages/core/src/guides/issue-flow-guide.ts
-// @direct-test-of packages/core/src/guides/qa-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
@@ -12,8 +9,8 @@ provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new 
 
 describe("the machine's hold is read before the machine is used (ISS-1995)", () => {
   for (const [slug, before] of [
-    ['issue-flow', 'One branch, cut from'],
-    ['qa', 'Read these before judging anything'],
+    ['issue-flow-build', 'One branch, cut from'],
+    ['qa', 'Judge what is running, not what was written'],
     ['boxes', 'with the `mode`, the `issueId`'],
   ] as const) {
     it(`${slug} names who holds it, until when and why, ahead of the first use`, async () => {

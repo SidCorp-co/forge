@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { DISPATCH_GUIDE, QA_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { actPrompt } from '../steward/prompts.js';
-import { DISPATCH_GUIDE } from './dispatch-guide.js';
-import { QA_GUIDE } from './qa-guide.js';
 
-// @direct-test-of packages/core/src/guides/qa-guide.ts
-// @direct-test-of packages/core/src/guides/dispatch-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/steward/prompts.ts
 //
 // ISS-1241 (REQ-48 BC-18, agenfold FB-646): a follow-through judge saw a later landed issue had

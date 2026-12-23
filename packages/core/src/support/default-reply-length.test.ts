@@ -1,6 +1,6 @@
 // @direct-test-of packages/core/src/support/room-conduct.ts
 // @direct-test-of packages/core/src/support/prompt.ts
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // ISS-1414 (FB-823, lesson L-92): a room had no default reply length, a person's ask to be answered
 // shorter held for one reply only, and a how-to named neither the screen nor its steps; the reply
 // audit kept failing the same room. One brief line says the length once, the guide says where the

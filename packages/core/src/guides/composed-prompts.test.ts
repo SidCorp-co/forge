@@ -3,12 +3,9 @@
 // @direct-test-of packages/core/src/assistant/door-persona.ts
 // @direct-test-of packages/core/src/guides/guide-ref.ts
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { ASSISTANT_METHOD, guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { webConversationPersona } from '../assistant/door-persona.js';
-import { composeLayers } from '../assistant/prompt/layer.js';
-import { METHOD_LAYERS } from '../assistant/prompt/layers.js';
 import { masterWork, owedLine } from '../masters/owed.js';
-import { provideAssistantMethod } from './assistant-method-guide.js';
 import { type GuideSlug, guideCall } from './guide-ref.js';
 import { listGuides } from './registry.js';
 
@@ -18,8 +15,7 @@ const FREE = { held: 1, inUse: 0 };
 // REQ-23 BC-2: a prompt Forge composes names the guide that holds a method by its slug, rather than
 // restating the guide's text. Restated, the two copies drift apart in silence; named, there is one.
 
-const METHOD = composeLayers(METHOD_LAYERS);
-provideAssistantMethod(METHOD);
+const METHOD = ASSISTANT_METHOD;
 
 /** The longest a run of words a prompt shares with a guide may be before it reads as a sentence
  *  lifted from it. Under it sit the phrases any two texts about one tracker share ("the issue's
@@ -198,10 +194,10 @@ describe('the master nudge names a guide by slug, never restates one', () => {
   );
 });
 
-describe('the chat system prompt is the source of its method guide, and restates no other', () => {
-  const prompt = webConversationPersona('Demo', 'demo', 'a person');
+const prompt = await webConversationPersona('Demo', 'demo', 'a person');
 
-  it('carries answering-as-the-assistant as the very text the guide is rendered from', () => {
+describe('the chat system prompt reads its method guide, and restates no other', () => {
+  it('carries answering-as-the-assistant as the very text the guide serves', () => {
     expect(guideAsRead('answering-as-the-assistant')?.body).toBe(METHOD);
     expect(prompt).toContain(METHOD);
   });

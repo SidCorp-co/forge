@@ -48,6 +48,7 @@ import sessionsCopy from "./copy/sessions.json";
 import settingsCopy from "./copy/settings.json";
 import sharesCopy from "./copy/shares.json";
 import shellCopy from "./copy/shell.json";
+import teachingCopy from "./copy/teaching.json";
 import toursCopy from "./copy/tours.json";
 import visualBlocksCopy from "./copy/visual-blocks.json";
 import whatsNewCopy from "./copy/whats-new.json";
@@ -111,6 +112,7 @@ export const COPY_FILES = {
   "lib/i18n/copy/settings.json": settingsCopy,
   "lib/i18n/copy/shares.json": sharesCopy,
   "lib/i18n/copy/shell.json": shellCopy,
+  "lib/i18n/copy/teaching.json": teachingCopy,
   "lib/i18n/copy/tours.json": toursCopy,
   "lib/i18n/copy/visual-blocks.json": visualBlocksCopy,
   "lib/i18n/copy/whats-new.json": whatsNewCopy,

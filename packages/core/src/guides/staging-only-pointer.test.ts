@@ -2,12 +2,13 @@
 // work nor the `on_hold` park, and the room-agent guide pointed at the issue-flow guide for parks that live
 // in pipeline-and-issue-lifecycle.
 //
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
-// @direct-test-of packages/core/src/guides/product-role-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
-import { PRODUCT_ROLE_GUIDE } from './product-role-guide.js';
+import {
+  PRODUCT_ROLE_GUIDE,
+  ROOM_AGENT_GUIDE,
+} from '../../tests/helpers/room-agent-guide.fixture.js';
 
 describe('where staging-only work is taught', () => {
   it('the product-role guide names the on_hold park and where its section lives', () => {

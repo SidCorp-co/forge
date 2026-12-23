@@ -26,7 +26,9 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+import { setTierPolicy } from '../helpers/tier-policy.js';
 
+const DECLARED = { 'server:scratch-sandbox': 'sandbox' };
 const TIERS = ['sandbox', 'development', 'staging', 'production'] as const;
 const SERVER_ENVIRONMENT_OF = { development: 'dev', staging: 'stg', production: 'prod' } as const;
 
@@ -134,18 +136,7 @@ beforeAll(async () => {
       environment: 'dev',
     }),
   );
-  const held = await ok<{ revision: number | null; document: Record<string, unknown> | null }>(
-    api(owner, 'GET', `/api/projects/${projectId}/policy`),
-  );
-  await ok(
-    api(owner, 'PUT', `/api/projects/${projectId}/policy`, {
-      baseRevision: held.revision,
-      document: {
-        ...(held.document ?? {}),
-        tiers: { declared: { 'server:scratch-sandbox': 'sandbox' } },
-      },
-    }),
-  );
+  await ok(setTierPolicy(owner, projectId, { declared: DECLARED }));
 }, 120_000);
 
 afterAll(() => {
@@ -256,17 +247,10 @@ describe('an agent orders a restart on each tier', () => {
   }
 
   it('production refused outright where the project closes it: the refusal names the machine, tier and grantor', async () => {
-    const held = await ok<{ revision: number | null; document: Record<string, unknown> | null }>(
-      api(owner, 'GET', `/api/projects/${projectId}/policy`),
-    );
-    const tiers = (held.document?.tiers ?? {}) as Record<string, unknown>;
     await ok(
-      api(owner, 'PUT', `/api/projects/${projectId}/policy`, {
-        baseRevision: held.revision,
-        document: {
-          ...(held.document ?? {}),
-          tiers: { ...tiers, allows: { production: { write: 'refuse' } } },
-        },
+      setTierPolicy(owner, projectId, {
+        declared: DECLARED,
+        allows: { production: { write: 'refuse' } },
       }),
     );
     const res = await api(master, 'POST', `/api/projects/${projectId}/servers/commands`, {

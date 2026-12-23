@@ -20,6 +20,7 @@ import { imagesHeadOf } from './images.js';
 import { paramTakes } from './ops-read-args.js';
 import { gatherOwedNote, gatherOwedOf } from './owed-gather.js';
 import { roomConductLines } from './room-conduct.js';
+import { withIncidents } from './room-incident-note.js';
 import { type UnplacedTree, unplacedTreeOf } from './room-tree.js';
 import { type MessageRouting, routingSignalsOf } from './routing-signals.js';
 import { stallNoteOf } from './stall.js';
@@ -302,7 +303,7 @@ async function withOwes(
 
 /** A room's messages as its session reads them: a channel agent's with their group and what core read of them. */
 export async function roomMessages(room: RoomRow, rows: readonly ActionRow[]): Promise<string> {
-  return withGatherOwed(room, await roomMessagesOf(room, rows));
+  return withIncidents(room, await withGatherOwed(room, await roomMessagesOf(room, rows)));
 }
 
 /** The messages with, after them, each gather-decided message of the room still unanswered (ISS-1685). */

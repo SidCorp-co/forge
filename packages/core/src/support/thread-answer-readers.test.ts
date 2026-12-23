@@ -21,11 +21,15 @@ const HAND_ROLLED = [
 /** Files that read a master post or the elsewhere record for a purpose that is not "answered", and why. */
 const NOT_AN_ANSWER_READER: Record<string, string> = {
   'thread-answer.ts': 'the definition itself',
+  'late-promise.ts':
+    'reads what a post said for a later day it promised (ISS-2042), whatever that post answers',
   'master-context-thread.ts': 'lists the thread lines a master reads as context, answered or not',
   'master-voice-reach.ts':
     'reads whose project a thread is by what the master posts name; it excludes reports itself',
   'reply-coordination.ts': 'counts master posts into rooms users read (a bar), not answers',
   'report-post.ts': 'finds the report a later report updates in place',
+  'room-incident-store.ts':
+    'lists what the agent and the members said, to find a question the agent asked twice, not a request it answered',
   'tell-outcome.ts':
     'closes one hand-over to one turn, a narrower window than a thread answer, by design',
 };

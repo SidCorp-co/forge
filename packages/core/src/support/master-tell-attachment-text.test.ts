@@ -1,7 +1,8 @@
 // @direct-test-of packages/core/src/support/rest-cards.ts
-// @direct-test-of packages/core/src/guides/master-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 import { supportMasterTellRequestSchema } from '@forge/contracts/support-master-tell';
 import { describe, expect, it } from 'vitest';
+import { servedWhole } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { guideRoutes } from '../guides/routes.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
@@ -29,8 +30,7 @@ describe('the master-tells door says what an attachment does (ISS-1612)', () => 
   });
 
   it("repeats it once in the master guide's section on telling a room", async () => {
-    const res = await guideRoutes.request('/guides/forge-master.md');
-    const text = await res.text();
+    const text = await servedWhole((path) => guideRoutes.request(path), 'forge-master');
     expect(text, 'rule: master guide says an attachment reaches the agent').toContain(
       ATTACHMENT_RULE,
     );

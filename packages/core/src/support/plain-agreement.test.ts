@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
-import { servedGuideBody } from '../guides/index.js';
+import { guideWithCards, ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { actionCatalog } from '../mcp/action-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
@@ -11,7 +10,7 @@ import { forgeSupportTool } from './tool.js';
 // ISS-1251: the brief is a map naming the room agent's guide, where each line's detail now lives;
 // what the agent is taught is the brief and that guide as served, the agree card beneath its body
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
-const GUIDE = servedGuideBody(ROOM_AGENT_GUIDE);
+const GUIDE = guideWithCards(ROOM_AGENT_GUIDE);
 const taught = (b: string): string => {
   expect(b).toContain('support.guide {}');
   return `${b}\n\n${GUIDE}`;

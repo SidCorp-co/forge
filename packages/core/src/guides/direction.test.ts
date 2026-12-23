@@ -8,29 +8,24 @@
 // served text is read as a reader gets it, so a sentence put back in its old shape goes red here.
 
 import { describe, expect, it } from 'vitest';
-import { composeLayers } from '../assistant/prompt/layer.js';
-import { METHOD_LAYERS } from '../assistant/prompt/layers.js';
+import { servedWhole } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { renderFact } from '../prompt/facts/registry.js';
 import { releaseBatchStatePrompt } from '../prompt/state-prompts/release-batch.js';
 import { RELEASE_REST_CARDS } from '../release-batch/cards.js';
 import { WORK_ACT_CARDS } from '../support/work-cards.js';
-import { provideAssistantMethod } from './assistant-method-guide.js';
 import type { GuideSlug } from './guide-ref.js';
 import { OWNER_ASK_LIST } from './owner-ask.js';
 import { listGuides } from './registry.js';
 import { guideRoutes } from './routes.js';
 
 // What the composition root hands in at boot, so every guide the registry lists is served.
-provideAssistantMethod(composeLayers(METHOD_LAYERS));
 // a served guide renders the cards of the doors it acts through (ISS-1251)
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
 async function served(slug: string): Promise<string> {
-  const res = await guideRoutes.request(`/guides/${slug}.md`);
-  expect(res.status, `guide ${slug} is not served`).toBe(200);
-  return (await res.text()).replace(/\s+/g, ' ');
+  return (await servedWhole((path) => guideRoutes.request(path), slug)).replace(/\s+/g, ' ');
 }
 
 const flat = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ');

@@ -1,15 +1,14 @@
 // @direct-test-of packages/core/src/support/render-cards.ts
 // @direct-test-of packages/core/src/support/look-cards.ts
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // ISS-1526 (owner 2026-12-03): the room agent is taught when a picture beats text, and by what act.
 // Each sentence is pinned: a card that loses one goes red here.
 
 import { beforeAll, describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { RENDER_ACT_CARDS } from '../support/render-cards.js';
-import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
@@ -17,7 +16,7 @@ describe('the room agent is taught to show a process, numbers or a marked drawin
   let prose = '';
   beforeAll(() => {
     const guide = guideAsRead('room-agent');
-    prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+    prose = (guide ? guideWithCards(guide) : '').split(/\s+/).join(' ');
   });
 
   it("serves support.render's card beneath the guide", () => {

@@ -149,7 +149,12 @@ async function prepareWebTurn(
     };
   }
   return {
-    persona: webConversationPersona(args.project.name, args.project.slug, asker),
+    persona: await webConversationPersona(
+      args.project.name,
+      args.project.slug,
+      asker,
+      args.project.id,
+    ),
     resolveImage: makeConversationImageResolver(conversationId),
     resolveDocument,
     pageContext: await turnPageContext({

@@ -30,6 +30,11 @@ function teachingCards(base: string, tier: string, audience: CapabilityCardBody[
       practice: [
         'Refused by name when the text passes the byte budget, names a door that does not exist or leaves a text core reads with none; the active set stays.',
         'A slug a lower tier locked is refused TEACHING_LOCKED: ask for the lock to be lifted there.',
+        ...(tier === 'project'
+          ? [
+              'slug `tier-policy` holds which resource is which tier and what each tier allows: `body` is the policy as JSON, and a boundary core holds or a setting against another is refused by name. `GET projects/<id>/tiers` reads what is in force.',
+            ]
+          : []),
       ],
       example: {
         title: 'Monitoring',
@@ -66,7 +71,9 @@ function teachingCards(base: string, tier: string, audience: CapabilityCardBody[
         },
       ],
       practice: [
-        'Goes back one step only; with no earlier set it is refused TEACHING_NO_PREVIOUS.',
+        tier === 'platform'
+          ? 'Goes back one step only; with no earlier set it is refused TEACHING_NO_PREVIOUS.'
+          : 'Goes back one step only; the first set goes back to what the tiers below say.',
       ],
       example: { reason: 'the new wording confused a room' },
       redFlag: 'Rolling back without saying what the new text got wrong.',

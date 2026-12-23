@@ -337,7 +337,7 @@ ruling and is not registered.
   `CHAT_REPORT_TOOLS` in `packages/core/src/mcp/chat-report-tools.ts` and reach the
   assistant through `provideChatTools`. The assistant's turn loop, prompt composer and providers
   are unchanged; the system prompt gains one guide entry saying when to answer with a block, as
-  text in `packages/core/src/assistant/prompt/base.ts:BASE_LAYER` (prompt text, not logic).
+  text in the `answering-as-the-assistant` teaching text (prompt text, not logic).
 - **A template run.** `forge_template` (`packages/core/src/reports/templates.ts:runTemplate`)
   runs each of the template's queries as the asker through `runReport`, so every figure is a
   stored run, draws the layout over their frames and answers the slots empty with their guidance.

@@ -56,6 +56,7 @@ import { EXECUTION_REFUSAL_STATUSES } from "./report-executions.js";
 import { REPORT_REFUSAL_STATUSES } from "./report-queries.js";
 import { RECORDING_REFUSAL_STATUSES } from "./reproduce.js";
 import { REQUIREMENT_REFUSAL_STATUSES } from "./requirements.js";
+import { ROOM_INCIDENT_REFUSAL_STATUSES } from "./room-incidents.js";
 import { SERVER_REFUSAL_STATUSES } from "./servers.js";
 import { SHARE_REFUSAL_STATUSES } from "./shares.js";
 import { STATE_MACHINE_REFUSAL_STATUSES } from "./state-machine.js";
@@ -88,6 +89,7 @@ const DECLARED: ReadonlyArray<
 	CHECKLIST_REFUSAL_STATUSES,
 	CONVERSATION_REFUSAL_STATUSES,
 	TREE_REFUSAL_STATUSES,
+	ROOM_INCIDENT_REFUSAL_STATUSES,
 	DEVICE_REFUSAL_STATUSES,
 	DOOR_REPORT_REFUSAL_STATUSES,
 	ECOSYSTEM_REFUSAL_STATUSES,

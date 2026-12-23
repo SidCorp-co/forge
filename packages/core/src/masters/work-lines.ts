@@ -34,6 +34,7 @@ const OWED_KEYS: OwedKeys = {
   unhandledRoomMessages: (u) => `room-unhandled:${u.rid}|${u.code}`,
   cases: (c) => `case:${c.id}|${c.why}|${c.messages}`,
   roomAsks: (a) => `room-ask:${a.id}`,
+  roomIncidents: (i) => `room-incident:${i.id}|${i.word === null ? 'standing' : 'resumed'}`,
   parkAnswers: (p) => `park-answer:${p.issueId}|${p.lastCommentAt}`,
   idle: (i) => `idle:${i.idleSince}`,
   staleWork: (s) => `stale-work:${s.issueId}|${s.lastActivityAt}`,

@@ -28,6 +28,7 @@ import {
 import { holdOffOf, lineOf } from './owed-held.js';
 import { idleLine, idleOwed } from './owed-idle.js';
 import { liveChecksLine, readLiveChecks } from './owed-live-checks.js';
+import { landedWorkLine, mergesLine } from './owed-merges.js';
 import { parkAnswersLine } from './owed-parks.js';
 import {
   recordingsLine,
@@ -37,12 +38,17 @@ import {
 } from './owed-release-gate.js';
 import { reviewsLine } from './owed-reviews.js';
 import { roomAsksLine } from './owed-room-asks.js';
+import {
+  type RoomIncidentOwed,
+  readRoomIncidents,
+  roomIncidentsLine,
+} from './owed-room-incidents.js';
 import { ruleFindingsLine } from './owed-rules.js';
 import { staleWorkLine } from './owed-stale.js';
 import { standingActsDue, standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
 import { type TriageOwed, triagesLine, triagesTheMasterTakes } from './owed-triages.js';
-import { mergeFiledLine, wedgedWorkLine, wedgeLandedLine } from './owed-wedge.js';
+import { wedgedWorkLine } from './owed-wedge.js';
 import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
 import {
   type AgentConfirmOwed,
@@ -161,6 +167,8 @@ export interface Owed {
   cases?: CaseOwed[];
   roomAsks?: RoomAskOwed[];
   idle?: IdleOwed[];
+  /** Incidents of the rooms this master voices: said, never counted (REQ-138). */
+  roomIncidents?: RoomIncidentOwed[];
   /** Unblocked issues silent past 12 hours (REQ-130 BC-2). */
   staleWork?: StaleWorkOwed[];
   /** Parks whose question has a comment since they began (REQ-130 BC-3). */
@@ -189,32 +197,12 @@ function questionsLine(questions: Owed['questions']): string {
   return ` ${questions.length} question${agrees(questions.length, ' is', 's are')} owed by you or a peer agent, not a person (${named.join('; ')}): read each (\`forge-runner api questions/<id>\`), then decide it and answer at \`forge-runner api questions/<id>/answer -X POST\` with the round it is on and one of its options or a text (\`{"round":<n>,"optionId":"<id>"}\`, or \`"text"\` where the round asks for text, or both where the option chosen \`takesText\`); \`note\` travels only on a channel gate's or a steward decision's question and is refused \`QUESTION_NOTE_NOT_TAKEN\` on any other, so record your reason there as a decision on the issue it stands on (\`forge-runner api issues/<id>/events -X POST\` with \`{"kind":"decision","contract":1,"fields":[{"key":"decision","value":"…"},{"key":"why","value":"…"}]}\`); or void it with its \`reason\` (\`forge-runner api questions/<id>/void -X POST\`); ${method('pipeline-and-issue-lifecycle')} (Who answers) is how.`;
 }
 
-/** Landed work nothing holds: no status moves by itself, so the master makes the move its run did not. */
-function landedWorkLine(all: Owed['landedWork']): string {
-  const filed = all.filter((l) => l.status === 'open');
-  const landed = all.filter((l) => l.status === 'in_progress');
-  return wedgeLandedLine(landed) + mergeFiledLine(filed);
-}
-
-/** ISS-774: what the host reported merged and no Forge record carries; Forge writes neither, the master does. */
-function mergesLine(marks: MarkOwed[], filings: FilingOwed[]): string {
-  let line = '';
-  if (marks.length > 0) {
-    const keys = marks.map((m) => `${m.key} ${m.issueId}: !${m.number} at ${m.commit}`);
-    line += ` ${marks.length} issue${agrees(marks.length, '', 's')} ${agrees(marks.length, 'was', 'were')} delivered by a change request the host reports merged, and no merged mark records ${agrees(marks.length, 'it', 'them')} (${keys.join('; ')}): Forge does not write a mark from the host's report. Check the merge is this issue's work, then mark it (\`forge-runner api issues/<id>/merge -X POST -d '{"commit":"<sha>","target":"<branch>"}'\`), as ${method('issue-flow')} (Land, mark, move) says; where its run still holds it, the run marks it.`;
-  }
-  if (filings.length > 0) {
-    const merges = filings.map((f) => `!${f.number} at ${f.commit} "${f.title}"`);
-    line += ` ${filings.length} merge${agrees(filings.length, '', 's')} into the default branch name${agrees(filings.length, 's', '')} no issue (${merges.join('; ')}), and this project's gate profile lets code come first (gate issue_before_code off): file the issue for each merge (\`forge-runner api projects/<projectId>/issues -X POST\`) with the title and release note it ships under, then mark it merged at that commit (\`forge-runner api issues/<id>/merge -X POST -d '{"commit":"<sha>","target":"<branch>"}'\`), as ${method('issue-flow')} (Land, mark, move) says. The mark takes a merge listed here as the landing of the one issue of this project that answers it, though its commit names no issue, and that mark answers this; a merge that ages out of this list while its filing is in flight is still taken. Once a release has shipped that merge, record it on that release (\`forge-runner api projects/<projectId>/shipped-in-records -X POST -d '{"issueId":"<id>","version":"<version>","evidence":"<git>"}'\`), which checks the release's commit contains it and closes the issue from \`draft\`. Where a merge's commit names an issue after all, that issue's mark answers it instead: a commit naming one issue is never another's landing.`;
-  }
-  return line;
-}
-
 /** The sentence a nudge or a first brief carries for what is owed besides issues; empty when nothing is. */
 export function owedLine(owed: Owed): string {
   let line =
     idleLine(owed.idle) +
     casesLine(owed.cases) +
+    roomIncidentsLine(owed.roomIncidents) +
     roomAsksLine(owed.roomAsks) +
     parkAnswersLine(owed.parkAnswers) +
     staleWorkLine(owed.staleWork) +
@@ -284,7 +272,12 @@ export function owedLine(owed: Owed): string {
 }
 
 function count(owed: Owed): number {
-  const { contentLanguage: _language, liveChecksWaiting: _waiting, ...lists } = owed;
+  const {
+    contentLanguage: _language,
+    liveChecksWaiting: _waiting,
+    roomIncidents: _incidents,
+    ...lists
+  } = owed;
   return Object.values(lists).reduce((n, items) => n + items.length, 0);
 }
 
@@ -364,7 +357,7 @@ function deltaNudge(
     newIssues.length > 0 || added.has(SLOT_WAIT_LINE) || added.has(SLOT_FREED)
       ? admissibleLine(direct ? admissible : newIssues, slots)
       : '';
-  return `Pass. New since your last pass (the method you hold stands, ${method('dispatch')}):${issues}${owedLine(onlyAdded(owed, added))}`;
+  return `Pass. New since your last pass (the method you hold stands, ${method('dispatch')}):${issues}${owedLine({ ...onlyAdded(owed, added), roomIncidents: owed.roomIncidents ?? [] })}`;
 }
 
 /**
@@ -491,6 +484,7 @@ export async function readMasterWork(
     cases: (await ports.casesOwed?.(projectId)) ?? [],
     roomAsks: (await ports.roomAsksOwed?.(projectId)) ?? [],
     idle: await idleOwed(projectId, admissibleNow),
+    roomIncidents: await readRoomIncidents(projectId),
     staleWork: (await ports.staleWorkOwed?.(projectId)) ?? [],
     parkAnswers: (await ports.parkAnswersOwed?.(projectId)) ?? [],
     ruleFindings: (await ports.ruleFindingsOwed?.(projectId)) ?? [],

@@ -1,8 +1,8 @@
-// A guide as it is served (ISS-1251): its method, then the card of each door it acts through,
-// rendered from the door catalog, so a door is taught in one place and every page that names it
-// reads the same card. `doors.md` is the page of every door by the situation that calls for it.
+// A guide as it is served (ISS-1251): its method, then the doors it acts through, rendered from the
+// door catalog, so a door is taught in one place and every page that names it reads the same card.
 
 import type { CardAudience } from '@forge/contracts/capability-cards';
+import { TEACHING_TEXT_MAX_BYTES } from '@forge/contracts/teaching';
 import {
   cardText,
   type DoorCatalog,
@@ -23,26 +23,60 @@ export function doorNamed(catalog: DoorCatalog, id: string) {
   );
 }
 
-/** The guide's body with the cards of the doors it acts through beneath it. */
-export function servedGuideBody(guide: Pick<ForgeGuide, 'slug' | 'body' | 'doors'>): string {
-  if (!guide.doors?.length) return guide.body;
+const DOORS_HEADING = '## The doors this guide acts through';
+
+export const publicPage = (slug: string): string => `GET /api/guides/${slug}.md`;
+export const projectPage =
+  (projectId: string) =>
+  (slug: string): string =>
+    `GET /api/projects/${projectId}/guides/${slug}.md`;
+
+function pagesBlock(guide: Served, pageAt: (slug: string) => string): string {
+  if (guide.partOf) return `\n\nThe guide this page belongs to: \`${pageAt(guide.partOf)}\`.`;
+  if (!guide.pages?.length) return '';
+  return `\n\n## The rest, one page per step or situation
+
+Read a page when you reach what it is for, not before.
+
+${guide.pages.map((p) => `- ${p.title}: \`${pageAt(p.slug)}\``).join('\n')}`;
+}
+
+type Served = Pick<ForgeGuide, 'slug' | 'body' | 'doors' | 'pages' | 'partOf'>;
+
+/** A guide's page as served: each door's whole card, or past the session budget a line naming where it is read. */
+export function servedGuideBody(
+  guide: Served,
+  pageAt: (slug: string) => string = publicPage,
+): string {
+  const text = `${guide.body.trimEnd()}${pagesBlock(guide, pageAt)}`;
+  if (!guide.doors?.length) return guide.pages?.length || guide.partOf ? `${text}\n` : guide.body;
   const catalog = doorCatalog();
-  const cards = guide.doors.map((id) => {
+  const doors = guide.doors.map((id) => {
     const door = doorNamed(catalog, id);
     if (!door) {
       throw new Error(
         `guide ${guide.slug}: it acts through ${id}, which this build serves no door as (guides/served.ts)`,
       );
     }
-    return cardText(door, 3);
+    return { id, door };
   });
-  return `${guide.body.trimEnd()}
+  const whole = `${text}
 
-## The doors this guide acts through
+${DOORS_HEADING}
 
 Each door's card: when to reach for it, how, one worked call and the wrong way agents take.
 
-${cards.join('\n\n')}
+${doors.map(({ door }) => cardText(door, 3)).join('\n\n')}
+`;
+  if (Buffer.byteLength(whole, 'utf8') <= TEACHING_TEXT_MAX_BYTES) return whole;
+  return `${text}
+
+${DOORS_HEADING}
+
+Before a door's first use read its card (how, one worked call, the wrong way agents take) at
+\`GET /api/guides/doors.md?door=<door>\`.
+
+${doors.map(({ id, door }) => `- \`${id}\`: when ${door.card?.situations[0]?.when ?? door.summary}`).join('\n')}
 `;
 }
 

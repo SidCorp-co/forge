@@ -1,5 +1,5 @@
 // @direct-test-of packages/core/src/support/reply-release-check.ts
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/reply-release-bars.ts
 // ISS-1524 (orchestrator ruling 2026-12-02): the release check regenerates replies with the CURRENT
 // prompt over the exported fixtures and judges them with the same audit. Proven end to end on the
@@ -27,7 +27,9 @@ const synthetic = JSON.parse(
   readFileSync(join(DIR, 'synthetic-login-rejected.json'), 'utf8'),
 ) as ThreadFixture;
 const fixtures = [{ name: 'synthetic-login-rejected.json', fixture: synthetic }];
-const touching = ['packages/core/src/guides/room-agent-guide.ts'];
+const touching = [
+  'packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql',
+];
 const says =
   (text: string): ReplayModel =>
   async () => ({ ok: true, text });
@@ -38,7 +40,7 @@ describe('which release needs the check', () => {
   it('a room agent file touches it; an unrelated one does not', () => {
     expect(
       roomAgentTouched([
-        'packages/core/src/guides/room-agent-guide.ts',
+        'packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql',
         'packages/core/src/support/room-conduct.ts',
         'packages/core/src/support/reply-audit/code-lines.ts',
         'packages/core/src/support/act-cards.ts',
@@ -48,7 +50,7 @@ describe('which release needs the check', () => {
         'packages/web-v2/src/app.tsx',
       ]),
     ).toEqual([
-      'packages/core/src/guides/room-agent-guide.ts',
+      'packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql',
       'packages/core/src/support/room-conduct.ts',
       'packages/core/src/support/reply-audit/code-lines.ts',
       'packages/core/src/support/act-cards.ts',

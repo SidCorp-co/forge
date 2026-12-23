@@ -4859,6 +4859,27 @@
       "when": 1849132800000,
       "tag": "0766_what_each_project_may_run_on_a_box_is_worked_out_beside_the_calls_that_read_it",
       "breakpoints": true
+    },
+    {
+      "idx": 767,
+      "version": "7",
+      "when": 1849219200000,
+      "tag": "0767_a_projects_tier_policy_is_a_validated_teaching_text_it_can_roll_back",
+      "breakpoints": true
+    },
+    {
+      "idx": 768,
+      "version": "7",
+      "when": 1849305600000,
+      "tag": "0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 769,
+      "version": "7",
+      "when": 1849392000000,
+      "tag": "0769_a_room_incident_is_a_record_with_its_quotes_whom_it_told_and_the_owners_word",
+      "breakpoints": true
     }
   ]
 }

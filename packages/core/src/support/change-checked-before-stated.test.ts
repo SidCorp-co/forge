@@ -1,7 +1,6 @@
 // @direct-test-of packages/core/src/support/case-cards.ts
 // @direct-test-of packages/core/src/support/master-tell.ts
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
-// @direct-test-of packages/core/src/guides/dispatch-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/rest-cards.ts
 // ISS-1532 (FB-900, FB-901) and ISS-1553 (FB-906): the room agent answered a request for a change as
 // done or Forge's to fix before it checked it could, may and need do it, and told a person to do what
@@ -11,9 +10,11 @@
 // red naming its rule.
 
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
-import { DISPATCH_GUIDE } from '../guides/dispatch-guide.js';
-import { servedGuideBody } from '../guides/index.js';
+import {
+  DISPATCH_GUIDE,
+  guideWithCards,
+  ROOM_AGENT_GUIDE,
+} from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { actCard } from './act-cards.js';
@@ -23,7 +24,7 @@ import { SUPPORT_REST_CARDS } from './rest-cards.js';
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const flat = (s: string) => s.split(/\s+/).join(' ');
 
-const GUIDE = flat(servedGuideBody(ROOM_AGENT_GUIDE));
+const GUIDE = flat(guideWithCards(ROOM_AGENT_GUIDE));
 const MASTER = flat(DISPATCH_GUIDE.body);
 const card = (act: Parameters<typeof actCard>[0]) => flat(JSON.stringify(actCard(act)));
 const rest = (route: keyof typeof SUPPORT_REST_CARDS) =>

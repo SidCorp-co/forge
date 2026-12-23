@@ -14,9 +14,9 @@ import { readFormsLine } from '../tools/forge-cli-forms.js';
 
 const PROJECT = { id: '7d3a3c1e-0d4b-4f6e-9c1a-5b2e8f9a0c11', name: 'Forge', slug: 'forge' };
 const DOORS = {
-  web: webConversationPersona(PROJECT.name, PROJECT.slug, 'owner@forge.test'),
-  'web-agent': webAgentConversationPersona(PROJECT, 'owner@forge.test'),
-  rocketchat: rocketChatDoorPersona(
+  web: await webConversationPersona(PROJECT.name, PROJECT.slug, 'owner@forge.test'),
+  'web-agent': await webAgentConversationPersona(PROJECT, 'owner@forge.test'),
+  rocketchat: await rocketChatDoorPersona(
     { projectName: PROJECT.name, venue: 'answering in a Rocket.Chat room', projectSlug: 'forge' },
     { botName: 'Bao', authorUsername: 'linh' },
   ),

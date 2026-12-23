@@ -6,14 +6,13 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { servedGuideBody } from '../../src/guides/index.js';
 import { rows } from '../helpers/factories.js';
-import { ROOM_AGENT_GUIDE } from '../helpers/room-agent-guide.fixture.js';
+import { guideWithCards, ROOM_AGENT_GUIDE } from '../helpers/room-agent-guide.fixture.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/tests/helpers/support-session-box.ts
 // @direct-test-of packages/core/src/support/prompt.ts
 // @direct-test-of packages/core/src/support/store.ts
@@ -44,7 +43,7 @@ describe('REQ-77 BC-7: it finds the cause before it replies to a problem', () =>
   it('is briefed to read the logs, the code and the data, and to say only what it confirmed', () => {
     // ISS-1251: the brief is a map naming the room agent's guide, which carries this detail
     expect(w.brief()).toContain('support.guide {}');
-    const text = `${w.brief()}\n\n${servedGuideBody(ROOM_AGENT_GUIDE)}`;
+    const text = `${w.brief()}\n\n${guideWithCards(ROOM_AGENT_GUIDE)}`;
     expect(text).toContain('find its cause: the logs');
     expect(text).toContain('the code and history in your checkout');
     expect(text).toContain('the data the granted tools return');

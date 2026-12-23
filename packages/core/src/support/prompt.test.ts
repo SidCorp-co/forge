@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
-import { servedGuideBody } from '../guides/index.js';
+import { guideWithCards, ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { actCard, mapLine } from './act-cards.js';
@@ -19,7 +18,7 @@ const ANSWER_THE_ASKER = mapLine('asker');
 // what the agent is taught is the brief and that guide as support.guide serves it, the cards of the
 // acts it works through beneath its body
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
-const GUIDE = servedGuideBody(ROOM_AGENT_GUIDE);
+const GUIDE = guideWithCards(ROOM_AGENT_GUIDE);
 const taught = (b: string): string => {
   expect(b).toContain('support.guide {}');
   return `${b}\n\n${GUIDE}`;

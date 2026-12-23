@@ -81,8 +81,9 @@ export {
   selectOnDemandSourcesFromKnowledge,
   updateKnowledgeLinks,
 } from './service.js';
-export { forgetTeaching, taughtText } from './teaching.js';
+export { forgetTeaching, taughtText, textInForce } from './teaching.js';
 export {
+  guideOfPart,
   guideTeachingSlug,
   REQUIRED_TEACHING,
   TAUGHT_GUIDE_PARTS,

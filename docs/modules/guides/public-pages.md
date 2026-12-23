@@ -10,7 +10,7 @@ signed-out visitor to `/login`.
 | Home | Audience | Read at |
 |---|---|---|
 | `packages/web-v2/content/help/*.md`, bundled as `HELP_DOCS` | `user` — each page's own front-matter | `/guides?path=<slug>` |
-| `packages/core/src/guides/registry.ts`, fetched from `GET <core>/api/guides` | `agent` | `/guides/<slug>`, and as markdown at `<core>/api/guides/<slug>.md` |
+| the platform's teaching texts (`packages/core/src/guides/registry.ts` reads them), fetched from `GET <core>/api/guides` | `agent` | `/guides/<slug>`, and as markdown at `<core>/api/guides/<slug>.md` |
 
 These are two of Forge's four documentation homes; which page belongs in which is
 `docs/modules/guides/where-a-page-lives.md`.

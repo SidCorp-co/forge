@@ -4,11 +4,13 @@
 
 import { capabilityCardSchema } from '@forge/contracts/capability-cards';
 import { describe, expect, it } from 'vitest';
+import {
+  ECOSYSTEM_INBOX_GUIDE,
+  guideWithCards,
+} from '../../tests/helpers/room-agent-guide.fixture.js';
 import { CARDS } from '../ecosystem/tool.cards.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { ECOSYSTEM_INBOX_GUIDE } from './ecosystem-inbox-guide.js';
-import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
@@ -16,7 +18,7 @@ const flat = (text: string) => text.split(/\s+/).join(' ');
 
 describe('the ecosystem inbox guide publishes through its doors’ cards (ISS-1251)', () => {
   it('serves the interface write and version cards beneath its method', () => {
-    const served = flat(servedGuideBody(ECOSYSTEM_INBOX_GUIDE));
+    const served = flat(guideWithCards(ECOSYSTEM_INBOX_GUIDE));
     for (const act of [
       'interface_write',
       'contract_version_publish',

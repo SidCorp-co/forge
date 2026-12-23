@@ -6,7 +6,6 @@ import { GATE_PROFILE_REFUSAL_CODES } from "./gate-profiles.js";
 import { MONITORING_CONFIG_REFUSAL_CODES } from "./monitoring.js";
 import type { RefusalStatuses } from "./refusal.js";
 import { RELEASE_CUTOFF_REFUSAL_CODES } from "./release-cutoff.js";
-import { TIER_POLICY_REFUSAL_CODES } from "./tiers.js";
 import { TEMPLATE_REFUSAL_CODES } from "./workflow-template-schema.js";
 
 const PURE_REFUSAL_CODES = [
@@ -43,6 +42,7 @@ const PURE_REFUSAL_CODES = [
 	"PERMISSION_PROFILE_UNDEFINED",
 	"TOOL_PATTERN_INVALID",
 	"APPROVER_POLICY_RETIRED",
+	"TIERS_ACTIVATED_THROUGH_THEIR_DOOR",
 	/** `requirements.readinessGate` is written; the ready checklist replaced it (REQ-34 r2). */
 	"READINESS_GATE_RETIRED",
 	/** `steward.budget` is written; the box's run slots and the per-item runaway guard replaced it (ISS-1255). */
@@ -79,7 +79,6 @@ export const CONFIG_REFUSAL_CODES = [
 	...STORED_REFUSAL_CODES,
 	...WORKFLOW_TEMPLATE_CONFIG_REFUSAL_CODES,
 	...CONTENT_LANGUAGE_REFUSAL_CODES,
-	...TIER_POLICY_REFUSAL_CODES,
 	/** `delivery.judgedOn` names no declared environment, or production (REQ-36 BC-18). */
 	...JUDGED_ON_REFUSAL_CODES,
 	/** `release.cutoff` names a trigger that is none, or one declared wrongly (REQ-71 BC-13). */

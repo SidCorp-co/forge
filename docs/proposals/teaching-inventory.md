@@ -62,7 +62,7 @@ a step for it is converted or written up (§3). Paths are under `packages/core/s
 | Text | Path | Status |
 |---|---|---|
 | Room brief | `support/prompt.ts`, `support/room-conduct.ts` | rewritten (round 1): a map of situations rendered from the room acts' cards, detail in the room guide |
-| Room agent's guide | `support/room-guide.ts`, `guides/room-agent-guide.ts` | rewritten (round 1) |
+| Room agent's guide | `support/room-guide.ts`, teaching text | rewritten (round 1) |
 | `forge_support` description | `support/tool.ts` → `support/tool-description.ts` | rendered (round 2). The hand-written 27 KB is deleted. The 17 acts no card covers yet keep a one-line entry, which goes when their card lands (a build error otherwise) |
 | Reply audit's tool text | `support/reply-audit/teach.ts` | rewritten (round 2): only the rubric, read off the contract, beside the card |
 | Pipeline rules | `prompt/facts/registry.ts` (`pipeline-rules`) | rewritten (round 2). Park, `needs_info`, merge stamp and blocker bullets deleted; transition, merge and dependency cards rendered (`prompt/facts/issue-doors.ts`). Kept: kernel and conduct lines no door owns |
@@ -75,7 +75,7 @@ a step for it is converted or written up (§3). Paths are under `packages/core/s
 | `forge-master` skill | `packages/runner/crates/runner-workspace/assets/forge-master-skill.md` | rewritten (round 2): role, goal, invariants and what a pass owes, plus pointers to the master map (`guides/doors.md?audience=master`), the cards and the guides |
 | Its direct-mode section | same | deleted: the `dispatch` guide's Direct mode says it |
 | Its run-declaration section | same | deleted: the `dispatch` guide's §5 and §6 say it |
-| Its "what is yours" section | same → `guides/master-guide.ts` | moved to the `forge-master` guide. The paragraphs restating the transition, merge, dependency and question cards were deleted, and those cards render beneath it |
+| Its "what is yours" section | same → teaching text | moved to the `forge-master` guide. The paragraphs restating the transition, merge, dependency and question cards were deleted, and those cards render beneath it |
 | Master nudge | `masters/pass-order.ts` | rewritten (round 1); read in round 2: still true. It restates no guide, which the composed-prompts test holds |
 | Owed lines of a pass | `masters/owed.ts` | still true (read in round 2): its release-naming line is the one copy, and the guide's duplicate of it was dropped |
 | Served skill `forge-product-map` | `packages/core/skills/forge-product-map/SKILL.md` | rendered (round 2): it names the knowledge write and search doors, whose cards replace the marker at seed |
@@ -83,7 +83,7 @@ a step for it is converted or written up (§3). Paths are under `packages/core/s
 | Served skill `forge-message-shape` | `packages/core/skills/forge-message-shape/SKILL.md` | still true: message shape, no door teaching beyond one attribute write |
 | Steward's lessons pass | `steward/lessons-pass.ts`, `steward/lessons-review.ts`, `steward/lessons-lifecycle.ts` | rewritten (round 1): delta curator, folds and piles |
 | Steward's act prompts | `steward/prompts.ts` | read whole (round 3), kept: each act's method is teaching, and what the steward may not do is its token's grant. Its line "where you neither act nor ask, Forge asks whoever owes the act for you" teaches `steward/diagnosis-end.ts:endUnmovedDiagnosis`, a step core takes for the steward: written up (§3) |
-| Assistant prompt layers | `assistant/prompt/base.ts`, `tools.ts` (together the `answering-as-the-assistant` guide), `identity.ts`, `linking.ts`, `await-reply-line.ts`, `issue-work-line.ts`, `door-web.ts`, `door-web-agent.ts`, `door-rocketchat.ts`, `door-ba.ts`, `door-ba-first.ts`, `door-widget.ts` | read whole (round 3), kept. The lines saying a reply or a figure is "refused" or "held" teach the reply screens below and stay true until those convert. `CHAT_WRITE_AWAITS_AGREEMENT` and `TURN_ORIGIN_REFUSED` are a person's agreement and stay. The BA layers teach `REQUIREMENT_PICTURE_NOT_DRAWN`: written up (§3). ISS-1250 (closed) owns the room's reply audit in `support/**`, which none of these is |
+| Assistant prompt layers | the `answering-as-the-assistant` teaching text, `identity.ts`, `linking.ts`, `await-reply-line.ts`, `issue-work-line.ts`, `door-web.ts`, `door-web-agent.ts`, `door-rocketchat.ts`, `door-ba.ts`, `door-ba-first.ts`, `door-widget.ts` | read whole (round 3), kept. The lines saying a reply or a figure is "refused" or "held" teach the reply screens below and stay true until those convert. `CHAT_WRITE_AWAITS_AGREEMENT` and `TURN_ORIGIN_REFUSED` are a person's agreement and stay. The BA layers teach `REQUIREMENT_PICTURE_NOT_DRAWN`: written up (§3). ISS-1250 (closed) owns the room's reply audit in `support/**`, which none of these is |
 | Reply screens | `assistant/screened-reply.ts:screenedTurnReply`, `messaging/reply-marks.ts:cutHeldSentences` and `repairIssueLinks`, `assistant/confab.ts:correctFalseClaims`, `assistant/chat-room/escalation-synthesis.ts:synthesizeViaBao` | read whole (round 3). Each rewrites or replaces an agent's reply on its behalf: cuts held sentences and adds the held notice, points hash links at the web path, appends "Correction:" lines, re-voices an escalation and falls back to a canned line. Already written up (§3) under REQ-41 BC-3, REQ-32 BC-6 and REQ-75, unchanged: those revisions and the `check_reply` door come first |
 | Held-language check | `assistant/agreement/held-language.ts:heldLanguageRefusal` | read whole (round 3), written up (§3) and kept: REQ-69 BC-10 says saved project text is in the project's language, and as a warning the person could agree a card in another language, so the revision comes first |
 | Memory-note gate | `assistant/tools/memory-note-gate.ts:memoryNotePreCall`, `assistant/tools/forge-memory-note-tool.ts` | converted (round 3): a note that breaks a rule is written, the rule put before the tool's result (`run-turn-core.ts:PreCallNotice`) and shown in the transcript; the tool's description teaches the rules. `memory-note-gate.test.ts` goes red if the refusal comes back |
@@ -92,37 +92,37 @@ a step for it is converted or written up (§3). Paths are under `packages/core/s
 
 | Guide | Path | Status |
 |---|---|---|
-| `forge-master` | `guides/master-guide.ts` | new (round 2), carrying the master's own acts with its doors' cards beneath |
-| `ecosystem-inbox` | `guides/ecosystem-inbox-guide.ts` | rendered (round 2): its publishing steps point at the interface write and the version publish and decide cards, which now hold the commitments, kinds, `sourceRef`, scheme and refusal text. How a change is measured stays as prose |
-| `issue-flow` | `guides/issue-flow-guide.ts` | rewritten (round 1): door cards rendered beneath |
-| `what-is-an-issue`, `writing-an-issue`, `pipeline-and-issue-lifecycle` | `guides/issue-guides.ts` | rewritten (round 1) |
-| `requirement-lifecycle` | `guides/requirements-guide.ts` | rewritten (round 1) |
-| `workflow-design` | `guides/workflow-design-guide.ts` | rewritten (round 1) |
-| `fast-delivery` | `guides/fast-delivery-guide.ts` | rewritten (round 1): the `RED_RATED_HIGH` warning |
-| `conformance-and-verify` | `guides/conformance-guide.ts` | rewritten (round 1) |
-| `agent-setup` | `guides/registry.ts` | rewritten (round 2): the master's row names `forge-master` |
-| `room-agent` | `guides/room-agent-guide.ts` | rewritten (round 1) |
-| `dispatch` | `guides/dispatch-guide.ts` | still true (read in round 2): it holds the direct mode and run declaration the skill restated, which `guides/master-guide.test.ts` pins |
-| `runs-and-masters` | `guides/runs-guide.ts` | still true (read whole in round 3): it describes standing; the reapers it names are the kernel's run and session failure |
-| `product-role` | `guides/product-role-guide.ts` | still true (read whole in round 3): no forcing; how much a person approves is the gate profile, a person's control |
-| `project-settings-and-test-credentials` | `guides/registry.ts` | still true (read whole in round 3): `projectFacts` and a stale revision are refused as contract shapes |
-| `issue-dependencies` | `guides/registry.ts` | still true (read whole in round 3): a `blocks` edge's hold is the kernel's; a mark takes the agent's word |
-| `memory-and-knowledge` | `guides/registry.ts` | still true (read whole in round 3): the `issue`, `comment` and `job` rows being core's copies is a contract |
-| `deploy-safety` | `guides/registry.ts` | still true (read whole in round 3): the production confirm is a person's control, a deploy sent once is safety |
-| `attachments-and-uploads` | `guides/registry.ts` | rewritten (round 3): its summary and heading named a presigned URL where the issue and comment doors take a multipart file; no forcing |
-| `module-taxonomy-migration` | `guides/registry.ts` | rewritten (round 3): the prompt section is named by the title it has; no forcing |
-| `answering-as-the-assistant` | `guides/assistant-method-guide.ts`, composed from `assistant/prompt/base.ts` and `tools.ts` | read whole (round 3) with the prompt layers above |
-| `records-and-comments` | `guides/records-guide.ts` | still true (read whole in round 3): `record-in-comment` refuses only a caller that declared it has a record route, a contract; the verdict refusals are evidence |
-| `workflow-templates` | `guides/workflow-templates-guide.ts` | still true (read whole in round 3): every refusal is the design's template contract |
-| `mockups` | `guides/mockups-guide.ts` | still true (read whole in round 3); `MOCKUP_QUEUE_FULL` written up (§3) |
-| `release-tags` | `guides/release-tags-guide.ts` | still true (read whole in round 3): a merge pinned to its approved head is evidence |
-| `script-schedules` | `guides/script-schedules-guide.ts` | still true (read whole in round 3): the read-only declaration refusals are safety, a script never writing production |
-| `monitoring` | `guides/monitoring-guide.ts` | still true (read whole in round 3): the binding's contract, and an unauthenticated server refused as safety |
-| `cleanup-audit` | `guides/cleanup-audit-guide.ts` | still true (read whole in round 3): `CLEANUP_RESULT_DISAGREES` is evidence |
-| `suggestions` | `guides/suggestions-guide.ts` | still true (read whole in round 3); `SUGGESTION_REJECTED_BEFORE` and `SUGGESTION_QUEUE_FULL` written up (§3) |
-| `feedback-triage` | `guides/feedback-guide.ts` | still true (read whole in round 3); `FEEDBACK_REPRODUCTION_EMPTY` written up (§3); `FEEDBACK_ISSUE_ACT_FORBIDDEN` refuses a person's web session, not an agent; the loop check and intake were already listed |
-| `qa` | `guides/qa-guide.ts` | still true (read whole in round 3): its refusals are evidence (the judge's role, identity, capture) and the testing secrets' safety |
-| `link-chat-account` | `guides/link-chat-guide.ts` | still true (read whole in round 3): its refusals say who a chat account is, which is access |
+| `forge-master` | teaching text | new (round 2), carrying the master's own acts with its doors' cards beneath |
+| `ecosystem-inbox` | teaching text | rendered (round 2): its publishing steps point at the interface write and the version publish and decide cards, which now hold the commitments, kinds, `sourceRef`, scheme and refusal text. How a change is measured stays as prose |
+| `issue-flow` | teaching text | rewritten (round 1): door cards rendered beneath |
+| `what-is-an-issue`, `writing-an-issue`, `pipeline-and-issue-lifecycle` | teaching text | rewritten (round 1) |
+| `requirement-lifecycle` | teaching text | rewritten (round 1) |
+| `workflow-design` | teaching text | rewritten (round 1) |
+| `fast-delivery` | teaching text | rewritten (round 1): the `RED_RATED_HIGH` warning |
+| `conformance-and-verify` | teaching text | rewritten (round 1) |
+| `agent-setup` | teaching text | rewritten (round 2): the master's row names `forge-master` |
+| `room-agent` | teaching text | rewritten (round 1) |
+| `dispatch` | teaching text | still true (read in round 2): it holds the direct mode and run declaration the skill restated, which `guides/master-guide.test.ts` pins |
+| `runs-and-masters` | teaching text | still true (read whole in round 3): it describes standing; the reapers it names are the kernel's run and session failure |
+| `product-role` | teaching text | still true (read whole in round 3): no forcing; how much a person approves is the gate profile, a person's control |
+| `project-settings-and-test-credentials` | teaching text | still true (read whole in round 3): `projectFacts` and a stale revision are refused as contract shapes |
+| `issue-dependencies` | teaching text | still true (read whole in round 3): a `blocks` edge's hold is the kernel's; a mark takes the agent's word |
+| `memory-and-knowledge` | teaching text | still true (read whole in round 3): the `issue`, `comment` and `job` rows being core's copies is a contract |
+| `deploy-safety` | teaching text | still true (read whole in round 3): the production confirm is a person's control, a deploy sent once is safety |
+| `attachments-and-uploads` | teaching text | rewritten (round 3): its summary and heading named a presigned URL where the issue and comment doors take a multipart file; no forcing |
+| `module-taxonomy-migration` | teaching text | rewritten (round 3): the prompt section is named by the title it has; no forcing |
+| `answering-as-the-assistant` | teaching text | read whole (round 3) with the prompt layers above |
+| `records-and-comments` | teaching text | still true (read whole in round 3): `record-in-comment` refuses only a caller that declared it has a record route, a contract; the verdict refusals are evidence |
+| `workflow-templates` | teaching text | still true (read whole in round 3): every refusal is the design's template contract |
+| `mockups` | teaching text | still true (read whole in round 3); `MOCKUP_QUEUE_FULL` written up (§3) |
+| `release-tags` | teaching text | still true (read whole in round 3): a merge pinned to its approved head is evidence |
+| `script-schedules` | teaching text | still true (read whole in round 3): the read-only declaration refusals are safety, a script never writing production |
+| `monitoring` | teaching text | still true (read whole in round 3): the binding's contract, and an unauthenticated server refused as safety |
+| `cleanup-audit` | teaching text | still true (read whole in round 3): `CLEANUP_RESULT_DISAGREES` is evidence |
+| `suggestions` | teaching text | still true (read whole in round 3); `SUGGESTION_REJECTED_BEFORE` and `SUGGESTION_QUEUE_FULL` written up (§3) |
+| `feedback-triage` | teaching text | still true (read whole in round 3); `FEEDBACK_REPRODUCTION_EMPTY` written up (§3); `FEEDBACK_ISSUE_ACT_FORBIDDEN` refuses a person's web session, not an agent; the loop check and intake were already listed |
+| `qa` | teaching text | still true (read whole in round 3): its refusals are evidence (the judge's role, identity, capture) and the testing secrets' safety |
+| `link-chat-account` | teaching text | still true (read whole in round 3): its refusals say who a chat account is, which is access |
 
 ### Repository texts
 
@@ -135,7 +135,7 @@ a step for it is converted or written up (§3). Paths are under `packages/core/s
 | Policy mechanisms that force | `docs/proposals/teach-not-force-mechanisms.md` | rewritten (round 1); it now points here for the inventory |
 | Bundled skills' README | `packages/core/skills/README.md` | rewritten (round 2): the doors marker and the hash over the rendered text |
 | Code comments that teach | header comments of `support/act-cards.ts`, `support/room-cards.ts`, `prompt/door-map.ts`, `prompt/facts/affordance-cards.ts`, `lib/door-catalog.ts` | still true (read in round 2) |
-| New code comments that teach | `support/tool-description.ts`, `prompt/facts/issue-doors.ts`, `skills/rendered-doors.ts`, `guides/master-guide.ts` | new (round 2) |
+| New code comments that teach | `support/tool-description.ts`, `prompt/facts/issue-doors.ts`, `skills/rendered-doors.ts`, teaching text | new (round 2) |
 
 ## 3. Every forcing mechanism found
 

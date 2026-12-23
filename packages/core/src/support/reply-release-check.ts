@@ -27,9 +27,9 @@ import {
   replayLine,
 } from './thread-replay.js';
 
-/** The files whose change is a change to what a room agent reads or how its replies are judged. */
+/** The files whose change changes what a room agent reads (its guide is seeded by a migration) or how its replies are judged. */
 export const ROOM_AGENT_FILES: readonly RegExp[] = [
-  /^packages\/core\/src\/guides\/room-agent-guide\.ts$/,
+  /^packages\/core\/drizzle\/migrations\/\d+_\w*guide\w*\.sql$/,
   /^packages\/core\/src\/support\/(?:room-[\w-]+|prompt|tool-description|[\w-]*-cards|act-cards|screen[\w-]*|thread-replay|reply-gate|reply-card|reply-release-check)\.ts$/,
   /^packages\/core\/src\/support\/reply-audit\/(?!.*\.test\.ts$)[\w.-]+\.(?:ts|json)$/,
   /^packages\/core\/tests\/fixtures\/room-threads\//,

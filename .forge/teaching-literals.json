@@ -8,10 +8,6 @@
       "literals": 2,
       "bytes": 857
     },
-    "packages/core/src/assistant/prompt/base.ts": {
-      "literals": 1,
-      "bytes": 6027
-    },
     "packages/core/src/assistant/prompt/door-ba-first.ts": {
       "literals": 1,
       "bytes": 1592
@@ -44,105 +40,13 @@
       "literals": 1,
       "bytes": 554
     },
-    "packages/core/src/assistant/prompt/tools.ts": {
-      "literals": 1,
-      "bytes": 6562
-    },
     "packages/core/src/assistant/system-prompt.ts": {
       "literals": 1,
       "bytes": 292
     },
-    "packages/core/src/guides/boxes-guide.ts": {
-      "literals": 2,
-      "bytes": 9654
-    },
-    "packages/core/src/guides/cleanup-audit-guide.ts": {
-      "literals": 1,
-      "bytes": 460
-    },
-    "packages/core/src/guides/dispatch-guide.ts": {
-      "literals": 2,
-      "bytes": 28187
-    },
-    "packages/core/src/guides/ecosystem-inbox-guide.ts": {
-      "literals": 2,
-      "bytes": 19142
-    },
-    "packages/core/src/guides/fast-delivery-guide.ts": {
-      "literals": 2,
-      "bytes": 6352
-    },
-    "packages/core/src/guides/feedback-guide.ts": {
-      "literals": 2,
-      "bytes": 23754
-    },
-    "packages/core/src/guides/issue-flow-guide.ts": {
-      "literals": 2,
-      "bytes": 46225
-    },
-    "packages/core/src/guides/issue-guides.ts": {
-      "literals": 6,
-      "bytes": 58413
-    },
-    "packages/core/src/guides/master-guide.ts": {
-      "literals": 2,
-      "bytes": 39488
-    },
-    "packages/core/src/guides/mockups-guide.ts": {
-      "literals": 2,
-      "bytes": 7492
-    },
-    "packages/core/src/guides/monitoring-guide.ts": {
-      "literals": 1,
-      "bytes": 355
-    },
-    "packages/core/src/guides/product-role-guide.ts": {
-      "literals": 1,
-      "bytes": 4051
-    },
-    "packages/core/src/guides/qa-guide.ts": {
-      "literals": 1,
-      "bytes": 16132
-    },
-    "packages/core/src/guides/records-guide.ts": {
-      "literals": 1,
-      "bytes": 14510
-    },
-    "packages/core/src/guides/registry.ts": {
-      "literals": 9,
-      "bytes": 26114
-    },
-    "packages/core/src/guides/release-tags-guide.ts": {
-      "literals": 2,
-      "bytes": 6360
-    },
-    "packages/core/src/guides/requirements-guide.ts": {
-      "literals": 2,
-      "bytes": 29335
-    },
-    "packages/core/src/guides/runs-guide.ts": {
-      "literals": 1,
-      "bytes": 3724
-    },
     "packages/core/src/guides/screen-report-rule.ts": {
-      "literals": 2,
-      "bytes": 1250
-    },
-    "packages/core/src/guides/script-schedules-guide.ts": {
-      "literals": 2,
-      "bytes": 5188
-    },
-    "packages/core/src/guides/suggestions-guide.ts": {
-      "literals": 2,
-      "bytes": 10944
-    },
-    "packages/core/src/guides/workflow-design-guide.ts": {
-      "literals": 2,
-      "bytes": 17878
-    },
-    "packages/core/src/guides/workflow-templates-guide.ts": {
-      "literals": 4,
-      "bytes": 6570
+      "literals": 1,
+      "bytes": 822
     },
     "packages/core/src/intake/prompt.ts": {
       "literals": 4,

@@ -134,8 +134,9 @@ async function synthesizeWith(
   payload: EscalationPayload,
   route: EscalationRoute,
 ): Promise<{ text: string; proof: ReplySendProof }> {
-  const persona = rocketChatPersona(route.name, meta.askedByUsername, {
+  const persona = await rocketChatPersona(route.name, meta.askedByUsername, {
     projectSlug: route.slug,
+    projectId: session.projectId,
     webBaseUrl: webBaseUrl(),
     botName: meta.botName,
   });

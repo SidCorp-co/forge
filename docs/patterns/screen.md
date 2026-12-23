@@ -29,7 +29,7 @@ nothing out. From the first UI change the builder opens a browser box on its wor
 at desktop and 390×844 (an android box on the dev build for an app), and after each change walks
 each criterion: snapshot to find, act, then screenshot and look at the layout, the copy, the empty,
 error and loading states and phone width. It marks the criterion's span when it shows it, so the
-clip is the evidence (the `boxes` guide, `packages/core/src/guides/boxes-guide.ts:BOXES_GUIDE`).
+clip is the evidence (the `boxes` guide, a teaching text).
 
 A test is written beside a screen only to pin a rule a person cannot see: the request a button
 sends, how a refusal code is drawn, a guard in a copy reader, a derivation in **derive.ts**. It runs

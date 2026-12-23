@@ -58,6 +58,7 @@ import {
   recoverLostWork,
   recoverSupportRooms,
   replayExport,
+  tellUntoldIncidents,
   warmColdRooms,
 } from './support/index.js';
 import { drainWidgetConversationWindows } from './widget/index.js';
@@ -261,6 +262,12 @@ function conversationDrains(): Timer[] {
       name: 'support.channel-checks',
       everyMs: 60_000,
       run: fireScheduledChecks,
+    },
+    {
+      kind: 'process',
+      name: 'support.room-incidents',
+      everyMs: 60_000,
+      run: () => tellUntoldIncidents(),
     },
     {
       kind: 'process',

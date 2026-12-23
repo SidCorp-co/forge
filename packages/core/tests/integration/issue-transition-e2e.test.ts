@@ -11,7 +11,6 @@ import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { withKernelMarker } from '../../src/db/kernel-marker.js';
-import { getCodeGuide } from '../../src/guides/registry.js';
 import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { type ApiResponse, api, userToken } from '../helpers/api.js';
 import {
@@ -23,6 +22,7 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+import { guideAsRead } from '../helpers/room-agent-guide.fixture.js';
 
 let projectId: string;
 let ownerId: string;
@@ -225,7 +225,7 @@ describe('a move that is not an edge is refused by name, with nothing written', 
 // The lifecycle guide is what a person or a run reads before parking: the field it names as the
 // reason is the one the body takes, and the field it says is refused is refused by name (ISS-566).
 describe('the reason field the lifecycle guide names', () => {
-  const guide = getCodeGuide('pipeline-and-issue-lifecycle')?.body ?? '';
+  const guide = guideAsRead('pipeline-and-issue-lifecycle')?.body ?? '';
   const named = (pattern: RegExp) => pattern.exec(guide)?.[1] ?? '<the guide names none>';
   const reasonField = named(/Pass it as `(\w+)` in the `POST \/api\/issues\/:id\/transition` body/);
   const refusedField = named(/`(\w+)` is not a transition field/);

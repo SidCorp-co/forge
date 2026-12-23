@@ -4,6 +4,7 @@ import {
 	effectiveTierAllows,
 	ORG_TIER_ALLOWS,
 	TIER_BOUNDARY,
+	readTierPolicy,
 	tierAllowsProblems,
 	tierOfResource,
 	tierReachOf,
@@ -53,6 +54,22 @@ describe("what a tier allows", () => {
 		]);
 		const against = tierAllowsProblems({ development: { write: "approval" } });
 		expect(against.map((p) => p.code)).toEqual(["TIER_ALLOW_CONTRADICTS"]);
-		expect(against[0]?.path).toBe("/tiers/allows/staging/write");
+		expect(against[0]?.path).toBe("/body/allows/staging/write");
+	});
+
+	it("reads a policy body whole and names each fault in it at its path", () => {
+		expect(readTierPolicy("{}")).toEqual({ ok: true, policy: {} });
+		const codesAt = (body: string) => {
+			const read = readTierPolicy(body);
+			return read.ok ? [] : read.problems.map((p) => [p.code, p.path]);
+		};
+		expect(codesAt("staging may write")).toEqual([["TIER_POLICY_MALFORMED", "/body"]]);
+		expect(codesAt('{"allow":{}}')).toEqual([["TIER_POLICY_MALFORMED", "/body/allow"]]);
+		expect(codesAt('{"allows":{"staging":{"write":"maybe"}}}')).toEqual([
+			["TIER_POLICY_MALFORMED", "/body/allows/staging/write"],
+		]);
+		expect(codesAt('{"allows":{"production":{"write":"allow"}}}')).toEqual([
+			["TIER_ALLOW_EXCEEDS_BOUNDARY", "/body/allows/production/write"],
+		]);
 	});
 });

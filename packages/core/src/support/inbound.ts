@@ -28,6 +28,7 @@ import { masterVoiceOf, wakeMasters } from './master-voice.js';
 import { type VoicedReach, voicedBlockOf } from './master-voice-reach.js';
 import { capReached } from './member-cap.js';
 import { settleOwnerAnswer } from './owner-answer.js';
+import { readMemberMessage, tellSoon } from './room-incident-watch.js';
 import { noteRoomMessage } from './room-replies.js';
 import { ensureSupportRoom } from './rooms.js';
 import { clipMessage, limitsOf, threadOf } from './rules.js';
@@ -234,6 +235,7 @@ async function takeIntoRoom(
       maxChars?: number;
       addressed?: Addressed;
       voiced?: VoicedReach | undefined;
+      elsewhere?: true;
     },
   ): Promise<boolean> => {
     const fresh = await recordInbound(room, conversation.id, thread, message, by, opts);
@@ -246,7 +248,7 @@ async function takeIntoRoom(
   // here as context alone (ISS-1246). One that answers none of several waiting asks is still his
   // message to this room: each asker is told, and it goes on below as a turn (ISS-1391)
   if (room.kind === 'operations' && (await settleOwnerAnswer(ownerReplyOf(m))) === 'answered') {
-    await recordAndFlag(m, author, { deliver: false });
+    await recordAndFlag(m, author, { deliver: false, elsewhere: true });
     return;
   }
 
@@ -262,17 +264,17 @@ async function takeIntoRoom(
   // in a group shared with another project, a message naming that project is its, kept here as
   // context only (ISS-1220)
   if (forAnother) {
-    await recordAndFlag(m, author, { deliver: false });
+    await recordAndFlag(m, author, { deliver: false, elsewhere: true });
     return;
   }
   // a thread another binding of the group holds is its, kept here as context, unless this project is
   // named (ISS-1243)
   if (!namesThis && (await threadHeldByAnother(room, thread))) {
-    await recordAndFlag(m, author, { deliver: false });
+    await recordAndFlag(m, author, { deliver: false, elsewhere: true });
     return;
   }
   if (mentionsOnly && !(await heardInMentionsRoom(room, m, addressed))) {
-    await recordAndFlag(m, author, { deliver: false });
+    await recordAndFlag(m, author, { deliver: false, addressed });
     return;
   }
 
@@ -339,13 +341,15 @@ async function recordInbound(
     maxChars?: number;
     addressed?: Addressed;
     voiced?: VoicedReach | undefined;
+    elsewhere?: true;
   },
 ): Promise<boolean> {
   const text = opts.maxChars ? clipMessage(m.text, opts.maxChars) : m.text;
   // an edit is its own record under the id and the version of the edit: taken once per version, and the
   // master reads it beside the message it corrects (`editOf`)
   const externalId = versionedKey(m);
-  return db.transaction(async (tx) => {
+  let incident: Awaited<ReturnType<typeof readMemberMessage>> = null;
+  const fresh = await db.transaction(async (tx) => {
     const action = await insertAction(
       {
         roomId: room.id,
@@ -383,6 +387,17 @@ async function recordInbound(
       tx,
     );
     if (!action) return false;
+    if (!opts.elsewhere && !opts.voiced?.notYours) {
+      incident = await readMemberMessage(tx, room, {
+        id: m.id,
+        thread,
+        text,
+        at: m.ts ? new Date(m.ts) : new Date(),
+        author,
+        addressed: opts.addressed,
+        bot: m.isBot === true,
+      });
+    }
     // the masters are woken in the same transaction that recorded the message: the wake only brings
     // their sweep sooner, what they owe is read from the record (`master-voice-owed.ts`)
     if (opts.voiced && opts.deliver) {
@@ -424,4 +439,6 @@ async function recordInbound(
     }
     return true;
   });
+  if (incident) tellSoon(incident);
+  return fresh;
 }

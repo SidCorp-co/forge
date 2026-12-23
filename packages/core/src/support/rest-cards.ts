@@ -8,6 +8,7 @@
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import { OWNER_ASK_REST_CARDS } from './owner-ask-cards.js';
+import { ROOM_INCIDENT_REST_CARDS } from './room-incident-cards.js';
 
 export const SUPPORT_REST_CARDS = {
   'POST /api/projects/:id/support/master-posts': {
@@ -404,4 +405,5 @@ export const SUPPORT_REST_CARDS = {
     scenarios: ['a run reading production through its box’s credential: ISS-707'],
   },
   ...OWNER_ASK_REST_CARDS,
+  ...ROOM_INCIDENT_REST_CARDS,
 } satisfies Record<string, CapabilityCardBody>;

@@ -1,12 +1,11 @@
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/messaging/internal-codes.ts
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideWithCards, ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { internalCodesIn } from '../messaging/internal-codes.js';
 import { REPLY_CARD } from '../support/reply-card.js';
-import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
@@ -15,7 +14,7 @@ provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new 
 // into a refusal. The guide now names what is refused by pattern once, and only an MR or PR
 // number is left to the agent's own judgement.
 describe('the room-agent guide says which things the reply guards refuse by pattern', () => {
-  const served = servedGuideBody(ROOM_AGENT_GUIDE).split(/\s+/).join(' ');
+  const served = guideWithCards(ROOM_AGENT_GUIDE).split(/\s+/).join(' ');
   const sentence = served.slice(served.indexOf('A refused draft is rewritten once'));
   const refusedByPattern = sentence.slice(0, sentence.indexOf('A direct question'));
 

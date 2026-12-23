@@ -1,19 +1,17 @@
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
-// @direct-test-of packages/core/src/guides/master-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // ISS-1847 (REQ-126 BC-20..BC-22): a technical question or an alert a room bot receives goes to the
 // project's master first, the master checks it against the server catalogue, and the bot asks a
 // person only for the decision or permission the master names. Taught, never enforced.
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const flat = (text: string) => text.split(/\s+/).join(' ');
 const read = (slug: string) => {
   const g = guideAsRead(slug);
-  return flat(g ? servedGuideBody(g) : '');
+  return flat(g ? guideWithCards(g) : '');
 };
 
 describe('a technical question or alert goes to the project master first (ISS-1847)', () => {

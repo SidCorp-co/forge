@@ -1,12 +1,8 @@
 // @direct-test-of packages/runner/crates/runner-workspace/assets/forge-master-skill.md
 // @direct-test-of packages/core/src/guides/owner-ask.ts
 // @direct-test-of packages/core/src/guides/registry.ts
-// @direct-test-of packages/core/src/guides/product-role-guide.ts
-// @direct-test-of packages/core/src/guides/dispatch-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/prompt/facts/registry.ts
-// @direct-test-of packages/core/src/guides/issue-guides.ts
-// @direct-test-of packages/core/src/guides/master-guide.ts
-// @direct-test-of packages/core/src/guides/feedback-guide.ts
 // @direct-test-of packages/core/src/questions/routes.ts
 // @direct-test-of packages/core/src/steward/door-decide.ts
 // @direct-test-of packages/core/src/release-batch/prompt.ts
@@ -17,25 +13,20 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { composeLayers } from '../assistant/prompt/layer.js';
-import { METHOD_LAYERS } from '../assistant/prompt/layers.js';
+import { servedWhole } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { listFacts, renderFact } from '../prompt/facts/registry.js';
-import { provideAssistantMethod } from './assistant-method-guide.js';
 import { OWNER_ASK_LIST } from './owner-ask.js';
 import { listGuides } from './registry.js';
 import { guideRoutes } from './routes.js';
 
-provideAssistantMethod(composeLayers(METHOD_LAYERS));
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
 const flat = (text: string) => text.replace(/\s+/g, ' ');
 
 async function served(slug: string): Promise<string> {
-  const res = await guideRoutes.request(`/guides/${slug}.md`);
-  expect(res.status, `guide ${slug} is not served`).toBe(200);
-  return flat(await res.text());
+  return servedWhole((path) => guideRoutes.request(path), slug);
 }
 
 /** The names of the texts that do not carry the one list. */

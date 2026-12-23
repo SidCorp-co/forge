@@ -2,21 +2,52 @@
 // reply audit reads a reply already posted and the posting note arrives once a turn; this is the call
 // the agent makes in its own drafting step, answered as facts and kept nowhere. It names the draft's
 // lines against the 3-line shape (`reply-audit/hard-shape.ts`, an operations room's bar), the guide
-// `room-reply`'s shape (`reply-shape.ts`) and the thread's one-post-per-fifteen-minutes standing
-// (`post-budget.ts`). Core refuses nothing here or at the post: shortening, folding, editing the last post or holding is the agent's.
+// `room-reply`'s shape (`reply-shape.ts`), a code left in for a product role (ISS-2040) and the thread's
+// one-post-per-fifteen-minutes standing (`post-budget.ts`). Core refuses nothing here or at the post: shortening, folding, editing the last post or holding is the agent's.
 
 import {
   SUPPORT_ASK_DECISIONS_MAX,
   SUPPORT_POST_BUDGET_MINUTES,
 } from '@forge/contracts/support-edit';
 import type { SupportDraftCheck } from '@forge/contracts/support-reply-audit';
+import { and, desc, eq } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { supportActions } from '../db/schema-support.js';
+import { webBaseUrl } from '../lib/web-base-url.js';
+import { ISSUE_KEY, internalCodesIn } from '../messaging/internal-codes.js';
+import { writerRoles } from './channel-read.js';
 import { knownThread, type Outcome, threadUnknown } from './outcome.js';
 import { lastPost } from './post-budget.js';
 import { longReplyIn } from './reply-audit/hard-shape.js';
 import { replyShapeIn } from './reply-shape.js';
+import { keyPrefixesFor } from './screen.js';
 import type { RoomRow } from './store.js';
 
 type Previous = { at: Date; messageId: string | null; personWroteSince: boolean } | null;
+
+const ENGINEERING: ReadonlySet<string> = new Set(['technical', 'maintenance']);
+const TECHNICAL_DETAIL: ReadonlySet<string> = new Set([ISSUE_KEY, 'commit sha', 'uuid']);
+
+export const readsProductTerms = (roles: readonly string[]): boolean =>
+  roles.length === 0 || roles.some((r) => !ENGINEERING.has(r));
+
+async function askerRoles(room: RoomRow, thread: string): Promise<readonly string[]> {
+  const [last] = await db
+    .select({ label: supportActions.actorLabel })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, room.id),
+        eq(supportActions.thread, thread),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+      ),
+    )
+    .orderBy(desc(supportActions.createdAt))
+    .limit(1);
+  if (!last?.label) return [];
+  return (await writerRoles(room.projectId, room.rid)).get(last.label.toLowerCase()) ?? [];
+}
 
 const minutesAgo = (at: Date, now: Date) =>
   Math.max(0, Math.round((now.getTime() - at.getTime()) / 60_000));
@@ -28,6 +59,8 @@ export function draftFacts(input: {
   operations: boolean;
   previous: Previous;
   now: Date;
+  roles: readonly string[];
+  keyPrefixes: readonly string[];
 }): SupportDraftCheck {
   const lines = input.text.split('\n').filter((l) => l.trim().length > 0).length;
   const chars = input.text.trim().length;
@@ -39,6 +72,16 @@ export function draftFacts(input: {
     input.operations ? Number.MAX_SAFE_INTEGER : undefined,
   )) {
     flags.push(`off the room-reply shape: ${problem}`);
+  }
+  if (readsProductTerms(input.roles)) {
+    const codes = internalCodesIn(input.text, input.keyPrefixes, webBaseUrl())
+      .filter((c) => TECHNICAL_DETAIL.has(c.kind))
+      .map((c) => `${c.kind === 'uuid' ? 'run or record id' : c.kind} "${c.quote}"`);
+    if (codes.length > 0) {
+      flags.push(
+        `technical detail to a product role: it holds ${codes.join(', ')}; say whether it is live, what they see and when, and put the detail in a comment on the issue`,
+      );
+    }
   }
   const p = input.previous;
   let budget = `no post of yours stands in this thread: a post is within the budget of one per ${SUPPORT_POST_BUDGET_MINUTES} minutes`;
@@ -78,6 +121,8 @@ export async function draftCheck(
       operations: room.kind === 'operations',
       previous,
       now,
+      roles: await askerRoles(room, input.thread),
+      keyPrefixes: await keyPrefixesFor(room.projectId),
     }),
   };
 }

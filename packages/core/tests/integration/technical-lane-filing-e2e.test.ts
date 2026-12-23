@@ -5,7 +5,7 @@
 // reads it back by module and kind.
 //
 // @direct-test-of packages/core/src/issues/create-service.ts
-// @direct-test-of packages/core/src/guides/issue-guides.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';

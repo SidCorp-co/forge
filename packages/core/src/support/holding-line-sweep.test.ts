@@ -6,8 +6,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
-import { servedGuideBody } from '../guides/index.js';
+import { guideWithCards, ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { actCard, SUPPORT_ACT_CARDS } from './act-cards.js';
@@ -135,7 +134,7 @@ const supportLiterals = (): Record<string, string> =>
   );
 
 const served = (): Record<string, string> => ({
-  'the room agent guide': servedGuideBody(ROOM_AGENT_GUIDE),
+  'the room agent guide': guideWithCards(ROOM_AGENT_GUIDE),
   'the room brief': supportBrief({ projectName: 'P', product: null, tools: [] }),
   'the operations brief': operationsBrief({ role, scope: 'org', reach: [] }),
   ...Object.fromEntries(

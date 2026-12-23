@@ -1,0 +1,31 @@
+{
+  "en": {
+    "teaching.title": "Taught texts",
+    "teaching.loading": "Loading texts",
+    "teaching.texts": "Texts",
+    "teaching.lastEdit": "Last edit",
+    "teaching.never": "None",
+    "teaching.edits": "Edits",
+    "teaching.edit": "Edit",
+    "teaching.noEdits": "None",
+    "teaching.bySource": "By source",
+    "teaching.source.project": "Project",
+    "teaching.source.org": "Organization",
+    "teaching.source.platform": "Forge",
+    "teaching.standing.active": "In force",
+    "teaching.standing.waiting": "Waiting",
+    "teaching.standing.outdated": "Outdated",
+    "teaching.standing.replaced": "Replaced",
+    "teaching.standing.rolledBack": "Rolled back",
+    "teaching.byForge": "Forge",
+    "teaching.locked": "Locked",
+    "teaching.version": "Version {n}",
+    "teaching.reason": "Reason",
+    "teaching.written": "Written",
+    "teaching.activated": "In force",
+    "teaching.ended": "Rolled back",
+    "teaching.endedReason": "Why",
+    "teaching.unchanged": "{n} unchanged",
+    "teaching.new": "New"
+  }
+}

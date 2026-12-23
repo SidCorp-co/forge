@@ -5,7 +5,7 @@
 // (`?run=`) shows what one run was given in place of the current rules.
 
 import type { AgreementsView } from "@forge/contracts/agreements";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button, DetailDrawer, ListSearch, ListToolbar, PageTitle, ToolbarSelect, useGroupFold, useUrlParams } from "@/design";
 import { QueryBoundary } from "@/lib/api/query-boundary";
 import { useCopy } from "@/lib/i18n/interface-language";
@@ -50,7 +50,7 @@ function Rules({ d, projectId, run, selected, onOpen, needle, state }: { d: Agre
   );
 }
 
-export function AgreementsScreen({ projectId, slug, canManage }: { projectId: string; slug: string; canManage: boolean }) {
+export function AgreementsScreen({ projectId, slug, canManage, children }: { projectId: string; slug: string; canManage: boolean; children?: ReactNode }) {
   const t = useCopy();
   const [params, setParams] = useUrlParams();
   const q = useAgreements(projectId);
@@ -84,6 +84,7 @@ export function AgreementsScreen({ projectId, slug, canManage }: { projectId: st
               </ListToolbar>
               <Rules d={d} projectId={projectId} run={run} selected={open} onOpen={(s) => setParams({ agreement: s })} needle={text.trim().toLowerCase()} state={state} />
               <AgreementInspector projectId={projectId} slug={slug} open={open} name={name} canManage={canManage} received={received} onClose={() => setParams({ agreement: null })} />
+              {run ? null : children}
               {canManage ? <NewAgreement projectId={projectId} open={creating} onClose={() => setCreating(false)} t={t} /> : null}
             </>
           );

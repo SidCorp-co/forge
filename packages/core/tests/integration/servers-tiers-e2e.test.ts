@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
+import { setTierPolicy } from '../helpers/tier-policy.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const name = (base: string) => `${base}-${tag}`;
@@ -42,17 +43,7 @@ const order = (server: string, action: string) =>
     params: { target: 'deployment/api' },
   });
 
-async function setTiers(tiers: Record<string, unknown> | null) {
-  const held = (await api(owner, 'GET', `/api/projects/${projectId}/policy`)).body as {
-    revision: number | null;
-    document: Record<string, unknown> | null;
-  };
-  const { tiers: _old, ...rest } = held.document ?? {};
-  return api(owner, 'PUT', `/api/projects/${projectId}/policy`, {
-    baseRevision: held.revision,
-    document: tiers === null ? rest : { ...rest, tiers },
-  });
-}
+const setTiers = (policy: Record<string, unknown>) => setTierPolicy(owner, projectId, policy);
 
 beforeAll(async () => {
   const ownerUser = await createTestUser({ verified: true });

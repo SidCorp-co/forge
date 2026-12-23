@@ -4,14 +4,13 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { roomConductLines } from '../support/room-conduct.js';
 import type { GuideSlug } from './guide-ref.js';
-import { getGuide, listGuides } from './registry.js';
-import { MARK_A_BOX_SHOT, SCREEN_REPORT_RULE } from './screen-report-rule.js';
-import { servedGuideBody } from './served.js';
+import { listGuides } from './registry.js';
+import { SCREEN_REPORT_RULE } from './screen-report-rule.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
@@ -19,7 +18,7 @@ const flat = (text: string) => text.split(/\s+/).join(' ');
 const served = (slug: GuideSlug) => {
   const guide = guideAsRead(slug);
   if (!guide) throw new Error(`no guide ${slug}`);
-  return flat(servedGuideBody(guide));
+  return flat(guideWithCards(guide));
 };
 const SKILL_FILE = 'packages/runner/crates/runner-workspace/assets/forge-master-skill.md';
 const SKILL = flat(readFileSync(new URL(`../../../../${SKILL_FILE}`, import.meta.url), 'utf8'));
@@ -60,26 +59,22 @@ describe('one rule for showing a screen matter, in the same words (REQ-135)', ()
   });
 
   it('teaches the box mask and the width cap where it teaches the mark', () => {
-    expect(MARK_A_BOX_SHOT).toContain('--mask');
-    expect(MARK_A_BOX_SHOT).toContain('1440 900');
-    expect(MARK_A_BOX_SHOT).toContain('crop the PNG to at most 1200 px wide');
-    expect(MARK_A_BOX_SHOT).not.toContain('never a wider one');
-    expect(served('boxes')).toContain(MARK_A_BOX_SHOT);
+    for (const slug of ['boxes', 'qa'] as const) {
+      const text = served(slug);
+      const mark = text.slice(
+        text.indexOf("Mark the spot on a box's page before you `screenshot` it"),
+      );
+      expect(mark, slug).toContain('--mask');
+      expect(mark, slug).toContain('1440 900');
+      expect(mark, slug).toContain('crop the PNG to at most 1200 px wide');
+      expect(mark, slug).not.toContain('never a wider one');
+    }
     expect(flat(roomConductLines('https://x').join('\n'))).toContain('in its blur list');
   });
 
   it('no served guide tells an agent to describe a layout in prose or pixels', async () => {
     for (const { slug } of listGuides()) {
-      const guide = await getGuide(slug);
-      if (!guide) throw new Error(`no guide ${slug}`);
-      let body: string;
-      try {
-        body = flat(servedGuideBody(guide));
-      } catch (error) {
-        // only the guide whose body the process entry provides is unservable here
-        if (!String(error).includes('was not provided')) throw error;
-        continue;
-      }
+      const body = served(slug);
       for (const sentence of body.split(/(?<=[.;])\s/))
         expect(DESCRIBES_LAYOUT.test(sentence), `guide ${slug}: "${sentence}"`).toBe(false);
     }

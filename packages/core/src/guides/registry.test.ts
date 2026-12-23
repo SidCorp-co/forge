@@ -1,10 +1,8 @@
 // @direct-test-of packages/core/src/guides/
 import { describe, expect, it } from 'vitest';
-import { composeLayers } from '../assistant/prompt/layer.js';
-import { METHOD_LAYERS } from '../assistant/prompt/layers.js';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { provideAssistantMethod } from './assistant-method-guide.js';
 import {
   citedRoutes,
   contract,
@@ -12,17 +10,14 @@ import {
   pluginCommands,
   unmountedRoutes,
 } from './guide-lints.fixture.js';
-import { getCodeGuide, listGuides } from './registry.js';
+import { listGuides } from './registry.js';
 import { guideRoutes } from './routes.js';
 
 // a served guide renders the cards of the doors it acts through (ISS-1251)
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
-// What the composition root hands in at boot, so that guide's routes are read as served.
-provideAssistantMethod(composeLayers(METHOD_LAYERS));
-
 const bodies = listGuides().flatMap(({ slug }) => {
-  const guide = getCodeGuide(slug);
+  const guide = guideAsRead(slug);
   return guide ? [{ slug, body: guide.body }] : [];
 });
 
@@ -37,7 +32,7 @@ describe('the guide index', () => {
     const res = await guideRoutes.request('/guides/product-role.md');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/markdown');
-    expect(await res.text()).toBe(getCodeGuide('product-role')?.body);
+    expect((await res.text()).trim()).toBe(guideAsRead('product-role')?.body);
   });
 
   // ISS-1307: the MCP calls the list guide:index, so a reader carrying that name onto REST asks for

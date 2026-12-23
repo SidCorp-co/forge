@@ -393,7 +393,7 @@ describe('whether a project reads a pattern catalog', () => {
   });
 
   it('is what the served issue-flow guide tells a run to read before it names a pattern', async () => {
-    const guide = await api(authorToken, 'GET', '/api/guides/issue-flow.md');
+    const guide = await api(authorToken, 'GET', '/api/guides/issue-flow-plan.md');
     const text = String(guide.body.text ?? '');
     expect(guide.status).toBe(200);
     expect(text).toContain('catalog.declared');

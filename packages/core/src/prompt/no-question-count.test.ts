@@ -19,13 +19,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
-import { composeLayers } from '../assistant/prompt/layer.js';
-import { METHOD_LAYERS } from '../assistant/prompt/layers.js';
-import { provideAssistantMethod } from '../guides/assistant-method-guide.js';
 import { listGuides } from '../guides/registry.js';
 
 // what the composition root hands in at boot, so every guide is read as served
-provideAssistantMethod(composeLayers(METHOD_LAYERS));
 
 const NUMBER = String.raw`(?:\d+|\$\{[^}]+\}|one|two|three|four|five)`;
 const ASKED =
@@ -210,7 +206,7 @@ describe('no question count returns to what asks a person (ISS-904, ISS-1262)', 
       'packages/core/src/feedback/rules.ts',
       'packages/core/src/onboarding/prompt.ts',
       'packages/core/src/assistant/prompt/door-widget.ts',
-      'packages/core/src/guides/room-agent-guide.ts',
+      'packages/core/src/guides/served.ts',
       'packages/core/src/mcp/feedback-tool.ts',
       'packages/core/src/pipeline/step-handoff-schema.ts',
       'packages/contracts/src/support.ts',
@@ -279,7 +275,7 @@ describe('a planted count goes red naming its file and phrase (ISS-1262)', () =>
       'one question at a time',
     ],
     [
-      'packages/core/src/guides/room-agent-guide.ts',
+      'packages/core/src/guides/served.ts',
       'Gather: ask the person one short question.',
       'ask the person one short question',
     ],

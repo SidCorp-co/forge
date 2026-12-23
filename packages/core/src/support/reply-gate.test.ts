@@ -1,4 +1,4 @@
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/room-conduct.ts
 // @direct-test-of packages/core/src/support/prompt.ts
 // @direct-test-of packages/core/src/support/room-voice.ts

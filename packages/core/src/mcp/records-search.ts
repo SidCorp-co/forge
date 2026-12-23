@@ -16,7 +16,7 @@ import { db } from '../db/client.js';
 import { issues, knowledgeEntries, orgKnowledgeEntries, projects } from '../db/schema.js';
 import { requirementRevisions, requirements } from '../db/schema-requirements.js';
 import { runFind } from '../find/index.js';
-import { getGuide, listGuides, servedGuideBody } from '../guides/index.js';
+import { getGuide, guideIndex, servedGuideBody } from '../guides/index.js';
 import { type EgressSurface, egressShown } from '../lib/data-egress.js';
 import { RefusalError } from '../lib/refusal.js';
 import { loadVisibleProjectIdsForPrincipal, projectReaderOf } from '../lib/tool.js';
@@ -158,7 +158,7 @@ const GUIDE = 'guide:';
 async function fetchGuide(id: string): Promise<FetchedRecord> {
   const slug = id.slice(GUIDE.length);
   if (slug === 'index') {
-    const guides = listGuides();
+    const guides = await guideIndex();
     return {
       id,
       title: 'Forge guides',
@@ -177,7 +177,7 @@ async function fetchGuide(id: string): Promise<FetchedRecord> {
   return {
     id,
     title: guide.title,
-    text: servedGuideBody(guide),
+    text: servedGuideBody(guide, (page) => `fetch { id: "guide:${page}" }`),
     url: link(`/guides/${guide.slug}`),
     metadata: { slug: guide.slug, version: guide.version, audience: guide.audience },
   };

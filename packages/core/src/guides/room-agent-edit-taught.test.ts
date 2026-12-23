@@ -1,11 +1,10 @@
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/edit-cards.ts
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideWithCards, ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { SUPPORT_EDIT_WINDOW_MINUTES } from '../support/edit-tool.js';
-import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
@@ -16,7 +15,7 @@ describe('the served room-agent guide teaches the edit window', () => {
     expect(ROOM_AGENT_GUIDE.doors).toContain('support.edit');
   });
   it('carries the card sentence: own latest post, the window, never new facts, new facts a new post', () => {
-    const served = servedGuideBody(ROOM_AGENT_GUIDE).split(/\s+/).join(' ');
+    const served = guideWithCards(ROOM_AGENT_GUIDE).split(/\s+/).join(' ');
     expect(served).toContain(
       `An edit corrects only your own most recent post, within ${SUPPORT_EDIT_WINDOW_MINUTES} minutes of posting it, and never carries new facts`,
     );
@@ -25,7 +24,7 @@ describe('the served room-agent guide teaches the edit window', () => {
   // ISS-1534 c1 (judge, served build 8812ee10f): the guide said fifteen minutes, the card ten and
   // "never new facts"; one rule, said alike on both surfaces.
   it('says the same window and the same new-fact bar as the card, and no other window for an edit', () => {
-    const served = servedGuideBody(ROOM_AGENT_GUIDE).split(/\s+/).join(' ');
+    const served = guideWithCards(ROOM_AGENT_GUIDE).split(/\s+/).join(' ');
     const words: Record<number, string> = { 10: 'ten' };
     expect(served).toContain(
       `lands within ${words[SUPPORT_EDIT_WINDOW_MINUTES]} minutes of your last post (the edit window) with the person silent is an edit of that post (support.edit) where it corrects or completes it, never where it carries a new fact`,

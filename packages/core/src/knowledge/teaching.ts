@@ -1,6 +1,8 @@
 import type {
   TeachingEntry,
+  TeachingInForce,
   TeachingScope,
+  TeachingSnapshotRead,
   TeachingSnapshotView,
   TeachingText,
   TeachingWrite,
@@ -9,6 +11,7 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projects, teachingSnapshots } from '../db/schema.js';
 import { doorCatalog, doorNames } from '../lib/door-catalog.js';
+import { userNames } from '../lib/people.js';
 import {
   effectiveTeaching,
   lockedBelow,
@@ -54,13 +57,22 @@ function doorExists(id: string): boolean {
 
 const checks = { required: REQUIRED_TEACHING, doorExists };
 
-export const viewOf = (r: Row): TeachingSnapshotView => ({
+type Names = ReadonlyMap<string, string>;
+
+const namesOf = (rows: readonly Row[]): Promise<Names> =>
+  userNames(rows.flatMap((r) => [r.createdBy, r.activatedBy, r.endedBy]));
+
+const nameIn = (names: Names, id: string | null): string | null =>
+  id === null ? null : (names.get(id) ?? null);
+
+const viewOf = (r: Row, names: Names): TeachingSnapshotView => ({
   id: r.id,
   scope: scopeOf({ orgId: r.orgId, projectId: r.projectId }),
   orgId: r.orgId,
   projectId: r.projectId,
   state: r.state,
   previousId: r.previousId,
+  baseId: r.baseId,
   slugs: [...setOf(r)].map(([slug, e]) => ({
     slug,
     version: e.version,
@@ -68,12 +80,17 @@ export const viewOf = (r: Row): TeachingSnapshotView => ({
   })),
   reason: r.reason,
   createdBy: r.createdBy,
+  createdByName: nameIn(names, r.createdBy),
   createdAt: r.createdAt.toISOString(),
   activatedAt: r.activatedAt?.toISOString() ?? null,
   activatedBy: r.activatedBy,
+  activatedByName: nameIn(names, r.activatedBy),
   endedBy: r.endedBy,
+  endedByName: nameIn(names, r.endedBy),
   endedReason: r.endedReason,
 });
+
+const oneView = async (r: Row): Promise<TeachingSnapshotView> => viewOf(r, await namesOf([r]));
 
 async function activeRow(
   t: Tier,
@@ -87,6 +104,12 @@ async function activeRow(
   return row;
 }
 
+const tiersIn = (orgId: string, projectId: string): Tier[] => [
+  { orgId: null, projectId: null },
+  { orgId, projectId: null },
+  { orgId, projectId },
+];
+
 export async function tiersOf(projectId: string): Promise<Tier[]> {
   const [project] = await db
     .select({ orgId: projects.orgId })
@@ -94,11 +117,7 @@ export async function tiersOf(projectId: string): Promise<Tier[]> {
     .where(eq(projects.id, projectId))
     .limit(1);
   if (!project) throw refuse('TEACHING_SNAPSHOT_UNKNOWN', `project ${projectId} is unknown`);
-  return [
-    { orgId: null, projectId: null },
-    { orgId: project.orgId, projectId: null },
-    { orgId: project.orgId, projectId },
-  ];
+  return tiersIn(project.orgId, projectId);
 }
 
 async function layersOf(tiers: readonly Tier[]): Promise<TeachingLayer[]> {
@@ -120,9 +139,11 @@ const activeSetOf = async (t: Tier): Promise<ActiveSet> => {
 };
 
 let readActive: (t: Tier) => Promise<ActiveSet> = activeSetOf;
+let readTiers: (projectId: string) => Promise<Tier[]> = tiersOf;
 
 export function provideTeachingReader(reader: ((t: Tier) => Promise<ActiveSet>) | null): void {
   readActive = reader ?? activeSetOf;
+  readTiers = reader ? async (id) => tiersIn(id, id) : tiersOf;
   cache.clear();
 }
 
@@ -159,17 +180,14 @@ export async function resolveTeaching(tiers: readonly Tier[], slug: string): Pro
 export const PLATFORM_TIER: Tier = { orgId: null, projectId: null };
 
 export async function taughtText(slug: string, projectId?: string): Promise<TeachingText> {
-  return resolveTeaching(projectId ? await tiersOf(projectId) : [PLATFORM_TIER], slug);
+  return resolveTeaching(projectId ? await readTiers(projectId) : [PLATFORM_TIER], slug);
 }
 
-export async function effectiveTeachingOf(
-  tiers: readonly Tier[],
-): Promise<
-  { slug: string; version: number; from: TeachingScope; bytes: number; locked: boolean }[]
-> {
+export async function effectiveTeachingOf(tiers: readonly Tier[]): Promise<TeachingInForce[]> {
   const { layers } = await cachedLayers(tiers);
   return [...effectiveTeaching(layers)].map(([slug, e]) => ({
     slug,
+    title: e.title,
     version: e.version,
     from: e.from,
     bytes: Buffer.byteLength(e.body, 'utf8'),
@@ -196,9 +214,12 @@ export async function writeTeaching(
   const base = await activeRow(tier);
   const held = setOf(base);
   const next = new Map(held);
+  const summary =
+    write.summary ?? held.get(slug)?.summary ?? effectiveTeaching(below).get(slug)?.summary;
   next.set(slug, {
     slug,
     title: write.title,
+    ...(summary === undefined ? {} : { summary }),
     body: write.body,
     doors: write.doors,
     locked: write.locked,
@@ -218,7 +239,7 @@ export async function writeTeaching(
     })
     .returning();
   if (!row) throw new Error('teaching: the insert returned no row');
-  return viewOf(row);
+  return oneView(row);
 }
 
 async function flip(
@@ -283,7 +304,7 @@ export async function activateTeaching(
     return { ...candidate, ...activeNow };
   });
   forgetTeaching();
-  return viewOf(activated);
+  return oneView(activated);
 }
 
 export async function rollbackTeaching(
@@ -302,19 +323,57 @@ export async function rollbackTeaching(
           .where(eq(teachingSnapshots.id, current.previousId))
           .limit(1)
       : [];
-    if (!current || !previous) {
+    if (!current || (!previous && !tier.orgId)) {
       throw refuse(
         'TEACHING_NO_PREVIOUS',
-        `this tier has no earlier set to return to: ${current ? 'the active one was the first' : 'nothing is active'}. Nothing changed`,
+        `this tier has no earlier set to return to: ${current ? 'the active one was the first, and core reads its texts' : 'nothing is active'}. Nothing changed`,
       );
     }
-    await flip(tx, current.id, { state: 'rolled_back', endedBy: userId, endedReason: reason });
+    const ended = { state: 'rolled_back' as const, endedBy: userId, endedReason: reason };
+    await flip(tx, current.id, ended);
+    // a project's or an org's first set returns to the texts of the tiers below it
+    if (!previous) return { ...current, ...ended };
     const activeNow = { state: 'active' as const, activatedAt: new Date(), activatedBy: userId };
     await flip(tx, previous.id, activeNow);
     return { ...previous, ...activeNow };
   });
   forgetTeaching();
-  return viewOf(restored);
+  return oneView(restored);
+}
+
+/** One snapshot of this tier with every text it holds: read before a rollback, or beside its base. */
+export async function readTeachingSnapshot(
+  tier: Tier,
+  snapshotId: string,
+): Promise<TeachingSnapshotRead> {
+  const [row] = await db
+    .select()
+    .from(teachingSnapshots)
+    .where(and(eq(teachingSnapshots.id, snapshotId), tierWhere(tier)))
+    .limit(1);
+  if (!row) {
+    throw refuse(
+      'TEACHING_SNAPSHOT_UNKNOWN',
+      `this tier holds no snapshot ${snapshotId}: GET .../teaching lists the ones it holds`,
+      '/snapshotId',
+    );
+  }
+  return { ...(await oneView(row)), entries: [...setOf(row).values()] };
+}
+
+/**
+ * One text in force for a project, read from the active sets now: what core decides an agent's act
+ * by may not be ten seconds old, so this read takes no cache. Null where no tier holds one.
+ */
+export async function textInForce(projectId: string, slug: string): Promise<TeachingText | null> {
+  const tiers = await tiersOf(projectId);
+  const rows = await Promise.all(tiers.map((t) => activeRow(t)));
+  const layers = tiers.map(
+    (t, i): TeachingLayer => ({ scope: scopeOf(t), entries: setOf(rows[i]) }),
+  );
+  const entry = effectiveTeaching(layers).get(slug);
+  if (!entry) return null;
+  return { ...entry, snapshotId: rows[layers.findIndex((l) => l.scope === entry.from)]?.id ?? '' };
 }
 
 export async function teachingHistory(tier: Tier, limit = 20): Promise<TeachingSnapshotView[]> {
@@ -324,5 +383,6 @@ export async function teachingHistory(tier: Tier, limit = 20): Promise<TeachingS
     .where(tierWhere(tier))
     .orderBy(desc(teachingSnapshots.createdAt))
     .limit(limit);
-  return rows.map(viewOf);
+  const names = await namesOf(rows);
+  return rows.map((r) => viewOf(r, names));
 }

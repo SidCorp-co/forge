@@ -1,13 +1,12 @@
 // @direct-test-of packages/core/src/support/sheet-cards.ts
 // @direct-test-of packages/core/src/support/keep-moving.ts
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // ISS-1536 c5 (judge k919a): the served room-agent guide still told the agent "ask with support.ask_master
 // to have it enabled", a door removed in phase 5. No text a model reads (a guide, a card, a refusal, the
 // opening) may name a removed door but the one refusal that tells a caller of it where it went.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
-import { servedGuideBody } from '../guides/served.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { ROOM_ACT_CARDS } from './room-cards.js';
@@ -33,7 +32,7 @@ describe('no served text names a removed door (ISS-1536)', () => {
     const served = [
       ...['room-agent', 'master'].map((g) => {
         const guide = guideAsRead(g);
-        return guide ? servedGuideBody(guide) : '';
+        return guide ? guideWithCards(guide) : '';
       }),
       JSON.stringify(ROOM_ACT_CARDS),
       JSON.stringify(SYSTEM_ACT_CARDS),

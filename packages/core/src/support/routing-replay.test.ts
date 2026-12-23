@@ -22,6 +22,7 @@ vi.mock('./channel-read.js', () => ({
   writerRoles: async () => new Map(),
   writerAddresses: async () => new Map(),
 }));
+vi.mock('./room-incident-store.js', () => ({ shownIncidents: async () => [] }));
 vi.mock('./stall.js', () => ({ stallNoteOf: () => null }));
 vi.mock('./ops-scope.js', () => ({
   projectsInScope: async () => [

@@ -2,6 +2,7 @@
 
 import './error-tracking-init.js';
 import { createServer, type Server as HttpServer } from 'node:http';
+import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import pkg from '../package.json' with { type: 'json' };
@@ -9,9 +10,7 @@ import { provideAgreementsPorts } from './agreements/index.js';
 import {
   admitChatRestWrite,
   agreedRecordsIn,
-  composeLayers,
   holdChatRestWrite,
-  METHOD_LAYERS,
   provideAgreementReplay,
   provideChatTools,
   provideHeldWriteVets,
@@ -46,7 +45,6 @@ import { provideFastLanePorts } from './fast-lane/index.js';
 import { provideFeedbackDependents, requirementFeedbackAs } from './feedback/index.js';
 import { transcriptThroughFind } from './find/index.js';
 import { releaseClaimsFor, releaseLegFor } from './forecast/index.js';
-import { provideAssistantMethod } from './guides/index.js';
 import { valueCheckHeld } from './intake/index.js';
 import { registerAllIntegrations } from './integration-registry.js';
 import { refreshChannelRunnerHead, servesRunnerReleases } from './integrations/github/index.js';
@@ -74,6 +72,7 @@ import {
   titleRangeRefusals,
 } from './issues/index.js';
 import { recordSecretResolve, rememberHandedOut, resolvePipelineContext } from './jobs/index.js';
+import { textInForce } from './knowledge/index.js';
 import { provideKnowledgeDomainPorts } from './knowledge-ports.js';
 import { provideLessonDomainPorts } from './lessons-ports.js';
 import { loadProjectAccess, provideProjectOrg, provideVisibleProjects } from './lib/authz.js';
@@ -249,7 +248,6 @@ providePreferencesPorts({
     return { environment, version: release?.version ?? null };
   },
 });
-provideAssistantMethod(composeLayers(METHOD_LAYERS));
 provideRunContextDomainPorts();
 provideAgreementsPorts({ issueTaskOf });
 provideKnowledgeDomainPorts();
@@ -269,6 +267,7 @@ provideWrittenLangPorts({
   contentLanguageOf: async (projectId) => (await readContentLanguage(projectId)).contentLanguage,
 });
 provideProjectConfigPorts({
+  tierPolicyInForce: (projectId) => textInForce(projectId, TIER_POLICY_SLUG),
   projectDocumentNames,
   unaddressableSlug: unaddressableProjectSlug,
   jobOfCredential: resolvePipelineContext,

@@ -1,4 +1,4 @@
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // ISS-1614 (FB-947, lesson L-13): three audited room replies failed. Two followed the persona's short
 // lines as a cap and promised what was asked to see for later, or listed the whole chain instead of what
 // was asked; one stated a check that found nothing as "missing". The guide the agent reads says what a
@@ -7,15 +7,14 @@
 // reply and names the rule that forbids it; the test goes red on the text served before the fix.
 
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const guide = guideAsRead('room-agent');
 const flat = (text: string) => text.split(/\s+/).join(' ');
-const prose = flat(guide ? servedGuideBody(guide) : '');
+const prose = flat(guide ? guideWithCards(guide) : '');
 
 const READ_RULE = 'is stated from a read made in this turn';
 const paragraphOf = (needle: string) =>

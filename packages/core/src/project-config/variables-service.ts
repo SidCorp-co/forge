@@ -88,7 +88,7 @@ export type WriteTarget = { environment: string | null } | { absent: true };
 /**
  * A person holding env.manage may write directly; an agent credential proposes instead (BC-6), except
  * the project's own master on an environment whose tier the project's policy lets an agent configure
- * (`tiers.allows`, ISS-2034; the org's starting policy lets it on sandbox and development, REQ-129
+ * (its tier policy, ISS-2034; the org's starting policy lets it on sandbox and development, REQ-129
  * BC-1). The master is read off the credential (`isMasterCredential`) and holds nothing under a strict
  * project; its write is audited as an agent's by the same door.
  */
