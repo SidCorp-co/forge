@@ -4,7 +4,8 @@
 // (a direct-mode master's, ISS-1102) is running too, said as the master's where core says it is. It reads the run standing and the rooms'
 // turns once and again only when a project-room frame says they moved; it never polls. Its face is
 // plain words in the person's language (ISS-864, `ui-copy-rule` 10): an issue's title, never its key;
-// keys, room ids, steps and boxes sit in each item's tooltip and behind its link.
+// room ids, steps and boxes sit in each item's tooltip, and the hover of a run lists every issue it
+// carries by title with its key a link (ISS-2094).
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LiveDot, Tooltip, useNow } from "@/design";
@@ -14,6 +15,8 @@ import type { Copy } from "@/lib/i18n/product-copy";
 import { said } from "@/lib/i18n/said";
 import { Link } from "@/lib/navigation/router";
 import type { SupportRoomTurn } from "@forge/contracts/project-now";
+import { type RunWorkIssue, runWorkName } from "@forge/contracts/run-work";
+import { RunWorkLine } from "@/features/run-control";
 import { masterHref, runHref } from "@/lib/routes/agents";
 import { sessionHref } from "@/lib/routes/automation";
 import { issueHref } from "@/lib/routes/issues";
@@ -44,6 +47,8 @@ const tipOf = (...parts: (string | null | undefined)[]) => parts.filter(Boolean)
 interface Row {
   key: string;
   text: string;
+  /** The issues the row's work is over, which its hover lists; absent where it is over none. */
+  work?: readonly RunWorkIssue[];
   href: string;
   tip: string;
   since: string | null;
@@ -53,19 +58,23 @@ type Language = ReturnType<typeof useInterfaceLanguage>;
 type Label = ReturnType<typeof useLabel>;
 
 function runRow(r: RunStanding, t: Copy, label: Label, language: Language, slug: string): Row {
-  const title = r.issue?.title ?? said(r.says.title, language);
+  const named = runWorkName(r.work);
+  const title = named?.title ?? said(r.says.title, language);
   const step = r.step.source === "work_state" ? label("workStep", r.step.step) : null;
   return {
     key: r.id,
     text: step ? t("agents.now.run", { step, title }) : title,
-    href: r.issue ? issueHref(slug, r.issue.key) : runHref(slug, r.id),
-    tip: tipOf(r.issue?.key, r.step.step, r.device?.name),
+    work: r.work,
+    href: named ? issueHref(slug, named.key) : runHref(slug, r.id),
+    tip: tipOf(r.step.step, r.device?.name),
     since: r.startedAt,
   };
 }
 
 function leasedRow(b: RunLeasedBuild, t: Copy, label: Label, slug: string): Row {
-  const title = b.issue.title;
+  const work = [b.issue];
+  const named = runWorkName(work) ?? b.issue;
+  const title = named.title;
   const step = b.step ? label("workStep", b.step) : null;
   const text = b.byMaster
     ? step
@@ -74,7 +83,7 @@ function leasedRow(b: RunLeasedBuild, t: Copy, label: Label, slug: string): Row 
     : step
       ? t("agents.now.run", { step, title })
       : title;
-  return { key: `leased:${b.issue.key}`, text, href: issueHref(slug, b.issue.key), tip: tipOf(b.issue.key, b.step, b.holder), since: b.stepStartedAt };
+  return { key: `leased:${b.issue.key}`, text, work, href: issueHref(slug, named.key), tip: tipOf(b.step, b.holder), since: b.stepStartedAt };
 }
 
 type MasterItem = Extract<NowItem, { kind: "master" }>;
@@ -83,12 +92,16 @@ type MasterItem = Extract<NowItem, { kind: "master" }>;
 function masterRow(item: MasterItem, folded: NowItem | undefined, t: Copy, slug: string): Row {
   const fold = folded?.kind === "run" ? folded.run : null;
   const lease = folded?.kind === "leased" ? folded.build : null;
-  const title = item.issue?.title ?? null;
+  const work = fold?.work ?? (lease ? [lease.issue] : undefined);
+  const named = runWorkName(work);
+  const title = named?.title ?? item.issue?.title ?? null;
+  const key = named?.key ?? item.issue?.key ?? null;
   return {
     key: "master",
     text: item.word === "working" && title ? t("agents.now.master.on", { title }) : t(`agents.now.master.${item.word}`),
-    href: item.issue ? issueHref(slug, item.issue.key) : masterHref(slug),
-    tip: tipOf(item.issue?.key, fold?.step.step ?? lease?.step, fold?.device?.name ?? lease?.holder ?? item.box),
+    ...(work ? { work } : {}),
+    href: key ? issueHref(slug, key) : masterHref(slug),
+    tip: tipOf(work ? null : item.issue?.key, fold?.step.step ?? lease?.step, fold?.device?.name ?? lease?.holder ?? item.box),
     since: fold?.startedAt ?? lease?.stepStartedAt ?? null,
   };
 }
@@ -98,7 +111,7 @@ function rowsOf(now: ProjectNow, t: Copy, label: Label, language: Language, slug
   const masterKey = master?.issue?.key ?? null;
   // a run or a leased build on the issue the master works is the master's work: said once, on the master's line
   const folded = now.items.find(
-    (i) => masterKey !== null && ((i.kind === "run" && i.run.issue?.key === masterKey) || (i.kind === "leased" && i.build.issue.key === masterKey)),
+    (i) => masterKey !== null && ((i.kind === "run" && i.run.issues.includes(masterKey)) || (i.kind === "leased" && i.build.issue.key === masterKey)),
   );
   const rowOf = (item: NowItem): Row | null => {
     switch (item.kind) {
@@ -153,7 +166,7 @@ function rowsOf(now: ProjectNow, t: Copy, label: Label, language: Language, slug
 
 // an item, the tooltip wrapping its link and the link are bounded by the bar, never by their text: a
 // long issue title at phone width truncates inside the screen instead of pushing every page sideways
-function RowLine({ row, at }: { row: Row; at: number }) {
+function RowLine({ row, at, slug }: { row: Row; at: number; slug: string }) {
   const language = useInterfaceLanguage();
   const link = (
     <Link href={row.href} className="block min-w-0 max-w-full truncate font-medium text-link hover:underline sm:max-w-md">
@@ -162,7 +175,11 @@ function RowLine({ row, at }: { row: Row; at: number }) {
   );
   return (
     <>
-      {row.tip ? (
+      {row.work && row.work.length > 0 ? (
+        <RunWorkLine work={row.work} slug={slug} otherwise={row.text} note={row.tip}>
+          {() => link}
+        </RunWorkLine>
+      ) : row.tip ? (
         <Tooltip label={row.tip} className="min-w-0 max-w-full">
           {link}
         </Tooltip>
@@ -214,7 +231,7 @@ export function LiveBar({ projectId, slug }: { projectId: string; slug: string }
         ) : null}
         {line.map((row) => (
           <span key={row.key} className="inline-flex min-w-0 max-w-full items-center gap-1.5" data-testid="live-bar-item">
-            <RowLine row={row} at={at} />
+            <RowLine row={row} at={at} slug={slug} />
           </span>
         ))}
         {rest > 0 ? <span className="text-muted">{t("agents.now.more", { n: rest })}</span> : null}
@@ -228,7 +245,7 @@ export function LiveBar({ projectId, slug }: { projectId: string; slug: string }
         <ul data-testid="live-bar-list" className="border-t border-line px-4 py-1">
           {rows.map((row) => (
             <li key={row.key} className="flex min-w-0 items-center gap-x-3 py-0.5">
-              <RowLine row={row} at={at} />
+              <RowLine row={row} at={at} slug={slug} />
             </li>
           ))}
         </ul>

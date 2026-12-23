@@ -28,7 +28,7 @@ import { formatAge, formatWhen } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils/cn";
 import type { Copy, ProductCopyKey } from "@/lib/i18n/product-copy";
 import { said, saidOrNull, saidView } from "@/lib/i18n/said";
-import { parkRefusalText, useAbortRelease, useCancelRun } from "@/features/run-control";
+import { parkRefusalText, RunWorkLine, RunWorkList, useAbortRelease, useCancelRun } from "@/features/run-control";
 import { RUNS_STANDING_ROOT } from "../hooks";
 import { masterHref } from "@/lib/routes/agents";
 import type { RunStanding } from "../types";
@@ -50,15 +50,16 @@ function rowFacts(r: RunStanding, t: Copy, language: string): string[] {
   return parts;
 }
 
-/** A run's one line: its title, and its state with whom it waits on (and since when) that state's hover. */
-export function RunLine({ r }: { r: RunStanding }) {
+/** A run's one line: its work in words, and its state with whom it waits on (and since when) that state's hover. */
+export function RunLine({ r, slug }: { r: RunStanding; slug: string }) {
   const language = useInterfaceLanguage();
   const w = waitingView(r, language);
   const at = r.finishedAt ?? r.since ?? r.startedAt;
-  const reason = [w.kind === "none" ? null : `${w.who} · ${w.act}`, formatAge(at, language)].filter(Boolean).join(" · ");
+  // a run waiting on its own holder is named by its line already: the hover says its act alone
+  const reason = [w.kind === "none" ? null : w.kind === "run" ? w.act : `${w.who} · ${w.act}`, formatAge(at, language)].filter(Boolean).join(" · ");
   return (
     <>
-      <span className={cn("min-w-0 flex-1 truncate", isFinal(r.state) && "text-muted")}>{said(r.says.title, language)}</span>
+      <RunWorkLine work={r.work} slug={slug} otherwise={said(r.says.title, language)} className={cn("flex-1", isFinal(r.state) && "text-muted")} />
       <StatusChip family="runStanding" value={r.state} reason={reason} />
     </>
   );
@@ -344,7 +345,7 @@ export function RunDetail({ r, slug, canWrite, href }: { r: RunStanding; slug: s
   return (
     <div className="flex flex-col gap-3 pt-1" data-testid="run-detail">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-mono text-12 text-subtle">{runKey(r, language)}</span>
+        {r.work.length > 0 ? null : <span className="font-mono text-12 text-subtle">{runKey(r, language)}</span>}
         <span>{rowFacts(r, t, language).join(" · ")}</span>
         <span className="flex-1" />
         <RunActions r={r} slug={slug} canWrite={canWrite} />
@@ -352,6 +353,7 @@ export function RunDetail({ r, slug, canWrite, href }: { r: RunStanding; slug: s
           {t("agents.openPage")}
         </Link>
       </div>
+      <RunWorkList work={r.work} slug={slug} />
       <RunPath r={r} />
       <RunBanner r={r} />
       <div className="grid gap-x-8 md:grid-cols-2">

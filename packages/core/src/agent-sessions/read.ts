@@ -15,6 +15,7 @@ import {
 import { sessionWorksIssue } from '../lib/issue-run-group.js';
 import { extractTurnPreview } from './chat-preview.js';
 import { conversationTurnListedTo, ownerPrivateChatSql } from './session-access.js';
+import { workOfSessions } from './session-work.js';
 import { transcriptLength } from './turns-helpers.js';
 import { isModelPriced } from './usage-pricing.js';
 import {
@@ -265,8 +266,8 @@ export type AgentSessionListFilter = {
 };
 
 /**
- * One page of sessions, newest first, each with its dollar cost and last message preview, both
- * rolled up in one bounded query over the page's ids (ISS-391).
+ * One page of sessions, newest first, each with its dollar cost, its last message preview and the
+ * issues its run works, each read in one bounded query over the page's ids (ISS-391, ISS-2094).
  */
 export async function listAgentSessionsPage(f: AgentSessionListFilter) {
   const conditions: SQL[] = [conversationTurnListedTo(f.viewerId)];
@@ -345,10 +346,12 @@ export async function listAgentSessionsPage(f: AgentSessionListFilter) {
     }
   }
 
+  const work = await workOfSessions(rows);
   const items = rows.map((r) => ({
     ...r,
     estimatedCost: costById.get(r.id) ?? 0,
     lastMessagePreview: previewById.get(r.id) ?? null,
+    work: work.get(r.id) ?? [],
   }));
   return { items, total: totalRow?.n ?? 0 };
 }

@@ -31,7 +31,7 @@ import { issueHref } from "@/lib/routes/issues";
 import { useRunStanding } from "../hooks";
 import { AGENTS_LIST, MASTER_KEY, masterHref, runHref } from "@/lib/routes/agents";
 import type { MasterStanding, RunStanding, RunStandingList } from "../types";
-import { attentionGroupText, GROUP_MODES, type GroupMode, runGroups, runName } from "../view";
+import { attentionGroupText, GROUP_MODES, type GroupMode, runGroups, runWorkText } from "../view";
 import { RunsBand } from "./runs-band";
 import { MasterDetail, MasterLine, masterName } from "./master-views";
 import { RunDetail, RunLine } from "./run-views";
@@ -51,8 +51,8 @@ const FILTERS = ["you", "stuck"] as const;
 const MODE_KEY: Record<GroupMode, ProductCopyKey> = { attention: "agents.mode.attention", lane: "agents.mode.lane", box: "agents.mode.box" };
 const SCOPE_KEY: Record<RunStandingScope, ProductCopyKey> = { live: "agents.scope.live", finished: "agents.scope.finished", all: "agents.scope.all" };
 
-/** What the list search reads on a run: core's id and the id its box declared it under (a refusal names that one, FB-122), its title, issue, box and release. */
-export const runSearchText = (r: RunStanding) => [r.id, r.boxRunId, r.title, r.issue?.key, r.device?.name, r.release?.version, ...r.issues].join(" ");
+/** What the list search reads on a run: core's id and the id its box declared it under (a refusal names that one, FB-122), its title, issues with their parents, box and release. */
+export const runSearchText = (r: RunStanding) => [r.id, r.boxRunId, r.title, r.issue?.key, r.device?.name, r.release?.version, ...r.issues, ...r.work.flatMap((w) => [w.title, w.parent?.key, w.parent?.title])].join(" ");
 
 /** The one act the screen leads with: the run waiting on the viewer (its answer is on its issue), else the first run stuck. */
 function NextRun({ d, slug }: { d: RunStandingList; slug: string }) {
@@ -135,7 +135,7 @@ export function RunsList({ access }: { access: AgentsAccess }) {
                   <ExpandRows label={typeof g.label === "string" ? g.label : g.id} className="-ml-7">
                     {g.rows.map((i) =>
                       isRun(i) ? (
-                        <ExpandRow key={i.id} id={i.id} head={<RunLine r={i} />} title={runName(i, language)} testId="run-row">
+                        <ExpandRow key={i.id} id={i.id} head={<RunLine r={i} slug={slug} />} title={runWorkText(i, language)} testId="run-row">
                           <RunDetail r={i} slug={slug} canWrite={canWrite} href={runHref(slug, i.id)} />
                         </ExpandRow>
                       ) : (

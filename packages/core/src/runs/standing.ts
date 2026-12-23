@@ -13,7 +13,9 @@ import type {
   RunState,
   RunStep,
 } from '@forge/contracts/run-standing';
+import { stewardRunTitle } from '@forge/contracts/run-work';
 import { type Said, say, sayEn, verbatim } from '@forge/contracts/said';
+import { judgesOnly } from '../issues/index.js';
 import { stepOf } from '../pipeline/index.js';
 import { finalOf } from './standing-final.js';
 import { holderOf } from './standing-holder.js';
@@ -79,6 +81,11 @@ function titleOf(f: RunFacts, lane: RunLane): Said {
   const lock = f.deployLocks[0];
   if (lock)
     return say('runs.title.deploy', { subject: lock.subject, environment: lock.environment });
+  const about = f.run.about;
+  if (f.issues.length === 0 && about?.role && judgesOnly(about.role))
+    return say('runs.title.judge');
+  if (about && about.stewardActs.length > 0) return stewardRunTitle(about.stewardActs);
+  if (about?.schedule?.trim()) return verbatim(about.schedule);
   if (f.session?.name) return verbatim(f.session.name);
   if (f.job) return say('runs.holder.job', { type: f.job.type });
   return say('runs.title.run');
@@ -188,6 +195,7 @@ export function runStandingOf(f: RunFacts, ctx: StandingContext): RunStanding {
     says: { rule: derived.rule, title },
     issue: f.issue ? { key: f.issue.key, title: f.issue.title, status: f.issue.status } : null,
     issues: f.issues,
+    work: f.work,
     sessionId: rootSessionOf(f),
     step,
     attempt: attemptOf(f),

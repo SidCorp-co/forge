@@ -123,7 +123,7 @@ describe('ISS-1102 the read behind the live bar serves leased builds beside the 
     expect(read.items).toEqual([]);
     expect(read.leased).toEqual([
       {
-        issue: { key: 'ISS-1', title: 'issue 1', status: 'in_progress' },
+        issue: { key: 'ISS-1', title: 'issue 1', parent: null, status: 'in_progress' },
         step: 'build',
         stepStartedAt: expect.any(String),
         holder: 'forge-master-box',
@@ -131,7 +131,7 @@ describe('ISS-1102 the read behind the live bar serves leased builds beside the 
         expiresAt: expect.any(String),
       },
       {
-        issue: { key: 'ISS-2', title: 'issue 2', status: 'in_progress' },
+        issue: { key: 'ISS-2', title: 'issue 2', parent: null, status: 'in_progress' },
         step: 'build',
         stepStartedAt: expect.any(String),
         holder: 'someone-else',

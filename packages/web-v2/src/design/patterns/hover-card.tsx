@@ -65,21 +65,23 @@ interface HoverCardProps {
   /** Names the card for assistive tech. */
   label: string;
   placement?: PopoverPlacement;
+  /** Drawn as inline text where the trigger sits inside a button or holds a link of its own, which carries the focus. */
+  inline?: boolean;
   className?: string;
   cardClassName?: string;
   "data-testid"?: string;
 }
 
 /** A trigger with a detail card on hover or focus (Base UI PreviewCard): the facts stay on the page, their detail behind them. */
-export function HoverCard({ children, content, label, placement = "bottom-start", className, cardClassName, "data-testid": testId }: HoverCardProps) {
+export function HoverCard({ children, content, label, placement = "bottom-start", inline = false, className, cardClassName, "data-testid": testId }: HoverCardProps) {
   const [side, align = "center"] = placement.split("-") as [Side, Align?];
   return (
     <Root>
       <HoverCardTrigger
         delay={200}
         closeDelay={CLOSE_AFTER_MS}
-        render={<button type="button" />}
-        className={cn("cursor-help rounded-xs text-left outline-none focus-visible:shadow-focus", className)}
+        render={inline ? <span /> : <button type="button" />}
+        className={cn(!inline && "cursor-help rounded-xs text-left outline-none focus-visible:shadow-focus", className)}
         data-testid={testId}
       >
         {children}

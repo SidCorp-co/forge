@@ -14,8 +14,8 @@ import { db } from '../db/client.js';
 import { rowsOf, uuidArray } from '../db/raw-sql.js';
 import { rowsPerProject } from '../db/read-memo.js';
 import { classifyLease, leaseByMasterSql } from '../issues/index.js';
-import { formatIssueRef } from '../lib/issue-ref.js';
 import { canonicalIssueKeySql, runGroupHolds } from '../lib/issue-run-group.js';
+import { issueParentSql, runWorkIssue } from '../lib/run-work.js';
 import { RUN_SCOPE_SQL } from './facts.js';
 
 /** The statuses whose standing reads a live lease as the issue moving: past a draft, short of the release. */
@@ -25,6 +25,7 @@ interface LeasedRow {
   project_id: string;
   iss_seq: number;
   title: string;
+  parent: unknown;
   status: IssueStatus;
   step: WorkStep | null;
   step_started_at: string | Date | null;
@@ -52,7 +53,7 @@ export async function leasedBuildsOf(
     if ((read.verdict !== 'live' && read.verdict !== 'shared') || !read.holder) return [];
     return [
       {
-        issue: { key: formatIssueRef(prefix, Number(r.iss_seq)), title: r.title, status: r.status },
+        issue: { ...runWorkIssue(prefix, r), status: r.status },
         step: r.step,
         stepStartedAt: iso(r.step_started_at),
         holder: read.holder,
@@ -67,7 +68,7 @@ export async function leasedBuildsOf(
 async function leasedRowsIn(projectIds: readonly string[]): Promise<LeasedRow[]> {
   return rowsOf<LeasedRow>(
     await db.execute(sql`
-      SELECT i.project_id, i.iss_seq, i.title, i.status, w.step, w.step_started_at, w.lease,
+      SELECT i.project_id, i.iss_seq, i.title, ${issueParentSql(sql`i`)} AS parent, i.status, w.step, w.step_started_at, w.lease,
              ${leaseByMasterSql(sql`i`, sql`w`)} AS by_master
         FROM issues i
         JOIN issue_work_state w ON w.issue_id = i.id

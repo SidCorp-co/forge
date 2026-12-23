@@ -12,6 +12,7 @@ import type { IssueLeaseVerdict } from "./issue-standing.js";
 import type { WorkStep } from "./issue-vocabulary.js";
 import type { MasterStanding } from "./master-standing.js";
 import type { OtherProject } from "./requirements.js";
+import type { RunWorkIssue } from "./run-work.js";
 import type { Said } from "./said.js";
 import type {
 	Standing,
@@ -409,6 +410,8 @@ export interface RunStanding
 	title: string;
 	issue: RunIssueRef | null;
 	issues: string[];
+	/** Each carried issue core could read, in the run's order: what the run's row is named by (`run-work.ts:runWorkName`). */
+	work: RunWorkIssue[];
 	sessionId: string | null;
 	step: RunStep;
 	attempt: RunAttempt;
@@ -445,7 +448,7 @@ export interface RunExcluded {
  * bar on every project page counts it as running, so it agrees with the row that reads "Run".
  */
 export interface RunLeasedBuild {
-	issue: { key: string; title: string; status: IssueStatus };
+	issue: RunWorkIssue & { status: IssueStatus };
 	/** The work step it is at; null where no step was set. */
 	step: WorkStep | null;
 	stepStartedAt: string | null;

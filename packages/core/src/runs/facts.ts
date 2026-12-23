@@ -8,6 +8,7 @@ import type { IssueStatus } from '@forge/contracts/issue-machine';
 import type { WorkStep } from '@forge/contracts/issue-vocabulary';
 import { readHoldState } from '../jobs/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
+import { runWorkIssue } from '../lib/run-work.js';
 import { readRunFailure } from '../pipeline/index.js';
 import {
   type BaseRun,
@@ -96,6 +97,15 @@ function statusesNow(t: Tables, keys: string[], display: Display): Record<string
     if (row) now[display(canonical)] = String(row.status) as IssueStatus;
   }
   return now;
+}
+
+// each carried issue as the run's row names it, in the run's order; one whose row was not read is left out
+function workOf(t: Tables, keys: string[], prefix: string | null): RunFacts['work'] {
+  return keys.flatMap((canonical) => {
+    const n = seqOf(canonical);
+    const row = n === null ? undefined : t.issueBySeq.get(n);
+    return row ? [runWorkIssue(prefix, { iss_seq: n, title: row.title, parent: row.parent })] : [];
+  });
 }
 
 // the idle-issues sweep's finding on the issue (`pipeline/idle-issues.ts:StrandRecord`); a record that
@@ -237,7 +247,14 @@ function runPart(b: BaseRun, lane: RunFacts['run']['rawLane'], t: Tables): RunFa
     review: reviewOf(b.metadata),
     failure: readRunFailure(b.metadata),
     lent: str(metadataObject(b.metadata)[RUN_LENT_METADATA_KEY]),
+    about: aboutOf(b),
   };
+}
+
+function aboutOf(b: BaseRun): NonNullable<RunFacts['run']['about']> {
+  const m = metadataObject(b.metadata);
+  const acts = m.source === 'steward' && Array.isArray(m.acts) ? m.acts : [];
+  return { role: str(m.role), stewardActs: acts.map(String), schedule: str(b.schedule_title) };
 }
 
 function reviewOf(metadata: unknown): NonNullable<RunFacts['run']['review']> | null {
@@ -294,6 +311,7 @@ function factsOf(
         }
       : null,
     issues: keys.map(display),
+    work: workOf(t, keys, prefix),
     statuses: statusesNow(t, keys, display),
     ...issueStatusesOf(b, t, keys, display, end),
     workState: primary
