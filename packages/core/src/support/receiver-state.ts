@@ -4,7 +4,7 @@ import { supportActions } from '../db/schema-support.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import type { ActionRow } from './store.js';
 
-export type ReceiverState = 'pending' | 'receiving' | 'placed' | 'failed';
+export type ReceiverState = 'queued' | 'pending' | 'receiving' | 'placed' | 'failed';
 
 export interface ReceiverMark {
   state: ReceiverState;
@@ -108,11 +108,77 @@ export async function receiverOverdue(before: Date): Promise<ActionRow[]> {
     .limit(200);
 }
 
+const QUEUED_ROW: SQL = sql`(${supportActions.kind} = 'message_in' AND ${STATE} = 'queued')`;
+
+export const COLLECT_CHUNK = 10;
+
+export async function queueCollected(
+  tx: Tx,
+  ids: readonly string[],
+  now: Date = new Date(),
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  const rows = await tx
+    .update(supportActions)
+    .set({
+      output: sql`jsonb_set(COALESCE(${supportActions.output}, '{}'::jsonb) - 'voiced', '{receiver}', ${JSON.stringify({ state: 'queued', attempt: 0, at: now.toISOString() })}::jsonb)`,
+    })
+    .where(
+      and(
+        inArray(supportActions.id, [...ids]),
+        NOT_IN_RECEIVER,
+        sql`${STATE} IS DISTINCT FROM 'queued'`,
+      ),
+    )
+    .returning({ id: supportActions.id });
+  return rows.length;
+}
+
+// one chunk of ONE thread (the oldest queued), and only while the room has nothing waiting
+export async function promoteQueued(roomId: string, now: Date = new Date()): Promise<number> {
+  return db.transaction(async (tx) => {
+    await lockXact(tx, 'supportRoom', `receiver:${roomId}`);
+    const ofRoom = eq(supportActions.roomId, roomId);
+    const [busy] = await tx
+      .select({ id: supportActions.id })
+      .from(supportActions)
+      .where(and(ofRoom, WAITING_ROW))
+      .limit(1);
+    if (busy) return 0;
+    const [oldest] = await tx
+      .select({ conversationId: supportActions.conversationId })
+      .from(supportActions)
+      .where(and(ofRoom, QUEUED_ROW))
+      .orderBy(asc(supportActions.createdAt))
+      .limit(1);
+    if (!oldest?.conversationId) return 0;
+    const chunk = await tx
+      .select({ id: supportActions.id })
+      .from(supportActions)
+      .where(and(ofRoom, QUEUED_ROW, eq(supportActions.conversationId, oldest.conversationId)))
+      .orderBy(asc(supportActions.createdAt))
+      .limit(COLLECT_CHUNK);
+    const rows = await tx
+      .update(supportActions)
+      .set({ output: marked({ state: 'pending' }, now) })
+      .where(
+        inArray(
+          supportActions.id,
+          chunk.map((r) => r.id),
+        ),
+      )
+      .returning({ id: supportActions.id });
+    return rows.length;
+  });
+}
+
 export async function pendingRooms(): Promise<string[]> {
   const rows = await db
     .selectDistinct({ roomId: supportActions.roomId })
     .from(supportActions)
-    .where(and(WAITING_ROW, sql`${STATE} = 'pending'`));
+    .where(
+      and(sql`(${supportActions.kind} = 'message_in')`, sql`${STATE} IN ('pending', 'queued')`),
+    );
   return rows.map((r) => r.roomId);
 }
 

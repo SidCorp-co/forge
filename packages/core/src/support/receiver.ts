@@ -17,6 +17,7 @@ import {
   heldPast,
   moveReceived,
   pendingRooms,
+  promoteQueued,
   RECEIVER_HOLD_MS,
   receiverMarkOf,
   receiverOverdue,
@@ -128,6 +129,7 @@ async function ownProjectsOf(room: RoomRow): Promise<string[]> {
 export async function receiveChannel(roomId: string): Promise<void> {
   const room = await roomById(roomId);
   if (!room) return;
+  await promoteQueued(roomId);
   const rows = await claimForReceiver(roomId);
   if (rows.length === 0) return;
   const placed = await placedAmong(rows);
