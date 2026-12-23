@@ -36,7 +36,6 @@ vi.mock('./conversation-agent-read.js', () => ({
 
 const { startConversationAgentTurn } = await import('./conversation-agent.js');
 
-
 beforeEach(() => {
   minted.length = 0;
 });

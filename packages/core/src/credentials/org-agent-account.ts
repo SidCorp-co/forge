@@ -9,13 +9,13 @@ import { type OrgAgentKind, orgAgentAccounts } from '../db/schema-org-agent-acco
 import { lockXact } from '../lib/advisory-lock.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import { addProjectMembers, holds } from '../permissions/index.js';
+import type { PatPermission } from './pat-permissions.js';
 import {
   CHAT_TURN_MENU,
   mintTurnCredential,
   type TurnAuthority,
   type TurnCredential,
 } from './turn-credential.js';
-import type { PatPermission } from './pat-permissions.js';
 
 /** The name each kind's account is read by in a record. */
 export const AGENT_ACCOUNT_NAMES: Record<OrgAgentKind, string> = {

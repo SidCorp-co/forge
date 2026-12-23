@@ -14,10 +14,10 @@ import {
   resolveSessionAuthority,
 } from '../../src/agent-sessions/session-credential.js';
 import { baboAccountOf } from '../../src/assistant/babo-account.js';
-import { mintPat } from '../../src/credentials/pat.js';
-import { deviceTokenNameFor, turnTokenNameFor } from '../../src/credentials/pat-format.js';
 import { mintTurnCredential } from '../../src/conversations/conversation-agent.js';
 import { agentAccountOf } from '../../src/credentials/org-agent-account.js';
+import { mintPat } from '../../src/credentials/pat.js';
+import { deviceTokenNameFor, turnTokenNameFor } from '../../src/credentials/pat-format.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
@@ -94,7 +94,7 @@ describe('a room agent on a paired box writes as its own account (BC-4)', () => 
     expect(u).toEqual({ kind: 'agent', display_name: 'Room agent' });
   });
 
-  it("is one account per organization, a member of each project it acts in", async () => {
+  it('is one account per organization, a member of each project it acts in', async () => {
     const { owner, project } = await world();
     const second = await createTestProject(owner.id, { orgId: project.orgId });
     await addProjectMember(second.id, owner.id, 'owner');

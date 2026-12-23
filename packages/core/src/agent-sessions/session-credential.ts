@@ -8,10 +8,10 @@
 
 import { readSessionAsker, type SessionAsker } from '@forge/contracts/agent-sessions';
 import { and, eq, gt } from 'drizzle-orm';
+import { mintAgentTurnCredential } from '../credentials/org-agent-account.js';
 import { mintPat, revokeLiveTokens } from '../credentials/pat.js';
 import { turnTokenNameFor } from '../credentials/pat-format.js';
 import { patIsLive } from '../credentials/pat-live.js';
-import { mintAgentTurnCredential } from '../credentials/org-agent-account.js';
 import { PAT_GRANT_EPOCH, type PatPermission } from '../credentials/pat-permissions.js';
 import {
   AGENT_TURN_MENU,
