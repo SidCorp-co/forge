@@ -22,7 +22,7 @@ import type { Tx } from '../db/client.js';
 import type { IssueStatus } from '../db/schema.js';
 import { portSlot } from '../lib/port-slot.js';
 import { failedWhat, requirementFailCited, staysNote } from './fail-wording.js';
-import { quote } from './transition-faults.js';
+import { claimDoor, quote } from './transition-faults.js';
 import type { GuardFault } from './transition-guards.js';
 
 /** What the way back asks the requirements context: the fail, and the status the issue would be back at. */
@@ -107,10 +107,14 @@ const excerpt = (reason: string | null) => {
   return `saying "${text.length > 160 ? `${text.slice(0, 157)}...` : text}"`;
 };
 
+/** The way out of every refusal here: the claim, then the holder's own move to `awaiting_release`. */
+const wayOut = (issueId: string) =>
+  `The way out is the claim: ${claimDoor(issueId)}. A run that holds it moves it to \`in_progress\` and, where every criterion passes, on to \`awaiting_release\`.`;
+
 /** The guard's fault, or null where the fail is routed past the issue and the move may go back. */
 export function failReturnFault(
   facts: FailReturnFacts,
-  move: { from: IssueStatus; to: IssueStatus },
+  move: { from: IssueStatus; to: IssueStatus; issueId: string },
 ): GuardFault | null {
   const details = { from: move.from, to: move.to, reopenedFrom: facts.reopenedFrom };
   const { routed } = facts;
@@ -120,7 +124,7 @@ export function failReturnFault(
       : 'nothing reopened it from `awaiting_release` or `closed`';
     return {
       code: 'REOPEN_NOT_BY_REQUIREMENT_FAIL',
-      detail: `${quote('reopen')} → ${quote(move.to)} goes back only where a requirement-level fail reopened the issue and is routed past it now, and ${which}. Work it from \`reopen\`: claim it to \`in_progress\`.`,
+      detail: `${quote('reopen')} → ${quote(move.to)} goes back only where a requirement-level fail reopened the issue and is routed past it now, and ${which}. ${wayOut(move.issueId)}`,
       details: { ...details, verdictId: facts.verdictId },
     };
   }
@@ -144,7 +148,7 @@ export function failReturnFault(
             .join(', ');
     return {
       code: 'REOPEN_CRITERIA_NOT_PASSING',
-      detail: `${routed.bc} failed at its requirement, and this issue's own criteria tracing it do not all pass: ${named}. The fail is this issue's to correct: work it from \`reopen\`.`,
+      detail: `${routed.bc} failed at its requirement, and this issue's own criteria tracing it do not all pass: ${named}. The fail is this issue's to correct. ${wayOut(move.issueId)}`,
       details: { ...bcDetails, notPassing: routed.notPassing },
     };
   }

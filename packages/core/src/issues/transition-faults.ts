@@ -8,6 +8,14 @@ import type { GuardContext, GuardFault } from './transition-guards.js';
 
 export const quote = (s: string) => `\`${s}\``;
 
+/**
+ * How an issue nobody holds is claimed, moved and handed back, named on every refusal that finds no
+ * holder: the lease a master's claim writes on the work state (`run-holder.ts`), from the caller's
+ * own box or token, and the same lease written again with one minute to let it go.
+ */
+export const claimDoor = (issueId: string) =>
+  `claim it first: write its lease (PATCH /api/issues/${issueId} with the \`sessionContext\` you read, its \`lease\` set to { holder, renewedAt, minutes }), make the move, then hand it back by writing that lease again with minutes 1`;
+
 const list = (statuses: readonly string[]) => statuses.map(quote).join(', ');
 
 /** The moves out of `from` a person may name: a park's return (to the status it left, or any
