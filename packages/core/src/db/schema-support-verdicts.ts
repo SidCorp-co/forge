@@ -31,6 +31,7 @@ const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`
 export const VERDICT_AGENTS = ['room', ...SELF_AUDIT_ROLES] as const;
 /** What a non-room audit is about: an issue a master or run worked, or the steward's own run. */
 export const VERDICT_OUTPUT_KINDS = [...SELF_AUDIT_OUTPUT_KINDS, 'steward_run'] as const;
+const ROOM_KINDS_EVER_AUDITED = [...SUPPORT_ROOM_KINDS, 'agent'] as const;
 
 /**
  * One verdict per reply its room's agent audited (`support/reply-audit/`): the rubric lines it failed,
@@ -82,7 +83,7 @@ export const supportReplyVerdicts = pgTable(
     botIdx: index('support_reply_verdicts_bot_idx').on(t.bot, t.auditedAt),
     roomKindChk: check(
       'support_reply_verdicts_room_kind_chk',
-      sql`${t.roomKind} IN (${inList(SUPPORT_ROOM_KINDS)})`,
+      sql`${t.roomKind} IN (${inList(ROOM_KINDS_EVER_AUDITED)})`,
     ),
     agentChk: check(
       'support_reply_verdicts_agent_chk',
