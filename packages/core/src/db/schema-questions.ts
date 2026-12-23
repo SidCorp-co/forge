@@ -31,6 +31,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -352,5 +353,22 @@ export const questionWaiters = pgTable(
   (t) => [
     index('question_waiters_question_idx').on(t.questionId),
     uniqueIndex('question_waiters_run_idx').on(t.questionId, t.deviceId, t.runId),
+  ],
+);
+
+export const questionVenueRedeliveries = pgTable(
+  'question_venue_redeliveries',
+  {
+    questionId: uuid('question_id')
+      .notNull()
+      .references(() => agentQuestions.id, { onDelete: 'cascade' }),
+    venueKey: text('venue_key').notNull(),
+    attempts: integer('attempts').notNull().default(1),
+    reached: boolean('reached'),
+    outcome: jsonb('outcome').$type<Record<string, unknown>>(),
+    attemptedAt: timestamp('attempted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'question_venue_redeliveries_pk', columns: [t.questionId, t.venueKey] }),
   ],
 );

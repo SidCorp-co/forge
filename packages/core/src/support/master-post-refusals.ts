@@ -3,6 +3,7 @@
 
 import type { Postable } from './master-post.js';
 import { no, type Outcome } from './outcome.js';
+import { isQuestionThread, questionIdOfThread } from './rules.js';
 
 export const ridsOf = (ps: readonly Postable[]) => ps.map((p) => p.room.rid).join(', ');
 
@@ -76,4 +77,11 @@ export function questionThreadRefusal(thread: string): Outcome<never> {
     '/thread',
     `${thread} is the note Forge opened to hand a parked question to the room's agent, not a chat thread, so nothing is posted in it. Answer the question itself with POST /api/questions/<id>/answer (the id is the one in the thread's name), or hand the room's agent the facts to say with POST /api/projects/:id/support/master-tells { thread: "${thread}", facts }; a need of the owner goes by POST /api/projects/:id/support/technical-needs. Nothing was posted.`,
   );
+}
+
+export function questionWayOn(thread: string): string {
+  if (!isQuestionThread(thread)) return '';
+  const id = questionIdOfThread(thread);
+  const at = id ? `POST /api/questions/${id}/answer` : 'POST /api/questions/<id>/answer';
+  return ` A question thread is a parked question's note, not a chat thread: answer the question itself with ${at} { round, optionId | text, note } (round is the round standing; "note" says why you answer it, which an agent's answer of a question asked of a person requires, QUESTION_AGENT_REASON_REQUIRED; the id is the one in the thread's name; GET /api/questions?projectId=<id>&status=open lists the open ones).`;
 }
