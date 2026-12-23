@@ -22,13 +22,13 @@ export const SCRIPT_SCHEDULES_GUIDE: CoreGuide = {
   },
   summary:
     "A script schedule runs a check no standard tool does (a business read) through read-only calls it declares on the forge-ops target, keeps a small state between firings and files deduplicated feedback on a breach seen twice, with no agent session. Production monitoring is the monitoring guide's.",
-  version: 6,
+  version: 7,
   body: `## Script schedules: business reads that file a confirmed breach
 
 A \`script\` schedule runs a JavaScript script in Forge's sandbox on its cron, with no agent session:
 a 15-minute check spends no tokens. Use it for a check no standard tool does, a business read (orders stuck past their window, an import that did not land). Production
 monitoring is never a script: it is the Prometheus integration, \`GET /api/guides/monitoring.md\`.
-A daily summary stays a \`prompt\` or \`status_report\` schedule.
+A summary stays a \`prompt\` or \`status_report\` schedule.
 
 ### What the script holds
 - \`ctx.ops.<name>()\`: a call the schedule declares, run on the project's box through the forge-ops CLI.
@@ -55,7 +55,7 @@ A daily summary stays a \`prompt\` or \`status_report\` schedule.
 
    Any other tool, \`deploy\` among them, a command that can write (a pipe into a writer, \`>\`, \`;\`,
    \`psql\`, \`curl\`), or a named command with no \`readOnlyBecause\` is refused \`SCRIPT_OPS_NOT_READ_ONLY\`
-   at save,.
+   at save.
    A call past what forge-ops answers (\`logs\` with \`tail\` over ${FORGE_OPS_LOGS_TAIL_MAX}) is refused
    \`SCRIPT_OPS_OVER_TARGET_LIMIT\`.
 2. **Call only what you declared.** \`ctx.ops.deploy()\` on a schedule that does not declare it is refused
@@ -69,16 +69,16 @@ A daily summary stays a \`prompt\` or \`status_report\` schedule.
 4. **Never write production from a script.** A metric only a query can read is exposed as something a
    read-only call reads (a file the service writes, a log line, a forge-ops read tool), never a query
    command in the declaration.
-5. **Read the record, not the output.** A firing's history keeps each call's outcome, each filing and the
-   state it left: \`GET /api/projects/:id/automation/fires/:fireId\`, newest: \`/automation/standing\`.
+5. **Read the record, not the output.** A firing keeps each call's outcome, each filing, the
+   state it left, a run's \`record\`: \`GET /api/projects/:id/automation/fires/:fireId\`, newest: \`/automation/standing\`.
 
 ### Wake an agent only on a change, and end in a record
 A \`prompt\` schedule with a \`script\` (and \`ops\`) reads first: its session starts only on
-\`{ wake: true, why }\`; \`{ wake: false }\` ends the fire \`skipped\` (\`no-change\`), any other return fails it
-\`SCHEDULE_GATE_NO_VERDICT\`. With no script it wakes every slot. The session ends with
+\`{ wake: true, why }\`; \`{ wake: false }\` ends the fire \`skipped\` (\`no-change\`), else it fails
+\`SCHEDULE_GATE_NO_VERDICT\`. With none it wakes every slot. That session, like a cleanup window's, ends with
 \`POST /api/schedules/runs/:fire/record { delta, conclusion, action: { taken, said, evidence? }, next: { what, who, when } }\`;
-\`taken: true\` needs \`evidence\` (\`SCHEDULE_RECORD_NO_EVIDENCE\`). Three runs with no action double the
-interval (up to eight slots), three more end it (\`adjustedNote\`); a run that acts restores the cron.
+\`taken: true\` needs \`evidence\`. Ending with none is flagged. Three runs with no action double the
+interval (to eight slots), three more end it (\`adjustedNote\`); one that acts restores the cron.
 
 ### Turning one on
 1. \`POST /api/schedules { projectId, name, kind: "script", cron, script, params, ops }\`, as the

@@ -32,7 +32,7 @@ import { said } from "@/lib/i18n/said";
 import { useFireDetail } from "../hooks";
 import { fireHref, scheduleHref, sessionHref } from "@/lib/routes/automation";
 import type { FireDetailResponse, FireStanding } from "../types";
-import { fireWhy, producedLine, type RowCtx, shortId } from "../view";
+import { fireWhy, outcomeLine, producedAny, producedLine, recordWord, type RowCtx, shortId } from "../view";
 import { formatDurationSec } from "@/lib/i18n/format";
 
 export const fireRow =
@@ -43,7 +43,7 @@ export const fireRow =
       key: f.id,
       href: hrefOf(f.id),
       title: f.scheduleName,
-      facts: [enumLabel("fireTrigger", f.trigger, language), formatDurationSec(f.durationSeconds, language), producedLine(f.produced, t), ...(why ? [why] : [])],
+      facts: [enumLabel("fireTrigger", f.trigger, language), formatDurationSec(f.durationSeconds, language), outcomeLine(f, t), ...(why ? [why] : [])],
       state: <StatusBadge family="scheduleRun" value={f.status} />,
       waitingOn: f.waitingOn.kind === "none" ? <span className="text-13 text-subtle">—</span> : <WaitingOn w={f.waitingOn} />,
       owner: enumLabel("fireTrigger", f.trigger, language),
@@ -69,7 +69,9 @@ export function FireLines({ fires, slug }: { fires: readonly FireStanding[]; slu
               <StatusBadge family="scheduleRun" value={f.status} />
               <span className="text-muted">{enumLabel("fireTrigger", f.trigger, language)}</span>
               <span className="font-mono text-12 text-subtle">{formatDurationSec(f.durationSeconds, language)}</span>
-              <span className="text-muted">{producedLine(f.produced, t)}</span>
+              <span className="text-muted" title={f.record?.action.said}>
+                {outcomeLine(f, t)}
+              </span>
               {why ? <span className="truncate text-danger">{why}</span> : null}
               <span className="ml-auto font-mono text-12 text-subtle" title={time.dateTime(f.startedAt)}>
                 {time.age(f.startedAt)}
@@ -105,6 +107,7 @@ export function FireProperties({ d, slug }: { d: Pick<FireDetailResponse, "fire"
   const time = useTimeFormat();
   const f = d.fire;
   const why = fireWhy(f, language);
+  const word = recordWord(f, t);
   return (
     <>
       <FactsGroup title={t("schedules.fire.result")}>
@@ -118,6 +121,13 @@ export function FireProperties({ d, slug }: { d: Pick<FireDetailResponse, "fire"
             </span>
           </Fact>
         ) : null}
+        {word ? (
+          <Fact label={t("schedules.record.action")} testId="fire-record-word">
+            <span title={f.record?.action.said} className={f.recordMissing ? "text-danger" : undefined}>
+              {word}
+            </span>
+          </Fact>
+        ) : null}
         <Fact label={t("schedules.fire.startedLabel")}>
           <span title={time.dateTime(f.startedAt)}>{t("schedules.ago", { age: time.age(f.startedAt) })}</span>
         </Fact>
@@ -126,11 +136,13 @@ export function FireProperties({ d, slug }: { d: Pick<FireDetailResponse, "fire"
           <EnumBadge family="fireTrigger" value={f.trigger} />
         </Fact>
       </FactsGroup>
-      <FactsGroup title={t("schedules.fire.produced")}>
-        <Fact label={t("schedules.fire.counted")} testId="fire-produced">
-          {producedLine(f.produced, t)}
-        </Fact>
-      </FactsGroup>
+      {word && !producedAny(f.produced) ? null : (
+        <FactsGroup title={t("schedules.fire.produced")}>
+          <Fact label={t("schedules.fire.counted")} testId="fire-produced">
+            {producedLine(f.produced, t)}
+          </Fact>
+        </FactsGroup>
+      )}
       <FactsGroup title={t("schedules.fire.source")}>
         <Fact label={t("schedules.fire.schedule")}>
           <Link href={scheduleHref(slug, d.schedule.id)} className="text-link hover:underline">
@@ -216,6 +228,21 @@ export function FirePeek({
   );
 }
 
+function RunRecord({ record }: { record: NonNullable<FireStanding["record"]> }) {
+  const t = useCopy();
+  const { action, next } = record;
+  return (
+    <section data-testid="fire-record">
+      <ViewHeading right={<span className="text-13 text-muted">{t(action.taken ? "schedules.record.acted" : "schedules.record.noAction")}</span>}>{t("schedules.record.title")}</ViewHeading>
+      <Fact label={t("schedules.record.changed")}>{record.delta}</Fact>
+      <Fact label={t("schedules.record.concluded")}>{record.conclusion}</Fact>
+      <Fact label={t("schedules.record.action")}>{action.said}</Fact>
+      {action.evidence ? <Fact label={t("schedules.record.evidence")}>{action.evidence}</Fact> : null}
+      <Fact label={t("schedules.record.next")}>{[next.what, next.who, next.when].join(" · ")}</Fact>
+    </section>
+  );
+}
+
 const FIRE_TABS = ["produced", "output"] as const;
 
 function Produced({ d, slug }: { d: FireDetailResponse; slug: string }) {
@@ -223,9 +250,11 @@ function Produced({ d, slug }: { d: FireDetailResponse; slug: string }) {
   const time = useTimeFormat();
   const p = d.produced;
   const empty = !p.issues.length && !p.proposals.length && !p.runs.length && !p.notifications.length;
-  if (empty) return <FactsEmpty>{t("schedules.fire.nothing")}</FactsEmpty>;
+  const record = d.fire.record;
+  if (empty && !record) return <FactsEmpty>{t("schedules.fire.nothing")}</FactsEmpty>;
   return (
     <div className="grid gap-8" data-testid="fire-produced-items">
+      {record ? <RunRecord record={record} /> : null}
       {p.issues.length ? (
         <section>
           <ViewHeading right={<span className="text-13 text-muted">{p.issues.length}</span>}>{t("schedules.fire.issues")}</ViewHeading>

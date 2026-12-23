@@ -3,14 +3,20 @@ import {
   SCHEDULE_NO_ACTION_LIMIT,
   type ScheduleRunRecord,
 } from '@forge/contracts/schedules';
-import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projects, scheduleRuns, schedules } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { nextRunFor } from './cron.js';
+import { scheduleRunGroup } from './fires.js';
 import { schedulesPorts } from './ports.js';
 
 const SWEEP_BATCH = 500;
+
+// a failed fire may be handed to another box (`failover.ts`), which clears its failure; it is judged once that is settled
+const FAILOVER_SETTLES_MS = 60_000;
+
+const ENDED_AGENT_RUN = sql`(${scheduleRuns.status} IN ('success', 'failed') AND ${scheduleRuns.sessionId} IS NOT NULL AND ${scheduleRuns.refusal} IS NULL)`;
 
 const tookAction = (record: ScheduleRunRecord | null): boolean => record?.action.taken === true;
 
@@ -29,6 +35,7 @@ export async function sweepAgentRuns(now: Date = new Date()): Promise<AgentRunSw
       scheduleId: scheduleRuns.scheduleId,
       projectId: scheduleRuns.projectId,
       status: scheduleRuns.status,
+      error: scheduleRuns.error,
       runRecord: scheduleRuns.runRecord,
       name: schedules.name,
       ownerId: schedules.ownerId,
@@ -38,17 +45,18 @@ export async function sweepAgentRuns(now: Date = new Date()): Promise<AgentRunSw
     .where(
       and(
         isNull(scheduleRuns.judgedAt),
-        sql`${scheduleRuns.sessionId} IS NOT NULL`,
-        inArray(scheduleRuns.status, ['success', 'failed']),
-        eq(schedules.kind, 'prompt'),
+        ENDED_AGENT_RUN,
+        or(
+          eq(scheduleRuns.status, 'success'),
+          lt(scheduleRuns.finishedAt, new Date(now.getTime() - FAILOVER_SETTLES_MS)),
+        ),
       ),
     )
     .orderBy(asc(scheduleRuns.createdAt))
     .limit(SWEEP_BATCH);
   if (settled.length === 0) return out;
 
-  const succeeded = settled.filter((r) => r.status === 'success');
-  for (const run of succeeded) {
+  for (const run of settled) {
     if (run.runRecord) continue;
     if (await flagMissingRecord(run, now)) out.flagged += 1;
   }
@@ -62,6 +70,7 @@ export async function sweepAgentRuns(now: Date = new Date()): Promise<AgentRunSw
       ),
     );
 
+  const succeeded = settled.filter((r) => r.status === 'success');
   for (const scheduleId of new Set(succeeded.map((r) => r.scheduleId))) {
     const verdict = await judgeStreak(scheduleId, now);
     if (verdict) out[verdict] += 1;
@@ -70,7 +79,14 @@ export async function sweepAgentRuns(now: Date = new Date()): Promise<AgentRunSw
 }
 
 async function flagMissingRecord(
-  run: { id: string; projectId: string; name: string | null; ownerId: string | null },
+  run: {
+    id: string;
+    projectId: string;
+    status: string;
+    error: string | null;
+    name: string | null;
+    ownerId: string | null;
+  },
   now: Date,
 ): Promise<boolean> {
   const userId = run.ownerId ?? (await projectCreatorOf(run.projectId));
@@ -78,14 +94,18 @@ async function flagMissingRecord(
     logger.warn({ fireId: run.id }, 'schedule.agent-runs: a run left no record and nobody owns it');
     return false;
   }
+  const failed = run.status === 'failed';
+  const name = run.name ?? 'a schedule';
+  const ended = failed ? `failed (${(run.error ?? 'no cause recorded').slice(0, 300)})` : 'ended';
   await schedulesPorts().emitNotification({
     userId,
     projectId: run.projectId,
     type: 'schedule_report',
     severity: 'warning',
-    title: `A scheduled run of "${run.name ?? 'a schedule'}" ended with no run record`,
-    body: `Fire ${run.id} ended without its delta, conclusion, action and next. Its prompt teaches the run to post them with POST /api/schedules/runs/${run.id}/record; read its session to see what it did, and tighten the schedule's prompt if it keeps ending without.`,
+    title: `A scheduled run of "${name}" ${failed ? 'failed' : 'ended'} with no run record`,
+    body: `Fire ${run.id} ${ended} without its delta, conclusion, action and next. Its prompt teaches the run to post them with POST /api/schedules/runs/${run.id}/record; read its session to see what it did, and tighten the schedule's prompt if it keeps ending without.`,
     scheduleRunId: run.id,
+    groupKey: scheduleRunGroup(run.id),
   });
   await db.update(scheduleRuns).set({ recordFlaggedAt: now }).where(eq(scheduleRuns.id, run.id));
   return true;
@@ -113,7 +133,7 @@ async function judgeStreak(
       and(
         eq(scheduleRuns.scheduleId, scheduleId),
         eq(scheduleRuns.status, 'success'),
-        sql`${scheduleRuns.sessionId} IS NOT NULL`,
+        or(isNotNull(scheduleRuns.runRecord), isNotNull(scheduleRuns.recordFlaggedAt)),
         schedule.adjustedAt ? gt(scheduleRuns.createdAt, schedule.adjustedAt) : undefined,
       ),
     )
@@ -198,15 +218,12 @@ export async function agentRunShareOf(
     unchanged: number;
   }>(sql`
     SELECT
-      count(*) FILTER (WHERE r.status = 'success' AND r.session_id IS NOT NULL AND s.kind = 'prompt')::int AS runs,
-      count(*) FILTER (WHERE r.status = 'success' AND r.session_id IS NOT NULL AND s.kind = 'prompt'
-                         AND r.run_record -> 'action' ->> 'taken' = 'true')::int AS acted,
-      count(*) FILTER (WHERE r.status = 'success' AND r.session_id IS NOT NULL AND s.kind = 'prompt'
-                         AND r.run_record IS NULL)::int AS no_record,
-      count(*) FILTER (WHERE r.status = 'skipped' AND r.reason = 'no-change')::int AS unchanged
-    FROM schedule_runs r
-    JOIN schedules s ON s.id = r.schedule_id
-    WHERE r.project_id = ${projectId}::uuid AND r.finished_at >= ${since}::timestamptz
+      count(*) FILTER (WHERE ${ENDED_AGENT_RUN})::int AS runs,
+      count(*) FILTER (WHERE ${ENDED_AGENT_RUN} AND run_record -> 'action' ->> 'taken' = 'true')::int AS acted,
+      count(*) FILTER (WHERE ${ENDED_AGENT_RUN} AND run_record IS NULL)::int AS no_record,
+      count(*) FILTER (WHERE status = 'skipped' AND reason = 'no-change')::int AS unchanged
+    FROM ${scheduleRuns}
+    WHERE project_id = ${projectId}::uuid AND finished_at >= ${since}::timestamptz
   `);
   const row = [...rows][0];
   return {
@@ -238,11 +255,10 @@ export async function projectsWithAgentRuns(
 ): Promise<string[]> {
   const since = new Date(now.getTime() - windowMs).toISOString();
   const rows = await db.execute<{ project_id: string }>(sql`
-    SELECT DISTINCT r.project_id::text AS project_id
-      FROM schedule_runs r JOIN schedules s ON s.id = r.schedule_id
-     WHERE r.finished_at >= ${since}::timestamptz
-       AND ((r.status = 'success' AND r.session_id IS NOT NULL AND s.kind = 'prompt')
-            OR (r.status = 'skipped' AND r.reason = 'no-change'))
+    SELECT DISTINCT project_id::text AS project_id
+      FROM ${scheduleRuns}
+     WHERE finished_at >= ${since}::timestamptz
+       AND (${ENDED_AGENT_RUN} OR (status = 'skipped' AND reason = 'no-change'))
   `);
   return [...rows].map((r) => r.project_id);
 }

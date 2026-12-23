@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { firstUserMessageText, readTranscript } from '../../src/agent-sessions/index.js';
 import { db } from '../../src/db/client.js';
 import { tellOwnerSummaries } from '../../src/owner-summary-sweep.js';
 import { sweepAgentRuns } from '../../src/schedules/agent-runs.js';
-import { settleSessionFires } from '../../src/schedules/fires.js';
-import { api, userToken } from '../helpers/api.js';
+import { handFireToRetry, settleSessionFires } from '../../src/schedules/fires.js';
+import { api, patToken, userToken } from '../helpers/api.js';
+import { turnCleanupWindowOn } from '../helpers/cleanup-window.js';
 import {
   addProjectMember,
   bindTestRunner,
@@ -24,6 +26,8 @@ import { SessionBox, SUPPORT_BOX_CAPS } from '../helpers/support-session-box.js'
  * @direct-test-of packages/core/src/schedules/fires.ts
  * @direct-test-of packages/core/src/schedules/cron.ts
  * @direct-test-of packages/core/src/owner-summary-sweep.ts
+ * @direct-test-of packages/core/src/automation/facts.ts
+ * @direct-test-of packages/core/src/automation/standing.ts
  */
 
 type Row = Record<string, unknown>;
@@ -59,6 +63,7 @@ beforeAll(async () => {
     sql`UPDATE devices SET capabilities = ${SUPPORT_BOX_CAPS}::jsonb WHERE id = ${deviceId}`,
   );
   box = new SessionBox(core.base, await boxToken(o.id, deviceId), deviceId);
+  box.finishTurns = false;
   await box.connect();
 }, 120_000);
 
@@ -93,6 +98,48 @@ const fire = async (fireId: string) => {
   );
   if (!f) throw new Error(`no fire ${fireId}`);
   return f;
+};
+
+const fail = async (fireId: string, reason: string, detail: string | null = null) => {
+  const sessionId = String((await fire(fireId)).session_id);
+  await db.execute(
+    sql`UPDATE agent_sessions SET failure_reason = ${reason}, failure_detail = ${detail} WHERE id = ${sessionId}`,
+  );
+  await settleSessionFires(db, {
+    sessionIds: [sessionId],
+    sessionStatus: 'failed',
+    actor: { type: 'system' },
+    source: 'test',
+  });
+};
+
+/** A running session no box holds, so nothing but the test ends it. */
+const liveSession = async (on: string): Promise<Row> => {
+  const [session] = await rows(sql`
+    WITH r AS (INSERT INTO pipeline_runs (project_id, kind, status, started_at, metadata)
+               VALUES (${on}, 'system', 'running', now(), '{}'::jsonb) RETURNING id)
+    INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status)
+    SELECT ${on}::uuid, r.id, 'chat', 'running' FROM r RETURNING id, pipeline_run_id`);
+  if (!session) throw new Error('no session was planted');
+  return session;
+};
+
+const liveFire = async (scheduleId: string, sessionId: unknown) => {
+  const [planted] = await rows(sql`
+    INSERT INTO schedule_runs (schedule_id, project_id, trigger, status, session_id, started_at)
+    VALUES (${scheduleId}, ${projectId}, 'manual', 'running', ${sessionId}, now()) RETURNING id`);
+  return String(planted?.id);
+};
+
+const minutesOn = (n: number) => new Date(Date.now() + n * 60_000);
+
+const noticesOf = (fireId: string) =>
+  rows(sql`SELECT title, body FROM notifications WHERE schedule_run_id = ${fireId}`);
+
+const automation = async (path: string) => {
+  const res = await api(owner, 'GET', `/api/projects/${projectId}/automation/${path}`);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return res.body as { fire: Row; fires: Row[] };
 };
 
 const runAndEnd = async (scheduleId: string, record_?: ReturnType<typeof record>) => {
@@ -223,6 +270,123 @@ describe('a scheduled run ends in a four-line record (criterion 2)', () => {
       await rows(sql`SELECT id FROM notifications WHERE schedule_run_id = ${fireId}`),
     ).toHaveLength(1);
   });
+
+  it('flags a failed run that left none, once its failover is settled, naming how it failed', async () => {
+    const fireId = await run(await create('blind', WAKE));
+    await fail(fireId, 'audit_ran_blind');
+    expect((await fire(fireId)).status).toBe('failed');
+    await sweepAgentRuns();
+    expect(await noticesOf(fireId), 'flagged while it may still fail over').toHaveLength(0);
+    await sweepAgentRuns(minutesOn(2));
+    await sweepAgentRuns(minutesOn(3));
+    const told = await noticesOf(fireId);
+    expect(told).toHaveLength(1);
+    expect(String(told[0]?.title)).toContain('"blind" failed with no run record');
+    expect(String(told[0]?.body)).toContain('audit_ran_blind');
+  });
+
+  it('flags no failed run that left its record, and none core refused to start', async () => {
+    const id = await create('kept', WAKE);
+    const kept = await run(id);
+    await api(owner, 'POST', `/api/schedules/runs/${kept}/record`, record(false));
+    await fail(kept, 'audit_ran_blind');
+    const refused = await run(id);
+    await fail(refused, 'session_authority_refused', 'SCHEDULE_OWNER_GONE: no owner');
+    expect((await fire(refused)).refusal).toBe('SCHEDULE_OWNER_GONE');
+    await sweepAgentRuns(minutesOn(2));
+    expect(await noticesOf(kept)).toHaveLength(0);
+    expect(await noticesOf(refused)).toHaveLength(0);
+  });
+
+  it('judges a run another box took over by its own end, whatever was said of the first try', async () => {
+    const fireId = await run(await create('retried', WAKE));
+    const failedSessionId = String((await fire(fireId)).session_id);
+    await fail(fireId, 'audit_ran_blind');
+    await sweepAgentRuns(minutesOn(2));
+    const again = await liveSession(projectId);
+    expect(
+      await handFireToRetry({
+        failedSessionId,
+        retry: { id: String(again.id), pipelineRunId: String(again.pipeline_run_id) },
+        disposition: 'another box took it',
+      }),
+    ).toBe(true);
+    expect((await automation(`fires/${fireId}`)).fire.recordMissing).toBe(false);
+    await settleSessionFires(db, {
+      sessionIds: [String(again.id)],
+      sessionStatus: 'completed',
+      actor: { type: 'system' },
+      source: 'test',
+    });
+    await sweepAgentRuns();
+    expect((await automation(`fires/${fireId}`)).fire.recordMissing).toBe(true);
+  });
+
+  it("owes one from the cleanup window's run too: its brief names the call, and its silence is flagged", async () => {
+    const window = await turnCleanupWindowOn(projectId, ownerId, { enabled: false });
+    const debt = await api(owner, 'POST', `/api/projects/${projectId}/debts`, {
+      items: [
+        {
+          kind: 'red',
+          check: 'verify',
+          where: 'scripts/check-copy-budget.mjs',
+          detail: 'copy budget over by 12 lines',
+          impact: { type: 'config', rating: 'low', reason: 'a budget gate' },
+        },
+      ],
+    });
+    expect(debt.status, JSON.stringify(debt.body)).toBeLessThan(300);
+    const silent = await run(window);
+    const said = firstUserMessageText(
+      await readTranscript(String((await fire(silent)).session_id)),
+    );
+    expect(said).toContain('/cleanup-reports');
+    expect(said).toContain(`schedules/runs/${silent}/record`);
+    expect(said).toContain(`automation/schedules/${window}?firesLimit=2`);
+    await fail(silent, 'audit_ran_blind');
+    await sweepAgentRuns(minutesOn(2));
+    expect(await noticesOf(silent)).toHaveLength(1);
+
+    const kept = await run(window);
+    const posted = await api(owner, 'POST', `/api/schedules/runs/${kept}/record`, record(true));
+    expect(posted.status, JSON.stringify(posted.body)).toBe(201);
+    await fail(kept, 'audit_ran_blind');
+    await sweepAgentRuns(minutesOn(2));
+    expect(await noticesOf(kept)).toHaveLength(0);
+  });
+
+  it('takes the record of a run on another project from the token fenced to that project', async () => {
+    const other = (await createTestProject(ownerId)).id;
+    await addProjectMember(other, ownerId, 'owner');
+    const id = await create('across', WAKE);
+    const here = await liveFire(id, (await liveSession(projectId)).id);
+    const there = await liveFire(id, (await liveSession(other)).id);
+    const fenced = await patToken(ownerId, [other]);
+    const post = (fireId: string) =>
+      api(fenced, 'POST', `/api/schedules/runs/${fireId}/record`, record(false));
+    expect((await post(here)).status).toBe(404);
+    const res = await post(there);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+  });
+
+  it('answers the record on its fire and its schedule, and says which run owed one and left none', async () => {
+    const id = await create('read back', WAKE);
+    const kept = await runAndEnd(id, record(true));
+    const silent = await runAndEnd(id);
+    await sweepAgentRuns();
+    expect((await automation(`fires/${kept}`)).fire).toMatchObject({
+      record: record(true),
+      recordMissing: false,
+      attentionGroup: 'produced',
+    });
+    const { fires } = await automation(`schedules/${id}?firesLimit=2`);
+    expect(fires.map((f) => [f.id, f.record, f.recordMissing])).toEqual([
+      [silent, null, true],
+      [kept, record(true), false],
+    ]);
+    const { fires: standing } = await automation('standing');
+    expect(standing.find((f) => f.id === kept)?.record).toEqual(record(true));
+  });
 });
 
 describe('runs that take no action stretch a schedule and then end it (criterion 3)', () => {
@@ -261,6 +425,21 @@ describe('runs that take no action stretch a schedule and then end it (criterion
     await api(owner, 'PUT', `/api/schedules/${id}`, { enabled: true });
     expect(await schedule(id)).toMatchObject({ enabled: true, interval_factor: 1 });
   }, 120_000);
+
+  it('counts no run that owed no record: two from before the rule and one idle run stretch nothing', async () => {
+    const id = await create('older than the rule', WAKE);
+    await api(owner, 'PUT', `/api/schedules/${id}`, { enabled: true });
+    const old = [await runAndEnd(id), await runAndEnd(id)];
+    for (const o of old) {
+      await db.execute(sql`UPDATE schedule_runs SET judged_at = now() WHERE id = ${o}`);
+    }
+    await runAndEnd(id, record(false));
+    await sweepAgentRuns();
+    expect((await schedule(id)).interval_factor).toBe(1);
+    for (const o of old) {
+      expect((await automation(`fires/${o}`)).fire.recordMissing).toBe(false);
+    }
+  });
 });
 
 describe("the day's share of runs that acted is in the owner's evening message (criterion 4)", () => {

@@ -218,7 +218,11 @@ export async function routePromptFire(
       project,
       client: { deviceId: authorised.authority.deviceId, migrated: false },
       authority: authorised.authority,
-      message: schedule.kind === 'prompt' ? `${prompt}\n\n${runRecordBrief(fireId)}` : prompt,
+      message: `${prompt}\n\n${runRecordBrief({
+        fireId,
+        schedule,
+        ranOn: resolvedProjectId,
+      })}`,
       broadcastEvent: 'agent-session.created',
     });
   } catch (err) {

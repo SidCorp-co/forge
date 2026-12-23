@@ -7,22 +7,32 @@ import { loadProjectAccess } from '../lib/authz.js';
 import { refuser } from '../lib/refusal.js';
 import { notFound } from '../middleware/route-errors.js';
 import { requireDeclared } from '../permissions/index.js';
-import { fireProjectOf, recordRunRecord } from './fires.js';
+import { fireSessionProjectOf, recordRunRecord } from './fires.js';
 
 export { scheduleRunRecordSchema };
 
 const refuse = refuser<ScheduleRefusalCode>('SCHEDULE_REFUSED');
 
-export function runRecordBrief(fireId: string): string {
+export function runRecordBrief(run: {
+  fireId: string;
+  schedule: { id: string; projectId: string };
+  ranOn: string;
+}): string {
+  const { fireId, schedule } = run;
+  const last =
+    run.ranOn === schedule.projectId
+      ? ` Its record is \`record\` on the fire before yours: forge-runner api 'projects/${schedule.projectId}/automation/schedules/${schedule.id}?firesLimit=2'.`
+      : '';
   return `---
-This is a scheduled run, fire ${fireId}. End it by posting its run record once, before your turn ends:
+This is a scheduled run, fire ${fireId}. End it by posting its run record once, after any other report this run owes and before your turn ends:
 
 forge-runner api schedules/runs/${fireId}/record -X POST -d '{ "delta": "...", "conclusion": "...", "action": { "taken": true, "said": "...", "evidence": "..." }, "next": { "what": "...", "who": "...", "when": "..." } }'
 
-- delta: what changed since this schedule's last run. conclusion: what you make of it.
+- delta: what changed since this schedule's last run.${last}
+- conclusion: what you make of it.
 - action: what you did, with its evidence (an id, a sha, a message) in \`evidence\`. Where you did nothing, \`taken: false\` and \`said\` gives why and what would make action due.
 - next: what happens next, who does it and when.
-Reading and reporting status is not an action. A run that ends with no record is flagged to this schedule's owner, and three runs in a row that took no action stretch the schedule's interval or end it.`;
+Reading and reporting status is not an action. A run that ends with no record, failed or not, is flagged to this schedule's owner, and three runs in a row that took no action stretch the schedule's interval or end it.`;
 }
 
 export async function postRunRecord(args: {
@@ -30,7 +40,7 @@ export async function postRunRecord(args: {
   record: ScheduleRunRecord;
   userId: string;
 }): Promise<{ fireId: string; recorded: true }> {
-  const projectId = await fireProjectOf(args.fireId);
+  const projectId = await fireSessionProjectOf(args.fireId);
   if (!projectId) throw notFound('schedule run not found');
   requireDeclared(await loadProjectAccess(projectId, args.userId));
   const { action } = args.record;

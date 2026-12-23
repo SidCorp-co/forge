@@ -16,7 +16,7 @@ import type {
   ScheduleState,
 } from '@forge/contracts/automation-standing';
 import { type Said, say, sayEn } from '@forge/contracts/said';
-import { scheduleWritePermission } from '@forge/contracts/schedules';
+import { type ScheduleRunRecord, scheduleWritePermission } from '@forge/contracts/schedules';
 import type { ScriptFiling, ScriptOpsCall, ScriptRead } from '@forge/contracts/script-sandbox';
 import {
   holdersWho,
@@ -63,6 +63,8 @@ export interface FireFacts extends LastFireFacts {
   opsCalls: ScriptOpsCall[] | null;
   filings: ScriptFiling[] | null;
   stateAfter: Record<string, unknown> | null;
+  record: ScheduleRunRecord | null;
+  recordMissing: boolean;
   issues: number;
   notifications: number;
 }
@@ -291,7 +293,9 @@ function fireGroupOf(f: FireFacts, produced: FireProduced, wait: AutomationWaiti
   // a monitor's filing is what it produced, though no count of FireProduced names it
   const filed = (f.filings ?? []).some((x) => x.key !== null);
   if (f.status === 'success') {
-    return producedTotal(produced) > 0 || filed ? 'produced' : 'nothing_produced';
+    return producedTotal(produced) > 0 || filed || f.record?.action.taken
+      ? 'produced'
+      : 'nothing_produced';
   }
   return 'failed_or_skipped';
 }
@@ -320,6 +324,8 @@ export function fireStandingOf(
     opsCalls: f.opsCalls,
     filings: f.filings,
     stateAfter: f.stateAfter,
+    record: f.record,
+    recordMissing: f.recordMissing,
     startedAt: f.startedAt.toISOString(),
     finishedAt: iso(f.finishedAt),
     durationSeconds: f.finishedAt

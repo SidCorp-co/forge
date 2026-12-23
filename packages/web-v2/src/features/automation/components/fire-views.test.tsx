@@ -78,6 +78,24 @@ describe("a fire page", () => {
   });
 });
 
+describe("a fire whose agent run owes a record", () => {
+  const record = {
+    delta: "Two orders newly stuck.",
+    conclusion: "One import failure.",
+    action: { taken: true, said: "Filed the import failure once.", evidence: "ISS-4" },
+    next: { what: "Read the import", who: "this schedule", when: "next run" },
+  };
+
+  it("says what the run did in place of nothing produced, and names a run that left none", () => {
+    const { unmount } = renderWithQuery(<FireProperties slug="hop" d={detail({ record, recordMissing: false })} />);
+    expect(screen.getByTestId("fire-record-word")).toHaveTextContent("Acted");
+    expect(screen.queryByText("Nothing produced")).toBeNull();
+    unmount();
+    renderWithQuery(<FireProperties slug="hop" d={detail({ record: null, recordMissing: true })} />);
+    expect(screen.getByTestId("fire-record-word")).toHaveTextContent("No record");
+  });
+});
+
 describe("a Run now whose script failed", () => {
   it("makes the schedule's Fires tab read again, so the failed fire is listed", async () => {
     let fires: Array<{ id: string }> = [];
