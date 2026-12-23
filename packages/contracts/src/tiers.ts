@@ -15,8 +15,11 @@ export const RESOURCE_TIERS = [
 ] as const;
 export type ResourceTier = (typeof RESOURCE_TIERS)[number];
 
-/** What an undeclared resource reads as. */
+/** What an undeclared resource reads as, a box apart (`UNDECLARED_BOX_TIER`). */
 export const STRICTEST_TIER: ResourceTier = "production";
+
+/** What an undeclared box reads as: a box is an isolated screen agents build and judge on. */
+export const UNDECLARED_BOX_TIER: ResourceTier = "development";
 
 export const TIER_RESOURCE_KINDS = [
 	"environment",
@@ -245,7 +248,7 @@ export interface TierFacts {
 
 export interface TierResource {
 	kind: TierResourceKind;
-	/** The resource's name; for a preview, secret or box, the environment it is on (null: every environment). */
+	/** The resource's name; for a preview or secret, the environment it is on (null: every environment); for a box, its mode. */
 	name: string | null;
 	/** A server's own `environment` (dev, stg or prod), which declares its tier where the project declares none. */
 	serverEnvironment?: string;
@@ -259,7 +262,8 @@ export interface TierRead {
 /**
  * The tier a resource reads as: the project's own declaration first, then what the resource itself
  * declares (a server's environment, the document's environment `tier`), and the strictest tier for
- * anything left undeclared. A preview with no declaration of its own reads its environment's tier.
+ * anything left undeclared. A preview with no declaration of its own reads its environment's tier,
+ * and a box with none reads as development.
  */
 export function tierOfResource(
 	resource: TierResource,
@@ -269,6 +273,12 @@ export function tierOfResource(
 	const declared =
 		resource.name === null ? undefined : facts.declared[key as keyof typeof facts.declared];
 	if (declared) return { tier: declared, via: `declared in the tier policy as ${key}` };
+	if (resource.kind === "box") {
+		return {
+			tier: UNDECLARED_BOX_TIER,
+			via: `${key} is not declared, and a box reads as development unless it is declared otherwise`,
+		};
+	}
 	if (resource.kind === "server" && resource.serverEnvironment !== undefined) {
 		const tier = SERVER_ENVIRONMENT_TIER[resource.serverEnvironment];
 		if (tier)

@@ -73,7 +73,6 @@ import { makePage } from '../helpers/mark-dom.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
-import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 // @direct-test-of packages/core/src/support/look-act.ts
 // @direct-test-of packages/core/src/support/look-mark.ts
@@ -163,7 +162,6 @@ const device = {
 
 beforeAll(async () => {
   await w.start();
-  await seedTierPolicy(w.projectId, { declared: { 'box:browser': 'development' } });
   await seedProjectDocument(w.projectId, w.ownerId, {
     environments: {
       staging: {

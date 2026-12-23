@@ -2,7 +2,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/drizzle/migrations/0774_the_dispatch_guide_asks_a_plain_words_name_of_every_run_declared.sql
 // @direct-test-of packages/core/drizzle/migrations/0775_a_room_message_goes_through_the_threads_receiver_before_it_is_answered.sql
-// @direct-test-of packages/core/drizzle/migrations/0787_the_script_schedules_guide_teaches_the_tier_in_place_of_a_production_ban.sql
+// @direct-test-of packages/core/drizzle/migrations/0787_a_box_write_is_recorded_with_its_tier_and_the_guides_teach_the_tier.sql
 
 import { randomUUID } from 'node:crypto';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
@@ -19,7 +19,7 @@ const GUIDES = '0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_a
 const NAMED = '0774_the_dispatch_guide_asks_a_plain_words_name_of_every_run_declared';
 const RECEIVER = '0775_a_room_message_goes_through_the_threads_receiver_before_it_is_answered';
 const TAUGHT_BY_0775 = 'guide-room-receiver';
-const SCRIPT_RULE = '0787_the_script_schedules_guide_teaches_the_tier_in_place_of_a_production_ban';
+const TIER_RULE = '0787_a_box_write_is_recorded_with_its_tier_and_the_guides_teach_the_tier';
 const TIERS = { allows: { staging: { configure: true } } };
 
 type Entry = { slug: string; title: string; body: string; version: number; summary?: string };
@@ -198,25 +198,35 @@ describe('0775: the room receiver is taught by the platform snapshot', () => {
   });
 });
 
-describe('0787: the script-schedules guide teaches the tier', () => {
-  standingBefore(SCRIPT_RULE);
-  const slug = 'guide-script-schedules';
+describe('0787: the guides teach the tier, and that a box is development', () => {
+  standingBefore(TIER_RULE);
+  const script = 'guide-script-schedules';
+  const boxes = 'guide-boxes';
 
-  it('replaces the page still as 0768 seeded it, and no other text', async () => {
+  it('replaces the two pages still as 0768 seeded them, and no other text', async () => {
     const before = await platform();
-    expect(before[slug]?.body).toContain('Never write production');
+    expect(before[script]?.body).toContain('Never write production');
+    expect(before[boxes]?.body).toContain('Never start a private headless browser');
     await m.migrate();
     const after = await platform();
-    expect(after[slug]?.body).not.toContain('Never write production');
-    expect(after[slug]?.body).toContain('the tier decides a write');
-    expect({ ...after, [slug]: null }).toEqual({ ...before, [slug]: null });
+    expect(after[script]?.body).not.toContain('Never write production');
+    expect(after[script]?.body).toContain('the tier decides a write');
+    expect(after[boxes]?.body).not.toContain('Never start a private headless browser');
+    expect(after[boxes]?.body).toContain('A box is development unless the project declares otherwise');
+    expect({ ...after, [script]: null, [boxes]: null }).toEqual({
+      ...before,
+      [script]: null,
+      [boxes]: null,
+    });
   });
 
-  it('leaves a page an administrator has since written as theirs', async () => {
+  it('leaves a page an administrator has since written as theirs, and still replaces the other', async () => {
     const before = await platform();
-    const theirs = { ...(before[slug] as Entry), body: 'ours', version: 9 };
-    await setPlatform({ ...before, [slug]: theirs });
+    const theirs = { ...(before[boxes] as Entry), body: 'ours', version: 10 };
+    await setPlatform({ ...before, [boxes]: theirs });
     await m.migrate();
-    expect((await platform())[slug]).toEqual(theirs);
+    const after = await platform();
+    expect(after[boxes]).toEqual(theirs);
+    expect(after[script]?.body).toContain('the tier decides a write');
   });
 });

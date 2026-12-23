@@ -8,6 +8,7 @@ import {
   BOX_SESSION_FAULTS,
   BOX_SESSION_STATES,
   BOX_STATES,
+  type BoxActWarning,
   type BoxMode,
   type BoxQueuePlace,
 } from '@forge/contracts/boxes';
@@ -165,6 +166,8 @@ export const boxActs = pgTable(
     stderr: text('stderr'),
     durationMs: integer('duration_ms'),
     refusal: text('refusal'),
+    /** What the box's tier had to say of an agent's write that went through (ISS-2034). */
+    warning: jsonb('warning').$type<BoxActWarning>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     doneAt: timestamp('done_at', { withTimezone: true }),
   },

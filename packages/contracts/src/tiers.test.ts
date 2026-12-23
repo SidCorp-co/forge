@@ -19,7 +19,18 @@ const facts = (
 describe("the tier a resource reads as", () => {
 	it("reads an undeclared resource as the strictest tier", () => {
 		expect(tierOfResource({ kind: "environment", name: "mystery" }, facts()).tier).toBe("production");
-		expect(tierOfResource({ kind: "box", name: null }, facts()).tier).toBe("production");
+		expect(tierOfResource({ kind: "secret", name: null }, facts()).tier).toBe("production");
+	});
+
+	it("reads an undeclared box as development, whatever environment shares its name, and a declared one as declared", () => {
+		const box = { kind: "box", name: "browser" } as const;
+		expect(tierOfResource(box, facts())).toEqual({
+			tier: "development",
+			via: "box:browser is not declared, and a box reads as development unless it is declared otherwise",
+		});
+		expect(tierOfResource(box, facts({ browser: "production" })).tier).toBe("development");
+		expect(tierReachOf(box, "write", facts()).reach).toBe("allow");
+		expect(tierOfResource(box, facts({}, { "box:browser": "staging" })).tier).toBe("staging");
 	});
 
 	it("reads the document's environment tier, and the project's declaration over it", () => {
@@ -30,10 +41,10 @@ describe("the tier a resource reads as", () => {
 		expect(tierOfResource({ kind: "environment", name: "dev" }, declared).tier).toBe("development");
 	});
 
-	it("reads a server's own environment, a preview, secret or box by the environment it is on", () => {
+	it("reads a server's own environment, a preview or secret by the environment it is on", () => {
 		expect(tierOfResource({ kind: "server", name: "a", serverEnvironment: "stg" }, facts()).tier).toBe("staging");
 		const f = facts({ stg: "staging" });
-		for (const kind of ["preview", "secret", "box"] as const) {
+		for (const kind of ["preview", "secret"] as const) {
 			expect(tierOfResource({ kind, name: "stg" }, f).tier).toBe("staging");
 		}
 	});

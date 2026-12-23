@@ -1150,14 +1150,14 @@
     "by": "ISS-1251"
   },
   "box.act": {
-    "hash": "b7e64956a5f2e1b4",
-    "on": "2026-11-18",
-    "by": "ISS-1320"
+    "hash": "504ca223e8c8c45f",
+    "on": "2026-12-23",
+    "by": "ISS-2034"
   },
   "box.attach": {
-    "hash": "6fe99775dcd3e658",
-    "on": "2026-11-18",
-    "by": "ISS-1322"
+    "hash": "56ae8a4e332c6f27",
+    "on": "2026-12-23",
+    "by": "ISS-2034"
   },
   "box.close": {
     "hash": "864b921bc8c081ff",
@@ -1165,9 +1165,9 @@
     "by": "ISS-1338"
   },
   "box.open": {
-    "hash": "27e4ce7ee4cb66dd",
-    "on": "2026-11-18",
-    "by": "ISS-1320"
+    "hash": "520c312f29106f3d",
+    "on": "2026-12-23",
+    "by": "ISS-2034"
   },
   "box.read": {
     "hash": "3683c65bab6be935",

@@ -1,9 +1,10 @@
 // Every act on a box goes through core (ISS-1276, ADR 0015), because no tool holds a lock between an
 // agent and a person (measured: agent-browser ran the agent's commands at 13–158 ms while a person
 // clicked). An agent's command is classed read or write by its verb (`BOX_READ_VERBS`, failing
-// closed), a write refused `TIER_ACT_EXCEEDS` past the box's tier and `BOX_HELD_BY_PERSON` while a
-// person holds the box, and otherwise sent to the device as `box.act`; the device's `act` report completes it. A person's input is
-// recorded in the same feed, so the agent reads what the person did when the box is handed back.
+// closed), a write refused `BOX_HELD_BY_PERSON` while a person holds the box, and otherwise sent to the
+// device as `box.act`; the device's `act` report completes it. The box's tier refuses nothing: a write it
+// has something to say about is recorded with a `warning` (ISS-2034). A person's input is recorded in
+// the same feed, so the agent reads what the person did when the box is handed back.
 
 import type { BoxControlFrames, BoxInput } from '@forge/contracts/box-wire';
 import { actKindOf, BOX_LIMITS, type BoxActRecord } from '@forge/contracts/boxes';
@@ -11,11 +12,11 @@ import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { type BoxRow, boxActs, boxes } from '../db/schema-boxes.js';
 import { lockXact } from '../lib/advisory-lock.js';
-import { requireAgentTier } from '../project-config/index.js';
+import { boxWriteTier } from '../project-config/index.js';
 import { accessFor, type BoxActor, pushBox, refuse, tellChanged } from './access.js';
 import { boxesPorts } from './ports.js';
 import { actById, actRecord, personName } from './read.js';
-import { actFault } from './rules.js';
+import { actFault, writeWarning } from './rules.js';
 import { rowOf } from './service.js';
 
 /** Acts waiting on their result in this process, woken by the device's report. */
@@ -89,16 +90,10 @@ export async function agentAct(
   if (first.projectId === null) throw refuse('BOX_NOT_FOUND', `no box ${boxId} is any project's`);
   await accessFor(first.projectId, actor, 'boxes.drive', 'act on a box');
   const kind = actKindOf(first.mode, command);
-  if (kind === 'write') {
-    await requireAgentTier(
-      first.projectId,
-      actor.agency,
-      { kind: 'box', name: first.mode },
-      'write',
-      'a project admin who is a person',
-      `A person activates a tier policy whose \`declared\` holds \`box:${first.mode}\` as sandbox or development, and an agent may then click and type; you may write that policy as a candidate for them (PUT /api/projects/${first.projectId}/teaching/tier-policy).`,
-    );
-  }
+  const warning =
+    kind === 'write' && actor.agency === 'agent'
+      ? writeWarning(await boxWriteTier(first.projectId, first.mode))
+      : null;
   const holder = first.heldBy ? ((await personName(first.heldBy)) ?? first.heldBy) : null;
   const actorKey = `agent:${runId ?? first.runId ?? 'unnamed'}`;
   const unwritten = shown !== undefined && JSON.stringify(shown) !== JSON.stringify(command);
@@ -127,6 +122,7 @@ export async function agentAct(
         command: shown ?? command,
         state: fault ? 'refused' : 'pending',
         refusal: fault?.code ?? null,
+        warning: fault ? null : warning,
         doneAt: fault ? new Date() : null,
       })
       .returning();

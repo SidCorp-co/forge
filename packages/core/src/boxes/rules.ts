@@ -6,10 +6,12 @@ import {
   BOX_ATTACH_MODES,
   BOX_MODES,
   BOX_UNSERVED_MODES,
+  type BoxActWarning,
   type BoxMode,
   type BoxRefusalCode,
   type BoxState,
 } from '@forge/contracts/boxes';
+import type { boxWriteTier } from '../project-config/index.js';
 
 export interface BoxFault {
   code: BoxRefusalCode;
@@ -131,4 +133,13 @@ export function attachFault(
     };
   }
   return null;
+}
+
+/** What an agent's write is recorded with: the mode undeclared, or a declared tier that opens no write to an agent. */
+export function writeWarning(
+  read: Pick<Awaited<ReturnType<typeof boxWriteTier>>, 'declared' | 'reach' | 'tier' | 'via'>,
+): BoxActWarning | null {
+  const { declared, reach, tier, via } = read;
+  if (!declared) return { code: 'BOX_TIER_UNDECLARED', tier, via };
+  return reach === 'allow' ? null : { code: 'BOX_WRITE_PAST_TIER', tier, via };
 }

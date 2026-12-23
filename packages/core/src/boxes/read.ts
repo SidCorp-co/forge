@@ -133,6 +133,7 @@ export function actRecord(row: BoxActRow): BoxActRecord {
     stderr: row.stderr,
     durationMs: row.durationMs,
     refusal: row.refusal,
+    warning: row.warning,
     at: row.createdAt.toISOString(),
   };
 }

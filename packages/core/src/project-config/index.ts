@@ -113,6 +113,7 @@ export {
 } from './source.js';
 export { seedProjectPolicy } from './store.js';
 export {
+  boxWriteTier,
   readTierFacts,
   requireAgentTier,
   serverLooseningRefusals,

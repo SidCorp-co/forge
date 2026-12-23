@@ -16,7 +16,6 @@ import { type BoxRow, boxes } from '../db/schema-boxes.js';
 import { type BoxDevice, modeReportOf, projectBoxDevices, runDeviceOf } from '../devices/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { movedRow, transition } from '../lifecycle/index.js';
-import { requireAgentTier } from '../project-config/index.js';
 import {
   accessFor,
   type BoxActor,
@@ -109,13 +108,6 @@ export async function openBox(
   if (unserved) throw refuse(unserved.code, unserved.detail, '/mode');
   const mode = req.mode as BoxMode;
   await accessFor(projectId, actor, 'boxes.drive', 'open a box');
-  await requireAgentTier(
-    projectId,
-    actor.agency,
-    { kind: 'box', name: req.mode },
-    'read',
-    'a project admin who is a person',
-  );
   const asPerson = req.asPerson === true;
   if (asPerson && actor.agency !== 'human') {
     throw refuse(

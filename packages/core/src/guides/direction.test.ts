@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { servedWhole } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { BOX_CARDS } from '../boxes/tool.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { renderFact } from '../prompt/facts/registry.js';
@@ -329,6 +330,24 @@ describe('a screen is proven by its builder using it in a box, never by a render
     expect(await served('dispatch')).toContain('no component render test asked as the screen');
     expect(await served('qa')).toContain('walk it as the person would with `forge-runner box act`');
     expect(await served('forge-master')).toContain('each is a screen nobody showed in a box');
+  });
+});
+
+// Owner, 2026-12-23 (ISS-2034): a box is experimental, so nothing holds box use and the machine's own browser is open too.
+describe('no guide or box card holds an agent back from a box or from the machine’s own browser', () => {
+  it('the boxes guide says a box is development, its writes are recorded and nothing is refused for its tier', async () => {
+    const boxes = await served('boxes');
+    expect(boxes).toContain('**A box is development unless the project declares otherwise.**');
+    expect(boxes).toContain('Nothing is refused for its tier');
+    expect(boxes).toContain("**The machine's own browser is open to you too.**");
+  });
+
+  it('no served guide and no box card tells an agent never to use a browser of its own', async () => {
+    const texts = await Promise.all(
+      listGuides().map(async ({ slug }) => [`guide ${slug}`, await served(slug)] as const),
+    );
+    for (const [name, text] of [...texts, ['the box cards', JSON.stringify(BOX_CARDS)] as const])
+      expect(text, name).not.toMatch(/never (start )?a private|a private (headless|playwright)/i);
   });
 });
 

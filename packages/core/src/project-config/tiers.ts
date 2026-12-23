@@ -15,6 +15,7 @@ import {
   type TierReach,
   type TierRead,
   type TierResource,
+  type TierResourceKind,
   tierActRefusalDetail,
   tierOfResource,
   tierReachOf,
@@ -99,10 +100,13 @@ export function tierActExceeds(
   return new RefusalError([tierActRefusal(decision, grantors, instead)], 'TIER_ACT_EXCEEDS');
 }
 
+/** What an agent's act may be held on. A box is not among them: its use is recorded, never held. */
+export type HeldResource = TierResource & { kind: Exclude<TierResourceKind, 'box'> };
+
 export async function requireAgentTier(
   projectId: string,
   agency: 'human' | 'agent' | string,
-  resource: TierResource,
+  resource: HeldResource,
   act: TierAct,
   grantors: string,
   instead?: string,
@@ -111,6 +115,34 @@ export async function requireAgentTier(
   const decision = await tierDecisionOf(projectId, resource, act);
   if (decision.reach === 'allow') return;
   throw tierActExceeds(decision, grantors, instead);
+}
+
+/**
+ * The tier an agent writes on a box of `mode` at, to record beside the write. It never throws for the
+ * policy: a text that no longer reads declares no box.
+ */
+export async function boxWriteTier(
+  projectId: string,
+  mode: string,
+): Promise<TierDecision & { declared: boolean }> {
+  const policy = await policyInForce(projectId).then(
+    (held) => held.policy,
+    (err: unknown): PolicyTiers | null => {
+      if (err instanceof RefusalError && err.fallbackCode === 'TIER_POLICY_MALFORMED') return null;
+      throw err;
+    },
+  );
+  const declared = policy?.declared ?? {};
+  const resource = { kind: 'box', name: mode } as const;
+  const facts = { environments: {}, declared, allows: effectiveTierAllows(policy?.allows) };
+  const read = tierDecisionFrom(facts, resource, 'write');
+  return {
+    ...read,
+    via: policy
+      ? read.via
+      : `the \`${TIER_POLICY_SLUG}\` text in force does not read as a policy, so it declares no box, and a box reads as ${read.tier}`,
+    declared: declared[`box:${mode}`] !== undefined,
+  };
 }
 
 export async function readTierView(projectId: string) {
@@ -128,7 +160,8 @@ export async function readTierView(projectId: string) {
     declared: facts.declared,
     allows: facts.allows,
     boundary: TIER_BOUNDARY,
-    undeclared: 'a resource the project does not declare reads as the production tier',
+    undeclared:
+      'a resource the project does not declare reads as the production tier, and a box as development: box use is never refused for its tier, only recorded with a warning',
   };
 }
 

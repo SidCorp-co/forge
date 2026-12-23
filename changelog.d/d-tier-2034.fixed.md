@@ -1,1 +1,1 @@
-**An agent no longer lifts a production limit by itself (ISS-2034).** Lowering a tier or widening what it allows waits for a person, an agent's write on an undeclared box is refused, and a preview reads its own declared tier.
+**An agent no longer lifts a production limit by itself (ISS-2034).** Lowering a tier or widening what it allows waits for a person, and a preview reads its own declared tier. A box is development unless declared otherwise: nothing on it is refused for its tier, and an agent’s write there is recorded with a warning.

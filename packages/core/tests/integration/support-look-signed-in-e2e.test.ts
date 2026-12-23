@@ -78,7 +78,6 @@ import { createTestDevice, rows } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
-import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 // @direct-test-of packages/core/src/support/look-act.ts
 // @direct-test-of packages/core/src/boxes/acts.ts
@@ -279,7 +278,6 @@ async function rowsHolding(value: string): Promise<string[]> {
 beforeAll(async () => {
   await startApp();
   await w.start();
-  await seedTierPolicy(w.projectId, { declared: { 'box:browser': 'development' } });
   await seedProfile();
   await w.bind();
   chat = w.chat as StandInRocketChat;
