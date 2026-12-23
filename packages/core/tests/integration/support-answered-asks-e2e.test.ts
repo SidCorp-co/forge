@@ -1,0 +1,207 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
+
+import { db } from '../../src/db/client.js';
+import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
+import {
+  ASKED_NO_ANSWER_AFTER_MS,
+  askedOf,
+  escalateUnansweredAsks,
+} from '../../src/support/master-voice-asked.js';
+import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
+import { api } from '../helpers/api.js';
+import { createTestIssue, rows } from '../helpers/factories.js';
+import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { untilReceived } from '../helpers/support-receiver-turn.js';
+import { SupportWorld } from '../helpers/support-world.js';
+
+// @direct-test-of packages/core/src/support/master-voice-asked.ts
+// @direct-test-of packages/core/src/support/master-voice-asked-open.ts
+// @direct-test-of packages/core/src/support/master-draft-check.ts
+// @direct-test-of packages/core/src/support/master-draft-answered.ts
+// @direct-test-of packages/core/src/support/room-decision-search.ts
+// @direct-test-of packages/core/src/support/room-decision-route.ts
+//
+// ISS-2129: a post that asks nothing is no ask owed; an ask a person settled elsewhere is cleared; the owner is
+// told a real question; a master's draft check reads the thread for an answer already given (epod, 2026-12-23,
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
+
+const w = new SupportWorld();
+let chat: StandInRocketChat;
+const project = (path: string) => `/api/projects/${w.projectId}/support/${path}`;
+const post = (body: unknown) => api(w.owner, 'POST', project('master-posts'), body);
+const check = (body: unknown) => api(w.owner, 'POST', project('master-draft-checks'), body);
+const recorded = (ext: string) =>
+  rows<{ id: string }>(
+    sql`SELECT id FROM support_actions WHERE external_id = ${ext} AND kind = 'message_in'`,
+  );
+const marks = (of: string) =>
+  rows<{ id: string }>(
+    sql`SELECT id FROM support_actions WHERE tool = 'asked_waiting' AND input->>'of' = ${of}`,
+  );
+const owed = async () => {
+  const all = await roomMessagesOwed(w.projectId);
+  const asked = await askedOf(all);
+  return all.map((m) => ({ ...m, asked: asked.get(m.id) }));
+};
+const ago = (ms: number) => sqlTimestamp(new Date(Date.now() - ms));
+
+async function waiting(text: string): Promise<{ thread: string; id: string }> {
+  const thread = await chat.say(chat.bob, text);
+  await expect.poll(async () => (await recorded(thread)).length, { timeout: 15_000 }).toBe(1);
+  await untilReceived();
+  const id = String((await recorded(thread))[0]?.id);
+  await db.execute(
+    sql`UPDATE support_actions SET created_at = ${ago(3 * 3_600_000)} WHERE id = ${id}::uuid`,
+  );
+  return { thread, id };
+}
+
+async function aged(mark: string, message: string, ms = 41 * 3_600_000) {
+  await db.execute(
+    sql`UPDATE support_actions SET created_at = ${ago(ms + 3_600_000)} WHERE id = ${message}::uuid`,
+  );
+  await db.execute(
+    sql`UPDATE support_actions SET created_at = ${ago(ms)} WHERE id = ${mark}::uuid`,
+  );
+}
+
+beforeAll(async () => {
+  await w.start();
+  chat = w.chat as StandInRocketChat;
+  const [{ slug } = { slug: '' }] = await rows<{ slug: string }>(
+    sql`SELECT slug FROM projects WHERE id = ${w.projectId}::uuid`,
+  );
+  await w.bindTarget({ rids: [chat.rid], masterVoice: { projects: [slug], readers: 'users' } });
+}, 120_000);
+
+afterAll(() => w.stop());
+
+describe('criterion 1 and 3: a post that asks nothing is no ask owed', () => {
+  it('a status note naming `asks` records no ask, raises nothing to the owner, and its answer says so', async () => {
+    const m = await waiting('Bản mới lên chưa ạ?');
+    const note = 'Bản 1.143.0 đã lên, phần xóa ảnh sạch trên cdn.';
+    const posted = await post({ rid: chat.rid, text: note, asks: m.id });
+    expect(posted.status, JSON.stringify(posted.body)).toBe(201);
+    expect(JSON.stringify(posted.body)).toContain('asks` recorded nothing');
+    expect(await marks(m.id), 'no ask record for a statement').toHaveLength(0);
+    expect((await owed()).find((o) => o.id === m.id)?.asked, 'not listed as asked').toBeUndefined();
+    expect(
+      await escalateUnansweredAsks(new Date(Date.now() + 2 * ASKED_NO_ANSWER_AFTER_MS)),
+    ).not.toContain(m.id);
+  });
+
+  it('green: a real question is recorded and raised, naming the question and who it was put to', async () => {
+    await w.bindSharedRoom({ settle: false });
+    const m = await waiting('Khách cần hàng khi nào ạ?');
+    const ask = 'Anh chị cho em biết khách cần hàng vào ngày nào ạ?';
+    expect((await post({ rid: chat.rid, text: ask, asks: m.id })).status).toBe(201);
+    const [mark] = await marks(m.id);
+    await aged(String(mark?.id), m.id, ASKED_NO_ANSWER_AFTER_MS + 60_000);
+    expect(await escalateUnansweredAsks()).toContain(String(mark?.id));
+    const [digest] = await rows<{ note: string }>(
+      sql`SELECT input->>'note' AS note FROM support_actions WHERE tool = 'unanswered_asks_escalation' AND input->'asks' @> to_jsonb(${String(mark?.id)}::text)`,
+    );
+    expect(digest?.note).toContain('khách cần hàng vào ngày nào');
+    expect(digest?.note).toContain('asked of bob');
+  });
+});
+
+describe('criterion 2: a question answered elsewhere on the record is cleared', () => {
+  it('an ask 41 h old whose answer was recorded as a decision from a message of its room raises no line', async () => {
+    const m = await waiting('Ai tạo tài khoản cho khách ạ?');
+    expect(
+      (await post({ rid: chat.rid, text: 'Anh ơi, ai tạo tài khoản cho khách ạ?', asks: m.id }))
+        .status,
+    ).toBe(201);
+    const [mark] = await marks(m.id);
+    await aged(String(mark?.id), m.id);
+    expect((await owed()).find((o) => o.id === m.id)?.asked?.noAnswer).toBe(true);
+    const issue = await createTestIssue(w.projectId, w.ownerId, 2129, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    const made = await api(w.owner, 'POST', project('room-decisions'), {
+      attachTo: issue.key,
+      key: 'account.owner',
+      value: 'Mai creates the account',
+      by: 'bob',
+      message: `${chat.rid}/answer1`,
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    expect(
+      (await owed()).find((o) => o.id === m.id)?.asked,
+      'answered on the record',
+    ).toBeUndefined();
+    expect(await escalateUnansweredAsks()).not.toContain(String(mark?.id));
+  });
+});
+
+describe('criterion 4: the master draft check reads the thread it posts into', () => {
+  it('epod 2026-12-23: the owner answered after the ask; a re-ask draft is reported with the answer message id and still posts', async () => {
+    const root = await chat.say(chat.bob, 'Chị Mai có tạo được tài khoản chưa ạ?');
+    await expect.poll(async () => (await recorded(root)).length, { timeout: 15_000 }).toBe(1);
+    await untilReceived();
+    const ask = 'Anh chị cho em biết ai tạo tài khoản cho khách ạ?';
+    expect((await post({ rid: chat.rid, thread: root, text: ask })).status).toBe(201);
+    const answer = await chat.say(chat.bob, 'Mai tạo cho', root);
+    await expect.poll(async () => (await recorded(answer)).length, { timeout: 15_000 }).toBe(1);
+
+    const re = await check({ rid: chat.rid, thread: root, draft: ask });
+    expect(re.status, 'a finding, never a refusal').toBe(200);
+    const body = re.body as { answered?: { messageId: string; text: string }[]; note: string };
+    expect(body.answered?.map((a) => a.messageId)).toEqual([answer]);
+    expect(body.answered?.[0]?.text).toBe('Mai tạo cho');
+    expect(body.note).toContain(answer);
+    expect(body.note).toContain('room-decisions');
+
+    const plain = await check({ rid: chat.rid, thread: root, draft: 'Em đã tạo xong tài khoản.' });
+    expect(
+      (plain.body as { answered?: unknown }).answered,
+      'a statement re-asks nothing',
+    ).toBeUndefined();
+  });
+});
+
+describe('criterion 5: a decision is found by subject across the project', () => {
+  it('gwork ISS-237: the ruling is found from the sibling issue question and cited with its issue', async () => {
+    const ruled = await createTestIssue(w.projectId, w.ownerId, 237, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    await createTestIssue(w.projectId, w.ownerId, 238, { status: 'open', createdAt: new Date() });
+    const made = await api(w.owner, 'POST', project('room-decisions'), {
+      attachTo: ruled.key,
+      key: 'held-number.reason',
+      value: 'a reason is required when adding a customer to a held number',
+      by: 'chuongld',
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const found = await api(
+      w.owner,
+      'GET',
+      `${project('room-decisions')}?about=${encodeURIComponent('Is a reason required when adding a customer to a held number?')}`,
+    );
+    expect(found.status, JSON.stringify(found.body)).toBe(200);
+    const hits = (found.body as { decisions: { item: string; key: string }[] }).decisions;
+    expect(hits.map((h) => [h.item, h.key])).toEqual([[ruled.key, 'held-number.reason']]);
+    const unrelated = await api(
+      w.owner,
+      'GET',
+      `${project('room-decisions')}?about=${encodeURIComponent('which colour is the banner')}`,
+    );
+    expect((unrelated.body as { decisions: unknown[] }).decisions).toEqual([]);
+
+    const draft = await check({
+      rid: chat.rid,
+      draft:
+        'Is a reason required when adding a customer to a held number?\n1) yes\n2) no\nI recommend 1: audit.',
+    });
+    expect((draft.body as { decided?: { item: string }[] }).decided?.[0]?.item).toBe(ruled.key);
+  });
+});

@@ -145,6 +145,14 @@ export const supportMasterDraftCheckRequestSchema = z.strictObject({
 		.describe(
 			"the group you are about to post in; omit for your project's own",
 		),
+	thread: z
+		.string()
+		.min(1)
+		.max(64)
+		.optional()
+		.describe(
+			"the thread the draft posts into; the check reads it for an answer the person already gave there",
+		),
 	draft: z
 		.string()
 		.min(1)
@@ -154,7 +162,7 @@ export const supportMasterDraftCheckRequestSchema = z.strictObject({
 export type SupportMasterDraftCheckRequest = z.infer<
 	typeof supportMasterDraftCheckRequestSchema
 >;
-export const SUPPORT_MASTER_DRAFT_CHECK_SHAPE = "{ draft, rid? }";
+export const SUPPORT_MASTER_DRAFT_CHECK_SHAPE = "{ draft, rid?, thread? }";
 
 /** What the draft check answers: facts, never a refusal. */
 export interface SupportDraftCheck {
@@ -165,6 +173,23 @@ export interface SupportDraftCheck {
 	/** Where the thread's posting budget stands for this draft. */
 	budget: string;
 	note: string;
+	answered?: SupportDraftAnswered[];
+	decided?: SupportDraftDecided[];
+}
+
+export interface SupportDraftAnswered {
+		messageId: string | null;
+	by: string | null;
+	at: string;
+	text: string;
+}
+
+export interface SupportDraftDecided {
+	item: string | null;
+	key: string;
+	value: string;
+	by: string;
+	message: string | null;
 }
 
 /** A check the audit could not make, named, so a pass is never read as having made it. */

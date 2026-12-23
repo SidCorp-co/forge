@@ -5,7 +5,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({ reach: vi.fn() }));
-vi.mock('./master-post.js', () => ({ masterReach: m.reach }));
+vi.mock('./master-post.js', () => ({ masterReach: m.reach, TOOL: 'master_post' }));
+vi.mock('./room-decision-search.js', () => ({
+  findRoomDecisions: async () => ({ ok: true, value: { about: '', decisions: [] } }),
+}));
 
 import { masterDraftCheck } from './master-draft-check.js';
 

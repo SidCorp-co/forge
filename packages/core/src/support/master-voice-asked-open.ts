@@ -8,7 +8,7 @@ import {
   ASKED_NO_ANSWER_AFTER_MS,
   ASKED_TOOL,
   type AskedOf,
-  repliedSince,
+  answeredSince,
 } from './master-voice-asked.js';
 import { askedPersonOf } from './master-voice-asked-person.js';
 
@@ -61,9 +61,7 @@ export async function openAsksOutsideOwed(
   for (const m of marks) {
     if (seen.has(m.of)) continue;
     seen.add(m.of);
-    if (await repliedSince(m.rid, m.thread, m.at)) continue;
-    if (m.postedThread && (await repliedSince(m.postedRid ?? m.rid, m.postedThread, m.at)))
-      continue;
+    if (await answeredSince({ ...m, projectId })) continue;
     const sinceMs = Math.max(0, now.getTime() - m.at.getTime());
     out.push({
       id: m.of,

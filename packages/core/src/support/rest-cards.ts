@@ -147,6 +147,12 @@ export const SUPPORT_REST_CARDS = {
         watch:
           'it refuses nothing and keeps nothing; a post naming `asks` that is not the one question block comes back with a note naming each rule, and stands',
       },
+      {
+        when: 'your draft asks a person something, and you know the thread it posts into',
+        do: 'send `thread` with it: where the person already wrote there after your first post, `answered` lists their messages with the chat message id, and `decided` lists what the project already recorded on the same subject with the issue it stands on; read them, apply the answer instead of asking again, and record it with `POST /api/projects/:id/support/room-decisions`',
+        watch:
+          'both are findings you weigh, never a refusal: the post is yours to send or hold. A statement raises neither, and a post naming `asks` that asks nothing records no ask',
+      },
     ],
     practice: [
       'The outcome is the first line, at most 5 lines; longer goes in a picture or a page you link.',
@@ -175,6 +181,12 @@ export const SUPPORT_REST_CARDS = {
         when: 'the member reconsidered a held key',
         do: 'send the new value with `supersedes` (the held row’s id) and `changed` (what is different now)',
         watch: 'the old value stands until a row supersedes it; nothing is edited or deleted',
+      },
+      {
+        when: 'a person answered you in a room, and before you put any question to a person',
+        do: 'record the answer on the issue it settles at once, so a fresh pass reads it in Forge records and not from thread memory; before you ask, search the whole project by subject with `GET /api/projects/:id/support/room-decisions?about=<the question in words>`, which lists the matching current decisions with the issue each stands on, and cite that issue instead of asking from a sibling',
+        watch:
+          'a person answered once is answered: four asks after one answer (epod, 2026-12-23) and the same ruling asked again from a sibling issue (gwork, ISS-237) are what this stops',
       },
       {
         when: 'you plan, build or judge an issue',

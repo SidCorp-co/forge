@@ -11,11 +11,12 @@ import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { supportRoomDecisions } from '../db/schema-support-decisions.js';
 import { logger } from '../lib/logger.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
 import { askedPersonOf, lastMemberIn, roomOwnerLabel } from './master-voice-asked-person.js';
-import { ASK_BLOCK, askShapeIn, postShapeNote } from './reply-shape.js';
+import { ASK_BLOCK, askShapeIn, isQuestion, postShapeNote } from './reply-shape.js';
 import { insertAction } from './store.js';
 import { sharedThreadOf } from './technical-channel.js';
 import { roomAuth, threadConversationOf } from './thread.js';
@@ -102,7 +103,7 @@ export async function recordAsked(
   text: string,
   postedThread?: string,
   postedRid?: string,
-): Promise<'recorded' | 'own-thread' | 'unknown'> {
+): Promise<'recorded' | 'own-thread' | 'no-question' | 'unknown'> {
   const [row] = await db
     .select({
       roomId: supportActions.roomId,
@@ -118,6 +119,7 @@ export async function recordAsked(
     .limit(1);
   if (!row) return 'unknown';
   if (postedThread && postedThread === row.thread) return 'own-thread';
+  if (!isQuestion(text)) return 'no-question';
   const to =
     (row.actorKind === 'member' ? row.actorLabel?.trim() : null) ||
     (postedRid && postedThread ? await lastMemberIn(postedRid, postedThread) : null) ||
@@ -159,12 +161,16 @@ export async function askedNote(
     posted.value.thread,
     posted.value.rid,
   );
+  if (kept === 'no-question') return ASKS_NO_QUESTION_NOTE;
   return kept === 'own-thread' ? ASKS_OWN_THREAD_NOTE : undefined;
 }
 
 /** The plain note a post's answer carries where its `asks` recorded nothing because the post answered the thread itself. */
 export const ASKS_OWN_THREAD_NOTE =
   "`asks` recorded nothing: this post went in the waiting message's own thread, which answers it, so it is no ask put elsewhere. Name `asks` only on a question you put to the person in another thread.";
+
+export const ASKS_NO_QUESTION_NOTE =
+  '`asks` recorded nothing: this post puts no question to the person (no question mark ending a sentence, no option block), so no ask is owed an answer and none is raised to the owner. Name `asks` only on a post that asks; the waiting message is still owed.';
 
 /**
  * Which of the owed rows (`id`, its `rid`, `thread` and time) the master has asked the person about and the
@@ -180,6 +186,7 @@ export async function askedOf(
   const marks = await db
     .select({
       of: sql<string>`${supportActions.input}->>'of'`,
+      projectId: supportActions.projectId,
       at: supportActions.createdAt,
       messageId: sql<string | null>`${supportActions.output}->>'messageId'`,
       postedThread: sql<string | null>`${supportActions.input}->>'postedThread'`,
@@ -199,12 +206,7 @@ export async function askedOf(
   for (const o of owed) {
     const mark = marks.find((m) => m.of === o.id);
     if (!mark) continue;
-    if (await repliedSince(o.rid, o.thread, mark.at)) continue;
-    if (
-      mark.postedThread &&
-      (await repliedSince(mark.postedRid ?? o.rid, mark.postedThread, mark.at))
-    )
-      continue;
+    if (await answeredSince({ ...mark, rid: o.rid, thread: o.thread })) continue;
     const sinceMs = Math.max(0, now.getTime() - mark.at.getTime());
     out.set(o.id, {
       at: mark.at.toISOString(),
@@ -214,6 +216,31 @@ export async function askedOf(
     });
   }
   return out;
+}
+
+export async function answeredSince(m: {
+  projectId: string;
+  rid: string;
+  thread: string;
+  at: Date;
+  postedThread?: string | null;
+  postedRid?: string | null;
+}): Promise<boolean> {
+  if (await repliedSince(m.rid, m.thread, m.at)) return true;
+  if (m.postedThread && (await repliedSince(m.postedRid ?? m.rid, m.postedThread, m.at)))
+    return true;
+  const [decided] = await db
+    .select({ id: supportRoomDecisions.id })
+    .from(supportRoomDecisions)
+    .where(
+      and(
+        eq(supportRoomDecisions.projectId, m.projectId),
+        gt(supportRoomDecisions.createdAt, m.at),
+        sql`${supportRoomDecisions.messageRef} LIKE ${`${(m.postedRid ?? m.rid).replace(/[\\%_]/g, '\\$&')}/%`}`,
+      ),
+    )
+    .limit(1);
+  return Boolean(decided);
 }
 
 /** Whether a member wrote in the thread, on any record of its chat room, after `at`: the person's answer on the record. */
@@ -248,6 +275,7 @@ export async function resendRefusal(
   const marks = await db
     .select({
       id: supportActions.id,
+      projectId: supportActions.projectId,
       of: sql<string>`${supportActions.input}->>'of'`,
       rid: supportRooms.rid,
       thread: supportActions.thread,
@@ -267,9 +295,7 @@ export async function resendRefusal(
     .orderBy(desc(supportActions.createdAt))
     .limit(20);
   for (const m of marks) {
-    if (await repliedSince(m.rid, m.thread, m.at)) continue;
-    if (m.postedThread && (await repliedSince(m.postedRid ?? m.rid, m.postedThread, m.at)))
-      continue;
+    if (await answeredSince(m)) continue;
     const hours = Math.max(1, Math.round((now.getTime() - m.at.getTime()) / 3_600_000));
     return `these words are the ask ${m.of} already put to the person ${hours} h ago (${m.at.toISOString()}), still unanswered: the same question is not posted again. Wait for the answer on the record, or answer or mark the waiting message ${m.of} yourself; where it has waited too long core puts it to the owner once. Nothing was posted.`;
   }
@@ -342,9 +368,7 @@ export async function escalateUnansweredAsks(now: Date = new Date()): Promise<st
   const byProject = new Map<string, (UnansweredAsk & { id: string })[]>();
   const unreadable: string[] = [];
   for (const r of found) {
-    if (await repliedSince(r.rid, r.thread, r.at)) continue;
-    if (r.postedThread && (await repliedSince(r.postedRid ?? r.rid, r.postedThread, r.at)))
-      continue;
+    if (await answeredSince(r)) continue;
     // where the record holds no words or no named person, nothing goes to the owner: he would be handed a
     // question about a question. The ask is marked so it is not picked again, and the gap is logged.
     const of = await askedPersonOf(r);

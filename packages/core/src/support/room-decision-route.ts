@@ -8,6 +8,7 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { refusalOf } from './refusals.js';
+import { findRoomDecisions } from './room-decision-search.js';
 import { recordRoomDecision, roomDecisionsOf, roomDecisionsOfQuestion } from './room-decisions.js';
 
 const ITEM = z.string().trim().min(1).max(64);
@@ -53,12 +54,23 @@ export function mountRoomDecisionRoutes(routes: Hono<{ Variables: AuthVars }>): 
     requiresOnParam('project.read', 'id'),
     zValidator(
       'query',
-      z.object({ attachTo: ITEM.optional(), question: z.uuid().optional() }),
-      invalid('invalid query: attachTo is FB-n, ISS-n or REQ-n, or question is a question id'),
+      z.object({
+        attachTo: ITEM.optional(),
+        question: z.uuid().optional(),
+        about: z.string().trim().min(3).max(500).optional(),
+      }),
+      invalid(
+        'invalid query: attachTo is FB-n, ISS-n or REQ-n, question is a question id, about is the subject in words',
+      ),
     ),
     async (c) => {
-      const { attachTo, question } = c.req.valid('query');
+      const { attachTo, question, about } = c.req.valid('query');
       const who = { userId: c.get('userId'), projectId: c.req.valid('param').id };
+      if (about && !attachTo && !question) {
+        const found = await findRoomDecisions(who, about);
+        if (!found.ok) return refused(c, found.refusals, 'SUPPORT_REFUSED');
+        return c.json(found.value);
+      }
       if (!attachTo && !question) {
         return refused(
           c,
@@ -66,7 +78,7 @@ export function mountRoomDecisionRoutes(routes: Hono<{ Variables: AuthVars }>): 
             refusalOf(
               'SUPPORT_DECISION_TARGET_MISSING',
               '/attachTo',
-              'name what to list: `attachTo` an FB-n, ISS-n or REQ-n, or `question` the id of a question that stands on none of them',
+              'name what to list: `attachTo` an FB-n, ISS-n or REQ-n, `question` the id of a question that stands on none of them, or `about` the subject in words to search the whole project',
             ),
           ],
           'SUPPORT_REFUSED',

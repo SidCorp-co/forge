@@ -156,7 +156,8 @@ export interface ReplayMeasure {
   broken: { id: string; problems: string[] }[];
 }
 
-const isQuestion = (text: string): boolean =>
+/** Whether a post puts a question to a person: a question mark ending a sentence or line, or an option block. */
+export const isQuestion = (text: string): boolean =>
   optionLinesIn(text).length >= 2 || decisionsIn(text) > 0;
 
 export function measureReplay(replies: readonly ReplayReply[]): ReplayMeasure {
