@@ -1,4 +1,3 @@
-// Rows the language readers are swept with (ISS-1442): one table for the class, shared by the detector and the reply audit tests.
 // i18n-allow: the English rows below carry Vietnamese names, places, food and loanwords on purpose
 export const ENGLISH_ROWS = [
   'any update, phương?', // i18n-allow: a row carrying Vietnamese letters on purpose
@@ -25,13 +24,11 @@ export const ENGLISH_ROWS = [
   'Minh, any update?',
   'is nhung on?',
   'can you check with minh and nhung about the deploy of the phở app that phương wrote yesterday?', // i18n-allow: a row carrying Vietnamese letters on purpose
-  // r5 own rows: number-led, email-like, hashtag, ALL CAPS, only a name
   '3 tickets for phương are open', // i18n-allow: a row carrying Vietnamese letters on purpose
   'mail đức@example.com if it is down', // i18n-allow: a row carrying Vietnamese letters on purpose
   '#phương is the deploy done?', // i18n-allow: a row carrying Vietnamese letters on purpose
   'IS PHƯƠNG ON TODAY?', // i18n-allow: a row carrying Vietnamese letters on purpose
   'Phương', // i18n-allow: a row carrying Vietnamese letters on purpose
-  // r6: every row the dev.812 and dev.813 judges listed, then rows of the builder's own
   'is it bánh mì or phở today?', // i18n-allow: a row carrying Vietnamese letters on purpose
   'which is cheaper, huế or đà nẵng?', // i18n-allow: a row carrying Vietnamese letters on purpose
   'did phương, đức and tuyền sign off?', // i18n-allow: a row carrying Vietnamese letters on purpose
@@ -61,7 +58,6 @@ export const ENGLISH_ROWS = [
   'coffee at the café or the crêperie?', // i18n-allow: a row carrying Vietnamese letters on purpose
   'who owns the cà phê contract?', // i18n-allow: a row carrying Vietnamese letters on purpose
 ];
-// Rows that read Vietnamese: the c1 examples, the strict words typed with their marks, and the builder's own
 export const VIETNAMESE_ROWS = [
   'Alo sao thế', // i18n-allow: a row carrying Vietnamese letters on purpose
   'ok nhe',
@@ -84,8 +80,7 @@ export const VIETNAMESE_ROWS = [
   'thế nhỉ', // i18n-allow: a row carrying Vietnamese letters on purpose
   'không được rồi', // i18n-allow: a row carrying Vietnamese letters on purpose
 ];
-// Vietnamese rows that must never read English: untold or Vietnamese. Typed without marks, a Vietnamese
-// message spells words English spells too (do, the, can, an, on, in, to, a, no, me, my, not, that).
+// Vietnamese typed without marks spells words English spells too (do, the, can, an, on, in, to, a, no, me, my, not, that).
 export const NOT_ENGLISH_ROWS = [
   'do la gi?',
   'lam the nao?',
@@ -104,7 +99,6 @@ export const NOT_ENGLISH_ROWS = [
   'ben my',
   'build xong chua?',
   'xong chua anh',
-  // r6 own rows
   'to di an com',
   'a la vay ha',
   'em an the nao',
@@ -115,7 +109,6 @@ export const NOT_ENGLISH_ROWS = [
   'cho xin cai nay',
   ...VIETNAMESE_ROWS,
 ];
-// Messages told with confidence: a wrong-language reply to one of them still fails, naming it
 export const TOLD_ENGLISH_ROWS = [
   'Has my order been delivered yet?',
   'What is the status of ISS-290 right now?',
@@ -125,7 +118,6 @@ export const TOLD_VIETNAMESE_ROWS = [
   'Đơn hàng của em đã giao chưa ạ?', // i18n-allow: a row carrying Vietnamese letters on purpose
   'Dạ, em đây ạ. Anh cần em giúp việc gì không ạ?', // i18n-allow: a row carrying Vietnamese letters on purpose
 ];
-// One accented token or two names alone: untold
 export const LONE_ACCENT_ROWS = [
   'phương', // i18n-allow: a row carrying Vietnamese letters on purpose
   'crêpe?', // i18n-allow: a row carrying Vietnamese letters on purpose
@@ -134,14 +126,12 @@ export const LONE_ACCENT_ROWS = [
   'LGTM đức', // i18n-allow: a row carrying Vietnamese letters on purpose
   'ok tuyền', // i18n-allow: a row carrying Vietnamese letters on purpose
 ];
-// Vietnamese beside one English word, and rows no language can be told from: untold
 export const MIXED_UNTOLD_ROWS = [
   'server down rồi à?', // i18n-allow: a row carrying Vietnamese letters on purpose
   'lên live chưa?', // i18n-allow: a row carrying Vietnamese letters on purpose
   'ok update đi', // i18n-allow: a row carrying Vietnamese letters on purpose
   'thanks anh nhé', // i18n-allow: a row carrying Vietnamese letters on purpose
 ];
-// Rows untold on any reading
 export const UNTOLD_ROWS = [
   'ok',
   'ok tuyền', // i18n-allow: a row carrying Vietnamese letters on purpose
@@ -150,7 +140,7 @@ export const UNTOLD_ROWS = [
   'server down rồi à?', // i18n-allow: a row carrying Vietnamese letters on purpose
   'ben my',
 ];
-// A room as the audit once read it: a persona and the texts its people wrote. Neither may fail a reply to an untold asker.
+// A persona and the texts its people wrote: neither may fail a reply to an untold asker.
 export const ROOMS = [
   {
     persona: 'You are the shop desk assistant. Reply in English, short and clear.',

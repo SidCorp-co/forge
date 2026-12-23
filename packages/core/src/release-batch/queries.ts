@@ -1,15 +1,3 @@
-// Read-only views over a batch release: what is waiting, what is running.
-//
-// Split out of `service.ts` because these answer questions and change nothing,
-// while everything left there claims or releases a claim. The file was also
-// past the 500-line budget, and the queries were the half with no invariants
-// attached to them.
-//
-// `loadReleaseBatchContext` joined them from the same file for the same reason
-// (ISS-1042): it is the batch reconstructed from its run's metadata and its
-// claimed rows, it writes nothing, and `service.ts` went back over budget as
-// the ledger, the method gate and the promotion-aware abort landed.
-
 import { contentLanguageName, releaseNoteAttention } from '@forge/contracts/content-language';
 import { releaseNoteUnwritten, sentencesIn } from '@forge/contracts/release-notes';
 import type { ReleaseRangeUnchecked } from '@forge/contracts/release-page';
@@ -43,37 +31,22 @@ export interface ReleaseRosterEntry {
   id: string;
   displayId: string;
   title: string;
-  /** When the branch landed on the base branch; null where no landing was recorded. */
   mergedAt: string | null;
-  /** Whole days since the merge, so "oldest 6 days" is a read, not a sum. */
   waitingDays: number | null;
   claimedByRunId: string | null;
 }
 
 export interface ReleaseRoster {
-  /** `null` when the project has no gate — the UI hides the whole surface. */
   gateStatus: IssueStatus | null;
-  /** The production deploy binding's provider, where there is one. */
   channels: string[];
   releaseRunnerLabel: string | null;
-  /** The branch these issues merged into (`source.git.defaultBranch`) — what "merged" means to a reader. */
   baseBranch: string | null;
-  /** When the next scheduled cut fires. `null` = nobody scheduled one. */
   nextCutAt: string | null;
-  /**
-   * The version the project is serving (`version-store.ts:servingRelease`): the highest version
-   * among the releases whose ship stamp is set, never the one stamped last. `null` when no release
-   * here has ever shipped. Read off the ship stamp rather than the run's status, because
-   * `cancelConcludedRun` flips a `completed` run to `cancelled` without taking the bytes down.
-   */
+  // read off the ship stamp, not the run status: `cancelConcludedRun` flips a `completed` run to `cancelled` without taking the bytes down
   currentVersion: string | null;
   issues: ReleaseRosterEntry[];
 }
 
-/**
- * The soonest enabled `release_batch` schedule for this project. Null means
- * nobody scheduled a cut, which the UI must say in those words.
- */
 async function nextScheduledCutAt(projectId: string): Promise<string | null> {
   const rows = await db
     .select({ cron: schedules.cron })
@@ -92,11 +65,6 @@ async function nextScheduledCutAt(projectId: string): Promise<string | null> {
   return times[0]?.toISOString() ?? null;
 }
 
-/**
- * Everything waiting for a release, oldest merge first. The point of the
- * ordering is that "12 waiting, oldest 6 days" becomes a query rather than
- * something a person reconstructs from a notification they may not have read.
- */
 export async function loadReleaseRoster(projectId: string): Promise<ReleaseRoster> {
   const gateStatus = await resolveReleaseGate(projectId);
   const channels = await resolveReleaseChannels(projectId);
@@ -201,15 +169,13 @@ export interface ActiveReleaseBatchInfo {
   runId: string;
   issueIds: string[];
   startedAt: string;
-  /** The version this release cut. `null` only on a release row nothing versioned. */
   version: string | null;
 }
 
 export async function getActiveReleaseBatch(
   projectId: string,
 ): Promise<ActiveReleaseBatchInfo | null> {
-  // each project's newest running batch, every project a read weighs in one statement
-  // (`db/read-memo.ts:rowsPerProject`, ISS-1070 r12); a write reads its own
+  // each project's newest running batch, every project a read weighs in one statement (`db/read-memo.ts:rowsPerProject`); a write reads its own
   const [run] = await rowsPerProject(
     'activeReleaseBatch',
     projectId,
@@ -257,19 +223,10 @@ interface ReleaseBatchIssue {
   status: IssueStatus;
 }
 
-/**
- * Which box this release was meant for, whether it got one, and which box took
- * the job.
- *
- * `null` for a run opened before ISS-1128, which recorded no verdict: saying
- * `preferenceMet: false` there would claim a reading nobody took.
- */
+// null for a run opened before the verdict was recorded: `preferenceMet: false` there would claim a reading nobody took
 interface ReleaseRunnerAccount {
-  /** The declared preference, as the production deploy binding resolved it. */
   label: string | null;
-  /** False where no box eligible to release carried the label. */
   preferenceMet: boolean;
-  /** The box the release job was claimed on, or `null` while nobody has. */
   claimedByDeviceId: string | null;
 }
 
@@ -277,44 +234,22 @@ interface ReleaseBatchContext {
   runId: string;
   projectId: string;
   gateStatus: IssueStatus | null;
-  /** How the run ended, its issues then read from its record and its gate null (`run-ended.ts`). */
   ended: ReleaseRunEnded | null;
-  /** The version this release cut, which the release agent writes into the tag it pushes. */
   version: string | null;
-  /** Where work lands; `null` with no git source or where the project document cannot be read. */
   defaultBranch: string | null;
-  /** The branch production deploys from; equals `defaultBranch` where no promotion crosses. */
   deploysFrom: string | null;
-  /** Why the project document gave no branches, where it gave none. */
   releasePathUnreadable: string | null;
   deployPlanned: boolean;
   promotePlanned: boolean;
   releaseRunner: ReleaseRunnerAccount | null;
-  /**
-   * What outside Forge carries this run's version, as it was said (`carried.ts:recordCarried`): the
-   * carriers, who said it and when; null where nobody said.
-   */
   carried: { carriers: ReleaseVersionCarrier[]; by: string | null; at: string | null } | null;
-  /**
-   * Whether this run's end still owes that answer: it ended failed or aborted, unshipped, after a box
-   * took its job, and nothing says what left the box, so the next cut of its roster is refused
-   * `RELEASE_VERSION_UNDECIDED` until `POST …/carried` says it (`version-rule.ts:carriersOf`).
-   */
+  // a failed or aborted unshipped run whose box took its job and left unsaid what left it: the next cut of its roster is refused `RELEASE_VERSION_UNDECIDED` until `POST …/carried` says it
   carriedOwed: boolean;
   issues: ReleaseBatchIssue[];
-  /**
-   * Gate issues other release runs still claim though they ended, so this run's roster could not
-   * carry them, each with the act that frees them (`ended-claims.ts`, ISS-961).
-   */
   endedRunHolds: ReleaseEndedRunHold[];
-  /**
-   * Gate issues outside the roster the range this run reported could not be placed against, each with
-   * why (`range-outside.ts`, ISS-962); null where no range was kept with that check.
-   */
   rangeUnchecked: ReleaseRangeUnchecked[] | null;
 }
 
-/** What the run records of its carriers, and whether its end still owes them. */
 async function carriedAccount(
   runId: string,
   meta: Record<string, unknown>,
@@ -344,7 +279,6 @@ async function carriedAccount(
   return { carried, carriedOwed: reading.kind === 'unknown' };
 }
 
-/** The declared preference and its verdict, off the run's own metadata. */
 async function releaseRunnerAccount(
   runId: string,
   meta: Record<string, unknown>,
@@ -438,12 +372,6 @@ export async function loadReleaseBatchContext(runId: string): Promise<ReleaseBat
   };
 }
 
-/**
- * The issues waiting unclaimed for a release (`waitingForReleaseSql`) that the draft release refuses
- * `RELEASE_RECORD_MISSING` for, the same test `issues/release-record-required.ts` applies. Writing
- * each note is the project master's act, so its owed read names them (F72); the oldest merge first,
- * as the draft orders them.
- */
 export async function owedReleaseNotes(
   projectId: string,
 ): Promise<{ issueId: string; key: string }[]> {
@@ -465,19 +393,8 @@ export async function owedReleaseNotes(
   return rows.map((r) => ({ issueId: r.id, key: formatIssueRef(prefix, r.seq) }));
 }
 
-/** The batch run statuses that end a release; an issue claimed by any other run is still on its way out. */
 const ENDED_RUN_STATUSES = ['completed', 'failed', 'cancelled'];
 
-/**
- * The issues waiting to ship whose release note is written but would read wrong to a user: not in
- * the project's content language, carrying an engineer's reference, written before short titles and
- * so without one (REQ-40 BC-17), or saying more than one sentence (REQ-70 BC-3), which keeps it off
- * the release page until fixed. Waiting means waiting for a release (`waitingForReleaseSql`), unclaimed
- * or claimed by a release that has not ended, so a note can still be fixed before the owner reviews
- * that release; each names the release
- * holding it. The same tests the draft page and the write-time rule apply (`releaseNoteAttention`,
- * `releaseNoteUnwritten`); a master fixes each note.
- */
 export async function warnedReleaseNotes(
   projectId: string,
   language: string,
@@ -506,8 +423,7 @@ export async function warnedReleaseNotes(
   ]);
   return rows.flatMap((r) => {
     if (!r.notes || r.notes.section === 'Skip') return [];
-    // a release that ended (shipped, or its run concluded) reads its notes as it ended with them;
-    // only one still to ship is fixed
+    // a release that ended (shipped, or its run concluded) reads its notes as it ended with them; only one still to ship is fixed
     if (r.shippedAt !== null || (r.runStatus !== null && ENDED_RUN_STATUSES.includes(r.runStatus)))
       return [];
     const found = releaseNoteAttention(language, r.notes.userFacing);
@@ -533,7 +449,6 @@ export async function warnedReleaseNotes(
   });
 }
 
-/** Which of these versions the project has a release run for, as `release_version` holds them. */
 export async function releaseVersionsAmong(
   projectId: string,
   versions: readonly string[],

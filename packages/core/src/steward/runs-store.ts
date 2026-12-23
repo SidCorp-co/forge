@@ -1,9 +1,3 @@
-// The steward's run record (REQ-48 BC-1): one live run per item, insert-or-fold under the partial
-// unique index and the subject's lock. A trigger arriving while the run is queued folds into it (its
-// act joins `acts_to_run`, its event `events`, the start stays at the first event plus the debounce);
-// one arriving while it runs waits in `follow_up`, and the run's end queues those acts as the next run,
-// so no act is dropped.
-
 import {
   STEWARD_ACT_RUNTIME,
   STEWARD_ACTS,
@@ -26,10 +20,8 @@ import { NOT_AN_END_DOORS } from './acts-store.js';
 
 export type RunRow = typeof stewardRuns.$inferSelect;
 
-/** The states of a run still to end: the item's one live run, which a trigger folds into. */
 const LIVE = ['queued', 'running'] as const;
 
-/** Distinct acts in `STEWARD_ACTS` order: the order a run takes them in. */
 export function orderedActs(acts: Iterable<StewardAct>): StewardAct[] {
   const held = new Set(acts);
   return STEWARD_ACTS.filter((a) => held.has(a));
@@ -43,20 +35,14 @@ export interface TriggerIn {
   projectId: string;
   subject: StandingSubject;
   trigger: StewardTrigger;
-  /** The outbox event that carried it, and when that event was written. */
   outboxId: string;
   at: Date;
-  /** The basis the trigger saw, where it carries one (the sweep's). */
   basis?: string | null;
 }
 
 export type Folded = { runId: string; into: 'new' | 'queued' | 'follow_up' };
 
-/**
- * The acts a trigger owes. A handoff whose act is a runner job also owes the item's note, a gateway
- * turn, so its run starts within the bound while the project's one steward job is taken (ISS-618 c1:
- * FB-211 waited queued behind 16 filed items' triage jobs, one at a time, past 5 minutes).
- */
+// A handoff whose act is a runner job also owes the item's note, so its run starts within the bound while the project's one steward job is taken.
 export function triggerActs(trigger: StewardTrigger): StewardAct[] {
   const act = STEWARD_TRIGGER_ACT[trigger];
   return STEWARD_ACT_RUNTIME[act] === 'runner_job' && !isSweepTrigger(trigger)
@@ -64,10 +50,8 @@ export function triggerActs(trigger: StewardTrigger): StewardAct[] {
     : [act];
 }
 
-/** When a trigger's run is due: after its debounce. */
 const dueOf = (t: TriggerIn): Date => new Date(t.at.getTime() + STEWARD_DEBOUNCE_MS);
 
-/** Insert the subject's run, or fold the trigger into the live one; inside the delivery's transaction. */
 export async function foldTrigger(tx: Tx, t: TriggerIn): Promise<Folded> {
   await lockXact(tx, 'stewardRun', `${t.subject.kind}:${t.subject.id}`);
   const acts = triggerActs(t.trigger);
@@ -106,8 +90,7 @@ export async function foldTrigger(tx: Tx, t: TriggerIn): Promise<Folded> {
     return { runId: row.id, into: 'new' };
   }
   if (live.state === 'queued') {
-    // a handoff folded into a sweep's run makes it a handoff run, due on the handoff's own clock, so
-    // it is claimed ahead of the sweep's backlog (`claimDueRuns`)
+    // A handoff folded into a sweep's run makes it a handoff run, due on the handoff's own clock, so it is claimed ahead of the sweep's backlog.
     const handoff = isSweepTrigger(live.trigger) && !isSweepTrigger(t.trigger);
     const due = dueOf(t);
     await tx
@@ -133,35 +116,19 @@ export async function foldTrigger(tx: Tx, t: TriggerIn): Promise<Folded> {
   return { runId: live.id, into: 'follow_up' };
 }
 
-/** The acts a steward job runs: each needs a slot on its project's box (`slot-demand.ts`). */
 export const RUNNER_ACTS = STEWARD_ACTS.filter((a) => STEWARD_ACT_RUNTIME[a] === 'runner_job');
 
-/** Triggers a standing read raises (the sweep's backlog), which wait behind every handoff event's run. */
+// Triggers a standing read raises (the sweep's backlog) wait behind every handoff event's run.
 export const STANDING_TRIGGERS: readonly StewardTrigger[] = ['standing.stuck', 'standing.changed'];
 
-/** A run the sweep raised, which spends the sweep's share of the day; any other run is a handoff's. */
 export const isSweepTrigger = (trigger: string): boolean =>
   STANDING_TRIGGERS.includes(trigger as StewardTrigger);
 
-/**
- * How long a run waiting for its project's slot may wait for its job, by the act it owes, before it is
- * due one: a filed item's triage within BC-1's bound, a release follow-through within an hour. A slot
- * goes to the run due soonest (`jobDue`), so a triage filed while a release's follow-throughs drain
- * takes the next slot that frees, and a follow-through that has waited its hour goes ahead of any
- * triage filed after that. A run's due is fixed at its first trigger, so no run waits behind ones
- * that arrive after it is due: neither kind starves the other (ISS-596 c6: FB-650 waited queued
- * behind nine follow-throughs on forge's one slot until a person triaged it by hand).
- */
 export const JOB_WAIT_ALLOWANCE_MS: Readonly<Partial<Record<StewardAct, number>>> = {
   triage_draft: STEWARD_START_WITHIN_MS,
   release_followthrough: 60 * 60_000,
 };
 
-/**
- * When the run owing a steward job is due its slot: its first trigger's time (its queueing where it
- * carries none) plus the least allowance of the runner acts it owes. A carried or requeued run keeps
- * its events, so its due never moves.
- */
 function jobDue(alias: string) {
   const r = sql.raw(alias);
   const allowances = RUNNER_ACTS.map((act) => {
@@ -176,17 +143,6 @@ function jobDue(alias: string) {
               + coalesce(LEAST(${sql.join(allowances, sql`, `)}), interval '0'))`;
 }
 
-/**
- * Claim at most `limit` queued runs whose start has come as `running`: a handoff event's run first,
- * then the standing's backlog, and within each a run owing a gateway turn ahead of one owing only a
- * job, the turns oldest first and the jobs by when each is due its slot (`jobDue`), so neither a
- * sweep's hundred runs nor jobs waiting for a slot starve a filed item's note. Whether a run's job
- * may start is its project's slot on the box, which `dispatch.ts:runOne` asks when it takes the run
- * up, never the claim; which of its runs takes a free slot is the head of its job line
- * (`nextInJobLine`). The pick is materialized: an `IN (… LIMIT … SKIP LOCKED)` subquery the planner
- * rescans claims past its limit. A claim is not a start: `started_at` is stamped by `markStarted`
- * when the run is taken up.
- */
 export async function claimDueRuns(now: Date, limit: number): Promise<RunRow[]> {
   if (limit <= 0) return [];
   const standing = sql.raw(`ARRAY[${STANDING_TRIGGERS.map((t) => `'${t}'`).join(', ')}]::text[]`);
@@ -214,7 +170,7 @@ export async function claimDueRuns(now: Date, limit: number): Promise<RunRow[]> 
         rows.map((r) => r.id),
       ),
     );
-  // in the claim's own order, so a caller with fewer slots than runs takes the handoffs first
+  // In the claim's own order, so a caller with fewer slots than runs takes the handoffs first.
   const dueOf = new Map(rows.map((r) => [r.id, new Date(r.due).getTime()]));
   const jobOnly = (r: RunRow) => r.actsToRun.every((a) => RUNNER_ACTS.includes(a));
   const rank = (r: RunRow) =>
@@ -229,12 +185,6 @@ export async function claimDueRuns(now: Date, limit: number): Promise<RunRow[]> 
   );
 }
 
-/**
- * The project's run next in line for a free slot: of its live runs owing a runner act that no job was
- * started for, the one due soonest (`jobDue`). A run taken up is in the line while it takes its turns,
- * so the slot it will ask for is not taken by a run due later; one its process died under leaves the
- * line when it is read orphaned (`runsToSettle`), as it is settled.
- */
 export async function nextInJobLine(
   projectId: string,
   now = new Date(),
@@ -253,7 +203,6 @@ export async function nextInJobLine(
   return head ?? null;
 }
 
-/** Make a queued run due now: the head of its job line, a slot of its project being free for it. */
 export async function callToFront(runId: string, now = new Date()): Promise<void> {
   await db
     .update(stewardRuns)
@@ -261,11 +210,6 @@ export async function callToFront(runId: string, now = new Date()): Promise<void
     .where(and(eq(stewardRuns.id, runId), eq(stewardRuns.state, 'queued')));
 }
 
-/**
- * Carry a running run's acts into the run its end queues, with the events that asked for them: a
- * check taken alone (`dispatch.ts:checkAlone`), or a runner act its project had no free slot for once
- * its turns were taken, which waits for one in the next run (`endRun`).
- */
 export async function carryActs(runId: string, acts: readonly StewardAct[]): Promise<void> {
   await db.transaction(async (tx) => {
     const [run] = await tx.select().from(stewardRuns).where(eq(stewardRuns.id, runId)).limit(1);
@@ -285,7 +229,6 @@ export async function carryActs(runId: string, acts: readonly StewardAct[]): Pro
   });
 }
 
-/** Stamp the claimed run started, at the moment it is taken up. */
 export async function markStarted(runId: string, at = new Date(), tx?: Tx): Promise<void> {
   await (tx ?? db)
     .update(stewardRuns)
@@ -298,11 +241,7 @@ export type RunEnd =
   | { state: 'failed'; failure: string; kind: StewardFailureKind }
   | { state: 'skipped'; reason: StewardLiveSkipReason };
 
-/**
- * End a running run, and queue what arrived while it ran as the next run, due now: those triggers
- * already waited out their debounce behind this one. Acts the run carried for want of a free slot
- * are due at `followUpNotBefore` instead, unless a trigger arrived while it ran.
- */
+// Triggers that arrived while it ran already waited out their debounce, so the next run is due now.
 export async function endRun(
   runId: string,
   end: RunEnd,
@@ -347,7 +286,6 @@ export async function endRun(
   });
 }
 
-/** Put a claimed run back in the queue, due after `delayMs`: its project has no free slot for its job. */
 export async function requeueRun(runId: string, delayMs: number): Promise<void> {
   await db
     .update(stewardRuns)
@@ -366,7 +304,6 @@ export async function stampRun(
     .where(eq(stewardRuns.id, runId));
 }
 
-/** One run of the project by id, whatever its state; null where the project holds none. */
 export async function runOfProject(projectId: string, runId: string): Promise<RunRow | null> {
   const [row] = await db
     .select()
@@ -385,21 +322,7 @@ export async function runOfJob(jobId: string): Promise<RunRow | null> {
   return row ?? null;
 }
 
-/**
- * Whether a run of `act` on the subject holds `basis`: the sweep starts nothing twice on one basis. A
- * run skipped for the steward being off never acted, so it does not count. A run a door
- * refused counts for as long as the basis holds, since the same act on the same standing earns the
- * same refusal; one whose turn or job did not finish counts for an hour, after which the sweep tries
- * again. A stuck diagnosis that finished counts only where it ended in an act, an ask, or why nobody
- * was asked (`diagnosis-end.ts`): one that ended on a note alone is diagnosed again (ISS-654), and
- * the diagnosis that follows ends so unless an ask or a decision already held the standing, which the
- * sweep bounds on its own (`sweep.ts:diagnosedEnough`, ISS-1100). `queuedAfter` counts only the
- * runs queued after it: a note written under facts core has since reworded is rewritten by a run
- * queued after it was written, never the run that wrote it (ISS-1044). A run skipped because its
- * subject's life ended counts for as long as the basis holds: the standing read still lists a dropped
- * requirement, and forge raised a note run on each of REQ-59, REQ-60 and REQ-61 every sweep, each
- * skipped `subject_ended` (about 750 from 2026-11-14 to -15).
- */
+// A run skipped for the steward being off never acted, so it does not count.
 export async function ranOnBasis(
   subject: StandingSubject,
   act: StewardAct,
@@ -431,15 +354,8 @@ export async function ranOnBasis(
   return row !== undefined;
 }
 
-/** The failure a run the runaway guard refused ends with starts with this (`policy.ts:admitRun`). */
 export const REPEATED_CODE = 'STEWARD_ACT_REPEATED';
 
-/**
- * How many runs took `act` on the subject on `basis` since its runs last ended on another basis: done,
- * or failed (a door refused it, its turn or its job did not finish), a run the runaway guard refused
- * apart, since it took nothing. A skipped run took nothing either. The basis is what the steward
- * records of the item's standing on each run, so these are the repeats without a state change.
- */
 export async function repeatsOnBasis(
   subject: { kind: string; id: string },
   act: StewardAct,
@@ -461,11 +377,6 @@ export async function repeatsOnBasis(
   return row?.n ?? 0;
 }
 
-/**
- * How many stuck diagnoses of the subject on `basis` ended since `since`: done or failed, a turn spent
- * on each, or with `finished` only those whose turn finished (done, or failed on a door's refusal).
- * A run skipped, or one still live, is none.
- */
 export async function diagnosesOnBasis(
   subject: StandingSubject,
   basis: string,
@@ -490,7 +401,6 @@ export async function diagnosesOnBasis(
   return row?.n ?? 0;
 }
 
-/** The subject's runs, newest first. */
 export async function runsOfSubject(projectId: string, key: string, limit = 50): Promise<RunRow[]> {
   return db
     .select()
@@ -500,13 +410,10 @@ export async function runsOfSubject(projectId: string, key: string, limit = 50):
     .limit(limit);
 }
 
-/** How long a run with no job may stay `running` before it is read as orphaned by a process that ended. */
+// Past this with no job, a `running` run reads as orphaned by a process that ended.
 const ORPHANED_AFTER_MS = 15 * 60_000;
 
-/**
- * The running runs nothing will end by itself: a runner act whose job is over (a cancelled job sends
- * no event), and a gateway run its process died under.
- */
+// A cancelled job sends no event, and a gateway run's process may have died: nothing else ends these.
 export async function runsToSettle(
   now: Date,
 ): Promise<{ run: RunRow; jobStatus: string | null }[]> {

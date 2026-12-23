@@ -1,19 +1,4 @@
-/**
- * Who is working one issue — asked once, answered once, fleet-wide (ISS-1109).
- *
- * This module is the only writer of `issue_leases` and the only place the SQL
- * for "is this issue being worked" is written: asked four ways, one of them
- * filtering on the asker, box B was told an issue box A was running was free.
- *
- * A lease is taken by a conditional write the primary key can refuse, never by
- * a read followed by a write: `takeIssueLeases` clears rows whose session is
- * already terminal and then inserts with `ON CONFLICT DO NOTHING`, so the loser
- * of a race is told no by Postgres rather than by a check that raced.
- *
- * `(project_id, issue_key)` is the identity on every path, take and give-back
- * alike, and `resolveLeaseKey` is where a caller's key becomes that pair.
- * naming -> packages/core/src/issues/session-claim.ts — which RUN may write a record.
- */
+/** Only writer of `issue_leases`: a lease is taken by a conditional write the primary key can refuse (`ON CONFLICT DO NOTHING`), never a read then a write, so a race's loser is told no by Postgres. */
 
 import {
   RUN_ISSUE_STATUSES_METADATA_KEY,
@@ -60,7 +45,6 @@ const livePipelineRunList = sql.join(
   sql`, `,
 );
 
-/** Held-ness is the row AND a non-terminal session (`liveIssueLeasesSql`). `docs/modules/issues/issue-lease.md`. */
 function issueLeaseHeldSql(
   projectId: SQL | string,
   issueKey: SQL | string,
@@ -76,12 +60,10 @@ function issueLeaseHeldSql(
   )`;
 }
 
-/** A non-terminal job, a pipeline run over it, or a held lease — all three. */
 export function issueWorkInFlightSql(args: {
   issueId: SQL | string;
   projectId: SQL | string;
   issueKey: SQL | string;
-  /** A run whose own job, run row and fleet lease are not counted: the one handing the issue back. */
   exceptRunId?: string | null;
 }): SQL {
   const run = args.exceptRunId ?? null;
@@ -102,10 +84,6 @@ export function issueWorkInFlightSql(args: {
   )`;
 }
 
-/**
- * Whether a box is moving the issue now (ISS-1213), narrower than {@link issueWorkInFlightSql}: a
- * `held` job waits on a person and a `paused` run on a resume, so neither puts a box on it.
- */
 export function issueWorkMovingSql(args: {
   issueId: SQL | string;
   projectId: SQL | string;
@@ -131,19 +109,10 @@ const overStatusList = sql.join(
   sql`, `,
 );
 
-/**
- * The run sessions that have not ended and were declared over the issue, as rows
- * (`run_id`, `session_id`, `device_id`): a run carrying it (`runIssues`, a take not given back), or
- * a run its open stamped the issue over (`runIssueStatuses` closed or dropped), which took nothing
- * because its issue was over (`devices/run-session.ts:declaredOverClosedWork`) and holds it once it
- * reopens (ISS-589). A take over an issue at rest is refused `ISSUE_AT_REST`, so only a run that took
- * nothing carries that stamp; a queued declaration stamps no status and a given-back key leaves
- * `runIssues`, so neither holds.
- */
+/** A run opened over a closed issue took nothing but holds it once the issue reopens; a given-back key leaves `runIssues`, so does not hold. */
 export function runSessionsDeclaredOverSql(args: {
   projectId: SQL | string;
   issueKey: SQL | string;
-  /** A run not counted: the one handing the issue back. */
   exceptRunId?: string | null;
 }): SQL {
   const notThatRun =
@@ -161,11 +130,6 @@ export function runSessionsDeclaredOverSql(args: {
   )`;
 }
 
-/**
- * Whether a run session that has not ended was declared over the issue: the run ledger's own
- * record that a box has it in hand, which a rescue reads as no wake lost (eco round 4, #46), and the
- * holder guards read as a holder (`runSessionsDeclaredOverSql`).
- */
 export function issueRunDeclaredSql(args: {
   projectId: SQL | string;
   issueKey: SQL | string;
@@ -174,12 +138,10 @@ export function issueRunDeclaredSql(args: {
   return sql`EXISTS (SELECT 1 FROM ${runSessionsDeclaredOverSql(args)} declared)`;
 }
 
-/** Whether a run session holds the issue now: the fleet lease of a run that has not ended. */
 export function issueRunLiveSql(args: { projectId: SQL | string; issueKey: SQL | string }): SQL {
   return issueLeaseHeldSql(args.projectId, args.issueKey);
 }
 
-/** One issue's holder, as the refusal and the lease endpoint report it. */
 export interface IssueLeaseHolder {
   issueKey: string;
   deviceId: string;
@@ -190,15 +152,10 @@ export interface IssueLeaseHolder {
 
 const refuse = refuser<IssueTakeRefusalCode>('ISSUE_TAKE_REFUSED');
 
-/**
- * A holder as a refusal names it: with the id the box that declared the run knows it by
- * (`pipeline_runs.metadata.boxRunId`), null for a session opened without one.
- */
 interface LeaseRefusalHolder extends IssueLeaseHolder {
   boxRunId: string | null;
 }
 
-/** What a refused box is told, which differs by who holds. */
 function refusalText(holders: LeaseRefusalHolder[], askingDeviceId: string): string {
   const lines = holders.map((h) => {
     const whose =
@@ -218,11 +175,6 @@ function refusalText(holders: LeaseRefusalHolder[], askingDeviceId: string): str
 const ELSEWHERE_ADVICE =
   'Open a run session over issues no live run session holds; the holder above is the box to ask.';
 
-/**
- * The way out of a lease this same box holds: the command that ends the holding run, and where its
- * session reads. A box ends a closed run's session at core when the close is sent, or on its next
- * sweep where core could not take it then (ISS-929).
- */
 function ownHolderWayOut(h: LeaseRefusalHolder): string {
   const reads = `GET /api/agent-sessions/${h.sessionId}`;
   return h.boxRunId
@@ -230,7 +182,6 @@ function ownHolderWayOut(h: LeaseRefusalHolder): string {
     : `Run session ${h.sessionId} was opened without a box run id, so no \`forge-runner run close\` names it: wait for it to be reaped; it reads at ${reads}.`;
 }
 
-/** The holders of these keys, whoever they are, for a refusal or a read. */
 async function holdersOf(
   executor: Tx,
   args: { projectId: string; issueKeys: string[] },
@@ -259,7 +210,6 @@ async function holdersOf(
   }));
 }
 
-/** Whether the run row `run` builds: a judge (`qa`, `reviewer`, either prefixed) waits behind a builder. */
 const buildsSql = (run: SQL) => sql`COALESCE(regexp_replace(
   (SELECT jr.metadata ->> 'role' FROM pipeline_runs jr WHERE jr.id = ${run}), '^.*:', ''), '')
   NOT IN (${sql.join(
@@ -267,20 +217,13 @@ const buildsSql = (run: SQL) => sql`COALESCE(regexp_replace(
     sql`, `,
   )})`;
 
-/** `s` is a live run session of the same master, on the same box, as the session `of` names. */
 const siblingOf = (of: SQL) => sql`s.kind = ${RUN_SESSION_KIND}
   AND s.status NOT IN (${terminalSessionList})
   AND s.device_id = (SELECT me.device_id FROM agent_sessions me WHERE me.id = ${of})
   AND s.parent_session_id IS NOT NULL
   AND s.parent_session_id = (SELECT me.parent_session_id FROM agent_sessions me WHERE me.id = ${of})`;
 
-/**
- * The keys of `keys` a live run of the same master on the same box holds (ISS-1245), where both runs
- * build. A master builds one issue in parts, each part a run of its own in its own tree and each
- * taking a subagent slot;
- * the first part's lease holds the issue for all of them, and passes to a part still live when it
- * ends ({@link passIssueLease}). A holder of any other master, or on another box, is not shared.
- */
+/** A master builds one issue in parts: the first part's lease holds it for all and passes to a still-live part when it ends; another master's or box's holder is not shared. */
 async function heldBySibling(
   executor: Tx,
   args: { projectId: string; sessionId: string; runId: string; keys: string[] },
@@ -302,11 +245,6 @@ async function heldBySibling(
   return new Set([...rows].map((r) => String(r.issue_key)));
 }
 
-/**
- * Pass the lease the ended run `fromRunId` held on `issueKey` to a live run of its master on its box
- * that carries the key too: a part of the issue still being built (ISS-1245). Returns the run it
- * passed to, or null where none carries it and the lease lapses with its holder as before.
- */
 export async function passIssueLease(
   executor: Pick<Tx, 'execute'>,
   args: { projectId: string; issueKey: string; fromRunId: string },
@@ -334,11 +272,6 @@ export async function passIssueLease(
   return rows[0] ? String(rows[0].run_id) : null;
 }
 
-/**
- * Take every key of one group, or none, inside the caller's transaction.
- * Per-key and in sorted order; why that is not the same as a sorted whole-group
- * DELETE+INSERT: `docs/modules/issues/issue-lease.md`.
- */
 export async function takeIssueLeases(
   executor: Tx,
   args: {
@@ -352,8 +285,7 @@ export async function takeIssueLeases(
   const keys = [...new Set(args.issueKeys)].sort();
   if (keys.length === 0) return;
 
-  // Under the project scope lock, so two opens over issues whose designs meet cannot both read the
-  // other as absent: the second is refused ISSUE_SCOPE_HELD and rolls back with nothing taken.
+  // Under the project scope lock, so two opens over designs that meet cannot both read the other as absent.
   await lockProjectScope(executor, args.projectId);
   await refuseScopeHeldForKeys(executor, {
     projectId: args.projectId,
@@ -362,8 +294,7 @@ export async function takeIssueLeases(
     filter: { exceptRunId: args.runId },
   });
 
-  // One key at a time, in key order, or two openers can invert and Postgres answers with a deadlock
-  // abort instead of the refusal. A lease of an ended session is cleared before the take.
+  // One key at a time, in key order, or two openers can invert and Postgres answers with a deadlock abort instead of the refusal.
   const take = async (key: string): Promise<boolean> => {
     await executor.execute(sql`
       DELETE FROM issue_leases l
@@ -390,8 +321,7 @@ export async function takeIssueLeases(
   lost = lost.filter((k) => !shared.has(k));
   if (lost.length === 0) return;
 
-  // A holder whose session ended between the insert and this read is gone: take that key again
-  // rather than refuse naming a holder that does not exist.
+  // A holder whose session ended between the insert and this read is gone: take the key again rather than refuse naming it.
   let holders = await holdersOf(executor, { projectId: args.projectId, issueKeys: lost });
   const vacated = lost.filter((k) => !holders.some((h) => h.issueKey === k));
   if (vacated.length > 0) {
@@ -401,28 +331,16 @@ export async function takeIssueLeases(
     if (lost.length === 0) return;
     holders = await holdersOf(executor, { projectId: args.projectId, issueKeys: lost });
   }
-  // The holders ride the refusal as data too, so a box tells its own ended run from another's
-  // without reading the sentence (ISS-929).
   throw refuse('ISSUE_LEASE_HELD', refusalText(holders, args.deviceId)).withDetails({ holders });
 }
 
-/** What a give-back did, or why it did nothing. */
 export type IssueLeaseRelease =
   | { released: true; projectId: string; runId: string }
   | { released: false; reason: 'not_held'; projectIds: [] }
   | { released: false; reason: 'ambiguous'; projectIds: string[] }
   | { released: false; reason: 'run_unnamed'; holder: { sessionId: string; runId: string } };
 
-/**
- * Give one issue's lease back, for the project it was taken for and the run session that took it,
- * and no other. The identity is settled before anything is removed, so `not_held`, `ambiguous` and
- * `run_unnamed` are answers rather than deletes; `device_id` narrows and never identifies.
- *
- * A give-back naming its session reaches only that session's row. One naming none cannot tell this
- * box's runs apart (ISS-752: an older run's close took a newer run's lease on the same key), so it
- * removes only a lease whose session has ended and answers `run_unnamed` over a live one. Why, and
- * the executor: `docs/modules/issues/issue-lease.md`.
- */
+/** A give-back naming no session cannot tell this box's runs apart (an older run's close took a newer run's lease), so it removes only an ended session's lease. */
 export async function releaseIssueLeaseRow(
   executor: Tx,
   args: {
@@ -470,12 +388,6 @@ export async function releaseIssueLeaseRow(
   return { released: true, projectId, runId };
 }
 
-/**
- * Give back every lease the runs `runIds` hold, as those runs reach a terminal status (ISS-1706).
- * A key a live run of the same master still carries passes to that run first ({@link passIssueLease});
- * every other lease of those runs is removed. Run inside the transaction that closes the runs, so
- * no reader sees the run ended and its lease standing.
- */
 export async function releaseLeasesOfRuns(
   executor: Pick<Tx, 'execute'>,
   runIds: string[],
@@ -501,12 +413,6 @@ export async function releaseLeasesOfRuns(
   return gone.length;
 }
 
-/**
- * The sweep behind {@link releaseLeasesOfRuns}: every lease whose run or session is already
- * terminal is given back, so a path that ends a run without naming its lease cannot strand the
- * issue (ISS-1706). Terminal is monotone, so a row this reads can never belong to live work.
- * Answers the leases removed.
- */
 export async function sweepEndedIssueLeases(executor: Db | Tx): Promise<number> {
   const ended = (await executor.execute(sql`
     SELECT l.run_id, l.project_id, l.issue_key, (lr.status IN (${terminalRunList})) AS run_ended
@@ -520,7 +426,6 @@ export async function sweepEndedIssueLeases(executor: Db | Tx): Promise<number> 
     issue_key: string;
     run_ended: boolean;
   }>;
-  // a part of the issue a live sibling still builds keeps it (ISS-1245)
   for (const l of ended) {
     if (!l.run_ended) continue;
     await passIssueLease(executor, {

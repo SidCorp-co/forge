@@ -1,10 +1,3 @@
-/**
- * Each business criterion's coverage by the verdicts on the issue criteria tracing it and by those
- * recorded on the criterion itself (ISS-588), read at the shown revision: the one computation
- * `standing.ts:deliveryAt` hands the standing, the accept and a release's requirement bar. Pure, so
- * every rule below is a unit test (`standing.test.ts`, `standing-shipped.test.ts`).
- */
-
 import { releaseHint } from '@forge/contracts/released-line';
 import type {
   BcVerdict,
@@ -37,44 +30,27 @@ import {
 
 export type { CoverageIdentity, LandedHolds, LiveBuildHolds } from './standing-identity.js';
 
-/** One verdict on an issue criterion, as coverage reads it. */
 export interface StandingVerdict {
   verdict: CoverageIssue['verdict'];
   verdictAt: Date | null;
-  /** The verdict's own note; absent reads as none written. */
   note?: string | null;
-  /** The files the verdict's evidence names that the issue keeps; absent reads as none. */
   files?: readonly CoverageFile[];
-  /** What the verdict was judged against; null where there is no verdict or it names nothing. */
   identity: CoverageIdentity | null;
-  /** Whether the verdict was recorded by the issue's builder (`issues/built-by.ts`); false where there is none. */
   byBuilder: boolean;
-  /** Whether the verdict names who recorded it, an account or a box; false where there is none. */
   authored: boolean;
-  /** When it was recorded, as the verified rule reads it; null where there is none. */
   recordedAt: Date | null;
-  /** The path prefixes the verdict covers (ISS-845); absent or null where it names none. */
   covers?: readonly string[] | null;
 }
 
-/** An issue criterion tracing a business criterion, read at its latest verdict. */
 export interface StandingIssueCriterion extends StandingVerdict {
   issueId: string;
   n: number;
   requirementCriterionId: string;
-  /** Its earlier verdicts since the issue's latest reopen, newest first; absent reads as none. */
   earlier?: readonly StandingVerdict[];
-  /** Its newest verdict where the issue's latest reopen voided it; absent where none was voided. */
   beforeReopen?: StandingVerdict;
-  /** Set where the issue's design classes it `observable`: only the running product shows it (ISS-957). */
   liveOnly?: true;
 }
 
-/**
- * One verdict recorded on a business criterion at the requirement itself
- * (`requirement_criterion_verdicts`): the proof of a capability that already shipped, which no issue
- * carries. Its wording is the one it judged, so a reworded criterion's verdicts read stale.
- */
 export interface StandingRequirementVerdict {
   id: string;
   requirementCriterionId: string;
@@ -82,18 +58,11 @@ export interface StandingRequirementVerdict {
   verdictAt: Date;
   note: string | null;
   evidence: readonly string[];
-  /** The whole commit it was judged at; null for a skip, and for one judged on a release. */
   commit: string | null;
-  /**
-   * The release version it was judged on, where its project's production names no commit it serves
-   * (ISS-900); null for a skip and for one judged at a commit. Absent reads as none.
-   */
   release?: string | null;
-  /** Whether it names who recorded it, an account or a box. */
   authored: boolean;
 }
 
-/** What coverage reads: the requirement's wordings, its issues, their traced criteria and verdicts. */
 interface CoverageInput {
   criteria: readonly (Pick<RequirementCoverage, 'code' | 'body' | 'title'> & {
     id: string;
@@ -102,33 +71,16 @@ interface CoverageInput {
   })[];
   issues: readonly (Pick<CoverageIssue, 'displayId' | 'title' | 'status' | 'tone'> & {
     id: string;
-    /** Its project, where it is not the requirement's own; absent reads as the requirement's. */
     otherProject?: CoverageIssue['otherProject'] | undefined;
   })[];
   issueCriteria: readonly StandingIssueCriterion[];
-  /** The verdicts recorded on its criteria at the requirement itself; absent reads as none. */
   requirementVerdicts?: readonly StandingRequirementVerdict[] | undefined;
-  /** Per BC code, why the newest accepted breakdown naming it left it uncovered. */
   uncovered?: ReadonlyMap<string, string> | undefined;
-  /** What the live build holds of the verdict commits; null or absent where it was not read. */
   liveBuild?: LiveBuildHolds | null | undefined;
-  /** Who judges an issue's criteria, the policy's `qa` (`StandingInput.judge`); null where no policy is declared. */
   judge: VerifiedJudge | null;
 }
 
-// A business criterion is proven by the issue criteria that trace to it
-// (issue_criteria.requirement_criterion_id, ISS-55). Only links to the wording live at the shown
-// revision count as proof; a link to an earlier wording of the same code is stale evidence. Over
-// the live links the newest judgement that counts decides (requirement-lifecycle `delivered`): of the
-// latest verdicts that count, the one recorded last — a pass → passing, a fail → failing — so a link
-// nobody judged, or judged could-not-judge, masks nothing and an old fail stands only while it is the
-// newest. A judgement counts only where its identity resolves to something checked (`resolve`) and
-// it is a verification (contracts `verified-rule.ts:unverifiedWhy`, REQ-35 decision 7b261fca): one that is not is named on its line and never counts.
-// None counts → not live where a judgement sits on a build the live one does not hold, else not
-// judged. No live link but an earlier one → stale; no link at all → gap, carrying the reason an
-// accepted breakdown gave for leaving it uncovered. A dropped issue proves nothing and is left out.
-// A verdict recorded on the criterion at the requirement (ISS-588, `requirementVerdictsOn`) is one
-// more judgement under the same rule: the newest that counts, from an issue or from it, decides.
+// Only links to the live wording count as proof; the newest judgement that counts decides, so an unjudged link masks nothing and an old fail stands only while it is the newest.
 export function coverageOf(
   input: CoverageInput,
   shownRevision: number | null,
@@ -139,8 +91,7 @@ export function coverageOf(
   const issues = new Map(
     input.issues.filter((i) => i.status !== 'dropped').map((i) => [i.id, i] as const),
   );
-  // each traced criterion under the code of the wording it traces, in the order held: a criterion
-  // reads its own, not every issue criterion of the requirement once for each (ISS-1070 r11)
+  // each traced criterion under the code of the wording it traces, so it reads its own, not every issue criterion once each
   const tracedByCode = new Map<string, CoverageInput['issueCriteria'][number][]>();
   for (const traced of input.issueCriteria) {
     const code = byId.get(traced.requirementCriterionId)?.code;
@@ -154,7 +105,6 @@ export function coverageOf(
       const wording = byId.get(traced.requirementCriterionId);
       const issue = issues.get(traced.issueId);
       if (!wording || wording.code !== bc.code || !issue) return [];
-      // another project's issue is weighed on its own project's build (`standing-identity.ts:holdsFor`)
       const build = holdsFor(input.liveBuild ?? null, traced.issueId);
       const ic = judgesOf(
         withoutUnplaced(standsAtLanding(traced, build?.landed), build),
@@ -223,17 +173,7 @@ export function coverageOf(
   });
 }
 
-// A verdict recorded on the criterion at the requirement (ISS-588) is judged against the running
-// build: it counts only where the live build is read to hold its commit, on a promotion project too,
-// whose issues count on their own landings (ISS-849). A project with no production environment has
-// no running build to hold it, so there it counts on a landing Forge recorded (`atRecordedLanding`).
-// A project whose production names no commit it serves (no source probe, ISS-900) holds its running
-// build by the release its agent recorded, so there a verdict names the release it was judged on and
-// counts while the record carries it (`atRelease`); a commit there is never matched, and says what
-// can count instead (`releaseHint`).
-// Of those on the current wording the one it stands on is read as an issue criterion's is
-// (`judgesOf`): the newest a judge recorded; every other is kept on the line, naming the one that
-// replaced it. One on an earlier wording is stale and never counts for this one.
+// A verdict at the requirement counts only where the live build holds its commit; a project whose production names no commit it serves holds it by the release the verdict names (`atRelease`).
 function requirementVerdictsOn(
   bc: { id: string; code: string },
   input: CoverageInput,
@@ -247,10 +187,8 @@ function requirementVerdictsOn(
     current.map((v) => ({ ...v, byBuilder: false, recordedAt: v.verdictAt })),
     input.judge,
   );
-  // most criteria hold no verdict at the requirement: nothing below is read for them
   if (mine.length === 0) return [];
   const live = input.liveBuild ?? null;
-  // the issues whose criteria trace this business criterion, at any wording; a dropped one proves nothing
   const dropped = new Set(input.issues.filter((i) => i.status === 'dropped').map((i) => i.id));
   const traced = [
     ...new Set(
@@ -304,19 +242,11 @@ function requirementVerdictsOn(
   });
 }
 
-/** What a verdict at the requirement names, in words: its release or its commit; null for a skip. */
 function requirementIdentityWords(v: StandingRequirementVerdict): string | null {
   if (v.release) return `release ${v.release}`;
   return v.commit === null ? null : `commit ${short(v.commit)}`;
 }
 
-/**
- * A commit or runtime that does not count on a project whose production names no commit it serves
- * (ISS-900), weighed on the live build rather than at a landing: the reason says what can count there,
- * a judgement on the release its record says is live, on the issue for an issue criterion's verdict
- * and at the requirement for one recorded there, so the judge is never sent back to the same commit
- * nor away from the issue that can carry it. Anywhere else, the reading as it stands.
- */
 function withReleaseHint(
   r: Resolved | null,
   atCommit: boolean,
@@ -328,12 +258,7 @@ function withReleaseHint(
   return { ...r, notCounted: `${r.notCounted}; ${hint}` };
 }
 
-// With no production environment a commit names the build exactly, so a reopen voids nothing a
-// commit check does not: the issue's own door reads a criterion's newest verdict however old
-// (`issues/criteria-verdicts.ts:standingOn`), and the record that closed the issue counted it. A
-// newest verdict at a commit older than the reopen stands here as it stands there, and the commit
-// check decides whether it counts (`standing-identity.ts:atLanding`), naming why where it does not:
-// voiding it read the issue's own pass as no verdict at all (adminhub-api ISS-10, 2026-10-26).
+// With no production environment a commit names the build exactly, so a reopen voids nothing a commit check does not: voiding it read the issue's own pass as no verdict.
 function standsAtLanding(
   traced: StandingIssueCriterion,
   landed: ReadonlyMap<string, LandedHolds> | undefined,
@@ -343,13 +268,6 @@ function standsAtLanding(
   return { ...traced, ...kept };
 }
 
-/**
- * Whether a verdict is a runtime judgement no build Forge holds can be placed under: on a project
- * with no production environment, one that names no commit by the reading the record door weighs a
- * landing with (contracts `landedCommitOf`: a runtime names its whole commit only where the project
- * names the testing environment it is judged on, `delivery.judgedOn`), or where no release Forge
- * verified served that runtime. A fail is everyone's evidence and is never one of these.
- */
 function unplaced(v: StandingVerdict, live: LiveBuildHolds | null): boolean {
   if (v.verdict === null || v.verdict === 'fail' || v.identity?.kind !== 'runtime') return false;
   if (live?.landed)
@@ -357,12 +275,7 @@ function unplaced(v: StandingVerdict, live: LiveBuildHolds | null): boolean {
   return live?.runtimes.get(v.identity.ref.toLowerCase()) === null;
 }
 
-// A runtime verdict nothing places on a build is not a judgement on any build Forge holds, so it never
-// hides an older verdict that counts: adminhub-fe ISS-36's judge passed every criterion at its landing
-// d2dd9863, and the steward's follow-through then recorded a runtime pass on a project with no
-// production environment, which, read as the newest, left REQ-3 with no passing criterion. Such
-// verdicts are set aside before the verdict it stands on is read; where nothing else was recorded,
-// they stand and say why they do not count.
+// A runtime verdict nothing places on a build never hides an older verdict that counts.
 function withoutUnplaced(
   traced: StandingIssueCriterion,
   live: LiveBuildHolds | null,
@@ -374,7 +287,6 @@ function withoutUnplaced(
   return { ...traced, ...pickVerdict(head), earlier: rest };
 }
 
-/** A verdict's own fields, without the issue criterion's. */
 function pickVerdict(v: StandingVerdict): StandingVerdict {
   return {
     verdict: v.verdict,
@@ -389,16 +301,11 @@ function pickVerdict(v: StandingVerdict): StandingVerdict {
   };
 }
 
-// The verdict an issue criterion stands on. A newer verdict that is not a judge's does not take a
-// judge's older one away: the builder's own pass or short after a judge's pass leaves that pass
-// standing, whatever the project's `qa` (REQ-74 BC-2). With nothing of a judge's to read, it is the
-// latest. A fail is everyone's, so it is never read past, and a skip or short by a judge stands as
-// that judge's latest word.
+// A newer verdict that is not a judge's does not take a judge's older one away; a fail is everyone's, so never read past.
 function judgesOf(ic: StandingIssueCriterion, judge: VerifiedJudge | null): StandingVerdict {
   return judgesVerdict<StandingVerdict>([ic, ...(ic.earlier ?? [])], judge) ?? ic;
 }
 
-/** Whether a judgement on an issue criterion or at the requirement counts toward its criterion. */
 export const counted = (l: {
   stale: boolean;
   verdict: CoverageIssue['verdict'];
@@ -406,7 +313,6 @@ export const counted = (l: {
   notCounted: string | null;
 }) => !l.stale && verdictExercised(l.verdict) && l.verdictAt !== null && l.notCounted === null;
 
-/** Of the live links' and the requirement's own judgements that count, the newest. */
 function countedOf(
   links: readonly CoverageIssue[],
   verdicts: readonly CoverageRequirementVerdict[],
@@ -461,7 +367,6 @@ function verdictOf(
   return otherBuild ? 'not_live' : 'not_judged';
 }
 
-/** One judgement that does not count, as the sentence beside its criterion names it. */
 interface Uncounted {
   label: string;
   identity: string | null;
@@ -471,13 +376,11 @@ interface Uncounted {
 
 const REQUIREMENT_LABEL = "the requirement's own verdict";
 
-/** The criterion's state in one sentence, where no verdict counts and something says why. */
 function whyOf(
   verdict: BcVerdict,
   links: readonly CoverageIssue[],
   verdicts: readonly CoverageRequirementVerdict[],
   landed: boolean,
-  /** Whether a verdict the live build does not hold was weighed at its issue's landing too (ISS-1018). */
   landings = false,
 ): string | null {
   const keys = (ls: readonly CoverageIssue[]) =>
@@ -512,7 +415,6 @@ function whyOf(
       return `not judged at the landing or a build holding it (${at})${also}`;
     }
     if (landings) {
-      // each reason names both readings and the identities that would count (`orAtLanding`)
       return `not judged on the live build or at its landing: ${named(off)}${also}`;
     }
     return `not judged on the live build (${at})${also}`;

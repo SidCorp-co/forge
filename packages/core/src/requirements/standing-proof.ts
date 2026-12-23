@@ -15,7 +15,6 @@ export interface Turn {
 const wait = (who: Said, act: Said, rule: Said): WaitingOn<RequirementWaitingKind> =>
   waitingOn('agent', { who, act, rule });
 
-/** Who judges a criterion on the running build: by the policy's `qa`, or the building run itself where the gate profile counts its own pass (REQ-76 BC-7). */
 export const JUDGE_WHO: Record<VerifiedJudge, Said> = {
   self: say('standing.who.master'),
   independent: say('standing.who.independentJudge'),
@@ -25,19 +24,14 @@ export const JUDGE_WHO: Record<VerifiedJudge, Said> = {
 const MASTER = say('standing.who.master');
 
 const keysOf = (keys: readonly string[]) => [...new Set(keys)].join(', ');
-/** The issues a verdict can still count on: those tracing the current wording that hold no
- *  judgement, or only one that does not count (on another build, or at an identity nothing checks). */
 const openLinks = (c: RequirementCoverage) =>
   c.issues.filter((l) => !l.stale && (!verdictExercised(l.verdict) || l.notCounted !== null));
 const unjudgedKeys = (rows: readonly RequirementCoverage[]) =>
   keysOf(rows.flatMap((c) => openLinks(c).map((l) => l.displayId)));
-/** The issues whose trace sits on an earlier wording, where no verdict can count until it is tied again. */
 const staleLinks = (rows: readonly RequirementCoverage[]) =>
   rows.flatMap((c) => c.issues.filter((l) => l.stale));
 const staleKeys = (rows: readonly RequirementCoverage[]) =>
   keysOf(staleLinks(rows).map((l) => l.displayId));
-/** The issue whose fail is the newest verdict, the one that counts, by its title, or the requirement
- *  where its own verdict is (ISS-588). */
 const failingNames = (rows: readonly RequirementCoverage[]) => {
   const named = rows.flatMap((c) => {
     const counts = c.counts;
@@ -51,27 +45,19 @@ const failingNames = (rows: readonly RequirementCoverage[]) => {
 };
 
 const codesOf = (rows: readonly RequirementCoverage[]) => rows.map((c) => c.code).join(', ');
-/** The criteria of `rows` by name, as an act says them (ISS-1184); the rule names their codes. */
 const criteriaOf = (rows: readonly RequirementCoverage[]) => namesOf(rows.map(criterionName));
-/** The criteria of `rows` as an act's `criteria`. */
 export const criteriaNamed = (rows: readonly RequirementCoverage[]) => ({
   criteria: criteriaOf(rows),
 });
-/** Links' issues by the lead of their titles. */
 const issuesOf = (links: readonly { title: string }[]) => issuesNamed(links.map((l) => l.title));
 
-/** The acts of a requirement's turn that name the criteria they are about. */
 type CodesAct =
   | 'standing.act.fileOrRevise'
   | 'standing.act.trace'
   | 'standing.act.judgeShipped'
   | 'standing.act.readLiveBuild';
 
-/**
- * An act over the criteria `rows` names, refused by name over none (ISS-1134): REQ-78 read "file an
- * issue for , or revise the requirement" when every one of its criteria fell through the turn's
- * other branches. A turn that reaches here with nothing to name is the defect, never the act.
- */
+// refused by name over none: REQ-78 read "file an issue for , or revise the requirement" when every criterion fell through the turn's other branches
 export function codesAct(key: CodesAct, rows: readonly RequirementCoverage[]): Said {
   if (rows.length === 0) {
     throw new Error(
@@ -81,12 +67,7 @@ export function codesAct(key: CodesAct, rows: readonly RequirementCoverage[]): S
   return say(key, { criteria: criteriaOf(rows) });
 }
 
-/**
- * Whether every current judgement of `c` waits only on the live build's ancestry read
- * (`CoverageIssue.awaitsAncestry`, ISS-1134): after a deploy, until the served-ancestry pass reads the
- * (judged, served) pair, nobody knows whether the live build holds them. That is unknown, never
- * unproven: judging again or filing work changes nothing the read will not settle.
- */
+// unknown, never unproven: after a deploy, until the served-ancestry pass reads the (judged, served) pair, judging again or filing work changes nothing
 export const awaitsAncestry = (c: RequirementCoverage): boolean => {
   const judged = [...c.issues, ...c.verdicts].filter(
     (l) => !l.stale && verdictExercised(l.verdict),
@@ -94,11 +75,6 @@ export const awaitsAncestry = (c: RequirementCoverage): boolean => {
   return judged.length > 0 && judged.every((l) => l.awaitsAncestry === true);
 };
 
-/**
- * The wait on the ancestry read for `pending`, which no person or agent is asked to take: the
- * deployed build's own read (`release-batch/served-ancestry.ts`), so it waits as on the release side,
- * never as `none`, which reads stuck at once with nobody acting.
- */
 export const ancestryTurn = (pending: readonly RequirementCoverage[], rule: Said): Turn => ({
   group: 'waiting',
   waitingOn: waitingOn('release', {
@@ -108,13 +84,6 @@ export const ancestryTurn = (pending: readonly RequirementCoverage[], rule: Said
   }),
 });
 
-/**
- * Whether every judgement on the current wording of `c` was weighed and counts on no build where it
- * was judged, its criterion saying why (ISS-1018): judging it again at the same identity changes
- * nothing, so the turn names that reason, and the identity that would count, rather than asking for
- * the judgement once more. A link no judgement was recorded on still owes one, and so does one whose
- * build counts and whose judge does not (`inLiveBuild` true: the policy's judge has not judged it).
- */
 const judgedUncounted = (c: RequirementCoverage) => {
   const current = [...c.issues, ...c.verdicts].filter((l) => !l.stale);
   return (
@@ -126,19 +95,11 @@ const judgedUncounted = (c: RequirementCoverage) => {
   );
 };
 
-/**
- * Where a project's production names no commit it serves (ISS-900), a verdict on a release its agent
- * recorded counts: the release a judgement counts on, or `none` where no release is recorded, so no
- * judgement can count yet; on a promotion project, whose landings a commit counts at, only once one
- * is recorded (`standing-identity.ts:askedOnRelease`). Null on any other project.
- */
+// where production names no commit it serves, a verdict counts on a release its agent recorded; with none recorded no judgement can count yet
 export type ReleaseAsk = { version: string } | 'none' | null;
 
-/** Per issue, what its own project asks a verdict on (`releaseAskOf` of the build
- *  `standing-identity.ts:holdsFor` weighs it on): another project's issue is judged on its release. */
 export type IssueReleaseAsk = (issueId: string) => ReleaseAsk;
 
-/** Each open link of `rows` (`unjudgedKeys`) with what its issue's project asks a verdict on. */
 const askedOf = (rows: readonly RequirementCoverage[], askOf: IssueReleaseAsk) =>
   rows.flatMap((c) =>
     openLinks(c).map((l) => ({
@@ -151,13 +112,11 @@ const askedOf = (rows: readonly RequirementCoverage[], askOf: IssueReleaseAsk) =
   );
 type Asked = ReturnType<typeof askedOf>[number];
 const keysIn = (links: readonly Asked[]) => keysOf(links.map((l) => l.key));
-/** The criteria and the issues of `links` by name (ISS-1184). */
 const namedIn = (links: readonly Asked[]) => ({
   criteria: namesOf(links.map((l) => l.criterion)),
   issues: issuesOf(links),
 });
 
-/** The release each link is asked on: the one version, or each with the issues judged on it. */
 function versionsIn(links: readonly Asked[]): string {
   const of = (l: Asked) => (l.ask && l.ask !== 'none' ? l.ask.version : '');
   const versions = [...new Set(links.map(of))];
@@ -171,22 +130,14 @@ export function releaseAskOf(live: LiveBuildHolds | null | undefined): ReleaseAs
   return line.live ? { version: line.live.version } : 'none';
 }
 
-/** Each issue's own ask: another project's issue on the build its project is read on (`holdsFor`). */
 export const issueReleaseAskOf =
   (live: LiveBuildHolds | null | undefined): IssueReleaseAsk =>
   (issueId) =>
     releaseAskOf(holdsFor(live ?? null, issueId));
 
-/** The requirement project's ask and each issue's own, as `proofTurn` takes them. */
 export const releaseAsksOf = (live: LiveBuildHolds | null | undefined) =>
   [releaseAskOf(live), issueReleaseAskOf(live)] as const;
 
-/**
- * The turn of a requirement whose unjudged criteria (`codes`) can count only on a release (ISS-900):
- * the judge judges them at the requirement on the release the record says is live, once, never on
- * issues whose commits nothing places; with none recorded no judgement can count, so the master owes
- * the record and nobody is asked to judge.
- */
 export function releaseTurn(
   judge: VerifiedJudge | null,
   release: Exclude<ReleaseAsk, null>,
@@ -206,7 +157,6 @@ export function releaseTurn(
   };
 }
 
-/** What a requirement's revisions say about its BCs: when each was live, and when each revision was accepted. */
 export interface RequirementRevisions {
   readonly criteria: readonly {
     code: string;
@@ -217,7 +167,6 @@ export interface RequirementRevisions {
   readonly currentRevision: number | null;
 }
 
-/** The revision that was the requirement's head at `at`: the newest accepted by then; null for none. */
 function headAt(
   revisions: readonly { revision: number; state: string; decidedAt: Date | null }[],
   at: Date,
@@ -231,15 +180,7 @@ function headAt(
   return accepted.length > 0 ? Math.max(...accepted.map((r) => r.revision)) : null;
 }
 
-/**
- * Whether a linked issue can still carry BC `code` (FB-209): one built against a revision at which
- * that code was live, so the BC was among what it was built for and only its trace is missing. That
- * revision is the one its plan was written against; for an issue recording none, the head when it
- * closed, and while it is open (or nothing was accepted by then), the current one. Where a later
- * revision added the BC after every linked issue was built, none was built for it, and tying one to
- * it would claim work nobody did there: a criterion proves a BC of its own issue's requirement
- * (`issues/criteria/own-requirement.ts`), so the BC is owed an issue of its own or a revision.
- */
+// a criterion proves a BC of its own issue's requirement, so a BC added after every linked issue was built is owed an issue of its own or a revision
 export function carriedByLinked(
   live: readonly { plannedRevision?: number | null; closedAt: Date | null }[],
   { criteria, revisions, currentRevision: current }: RequirementRevisions,
@@ -263,33 +204,13 @@ export function carriedByLinked(
     );
 }
 
-// Every live issue has shipped and a BC is still unproven: the turn is whoever owes that proof, by
-// what each unproven BC lacks. A traced criterion with no verdict waits on the project's judge to
-// judge it on the issues tracing its current wording; one traced only on an earlier wording, on the
-// judge to tie those issues to the current wording first (no verdict on the old one can count); a
-// failing one on the master to fix it, naming the issue whose fail is the newest; one no criterion
-// traces to on the master to trace it where a linked issue can carry it (`carriedByLinked`), and
-// where none can, on the master to file an issue for it or revise the requirement, since no trace
-// can be made. One every judgement of which was recorded and counts on no build names why, and what
-// would count (`judgedUncounted`, ISS-1018), never asking for the same judgement again.
-// The judge's acts go first, since they need no new work, then a trace; the
-// rule names every unproven BC. Where a verdict counts only on a release (`releaseAskOf`, ISS-900),
-// the judge judges on that release: on the issues tracing the current wording, which carry a release
-// verdict as the requirement does, and at the requirement only for what no such issue traces
-// (`releaseTurn`); with no release recorded, the master owes the record. One judged only at the
-// requirement on no build that counts is judged there again on the live build. One whose every
-// judgement waits on the live build's ancestry read (ISS-1134) is unknown, not unproven: the turn
-// names that read last, a system's wait, once nothing else is owed, and asks nobody to judge or file
-// for it. Every act naming criteria names at least one (`codesAct`).
+// the judge's acts go first, since they need no new work, then a trace; the rule names every unproven BC and every act naming criteria names at least one (`codesAct`)
 export function proofTurn(
   judge: VerifiedJudge | null,
   live: readonly { status: string; plannedRevision?: number | null; closedAt: Date | null }[],
   coverage: readonly RequirementCoverage[],
   release: ReleaseAsk = null,
-  /** Per issue, its own project's ask (ISS-900); absent, every issue is the requirement project's. */
   issueRelease: IssueReleaseAsk = () => release,
-  /** Its revisions, which say whether a linked issue can carry an untraced BC (`carriedByLinked`);
-   *  absent, every one can. */
   requirement: RequirementRevisions | null = null,
 ): Turn | null {
   const unproven = coverage.filter((c) => c.verdict !== 'passing');
@@ -299,13 +220,10 @@ export function proofTurn(
   const unread = unproven.filter(
     (c) => c.verdict === 'not_judged' || c.verdict === 'stale' || c.verdict === 'not_live',
   );
-  // unknown is not unproven (ISS-1134): a criterion whose judgements wait only on the ancestry read
-  // is named as waiting on it, and no act of the judge's or the master's is asked of it
   const pending = unread.filter(awaitsAncestry);
   const unjudged = unread.filter((c) => !awaitsAncestry(c));
   const judgeable = unjudged.filter((c) => unjudgedKeys([c]) !== '');
   const retie = unjudged.filter((c) => unjudgedKeys([c]) === '' && staleKeys([c]) !== '');
-  // judged only at the requirement, and on no build that counts: judged again there, on the live build
   const rejudge = unjudged.filter((c) => !judgeable.includes(c) && !retie.includes(c));
   const failing = unproven.filter((c) => c.verdict === 'failing');
   const gaps = unproven.filter((c) => c.verdict === 'gap');
@@ -336,7 +254,6 @@ export function proofTurn(
     parts,
     undeclared: judge === null ? say('requirements.rule.noJudge') : null,
   });
-  // each issue is asked what its own project counts: a release, a record, or a commit (ISS-900)
   const asked = askedOf(judgeable, issueRelease);
   const onRelease = asked.filter((l) => l.ask !== null && l.ask !== 'none');
   const uncountedCodes = new Set(judgeable.filter(judgedUncounted).map((c) => c.code));

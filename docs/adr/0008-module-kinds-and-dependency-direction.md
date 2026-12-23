@@ -221,9 +221,7 @@ excluded.
   evidence, so it is a kernel module in execution (since ISS-218, part of `agent-sessions`). `admin`, a read model, wrote `admin_thresholds`:
   the thresholds are now fixed defaults in code (`packages/core/src/lib/admin-thresholds.ts`, with
   no table), and `admin` keeps only derived views.
-  `app-config`, declared platform, holds a project's assistant settings behind routes and a
-  permission check: it was a domain in project-config until ISS-213 deleted it with its last
-  caller. **Who owns tables:** kernel, domain, adapter
+  **Who owns tables:** kernel, domain, adapter
   and platform modules; an adapter only its own bookkeeping with the vendor (connections,
   deliveries, mirrored vendor state), a platform module only its own (backfill markers, tokens, the
   embedding index). A read model and a door own nothing.

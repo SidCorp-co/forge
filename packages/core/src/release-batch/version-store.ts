@@ -1,14 +1,4 @@
-// Where a release's version lives, and the only writer of it (ADR 0011).
-//
-// A version names a RELEASE, not an attempt. The first cut of a roster claims a version; every
-// re-cut of the same roster wears it again until it ships, unless something outside Forge already
-// carries it — a pushed tag, a release commit, a published artifact, a notice sent — and then the
-// next attempt takes a new version and records why, naming the carrier. Which version is the rule's
-// (`version-rule.ts:decideVersion`); this module reads the runs it decides over and writes the
-// answer. `currentReleaseVersion` answers what is SERVING: among the runs whose ship stamp is set,
-// because `cancelConcludedRun` flips a `completed` run to `cancelled` while its bytes are still live,
-// the highest version, never the stamp written last (`servingRelease`). The
-// partial unique index `pipeline_runs_release_version_uq` is only the backstop.
+// A version names a RELEASE, not an attempt: re-cuts of a roster wear it again until it ships, unless something outside Forge already carries it (tag, commit, artifact, notice).
 
 import { type SQL, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
@@ -39,7 +29,6 @@ import {
 } from './version-rule.js';
 import { landedOffProduction, landingDelivers } from './versions.js';
 
-/** Allocation is serialized per project, so a second writer of the column is refused, not retried. */
 const versionConflict = (projectId: string, version: string) =>
   refuseRelease(
     'RELEASE_VERSION_CONFLICT',
@@ -49,16 +38,11 @@ const versionConflict = (projectId: string, version: string) =>
       '`pipeline_runs.release_version`. Nothing was cut.',
   );
 
-/**
- * Serialize allocation per project for the transaction, so two cuts queue rather than race. Every
- * writer of what the rule reads off an ended attempt — what carries its version — takes it too
- * (`carried.ts`), so a cut never decides on a carrier reading a declaration is about to change.
- */
+// every writer of what the rule reads off an ended attempt takes it too, so a cut never decides on a carrier reading a declaration is about to change
 export async function lockProjectVersions(tx: Tx, projectId: string): Promise<void> {
   await lockXact(tx, 'releaseVersion', projectId);
 }
 
-/** The same lock, for a writer that holds a run id: taken before any lock on the run's row. */
 export async function lockRunVersions(tx: Tx, runId: string): Promise<void> {
   const rows = await tx.execute<{ project_id: string }>(
     sql`SELECT project_id FROM pipeline_runs WHERE id = ${runId}`,
@@ -70,19 +54,11 @@ export async function lockRunVersions(tx: Tx, runId: string): Promise<void> {
 const idsIn = (list: unknown): string[] =>
   Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
 
-/**
- * Every versioned release run of the project the rule decides over, `except` the one being cut: a
- * release batch's, and a recorded release's — a landing (`recorded-landing.ts:recordLanding`) or a
- * release performed by hand (`recorded.ts:recordPerformedRelease`) — which takes the next version as
- * any release does, so none of them hands out one number twice.
- */
 export async function readLineageRuns(
   executor: Pick<Tx, 'execute'>,
   projectId: string,
   except: string | null = null,
 ): Promise<LineageRun[]> {
-  // a read request asks it from the version decision and the lineage both, and a read across
-  // projects for each project: one statement for all of them (`db/read-memo.ts:perProjectRead`)
   if (executor === db && except === null) {
     return perProjectRead(
       'release-lineage-runs',
@@ -106,7 +82,6 @@ export async function readLineageRuns(
   return rows.map(({ projectId: _, ...r }) => r);
 }
 
-/** One release run as the rule reads it, or null where `runId` is no versioned release run. */
 export async function readLineageRun(
   executor: Pick<Tx, 'execute'>,
   runId: string,
@@ -117,7 +92,6 @@ export async function readLineageRun(
   return run;
 }
 
-/** The release runs `where` names, oldest cut first within each project. */
 async function lineageRows(
   executor: Pick<Tx, 'execute'>,
   where: SQL,
@@ -162,7 +136,6 @@ async function lineageRows(
   });
 }
 
-/** Every release's attempts on this project, as the read model shows them. */
 export async function readLineage(projectId: string) {
   const runs = await readLineageRuns(db, projectId);
   return { runs, ...lineageOf(runs) };
@@ -174,7 +147,6 @@ export async function releaseLineOf(projectId: string): Promise<PrereleaseLine |
   return declared && of ? { of, label: declared.label } : null;
 }
 
-/** The version a cut of `roster` would wear now, and how it was decided. Reads only. */
 export async function decideRosterVersion(
   projectId: string,
   roster: readonly string[],
@@ -186,22 +158,14 @@ export async function decideRosterVersion(
   return decideVersion(runs, roster, line);
 }
 
-/** One release whose ship stamp is set (`pipeline_runs.release_released_at`), as the serving rule reads it. */
 export interface StampedRelease {
   runId: string;
   version: string;
-  /** When its row was stamped shipped: for a recorded release, when the record was written. */
   at: Date;
-  /** When its run was cut (`pipeline_runs.started_at`), from which it claims what it carries. */
   openedAt: Date;
   metadata: Record<string, unknown>;
 }
 
-/**
- * Every release of the project whose ship stamp is set, in stamp order (oldest first). Read once per
- * read request: the serving release and the released line both ask it, and a read across projects
- * asks both for every project, once for all of them (`db/read-memo.ts:perProjectRead`).
- */
 export function readStampedReleases(projectId: string): Promise<StampedRelease[]> {
   return perProjectRead(
     'stampedReleases',
@@ -239,15 +203,8 @@ export function readStampedReleases(projectId: string): Promise<StampedRelease[]
   );
 }
 
-/**
- * The release production serves, among `stamped` (ISS-907, FB-481): the highest version by release
- * order (`version.ts:compareReleaseVersions`, so `0.4.0-dev.10` outranks `0.4.0-dev.9` and a
- * prerelease sits below the release it previews), never the one stamped last. A stamp on a recorded
- * release is when its record was written, so a backfill of an older version written after a newer one
- * would otherwise displace it. A landing recorded on a branch production does not deploy from deployed
- * nothing, so it is never the answer (`versions.ts:landedOffProduction`). Every reader of "current"
- * asks this, and nothing else: `currentReleaseVersion` and `released-line.ts:releasedLineOf`.
- */
+// highest version by release order, never the one stamped last: a backfill of an older version written after a newer one would otherwise displace it.
+// A landing on a branch production does not deploy from is never the answer.
 export function servingRelease<T extends Pick<StampedRelease, 'version' | 'metadata'>>(
   stamped: readonly T[],
   deploysFrom: string | null,
@@ -268,23 +225,16 @@ export function servingRelease<T extends Pick<StampedRelease, 'version' | 'metad
   return best?.row ?? null;
 }
 
-/**
- * The version production serves (`servingRelease`). A project whose document declares no production
- * environment has nothing serving production that Forge read, so none, unless its landing is the
- * delivery (`versions.ts:landingDelivers`, ISS-1835): then the newest landed release serves.
- */
 export async function currentReleaseVersion(projectId: string): Promise<string | null> {
   const read = await readReleasePath(projectId);
   const production = read.ok ? read.path.production : null;
   const deploysFrom = production?.declaration.deploysFrom ?? null;
-  // ISS-1835: with no approval asked and no branch production deploys from, the landing is the delivery
   const delivers = read.ok && landingDelivers(await approvalRequired(projectId), deploysFrom);
   if (!production && !delivers) return null;
   const stamped = await readStampedReleases(projectId);
   return servingRelease(stamped, deploysFrom, delivers)?.version ?? null;
 }
 
-/** The details `RELEASE_VERSION_UNDECIDED` is composed from, at every door that reads it. */
 export function undecidedDetails(
   projectId: string,
   d: Extract<VersionDecision, { kind: 'undecided' }>,
@@ -299,13 +249,11 @@ export function undecidedDetails(
   };
 }
 
-/** Every attempt of the release `run` belongs to, first first. */
 function chainOf(runs: readonly LineageRun[], run: LineageRun): LineageRun[] {
   const { headOf, attemptsOf } = lineageOf(runs);
   return attemptsOf.get(headOf.get(run.id)?.id ?? run.id) ?? [run];
 }
 
-/** A decision that names no version to wear, refused by its own rule's name. Nothing is cut. */
 function refuseDecision(
   projectId: string,
   d: Exclude<VersionDecision, { kind: 'first' | 'reused' | 'bumped' }>,
@@ -325,8 +273,7 @@ function refuseDecision(
         'major digit by hand on the next release row to start a fresh sequence.',
     );
   }
-  // A prerelease line declared below what this project already claimed would hand out a lower
-  // version after a higher one; the line is the operator's to raise, never skipped forward here.
+  // a prerelease line declared below what this project already claimed would hand out a lower version after a higher one; the line is the operator's to raise
   throw refuseRelease(
     'RELEASE_VERSION_LINE_BEHIND',
     `the next version for project ${projectId} would be ${formatReleaseVersion(d.next)}, and this ` +
@@ -338,20 +285,10 @@ function refuseDecision(
 interface CutReleaseVersionArgs {
   runId: string;
   projectId: string;
-  /** The roster the run was cut with: what decides whether this is a re-cut. */
   issueIds: readonly string[];
-  /** The version the agent names at the cut, in the stored shape (`givenVersionOrRefuse`); null or
-   *  absent, the rule decides (ISS-1034). */
   given?: string | null;
 }
 
-/**
- * The only writer of `pipeline_runs.release_version`. Called on the executor that inserted the
- * release row, so no committed release row ever exists without a version; the rule it was given is
- * written beside it (`metadata.versionCut`) in the same unit, so the page reads why, never guesses.
- * A version the agent names is worn as `given` (ISS-1034), unless it is the very version the rule
- * reuses for this re-cut, which is recorded as the reuse it is.
- */
 export async function cutReleaseVersion(tx: Tx, args: CutReleaseVersionArgs): Promise<string> {
   const { runId, projectId, issueIds } = args;
   await lockProjectVersions(tx, projectId);
@@ -382,14 +319,11 @@ export async function cutReleaseVersion(tx: Tx, args: CutReleaseVersionArgs): Pr
   return version;
 }
 
-/** `v1.31.1` or `1.31.1`, as an agent names the release it shipped, in the stored shape; null where
- *  it is no release version. */
 export function givenReleaseVersion(text: string): string | null {
   const parsed = parseReleaseVersion(text.trim().replace(/^v/i, ''));
   return parsed && isStorableReleaseVersion(parsed) ? formatReleaseVersion(parsed) : null;
 }
 
-/** A version an agent sent, in the stored shape, or refused by name with the shape that is valid. */
 export function givenVersionOrRefuse(sent: string): string {
   const version = givenReleaseVersion(sent);
   if (!version) {
@@ -402,14 +336,7 @@ export function givenVersionOrRefuse(sent: string): string {
   return version;
 }
 
-/**
- * The one check on a version an agent names, at both doors that take one (ISS-1034). Another release
- * of the project still wearing it is refused at either. At a cut it must also stand above the highest
- * version the project claimed (`version-rule.ts:highestClaimed`, what the rule's own 'behind' reads),
- * so a cut never moves the version backwards. A record is not held to that: it names what shipped,
- * which may be older than what was claimed since, and the serving rule reads the highest anyway
- * (`servingRelease`).
- */
+// a record is not held to the standing-above-highest check: it names what shipped, which may be older than what was claimed since
 async function refuseUnwearable(
   tx: Tx,
   args: {
@@ -417,7 +344,6 @@ async function refuseUnwearable(
     projectId: string;
     version: string;
     at: 'record' | 'cut';
-    /** The lineage the cut decided over, the new run excluded; a record reads none. */
     runs?: readonly LineageRun[];
   },
 ): Promise<void> {
@@ -459,14 +385,12 @@ async function refuseUnwearable(
   }
 }
 
-/** The version an agent named, written on the run with the rule it was given: `given`. */
 async function wearGiven(
   tx: Tx,
   args: {
     runId: string;
     projectId: string;
     version: string;
-    /** The attempt a cut re-cuts, where it re-cuts one: the given version moves its release off `from`. */
     recutOf: LineageRun | null;
     attempt: number;
   },
@@ -487,11 +411,6 @@ async function wearGiven(
   return version;
 }
 
-/**
- * Write the version an agent says it released onto a recorded release (owner, 2026-11-01: a release
- * is the agent's record under an explicit version). Forge decides nothing here: it refuses a version
- * another release of this project still wears, by name, and keeps the agent's number otherwise.
- */
 export async function takeGivenVersion(
   tx: Tx,
   args: { runId: string; projectId: string; version: string },
