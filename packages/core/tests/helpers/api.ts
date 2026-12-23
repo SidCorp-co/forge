@@ -4,6 +4,7 @@ import { mintPat } from '../../src/credentials/pat.js';
 import { app } from '../../src/index.js';
 import { declareOutboxQueues } from '../../src/outbox/queues.js';
 import { isBossStarted, startBoss } from '../../src/queue/boss.js';
+import { boxesSettled } from './box-slots.js';
 
 export type Body = Record<string, unknown>;
 
@@ -41,6 +42,7 @@ export async function api(
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
   );
+  if (path.startsWith('/api/devices/me/run-sessions')) await boxesSettled();
   const text = await res.text();
   let parsed: Body;
   try {

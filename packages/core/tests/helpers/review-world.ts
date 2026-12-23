@@ -12,7 +12,7 @@ import { mintPat } from '../../src/credentials/pat.js';
 import { verdictByBuilderSql } from '../../src/issues/built-by.js';
 import { THIS_REPOSITORY } from '../../src/lib/this-repository.js';
 import { api, userToken } from './api.js';
-import { boxesSettled } from './box-slots.js';
+import { boxesSettled, workOut } from './box-slots.js';
 import { type Doc, startQueue, testEnv } from './ecosystem-world.js';
 import {
   addProjectMember,
@@ -112,6 +112,7 @@ export async function runOnBox(projectId: string, hold?: string): Promise<string
       RETURNING session_id
     `);
   }
+  await workOut(deviceId);
   return session.id;
 }
 
