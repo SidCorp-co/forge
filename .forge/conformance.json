@@ -708,6 +708,11 @@
           "why": "the line a gates page prints for a failed-deploy raise (ISS-496: a planted over-long sentence here passed unread)"
         },
         {
+          "file": "packages/core/src/issues/record-events/question-record.ts",
+          "only": ["neededOf"],
+          "why": "what a question says it needs, a line the issue Activity prints (ISS-496: its 15-word fallback passed unread)"
+        },
+        {
           "file": "packages/core/src/issues/park-owed.ts",
           "why": "core words why a park is owed by a person or an agent, a line on the issue page (REQ-43 BC-11)"
         },
