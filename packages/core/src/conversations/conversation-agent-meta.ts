@@ -123,12 +123,9 @@ export function heldBecause(refusals: readonly HeldRefusal[]): string {
     .join(' ');
 }
 
-/** What a receiver turn's prompt carried, so the next turn of the session sends only what changed since. */
 export interface ReceiverSent {
   at: string;
-  /** Turns since the last full snapshot, that one counted. */
   turns: number;
-  /** The threads whose points and history the session holds. */
   threads: string[];
 }
 
@@ -136,7 +133,6 @@ export interface RoomReceiverTurn {
   roomId: string;
   actions: string[];
   sent?: ReceiverSent;
-  /** Set by the live feed when the session's context was compacted: the next turn sends a snapshot again. */
   compactedAt?: string;
 }
 

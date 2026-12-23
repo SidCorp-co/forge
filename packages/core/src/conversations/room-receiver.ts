@@ -28,18 +28,11 @@ type SessionRow = typeof agentSessions.$inferSelect;
 
 export const ROOM_RECEIVER_RUN_SOURCE = 'conversation.roomReceiver';
 
-/**
- * A session holds what its earlier turns carried, so a turn after the first sends only what changed.
- * A full snapshot goes on a session's first turn, on one that moved device, right after the live feed
- * reported a compaction, and every SNAPSHOT_EVERY_TURNS turns: core cannot see a compaction the feed
- * lost, so the count bounds how long a lost one can go unanswered.
- */
+// core cannot see a compaction the live feed lost: this count bounds how long one goes unanswered
 export const SNAPSHOT_EVERY_TURNS = 20;
 
 export interface ReceiverPlan {
-  /** The guide goes with this turn (a new session, or one that was compacted). */
   guide: boolean;
-  /** Null: every thread in full. Else the session holds `threads` up to this instant. */
   since: string | null;
   threads: string[];
 }
@@ -103,9 +96,6 @@ function markerOf(
   };
 }
 
-/**
- * One receiver session per channel (ISS-2111): `conversationId` is the channel's conversation, the one
- */
 async function sessionById(id: string): Promise<SessionRow | null> {
   const [row] = await db.select().from(agentSessions).where(eq(agentSessions.id, id)).limit(1);
   return row ?? null;

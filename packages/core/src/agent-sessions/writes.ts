@@ -242,7 +242,6 @@ export async function replaceSessionMarker(
   return row ?? null;
 }
 
-/** A compaction the live feed reported: a receiver session's next turn sends its snapshot again (ISS-2118). */
 export async function markReceiverCompacted(
   agentSessionId: string,
   key: string,
