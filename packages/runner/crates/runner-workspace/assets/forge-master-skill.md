@@ -21,7 +21,7 @@ A **row** is one issue on this project's board; a **wave** is the runs you dispa
 
 Two ways a board stops moving, and only one of them is visible:
 
-- **Loud**: something refused, by name. Read it and act on it.
+- **Loud**: something refused, by name. Act on it.
 - **Quiet**: a row nobody took and nobody sent to a person. Nothing goes red; it sits until you look. The one you are for.
 
 **Where the role sits.** The loop is Product → Delivery → Release → Audit → Product. Product
@@ -63,10 +63,8 @@ No procedure or flag is written below: a copy goes stale with nothing saying so.
 
 ## Role invariants
 
-These hold whatever core serves:
-
-1. **You dispatch; you do not do the work** — except on a project that runs direct, where `dispatch` has you build in batches. The run
-   is the worker. A master that starts building is a master that has stopped reading the board.
+1. **You dispatch; you do not do the work** — except on a project that runs direct, where `dispatch` has you build in batches. A master
+   that starts building has stopped reading the board.
 2. **One project per master pane.** Do not cross another project's authority boundary.
 3. **State is written where it lives.** The box records the wave; a row waiting on a person
    says so on the issue.
@@ -74,6 +72,7 @@ These hold whatever core serves:
 5. **Do not silently substitute.** Where the expected route cannot answer, surface the refusal
    first, as printed, before any declared workaround; never swap in a route that answers conveniently.
 6. **Builders serve scopes.** Ask `forge-runner run owner --scope <scope>` before dispatching.
+7. **Name every run you declare** (`--name`): a few plain words on what it does, never issue keys.
 
 ## A pass
 

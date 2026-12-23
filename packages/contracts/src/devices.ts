@@ -65,6 +65,12 @@ export const DEVICE_REFUSAL_CODES = [
 	"RUN_REQUIREMENT_UNKNOWN",
 	/** A run declared over a requirement is not a judge's, or names issues beside it (ISS-735). */
 	"RUN_REQUIREMENT_NOT_JUDGED",
+	/** A run's declared name holds no words (ISS-2094). */
+	"RUN_NAME_EMPTY",
+	/** A run's declared name is longer than one line of a row holds (ISS-2094). */
+	"RUN_NAME_TOO_LONG",
+	/** A run's declared name is issue keys alone, which say nothing of the work (ISS-2094). */
+	"RUN_NAME_ONLY_KEYS",
 	/** A login poll named a pairing code this instance holds no row for. */
 	"PAIRING_CODE_GONE",
 	/** A login poll named a pairing code whose device token was already handed out. */
@@ -78,6 +84,9 @@ export const DEVICE_REFUSAL_CODES = [
 export type DeviceRefusalCode = (typeof DEVICE_REFUSAL_CODES)[number];
 
 export const DEVICE_REFUSAL_STATUSES = {
+	RUN_NAME_EMPTY: 400,
+	RUN_NAME_TOO_LONG: 400,
+	RUN_NAME_ONLY_KEYS: 400,
 	MASTER_SESSION_NOT_HELD: 404,
 	MASTER_OWED_NO_BOX: 409,
 	CHECKOUT_HEAD_NOT_ASKED: 404,

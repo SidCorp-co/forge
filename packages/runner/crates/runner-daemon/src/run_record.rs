@@ -96,6 +96,7 @@ pub(crate) fn said_of(run: &runner_core::ledger::Run) -> run_sessions::Said<'_> 
     run_sessions::Said {
         role: run.role.as_deref(),
         requirement: run.requirement.as_deref(),
+        run_name: run.name.as_deref(),
     }
 }
 
@@ -747,6 +748,7 @@ mod close_refusal_tests {
             issue_keys: vec!["ISS-1".into()],
             role: None,
             requirement: None,
+            name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,
         })
@@ -804,6 +806,7 @@ mod close_refusal_tests {
                 issue_keys: vec!["ISS-1".into()],
                 role: None,
                 requirement: None,
+                name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Created,
                 worktree_base: None,
             })
@@ -843,6 +846,7 @@ mod close_refusal_tests {
             issue_keys: vec!["ISS-1".into()],
             role: None,
             requirement: None,
+            name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,
         })
@@ -950,6 +954,7 @@ mod session_hold_tests {
             issue_keys: vec!["ISS-46".into()],
             role: None,
             requirement: None,
+            name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,
         })
@@ -1186,6 +1191,7 @@ mod settle_tests {
             issue_keys: vec!["ISS-1".into()],
             role: None,
             requirement: None,
+            name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,
         }

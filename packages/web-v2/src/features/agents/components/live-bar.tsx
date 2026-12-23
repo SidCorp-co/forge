@@ -46,6 +46,7 @@ const tipOf = (...parts: (string | null | undefined)[]) => parts.filter(Boolean)
 interface Row {
   key: string;
   text: string;
+  name?: string | null;
   work?: readonly RunWorkIssue[];
   href: string;
   tip: string;
@@ -57,11 +58,12 @@ type Label = ReturnType<typeof useLabel>;
 
 function runRow(r: RunStanding, t: Copy, label: Label, language: Language, slug: string): Row {
   const named = runWorkName(r.work);
-  const title = named?.title ?? said(r.says.title, language);
+  const title = r.name ?? named?.title ?? said(r.says.title, language);
   const step = r.step.source === "work_state" ? label("workStep", r.step.step) : null;
   return {
     key: r.id,
     text: step ? t("agents.now.run", { step, title }) : title,
+    name: r.name,
     work: r.work,
     href: named ? issueHref(slug, named.key) : runHref(slug, r.id),
     tip: tipOf(r.step.step, r.device?.name),
@@ -92,12 +94,12 @@ function masterRow(item: MasterItem, folded: NowItem | undefined, t: Copy, slug:
   const lease = folded?.kind === "leased" ? folded.build : null;
   const work = fold?.work ?? (lease ? [lease.issue] : undefined);
   const named = runWorkName(work);
-  const title = named?.title ?? item.issue?.title ?? null;
+  const title = fold?.name ?? named?.title ?? item.issue?.title ?? null;
   const key = named?.key ?? item.issue?.key ?? null;
   return {
     key: "master",
     text: item.word === "working" && title ? t("agents.now.master.on", { title }) : t(`agents.now.master.${item.word}`),
-    ...(work ? { work } : {}),
+    ...(work ? { work, name: fold?.name ?? null } : {}),
     href: key ? issueHref(slug, key) : masterHref(slug),
     tip: tipOf(work ? null : item.issue?.key, fold?.step.step ?? lease?.step, fold?.device?.name ?? lease?.holder ?? item.box),
     since: fold?.startedAt ?? lease?.stepStartedAt ?? null,
@@ -174,7 +176,7 @@ function RowLine({ row, at, slug }: { row: Row; at: number; slug: string }) {
   return (
     <>
       {row.work && row.work.length > 0 ? (
-        <RunWorkLine work={row.work} slug={slug} otherwise={row.text} note={row.tip}>
+        <RunWorkLine name={row.name} work={row.work} slug={slug} otherwise={row.text} note={row.tip}>
           {() => link}
         </RunWorkLine>
       ) : row.tip ? (

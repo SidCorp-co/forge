@@ -59,6 +59,7 @@ export interface QueuedDeclarationArgs {
   projectId: string;
   boxRunId: string;
   name: string;
+  runName: string | null;
   keys: string[];
   masterSessionId: string | null;
   baseMetadata: Record<string, unknown>;
@@ -126,6 +127,7 @@ export async function recordRefusedDeclaration(
       deviceId: args.deviceId,
       pipelineRunId: run.id,
       title: `run: ${args.name}`,
+      runName: args.runName,
       kind: RUN_SESSION_KIND,
       parentSessionId: args.masterSessionId,
       status: 'queued',

@@ -87,8 +87,8 @@ impl Ledger {
             )));
         }
         tx.execute(
-            "INSERT INTO runs (run_id, project_id, master_session_id, worktree_path, pid, boot_id, incarnation, work, created_at, role, requirement, worktree_origin, worktree_base)
-             VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            "INSERT INTO runs (run_id, project_id, master_session_id, worktree_path, pid, boot_id, incarnation, work, created_at, role, requirement, worktree_origin, worktree_base, name)
+             VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 new.run_id,
                 new.project_id,
@@ -101,7 +101,8 @@ impl Ledger {
                 new.role,
                 new.requirement,
                 new.worktree_origin.wire(),
-                new.worktree_base
+                new.worktree_base,
+                new.name
             ],
         )
         .map_err(sql_err)?;
@@ -674,6 +675,7 @@ mod role_tests {
             issue_keys: vec![format!("ISS-{id}")],
             role: role.map(str::to_string),
             requirement: None,
+            name: None,
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
         })
@@ -739,6 +741,7 @@ mod role_tests {
             issue_keys,
             role: Some("qa".into()),
             requirement: requirement.map(str::to_string),
+            name: Some("Judge the room chat requirement".into()),
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
         };
@@ -746,6 +749,8 @@ mod role_tests {
             .create_run_group(req(Vec::new(), Some("REQ-76")))
             .unwrap();
         assert_eq!(run.requirement.as_deref(), Some("REQ-76"));
+        // the name its master gave it stays on the row, which a later sweep's open reads (ISS-2094)
+        assert_eq!(run.name.as_deref(), Some("Judge the room chat requirement"));
         assert!(led.issues(&run.run_id).unwrap().is_empty());
         let neither = led.create_run_group(req(Vec::new(), None)).unwrap_err();
         assert!(neither
@@ -773,6 +778,7 @@ mod shared_issue_tests {
             issue_keys: vec!["ISS-7".into()],
             role: None,
             requirement: None,
+            name: None,
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
         }

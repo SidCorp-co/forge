@@ -131,6 +131,7 @@ function sessionFacts(s: Row | undefined, lane: string): RunFacts['session'] {
     updatedAt: must(s.updated_at),
     device: device(s.device_id, s.device_name),
     name: str(s.name),
+    runName: str(s.run_name),
   };
 }
 

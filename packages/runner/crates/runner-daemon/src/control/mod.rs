@@ -110,6 +110,9 @@ enum Request {
         /// The requirement a judge run judges at the requirement, with no issue (ISS-735).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         requirement: Option<String>,
+        /// The run's plain-words name (`--name`, ISS-2094).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
         /// The branch the box is to cut the run's tree on (`--cut`); absent adopts a tree that
         /// already stands (ISS-1016).
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -586,6 +589,7 @@ async fn serve_request(
             worktree_path,
             role,
             requirement,
+            name,
             cut,
             from,
             scope,
@@ -601,6 +605,7 @@ async fn serve_request(
                     worktree_path: &worktree_path,
                     role: role.as_deref(),
                     requirement: requirement.as_deref(),
+                    name: name.as_deref(),
                     cut: cut.as_deref().map(|branch| cut::Cut {
                         branch,
                         from: from.as_deref(),

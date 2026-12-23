@@ -67,6 +67,7 @@ fn a_closed_run(
         issue_keys: vec![format!("ISS-{run_id}")],
         role: None,
         requirement: None,
+        name: None,
         worktree_origin: origin,
         worktree_base: None,
     })

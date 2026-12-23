@@ -28,6 +28,14 @@ describe("a session's row", () => {
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["ISS-1994", "ISS-1995"]);
   });
 
+  // ISS-2094 criterion 17
+  it("titles a run by the name its master gave it, its issues still linked", () => {
+    show({ title: "run: ISS-1994+ISS-1995", runName: "Room chat goes through the receiver", work: [issue(1994, "Heavy work"), issue(1995)] });
+    expect(screen.getByRole("button", { name: "Room chat goes through the receiver" })).toBeInTheDocument();
+    expect(screen.queryByText("Heavy work")).toBeNull();
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["ISS-1994", "ISS-1995"]);
+  });
+
   it("says what a session over no issue is, and is never blank", () => {
     const drawn = (over: Partial<SessionRow>) => {
       const { container, unmount } = show(over);

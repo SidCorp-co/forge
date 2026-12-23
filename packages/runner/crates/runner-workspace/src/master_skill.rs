@@ -429,6 +429,18 @@ mod tests {
         }
     }
 
+    /// ISS-2094 (owner, 2026-12-23): the screens show each run by the name its master gave it, so the
+    /// skill asks for one on every declaration.
+    #[test]
+    fn the_skill_asks_a_plain_words_name_of_every_run_declared() {
+        assert!(
+            ASSET.contains(
+                "**Name every run you declare** (`--name`): a few plain words on what it does, never issue keys."
+            ),
+            "forge-master-skill.md no longer asks a name of every run declared, so the runs read as issue titles"
+        );
+    }
+
     // a batch built while its issues read `open` shows them stuck on a dispatch that already happened
     /// ISS-1251: the skill is a map. What a master does in each situation, the doors' cards and the
     /// method are rendered by the core the box talks to (core's `guides/master-guide.test.ts` pins what

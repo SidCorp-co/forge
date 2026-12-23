@@ -34,6 +34,8 @@ const WORK: RunWorkIssue[][] = [
   [],
 ];
 
+const NAMES: (string | null)[] = [null, "Room chat goes through the receiver", null, null];
+
 const base = RUNS.find((r) => r.state === "running" && r.lane === "release") as RunStanding;
 const runs = WORK.map((work, i): RunStanding => {
   const [first] = work;
@@ -45,6 +47,7 @@ const runs = WORK.map((work, i): RunStanding => {
     release: null,
     deployLocks: [],
     work,
+    name: NAMES[i] ?? null,
     issues: work.map((w) => w.key),
     issue: first ? { key: first.key, title: first.title, status: "in_progress" } : null,
     says: { ...base.says, title: first ? title : { key: "runs.title.judge" } },
@@ -53,13 +56,13 @@ const runs = WORK.map((work, i): RunStanding => {
 
 const P = access.projectId;
 const at = new Date().toISOString();
-const session = (id: string, kind: string, title: string, work: RunWorkIssue[] = []) => ({
-  id, projectId: P, userId: null, deviceId: null, pipelineRunId: null, title, repoPath: null, status: "running", kind, usage: null, metadata: {}, work,
+const session = (id: string, kind: string, title: string, work: RunWorkIssue[] = [], runName: string | null = null) => ({
+  id, projectId: P, userId: null, deviceId: null, pipelineRunId: null, title, repoPath: null, status: "running", kind, usage: null, metadata: {}, work, runName,
   failureReason: null, dispatchedAt: at, startedAt: at, lastHeartbeatAt: at, createdAt: at, updatedAt: at,
 });
 const SESSIONS = [
   session("5e550001-m", "master", "master: forge-master-forge"),
-  ...WORK.map((work, i) => session(`5e55001${i}-r`, "run_session", work.length ? `run: ${work.map((w) => w.key).join("+")}` : "run: REQ-76", work)),
+  ...WORK.map((work, i) => session(`5e55001${i}-r`, "run_session", work.length ? `run: ${work.map((w) => w.key).join("+")}` : "run: REQ-76", work, NAMES[i] ?? null)),
   session("5e550002-t", "pipeline", "steward-triage_draft"),
 ];
 
@@ -91,6 +94,8 @@ function named(faces: HTMLElement[], where: string): string[] {
   if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push(`${where}: the page is pushed sideways`);
   const lead = runWorkName(WORK[0])?.title ?? "";
   if (!faces.some((f) => f.innerText.includes(lead) && f.innerText.includes("+3 more"))) out.push(`${where}: no row names the parent and "+3 more"`);
+  const own = faces.filter((f) => f.innerText.includes(NAMES[1] ?? ""));
+  if (own.length !== 1 || own[0]?.innerText.includes("more")) out.push(`${where}: the run its master named does not read by that name alone`);
   return out;
 }
 

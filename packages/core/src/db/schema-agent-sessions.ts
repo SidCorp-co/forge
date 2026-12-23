@@ -37,6 +37,8 @@ export const agentSessions = pgTable(
       .notNull()
       .references(() => pipelineRuns.id, { onDelete: 'restrict' }),
     title: text('title'),
+    /** The plain-words name the run's master declared it with (ISS-2094); null where it gave none. */
+    runName: text('run_name'),
     status: text('status', { enum: agentSessionStatuses }).notNull().default('idle'),
     claudeSessionId: text('claude_session_id'),
     repoPath: text('repo_path'),

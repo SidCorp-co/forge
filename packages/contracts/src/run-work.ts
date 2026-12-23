@@ -1,6 +1,7 @@
-// What a run's row calls its work (ISS-2094 criterion 16): words, never a string of issue keys. A
-// run over issues is named by its first issue, or by the issue that one was folded into or is carried
-// under, with how many more it carries; a run over none says what it is.
+// What a run's row calls its work (ISS-2094 criteria 16 and 17): words, never a string of issue keys.
+// The name its master declared it with comes first. A run given none is named by its first issue, or by
+// the issue that one was folded into or is carried under, with how many more it carries; a run over no
+// issue says what it is.
 
 import type { Said } from "./said.js";
 import type { StewardAct } from "./steward.js";
@@ -34,6 +35,26 @@ export function runWorkName(
 		}
 	}
 	return null;
+}
+
+/** The longest name a run may be declared with, in characters: one line of its row. */
+export const RUN_NAME_MAX = 80;
+
+const KEY = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
+
+/**
+ * Why `name` cannot name a run, or null: it holds no words, it runs past a row's line, or it is issue
+ * keys alone: every part between pluses, commas and spaces is a key, a box's `+N more` tail included.
+ */
+export function runNameFault(name: string): "empty" | "too_long" | "only_keys" | null {
+	const said = name.trim();
+	if (!said) return "empty";
+	if ([...said].length > RUN_NAME_MAX) return "too_long";
+	const parts = said
+		.replace(/\+\d+ more$/, "")
+		.split(/[+,\s]+/)
+		.filter(Boolean);
+	return parts.every((part) => KEY.test(part)) ? "only_keys" : null;
 }
 
 /** What a steward run is, by the first act it was opened for: the triage, the look at what a release did, or its other checks. */

@@ -234,7 +234,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:recommendation
     field:json:raw field:json:localGuide field:json:skillMd field:json:decision field:json:recheckWhen
     field:json:suggestion field:json:evidence field:json:emoji field:json:name field:json:role
-    field:json:displayName field:json:shortName field:json:request field:json:account
+    field:json:displayName field:json:runName field:json:shortName field:json:request field:json:account
     field:json:lines field:json:sides field:json:withoutClip field:json:rationale field:json:said
     field:json:delta field:json:conclusion field:json:action field:json:next
     field:json:statement field:json:askFor field:json:question field:json:words field:json:finding field:json:direct

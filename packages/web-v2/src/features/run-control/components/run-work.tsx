@@ -1,4 +1,4 @@
-// A run's row says its work in words, its hover naming every issue with its key a link (ISS-2094 c16).
+// A run's row says its master's name for it, else its work in words; its hover links every issue by key (ISS-2094).
 import { type RunWorkIssue, runWorkName } from "@forge/contracts/run-work";
 import type { ReactNode } from "react";
 import { HoverCard } from "@/design";
@@ -36,6 +36,7 @@ function WorkIssues({ slug, work, note }: { slug: string; work: readonly RunWork
 }
 
 interface RunWorkLineProps {
+  name?: string | null;
   work: Work;
   slug: string | undefined;
   otherwise: string;
@@ -44,10 +45,10 @@ interface RunWorkLineProps {
   className?: string;
 }
 
-export function RunWorkLine({ work, slug, otherwise, children, note, className }: RunWorkLineProps) {
+export function RunWorkLine({ name: given, work, slug, otherwise, children, note, className }: RunWorkLineProps) {
   const t = useCopy();
   const name = runWorkName(work);
-  const title = name?.title ?? otherwise;
+  const title = given ?? name?.title ?? otherwise;
   const drawn = children?.(title) ?? <span className="min-w-0 truncate">{title}</span>;
   if (!name || !work || !slug) {
     return (
@@ -59,7 +60,7 @@ export function RunWorkLine({ work, slug, otherwise, children, note, className }
   return (
     <HoverCard inline label={t("runs.work.issues")} className={cn("flex min-w-0 max-w-full items-baseline gap-1.5", className)} content={<WorkIssues slug={slug} work={work} note={note} />} data-testid="run-work">
       {drawn}
-      {name.more > 0 ? <span className="shrink-0 text-muted">{t("runs.work.more", { n: name.more })}</span> : null}
+      {!given && name.more > 0 ? <span className="shrink-0 text-muted">{t("runs.work.more", { n: name.more })}</span> : null}
     </HoverCard>
   );
 }

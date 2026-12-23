@@ -65,6 +65,12 @@ pub struct DeclareArgs {
     /// requirement owes no verifying issue). Only with `--role qa` or `--role reviewer`.
     #[arg(long, conflicts_with = "issue")]
     pub requirement: Option<String>,
+    /// What this run does, in a few plain words of the project's language ("Room chat goes through
+    /// the receiver"), at most 80 characters: the name every screen shows it by. Never its issue
+    /// keys, which it already carries: core refuses an empty name, a longer one and a list of keys.
+    /// Without it the run reads by its issue's title.
+    #[arg(long, value_name = "TEXT")]
+    pub name: Option<String>,
     /// The worktree the subagent will work in.
     #[arg(long)]
     pub worktree: String,
@@ -300,6 +306,7 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
                     worktree_path: &o.worktree,
                     role: o.role.as_deref(),
                     requirement: o.requirement.as_deref(),
+                    name: o.name.as_deref(),
                     cut: o.cut.as_deref(),
                     from: o.from.as_deref(),
                     scope: o.scope.as_deref(),
@@ -470,6 +477,7 @@ mod tests {
                 issue_keys: vec![format!("ISS-{n}")],
                 role: None,
                 requirement: None,
+                name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Adopted,
                 worktree_base: None,
             })

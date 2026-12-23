@@ -190,9 +190,9 @@
     "by": "ISS-1251"
   },
   "POST /api/devices/me/run-sessions": {
-    "hash": "199180321aedad77",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "84fb8255b077fe20",
+    "on": "2026-12-23",
+    "by": "ISS-2094"
   },
   "POST /api/devices/me/run-sessions/:sessionId/close": {
     "hash": "5af89d7ad7e91041",

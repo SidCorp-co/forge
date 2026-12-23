@@ -35,6 +35,21 @@ describe("a run's line", () => {
     expect(onRow).not.toHaveBeenCalled();
   });
 
+  // ISS-2094 criterion 17: the name its master gave the run comes before any title
+  it("reads by the name its master gave it, its issues and their keys behind the hover", async () => {
+    render(<RunWorkLine name="Room chat goes through the receiver" work={[issue(1), issue(2)]} slug="hop" otherwise="Run" />);
+    const line = screen.getByTestId("run-work");
+    expect(line.textContent).toBe("Room chat goes through the receiver");
+    await userEvent.setup().hover(screen.getByText("Room chat goes through the receiver"));
+    const card = await screen.findByTestId("run-work-issues");
+    expect([...card.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["ISS-1", "ISS-2"]);
+  });
+
+  it("reads by its work where its master gave it no name", () => {
+    render(<RunWorkLine name={null} work={[issue(1), issue(2)]} slug="hop" otherwise="Run" />);
+    expect(screen.getByTestId("run-work").textContent).toBe("Work 1+1 more");
+  });
+
   it("says what a run over no issue is", () => {
     render(<RunWorkLine work={[]} slug="hop" otherwise="Judge" />);
     expect(screen.getByText("Judge")).toBeInTheDocument();

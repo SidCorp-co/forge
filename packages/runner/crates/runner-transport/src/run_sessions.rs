@@ -52,9 +52,9 @@ pub fn fit(text: &str, max: usize) -> String {
 /// The name a run carries at core: the keys it was declared over, as many as
 /// fit, and then how many did not.
 ///
-/// The name is this box's own label — `forge-runner run declare` takes no name
-/// option, and the daemon composes one from the keys — while the keys are the
-/// run's own. So the label is what gives way when the two cannot both fit, and
+/// The name is this box's own label, which the daemon composes from the keys (the
+/// plain words `run declare --name` takes travel beside it, as `Said::run_name`),
+/// while the keys are the run's own. So the label is what gives way when the two cannot both fit, and
 /// it says by how much rather than going quiet. Eight full keys already cross
 /// 60 units, which is what turned five ordinary declarations into five
 /// permanent retry loops on one project in fifty minutes (ISS-1284).
@@ -117,12 +117,30 @@ struct OpenReply {
     run_id: String,
 }
 
-/// What a declaration says of its run beside its issues: the role it is dispatched as, and the
-/// requirement a judge run judges in place of any issue (ISS-735).
+/// What a declaration says of its run beside its issues: the role it is dispatched as, the
+/// requirement a judge run judges in place of any issue (ISS-735), and the plain-words name its
+/// master gave it (ISS-2094), which core refuses by name where it says nothing.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Said<'a> {
     pub role: Option<&'a str>,
     pub requirement: Option<&'a str>,
+    pub run_name: Option<&'a str>,
+}
+
+impl Said<'_> {
+    /// Each part that was said, under the field core's routes take it by. The run's name is
+    /// `runName`: `name` is this box's own label, its issue keys, on every box in the field.
+    fn onto(&self, body: &mut serde_json::Value) {
+        for (field, said) in [
+            ("role", self.role),
+            ("requirement", self.requirement),
+            ("runName", self.run_name),
+        ] {
+            if let Some(said) = said {
+                body[field] = serde_json::json!(said);
+            }
+        }
+    }
 }
 
 pub async fn open(
@@ -134,7 +152,6 @@ pub async fn open(
     gate: Option<&runner_proto::gate::Condition>,
     said: Said<'_>,
 ) -> Result<(String, String)> {
-    let Said { role, requirement } = said;
     let mut body = serde_json::json!({
         "projectId": project_id,
         "runId": run_id,
@@ -147,12 +164,7 @@ pub async fn open(
     if let Some(gate) = gate {
         body["gate"] = serde_json::to_value(gate).unwrap_or(serde_json::Value::Null);
     }
-    if let Some(role) = role {
-        body["role"] = serde_json::json!(role);
-    }
-    if let Some(requirement) = requirement {
-        body["requirement"] = serde_json::json!(requirement);
-    }
+    said.onto(&mut body);
     let req = client.post("/api/devices/me/run-sessions").json(&body);
     let resp = status::sent(req, "run-session open").await?;
     if resp.status().as_u16() == 401 {
@@ -177,16 +189,10 @@ pub async fn preflight(
     client: &CoreClient,
     project_id: &str,
     issue_keys: &[String],
-    role: Option<&str>,
-    requirement: Option<&str>,
+    said: Said<'_>,
 ) -> Result<()> {
     let mut body = serde_json::json!({ "projectId": project_id, "issueKeys": issue_keys });
-    if let Some(role) = role {
-        body["role"] = serde_json::json!(role);
-    }
-    if let Some(requirement) = requirement {
-        body["requirement"] = serde_json::json!(requirement);
-    }
+    said.onto(&mut body);
     let req = client
         .post("/api/devices/me/run-sessions/preflight")
         .json(&body);

@@ -58,7 +58,7 @@ export function RunLine({ r, slug }: { r: RunStanding; slug: string }) {
   const reason = [w.kind === "none" ? null : w.kind === "run" ? w.act : `${w.who} · ${w.act}`, formatAge(at, language)].filter(Boolean).join(" · ");
   return (
     <>
-      <RunWorkLine work={r.work} slug={slug} otherwise={said(r.says.title, language)} className={cn("flex-1", isFinal(r.state) && "text-muted")} />
+      <RunWorkLine name={r.name} work={r.work} slug={slug} otherwise={said(r.says.title, language)} className={cn("flex-1", isFinal(r.state) && "text-muted")} />
       <StatusChip family="runStanding" value={r.state} reason={reason} />
     </>
   );

@@ -171,6 +171,22 @@ describe('the dispatch guide teaches batches by default', () => {
     );
   });
 
+  // ISS-2094 criterion 18 (owner, 2026-12-23): the screens show each run by its master's name for it
+  it('teaches a plain-words name on every run declared, a resumed or direct-mode one too', () => {
+    const declare = prose.slice(prose.indexOf('### 6. Declare'), prose.indexOf('### 7. Fold'));
+    expect(declare).toContain('**Name every run you declare**');
+    expect(declare).toContain('a few plain words of the language your people read');
+    for (const code of ['RUN_NAME_EMPTY', 'RUN_NAME_TOO_LONG', 'RUN_NAME_ONLY_KEYS']) {
+      expect(declare).toContain(code);
+    }
+    const calls = prose.match(/`forge-runner run declare --project [^`]*`/g) ?? [];
+    expect(calls).toHaveLength(2);
+    for (const call of calls) expect(call).toContain('--name "<what it does>"');
+    expect(prose.slice(prose.indexOf('### Direct mode'))).toContain(
+      'with a `--name` in plain words',
+    );
+  });
+
   it('never makes a batch smaller than an issue, and folds a live red into the next batch', () => {
     expect(prose).toContain('A batch is never smaller than an issue');
     expect(prose).toContain('one issue is never split across releases');

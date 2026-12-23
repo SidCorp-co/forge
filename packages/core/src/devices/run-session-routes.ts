@@ -58,12 +58,17 @@ const requirementSchema = z
   .regex(/^REQ-[1-9][0-9]{0,9}$/i, 'a requirement key such as `REQ-76`')
   .optional();
 
+/** The name its master gave the run; what it may be is `run-name.ts:declaredRunName`'s to refuse. */
+const runNameSchema = z.string().optional();
+
 const runSessionBodySchema = z.object({
   projectId: z.string().uuid(),
   runId: z.string().uuid(),
   issueKeys: z.array(z.string().min(1)).max(16),
   requirement: requirementSchema,
+  /** The box's own label for the run's session: its issue keys, on every box. Never the run's name. */
   name: utf16String(60).min(1),
+  runName: runNameSchema,
   // Validated here rather than absorbed: a run is kernel, and a gate condition
   // this route cannot read is a contract break the box is told about by name
   // rather than a field quietly dropped. The heartbeat is the other way round,
@@ -86,6 +91,7 @@ deviceRunSessionRoutes.post(
       issueKeys: body.issueKeys,
       ...(body.requirement ? { requirement: body.requirement } : {}),
       name: body.name,
+      ...(body.runName === undefined ? {} : { runName: body.runName }),
       boxRunId: body.runId,
       ...(body.gate ? { gate: body.gate } : {}),
       ...(body.role ? { role: body.role } : {}),
@@ -99,6 +105,7 @@ const preflightBodySchema = z.object({
   projectId: z.string().uuid(),
   issueKeys: z.array(z.string().min(1)).max(16),
   requirement: requirementSchema,
+  runName: runNameSchema,
   role: runRoleSchema.optional(),
 });
 
@@ -118,6 +125,7 @@ deviceRunSessionRoutes.post(
       projectId: body.projectId,
       issueKeys: body.issueKeys,
       ...(body.requirement ? { requirement: body.requirement } : {}),
+      ...(body.runName === undefined ? {} : { runName: body.runName }),
       ...(body.role ? { role: body.role } : {}),
     });
     // every run holds a subagent slot, a judge's too; the open asks again under the box's lock (ISS-1245).

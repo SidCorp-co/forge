@@ -272,6 +272,34 @@ describe("the project bar names a run by its work (ISS-2094)", () => {
   });
 });
 
+describe("the project bar reads a run by its master's name for it (ISS-2094)", () => {
+  // criterion 17: on the master's own line too, which a run over the pass's issue folds into
+  it("says the name on a run's line and on the master's, its issues in the hover", async () => {
+    const work = [
+      { key: "ISS-1994", title: "Heavy work off the request path", parent: null },
+      { key: "ISS-1995", title: "One machine hold", parent: null },
+    ];
+    core({
+      live: list(
+        [
+          run({ id: "r1", name: "Room chat goes through the receiver", issues: work.map((w) => w.key), work }),
+          run({ id: "r2", name: "Merge eight branches into dev", issue: { key: "ISS-5", title: "Fix it", status: "in_progress" } }),
+        ],
+        master({ state: "in_pass", pass: { id: "p1", sessionId: "m1", verb: "dispatch", startedAt: minutesAgo(1), issueKey: "ISS-1995", trigger: "nudge" } }),
+      ),
+      recent: list([]),
+      rooms: turns([]),
+    });
+    mount();
+    const strip = await screen.findByRole("link", { name: "Master working: Room chat goes through the receiver" });
+    expect(await screen.findByRole("link", { name: "Build: Merge eight branches into dev" })).toBeInTheDocument();
+    expect(bar().textContent).not.toContain("more");
+    expect(bar().textContent).not.toMatch(CODES);
+    await userEvent.setup().hover(strip);
+    expect([...(await card()).querySelectorAll("a")].map((a) => a.textContent)).toEqual(["ISS-1994", "ISS-1995"]);
+  });
+});
+
 describe("the project bar counts a leased build (ISS-1102)", () => {
   // ISS-1102 (QA on dev.577): a direct-mode master builds through its own subagents under an issue
   // lease, with no run record; the Issues header read "Nothing running" beside three rows "In progress ·
