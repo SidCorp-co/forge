@@ -73,6 +73,21 @@ describe('a reported object keeps typed shapes and withholds the rest', () => {
   });
 });
 
+describe('a Coolify status reads whole, a value in its place does not (ISS-2044)', () => {
+  const read = (status: string) =>
+    withheldObject({ status }, { kind: 'coolify', action: 'restart', field: 'before' }).status;
+  it.each([
+    'running:healthy',
+    'exited:unhealthy',
+    'degraded:unhealthy',
+    'running:unknown:excluded',
+  ])('%s', (status) => expect(read(status)).toBe(status));
+  it.each(['running:hunter2', 'admin:healthy', 'running:healthy:s3cretX9'])(
+    'withholds %s',
+    (status) => expect(read(status)).toBe('[withheld: coolify restart before, unknown shape]'),
+  );
+});
+
 describe('a deployed image tag reads whole (ISS-1943)', () => {
   const params = { kind: 'docker', action: 'deploy', field: 'params' };
   it.each(['148.0.7778.97', '2024-12-01.3', 'release_7', '1.2', 'v1.2.3', 'Build_A.7-rc1'])(

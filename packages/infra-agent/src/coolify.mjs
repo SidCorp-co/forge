@@ -19,7 +19,7 @@ const A = { target: ['name', true] };
  * name before the token is read.
  */
 export function assertDeclaredPath(server, path) {
-  const m = /^\/applications\/([^/?]+)(?:\/|$)/.exec(path) ?? /^\/deploy\?uuid=([^&]+)&/.exec(path);
+  const m = /^\/applications\/([^/?]+)(?:\/|$)/.exec(path) ?? /^\/deployments\/applications\/([^/?]+)\?/.exec(path) ?? /^\/deploy\?uuid=([^&]+)&/.exec(path);
   if (!m) {
     throw new AgentRefusal('AGENT_COOLIFY_CALL_UNSCOPED', `coolify ${path} is not a call on one declared application of ${server.name}; the agent makes only per-application calls`);
   }
@@ -99,6 +99,37 @@ async function deployedImage(ctx, uuid) {
   return { image: s.image, tag: s.tag, imageId: ins.code === 0 && ins.stdout.trim() ? ins.stdout.trim() : null };
 }
 
+/** What an application reads as now: Coolify's status, name, image and tag, and (with a host docker) the image its container runs and when it started. */
+async function runningState(ctx, uuid) {
+  const s = appOf(await api(ctx, 'GET', `/applications/${uuid}`));
+  if (!ctx.server.shell) return s;
+  const [running] = await appContainers(ctx, uuid);
+  if (!running) return { ...s, imageId: null, startedAt: null };
+  const ins = await ctx.run('docker', ['inspect', '--format', '{{.Image}}\t{{.State.StartedAt}}', running.name], { env: dockerEnv(ctx) });
+  const [imageId, startedAt] = ins.code === 0 ? ins.stdout.trim().split('\t') : [];
+  return { ...s, imageId: imageId || null, startedAt: startedAt || null };
+}
+
+const RESTART_POLLS = 24;
+const POLL_EVERY_MS = 5000;
+const RESTART_WAIT_S = (RESTART_POLLS * POLL_EVERY_MS) / 1000;
+const DONE = 'finished';
+const ENDED_BADLY = ['failed', 'cancelled-by-user', 'cancelled'];
+
+/** The state Coolify gives the deployment a restart was queued as, once it has ended, or the last one read within the wait; null where Coolify lists none. */
+async function restartEnd(ctx, uuid, deployment) {
+  const sleep = ctx.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  let seen = null;
+  for (let i = 0; i < RESTART_POLLS; i += 1) {
+    const listed = await api(ctx, 'GET', `/deployments/applications/${uuid}?skip=0&take=10`);
+    const row = (listed.deployments ?? []).find((d) => d.deployment_uuid === deployment);
+    seen = row?.status ?? seen;
+    if (seen === DONE || ENDED_BADLY.includes(seen)) return seen;
+    if (i < RESTART_POLLS - 1) await sleep(POLL_EVERY_MS);
+  }
+  return seen;
+}
+
 export { appContainers };
 
 export const coolifyActions = {
@@ -150,9 +181,22 @@ export const coolifyActions = {
   async restart(ctx) {
     const p = paramsOf('restart', ctx.params, A);
     targetAllowed(ctx.server, p.target);
-    const before = appOf(await api(ctx, 'GET', `/applications/${p.target}`));
-    await api(ctx, 'POST', `/applications/${p.target}/restart`);
-    return { ok: true, before, result: `restart of ${p.target} queued in coolify` };
+    const before = await runningState(ctx, p.target);
+    const out = await api(ctx, 'POST', `/applications/${p.target}/restart`);
+    // Coolify only queues a restart, so what the application reads as is after only once that
+    // deployment has ended; from here a failed read is reported with the before, never thrown away
+    let after = null;
+    try {
+      const end = out.deployment_uuid ? await restartEnd(ctx, p.target, out.deployment_uuid) : null;
+      after = await runningState(ctx, p.target);
+      if (end === DONE) return { ok: true, before, after, result: `${p.target} restarted: ${before.status} -> ${after.status}` };
+      if (ENDED_BADLY.includes(end)) return { ok: false, before, after, result: `AGENT_RESTART_FAILED: coolify ended the restart of ${p.target} as ${end}` };
+      const why = out.deployment_uuid ? `coolify still reads it as ${end ?? 'not listed'} after ${RESTART_WAIT_S} seconds` : 'coolify named no deployment for it';
+      return { ok: false, before, after, result: `AGENT_RESTART_UNCONFIRMED: the restart of ${p.target} was queued and ${why}; read its status before ordering it again` };
+    } catch (e) {
+      if (!(e instanceof AgentRefusal)) throw e;
+      return { ok: false, before, after, result: `AGENT_RESTART_UNCONFIRMED: the restart of ${p.target} was queued and what followed could not be read (${e.message}); read its status before ordering it again` };
+    }
   },
   async deploy(ctx) {
     const p = paramsOf('deploy', ctx.params, A);

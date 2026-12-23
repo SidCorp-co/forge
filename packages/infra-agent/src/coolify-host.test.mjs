@@ -135,3 +135,62 @@ describe('the host config names the token, never holds it', () => {
     expect(() => cfg({ ...ok, kind: 'docker', shell: {} })).toThrow(/only a coolify machine/);
   });
 });
+
+describe('a Coolify restart reports what the application read before and after (ISS-2044)', () => {
+  const DEPLOYMENT = 'dep1';
+  // a double whose container is replaced only when the queued deployment finishes, `ends` polls after the restart
+  function restarting({ states = ['in_progress', 'finished'], shell = {}, named = true } = {}) {
+    const seen = { polls: 0, slept: 0 };
+    const done = () => seen.polls >= states.length && states.at(-1) === 'finished';
+    const ctx = {
+      server: { name: 'sso', kind: 'coolify', environment: 'prod', targets: [MINE], url: 'https://coolify.test', tokenEnv: 'CT', ...(shell ? { shell } : {}) },
+      params: { target: MINE }, mode: 'auto', env: { CT: 'tok' },
+      sleep: async () => { seen.slept += 1; },
+      fetch: async (url, init) => {
+        const path = url.replace('https://coolify.test/api/v1', '');
+        if (init.method === 'POST') return new Response(JSON.stringify({ message: 'Restart request queued.', ...(named ? { deployment_uuid: DEPLOYMENT } : {}) }), { status: 200 });
+        if (path.startsWith('/deployments/')) {
+          const status = states[Math.min(seen.polls, states.length - 1)];
+          seen.polls += 1;
+          if (status === 500) return new Response('no', { status: 500 });
+          return new Response(JSON.stringify({ count: 2, deployments: [{ deployment_uuid: 'older', status: 'failed' }, { deployment_uuid: DEPLOYMENT, status }] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ status: 'running:healthy', name: 'sso', docker_registry_image_name: 'reg/sso', docker_registry_image_tag: 'v1' }), { status: 200 });
+      },
+      run: async (_file, args) =>
+        args[0] === 'ps'
+          ? { code: 0, stdout: `${MINE}-20261222T131303\t`, stderr: '' }
+          : { code: 0, stdout: `sha256:aaa\t2026-12-2${done() ? 3 : 2}T00:00:00Z\n`, stderr: '' },
+    };
+    return { ctx, seen };
+  }
+
+  it('waits for the deployment the restart was queued as, then reads the state again', async () => {
+    const { ctx, seen } = restarting();
+    const r = await coolifyActions.restart(ctx);
+    const state = { status: 'running:healthy', name: 'sso', image: 'reg/sso', tag: 'v1', imageId: 'sha256:aaa' };
+    expect(r).toEqual({ ok: true, before: { ...state, startedAt: '2026-12-22T00:00:00Z' }, after: { ...state, startedAt: '2026-12-23T00:00:00Z' }, result: `${MINE} restarted: running:healthy -> running:healthy` });
+    expect(seen.slept).toBe(1);
+  });
+
+  it('without a host docker reads the state Coolify holds, before and after', async () => {
+    const r = await coolifyActions.restart(restarting({ shell: null }).ctx);
+    expect(r.ok).toBe(true);
+    expect(r.after).toEqual({ status: 'running:healthy', name: 'sso', image: 'reg/sso', tag: 'v1' });
+    expect(r.before).toEqual(r.after);
+  });
+
+  it('never calls a restart done that Coolify failed, did not finish, did not name, or could not be read; the before is kept', async () => {
+    for (const [over, code] of [
+      [{ states: ['failed'] }, /^AGENT_RESTART_FAILED: .* failed$/],
+      [{ states: ['in_progress'] }, /^AGENT_RESTART_UNCONFIRMED: .* in_progress after 120 seconds/],
+      [{ named: false }, /^AGENT_RESTART_UNCONFIRMED: .* named no deployment/],
+      [{ states: [500] }, /^AGENT_RESTART_UNCONFIRMED: .* answered 500/],
+    ]) {
+      const r = await coolifyActions.restart(restarting(over).ctx);
+      expect(r.ok, String(code)).toBe(false);
+      expect(r.result).toMatch(code);
+      expect(r.before.status).toBe('running:healthy');
+    }
+  });
+});

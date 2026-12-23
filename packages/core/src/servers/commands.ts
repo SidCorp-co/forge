@@ -25,6 +25,7 @@ import { rowOf as accessRowOf } from './access-rows.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
+import { grantFor } from './grant-cover.js';
 import { machineStanding } from './machine-standing.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
 import { orderParamsFault } from './order-shapes.js';
@@ -233,29 +234,6 @@ function paramsSizeFault(params: Record<string, unknown>, label: string): Refusa
   return null;
 }
 
-/** The active Auto grant of this orderer for the cell, if there is one. */
-async function activeGrantFor(
-  projectId: string,
-  environment: string,
-  action: string,
-  granteeId: string,
-  now: Date,
-) {
-  const rows = await db
-    .select()
-    .from(serverAutoGrants)
-    .where(
-      and(
-        eq(serverAutoGrants.projectId, projectId),
-        eq(serverAutoGrants.environment, environment as 'prod'),
-        eq(serverAutoGrants.action, action as 'deploy'),
-        eq(serverAutoGrants.granteeId, granteeId),
-      ),
-    )
-    .orderBy(desc(serverAutoGrants.expiresAt));
-  return rows.find((g) => grantStateOf(g, now) === 'active') ?? null;
-}
-
 /** Order a command: resolved against the project's machines, routed, and written as one ledger row. */
 export async function orderCommand(
   projectId: string,
@@ -299,16 +277,26 @@ export async function orderCommand(
   const versionFault = deployVersionRefusal(server.kind, request.action, params);
   if (versionFault) return { ok: false, refusals: [versionFault] };
   const fault =
-    paramsSizeFault(params, 'params') ?? orderParamsFault(server.kind, request.action, params);
+    paramsSizeFault(params, 'params') ??
+    orderParamsFault(server.kind, request.action, params);
   if (fault) return { ok: false, refusals: [fault] };
   // an approval act (exec, delete_pod, scale, delete) is never Auto: no grant is looked for
   const grant =
     entry.needsApproval && !isApprovalAct
-      ? await activeGrantFor(projectId, server.environment, request.action, actor.id, now)
+      ? await grantFor(
+          projectId,
+          {
+            serverId: server.id,
+            server: server.name,
+            service: service.name,
+            environment: server.environment,
+            action: request.action,
+          },
+          actor.id,
+          now,
+        )
       : null;
-  // an Auto grant minted before the machine named its set counts only if its grantor is in that set
-  const kept = grant && !(await approverFault([server.id], grant.grantedBy ?? null)) ? grant : null;
-  const route = routeOf(entry, kept !== null);
+  const route = routeOf(entry, grant !== null);
   const [row] = await db
     .insert(serverCommands)
     .values({
@@ -323,7 +311,7 @@ export async function orderCommand(
       mode: route.mode ?? 'approved',
       actorId: actor.id,
       actorAgency: actor.agency,
-      grantId: kept?.id ?? null,
+      grantId: grant?.id ?? null,
       decidedAt: route.state === 'approved' ? now : null,
     })
     .returning();

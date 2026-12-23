@@ -92,7 +92,7 @@ export const SERVERS_REST_CARDS = {
     ],
     practice: [
       'Only a project admin writes it, and each change leaves a history row naming who changed it.',
-      "A decision by anyone outside the set is refused SERVER_APPROVER_NOT_IN_SET; on a machine with no set every decision, an agent's included, is refused SERVER_NO_APPROVER until an admin names one.",
+      "A decision by anyone outside the set is refused SERVER_APPROVER_NOT_IN_SET naming who may decide; on a machine with no set every decision, an agent's included, is refused SERVER_NO_APPROVER until an admin names one.",
       'standingFullRights: true is for a one-project machine; a shared one is refused SERVER_STANDING_SHARED. Host root is a root_session grant of at most an hour.',
     ],
     example: { approverIds: ['3f2b8c1e-5d4a-4b7e-9a60-1c2d3e4f5a6b'] },

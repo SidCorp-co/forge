@@ -571,9 +571,10 @@ export const SERVER_COMMAND_LIST_SHAPE = `?server=<name>&state=${SERVER_COMMAND_
 
 /**
  * `POST /api/projects/:id/servers/auto-grants`: the cell (environment x action) switches from
- * Waiting-approval to Auto for one grantee until `expiresAt`. `server`, when given, names the machine
- * the cell is asked for, and a machine that is not the project's own is a Deny cell that never
- * becomes Auto (BC-26).
+ * Waiting-approval to Auto for one grantee until `expiresAt`. `server`, when given, holds the grant to
+ * that machine and `service` to that service of it, needed where the project has several there; with
+ * neither, the grant covers every machine of the cell. A machine that is not the project's own is a
+ * Deny cell that never becomes Auto (BC-26).
  */
 export const serverAutoGrantRequestSchema = z.strictObject({
 	environment: z.enum(SERVER_ENVIRONMENTS),
@@ -590,7 +591,8 @@ export const serverAutoGrantRequestSchema = z.strictObject({
 export type ServerAutoGrantRequest = z.infer<
 	typeof serverAutoGrantRequestSchema
 >;
-export const SERVER_AUTO_GRANT_SHAPE = `{ environment: prod, action: ${SERVER_WRITE_ACTIONS.join(" | ")}, granteeId: a project member's user uuid, expiresAt: an ISO time within ${SERVER_AUTO_LIMITS.maxDays} days, server?: the machine's name }`;
+	service: nameField.optional(),
+export const SERVER_AUTO_GRANT_SHAPE = `{ environment: prod, action: ${SERVER_WRITE_ACTIONS.join(" | ")}, granteeId: a project member's user uuid, expiresAt: an ISO time within ${SERVER_AUTO_LIMITS.maxDays} days, server?: the machine's name (left out, every machine of the project's cell), service?: this project's service on that machine (needed when it has several there) }`;
 
 export type ServerAutoGrantView = {
 	id: string;
@@ -601,6 +603,10 @@ export type ServerAutoGrantView = {
 	grantedBy: { id: string; name: string } | null;
 	expiresAt: string;
 	/** `active` is the only state a command may run under. */
+	/** The one machine the grant is held to; null covers every machine of the project's cell. */
+	server: string | null;
+	/** The one service of that machine the grant is held to; null where no machine is named. */
+	service: string | null;
 	state: "active" | "expired" | "revoked";
 	revokedAt: string | null;
 	createdAt: string;

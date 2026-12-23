@@ -279,6 +279,11 @@ revoke drops the record at once. The old top-level `"broker": { listen, url }` k
 **Broker logs come from the host's containers, not Coolify.** A `logs` call
 would need `read:sensitive` on the Coolify token if it used Coolify's logs API, and that scope reads every team app's
 environment, so the token stays deploy-only. The agent instead asks the machine's `shell.dockerHost`, the read-only proxy,
+`restart` waits for the deployment Coolify queues it as (`GET /deployments/applications/<uuid>`, up to two minutes) and
+reports the application's status, image and, with `shell`, its container's image id and start time, before and after. A
+deployment Coolify ends badly is `AGENT_RESTART_FAILED`; one not ended in that time, or whose state cannot be read, is
+`AGENT_RESTART_UNCONFIRMED`: the restart was sent, so read the status before ordering it again.
+
 for `GET /containers/<name>/logs?stdout=1&stderr=1&tail=<1..500>` of the declared app's containers (found the way `exec`
 finds them); it does not use the docker CLI, which would resolve the name to an id the proxy refuses. The endpoint is
 `unix:///<path>` or `tcp://<host>:<port>`; anything else is refused `AGENT_TARGET_UNREADABLE`. An app whose containers cannot be found, or a machine with no `shell`, is refused
