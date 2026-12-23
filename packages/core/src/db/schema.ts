@@ -5,8 +5,6 @@ export {
   type JobEventKind,
   jobEventKinds,
 } from './job-event-kinds.js';
-// The release vocabulary lives in `release-axes.ts` and is re-exported here, so every existing
-// `from './db/schema.js'` importer still resolves it.
 export * from './release-axes.js';
 export {
   type ActorType,

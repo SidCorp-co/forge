@@ -16,7 +16,6 @@ const listFiltersSchema = paginationSchema.extend({
   issueId: z.uuid().optional(),
 });
 
-/** Mounted at `/api/pipeline-runs` (sibling of POST handlers in ISS-102). */
 export const pipelineRunReadRoutes = new Hono<{ Variables: AuthVars }>();
 pipelineRunReadRoutes.use('*', requireAuth(), assertEmailVerified());
 
