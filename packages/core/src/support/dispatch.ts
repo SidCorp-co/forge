@@ -47,6 +47,7 @@ import { OFFLINE_GRACE_MS, tellRoomNotice } from './last-resort.js';
 import { forgetTurn, noteTurn } from './last-turn.js';
 import { masterVoiceOf } from './master-voice.js';
 import { carryCoreNotesToMasters } from './master-voice-notes.js';
+import { oneAtATime } from './one-at-a-time.js';
 import { answeredSince } from './one-voice.js';
 import { postingNoteOf } from './post-budget.js';
 import { productDebtNote } from './product-debt-note.js';
@@ -205,7 +206,11 @@ export type DeliverOutcome =
  * try and arms no back-off: each waiting thread is told once (`tellOffline`), and the messages go
  * the moment a box can take them.
  */
-export async function deliverWaiting(roomId: string): Promise<DeliverOutcome> {
+export function deliverWaiting(roomId: string): Promise<DeliverOutcome> {
+  return oneAtATime(roomId, () => deliverNow(roomId));
+}
+
+async function deliverNow(roomId: string): Promise<DeliverOutcome> {
   const room = await roomWithSession(roomId);
   if (!room) return 'nothing-waiting';
   const outcome = await handOn(room);

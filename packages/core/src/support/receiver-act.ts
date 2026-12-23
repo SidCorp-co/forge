@@ -34,7 +34,7 @@ export async function receiverAct(
     return no(
       'SUPPORT_REFUSED',
       '/thread',
-      `this receiver turn places the messages of thread ${receiver.thread}, not ${input.thread}: name the thread you were handed`,
+      `this receiver turn places the messages of thread ${receiver.thread}, not ${input.thread}: name the thread of its receiver line`,
     );
   }
   return treeAct(receiver.room, input);

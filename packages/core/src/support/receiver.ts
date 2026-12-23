@@ -59,7 +59,7 @@ async function handOn(
   if (as.state === 'failed') {
     logger.error(
       { roomId: room.id, thread: first.thread, messages: moved.length, cause: as.cause },
-      'support: the receiver placed nothing for a room message; it is handed on unplaced',
+      'support: the receiver placed nothing for a room message; it goes on unplaced',
     );
     await insertAction({
       roomId: room.id,

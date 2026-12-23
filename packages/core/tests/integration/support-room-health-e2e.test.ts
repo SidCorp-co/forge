@@ -19,6 +19,7 @@ import { rows } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { BASE, GrantedRoom } from '../helpers/support-grants-world.js';
+import { untilReceived } from '../helpers/support-receiver-turn.js';
 
 // REQ-75 r5: what a room's grant shows its session of the checkout, why a room is not answering
 // (BC-26), a room answering only mentions, and a build that would land on what production deploys.
@@ -62,6 +63,7 @@ async function waited(thread: string, ms: number): Promise<void> {
       return held.length;
     })
     .toBeGreaterThan(0);
+  await untilReceived();
   await rows(sql`
     UPDATE support_actions SET created_at = now() - make_interval(secs => ${ms / 1000})
      WHERE room_id = ${roomId}::uuid AND thread = ${thread} AND kind = 'message_in'`);
