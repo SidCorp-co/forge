@@ -60,7 +60,6 @@ function bindingName(card: StatusCard): string | null {
 /** Core's sentence on the binding's health in the reader's words, then when it last synced. */
 function healthText(card: StatusCard, words: RowWords): string | null {
   if (!card.configured && !isRepositoryCard(card)) return null;
-  // the status pill already reads Disabled: the detail would say it again
   const detail = saysKey(card.says.detail, "integrations.detail.disabled") ? null : said(card.says.detail, words.language);
   const synced = words.relative(card.lastSyncAt);
   return detail && synced ? `${detail} · ${synced}` : (detail ?? synced);

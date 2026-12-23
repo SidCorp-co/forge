@@ -60,7 +60,6 @@ function archivedLine(t: Copy, cause: MemoryArchiveCause | null, date: string): 
 
 const sourceLabel = (t: Copy, source: string) => t(`memory.source.${source}` as ProductCopyKey);
 
-/** A key core derives from a hash (`consolidated:4a6defbd083c`) names nothing a person wrote; it stays on hover. */
 const GENERATED_KEY = /^consolidated:/;
 
 const LINK = "rounded-sm text-link hover:underline focus-visible:outline-none focus-visible:shadow-focus";

@@ -12,7 +12,6 @@ type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
-/** A full commit sha reads as its first eight characters; any other value as it is. */
 const short = (v: string): string => (/^[0-9a-f]{12,}$/i.test(v) ? v.slice(0, 8) : v);
 
 function probeLine(p: ProbeOutcome, t: Copy): string {
