@@ -18,9 +18,8 @@ export function ResidentMaster({ master }: { master: ResidentMasterRow | null | 
 			{master === undefined ? (
 				<p className="fg-caption text-muted">{t("runners.master.unreported")}</p>
 			) : master ? (
-				<p className="fg-caption text-muted">
-					{t("runners.master.registered")} <code>{master.name || t("runners.master.unnamed")}</code>.{" "}
-					{t("runners.master.lastReported", { when: time.relative(master.lastHeartbeatAt) || t("overview.never") })}
+				<p className="fg-caption text-muted" title={master.name || undefined}>
+					{t("runners.master.registered", { when: time.relative(master.lastHeartbeatAt) || t("overview.never") })}
 				</p>
 			) : (
 				<p className="fg-caption text-muted">{t("runners.master.none")}</p>

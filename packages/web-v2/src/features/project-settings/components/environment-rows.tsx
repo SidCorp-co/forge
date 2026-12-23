@@ -12,14 +12,16 @@ type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
+const short = (v: string): string => (/^[0-9a-f]{12,}$/i.test(v) ? v.slice(0, 8) : v);
+
 function probeLine(p: ProbeOutcome, t: Copy): string {
   switch (p.status) {
     case "confirmed":
-      return t("settings.project.raw.probeServes", { observed: p.observed });
+      return t("settings.project.raw.probeServes", { observed: short(p.observed) });
     case "mismatch":
-      return t("settings.project.raw.probeMismatch", { observed: p.observed, expected: p.expected });
+      return t("settings.project.raw.probeMismatch", { observed: short(p.observed), expected: short(p.expected) });
     case "uncompared":
-      return `${t("settings.project.raw.probeServes", { observed: p.observed })}; ${p.error}`;
+      return `${t("settings.project.raw.probeServes", { observed: short(p.observed) })}; ${p.error}`;
     case "unreachable":
       return p.error;
   }
@@ -44,7 +46,7 @@ function LiveNow({ live }: { live: EnvironmentState | null | undefined }) {
     <>
       <StatusBadge family="deployment" value={live.state} />
       <span>{revision ? t("settings.project.env.liveRevision", { revision, at: time.date(live.deployment.at) }) : time.date(live.deployment.at)}</span>
-      {probe ? <span className="text-muted">· {probeLine(probe, t)}</span> : null}
+      {probe && !(probe.status === "confirmed" && revision) ? <span className="text-muted">· {probeLine(probe, t)}</span> : null}
     </>
   );
 }

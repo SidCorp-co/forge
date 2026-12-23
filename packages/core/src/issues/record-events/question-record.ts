@@ -41,10 +41,7 @@ function neededOf(record: ForgeRecord): string {
   const readings = record.fields.filter((f) => f.key === 'reading').map((f) => f.value.trim());
   const needed = record.fields.find((f) => f.key === 'needs' || f.key === 'needed')?.value.trim();
   if (readings.length === 0) {
-    return (
-      (needed && oneLine(needed)) ||
-      'the run did not say what would settle this — answer with whatever it needs to carry on'
-    );
+    return (needed && oneLine(needed)) || 'The run did not say what would settle this';
   }
   const listed = readings.map((r, i) => `(${i + 1}) ${oneLine(r)}`).join('; ');
   return `${needed ? `${oneLine(needed)}; ` : ''}which reading holds, by number or in your own words: ${listed}`;

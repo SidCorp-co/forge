@@ -194,6 +194,11 @@
       "emptyLead": "^(?:[Nn]o|[Nn]one|[Nn]othing|[Ee]mpty)\\b|^[Nn]ot\\b.*\\byet\\b",
       "glossShapes": [
         {
+          "name": "who may use it, or an only-clause",
+          "pattern": "^Only a person\\b|\\b(?:Owner|Admins?|Owners?)(?: or \\w+)? only\\.?$|\\bmay use (?:this|it)\\b",
+          "why": "'Owner only.' and 'Agents on this project may use this' say who may act; a grant decides that, the page keeps the state"
+        },
+        {
           "name": "who can see or do it",
           "pattern": "^Only\\b[^.]{0,60}\\b(?:can|may|see|sees|read|view|admins?|owners?|members?)\\b|\\b(?:is|are) (?:only )?(?:visible|shown|listed) (?:to|for)\\b|\\b(?:sees|can see|can view|can read)\\b",
           "why": "'Only admins of this project can see this list' explains who may use a control; a grant decides that, the page keeps the state"
@@ -696,6 +701,16 @@
           "file": "packages/core/src/issues/park-question.ts",
           "except": ["needsNotApplicable"],
           "why": "what a parked issue says it needs and who owes it is the line the issue page prints; the rest of the file is refusals to an agent (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/project-config/gate-change-reason.ts",
+          "only": ["deployFailedReason"],
+          "why": "the line a gates page prints for a failed-deploy raise (ISS-496: a planted over-long sentence here passed unread)"
+        },
+        {
+          "file": "packages/core/src/issues/record-events/question-record.ts",
+          "only": ["neededOf"],
+          "why": "what a question says it needs, a line the issue Activity prints (ISS-496: its 15-word fallback passed unread)"
         },
         {
           "file": "packages/core/src/issues/park-owed.ts",

@@ -1,11 +1,11 @@
 {
   "en": {
     "integrations.access.coreGranted": "Forge holds the credential",
-    "integrations.access.deniedDirect": "Owner or admin only.",
-    "integrations.access.deniedOrgShared": "Owner or admin only.",
-    "integrations.access.deniedProject": "Admin only.",
+    "integrations.access.deniedDirect": "Needs admin",
+    "integrations.access.deniedOrgShared": "Needs admin",
+    "integrations.access.deniedProject": "Needs admin",
     "integrations.access.directGranted": "Credential on the runner box",
-    "integrations.access.grant": "Agents on this project may use this",
+    "integrations.access.grant": "Agent access",
     "integrations.add": "Add connection",
     "integrations.addNoProject": "No projects",
     "integrations.allProviders": "All providers",
@@ -299,7 +299,6 @@
     "integrations.share.deployWhere.tail": "and write the document on the Configuration tab.",
     "integrations.share.needApp": "Choose at least one Coolify application before sharing.",
     "integrations.share.none": "No connections",
-    "integrations.share.ownerOnly": "Owner only.",
     "integrations.share.select": "Select a connection…",
     "integrations.share.submit": "Share with this project",
     "integrations.share.thisProvider": "this provider",

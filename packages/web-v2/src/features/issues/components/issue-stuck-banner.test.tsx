@@ -92,9 +92,10 @@ describe("the issue page's Stuck banner reads as state (ISS-680)", () => {
     expect(words(effect.replace("·", ""))).toBeLessThanOrEqual(12);
   });
 
-  it("draws core's sentence and the hold's code and reason in the Developer view", () => {
+  it("holds core's sentence and the hold's code and reason on hover in the Developer view", () => {
     const banner = draw(standing(true), true);
-    expect(screen.getByTestId("issue-stuck-detail")).toHaveTextContent("RELEASE_ABORT_BLOCKED");
+    expect(screen.queryByTestId("issue-stuck-detail")).toBeNull();
+    expect(banner).toHaveAttribute("title", expect.stringContaining("RELEASE_ABORT_BLOCKED"));
     expect(banner).toHaveAttribute("title", expect.stringContaining("/api/projects/p1/releases/cut"));
   });
 

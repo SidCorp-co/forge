@@ -149,8 +149,7 @@ function RaisedBanner({ raised, to }: { raised: NonNullable<ProjectGates["raised
 						cause: t(`settings.project.gates.cause.${raised.cause}`),
 						at: time.dateTime(raised.at),
 					})}
-				</span>{" "}
-				{t("settings.project.gates.raisedLower")}
+				</span>
 			</Banner>
 		</div>
 	);

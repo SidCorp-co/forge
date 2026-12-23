@@ -60,6 +60,8 @@ function archivedLine(t: Copy, cause: MemoryArchiveCause | null, date: string): 
 
 const sourceLabel = (t: Copy, source: string) => t(`memory.source.${source}` as ProductCopyKey);
 
+const GENERATED_KEY = /^consolidated:/;
+
 const LINK = "rounded-sm text-link hover:underline focus-visible:outline-none focus-visible:shadow-focus";
 
 /** A key as the reader reads it: bare in this project, with its project's slug in another. */
@@ -243,10 +245,14 @@ export function MemoryEntryItem({ entry, slug, timeZone, busy, onVerify, onCorre
   return (
     <li className="grid gap-1.5 border-b border-line-subtle px-5 py-3 max-md:px-3" data-testid="memory-entry">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="font-mono text-13 text-fg" translate="no">
-          {entry.sourceRef}
+        {GENERATED_KEY.test(entry.sourceRef) ? null : (
+          <span className="font-mono text-13 text-fg" translate="no">
+            {entry.sourceRef}
+          </span>
+        )}
+        <span className="text-12 text-subtle" title={entry.sourceRef}>
+          {sourceLabel(t, entry.source)}
         </span>
-        <span className="text-12 text-subtle">{sourceLabel(t, entry.source)}</span>
       </div>
       <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-12 text-muted" data-testid="memory-meta">
         {entry.writtenBy && <span>{t("memory.writtenBy", { name: actorName(t, entry.writtenBy) })}</span>}
