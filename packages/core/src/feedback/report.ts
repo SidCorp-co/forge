@@ -260,6 +260,8 @@ type Filed = {
   created: boolean;
   filledBy: 'agent' | 'reporter';
   screenshot: FeedbackReportResponse['screenshot'];
+  /** Starts the embedding and the reading; a caller runs it once its own answer is read from the stored row. */
+  startLater: () => void;
 };
 
 /** Files or joins the report as `actor`, whose right to do so the caller has settled. */
@@ -348,11 +350,12 @@ async function fileReportRows(input: {
     return { ok: false, refusals };
   }
   if (shot && screenshot.state !== 'kept') await dropStored(shot.path);
-  if (created) {
+  const startLater = (): void => {
+    if (!created) return;
     embedFeedbackLater(id);
     readReportLater(projectId, id, request);
-  }
-  return { ok: true, id, created, filledBy: place.by, screenshot };
+  };
+  return { ok: true, id, created, filledBy: place.by, screenshot, startLater };
 }
 
 export async function fileFeedbackReport(input: {
@@ -365,7 +368,9 @@ export async function fileFeedbackReport(input: {
   await requireDeclaredOn(projectId, actor.userId, 'project.read');
   const filed = await fileReportRows({ ...input, screenOnly: false });
   if (!filed.ok) return filed;
-  const view = await answer(projectId, filed.id, actor, { created: filed.created });
+  const view = await answer(projectId, filed.id, actor, { created: filed.created }).finally(
+    filed.startLater,
+  );
   if (!view.ok) return view;
   return {
     ok: true,
@@ -397,8 +402,9 @@ export async function fileFeedbackReportByKey(input: {
 > {
   const filed = await fileReportRows({ ...input, screenOnly: true });
   if (!filed.ok) return filed;
-  const row = await rowIn(db, input.projectId, filed.id);
-  const { summary } = await filedReadOf(input.actor, row);
+  const { summary } = await rowIn(db, input.projectId, filed.id)
+    .then((row) => filedReadOf(input.actor, row))
+    .finally(filed.startLater);
   return {
     ok: true,
     key: summary.key,
