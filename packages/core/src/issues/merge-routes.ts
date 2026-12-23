@@ -58,7 +58,6 @@ const mergeMarkerBodySchema = z
   .object({
     target: z.string().trim().min(1).max(200).optional(),
     note: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX).optional(),
-    /** Why a mark is withdrawn: owed by an unmark of an issue not `closed`, refused on a mark (ISS-2122). */
     reason: z.string().max(REASON_PARAGRAPH_MAX).optional(),
     commit: mergedCommitShaSchema.optional(),
     landing: mergedLandingSchema.optional(),

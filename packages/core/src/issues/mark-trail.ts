@@ -71,7 +71,6 @@ export async function recordMarkTrail(
       }
     | {
         op: 'unmark';
-        /** Why the mark was withdrawn, the commit it held and when it landed (ISS-2122). */
         reason: string | null;
         priorCommit: string | null;
         priorMergedAt: Date | null;
@@ -103,7 +102,6 @@ export async function recordMarkTrail(
   });
 }
 
-/** What an unmark records of the mark it withdraws: why, the commit it held and when it landed (ISS-2122). */
 export async function unmarkTrailOf(
   tx: Tx,
   prior: { id: string; status: string; mergedCommitSha: string | null; mergedAt: Date | null },
@@ -112,7 +110,6 @@ export async function unmarkTrailOf(
   if (!unmark) return { reason: null, priorCommit: null, priorMergedAt: null };
   const claimed = (await currentMarkClaims([prior.id], tx)).get(prior.id);
   return {
-    // a closed issue owes none: the clear itself refuses it (`UNMARK_REQUIRES_NOT_CLOSED`)
     reason: prior.status === 'closed' ? null : unmarkReasonOf(unmark.reason),
     priorCommit: prior.mergedCommitSha ?? claimed ?? null,
     priorMergedAt: prior.mergedAt,

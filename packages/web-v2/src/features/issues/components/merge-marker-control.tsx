@@ -140,7 +140,6 @@ export function MergeMarkerControl({
   );
 }
 
-/** An unmark says why (ISS-2122): the reason is kept on the issue's history beside the commit withdrawn. */
 function UnmarkControl({ issueId }: { issueId: string }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");

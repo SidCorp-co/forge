@@ -192,9 +192,7 @@ export const MERGE_REFUSAL_CODES = [
 	"MERGE_LANDED_AT_TWICE",
 	/** An unmark naming a landing time, which it does not use: it clears the mark, landing and all. */
 	"UNMARK_TAKES_NO_LANDING",
-	/** An unmark of an issue that is not `closed` with no `reason`: the mark it withdraws is kept on the issue's history with the reason (ISS-2122). */
 	"UNMARK_REASON_MISSING",
-	/** A mark sent a `reason`, which only an unmark takes (ISS-2122). */
 	"MARK_TAKES_NO_REASON",
 	...COMMIT_LANDING_REFUSAL_CODES,
 ] as const;

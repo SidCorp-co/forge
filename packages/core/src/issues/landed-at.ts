@@ -67,7 +67,6 @@ export function refuseLandingOnUnmark(body: SentLanding): void {
   );
 }
 
-/** The reason an unmark owes, or the refusal naming it and the shape that is valid (ISS-2122). */
 export function unmarkReasonOf(reason: string | undefined): string {
   const said = reason?.trim() ?? '';
   if (said !== '') return said;
@@ -78,7 +77,6 @@ export function unmarkReasonOf(reason: string | undefined): string {
   );
 }
 
-/** A mark takes no `reason`: refused by name rather than dropped unread (ISS-2122). */
 export function refuseReasonOnMark(reason: string | undefined): void {
   if (reason === undefined) return;
   throw refuse(

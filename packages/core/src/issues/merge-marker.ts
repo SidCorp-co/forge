@@ -91,7 +91,6 @@ type MergeMarkArgs = {
   op: 'mark' | 'unmark';
   target?: string;
   note?: string | undefined;
-  /** Why an unmark withdraws the mark: owed where the issue is not `closed` (ISS-2122). */
   reason?: string | undefined;
   /** The commit the CALLER says this mark was made at. Recorded in the audit trail; the column
    *  takes only a commit Forge observed. Absent falls back to the recorded handoff sha. */

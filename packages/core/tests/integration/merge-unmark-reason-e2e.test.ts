@@ -1,9 +1,4 @@
 /**
- * ISS-2122: `DELETE /api/issues/:id/merge` on an issue that is not `closed` owes a `reason`, and
- * writes an `issue.mergeUnmarked` history row carrying the commit it withdrew, who withdrew it and
- * why, beside the audit comment. A re-mark afterwards still works, and the history reads
- * mark, unmark with reason, mark.
- *
  * @direct-test-of packages/core/src/issues/merge-marker.ts
  * @direct-test-of packages/core/src/issues/landed-at.ts
  * @direct-test-of packages/core/src/issues/mark-trail.ts
