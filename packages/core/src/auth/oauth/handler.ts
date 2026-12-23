@@ -5,7 +5,7 @@
  * auth cookie, redirect).
  */
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
@@ -118,6 +118,28 @@ export async function handleStart(
   return c.redirect(url, 302);
 }
 
+async function verifyByProvider(
+  userId: string,
+  cfg: ProviderConfig,
+  identity: OAuthIdentity,
+): Promise<void> {
+  if (!identity.email || !identity.emailVerified) return;
+  const marked = await db
+    .update(users)
+    .set({ emailVerifiedAt: new Date() })
+    .where(
+      and(
+        eq(users.id, userId),
+        isNull(users.emailVerifiedAt),
+        sql`lower(${users.email}) = lower(${identity.email})`,
+      ),
+    )
+    .returning({ id: users.id });
+  if (marked.length > 0) {
+    logger.info({ userId, provider: cfg.id }, 'oauth: email verified by the provider');
+  }
+}
+
 async function findOrCreateUser(
   cfg: ProviderConfig,
   identity: OAuthIdentity,
@@ -133,7 +155,10 @@ async function findOrCreateUser(
       ),
     )
     .limit(1);
-  if (linked) return { userId: linked.userId };
+  if (linked) {
+    await verifyByProvider(linked.userId, cfg, identity);
+    return { userId: linked.userId };
+  }
 
   // 2. Auto-link by email — only if the provider claims the email is
   //    verified. Without that we'd let an attacker register an OAuth
@@ -155,6 +180,7 @@ async function findOrCreateUser(
         { userId: existing.id, provider: cfg.id },
         'oauth: auto-linked by verified email',
       );
+      await verifyByProvider(existing.id, cfg, identity);
       return { userId: existing.id };
     }
   }
