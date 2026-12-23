@@ -34,14 +34,10 @@ const carriedBy = (owed: readonly ActionRow[], m: StoredConversationMessage) => 
 const section = (title: string, rows: readonly unknown[]): string =>
   `${title}:\n${rows.length ? rows.map((r) => JSON.stringify(r)).join('\n') : '(none)'}`;
 
-/**
- * What a held decision means, said up front each turn (ISS-2118): TREE_DECISION_HOLDS cost two or three extra
- * calls in 3 of 11 measured turns because the way out sat only in the guide.
- */
 export const DECISION_HOLDS_LINE =
   'If a call is refused TREE_DECISION_HOLDS, a person stated that decision and it stands: do not retry the replacement, place the message as a detail that says it disagrees, and go on.';
 
-/** What a later turn of a session already holding the guide carries in its place. */
+// a session holds the guide from its first turn: later turns carry this line instead
 export const GUIDE_KEPT_LINE = `The room-receiver guide came with this session's first turn and still binds you: place every message under "Place now" by it. ${DECISION_HOLDS_LINE}`;
 
 export interface ChannelProject {

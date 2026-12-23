@@ -5,11 +5,7 @@ import { no, type Outcome } from './outcome.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * The tree's doors name a message by its transcript id; a receiver is handed the chat server's id beside it and
- * passes it first (7 of 11 measured turns, ISS-2118). A chat id of this thread is resolved to the stored message
- * here; one that matches none or several of them is refused by name, never guessed.
- */
+// a chat id of this thread resolves to its stored message; none or several is refused by name
 async function transcriptIdOf(conversationId: string, given: string, at: string) {
   if (UUID.test(given)) return { ok: true as const, id: given };
   const found = await db
@@ -35,7 +31,6 @@ async function transcriptIdOf(conversationId: string, given: string, at: string)
   };
 }
 
-/** The payload with its message ids (`message`, and a decision's `evidence`) as transcript ids, or the refusal. */
 export async function withTranscriptIds(
   conversationId: string,
   payload: unknown,

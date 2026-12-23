@@ -14,10 +14,6 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/tree-act.ts
 // @direct-test-of packages/core/src/support/receiver-turn.ts
 // @direct-test-of packages/core/src/conversations/room-receiver.ts
-//
-// ISS-2118: a receiver turn's first call lands, its guide is sent once per session, and a held decision is
-// explained up front. The model is scripted: this proves the wiring, never a model's judgement. Each case was run
-// red on the code it replaces before it was run green.
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 

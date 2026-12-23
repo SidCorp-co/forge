@@ -96,7 +96,6 @@ export async function startRoomReceiverTurn(args: {
   project: { id: string; slug: string };
   principalUserId: string;
   receiver: RoomReceiverTurn;
-  /** The turn's text; `opening` is true where the session holds nothing of the channel yet (its guide is sent then, once). */
   message: (opening: boolean) => Promise<string>;
   credential: (sessionId: string, deviceId: string) => Promise<string>;
 }): Promise<RoomReceiverStart> {
