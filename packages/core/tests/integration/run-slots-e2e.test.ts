@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/devices/slot-owed.ts
 /**
  * ISS-1245: a run is opened only while its project has a free subagent slot on the box, by the one
  * rule (`devices/run-slots.ts:slotsFor`) over what the box holds now. A live slot is an open run
