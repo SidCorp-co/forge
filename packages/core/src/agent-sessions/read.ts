@@ -14,6 +14,7 @@ import {
 } from '../db/schema.js';
 import { sessionWorksIssue } from '../lib/issue-run-group.js';
 import { extractTurnPreview } from './chat-preview.js';
+import { receiverViewOf } from './receiver-view.js';
 import { conversationTurnListedTo, ownerPrivateChatSql } from './session-access.js';
 import { workOfSessions } from './session-work.js';
 import { transcriptLength } from './turns-helpers.js';
@@ -354,6 +355,7 @@ export async function listAgentSessionsPage(f: AgentSessionListFilter) {
     estimatedCost: costById.get(r.id) ?? 0,
     lastMessagePreview: previewById.get(r.id) ?? null,
     work: work.get(r.id) ?? [],
+    receiver: receiverViewOf(r.metadata),
   }));
   return { items, total: totalRow?.n ?? 0 };
 }

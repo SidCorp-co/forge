@@ -80,6 +80,7 @@ export {
   insertSessionRow,
   mergeSessionMetadata,
   replaceSessionMarker,
+  setReceiverTurnLog,
   setSessionFailureDetail,
   setSessionMarkerField,
   setSessionRuntimeState,

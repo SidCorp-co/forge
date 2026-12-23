@@ -260,6 +260,24 @@ export async function markReceiverCompacted(
     );
 }
 
+export async function setReceiverTurnLog(
+  agentSessionId: string,
+  key: string,
+  log: unknown,
+): Promise<void> {
+  await db
+    .update(agentSessions)
+    .set({
+      metadata: sql`jsonb_set(${agentSessions.metadata}, ARRAY[${key}::text, 'receiver', 'log'], ${JSON.stringify(log)}::jsonb, true)`,
+    })
+    .where(
+      and(
+        eq(agentSessions.id, agentSessionId),
+        sql`${agentSessions.metadata} -> ${key}::text -> 'receiver' IS NOT NULL`,
+      ),
+    );
+}
+
 export async function stampSessionMarkerOfWindow(
   agentSessionId: string,
   key: string,

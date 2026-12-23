@@ -70,6 +70,14 @@ export interface SessionMetadata {
   [key: string]: unknown;
 }
 
+export interface ReceiverView {
+  conversationId: string;
+  turns: number;
+  working: boolean;
+  lastTurn: { at: string; workingMs: number | null } | null;
+  turnLog: { at: string; workingMs: number | null }[];
+}
+
 /** Flat `agent_sessions` row as returned by `GET /api/agent-sessions`. */
 export interface SessionRow {
   id: string;
@@ -107,6 +115,7 @@ export interface SessionRow {
    *  brand-new session, or a legacy row with only the jsonb transcript). */
   lastMessagePreview?: string | null;
   work?: RunWorkIssue[];
+  receiver?: ReceiverView | null;
   runName?: string | null;
   /** `forge-runner chat attach <slug>` where a channel agent's session runs as a room agent's
    *  background session on its box (ISS-1268); on the `GET /:id` detail row only. */
