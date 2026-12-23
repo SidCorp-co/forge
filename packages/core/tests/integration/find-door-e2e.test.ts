@@ -346,10 +346,21 @@ describe('criterion 4: a hit reads as the map reads it', () => {
     expect(byKey.get('tuesday-trains')?.path).toEqual(['Org', 'Rules']);
     expect(byKey.get('release-slot')?.path).toEqual(['Unplaced', 'Rules']);
     const pillar = await api(w.token, 'GET', `/api/projects/${w.projectId}/modules/map`);
-    const unplacedRules = (pillar.body as { unplaced: { counts: { rule: number } } }).unplaced
-      .counts.rule;
+    const unplaced = (pillar.body as { unplaced: { counts: Record<string, number> } }).unplaced
+      .counts;
+    const every = flat(await find({ q: 'release train tuesday slot' }));
+    const unplacedHits = every.filter((h) => h.path[0] === 'Unplaced');
+    const byType = (t: string) => unplacedHits.filter((h) => h.type === t).length;
+    expect(byType('rule'), "search's Unplaced rules differ from the pillar's").toBe(unplaced.rule);
+    for (const t of new Set(unplacedHits.map((h) => h.type))) {
+      expect(byType(t), `more Unplaced ${t} hits than the pillar counts`).toBeLessThanOrEqual(
+        unplaced[t] ?? 0,
+      );
+    }
     const facet = found.facets.module.find((f) => f.value === 'unplaced');
-    expect(facet?.count, "search's Unplaced rules differ from the pillar's").toBe(unplacedRules);
+    expect(facet?.count, "search's Unplaced facet differs from its Unplaced hits").toBe(
+      unplacedHits.length,
+    );
     expect(found.facets.module).toContainEqual({ value: 'org', label: 'Org', count: 1 });
   });
 

@@ -107,7 +107,7 @@ export async function refuseOutsideFence(args: {
   if (fence === null || named === null) return;
   if (named.by === 'path' && readsProviderContract(args.method, args.path)) return;
   const reach = new Set(fence.map((id) => id.toLowerCase()));
-  const id = named.by === 'header' ? await projectNames().projectIdOfSlug(named.ref) : named.ref;
+  const id = UUID.test(named.ref) ? named.ref : await projectNames().projectIdOfSlug(named.ref);
   if (id !== null && reach.has(id.toLowerCase())) return;
 
   const [name, slugs, way] = await Promise.all([
