@@ -75,6 +75,7 @@ export type AskInput = {
   blockerKind: QuestionBlockerKind;
   /** The one member a park's question is asked of (ISS-1863). */
   askedOfUserId?: string;
+  addressedToUserId?: string;
   /** Who owes it (REQ-79 BC-13, `owed.ts:owedBlockerOf`): serious, a decision core asks, an agent's ask. */
   serious?: boolean;
   /** The slug of the project rule naming the person's act this asks for (ISS-869, `owed.ts`). */
@@ -424,6 +425,7 @@ async function insertQuestion(executor: QuestionExecutor, input: AskInput, about
       askedBy: input.askedBy,
       blockerKind: input.blockerKind,
       askedOfUserId: input.askedOfUserId,
+      addressedToUserId: input.addressedToUserId,
       serious: input.serious === true,
       rule: input.rule ?? null,
       steps: [first],

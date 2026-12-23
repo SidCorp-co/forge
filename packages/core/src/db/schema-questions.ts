@@ -198,6 +198,9 @@ export const agentQuestions = pgTable(
      * you, the waits list, the morning reminder and the owner-wait hand-over name only this person.
      */
     askedOfUserId: uuid('asked_of_user_id').references(() => users.id, { onDelete: 'set null' }),
+    addressedToUserId: uuid('addressed_to_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     deciderDmRid: text('decider_dm_rid'),
     blockerKind: text('blocker_kind', { enum: questionBlockerKinds }).notNull(),
     /**

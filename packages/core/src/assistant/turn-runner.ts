@@ -16,15 +16,11 @@ import {
   releaseLastResort,
   threadVenueOf,
 } from '../conversations/index.js';
-import {
-  CHAT_TURN_MENU,
-  mintTurnCredential,
-  type TurnAuthority,
-  type TurnCredential,
-} from '../credentials/turn-credential.js';
+import type { TurnAuthority, TurnCredential } from '../credentials/turn-credential.js';
 import { reportFailure } from '../lib/error-tracking.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
+import { mintBaboTurnCredential } from './babo-account.js';
 import { registerTurnStop, STOPPED_BY_A_PERSON, TURN_TIMED_OUT } from './conversation-stops.js';
 import { assertAnswerableDoor } from './screened-reply.js';
 import { composeReply, type TurnContext } from './turn-compose.js';
@@ -83,7 +79,7 @@ function turnCredentialHolder(authority: TurnAuthority) {
   return {
     get: (): Promise<TurnCredential> => {
       if (released) return Promise.reject(new Error('this turn has ended, and its token with it'));
-      minted ??= mintTurnCredential({ authority, menu: CHAT_TURN_MENU, ttlMs: CREDENTIAL_TTL_MS });
+      minted ??= mintBaboTurnCredential({ authority, ttlMs: CREDENTIAL_TTL_MS });
       return minted;
     },
     release: async () => {

@@ -28,6 +28,19 @@ export async function representativeOf(
     }
     return { userId: named, via: 'productDecider' };
   }
+  const held = await ownerHolding(projectId, holders);
+  if (held) return held;
+  throw refuseQuestion(
+    'QUESTION_PRODUCT_DECIDER_UNNAMED',
+    'this project names no product decider, and neither its owner nor its org owner holds project.write on it, so an owner question has nobody to be asked of: the project owner names one with `productDecider: { userId }` in the project document (GET then PUT /api/projects/<id>/config). Nothing was written',
+    '/product',
+  );
+}
+
+async function ownerHolding(
+  projectId: string,
+  holders: ReadonlySet<string>,
+): Promise<{ userId: string; via: 'projectOwner' | 'orgOwner' } | null> {
   const [owner] = await db
     .select({ userId: projects.createdBy })
     .from(projects)
@@ -42,11 +55,13 @@ export async function representativeOf(
     .innerJoin(organizationMembers, eq(organizationMembers.orgId, projects.orgId))
     .where(and(eq(projects.id, projectId), eq(organizationMembers.role, 'owner')))
     .orderBy(asc(organizationMembers.createdAt), asc(organizationMembers.userId));
-  const held = orgOwners.find((o) => holders.has(o.userId));
-  if (held) return { userId: held.userId, via: 'orgOwner' };
-  throw refuseQuestion(
-    'QUESTION_PRODUCT_DECIDER_UNNAMED',
-    'this project names no product decider, and neither its owner nor its org owner holds project.write on it, so an owner question has nobody to be asked of: the project owner names one with `productDecider: { userId }` in the project document (GET then PUT /api/projects/<id>/config). Nothing was written',
-    '/product',
-  );
+  const heldOrg = orgOwners.find((o) => holders.has(o.userId));
+  return heldOrg ? { userId: heldOrg.userId, via: 'orgOwner' } : null;
+}
+
+export async function ownerRepresentativeOf(
+  projectId: string,
+): Promise<{ userId: string; via: 'projectOwner' | 'orgOwner' } | null> {
+  const holders = new Set((await namedHolders('project.write', projectId)).map((h) => h.id));
+  return ownerHolding(projectId, holders);
 }

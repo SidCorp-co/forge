@@ -150,6 +150,7 @@ export async function mintTurnCredential(args: {
   name?: string;
   ttlMs: number;
   deviceId?: string | null;
+  holder?: string | undefined;
   /** The transaction the token is inserted in, where the caller supersedes an earlier one of its name. */
   tx?: Tx | undefined;
 }): Promise<TurnCredential> {
@@ -164,9 +165,11 @@ export async function mintTurnCredential(args: {
   const [owner] = await db
     .select({ kind: users.kind })
     .from(users)
-    .where(eq(users.id, authority.userId))
+    .where(eq(users.id, args.holder ?? authority.userId))
     .limit(1);
-  if (!owner) throw new Error(`turn credential: user ${authority.userId} does not exist`);
+  if (!owner) {
+    throw new Error(`turn credential: user ${args.holder ?? authority.userId} does not exist`);
+  }
   const named = (args.explicit ?? []).filter(
     (p) => authority.grant === null || authority.grant.includes(p),
   );
@@ -178,7 +181,7 @@ export async function mintTurnCredential(args: {
   );
   const minted = await mintPat(
     {
-      userId: authority.userId,
+      userId: args.holder ?? authority.userId,
       name: args.name ?? turnTokenDefaultName(new Date(), randomBytes(4).toString('hex')),
       scopes,
       permissions: granted,
@@ -199,7 +202,7 @@ export async function mintTurnCredential(args: {
     grant: authority.grant,
     fence: authority.fence,
     revoke: async () => {
-      await revokePat(tokenId, authority.userId).catch((err: unknown) =>
+      await revokePat(tokenId, args.holder ?? authority.userId).catch((err: unknown) =>
         logger.error({ err, tokenId }, 'turn credential: the turn token could not be revoked'),
       );
     },

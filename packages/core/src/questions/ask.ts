@@ -12,7 +12,7 @@ import type { QuestionBlockerKind } from '../db/schema-questions.js';
 import { RefusalError } from '../lib/refusal.js';
 import { requireHeld } from '../permissions/index.js';
 import { deliverToDecider } from './ports.js';
-import { representativeOf } from './product-decider.js';
+import { ownerRepresentativeOf, representativeOf } from './product-decider.js';
 import { accessOn } from './read.js';
 import { refuseStewardOptions } from './steward-options.js';
 import { type AskAnswer, type AskInput, askQuestion } from './write.js';
@@ -90,6 +90,10 @@ export async function askAs(args: AskAsInput) {
   if (!access) return null;
   requireHeld(access, 'project.write', 'asking a question');
   const decider = args.product ? (await representativeOf(projectId)).userId : null;
+  const addressee =
+    !args.product && args.agency === 'agent' && args.blockerKind === 'human'
+      ? ((await ownerRepresentativeOf(projectId))?.userId ?? null)
+      : null;
   const ask: AskInput = {
     id: randomUUID(),
     // an issue's own project; a projectId sent beside it that disagrees is refused QUESTION_ISSUE_ELSEWHERE
@@ -102,6 +106,7 @@ export async function askAs(args: AskAsInput) {
     ...(args.rule === undefined ? {} : { rule: args.rule }),
     ...(args.agency === 'agent' ? { askedByAgent: true as const } : {}),
     ...(decider ? { product: true as const, askedOfUserId: decider } : {}),
+    ...(addressee ? { addressedToUserId: addressee } : {}),
     answer: args.answer,
     ...(args.assumed ? { assumed: args.assumed } : {}),
     ...(args.maxRounds === undefined ? {} : { maxRounds: args.maxRounds }),

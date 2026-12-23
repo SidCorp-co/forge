@@ -131,6 +131,7 @@ export async function dispatchAgentTurn(input: {
     sessionId: input.session.id,
     deviceId: input.deviceId,
     value: input.authorised.value,
+    agent: 'room-agent',
   });
   return dispatchChatTurn({
     session: input.session,

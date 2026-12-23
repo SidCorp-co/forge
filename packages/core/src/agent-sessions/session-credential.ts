@@ -8,6 +8,7 @@
 
 import { readSessionAsker, type SessionAsker } from '@forge/contracts/agent-sessions';
 import { and, eq, gt } from 'drizzle-orm';
+import { mintAgentTurnCredential } from '../credentials/org-agent-account.js';
 import { mintPat, revokeLiveTokens } from '../credentials/pat.js';
 import { turnTokenNameFor } from '../credentials/pat-format.js';
 import { patIsLive } from '../credentials/pat-live.js';
@@ -20,6 +21,7 @@ import {
 } from '../credentials/turn-credential.js';
 import { db } from '../db/client.js';
 import { personalAccessTokens } from '../db/schema.js';
+import type { OrgAgentKind } from '../db/schema-org-agent-accounts.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import { findAvailableDeviceForProject } from '../lib/device-pool.js';
 import { logger } from '../lib/logger.js';
@@ -125,15 +127,19 @@ export async function mintSessionCredential(args: {
   deviceId: string;
   value: SessionAuthority;
   ttlMs?: number;
+  agent?: OrgAgentKind;
 }): Promise<string> {
   await revokeSessionCredential(args.sessionId);
-  const minted = await mintTurnCredential({
+  const turn = {
     authority: args.value.authority,
     menu: args.value.menu,
     name: turnTokenNameFor(args.sessionId),
     ttlMs: args.ttlMs ?? SESSION_CREDENTIAL_TTL_MS,
     deviceId: args.deviceId,
-  });
+  };
+  const minted = args.agent
+    ? await mintAgentTurnCredential({ kind: args.agent, ...turn })
+    : await mintTurnCredential(turn);
   return minted.token;
 }
 
