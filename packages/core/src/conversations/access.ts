@@ -14,16 +14,21 @@ import { assertConversationReadable, assertConversationWritable } from './scope.
 import { type ConversationRow, getConversation } from './store.js';
 
 /**
- * A one-to-one room is read by the people IN it, whatever roles its scope would grant.
+ * A one-to-one room is read by the people IN it, whatever roles its scope would grant. A room agent
+ * writes as its organization's account (ISS-1993) with the person it answers kept as the token's
+ * `onBehalfOf`, so that person is the one asked after (ISS-2116).
  */
 export async function assertInTheRoom(
   row: ConversationRow,
   userId: string | null | undefined,
   tx: Executor = defaultDb,
+  onBehalfOf?: string | null,
 ): Promise<void> {
   if (row.shape !== 'direct') return;
   const people = await listParticipants(row.id, tx);
-  if (people.some((p) => p.kind === 'person' && p.userId === userId)) return;
+  const inTheRoom = (id: string | null | undefined) =>
+    id != null && people.some((p) => p.kind === 'person' && p.userId === id);
+  if (inTheRoom(userId) || inTheRoom(onBehalfOf)) return;
   throw forbidden(
     `conversation ${row.id} is a one-to-one room and you are not one of its people, so there is nothing here for you to read`,
   );
@@ -50,20 +55,25 @@ async function assertMembershipActor(
 export async function readableConversation(
   id: string,
   userId: string | null | undefined,
+  onBehalfOf?: string | null,
 ): Promise<ConversationRow> {
   const row = await getConversation(id);
   if (!row) throw notFound('conversation not found');
   await assertConversationReadable(row.id, userId);
-  await assertInTheRoom(row, userId);
+  await assertInTheRoom(row, userId, defaultDb, onBehalfOf);
   return row;
 }
 
 /** Renaming and deleting are writes, and a write takes more than a look. */
-export async function writableConversation(id: string, userId: string): Promise<ConversationRow> {
+export async function writableConversation(
+  id: string,
+  userId: string,
+  onBehalfOf?: string | null,
+): Promise<ConversationRow> {
   const row = await getConversation(id);
   if (!row) throw notFound('conversation not found');
   await assertConversationWritable(row.id, userId);
-  await assertInTheRoom(row, userId);
+  await assertInTheRoom(row, userId, defaultDb, onBehalfOf);
   return row;
 }
 

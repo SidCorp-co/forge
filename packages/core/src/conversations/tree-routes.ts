@@ -117,7 +117,7 @@ conversationTreeRoutes.post(
   async (c) => {
     const { id } = c.req.valid('param');
     const userId = c.get('userId');
-    await writableConversation(id, userId);
+    await writableConversation(id, userId, c.get('onBehalfOf'));
     const outcome = await placeMessage(userId, id, c.req.valid('json'));
     return answer(c, outcome, outcome.ok && !outcome.value.already);
   },
@@ -130,7 +130,7 @@ conversationTreeRoutes.get(
   zValidator('query', treeNodesQuerySchema, invalid(`invalid query: ${TREE_NODES_SHAPE}`)),
   async (c) => {
     const { id } = c.req.valid('param');
-    await readableConversation(id, c.get('userId'));
+    await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
     const { state, archived } = c.req.valid('query');
     const states = state === undefined ? undefined : Array.isArray(state) ? state : [state];
     return c.json({ nodes: await readNodes(await viewerOf(id), { states, archived }) });
@@ -144,7 +144,7 @@ conversationTreeRoutes.get(
   zValidator('query', treeBranchQuerySchema, invalid(`invalid query: ${TREE_BRANCH_SHAPE}`)),
   async (c) => {
     const { id } = c.req.valid('param');
-    await readableConversation(id, c.get('userId'));
+    await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
     const { message, node, archived } = c.req.valid('query');
     const by = message !== undefined ? { message } : node !== undefined ? { node } : null;
     if (!by)
@@ -164,7 +164,7 @@ conversationTreeRoutes.get(
   ),
   async (c) => {
     const { id } = c.req.valid('param');
-    await readableConversation(id, c.get('userId'));
+    await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
     return answer(c, await readPrecedents(await viewerOf(id), c.req.valid('query')));
   },
 );
@@ -176,20 +176,20 @@ conversationTreeRoutes.post(
   strictBody(archiveRequestSchema, TREE_ARCHIVE_SHAPE),
   async (c) => {
     const { id, node } = c.req.valid('param');
-    await writableConversation(id, c.get('userId'));
+    await writableConversation(id, c.get('userId'), c.get('onBehalfOf'));
     return answer(c, await markArchive(id, node, c.req.valid('json')));
   },
 );
 
 conversationTreeRoutes.get('/:id/tree/unplaced', roomParam, READ, noQuery, async (c) => {
   const { id } = c.req.valid('param');
-  await readableConversation(id, c.get('userId'));
+  await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
   return c.json(await readUnplaced(await viewerOf(id)));
 });
 
 conversationTreeRoutes.get('/:id/tree/asks', roomParam, READ, noQuery, async (c) => {
   const { id } = c.req.valid('param');
-  await readableConversation(id, c.get('userId'));
+  await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
   return c.json({ asks: await readOpenAsks(await viewerOf(id)) });
 });
 
@@ -201,7 +201,7 @@ conversationTreeRoutes.post(
   async (c) => {
     const { id } = c.req.valid('param');
     const userId = c.get('userId');
-    await writableConversation(id, userId);
+    await writableConversation(id, userId, c.get('onBehalfOf'));
     return answer(c, await reserveAsk(userId, id, c.req.valid('json')), true);
   },
 );
@@ -213,7 +213,7 @@ conversationTreeRoutes.post(
   strictBody(sentAskRequestSchema, SENT_ASK_SHAPE),
   async (c) => {
     const { id, askId } = c.req.valid('param');
-    await writableConversation(id, c.get('userId'));
+    await writableConversation(id, c.get('userId'), c.get('onBehalfOf'));
     return answer(c, await markAskSent(id, askId, c.req.valid('json')));
   },
 );
@@ -225,14 +225,14 @@ conversationTreeRoutes.post(
   strictBody(settleAskRequestSchema, SETTLE_ASK_SHAPE),
   async (c) => {
     const { id, askId } = c.req.valid('param');
-    await writableConversation(id, c.get('userId'));
+    await writableConversation(id, c.get('userId'), c.get('onBehalfOf'));
     return answer(c, await settleAsk(id, askId, c.req.valid('json')));
   },
 );
 
 conversationTreeRoutes.get('/:id/tree/decisions', roomParam, READ, noQuery, async (c) => {
   const { id } = c.req.valid('param');
-  await readableConversation(id, c.get('userId'));
+  await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
   return c.json({ decisions: await readEffectiveDecisions(await viewerOf(id)) });
 });
 
@@ -244,7 +244,7 @@ conversationTreeRoutes.post(
   async (c) => {
     const { id } = c.req.valid('param');
     const userId = c.get('userId');
-    await writableConversation(id, userId);
+    await writableConversation(id, userId, c.get('onBehalfOf'));
     const outcome = await recordDecision(userId, id, c.req.valid('json'));
     return answer(c, outcome, outcome.ok && !outcome.value.already);
   },
