@@ -61,6 +61,12 @@ const standingOf = async (key: string) => {
   };
   return (body.standing ?? body).waitingOn as { kind: string };
 };
+const ownerName = async () => {
+  const [u] = await rows<{ display_name: string | null; email: string }>(
+    sql`SELECT display_name, email FROM users WHERE id = ${ownerId}`,
+  );
+  return u?.display_name?.trim() || u?.email.split('@')[0];
+};
 const statusOf = async (id: string) =>
   (await rows<{ status: string }>(sql`SELECT status FROM issues WHERE id = ${id}`))[0]?.status;
 const openQuestions = (id: string) =>
@@ -112,8 +118,12 @@ afterAll(closeWorld);
 describe('BC-11: a rescue-cap park made before the master park waits on the master', () => {
   it('plants the red: before the re-home the parks sit at needs_info and wait on a person', async () => {
     expect(await statusOf(capped.id)).toBe('needs_info');
-    // the answer, naming nobody, never the reader as "You" (ISS-687)
-    expect(await standingOf(capped.key)).toMatchObject({ kind: 'answer' });
+    // no party stated: asked of the owner by name (ISS-1936, ISS-1978), never as "You" (ISS-687)
+    expect(await standingOf(capped.key)).toMatchObject({
+      kind: 'person',
+      who: await ownerName(),
+      act: '',
+    });
     const keys = await decisionKeys();
     expect(keys).toEqual(
       expect.arrayContaining([parkQuestion[capped.key], parkQuestion[cappedBeside.key]]),
