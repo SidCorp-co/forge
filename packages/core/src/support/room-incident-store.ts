@@ -78,6 +78,25 @@ export const quoteOf = (l: RoomLine): RoomIncidentLine => ({
   at: l.at,
 });
 
+const UNANSWERED_SHOWN = 3;
+const UNANSWERED_WITHIN_MS = 24 * 3_600_000;
+
+/** The agent's own posts of the last day, other than `post`, after which no person wrote in their thread: no meaning is read. */
+export function unansweredPostsOf(post: RoomLine, lines: readonly RoomLine[]): RoomIncidentLine[] {
+  const at = (l: RoomLine) => new Date(l.at).getTime();
+  return lines
+    .filter(
+      (l) =>
+        l.who === 'agent' &&
+        l.messageId !== null &&
+        l.messageId !== post.messageId &&
+        at(post) - at(l) <= UNANSWERED_WITHIN_MS &&
+        !lines.some((m) => m.who === 'member' && m.thread === l.thread && at(m) > at(l)),
+    )
+    .slice(-UNANSWERED_SHOWN)
+    .map(quoteOf);
+}
+
 export async function linesOf(roomIds: string[], from: Date, to: Date): Promise<RoomLine[]> {
   if (roomIds.length === 0) return [];
   const rows = await db
@@ -266,6 +285,24 @@ export async function setTold(
 ): Promise<void> {
   if (Object.keys(told).length === 0) return;
   await db.update(supportRoomIncidents).set(told).where(eq(supportRoomIncidents.id, id));
+}
+
+/** The incidents of these rooms recorded on or after `from`: an incident is recorded after the words it quotes. */
+export async function incidentsSince(
+  roomIds: readonly string[],
+  from: Date,
+): Promise<IncidentRow[]> {
+  if (roomIds.length === 0) return [];
+  return db
+    .select()
+    .from(supportRoomIncidents)
+    .where(
+      and(
+        inArray(supportRoomIncidents.roomId, [...roomIds]),
+        gte(supportRoomIncidents.createdAt, from),
+      ),
+    )
+    .orderBy(asc(supportRoomIncidents.createdAt));
 }
 
 export async function incidentsOf(projectId: string, limit = 100): Promise<IncidentRow[]> {

@@ -28,7 +28,6 @@ import { capReached } from './member-cap.js';
 import { answererOf, claimAnswer } from './one-answerer.js';
 import { receiveChannel, releaseAfterHold } from './receiver.js';
 import { pendingMark } from './receiver-state.js';
-import { readMemberMessage, tellSoon } from './room-incident-watch.js';
 import { noteRoomMessage } from './room-replies.js';
 import { ensureSupportRoom } from './rooms.js';
 import { clipMessage, limitsOf, threadOf } from './rules.js';
@@ -228,7 +227,6 @@ async function recordInbound(
   // an edit is its own record under the id and the version of the edit: taken once per version, and the
   // master reads it beside the message it corrects (`editOf`)
   const externalId = versionedKey(m);
-  let incident: Awaited<ReturnType<typeof readMemberMessage>> = null;
   const fresh = await db.transaction(async (tx) => {
     const answers = asked.deliver && (!asked.voiced || asked.voiced.projects.length > 0);
     const claim = answers
@@ -286,17 +284,6 @@ async function recordInbound(
       tx,
     );
     if (!action) return false;
-    if (!opts.elsewhere && !opts.voiced?.notYours) {
-      incident = await readMemberMessage(tx, room, {
-        id: m.id,
-        thread,
-        text,
-        at: m.ts ? new Date(m.ts) : new Date(),
-        author,
-        addressed: opts.addressed,
-        bot: m.isBot === true,
-      });
-    }
     // a member's message is the event a confirm waiting on the next message in this thread of this
     // group waits for (ISS-902, ISS-1038); the item keeps which message it was
     // an edit is no new message: it confirms nothing waiting on the next one
@@ -333,6 +320,5 @@ async function recordInbound(
     }
     return true;
   });
-  if (incident) tellSoon(incident);
   return fresh;
 }

@@ -12,6 +12,8 @@ import { SUPPORT_MEMBER_SOURCE } from './thread-context.js';
 const QUOTE_MAX = 400;
 const wordDoor = (i: IncidentRow) =>
   `/api/projects/${i.projectId}/support/room-incidents/${i.id}/word`;
+const recordDoor = (room: Pick<RoomRow, 'projectId'>) =>
+  `/api/projects/${room.projectId}/support/room-incidents`;
 const quoteLine = (i: IncidentRow) => i.quotes.at(-1)?.text.slice(0, QUOTE_MAX) ?? '';
 
 export function incidentNote(i: IncidentRow): string {
@@ -56,16 +58,22 @@ export async function incidentsOwedTo(projectId: string): Promise<RoomIncidentOw
   return out;
 }
 
-export function postReadFacts(read: PostRead): string[] {
+export function postReadFacts(read: PostRead, room: Pick<RoomRow, 'projectId'>): string[] {
   const facts: string[] = [];
   if (read.paused) {
     facts.push(
       `Incident ${read.paused.id} stands in this room: a person complained and the owner has not yet said you may post. This post went out, is kept on the incident and is shown to him. Post nothing more here until his word is recorded.`,
     );
   }
-  if (read.repeated) {
+  if (read.unanswered.length > 0) {
+    const shown = read.unanswered
+      .map(
+        (p) =>
+          `${JSON.stringify({ message: p.messageId, thread: p.thread, at: p.at })} ${p.text.slice(0, QUOTE_MAX)}`,
+      )
+      .join('\n');
     facts.push(
-      `You had asked this before and nobody has answered it yet: the repeat is recorded as incident ${read.repeated.id}. Wait on the first ask.`,
+      `Your earlier posts in this room that nobody has answered:\n${shown}\nIf this post asks again what one of them asked, in other words or not, wait on the first ask and record the repeat: POST ${recordDoor(room)} { rid, signal: "question_repeated", messages: [first, this post] }.`,
     );
   }
   return facts;

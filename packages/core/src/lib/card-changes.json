@@ -759,6 +759,11 @@
     "on": "2026-12-21",
     "by": "ISS-1985"
   },
+  "POST /api/projects/:id/support/room-incidents": {
+    "hash": "ac56a69022ffcb98",
+    "on": "2026-12-23",
+    "by": "ISS-2046"
+  },
   "POST /api/projects/:id/support/room-incidents/:incident/word": {
     "hash": "7b53efa91ccfcbe3",
     "on": "2026-12-23",
