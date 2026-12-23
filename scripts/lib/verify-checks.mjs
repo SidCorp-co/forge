@@ -140,6 +140,8 @@ export const CHECKS = [
     cmd: ['node', 'scripts/check-module-boundaries.mjs'],
     scanned: /^module-boundaries: (\d+) file\(s\) cruised/m,
     needs: ['deps'],
+    // `notCheap` with only an install needed: over a minute alone (scripts/README.md, *verify.mjs*)
+    notCheap: true,
   },
   {
     axis: 'relations',
@@ -147,6 +149,7 @@ export const CHECKS = [
     cmd: ['node', 'scripts/check-module-shape.mjs'],
     scanned: /^module-shape: (\d+) file\(s\) linted/m,
     needs: ['deps'],
+    notCheap: true,
   },
   {
     axis: 'relations',
@@ -194,6 +197,7 @@ export const CHECKS = [
     cmd: ['pnpm', '--filter', 'web-v2', 'lint'],
     scanned: /Checked (\d+)/,
     needs: ['deps'],
+    notCheap: true,
   },
   {
     axis: 'form',
@@ -207,7 +211,7 @@ export const CHECKS = [
     label: 'integration-declarations',
     cmd: ['node', 'scripts/check-integration-declarations.mjs', '--all'],
     scanned: /^integration-declarations: (\d+) provider\(s\) declared/m,
-    needs: ['deps'],
+    needs: ['deps', 'contracts-build'],
     unit: 'providers',
   },
   {
@@ -299,17 +303,22 @@ export const CHECKS = [
   },
 ];
 
-/**
- * The checks `pnpm verify --cheap` runs before a push (ISS-2028): the same list, filtered to the
- * ones that read this tree alone — no prerequisite to install or build, no other check's result, no
- * cargo, not the gate audit. One list, so a check added to CHECKS is in the cheap run unless it
- * declares why not.
- */
-export const cheapChecks = (checks = CHECKS) =>
-  checks.filter((c) => !(c.needs?.length > 0) && !c.readsResults && !c.notCheap);
+const INSTALLED = 'deps';
 
-/** The time `verify --cheap` states for itself on this box, in seconds; a run over it says so. */
-export const CHEAP_BUDGET_SECONDS = 120;
+const isCheap = (c) =>
+  (c.needs ?? []).every((n) => n === INSTALLED) && !c.readsResults && !c.notCheap;
+
+/**
+ * The checks `pnpm verify --cheap` runs before a push (ISS-2028): the same list, filtered to the ones
+ * that need at most an install and are quick. One list, so a check added to CHECKS is in the cheap
+ * run unless it declares why not: a build it needs, another check's result it reads, or `notCheap`.
+ */
+export const cheapChecks = (checks = CHECKS) => checks.filter(isCheap);
+
+export const leftToTheFullGate = (checks = CHECKS) => checks.filter((c) => !isCheap(c));
+
+/** The seconds each form of verify states for itself on this box; a run over its own says so. */
+export const BUDGET_SECONDS = { cheap: 120, full: 600 };
 
 /** The parity proof verify runs last; its scan proof is declared like any check's. */
 export const CI_PARITY = {

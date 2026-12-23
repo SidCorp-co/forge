@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import { expect } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { api, userToken } from './api.js';
+import { boxesSettled } from './box-slots.js';
 import { type Doc, startQueue, testEnv } from './ecosystem-world.js';
 import {
   addProjectMember,
@@ -180,6 +181,7 @@ export async function open(
     issueKeys: keys,
     name: keys.join(','),
   });
+  await boxesSettled();
   return { res, runId };
 }
 

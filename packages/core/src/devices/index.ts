@@ -43,12 +43,13 @@ export { reapAbandonedDeclarations } from './run-session-queued.js';
 export { reapDeadRunSessions } from './run-session-reaper.js';
 export {
   readBoxAllocation,
-  readBoxSlotsForView,
+  readSubagentSlots,
   refuseRunWithoutSlot,
-  subagentSlotsOf,
   URGENT_PRIORITIES,
 } from './run-slots-read.js';
+export { refreshBoxSlotsLater, sweepBoxSlots } from './run-slots-work.js';
 export { subagentOver } from './run-verdict.js';
+export { runsInUse } from './runs-in-use.js';
 export { SESSION_SILENCE_TIMEOUT_MS, SESSION_SILENCE_TIMEOUT_S } from './session-silence.js';
 export { runDeviceStaleSweep } from './stale-detector.js';
 export { readWithheldIssues } from './withheld.js';

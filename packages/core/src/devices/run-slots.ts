@@ -91,8 +91,13 @@ export interface LendAsk {
   inUse: number;
   /** The declaration's issues by key, each with its priority. */
   issues: readonly { key: string; priority: string | null }[];
-  /** The box's last health, or why there is none to trust (`box-health.ts:freshBoxHealth`). */
-  health: BoxHealthReport | { unmeasured: string };
+  room: LendRoom;
+}
+
+/** Whether the box's last health has room for a lent run (`roomToLend`), in words a refusal carries. */
+export interface LendRoom {
+  has: boolean;
+  why: string;
 }
 
 /** Whether one run past the slots is lent, and why it is or is not, in words a master reads. */
@@ -147,7 +152,7 @@ export function slotsFor(
 /**
  * What a project could run at once, as the lend reads it (ISS-1982): its open runs, the ready builder
  * work its `delivery.builders.max` still admits, and every waiting steward or judge run, which no
- * builder limit holds (ISS-1662). A declaring project wants at least one more.
+ * builder limit holds (ISS-1662).
  */
 export function wantsOf(a: {
   runs: number;
@@ -155,11 +160,9 @@ export function wantsOf(a: {
   readySteward: number;
   builderRuns: number;
   builderMax: number | null;
-  declaring: boolean;
 }): number {
   const room = a.builderMax === null ? a.readyBuilders : Math.max(0, a.builderMax - a.builderRuns);
-  const ready = Math.min(a.readyBuilders, room) + a.readySteward;
-  return a.runs + (a.declaring ? Math.max(ready, 1) : ready);
+  return a.runs + Math.min(a.readyBuilders, room) + a.readySteward;
 }
 
 /** One project's standing on a box, as `lendIdleSlots` reads it. */
@@ -209,12 +212,63 @@ export function lendIdleSlots(shares: readonly ShareNow[], capacity: number): Ma
   return lent;
 }
 
+export type ProjectNow = Omit<ShareNow, 'slots'>;
+
+export interface SlotsHeld {
+  share: number;
+  lent: number;
+}
+
+export function allotSlots(
+  projects: readonly ProjectNow[],
+  capacity: number,
+): Map<string, SlotsHeld> {
+  const shares = slotsFor(projects, capacity);
+  const lent = lendIdleSlots(
+    projects.map((p) => ({ ...p, slots: shares.get(p.projectId) ?? 0 })),
+    capacity,
+  );
+  return new Map(
+    projects.map(({ projectId: id }) => [
+      id,
+      { share: shares.get(id) ?? 0, lent: lent.get(id) ?? 0 },
+    ]),
+  );
+}
+
+export function ceilingOf(
+  projects: readonly ProjectNow[],
+  capacity: number,
+  projectId: string,
+): SlotsHeld {
+  const asking = projects.map((p) =>
+    p.projectId === projectId ? { ...p, wants: p.inUse + capacity + projects.length } : p,
+  );
+  return allotSlots(asking, capacity).get(projectId) ?? { share: 0, lent: 0 };
+}
+
 const gb = (mb: number) => `${(mb / 1024).toFixed(1)} GB`;
 
 const cpuOver = (h: BoxHealthReport): string | null =>
   h.cpu.pressureSomeAvg10 > h.cpu.ceiling
     ? `CPU pressure is ${h.cpu.pressureSomeAvg10}% (PSI some avg10), over the ${h.cpu.ceiling}% ceiling`
     : null;
+
+export function roomToLend(h: BoxHealthReport | { unmeasured: string }): LendRoom {
+  if ('unmeasured' in h) return { has: false, why: h.unmeasured };
+  const full =
+    cpuOver(h) ??
+    (h.memory.availableMb <= h.memory.reserveMb
+      ? `available memory ${gb(h.memory.availableMb)} is within the ${gb(h.memory.reserveMb)} reserve`
+      : h.disk.freeMb <= h.disk.reserveMb
+        ? `free disk ${gb(h.disk.freeMb)} is within the ${gb(h.disk.reserveMb)} reserve`
+        : null);
+  if (full !== null) return { has: false, why: full };
+  return {
+    has: true,
+    why: `the box has room (CPU pressure ${h.cpu.pressureSomeAvg10}% of a ${h.cpu.ceiling}% ceiling)`,
+  };
+}
 
 /**
  * One run past the project's slots for a critical or high declaration while the box has room, or why
@@ -239,25 +293,11 @@ export function lendFor(ask: LendAsk): Lend {
       why: `no run is lent past them: ${ask.inUse} run(s) in use, and ${LENT_RUN_CEILING} is the most urgent work takes`,
     };
   }
-  const h = ask.health;
-  const full =
-    'unmeasured' in h
-      ? h.unmeasured
-      : (cpuOver(h) ??
-        (h.memory.availableMb <= h.memory.reserveMb
-          ? `available memory ${gb(h.memory.availableMb)} is within the ${gb(h.memory.reserveMb)} reserve`
-          : h.disk.freeMb <= h.disk.reserveMb
-            ? `free disk ${gb(h.disk.freeMb)} is within the ${gb(h.disk.reserveMb)} reserve`
-            : null));
-  if (full !== null || 'unmeasured' in h) {
-    return { lent: false, why: `no run is lent past them: ${full}` };
-  }
+  if (!ask.room.has) return { lent: false, why: `no run is lent past them: ${ask.room.why}` };
   const named = urgent.map((i) => `${i.key} (${i.priority})`).join(', ');
   return {
     lent: true,
-    why:
-      `lent one run past the project's ${ask.slots} slot(s) for ${named}: the box has room ` +
-      `(CPU pressure ${h.cpu.pressureSomeAvg10}% of a ${h.cpu.ceiling}% ceiling)`,
+    why: `lent one run past the project's ${ask.slots} slot(s) for ${named}: ${ask.room.why}`,
   };
 }
 

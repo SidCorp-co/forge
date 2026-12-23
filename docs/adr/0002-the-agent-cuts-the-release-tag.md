@@ -13,6 +13,8 @@ This ADR still governs the tag of Forge's own release cut (`scripts/cut-release.
 
 ## Context
 
+<!-- doc-citation: unchecked `deployOnLanding` — the subscriber this decision removed -->
+
 This project already holds that a deploy is never a side effect of code: *"A run does not merge and
 does not deploy. Both are the dispatcher's."* That rule was adopted after a `deployOnLanding`
 subscriber was built to fire deploys from a status transition — a change that announced nothing,

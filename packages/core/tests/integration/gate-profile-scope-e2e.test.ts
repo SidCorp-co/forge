@@ -12,6 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { api, userToken } from '../helpers/api.js';
+import { boxesSettled } from '../helpers/box-slots.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
@@ -126,6 +127,7 @@ async function opened(key: string): Promise<string> {
     name: key,
   });
   expect([res.status, details(res)]).toEqual([200, '']);
+  await boxesSettled();
   return String(res.body.sessionId);
 }
 

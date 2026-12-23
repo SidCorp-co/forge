@@ -68,7 +68,7 @@ Owner rulings, 2026-11-05:
 | `ResizablePanelGroup` / `ResizablePanel` / `ResizableHandle` + `useRememberedSplit` | a split the reader drags, kept at the width they left it |
 | `RailButton` | an act at the foot of the navigation rail: icon, name, a dot while something is owed |
 | `fixedHeight(size, at)` | a scrolling region's viewport height by name: `pane`, `page`, `sticky`, `sheet`, `popup`, optionally from one width |
-| `focusOnMount` | the ref callback for a field an act opens ready to type in, in place of `autoFocus` |
+| `focusOnMount` | the ref callback for a field an act opens ready to type in, in place of the browser's autofocus |
 | `graph-canvas.css` | the skin every React Flow picture shares (the workflow canvas, the module map): import it beside the canvas |
 | `RecordViewSwitch` + `useRecordView` | a record page's two readings, the person's state and the developer's agent text, in `?view=` (REQ-43 BC-7) |
 
@@ -94,6 +94,8 @@ Grouped data reads as a hierarchy, and stays flat (owner ruling, 2026-11-05):
 | `useFieldControl` | the enclosing `Field`'s id and descriptions; the design controls read it already |
 
 ## Naming
+
+<!-- doc-citation: unchecked `IssueEvidence` — an example name -->
 
 - Name a component for what it shows: `IssueEvidence`, `RunOutcome`.
 - Never name it after a layout: no new `*Row`, `*Section`, `*Card`, `*Panel` or `*Facts`. Such a name means a shared block is being copied.

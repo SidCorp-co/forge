@@ -8,8 +8,14 @@ import { baseRef } from './lib/base-branch.mjs';
 import { ROOT } from './lib/gate.mjs';
 import { notRunHereLines } from './lib/not-run-here.mjs';
 import { absentPrerequisites, blockedAside, remedyLines } from './lib/prerequisite.mjs';
-import { CHEAP_BUDGET_SECONDS, CHECKS, CI_PARITY, cheapChecks } from './lib/verify-checks.mjs';
-import { markFor, tally, tallyLine } from './lib/verify-report.mjs';
+import {
+  BUDGET_SECONDS,
+  CHECKS,
+  CI_PARITY,
+  cheapChecks,
+  leftToTheFullGate,
+} from './lib/verify-checks.mjs';
+import { markFor, tally, tallyLine, timeLine } from './lib/verify-report.mjs';
 
 const CI_PATH = join(ROOT, '.github', 'workflows', 'ci.yml');
 const MANIFEST_PATH = join(ROOT, '.forge', 'conformance.json');
@@ -559,15 +565,13 @@ if (scope.refusal) {
 }
 const base = scope.base;
 
-// `--cheap` is the same gate before the land (ISS-2028): the checks that read this tree alone, which
-// declare no prerequisite — no install, no build, no archmap resolver — read no other check's result
-// and do not run cargo. `conformance levels` is one that does, so it stays with the full run, and a red
-// the cheap run catches is the red its own check names (doc-citations, honest-costs), not a level.
+// `--cheap` is the same gate before the land (ISS-2028): every check that needs at most an install and
+// is quick (`cheapChecks`). It names the ones it left, so its green is never read as the whole gate's.
 const wanted = cheap ? cheapChecks() : CHECKS;
 const startedAt = Date.now();
 console.log(
   cheap
-    ? `verify --cheap: ${wanted.length} of ${CHECKS.length} checks against ${base.slice(0, 8)} on ${BASE_REF} — the ones that need no install or build; \`pnpm merge-check\` and CI run all ${CHECKS.length}`
+    ? `verify --cheap: ${wanted.length} of ${CHECKS.length} checks against ${base.slice(0, 8)} on ${BASE_REF} — the quick ones that need at most an install; \`pnpm merge-check\` and CI run all ${CHECKS.length}`
     : `verify: ${CHECKS.length} checks against ${base.slice(0, 8)} on ${BASE_REF} — every check, in the form the whole gate has always run it`,
 );
 const WIDTH = Number(process.env.VERIFY_CONCURRENCY) || 6;
@@ -601,11 +605,13 @@ const results = wanted.map((c) => byCheck.get(c));
 const said = [];
 const exitCode = report(results, { code: ciParity(true, said), said });
 if (cheap) {
-  const took = Math.round((Date.now() - startedAt) / 1000);
+  const left = leftToTheFullGate().map((c) => c.label);
   console.log(
-    took > CHEAP_BUDGET_SECONDS
-      ? `verify --cheap: ${took} s, over the ${CHEAP_BUDGET_SECONDS} s it states for itself on this box — the box is loaded, or a check grew; the answer above still stands`
-      : `verify --cheap: ${took} s, within the ${CHEAP_BUDGET_SECONDS} s it states for itself on this box`,
+    `verify --cheap: left to \`pnpm merge-check\`, so unanswered here: ${left.join(', ')}`,
   );
 }
+const took = Math.round((Date.now() - startedAt) / 1000);
+console.log(
+  timeLine(cheap ? 'verify --cheap' : 'verify', took, BUDGET_SECONDS[cheap ? 'cheap' : 'full']),
+);
 process.exit(exitCode);

@@ -20,6 +20,7 @@ import {
   reapSilentMasters,
   runDevicePrune,
   runDeviceStaleSweep,
+  sweepBoxSlots,
 } from './devices/index.js';
 import { embeddingBackfillTick, reembedTimer } from './embeddings-timers.js';
 import { sweepDeclinedFeedback, sweepResolvedFeedback } from './feedback/index.js';
@@ -460,6 +461,7 @@ export function coreTimers(): Timer[] {
     { kind: 'cluster', name: 'reference-releases', cron: '41 */6 * * *', run: followReferences },
     ...requirementTimers(),
     ...stewardTimers(),
+    { kind: 'process', name: 'box-slots', everyMs: 15_000, runAtStart: true, run: sweepBoxSlots },
     // Process timers: sub-minute, or bound to this process's sockets (preview tunnels), memory, disk.
     {
       kind: 'process',

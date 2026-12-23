@@ -5,6 +5,7 @@
  *
  * @direct-test-of packages/core/src/devices/run-slots-read.ts
  * @direct-test-of packages/core/src/devices/run-slot-wait.ts
+ * @direct-test-of packages/core/src/devices/slot-owed.ts
  * @direct-test-of packages/core/src/devices/run-session.ts
  * @direct-test-of packages/core/src/devices/run-session-routes.ts
  * @direct-test-of packages/core/src/steward/dispatch.ts
@@ -19,6 +20,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { userToken } from '../helpers/api.js';
+import { boxesSettled, workOut } from '../helpers/box-slots.js';
 import {
   closeWorld,
   type Doc,
@@ -133,8 +135,23 @@ const codes = (r: Reply): string[] =>
   ((r.json as Doc).error?.refusals ?? []).map((x: Doc) => x.code);
 const detail = (r: Reply): string => JSON.stringify(r.json);
 
-const preflight = (who: string, projectId: string, key: string) =>
-  say(who, 'POST', '/api/devices/me/run-sessions/preflight', { projectId, issueKeys: [key] });
+async function askedByCore(deviceId: string, projectId: string, yieldToQueued: boolean) {
+  const { refuseRunWithoutSlot } = await import('../../src/devices/run-slots-read.js');
+  try {
+    await refuseRunWithoutSlot({ deviceId, projectId, yieldToQueued });
+    return 'admitted';
+  } catch (err) {
+    return String((err as Error).message ?? err);
+  }
+}
+
+const preflight = async (who: string, projectId: string, key: string) => {
+  await boxesSettled();
+  return say(who, 'POST', '/api/devices/me/run-sessions/preflight', {
+    projectId,
+    issueKeys: [key],
+  });
+};
 
 async function open(
   who: string,
@@ -142,6 +159,7 @@ async function open(
   key: string,
   runId: string = crypto.randomUUID(),
 ): Promise<Reply> {
+  await boxesSettled();
   return say(who, 'POST', '/api/devices/me/run-sessions', {
     projectId,
     runId,
@@ -190,12 +208,7 @@ describe('subagent slots at run declare', () => {
 
   it('queues an open refused for a slot behind slot_full, holding none', async () => {
     const runId = crypto.randomUUID();
-    const r = await say('box', 'POST', '/api/devices/me/run-sessions', {
-      projectId: a,
-      runId,
-      issueKeys: ['ISS-3'],
-      name: 'ISS-3',
-    });
+    const r = await open('box', a, 'ISS-3', runId);
     expect(codes(r)).toEqual(['RUN_SLOT_UNAVAILABLE']);
     const rows = (await db.execute(sql`
       SELECT s.status, pr.metadata -> 'declarationRefusal' ->> 'gate' AS gate
@@ -211,15 +224,7 @@ describe('subagent slots at run declare', () => {
 
   // ISS-1260: the steward's tick took the slot a queued declaration waited for, every time it freed
   it('refuses work core starts on its own while a declaration waits for the slot, until the box stops re-sending it', async () => {
-    const { refuseRunWithoutSlot } = await import('../../src/devices/run-slots-read.js');
-    const refusal = async (yieldToQueued: boolean): Promise<string> => {
-      try {
-        await refuseRunWithoutSlot({ deviceId: boxId, projectId: a, yieldToQueued });
-        return 'admitted';
-      } catch (err) {
-        return String((err as Error).message ?? err);
-      }
-    };
+    const refusal = (yields: boolean) => askedByCore(boxId, a, yields);
     expect(await refusal(true)).toContain('has a run declaration queued for a slot on this box');
     // the declaration's own re-send and a master's declare ask without yielding, and read the count
     expect(await refusal(false)).not.toContain('queued for a slot');
@@ -235,6 +240,7 @@ describe('subagent slots at run declare', () => {
 
   it('gives a project that gets work its floor at once, past the box, stopping nothing', async () => {
     await issue(b, 1);
+    await workOut(boxId);
     const r = await open('box', b, 'ISS-1');
     expect(r.status, detail(r)).toBe(200);
     sessions.b = (r.json as Doc).sessionId;
@@ -260,6 +266,7 @@ describe('subagent slots at run declare', () => {
   });
 
   it('serves the slots, the runs and the waiting work on the master standing', async () => {
+    await boxesSettled();
     const r = await say('person', 'GET', `/api/projects/${a}/masters/standing`);
     expect(r.status).toBe(200);
     const sub = (r.json as Doc).slots.subagents;
@@ -316,15 +323,7 @@ describe('subagent slots at run declare', () => {
   // ISS-1266: since the declare's preflight asks for a slot first, a refused declare writes no queued
   // row, so the steward had nothing to yield to and took every slot that freed
   it("keeps a master's declare refused for a slot as a wait the steward yields to, until it opens or lapses", async () => {
-    const { refuseRunWithoutSlot } = await import('../../src/devices/run-slots-read.js');
-    const steward = async (yieldToQueued = true): Promise<string> => {
-      try {
-        await refuseRunWithoutSlot({ deviceId: waitBox, projectId: c, yieldToQueued });
-        return 'admitted';
-      } catch (err) {
-        return String((err as Error).message ?? err);
-      }
-    };
+    const steward = (yields = true) => askedByCore(waitBox, c, yields);
     const wait = async () => {
       const [row] = (await db.execute(sql`
         SELECT metadata -> 'slotWait' AS wait FROM agent_sessions
@@ -384,9 +383,11 @@ describe('subagent slots at run declare', () => {
 // RUN_SLOT_UNAVAILABLE three times and the master built it in its own pane. A declare over a critical or
 // high issue is now lent one run past the slots while the box's last health has room, and says why.
 describe('a run lent past the slots for urgent work', () => {
-  const health = (over: Doc = {}, at = sql`now()`) =>
-    db.execute(sql`UPDATE devices SET box_health = ${JSON.stringify(healthy(over))}::jsonb,
+  const health = async (over: Doc = {}, at = sql`now()`) => {
+    await db.execute(sql`UPDATE devices SET box_health = ${JSON.stringify(healthy(over))}::jsonb,
                    box_health_at = ${at} WHERE id = ${lendBox}`);
+    await workOut(lendBox);
+  };
   let build = '';
 
   it('lends a critical declare one run past the held slot while the box has room, naming why', async () => {
@@ -510,6 +511,7 @@ describe('a builder limit on the project document', () => {
     await setLimit({ max: 1, urgentOnly: true });
     await db.execute(sql`UPDATE devices SET box_health = ${JSON.stringify(healthy())}::jsonb,
                    box_health_at = now() WHERE id = ${capBox}`);
+    await workOut(capBox);
     // two judges hold both of the project's slots, and no builder runs
     const judges: string[] = [];
     for (let n = 0; n < 2; n += 1) {

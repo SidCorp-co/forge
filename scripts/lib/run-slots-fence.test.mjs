@@ -1,7 +1,7 @@
 // @direct-test-of scripts/check-run-slots.mjs
 
 import { describe, expect, it } from 'vitest';
-import { fenceFaults, RULE, SHELL } from './run-slots-fence.mjs';
+import { DOOR, fenceFaults, RULE, SHELL } from './run-slots-fence.mjs';
 
 const hows = (rel, source) => fenceFaults(rel, source).map((f) => f.how);
 
@@ -39,6 +39,16 @@ describe('the subagent slot rule lives in one place (ISS-1245)', () => {
         'let n = cfg.runner.max_subagents();',
       ),
     ).toEqual(["names the box's subagent size outside the files that declare, store and read it"]);
+  });
+
+  it('refuses the door sharing out or lending while a declaration waits (ISS-1994)', () => {
+    const reads = "import { lendFor, slotsFor } from './run-slots.js';";
+    expect(hows(DOOR, reads)).toEqual([]);
+    for (const act of ['lendIdleSlots(shares, 4)', 'await workOutBoxSlots(id)']) {
+      expect(hows(DOOR, act)).toEqual([
+        `shares out or lends on the request path, which ${SHELL} does beside it`,
+      ]);
+    }
   });
 
   it('reads code, not what a comment says about it', () => {

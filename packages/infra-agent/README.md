@@ -147,6 +147,8 @@ reports the certificate, which is public. The certificate names one login, allow
 nothing else (no agent or port forwarding), and ends one hour after the request. Core never holds the
 CA key, and the host's sshd refuses the certificate by itself after its end.
 
+<!-- doc-citation: unchecked `AuthorizedPrincipalsFile` — an sshd setting, not a name in this tree -->
+
 Set it up once per machine:
 
 1. `ssh-keygen -t ed25519 -f /etc/forge-infra/ssh-ca -N ''` as root, then `chown forge-infra
@@ -191,7 +193,7 @@ and before any process starts (`src/k8s-guard.mjs`):
 
 The machine's `mode` in core (`direct_key` or `in_cluster`, declared when the machine is) is also an optional
 `"mode"` here. `direct_key` names a kubeconfig file on this host. `in_cluster` is for an agent running as a pod: kubectl uses
-the pod's service account (`KUBERNETES_SERVICE_HOST` and `_PORT`), HOME is pointed at nowhere so no ambient kubeconfig answers,
+the pod's service account (`KUBERNETES_SERVICE_HOST` and its port), HOME is pointed at nowhere so no ambient kubeconfig answers,
 and the machine names no `kubeconfig` or `context` (refused at start). Outside a pod every command is refused
 `AGENT_NOT_IN_CLUSTER` and nothing runs.
 

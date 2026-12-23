@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { THIS_REPOSITORY } from '../../src/lib/this-repository.js';
 import { api, userToken } from '../helpers/api.js';
+import { boxesSettled } from '../helpers/box-slots.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
@@ -124,6 +125,7 @@ async function openRun(w: World, key: string): Promise<string> {
   });
   expect([opened.status, codes(opened)]).toEqual([expect.any(Number), []]);
   expect(opened.status).toBeLessThan(300);
+  await boxesSettled();
   return runId;
 }
 

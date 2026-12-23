@@ -35,6 +35,7 @@ import {
 import {
   assertDeviceBoundToProject,
   ensureMasterSession,
+  refreshBoxSlotsLater,
   setMaxJobPanes,
   setMaxSubagents,
   standingFailureSession,
@@ -96,6 +97,7 @@ export async function declareMasterSession(args: {
   }
   if (args.maxSubagents !== undefined && args.maxSubagents !== device.maxSubagents) {
     await setMaxSubagents(args.deviceId, args.maxSubagents);
+    refreshBoxSlotsLater(args.deviceId);
   }
   const session = await ensureMasterSession(args);
   if (session.created) await pushProjectNow(db, args.projectId, 'master');

@@ -219,9 +219,7 @@ checkout fast-forwarded to a branch on its origin. A path that is not such a
 checkout, or a branch that is not on its origin, stops the daemon at start,
 naming it. A config still naming the retired `forge-pipeline-skills`
 marketplace is moved onto the first-party one at load, with a warning naming
-the file. What a runner actually ended up executing is reported back — see `observed_sha` /
-`shadowed_by` on the device-skill row, which is what makes a green sync status
-mean the pushed body is the body that runs.
+the file.
 
 ```bash
 cargo build --release

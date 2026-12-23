@@ -179,6 +179,8 @@ modular monoliths that succeeded were built. Three of its ranked changes are tak
 measurements are dependency-cruiser 18.2.0 over `packages/core/src` at `0d3e1c9ef` on `dev`, tests
 excluded.
 
+<!-- doc-citation: unchecked `admin_thresholds` — the table this decision dropped -->
+
 - **A business-context layer above the kinds, and direction between contexts first.** Every
   source draws and enforces boundaries at the level of a business capability first: Shopify's 37
   components average about 76,000 lines, Spring Modulith takes top-level packages as modules, and

@@ -344,8 +344,8 @@ async function sweepHolds(jobId: string): Promise<{ logged: Array<Record<string,
 
 /** The subagent slots this project's runs and steward jobs hold on the box: what `RUN_SLOT_UNAVAILABLE` reads. */
 async function slotsInUse(): Promise<number> {
-  const { readBoxSlots } = await import('../../src/devices/run-slots-read.js');
-  const box = await readBoxSlots(boxId);
+  const { workOutBoxSlots } = await import('../../src/devices/run-slots-work.js');
+  const box = await workOutBoxSlots(boxId);
   return box.projects.find((p) => p.projectId === projectId)?.inUse ?? 0;
 }
 

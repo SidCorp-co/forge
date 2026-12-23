@@ -1,28 +1,20 @@
 /**
- * The shell around `run-slots.ts:slotsFor` (ISS-1245): it reads what one box holds now, asks the
- * rule, and refuses a run its project has no free slot for. Nothing else here decides a count.
+ * The door a run is opened through (ISS-1245): it holds what one box runs now against the slots
+ * `run-slots-work.ts` last worked out for it, and refuses a run its project has no free slot for.
+ * It works out no slot and lends none, so an ask costs the same whatever else the box serves (ISS-1994).
  *
- * - capacity: `devices.max_subagents`, which the box's runner declares beside `max_job_panes`;
- *   undeclared, it is 0, and the rule then gives each project with work its floor of 1 alone;
- * - in use: the box's run sessions that are running or idle, per project. A queued declaration
- *   holds nothing, so it is not counted;
- * - waiting: each bound project's admissible issues (`admissible.ts`), the parts nobody started,
- *   urgent where one of them is critical or high.
+ * - the answer: `box-slots.ts:keptBoxSlots`, one row, refused as unknown past `BOX_SLOTS_STALE_MS`;
+ * - in use: the box's run sessions that are running or idle, per project, counted now. A queued
+ *   declaration holds nothing, so it is not counted.
  *
  * A slot is claimed by `run declare` (this door answers its preflight and its open) and given back
  * by the run's close; no row of its own exists.
  */
 
-import {
-  RUN_DECLARATION_REFUSAL_METADATA_KEY,
-  RUN_LENT_METADATA_KEY,
-  RUN_SESSION_KIND,
-} from '@forge/contracts/agent-sessions';
+import { RUN_LENT_METADATA_KEY } from '@forge/contracts/agent-sessions';
 import { BOX_MODES } from '@forge/contracts/boxes';
-import type { BuilderLimit } from '@forge/contracts/delivery-policy';
 import type { MasterSubagentSlots } from '@forge/contracts/master-standing';
-import { STARTED_SESSION_STATUSES } from '@forge/contracts/session-machine';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { memoizedRead } from '../db/read-memo.js';
 import { devices, issues } from '../db/schema.js';
@@ -30,198 +22,34 @@ import { judgesOnly } from '../issues/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { canonicalIssueKey } from '../lib/issue-ref.js';
 import { isRefusal } from '../lib/refusal.js';
-import { readAdmissibleIssues } from './admissible.js';
 import { costOf, freshBoxHealth, readStoredBoxHealth } from './box-health.js';
+import { type BoxSlots, type KeptBoxSlots, keptBoxSlots } from './box-slots.js';
 import { devicesPorts } from './ports.js';
 import { refuseDevice } from './refusals.js';
-import { endSlotWait, freshSlotWait, recordSlotWait } from './run-slot-wait.js';
+import { endSlotWait, recordSlotWait } from './run-slot-wait.js';
 import {
   type BoxAsk,
   type BoxPlan,
   builderLimitRefusal,
   type Lend,
   lendFor,
-  lendIdleSlots,
   type SlotDemand,
   slotsFor,
   URGENT_PRIORITIES,
-  wantsOf,
 } from './run-slots.js';
-import { SESSION_SILENCE_TIMEOUT_S } from './session-silence.js';
+import { refreshBoxSlotsLater } from './run-slots-work.js';
+import { runsInUse } from './runs-in-use.js';
+import { slotOwedTo } from './slot-owed.js';
 
 export { URGENT_PRIORITIES };
 
-/** The run-session statuses that hold a subagent slot: a queued declaration runs nothing yet. */
-const HOLDING = STARTED_SESSION_STATUSES;
-
-export interface ProjectSlots {
-  projectId: string;
-  /** What the rule was asked for: its runs in use and the work waiting for one, a steward job's included. */
-  wants: number;
-  /** What it may run on this box now: its share (`slotsFor`) and what is lent it (`lendIdleSlots`). */
-  slots: number;
-  /** Of `slots`, those lent from other projects' unused shares (ISS-1552). */
-  lent: number;
-  /** Its run sessions holding a subagent on this box now. */
-  inUse: number;
-  /** Its admissible issues nobody has started. */
-  waiting: number;
-  urgent: boolean;
-  /** The project's own builder limit (`delivery.builders`, ISS-1662): it caps builder runs only; steward and judge runs are held by neither it nor its share. */
-  builderLimit: BuilderLimit | null;
-}
-
-export interface BoxSlots {
-  /** `devices.max_subagents`; null where the box's runner has not declared it. */
-  capacity: number | null;
-  projects: ProjectSlots[];
-}
-
 type Executor = Pick<Tx, 'select' | 'execute'>;
 
-/**
- * The project's builder runs holding a slot on this box: a run declared as `qa` or `reviewer` judges
- * and is no builder, so the builder limit never counts it (ISS-1662).
- */
-async function builderRunsOf(
-  executor: Executor,
-  deviceId: string,
-  projectId: string,
-): Promise<number> {
-  const [row] = (await executor.execute(sql`
-    SELECT count(*)::int AS runs
-      FROM agent_sessions s LEFT JOIN pipeline_runs r ON r.id = s.pipeline_run_id
-     WHERE s.device_id = ${deviceId}
-       AND s.project_id = ${projectId}
-       AND s.kind = ${RUN_SESSION_KIND}
-       AND s.status IN (${sql.join(
-         HOLDING.map((h) => sql`${h}`),
-         sql`, `,
-       )})
-       AND NOT (COALESCE(r.metadata ->> 'role', '') ~ '^([a-z][a-z0-9-]*:)?(qa|reviewer)$')
-  `)) as unknown as Array<{ runs: number }>;
-  return Number(row?.runs ?? 0);
-}
+/** An answer older than this is not acted on: the timer writes one every 15 seconds. */
+export const BOX_SLOTS_STALE_MS = 2 * 60_000;
 
-async function inUseByProject(executor: Executor, deviceId: string): Promise<Map<string, number>> {
-  const rows = (await executor.execute(sql`
-    SELECT s.project_id::text AS project_id, count(*)::int AS runs
-      FROM agent_sessions s
-     WHERE s.device_id = ${deviceId}
-       AND s.kind = ${RUN_SESSION_KIND}
-       AND s.status IN (${sql.join(
-         HOLDING.map((h) => sql`${h}`),
-         sql`, `,
-       )})
-       AND s.project_id IS NOT NULL
-     GROUP BY s.project_id`)) as unknown as Array<{ project_id: string; runs: number }>;
-  return new Map([...rows].map((r) => [r.project_id, Number(r.runs)]));
-}
-
-/**
- * Every project's slots on this box. `declaring` is a project asking for one more: it counts as
- * having work even where none of its issues is admissible (a judge over closed issues, a run over
- * an issue already in progress), since the declaration is that work.
- */
-export async function readBoxSlots(
-  deviceId: string,
-  opts: { declaring?: string; executor?: Executor } = {},
-): Promise<BoxSlots> {
-  const executor = opts.executor ?? db;
-  const [[device], inUse, admissible, steward] = await Promise.all([
-    executor
-      .select({ maxSubagents: devices.maxSubagents })
-      .from(devices)
-      .where(eq(devices.id, deviceId))
-      .limit(1),
-    inUseByProject(executor, deviceId),
-    readAdmissibleIssues({ deviceId }),
-    devicesPorts().stewardSlotDemand(executor, deviceId),
-  ]);
-  const waiting = new Map<string, { n: number; urgent: boolean }>();
-  // a steward job's due runs per project: no builder limit holds them (ISS-1662)
-  const stewardWaiting = new Map<string, number>();
-  for (const item of admissible.items) {
-    const held = waiting.get(item.projectId) ?? { n: 0, urgent: false };
-    waiting.set(item.projectId, {
-      n: held.n + 1,
-      urgent: held.urgent || URGENT_PRIORITIES.has(item.priority ?? ''),
-    });
-  }
-  // a steward runner job is a run of its project like any other (ISS-1255): live, it holds a slot;
-  // due, it is a ready part, urgent where it is a release follow-through
-  for (const [projectId, s] of steward) {
-    inUse.set(projectId, (inUse.get(projectId) ?? 0) + s.live);
-    const held = waiting.get(projectId) ?? { n: 0, urgent: false };
-    waiting.set(projectId, { n: held.n + s.waiting, urgent: held.urgent || s.urgent });
-    stewardWaiting.set(projectId, s.waiting);
-  }
-  const ids = new Set([...inUse.keys(), ...waiting.keys()]);
-  if (opts.declaring) ids.add(opts.declaring);
-  const limits = new Map(
-    await Promise.all(
-      [...ids].map(async (id) => [id, await devicesPorts().readBuilderLimit(id)] as const),
-    ),
-  );
-  const builderRuns = new Map(
-    await Promise.all(
-      [...ids].map(async (id) => {
-        const max = limits.get(id)?.max ?? null;
-        return [id, max === null ? 0 : await builderRunsOf(executor, deviceId, id)] as const;
-      }),
-    ),
-  );
-  const demands: SlotDemand[] = [...ids].map((projectId) => {
-    const steward = stewardWaiting.get(projectId) ?? 0;
-    return {
-      projectId,
-      wants: wantsOf({
-        runs: inUse.get(projectId) ?? 0,
-        readyBuilders: (waiting.get(projectId)?.n ?? 0) - steward,
-        readySteward: steward,
-        builderRuns: builderRuns.get(projectId) ?? 0,
-        builderMax: limits.get(projectId)?.max ?? null,
-        declaring: projectId === opts.declaring,
-      }),
-      urgent: waiting.get(projectId)?.urgent ?? false,
-    };
-  });
-  const capacity = device?.maxSubagents ?? null;
-  const slots = slotsFor(demands, capacity ?? 0);
-  const shares = await Promise.all(
-    demands.map(async (d) => {
-      const share = slots.get(d.projectId) ?? 0;
-      const used = inUse.get(d.projectId) ?? 0;
-      return {
-        projectId: d.projectId,
-        slots: share,
-        inUse: used,
-        wants: d.wants,
-        urgent: d.urgent,
-        // only a project under its share can be owed the next free run
-        owed: share > used && (await slotOwedTo(deviceId, d.projectId)) !== null,
-      };
-    }),
-  );
-  const lentAll = lendIdleSlots(shares, capacity ?? 0);
-  // a builder limit caps builder runs at the door (`refuseRunWithoutSlot`, `builderLimitRefusal`); `wants`
-  // above counts only the builders it still admits plus waiting steward runs, so steward and judge runs
-  // are still lent slots (ISS-1662) and a capped project holds none idle (ISS-1982)
-  const lentTo = (id: string) => lentAll.get(id) ?? 0;
-  return {
-    capacity,
-    projects: demands.map((d) => ({
-      projectId: d.projectId,
-      wants: d.wants,
-      slots: (slots.get(d.projectId) ?? 0) + lentTo(d.projectId),
-      lent: lentTo(d.projectId),
-      builderLimit: limits.get(d.projectId) ?? null,
-      inUse: inUse.get(d.projectId) ?? 0,
-      waiting: waiting.get(d.projectId)?.n ?? 0,
-      urgent: d.urgent,
-    })),
-  };
-}
+const known = (box: KeptBoxSlots): boolean =>
+  Date.now() - box.workedOutAt.getTime() <= BOX_SLOTS_STALE_MS;
 
 /**
  * One project's entry in its box's slots, as the master standing serves it. `waiting` is what the rule
@@ -265,7 +93,7 @@ export async function readBoxAllocation(
       .where(eq(devices.id, deviceId))
       .limit(1),
     devicesPorts().boxDemand(executor, deviceId),
-    readBoxSlots(deviceId, { executor }),
+    keptBoxSlots(deviceId, executor),
   ]);
   const stored = readStoredBoxHealth(device?.boxHealth, device?.boxHealthAt ?? null);
   const measuredAt = stored?.receivedAt ?? null;
@@ -295,14 +123,15 @@ export async function readBoxAllocation(
   const warmWanted = BOX_MODES.filter(
     (mode) => !warmHeld.has(mode) && served.some((m) => m.mode === mode),
   ).map((mode) => ({ mode, cost: costOf(stored, mode) }));
-  const urgent = new Map(box.projects.map((p) => [p.projectId, p.urgent]));
+  // urgency only breaks a tie between projects, so a box whose slots were never worked out has none
+  const urgent = new Map((box?.projects ?? []).map((p) => [p.projectId, p.urgent]));
   const demands: SlotDemand[] = [...new Set([...asks.keys(), ...urgent.keys()])].map((id) => ({
     projectId: id,
-    wants: box.projects.find((p) => p.projectId === id)?.wants ?? 0,
+    wants: box?.projects.find((p) => p.projectId === id)?.wants ?? 0,
     urgent: urgent.get(id) ?? false,
     boxes: asks.get(id) ?? [],
   }));
-  const answer = slotsFor(demands, box.capacity ?? 0, {
+  const answer = slotsFor(demands, box?.capacity ?? 0, {
     health: freshBoxHealth(stored, now),
     committed,
     held,
@@ -311,9 +140,13 @@ export async function readBoxAllocation(
   return answer.boxes;
 }
 
-/** The box's slots for a read: one read per box inside a read request's memo. */
-export function readBoxSlotsForView(deviceId: string): Promise<BoxSlots> {
-  return memoizedRead(`runSlots:${deviceId}`, () => readBoxSlots(deviceId));
+/** The project's slots on the box, one read per box inside a read request's memo; null where none is known now. */
+export async function readSubagentSlots(
+  deviceId: string,
+  projectId: string,
+): Promise<MasterSubagentSlots | null> {
+  const box = await memoizedRead(`runSlots:${deviceId}`, () => keptBoxSlots(deviceId));
+  return box && known(box) ? subagentSlotsOf(box, projectId) : null;
 }
 
 /**
@@ -322,7 +155,25 @@ export function readBoxSlotsForView(deviceId: string): Promise<BoxSlots> {
  */
 export const limitRefusals = new WeakSet<object>();
 
-function slotRefusal(projectId: string, box: BoxSlots, mine: ProjectSlots, lend: Lend | null) {
+function notWorkedOut(deviceId: string, projectId: string, box: KeptBoxSlots | null) {
+  refreshBoxSlotsLater(deviceId);
+  const last = box
+    ? `were last worked out at ${box.workedOutAt.toISOString()}`
+    : 'were never worked out';
+  return refuseDevice(
+    'RUN_SLOT_UNAVAILABLE',
+    `project ${projectId} runs on this box already, and what more it may run there is not known now: the box's slots ${last}. ` +
+      'Core is working them out: declare this run again in a few seconds.',
+    '/projectId',
+  );
+}
+
+function slotRefusal(
+  projectId: string,
+  box: BoxSlots,
+  mine: { slots: number; lent: number; inUse: number },
+  lend: Lend | null,
+) {
   const withWork = box.projects.filter((p) => p.slots > 0).length;
   const capacity =
     box.capacity === null
@@ -353,63 +204,6 @@ async function declaredIssues(
     .from(issues)
     .where(and(eq(issues.projectId, projectId), inArray(issues.issSeq, [...seqs])));
   return rows.map((r) => ({ key: canonicalIssueKey(r.seq), priority: r.priority }));
-}
-
-/** Whether a declaration refused a slot is lent one run past the project's slots, read now. */
-async function lendNow(
-  executor: Executor,
-  deviceId: string,
-  projectId: string,
-  mine: ProjectSlots,
-  seqs: readonly number[],
-): Promise<Lend> {
-  const [[device], declared] = await Promise.all([
-    executor
-      .select({ boxHealth: devices.boxHealth, boxHealthAt: devices.boxHealthAt })
-      .from(devices)
-      .where(eq(devices.id, deviceId))
-      .limit(1),
-    declaredIssues(executor, projectId, seqs),
-  ]);
-  const stored = readStoredBoxHealth(device?.boxHealth, device?.boxHealthAt ?? null);
-  return lendFor({
-    slots: mine.slots,
-    inUse: mine.inUse,
-    issues: declared,
-    health: freshBoxHealth(stored, new Date()),
-  });
-}
-
-/**
- * The box run id of a declaration of this project queued on this box for a slot, while the box still
- * re-sends it: one the reaper has not yet ended for silence. Null where none waits.
- */
-async function slotWaiter(deviceId: string, projectId: string): Promise<string | null> {
-  const [row] = (await db.execute(sql`
-    SELECT r.metadata ->> 'boxRunId' AS box_run_id
-      FROM agent_sessions s JOIN pipeline_runs r ON r.id = s.pipeline_run_id
-     WHERE s.kind = ${RUN_SESSION_KIND} AND s.status = 'queued'
-       AND s.project_id = ${projectId} AND s.device_id = ${deviceId}
-       AND r.metadata -> ${RUN_DECLARATION_REFUSAL_METADATA_KEY} ->> 'code' = 'RUN_SLOT_UNAVAILABLE'
-       AND COALESCE(s.last_heartbeat_at, s.created_at) >= now() - make_interval(secs => ${SESSION_SILENCE_TIMEOUT_S})
-     ORDER BY s.created_at
-     LIMIT 1
-  `)) as unknown as Array<{ box_run_id: string | null }>;
-  return row ? (row.box_run_id ?? 'unnamed') : null;
-}
-
-/**
- * Who the next free slot of this project on this box is owed to, while one waits: a declaration the box
- * queued and still re-sends (ISS-1260), or the master's own wait a preflight refused for a slot left
- * (ISS-1266). Null where nobody waits.
- */
-async function slotOwedTo(deviceId: string, projectId: string): Promise<string | null> {
-  const queued = await slotWaiter(deviceId, projectId);
-  if (queued) return `a run declaration queued for a slot on this box (run ${queued})`;
-  const wait = await freshSlotWait(deviceId, projectId);
-  if (!wait) return null;
-  const over = [...wait.issueKeys, ...(wait.requirement ? [wait.requirement] : [])].join(', ');
-  return `a master refused a slot on this box at ${wait.at}${over ? ` over ${over}` : ''}, waiting for its next declare`;
 }
 
 /**
@@ -448,34 +242,28 @@ export async function refuseRunWithoutSlot(args: {
     }
   }
   if (args.tx) await lockXact(args.tx, 'runSession', `slots:${args.deviceId}`);
-  const box = await readBoxSlots(args.deviceId, {
-    declaring: args.projectId,
-    ...(args.tx ? { executor: args.tx } : {}),
-  });
-  const mine = box.projects.find((p) => p.projectId === args.projectId);
-  if (!mine) throw new Error('refuseRunWithoutSlot: the declaring project was not allocated');
+  const executor = args.tx ?? db;
+  const { deviceId, projectId } = args;
+  const [box, runs, steward, limit] = await Promise.all([
+    keptBoxSlots(deviceId, executor),
+    runsInUse(executor, deviceId),
+    devicesPorts().stewardSlotDemand(executor, deviceId),
+    devicesPorts().readBuilderLimit(projectId),
+  ]);
+  const jobs = (id: string) => steward.get(id)?.live ?? 0;
+  const mine = runs.get(projectId) ?? { runs: 0, builders: 0 };
+  const open = [...runs.values()].reduce((n, r) => n + r.runs, 0);
+  const openJobs = [...steward.values()].reduce((n, s) => n + s.live, 0);
   let lent: string | null = null;
-  // the project's own builder limit holds a declaration over issues first; a steward job names none (ISS-1662)
-  const judges = args.role !== undefined && judgesOnly(args.role);
-  const limited = mine.builderLimit !== null;
-  const builder = args.issueSeqs !== undefined && !judges;
-  // under a limit the share is a builders' share: a steward, release or judge run neither counts against it
-  // nor is refused by it (ISS-1662), so only builder runs are read and compared below
-  let inUse = mine.inUse;
-  if (mine.builderLimit && builder && args.issueSeqs) {
-    const [runs, declared] = await Promise.all([
-      builderRunsOf(args.tx ?? db, args.deviceId, args.projectId),
-      declaredIssues(args.tx ?? db, args.projectId, args.issueSeqs),
-    ]);
-    inUse = runs;
-    const why = builderLimitRefusal(mine.builderLimit, {
-      runs,
-      issues: declared,
-    });
+  const builder =
+    args.issueSeqs !== undefined && !(args.role !== undefined && judgesOnly(args.role));
+  const declared = args.issueSeqs ? await declaredIssues(executor, projectId, args.issueSeqs) : [];
+  if (limit && builder) {
+    const why = builderLimitRefusal(limit, { runs: mine.builders, issues: declared });
     if (why) {
       const refusal = refuseDevice(
         'RUN_SLOT_UNAVAILABLE',
-        `project ${args.projectId} sets a builder limit: ${why}. No run is opened and nothing running is stopped; ` +
+        `project ${projectId} sets a builder limit: ${why}. No run is opened and nothing running is stopped; ` +
           'declare this run again when a run closes (`forge-runner run close`) or the limit is lifted.',
         '/projectId',
       );
@@ -483,20 +271,26 @@ export async function refuseRunWithoutSlot(args: {
       throw refusal;
     }
   }
-  if (limited && !builder) {
-    // no builder: neither the limit nor its share governs it
-  } else if (inUse >= mine.slots) {
-    const lend = args.issueSeqs
-      ? await lendNow(
-          args.tx ?? db,
-          args.deviceId,
-          args.projectId,
-          { ...mine, inUse },
-          args.issueSeqs,
-        )
-      : null;
-    if (!lend?.lent) throw slotRefusal(args.projectId, box, mine, lend);
-    lent = lend.why;
+  // under a limit the share is the builders' share: a steward, release or judge run neither counts
+  // against it nor is refused by it (ISS-1662)
+  const inUse = limit ? mine.builders : mine.runs + jobs(projectId);
+  // a project running nothing here holds its floor of 1 whatever the box gives the others
+  if (inUse > 0 && !(limit && !builder)) {
+    if (!box || !known(box)) {
+      throw notWorkedOut(deviceId, projectId, box);
+    }
+    const held = box.projects.find((p) => p.projectId === projectId)?.ceiling;
+    if (!held) throw notWorkedOut(deviceId, projectId, box);
+    const slots = held.share + held.lent;
+    // a lent slot is one no run held when it was lent: the runs open now say whether it still is
+    const free = inUse < held.share || (inUse < slots && open + openJobs < (box.capacity ?? 0));
+    if (!free) {
+      const lend = args.issueSeqs
+        ? lendFor({ slots, inUse, issues: declared, room: box.room })
+        : null;
+      if (!lend?.lent) throw slotRefusal(projectId, box, { slots, lent: held.lent, inUse }, lend);
+      lent = lend.why;
+    }
   }
   // inside an open the slot is taken: the master's wait a refused declare left is over (ISS-1266)
   if (args.tx) await endSlotWait(args.tx, args.deviceId, args.projectId);
@@ -550,6 +344,7 @@ export async function refuseDeclarationWithoutSlot(args: {
     // a builder limit leaves no wait: the steward need not yield a slot that no run is owed
     if (isRefusal(err, 'RUN_SLOT_UNAVAILABLE') && !limitRefusals.has(err as object)) {
       await recordSlotWait(args);
+      refreshBoxSlotsLater(args.deviceId);
     }
     throw err;
   }
