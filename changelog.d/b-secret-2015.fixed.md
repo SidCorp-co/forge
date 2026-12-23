@@ -1,1 +1,0 @@
-**A room no longer keeps a placeholder or a secret's name as a credential.** `Bearer <TOKEN>`, `secret://` references and values too short stay as written; a real credential is still kept, and its notice shows a mask.

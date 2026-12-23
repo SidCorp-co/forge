@@ -1,1 +1,0 @@
-**The Rocket.Chat support proposal no longer describes the channel agent block.** The binding block, its checks and its duty checklist were removed from the code; the sections that named them are deleted.

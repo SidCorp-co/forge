@@ -1,1 +1,0 @@
-**A page's list of people is read in one database query, whichever of its lists asks first.** Needs you no longer sends one query more on some loads than on others, which had turned the nightly suite red (ISS-2032).

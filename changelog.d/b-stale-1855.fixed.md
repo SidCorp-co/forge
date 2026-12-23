@@ -1,1 +1,0 @@
-**An idle master is told which issue waits.** After an hour with no run beside open work its nudge names the top issue, and a later day promised in a comment or room post with no blocker reaches the owner.

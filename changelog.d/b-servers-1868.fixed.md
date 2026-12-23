@@ -1,1 +1,0 @@
-**An Auto approval can be given for one service of a machine.** It runs unapproved on that service only, a restart through Coolify records its state before and after, and a decision refused on a machine names who may decide.

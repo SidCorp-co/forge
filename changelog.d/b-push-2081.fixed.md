@@ -1,1 +1,0 @@
-**A voiced-room master is now handed where each message sits in the conversation tree.** The pushed text names its conversation, message, placement state and the place door, and says how many attachments no door fetches (ISS-2041, ISS-2081).

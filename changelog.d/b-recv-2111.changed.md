@@ -1,1 +1,0 @@
-**A room has one receiver session, which decides what core no longer does.** A posted secret is recorded and answered as written, a message goes to the project it is about, no 👀 is set unless the receiver reacts.

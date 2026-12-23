@@ -1,1 +1,0 @@
-**A room answered by its own session now reaches the tree.** Its messages carry the place-door ids, `support.tree` places, asks and decides, and a silence on an unplaced message is refused `TREE_MESSAGE_NOT_PLACED`.

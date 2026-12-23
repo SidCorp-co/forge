@@ -1,1 +1,0 @@
-**A push is refused for the reds the merge check would find.** The pre-push check now runs every quick check that needs only an install, names the ones it leaves, and says when it ran over its time (ISS-2028).

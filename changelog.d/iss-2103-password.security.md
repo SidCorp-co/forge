@@ -1,1 +1,0 @@
-**The first SSO verification of an account removes a password set before it.** Every open session of that account ends too, and its audit log records it. Accounts already verified keep their password and sessions.

@@ -1,1 +1,0 @@
-**A room binding's `agent` block is gone, and its owner room and release announce with it.** Migration 0758 moves grants, readers, answers, rooms, limits and checks onto `masterVoice`, or aborts naming the binding it cannot move.

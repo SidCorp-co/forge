@@ -1,1 +1,0 @@
-**A change to a database schema file now selects the schema-checks test before a push.** The test reads every schema file by directory, so no import showed it, and a merge check once ran green over a red it guards.

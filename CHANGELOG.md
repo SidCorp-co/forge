@@ -9,6 +9,85 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1134] - 2026-12-23
+
+Isolated agent runs, a room receiver that places every message, and working SSO sign-in
+
+### Added
+
+- **Babo now writes as its own agent account, one per organization.** It acts on behalf of the person it answers, and an agent's ordinary question for a person is addressed to the project owner without narrowing who may answer.
+- **A scheduled agent run now starts only on a change its own read found, and ends in a four-line record.** No-change reads start no session, a missing record is flagged, and three no-action runs stretch or end the schedule.
+- **A voiced room's master can run an act a project of the room declares, such as an AdminHub login.** A confirmer agrees; it runs once on the declaring project's credential, logged with who asked and agreed.
+- **A project says where a person is asked for a decision.** Name a direct message or a room thread in the project document: a product question goes there and its reply answers it. The decider's waits skip the owner.
+- **A project can hold a runner box, and every project on it reads the hold.** `PUT projects/:id/machine-holds` names who holds it, why and until when; an expired hold frees itself on the read.
+- **A master names each run it declares.** `forge-runner run declare --name` takes a few plain words; Sessions, Runs and the top bar show them first, and an empty, overlong or keys-only name is refused by name.
+- **Production reads by name.** A room's agent and a project's master read a site's status, its orders and the system alerts of their project's own store, read-only; SQL and writes are refused by name.
+- **The Issues list filters by silence.** The Silent 24 h filter keeps the open issues nothing blocks that have gone a day without a move or comment, longest first.
+- **The Agreements page shows the texts a project's agents are taught from.** Each edit names who made it, when and why, with the text before and after; a text opens as an agent reads it (ISS-2026).
+- **A person let down in a room is recorded as an incident.** A complaint, a given answer asked for again or a repeated question alerts the owners with the quotes; a complaint also asks the agent to wait (ISS-2046).
+
+### Changed
+
+- **A product question in a project with no named decider goes to its owner, then its org owner.** It is refused `QUESTION_PRODUCT_DECIDER_UNNAMED` only where neither holds write access.
+- **Declaring a run no longer waits for the whole box to be read.** What each project may run is worked out in the background, slots lent included, so declaring costs the same however many projects the box serves (ISS-1994).
+- **A builder or judge reads who holds a machine before using it.** The build, judging and Forge Box guides now name the hold read: who holds the box, until when and why (ISS-1995).
+- **A push is refused for the reds the merge check would find.** The pre-push check now runs every quick check that needs only an install, names the ones it leaves, and says when it ran over its time (ISS-2028).
+- **Reporting from a page answers at once.** The item is stored first; its embedding and the agent's reading of kind and severity run after, and only a word-for-word repeat joins an open item.
+- **A change to a database schema file now selects the schema-checks test before a push.** The test reads every schema file by directory, so no import showed it, and a merge check once ran green over a red it guards.
+- **Four more files leave the comment budget baseline, and six frozen counts that had fallen are lowered.** The baseline only falls; each of the four lost a comment line that narrated a change.
+- **The Rocket.Chat support proposal no longer describes the channel agent block.** The binding block, its checks and its duty checklist were removed from the code; the sections that named them are deleted.
+- **Every message in a bound chat room is placed in its thread before one agent answers it,** even where several projects share the room. The answer starts from what was found, asked and decided there, so nobody is asked twice.
+- **A room has one receiver session, which decides what core no longer does.** A posted secret is recorded and answered as written, a message goes to the project it is about, no 👀 is set unless the receiver reacts.
+- **A run is named by its work.** The runs list, the sessions list and the top bar show the issue or parent title with "+N more" instead of a string of keys; hover links every issue.
+- **Every guide is corrected without a release.** All 37 are read from the taught texts, and one over the 16,384-byte session budget is served in pages, each at `GET /api/guides/<page>.md` (ISS-2026).
+- **A project's tier policy is a text with a history.** It is written, activated and rolled back as the taught text `tier-policy`, checked against core's boundary by name; the policy document no longer takes `tiers` (ISS-2035).
+
+### Fixed
+
+- **An ask put to a person stays listed as waiting after its waiting message closes.** The raise to the owner quotes the ask and names who was asked, the room's owner where none was recorded.
+- **The project config door warns on an unknown connector name** in `execution.connectors` (a misspelling, or a name differing only by case), naming the nearest known one, instead of holding it silently (ISS-2037).
+- **A scheduled run whose own record says it could not act now ends failed and stretches nothing.** The record takes `couldNotAct: true`, and a schedule already stretched on such a run returns to its cron.
+- **A plugin commit on a box no longer freezes a project's dispatch.** An outdated master keeps declaring runs while work waits for a declaration, and drains only where nothing does, so open runs no longer block dispatch for hours.
+- **A staging deploy no longer waits on the release's approval.** A release run's deploy to a binding reaching no production goes out while approval is pending; a production deploy stays held, and a binding no environment names is refused.
+- **A room agent reads the tree of the one-to-one chat it answers again.** The tree doors now ask after the person the agent answers, not its own account; a chat that person is not in is still refused.
+- **A room receiver's first `place` call lands:** the door takes the chat message id as well as the transcript id, the guide is sent once per session, and each turn says what a held decision means (ISS-2118).
+- **A room receiver turn after the first carries only what changed:** new messages and touched points and decisions; a snapshot goes on a session's first turn, after a reported compaction and every 20 turns (ISS-2118).
+- **A landed issue with no run deploys to staging or is refused by name.** `coolify deploy --issue` no longer answers a bare `no-run`: a production binding is refused naming the release run it takes.
+- **An unmark now says why.** `DELETE /api/issues/:id/merge` on an issue not `closed` takes `{ reason }`, refused `UNMARK_REASON_MISSING` without it; the history row keeps the withdrawn commit, actor and reason (ISS-2122).
+- **A credential kept from a room is usable again (ISS-2125).** Migration 0780 moves every `kept` secret to scope `room`, name and value kept, declared for the master and runs, so an agent reads it at the acting door.
+- **A message a person gives in a room reaches the receiver whole**, up to 16000 characters, and above that with the exact tree-door call that returns the stored message whole, never a silent cut at 1200 (ISS-2126).
+- **A runner release now publishes the Linux build when GitHub never gives the macOS build a machine.** The release names the platform it lacks; a build that ran and failed still blocks it.
+- **A GitHub Actions gate read where commit statuses answer 403** is proven on advised `declared_gate` too: a red or unreadable gate cuts and records one cleanup debt (ISS-841).
+- **Landed work no longer waits unseen for a release nobody asked for.** Past two hours, Forge asks the approver itself and issues name them; a master's "released" is refused while production serves an older build (ISS-2088).
+- **A voiced-room master now receives a message attachment.** The pushed context names each picture with its name, type and ref, and a thread images door fetches its bytes under the room image caps.
+- **Documents no longer describe what was deleted.** Passages naming fields, columns and a door that are gone are corrected, and the citation check refuses a document naming an identifier the code does not hold (ISS-2030).
+- **A page's list of people is read in one database query, whichever of its lists asks first.** Needs you no longer sends one query more on some loads than on others, which had turned the nightly suite red (ISS-2032).
+- **A voiced-room master is now handed where each message sits in the conversation tree.** The pushed text names its conversation, message, placement state and the place door, and says how many attachments no door fetches (ISS-2041, ISS-2081).
+- **A voiced room's master reads each member message with the ids the tree's place door takes.** What it places there reaches the tree shadow report; the read says whether a message is already placed.
+- **A room answered by its own session now reaches the tree.** Its messages carry the place-door ids, `support.tree` places, asks and decides, and a silence on an unplaced message is refused `TREE_MESSAGE_NOT_PLACED`.
+- **Every scheduled run that wakes an agent owes its run record.** The cleanup window's included; a failed run without one is flagged, and a posted record is read on the run's page and over the API (ISS-2047).
+- **A room no longer keeps a placeholder or a secret's name as a credential.** `Bearer <TOKEN>`, `secret://` references and values too short stay as written; a real credential is still kept, and its notice shows a mask.
+- **An Auto approval can be given for one service of a machine.** It runs unapproved on that service only, a restart through Coolify records its state before and after, and a decision refused on a machine names who may decide.
+- **An idle master is told which issue waits.** After an hour with no run beside open work its nudge names the top issue, and a later day promised in a comment or room post with no blocker reaches the owner.
+- **A room agent answers from what is recorded, by the asker's role, and keeps the chore.** The room-reply guide teaches this; the draft check flags a commit, run id or issue key left in for a product role (ISS-2040).
+- **A later day promised in everyday words is flagged to the owner.** "Mai em làm", "Tuần sau", "on Monday" and "26 Dec" now count as "26/12" did, unless the message says what the work waits on.
+- **An idle project is nudged even when its master holds every issue.** After an hour with no run, the master is told which issue to take first and shown its own hold on it.
+- **Signing in with SSO now verifies an existing account's email.** When the provider vouches for the same address the account holds, its pages open at once instead of answering that the email is not verified.
+- **The stale-issue digest posts once a day.** A second digest inside the day is neither handed nor posted, even by a re-placed master, and the last line opens the full list in Issues (ISS-2072).
+- **A release waiting for approval now names who can approve it.** The refusal and the release page name anyone who holds the approval permission, where both said only a project admin.
+- **Confirming it is you now offers SSO beside the password.** An account with both can use either to create a token, change its projects or allow an MCP client, where it was asked only for the password.
+
+### Removed
+
+- **The room intake can no longer keep a credential a person hands over in chat.** Credentials already kept still list, approve and read as before.
+- **The kept-secrets door is gone (ISS-2119).** Nothing writes a credential kept from a room since ISS-2111, so its list, approve and discard routes, their refusals and the `kept` scope are removed; the acting door reads declared secrets only.
+- **The architecture-contract check is gone.** Its vendored copy, CI job, verify step, edit hook and baseline files are removed; the relations axis is held by the module-boundaries, module-shape, root-dependencies, consumers and hand-kept-inventories checks.
+- **A room binding's `agent` block is gone, and its owner room and release announce with it.** Migration 0758 moves grants, readers, answers, rooms, limits and checks onto `masterVoice`, or aborts naming the binding it cannot move.
+
+### Security
+
+- **The first SSO verification of an account removes a password set before it.** Every open session of that account ends too, and its audit log records it. Accounts already verified keep their password and sessions.
+
 ## [0.4.0-dev.1132] - 2026-12-22
 
 Merge checks before landing, project-set tier allowances, and outdated decision records removed
