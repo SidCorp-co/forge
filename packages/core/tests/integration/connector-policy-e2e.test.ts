@@ -105,4 +105,21 @@ describe('a project connector policy', () => {
       expect(await servedToBox()).toBeNull();
     },
   );
+
+  it("names a misspelt connector in the write's reply, holds it as sent, and stays quiet for correct names", async () => {
+    const typo = await declare({ deny: ['claude.ai Asanna', 'claude.ai Notion'] });
+    expect(typo.status, JSON.stringify(typo.body)).toBe(200);
+    const warnings = (typo.body as { warnings?: Array<{ code: string; detail: string }> }).warnings;
+    expect(warnings?.map((w) => w.code)).toEqual(['CONNECTOR_NAME_UNKNOWN']);
+    expect(warnings?.[0]?.detail).toContain('claude.ai Asana');
+    expect(await servedToBox()).toEqual({ deny: ['claude.ai Asanna', 'claude.ai Notion'] });
+
+    for (const ok of [{ deny: ['claude.ai Asana'] }, { deny: [] }]) {
+      const r = await declare(ok);
+      expect(r.status).toBe(200);
+      expect((r.body as { warnings?: unknown }).warnings).toBeUndefined();
+    }
+    const cased = await declare({ deny: ['claude.ai asana'] });
+    expect(JSON.stringify(cased.body)).toContain('only by case');
+  });
 });
