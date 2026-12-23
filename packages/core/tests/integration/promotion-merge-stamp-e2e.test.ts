@@ -113,7 +113,13 @@ describe('a promotion of landed work never replaces an issue’s landing (REQ-45
     const id = await landedThroughItsOwnRequest();
     await promoted();
 
-    expect((await api(world.token, 'DELETE', `/api/issues/${id}/merge`, { reason: 'the mark named the wrong commit' })).status).toBe(200);
+    expect(
+      (
+        await api(world.token, 'DELETE', `/api/issues/${id}/merge`, {
+          reason: 'the mark named the wrong commit',
+        })
+      ).status,
+    ).toBe(200);
     const mark = await api(world.token, 'POST', `/api/issues/${id}/merge`, { target: BRANCH });
 
     expect(mark.status, JSON.stringify(mark.body)).toBe(200);

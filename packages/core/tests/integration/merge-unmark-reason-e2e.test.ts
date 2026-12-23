@@ -14,7 +14,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { api } from '../helpers/api.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { seedIssueStatus } from '../helpers/factories.js';
-import { issue, issueRow, rows, seedWorld, stampObserved, world } from '../helpers/host-merge-world.js';
+import {
+  issue,
+  issueRow,
+  rows,
+  seedWorld,
+  stampObserved,
+  world,
+} from '../helpers/host-merge-world.js';
 
 beforeAll(async () => {
   testEnv();

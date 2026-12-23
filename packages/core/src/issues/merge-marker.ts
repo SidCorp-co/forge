@@ -31,9 +31,8 @@ import {
 import { type AmendedAsserted, markDetailOf } from './mark-detail.js';
 import { refuseUncheckedMerge, resolveRecordedCommit, withCarriers } from './mark-preconditions.js';
 import { callerRunOf, type MarkSaid, type MarkSaidBy, saidOf } from './mark-said.js';
-import { currentMarkClaims, markTrailLabel, NOT_STAMPED, recordMarkTrail } from './mark-trail.js';
+import { markTrailLabel, NOT_STAMPED, recordMarkTrail, unmarkTrailOf } from './mark-trail.js';
 import { clearMark, recordStampPaths, stampRepositoryCommit } from './mark-writes.js';
-import { unmarkReasonOf } from './landed-at.js';
 import { identifiedMergeForIssue } from './merge-identity.js';
 import { designOnlyStamp, type MergeMarkKind, mergeMarkKindOf } from './merge-mark-kind.js';
 import { recordMergeTarget } from './merge-paths.js';
@@ -339,11 +338,6 @@ async function writeMarkTrail(
   const marking = args.op === 'mark';
   const commit = result.commitSha ?? claimedCommit;
   const label = markTrailLabel(args.op, args.target, commit);
-  const reason = marking ? null : (args.reason?.trim() || null);
-  // the mark an unmark withdraws: the observed commit the row held, else the one its trail claimed
-  const withdrawn = marking
-    ? null
-    : (prior.mergedCommitSha ?? (await currentMarkClaims([issueId], tx)).get(issueId) ?? null);
   const unchanged =
     marking && !result.wrote
       ? `\n${NOT_STAMPED}: merged_at was already ${result.mergedAt?.toISOString() ?? 'set'} and the first stamp wins; to correct it, ${CLEAR_THE_MARK}, then mark again. It does not re-block dependents: those are held by the issue's STATUS and not by this column (ISS-1100)`
@@ -369,10 +363,11 @@ async function writeMarkTrail(
     commit,
     claimedTarget: stamp.claimedTarget ?? null,
   });
+  const unmarked = await unmarkTrailOf(tx, prior, marking ? null : { reason: args.reason });
   const audit = await writeAuditComment(
     issueId,
     args.actor.commentAuthorId,
-    `${label}${reason ? ` — ${reason}` : ''}${args.note ? ` — ${args.note}` : ''}${unchanged}${marking ? `\n${markDetail}` : ''}`,
+    `${label}${unmarked.reason ? ` — ${unmarked.reason}` : ''}${args.note ? ` — ${args.note}` : ''}${unchanged}${marking ? `\n${markDetail}` : ''}`,
     tx,
     args.note ? '/note' : undefined,
   );
@@ -392,7 +387,7 @@ async function writeMarkTrail(
           run,
           commitReading: reading,
         }
-      : { ...trail, op: 'unmark', reason, priorCommit: withdrawn, priorMergedAt: prior.mergedAt },
+      : { ...trail, op: 'unmark', ...unmarked },
   );
   await emitEvents(tx, [
     {
@@ -458,9 +453,7 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
 }> {
   const prior = await findIssueById(input.issue.id);
   if (!prior) throw notFound('issue not found');
-  // an unmark of a closed issue is refused by the clear itself (`UNMARK_REQUIRES_NOT_CLOSED`), which names the door that serves it
-  const reason = input.op === 'unmark' && prior.status !== 'closed' ? unmarkReasonOf(input.reason) : undefined;
-  const args = await withCarriers({ ...input, reason }, prior);
+  const args = await withCarriers(input, prior);
   // an adoption has no change request: the record Forge reads is its landing on every shape
   const hostMerge =
     args.op === 'mark' && !args.adoptions

@@ -107,7 +107,12 @@ async function reopened(issueId: string): Promise<void> {
 /** The fix round re-landed at `commit`: its merge mark replaced, as a run re-marks it, and waiting. */
 async function relanded(issueId: string, commit: string): Promise<void> {
   await seedIssueStatus(issueId, 'in_progress');
-  await ok(api(world.token, 'DELETE', `/api/issues/${issueId}/merge`, { reason: 'the reopened round lands again', target: BRANCH }));
+  await ok(
+    api(world.token, 'DELETE', `/api/issues/${issueId}/merge`, {
+      reason: 'the reopened round lands again',
+      target: BRANCH,
+    }),
+  );
   await ok(api(world.token, 'POST', `/api/issues/${issueId}/merge`, { target: BRANCH, commit }));
   await seedIssueStatus(issueId, 'awaiting_release');
 }

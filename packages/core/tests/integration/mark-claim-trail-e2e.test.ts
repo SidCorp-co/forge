@@ -76,7 +76,12 @@ async function handoff(issueId: string, commit: string, attempt: number, ago = 0
 const mark = async (id: string) =>
   ok(await say('POST', `/api/issues/${id}/merge`, { target: 'main', note: 'landed' }));
 const unmark = async (id: string) =>
-  ok(await say('DELETE', `/api/issues/${id}/merge`, { reason: 'a new round lands', note: 'a new round lands' }));
+  ok(
+    await say('DELETE', `/api/issues/${id}/merge`, {
+      reason: 'a new round lands',
+      note: 'a new round lands',
+    }),
+  );
 
 async function lastTrailLine(id: string): Promise<string> {
   const [row] = await rows<{ body: string }>(sql`

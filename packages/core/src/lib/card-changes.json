@@ -15,9 +15,9 @@
     "by": "ISS-1251"
   },
   "DELETE /api/issues/:id/merge": {
-    "hash": "cb1c90e50507a1b7",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "6eaa4dd5948343cf",
+    "on": "2026-12-23",
+    "by": "ISS-2122"
   },
   "DELETE /api/issues/:id/watches/:watchId": {
     "hash": "8563e26d4036d9db",

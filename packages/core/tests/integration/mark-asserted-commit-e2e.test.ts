@@ -213,7 +213,9 @@ describe('a re-mark refused MARK_ALREADY_STANDS names the route that clears the 
     );
     expect(refused.code).toBe('MARK_ALREADY_STANDS');
     expect(refused.detail).toContain(DELETE_ROUTE);
-    ok(await box('DELETE', `/api/issues/${id}/merge`, { reason: 'the mark named the wrong commit' }));
+    ok(
+      await box('DELETE', `/api/issues/${id}/merge`, { reason: 'the mark named the wrong commit' }),
+    );
     ok(await box('POST', `/api/issues/${id}/merge`, { landing: 'https://shop.example.test/b' }));
   });
 
@@ -269,7 +271,7 @@ describe('a mark carrying evidence amends an evidence-free one in place (ISS-134
     'writes %s over `{}`, keeping its time and both records of who said what',
     async (_, project, body, kind) => {
       const id = await issue(project());
-      ok(await box('POST', `/api/issues/${id}/merge`, { reason: 'the mark named the wrong commit' }));
+      ok(await box('POST', `/api/issues/${id}/merge`, {}));
       const first = await mergedAt(id);
 
       const marked = ok(await box('POST', `/api/issues/${id}/merge`, body));
@@ -288,7 +290,7 @@ describe('a mark carrying evidence amends an evidence-free one in place (ISS-134
 
   it('writes a commit the repository cannot read over `{}` as the claim that stands', async () => {
     const id = await issue(gitProject);
-    ok(await box('POST', `/api/issues/${id}/merge`, { reason: 'the mark named the wrong commit' }));
+    ok(await box('POST', `/api/issues/${id}/merge`, {}));
     const marked = ok(
       await box('POST', `/api/issues/${id}/merge`, { target: 'dev', commit: WHOLE }),
     );
