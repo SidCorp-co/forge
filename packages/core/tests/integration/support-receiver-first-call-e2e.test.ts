@@ -123,7 +123,12 @@ describe('a thread opened by core first is placed in its own conversation (ISS-2
     let call: Record<string, unknown> | undefined;
     w.box.receiverModel = async (turn, tree) => {
       for (const m of turn.place) {
-        call = await tree('place', { message: m.id, acts: open('A question') }, undefined, m.thread);
+        call = await tree(
+          'place',
+          { message: m.id, acts: open('A question') },
+          undefined,
+          m.thread,
+        );
       }
     };
     const id = await chat.say(chat.bob, 'is it done?', thread);

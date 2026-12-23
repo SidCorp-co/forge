@@ -7,13 +7,18 @@
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
 import { markAskSent, reserveAsk, settleAsk } from '../conversations/tree-ledgers.js';
 import { FIXED_REPLY_CONSTANT } from '../integrations/rocketchat/index.js';
-import { closesRefusal, forgetPromise, recordPromise } from './master-promise.js';
+import {
+  askNotInVoicedThreadRefusal,
+  closesRefusal,
+  forgetPromise,
+  recordPromise,
+} from './master-promise.js';
 import { masterVoiceOf } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
+import { refusalOf } from './refusals.js';
 import { postReadFacts } from './room-incident-note.js';
 import { readAgentPost } from './room-incident-watch.js';
 import { insertAction, type RoomRow } from './store.js';
-import { refusalOf } from './refusals.js';
 import { postInThread, postTopLevel, roomAuth, threadConversationOf } from './thread.js';
 
 const TOOL = 'master_post';
@@ -33,18 +38,6 @@ async function incidentsOf(
   return facts.length > 0 ? { incidents: facts } : {};
 }
 
-/** The refusal of an `ask` named where no thread of a voiced room holds its slot: nothing is reserved, nothing is posted. */
-export const askNotInVoicedThreadRefusal = (
-  input: Pick<SupportMasterPostRequest, 'ask'>,
-): Outcome<never> | null =>
-  input.ask
-    ? no(
-        'SUPPORT_ASK_NOT_VOICED',
-        '/ask',
-        'an ask reserves its slot in a thread of a voiced room (binding `masterVoice`): name that `thread`, or post without `ask`. Nothing was posted.',
-      )
-    : null;
-
 /**
  * The slot a question to a person holds, reserved before its words go out (ISS-2039 criterion 4): a
  * person who holds an outstanding ask on the subject refuses the post `TREE_ASK_OUTSTANDING`, naming
@@ -63,7 +56,11 @@ async function reservedBefore(
     return {
       ok: false,
       refusals: reserved.refusals.map((r) =>
-        refusalOf('SUPPORT_REFUSED', r.path === '/subject' ? '/ask/subject' : r.path, `${r.code}: ${r.detail} Nothing was posted.`),
+        refusalOf(
+          'SUPPORT_REFUSED',
+          r.path === '/subject' ? '/ask/subject' : r.path,
+          `${r.code}: ${r.detail} Nothing was posted.`,
+        ),
       ),
     };
   }
@@ -98,7 +95,8 @@ export async function postInVoicedThread(
     posted = await postInThread({ room, thread: input.thread, text: input.text, verbatim: true });
   } catch (err) {
     if (promise) await forgetPromise(promise);
-    if (slot?.ok) await settleAsk(slot.value.conversationId, slot.value.askId, { state: 'withdrawn' });
+    if (slot?.ok)
+      await settleAsk(slot.value.conversationId, slot.value.askId, { state: 'withdrawn' });
     throw err;
   }
   if (slot?.ok) await markAskSent(slot.value.conversationId, slot.value.askId, {});

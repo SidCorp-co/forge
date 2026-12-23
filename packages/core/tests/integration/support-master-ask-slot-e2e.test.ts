@@ -53,7 +53,10 @@ describe('a question a master posts names its slot', () => {
   it('reserves the slot before the words go out, marks it sent, and refuses a repeat by name with nothing posted', async () => {
     const thread = await chat.say(chat.bob, 'Mockup 37 còn lệch quy tắc cũ.');
     await expect
-      .poll(async () => (await rows(sql`SELECT 1 FROM support_actions WHERE external_id = ${thread}`)).length)
+      .poll(
+        async () =>
+          (await rows(sql`SELECT 1 FROM support_actions WHERE external_id = ${thread}`)).length,
+      )
       .toBeGreaterThan(0);
     const first = await post({
       thread,

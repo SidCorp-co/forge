@@ -292,7 +292,7 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
     async function seedThread(thread: string, member: boolean) {
       const conversation = await openConversation({
         adapter: 'rocketchat',
-        externalId: `seed-${thread}`,
+        externalId: `seed ${chat.rid} ${thread}`,
         shape: 'group',
         projectId: w.projectId,
         title: 'Support thread',
