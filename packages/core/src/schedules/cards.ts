@@ -56,6 +56,7 @@ export const SCHEDULE_REST_CARDS = {
     practice: [
       'Reading or reporting status is not an action: taken is true only for a change you made, with its id, sha or message in evidence.',
       'A run that ends with no record is flagged to the schedule’s owner; three runs in a row with no action stretch its interval.',
+      'A run that could not do its job at all (a read refused, a door closed) posts couldNotAct: true, taken false, said giving what stopped it: it ends failed and counts toward no stretch. Do not file it as a run that found nothing to do.',
     ],
     example: {
       delta: 'Two orders newly stuck past their window since the last run.',

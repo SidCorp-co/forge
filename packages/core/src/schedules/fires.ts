@@ -299,6 +299,22 @@ export async function settleSessionFires(
       source: args.source,
     });
   }
+  if (succeeded) {
+    await transition(exec, SCHEDULE_RUN_MACHINE, {
+      to: 'failed',
+      from: 'running',
+      where: and(ofSessions, sql`${scheduleRuns.runRecord} ->> 'couldNotAct' = 'true'`),
+      set: {
+        finishedAt: new Date(),
+        error: sql`'ended failed: its own run record says it could not act: ' || left(coalesce(${scheduleRuns.runRecord} -> 'action' ->> 'said', ''), 300)`,
+        refusal: null,
+      } as never,
+      returning: ['id'],
+      reason: `its session ended ${args.sessionStatus}, and its record says it could not act`,
+      actor: args.actor,
+      source: args.source,
+    });
+  }
   await transition(exec, SCHEDULE_RUN_MACHINE, {
     to: succeeded ? 'success' : 'failed',
     from: 'running',
