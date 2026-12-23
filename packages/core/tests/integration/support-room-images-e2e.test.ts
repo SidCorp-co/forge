@@ -266,7 +266,7 @@ describe('ISS-1010: a support room message hands its pictures to the session', (
 });
 
 describe('ISS-1327: a record carries only the pictures it names', () => {
-  it('attaches only the pictures a record names, never one beside a filtered secret, and refuses a picture its thread does not carry (ISS-1327)', async () => {
+  it('attaches only the pictures a record names, and refuses a picture its thread does not carry (ISS-1327)', async () => {
     await w.settleWarm();
     w.box.model = async () => undefined;
     const shot = (name: string) => ({ name, mime: 'image/png', bytes: PNG_BYTES });
@@ -281,23 +281,6 @@ describe('ISS-1327: a record carries only the pictures it names', () => {
       [shot('four.png'), shot('five.png')],
       opened.id,
     );
-    // an obvious fake, built here; the text filter keeps it out, and its picture may show it
-    const secret = await chat.sayWithImages(
-      w.chat.bob,
-      `Secret: ${'a1b2c3d4e5f60718'.repeat(2)}`,
-      [shot('form-filled.png')],
-      opened.id,
-    );
-    await expect
-      .poll(
-        async () =>
-          (
-            await rows(sql`SELECT 1 FROM support_actions
-               WHERE kind = 'secret_flagged' AND input->>'message' = ${secret.id}`)
-          ).length,
-        { timeout: 15_000 },
-      )
-      .toBe(1);
     await w.settleWarm();
 
     const offers: Record<string, unknown>[] = [];
@@ -313,7 +296,6 @@ describe('ISS-1327: a record carries only the pictures it names', () => {
             summary: 'Saving the supplier form leaves it unsaved, as the screenshots show.',
             pictures,
           });
-        offers.push(await record([{ message: secret.id }]));
         offers.push(await record([{ message: opened.id, n: 4 }, { message: 'mNEVER1' }]));
         offers.push(
           await record([
@@ -324,14 +306,9 @@ describe('ISS-1327: a record carries only the pictures it names', () => {
       }
     };
     await w.chat.say(w.chat.bob, 'ghi nhận giúp mình', opened.id);
-    await expect.poll(() => offers.length, { timeout: 15_000 }).toBe(3);
-    const [beside, unknown, named] = offers as [
-      Record<string, unknown>,
-      Record<string, unknown>,
-      Record<string, unknown>,
-    ];
+    await expect.poll(() => offers.length, { timeout: 15_000 }).toBe(2);
+    const [unknown, named] = offers as [Record<string, unknown>, Record<string, unknown>];
     // planted on today's code: record takes no pictures, so every one of these is refused BAD_REQUEST
-    expect(refusalCodes(beside), JSON.stringify(beside)).toEqual(['SUPPORT_PICTURE_HELD_SECRET']);
     expect(refusalCodes(unknown), JSON.stringify(unknown)).toEqual([
       'SUPPORT_PICTURE_UNKNOWN',
       'SUPPORT_PICTURE_UNKNOWN',

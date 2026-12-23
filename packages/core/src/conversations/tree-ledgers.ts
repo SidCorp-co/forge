@@ -32,6 +32,7 @@ import {
   outstandingInRoom,
   when,
 } from './tree-ask-point.js';
+import { askDecided } from './tree-decided.js';
 import {
   fingerprintOf,
   isEnded,
@@ -114,6 +115,8 @@ export async function reserveAsk(
       if ('refusal' in project) return { ok: false as const, refusals: [project.refusal] };
       const who = await resolvePerson(tx, channel, req.person, '/person');
       if ('refusal' in who) return { ok: false as const, refusals: [who.refusal] };
+      const decided = await askDecided(tx, conversationId, project.project, req);
+      if (decided) return decided;
       if (req.node) {
         await nodeIn(tx, conversationId, req.node, '/node');
         const [onPoint] = await tx

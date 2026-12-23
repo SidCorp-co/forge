@@ -1,7 +1,7 @@
 // The technical thread's session settles what waits on the owner from his plain message (ISS-1644,
-// ISS-1686). His answer reaches an ask or a case only as a reply to the ask's own line
-// (`owner-answer.ts:settleOwnerAnswer`); a plain message in the project's thread answered nothing, so
-// the case kept waiting on him and every nudge was refused. The session now reads what waits (asking
+// ISS-1686). His message is an ordinary message of the room: the receiver and the session read it and
+// settle what it answers by meaning (ISS-2111; core no longer routes it by its reply line), where a case kept
+// waiting on him and every nudge was refused. The session now reads what waits (asking
 // room, thread and case, `technical-owes.ts`) and settles it by id, citing his message: the agent
 // decides which he meant; core checks only what is kernel input (whose message it is, whose ask,
 // whether it still waits) and refuses the rest by name, writing nothing.

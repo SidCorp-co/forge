@@ -9,13 +9,7 @@ import { SUPPORT_FILE_TEXT_CAPS, type SupportFileTextRequest } from '@forge/cont
 import { type AttachmentFetchFailure, fetchAttachment } from '../integrations/rocketchat/index.js';
 import { isDocumentMime, readDocumentText } from '../lib/document-text.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
-import {
-  type AttachFileActInput,
-  attachFile,
-  heldSecretRefusal,
-  messageFiles,
-  noFileAt,
-} from './files.js';
+import { type AttachFileActInput, attachFile, messageFiles, noFileAt } from './files.js';
 import { no, type Outcome } from './outcome.js';
 import type { RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
@@ -67,8 +61,6 @@ export async function readFileText(
       `neither this room nor this project's technical thread received a member message ${input.message}; name a message you were handed (\`message\`)`,
     );
   }
-  const held = await heldSecretRefusal(found.at, input.message);
-  if (held) return held;
   const file = found.files[n - 1];
   if (!file) return noFileAt(found.files.length, input.message);
   const mime = file.mime.split(';')[0]?.trim().toLowerCase() ?? '';

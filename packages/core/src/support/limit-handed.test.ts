@@ -30,7 +30,6 @@ vi.mock('./delivery.js', () => ({
 }));
 vi.mock('./last-resort.js', () => ({ tellRoomNotice: async () => null }));
 vi.mock('./dispatch.js', () => ({ deliverWaiting: async () => undefined }));
-vi.mock('./shared-group.js', () => ({ threadHeldByAnother: async () => false }));
 
 const { handLimitToBot } = await import('./limit-handed.js');
 

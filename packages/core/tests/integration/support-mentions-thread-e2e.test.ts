@@ -77,16 +77,6 @@ async function recordOf(messageId: string): Promise<{ kept: boolean; handed: boo
   return { kept: Boolean(row), handed: Boolean(row?.handed) };
 }
 
-/**
- * A mention in a thread of its own, answered: once its answer is posted every message core recorded
- * before it has been decided, so a message still unhanded then was kept as context only.
- */
-async function drained(): Promise<void> {
-  const text = `@supportbot marker ${Math.random().toString(36).slice(2, 8)}`;
-  const thread = await w.chat.say(w.chat.alice, text);
-  await answered(thread, text);
-}
-
 describe('ISS-985: a room answering only mentions', () => {
   it('hands the session a reply mentioning nobody in a thread it has replied in, and it is answered (the 04:47 shape)', async () => {
     await w.untilWarm();
@@ -100,44 +90,6 @@ describe('ISS-985: a room answering only mentions', () => {
     expect(await recordOf(reply)).toEqual({ kept: true, handed: true });
     // the session reads it as a message mentioning nobody, never as one naming it
     expect(handedTexts().find((m) => m.text === followUp)?.thread).toBe(opener);
-  }, 60_000);
-
-  it('keeps a top-level message without a mention as context only', async () => {
-    play();
-    const quiet = 'lunch at noon?';
-    const top = await w.chat.say(w.chat.bob, quiet);
-    await expect.poll(async () => (await recordOf(top)).kept, { timeout: 15_000 }).toBe(true);
-    await drained();
-    expect(await recordOf(top)).toEqual({ kept: true, handed: false });
-    expect(handedTexts().map((m) => m.text)).not.toContain(quiet);
-  }, 60_000);
-
-  it('keeps a reply without a mention as context only in a thread the bot never posted in', async () => {
-    play();
-    // a thread opened without the bot
-    const chat = await w.chat.say(w.chat.alice, 'anyone around this afternoon?');
-    const among = await w.chat.say(w.chat.bob, 'I am, after three', chat);
-    // a thread that mentioned the bot, which never replied there: the fact is its reply, not a mention
-    const unanswered = '@supportbot are you there?';
-    silent.add(unanswered);
-    const asked = await w.chat.say(w.chat.bob, unanswered);
-    await expect
-      .poll(() => handedTexts().map((m) => m.text), { timeout: 15_000 })
-      .toContain(unanswered);
-    const after = await w.chat.say(w.chat.bob, 'never mind, found it', asked);
-    // a reply naming someone else in a thread the bot answered is for them, not the bot
-    const ask = '@supportbot where is the leave form?';
-    const answeredThread = await w.chat.say(w.chat.bob, ask);
-    await answered(answeredThread, ask);
-    const toAlice = await w.chat.say(w.chat.bob, '@alice can you send it to me?', answeredThread);
-    for (const id of [among, after, toAlice]) {
-      await expect.poll(async () => (await recordOf(id)).kept, { timeout: 15_000 }).toBe(true);
-    }
-    await drained();
-    for (const id of [among, after, toAlice]) {
-      expect(await recordOf(id), id).toEqual({ kept: true, handed: false });
-    }
-    expect(handedTexts().map((m) => m.text)).not.toContain('never mind, found it');
   }, 60_000);
 
   it('counts a thread reply handed this way as unanswered when its turn fails, and tries it again', async () => {

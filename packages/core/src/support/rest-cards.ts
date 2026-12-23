@@ -75,8 +75,6 @@ export const SUPPORT_REST_CARDS = {
       {
         when: 'a file of the message is listed in `notCarried`',
         do: 'tell the person that file did not arrive and ask for it again; the rest is on the record',
-        watch:
-          'a message whose text held a secret carries none of its files: SUPPORT_FILE_HELD_SECRET',
       },
     ],
     practice: [

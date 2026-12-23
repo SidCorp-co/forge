@@ -1,6 +1,5 @@
 // A room agent reacts to a message of its own thread (ISS-1475; owner 2026-11-26): the acknowledgement
-// that replaces a line saying "I am checking". Core reacts with the received emoji on arrival
-// (`inbound.ts`); this is the agent's own act, for a message a member wrote in a thread of its group
+// that replaces a line saying "I am checking". Core reacts to nothing on arrival (ISS-2111); this is the agent's own act, for a message a member wrote in a thread of its group
 // (or its project's technical thread). The emoji is any well-formed name (the chat server refuses one it does not have, reported by name), a
 // message outside the thread is refused by name, and a repeat of the same reaction on the same message
 // is a no-op. Core posts no text and composes nothing: the act is taught by its card and the guide.

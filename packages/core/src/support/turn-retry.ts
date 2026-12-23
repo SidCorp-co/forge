@@ -22,7 +22,6 @@ import { dropWaitingBefore, giveBackFailed, toldFailedAnywhere } from './deliver
 import { deliverWaiting } from './dispatch.js';
 import { tellRoomNotice } from './last-resort.js';
 import { isCoreThread } from './rules.js';
-import { threadHeldByAnother } from './shared-group.js';
 import { type ActionRow, insertAction, type RoomRow } from './store.js';
 import { TOP_LEVEL } from './thread.js';
 
@@ -236,13 +235,7 @@ async function tellFresh(
   const told = await toldFailedAnywhere(room.id, taken);
   const left = taken.filter((m) => !told.has(m.id) && !heldTooLong(m, now));
   if (left.length === 0) return;
-  // a thread another binding of a shared group holds is that session's to answer: this one posts no
-  // failure line for it (ISS-1243)
-  const held = new Set<string>();
-  for (const thread of new Set(left.map((m) => m.thread))) {
-    if (await threadHeldByAnother(room, thread)) held.add(thread);
-  }
-  const waiting = left.filter((m) => waitsOnAnswer(m) && !held.has(m.thread));
+  const waiting = left.filter((m) => waitsOnAnswer(m));
   // an account-wide provider limit is one event, told once in the shared channel by
   // `account-limit.ts` (ISS-1687): no project's technical thread is told it per room
   const said =

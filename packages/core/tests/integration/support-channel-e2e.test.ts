@@ -21,7 +21,7 @@ import type { Member } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/channel-store.ts
 // @direct-test-of packages/core/src/support/channel-routes.ts
 // @direct-test-of packages/core/src/support/channel-read.ts
-// @direct-test-of packages/core/src/support/secret-flag.ts
+// @direct-test-of packages/core/src/support/inbound.ts
 
 const w = new ChannelWorld();
 // a GitHub token's shape, built here so no literal secret sits in the tree
@@ -199,36 +199,75 @@ describe('REQ-75 r6: nothing private kept, and one person mentioned', () => {
     await w.confirm('carol', { roles: ['technical'], askFor: 'DNS and the mail hosts' });
   });
 
-  it('keeps a member’s posted secret out of every record, kept in the vault, and asks nobody to delete it (BC-40, ISS-1372)', async () => {
-    const said = `my api token is ${TOKEN}, please check it`;
-    const { id, turn } = await w.ask(w.chat.bob, said, async () => undefined);
-    expect(turn.text).not.toContain(TOKEN);
+  // ISS-2111, criterion 1: core holds nothing back for what a message looks like. Each text is planted red on
+  // the screen it replaces (filtered, vaulted into a slot, its record rewritten, a flag raised) and green here.
+  const SQL_TEXT =
+    "select user_id, user_credential from admin_sessions where created_at > now() - interval '1 day' order by 1";
+  it.each([
+    ['a password-looking string', `my api token is ${TOKEN}, please check it`],
+    ['a plain SQL query naming a credential column', SQL_TEXT],
+  ])('places and answers %s with no hold, no flag and no slot (ISS-2111)', async (_name, said) => {
+    const { id, turn } = await w.ask(w.chat.bob, said, async (m, act) => {
+      expect(m.text).toBe(said);
+      return act({ action: 'reply', thread: m.thread, text: 'Checked: it is fine.' });
+    });
+    expect(turn.text).toContain(said);
     const kept = await rows<{ t: string }>(sql`
-      SELECT input::text AS t FROM support_actions WHERE room_id = ${w.roomId}::uuid AND external_id = ${id}`);
-    expect(kept[0]?.t).toBeTruthy();
-    expect(kept[0]?.t).not.toContain(TOKEN);
+      SELECT input->>'text' AS t FROM support_actions WHERE room_id = ${w.roomId}::uuid AND external_id = ${id} AND kind = 'message_in'`);
+    expect(kept[0]?.t).toBe(said);
     const stored = await rows<{ content: string }>(sql`
       SELECT content FROM conversation_messages WHERE external_id = ${id}`);
-    expect(stored[0]?.content).not.toContain(TOKEN);
-    // the session is handed the fact once, naming whom to ask; it asks in its own words
-    const flags = () =>
-      w.box.turns
-        .flatMap((t) => t.messages)
-        .filter((m) => m.from === 'forge' && m.text.includes(`Message ${id} from @bob`));
-    await expect.poll(() => flags().length, { timeout: 15_000 }).toBe(1);
-    const [flag] = flags();
-    expect(flag?.thread).toBe(id);
-    expect(flag?.text).toContain("held a value Forge's screen read as a credential");
-    // once per thread, naming what was kept; no deletion ask and no rotation (ISS-1372)
-    expect(flag?.text).toContain('secret://kept/');
-    expect(flag?.text).toContain('Ask nobody to delete the message');
-    expect(flag?.text).not.toContain('@carol');
-    expect(flag?.text).not.toContain(TOKEN);
-    // core posts nothing in the thread
-    expect(await w.linesIn(id)).toEqual([]);
-    const [action] = await rows<{ output: { technical: string; posted: boolean } }>(sql`
-      SELECT output FROM support_actions WHERE room_id = ${w.roomId}::uuid AND kind = 'secret_flagged'`);
-    expect(action?.output).toMatchObject({ posted: false, told: 'first' });
+    expect(stored[0]?.content).toBe(said);
+    // placed by the receiver, and answered in its thread
+    const [placed] = await rows<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM conversation_placements p
+        JOIN conversation_messages m ON m.id = p.message_id WHERE m.external_id = ${id}`);
+    expect(placed?.n).toBeGreaterThan(0);
+    expect((await w.chat.botLines()).filter((l) => l.tmid === id).map((l) => l.text)).toEqual([
+      'Checked: it is fine.',
+    ]);
+    expect(
+      await rows(
+        sql`SELECT 1 FROM support_actions WHERE room_id = ${w.roomId}::uuid AND kind = 'secret_flagged'`,
+      ),
+    ).toEqual([]);
+    const flagged = w.box.turns
+      .flatMap((t) => t.messages)
+      .filter((m) => m.from === 'forge' && m.text.includes(`Message ${id} from @bob`));
+    expect(flagged).toEqual([]);
+    const vault = await api(w.owner, 'GET', `/api/projects/${w.projectId}/kept-secrets`);
+    expect(vault.status, JSON.stringify(vault.body)).toBe(200);
+    expect(vault.body.kept).toEqual([]);
+  });
+
+  it('hands the thread’s decisions back with a post, so a plan approved is not asked for again (ISS-2111)', async () => {
+    w.box.receiverModel = async (turn, tree) => {
+      const m = turn.place[0];
+      await tree('place', {
+        message: m?.id,
+        acts: [
+          {
+            act: 'open',
+            kind: 'decision',
+            statement: 'Lucy approved the plan for the new size chart',
+          },
+        ],
+      });
+      await tree('decision', {
+        decidedBy: m?.person,
+        subject: 'the plan for the new size chart',
+        kind: 'approval',
+        statement: 'Lucy approved the plan for the new size chart',
+        evidence: [m?.id],
+        basis: 'stated',
+      });
+    };
+    const { out } = await w.ask(w.chat.bob, 'I approve the size chart plan', async (m, act) =>
+      act({ action: 'reply', thread: m.thread, text: 'Thanks, noted.' }),
+    );
+    expect(out?.standing).toMatchObject({
+      decisions: [{ subject: 'the plan for the new size chart' }],
+    });
   });
 
   it('lets a reply mention one person the channel lists or the asker, and refuses any other (BC-34)', async () => {

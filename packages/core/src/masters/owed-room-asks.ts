@@ -22,9 +22,12 @@ export function roomAsksLine(owed: readonly RoomAskOwed[] | undefined): string {
 }
 
 /** Why this master was chosen for a message of a room several projects share (`support/master-voice-reach.ts`). */
-function basisNote(basis: 'only' | 'thread' | 'named' | 'clarifier' | undefined): string {
+function basisNote(
+  basis: 'only' | 'thread' | 'named' | 'clarifier' | 'placed' | undefined,
+): string {
   if (basis === 'thread') return " (your project's thread: you posted in it)";
   if (basis === 'named') return ' (it names your project)';
+  if (basis === 'placed') return " (the room's receiver placed it on your project's point)";
   if (basis === 'clarifier')
     return " (no project shows in it, and you are the room's clarifier: decide whose it is; where it is another project's, post nothing in the thread and hand it to that project's master by a channel handoff, else answer it or ask one question)";
   return '';

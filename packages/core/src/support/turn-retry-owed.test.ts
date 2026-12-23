@@ -9,7 +9,6 @@ vi.mock('./delivery.js', () => ({
   toldFailedAnywhere: async () => new Set<string>(),
 }));
 vi.mock('./dispatch.js', () => ({ deliverWaiting: async () => undefined }));
-vi.mock('./shared-group.js', () => ({ threadHeldByAnother: async () => false }));
 vi.mock('./store.js', () => ({
   insertAction: async (row: unknown) => {
     h.inserted.push(row);

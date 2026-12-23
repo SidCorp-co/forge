@@ -77,7 +77,7 @@ import { makePromise } from './promise.js';
 import { proposeFix, proposeRecord } from './propose.js';
 import { answerHandedQuestion } from './question-task.js';
 import { type ReactActInput, reactAct } from './react-act.js';
-import { receiverAct, receiverOf } from './receiver-act.js';
+import { receiverActOf } from './receiver-act.js';
 import { type ReferenceActInput, referenceAct } from './reference-acts.js';
 import { decideReleaseFromMessage } from './release-decision.js';
 import { type RenderActInput, renderAct } from './render-act.js';
@@ -93,6 +93,7 @@ import { type SheetActInput, sheetAct } from './sheet-act.js';
 import { linkMember } from './speaker-link.js';
 import type { RoomRow } from './store.js';
 import { raiseTechnical } from './technical-channel.js';
+import { withStanding } from './thread-standing.js';
 import { noteSessionAct } from './turn-acts.js';
 import { turnOfRequest } from './turn-of-act.js';
 
@@ -249,8 +250,8 @@ export async function supportAct(
   input: SupportActInput,
   where: { rid?: string | undefined } = {},
 ): Promise<OpsOutcome<unknown>> {
-  const receiver = input.action === 'tree' ? await receiverOf(caller) : null;
-  if (receiver && input.action === 'tree') return receiverAct(receiver, input);
+  const received = await receiverActOf(caller, input);
+  if (received) return received;
   const room = await roomOfCaller(caller, input, where.rid);
   // any act, a read or a refused one included, shows the turn did something (ISS-1007)
   if (room.sessionId) noteSessionAct(room.sessionId);
@@ -281,6 +282,7 @@ export async function supportAct(
   if (out.ok && 'thread' in input && input.thread && POSTS.has(input.action)) {
     await settleLatency(room.id, input.thread, new Date());
     await endLastResortWait(room, input.thread);
+    return withStanding(room.id, input.thread, out);
   }
   return out;
 }

@@ -25,7 +25,6 @@
  * @direct-test-of packages/core/src/support/secret-slots.ts
  * @direct-test-of packages/core/src/support/secret-write.ts
  * @direct-test-of packages/core/src/support/secret-receipts.ts
- * @direct-test-of packages/core/src/support/secret-flag.ts
  * @direct-test-of packages/core/src/project-config/variables-grant.ts
  * @direct-test-of packages/core/src/project-config/secret-fills.ts
  * @direct-test-of packages/core/src/support/secret-page.ts
@@ -61,7 +60,6 @@ const sibling = { id: '', slug: '' };
 // obvious fakes, built here so no literal secret sits in the tree
 const VALUE = ['fake', 'oauth', 'client', 'secret', '0001'].join('-');
 const VALUE_PAGE = ['fake', 'page', 'secret', '0002'].join('-');
-const PASTED = ['fake', 'pasted', '0003', 'Zq'].join('-');
 
 type Outcome =
   | { ok: true; value: SecretLink }
@@ -415,34 +413,6 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
   });
 });
 
-describe('ISS-1348: a pasted secret is answered with its slot’s door', () => {
-  it('keeps a secret pasted in a thread that asked for a slot and names it once, asking nothing more: no slot link, no command (c4, ISS-1372)', async () => {
-    const opened = await threadOf('Cần STRIPE_KEY cho staging'); // i18n-allow: "need STRIPE_KEY for staging"
-    const stripe = linkOf(
-      await secretLink(room, {
-        thread: opened,
-        why: 'Card payments on staging',
-        kind: 'variable',
-        environment: 'staging',
-        key: 'STRIPE_KEY',
-      }),
-    );
-    const pasted = await chat.say(chat.alice, `Secret: ${PASTED}`, opened);
-    await expect
-      .poll(async () => (await notesIn(opened)).filter((n) => n.includes('held a ')).length, {
-        timeout: 15_000,
-      })
-      .toBe(1);
-    const [note] = (await notesIn(opened)).filter((n) => n.includes('held a '));
-    // the owner's ruling of 20/11: once the value is kept, the note names it and asks nothing more
-    expect(note).toMatch(/kept in [^ ]+'s vault as secret:\/\/kept\/[a-z0-9-]+/);
-    expect(note).not.toContain(stripe.link);
-    expect(note).not.toMatch(/curl -X PUT|\/api\/secret-writes\//);
-    expect(note).not.toContain(PASTED);
-    expect(pasted).toBeTruthy();
-  });
-});
-
 describe('ISS-1348: one Secrets page, requests first (owner’s ruling of 19/11)', () => {
   type Held = { at: string; by: string | null; via: string | null } | null;
   type Slot = { anchor: string; label: string; detail: string; held: Held; form: { kind: string } };
@@ -465,6 +435,17 @@ describe('ISS-1348: one Secrets page, requests first (owner’s ruling of 19/11)
   };
 
   it('lists what is waiting first, says who filled the rest and how, and holds no value (c6, c8)', async () => {
+    // the request the page lists first: a slot a room asked a person to fill
+    const opened = await threadOf('Cần STRIPE_KEY cho staging'); // i18n-allow: "need STRIPE_KEY for staging"
+    linkOf(
+      await secretLink(room, {
+        thread: opened,
+        why: 'Card payments on staging',
+        kind: 'variable',
+        environment: 'staging',
+        key: 'STRIPE_KEY',
+      }),
+    );
     const read = await page(w.projectId);
     const labels = read.requests.map((r) => r.slot.label);
     // STRIPE_KEY waits; GOOGLE_CLIENT_SECRET was set by its command, SENTRY_DSN on its page

@@ -2175,8 +2175,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_IMAGE_OFF_SERVER",
 	/** A picture a record names that no member message of its thread carries (ISS-1327). */
 	"SUPPORT_PICTURE_UNKNOWN",
-	/** A picture a record names from a message whose text had a secret filtered (ISS-1327). */
-	"SUPPORT_PICTURE_HELD_SECRET",
 	/** A secret link naming a testing profile the project does not declare (ISS-1328). */
 	"SUPPORT_SECRET_PROFILE_UNKNOWN",
 	/** A secret link naming neither or both of an actor and a service (ISS-1328). */
@@ -2253,8 +2251,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_FILE_NOT_ATTACHED",
 	/** The upload is of a type that has no text to read here: attach it (ISS-1514). */
 	"SUPPORT_FILE_UNSUPPORTED",
-	/** The upload's message had a secret filtered, so none of its files is read or attached (ISS-1514). */
-	"SUPPORT_FILE_HELD_SECRET",
 	/** The document holds no text its reader could open (blank, password-protected, damaged) (ISS-1514). */
 	"SUPPORT_FILE_UNREADABLE",
 	/** The sheet could not be read, the Google code and its words carried: an unshared sheet names the address to share it with (ISS-1575). */
@@ -2591,7 +2587,6 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_IMAGE_REFUSED: 503,
 	SUPPORT_IMAGE_OFF_SERVER: 409,
 	SUPPORT_PICTURE_UNKNOWN: 404,
-	SUPPORT_PICTURE_HELD_SECRET: 409,
 	SUPPORT_SECRET_PROFILE_UNKNOWN: 404,
 	SUPPORT_SECRET_SLOT_ONE: 400,
 	SUPPORT_SECRET_SLOT_SHAPE: 400,
@@ -2637,7 +2632,6 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_FILE_TARGET_UNKNOWN: 404,
 	SUPPORT_FILE_NOT_ATTACHED: 409,
 	SUPPORT_FILE_UNSUPPORTED: 409,
-	SUPPORT_FILE_HELD_SECRET: 409,
 	SUPPORT_FILE_UNREADABLE: 409,
 	SUPPORT_SHEET_NOT_READ: 409,
 	SUPPORT_DATA_NOT_READ: 409,

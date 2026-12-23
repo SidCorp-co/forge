@@ -1,14 +1,23 @@
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { fencedSessionCredential } from '../agent-sessions/index.js';
-import { type RoomReceiverEnd, startRoomReceiverTurn } from '../conversations/index.js';
+import {
+  type RoomReceiverEnd,
+  startRoomReceiverTurn,
+  widenConversationScope,
+} from '../conversations/index.js';
 import { db } from '../db/client.js';
+import { supportActions } from '../db/schema-support.js';
 import { forgeReads } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
 import { deliverWaiting, SUPPORT_SESSION_GRANT } from './dispatch.js';
-import { wakeMasters } from './master-voice.js';
+import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.js';
+import { candidatesOfChatRoom } from './master-voice-reach.js';
 import {
   claimForReceiver,
+  heldPast,
   moveReceived,
-  pendingConversations,
+  pendingRooms,
+  RECEIVER_HOLD_MS,
   receiverMarkOf,
   receiverOverdue,
   receivingRows,
@@ -23,15 +32,35 @@ export const RECEIVER_FAILED_TOOL = 'receiver_failed';
 
 const keyOf = (r: ActionRow) => `${r.conversationId}|${r.externalId}`;
 
-async function placedAmong(rows: readonly ActionRow[]): Promise<Set<string>> {
-  const facts = await treeFactsOf(
+async function factsOf(rows: readonly ActionRow[]) {
+  return treeFactsOf(
     rows.flatMap((r) =>
       r.conversationId && r.externalId
         ? [{ conversation: r.conversationId, external: r.externalId }]
         : [],
     ),
   );
+}
+
+async function placedAmong(rows: readonly ActionRow[]): Promise<Set<string>> {
+  const facts = await factsOf(rows);
   return new Set(rows.filter((r) => facts.get(keyOf(r))?.placed).map((r) => r.id));
+}
+
+async function channelConversationOf(roomId: string): Promise<string | null> {
+  const [first] = await db
+    .select({ id: supportActions.conversationId })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, roomId),
+        eq(supportActions.kind, 'message_in'),
+        isNotNull(supportActions.conversationId),
+      ),
+    )
+    .orderBy(asc(supportActions.createdAt), asc(supportActions.id))
+    .limit(1);
+  return first?.id ?? null;
 }
 
 const voicedProjectsOf = (r: ActionRow): string[] =>
@@ -45,43 +74,62 @@ async function handOn(
   rows: readonly ActionRow[],
   as: { state: 'placed' } | { state: 'failed'; cause: string },
 ): Promise<void> {
+  const facts = as.state === 'placed' ? await factsOf(rows) : new Map();
+  const reach = as.state === 'placed' ? await ownProjectsOf(room) : [];
   const moved = await db.transaction(async (tx) => {
     const taken = await moveReceived(
       tx,
       rows.map((r) => r.id),
       as,
     );
-    for (const r of taken) await wakeMasters(tx, voicedProjectsOf(r), r.id);
+    for (const r of taken) {
+      const named = (facts.get(keyOf(r))?.projects ?? []).filter((p: string) => reach.includes(p));
+      if (named.length > 0 && isVoicedRow(r)) {
+        await tx
+          .update(supportActions)
+          .set({
+            output: sql`jsonb_set(${supportActions.output}, '{voiced}', (${supportActions.output}->'voiced') || ${JSON.stringify({ projects: named, basis: 'placed' })}::jsonb)`,
+          })
+          .where(eq(supportActions.id, r.id));
+      }
+      await wakeMasters(tx, named.length > 0 ? named : voicedProjectsOf(r), r.id);
+    }
     return taken;
   });
-  const [first] = moved;
-  if (!first) return;
+  if (moved.length === 0) return;
   if (as.state === 'failed') {
-    logger.error(
-      { roomId: room.id, thread: first.thread, messages: moved.length, cause: as.cause },
-      'support: the receiver placed nothing for a room message; it goes on unplaced',
-    );
-    await insertAction({
-      roomId: room.id,
-      projectId: room.projectId,
-      conversationId: first.conversationId,
-      thread: first.thread,
-      kind: 'refused',
-      actorKind: 'core',
-      tool: RECEIVER_FAILED_TOOL,
-      input: { messages: moved.map((r) => r.id) },
-      output: { code: 'RECEIVER_FAILED', cause: as.cause, posted: false },
-    });
+    for (const thread of new Set(moved.map((r) => r.thread))) {
+      const ofThread = moved.filter((r) => r.thread === thread);
+      logger.error(
+        { roomId: room.id, thread, messages: ofThread.length, cause: as.cause },
+        'support: the receiver placed nothing for a room message; it goes on unplaced',
+      );
+      await insertAction({
+        roomId: room.id,
+        projectId: room.projectId,
+        conversationId: ofThread[0]?.conversationId ?? null,
+        thread,
+        kind: 'refused',
+        actorKind: 'core',
+        tool: RECEIVER_FAILED_TOOL,
+        input: { messages: ofThread.map((r) => r.id) },
+        output: { code: 'RECEIVER_FAILED', cause: as.cause, posted: false },
+      });
+    }
   }
   if (moved.some((r) => !isVoicedRow(r))) await deliverWaiting(room.id);
 }
 
-export async function receiveThread(roomId: string, conversationId: string): Promise<void> {
+async function ownProjectsOf(room: RoomRow): Promise<string[]> {
+  const voice = await masterVoiceOf(room);
+  return voice ? mastersOfVoicedRoom(room, voice) : [];
+}
+
+export async function receiveChannel(roomId: string): Promise<void> {
   const room = await roomById(roomId);
   if (!room) return;
-  const rows = await claimForReceiver(conversationId);
-  const [first] = rows;
-  if (!first) return;
+  const rows = await claimForReceiver(roomId);
+  if (rows.length === 0) return;
   const placed = await placedAmong(rows);
   await handOn(
     room,
@@ -94,12 +142,26 @@ export async function receiveThread(roomId: string, conversationId: string): Pro
   try {
     const [project] = await forgeReads().projectsByIds([room.projectId]);
     if (!project) throw new Error(`support: room ${room.id}'s project ${room.projectId} is gone`);
+    const channel = await channelConversationOf(room.id);
+    if (!channel) throw new Error(`support: room ${room.id} has no recorded thread to receive in`);
+    const candidates = await candidatesOfChatRoom(room);
+    for (const conversation of new Set(
+      owed.flatMap((r) => (r.conversationId ? [r.conversationId] : [])),
+    ))
+      await widenConversationScope(
+        conversation,
+        candidates.map((c) => c.id),
+      );
     const started = await startRoomReceiverTurn({
-      conversationId,
+      conversationId: channel,
       project: { id: project.id, slug: project.slug },
       principalUserId: room.principalUserId,
-      receiver: { roomId: room.id, thread: first.thread, actions: owed.map((r) => r.id) },
-      message: await receiverTurnText(room, conversationId, owed),
+      receiver: { roomId: room.id, actions: owed.map((r) => r.id) },
+      message: await receiverTurnText(
+        room,
+        owed,
+        candidates.map((c) => ({ id: c.id, slug: c.slug, name: c.name })),
+      ),
       credential: (sessionId, deviceId) =>
         fencedSessionCredential({
           sessionId,
@@ -111,10 +173,32 @@ export async function receiveThread(roomId: string, conversationId: string): Pro
     });
     if (!started.started) failed = `${started.reason}: ${started.detail}`;
   } catch (err) {
-    logger.error({ err, roomId, conversationId }, 'support: a receiver turn could not start');
+    logger.error({ err, roomId }, 'support: a receiver turn could not start');
     failed = `the receiver turn could not start: ${err instanceof Error ? err.message : String(err)}`;
   }
   if (failed) await handOn(room, owed, { state: 'failed', cause: failed });
+}
+
+export async function releaseHeld(now: Date = new Date()): Promise<void> {
+  const late = await heldPast(new Date(now.getTime() - RECEIVER_HOLD_MS));
+  for (const roomId of new Set(late.map((r) => r.roomId))) {
+    const ofRoom = late.filter((r) => r.roomId === roomId);
+    await db.transaction(async (tx) => {
+      for (const r of ofRoom) await wakeMasters(tx, voicedProjectsOf(r), r.id);
+    });
+    if (ofRoom.some((r) => !isVoicedRow(r))) await deliverWaiting(roomId);
+  }
+}
+
+export function releaseAfterHold(roomId: string): void {
+  const timer = setTimeout(
+    () =>
+      void releaseHeld().catch((err) =>
+        logger.error({ err, roomId }, 'support: releasing the held messages failed'),
+      ),
+    RECEIVER_HOLD_MS + 250,
+  );
+  timer.unref();
 }
 
 export async function onReceiverEnded(end: RoomReceiverEnd): Promise<void> {
@@ -138,29 +222,34 @@ export async function onReceiverEnded(end: RoomReceiverEnd): Promise<void> {
   if (again.length > 0) {
     await db.transaction((tx) => moveReceived(tx, again, { state: 'pending', cause }));
   }
-  await receiveThread(room.id, end.conversationId);
+  const next = setTimeout(
+    () =>
+      void receiveChannel(room.id).catch((err) =>
+        logger.error(
+          { err, roomId: room.id },
+          'support: the channel was not received after a turn',
+        ),
+      ),
+    250,
+  );
+  next.unref();
 }
 
 export async function receiveOwed(now: Date = new Date()): Promise<void> {
+  await releaseHeld(now);
   const late = await receiverOverdue(new Date(now.getTime() - RECEIVER_WAIT_MS));
   for (const roomId of new Set(late.map((r) => r.roomId))) {
     const room = await roomById(roomId);
     if (!room) continue;
     const ofRoom = late.filter((r) => r.roomId === roomId);
-    for (const thread of new Set(ofRoom.map((r) => r.thread))) {
-      await handOn(
-        room,
-        ofRoom.filter((r) => r.thread === thread),
-        {
-          state: 'failed',
-          cause: `no receiver turn ended within ${RECEIVER_WAIT_MS / 60_000} min`,
-        },
-      );
-    }
+    await handOn(room, ofRoom, {
+      state: 'failed',
+      cause: `no receiver turn ended within ${RECEIVER_WAIT_MS / 60_000} min`,
+    });
   }
-  for (const { roomId, conversation } of await pendingConversations()) {
-    await receiveThread(roomId, conversation).catch((err) =>
-      logger.error({ err, roomId, conversation }, 'support: a waiting message was not received'),
+  for (const roomId of await pendingRooms()) {
+    await receiveChannel(roomId).catch((err) =>
+      logger.error({ err, roomId }, 'support: a waiting message was not received'),
     );
   }
 }

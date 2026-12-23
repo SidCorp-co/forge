@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lt, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, type SQL, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { lockXact } from '../lib/advisory-lock.js';
@@ -17,18 +17,15 @@ export interface ReceiverMark {
 const STATE = sql`(${supportActions.output}->'receiver'->>'state')`;
 
 const IN_RECEIVER: SQL = sql`COALESCE(${STATE}, '') IN ('pending', 'receiving')`;
-export const NOT_IN_RECEIVER: SQL = sql`NOT (${IN_RECEIVER})`;
 
-// what a replay noted beside a member's message goes with it (ISS-952), so it waits out the receiver
-// until one member's message of the room is handed on
-const NOTE_HELD: SQL = sql`(${supportActions.actorKind} = 'core' AND ${supportActions.externalId} LIKE 'replay-context:%'
-  AND EXISTS (SELECT 1 FROM support_actions w WHERE w.room_id = ${supportActions.roomId} AND w.kind = 'message_in'
-    AND w.output->'receiver'->>'state' IN ('pending', 'receiving'))
-  AND NOT EXISTS (SELECT 1 FROM support_actions h WHERE h.room_id = ${supportActions.roomId} AND h.kind = 'message_in'
-    AND h.actor_kind = 'member' AND h.delivered_at IS NULL
-    AND COALESCE(h.output->'receiver'->>'state', '') NOT IN ('pending', 'receiving')))`;
-export const NOT_HELD: SQL = sql`(${NOT_IN_RECEIVER} AND NOT COALESCE(${NOTE_HELD}, false))`;
-export const HANDED_ON: SQL = sql`(${supportActions.kind} = 'message_in' AND ${supportActions.deliveredAt} IS NULL AND ${NOT_HELD})`;
+/**
+ */
+export const RECEIVER_HOLD_MS = 45_000;
+
+const HELD_BACK: SQL = sql`(${IN_RECEIVER} AND ${supportActions.createdAt} > now() - (${RECEIVER_HOLD_MS / 1000}::int * interval '1 second'))`;
+export const NOT_IN_RECEIVER: SQL = sql`NOT (${HELD_BACK})`;
+
+export const HANDED_ON: SQL = sql`(${supportActions.kind} = 'message_in' AND ${supportActions.deliveredAt} IS NULL AND ${NOT_IN_RECEIVER})`;
 
 const WAITING_ROW: SQL = sql`(${supportActions.kind} = 'message_in' AND ${supportActions.output}->'receiver'->>'state' IN ('pending', 'receiving'))`;
 
@@ -49,16 +46,16 @@ const oldestFirst = (rows: ActionRow[]) =>
   rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
 export async function claimForReceiver(
-  conversationId: string,
+  roomId: string,
   now: Date = new Date(),
 ): Promise<ActionRow[]> {
   return db.transaction(async (tx) => {
-    await lockXact(tx, 'supportRoom', `receiver:${conversationId}`);
-    const ofThread = eq(supportActions.conversationId, conversationId);
+    await lockXact(tx, 'supportRoom', `receiver:${roomId}`);
+    const ofRoom = eq(supportActions.roomId, roomId);
     const [running] = await tx
       .select({ id: supportActions.id })
       .from(supportActions)
-      .where(and(ofThread, WAITING_ROW, sql`${STATE} = 'receiving'`))
+      .where(and(ofRoom, WAITING_ROW, sql`${STATE} = 'receiving'`))
       .limit(1);
     if (running) return [];
     const attempt = sql`(COALESCE((${supportActions.output}->'receiver'->>'attempt')::int, 0) + 1)`;
@@ -67,7 +64,7 @@ export async function claimForReceiver(
       .set({
         output: sql`jsonb_set(${marked({ state: 'receiving' }, now)}, '{receiver,attempt}', to_jsonb(${attempt}))`,
       })
-      .where(and(ofThread, WAITING_ROW, sql`${STATE} = 'pending'`))
+      .where(and(ofRoom, WAITING_ROW, sql`${STATE} = 'pending'`))
       .returning();
     return oldestFirst(rows);
   });
@@ -111,15 +108,21 @@ export async function receiverOverdue(before: Date): Promise<ActionRow[]> {
     .limit(200);
 }
 
-export async function pendingConversations(): Promise<{ roomId: string; conversation: string }[]> {
+export async function pendingRooms(): Promise<string[]> {
   const rows = await db
-    .selectDistinct({
-      roomId: supportActions.roomId,
-      conversation: supportActions.conversationId,
-    })
+    .selectDistinct({ roomId: supportActions.roomId })
     .from(supportActions)
     .where(and(WAITING_ROW, sql`${STATE} = 'pending'`));
-  return rows.flatMap((r) =>
-    r.conversation ? [{ roomId: r.roomId, conversation: r.conversation }] : [],
-  );
+  return rows.map((r) => r.roomId);
+}
+
+export async function heldPast(before: Date): Promise<ActionRow[]> {
+  return db
+    .select()
+    .from(supportActions)
+    .where(
+      and(WAITING_ROW, lt(supportActions.createdAt, before), isNull(supportActions.deliveredAt)),
+    )
+    .orderBy(asc(supportActions.createdAt))
+    .limit(200);
 }

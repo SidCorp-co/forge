@@ -9,6 +9,7 @@
  */
 
 import { CHAT_CORRECTION_THRESHOLD } from '@forge/contracts/lessons';
+import { scrubLogText } from '@forge/observability';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/client.js';
@@ -124,7 +125,12 @@ export async function correctionFromReply(
   const person = rows.find((r) => r.id === p.personMessageId && r.role === 'user');
   if (!assistant || !person) return null;
   const posts = await threadBefore(p.conversationId, { id: p.personMessageId });
-  const verdict = await classify(p.projectId, assistant.content, person.content, posts);
+  const verdict = await classify(
+    p.projectId,
+    scrubLogText(assistant.content),
+    scrubLogText(person.content),
+    posts.map((post) => ({ ...post, text: scrubLogText(post.text) })),
+  );
   if (!keepsCorrection(verdict)) return null;
   const [thread] = await db
     .select({ title: conversations.title })

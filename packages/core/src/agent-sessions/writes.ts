@@ -226,3 +226,38 @@ export async function setSessionFailureDetail(
     .set({ failureDetail: detail })
     .where(eq(agentSessions.id, agentSessionId));
 }
+
+export async function replaceSessionMarker(
+  agentSessionId: string,
+  key: string,
+  marker: unknown,
+): Promise<typeof agentSessions.$inferSelect | null> {
+  const [row] = await db
+    .update(agentSessions)
+    .set({
+      metadata: sql`jsonb_set(coalesce(${agentSessions.metadata}, '{}'::jsonb), ARRAY[${key}::text], ${JSON.stringify(marker)}::jsonb, true)`,
+    })
+    .where(eq(agentSessions.id, agentSessionId))
+    .returning();
+  return row ?? null;
+}
+
+export async function stampSessionMarkerOfWindow(
+  agentSessionId: string,
+  key: string,
+  windowId: string,
+  field: string,
+  value: string,
+): Promise<void> {
+  await db
+    .update(agentSessions)
+    .set({
+      metadata: sql`jsonb_set(${agentSessions.metadata}, ARRAY[${key}::text, ${field}::text], to_jsonb(${value}::text), true)`,
+    })
+    .where(
+      and(
+        eq(agentSessions.id, agentSessionId),
+        sql`${agentSessions.metadata} -> ${key}::text ->> 'windowId' = ${windowId}`,
+      ),
+    );
+}

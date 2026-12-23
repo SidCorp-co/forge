@@ -79,8 +79,10 @@ export {
   endLapsedResidency,
   insertSessionRow,
   mergeSessionMetadata,
+  replaceSessionMarker,
   setSessionFailureDetail,
   setSessionMarkerField,
   setSessionRuntimeState,
   stampSessionMarker,
+  stampSessionMarkerOfWindow,
 } from './writes.js';

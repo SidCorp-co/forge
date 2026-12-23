@@ -15,6 +15,7 @@ export {
   persistConversationAttachment,
 } from './attachment-service.js';
 export { CONVERSATION_TREE_REST_CARDS } from './cards.js';
+export { widenConversationScope } from './channel-scope.js';
 export { collectInboundMessage } from './collect-inbound.js';
 export {
   mintTurnCredential,

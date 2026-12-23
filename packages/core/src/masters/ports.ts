@@ -115,7 +115,7 @@ export interface RoomAskOwed {
     messageId: string | null;
     edit: boolean;
     /** Why core chose this master (`support/master-voice-reach.ts`); absent on a message recorded before it was kept. */
-    basis?: 'only' | 'thread' | 'named' | 'clarifier';
+    basis?: 'only' | 'thread' | 'named' | 'clarifier' | 'placed';
     /** The context pushed with the message, so no pull stands between the master and the thread (ISS-1885). */
     pushed?: PushedRoomContext;
     /** Set where the message waited past 10 minutes with no post in its thread: a status line is due (ISS-1885, BC-6). */

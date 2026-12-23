@@ -176,7 +176,7 @@ describe('a message of a bound room goes through the receiver before its master 
     expect(text).toMatch(/decisions that stand: .*The agent checks the failed syncs itself/);
   });
 
-  it('resumes the thread’s receiver session, and holds the message from the master until it is placed', async () => {
+  it('resumes the channel’s receiver session, and holds the message from the master until it is placed', async () => {
     const turns = w.box.receiverTurns.length;
     const thread = await chat.say(chat.bob, 'Is the import done?');
     await handed(thread, 'Is the import done?');
@@ -194,7 +194,9 @@ describe('a message of a bound room goes through the receiver before its master 
     release();
     await handed(thread, 'thanks');
     const [first, second] = w.box.receiverTurns.slice(-2);
-    expect(second?.claudeSessionId).toBe(`claude-receiver-${first?.sessionId.slice(0, 8)}`);
+    expect(second?.claudeSessionId).toBe(
+      first?.claudeSessionId ?? `claude-receiver-${first?.sessionId.slice(0, 8)}`,
+    );
     expect(w.box.turns).toHaveLength(0);
   });
 });
@@ -204,7 +206,9 @@ describe('a message that is only a picture', () => {
     const before = w.box.receiverTurns.length;
     const { id } = await chat.sayWithImages(chat.bob, '', [{ name: 'a.png', mime: 'image/png' }]);
     await expect.poll(() => w.box.receiverTurns.length, { timeout: 15_000 }).toBe(before + 1);
-    expect(w.box.receiverTurns.at(-1)?.text).toMatch(/^\{"place":"[^"]+","pictures":1\}$/m);
+    expect(w.box.receiverTurns.at(-1)?.text).toMatch(
+      /^\{"place":"[^"]+","message":"[^"]+","thread":"[^"]+","pictures":1\}$/m,
+    );
     const state = async () =>
       (
         await rows<{ state: string }>(
@@ -243,11 +247,67 @@ describe('a receiver that places nothing never costs the message', () => {
     await receiveOwed(new Date(Date.now() + 4 * 60_000));
     expect(await handed(thread, 'still there?')).toContain('the receiver could not place');
     release();
+    // the channel takes its next turn only once that session has ended (ISS-2111)
+    await expect
+      .poll(
+        async () =>
+          (
+            await rows(
+              sql`SELECT 1 FROM agent_sessions WHERE status = 'running' AND metadata->'conversationAgent'->'receiver' IS NOT NULL`,
+            )
+          ).length,
+        { timeout: 15_000 },
+      )
+      .toBe(0);
   });
 });
 
+describe('a reply never waits long on placement (ISS-2111)', () => {
+  it('hands the message on unplaced after 45 seconds, and the placement still catches up', async () => {
+    let release = () => {};
+    const stuck = new Promise<void>((r) => {
+      release = r;
+    });
+    w.box.receiverModel = async (turn, tree) => {
+      await stuck;
+      await placeEach(turn, tree);
+    };
+    const said = 'is the invoice sent?';
+    const t0 = Date.now();
+    const thread = await chat.say(chat.bob, said);
+    const owed = async () =>
+      (await roomMessagesOwed(w.projectId)).filter((m) => m.thread === thread).length;
+    await expect
+      .poll(() => w.box.receiverTurns.filter((t) => t.thread === thread).length, {
+        timeout: 15_000,
+      })
+      .toBe(1);
+    expect(await owed()).toBe(0);
+    await expect.poll(owed, { timeout: 60_000, interval: 500 }).toBe(1);
+    expect(Date.now() - t0).toBeLessThan(55_000);
+    const [row] = await rows<{ state: string }>(
+      sql`SELECT output->'receiver'->>'state' AS state FROM support_actions WHERE thread = ${thread} AND kind = 'message_in'`,
+    );
+    expect(row?.state).toBe('receiving');
+    release();
+    await expect
+      .poll(
+        async () =>
+          (
+            await rows<{ state: string }>(
+              sql`SELECT output->'receiver'->>'state' AS state FROM support_actions WHERE thread = ${thread} AND kind = 'message_in'`,
+            )
+          )[0]?.state,
+        { timeout: 20_000 },
+      )
+      .toBe('placed');
+    expect(await owed()).toBe(1);
+    expect(said).toBeTruthy();
+  }, 120_000);
+});
+
 describe('what a receiver may do', () => {
-  it('places in its own thread and reaches no other act', async () => {
+  it('places in the threads of its own room and reaches no other act', async () => {
     const out: Record<string, unknown>[] = [];
     w.box.receiverModel = async (turn, tree) => {
       const act = (args: Record<string, unknown>) => w.box.tool(turn.token, args);
@@ -258,7 +318,7 @@ describe('what a receiver may do', () => {
     const said = chat.lines.length;
     await handed(await chat.say(chat.bob, 'hello there'), 'hello there');
     expect(JSON.stringify(out[0])).toContain('SUPPORT_NOT_THE_ROOM_SESSION');
-    expect(JSON.stringify(out[1])).toContain('places the messages of thread');
+    expect(JSON.stringify(out[1])).toContain('SUPPORT_THREAD_UNKNOWN');
     expect(chat.lines.length).toBe(said);
   });
 });
@@ -278,8 +338,9 @@ describe('the shadow report counts the real room', () => {
       decisions: { recorded: number };
       placements: { total: number };
     };
-    expect(body.sessions.receiver).toBe(w.box.receiverTurns.length);
-    expect(body.sessions.rooms).toBeGreaterThanOrEqual(6);
+    // one session row for the channel, whatever its turns (ISS-2111, criterion 6)
+    expect(body.sessions.receiver).toBe(1);
+    expect(body.sessions.rooms).toBe(1);
     expect(body.rooms.withTree).toBeGreaterThanOrEqual(5);
     expect(body.cases.roots).toBeGreaterThan(0);
     expect(body.cases.asks).toBe(1);

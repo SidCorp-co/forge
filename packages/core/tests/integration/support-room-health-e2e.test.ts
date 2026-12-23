@@ -368,7 +368,7 @@ describe('REQ-75 r5: a room answering only mentions hands the session only those
     expect(subscriptions(), 'a binding save redialled the chat server').toBe(subscribed);
   });
 
-  it('records every message and hands the session only one that names the bot', async () => {
+  it('records every message and hands the session each, the one naming the bot marked so (ISS-2111)', async () => {
     const held = await w.regrant({
       ...BASE,
       answers: 'mentions',
@@ -382,8 +382,9 @@ describe('REQ-75 r5: a room answering only mentions hands the session only those
     };
     const quiet = await w.chat.say(w.chat.bob, 'lunch at noon?');
     await w.chat.say(w.chat.bob, '@supportbot is the shop down?');
-    await expect.poll(() => seen, { timeout: 15_000 }).toContain('@supportbot is the shop down?');
-    expect(seen).not.toContain('lunch at noon?');
+    await expect
+      .poll(() => seen, { timeout: 15_000 })
+      .toEqual(expect.arrayContaining(['@supportbot is the shop down?', 'lunch at noon?']));
     const recorded = await rows<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM support_actions WHERE room_id = ${roomId}::uuid AND external_id = ${quiet}`,
     );

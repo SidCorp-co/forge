@@ -23,7 +23,6 @@ import { env } from '../lib/env.js';
 import { isRefusal } from '../lib/refusal.js';
 import { namedProject, projectOfKey } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
-import { secretMessages } from './record-pictures.js';
 import type { RoomRow } from './store.js';
 import { citableRoomOf, technicalThreadOf } from './technical-thread-room.js';
 import { roomAuth } from './thread.js';
@@ -151,23 +150,6 @@ export async function messageFiles(
   return { files: filesOfInput(row.input), from, at: where.at };
 }
 
-/**
- * The refusal for a message whose text had a secret filtered (ISS-1327's rule for pictures, ISS-1514
- * for files): none of its uploads is read or attached, named or not, since a file beside a secret may
- * hold it. Null where the message held none.
- */
-export async function heldSecretRefusal(
-  at: RoomRow,
-  message: string,
-): Promise<Outcome<never> | null> {
-  if (!(await secretMessages(at.id, [message])).has(message)) return null;
-  return no(
-    'SUPPORT_FILE_HELD_SECRET',
-    '/message',
-    `message ${message} held a secret Forge filtered, so none of its files is read or attached: a file beside a secret may hold it. Tell the person in your own words, and ask them to post the file again without the secret.`,
-  );
-}
-
 /** The item `attachTo` names in a project the room reaches: an issue by its key or a feedback by FB-n. */
 async function targetOf(
   room: RoomRow,
@@ -209,8 +191,6 @@ export async function attachFile(
       `neither this room nor this project's technical thread received a member message ${input.message}; name a message you were handed (\`message\`)`,
     );
   }
-  const held = await heldSecretRefusal(found.at, input.message);
-  if (held) return held;
   const file = found.files[n - 1];
   if (!file) return noFileAt(found.files.length, input.message);
   const target = await targetOf(room, input.attachTo, input.project);

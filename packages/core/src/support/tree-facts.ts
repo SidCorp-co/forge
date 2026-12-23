@@ -1,12 +1,14 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { conversationPlacements } from '../db/schema-conversation-tree.js';
+import { conversationNodes, conversationPlacements } from '../db/schema-conversation-tree.js';
 import { conversationMessages } from '../db/schema-conversations.js';
 
 export interface TreeFact {
   conversation: string;
   message: string;
   placed: boolean;
+  /** The projects of the points it was placed on, as the receiver named them (ISS-2111). */
+  projects: string[];
 }
 
 export async function treeFactsOf(
@@ -28,27 +30,28 @@ export async function treeFactsOf(
         eq(conversationMessages.role, 'user'),
       ),
     );
-  const placed = messages.length
-    ? new Set(
-        (
-          await db
-            .select({ id: conversationPlacements.messageId })
-            .from(conversationPlacements)
-            .where(
-              inArray(
-                conversationPlacements.messageId,
-                messages.map((m) => m.id),
-              ),
-            )
-        ).map((r) => r.id),
-      )
-    : new Set<string>();
+  const placements = messages.length
+    ? await db
+        .select({ id: conversationPlacements.messageId, project: conversationNodes.projectId })
+        .from(conversationPlacements)
+        .innerJoin(conversationNodes, eq(conversationNodes.id, conversationPlacements.nodeId))
+        .where(
+          inArray(
+            conversationPlacements.messageId,
+            messages.map((m) => m.id),
+          ),
+        )
+    : [];
+  const placed = new Set(placements.map((p) => p.id));
   for (const m of messages) {
     if (!m.external) continue;
     out.set(`${m.conversation}|${m.external}`, {
       conversation: m.conversation,
       message: m.id,
       placed: placed.has(m.id),
+      projects: [
+        ...new Set(placements.flatMap((p) => (p.id === m.id && p.project ? [p.project] : []))),
+      ],
     });
   }
   return out;
