@@ -31,6 +31,7 @@ export function TokenProjects({ token, projects }: { token: PatToken; projects: 
   const { toast } = useToast();
   const { user } = useAuth();
   const hasPassword = user?.hasPassword ?? true;
+  const providers = user?.oauthProviders ?? [];
   const save = useSetTokenProjects();
   const reauth = useReauth();
   const [owed, setOwed] = useState<string[] | null>(null);
@@ -112,8 +113,8 @@ export function TokenProjects({ token, projects }: { token: PatToken; projects: 
           </div>
         </div>
       )}
-      {owed !== null && !hasPassword && (
-        <SsoReauth providers={user?.oauthProviders ?? []} onStart={(p) => (window.location.href = reauthStartUrl(p, "/settings?tab=tokens"))} />
+      {owed !== null && (!hasPassword || providers.length > 0) && (
+        <SsoReauth providers={providers} onStart={(p) => (window.location.href = reauthStartUrl(p, "/settings?tab=tokens"))} />
       )}
     </div>
   );

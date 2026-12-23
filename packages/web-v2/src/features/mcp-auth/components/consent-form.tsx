@@ -1,6 +1,6 @@
 // The question an MCP client's sign-in asks the person: who is asking, where the answer goes, and
 // which reach to give it. Allowing needs a sign-in from the last few minutes, as minting a token
-// does: a password person confirms it here, an SSO person goes round their provider and comes back
+// does: a password confirms it here, and a linked provider is a round trip that comes back
 // to this page with the picks they made (`stashDraft`).
 import type { McpConsentView } from "@forge/contracts/mcp-auth";
 import { type Dispatch, type SetStateAction, useState } from "react";
@@ -44,6 +44,7 @@ export function ConsentForm({
   const [draft, setDraft] = useState<ConsentDraft>(() => takeStashedDraft(request) ?? draftFor(view));
   const { user } = useAuth();
   const hasPassword = user?.hasPassword ?? true;
+  const providers = user?.oauthProviders ?? [];
   const [errors, setErrors] = useState<ConsentErrors>({});
   const [needsReauth, setNeedsReauth] = useState(false);
   const [password, setPassword] = useState("");
@@ -101,10 +102,10 @@ export function ConsentForm({
           />
         </Field>
       ) : null}
-      {needsReauth && !hasPassword ? (
+      {needsReauth && (!hasPassword || providers.length > 0) ? (
         <Field label={t("settings.tokens.reauth")} hint={t("auth.mcpConsent.recentSignIn")}>
           <div className="flex flex-wrap gap-3 pt-1">
-            {(user?.oauthProviders ?? []).map((p) => (
+            {providers.map((p) => (
               <Button key={p} variant="primary" onClick={() => startSsoReauth(p)} className="min-h-11">
                 {t("settings.tokens.continueWith", { provider: PROVIDER_LABELS[p] ?? p })}
               </Button>

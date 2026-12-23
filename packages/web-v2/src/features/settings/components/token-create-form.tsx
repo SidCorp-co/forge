@@ -1,8 +1,8 @@
 
 // Create requires fresh auth (≤5 min); a 403 FRESH_AUTH_REQUIRED swaps the
-// form for an inline re-auth prompt, then retries the pending create. Password
-// users confirm inline via POST /api/auth/reauth; SSO-only users
-// (passwordHash NULL) full-page-redirect through `:provider/reauth-start`.
+// form for an inline re-auth prompt, then retries the pending create. A password
+// confirms inline via POST /api/auth/reauth; a linked provider full-page-redirects
+// through `:provider/reauth-start`. A user holding both is offered both.
 import { type Dispatch, type SetStateAction, useState } from "react";
 import {
   Button,
@@ -67,6 +67,7 @@ export function TokenCreateForm({
   // Default to the password prompt while /auth/me is still resolving — a
   // password user seeing it a beat early beats an SSO user seeing nothing.
   const hasPassword = user?.hasPassword ?? true;
+  const providers = user?.oauthProviders ?? [];
   const t = useCopy();
 
   const [draft, setDraft] = useState<TokenDraft>(EMPTY_DRAFT);
@@ -74,6 +75,9 @@ export function TokenCreateForm({
   const [needsReauth, setNeedsReauth] = useState(false);
   const [password, setPassword] = useState("");
   useSsoReauthReturn(setDraft);
+
+  const either = hasPassword && providers.length > 0;
+  const confirmHint = either ? undefined : t(hasPassword ? "settings.tokens.confirmPassword" : "settings.tokens.confirmProvider");
 
   function buildInput(): CreatePatInput | null {
     const { errors: next, input } = validateDraft(draft, tokens, menu);
@@ -98,7 +102,7 @@ export function TokenCreateForm({
         setNeedsReauth(true);
         toast({
           title: t("settings.tokens.reauthToContinue"),
-          description: hasPassword ? t("settings.tokens.confirmPassword") : t("settings.tokens.confirmProvider"),
+          description: confirmHint,
           tone: "info",
         });
       },
@@ -138,9 +142,7 @@ export function TokenCreateForm({
               />
             </Field>
           )}
-          {needsReauth && !hasPassword && (
-            <SsoReauth providers={user?.oauthProviders ?? []} onStart={startSsoReauth} />
-          )}
+          {needsReauth && (!hasPassword || either) && <SsoReauth providers={providers} onStart={startSsoReauth} />}
           <div className="flex flex-wrap gap-3">
             {needsReauth ? (
               hasPassword && (
