@@ -17,6 +17,8 @@ const TURNS_SHOWN = 30;
 // a message to place is read for use (a key given in chat): whole to its bound, then a pointer
 const CONTEXT_CLIP = 1200;
 export const PLACE_CLIP = 16_000;
+// the messages to place of one thread share this many characters: each is whole to PLACE_CLIP while the share lasts, then to CONTEXT_CLIP with the branch call
+export const PLACE_TURN_MAX_CHARS = 20_000;
 
 const clip = (m: StoredConversationMessage, thread: string, cap: number): string => {
   if (m.content.length <= cap) return m.content;
@@ -42,8 +44,50 @@ const carriedBy = (owed: readonly ActionRow[], m: StoredConversationMessage) => 
   };
 };
 
-const section = (title: string, rows: readonly unknown[]): string =>
-  `${title}:\n${rows.length ? rows.map((r) => JSON.stringify(r)).join('\n') : '(none)'}`;
+export const POINTS_MAX_BYTES = 10_000;
+export const ASKS_MAX_BYTES = 6_000;
+export const DECISIONS_MAX_BYTES = 8_000;
+export const TURNS_MAX_BYTES = 10_000;
+// a changes-only turn above this says what made it so
+export const GROWN_TURN_BYTES = 12_000;
+
+const bytes = (s: string): number => Buffer.byteLength(s);
+
+interface Within {
+  text: string;
+  bytes: number;
+}
+
+function within(
+  lines: readonly { line: string; id: string }[],
+  max: number,
+  keep: 'head' | 'tail',
+  readAt: string,
+): Within {
+  const kept: string[] = [];
+  const left: string[] = [];
+  let used = 0;
+  for (const l of keep === 'tail' ? [...lines].reverse() : lines) {
+    if (used + bytes(l.line) + 1 > max && kept.length > 0) left.push(l.id);
+    else {
+      kept.push(l.line);
+      used += bytes(l.line) + 1;
+    }
+  }
+  if (keep === 'tail') kept.reverse();
+  const note = left.length
+    ? `[${left.length} more left out to keep this turn short (${left.slice(0, 40).join(', ')}${left.length > 40 ? ', …' : ''}): ${readAt}]`
+    : '';
+  const text = [
+    ...(keep === 'tail' && note ? [note] : []),
+    ...kept,
+    ...(keep === 'head' && note ? [note] : []),
+  ].join('\n');
+  return { text, bytes: bytes(text) };
+}
+
+const section = (title: string, f: Within, empty: boolean): string =>
+  `${title}:\n${empty ? '(none)' : f.text}`;
 
 export const DECISION_HOLDS_LINE =
   'If a call is refused TREE_DECISION_HOLDS, a person stated that decision and it stands: do not retry the replacement, place the message as a detail that says it disagrees, and go on.';
@@ -94,6 +138,7 @@ export async function receiverTurnText(
     }),
     INCIDENT_TEACHING,
   ];
+  const sizes = { place: 0, points: 0, asks: 0, decisions: 0, turns: 0, messages: 0 };
   for (const t of threads) {
     const since = delta(t.conversation);
     const [state, turns] = await Promise.all([
@@ -108,28 +153,79 @@ export async function receiverTurnText(
       );
     }
     const placing = new Set(toPlace.map((m) => m.id));
+    const door = (payload: string) =>
+      `read with support.tree {"thread":"${t.thread}","door":"branch","payload":${payload}}`;
+    const lines = <T>(rows: readonly T[], id: (r: T) => string) =>
+      rows.map((r) => ({ line: JSON.stringify(r), id: id(r) }));
+    const points = within(
+      lines(state.points, (p) => p.node),
+      POINTS_MAX_BYTES,
+      'tail',
+      door('{"node":"<node id>"}'),
+    );
+    const asks = within(
+      lines(state.openAsks, (a) => a.ask),
+      ASKS_MAX_BYTES,
+      'head',
+      `read with support.tree {"thread":"${t.thread}","door":"branch","payload":{"message":"<message id>"}}, its openAsks`,
+    );
+    const decisions = within(
+      lines(state.decisions, (d) => d.decision),
+      DECISIONS_MAX_BYTES,
+      'head',
+      `read with support.tree {"thread":"${t.thread}","door":"precedents"}`,
+    );
+    const shown = turns.filter(
+      (m) => !placing.has(m.id) && (since === null || m.createdAt.toISOString() > since),
+    );
+    const history = within(
+      shown.map((m) => ({ line: words(m, t.thread, CONTEXT_CLIP), id: m.id })),
+      TURNS_MAX_BYTES,
+      'tail',
+      door('{"message":"<message id>"}'),
+    );
+    let shareLeft = PLACE_TURN_MAX_CHARS;
+    const placeText = toPlace
+      .map((m, i) => {
+        const later = (toPlace.length - 1 - i) * CONTEXT_CLIP;
+        const cap = Math.min(PLACE_CLIP, Math.max(CONTEXT_CLIP, shareLeft - later));
+        shareLeft -= Math.min(m.content.length, cap);
+        return `${JSON.stringify({ place: m.id, message: m.externalId, thread: t.thread, ...carriedBy(t.rows, m) })}\n${words(m, t.thread, cap)}`;
+      })
+      .join('\n');
+    sizes.place += bytes(placeText);
+    sizes.messages += toPlace.length;
+    sizes.points += points.bytes;
+    sizes.asks += asks.bytes;
+    sizes.decisions += decisions.bytes;
+    sizes.turns += history.bytes;
     parts.push(
       JSON.stringify({ thread: t.thread, conversation: t.conversation }),
       section(
         since
           ? 'Points touched since your last turn, oldest touched first'
           : 'Points of this thread, oldest touched first',
-        state.points,
+        points,
+        state.points.length === 0,
       ),
-      section('Asks a person has not answered', state.openAsks),
+      section('Asks a person has not answered', asks, state.openAsks.length === 0),
       section(
         since ? 'Decisions made since your last turn' : 'Decisions that stand',
-        state.decisions,
+        decisions,
+        state.decisions.length === 0,
       ),
       `${since ? 'Turns of the thread since your last turn' : 'Earlier turns of the thread'}:\n${
-        turns
-          .filter(
-            (m) => !placing.has(m.id) && (since === null || m.createdAt.toISOString() > since),
-          )
-          .map((m) => words(m, t.thread, CONTEXT_CLIP))
-          .join('\n') || '(none)'
+        shown.length ? history.text : '(none)'
       }`,
-      `Place now (thread ${t.thread}):\n${toPlace.map((m) => `${JSON.stringify({ place: m.id, message: m.externalId, thread: t.thread, ...carriedBy(t.rows, m) })}\n${words(m, t.thread, PLACE_CLIP)}`).join('\n')}`,
+      `Place now (thread ${t.thread}):\n${placeText}`,
+    );
+  }
+  const total = parts.reduce((n, p) => n + bytes(p), 0);
+  if (plan.since !== null && total > GROWN_TURN_BYTES) {
+    parts.splice(
+      2,
+      0,
+      `This turn is larger than a changes-only turn usually is (${total} bytes) because of: ${sizes.messages} message(s) to place (${sizes.place} bytes, each whole to ${PLACE_CLIP} characters), points touched (${sizes.points}), open asks (${sizes.asks}), decisions made (${sizes.decisions}), thread turns since (${sizes.turns}). Nothing is cut without being named.`,
     );
   }
   return { text: parts.join('\n\n'), threads: threads.map((t) => t.conversation) };

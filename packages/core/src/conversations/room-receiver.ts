@@ -28,7 +28,7 @@ type SessionRow = typeof agentSessions.$inferSelect;
 
 export const ROOM_RECEIVER_RUN_SOURCE = 'conversation.roomReceiver';
 
-// core cannot see a compaction the live feed lost: this count bounds how long one goes unanswered
+// core cannot see a compaction the live feed lost: this count bounds how long one goes unanswered; the snapshot it brings is bounded (receiver-turn.ts), so the backstop never costs a whole prompt
 export const SNAPSHOT_EVERY_TURNS = 20;
 
 export interface ReceiverPlan {
