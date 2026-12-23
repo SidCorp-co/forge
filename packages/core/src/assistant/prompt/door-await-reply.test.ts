@@ -9,9 +9,11 @@ import { AWAIT_REPLY_LINE } from './await-reply-line.js';
 // Every Assistant-mode web turn is offered `await_reply`, and "Waiting on you" reads only what it
 // records (ISS-277). The third judge found the requirement (BA) and first-requirements rooms told of
 // it by the tool's description alone, in the room type FB-88 came from; each door now says it.
+const project = await webConversationPersona('Acme', 'acme', 'Lan');
+
 describe('every door whose turns can record a wait tells the agent when to call await_reply', () => {
   const doors = {
-    project: webConversationPersona('Acme', 'acme', 'Lan'),
+    project,
     requirement: baDoorPersona('Acme', 'REQ-17', 'Lan'),
     firstRequirements: baFirstRequirementsPersona('Acme', 'Lan'),
   };

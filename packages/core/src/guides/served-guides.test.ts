@@ -6,6 +6,7 @@
 import { WORKFLOW_LIMITS, WORKFLOW_V2_SCHEMA_ID } from '@forge/contracts/workflows';
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
+import { servedWhole } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { supportBrief } from '../support/prompt.js';
@@ -15,10 +16,7 @@ import { guideRoutes } from './routes.js';
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
 async function served(slug: string): Promise<string> {
-  const res = await guideRoutes.request(`/guides/${slug}.md`);
-  expect(res.status, `guide ${slug} is not served`).toBe(200);
-  expect(res.headers.get('content-type')).toContain('text/markdown');
-  return (await res.text()).replace(/\s+/g, ' ');
+  return (await servedWhole((path) => guideRoutes.request(path), slug)).replace(/\s+/g, ' ');
 }
 
 const between = (text: string, from: string, to: string) => {
@@ -141,7 +139,7 @@ describe('the design-write shape the workflow-design guide gives (ISS-579)', () 
       '`{"toStatus":"needs_info","waitingKind":"needs_decision","reason":"<why>","awaitsDesign":{"workflowId":"<id>","revision":2}}`',
     );
     expect(design).toContain('`needs` may be left out');
-    expect(design).toContain('### `POST /api/issues/:id/transition`');
+    expect(design).toContain('# `POST /api/issues/:id/transition`');
   });
 });
 

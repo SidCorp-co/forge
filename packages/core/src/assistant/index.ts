@@ -46,8 +46,6 @@ export {
   resolveSpeaker,
   type SpeakerLinked,
 } from './identity/speaker-link.js';
-export { composeLayers } from './prompt/layer.js';
-export { METHOD_LAYERS } from './prompt/layers.js';
 export { type PreCall, runTurnEvents, type ToolCallRecord } from './run-turn-core.js';
 export {
   provideNeedsYouDecisionRead,

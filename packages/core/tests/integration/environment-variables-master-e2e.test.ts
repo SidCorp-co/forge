@@ -1,8 +1,7 @@
 /**
  * The project's master writes the variables of its own dev environment directly (ISS-1831, REQ-129
- * BC-1; owner ruling 2026-12-15), through the one variables door and nowhere else: production, other
- * tiers, the every-environment scope, another project and an agent that does not write the project
- * stay refused by name.
+ * BC-1; owner ruling 2026-12-15), through the one variables door: production, other tiers, the every-
+ * environment scope, another project and an agent that does not write the project stay refused.
  *
  * @direct-test-of packages/core/src/project-config/variables-service.ts
  * @direct-test-of packages/core/src/project-config/variables-routes.ts
@@ -29,6 +28,7 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+import { setTierPolicy } from '../helpers/tier-policy.js';
 
 const world = {
   ownerId: '',
@@ -131,17 +131,8 @@ beforeEach(async () => {
   expect(declared.status, JSON.stringify(declared.body)).toBeLessThan(300);
 });
 
-type Held = { revision: number | null; document: Record<string, unknown> | null };
-
-/** The project's policy document with `tiers` set (null clears it); a refused write is returned, not thrown. */
-async function setTiers(tiers: Record<string, unknown> | null) {
-  const held = await ok<Held>(api(world.owner, 'GET', `/api/projects/${world.projectId}/policy`));
-  const { tiers: _old, ...rest } = held.document ?? {};
-  return api(world.owner, 'PUT', `/api/projects/${world.projectId}/policy`, {
-    baseRevision: held.revision,
-    document: tiers === null ? rest : { ...rest, tiers },
-  });
-}
+const setTiers = (policy: Record<string, unknown>) =>
+  setTierPolicy(world.owner, world.projectId, policy);
 
 /** A project's own agent account (a member, so it holds project.write) under a box's workspace credential. */
 async function masterOf(projectId: string, role: 'member' | 'viewer' = 'member') {
@@ -274,7 +265,7 @@ describe("the project's master writes its own dev environment directly (ISS-1831
 
 describe("a project's tier policy decides what its master writes (ISS-2034, ISS-2035, REQ-141)", () => {
   it('reads an undeclared environment as the strictest tier: its name grants nothing', async () => {
-    expect((await setTiers(null)).status).toBeLessThan(300);
+    expect((await setTiers({})).status).toBeLessThan(300);
     const master = await masterOf(world.projectId);
     const res = await add(master.token, {
       key: 'DEV_FLAG',
@@ -338,9 +329,7 @@ describe("a project's tier policy decides what its master writes (ISS-2034, ISS-
   });
 
   it('rejects a setting past the boundary or against another, and the previous policy stays in use', async () => {
-    const before = await ok<Held>(
-      api(world.owner, 'GET', `/api/projects/${world.projectId}/policy`),
-    );
+    const before = await ok(api(world.owner, 'GET', `/api/projects/${world.projectId}/tiers`));
     const past = await setTiers({ allows: { production: { configure: 'allow' } } });
     expect(past.status).toBeGreaterThanOrEqual(400);
     expect(JSON.stringify(past.body)).toContain('TIER_ALLOW_EXCEEDS_BOUNDARY');
@@ -349,12 +338,101 @@ describe("a project's tier policy decides what its master writes (ISS-2034, ISS-
     expect(JSON.stringify(against.body)).toContain('TIER_ALLOW_CONTRADICTS');
     const unknownTier = await setTiers({ allows: { qa: { write: 'allow' } } });
     expect(unknownTier.status).toBeGreaterThanOrEqual(400);
-    const after = await ok<Held>(
-      api(world.owner, 'GET', `/api/projects/${world.projectId}/policy`),
-    );
+    const after = await ok(api(world.owner, 'GET', `/api/projects/${world.projectId}/tiers`));
     expect(after).toEqual(before);
     const master = await masterOf(world.projectId);
     await ok(add(master.token, { key: 'DEV_FLAG', value: 'dev-value-1', environment: 'dev' }));
+  });
+});
+
+describe('a tier policy edit is a version that can be read and put back (ISS-2035, REQ-140 BC-1)', () => {
+  type Snapshot = { id: string; state: string; reason: string };
+  const history = async () =>
+    (
+      await ok<{ snapshots: Snapshot[] }>(
+        api(world.owner, 'GET', `/api/projects/${world.projectId}/teaching`),
+      )
+    ).snapshots;
+  const bodyAt = async (id: string) => {
+    const held = await ok<{ entries: { slug: string; body: string }[] }>(
+      api(world.owner, 'GET', `/api/projects/${world.projectId}/teaching-snapshots/${id}`),
+    );
+    return JSON.parse(held.entries.find((e) => e.slug === 'tier-policy')?.body ?? 'null');
+  };
+  const stagingWrite = async (key: string) => {
+    const master = await masterOf(world.projectId);
+    return (await add(master.token, { key, value: 'value-12345', environment: 'stg' })).status;
+  };
+  const WIDER = {
+    declared: { 'environment:dev': 'development' },
+    allows: { staging: { configure: 'allow' } },
+  };
+
+  it('reads the earlier edit back, and a rollback puts it in force for the very next act', async () => {
+    expect((await setTiers(WIDER)).status).toBe(200);
+    expect(await stagingWrite('ONE_KEY')).toBeLessThan(300);
+    expect((await setTiers({ declared: WIDER.declared })).status).toBe(200);
+    expect(await stagingWrite('TWO_KEY')).toBe(403);
+
+    const [now, before] = await history();
+    expect([now?.state, before?.state]).toEqual(['active', 'superseded']);
+    expect(await bodyAt(before?.id ?? '')).toEqual(WIDER);
+
+    const back = await ok<{ id: string; state: string }>(
+      api(world.owner, 'POST', `/api/projects/${world.projectId}/teaching-snapshots/rollback`, {
+        reason: 'staging needs the wider line',
+      }),
+    );
+    expect(back).toMatchObject({ id: before?.id, state: 'active' });
+    expect(await stagingWrite('TWO_KEY')).toBeLessThan(300);
+    const view = await ok<{ policy: unknown }>(
+      api(world.owner, 'GET', `/api/projects/${world.projectId}/tiers`),
+    );
+    expect(view.policy).toMatchObject({ from: 'project', snapshotId: before?.id });
+  });
+
+  it('changes nothing until it is activated, and refuses one built on a set no longer active', async () => {
+    const written = await api(
+      world.owner,
+      'PUT',
+      `/api/projects/${world.projectId}/teaching/tier-policy`,
+      { title: 'Tier policy', body: JSON.stringify(WIDER), reason: 'wider staging' },
+    );
+    expect(written.body).toMatchObject({ state: 'candidate' });
+    expect(await stagingWrite('A_KEY')).toBe(403);
+    expect((await setTiers({ declared: WIDER.declared })).status).toBe(200);
+    const stale = await api(
+      world.owner,
+      'POST',
+      `/api/projects/${world.projectId}/teaching-snapshots/${written.body.id}/activate`,
+    );
+    expect(codeOf(stale.body)).toBe('TEACHING_CANDIDATE_STALE');
+  });
+
+  it('is refused by name on the policy document, which overwrote it with no way back', async () => {
+    const held = await ok<{ revision: number | null; document: Record<string, unknown> | null }>(
+      api(world.owner, 'GET', `/api/projects/${world.projectId}/policy`),
+    );
+    const res = await api(world.owner, 'PUT', `/api/projects/${world.projectId}/policy`, {
+      baseRevision: held.revision,
+      document: { ...(held.document ?? { version: 1 }), tiers: WIDER },
+    });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(res.body)).toContain('TIERS_ACTIVATED_THROUGH_THEIR_DOOR');
+    expect(JSON.stringify(res.body)).toContain('teaching/tier-policy');
+  });
+
+  it('names each fault of a body that is no policy at its path', async () => {
+    const put = (body: string) =>
+      api(world.owner, 'PUT', `/api/projects/${world.projectId}/teaching/tier-policy`, {
+        title: 'Tier policy',
+        body,
+        reason: 'x',
+      });
+    const prose = await put('staging may write');
+    expect(JSON.stringify(prose.body)).toContain('TIER_POLICY_MALFORMED');
+    const key = await put(JSON.stringify({ allow: {} }));
+    expect(JSON.stringify(key.body)).toContain('/body/allow');
   });
 });
 

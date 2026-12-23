@@ -12,9 +12,9 @@ import {
 // are the words the model is given. That it follows them is witnessed on the running build.
 
 const PROJECT = { id: '7d3a3c1e-0d4b-4f6e-9c1a-5b2e8f9a0c11', name: 'Forge', slug: 'forge' };
-const web = webConversationPersona(PROJECT.name, PROJECT.slug, 'owner@forge.test');
-const agent = webAgentConversationPersona(PROJECT, 'owner@forge.test');
-const rocket = rocketChatDoorPersona(
+const web = await webConversationPersona(PROJECT.name, PROJECT.slug, 'owner@forge.test');
+const agent = await webAgentConversationPersona(PROJECT, 'owner@forge.test');
+const rocket = await rocketChatDoorPersona(
   { projectName: PROJECT.name, venue: 'answering in a Rocket.Chat room', projectSlug: 'forge' },
   { botName: 'Bao', authorUsername: 'linh' },
 );

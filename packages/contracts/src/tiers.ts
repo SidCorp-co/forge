@@ -1,7 +1,7 @@
 // The tier of a resource an agent acts on (ISS-2034, ISS-2035, REQ-141). Core knows which tier a
 // resource is and refuses an act the tier does not reach, by name; what each tier allows is the
-// project's own policy (`tiers` in its policy document), inside the boundary core holds
-// (VISION: kernel-hard-policy-soft).
+// project's own policy, inside the boundary core holds (VISION: kernel-hard-policy-soft): the
+// `tier-policy` text of its teaching snapshots (REQ-140 BC-1).
 
 import { z } from "zod";
 import type { RefusalStatuses } from "./refusal.js";
@@ -38,7 +38,7 @@ export type TierReach = (typeof TIER_REACHES)[number];
 
 export type TierAllows = Record<ResourceTier, Record<TierAct, TierReach>>;
 
-/** The org's starting policy: what a project without `tiers.allows` of its own reads. */
+/** The starting policy: what a project reads for each act no active `tier-policy` text names. */
 export const ORG_TIER_ALLOWS: TierAllows = {
 	sandbox: { read: "allow", write: "allow", configure: "allow" },
 	development: { read: "allow", write: "allow", configure: "allow" },
@@ -115,12 +115,12 @@ export function effectiveTierAllows(
 }
 
 export interface TierProblem {
-	code: "TIER_ALLOW_EXCEEDS_BOUNDARY" | "TIER_ALLOW_CONTRADICTS";
+	code: TierPolicyRefusalCode;
 	path: string;
 	detail: string;
 }
 
-/** What is wrong with a project's `tiers.allows`, each fault named at its path; empty when it holds. */
+/** What is wrong with a policy's `allows`, each fault named at its path; empty when it holds. */
 export function tierAllowsProblems(
 	own: PolicyTiers["allows"] | undefined,
 ): TierProblem[] {
@@ -133,7 +133,7 @@ export function tierAllowsProblems(
 			if (rank(set) > rank(TIER_BOUNDARY[tier][act])) {
 				out.push({
 					code: "TIER_ALLOW_EXCEEDS_BOUNDARY",
-					path: `/tiers/allows/${tier}/${act}`,
+					path: `/body/allows/${tier}/${act}`,
 					detail: `${tier} cannot allow ${act} as \`${set}\`: core's boundary for that tier is \`${TIER_BOUNDARY[tier][act]}\`; set it to \`${TIER_BOUNDARY[tier][act]}\` or below`,
 				});
 			}
@@ -146,13 +146,54 @@ export function tierAllowsProblems(
 			if (rank(effective[tighter][act]) > rank(effective[broader][act])) {
 				out.push({
 					code: "TIER_ALLOW_CONTRADICTS",
-					path: `/tiers/allows/${tighter}/${act}`,
+					path: `/body/allows/${tighter}/${act}`,
 					detail: `${tighter} allows ${act} as \`${effective[tighter][act]}\` while ${broader}, the broader tier, allows it as \`${effective[broader][act]}\`; a tighter tier never allows more than a broader one`,
 				});
 			}
 		}
 	}
 	return out;
+}
+
+export const TIER_POLICY_SLUG = "tier-policy";
+
+export const TIER_POLICY_SHAPE = `a JSON object { declared?: { "<kind>:<name>": ${RESOURCE_TIERS.map((t) => `"${t}"`).join(" | ")} }, allows?: { <tier>: { ${TIER_ACTS.join("?, ")}?: ${TIER_REACHES.map((t) => `"${t}"`).join(" | ")} } } }, kind one of ${TIER_RESOURCE_KINDS.join(", ")}; {} is the starting policy`;
+
+export type TierPolicyRead =
+	| { ok: true; policy: PolicyTiers }
+	| { ok: false; problems: TierProblem[] };
+
+export function readTierPolicy(body: string): TierPolicyRead {
+	const malformed = (path: string, detail: string): TierProblem => ({
+		code: "TIER_POLICY_MALFORMED",
+		path,
+		detail: `${detail}; a tier policy is ${TIER_POLICY_SHAPE}`,
+	});
+	let raw: unknown;
+	try {
+		raw = JSON.parse(body);
+	} catch (err) {
+		return {
+			ok: false,
+			problems: [malformed("/body", `the body is not JSON (${(err as Error).message})`)],
+		};
+	}
+	const parsed = policyTiersSchema.safeParse(raw);
+	if (!parsed.success) {
+		return {
+			ok: false,
+			problems: parsed.error.issues.flatMap((issue) => {
+				const at = `/body${issue.path.map((k) => `/${String(k)}`).join("")}`;
+				return issue.code === "unrecognized_keys"
+					? issue.keys.map((k) => malformed(`${at}/${k}`, `\`${k}\` is no key here`))
+					: [malformed(at, issue.message)];
+			}),
+		};
+	}
+	const problems = tierAllowsProblems(parsed.data.allows);
+	return problems.length > 0
+		? { ok: false, problems }
+		: { ok: true, policy: parsed.data };
 }
 
 /** The sentence a refusal for an act past its tier carries: resource, tier, what it needed, who may grant. */
@@ -172,14 +213,16 @@ export function tierActRefusalDetail(input: {
 		reach === "approval"
 			? `${act} on it waits for a person: ${grantors} may grant it`
 			: `${act} on it is not open to an agent: ${grantors} may change that`;
-	return `${kind} \`${name}\` is ${tier} tier (${via}), and the act needs \`${act}\`, which this project's policy allows an agent there as \`${reach}\`; ${left}. What each tier allows is \`tiers.allows\` in the project's policy document, and which resource is which tier is \`tiers.declared\`.${instead ? ` ${instead}` : ""}`;
+	return `${kind} \`${name}\` is ${tier} tier (${via}), and the act needs \`${act}\`, which this project's policy allows an agent there as \`${reach}\`; ${left}. What each tier allows (\`allows\`) and which resource is which tier (\`declared\`) is the project's \`${TIER_POLICY_SLUG}\` text (/api/projects/:id/teaching/${TIER_POLICY_SLUG}).${instead ? ` ${instead}` : ""}`;
 }
 
-/** A policy document's `tiers` refused where it is written; answered with the config refusals. */
+/** A tier policy refused where it is written or activated, among the teaching refusals. */
 export const TIER_POLICY_REFUSAL_CODES = [
 	"TIER_ALLOW_EXCEEDS_BOUNDARY",
 	"TIER_ALLOW_CONTRADICTS",
+	"TIER_POLICY_MALFORMED",
 ] as const;
+export type TierPolicyRefusalCode = (typeof TIER_POLICY_REFUSAL_CODES)[number];
 
 export const TIER_REFUSAL_CODES = ["TIER_ACT_EXCEEDS"] as const;
 export type TierRefusalCode = (typeof TIER_REFUSAL_CODES)[number];
@@ -188,7 +231,7 @@ export const TIER_REFUSAL_STATUSES = {
 	TIER_ACT_EXCEEDS: 403,
 } as const satisfies RefusalStatuses<TierRefusalCode>;
 
-/** What a project declares about its resources: the document's environments and its policy's `tiers`. */
+/** What a project declares about its resources: the document's environments and its tier policy. */
 export interface TierFacts {
 	/** The project document's environments, name to its own `tier` field. */
 	environments: Readonly<Record<string, string>>;
@@ -221,7 +264,7 @@ export function tierOfResource(
 	const key = `${resource.kind}:${resource.name ?? "*"}`;
 	const declared =
 		resource.name === null ? undefined : facts.declared[key as keyof typeof facts.declared];
-	if (declared) return { tier: declared, via: `declared in the policy as ${key}` };
+	if (declared) return { tier: declared, via: `declared in the tier policy as ${key}` };
 	if (resource.kind === "server" && resource.serverEnvironment !== undefined) {
 		const tier = SERVER_ENVIRONMENT_TIER[resource.serverEnvironment];
 		if (tier)

@@ -15,7 +15,8 @@ export const THREADS: ReplayThread[] = [
 ];
 /** The deploy time of the build the planted release names (ISS-1596). */
 export const SHIPPED_AT = new Date('2026-12-04T20:19:00.000Z');
-export const ROOM_FILE = 'packages/core/src/guides/room-agent-guide.ts';
+export const ROOM_FILE =
+  'packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql';
 
 /** An in-memory store: what the database would keep, with every save visible to the test. */
 export function memoryStore(

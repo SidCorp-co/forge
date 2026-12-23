@@ -390,9 +390,9 @@
     "by": "ISS-2026"
   },
   "POST /api/orgs/:orgId/teaching-snapshots/rollback": {
-    "hash": "903c8a10b5529fbb",
-    "on": "2026-12-22",
-    "by": "ISS-2026"
+    "hash": "184406c0d08c79a8",
+    "on": "2026-12-23",
+    "by": "ISS-2035"
   },
   "POST /api/pipeline-runs/:id/phases": {
     "hash": "86fd24ba39d1e2e2",
@@ -749,6 +749,11 @@
     "on": "2026-12-21",
     "by": "ISS-1985"
   },
+  "POST /api/projects/:id/support/room-incidents/:incident/word": {
+    "hash": "7b53efa91ccfcbe3",
+    "on": "2026-12-23",
+    "by": "ISS-2046"
+  },
   "POST /api/projects/:id/support/technical-needs": {
     "hash": "db29481c29e5e859",
     "on": "2026-12-05",
@@ -760,9 +765,9 @@
     "by": "ISS-2026"
   },
   "POST /api/projects/:id/teaching-snapshots/rollback": {
-    "hash": "6750c6677dbfa904",
-    "on": "2026-12-22",
-    "by": "ISS-2026"
+    "hash": "dee527c6be1c94a8",
+    "on": "2026-12-23",
+    "by": "ISS-2035"
   },
   "POST /api/projects/:id/unarchive": {
     "hash": "a53de8b88d1bb254",
@@ -1040,9 +1045,9 @@
     "by": "ISS-1251"
   },
   "PUT /api/projects/:id/teaching/:slug": {
-    "hash": "98d7bb980cdc3a89",
-    "on": "2026-12-22",
-    "by": "ISS-2026"
+    "hash": "2b40bcf23082634e",
+    "on": "2026-12-23",
+    "by": "ISS-2035"
   },
   "PUT /api/projects/:id/testing-profiles/:profileId": {
     "hash": "d5124184cd8845f8",

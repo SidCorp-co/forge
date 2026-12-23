@@ -1,5 +1,4 @@
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
-// @direct-test-of packages/core/src/guides/dispatch-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/dated-reads.ts
 // @direct-test-of packages/core/src/support/room-cards.ts
 // @direct-test-of packages/core/src/support/prompt.ts
@@ -13,20 +12,22 @@
 // ISS-1519: the one-team rule is worded once (NEVER_NAME_THE_HAND), with no tail beside it.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import {
+  DISPATCH_GUIDE,
+  guideAsRead,
+  guideWithCards,
+} from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { earlierReadLine } from '../support/dated-reads.js';
 import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { NEVER_NAME_THE_HAND } from '../support/room-voice.js';
 import { SYSTEM_ACT_CARDS } from '../support/system-cards.js';
-import { DISPATCH_GUIDE } from './dispatch-guide.js';
-import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const flat = (s: string) => s.split(/\s+/).join(' ');
 const guide = guideAsRead('room-agent');
-const prose = flat(guide ? servedGuideBody(guide) : '');
+const prose = flat(guide ? guideWithCards(guide) : '');
 const src = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const TAIL = 'never a run, a tool or who is late as the cause';
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { DISPATCH_GUIDE, ISSUE_FLOW_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { DIRECT_ORDER } from '../masters/pass-order.js';
-import { DISPATCH_GUIDE } from './dispatch-guide.js';
-import { ISSUE_FLOW_GUIDE } from './issue-flow-guide.js';
 
 // read as prose, wherever a line wraps
 const prose = ISSUE_FLOW_GUIDE.body.split(/\s+/).join(' ');

@@ -11,7 +11,7 @@ without a release. How the code works is not shipped at all.
 | Home | Describes | `audience` | Ships | Declared by | Checked by |
 |---|---|---|---|---|---|
 | `packages/web-v2/content/help/` | how to use Forge, on its screens | `user` | the web build | each page's front-matter | `readPage` and `readAudience` in `packages/web-v2/scripts/help-frontmatter.mjs`, at `pnpm gen:help` |
-| `packages/core/src/guides/registry.ts`, served at `/api/guides` | how an agent uses a Forge feature well: when to call its doors, how, and what each answer means | `agent` | core | `audience` on each `ForgeGuide` in `packages/core/src/guides/types.ts` | the type |
+| the platform's teaching snapshot, served at `/api/guides` | how an agent uses a Forge feature well: when to call its doors, how, and what each answer means | `agent` | the database | the home: `packages/core/src/guides/registry.ts:getGuide` sets it on every guide it reads | `packages/core/src/guides/guides-taught.test.ts` |
 | the `integration_guides` table | an external service, per organisation | `agent` | the database | the home: `resolveGuide` in `packages/core/src/guides/integration-guides.ts` sets it on every row it returns | — |
 | `docs/` | how the code works | none | never | — | — |
 
@@ -20,11 +20,10 @@ without a release. How the code works is not shipped at all.
 - **A screen changes with the frontend**, so its page is bundled into the web build and changes in
   the same pull request. The backend never reads that folder.
 - **How a feature is used is taught, and what teaches an agent changes without a core release**
-  (REQ-140). A registry guide that has not moved still ships with core, and that is the amnesty
-  `.forge/teaching-literals.json` prices, not the rule: a guide moves to the teaching snapshots
-  below, and the registry keeps its index line and the doors' cards it renders from the catalog. Runtime-editable,
-  per-project guidance already exists one tier down, as project knowledge entries
-  (`/api/projects/:id/knowledge`).
+  (REQ-140). Every guide is a teaching text (below): its title, summary and body. Core keeps its slug,
+  its line in the capability index and the doors whose cards it renders from the catalog
+  (`packages/core/src/guides/catalog.ts`). A project's own guidance beside them is its knowledge
+  entries (`/api/projects/:id/knowledge`).
 - **An external service changes on someone else's schedule.** A guide about it is a row per
   organisation, so it can change without a Forge release. It shares the registry's slug space as
   `integration-<provider>`, and a row shadows the code default of the same slug when a project
@@ -71,7 +70,14 @@ REQ-140 BC-2 writes the boundary down. `scripts/check-teaching-literals.mjs` enf
 | Protocol and validation errors, and safe defaults | Anything a conversation or a daily review learns |
 
 A text that teaches is a knowledge write that takes effect on the next read. Until each one has
-moved, `.forge/teaching-literals.json` names it and only falls.
+moved, `.forge/teaching-literals.json` names it and only falls: what it still names is prompt layers
+and conduct text, no guide.
+
+A guide longer than the session budget is read in pages. Its first page is the guide's own text and
+lists the others, each with the step or situation it is for and its address
+(`packages/core/src/knowledge/teaching-slugs.ts:TAUGHT_GUIDE_PARTS`); a page never exceeds the budget as it
+is served, and where the cards of its doors would push it past, each door is one line naming where
+its card is read.
 
 ## How a taught text changes
 
@@ -88,7 +94,14 @@ budget (`TEACHING_TEXT_OVER_BUDGET`) or when it teaches a door this build serves
 for (`TEACHING_DOOR_UNKNOWN`). Activation (`POST .../teaching-snapshots/<id>/activate`) is one
 transaction that refuses a candidate built on a set that is no longer active
 (`TEACHING_CANDIDATE_STALE`), and `POST .../teaching-snapshots/rollback` puts the previous set back
-in one call. `GET .../teaching` lists what each tier holds and who changed what, when and why.
+in one call; a project's or an org's first set goes back to the tiers below. `GET .../teaching` lists
+what each tier holds and who changed what, when and why, and `GET .../teaching-snapshots/<id>` reads
+any set back, whatever its state. A person reads the same on the project's agreements page.
+
+`tier-policy` is one such text that core parses rather than hands an agent: a JSON policy of which
+resource is which tier and what each tier allows (`packages/contracts/src/tiers.ts:readTierPolicy`). A
+write past the boundary core holds, or with one setting against another, is refused by name, and core
+reads the entry in force at each act, uncached.
 
 The doors sit at `/api/admin` (an instance admin, the platform tier, which the public guide corpus
 reads), `/api/orgs/:orgId` (an org admin) and `/api/projects/:id` (a project admin). A text with no

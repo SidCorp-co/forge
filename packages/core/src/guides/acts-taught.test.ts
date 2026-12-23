@@ -11,11 +11,10 @@ import { QUESTION_REFUSAL_CODES } from '@forge/contracts/questions';
 import { RELEASE_CLIP_MAX_BYTES, RELEASE_CLIP_MAX_SECONDS } from '@forge/contracts/release-page';
 import { DESIGN_REFUSAL_CODES } from '@forge/contracts/workflows';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { memorySources } from '../db/schema-vocabulary.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { servedGuideBody } from './served.js';
 
 const CODES = new Set<string>([...QUESTION_REFUSAL_CODES, ...MERGE_REFUSAL_CODES]);
 const named = (body: string) => [
@@ -28,7 +27,7 @@ const bareRequirementKeys = (text: string) =>
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const body = (slug: string) => {
   const guide = guideAsRead(slug);
-  return guide ? servedGuideBody(guide) : '';
+  return guide ? guideWithCards(guide) : '';
 };
 
 describe('the issue-flow method teaches the acts that name what they wait on', () => {

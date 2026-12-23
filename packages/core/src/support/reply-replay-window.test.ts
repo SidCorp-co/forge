@@ -60,7 +60,15 @@ function ship(store: ReplayStore, rooms: NonNullable<ReplayDeps['rooms']>) {
       store,
       read: async () => SYNTHETIC_ROWS,
       threads: [THREAD],
-      pathsOf: async () => new Map([['issue-a', ['packages/core/src/guides/room-agent-guide.ts']]]),
+      pathsOf: async () =>
+        new Map([
+          [
+            'issue-a',
+            [
+              'packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql',
+            ],
+          ],
+        ]),
       model: async () => ({ ok: true as const, text: 'Your account is unlocked; try again.' }),
       rooms,
       reopen: async ({ issueId }) => {

@@ -74,7 +74,7 @@ export async function divertToAgent(
       userId: authority.userId,
     }),
     ...(args.window.images.length ? { images: args.window.images } : {}),
-    persona: webAgentConversationPersona(
+    persona: await webAgentConversationPersona(
       args.project,
       await askerWithRole(args.project.id, authority.userId, args.askedBy),
     ),

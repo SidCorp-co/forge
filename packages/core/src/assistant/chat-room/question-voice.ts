@@ -97,6 +97,7 @@ async function roomPersona(projectId: string, botName?: string, asker?: string) 
   if (!project) return null;
   return rocketChatPersona(project.name, asker, {
     projectSlug: project.slug,
+    projectId,
     webBaseUrl: webBaseUrl(),
     botName,
   });

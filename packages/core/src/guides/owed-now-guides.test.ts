@@ -1,11 +1,9 @@
-// @direct-test-of packages/core/src/guides/dispatch-guide.ts
-// @direct-test-of packages/core/src/guides/issue-flow-guide.ts
-// @direct-test-of packages/core/src/guides/requirements-guide.ts
-// @direct-test-of packages/core/src/guides/suggestions-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // The epod master read a requirement's check date as a day to start on and held an issue until it
 // (ISS-1113). Every guide a master or a run reads says an owed act with a date is owed now, the date
 // only its latest day.
 import { describe, expect, it } from 'vitest';
+import { servedWhole } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { guideRoutes } from './routes.js';
@@ -14,9 +12,7 @@ import { guideRoutes } from './routes.js';
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
 async function served(slug: string): Promise<string> {
-  const res = await guideRoutes.request(`/guides/${slug}.md`);
-  expect(res.status, `guide ${slug} is not served`).toBe(200);
-  return (await res.text()).replace(/\s+/g, ' ');
+  return (await servedWhole((path) => guideRoutes.request(path), slug)).replace(/\s+/g, ' ');
 }
 
 describe('a dated owed act reads as owed now in the served guides', () => {

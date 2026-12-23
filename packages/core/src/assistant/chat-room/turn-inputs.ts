@@ -115,8 +115,9 @@ export function rocketChatTurn(args: RocketChatTurnArgs): RocketChatTurn {
     });
     seed = {
       conversationContext,
-      persona: rocketChatPersona(route.projectName, subject.username, {
+      persona: await rocketChatPersona(route.projectName, subject.username, {
         projectSlug: route.projectSlug,
+        projectId: route.projectId,
         webBaseUrl: args.webBaseUrl,
         botName: bot.botName,
         cut: args.cut.reason,

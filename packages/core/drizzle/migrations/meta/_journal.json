@@ -4852,6 +4852,27 @@
       "when": 1849046400000,
       "tag": "0765_a_scheduled_agent_run_ends_in_a_record_and_a_quiet_schedule_stretches",
       "breakpoints": true
+    },
+    {
+      "idx": 766,
+      "version": "7",
+      "when": 1849132800000,
+      "tag": "0766_a_projects_tier_policy_is_a_validated_teaching_text_it_can_roll_back",
+      "breakpoints": true
+    },
+    {
+      "idx": 767,
+      "version": "7",
+      "when": 1849219200000,
+      "tag": "0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 768,
+      "version": "7",
+      "when": 1849305600000,
+      "tag": "0768_a_room_incident_is_a_record_with_its_quotes_whom_it_told_and_the_owners_word",
+      "breakpoints": true
     }
   ]
 }

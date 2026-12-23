@@ -566,7 +566,7 @@ live room's project by the session it serves (`capabilities.chatRooms`); the ses
 `forge-runner chat attach <slug>` from that alone in its Developer view
 (`core/src/agent-sessions/chat-room.ts:roomAttachOf`,
 `web-v2/src/features/session/components/session-header.tsx:PaneAttach`), and the master's guide gives
-the same command (`core/src/guides/dispatch-guide.ts:DISPATCH_GUIDE`).
+the same command (the `dispatch` guide, a teaching text).
 
 Measured on the pinned CLI (2.1.319) for the pane this replaced: a message given while a tool call
 runs is taken into the running turn after the tool result, answered in one reply under one `Stop`;

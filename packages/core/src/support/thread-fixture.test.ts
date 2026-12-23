@@ -1,6 +1,6 @@
 // @direct-test-of packages/core/src/support/thread-fixture-export.ts
 // @direct-test-of packages/core/tests/fixtures/room-threads/
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/room-conduct.ts
 // ISS-1524 criteria 1, 2 and 4: the export masks a planted credential and personal details (and refuses
 // a secret shape it cannot mask), the committed synthetic fixtures are what the export makes of the

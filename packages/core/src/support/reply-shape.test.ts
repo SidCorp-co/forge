@@ -1,8 +1,10 @@
 // @direct-test-of packages/core/src/support/reply-shape.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 
 import { describe, expect, it } from 'vitest';
-import { FORGE_MASTER_GUIDE } from '../guides/master-guide.js';
+import { FORGE_MASTER_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { getGuide } from '../guides/registry.js';
+import { guideRoutes } from '../guides/routes.js';
 import { operationsBrief } from './ops-prompt.js';
 import { supportBrief } from './prompt.js';
 import { PLANTED, REPLAYED } from './reply-shape.fixture.js';
@@ -39,6 +41,30 @@ describe('every writer to a room is sent to the guide (ISS-2045 criterion 1)', (
     });
     for (const text of [support, operations]) expect(text).toContain('the guide room-reply');
     expect(FORGE_MASTER_GUIDE.body).toContain('guides/room-reply.md');
+  });
+});
+
+/** ISS-2040, each part of the rule by what a room agent would otherwise do (AdminHub reply NcLoGsyG, 2026-12-23). */
+const CHORE_STAYS: Record<string, RegExp> = {
+  'never tells the asker to open another session': /never tell the asker to open another session/,
+  'never sends them to the owner': /never to ask the owner/,
+  'shows it is checking': /shows you are checking/,
+  'escalates internally':
+    /to the project's master in a case \(a master: to the coordinator, roto\)/,
+  'answers in the thread once it has the data': /answer in that thread once the data is in/,
+};
+
+describe('a room agent that cannot answer keeps the chore (ISS-2040)', () => {
+  it.each(Object.entries(CHORE_STAYS))('the served guide %s', async (rule, said) => {
+    const res = await guideRoutes.request('/guides/room-reply.md');
+    expect(res.status).toBe(200);
+    expect(await res.text(), `room-reply, the chore stays with us: ${rule}`).toMatch(said);
+  });
+
+  it('the brief gives no other way out: hand it on, never "cannot", never send them to look', () => {
+    expect(supportBrief({ projectName: 'P', product: null, tools: [] })).toContain(
+      'hand it on in a case (support.case_say) and never answer "cannot" or send the person to look it up',
+    );
   });
 });
 

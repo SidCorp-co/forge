@@ -7,7 +7,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { OPERATING_AFFORDANCES_TEXT } from '../prompt/facts/registry.js';
@@ -26,7 +26,7 @@ const SKILL = readFileSync(
 const served = (slug: GuideSlug) => {
   const guide = guideAsRead(slug);
   if (!guide) throw new Error(`no guide ${slug}`);
-  return flat(servedGuideBody(guide));
+  return flat(guideWithCards(guide));
 };
 const MASTER = served('forge-master');
 const DISPATCH = served('dispatch');
@@ -231,7 +231,7 @@ describe('the master guide teaches filing an announced round up front (ISS-1817)
   });
 });
 
-// @direct-test-of packages/core/src/guides/master-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 describe('a refused deploy or repository read is reported as observed, not diagnosed (ISS-1873)', () => {
   it('teaches the refusal, the unplaced verdicts, the case first and the retry', () => {
     for (const rule of [

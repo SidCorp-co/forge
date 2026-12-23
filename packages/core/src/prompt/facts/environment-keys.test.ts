@@ -1,12 +1,12 @@
 // What a judge is told about signing in as a testing actor (ISS-959): `forge-runner judge-login`
 // signs in itself and hands back a session, so neither the always-on fact nor the QA guide may send a
 // judge to a file holding the password, or to its fields.
-// @direct-test-of packages/core/src/guides/qa-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/project-config/cards.ts
 // @direct-test-of packages/core/src/support/secret-link.ts
 
 import { describe, expect, it } from 'vitest';
-import { QA_GUIDE } from '../../guides/qa-guide.js';
+import { QA_GUIDE } from '../../../tests/helpers/room-agent-guide.fixture.js';
 import type { ProjectDocument } from '../../project-config/index.js';
 import { slotSays } from '../../support/secret-link.js';
 import { AFFORDANCE_CARDS } from './affordance-cards.js';

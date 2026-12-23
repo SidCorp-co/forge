@@ -16,6 +16,7 @@ import {
   activateTeaching,
   effectiveTeachingOf,
   PLATFORM_TIER,
+  readTeachingSnapshot,
   resolveTeaching,
   rollbackTeaching,
   type Tier,
@@ -56,6 +57,12 @@ function handlersFor(tiersFor: (p: Params) => Promise<Tier[]>) {
     },
     read: async (c: Ctx) =>
       c.json(await resolveTeaching(await tiers(c), c.req.valid('param').slug)),
+    snapshot: async (c: Ctx) => {
+      const held = await tiers(c);
+      return c.json(
+        await readTeachingSnapshot(held[held.length - 1] as Tier, c.req.valid('param').snapshotId),
+      );
+    },
     write: async (c: Ctx<TeachingWrite>) =>
       c.json(
         await writeTeaching(
@@ -112,6 +119,13 @@ platformTeachingRoutes.put(
   writeBody,
   onPlatform.write,
 );
+platformTeachingRoutes.get(
+  '/teaching-snapshots/:snapshotId',
+  snapshotParam({}),
+  INSTANCE_ADMIN,
+  noQuery,
+  onPlatform.snapshot,
+);
 platformTeachingRoutes.post(
   '/teaching-snapshots/:snapshotId/activate',
   snapshotParam({}),
@@ -144,6 +158,13 @@ orgTeachingRoutes.put(
   ORG_ADMIN,
   writeBody,
   onOrg.write,
+);
+orgTeachingRoutes.get(
+  '/:orgId/teaching-snapshots/:snapshotId',
+  snapshotParam(orgShape),
+  ORG_ADMIN,
+  noQuery,
+  onOrg.snapshot,
 );
 orgTeachingRoutes.post(
   '/:orgId/teaching-snapshots/:snapshotId/activate',
@@ -184,6 +205,13 @@ projectTeachingRoutes.put(
   PROJECT_ADMIN,
   writeBody,
   onProject.write,
+);
+projectTeachingRoutes.get(
+  '/:id/teaching-snapshots/:snapshotId',
+  snapshotParam(projectShape),
+  PROJECT_ADMIN,
+  noQuery,
+  onProject.snapshot,
 );
 projectTeachingRoutes.post(
   '/:id/teaching-snapshots/:snapshotId/activate',

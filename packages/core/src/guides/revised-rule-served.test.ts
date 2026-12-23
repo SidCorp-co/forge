@@ -1,4 +1,4 @@
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/reply-card.ts
 // @direct-test-of packages/core/src/support/work-cards.ts
 // @direct-test-of packages/core/src/support/prompt.ts
@@ -11,13 +11,12 @@
 // the wording left behind or the requirement lost. Revising a rule again means adding its entry here.
 
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { REPLY_CARD } from '../support/reply-card.js';
 import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { WORK_ACT_CARDS } from '../support/work-cards.js';
-import { servedGuideBody } from './served.js';
 
 const flat = (text: string) => text.split(/\s+/).join(' ');
 
@@ -61,7 +60,7 @@ provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new 
 const guide = guideAsRead('room-agent');
 
 const servedRoomSurfaces = (): Surface[] => [
-  { name: 'guide room-agent', text: guide ? servedGuideBody(guide) : '' },
+  { name: 'guide room-agent', text: guide ? guideWithCards(guide) : '' },
   { name: 'card support.reply', text: REPLY_CARD.practice.join(' ') },
   {
     name: 'card support.releases',

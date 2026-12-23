@@ -1,4 +1,4 @@
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/system-cards.ts
 // @direct-test-of packages/core/src/support/keep-moving.ts
 // @direct-test-of packages/core/src/support/stall.ts
@@ -13,17 +13,16 @@ import {
   supportSystemRequestSchema,
 } from '@forge/contracts/support-system';
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { NOT_A_GO } from '../support/keep-moving.js';
 import { STALL_FIRST, STALL_KINDS } from '../support/stall.js';
 import { SYSTEM_ACT_CARDS } from '../support/system-cards.js';
-import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const guide = guideAsRead('room-agent');
-const prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+const prose = (guide ? guideWithCards(guide) : '').split(/\s+/).join(' ');
 
 describe('the room agent is taught to read the live work, act first and speak as one team (ISS-1516)', () => {
   it('guide: reads support.system, acts with support.keep_moving, asks the decider, and says state, act and next result', () => {

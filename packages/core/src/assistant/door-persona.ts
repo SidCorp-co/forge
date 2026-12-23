@@ -7,6 +7,7 @@ import {
   WEB_DOOR_LAYERS,
   WIDGET_DOOR_LAYERS,
 } from './prompt/layers.js';
+import { assistantMethod } from './prompt/method.js';
 
 /** What a door tells `assistantOpening` about itself. */
 export interface DoorOpening {
@@ -15,34 +16,37 @@ export interface DoorOpening {
   venue: string;
   projectSlug?: string | undefined;
   webBaseUrl?: string | undefined;
+  /** The project whose texts the method is read from; the platform's where none is named. */
+  projectId?: string | undefined;
 }
 
 /**
  * The values every door's layers read. A `null` drops the line that reads it; a key left out
  * altogether is a fault the composer throws on.
  */
-function openingValues(door: DoorOpening): Record<string, string | null> {
+async function openingValues(door: DoorOpening): Promise<Record<string, string | null>> {
   return {
     projectName: door.projectName,
     venue: door.venue,
     projectSlug: door.projectSlug ?? null,
     webBaseUrl: door.webBaseUrl ?? '',
+    method: await assistantMethod(door.projectId),
   };
 }
-/**
- * The assistant's voice in a Forge conversation.
- */
-export function webConversationPersona(
+/** The assistant's voice in a Forge conversation. */
+export async function webConversationPersona(
   projectName: string,
   projectSlug: string,
   askedBy: string | null,
-): string {
+  projectId?: string,
+): Promise<string> {
   return composeLayers(WEB_DOOR_LAYERS, {
-    ...openingValues({
+    ...(await openingValues({
       projectName,
       venue: 'answering a person in the Forge web app',
       projectSlug,
-    }),
+      projectId,
+    })),
     askedBy,
   });
 }
@@ -50,17 +54,18 @@ export function webConversationPersona(
 /**
  * The same assistant, in a conversation opened in Agent mode.
  */
-export function webAgentConversationPersona(
+export async function webAgentConversationPersona(
   project: { id: string; name: string; slug: string },
   askedBy: string | null,
-): string {
+): Promise<string> {
   return composeLayers(WEB_AGENT_DOOR_LAYERS, {
-    ...openingValues({
+    ...(await openingValues({
       projectName: project.name,
       venue:
         "answering a person in the Forge web app, from a session on this project's own checkout",
       projectSlug: project.slug,
-    }),
+      projectId: project.id,
+    })),
     projectId: project.id,
     askedBy,
   });
@@ -96,7 +101,7 @@ export function baFirstRequirementsPersona(projectName: string, askedBy: string 
 export const MID_CONVERSATION_INSTRUCTION =
   'the messages you were given were cut off before the room went quiet, so the discussion may still be moving and later messages may already exist that you cannot see. Answer only the questions actually asked in the messages you were given. Do not present the discussion as concluded and do not claim the room agreed on anything. Prefer one short, targeted contribution over a summary of the room. If what you can see is too incomplete to add anything useful, decline the turn.';
 
-export function rocketChatDoorPersona(
+export async function rocketChatDoorPersona(
   door: DoorOpening,
   room: {
     botName?: string | undefined;
@@ -104,9 +109,9 @@ export function rocketChatDoorPersona(
     /** The mid-conversation instruction, or null for a window that closed on quiet (ISS-1086). */
     midConversation?: string | null | undefined;
   },
-): string {
+): Promise<string> {
   return composeLayers(ROCKETCHAT_DOOR_LAYERS, {
-    ...openingValues(door),
+    ...(await openingValues(door)),
     botName: room.botName ?? null,
     authorUsername: room.authorUsername ?? null,
     midConversation: room.midConversation ?? null,

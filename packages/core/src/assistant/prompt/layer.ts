@@ -1,8 +1,7 @@
 /** The layers this repository ships, in the order a door renders them. */
 const LAYER_IDS = [
   'identity',
-  'base',
-  'tools',
+  'method',
   'linking',
   'door-web',
   'door-web-agent',

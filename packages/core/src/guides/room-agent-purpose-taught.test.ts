@@ -2,16 +2,15 @@
 // react card, each sentence pinned by its own fragment so removing one turns this red.
 
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const guide = guideAsRead('room-agent');
 
 describe('a room agent posts by purpose and reacts freely (ISS-1727)', () => {
-  const prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+  const prose = (guide ? guideWithCards(guide) : '').split(/\s+/).join(' ');
   const answering = prose.slice(
     prose.indexOf('### Answering'),
     prose.indexOf('### A secret you need'),

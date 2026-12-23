@@ -1,4 +1,4 @@
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/sheet-cards.ts
 // @direct-test-of packages/core/src/guides/registry.ts
 // ISS-1575 (SidCRM room, sid-growth, 2026-12-04 07:36Z and 07:57Z): a member linked the Feedback CRM sheet
@@ -6,15 +6,14 @@
 // sheet card and the google-sheets guide say what to do instead: read it, or say in ONE line the address
 // to share it with, and never ask for the rows.
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const prose = (slug: string) => {
   const guide = guideAsRead(slug);
-  return (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+  return (guide ? guideWithCards(guide) : '').split(/\s+/).join(' ');
 };
 
 describe('a room agent is taught to read a linked sheet and never to ask for its rows', () => {

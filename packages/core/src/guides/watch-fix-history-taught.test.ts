@@ -1,15 +1,14 @@
-// @direct-test-of packages/core/src/guides/script-schedules-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/schedules/cards.ts
 // ISS-1870 (FB-1169, epod L-113): a watch proposed an issue for a failure fixed on 2026-12-10 because
 // the rule it read (confirm twice) never said to read the fix history first.
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { SCHEDULE_REST_CARDS } from '../schedules/cards.js';
-import { servedGuideBody } from './served.js';
 
 const flat = (s: string) => s.split(/\s+/).join(' ');
 const guide = guideAsRead('script-schedules');
-const prose = flat(guide ? servedGuideBody(guide) : '');
+const prose = flat(guide ? guideWithCards(guide) : '');
 
 describe('a watch reads the fix history before it proposes (ISS-1870)', () => {
   it('guide: one rule, for scripts and prompt runs', () => {

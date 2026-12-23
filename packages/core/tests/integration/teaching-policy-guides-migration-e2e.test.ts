@@ -1,0 +1,144 @@
+// @direct-test-of packages/core/drizzle/migrations/0766_a_projects_tier_policy_is_a_validated_teaching_text_it_can_roll_back.sql
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
+
+import { randomUUID } from 'node:crypto';
+import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { REQUIRED_TEACHING } from '../../src/knowledge/teaching-slugs.js';
+import {
+  groundBefore,
+  type MigrationDb,
+  type MigrationGround,
+} from '../helpers/migration-ground.js';
+
+const POLICY = '0766_a_projects_tier_policy_is_a_validated_teaching_text_it_can_roll_back';
+const GUIDES = '0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages';
+const TIERS = { allows: { staging: { configure: true } } };
+
+type Entry = { slug: string; title: string; body: string; version: number; summary?: string };
+type Snapshot = {
+  id: string;
+  state: string;
+  previous_id: string | null;
+  entries: Record<string, Entry>;
+};
+
+let m: MigrationDb;
+let userId: string;
+let orgId: string;
+
+/** Each case on a copy of the database as it stood before `tag`, one user and one org in it. */
+function standingBefore(tag: string) {
+  let ground: MigrationGround;
+  beforeAll(async () => {
+    ground = await groundBefore(tag);
+  }, 120_000);
+  afterAll(async () => {
+    await ground.drop();
+  });
+  beforeEach(async () => {
+    m = await ground.fresh();
+    userId = randomUUID();
+    orgId = randomUUID();
+    await m.sql`INSERT INTO users (id, email, password_hash, kind) VALUES (${userId}, ${`${userId}@forge.test`}, '!x', 'human')`;
+    await m.sql`INSERT INTO organizations (id, slug, name, is_personal, created_by) VALUES (${orgId}, ${`org-${orgId.slice(0, 8)}`}, 'Org', false, ${userId})`;
+  });
+  afterEach(async () => {
+    await m.drop();
+  });
+}
+
+async function project(document: Record<string, unknown>): Promise<string> {
+  const id = randomUUID();
+  await m.sql`INSERT INTO projects (id, slug, name, org_id, created_by) VALUES (${id}, ${`p-${id.slice(0, 8)}`}, 'P', ${orgId}, ${userId})`;
+  await m.sql`INSERT INTO project_policies (project_id, document, revision, updated_by) VALUES (${id}, ${m.sql.json(document as never)}, 4, ${userId})`;
+  return id;
+}
+const snapshots = (projectId: string) => m.sql<Snapshot[]>`
+  SELECT id, state, previous_id, entries FROM teaching_snapshots WHERE project_id = ${projectId} ORDER BY created_at`;
+const platform = async (): Promise<Record<string, Entry>> => {
+  const [row] = await m.sql<Snapshot[]>`
+    SELECT entries FROM teaching_snapshots WHERE org_id IS NULL AND project_id IS NULL AND state = 'active'`;
+  if (!row) throw new Error('no active platform snapshot');
+  return row.entries;
+};
+const setPlatform = (entries: Record<string, Entry>) => m.sql`
+  UPDATE teaching_snapshots SET entries = ${m.sql.json(entries as never)}
+  WHERE org_id IS NULL AND project_id IS NULL AND state = 'active'`;
+
+describe('0766: the tier policy moves into the project teaching snapshot', () => {
+  standingBefore(POLICY);
+
+  it('moves the block whole over the texts already held, and leaves the document without it', async () => {
+    const id = await project({ version: 1, qa: { mode: 'x' }, tiers: TIERS });
+    const text = { slug: 'guide-qa', title: 'QA', body: 'ours', version: 3 };
+    const [held] = await m.sql<{ id: string }[]>`
+      INSERT INTO teaching_snapshots (org_id, project_id, state, entries, reason, created_by, activated_at, activated_by)
+      VALUES (${orgId}, ${id}, 'active', ${m.sql.json({ 'guide-qa': text } as never)}, 'ours', ${userId}, now(), ${userId})
+      RETURNING id`;
+    await m.migrate();
+    const rows = await snapshots(id);
+    expect(rows.find((r) => r.id === held?.id)?.state).toBe('superseded');
+    const active = rows.filter((r) => r.state === 'active');
+    expect(active).toHaveLength(1);
+    expect(active[0]?.previous_id).toBe(held?.id);
+    expect(active[0]?.entries['guide-qa']).toEqual(text);
+    expect(JSON.parse(active[0]?.entries[TIER_POLICY_SLUG]?.body ?? '')).toEqual(TIERS);
+    const [policy] = await m.sql<{ document: unknown; revision: number }[]>`
+      SELECT document, revision FROM project_policies WHERE project_id = ${id}`;
+    expect(policy).toEqual({ document: { version: 1, qa: { mode: 'x' } }, revision: 5 });
+  });
+
+  it('leaves a project with no block untouched', async () => {
+    const id = await project({ version: 1 });
+    await m.migrate();
+    expect(await snapshots(id)).toEqual([]);
+  });
+});
+
+describe('0767: every guide moves into the platform teaching snapshot', () => {
+  standingBefore(GUIDES);
+
+  it('leaves no text core requires unheld, and gives a text already held its summary only', async () => {
+    const before = await platform();
+    await m.migrate();
+    const after = await platform();
+    expect(REQUIRED_TEACHING.filter((slug) => !after[slug]?.body)).toEqual([]);
+    const monitoring = before['guide-monitoring'];
+    expect(monitoring).toBeDefined();
+    expect(after['guide-monitoring']).toEqual({ ...monitoring, summary: expect.any(String) });
+    expect(after['guide-room-reply']?.body).toContain('the chore stays with us');
+  });
+
+  it('keeps an administrator’s texts: an edited room agent guide is not re-cut, an unknown slug is as it was', async () => {
+    const before = await platform();
+    const first = before['guide-room-agent'] as Entry;
+    const edited = { ...first, body: 'edited here', version: 2 };
+    const own = { slug: 'house-rule', title: 'House rule', body: 'ours', version: 1 };
+    const reply = { ...(before['guide-room-reply'] as Entry), body: 'our shape', version: 2 };
+    await setPlatform({
+      ...before,
+      'guide-room-agent': edited,
+      'guide-room-reply': reply,
+      'house-rule': own,
+    });
+    await m.migrate();
+    const after = await platform();
+    expect(after['guide-room-agent']).toMatchObject(edited);
+    expect(after['guide-room-agent-answering']?.body).toBe(
+      before['guide-room-agent-answering']?.body,
+    );
+    expect(after['house-rule']).toEqual(own);
+    expect(after['guide-room-reply']).toMatchObject(reply);
+    expect(REQUIRED_TEACHING.filter((slug) => !after[slug]?.body)).toEqual([]);
+  });
+
+  it('re-cuts the room agent guide where all of it is still as it was seeded', async () => {
+    const before = await platform();
+    await m.migrate();
+    const after = await platform();
+    const answering = 'guide-room-agent-answering';
+    expect(after[answering]?.body).not.toBe(before[answering]?.body);
+    expect(after['guide-room-agent-record']?.body).toBeTruthy();
+  });
+});

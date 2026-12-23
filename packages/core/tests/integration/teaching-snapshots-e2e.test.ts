@@ -66,7 +66,7 @@ describe('what the migration seeded', () => {
     for (const slug of TAUGHT_GUIDES) {
       const got = await api(null, 'GET', `/api/guides/${slug}.md`);
       expect(got.status, slug).toBe(200);
-      expect(String(got.body.text).length, slug).toBeGreaterThan(1000);
+      expect(String(got.body.text).length, slug).toBeGreaterThan(800);
     }
   });
 
@@ -197,6 +197,32 @@ describe('activation is atomic and one step back', () => {
     const got = await api(token, 'POST', project(fresh.id, '-snapshots/rollback'), { reason: 'x' });
     expect(got.status).toBe(409);
     expect(codeOf(got.body)).toBe('TEACHING_NO_PREVIOUS');
+  });
+});
+
+describe('a first set, and what a set holds, can be read and undone', () => {
+  it('returns a project to its org’s texts when its first set is rolled back, and reads any set back', async () => {
+    const fresh = await createTestProject((await createTestUser({ verified: true })).id, {
+      orgId: w.orgId,
+    });
+    const inherited = await monitoringAt(fresh.id);
+    const first = await write(project(fresh.id, `/${SLUG}`), 'FIRST of this project');
+    await activate(project(fresh.id, ''), idOf(first));
+    expect(await monitoringAt(fresh.id)).toContain('FIRST of this project');
+    const back = await api(w.admin, 'POST', project(fresh.id, '-snapshots/rollback'), {
+      reason: 'the org wording was right',
+    });
+    expect(back.body, JSON.stringify(back.body)).toMatchObject({ state: 'rolled_back' });
+    expect(await monitoringAt(fresh.id)).toBe(inherited);
+    const read = await api(w.admin, 'GET', project(fresh.id, `-snapshots/${idOf(first)}`));
+    expect(read.body).toMatchObject({
+      state: 'rolled_back',
+      baseId: null,
+      createdByName: expect.any(String),
+      entries: [{ slug: SLUG, body: 'FIRST of this project' }],
+    });
+    const other = await api(w.admin, 'GET', project(w.p2, `-snapshots/${idOf(first)}`));
+    expect(codeOf(other.body)).toBe('TEACHING_SNAPSHOT_UNKNOWN');
   });
 });
 

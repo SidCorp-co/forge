@@ -1,6 +1,4 @@
-// @direct-test-of packages/core/src/guides/issue-guides.ts
-// @direct-test-of packages/core/src/guides/issue-flow-guide.ts
-// @direct-test-of packages/core/src/guides/workflow-design-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/prompt/facts/drive-rules.ts
 // @direct-test-of packages/core/src/prompt/facts/registry.ts
 // Every field a served guide or run prompt names in a sentence about
@@ -14,9 +12,6 @@ import { ISSUE_TRANSITION_REFUSAL_CODES } from '@forge/contracts/issue-machine';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
-import { composeLayers } from '../assistant/prompt/layer.js';
-import { METHOD_LAYERS } from '../assistant/prompt/layers.js';
-import { provideAssistantMethod } from '../guides/assistant-method-guide.js';
 import { listGuides } from '../guides/registry.js';
 import { cardText } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
@@ -169,7 +164,6 @@ function lacked(f: Finding): boolean {
 }
 
 // what the composition root hands in at boot, so every guide is read as served
-provideAssistantMethod(composeLayers(METHOD_LAYERS));
 
 /** Every text served to a reader that may teach the move: each guide, and each prompt text a run is handed. */
 const SERVED: ReadonlyArray<readonly [string, string]> = [

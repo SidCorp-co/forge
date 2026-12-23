@@ -1,17 +1,16 @@
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/file-cards.ts
 // ISS-1514: the read act is named beside attach. ISS-1512 (FB-894, SidCRM room 2026-12-01): four uploads were answered as received while nothing
 // could open or attach them. The room guide and the attach_file card say what to do with a file the
 // agent cannot read or attach: say so, never that it was received, never fetch its link.
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const guide = guideAsRead('room-agent');
-const prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+const prose = (guide ? guideWithCards(guide) : '').split(/\s+/).join(' ');
 
 describe('a room agent is taught what to do with an upload it cannot read or attach', () => {
   it('the guide names the files head, forbids fetching the link and an answer of received, and the card follows', () => {

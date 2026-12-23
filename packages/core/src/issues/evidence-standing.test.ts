@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ISSUE_FLOW_GUIDE } from '../guides/issue-flow-guide.js';
-import { QA_GUIDE } from '../guides/qa-guide.js';
+import { ISSUE_FLOW_GUIDE, QA_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import {
   citationSentence,
   type HeldAttachments,

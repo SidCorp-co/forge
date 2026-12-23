@@ -1,8 +1,7 @@
 // @direct-test-of packages/runner/crates/runner-workspace/assets/forge-master-skill.md
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DISPATCH_GUIDE } from './dispatch-guide.js';
-import { ISSUE_FLOW_GUIDE } from './issue-flow-guide.js';
+import { DISPATCH_GUIDE, ISSUE_FLOW_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 
 // read as prose, wherever a line wraps
 const prose = DISPATCH_GUIDE.body.split(/\s+/).join(' ');

@@ -6,7 +6,7 @@ import { MCP_LISTED_TOOLS, MCP_TOOL_NAMES } from '@forge/contracts/mcp-tools';
 import { previewEnvironmentProblem } from '@forge/contracts/preview';
 import type { ConfigRefusalCode } from '@forge/contracts/project-config';
 import { STEWARD_BUDGET_RETIRED_DETAIL } from '@forge/contracts/steward-runtime';
-import { tierAllowsProblems, tierOfResource } from '@forge/contracts/tiers';
+import { type PolicyTiers, tierOfResource } from '@forge/contracts/tiers';
 import { resolveProjectTemplates } from '@forge/contracts/workflow-templates';
 import { checkChangeRequestRelease } from './change-request-rule.js';
 import {
@@ -38,6 +38,7 @@ export interface ProjectConfigContext {
   /** The diagram templates stored designs name (`id@version` → flows); absent, none is checked. */
   workflowTemplatesInUse?: ReadonlyMap<string, readonly string[]>;
   policy?: PolicyDocument;
+  tiersDeclared?: PolicyTiers['declared'];
 }
 
 function pointer(...segments: (string | number)[]): string {
@@ -224,7 +225,7 @@ function checkStorefrontProvider(doc: ProjectDocument, ctx: ProjectConfigContext
 function checkPreviewEnvironment(doc: ProjectDocument, ctx: ProjectConfigContext): ConfigRefusal[] {
   const facts = {
     environments: Object.fromEntries(Object.entries(doc.environments).map(([n, e]) => [n, e.tier])),
-    declared: ctx.policy?.tiers?.declared ?? {},
+    declared: ctx.tiersDeclared ?? {},
   };
   const tierOf = (name: string) => tierOfResource({ kind: 'environment', name }, facts).tier;
   const named = [
@@ -363,7 +364,6 @@ export function checkPolicy(doc: PolicyDocument): ConfigRefusal[] {
       });
     }
   }
-  out.push(...tierAllowsProblems(doc.tiers?.allows));
   return out;
 }
 

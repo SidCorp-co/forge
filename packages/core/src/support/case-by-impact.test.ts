@@ -1,6 +1,5 @@
 // @direct-test-of packages/core/src/support/case-cards.ts
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
-// @direct-test-of packages/core/src/guides/dispatch-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/room-cards.ts
 // ISS-1484 (REQ-107 BC-3, BC-4; owner ruling 2026-11-28): a case is decided by its impact, against a
 // written list of permitted categories, and a decision the owner agrees in the technical group is kept
@@ -12,16 +11,18 @@ import {
   SUPPORT_PRECEDENT_PREFIX,
 } from '@forge/contracts/support-master-tell';
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
-import { DISPATCH_GUIDE } from '../guides/dispatch-guide.js';
-import { servedGuideBody } from '../guides/index.js';
+import {
+  DISPATCH_GUIDE,
+  guideWithCards,
+  ROOM_AGENT_GUIDE,
+} from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { actCard } from './act-cards.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const flat = (s: string) => s.split(/\s+/).join(' ');
-const AGENT = flat(servedGuideBody(ROOM_AGENT_GUIDE));
+const AGENT = flat(guideWithCards(ROOM_AGENT_GUIDE));
 const MASTER = flat(DISPATCH_GUIDE.body);
 
 describe('a case is decided by its impact, against a written list and the owner’s precedents', () => {

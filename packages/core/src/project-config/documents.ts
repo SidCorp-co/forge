@@ -1,6 +1,7 @@
 import { monitoringRefusalCode } from '@forge/contracts/monitoring';
 import type { ProjectConfigRefusalCode } from '@forge/contracts/project-config';
 import { releaseCutoffRefusalCode } from '@forge/contracts/release-cutoff';
+import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
 import type { z } from 'zod';
 import { jsonPointer as pointer } from '../lib/refusal.js';
 import { TOOL_PATTERN } from './policy-schema.js';
@@ -8,6 +9,8 @@ import type { ConfigRefusal } from './rules.js';
 
 const ROLLBACK_RETIRED =
   'rollback is retired: a release is never undone. A deploy that breaks health, smoke or Sentry within about ten minutes opens an urgent hotfix issue and is repaired forward (ISS-1682). Drop the key.';
+
+const TIERS_MOVED = `tiers is no key of the policy document: which resource is which tier and what each tier allows is the project's \`${TIER_POLICY_SLUG}\` text, whose edits are versioned, activated in one step and rolled back in one call. Write it with PUT /api/projects/:id/teaching/${TIER_POLICY_SLUG}, then activate the snapshot it answers. Drop the key.`;
 
 export interface ApiRefusal extends Omit<ConfigRefusal, 'code'> {
   code: ProjectConfigRefusalCode;
@@ -34,6 +37,7 @@ function issueRefusals(
   issue: z.core.$ZodIssue,
   version: unknown,
   owned: ReadonlySet<string>,
+  what: string,
 ): ApiRefusal[] {
   if (issue.code === 'unrecognized_keys') {
     return issue.keys.map((key): ApiRefusal => {
@@ -42,6 +46,13 @@ function issueRefusals(
           code: 'ROLLBACK_RETIRED',
           path: pointer([...issue.path, key]),
           detail: ROLLBACK_RETIRED,
+        };
+      }
+      if (key === 'tiers' && issue.path.length === 0 && what === 'policy') {
+        return {
+          code: 'TIERS_ACTIVATED_THROUGH_THEIR_DOOR',
+          path: pointer([key]),
+          detail: TIERS_MOVED,
         };
       }
       if (issue.path.length === 0 && owned.has(key)) {
@@ -119,7 +130,7 @@ export function parseVersionedDocument<T>(
   const owned = serverOwnedKeys(schema, served);
   return {
     ok: false,
-    refusals: result.error.issues.flatMap((i) => issueRefusals(i, raw.version, owned)),
+    refusals: result.error.issues.flatMap((i) => issueRefusals(i, raw.version, owned, what)),
   };
 }
 

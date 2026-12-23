@@ -30,6 +30,7 @@ import {
   recordConfigChange,
   type StoredDocument,
 } from './store.js';
+import { tiersDeclaredOf } from './tier-policy.js';
 import { insertEvents, keysHeld } from './variables-store.js';
 
 export {
@@ -180,11 +181,12 @@ export async function listTestingProfiles(
 }
 
 async function buildProjectConfigContext(projectId: string): Promise<ProjectConfigContext> {
-  const [bindings, profiles, policy, templatesInUse] = await Promise.all([
+  const [bindings, profiles, policy, templatesInUse, tiersDeclared] = await Promise.all([
     drizzleConfigStore.listActiveBindings(projectId),
     drizzleConfigStore.listTestingProfiles(projectId),
     readPolicy(projectId),
     drizzleConfigStore.workflowTemplatesInUse(projectId),
+    tiersDeclaredOf(projectId),
   ]);
   return {
     bindings: new Map(
@@ -200,6 +202,7 @@ async function buildProjectConfigContext(projectId: string): Promise<ProjectConf
     ),
     testingProfileIds: new Set(profiles.map((p) => p.profileId)),
     workflowTemplatesInUse: templatesInUse,
+    ...(tiersDeclared ? { tiersDeclared } : {}),
     ...(policy ? { policy: policy.document } : {}),
   };
 }

@@ -198,7 +198,7 @@ projectSecretRoutes.put(
       { kind: 'secret', name },
       'configure',
       'a project admin who is a person',
-      'A person writes this secret, or declares it in a tier the project lets an agent configure (`tiers.declared` in the policy document).',
+      'A person writes this secret, or declares it in a tier the project lets an agent configure (`declared` in the `tier-policy` text, PUT /api/projects/:id/teaching/tier-policy).',
     );
     const actor = restActor(c);
     const outcome = await writeSecret({
@@ -242,7 +242,7 @@ projectSecretRoutes.patch(
       { kind: 'secret', name },
       'configure',
       'a project admin who is a person',
-      'A person writes this secret, or declares it in a tier the project lets an agent configure (`tiers.declared` in the policy document).',
+      'A person writes this secret, or declares it in a tier the project lets an agent configure (`declared` in the `tier-policy` text, PUT /api/projects/:id/teaching/tier-policy).',
     );
     const { set } = c.req.valid('json');
     const bad = mergeSetRefusals(set);
@@ -298,7 +298,7 @@ projectSecretRoutes.delete(
       { kind: 'secret', name },
       'configure',
       'a project admin who is a person',
-      'A person writes this secret, or declares it in a tier the project lets an agent configure (`tiers.declared` in the policy document).',
+      'A person writes this secret, or declares it in a tier the project lets an agent configure (`declared` in the `tier-policy` text, PUT /api/projects/:id/teaching/tier-policy).',
     );
     const actor = restActor(c);
     const outcome = await deleteSecret({

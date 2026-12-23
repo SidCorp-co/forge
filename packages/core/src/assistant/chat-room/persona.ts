@@ -12,17 +12,19 @@ export function rocketChatPersona(
   authorUsername?: string,
   opts?: {
     projectSlug?: string | undefined;
+    projectId?: string | undefined;
     webBaseUrl?: string | undefined;
     botName?: string | undefined;
     /** Why the window this turn answers stopped collecting (ISS-1086). */
     cut?: ConversationWindowCutReason | null | undefined;
   },
-): string {
+): Promise<string> {
   return rocketChatDoorPersona(
     {
       projectName,
       venue: 'answering inside this Rocket.Chat channel',
       projectSlug: opts?.projectSlug,
+      projectId: opts?.projectId,
       webBaseUrl: opts?.webBaseUrl,
     },
     { botName: opts?.botName, authorUsername, midConversation: midConversationLine(opts?.cut) },

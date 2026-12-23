@@ -32,18 +32,28 @@ const SEEDED_BY_MIGRATIONS = ['outbox_event_types'];
 export async function truncateAll(): Promise<void> {
   await backgroundSettled();
   await drainOutbox();
+  await db.execute(sql.raw(KEEP_PLATFORM_TEACHING));
   const tables = await truncatedTables();
   if (tables.length > 0) {
     await db.execute(
       sql.raw(`TRUNCATE ${tables.map((t) => t.name).join(', ')} RESTART IDENTITY CASCADE`),
     );
   }
+  await db.execute(
+    sql.raw('INSERT INTO teaching_snapshots SELECT * FROM seeded.platform_teaching'),
+  );
   const [jobs] = await rows<{ present: boolean }>(
     sql`SELECT to_regclass(${`${BOSS_SCHEMA}.job`}) IS NOT NULL AS present`,
   );
   if (jobs?.present)
     await db.execute(sql.raw(`DELETE FROM ${BOSS_SCHEMA}.job WHERE name LIKE 'outbox.%'`));
 }
+
+/** The guides are rows the migrations seed, and TRUNCATE cascades onto them, so they are put back. */
+const KEEP_PLATFORM_TEACHING = `
+  CREATE SCHEMA IF NOT EXISTS seeded;
+  CREATE TABLE IF NOT EXISTS seeded.platform_teaching AS SELECT * FROM teaching_snapshots
+    WHERE org_id IS NULL AND project_id IS NULL AND state = 'active'`;
 
 /** The tables `truncateAll` empties, in the order it names them, which is the order TRUNCATE locks them. */
 export async function truncatedTables(): Promise<{ name: string }[]> {

@@ -1,5 +1,5 @@
 // @direct-test-of packages/core/src/support/blocked-read-replies.ts
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // ISS-1561 (owner ruling 2026-12-04, REQ-117): a room agent that answers "cannot / look it up yourself"
 // after one blocked read, without asking its master, is planted as synthetic replies and seen red naming
 // its rule; the text that teaches the other way is pinned sentence by sentence. The replay reads reply
@@ -8,8 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { ruleLedgerCheck } from '@forge/contracts/rule-card';
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
-import { servedGuideBody } from '../guides/index.js';
+import { guideWithCards, ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { actCard } from './act-cards.js';
@@ -97,7 +96,7 @@ describe('a "cannot" after one blocked read with no ask of the master is named',
   });
 });
 
-const GUIDE = flat(servedGuideBody(ROOM_AGENT_GUIDE));
+const GUIDE = flat(guideWithCards(ROOM_AGENT_GUIDE));
 const cardText = (act: Parameters<typeof actCard>[0]) => flat(JSON.stringify(actCard(act)));
 
 // each sentence the room agent follows, pinned: removing one turns its test red
@@ -238,7 +237,7 @@ describe('a handed-on claim and a hidden value put to the owner are named (ISS-1
 
 describe('the room agent is taught the hand-over and the hidden value (ISS-1561 6b, 6c)', () => {
   it('names both in the guide it reads', () => {
-    const guide = flat(servedGuideBody(ROOM_AGENT_GUIDE));
+    const guide = flat(guideWithCards(ROOM_AGENT_GUIDE));
     expect(guide).toContain(
       'Say a matter has gone on to someone (sent, passed or moved) only once a case carries its content on (support.case_say)',
     );
@@ -271,10 +270,10 @@ describe('how-to steps with neither a walk nor a checked answer are flagged (ISS
   });
 
   it('is taught in both guides', () => {
-    expect(flat(servedGuideBody(ROOM_AGENT_GUIDE))).toContain(
+    expect(flat(guideWithCards(ROOM_AGENT_GUIDE))).toContain(
       'A how-to is walked before it is sent',
     );
-    expect(flat(servedGuideBody(ROOM_AGENT_GUIDE))).toContain(
+    expect(flat(guideWithCards(ROOM_AGENT_GUIDE))).toContain(
       'checked against the code and not walked',
     );
   });

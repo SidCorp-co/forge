@@ -19,7 +19,7 @@ import { code } from '../helpers/support-channel.js';
 // @direct-test-of packages/core/src/support/session-routes.ts
 // @direct-test-of packages/contracts/src/support-channel.ts
 // @direct-test-of packages/core/src/support/room-guide.ts
-// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 //
 // ISS-1250 (epod thread of the shared operations room, 16/11): the epod master posted at 02:18 that
 // the new errors read in Vietnamese; at 02:21 the organization's owner ruled "language per the
@@ -141,8 +141,10 @@ describe('the room agent reads its guide: its organization’s where it keeps on
     expect(shipped.isError, JSON.stringify(shipped)).toBe(false);
     expect(shipped).toMatchObject({ from: 'forge', slug: 'room-agent' });
     expect(String(shipped.body)).toContain('### Reading a message');
-    // the cards of the acts it works through are served beneath the body, a kept body's too
-    expect(String(shipped.body)).toContain('### `support.decide`');
+    // it is read a page at a time, each page naming the acts it works through (ISS-2026)
+    expect(String(shipped.body)).toContain(
+      `GET /api/projects/${w.projectId}/guides/room-agent-answering.md`,
+    );
     await db.execute(sql`
       INSERT INTO org_knowledge_entries (org_id, slug, title, body, injection)
       SELECT org_id, 'room-agent-guide', 'Room agent guide', 'When the owner rules, hand it on.', 'on_demand'
@@ -152,6 +154,7 @@ describe('the room agent reads its guide: its organization’s where it keeps on
     expect(String(kept.body)).toMatch(
       /^When the owner rules, hand it on\.\n\n## The doors this guide acts through/,
     );
-    expect(String(kept.body)).toContain('### `support.decide`');
+    // a kept body stands for every page, so the acts of all of them are named beneath it
+    expect(String(kept.body)).toContain('- `support.decide`: when');
   });
 });

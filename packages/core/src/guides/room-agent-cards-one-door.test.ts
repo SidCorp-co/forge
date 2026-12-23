@@ -6,10 +6,11 @@
 // midway state the guide's one-outcome rule refuses in a users' room; the support.route card sent a
 // Forge problem to Forge in its purpose and worked example while its situation line sent a Forge
 // gap to the driver's case. Each sentence is pinned on the SERVED guide text, not the card object.
-// ISS-1595: the guide is read as `GET /api/guides/room-agent.md` serves it, whitespace collapsed to
+// ISS-1595: the guide is read as `GET /api/guides/room-agent.md` and the pages it names serve it, whitespace collapsed to
 // one space as every served-guide test reads it, so a worked example reverted to `"to": "forge"` reads
 // with its space and a guard written without one never goes red.
 import { describe, expect, it } from 'vitest';
+import { servedWhole } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { cardText, doorCatalog, provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { guideRoutes } from './routes.js';
@@ -17,13 +18,10 @@ import { doorNamed } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
-async function servedRoomAgent(): Promise<string> {
-  const res = await guideRoutes.request('/guides/room-agent.md');
-  expect(res.status, 'the room-agent guide is not served').toBe(200);
-  return (await res.text()).replace(/\s+/g, ' ');
-}
-
-const served = await servedRoomAgent();
+const served = (await servedWhole((path) => guideRoutes.request(path), 'room-agent')).replace(
+  /\s+/g,
+  ' ',
+);
 
 describe('the served room-agent guide teaches one outcome and one Forge door (ISS-1592)', () => {
   it('a release question is read from holds and told only as live, not live yet, or when', () => {

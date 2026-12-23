@@ -1,10 +1,10 @@
-// @direct-test-of packages/core/src/guides/workflow-templates-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // The product-tour convention the templates guide teaches (ISS-582) is drawable in ux-flow@1 as it
 // stands: a tour per persona, drawn with ENTRY, SCREEN, USER_ACTION and EXIT, passes the template.
 
 import { uxFlow } from '@forge/contracts/workflow-template-behaviour';
 import { describe, expect, it } from 'vitest';
-import { WORKFLOW_TEMPLATES_GUIDE } from '../guides/workflow-templates-guide.js';
+import { WORKFLOW_TEMPLATES_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import type { WorkflowWriteV2 } from './schema.js';
 import { templateRefusals } from './template-check.js';
 import { EXAMPLE_BOARD, head, lane, step } from './template-example-kit.js';

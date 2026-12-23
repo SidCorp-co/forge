@@ -1,9 +1,9 @@
-// @direct-test-of packages/core/src/guides/channel-tree-guide.ts
+// @direct-test-of packages/core/drizzle/migrations/0767_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/conversations/cards.ts
 // @direct-test-of packages/core/src/assistant/prompt/door-rocketchat.ts
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ROCKETCHAT_DOOR_LAYER } from '../../src/assistant/prompt/door-rocketchat.js';
-import { getGuide } from '../../src/guides/registry.js';
+import { getGuide, wholeGuideText } from '../../src/guides/registry.js';
 import { servedGuideBody } from '../../src/guides/served.js';
 import { provideDoorCatalog } from '../../src/lib/door-catalog.js';
 import { servedDoorCatalog } from '../../src/mcp/door-catalog.js';
@@ -19,7 +19,7 @@ describe('the receiving agent is taught the tree', () => {
   let roomAgent = '';
   beforeAll(async () => {
     guide = await prose('channel-tree');
-    roomAgent = await prose('room-agent');
+    roomAgent = (await wholeGuideText('room-agent')).split(/\s+/).join(' ');
   });
 
   it('says to read the message’s branch first and that the agent chooses whether to read another', () => {

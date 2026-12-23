@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { servedGuideBody } from './served.js';
 
 // at load: a describe reads its guide served while the suite is collected
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
 const prose = (slug: string) => {
   const guide = guideAsRead(slug);
-  return (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+  return (guide ? guideWithCards(guide) : '').split(/\s+/).join(' ');
 };
 
 describe('a behaviour a mockup draws and no criterion states is not yet agreed (ISS-1511)', () => {
@@ -27,7 +26,7 @@ describe('a behaviour a mockup draws and no criterion states is not yet agreed (
 
   it('the issue-writing guide takes a design element no criterion states to the requirement first', async () => {
     const guide = guideAsRead('writing-an-issue');
-    const body = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+    const body = (guide ? guideWithCards(guide) : '').split(/\s+/).join(' ');
     expect(body).toContain(
       'takes to the requirement first any element no requirement criterion states',
     );

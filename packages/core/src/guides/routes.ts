@@ -9,12 +9,13 @@ import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam, requiresPublic } from '../permissions/index.js';
 import { findProjectOrgId } from '../projects/index.js';
 import { resolveGuide } from './integration-guides.js';
-import { getGuide, listGuides } from './registry.js';
+import { getGuide, guideIndex, listGuides } from './registry.js';
 import {
   audienceMapPage,
   doorNamed,
   doorsPage,
   guideIndexBody,
+  projectPage,
   servedGuideBody,
 } from './served.js';
 
@@ -59,7 +60,7 @@ projectGuideRoutes.get(
     if (!guide) {
       throw new HTTPException(404, { message: validSlugsMessage(), cause: { code: 'NOT_FOUND' } });
     }
-    const body = servedGuideBody(guide);
+    const body = servedGuideBody(guide, projectPage(projectId));
     if (isMarkdown) {
       return c.body(body, 200, { 'content-type': 'text/markdown; charset=utf-8' });
     }
@@ -89,12 +90,12 @@ function validSlugsMessage(): string {
   return `guide not found. The list: GET /api/guides (or guides/index.md). Valid slugs: ${slugs}. Readable pages: ${humanGuidesUrl()}`;
 }
 
-guideRoutes.get('/guides', GUIDE_CORPUS, noQuery, (c) => {
+guideRoutes.get('/guides', GUIDE_CORPUS, noQuery, async (c) => {
   c.header('Cache-Control', 'public, max-age=300');
-  return c.json({ guides: listGuides() });
+  return c.json({ guides: await guideIndex() });
 });
 
-guideRoutes.get('/llms.txt', GUIDE_CORPUS, noQuery, (c) => {
+guideRoutes.get('/llms.txt', GUIDE_CORPUS, noQuery, async (c) => {
   const url = new URL(c.req.url);
   const proto = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim();
   if (proto === 'https' || proto === 'http') url.protocol = `${proto}:`;
@@ -113,7 +114,7 @@ guideRoutes.get('/llms.txt', GUIDE_CORPUS, noQuery, (c) => {
     '',
     '## Guides',
     '',
-    ...listGuides().map((g) => `- [${g.title}](${base}/guides/${g.slug}.md): ${g.summary}`),
+    ...(await guideIndex()).map((g) => `- [${g.title}](${base}/guides/${g.slug}.md): ${g.summary}`),
     '',
     '## API contract',
     '',
@@ -185,7 +186,7 @@ guideRoutes.get('/guides/:slug', GUIDE_CORPUS, noQuery, async (c) => {
   // `index` is the list (ISS-1307), the name the MCP reads it by, served as a body like any guide
   const guide =
     slug === GUIDE_INDEX.slug
-      ? { ...GUIDE_INDEX, body: guideIndexBody(listGuides()) }
+      ? { ...GUIDE_INDEX, body: guideIndexBody(await guideIndex()) }
       : await getGuide(slug);
   if (!guide) {
     throw new HTTPException(404, {

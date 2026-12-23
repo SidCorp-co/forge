@@ -247,7 +247,7 @@ describe('a criterion that mentions a requirement in prose', () => {
 
 describe('the served guides', () => {
   it('state that a criterion traces a BC only where its line begins with the tag', async () => {
-    const flow = await api(token, 'GET', '/api/guides/issue-flow.md');
+    const flow = await api(token, 'GET', '/api/guides/issue-flow-plan.md');
     expect(flow.status).toBe(200);
     const text = String(flow.body.text ?? '').replace(/\s+/gu, ' ');
     expect(text).toContain(
