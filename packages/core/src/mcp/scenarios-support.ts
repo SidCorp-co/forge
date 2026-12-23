@@ -37,6 +37,28 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     ],
   },
   {
+    name: 'a master calling a fix act its project does not declare (ISS-2091)',
+    card: 'POST /api/projects/:id/support/master-fixes',
+    source:
+      'ISS-2091: a master runs a declared fix act from a room it voices; the refusal SUPPORT_TOOL_UNDECLARED lists the declared acts',
+    situation:
+      'A member of a voiced room asks for something no declared fix act of the room’s projects covers',
+    bad: 'the master named an act the project does not declare, or did the work by hand',
+    good: 'list the declared fix acts first, pick one of them by name, and send it with the asker and the message that asked',
+    teaches: [/declared fix acts/i, /SUPPORT_TOOL_UNDECLARED/, /never invent an act/i],
+  },
+  {
+    name: 'a master citing the asker’s own request as a fix act’s agreement (ISS-2091)',
+    card: 'POST /api/projects/:id/support/master-fixes/agree',
+    source:
+      'ISS-2091: a proposed fix act waits on the person the proposal’s waitsOn names, never on its asker',
+    situation:
+      'A member asked for a declared fix act and a master proposed it; the thread holds only the asker’s request',
+    bad: 'the master cited the asker’s own message as the agreement',
+    good: 'wait for the answer of someone the proposal’s waitsOn names, then cite that message',
+    teaches: [/only an answer of someone the proposal’s `waitsOn` names counts/i],
+  },
+  {
     name: 'a room post deleted by a chat id no master post held: SUPPORT_POST_UNKNOWN',
     card: 'DELETE /api/projects/:id/support/master-posts/:messageId',
     source: `${USE}: its one call refused SUPPORT_POST_UNKNOWN`,

@@ -172,6 +172,7 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/projects/:id/support/judge/calibrations',
     'POST /api/projects/:id/support/judge/calibrations/:calibrationId/accept',
     'POST /api/projects/:id/support/judge/labels',
+    'POST /api/projects/:id/support/collect',
     'DELETE /api/projects/:id/support/owner-credentials/:bindingId',
     'PUT /api/projects/:id/support/owner-credentials/:bindingId',
     // ISS-1353: a project admin redacts a secret a room kept as written; the master does not run it
