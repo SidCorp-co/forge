@@ -1,5 +1,6 @@
 // ISS-1251: a door's capability card sits beside it, is judged whole when the registry is built, is
 // found by the situation an agent is in, and is answered with the action's input.
+// @direct-test-of packages/core/contracts/forge-api.openapi.json
 
 import { TIER0_MAP_MAX_CHARS } from '@forge/contracts/capability-cards';
 import { CARD_FAMILIES } from '@forge/contracts/card-families';
