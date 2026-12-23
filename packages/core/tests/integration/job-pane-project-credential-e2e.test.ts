@@ -11,6 +11,8 @@
  *
  * @direct-test-of packages/core/src/middleware/pat-fence.ts
  * @direct-test-of packages/core/src/conversations/handles.ts
+ * @direct-test-of packages/core/src/ecosystem/fence-way.ts
+ * @direct-test-of packages/core/src/ecosystem/peer-rule.ts
  */
 
 import { readFileSync } from 'node:fs';

@@ -1,0 +1,1 @@
+**A fenced credential naming a project by a slug nobody holds is refused by name again.** The fence passed the slug on as a project id to the channel reader, which asked the database for a uuid and answered 500; it resolves the slug first, and the two tests that reach the fence and the unplaced facet now say what they hold.
