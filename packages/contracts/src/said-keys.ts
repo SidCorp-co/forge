@@ -2646,6 +2646,11 @@ export const SAID = {
 		vars: { subject: "name", environment: "name" },
 	},
 	"runs.title.run": { en: "Run" },
+	"runs.title.judge": { en: "Judge" },
+	"runs.title.masterPass": { en: "Master pass" },
+	"runs.title.triage": { en: "Triage" },
+	"runs.title.releaseCheck": { en: "Release check" },
+	"runs.title.steward": { en: "Steward check" },
 	"runs.attempt.noIssue": {
 		en: "this run carries no issue: no earlier attempt counted",
 	},

@@ -58,7 +58,7 @@ const master = {
 } as unknown as MasterStanding;
 
 const build = (key: string, title: string, minutes: number): RunLeasedBuild => ({
-  issue: { key, title, status: "in_progress" },
+  issue: { key, title, parent: null, status: "in_progress" },
   step: "build",
   stepStartedAt: ago(minutes),
   holder: "forge-master-box-1",

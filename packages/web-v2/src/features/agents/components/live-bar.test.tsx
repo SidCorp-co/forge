@@ -47,12 +47,15 @@ const master = (over: Partial<MasterStanding> = {}): MasterStanding => ({
   ...over,
 });
 
-const run = (over: Partial<RunStanding>): RunStanding =>
-  ({
+const run = (over: Partial<RunStanding>): RunStanding => {
+  const issue = over.issue === undefined ? { key: "ISS-5", title: "Fix it", status: "in_progress" } : over.issue;
+  return {
     id: "r1",
     lane: "issue",
     state: "running",
-    issue: { key: "ISS-5", title: "Fix it", status: "in_progress" },
+    issue,
+    issues: issue ? [issue.key] : [],
+    work: issue ? [{ key: issue.key, title: issue.title, parent: null }] : [],
     title: "Fix it",
     says: { title: { key: "verbatim", text: "Fix it" }, rule: { key: "verbatim", text: "" } },
     step: { source: "work_state", step: "build", since: null },
@@ -62,11 +65,12 @@ const run = (over: Partial<RunStanding>): RunStanding =>
     release: null,
     deployLocks: [],
     ...over,
-  }) as unknown as RunStanding;
+  } as unknown as RunStanding;
+};
 
 const list = (items: RunStanding[], m = master(), leased: RunLeasedBuild[] = []): RunStandingList => ({ items, master: m, leased }) as unknown as RunStandingList;
 const leasedBuild = (over: Partial<RunLeasedBuild> = {}): RunLeasedBuild => ({
-  issue: { key: "ISS-1070", title: "The app shell loads slowly", status: "in_progress" },
+  issue: { key: "ISS-1070", title: "The app shell loads slowly", parent: null, status: "in_progress" },
   step: "build",
   stepStartedAt: minutesAgo(34),
   holder: "forge-master-box",
@@ -97,12 +101,8 @@ const client = () => new QueryClient({ defaultOptions: { queries: { retry: false
 const within = (ui: ReactElement) => <TooltipProvider delay={0}>{ui}</TooltipProvider>;
 const mount = (qc = client()) => renderWithQuery(within(<LiveBar projectId={P} slug="forge" />), qc);
 const bar = () => screen.getByTestId("live-bar");
-const tip = () =>
-  waitFor(() => {
-    const el = document.querySelector<HTMLElement>('[data-slot="tooltip-content"]');
-    if (!el) throw new Error("no tooltip is shown");
-    return el;
-  });
+/** The issues a row's hover names, each key a link, over the step and the box. */
+const card = () => screen.findByTestId("run-work-issues");
 /** What no face of the bar may carry: keys, room ids, boxes, raw steps. */
 const CODES = /ISS-\d|GENERAL|HELP|box-a|\bbuild\b|\bdeploy\b|run_column/;
 
@@ -170,12 +170,12 @@ describe("the project bar (REQ-15 BC-10)", () => {
     // ISS-941: a room with a session opens that session's page, where its turns are watched live
     expect(href("Bot answering")).toContain("/projects/forge/agents/s-room-1");
     expect(screen.queryByTestId("live-bar-nothing")).toBeNull();
-    // no face carries a code; each sits in the item's tooltip
+    // no face carries a code; each sits in the item's hover, the issue's key a link beside its title
     expect(bar().textContent).not.toMatch(CODES);
     const [build] = screen.getAllByRole("link", { name: "Build: Fix it" });
     if (!build) throw new Error("no run link");
     await userEvent.setup().hover(build);
-    expect((await tip()).textContent).toBe("ISS-5 · build · box-a");
+    expect((await card()).textContent).toBe("ISS-5Fix itbuild · box-a");
   });
 
   // the ISS-691 judge (2026-11-03): at 390 wide the bar's linked title, capped at 28rem alone, pushed
@@ -244,13 +244,44 @@ describe("the project bar (REQ-15 BC-10)", () => {
   });
 });
 
+describe("the project bar names a run by its work (ISS-2094)", () => {
+  // ISS-2094 criterion 16 (owner, 2026-12-23): a run over several issues is said in words, by the
+  // issue they were folded into, never `run: ISS-1994+ISS-1995`
+  it("names a run over several issues by their parent and counts the rest, each key a link in its hover", async () => {
+    const parent = { key: "ISS-2094", title: "Masters keep working" };
+    const work = [
+      { key: "ISS-1994", title: "Heavy work off the request path", parent },
+      { key: "ISS-1995", title: "One machine hold", parent },
+      { key: "ISS-2028", title: "A gate before the land", parent: null },
+    ];
+    core({
+      live: list(
+        [run({ issue: { key: "ISS-1994", title: "Heavy work off the request path", status: "open" }, issues: work.map((w) => w.key), work })],
+        master({ state: "in_pass", pass: { id: "p1", sessionId: "m1", verb: "dispatch", startedAt: minutesAgo(1), issueKey: "ISS-1995", trigger: "nudge" } }),
+      ),
+      recent: list([]),
+      rooms: turns([]),
+    });
+    mount();
+    const strip = await screen.findByRole("link", { name: "Master working: Masters keep working" });
+    expect(strip.getAttribute("href")).toBe("/projects/forge/issues/ISS-2094");
+    expect(screen.getAllByTestId("live-bar-item")).toHaveLength(1);
+    expect(bar().textContent).toContain("+2 more");
+    expect(bar().textContent).not.toMatch(CODES);
+    await userEvent.setup().hover(strip);
+    const links = [...(await card()).querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
+    expect(links).toEqual(["ISS-2094", "ISS-1994", "ISS-1995", "ISS-2028"].map((k) => [k, `/projects/forge/issues/${k}`]));
+    expect((await card()).textContent).toContain("One machine hold");
+  });
+});
+
 describe("the project bar counts a leased build (ISS-1102)", () => {
   // ISS-1102 (QA on dev.577): a direct-mode master builds through its own subagents under an issue
   // lease, with no run record; the Issues header read "Nothing running" beside three rows "In progress ·
   // Build". Core serves those leased builds beside the runs, and the bar counts them as running.
-  it("counts a leased build with no run as running, named as the master's, its codes in the tooltip", async () => {
+  it("counts a leased build with no run as running, named as the master's, its codes in the hover", async () => {
     core({
-      live: list([], master(), [leasedBuild(), leasedBuild({ issue: { key: "ISS-1100", title: "Owed checks wait a day", status: "in_progress" }, stepStartedAt: minutesAgo(17), byMaster: false, holder: "someone-else" })]),
+      live: list([], master(), [leasedBuild(), leasedBuild({ issue: { key: "ISS-1100", title: "Owed checks wait a day", parent: null, status: "in_progress" }, stepStartedAt: minutesAgo(17), byMaster: false, holder: "someone-else" })]),
       recent: list([]),
       rooms: turns([]),
     });
@@ -267,7 +298,7 @@ describe("the project bar counts a leased build (ISS-1102)", () => {
     const [own] = screen.getAllByRole("link", { name: "Master · Build: The app shell loads slowly" });
     if (!own) throw new Error("no leased build link");
     await userEvent.setup().hover(own);
-    expect((await tip()).textContent).toBe("ISS-1070 · build · forge-master-box");
+    expect((await card()).textContent).toBe("ISS-1070The app shell loads slowlybuild · forge-master-box");
   });
 
   it("says a leased build once when the master's pass names its issue", async () => {

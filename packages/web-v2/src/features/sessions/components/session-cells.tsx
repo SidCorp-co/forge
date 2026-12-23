@@ -3,11 +3,16 @@ import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
 import { Badge, HealthDot, Icon, MonoTag, StatusBadge, Tooltip } from "@/design";
 import type { Copy, ProductCopyKey } from "@/lib/i18n/product-copy";
 import { IssueRefBadge } from "@/features/issues";
+import { RunWorkLine } from "@/features/run-control";
+import { said } from "@/lib/i18n/said";
+import { Link } from "@/lib/navigation/router";
+import { issueHref } from "@/lib/routes/issues";
 import {
   type StuckRuns,
   deriveLiveness,
   isAwaitingReply,
   sessionKind,
+  sessionWhat,
   statusToChip,
   classifySessionOutcome,
   failureReasonLabel,
@@ -16,6 +21,9 @@ import {
   type AgentSessionKind,
   type SessionRow,
 } from "../types";
+
+/** How many of a run's issues its row links; the title's hover links every one. */
+const LINKED_ISSUES = 3;
 
 /** `m ss` / `s` countdown for the reap-window label. */
 function formatCountdown(ms: number, t: Copy): string {
@@ -27,7 +35,8 @@ function formatCountdown(ms: number, t: Copy): string {
 
 /** Title + issue/agent identity shared by table + card layouts. The title
  *  opens the session detail (when a slug is resolvable); the issue tag links
- *  back to the issue. */
+ *  back to the issue. A run is titled by its work and links the first issues
+ *  it carries, its hover every one (ISS-2094). */
 export function SessionIdentity({
   row,
   slug,
@@ -41,23 +50,33 @@ export function SessionIdentity({
   const t = useCopy();
   const issueId = row.metadata?.issueId;
   const kind = sessionKind(row);
-  const title = row.title ?? t("sessions.untitled");
+  const language = useInterfaceLanguage();
+  const what = sessionWhat(row);
+  const otherwise = what ? said(what, language) : row.title?.trim() || t("sessions.untitled");
+  const work = row.work ?? [];
   return (
     <div className="min-w-0">
-      {onOpen ? (
-        <button
-          type="button"
-          onClick={onOpen}
-          className="block w-full text-left focus-visible:outline-none"
-        >
-          <span className="fg-body-sm block truncate text-fg hover:text-accent-text">{title}</span>
-        </button>
-      ) : (
-        <p className="fg-body-sm truncate text-fg">{title}</p>
-      )}
+      <RunWorkLine work={work} slug={slug} otherwise={otherwise} className="fg-body-sm">
+        {(title) =>
+          onOpen ? (
+            <button type="button" onClick={onOpen} className="block min-w-0 truncate text-left text-fg hover:text-accent-text focus-visible:outline-none">
+              {title}
+            </button>
+          ) : (
+            <span className="min-w-0 truncate text-fg">{title}</span>
+          )
+        }
+      </RunWorkLine>
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
         {/* Pipeline (job-driven) vs interactive chat: a running chat spawns no job (ISS-378 AC#4). */}
         <MonoTag hue={kind === "chat" ? "flame" : "cobalt"}>{t(`sessions.kindWord.${kind}` as ProductCopyKey)}</MonoTag>
+        {slug
+          ? work.slice(0, LINKED_ISSUES).map((w) => (
+              <Link key={w.key} href={issueHref(slug, w.key)} title={w.title} className="font-mono text-12 text-link hover:underline">
+                {w.key}
+              </Link>
+            ))
+          : null}
         {issueId &&
           (slug ? (
             <IssueRefBadge id={issueId} slug={slug} />

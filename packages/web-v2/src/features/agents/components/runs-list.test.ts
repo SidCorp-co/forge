@@ -5,7 +5,7 @@ import type { RunStanding } from "@forge/contracts/run-standing";
 import { describe, expect, it } from "vitest";
 import { runSearchText } from "./runs-list";
 
-const run = (over: Partial<RunStanding>) => ({ id: "0f6c1e2a-0000-4000-8000-000000000001", boxRunId: null, title: "Build", issue: null, device: null, release: null, issues: [], ...over }) as RunStanding;
+const run = (over: Partial<RunStanding>) => ({ id: "0f6c1e2a-0000-4000-8000-000000000001", boxRunId: null, title: "Build", issue: null, device: null, release: null, issues: [], work: [], ...over }) as RunStanding;
 
 describe("the Runs search", () => {
   it("finds a run by the box run id a refusal names", () => {
@@ -14,6 +14,12 @@ describe("the Runs search", () => {
 
   it("finds a run by core's id too", () => {
     expect(runSearchText(run({}))).toContain("0f6c1e2a");
+  });
+
+  // ISS-2094 criterion 16: the row reads its work in words, so the search finds it by those words
+  it("finds a run by the title its row shows, an issue's own or its parent's", () => {
+    const work = [{ key: "ISS-7", title: "Upload holds the lease", parent: { key: "ISS-2", title: "Masters keep working" } }];
+    expect(runSearchText(run({ issues: ["ISS-7"], work }))).toContain("Upload holds the lease ISS-2 Masters keep working");
   });
 
   it("finds nothing for an id no run carries", () => {

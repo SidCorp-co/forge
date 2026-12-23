@@ -18,6 +18,7 @@ import { landedSql } from '../issues/index.js';
 import { heartbeatBeatSql, heartbeatReapedSql, JOB_LAST_PROGRESS_SQL } from '../jobs/index.js';
 import { canonicalIssueKey } from '../lib/issue-ref.js';
 import { peopleOf } from '../lib/people.js';
+import { issueParentSql } from '../lib/run-work.js';
 import {
   groupOf,
   laneOf,
@@ -56,7 +57,9 @@ export const MASTER_RUN_SQL = sql`r.issue_id IS NULL AND EXISTS (
 export const RUN_SCOPE_SQL = sql`r.kind <> 'interactive' AND NOT (${MASTER_RUN_SQL})`;
 
 export const BASE_COLUMNS = sql`r.id, r.project_id, r.issue_id, r.kind, r.status, r.current_step, r.started_at,
-  r.finished_at, r.updated_at, r.metadata, r.release_version, i.iss_seq, i.title AS issue_title, i.status AS issue_status`;
+  r.finished_at, r.updated_at, r.metadata, r.release_version, i.iss_seq, i.title AS issue_title, i.status AS issue_status,
+  CASE WHEN r.metadata ->> 'source' = 'schedule.run' THEN (
+    SELECT s.title FROM agent_sessions s WHERE s.pipeline_run_id = r.id ORDER BY s.created_at LIMIT 1) END AS schedule_title`;
 
 export interface BaseRun extends Row {
   id: string;
@@ -72,6 +75,8 @@ export interface BaseRun extends Row {
   iss_seq: number | null;
   issue_title: string | null;
   issue_status: IssueStatus | null;
+  /** The title of the session a schedule started, which is the schedule's name; null for any other run. */
+  schedule_title: string | null;
 }
 
 export const seqOf = (key: string) => {
@@ -239,7 +244,7 @@ function runRows(projectIds: string[], ids: string[]) {
 function issueRowsOf(asked: readonly { projectId: string; seq: number }[]) {
   return when(asked.length > 0, () =>
     q(sql`
-      SELECT i.project_id, i.id, i.iss_seq, i.title, i.status, i.merged_at, ${landedSql(sql`i`)} AS landed, w.step, w.step_started_at, w.lease,
+      SELECT i.project_id, i.id, i.iss_seq, i.title, ${issueParentSql(sql`i`)} AS parent, i.status, i.merged_at, ${landedSql(sql`i`)} AS landed, w.step, w.step_started_at, w.lease,
              i.session_context -> 'strand' AS strand,
              (SELECT max(kt.created_at) FROM kernel_transitions kt
                WHERE kt.entity = 'issue' AND kt.entity_id = i.id AND kt.to_status = i.status)

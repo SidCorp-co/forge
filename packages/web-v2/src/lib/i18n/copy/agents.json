@@ -345,6 +345,8 @@
     "runs.waitingOnWho": "Waiting on {who} ·",
     "runs.waitingOnYou": "Waiting on you ·",
     "runs.whyStuck": "Why it is stuck",
+    "runs.work.issues": "Issues",
+    "runs.work.more": "+{n} more",
     "runs.fact.boxRunId": "Box run id",
     "runs.given.builds": "Builds",
     "runs.given.contracts": "Contracts",

@@ -11,6 +11,7 @@ import type {
   RunWaitingKind,
   RunWaitingOn,
 } from '@forge/contracts/run-standing';
+import type { RunWorkIssue } from '@forge/contracts/run-work';
 import { type Said, sayEn } from '@forge/contracts/said';
 import { nobodyWaits, waitingOn } from '@forge/contracts/standing';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
@@ -48,6 +49,8 @@ export interface RunFacts {
     failure?: { code: string; detail: string } | null;
     /** Why the run was lent past its project's slots (`runLent`, ISS-1420); null where it took its own. */
     lent?: string | null;
+    /** What the run is where it carries no issue: the role it was declared as, the acts a steward opened it for, the schedule that started it. */
+    about?: { role: string | null; stewardActs: string[]; schedule: string | null };
     /** The take refusal a box's declaration is queued behind, until core admits it. */
     declarationRefusal: {
       code: string;
@@ -65,6 +68,8 @@ export interface RunFacts {
       })
     | null;
   issues: string[];
+  /** Each carried issue whose row was read, with its title and its parent's. */
+  work: RunWorkIssue[];
   /** Each carried issue's status at core now, by display key; a key whose row was not read is absent. */
   statuses: Record<string, IssueStatus>;
   openingStatuses: Record<string, string>;
