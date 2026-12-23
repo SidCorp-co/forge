@@ -7,6 +7,7 @@ import { VARIABLE_SECRET_SCOPE } from '../db/schema-project-variables.js';
 import { getAdapter, providerCanDeploy } from '../integrations/index.js';
 import { stableStringify } from '../lib/canonical-json.js';
 import type { ConfigChangeRecord } from './config-change.js';
+import { connectorNameWarnings } from './connector-policy.js';
 import {
   type ApiRefusal,
   isRecord,
@@ -293,8 +294,10 @@ export async function writeProjectDocument(input: {
       refusals.push(...checkProjectConfig(document, await buildProjectConfigContext(projectId)));
       return refusals;
     },
-    warn: async (document) =>
-      productionWarningsOf(document, await drizzleConfigStore.listActiveBindings(projectId)),
+    warn: async (document) => [
+      ...productionWarningsOf(document, await drizzleConfigStore.listActiveBindings(projectId)),
+      ...connectorNameWarnings(document.execution.connectors),
+    ],
     cas: (document) =>
       drizzleConfigStore.casProject({
         projectId,

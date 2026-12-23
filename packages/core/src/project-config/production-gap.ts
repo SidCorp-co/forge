@@ -6,12 +6,13 @@
 // declared for the project. One predicate, read by both.
 
 import { type Said, say, sayEn } from '@forge/contracts/said';
+import type { CONNECTOR_NAME_UNKNOWN } from './connector-policy.js';
 import { productionOf } from './promotion-path.js';
 import type { ProjectDocument } from './schema.js';
 
 /** A warning in the refusal shape, with a code of its own: a warning never joins the refusal vocabulary. */
 export interface ConfigWarning {
-  code: typeof PRODUCTION_ENVIRONMENT_NOT_DECLARED;
+  code: typeof PRODUCTION_ENVIRONMENT_NOT_DECLARED | typeof CONNECTOR_NAME_UNKNOWN;
   path: string;
   detail: string;
 }
