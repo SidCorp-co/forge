@@ -144,6 +144,32 @@ export const releaseDeployBeforeRecording = (projectId: string, runId: string): 
   '`"loaded": false` with a `"detail"` saying why is a valid answer; then deploy. ' +
   'A release deploy is refused before production changes, never after.';
 
+/**
+ * Whether a release run's deploy puts anything on production, so whether its approval holds it
+ * (ISS-2115). Only a deploy that names ONE binding (or reaches the project's sole one) which the
+ * project document places in an environment and which shares no application with production is
+ * known not to; a deploy that sends to several bindings reaches production. A binding no
+ * environment of the document names is refused by name: its tier is never guessed.
+ */
+async function deployReachesProduction(
+  projectId: string,
+  integrationId: string | undefined,
+): Promise<boolean> {
+  const rows = await activeCoolifyIntegrations(projectId);
+  if (!integrationId && rows.length !== 1) return true;
+  const row = resolveIntegrationRow(rows, { integrationId });
+  if (!row) return true;
+  if (await bindingReachesProduction(projectId, row)) return true;
+  if (row.environment === null) {
+    throw refuseCoolify(
+      'COOLIFY_INTEGRATION_UNRESOLVED',
+      `deploy binding ${row.id} is named by no environment of the project document, so nothing says whether it reaches production and the release approval cannot be read for it: declare it as an environment's deployment binding (GET then PUT /api/projects/${projectId}/config), then deploy`,
+      '/integrationId',
+    );
+  }
+  return false;
+}
+
 export async function runCoolifyDeploy(input: {
   projectId: string;
   issueId?: string | undefined;
@@ -182,12 +208,16 @@ export async function runCoolifyDeploy(input: {
         releaseDeployBeforeRecording(projectId, input.pipelineRunId),
       );
     }
-    // A release run's deploy is one of its production acts, held to the same approval its attempts are.
-    await assertApprovalAllowsAttempt(input.pipelineRunId, projectId);
-    // the head moves between a cut and the agent's deploy: the declared gate is read again at the
-    // commit the deploy would put on production (ISS-809)
-    const declared = await resolveReleaseDeclaration(projectId);
-    if (declared?.kind === 'gated') await assertDeclaredGate(projectId, gateAtProduction(declared));
+    // A release run's deploy to production is one of its production acts, held to the same approval
+    // its attempts are; one to a binding that reaches no production is not (ISS-2115).
+    if (await deployReachesProduction(projectId, input.integrationId)) {
+      await assertApprovalAllowsAttempt(input.pipelineRunId, projectId);
+      // the head moves between a cut and the agent's deploy: the declared gate is read again at the
+      // commit the deploy would put on production (ISS-809)
+      const declared = await resolveReleaseDeclaration(projectId);
+      if (declared?.kind === 'gated')
+        await assertDeclaredGate(projectId, gateAtProduction(declared));
+    }
     // ISS-1279 — the release path, and the only caller that takes the deploy lock: a release
     // reaching an environment another is mid-deploy to is refused rather than queued.
     return shape(
