@@ -19,6 +19,8 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/room-incident-tell.ts
 // @direct-test-of packages/core/src/support/room-incident-word.ts
 // @direct-test-of packages/core/src/support/room-incident-replay.ts
+// @direct-test-of packages/core/src/support/room-incident-record.ts
+// @direct-test-of packages/core/src/support/receiver-turn.ts
 // @direct-test-of packages/core/src/support/room-incident-routes.ts
 // @direct-test-of packages/core/src/support/room-incident-note.ts
 // @direct-test-of packages/core/src/masters/owed-room-incidents.ts
@@ -72,6 +74,8 @@ const bell = (id: string) =>
          WHERE d.group_key = ${`room-incident:${id}`} ORDER BY n.created_at`,
   );
 const line = async () => roomIncidentsLine(await readRoomIncidents(w.projectId));
+const record = (signal: string, messages: string[], as = agent) =>
+  api(as, 'POST', `${base()}/room-incidents`, { rid: chat.rid, signal, messages });
 const say = (word: Record<string, unknown>, id: string, as = w.owner) =>
   api(as, 'POST', `${base()}/room-incidents/${id}/word`, word);
 
@@ -102,6 +106,10 @@ describe('an answer said to be given already', () => {
     await recorded(thread);
     await post(thread, 'Anh gửi giúp em mẫu hoá đơn đang dùng nhé?');
     const id = await chat.say(chat.bob, 'anh đã gửi cho em rồi mà', thread);
+    await recorded(id);
+    expect((await incidents()).filter((i) => i.thread === thread)).toEqual([]);
+    const made = await record('answer_already_given', [id]);
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
     const got = await raised(id);
     expect(got).toMatchObject({ signal: 'answer_already_given', state: 'standing', pauses: false });
     expect(got.quotes).toEqual([
@@ -126,6 +134,9 @@ describe('a complaint about the agent', () => {
   it('is an incident the master is told to stop posting on, before any line asking for a post', async () => {
     const id = await chat.say(chat.bob, 'Thằng này rất mệt nhé');
     thread = id;
+    await recorded(id);
+    expect(await quoting(id)).toBeUndefined();
+    expect((await record('complaint', [id])).status).toBe(201);
     incident = await raised(id);
     expect(incident).toMatchObject({ signal: 'complaint', pauses: true });
     const taught = await line();
@@ -188,71 +199,102 @@ describe('a question asked again', () => {
     await recorded(thread);
     const first = await post(thread, FIRST);
     const twice = await post(thread, AGAIN);
-    expect(String(twice.body.note)).toContain('Wait on the first ask');
-    await post(thread, `Dạ ${FIRST}`);
+    expect(String(twice.body.note)).toContain('nobody has answered');
+    expect(String(twice.body.note)).toContain(String(first.body.messageId));
+    expect((await incidents()).filter((i) => i.thread === thread)).toEqual([]);
+    const ids = [String(first.body.messageId), String(twice.body.messageId)];
+    expect((await record('question_repeated', ids)).status).toBe(201);
+    const third = await post(thread, `Dạ ${FIRST}`);
+    await record('question_repeated', [ids[0] as string, String(third.body.messageId)]);
     const found = (await incidents()).filter((i) => i.thread === thread);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ signal: 'question_repeated', pauses: false });
     expect(found[0]?.quotes[0]?.messageId).toBe(String(first.body.messageId));
-    expect(found[0]?.quotes).toHaveLength(3);
+    expect(found[0]?.quotes.map((q) => q.messageId)).toEqual([
+      ...ids,
+      String(third.body.messageId),
+    ]);
 
     const other = await chat.say(chat.bob, 'Còn phần kho thì sao?');
     await recorded(other);
     const ASK = 'Anh muốn trừ tồn kho lúc đặt đơn hay lúc xuất kho?';
     await post(other, ASK);
     await recorded(await chat.say(chat.bob, 'lúc xuất kho nhé', other));
-    await post(other, `Em xác nhận lại: ${ASK}`);
+    const again = await post(other, `Em xác nhận lại: ${ASK}`);
+    expect(String(again.body.note ?? '')).not.toContain(`"thread":"${other}"`);
     expect((await incidents()).filter((i) => i.thread === other)).toEqual([]);
   });
 });
 
-describe('a recorded day replayed', () => {
-  it('raises the two complaints and the repeat, none on ordinary answers, and writes nothing', async () => {
+describe('a recorded day read by meaning', () => {
+  it('holds the 21/12 complaints and the reworded repeat once recorded, none on ordinary answers', async () => {
     const [room] = await rows<{ id: string }>(
       sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${w.projectId}::uuid`,
     );
-    const day = Date.UTC(2026, 0, 5);
+    const now = new Date();
+    const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1);
     const at = (hhmm: string) =>
       new Date(day + (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(2))) * 60_000);
     let n = 0;
     const seed = async (hhmm: string, who: 'bob' | 'agent', thread: string, text: string) => {
       const member = who === 'bob';
+      const id = `day-${++n}`;
       await rows(sql`
         INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, tool, input, external_id, delivered_at, created_at)
         VALUES (${room?.id}::uuid, ${w.projectId}::uuid, ${thread}, ${member ? 'message_in' : 'routed'}, ${member ? 'member' : 'session'},
           ${member ? 'u-bob' : null}, ${member ? 'bob' : null}, ${member ? null : 'master_post'}, ${JSON.stringify({ text })}::jsonb,
-          ${`day-${++n}`}, ${member ? sqlTimestamp(at(hhmm)) : null}, ${sqlTimestamp(at(hhmm))})`);
+          ${id}, ${member ? sqlTimestamp(at(hhmm)) : null}, ${sqlTimestamp(at(hhmm))})`);
+      return id;
     };
     await seed('0901', 'bob', 'd1', 'Màn khách hàng cần thêm cột nguồn đơn.');
     await seed('0905', 'agent', 'd1', 'Anh muốn cột nguồn đơn đứng trước hay sau cột trạng thái?');
     await seed('0912', 'bob', 'd1', 'sau cột trạng thái');
-    await seed(
-      '0920',
+    const ask1 = await seed(
+      '1025',
       'agent',
       'd2',
-      'Anh cho em xin danh sách kho nào được xem báo cáo doanh thu?',
+      'Cập nhật ISS-133: khung ngăn Liên hệ đã dựng xong. Anh chọn giúp em 1a hay 1b cho tên cột, và 2a hay 2b cho thứ tự cột?',
     );
-    await seed('0947', 'bob', 'd2', 'cứ hỏi lòng vòng mãi, bực mình thật');
-    await seed('1000', 'bob', 'd2', 'việc giao từ hôm qua tới giờ chưa bắt đầu');
+    const complaint1 = await seed('0947', 'bob', 'd2', 'Thằng này rất mệt nhé');
+    const complaint2 = await seed(
+      '1000',
+      'bob',
+      'd2',
+      '@chuongld quá chán nha, giao việc cho xong bảo … mệt ghê',
+    );
     await seed('1010', 'bob', 'd1', 'ok em, vậy được rồi');
-    await seed(
+    const ask2 = await seed(
       '1026',
       'agent',
       'd3',
-      'Anh gửi giúp em danh sách kho được xem báo cáo doanh thu nhé?',
+      'Trạng thái ISS-133: em làm tiếp phần khác, riêng ngăn Liên hệ đang chờ anh chốt phương án 1a/1b và 2a/2b nhé.',
     );
     await seed('1040', 'bob', 'd3', 'kho Hà Nội và kho Đà Nẵng, đã gửi rồi nhé');
+    const window = `rid=${chat.rid}&from=${at('0000').toISOString()}&to=${at('2359').toISOString()}`;
     const [before] = await rows<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM support_room_incidents`,
     );
-    const read = await api(
-      w.owner,
-      'GET',
-      `${base()}/room-incidents/replay?rid=${chat.rid}&from=2026-01-05T00:00:00Z&to=2026-01-06T00:00:00Z`,
-    );
+    const read = await api(w.owner, 'GET', `${base()}/room-incidents/replay?${window}`);
     expect(read.status, JSON.stringify(read.body)).toBe(200);
+    expect(read.body.hits).toEqual([]);
+    expect(read.body.read).toEqual({ members: 6, agent: 3 });
+    expect((read.body.lines as { messageId: string }[]).map((l) => l.messageId)).toContain(ask2);
     expect(
-      (read.body.hits as { signal: string; at: string }[]).map((h) => [
+      (await rows<{ n: number }>(sql`SELECT count(*)::int AS n FROM support_room_incidents`))[0]?.n,
+    ).toBe(before?.n);
+
+    // the agent reads the lines and records what it judged; core records the three, not the ordinary ones
+    for (const [signal, messages] of [
+      ['complaint', [complaint1]],
+      ['complaint', [complaint2]],
+      ['question_repeated', [ask1, ask2]],
+    ] as const) {
+      const made = await record(signal, [...messages]);
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+    }
+    const after = await api(w.owner, 'GET', `${base()}/room-incidents/replay?${window}`);
+    expect(
+      (after.body.hits as { signal: string; at: string }[]).map((h) => [
         h.at.slice(11, 16),
         h.signal,
       ]),
@@ -261,16 +303,44 @@ describe('a recorded day replayed', () => {
       ['10:00', 'complaint'],
       ['10:26', 'question_repeated'],
     ]);
-    expect(read.body.read).toEqual({ members: 6, agent: 3 });
-    const [after] = await rows<{ n: number }>(
-      sql`SELECT count(*)::int AS n FROM support_room_incidents`,
-    );
-    expect(after?.n).toBe(before?.n);
     const wide = await api(
       w.owner,
       'GET',
       `${base()}/room-incidents/replay?rid=${chat.rid}&from=2025-01-05T00:00:00Z&to=2026-01-06T00:00:00Z`,
     );
     expect(refusalCodes(wide.body)).toEqual(['ROOM_INCIDENT_REPLAY_WINDOW']);
+  });
+});
+
+describe('what core checks of a recorded incident', () => {
+  it('refuses a message that is not the signal’s writer, not of the room, or too few for a repeat', async () => {
+    const hello = await chat.say(chat.bob, 'Cho mình hỏi về tên cột.');
+    await recorded(hello);
+    const mine = await post(hello, 'Anh gửi giúp em tên cột nhé?');
+    const bobs = await chat.say(chat.bob, 'ok em');
+    await recorded(bobs);
+    const mineId = String(mine.body.messageId);
+    expect(refusalCodes((await record('complaint', [mineId])).body)).toEqual([
+      'ROOM_INCIDENT_MESSAGE_WRONG_WRITER',
+    ]);
+    expect(refusalCodes((await record('question_repeated', [mineId, bobs])).body)).toEqual([
+      'ROOM_INCIDENT_MESSAGE_WRONG_WRITER',
+    ]);
+    expect(refusalCodes((await record('question_repeated', [mineId])).body)).toEqual([
+      'ROOM_INCIDENT_REPEAT_NEEDS_TWO',
+    ]);
+    expect(refusalCodes((await record('complaint', [bobs, bobs])).body)).toEqual([
+      'ROOM_INCIDENT_REPEAT_NEEDS_TWO',
+    ]);
+    expect(refusalCodes((await record('complaint', ['no-such-message'])).body)).toEqual([
+      'ROOM_INCIDENT_MESSAGE_UNKNOWN',
+    ]);
+    const elsewhere = await api(agent, 'POST', `${base()}/room-incidents`, {
+      rid: 'nowhere',
+      signal: 'complaint',
+      messages: [bobs],
+    });
+    expect(refusalCodes(elsewhere.body)).toEqual(['ROOM_INCIDENT_ROOM_UNKNOWN']);
+    expect((await incidents()).some((i) => i.quotes.some((q) => q.messageId === bobs))).toBe(false);
   });
 });

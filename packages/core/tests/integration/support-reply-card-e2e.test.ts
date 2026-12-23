@@ -99,7 +99,7 @@ describe('a choice draws buttons and keeps the numbered options in the text', ()
   it('posts one button per option, each pressing as its numbered line', async () => {
     const { out, thread } = await answer({ text, choices: ['CSV', 'Excel'] });
     expect(out.isError, JSON.stringify(out)).toBe(false);
-    expect(out.posting).toBeUndefined();
+    expect(JSON.stringify(out.posting ?? [])).not.toMatch(/incident \w|owed item/);
     const [line] = w.threadLines(w.stand.rid, thread);
     expect(line?.text).toBe(text);
     expect(line?.attachments[0]?.actions).toEqual([

@@ -11,6 +11,7 @@ import { AgentWorld } from '../helpers/support-agent-world.js';
 
 // @direct-test-of packages/core/src/support/room-incident-note.ts
 // @direct-test-of packages/core/src/support/room-incident-watch.ts
+// @direct-test-of packages/core/src/support/room-incident-record.ts
 // @direct-test-of packages/core/src/support/room-incident-tell.ts
 // @direct-test-of packages/core/src/support/prompt.ts
 
@@ -28,11 +29,23 @@ beforeAll(async () => {
 afterAll(() => w.stop());
 
 describe('a session room after a complaint', () => {
-  it('teaches the pause in the very turn that carries the complaint, and refuses no post', async () => {
+  it('keeps the post an agent made after recording a complaint, and refuses it no post', async () => {
     let replied: Record<string, unknown> = {};
     const { id, turn } = await w.hear(
       () => w.stand.say(w.stand.alice, '@babo Thằng này rất mệt nhé'),
       async (_t, act, message) => {
+        // the session reads the message and judges it a complaint: core records what it cites
+        const made = await api(
+          w.owner,
+          'POST',
+          `/api/projects/${w.projectId}/support/room-incidents`,
+          {
+            rid: w.stand.rid,
+            signal: 'complaint',
+            messages: [message().message],
+          },
+        );
+        expect(made.status, JSON.stringify(made.body)).toBe(201);
         replied = await act({
           action: 'reply',
           thread: message().thread,
@@ -43,8 +56,6 @@ describe('a session room after a complaint', () => {
     const [found] = await list();
     expect(found?.signal).toBe('complaint');
     incident = String(found?.id);
-    expect(turn.text).toContain(incident);
-    expect(turn.text).toContain("until the project's owner says you may");
     expect(turn.text).toContain('Thằng này rất mệt nhé');
     expect(replied.isError, JSON.stringify(replied)).toBe(false);
     expect(JSON.stringify(replied.posting)).toContain(incident);

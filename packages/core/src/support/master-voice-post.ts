@@ -27,7 +27,7 @@ async function incidentsOf(
   thread: string,
   text: string,
 ): Promise<{ incidents?: string[] }> {
-  const facts = postReadFacts(await readAgentPost(room, { messageId, thread, text }));
+  const facts = postReadFacts(await readAgentPost(room, { messageId, thread, text }), room);
   return facts.length > 0 ? { incidents: facts } : {};
 }
 

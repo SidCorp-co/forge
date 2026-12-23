@@ -10,6 +10,9 @@ import type { ActionRow, RoomRow } from './store.js';
 
 export const RECEIVER_GUIDE = 'room-receiver';
 
+const INCIDENT_TEACHING =
+  'A message in which a person complains about the room’s agent, in any wording, or says the answer was given already, is recorded by its "message" id: read the card of POST /api/projects/<project>/support/room-incidents.';
+
 const TURNS_SHOWN = 30;
 // a message to place is read for use (a key given in chat): whole to its bound, then a pointer
 const CONTEXT_CLIP = 1200;
@@ -24,6 +27,7 @@ const clip = (m: StoredConversationMessage, thread: string, cap: number): string
 const said = (m: StoredConversationMessage): string =>
   JSON.stringify({
     said: m.id,
+    message: m.externalId,
     by: m.role === 'user' ? 'member' : m.role === 'assistant' ? "the room's agent" : 'record',
     ...(m.role === 'user' ? { person: m.authorKey, name: m.authorLabel } : {}),
     at: m.createdAt.toISOString(),
@@ -84,9 +88,11 @@ export async function receiverTurnText(
         room: room.id,
         home: room.projectId,
         projects,
+        rid: room.rid,
         threads: threads.map((t) => ({ thread: t.thread, conversation: t.conversation })),
       },
     }),
+    INCIDENT_TEACHING,
   ];
   for (const t of threads) {
     const since = delta(t.conversation);

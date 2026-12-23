@@ -307,7 +307,7 @@ export async function reply(
     decisions: decisionsIn(text),
     correction: Boolean(marks?.correction),
   });
-  facts.push(...postReadFacts(read));
+  facts.push(...postReadFacts(read, room));
   if (input.tookAsk) {
     facts.push(
       'You marked this reply as taking an ask of the owner. Record it now if you have not: POST /api/projects/<projectId>/support/owner-asks { askedBy, what, carriedBy, dueAt }; an ask taken with no record within ten minutes is listed in his evening message. A time you promised comes from the queue: work nothing blocks is promised for today with its next step, and a later day needs `waitsOn` naming what blocks or waits, else the owner is told it names nothing.',

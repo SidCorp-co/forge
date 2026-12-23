@@ -1,46 +1,10 @@
-// A room's record read as the live path reads it (REQ-138 BC-5): it writes nothing and tells no one.
+// A room's lines and the incidents an agent recorded over them (REQ-138 BC-5): it writes nothing, tells no one.
 
-import type { RoomIncidentReplay, RoomIncidentReplayHit } from '@forge/contracts/room-incidents';
+import type { RoomIncidentReplay } from '@forge/contracts/room-incidents';
 import { ROOM_INCIDENT_REPLAY_DAYS } from '@forge/contracts/room-incidents';
-import {
-  firstAskOf,
-  memberSignalOf,
-  REPEAT_WINDOW_MS,
-  type RoomLine,
-} from './room-incident-read.js';
-import { botWriters, linesOf, quoteOf } from './room-incident-store.js';
+import { botWriters, incidentsSince, incidentView, linesOf } from './room-incident-store.js';
 import { type IncidentOutcome, refuseIncident } from './room-incident-word.js';
 import { roomsOfProject } from './store.js';
-
-export function hitsIn(lines: readonly RoomLine[], from: Date): RoomIncidentReplayHit[] {
-  const hits: RoomIncidentReplayHit[] = [];
-  const asked = new Map<string, RoomIncidentReplayHit>();
-  for (const line of lines) {
-    if (new Date(line.at) < from) continue;
-    if (line.who === 'member') {
-      const signal = memberSignalOf(line.text, line.addressed);
-      if (signal) hits.push({ signal, at: line.at, thread: line.thread, quotes: [quoteOf(line)] });
-      continue;
-    }
-    const first = firstAskOf(line, lines);
-    if (!first) continue;
-    const key = first.messageId ?? `${first.thread}@${first.at}`;
-    const held = asked.get(key);
-    if (held) {
-      held.quotes.push(quoteOf(line));
-      continue;
-    }
-    const hit: RoomIncidentReplayHit = {
-      signal: 'question_repeated',
-      at: line.at,
-      thread: line.thread,
-      quotes: [quoteOf(first), quoteOf(line)],
-    };
-    asked.set(key, hit);
-    hits.push(hit);
-  }
-  return hits;
-}
 
 export async function replayRoom(
   projectId: string,
@@ -68,7 +32,7 @@ export async function replayRoom(
   const lines = (
     await linesOf(
       rooms.map((r) => r.id),
-      new Date(from.getTime() - REPEAT_WINDOW_MS),
+      from,
       to,
     )
   ).filter((l) => l.who === 'agent' || !isBot(l.authorKey, l.author));
@@ -83,7 +47,27 @@ export async function replayRoom(
         members: read.filter((l) => l.who === 'member').length,
         agent: read.filter((l) => l.who === 'agent').length,
       },
-      hits: hitsIn(lines, from),
+      hits: (
+        await incidentsSince(
+          rooms.map((r) => r.id),
+          from,
+        )
+      )
+        .map(incidentView)
+        .flatMap((v) => {
+          const at = v.quotes.at(-1)?.at;
+          return at && new Date(at) >= from && new Date(at) < to
+            ? [{ signal: v.signal, at, thread: v.thread, quotes: v.quotes }]
+            : [];
+        }),
+      lines: read.map((l) => ({
+        who: l.who,
+        messageId: l.messageId,
+        thread: l.thread,
+        author: l.author,
+        text: l.text,
+        at: l.at,
+      })),
     },
   };
 }
