@@ -1,4 +1,3 @@
-
 import { FEEDBACK_PHASES } from '@forge/contracts/feedback';
 import {
   SUPPORT_ACTION_KINDS,
@@ -256,7 +255,7 @@ export const supportPromises = pgTable(
   }),
 );
 
- // a consent given again after a withdrawal is a new row, so the history is read whole
+// a consent given again after a withdrawal is a new row, so the history is read whole
 export const supportOwnerConsents = pgTable(
   'support_owner_consents',
   {
@@ -301,7 +300,7 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   },
 });
 
- // holds no token: the credential it yields is kept as the owner-acts project secret
+// holds no token: the credential it yields is kept as the owner-acts project secret
 export const supportOwnerSignIns = pgTable(
   'support_owner_sign_ins',
   {

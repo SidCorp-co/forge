@@ -1,4 +1,3 @@
-
 import { and, eq } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { type ChangeRequestHost, repoPullRequests } from '../../db/schema-repo-projection.js';
@@ -7,10 +6,7 @@ import { applyPullRequestEvent, type PullRequestPayload } from './projection.js'
 import { linkedIssuesOfNumber, type NamedLink } from './repo-projection.js';
 import type { OpenedChangeRequest, SourceHost } from './types.js';
 
-type OpenedProjectionOutcome =
-  | 'recorded'
-  | 'superseded'
-  | 'not-recorded';
+type OpenedProjectionOutcome = 'recorded' | 'superseded' | 'not-recorded';
 
 interface OpenedProjectionResult {
   outcome: OpenedProjectionOutcome;

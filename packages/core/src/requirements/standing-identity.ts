@@ -1,4 +1,3 @@
-
 import type { MergedHead } from '@forge/contracts/landing-artifacts';
 import {
   type ReleasedLine,

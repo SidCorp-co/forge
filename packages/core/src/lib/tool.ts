@@ -1,4 +1,3 @@
-
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import { z } from 'zod';
 import type { PatPermission, PatRoute } from '../credentials/pat-permissions.js';

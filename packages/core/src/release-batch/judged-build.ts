@@ -1,4 +1,3 @@
-
 import { judgedOnOf } from '@forge/contracts/delivery-policy';
 import type { JudgedBuild, JudgedBuildIssue } from '@forge/contracts/verdict-identity';
 import { db } from '../db/client.js';

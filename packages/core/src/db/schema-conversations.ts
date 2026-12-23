@@ -1,5 +1,3 @@
-import { conversationAdapters } from './schema-vocabulary.js';
-
 import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
@@ -19,6 +17,7 @@ import { users } from './schema-auth.js';
 import { ecosystems } from './schema-ecosystem.js';
 import { projects } from './schema-projects.js';
 import { requirements } from './schema-requirements.js';
+import { conversationAdapters } from './schema-vocabulary.js';
 
 export const conversationShapes = ['direct', 'group'] as const;
 export type ConversationShape = (typeof conversationShapes)[number];

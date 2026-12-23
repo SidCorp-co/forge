@@ -1,4 +1,3 @@
-
 import type { ReleaseLeg } from '@forge/contracts/forecast';
 import type { IssueStatusTone } from '@forge/contracts/issue-vocabulary';
 import type { Approvals } from '@forge/contracts/person-gates';

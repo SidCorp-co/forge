@@ -214,7 +214,7 @@ function grantNaming(permissions: StatedPatGrant, named: readonly string[]): str
   return [...new Set([...routes, ...named])];
 }
 
- // a token left naming nothing is revoked; one stating no grant is left as is, since regranting it would hand it a reach nobody chose
+// a token left naming nothing is revoked; one stating no grant is left as is, since regranting it would hand it a reach nobody chose
 export async function regrantLiveTokens(
   tx: Tx,
   userId: string,

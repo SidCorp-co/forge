@@ -1,4 +1,3 @@
-
 import { releaseHint } from '@forge/contracts/released-line';
 import type {
   BcVerdict,

@@ -106,20 +106,19 @@ export interface ConversationTurnRequest {
   log?: Record<string, unknown>;
 }
 
-export type TurnOutcome =
-  (
-    | { kind: 'delivered'; messageId: string | null; continuation?: ContinuedRest }
-    | { kind: 'stopped'; reason: string }
-    | { kind: 'superseded'; reason: string }
-    | { kind: 'diverted'; reason: string }
-    | { kind: 'declined'; reason: string }
-    | { kind: 'not-dispatched'; reason: string }
-    | { kind: 'failed'; code: TurnFailureCode; reason: string; cause: TurnFailureCause }
-    /** `reason` is read by every reader of the conversation: a fixed sentence keyed by `code`; the transport's error goes to logs only. */
-    | { kind: 'undeliverable'; code: typeof REPLY_NOT_DELIVERED; reason: string; reply: string }
-  ) & {
-    droppedBlocks?: readonly DroppedBlock[];
-  };
+export type TurnOutcome = (
+  | { kind: 'delivered'; messageId: string | null; continuation?: ContinuedRest }
+  | { kind: 'stopped'; reason: string }
+  | { kind: 'superseded'; reason: string }
+  | { kind: 'diverted'; reason: string }
+  | { kind: 'declined'; reason: string }
+  | { kind: 'not-dispatched'; reason: string }
+  | { kind: 'failed'; code: TurnFailureCode; reason: string; cause: TurnFailureCause }
+  /** `reason` is read by every reader of the conversation: a fixed sentence keyed by `code`; the transport's error goes to logs only. */
+  | { kind: 'undeliverable'; code: typeof REPLY_NOT_DELIVERED; reason: string; reply: string }
+) & {
+  droppedBlocks?: readonly DroppedBlock[];
+};
 
 export interface ContinuedRest {
   rest: Promise<TurnOutcome>;

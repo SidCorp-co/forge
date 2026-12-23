@@ -1,4 +1,3 @@
-
 import { contentLanguageName, releaseNoteAttention } from '@forge/contracts/content-language';
 import { releaseNoteUnwritten, sentencesIn } from '@forge/contracts/release-notes';
 import type { ReleaseRangeUnchecked } from '@forge/contracts/release-page';

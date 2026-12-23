@@ -1,4 +1,3 @@
-
 import type { ChangeRequestHost, ProjectedCheckRun } from '../../db/schema-repo-projection.js';
 
 export interface WaitingCommit {

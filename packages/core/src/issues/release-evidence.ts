@@ -1,4 +1,3 @@
-
 import { type SQL, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { idList, uuidArray } from '../db/raw-sql.js';
