@@ -212,7 +212,9 @@ describe('0787: the guides teach the tier, and that a box is development', () =>
     expect(after[script]?.body).not.toContain('Never write production');
     expect(after[script]?.body).toContain('the tier decides a write');
     expect(after[boxes]?.body).not.toContain('Never start a private headless browser');
-    expect(after[boxes]?.body).toContain('A box is development unless the project declares otherwise');
+    expect(after[boxes]?.body).toContain(
+      'A box is development unless the project declares otherwise',
+    );
     expect({ ...after, [script]: null, [boxes]: null }).toEqual({
       ...before,
       [script]: null,

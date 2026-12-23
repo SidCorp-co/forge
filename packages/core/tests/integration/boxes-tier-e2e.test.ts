@@ -84,8 +84,7 @@ async function ran(id: string, command: string[]) {
   return asked;
 }
 
-const feed = async (id: string) =>
-  (await asBot('GET', `/api/boxes/${id}/acts`)).json.acts as Doc[];
+const feed = async (id: string) => (await asBot('GET', `/api/boxes/${id}/acts`)).json.acts as Doc[];
 
 const done = async (id: string, command: string[]) => {
   const got = await ran(id, command);

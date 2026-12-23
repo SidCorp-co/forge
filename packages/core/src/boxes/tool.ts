@@ -124,8 +124,7 @@ export const BOX_CARDS = {
       'Every write your tool makes reaches the box’s feed `via: cdp` by its method name; a refused one reads refused.',
     ],
     example: { boxId: '<box id>', runId: '<your run>' },
-    redFlag:
-      'A refused CDP write retried in a loop while a person holds the box.',
+    redFlag: 'A refused CDP write retried in a loop while a person holds the box.',
     family: 'issue-work',
     audience: ['master', 'run'],
     scenarios: ['a Playwright flow that launched its own headless Chrome nobody could watch'],
