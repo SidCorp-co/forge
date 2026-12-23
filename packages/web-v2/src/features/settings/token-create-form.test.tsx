@@ -2,16 +2,19 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeCore, renderWithQuery } from "@/test/render";
 import { TokenCreateForm } from "./components/token-create-form";
-import type { PatMenu } from "./types";
+import { TokenProjects } from "./components/token-projects";
+import type { PatMenu, PatToken } from "./types";
 
 // REQ-27 BC-4 (the owner's ruling of 2026-10-08): the token screen says what Full means in one line,
 // and a named grant can pick the approvals as well as the route groups, as `GET /api/pat` lists them.
 
-vi.mock("@/providers/auth-provider", () => ({ useAuth: () => ({ user: { id: "u-me", hasPassword: true } }) }));
+const me = vi.hoisted(() => ({ user: { id: "u-me", hasPassword: true, oauthProviders: [] as string[] } }));
+vi.mock("@/providers/auth-provider", () => ({ useAuth: () => me }));
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  me.user = { ...me.user, hasPassword: true, oauthProviders: [] };
 });
 
 const MENU: PatMenu = {
@@ -58,5 +61,51 @@ describe("the token screen says what Full means (REQ-27 BC-4)", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/pat")).toBe(true));
     const sent = calls.find((c) => c.method === "POST" && c.path === "/pat")?.body as { permissions: string[] };
     expect(sent.permissions).toEqual(["*"]);
+  });
+});
+
+const STALE = { status: 403, body: { code: "FRESH_AUTH_REQUIRED", message: "sign in again" } };
+const TOKEN = { id: "t-1", name: "ci", boundProjectId: null, projectIds: ["p-1", "p-2"] } as PatToken;
+
+function askToCreate() {
+  fakeCore((call) => (call.method === "POST" ? STALE : { body: [] }));
+  renderWithQuery(<TokenCreateForm tokens={[]} menu={MENU} onCreated={() => {}} />);
+  fireEvent.change(screen.getByPlaceholderText("e.g. CI deploy token"), { target: { value: "ci" } });
+  fireEvent.click(screen.getByRole("radio", { name: "Full access" }));
+  fireEvent.click(screen.getByRole("button", { name: /Create token/ }));
+}
+
+function askToRemoveAProject() {
+  fakeCore((call) => (call.method === "PATCH" ? STALE : { body: [] }));
+  renderWithQuery(<TokenProjects token={TOKEN} projects={[]} />);
+  const [first] = screen.getAllByRole("button", { name: "Remove" });
+  if (first) fireEvent.click(first);
+}
+
+describe.each([
+  { form: "creating a token", ask: askToCreate },
+  { form: "changing a token's projects", ask: askToRemoveAProject },
+])("$form after the sign-in went stale (ISS-2106)", ({ ask }) => {
+  const password = () => screen.queryByPlaceholderText("Your account password");
+  const sso = () => screen.queryByRole("button", { name: "Continue with SSO" });
+
+  it("offers the linked provider beside the password to a user holding both", async () => {
+    me.user = { ...me.user, hasPassword: true, oauthProviders: ["oidc"] };
+    ask();
+    await waitFor(() => expect(password()).toBeTruthy());
+    expect(sso()).toBeTruthy();
+  });
+
+  it("offers the password alone to a user with no linked provider", async () => {
+    ask();
+    await waitFor(() => expect(password()).toBeTruthy());
+    expect(screen.queryByText("Re-authenticate")).toBeNull();
+  });
+
+  it("offers the provider alone to a user with no password", async () => {
+    me.user = { ...me.user, hasPassword: false, oauthProviders: ["oidc"] };
+    ask();
+    await waitFor(() => expect(sso()).toBeTruthy());
+    expect(password()).toBeNull();
   });
 });

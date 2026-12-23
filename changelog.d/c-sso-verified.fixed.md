@@ -1,0 +1,1 @@
+**Signing in with SSO now verifies an existing account's email.** When the provider vouches for the same address the account holds, its pages open at once instead of answering that the email is not verified.

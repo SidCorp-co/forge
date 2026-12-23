@@ -1,6 +1,6 @@
 import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { memoizedPerId } from '../db/read-memo.js';
+import { gatheredPerId } from '../db/read-memo.js';
 import { users } from '../db/schema.js';
 
 export interface Person {
@@ -15,8 +15,9 @@ export function personLabel(u: { displayName: string | null; email: string }): s
 
 export async function peopleOf(ids: readonly (string | null)[]): Promise<Map<string, Person>> {
   const unique = [...new Set(ids.filter((i): i is string => i !== null))].sort();
-  // a person's name is their own: every read's asks before the quiet point are one (ISS-1070 r6)
-  const named = await memoizedPerId('people', unique, async (some) => {
+  // a person's name is their own: every read's asks before the quiet point are one, in a read of one
+  // project too, where the lists of a page name the same few people in no fixed order
+  const named = await gatheredPerId('people', unique, async (some) => {
     const rows = await db
       .select({
         id: users.id,

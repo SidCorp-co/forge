@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { db } from '../db/client.js';
+import { db, type Tx } from '../db/client.js';
 import { mcpAuditLog } from '../db/schema.js';
 import { background } from '../lib/background.js';
 
@@ -112,4 +112,8 @@ export function writeMcpAudit(row: AuditRow): void {
       }),
     (err) => console.warn('[mcp-audit] insert failed', err),
   );
+}
+
+export async function recordAccountAct(tx: Tx, userId: string, did: string): Promise<void> {
+  await tx.insert(mcpAuditLog).values({ userId, tool: 'account', action: did, resultCode: 'ok' });
 }

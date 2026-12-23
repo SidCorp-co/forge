@@ -40,6 +40,10 @@ describe("a release whose owner deploys", () => {
 });
 
 describe("any other release", () => {
+  it("names the approver by the grant that approves it, not by a role (ISS-2105)", () => {
+    expect(standing({}).approver).toBe("A release approver");
+  });
+
   it("names where it runs", () => {
     const s = standing({ production: { name: "production", url: "https://app.example.com" } });
     expect(s.goesTo).toBe("production");

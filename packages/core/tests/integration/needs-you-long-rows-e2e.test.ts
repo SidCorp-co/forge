@@ -11,12 +11,16 @@
 // @direct-test-of packages/core/src/development/needs-you-fold.ts
 // @direct-test-of packages/core/src/development/needs-you-decisions.ts
 // @direct-test-of packages/core/src/suggestions/waiting-read.ts
+// @direct-test-of packages/core/src/lib/people.ts
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { newQueryTiming, withQueryTiming } from '../../src/db/query-timing.js';
+import { withReadMemo } from '../../src/db/read-memo.js';
+import { peopleOf } from '../../src/lib/people.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, type Doc, testEnv } from '../helpers/ecosystem-world.js';
 import {
@@ -275,4 +279,20 @@ describe('a decision is titled by its record’s title, and one long title never
     console.info(`needs-you decisions read: ${at1} statements at ${n1} rows, ${at4} at ${n4} rows`);
     expect(at4, `${at1} statements at ${n1} rows, ${at4} at ${n4} rows`).toBeLessThanOrEqual(at1);
   }, 180_000);
+
+  it('names the people its lists ask for in one statement, whichever list asks first', async () => {
+    const [few, more] = [[memberId], [memberId, ownerId]];
+    for (const order of [
+      [few, more],
+      [more, few],
+    ]) {
+      const timing = newQueryTiming();
+      const named = await withQueryTiming(timing, () =>
+        withReadMemo(() => Promise.all(order.map((ids) => peopleOf(ids)))),
+      );
+      expect(named.map((n) => n.size)).toEqual(order.map((ids) => ids.length));
+      expect(named.map((n) => n.get(memberId)?.name)).toEqual(['Lan Nguyen', 'Lan Nguyen']);
+      expect(timing.queries, `${order.map((ids) => ids.length)} people asked`).toBe(1);
+    }
+  });
 });

@@ -175,7 +175,63 @@ describe('a promise is derived from the queue (REQ-130 BC-7, ISS-2042)', () => {
     expect(await bell('late-promise:comment:%')).toBe(1);
   });
 
+  it("flags an agent's comment naming a relative day, a weekday or a month, in both languages (REQ-130 BC-7)", async () => {
+    const issue = await createTestIssue(projectId, ownerId, 73, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    const { flagCommentPromise } = await import('../../src/support/late-promise.js');
+    const later = new Date(Date.now() + 3 * 86_400_000);
+    const month = later.toLocaleString('en', { month: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+    const dayOfMonth = later.toLocaleString('en', { day: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
+    const planted = [
+      'Mai em làm.',
+      'Tuần sau em làm việc này.',
+      "I'll start this on Monday.",
+      `Will do on ${dayOfMonth} ${month}.`,
+    ];
+    const silent: string[] = [];
+    for (const body of planted) {
+      const commentId = randomUUID();
+      await flagCommentPromise({
+        projectId,
+        issueId: issue.id,
+        commentId,
+        authored: 'agent',
+        body,
+      });
+      if ((await bell(`late-promise:comment:${commentId}`)) !== 1) silent.push(body);
+    }
+    expect(silent, 'BC-7: later days promised with nothing named rang no bell').toEqual([]);
+  });
+
+  it('reads a comment from the day it was written, not the day its delivery ran', async () => {
+    const { flagCommentPromise } = await import('../../src/support/late-promise.js');
+    const issue = await createTestIssue(projectId, ownerId, 74, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    const [comment] = (await db.execute(sql`
+      INSERT INTO comments (issue_id, author_id, body, created_at)
+      VALUES (${issue.id}, ${ownerId}, 'Mai em lam.', '2026-01-05T03:00:00Z')
+      RETURNING id::text AS id`)) as unknown as { id: string }[];
+    await flagCommentPromise({
+      projectId,
+      issueId: issue.id,
+      commentId: String(comment?.id),
+      authored: 'agent',
+      body: 'Mai em lam.',
+    });
+    const [rung] = (await db.execute(sql`
+      SELECT title FROM notifications
+       WHERE dedupe_key = ${`late-promise:comment:${comment?.id}`}`)) as unknown as {
+      title: string;
+    }[];
+    expect(rung?.title).toContain('2026-01-06');
+  });
+
   it('does not flag a promise that names what waits, nor one for today', async () => {
+    const rungBefore = await bell('late-promise:%');
     const waits = await api(token, 'POST', base(), {
       ...filed,
       what: 'waits on the release',
@@ -189,7 +245,7 @@ describe('a promise is derived from the queue (REQ-130 BC-7, ISS-2042)', () => {
       dueAt: inHours(2),
     });
     expect(today.body.flag).toBeUndefined();
-    expect(await bell('late-promise:%')).toBe(3);
+    expect(await bell('late-promise:%')).toBe(rungBefore);
   });
 
   it('lists a reply that took an ask with no record beside it in the evening message, and not one with a record', async () => {

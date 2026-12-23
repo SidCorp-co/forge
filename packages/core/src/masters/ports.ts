@@ -143,7 +143,7 @@ export interface StaleWorkOwed {
 export interface IdleOwed {
   idleSince: string;
   minutes: number;
-  top: { issueId: string; key: string; title: string | null };
+  top: { issueId: string; key: string; title: string | null; hold?: IssueHold };
 }
 
 /** A park holding an open question with a comment written since it began (`issues/park-answer-landed.ts`, REQ-130 BC-3). */

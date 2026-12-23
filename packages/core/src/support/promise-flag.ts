@@ -38,13 +38,14 @@ export async function issueWaits(issueId: string): Promise<boolean> {
 export async function promiseFlagOf(args: {
   dueAt: Date;
   what?: string;
+  createdAt?: Date;
   now: Date;
   waitsOn: string | null | undefined;
   issueId: string | null | undefined;
 }): Promise<PromiseFlag | null> {
   const day = namesALaterDay(args.dueAt, args.now)
     ? dayOf(args.dueAt)
-    : laterDayPromised(args.what ?? '', args.now);
+    : laterDayPromised(args.what ?? '', args.createdAt ?? args.now);
   if (!day || args.waitsOn?.trim()) return null;
   if (args.issueId && (await issueWaits(args.issueId))) return null;
   return {
