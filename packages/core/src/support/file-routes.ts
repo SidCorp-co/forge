@@ -10,6 +10,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
+import { mountCollectRoutes } from './collect-route.js';
 import { mountDataReadSessionRoutes } from './data-read-routes.js';
 import { mountDraftSessionRoutes } from './draft-routes.js';
 import { mountHoldsSessionRoutes } from './holds-routes.js';
@@ -23,6 +24,7 @@ export function mountFileSessionRoutes(app: Hono<{ Variables: AuthVars }>): void
   mountDraftSessionRoutes(app);
   mountHoldsSessionRoutes(app);
   mountTreeSessionRoutes(app);
+  mountCollectRoutes(app);
   app.post(
     '/:id/support/session/file-attachments',
     zValidator(

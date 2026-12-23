@@ -288,12 +288,13 @@ export type RecordDecisionRequest = z.infer<typeof recordDecisionRequestSchema>;
 export const TREE_ARCHIVED_READS = ["include", "only"] as const;
 
 export const TREE_NODES_SHAPE =
-	"?state=open|waiting|decided|closed|dropped (repeatable), ?archived=include|only";
+	"?state=open|waiting|decided|closed|dropped (repeatable), ?archived=include|only, ?across=room";
 export const treeNodesQuerySchema = z.strictObject({
 	state: z
 		.union([z.enum(TREE_NODE_STATES), z.array(z.enum(TREE_NODE_STATES))])
 		.optional(),
 	archived: z.enum(TREE_ARCHIVED_READS).optional(),
+	across: z.literal("room").optional(),
 });
 
 export const TREE_BRANCH_SHAPE =
@@ -373,6 +374,12 @@ export interface PlaceView {
 	/** True where this (message, revision) was placed already: nothing new was written. */
 	already: boolean;
 	placed: TreePlacedView[];
+	sameSubject?: {
+		node: string;
+		subject: string;
+		alsoOn: string[];
+		hint: string;
+	}[];
 }
 
 export interface TreeAskView {

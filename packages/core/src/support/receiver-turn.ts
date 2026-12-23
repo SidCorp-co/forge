@@ -1,9 +1,13 @@
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   type ReceiverPlan,
   readMessages,
+  readMessagesInRange,
   receiverStateOf,
   type StoredConversationMessage,
 } from '../conversations/index.js';
+import { db } from '../db/client.js';
+import { conversationMessages } from '../db/schema-conversations.js';
 import { getGuide } from '../guides/index.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import type { ActionRow, RoomRow } from './store.js';
@@ -14,6 +18,7 @@ const INCIDENT_TEACHING =
   'A message in which a person complains about the room’s agent, in any wording, or says the answer was given already, is recorded by its "message" id: read the card of POST /api/projects/<project>/support/room-incidents.';
 
 const TURNS_SHOWN = 30;
+const COLLECT_TURNS_SHOWN = 80;
 // a message to place is read for use (a key given in chat): whole to its bound, then a pointer
 const CONTEXT_CLIP = 1200;
 export const PLACE_CLIP = 16_000;
@@ -45,6 +50,8 @@ const carriedBy = (owed: readonly ActionRow[], m: StoredConversationMessage) => 
 };
 
 export const POINTS_MAX_BYTES = 10_000;
+export const OTHER_THREADS_SHARE = 0.3;
+export const SAME_SUBJECT_MAX_BYTES = 1_000;
 export const ASKS_MAX_BYTES = 6_000;
 export const DECISIONS_MAX_BYTES = 8_000;
 export const TURNS_MAX_BYTES = 10_000;
@@ -104,6 +111,38 @@ export interface ChannelProject {
   name: string | null;
 }
 
+// the last turns of a thread; a collected chunk older than them is read where it sits
+async function turnsOf(
+  conversation: string,
+  rows: readonly ActionRow[],
+): Promise<StoredConversationMessage[]> {
+  const last = await readMessages(conversation, TURNS_SHOWN);
+  const externals = rows.flatMap((r) => (r.externalId ? [r.externalId] : []));
+  const isOwed = (m: StoredConversationMessage) =>
+    m.role === 'user' && externals.includes(m.externalId ?? '');
+  if (last.filter(isOwed).length >= rows.length) return last;
+  const seqs = await db
+    .select({ seq: conversationMessages.seq })
+    .from(conversationMessages)
+    .where(
+      and(
+        eq(conversationMessages.conversationId, conversation),
+        eq(conversationMessages.role, 'user'),
+        inArray(conversationMessages.externalId, externals),
+      ),
+    )
+    .orderBy(asc(conversationMessages.seq));
+  const first = seqs[0];
+  const lastOwed = seqs[seqs.length - 1];
+  if (!first || !lastOwed) return last;
+  return readMessagesInRange(conversation, {
+    firstSeq: Math.max(0, first.seq - TURNS_SHOWN / 2),
+    lastSeq: lastOwed.seq,
+    limit: COLLECT_TURNS_SHOWN,
+    order: 'oldest-first',
+  });
+}
+
 export async function receiverTurnText(
   room: RoomRow,
   owed: readonly ActionRow[],
@@ -143,7 +182,7 @@ export async function receiverTurnText(
     const since = delta(t.conversation);
     const [state, turns] = await Promise.all([
       receiverStateOf(t.conversation, since),
-      readMessages(t.conversation, TURNS_SHOWN),
+      turnsOf(t.conversation, t.rows),
     ]);
     const externals = new Set(t.rows.map((r) => r.externalId));
     const toPlace = turns.filter((m) => m.role === 'user' && externals.has(m.externalId));
@@ -157,9 +196,34 @@ export async function receiverTurnText(
       `read with support.tree {"thread":"${t.thread}","door":"branch","payload":${payload}}`;
     const lines = <T>(rows: readonly T[], id: (r: T) => string) =>
       rows.map((r) => ({ line: JSON.stringify(r), id: id(r) }));
+    const otherLimit = Math.floor(OTHER_THREADS_SHARE * POINTS_MAX_BYTES);
+    const otherWithin = within(
+      lines(state.otherThreads, (p) => p.node),
+      otherLimit,
+      'tail',
+      door('{"node":"<node id>"}'),
+    );
+    const sameWithin = within(
+      lines(state.sameSubject, (x) => x.subject),
+      SAME_SUBJECT_MAX_BYTES,
+      'head',
+      door('{"node":"<node id>"}'),
+    );
+    const other = {
+      text: state.otherThreads.length
+        ? `Open points of this room's other threads (a case may span threads: attach to one, or reparent):\n${otherWithin.text}`
+        : '',
+      bytes: state.otherThreads.length ? otherWithin.bytes : 0,
+    };
+    const same = {
+      text: state.sameSubject.length
+        ? `A root already holds this issue or commit: join that root (reparent, or attach under it) before opening another:\n${sameWithin.text}`
+        : '',
+      bytes: state.sameSubject.length ? sameWithin.bytes : 0,
+    };
     const points = within(
       lines(state.points, (p) => p.node),
-      POINTS_MAX_BYTES,
+      Math.max(POINTS_MAX_BYTES - other.bytes - same.bytes, 1_000),
       'tail',
       door('{"node":"<node id>"}'),
     );
@@ -195,7 +259,7 @@ export async function receiverTurnText(
       .join('\n');
     sizes.place += bytes(placeText);
     sizes.messages += toPlace.length;
-    sizes.points += points.bytes;
+    sizes.points += points.bytes + other.bytes + same.bytes;
     sizes.asks += asks.bytes;
     sizes.decisions += decisions.bytes;
     sizes.turns += history.bytes;
@@ -208,6 +272,8 @@ export async function receiverTurnText(
         points,
         state.points.length === 0,
       ),
+      ...(other.text ? [other.text] : []),
+      ...(same.text ? [same.text] : []),
       section('Asks a person has not answered', asks, state.openAsks.length === 0),
       section(
         since ? 'Decisions made since your last turn' : 'Decisions that stand',

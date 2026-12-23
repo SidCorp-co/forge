@@ -290,7 +290,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:followUpAt
     field:json:expiresAt field:json:minVersion field:json:parkDeadlineAt field:json:readAt
     field:json:readWhen field:json:timeZone field:json:until field:json:validUntil
-    field:json:startedAt field:json:version field:json:corrects field:query:tz
+    field:json:startedAt field:json:version field:json:corrects field:query:tz field:json:since
     field:json:recordingStartedAt field:json:at`,
   'a git name: a branch, a commit, a path in a repository, the smart-HTTP service git asks for': words`
     param:rest field:query:service field:json:agentCommit field:json:atSha field:json:base field:json:branch field:json:commit
@@ -319,7 +319,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:query:area field:json:areas field:json:area field:json:q field:json:module field:json:status
     field:query:step field:query:steps field:query:verb field:query:view field:query:error
     field:query:errorCode field:query:method field:query:path field:query:query field:query:start field:query:end field:query:release
-    field:query:window field:query:role field:query:since field:query:until field:query:door`,
+    field:query:window field:query:role field:query:since field:query:until field:query:door
+    field:query:room`,
   'a value core’s own middleware set once it admitted the caller, never the secret': words`
     var:agency var:agentUserId var:authUserResolution var:chatWriteAdmitted var:device
     var:deviceId var:onBehalfOf var:patDeviceId var:patRequestClass var:patRequestResolution

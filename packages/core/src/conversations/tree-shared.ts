@@ -8,7 +8,7 @@ import type {
   TreeRefusal,
   TreeVisibility,
 } from '@forge/contracts/conversation-tree';
-import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, like, ne } from 'drizzle-orm';
 import type {
   conversationAsks,
   conversationDecisions,
@@ -59,6 +59,28 @@ export interface Channel {
   visibility: TreeVisibility;
   /** The projects the room is about, sorted. */
   scope: string[];
+  siblings: string[];
+}
+
+async function siblingsOf(
+  tx: Executor,
+  row: { id: string; adapter: string; shape: string; externalId: string },
+): Promise<string[]> {
+  if (row.shape !== 'group') return [];
+  const [server, room, thread] = row.externalId.split(' ');
+  if (!server || !room || thread === undefined) return [];
+  const prefix = `${server} ${room} `.replace(/[\\%_]/g, (c) => `\\${c}`);
+  const rows = await tx
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(
+      and(
+        eq(conversations.adapter, row.adapter as 'web'),
+        like(conversations.externalId, `${prefix}%`),
+        ne(conversations.id, row.id),
+      ),
+    );
+  return rows.map((r) => r.id).sort();
 }
 
 export async function channelOf(tx: Executor, conversationId: string): Promise<Channel | null> {
@@ -67,15 +89,19 @@ export async function channelOf(tx: Executor, conversationId: string): Promise<C
       id: conversations.id,
       shape: conversations.shape,
       adapter: conversations.adapter,
+      externalId: conversations.externalId,
     })
     .from(conversations)
     .where(eq(conversations.id, conversationId))
     .limit(1);
   if (!row) return null;
   return {
-    ...row,
+    id: row.id,
+    shape: row.shape,
+    adapter: row.adapter,
     visibility: visibilityOfShape(row.shape),
     scope: await derivedScope(conversationId, tx),
+    siblings: await siblingsOf(tx, row),
   };
 }
 

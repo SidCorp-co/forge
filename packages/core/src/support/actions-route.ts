@@ -7,7 +7,7 @@ import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
-import { supportActionsOf } from './read.js';
+import { projectHoldsRoom, supportActionsOf } from './read.js';
 import { readRoomDay } from './room-day.js';
 import { roomById } from './store.js';
 
@@ -79,7 +79,7 @@ export function mountActionsRoute(routes: Hono<{ Variables: AuthVars }>): void {
       const { id, roomId } = c.req.valid('param');
       const q = c.req.valid('query');
       const room = await roomById(roomId);
-      if (!room || room.projectId !== id) {
+      if (!room || !(await projectHoldsRoom(id, room))) {
         return refused(
           c,
           [
