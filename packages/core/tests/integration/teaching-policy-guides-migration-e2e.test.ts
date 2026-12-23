@@ -2,6 +2,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/drizzle/migrations/0774_the_dispatch_guide_asks_a_plain_words_name_of_every_run_declared.sql
 // @direct-test-of packages/core/drizzle/migrations/0775_a_room_message_goes_through_the_threads_receiver_before_it_is_answered.sql
+// @direct-test-of packages/core/drizzle/migrations/0787_the_script_schedules_guide_teaches_the_tier_in_place_of_a_production_ban.sql
 
 import { randomUUID } from 'node:crypto';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
@@ -18,6 +19,7 @@ const GUIDES = '0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_a
 const NAMED = '0774_the_dispatch_guide_asks_a_plain_words_name_of_every_run_declared';
 const RECEIVER = '0775_a_room_message_goes_through_the_threads_receiver_before_it_is_answered';
 const TAUGHT_BY_0775 = 'guide-room-receiver';
+const SCRIPT_RULE = '0787_the_script_schedules_guide_teaches_the_tier_in_place_of_a_production_ban';
 const TIERS = { allows: { staging: { configure: true } } };
 
 type Entry = { slug: string; title: string; body: string; version: number; summary?: string };
@@ -193,5 +195,28 @@ describe('0775: the room receiver is taught by the platform snapshot', () => {
     await setPlatform({ ...(await platform()), [TAUGHT_BY_0775]: own });
     await m.migrate();
     expect((await platform())[TAUGHT_BY_0775]).toEqual(own);
+  });
+});
+
+describe('0787: the script-schedules guide teaches the tier', () => {
+  standingBefore(SCRIPT_RULE);
+  const slug = 'guide-script-schedules';
+
+  it('replaces the page still as 0768 seeded it, and no other text', async () => {
+    const before = await platform();
+    expect(before[slug]?.body).toContain('Never write production');
+    await m.migrate();
+    const after = await platform();
+    expect(after[slug]?.body).not.toContain('Never write production');
+    expect(after[slug]?.body).toContain('the tier decides a write');
+    expect({ ...after, [slug]: null }).toEqual({ ...before, [slug]: null });
+  });
+
+  it('leaves a page an administrator has since written as theirs', async () => {
+    const before = await platform();
+    const theirs = { ...(before[slug] as Entry), body: 'ours', version: 9 };
+    await setPlatform({ ...before, [slug]: theirs });
+    await m.migrate();
+    expect((await platform())[slug]).toEqual(theirs);
   });
 });
