@@ -27,6 +27,7 @@ import { uuidArray } from '../db/raw-sql.js';
 import { memoizedPerId } from '../db/read-memo.js';
 import { type Actor, recordActivityTx } from './activity.js';
 import type { CommitReading } from './commit-landing.js';
+import { unmarkReasonOf } from './landed-at.js';
 import type { MarkSaid } from './mark-said.js';
 
 /** The first line of the audit comment a mark (`commit` claimed or observed) or an unmark leaves. */
@@ -68,7 +69,12 @@ export async function recordMarkTrail(
         run: string | null;
         commitReading: CommitReading | null;
       }
-    | { op: 'unmark' }
+    | {
+        op: 'unmark';
+        reason: string | null;
+        priorCommit: string | null;
+        priorMergedAt: Date | null;
+      }
   ),
 ): Promise<void> {
   const { issueId, actor, commentId } = trail;
@@ -87,8 +93,27 @@ export async function recordMarkTrail(
             run: trail.run,
             commitReading: trail.commitReading,
           }
-        : { commentId },
+        : {
+            commentId,
+            reason: trail.reason,
+            priorCommit: trail.priorCommit,
+            priorMergedAt: trail.priorMergedAt,
+          },
   });
+}
+
+export async function unmarkTrailOf(
+  tx: Tx,
+  prior: { id: string; status: string; mergedCommitSha: string | null; mergedAt: Date | null },
+  unmark: { reason: string | undefined } | null,
+): Promise<{ reason: string | null; priorCommit: string | null; priorMergedAt: Date | null }> {
+  if (!unmark) return { reason: null, priorCommit: null, priorMergedAt: null };
+  const claimed = (await currentMarkClaims([prior.id], tx)).get(prior.id);
+  return {
+    reason: prior.status === 'closed' ? null : unmarkReasonOf(unmark.reason),
+    priorCommit: prior.mergedCommitSha ?? claimed ?? null,
+    priorMergedAt: prior.mergedAt,
+  };
 }
 
 /** An unmark: its record, or the feed's row for an unmark made before records existed. */

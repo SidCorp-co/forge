@@ -51,18 +51,7 @@ export function MergeMarkerControl({
     setOpen(true);
   };
 
-  if (mergedAt) {
-    return (
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={marker.isPending}
-        onClick={() => marker.unmark()}
-      >
-        {t("issues.merge.unmark")}
-      </Button>
-    );
-  }
+  if (mergedAt) return <UnmarkControl issueId={issueId} />;
 
   const trimmedTarget = target.trim();
   const overLimit = outsideGit && trimmedTarget.length > LANDING_MAX;
@@ -142,6 +131,64 @@ export function MergeMarkerControl({
                 }}
               >
                 {t("issues.merge.mark")}
+              </Button>
+            </div>
+          </div>
+        </SlideOver>
+      )}
+    </>
+  );
+}
+
+function UnmarkControl({ issueId }: { issueId: string }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const marker = useMergeMarker(issueId);
+  const t = useCopy();
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={marker.isPending}
+        onClick={() => {
+          setReason("");
+          setRefusal(null);
+          setOpen(true);
+        }}
+      >
+        {t("issues.merge.unmark")}
+      </Button>
+      {open && (
+        <SlideOver open onClose={() => setOpen(false)} title={t("issues.merge.unmarkTitle")} width={480}>
+          <div className="flex h-full flex-col gap-4">
+            <Field label={t("issues.merge.reason")} required>
+              <Textarea rows={4} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </Field>
+            {refusal && (
+              <p role="alert" className="fg-body-sm rounded-md border border-line bg-surface-subtle px-3 py-2" style={{ color: "var(--danger-11)" }}>
+                {refusal}
+              </p>
+            )}
+            <div className="mt-auto flex items-center justify-end gap-2.5 pt-2">
+              <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={marker.isPending}>
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                loading={marker.isPending}
+                disabled={reason.trim().length === 0}
+                onClick={() => {
+                  setRefusal(null);
+                  marker.unmark(reason.trim(), {
+                    onSuccess: () => setOpen(false),
+                    onError: (err) => setRefusal(formatApiError(err)),
+                  });
+                }}
+              >
+                {t("issues.merge.unmark")}
               </Button>
             </div>
           </div>

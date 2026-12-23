@@ -23,7 +23,7 @@ import { describeMergeMark, type MergeMarkColumns, mergeMarkKindOf } from './mer
 
 /** The act that clears a standing mark, as every refusal naming the mark as standing words it. */
 export const CLEAR_THE_MARK =
-  'clear the mark with `DELETE /api/issues/:id/merge` (Unmark on the rail)';
+  'clear the mark with `DELETE /api/issues/:id/merge` and `{ reason }` (Unmark on the rail)';
 
 /**
  * A mark's `commit` that is not the whole sha, or `null` where it is or none was sent. Asked where no

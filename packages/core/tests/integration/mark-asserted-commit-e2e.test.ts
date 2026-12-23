@@ -213,7 +213,9 @@ describe('a re-mark refused MARK_ALREADY_STANDS names the route that clears the 
     );
     expect(refused.code).toBe('MARK_ALREADY_STANDS');
     expect(refused.detail).toContain(DELETE_ROUTE);
-    ok(await box('DELETE', `/api/issues/${id}/merge`, {}));
+    ok(
+      await box('DELETE', `/api/issues/${id}/merge`, { reason: 'the mark named the wrong commit' }),
+    );
     ok(await box('POST', `/api/issues/${id}/merge`, { landing: 'https://shop.example.test/b' }));
   });
 

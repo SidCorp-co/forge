@@ -31,7 +31,7 @@ import {
 import { type AmendedAsserted, markDetailOf } from './mark-detail.js';
 import { refuseUncheckedMerge, resolveRecordedCommit, withCarriers } from './mark-preconditions.js';
 import { callerRunOf, type MarkSaid, type MarkSaidBy, saidOf } from './mark-said.js';
-import { markTrailLabel, NOT_STAMPED, recordMarkTrail } from './mark-trail.js';
+import { markTrailLabel, NOT_STAMPED, recordMarkTrail, unmarkTrailOf } from './mark-trail.js';
 import { clearMark, recordStampPaths, stampRepositoryCommit } from './mark-writes.js';
 import { identifiedMergeForIssue } from './merge-identity.js';
 import { designOnlyStamp, type MergeMarkKind, mergeMarkKindOf } from './merge-mark-kind.js';
@@ -91,6 +91,7 @@ type MergeMarkArgs = {
   op: 'mark' | 'unmark';
   target?: string;
   note?: string | undefined;
+  reason?: string | undefined;
   /** The commit the CALLER says this mark was made at. Recorded in the audit trail; the column
    *  takes only a commit Forge observed. Absent falls back to the recorded handoff sha. */
   commit?: string | undefined;
@@ -361,10 +362,11 @@ async function writeMarkTrail(
     commit,
     claimedTarget: stamp.claimedTarget ?? null,
   });
+  const unmarked = await unmarkTrailOf(tx, prior, marking ? null : { reason: args.reason });
   const audit = await writeAuditComment(
     issueId,
     args.actor.commentAuthorId,
-    `${label}${args.note ? ` — ${args.note}` : ''}${unchanged}${marking ? `\n${markDetail}` : ''}`,
+    `${label}${unmarked.reason ? ` — ${unmarked.reason}` : ''}${args.note ? ` — ${args.note}` : ''}${unchanged}${marking ? `\n${markDetail}` : ''}`,
     tx,
     args.note ? '/note' : undefined,
   );
@@ -384,7 +386,7 @@ async function writeMarkTrail(
           run,
           commitReading: reading,
         }
-      : { ...trail, op: 'unmark' },
+      : { ...trail, op: 'unmark', ...unmarked },
   );
   await emitEvents(tx, [
     {

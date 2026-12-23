@@ -66,3 +66,22 @@ export function refuseLandingOnUnmark(body: SentLanding): void {
     `/${field}`,
   );
 }
+
+export function unmarkReasonOf(reason: string | undefined): string {
+  const said = reason?.trim() ?? '';
+  if (said !== '') return said;
+  throw refuse(
+    'UNMARK_REASON_MISSING',
+    'an unmark withdraws the mark an issue stands on, so it says why: send `{ "reason": "<a sentence naming what was wrong with the mark>" }` as the body of `DELETE /api/issues/:id/merge`. The history keeps the commit withdrawn, who withdrew it and the reason; mark again with `POST /api/issues/:id/merge` naming `commit`',
+    '/reason',
+  );
+}
+
+export function refuseReasonOnMark(reason: string | undefined): void {
+  if (reason === undefined) return;
+  throw refuse(
+    'MARK_TAKES_NO_REASON',
+    'a mark takes no `reason`: only `DELETE /api/issues/:id/merge` does. Say it in `note`, which rides the audit comment',
+    '/reason',
+  );
+}

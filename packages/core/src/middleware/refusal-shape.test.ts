@@ -58,7 +58,7 @@ const ROUTES = [
 describe('a strict body refusal carries the accepted shape', () => {
   for (const route of ROUTES) {
     it(`${route.name}: an unknown key lists the accepted fields`, async () => {
-      const { status, body } = await refusal(route.app(), { reason: 'x' });
+      const { status, body } = await refusal(route.app(), { nonesuch: 'x' });
       expect(status).toBe(400);
       expect(body.detail).toContain('Accepted body (? marks an optional field)');
       for (const field of route.fields) expect(body.detail).toContain(field);

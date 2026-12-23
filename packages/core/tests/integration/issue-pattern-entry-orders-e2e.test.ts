@@ -133,7 +133,10 @@ const mark = (issue: string, changes?: { path: string; change: 'added' | 'change
   });
 
 const unmark = (issue: string) =>
-  call('reviewer', 'DELETE', `/api/issues/${issue}/merge`, { note: 'the page lands' });
+  call('reviewer', 'DELETE', `/api/issues/${issue}/merge`, {
+    reason: 'the page lands',
+    note: 'the page lands',
+  });
 
 const checked = (issue: string, touched: { path: string; change: 'added' | 'changed' }[]) =>
   call(

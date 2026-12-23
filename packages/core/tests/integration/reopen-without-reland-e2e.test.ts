@@ -161,7 +161,12 @@ describe('a reopen that leaves the landing unchanged keeps the release that ship
 describe('a reopen whose landing was cleared reads as a rework under way (ISS-967, ISS-971)', () => {
   it('holds no current round on R1 once the mark is deleted and nothing has re-landed', async () => {
     const { req, fixed } = await reopenedAfterR1();
-    await ok(api(world.token, 'DELETE', `/api/issues/${fixed}/merge`, { target: BRANCH }));
+    await ok(
+      api(world.token, 'DELETE', `/api/issues/${fixed}/merge`, {
+        reason: 'the reopened round lands again',
+        target: BRANCH,
+      }),
+    );
     const line = await releasedLineOf(world.projectId);
     expect(line?.shipped.get(R1)?.reworked).toEqual([fixed]);
     expect(releaseHoldsIssue(line, R1, fixed)).toBe(false);

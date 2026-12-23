@@ -106,7 +106,7 @@ export async function correctClosedMerge(args: {
     if (prior.status !== 'closed') {
       throw refuse(
         'CORRECTION_REQUIRES_CLOSED',
-        `this issue is \`${prior.status}\`, not \`closed\`: a correction is for a shipped issue's record, which the ordinary doors cannot change. Here, unmark it (DELETE /api/issues/:id/merge) and mark it again naming the commit that landed it (POST /api/issues/:id/merge)`,
+        `this issue is \`${prior.status}\`, not \`closed\`: a correction is for a shipped issue's record, which the ordinary doors cannot change. Here, unmark it (DELETE /api/issues/:id/merge with { reason }) and mark it again naming the commit that landed it (POST /api/issues/:id/merge)`,
       );
     }
     const from = prior.mergedCommitSha?.toLowerCase() ?? null;

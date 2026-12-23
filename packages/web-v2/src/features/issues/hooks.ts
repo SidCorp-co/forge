@@ -257,13 +257,14 @@ export function useMergeMarker(issueId: string) {
       }
     },
   });
-  const unmark = useIssueMutation((args: { note?: string } = {}) => issuesApi.unmarkMerged(issueId, args), { success: t("issues.toast.unmarked") });
+  const unmark = useIssueMutation((args: { reason: string; note?: string }) => issuesApi.unmarkMerged(issueId, args), { success: t("issues.toast.unmarked") });
   return {
     isPending: mark.isPending || unmark.isPending,
     /** Refused marks go to `onError` so the form that sent them can keep what was typed. */
     mark: (args: MarkMergedBody, options: { onSuccess?: () => void; onError?: (err: unknown) => void } = {}) =>
       mark.mutate(args, { onSuccess: () => options.onSuccess?.(), onError: (err) => options.onError?.(err) }),
-    unmark: () => unmark.mutate({}, { onSuccess: refresh }),
+    unmark: (reason: string, options: { onSuccess?: () => void; onError?: (err: unknown) => void } = {}) =>
+      unmark.mutate({ reason }, { onSuccess: () => { refresh(); options.onSuccess?.(); }, onError: (err) => options.onError?.(err) }),
   };
 }
 

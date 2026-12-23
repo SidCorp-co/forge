@@ -82,7 +82,7 @@ export function saidOf(args: {
  * repository that could not be read (`unread`) says nothing about the commit.
  */
 export const NOT_HELD_ROUTE =
-  "No release of this project can ship a commit its repository does not hold, so the release sweep leaves this issue out while that commit is its only landing. Where this issue's code landed in another project's repository, land this project's half here, at least its changelog fragment, and mark at that commit, naming the other project's landing in `note`: a commit the repository reads as this issue's replaces this mark, and any other needs it cleared first with `DELETE /api/issues/:id/merge`.";
+  "No release of this project can ship a commit its repository does not hold, so the release sweep leaves this issue out while that commit is its only landing. Where this issue's code landed in another project's repository, land this project's half here, at least its changelog fragment, and mark at that commit, naming the other project's landing in `note`: a commit the repository reads as this issue's replaces this mark, and any other needs it cleared first with `DELETE /api/issues/:id/merge` and `{ reason }`.";
 
 /** The sentence saying what the mark named and what the repository said, beside its kind's. */
 export function saidSentence(said: MarkSaid, reading: CommitReading | null): string {

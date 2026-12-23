@@ -49,7 +49,7 @@ export function markTrailWorld() {
               run: null,
               commitReading: null,
             }
-          : { ...base, op },
+          : { ...base, op, reason: null, priorCommit: null, priorMergedAt: null },
       );
     });
   }

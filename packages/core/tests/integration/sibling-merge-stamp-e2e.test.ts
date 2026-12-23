@@ -116,7 +116,13 @@ describe('a sibling request the host marks merged stamps nothing that is not its
     await hostMerged(1982, 'fix/login-iss-5', landing);
     await hostMerged(1979, 'iss-37-login', landing);
 
-    expect((await api(world.token, 'DELETE', `/api/issues/${stale}/merge`, {})).status).toBe(200);
+    expect(
+      (
+        await api(world.token, 'DELETE', `/api/issues/${stale}/merge`, {
+          reason: 'the mark named the wrong commit',
+        })
+      ).status,
+    ).toBe(200);
     const mark = await api(world.token, 'POST', `/api/issues/${stale}/merge`, {
       commit: OWN_SHA,
       target: BRANCH,

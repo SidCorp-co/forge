@@ -186,7 +186,7 @@ function noCommitWhy(
   }
   return closed
     ? `${key}'s merge records no commit, so nothing says which build it landed as: it is closed, so record the commit it landed at with \`POST /api/issues/${row.id}/merge/correction\` (\`commit\`, \`reason\`)`
-    : `${key}'s merge records no commit, so nothing says which build it landed as: mark it again naming the commit it landed at (\`DELETE\`, then \`POST /api/issues/${row.id}/merge\` with \`target\` and \`commit\`)`;
+    : `${key}'s merge records no commit, so nothing says which build it landed as: mark it again naming the commit it landed at (\`DELETE /api/issues/${row.id}/merge\` with \`{ reason }\`, then \`POST /api/issues/${row.id}/merge\` with \`target\` and \`commit\`)`;
 }
 
 /** Each issue's landed build, or why it has none. */
