@@ -7,16 +7,15 @@
 // row of the credential audit (`project_variable_events.detail.kept`), never the value.
 //
 // Trust is by grant: a sender holding project admin makes it usable at once; anyone else's waits for
-// a project admin to approve it, and is discarded unused after `SUPPORT_KEPT_PENDING_HOURS`. A usable
+// a project admin to approve it, and is discarded unused once its expiry passes. A usable
 // entry is read by the project's master and its runs at the acting door (`acting-secret-door.ts`),
 // each read audited there.
 
 import { secretRefOf } from '@forge/contracts/project-config';
-import { SUPPORT_KEPT_PENDING_HOURS, SUPPORT_KEPT_SECRET_SCOPE } from '@forge/contracts/support';
+import { SUPPORT_KEPT_SECRET_SCOPE } from '@forge/contracts/support';
 import { and, asc, eq, inArray, like } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projectVariableEvents } from '../db/schema-project-variables.js';
-import { encryptSecret, fingerprintSecret, isVaultConfigured } from '../integrations/index.js';
 import { drizzleConfigStore } from './store.js';
 import { insertEvents } from './variables-store.js';
 
@@ -58,57 +57,6 @@ export interface KeptEntry extends KeptRecord {
 }
 
 const refOf = (name: string) => secretRefOf(SUPPORT_KEPT_SECRET_SCOPE, name);
-
-/**
- * The value kept under `name`, with its record, in one transaction; null where this core has no
- * vault key, so nothing can be encrypted and the caller says it was not kept. A name already held
- * (the same chat message delivered twice) is kept as it was.
- */
-export async function keepChatSecret(input: {
-  projectId: string;
-  value: string;
-  record: Omit<KeptRecord, 'expiresAt'>;
-}): Promise<KeptEntry | null> {
-  if (!isVaultConfigured()) return null;
-  const held = await keptEntry(input.projectId, input.record.name);
-  if (held) return held;
-  const { projectId, record } = input;
-  const expiresAt = record.from.admin
-    ? null
-    : new Date(Date.parse(record.at) + SUPPORT_KEPT_PENDING_HOURS * 3_600_000).toISOString();
-  const kept: KeptRecord = { ...record, expiresAt };
-  const fingerprint = fingerprintSecret(projectId, input.value);
-  await db.transaction(async (tx) => {
-    await drizzleConfigStore.putSecret(tx, {
-      projectId,
-      scope: SUPPORT_KEPT_SECRET_SCOPE,
-      name: record.name,
-      valueEnc: encryptSecret(input.value),
-    });
-    await insertEvents(tx, [
-      {
-        projectId,
-        variableId: null,
-        act: 'created',
-        key: refOf(record.name),
-        environment: null,
-        actorId: record.from.userId,
-        actorTokenId: null,
-        agency: 'human',
-        newFingerprint: fingerprint,
-        detail: { secret: true, via: 'room', kept },
-      },
-    ]);
-  });
-  return {
-    ...kept,
-    ref: refOf(record.name),
-    state: kept.expiresAt ? 'pending' : 'usable',
-    fingerprint,
-    decidedBy: null,
-    decidedAt: null,
-  };
-}
 
 type EventRow = {
   key: string;

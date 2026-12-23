@@ -43,7 +43,6 @@ export {
   type KeptEntry,
   type KeptRecord,
   type KeptSender,
-  keepChatSecret,
   keptEntries,
   keptEntry,
 } from './kept-secrets.js';
