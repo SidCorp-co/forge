@@ -1,5 +1,20 @@
 // The stand-in for a room's receiver session (ISS-2089): what its turn text holds, and what it does.
 
+import { sql } from 'drizzle-orm';
+import { expect } from 'vitest';
+import { rows } from './factories.js';
+
+/** Every message a room took in is through its receiver: whoever answers now owes it or was handed it. */
+export async function untilReceived(): Promise<void> {
+  const waiting = async () =>
+    (
+      await rows<{ n: number }>(
+        sql`SELECT count(*)::int AS n FROM support_actions WHERE output->'receiver'->>'state' IN ('pending', 'receiving')`,
+      )
+    )[0]?.n;
+  await expect.poll(waiting, { timeout: 30_000 }).toBe(0);
+}
+
 /** One turn of a room's receiver, as its session reads it. */
 export interface ReceiverTurn {
   sessionId: string;
@@ -58,18 +73,19 @@ interface ReceiverBox {
   token: string;
   receiverModel: (turn: ReceiverTurn, tree: TreeCall) => Promise<void>;
   receiverEnd: 'completed' | 'failed';
-  tool(token: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
+  call(
+    token: string,
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<Record<string, unknown>>;
 }
 
 /** The model's acts under the turn's token, then the turn's end as the runner reports it. */
 export async function playReceiver(box: ReceiverBox, turn: ReceiverTurn): Promise<void> {
   await box.receiverModel(turn, (door, payload, askId) =>
-    box.tool(turn.token, {
-      action: 'tree',
-      thread: turn.thread,
-      door,
-      payload,
-      ...(askId ? { askId } : {}),
+    box.call(turn.token, 'forge_call', {
+      action: 'support.tree',
+      args: { thread: turn.thread, door, payload, ...(askId ? { askId } : {}) },
     }),
   );
   const claudeSessionId = turn.claudeSessionId ?? `claude-receiver-${turn.sessionId.slice(0, 8)}`;

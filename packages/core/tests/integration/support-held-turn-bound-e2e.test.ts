@@ -16,6 +16,7 @@ import { HELD_MESSAGE_MAX_AGE_MS } from '../../src/support/turn-retry.js';
 import { rows } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { untilReceived } from '../helpers/support-receiver-turn.js';
 import { SupportWorld, type Turn } from '../helpers/support-world.js';
 
 // ISS-1105 (forge-core-61, epod sid-catalog, 2026-11-06): 19 threads of plain room chatter, held
@@ -81,6 +82,7 @@ describe('ISS-1105: a held message has an age bound, and a broken session is tol
         { timeout: 20_000 },
       )
       .toBe(19);
+    await untilReceived();
     // held 12 hours: the session never answered them
     await rows(sql`
       UPDATE support_actions SET created_at = created_at - interval '12 hours'

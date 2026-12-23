@@ -18,7 +18,17 @@ const STATE = sql`(${supportActions.output}->'receiver'->>'state')`;
 
 const IN_RECEIVER: SQL = sql`COALESCE(${STATE}, '') IN ('pending', 'receiving')`;
 export const NOT_IN_RECEIVER: SQL = sql`NOT (${IN_RECEIVER})`;
-export const HANDED_ON: SQL = sql`(${supportActions.kind} = 'message_in' AND ${supportActions.deliveredAt} IS NULL AND ${NOT_IN_RECEIVER})`;
+
+// what a replay noted beside a member's message goes with it (ISS-952), so it waits out the receiver
+// until one member's message of the room is handed on
+const NOTE_HELD: SQL = sql`(${supportActions.actorKind} = 'core' AND ${supportActions.externalId} LIKE 'replay-context:%'
+  AND EXISTS (SELECT 1 FROM support_actions w WHERE w.room_id = ${supportActions.roomId} AND w.kind = 'message_in'
+    AND w.output->'receiver'->>'state' IN ('pending', 'receiving'))
+  AND NOT EXISTS (SELECT 1 FROM support_actions h WHERE h.room_id = ${supportActions.roomId} AND h.kind = 'message_in'
+    AND h.actor_kind = 'member' AND h.delivered_at IS NULL
+    AND COALESCE(h.output->'receiver'->>'state', '') NOT IN ('pending', 'receiving')))`;
+export const NOT_HELD: SQL = sql`(${NOT_IN_RECEIVER} AND NOT COALESCE(${NOTE_HELD}, false))`;
+export const HANDED_ON: SQL = sql`(${supportActions.kind} = 'message_in' AND ${supportActions.deliveredAt} IS NULL AND ${NOT_HELD})`;
 
 const WAITING_ROW: SQL = sql`(${supportActions.kind} = 'message_in' AND ${supportActions.output}->'receiver'->>'state' IN ('pending', 'receiving'))`;
 

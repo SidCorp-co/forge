@@ -44,7 +44,7 @@ import { leftToBoxProcess } from './hand-off.js';
 import { injectWaiting } from './inject.js';
 import { keptCasesNote } from './kept-cases.js';
 import { OFFLINE_GRACE_MS, tellRoomNotice } from './last-resort.js';
-import { noteTurn } from './last-turn.js';
+import { forgetTurn, noteTurn } from './last-turn.js';
 import { masterVoiceOf } from './master-voice.js';
 import { carryCoreNotesToMasters } from './master-voice-notes.js';
 import { answeredSince } from './one-voice.js';
@@ -269,6 +269,7 @@ async function handOn(found: RoomRow): Promise<DeliverOutcome> {
   } catch (err) {
     // a turn started since the session was read: the messages go into it, and spend no try (ISS-977)
     if (refusedAs(err, 'SESSION_RUNNING')) {
+      forgetTurn(room.id, at);
       await unclaim(
         rows.map((r) => r.id),
         at,

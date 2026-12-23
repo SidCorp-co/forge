@@ -43,6 +43,7 @@ beforeAll(async () => {
   await w.start();
   chat = w.chat as StandInRocketChat;
   await w.bind();
+  w.box.receiverModel = async () => {};
 }, 120_000);
 
 afterAll(() => w.stop());

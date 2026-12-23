@@ -114,9 +114,9 @@ describe('a message of a bound room goes through the receiver before its master 
     };
     await chat.say(chat.bob, 'any news on that order?', thread);
     const text = await handed(thread, 'any news on that order?');
-    expect(saw).toContain('Order 4417 ships on Friday 14 June.');
     expect(text).toContain('Order 4417 ships on Friday 14 June, found and told already');
     expect(text).toContain('next step: yours');
+    expect(saw).toContain('Order 4417 ships on Friday 14 June.');
   });
 
   it('hands on the ask a person still owes, and refuses the same ask a second time', async () => {

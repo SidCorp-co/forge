@@ -17,6 +17,7 @@ import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { untilReceived } from '../helpers/support-receiver-turn.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-asked.ts
@@ -47,6 +48,7 @@ const owed = async () => {
 async function waiting(text: string): Promise<{ thread: string; id: string }> {
   const thread = await chat.say(chat.bob, text);
   await expect.poll(async () => (await recorded(thread)).length, { timeout: 15_000 }).toBe(1);
+  await untilReceived();
   const id = String((await recorded(thread))[0]?.id);
   await db.execute(
     sql`UPDATE support_actions SET created_at = ${sqlTimestamp(new Date(Date.now() - 3 * 3_600_000))} WHERE id = ${id}::uuid`,
