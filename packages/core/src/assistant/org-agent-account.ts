@@ -1,19 +1,19 @@
 import type { ProjectPermission } from '@forge/contracts/permissions';
 import { and, eq } from 'drizzle-orm';
 import { insertAgentAccount, setUserDisplayName } from '../auth/index.js';
+import type { PatPermission } from '../credentials/pat-permissions.js';
+import {
+  CHAT_TURN_MENU,
+  mintTurnCredential,
+  type TurnAuthority,
+  type TurnCredential,
+} from '../credentials/turn-credential.js';
 import { db } from '../db/client.js';
 import { projectMembers, projects } from '../db/schema.js';
 import { type OrgAgentKind, orgAgentAccounts } from '../db/schema-org-agent-accounts.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import { addProjectMembers, holds } from '../permissions/index.js';
-import type { PatPermission } from './pat-permissions.js';
-import {
-  CHAT_TURN_MENU,
-  mintTurnCredential,
-  type TurnAuthority,
-  type TurnCredential,
-} from './turn-credential.js';
 
 // One account per organization and kind, never per person; the asker stays the token's onBehalfOf.
 export const AGENT_ACCOUNT_NAMES: Record<OrgAgentKind, string> = {

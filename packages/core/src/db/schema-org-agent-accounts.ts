@@ -10,7 +10,7 @@ export type OrgAgentKind = (typeof ORG_AGENT_KINDS)[number];
 /**
  * The one agent account of each kind an organization's agents write as (REQ-137 BC-4, BC-6): Babo's
  * chat turns write under it, naming the agent, with the person the turn answers kept as the token's
- * `on_behalf_of`. Minted lazily on the kind's first turn in the organization (`credentials/org-agent-account.ts`);
+ * `on_behalf_of`. Minted lazily on the kind's first turn in the organization (`assistant/org-agent-account.ts`);
  * the account is a member of each project it acts in, granted per project.
  */
 export const orgAgentAccounts = pgTable(

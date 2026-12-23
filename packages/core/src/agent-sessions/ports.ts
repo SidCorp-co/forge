@@ -3,9 +3,12 @@
 // inside a call, never at import.
 
 import type { ContentLanguageView } from '@forge/contracts/content-language';
+import type { PatPermission } from '../credentials/pat-permissions.js';
+import type { TurnAuthority, TurnCredential } from '../credentials/turn-credential.js';
 import type { Tx } from '../db/client.js';
 import type { KernelExecutor } from '../db/kernel-marker.js';
 import type { MemberLens } from '../db/schema.js';
+import type { OrgAgentKind } from '../db/schema-org-agent-accounts.js';
 import type { EgressScope } from '../lib/data-egress.js';
 import { portSlot } from '../lib/port-slot.js';
 import type { KernelActor } from '../lifecycle/index.js';
@@ -84,6 +87,14 @@ interface AgentSessionsPorts {
   boxIsListening(deviceId: string): boolean;
   /** A turn frame handed to the box now, never written down (it carries a live credential); how many sockets took it. */
   sendToBoxNow(deviceId: string, envelope: { event: string; data: unknown }): number;
+  mintAgentTurnCredential(args: {
+    kind: OrgAgentKind;
+    authority: TurnAuthority;
+    menu?: readonly PatPermission[];
+    name?: string;
+    deviceId?: string | null;
+    ttlMs: number;
+  }): Promise<TurnCredential>;
   /** `data` with every secret handed out to the session's jobs replaced. */
   scrubSessionOutput<T>(sessionId: string, data: T): Promise<T>;
 }

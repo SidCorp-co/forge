@@ -8,7 +8,6 @@
 
 import { readSessionAsker, type SessionAsker } from '@forge/contracts/agent-sessions';
 import { and, eq, gt } from 'drizzle-orm';
-import { mintAgentTurnCredential } from '../credentials/org-agent-account.js';
 import { mintPat, revokeLiveTokens } from '../credentials/pat.js';
 import { turnTokenNameFor } from '../credentials/pat-format.js';
 import { patIsLive } from '../credentials/pat-live.js';
@@ -138,7 +137,7 @@ export async function mintSessionCredential(args: {
     deviceId: args.deviceId,
   };
   const minted = args.agent
-    ? await mintAgentTurnCredential({ kind: args.agent, ...turn })
+    ? await agentSessionsPorts().mintAgentTurnCredential({ kind: args.agent, ...turn })
     : await mintTurnCredential(turn);
   return minted.token;
 }

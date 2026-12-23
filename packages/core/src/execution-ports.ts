@@ -3,6 +3,7 @@
 // before it (ADR 0008), so what they need from above is handed in here, from the owners' faces.
 
 import { provideAgentSessionsPorts } from './agent-sessions/index.js';
+import { mintAgentTurnCredential } from './assistant/index.js';
 import { boxDemand, boxHealthBeat, provideBoxesPorts } from './boxes/index.js';
 import { cleanupFirePlan } from './cleanup/index.js';
 import { latestIssueCommentWith, postIssueNotice, postIssueNoticeOnce } from './comments/index.js';
@@ -59,10 +60,8 @@ import {
 import {
   countInFlightByRunner,
   insertInterventionEvent,
-  jobsOfSession,
   provideJobsPorts,
   resolveSessionMcpServers,
-  scrubSessionSecrets,
 } from './jobs/index.js';
 import { formatIssueRef } from './lib/issue-ref.js';
 import { liveChecksOf, provideMastersPorts } from './masters/index.js';
@@ -145,6 +144,7 @@ import {
   redispatchScheduleSessionOnFailover,
   settleSessionFires,
 } from './schedules/index.js';
+import { scrubSessionOutputWith } from './session-output-scrub.js';
 import { recordSkillActivityEvent, resolveRegisteredEffectiveSkills } from './skills/index.js';
 import { masterStandingsOwed, questionsNotHeld } from './standing/index.js';
 import { sendStatusReport } from './status-reports/index.js';
@@ -378,15 +378,8 @@ export function provideExecutionPorts(): void {
     resolveSessionMcpServers,
     boxIsListening,
     sendToBoxNow,
-    scrubSessionOutput: async (sessionId, data) =>
-      scrubSessionSecrets(
-        {
-          id: sessionId,
-          jobIds: await jobsOfSession(sessionId),
-          read: await secretRefsReadBy(sessionId),
-        },
-        data,
-      ),
+    mintAgentTurnCredential,
+    scrubSessionOutput: scrubSessionOutputWith(secretRefsReadBy),
   });
 
   provideDevicesPorts({

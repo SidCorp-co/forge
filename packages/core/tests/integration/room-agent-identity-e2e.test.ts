@@ -1,5 +1,5 @@
 /**
- * @direct-test-of packages/core/src/credentials/org-agent-account.ts
+ * @direct-test-of packages/core/src/assistant/org-agent-account.ts
  * @direct-test-of packages/core/src/agent-sessions/session-credential.ts
  * @direct-test-of packages/core/src/conversations/conversation-agent.ts
  * @direct-test-of packages/core/src/assistant/chat-room/escalation.ts
@@ -14,8 +14,8 @@ import {
   resolveSessionAuthority,
 } from '../../src/agent-sessions/session-credential.js';
 import { baboAccountOf } from '../../src/assistant/babo-account.js';
+import { agentAccountOf } from '../../src/assistant/org-agent-account.js';
 import { mintTurnCredential } from '../../src/conversations/conversation-agent.js';
-import { agentAccountOf } from '../../src/credentials/org-agent-account.js';
 import { mintPat } from '../../src/credentials/pat.js';
 import { deviceTokenNameFor, turnTokenNameFor } from '../../src/credentials/pat-format.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';

@@ -46,6 +46,7 @@ export {
   resolveSpeaker,
   type SpeakerLinked,
 } from './identity/speaker-link.js';
+export { agentAccountOf, mintAgentTurnCredential } from './org-agent-account.js';
 export { type PreCall, runTurnEvents, type ToolCallRecord } from './run-turn-core.js';
 export {
   provideNeedsYouDecisionRead,
