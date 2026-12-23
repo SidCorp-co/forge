@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { checkerConfig } from './lib/checker-config.mjs';
 import {
+  holdsNames,
   identifiersIn,
   judgeIdentifiers,
   namesMigrationsHold,
@@ -237,9 +238,7 @@ function lastChanges() {
 
 function namesHeld(files) {
   const read = (p) => readFileSync(join(ROOT, p), 'utf8');
-  const code = files.filter(
-    (p) => !/\.(md|html|png|svg|ico|woff2?|lock)$/.test(p) && !p.startsWith(MIGRATIONS),
-  );
+  const code = files.filter((p) => holdsNames(p) && !p.startsWith(MIGRATIONS));
   const migrations = files.filter((p) => p.startsWith(MIGRATIONS) && p.endsWith('.sql')).sort();
   if (migrations.length === 0)
     die(`no migration under ${MIGRATIONS}, so no name one holds is known`);

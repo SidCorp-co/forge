@@ -41,6 +41,10 @@ export function namesMigrationsHold(migrations) {
   return held;
 }
 
+const NO_CODE = /\.(md|html|png|svg|ico|woff2?|lock)$|\.test\.[cm]?[jt]sx?$/;
+
+export const holdsNames = (path) => !NO_CODE.test(path);
+
 export function wordsOf(texts) {
   const words = new Set();
   for (const text of texts) for (const m of text.matchAll(WORD)) words.add(m[0]);

@@ -2,6 +2,8 @@
 // @direct-test-of packages/core/src/devices/run-slots-read.ts
 // @direct-test-of packages/core/src/devices/box-slots.ts
 // @direct-test-of packages/core/src/devices/runs-in-use.ts
+// @direct-test-of packages/core/src/devices/slot-owed.ts
+// @direct-test-of packages/core/src/db/schema-box-slots.ts
 // @direct-test-of packages/core/src/devices/run-session-routes.ts
 
 import { sql } from 'drizzle-orm';

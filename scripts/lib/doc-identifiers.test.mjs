@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { citationsIn } from '../check-doc-citations.mjs';
 import {
+  holdsNames,
   identifiersIn,
   judgeIdentifiers,
   namesMigrationsHold,
@@ -28,6 +29,13 @@ describe('a bare identifier a document names (ISS-2030)', () => {
     const doc = 'the board\nshows a row nothing holds as No check-in, with `lastCheckInAt` from it';
     expect(goneIn(doc, ['const lastHeartbeatAt = 1;'])).toEqual(['2 lastCheckInAt']);
     expect(goneIn(doc, ['row.lastCheckInAt = 1;'])).toEqual([]);
+  });
+
+  it('is not held by a test, which spells the names that went to say they went', () => {
+    expect(holdsNames('packages/core/src/masters/read.ts')).toBe(true);
+    for (const path of ['scripts/lib/doc-identifiers.test.mjs', 'packages/web-v2/src/a.test.tsx']) {
+      expect(holdsNames(path)).toBe(false);
+    }
   });
 
   it('is read part by part where dotted, and with or without its call', () => {

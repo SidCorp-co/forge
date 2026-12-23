@@ -147,6 +147,8 @@ reports the certificate, which is public. The certificate names one login, allow
 nothing else (no agent or port forwarding), and ends one hour after the request. Core never holds the
 CA key, and the host's sshd refuses the certificate by itself after its end.
 
+<!-- doc-citation: unchecked `AuthorizedPrincipalsFile` — an sshd setting, not a name in this tree -->
+
 Set it up once per machine:
 
 1. `ssh-keygen -t ed25519 -f /etc/forge-infra/ssh-ca -N ''` as root, then `chown forge-infra

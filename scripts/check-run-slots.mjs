@@ -1,13 +1,16 @@
 #!/usr/bin/env node
-// The subagent slot rule lives in one place (ISS-1245): scripts/lib/run-slots-fence.mjs says what
-// the fence holds, and this walks the trees it holds over. Exits 1 on a crossing, 2 when it cannot run.
-//
-//   node scripts/check-run-slots.mjs --all
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dieAs, ROOT, walkFiles } from './lib/gate.mjs';
-import { DOOR, fenceFaults, OTHER_SLOTS, RULE, SHELL, SIZE_HOLDERS } from './lib/run-slots-fence.mjs';
+import {
+  DOOR,
+  fenceFaults,
+  OTHER_SLOTS,
+  RULE,
+  SHELL,
+  SIZE_HOLDERS,
+} from './lib/run-slots-fence.mjs';
 
 const die = dieAs('check-run-slots');
 
@@ -25,7 +28,13 @@ function main() {
   if (process.argv[2] !== '--all') {
     die('the only mode is --all — a staged subset reports clean on a tree that is not');
   }
-  for (const owner of [RULE, SHELL, DOOR, ...Object.keys(SIZE_HOLDERS), ...Object.keys(OTHER_SLOTS)]) {
+  for (const owner of [
+    RULE,
+    SHELL,
+    DOOR,
+    ...Object.keys(SIZE_HOLDERS),
+    ...Object.keys(OTHER_SLOTS),
+  ]) {
     if (!existsSync(join(ROOT, owner))) {
       die(
         `${owner} is not there, so the fence names a holder that no longer exists: move it with the code`,

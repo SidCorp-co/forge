@@ -39,6 +39,7 @@ import { db } from '../../src/db/client.js';
 import { withKernelMarker } from '../../src/db/kernel-marker.js';
 import { judgeMaster } from '../../src/masters/service.js';
 import { masterStandingsOwed, openStandings } from '../../src/standing/index.js';
+import { sizeBox } from '../helpers/box-slots.js';
 import {
   closeWorld,
   ok,
@@ -358,15 +359,14 @@ describe('the admissible line asks only what the master can take now (ISS-1297)'
       status: 'open',
       createdAt: hourAgo(),
     });
-    await db.execute(sql`UPDATE devices SET max_subagents = 1 WHERE id = ${world.deviceId}`);
     await createTestRunSession(world.projectId, world.deviceId, hourAgo(), null);
+    await sizeBox(world.deviceId, 1);
     const full = await sweep('alive');
     expect(full.work.nudge).toContain(`1 admissible issue waits for a run slot`);
     expect(full.work.nudge).toContain(`in use: ${key}. Build none`);
     expect(full.work.nudge).not.toContain('open for you to build');
 
-    // a slot frees: the box declares room for a second subagent (a run's close moves its session through the kernel)
-    await db.execute(sql`UPDATE devices SET max_subagents = 2 WHERE id = ${world.deviceId}`);
+    await sizeBox(world.deviceId, 2);
     const freed = await sweep('alive');
     expect(freed.work.nudge).toContain(`1 admissible issue is open for you to build`);
     expect(freed.work.nudge).toContain(`${key} ${id}`);

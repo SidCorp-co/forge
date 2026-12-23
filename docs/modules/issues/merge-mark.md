@@ -549,7 +549,7 @@ the shipped-in call to make, read from Forge's rows and never the repository.
 
 ## What counts as landed: any mark, on every shape
 
-<!-- doc-citation: unchecked `ARTIFACTS_NOT_THIS_SHAPE` `RELEASE_LANDING_UNRECORDED` `trg_issues_closed_means_shipped` — named as gone: two refusals deleted with ISS-1017 and the trigger 0619 renamed -->
+<!-- doc-citation: unchecked `ARTIFACTS_NOT_THIS_SHAPE` `NO_WORK_EVIDENCE` `RELEASE_LANDING_UNRECORDED` `TARGET_REQUIRED` `trg_issues_closed_means_shipped` — named as gone: four refusals deleted with ISS-1017 and the trigger 0619 renamed -->
 
 `packages/core/src/issues/landing-evidence.ts` is the one answer, and every door that decides
 whether an issue is marked calls it: the `merged` guard

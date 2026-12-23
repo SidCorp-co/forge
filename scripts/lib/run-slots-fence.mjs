@@ -55,8 +55,12 @@ export function fenceFaults(rel, source) {
   };
   if (rel !== RULE && !(rel in OTHER_SLOTS))
     hit(DEFINES_RULE, `defines a slot rule beside ${RULE}`);
-  if (rel === DOOR) hit(LENDS, `shares out or lends on the request path, which ${SHELL} does beside it`);
-  if (!IMPORTERS.includes(rel) && !(isTest(rel) && rel.startsWith('packages/core/src/devices/run-slots'))) {
+  if (rel === DOOR)
+    hit(LENDS, `shares out or lends on the request path, which ${SHELL} does beside it`);
+  if (
+    !IMPORTERS.includes(rel) &&
+    !(isTest(rel) && rel.startsWith('packages/core/src/devices/run-slots'))
+  ) {
     hit(IMPORTS_RULE, `imports the slot rule, which only ${SHELL} calls`);
   }
   if (!(rel in SIZE_HOLDERS) && !isTest(rel)) {

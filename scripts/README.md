@@ -741,7 +741,8 @@ nothing this check read.
 - **Read** (`lib/doc-identifiers.mjs`): a code span that is one identifier, dotted or closed by `()`,
   holding a camelCase hump or an underscore, in every document the check scans but `changelog.d/`,
   whose entries say what a change removed.
-- **Held**: the word stands in a tracked file that is no document. A name only migrations hold counts
+- **Held**: the word stands in a tracked file that is neither a document nor a `.test.` file: a test
+  spells the name that went to assert it went, as this check's own test does. A name only migrations hold counts
   where it is a function or trigger still standing after the last of them, or a refusal one raises.
   A table or column does not: the drizzle schema declares every one the database still has, so one
   only an old migration names was dropped.
@@ -1478,7 +1479,7 @@ there, and is not read. What a string is comes first from conventions declared i
 - an explanation is a key whose last segment matches `explainSegments` (`hint`, `intro`, `help`,
   `emptyMessage`, …), and is refused at any length.
 Then, for a key naming none of the three, from the string itself (ISS-496 round 2: a release judge
-found the same sentence refused under `summaryHint` and passed under `summary`):
+found the same sentence refused under a key ending in `Hint` and passed under `summary`):
 - a text matching one of `explainShapes` is an explanation, refused naming the shape it took: a
   second sentence after the first, a gloss after a colon (`Not tracked: it goes live outside Forge`;
   a value holding a placeholder, or a CODE before the colon, is not one), a purpose clause (`To stop
