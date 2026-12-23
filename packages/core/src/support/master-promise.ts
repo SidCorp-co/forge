@@ -39,6 +39,17 @@ export const promiseNotVoicedRefusal = (input: Names): Outcome<never> | null =>
       )
     : null;
 
+export const askNotInVoicedThreadRefusal = (
+  input: Pick<SupportMasterPostRequest, 'ask'>,
+): Outcome<never> | null =>
+  input.ask
+    ? no(
+        'SUPPORT_ASK_NOT_VOICED',
+        '/ask',
+        'an ask reserves its slot in a thread of a voiced room (binding `masterVoice`): name that `thread`, or post without `ask`. Nothing was posted.',
+      )
+    : null;
+
 /** Whether a delivered post already closed the promise `id`. */
 async function closedBy(id: string): Promise<boolean> {
   const [row] = await db

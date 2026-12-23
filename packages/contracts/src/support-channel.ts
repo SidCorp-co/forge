@@ -5,6 +5,7 @@
 // correction confirms it, and the bot never writes over that (BC-33).
 
 import { z } from "zod";
+import { reserveAskRequestSchema } from "./conversation-tree.js";
 import { REASON_NOTE_MAX } from "./reason-text.js";
 import {
 	chatUsernameSchema,
@@ -694,6 +695,7 @@ export const supportMasterPostRequestSchema = z.strictObject({
 	 * listing it overdue until the person answers or the reminder time passes. It refuses no post.
 	 */
 	asks: z.uuid().optional(),
+	ask: reserveAskRequestSchema.optional(),
 });
 export type SupportMasterPostRequest = z.infer<
 	typeof supportMasterPostRequestSchema
