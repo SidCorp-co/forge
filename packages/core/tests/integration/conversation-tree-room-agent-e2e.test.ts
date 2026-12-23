@@ -1,7 +1,5 @@
 /**
- * ISS-2116: a room agent writes as its organization's room-agent account (ISS-1993), the person it answers kept
- * as the token's `on_behalf_of`. The one-to-one room's door asks whether that person is in the room, so the agent
- * reads and writes the tree of the chat it answers, and a chat the person is not in stays refused by name.
+ * ISS-2116: a room agent acts as its org account for the person it answers; its one-to-one tree doors ask after that person.
  *
  * @direct-test-of packages/core/src/conversations/access.ts
  * @direct-test-of packages/core/src/conversations/tree-routes.ts

@@ -14,9 +14,7 @@ import { assertConversationReadable, assertConversationWritable } from './scope.
 import { type ConversationRow, getConversation } from './store.js';
 
 /**
- * A one-to-one room is read by the people IN it, whatever roles its scope would grant. A room agent
- * writes as its organization's account (ISS-1993) with the person it answers kept as the token's
- * `onBehalfOf`, so that person is the one asked after (ISS-2116).
+ * A one-to-one room is read by the people IN it, or by the person a room agent's token acts for.
  */
 export async function assertInTheRoom(
   row: ConversationRow,
