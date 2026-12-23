@@ -72,7 +72,6 @@ export const connectorPolicySchema = z
 
 export type ConnectorPolicy = z.infer<typeof connectorPolicySchema>;
 
-/** The claude.ai connectors the owner's lists name: the one set core knows (a test holds it equal to the runner's `owner_named`). */
 export const OWNER_NAMED_CONNECTORS: readonly string[] = [
   'claude.ai SidHub Task',
   'claude.ai Gmail',
@@ -127,7 +126,6 @@ function editDistance(a: string, b: string): number {
   return prev[b.length] as number;
 }
 
-/** A name matching no connector core knows is named here, never refused: a box knows more, and its runner refuses by name. */
 export function connectorNameWarnings(policy: ConnectorPolicy | undefined): ConnectorNameWarning[] {
   if (!policy) return [];
   const out: ConnectorNameWarning[] = [];

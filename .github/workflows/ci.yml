@@ -465,6 +465,8 @@ jobs:
               - 'pnpm-workspace.yaml'
               - 'pnpm-lock.yaml'
               - 'package.json'
+              # Read by path by packages/core/src/project-config/connector-policy.test.ts (ISS-2037).
+              - 'packages/runner/crates/runner-platform/src/connector_policy.rs'
               - '.npmrc'
               - '.github/workflows/ci.yml'
               - 'scripts/lib/whole-tree-*.mjs'
