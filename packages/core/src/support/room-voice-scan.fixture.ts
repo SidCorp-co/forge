@@ -208,6 +208,10 @@ export const ALLOWED: readonly Allowed[] = [
     reason: 'the card and schema of the master-posts edit door, read by the master that calls it',
   },
   {
+    file: 'support/master-fix-cards.ts',
+    reason: 'the cards of the master fix-act doors; they teach the master, a room never reads them',
+  },
+  {
     file: 'support/rest-cards.ts',
     reason:
       'the cards of the REST doors a master calls; they teach the master, a room never reads them',
