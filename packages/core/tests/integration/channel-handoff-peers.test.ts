@@ -1,6 +1,4 @@
 /**
- * ISS-2128 (FB-1265): forge-plugin listed forge as a peer and was refused HANDOFF_NOT_LINKED, neither consuming the other.
- *
  * @direct-test-of packages/core/src/ecosystem/peer-rule.ts
  * @direct-test-of packages/core/src/ecosystem/peer-read.ts
  * @direct-test-of packages/core/src/ecosystem/fence-way.ts
