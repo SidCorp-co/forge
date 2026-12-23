@@ -74,6 +74,7 @@ async function requireApproval() {
   const written = await writeProjectConfig({
     projectId: w.projectId,
     userId: chuong,
+    agency: 'human',
     baseRevision: doc.revision,
     raw: { ...doc.document, release: { approval: { required: true } } },
   });

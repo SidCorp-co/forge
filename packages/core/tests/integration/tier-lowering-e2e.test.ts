@@ -28,7 +28,7 @@ const at = (rest: string) => `/api/projects/${w.projectId}${rest}`;
 const text = (r: { body: unknown }) => JSON.stringify(r.body);
 
 const forgeOps = (target: string) => ({
-  mode: 'external',
+  mode: 'external' as const,
   target: 'forge-ops',
   forgeOps: {
     program: '/home/dev/.local/bin/forge-ops',
