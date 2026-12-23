@@ -302,7 +302,9 @@ describe('a message with no box to run its receiver turn (ISS-2131)', () => {
       sql`SELECT output->>'cause' AS cause FROM support_actions WHERE thread = ${thread} AND tool = 'receiver_failed'`,
     );
     expect(failed.map((f) => f.cause)).toEqual([expect.stringContaining('no-device')]);
-    await db.execute(sql`UPDATE runners SET last_seen_at = now() WHERE device_id = ${w.box.deviceId}`);
+    await db.execute(
+      sql`UPDATE runners SET last_seen_at = now() WHERE device_id = ${w.box.deviceId}`,
+    );
   });
 });
 
