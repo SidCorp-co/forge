@@ -1,6 +1,4 @@
 /**
- * ISS-2116: a room agent acts as its org account for the person it answers; its one-to-one tree doors ask after that person.
- *
  * @direct-test-of packages/core/src/conversations/access.ts
  * @direct-test-of packages/core/src/conversations/tree-routes.ts
  */
@@ -61,7 +59,7 @@ beforeAll(async () => {
 
 afterAll(closeWorld);
 
-describe('a room agent in a one-to-one chat (ISS-2116)', () => {
+describe('a room agent in a one-to-one chat answers for the person it acts for (ISS-2116)', () => {
   it('reads the tree of the chat of the person it answers', async () => {
     const r = await call(agentTok, 'GET', room(w.dm, '/nodes'));
     expect(r.status, detail(r)).toBe(200);
