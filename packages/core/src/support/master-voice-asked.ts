@@ -7,13 +7,14 @@
 // put ONCE to the project's owner (`escalateUnansweredAsks`) and is never listed as owed again, so nothing
 // sends the master back to the person. Only an exact re-send of an ask held open is refused, by name.
 
-import { and, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
+import { askedPersonOf, lastMemberIn, roomOwnerLabel } from './master-voice-asked-person.js';
 import { insertAction } from './store.js';
 import { sharedThreadOf } from './technical-channel.js';
 import { roomAuth, threadConversationOf } from './thread.js';
@@ -101,7 +102,8 @@ export async function recordAsked(
   // guessed: the ask holds no person and is never raised to the owner (criterion 8).
   const to =
     (row.actorKind === 'member' ? row.actorLabel?.trim() : null) ||
-    (postedRid && postedThread ? await lastMemberIn(postedRid, postedThread) : null);
+    (postedRid && postedThread ? await lastMemberIn(postedRid, postedThread) : null) ||
+    (await roomOwnerLabel(row.roomId));
   await insertAction({
     roomId: row.roomId,
     projectId,
@@ -119,25 +121,6 @@ export async function recordAsked(
     output: { messageId },
   });
   return 'recorded';
-}
-
-/** The label of the member who last wrote in a thread of a chat room, else null. */
-async function lastMemberIn(rid: string, thread: string): Promise<string | null> {
-  const [last] = await db
-    .select({ label: supportActions.actorLabel })
-    .from(supportActions)
-    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
-    .where(
-      and(
-        eq(supportRooms.rid, rid),
-        eq(supportActions.thread, thread),
-        eq(supportActions.kind, 'message_in'),
-        eq(supportActions.actorKind, 'member'),
-      ),
-    )
-    .orderBy(desc(supportActions.createdAt))
-    .limit(1);
-  return last?.label?.trim() || null;
 }
 
 /**
@@ -215,83 +198,8 @@ export async function askedOf(
   return out;
 }
 
-/** How long an ask whose waiting message is closed stays listed while nobody answers it. */
-const OPEN_ASK_LISTED_FOR_MS = 7 * 24 * 3_600_000;
-
-/** An ask still waiting on a person whose waiting message is no longer owed: a note closed beside it, a post that answered the thread. */
-export interface OpenAskOutsideOwed {
-  /** The waiting message the ask answers. */
-  id: string;
-  rid: string;
-  thread: string;
-  /** The ask's words, as recorded. */
-  text: string;
-  /** Who it was put to, else null. */
-  to: string | null;
-  asked: AskedOf;
-}
-
-/**
- * The asks of this project that the owed list does not carry because their waiting message is closed (a note
- * core wrote that a later check result closed, say) yet nobody has answered the person: still open, so the
- * brief lists them as waiting and a summary never says nothing waits on that person (ISS-1985 criteria 4, 6).
- */
-export async function openAsksOutsideOwed(
-  projectId: string,
-  owedIds: readonly string[],
-  now: Date = new Date(),
-): Promise<OpenAskOutsideOwed[]> {
-  const marks = await db
-    .select({
-      of: sql<string>`${supportActions.input}->>'of'`,
-      text: sql<string | null>`${supportActions.input}->>'text'`,
-      to: sql<string | null>`${supportActions.input}->>'to'`,
-      postedThread: sql<string | null>`${supportActions.input}->>'postedThread'`,
-      postedRid: sql<string | null>`${supportActions.input}->>'postedRid'`,
-      at: supportActions.createdAt,
-      messageId: sql<string | null>`${supportActions.output}->>'messageId'`,
-      rid: supportRooms.rid,
-      thread: supportActions.thread,
-    })
-    .from(supportActions)
-    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
-    .where(
-      and(
-        eq(supportActions.tool, ASKED_TOOL),
-        eq(supportActions.projectId, projectId),
-        gt(supportActions.createdAt, new Date(now.getTime() - OPEN_ASK_LISTED_FOR_MS)),
-      ),
-    )
-    .orderBy(desc(supportActions.createdAt))
-    .limit(50);
-  const out: OpenAskOutsideOwed[] = [];
-  const seen = new Set<string>(owedIds);
-  for (const m of marks) {
-    if (seen.has(m.of)) continue;
-    seen.add(m.of);
-    if (await repliedSince(m.rid, m.thread, m.at)) continue;
-    if (m.postedThread && (await repliedSince(m.postedRid ?? m.rid, m.postedThread, m.at)))
-      continue;
-    const sinceMs = Math.max(0, now.getTime() - m.at.getTime());
-    out.push({
-      id: m.of,
-      rid: m.rid,
-      thread: m.thread,
-      text: m.text ?? '',
-      to: m.to,
-      asked: {
-        at: m.at.toISOString(),
-        messageId: m.messageId,
-        sinceMs,
-        ...(sinceMs >= ASKED_NO_ANSWER_AFTER_MS ? { noAnswer: true as const } : {}),
-      },
-    });
-  }
-  return out;
-}
-
 /** Whether a member wrote in the thread, on any record of its chat room, after `at`: the person's answer on the record. */
-async function repliedSince(rid: string, thread: string, at: Date): Promise<boolean> {
+export async function repliedSince(rid: string, thread: string, at: Date): Promise<boolean> {
   const [replied] = await db
     .select({ id: supportActions.id })
     .from(supportActions)
@@ -395,8 +303,10 @@ export async function escalateUnansweredAsks(now: Date = new Date()): Promise<st
       postedThread: sql<string | null>`${supportActions.input}->>'postedThread'`,
       postedRid: sql<string | null>`${supportActions.input}->>'postedRid'`,
       at: supportActions.createdAt,
+      roomId: supportActions.roomId,
       ofKind: waiting.actorKind,
       ofLabel: waiting.actorLabel,
+      raised: sql<unknown>`${supportActions.output}->'raised'`,
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
@@ -404,7 +314,12 @@ export async function escalateUnansweredAsks(now: Date = new Date()): Promise<st
     .where(
       and(
         eq(supportActions.tool, ASKED_TOOL),
-        isNull(sql`${supportActions.output}->'raised'`),
+        // an ask marked "to none" for want of a person is read again: a person the record names now (the room's
+        // owner, for an ask recorded before it kept one) lets it be raised, once
+        or(
+          isNull(sql`${supportActions.output}->'raised'`),
+          sql`${supportActions.output}->'raised'->>'to' = 'none'`,
+        ),
         lt(supportActions.createdAt, new Date(now.getTime() - ASKED_NO_ANSWER_AFTER_MS)),
       ),
     );
@@ -416,10 +331,10 @@ export async function escalateUnansweredAsks(now: Date = new Date()): Promise<st
       continue;
     // where the record holds no words or no named person, nothing goes to the owner: he would be handed a
     // question about a question. The ask is marked so it is not picked again, and the gap is logged.
-    const of = r.to?.trim() || (r.ofKind === 'member' ? r.ofLabel?.trim() : null);
+    const of = await askedPersonOf(r);
     const text = r.text?.trim();
     if (!of || !text) {
-      unreadable.push(r.id);
+      if (!r.raised) unreadable.push(r.id);
       continue;
     }
     byProject.set(r.projectId, [

@@ -321,7 +321,49 @@ describe('an unanswered ask raised to the owner', () => {
     expect(digest?.note).toContain(`asked of ${bob?.actor_label}`);
   });
 
+  // ISS-1985 criteria 4, 6 and 8, judged live on ea20924af5: the two asks of 22 December (epod's, orvio's) were
+  // put to the owner on a note core wrote, recorded before an ask kept who it was put to, and marked
+  // "raised to none". They stayed unlisted and unraised: the person is the room's owner, read from the record.
+  it('replay: an ask recorded with no person, on a note core wrote and marked raised to none, is listed and then put to the room owner', async () => {
+    const m = await waiting('Một ghi chú của hệ thống cho chủ phòng ạ?');
+    await db.execute(
+      sql`UPDATE support_actions SET actor_kind = 'core', actor_key = NULL, actor_label = NULL WHERE id = ${m.id}::uuid`,
+    );
+    await db.execute(
+      sql`UPDATE integration_bindings SET config = jsonb_set(config, '{masterVoice,grants}', COALESCE(config->'masterVoice'->'grants', '{}'::jsonb) || jsonb_build_object('owner', ${chat.bob.userId}::text), true) WHERE id = (SELECT binding_id FROM support_rooms WHERE rid = ${chat.rid} LIMIT 1)`,
+    );
+    const ask = 'Anh cho em biết ai giữ token Cloudflare ạ?';
+    expect((await post({ rid: chat.rid, text: ask, asks: m.id })).status).toBe(201);
+    const [mark] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_actions WHERE tool = 'asked_waiting' AND input->>'of' = ${m.id}`,
+    );
+    const id = String(mark?.id);
+    // as recorded before the fix: no person, no thread the ask went in, already raised to nobody
+    await db.execute(
+      sql`UPDATE support_actions SET input = input - 'to' - 'postedThread' - 'postedRid', output = output || jsonb_build_object('raised', jsonb_build_object('at', now()::text, 'to', 'none')) WHERE id = ${id}::uuid`,
+    );
+    // its waiting message closes (a later post in its thread) before anyone answers the ask
+    expect((await post({ rid: chat.rid, thread: m.thread, text: 'Mình đang hỏi.' })).status).toBe(
+      201,
+    );
+    const listed = ((await casesOwedPorts.roomAsksOwed?.(w.projectId)) ?? []).find(
+      (a) => a.id === m.id,
+    );
+    expect(listed?.heard?.author, 'the room owner, read from the record').toBe('bob');
+    await aged(id, m.id);
+    expect(await escalateUnansweredAsks()).toContain(id);
+    const [digest] = await digestsOf(id);
+    expect(digest?.note).toContain('asked of bob');
+    expect(digest?.note).toContain(ask.toLowerCase().replace(/[.!?\s]+$/u, ''));
+    // raised once: a second sweep puts nothing more to the owner
+    expect(await escalateUnansweredAsks()).not.toContain(id);
+  });
+
   it('posts nothing to the owner where the record names no asked person, and says so on the ask', async () => {
+    // the room names no owner either, so no one can be named
+    await db.execute(
+      sql`UPDATE integration_bindings SET config = jsonb_set(config, '{masterVoice,grants}', COALESCE(config->'masterVoice'->'grants', '{}'::jsonb) - 'owner', true) WHERE id = (SELECT binding_id FROM support_rooms WHERE rid = ${chat.rid} LIMIT 1)`,
+    );
     const m = await waiting('Một câu hỏi khác ạ?');
     await post({ rid: chat.rid, text: 'Anh chị trả lời giúp em câu này nhé?', asks: m.id });
     const [mark] = await rows<{ id: string }>(
