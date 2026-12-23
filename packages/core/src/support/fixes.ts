@@ -16,6 +16,7 @@ import {
   supportApisOf,
 } from '../integrations/support-api/index.js';
 import { logger } from '../lib/logger.js';
+import { listProjectHeads } from '../projects/index.js';
 import { runConfirmed } from './ability-run.js';
 import { memberMessage } from './channel-store.js';
 import {
@@ -50,7 +51,7 @@ const CONFIRMER_KINDS = new Set<ProposalRow['kind']>(['build', 'deploy', 'comman
  * Whether a change waits on a confirmer rather than on its asker: a build, a deploy or a host command.
  */
 const waitsOnConfirmer = (_room: RoomRow, fix: ProposalRow): boolean =>
-  CONFIRMER_KINDS.has(fix.kind);
+  CONFIRMER_KINDS.has(fix.kind) || fix.declaredByProjectId !== null;
 
 /** What an agreement came to, as the session is handed it to tell the thread in its own words. */
 export type Agreed =
@@ -120,6 +121,8 @@ export async function agreeTo(
       `no proposal waits under ${input.proposal} in this group: it ran, was declined or expired, or was never made. Nothing was done.`,
     );
   }
+  const rulingsOf = fix.declaredByProjectId ?? undefined;
+  const rulesRoom = { projectId: rulingsOf ?? room.projectId };
   const said = await memberMessage(room.id, input.message);
   if (!said) {
     return no(
@@ -159,7 +162,7 @@ export async function agreeTo(
     return no(
       'SUPPORT_AGREEMENT_BEFORE_PROPOSAL',
       '/message',
-      `message ${input.message} was written before ${input.proposal} was proposed, so it answers something else: ask, and cite the answer that follows. Only the own request of an asker this room lets confirm (${whoConfirms(room, grants)}), or of ${await decidersOfAct(room, fix.kind)}, counts as their agreement, and so does the owner's order in the thread (${ownerScope(grants)}). Nothing was done.`,
+      `message ${input.message} was written before ${input.proposal} was proposed, so it answers something else: ask, and cite the answer that follows. Only the own request of an asker this room lets confirm (${whoConfirms(room, grants)}), or of ${await decidersOfAct(rulesRoom, fix.kind)}, counts as their agreement, and so does the owner's order in the thread (${ownerScope(grants)}). Nothing was done.`,
     );
   }
   const allowedByRoom =
@@ -181,6 +184,7 @@ export async function agreeTo(
             fix.kind,
             writer,
             (fix.args as { project?: string } | null)?.project,
+            rulingsOf,
           );
   const consent = decider ? 'named_decider' : early;
   const allowed = allowedByRoom || decider !== null;
@@ -199,7 +203,7 @@ export async function agreeTo(
     return no(
       'SUPPORT_NOT_A_CONFIRMER',
       '/message',
-      `@${writer.label ?? writer.key} wrote ${input.message}, and only ${who} can agree to ${changeName(fix)}, besides ${await decidersOfAct(room, fix.kind)}. ${nothingDone(fix)}`,
+      `@${writer.label ?? writer.key} wrote ${input.message}, and only ${who} can agree to ${changeName(fix)}, besides ${await decidersOfAct(rulesRoom, fix.kind)}. ${nothingDone(fix)}`,
     );
   }
   const now = new Date();
@@ -231,7 +235,7 @@ export async function agreeTo(
     writer,
     consent ? { consent, ...(decider ? { ruling: decider.ruling } : {}) } : null,
   );
-  const settled = await settle(room, fix, conversationId, writer, config);
+  const settled = await settle(room, fix, conversationId, writer, config, input.message);
   if (!decider || !settled.ok) return settled;
   return {
     ok: true,
@@ -249,13 +253,17 @@ async function settle(
   conversationId: string,
   writer: { key: string; label: string | null },
   config: Awaited<ReturnType<typeof supportConfigOf>>,
+  agreedMessage: string,
 ): Promise<Outcome<Agreed>> {
   if (fix.kind === 'filing') return recordAgreed(room, fix, conversationId);
   if (CONFIRMER_KINDS.has(fix.kind)) {
     const out = await runConfirmed(room, fix, conversationId, writer);
     return { ok: true, value: { ran: out.state === 'ran', what: out.what, result: out.result } };
   }
-  return runFix(room, fix, limitsOf(config).responseMaxBytes, conversationId);
+  return runFix(room, fix, limitsOf(config).responseMaxBytes, conversationId, {
+    ...writer,
+    message: agreedMessage,
+  });
 }
 
 /**
@@ -280,6 +288,7 @@ async function ownRequestOf(
     writer,
     fix.kind,
     (fix.args as { project?: string } | null)?.project,
+    fix.declaredByProjectId ?? undefined,
   );
 }
 
@@ -393,8 +402,9 @@ async function runFix(
   fix: ProposalRow,
   maxBytes: number,
   conversationId: string,
+  agreedBy: { key: string; label: string | null; message: string },
 ): Promise<Outcome<Agreed>> {
-  const apis = await supportApisOf(room.projectId);
+  const apis = await supportApisOf(fix.declaredByProjectId ?? room.projectId);
   const args = (fix.args ?? {}) as SupportCallArgs;
   const granted = apis.bindings.length > 0;
   const planned =
@@ -436,6 +446,7 @@ async function runFix(
       ? called.result
       : { status: 0, ok: false, body: called.refusal.detail, truncated: false, durationMs: 0 };
   await settleFixResult(fix.id, result.ok ? 'ran' : 'failed', result);
+  const record = await masterRecordOf(fix, agreedBy);
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -445,7 +456,7 @@ async function runFix(
     actorKind: 'core',
     tool: fix.tool,
     input: args,
-    output: result,
+    output: record ? { ...result, record } : result,
     proposalId: fix.id,
   });
   const what = result.ok
@@ -454,6 +465,23 @@ async function runFix(
       ? `${changeName(fix)} did not go through: ${planned.plan.tool.summary} could not be reached. Nothing else was tried.`
       : `${changeName(fix)} did not go through: ${planned.plan.tool.summary} answered ${result.status}. Nothing else was tried.`;
   return { ok: true, value: { ran: result.ok, what, result } };
+}
+
+async function masterRecordOf(
+  fix: ProposalRow,
+  agreedBy: { key: string; label: string | null; message: string },
+) {
+  if (!fix.declaredByProjectId) return null;
+  const [head] = await listProjectHeads([fix.declaredByProjectId]);
+  return {
+    project: head?.slug ?? fix.declaredByProjectId,
+    askedBy: fix.askerLabel ?? fix.askerKey,
+    askedByKey: fix.askerKey,
+    askMessage: fix.askMessage,
+    agreedBy: agreedBy.label ?? agreedBy.key,
+    agreedByKey: agreedBy.key,
+    agreedMessage: agreedBy.message,
+  };
 }
 
 /**

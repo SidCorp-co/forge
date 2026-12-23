@@ -76,4 +76,13 @@ describe('the room-session refusal names the master door the room accepts (ISS-2
     expect(text).toContain('/api/questions/<id>/answer');
     expect(text).toContain('technical-needs');
   });
+
+  it('a converted room refusal names the door that runs a declared act, a relayed one does not (ISS-2091)', async () => {
+    world.rooms = [{ rid: 'G1', voiced: true }];
+    const converted = await refusalOf({ rid: 'G1' });
+    expect(converted).toContain('master-fixes');
+    expect(converted).toContain('master-fixes/agree');
+    world.rooms = [{ rid: 'G2', voiced: false }];
+    expect(await refusalOf({ rid: 'G2' })).not.toContain('master-fixes');
+  });
 });

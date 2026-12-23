@@ -4957,6 +4957,13 @@
       "when": 1850342400000,
       "tag": "0780_a_kept_secret_is_an_ordinary_project_secret_an_agent_can_use",
       "breakpoints": true
+    },
+    {
+      "idx": 781,
+      "version": "7",
+      "when": 1850428800000,
+      "tag": "0781_the_master_of_a_voiced_room_runs_an_act_a_project_declares",
+      "breakpoints": true
     }
   ]
 }

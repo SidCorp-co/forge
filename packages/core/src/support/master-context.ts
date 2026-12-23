@@ -36,6 +36,7 @@ import {
   quotedIn,
   rootOf,
 } from './master-context-thread.js';
+import { mountMasterFixRoutes } from './master-fix-route.js';
 import {
   isShared,
   masterReach,
@@ -373,6 +374,7 @@ export function mountMasterReadRoutes(routes: Hono<{ Variables: AuthVars }>): vo
   mountMasterThreadImageRoute(routes);
   mountCarryRoute(routes);
   mountMasterRecordRoutes(routes);
+  mountMasterFixRoutes(routes);
   mountRoomDecisionRoutes(routes);
   routes.get(
     '/:id/support/context',

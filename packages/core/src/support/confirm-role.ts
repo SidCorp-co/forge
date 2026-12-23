@@ -47,9 +47,10 @@ export async function requestIsConsent(
   act: SupportProposalKind,
   /** The project the proposal names by slug; the room's home where it names none (REQ-90 BC-12). */
   target?: string | null,
+  rulingsOf?: string,
 ): Promise<RequestConsent | null> {
   if (await mayConfirmChange(room, grants, asker)) return { by: 'confirmer' };
-  const ruling = await deciderFor(room, act, asker, target);
+  const ruling = await deciderFor(room, act, asker, target, rulingsOf);
   if (ruling) return { by: 'decider', ...ruling };
   // Forge's default where no ruling of the project says who decides a filing: whoever asks for one
   // is entitled to, so it is filed at once and nobody is asked "ok" (ISS-1243 item 17)

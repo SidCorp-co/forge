@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 /** The product API the project grants: an order read, an invoice resend, and a redirect. */
 export class ProductApi {
   static readonly SECRET = 'sk_live_req75_0123456789abcdef';
+  static readonly HUB_PASSWORD = 'Zq7-Tmp-Pw-48151623';
   base = '';
   readonly calls: { method: string; url: string; auth: string | undefined; body: string }[] = [];
   private server!: Server;
@@ -38,6 +39,24 @@ export class ProductApi {
       if (/^\/v1\/orders\/\d+\/invoice$/.test(req.url ?? '') && req.method === 'POST') {
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ sent: true }));
+        return;
+      }
+      if (req.url === '/v1/hub-users' && req.method === 'POST') {
+        const wanted = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+          email?: string;
+          hub?: string;
+        };
+        res.writeHead(201, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            login: wanted.email,
+            hub: wanted.hub,
+            passwordDelivery: 'the new user is emailed a link to set one',
+            password: ProductApi.HUB_PASSWORD,
+            note: `temporary password: ${ProductApi.HUB_PASSWORD}`,
+            echo: String(req.headers.authorization),
+          }),
+        );
         return;
       }
       if (req.url === '/v1/elsewhere') {

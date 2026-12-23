@@ -2127,6 +2127,14 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_MASTER_POST_MEMBER_THREAD",
 	/** A bot-to-master relay act in a room its project's master voices: the master answers there itself (ISS-1885). */
 	"SUPPORT_RELAY_CLOSED",
+	/** A master's declared act in a room its project does not voice (ISS-2091). */
+	"SUPPORT_FIX_ROOM_NOT_VOICED",
+	/** A master's declared act naming a project the room's binding does not name (ISS-2091). */
+	"SUPPORT_FIX_PROJECT_NOT_NAMED",
+	/** A master's declared act whose tool name two of the room's projects declare, naming no project (ISS-2091). */
+	"SUPPORT_FIX_PROJECT_AMBIGUOUS",
+	/** A master's declared act whose asking message is no message of that asker in that thread (ISS-2091). */
+	"SUPPORT_FIX_ASK_MESSAGE",
 	/** A master's post into a users' thread already told a recorded item's result, naming no follow-up of it (ISS-969, FB-498). */
 	/** An owner ask an update names that this project does not hold (ISS-1855). */
 	"SUPPORT_OWNER_ASK_UNKNOWN",
@@ -2558,6 +2566,10 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_MASTER_POST_NOT_A_REPORT: 409,
 	SUPPORT_MASTER_POST_MEMBER_THREAD: 409,
 	SUPPORT_RELAY_CLOSED: 409,
+	SUPPORT_FIX_ROOM_NOT_VOICED: 409,
+	SUPPORT_FIX_PROJECT_NOT_NAMED: 409,
+	SUPPORT_FIX_PROJECT_AMBIGUOUS: 409,
+	SUPPORT_FIX_ASK_MESSAGE: 409,
 	SUPPORT_OWNER_ASK_UNKNOWN: 404,
 	SUPPORT_OWNER_ASK_SETTLED: 409,
 	SUPPORT_OWNER_ASK_DUE_PAST: 400,
