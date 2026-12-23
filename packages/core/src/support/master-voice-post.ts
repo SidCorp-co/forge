@@ -9,6 +9,8 @@ import { FIXED_REPLY_CONSTANT } from '../integrations/rocketchat/index.js';
 import { closesRefusal, forgetPromise, recordPromise } from './master-promise.js';
 import { masterVoiceOf } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
+import { postReadFacts } from './room-incident-note.js';
+import { readAgentPost } from './room-incident-watch.js';
 import { insertAction, type RoomRow } from './store.js';
 import { postInThread, postTopLevel } from './thread.js';
 
@@ -19,11 +21,29 @@ export async function isVoiced(room: RoomRow): Promise<boolean> {
   return Boolean(await masterVoiceOf(room));
 }
 
+async function incidentsOf(
+  room: RoomRow,
+  messageId: string | null,
+  thread: string,
+  text: string,
+): Promise<{ incidents?: string[] }> {
+  const facts = postReadFacts(await readAgentPost(room, { messageId, thread, text }));
+  return facts.length > 0 ? { incidents: facts } : {};
+}
+
 export async function postInVoicedThread(
   actor: { userId: string; projectId: string },
   room: RoomRow,
   input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes'> & { thread: string },
-): Promise<Outcome<{ rid: string; messageId: string | null; thread: string; promise?: string }>> {
+): Promise<
+  Outcome<{
+    rid: string;
+    messageId: string | null;
+    thread: string;
+    promise?: string;
+    incidents?: string[];
+  }>
+> {
   const unkept = await closesRefusal(room, input.thread, input.closes);
   if (unkept) return unkept;
   // the owed item is stored before the words go out; a post that fails takes it back (ISS-1885)
@@ -62,6 +82,7 @@ export async function postInVoicedThread(
       messageId: posted.messageId,
       thread: input.thread,
       ...(promise ? { promise } : {}),
+      ...(await incidentsOf(room, posted.messageId, input.thread, input.text)),
     },
   };
 }
@@ -76,7 +97,9 @@ export async function openVoicedThread(
   actor: { userId: string; projectId: string },
   room: RoomRow,
   input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes'>,
-): Promise<Outcome<{ rid: string; messageId: string | null; thread: string }>> {
+): Promise<
+  Outcome<{ rid: string; messageId: string | null; thread: string; incidents?: string[] }>
+> {
   // a thread that does not exist yet holds no promise to make or keep
   if (input.closes || input.promise) {
     return no(
@@ -117,6 +140,11 @@ export async function openVoicedThread(
   });
   return {
     ok: true,
-    value: { rid: room.rid, messageId: posted.messageId, thread: posted.messageId },
+    value: {
+      rid: room.rid,
+      messageId: posted.messageId,
+      thread: posted.messageId,
+      ...(await incidentsOf(room, posted.messageId, posted.messageId, input.text)),
+    },
   };
 }

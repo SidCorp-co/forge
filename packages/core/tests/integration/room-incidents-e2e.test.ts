@@ -1,0 +1,276 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
+
+import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
+import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/index.js';
+import { readRoomIncidents, roomIncidentsLine } from '../../src/masters/owed-room-incidents.js';
+import { api } from '../helpers/api.js';
+import { createTestDevice, createTestUser, rows } from '../helpers/factories.js';
+import { boxToken } from '../helpers/preview-world.js';
+import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
+
+// @direct-test-of packages/core/src/support/room-incident-watch.ts
+// @direct-test-of packages/core/src/support/room-incident-store.ts
+// @direct-test-of packages/core/src/support/room-incident-tell.ts
+// @direct-test-of packages/core/src/support/room-incident-word.ts
+// @direct-test-of packages/core/src/support/room-incident-replay.ts
+// @direct-test-of packages/core/src/support/room-incident-routes.ts
+// @direct-test-of packages/core/src/support/room-incident-note.ts
+// @direct-test-of packages/core/src/masters/owed-room-incidents.ts
+// @direct-test-of packages/core/src/support/master-voice-post.ts
+// @direct-test-of packages/core/src/support/master-post-answer.ts
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+
+type Line = { messageId: string | null; text: string; thread: string };
+type Incident = {
+  id: string;
+  signal: string;
+  state: string;
+  pauses: boolean;
+  thread: string;
+  quotes: Line[];
+  agentPosts: Line[];
+  postsAnyway: Line[];
+  threadLink: string | null;
+  ownersTold: string[];
+  word: { text: string; by: string; messageId: string | null } | null;
+};
+
+const w = new SupportWorld();
+let chat: StandInRocketChat;
+let agent = '';
+let orgOwner = '';
+const base = () => `/api/projects/${w.projectId}/support`;
+const incidents = async () =>
+  (await api(w.owner, 'GET', `${base()}/room-incidents`)).body.incidents as Incident[];
+const quoting = async (id: string) =>
+  (await incidents()).find((i) => i.quotes.some((q) => q.messageId === id));
+const raised = async (id: string) => {
+  await expect.poll(async () => Boolean(await quoting(id)), { timeout: 15_000 }).toBe(true);
+  return (await quoting(id)) as Incident;
+};
+const recorded = (id: string) =>
+  expect
+    .poll(
+      async () => (await rows(sql`SELECT 1 FROM support_actions WHERE external_id = ${id}`)).length,
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(0);
+const post = (thread: string, text: string) =>
+  api(w.owner, 'POST', `${base()}/master-posts`, { thread, rid: chat.rid, text });
+const bell = (id: string) =>
+  rows<{ user_id: string; delivery: string; title: string; body: string }>(
+    sql`SELECT d.user_id, d.id AS delivery, n.title, n.body FROM notification_deliveries d
+          JOIN notification_delivery_members m ON m.delivery_id = d.id
+          JOIN notifications n ON n.id = m.notification_id
+         WHERE d.group_key = ${`room-incident:${id}`} ORDER BY n.created_at`,
+  );
+const line = async () => roomIncidentsLine(await readRoomIncidents(w.projectId));
+const say = (word: Record<string, unknown>, id: string, as = w.owner) =>
+  api(as, 'POST', `${base()}/room-incidents/${id}/word`, word);
+
+beforeAll(async () => {
+  await w.start();
+  chat = w.chat as StandInRocketChat;
+  const [home] = await rows<{ slug: string }>(
+    sql`SELECT slug FROM projects WHERE id = ${w.projectId}::uuid`,
+  );
+  await w.bindTarget({
+    rids: [chat.rid],
+    masterVoice: { projects: [String(home?.slug)], readers: 'users' },
+  });
+  agent = await boxToken(w.ownerId, await createTestDevice(w.ownerId));
+  orgOwner = (await createTestUser({ verified: true })).id;
+  await rows(sql`INSERT INTO organization_members (org_id, user_id, role)
+    SELECT org_id, ${orgOwner}::uuid, 'owner' FROM projects WHERE id = ${w.projectId}::uuid`);
+  await rows(sql`
+    INSERT INTO assistant_speaker_links (source, external_namespace, external_id, external_label, user_id, confirmed_via)
+    VALUES ('rocketchat', ${namespaceFromServerUrl(chat.serverUrl)}, ${chat.alice.userId}, 'alice', ${w.ownerId}, 'channel_email_match')`);
+}, 120_000);
+
+afterAll(() => w.stop());
+
+describe('an answer said to be given already', () => {
+  it('is an incident quoting the message, told to the owner with the thread, and pauses nothing', async () => {
+    const thread = await chat.say(chat.bob, 'Giúp mình phần xuất hoá đơn với.');
+    await recorded(thread);
+    await post(thread, 'Anh gửi giúp em mẫu hoá đơn đang dùng nhé?');
+    const id = await chat.say(chat.bob, 'anh đã gửi cho em rồi mà', thread);
+    const got = await raised(id);
+    expect(got).toMatchObject({ signal: 'answer_already_given', state: 'standing', pauses: false });
+    expect(got.quotes).toEqual([
+      expect.objectContaining({ messageId: id, text: 'anh đã gửi cho em rồi mà' }),
+    ]);
+    expect(got.agentPosts.map((p) => p.text)).toContain(
+      'Anh gửi giúp em mẫu hoá đơn đang dùng nhé?',
+    );
+    await expect.poll(async () => (await bell(got.id)).length, { timeout: 15_000 }).toBe(2);
+    const [told] = await bell(got.id);
+    expect((await bell(got.id)).map((b) => b.user_id).sort()).toEqual([w.ownerId, orgOwner].sort());
+    expect(told?.body).toContain('anh đã gửi cho em rồi mà');
+    expect(told?.body).toContain(`Thread: ${chat.serverUrl}`);
+    expect(await line()).toContain('never ask for it again');
+  });
+});
+
+describe('a complaint about the agent', () => {
+  let incident: Incident;
+  let thread = '';
+
+  it('is an incident the master is told to stop posting on, before any line asking for a post', async () => {
+    const id = await chat.say(chat.bob, 'Thằng này rất mệt nhé');
+    thread = id;
+    incident = await raised(id);
+    expect(incident).toMatchObject({ signal: 'complaint', pauses: true });
+    const taught = await line();
+    expect(taught).toContain(`STOP POSTING IN ROOM ${chat.rid}`);
+    expect(taught).toContain('Thằng này rất mệt nhé');
+    expect(taught).toContain(`support/room-incidents/${incident.id}/word`);
+  });
+
+  it('refuses no post made anyway: it goes out, is kept on the incident and is flagged to the owner', async () => {
+    const out = await post(thread, 'Dạ em xin lỗi anh.');
+    expect(out.status, JSON.stringify(out.body)).toBe(201);
+    expect(String(out.body.note)).toContain(incident.id);
+    expect(chat.linesIn(chat.rid).map((l) => l.text)).toContain('Dạ em xin lỗi anh.');
+    const now = (await incidents()).find((i) => i.id === incident.id);
+    expect(now?.postsAnyway.map((p) => p.text)).toEqual(['Dạ em xin lỗi anh.']);
+    await expect
+      .poll(async () => (await bell(incident.id)).map((b) => b.title), { timeout: 15_000 })
+      .toContain('The agent posted while paused in this room');
+    await expect.poll(async () => (await bell(incident.id)).length, { timeout: 15_000 }).toBe(4);
+    expect(new Set((await bell(incident.id)).map((b) => b.delivery)).size).toBe(2);
+    expect(await line()).toContain('STOP POSTING');
+  });
+
+  it('ends on the owner’s word alone: an agent names a message he wrote after it', async () => {
+    const uncited = await say({ word: 'ok' }, incident.id, agent);
+    expect(refusalCodes(uncited.body)).toEqual(['ROOM_INCIDENT_WORD_UNCITED']);
+    const bobs = await chat.say(chat.bob, 'Thôi cứ nhắn tiếp đi');
+    await recorded(bobs);
+    const notHis = await say({ word: 'go on', message: bobs }, incident.id, agent);
+    expect(refusalCodes(notHis.body)).toEqual(['ROOM_INCIDENT_WORD_NOT_OWNERS']);
+    expect((await quoting(thread))?.state).toBe('standing');
+
+    const his = await chat.say(chat.alice, 'Được rồi, trả lời ngắn thôi nhé');
+    await recorded(his);
+    const ok = await say(
+      { word: 'Được rồi, trả lời ngắn thôi nhé', message: his },
+      incident.id,
+      agent,
+    );
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(await quoting(thread)).toMatchObject({
+      state: 'resumed',
+      pauses: false,
+      word: { text: 'Được rồi, trả lời ngắn thôi nhé', by: w.ownerId, messageId: his },
+    });
+    const taught = await line();
+    expect(taught).not.toContain('STOP POSTING');
+    expect(taught).toContain('You may post in that room again');
+    const again = await say({ word: 'ok' }, incident.id);
+    expect(refusalCodes(again.body)).toEqual(['ROOM_INCIDENT_RESUMED']);
+  });
+});
+
+describe('a question asked again', () => {
+  const FIRST = 'Anh chọn giúp em cách tính phí vận chuyển: theo cân nặng hay theo khoảng cách?';
+  const AGAIN = 'Em hỏi thêm: cách tính phí vận chuyển theo cân nặng hay theo khoảng cách ạ?';
+
+  it('is one incident however often it is repeated, and none once the person answered', async () => {
+    const thread = await chat.say(chat.bob, 'Mình cần tính lại phí giao hàng.');
+    await recorded(thread);
+    const first = await post(thread, FIRST);
+    const twice = await post(thread, AGAIN);
+    expect(String(twice.body.note)).toContain('Wait on the first ask');
+    await post(thread, `Dạ ${FIRST}`);
+    const found = (await incidents()).filter((i) => i.thread === thread);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ signal: 'question_repeated', pauses: false });
+    expect(found[0]?.quotes[0]?.messageId).toBe(String(first.body.messageId));
+    expect(found[0]?.quotes).toHaveLength(3);
+
+    const other = await chat.say(chat.bob, 'Còn phần kho thì sao?');
+    await recorded(other);
+    const ASK = 'Anh muốn trừ tồn kho lúc đặt đơn hay lúc xuất kho?';
+    await post(other, ASK);
+    await recorded(await chat.say(chat.bob, 'lúc xuất kho nhé', other));
+    await post(other, `Em xác nhận lại: ${ASK}`);
+    expect((await incidents()).filter((i) => i.thread === other)).toEqual([]);
+  });
+});
+
+describe('a recorded day replayed', () => {
+  it('raises the two complaints and the repeat, none on ordinary answers, and writes nothing', async () => {
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${w.projectId}::uuid`,
+    );
+    const day = Date.UTC(2026, 0, 5);
+    const at = (hhmm: string) =>
+      new Date(day + (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(2))) * 60_000);
+    let n = 0;
+    const seed = async (hhmm: string, who: 'bob' | 'agent', thread: string, text: string) => {
+      const member = who === 'bob';
+      await rows(sql`
+        INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, tool, input, external_id, delivered_at, created_at)
+        VALUES (${room?.id}::uuid, ${w.projectId}::uuid, ${thread}, ${member ? 'message_in' : 'routed'}, ${member ? 'member' : 'session'},
+          ${member ? 'u-bob' : null}, ${member ? 'bob' : null}, ${member ? null : 'master_post'}, ${JSON.stringify({ text })}::jsonb,
+          ${`day-${++n}`}, ${member ? sqlTimestamp(at(hhmm)) : null}, ${sqlTimestamp(at(hhmm))})`);
+    };
+    await seed('0901', 'bob', 'd1', 'Màn khách hàng cần thêm cột nguồn đơn.');
+    await seed('0905', 'agent', 'd1', 'Anh muốn cột nguồn đơn đứng trước hay sau cột trạng thái?');
+    await seed('0912', 'bob', 'd1', 'sau cột trạng thái');
+    await seed(
+      '0920',
+      'agent',
+      'd2',
+      'Anh cho em xin danh sách kho nào được xem báo cáo doanh thu?',
+    );
+    await seed('0947', 'bob', 'd2', 'cứ hỏi lòng vòng mãi, bực mình thật');
+    await seed('1000', 'bob', 'd2', 'việc giao từ hôm qua tới giờ chưa bắt đầu');
+    await seed('1010', 'bob', 'd1', 'ok em, vậy được rồi');
+    await seed(
+      '1026',
+      'agent',
+      'd3',
+      'Anh gửi giúp em danh sách kho được xem báo cáo doanh thu nhé?',
+    );
+    await seed('1040', 'bob', 'd3', 'kho Hà Nội và kho Đà Nẵng, đã gửi rồi nhé');
+    const [before] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM support_room_incidents`,
+    );
+    const read = await api(
+      w.owner,
+      'GET',
+      `${base()}/room-incidents/replay?rid=${chat.rid}&from=2026-01-05T00:00:00Z&to=2026-01-06T00:00:00Z`,
+    );
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    expect(
+      (read.body.hits as { signal: string; at: string }[]).map((h) => [
+        h.at.slice(11, 16),
+        h.signal,
+      ]),
+    ).toEqual([
+      ['09:47', 'complaint'],
+      ['10:00', 'complaint'],
+      ['10:26', 'question_repeated'],
+    ]);
+    expect(read.body.read).toEqual({ members: 6, agent: 3 });
+    const [after] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM support_room_incidents`,
+    );
+    expect(after?.n).toBe(before?.n);
+    const wide = await api(
+      w.owner,
+      'GET',
+      `${base()}/room-incidents/replay?rid=${chat.rid}&from=2025-01-05T00:00:00Z&to=2026-01-06T00:00:00Z`,
+    );
+    expect(refusalCodes(wide.body)).toEqual(['ROOM_INCIDENT_REPLAY_WINDOW']);
+  });
+});

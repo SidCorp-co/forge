@@ -26,6 +26,8 @@ const NOT_AN_ANSWER_READER: Record<string, string> = {
     'reads whose project a thread is by what the master posts name; it excludes reports itself',
   'reply-coordination.ts': 'counts master posts into rooms users read (a bar), not answers',
   'report-post.ts': 'finds the report a later report updates in place',
+  'room-incident-store.ts':
+    'lists what the agent and the members said, to find a question the agent asked twice, not a request it answered',
   'tell-outcome.ts':
     'closes one hand-over to one turn, a narrower window than a thread answer, by design',
 };

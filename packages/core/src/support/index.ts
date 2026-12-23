@@ -139,6 +139,9 @@ async function repointVoicedRoomCasesEachSweep(): Promise<void> {
   await carryVoicedRoomBacklogs();
 }
 
+export { incidentsOwedTo } from './room-incident-note.js';
+export { tellUntoldIncidents } from './room-incident-tell.js';
+
 export {
   expireSupportFixes,
   fireWaitReminders,

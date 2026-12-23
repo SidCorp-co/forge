@@ -25,6 +25,8 @@ import { choicesMissingInText, type ReplyCard, replyAttachments } from './reply-
 import { screenedCard } from './reply-card-screen.js';
 import { decisionsIn } from './reply-metrics.js';
 import { postReplyShots, stageReplyShots } from './reply-shots.js';
+import { postReadFacts } from './room-incident-note.js';
+import { readAgentPost } from './room-incident-watch.js';
 import { readableRoomOnRid } from './room-search.js';
 import { unplacedSilenceRefusal } from './room-tree.js';
 import { limitsOf } from './rules.js';
@@ -291,6 +293,11 @@ export async function reply(
     output: marks,
     externalId: posted.messageId,
   });
+  const read = await readAgentPost(room, {
+    messageId: posted.messageId,
+    thread: input.thread,
+    text,
+  });
   if (elsewhere) await answeredElsewhere(room, input.thread, elsewhere, posted.messageId);
   const shots = await postReplyShots(room, staged.value, input.thread, posted.messageId);
   if (shots.failure) return shots.failure;
@@ -300,6 +307,7 @@ export async function reply(
     decisions: decisionsIn(text),
     correction: Boolean(marks?.correction),
   });
+  facts.push(...postReadFacts(read));
   if (input.tookAsk) {
     facts.push(
       'You marked this reply as taking an ask of the owner. Record it now if you have not: POST /api/projects/<projectId>/support/owner-asks { askedBy, what, carriedBy, dueAt }; an ask taken with no record within ten minutes is listed in his evening message. A time you promised comes from the queue: work nothing blocks is promised for today with its next step, and a later day needs `waitsOn` naming what blocks or waits, else the owner is told it names nothing.',

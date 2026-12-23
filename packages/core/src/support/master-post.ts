@@ -80,6 +80,7 @@ type Posted = Outcome<{
   promise?: string;
   /** What the post's answer says beside it where core took less than the post asked (ISS-1985). */
   note?: string;
+  incidents?: string[];
   updated?: true; // a report updated its own earlier post in place (ISS-1417)
   landedIn?: 'project-thread' | 'report-thread'; // where a post bound for a top level went (ISS-1433)
 }>;

@@ -1425,7 +1425,8 @@
         "supportChannelRules",
         "supportChannelCommonIssues",
         "supportChannelSwitches",
-        "supportOwnerAsks"
+        "supportOwnerAsks",
+        "supportRoomIncidents"
       ],
       "serves": ["REQ-75", "REQ-77"]
     },

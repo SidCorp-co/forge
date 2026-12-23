@@ -13,10 +13,11 @@ type MasterPostValue = Extract<Awaited<ReturnType<typeof postAsMaster>>, { ok: t
 export async function masterPostAnswer(
   actor: Actor,
   input: SupportMasterPostRequest,
-): Promise<Outcome<MasterPostValue & { owed: OwedInRoom[]; note?: string }>> {
+): Promise<Outcome<Omit<MasterPostValue, 'incidents'> & { owed: OwedInRoom[]; note?: string }>> {
   const out = await postAsMaster(actor, input);
   if (!out.ok) return out;
   const beside = owedAfterPost(await roomMessagesOwed(actor.projectId), out.value, input.asks);
-  const note = [out.value.note, beside.note].filter(Boolean).join(' ');
-  return { ok: true, value: { ...out.value, ...beside, ...(note ? { note } : {}) } };
+  const { incidents, ...value } = out.value;
+  const note = [...(incidents ?? []), value.note, beside.note].filter(Boolean).join(' ');
+  return { ok: true, value: { ...value, ...beside, ...(note ? { note } : {}) } };
 }

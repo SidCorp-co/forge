@@ -1,0 +1,57 @@
+{
+  "$comment": "Invented lines of a room, and the two REQ-138 plants. No line here was said in a real room.",
+  "given": [
+    "anh đã gửi cho em rồi mà",
+    "anh da gui cho em roi ma",
+    "@babo anh gửi file rồi mà em",
+    "cái này chị trả lời rồi mà, xem lại thread đi",
+    "mình chốt phương án rồi mà sao lại hỏi",
+    "nói rồi còn hỏi",
+    "sao em cứ hỏi lại vậy",
+    "anh nói 3 lần rồi đấy",
+    "I already told you this yesterday",
+    "I've already sent it to you",
+    "why are you asking this again?"
+  ],
+  "complaint": [
+    "Thằng này rất mệt nhé",
+    "thang nay rat met nhe",
+    "con bot này tệ quá",
+    "cứ lòng vòng mãi thôi",
+    "làm gì mà toàn mất thời gian",
+    "vô dụng thật sự",
+    "sao mãi vẫn chưa thấy làm gì",
+    "giao việc từ hôm qua tới giờ chưa bắt đầu",
+    "this bot is useless",
+    "you are wasting my time"
+  ],
+  "nothing": [
+    "đã gửi rồi nhé em",
+    "anh gửi rồi, em kiểm tra giúp",
+    "khách gửi rồi mà hệ thống chưa nhận",
+    "phương án 2 nhé",
+    "cứ hỏi lại anh nếu cần nhé",
+    "làm vậy cho đỡ mất thời gian",
+    "việc này khá mất thời gian, để mai anh làm",
+    "hôm nay anh mệt quá, mai trả lời nhé",
+    "đơn này tệ quá, khách trả hàng",
+    "không làm được gì thêm với đơn đã huỷ đâu nhỉ?",
+    "I already sent the invoice to accounting",
+    "Thanks, that works",
+    "> anh đã gửi cho em rồi mà\nok em",
+    "giao hàng từ hôm qua, khách không có nhà"
+  ],
+  "said": {
+    "toALan": "@lan anh đã gửi cho em rồi mà",
+    "toALanUpset": "@lan bực mình thật",
+    "toALanOfTheAgent": "@lan thằng này rất mệt nhé",
+    "ask": "Anh chọn giúp em cách tính phí vận chuyển: theo cân nặng hay theo khoảng cách?",
+    "again": "Em hỏi thêm: cách tính phí vận chuyển theo cân nặng hay theo khoảng cách ạ?",
+    "answer": "theo cân nặng nhé",
+    "answerQuoting": "theo cân nặng",
+    "complaint": "Thằng này rất mệt nhé",
+    "otherAsk": "Anh gửi giúp em ảnh màn hình lỗi đăng nhập?",
+    "order1201": "Đơn hàng 1201 giao tới kho nào ạ?",
+    "order1202": "Đơn hàng 1202 giao tới kho nào ạ?"
+  }
+}
