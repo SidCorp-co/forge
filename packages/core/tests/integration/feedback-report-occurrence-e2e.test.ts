@@ -5,9 +5,6 @@
  * answer, no model call or vector search on the request path; on a sensitive project the agent reads the
  * sentence scrubbed, the screenshot only once its reporter marks it redacted, and at no_egress neither.
  *
- * The model is a stand-in that answers what each test sets, behind the real egress gate, and keeps
- * the prompt it was sent; the embedder is a word bag, so the nearest item shares the sentence's words.
- *
  * @direct-test-of packages/core/src/feedback/report.ts
  * @direct-test-of packages/core/src/feedback/occurrences.ts
  */
@@ -220,7 +217,6 @@ describe('anyone files from any page as themselves, with one sentence and a scre
     expect(model.sent.at(-1)).toContain('Page: /projects/demo/board');
   });
 
-  // REQ-137 BC-7: plant a slow embedder and a slow model, and watch the answer not wait on them
   it('answers within a second while the embedding and the reading take three, then the reading lands', async () => {
     model.answer = { kind: 'change_request', severity: 'low', sameAs: null };
     model.delayMs = 3000;
