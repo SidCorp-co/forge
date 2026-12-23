@@ -11,6 +11,7 @@ import {
   provideOwnerRound,
   provideSpeakerLinkedListener,
 } from '../assistant/index.js';
+import { provideRoomReceiverEnd } from '../conversations/index.js';
 import {
   provideAgentProjectsGate,
   provideAgentSwitchGate,
@@ -42,6 +43,7 @@ import { ownerRoundPort } from './owner-round.js';
 import { sweepOwnerWaits } from './owner-wait-surface.js';
 import { tellAllPromises } from './promise-watch.js';
 import { handQuestionToChannelAgent } from './question-task.js';
+import { onReceiverEnded, receiveOwed } from './receiver.js';
 import { registerSupportReplay } from './reply-replay-release.js';
 import { registerSupportResults, tellAllResults } from './result.js';
 import { roomAccountGrant } from './room-grant.js';
@@ -160,6 +162,7 @@ export {
  * live path nothing waits for it.
  */
 export async function recoverSupportRooms(): Promise<void> {
+  await receiveOwed();
   for (const roomId of await settleInjects()) await deliverWaiting(roomId);
   await drainSupportRooms();
 }
@@ -178,6 +181,7 @@ export function registerSupportRooms(): void {
   // a persona and its grants never state two rules for who agrees to one act (REQ-90 BC-11)
   provideBriefGrantGate({ refusals: briefGrantRefusals });
   provideTerminalSessionBridge(SUPPORT_SESSION_MARKER, onSupportTurnEnded);
+  provideRoomReceiverEnd(onReceiverEnded);
   provideSendRefusedListener(INJECT_INTENT, onInjectRefused);
   // a direct message to a room's session runs as its room's turn, as the sender (ISS-950)
   provideRoomDirectTurn(SUPPORT_SESSION_MARKER, sendDirectTurn);

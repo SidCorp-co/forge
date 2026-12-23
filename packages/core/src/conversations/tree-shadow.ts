@@ -2,8 +2,9 @@
 // reversed decisions and person-reversals of what the agent decided, over a project's rooms that hold a
 // tree. It counts rows the doors wrote, writes nothing, posts to no room, replaces no notebook or case, and shows counts and ids, never wording.
 
-import { and, asc, eq, gte, inArray } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { agentSessions } from '../db/schema.js';
 import {
   conversationAsks,
   conversationDecisions,
@@ -19,6 +20,7 @@ export interface TreeShadowReport {
   window: { since: string; until: string; days: number };
   truncated: boolean;
   rooms: { withTree: number; direct: number; group: number };
+  sessions: { receiver: number; rooms: number; byStatus: Record<string, number> };
   cases: {
     roots: number;
     askedCases: number;
@@ -60,7 +62,8 @@ export async function readTreeShadow(
   now = new Date(),
 ): Promise<TreeShadowReport> {
   const since = new Date(now.getTime() - days * 86_400_000);
-  const [nodes, asks, decisions, placements] = await Promise.all([
+  const [sessions, nodes, asks, decisions, placements] = await Promise.all([
+    receiverSessions(project, since),
     db
       .select({
         id: conversationNodes.id,
@@ -171,6 +174,7 @@ export async function readTreeShadow(
     window: { since: since.toISOString(), until: now.toISOString(), days },
     truncated,
     rooms,
+    sessions,
     cases: {
       roots,
       askedCases: counts.length,
@@ -216,5 +220,34 @@ async function roomShapes(ids: Set<string>): Promise<TreeShadowReport['rooms']> 
     withTree: rows.length,
     direct: rows.filter((r) => r.shape === 'direct').length,
     group: rows.filter((r) => r.shape === 'group').length,
+  };
+}
+
+async function receiverSessions(
+  project: string,
+  since: Date,
+): Promise<TreeShadowReport['sessions']> {
+  const marker = sql`${agentSessions.metadata}->'conversationAgent'`;
+  const rows = await db
+    .select({
+      status: agentSessions.status,
+      room: sql<string>`${marker}->>'conversationId'`,
+      n: sql<number>`count(*)::int`,
+    })
+    .from(agentSessions)
+    .where(
+      and(
+        eq(agentSessions.projectId, project),
+        gte(agentSessions.createdAt, since),
+        sql`${marker}->'receiver' IS NOT NULL`,
+      ),
+    )
+    .groupBy(agentSessions.status, sql`${marker}->>'conversationId'`);
+  const byStatus: Record<string, number> = {};
+  for (const r of rows) byStatus[r.status] = (byStatus[r.status] ?? 0) + r.n;
+  return {
+    receiver: rows.reduce((sum, r) => sum + r.n, 0),
+    rooms: new Set(rows.map((r) => r.room)).size,
+    byStatus,
   };
 }

@@ -80,6 +80,9 @@ export const agentSessions = pgTable(
       .where(
         sql`kind = 'master' AND status NOT IN ('completed', 'failed', 'completed_via_recovery', 'cancelled_stale', 'cancelled')`,
       ),
+    roomReceiverIdx: index('agent_sessions_room_receiver_idx')
+      .on(t.projectId, t.createdAt)
+      .where(sql`metadata->'conversationAgent'->'receiver' IS NOT NULL`),
     parentIdx: index('agent_sessions_parent_idx').on(t.parentSessionId),
     parentFk: foreignKey({
       columns: [t.parentSessionId],

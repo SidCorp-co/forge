@@ -5,11 +5,12 @@
 // "answered" with the rest of support (`thread-answer.ts`), so a report's post answers nobody here
 // either. Core composes no answer: it lists what waits.
 
-import { and, asc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, not, or, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { personsOpenQuestions } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
+import { IN_RECEIVER } from './receiver-state.js';
 import { answersThread, closesCarriedNote } from './thread-answer.js';
 
 /** A message older than this is no one's wait any more. */
@@ -101,6 +102,7 @@ export async function roomMessagesOwed(
       and(
         eq(supportActions.kind, 'message_in'),
         sql`${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text)`,
+        not(IN_RECEIVER),
         or(
           and(
             eq(supportActions.actorKind, 'member'),

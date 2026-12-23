@@ -36,6 +36,7 @@ const GUIDE_SLUGS = [
   'room-agent',
   'room-reply',
   'channel-tree',
+  'room-receiver',
   'forge-master',
   'boxes',
 ] as const;

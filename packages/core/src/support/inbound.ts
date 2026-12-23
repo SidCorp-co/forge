@@ -19,15 +19,16 @@ import {
 } from '../integrations/rocketchat/index.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
-import { deliverWaiting } from './dispatch.js';
 import { recordedFilesOf } from './files.js';
 import { answersOfConfig } from './grants.js';
 import { recordedImagesOf } from './images.js';
 import { tellLastResort, tellRoomNotice } from './last-resort.js';
-import { masterVoiceOf, wakeMasters } from './master-voice.js';
+import { masterVoiceOf } from './master-voice.js';
 import { type VoicedReach, voicedBlockOf } from './master-voice-reach.js';
 import { capReached } from './member-cap.js';
 import { settleOwnerAnswer } from './owner-answer.js';
+import { receiveThread } from './receiver.js';
+import { pendingMark } from './receiver-state.js';
 import { readMemberMessage, tellSoon } from './room-incident-watch.js';
 import { noteRoomMessage } from './room-replies.js';
 import { ensureSupportRoom } from './rooms.js';
@@ -307,7 +308,7 @@ async function takeIntoRoom(
   }
 
   // a converted room is voiced by its project's master (ISS-1885): the message is recorded with the
-  // projects whose masters it wakes, and no room session is handed anything
+  // projects whose masters it wakes once the receiver placed it (`receiver.ts`)
   // the choice is the chat room's, made once across every voiced record of it (`master-voice-reach.ts`);
   // a bot's post is a member's wait to no master
   const block = await voicedBlockOf(room, { thread, text: m.text, before: new Date() });
@@ -321,8 +322,7 @@ async function takeIntoRoom(
   });
   if (!fresh) return;
   if (!m.isEdited) void reactToMessage(auth, m.id, RECEIVED_EMOJI, true).catch(() => {});
-  if (voiced) return;
-  await deliverWaiting(room.id);
+  await receiveThread(room.id, conversation.id);
 }
 
 /**
@@ -348,6 +348,7 @@ async function recordInbound(
   // an edit is its own record under the id and the version of the edit: taken once per version, and the
   // master reads it beside the message it corrects (`editOf`)
   const externalId = versionedKey(m);
+  const answered = opts.deliver && (!opts.voiced || opts.voiced.projects.length > 0);
   let incident: Awaited<ReturnType<typeof readMemberMessage>> = null;
   const fresh = await db.transaction(async (tx) => {
     const action = await insertAction(
@@ -380,8 +381,12 @@ async function recordInbound(
           ...recordedFilesOf(m.files),
         },
         externalId,
-        // a voiced room's message is no session's turn: the masters woken for it read their wait from this
-        ...(opts.voiced ? { output: { voiced: opts.voiced } } : {}),
+        // a voiced room's message is no session's turn: the masters woken for it read their wait from this,
+        // and whoever answers is handed the message only once the thread's receiver is done with it
+        output: {
+          ...(opts.voiced ? { voiced: opts.voiced } : {}),
+          ...(answered ? pendingMark() : {}),
+        },
         deliveredAt: opts.deliver && !opts.voiced ? null : new Date(),
       },
       tx,
@@ -397,11 +402,6 @@ async function recordInbound(
         addressed: opts.addressed,
         bot: m.isBot === true,
       });
-    }
-    // the masters are woken in the same transaction that recorded the message: the wake only brings
-    // their sweep sooner, what they owe is read from the record (`master-voice-owed.ts`)
-    if (opts.voiced && opts.deliver) {
-      await wakeMasters(tx, opts.voiced.projects, action.id);
     }
     // a member's message is the event a confirm waiting on the next message in this thread of this
     // group waits for (ISS-902, ISS-1038); the item keeps which message it was

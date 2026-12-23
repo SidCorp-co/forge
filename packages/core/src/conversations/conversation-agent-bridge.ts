@@ -39,6 +39,7 @@ import {
 import { agentTurnOfSession } from './conversation-agent-stage.js';
 import { declinedTurn } from './decline.js';
 import { codeAuthored, conversationTransport, type ScreenedMessage, screened } from './ports.js';
+import { endRoomReceiverTurn } from './room-receiver.js';
 import { recordDeliveredReply, recordSilence } from './transcript.js';
 import { unplacedRefusal, windowPlacement } from './tree-completion.js';
 
@@ -344,6 +345,10 @@ async function deliverConversationAgentReplyOnce(session: SessionRow): Promise<v
   const meta = readConversationAgentMeta(session.metadata);
   if (!meta) return;
   if (meta.deliveredAt) return;
+  if (meta.receiver) {
+    await endRoomReceiverTurn(session, { ...meta, receiver: meta.receiver });
+    return;
+  }
 
   const transport = conversationTransport(meta.venue.adapter);
   if (!transport) {

@@ -37,6 +37,7 @@ export const TAUGHT_GUIDES = [
   'monitoring',
   'product-role',
   'room-agent',
+  'room-receiver',
   'room-reply',
   'channel-tree',
   'forge-master',

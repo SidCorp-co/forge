@@ -61,7 +61,7 @@ import { insertAction, type RoomRow } from './store.js';
 import { dropHeldTooLong, retryOrTell, tellUnanswered } from './turn-retry.js';
 
 /** The one grant a support session's token carries: the project's routes, which it may not read. */
-const SUPPORT_SESSION_GRANT = ['projects:write'] as const;
+export const SUPPORT_SESSION_GRANT = ['projects:write'] as const;
 
 export type TurnClient = Awaited<ReturnType<typeof turnCredentialChatDevice>>;
 

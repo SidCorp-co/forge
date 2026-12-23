@@ -40,6 +40,14 @@ export interface CaseOwed {
   sinceMs: number;
 }
 
+interface PushedTreePoint {
+  node: string;
+  kind: string;
+  state: string;
+  statement: string;
+  fields?: Record<string, string | number | boolean>;
+}
+
 /** What a voiced master is handed with a room message (`support/master-voice-push.ts`): its thread's turns, linked records with files, and recorded decisions. */
 export interface PushedRoomContext {
   posts: {
@@ -54,6 +62,26 @@ export interface PushedRoomContext {
     tree?: { conversation: string; message: string; placed: boolean };
   }[];
   treeDoor?: string;
+  tree?: {
+    conversation: string;
+    messages: {
+      message: string;
+      path: PushedTreePoint[];
+      details: PushedTreePoint[];
+      nextStep: string;
+    }[];
+    unplaced: string[];
+    openAsks: {
+      ask: string;
+      person: string;
+      subject: string;
+      asked: string;
+      since: string;
+      sent: boolean;
+    }[];
+    decisions: { decision: string; by: string; subject: string; decided: string; at: string }[];
+    leftOut?: { openAsks: number; decisions: number };
+  };
   linked: {
     key: string;
     title: string;

@@ -1,5 +1,6 @@
 import { agrees } from '../lib/plural.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
+import { treeLines } from './owed-room-tree.js';
 import type { PushedRoomContext, RoomAskOwed } from './ports.js';
 
 /**
@@ -79,6 +80,7 @@ function pushedBlock(rid: string, thread: string, c: PushedRoomContext): string 
   );
   const decided = c.decisions.map((d) => `${d.item} ${d.key} = ${d.value} (by ${d.by}, ${d.at})`);
   const parts = [
+    ...(c.tree ? treeLines(c.tree) : []),
     ...(c.treeDoor ? [`the tree: ${c.treeDoor}`] : []),
     `turns since your last post:\n${turns || '(none recorded)'}`,
     `records this thread is linked to: ${linked.length ? linked.join(' | ') : 'none'}`,

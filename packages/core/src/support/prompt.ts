@@ -21,7 +21,7 @@ import { paramTakes } from './ops-read-args.js';
 import { gatherOwedNote, gatherOwedOf } from './owed-gather.js';
 import { roomConductLines } from './room-conduct.js';
 import { withIncidents } from './room-incident-note.js';
-import { type UnplacedTree, unplacedTreeOf } from './room-tree.js';
+import { type HandedTree, handedTreeOf } from './room-tree.js';
 import { type MessageRouting, routingSignalsOf } from './routing-signals.js';
 import { stallNoteOf } from './stall.js';
 import type { ActionRow, RoomRow } from './store.js';
@@ -209,7 +209,7 @@ export function turnMessages(
   origin: MessagesOrigin | null = null,
   routing: ReadonlyMap<string, MessageRouting> = new Map(),
   addresses: ReadonlyMap<string, string> = new Map(),
-  tree: ReadonlyMap<string, UnplacedTree> = new Map(),
+  tree: ReadonlyMap<string, HandedTree> = new Map(),
 ): string {
   const where = origin ? { channel: origin.channel } : {};
   // a thread handed several messages in one turn says so on each, so one result covers them all
@@ -320,7 +320,7 @@ async function roomMessagesOf(room: RoomRow, rows: readonly ActionRow[]): Promis
   const roles = await writerRoles(room.projectId, room.rid);
   const addresses = await writerAddresses(room.projectId, room.rid);
   const routing = await routingSignalsOf(room, rows);
-  const tree = await unplacedTreeOf(rows);
+  const tree = await handedTreeOf(rows);
   return withStall(
     room,
     rows,

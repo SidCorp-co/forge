@@ -87,6 +87,7 @@ export function createAgentSession(input: {
   marker: ConversationAgentMeta;
   lensOverride?: unknown;
   progressFacts: unknown;
+  runSource?: string;
 }): Promise<SessionRow> {
   return createChatSessionRow({
     projectId: input.projectId,
@@ -96,7 +97,7 @@ export function createAgentSession(input: {
     ...(input.claudeSessionId ? { claudeSessionId: input.claudeSessionId } : {}),
     runKind: 'system',
     runMetadata: {
-      source: CONVERSATION_AGENT_RUN_SOURCE,
+      source: input.runSource ?? CONVERSATION_AGENT_RUN_SOURCE,
       conversationId: input.marker.conversationId,
     },
     metadata: {

@@ -3,10 +3,11 @@
 // Kept beside `store.ts`, which owns the rest of the support tables' reads and writes.
 
 import type { SupportDeliveryPath } from '@forge/contracts/support';
-import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, not, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { SETTLING } from './case-events.js';
+import { IN_RECEIVER } from './receiver-state.js';
 import type { ActionRow } from './store.js';
 import { reportHandedAt } from './thread-answer.js';
 
@@ -31,6 +32,7 @@ export async function claimUndelivered(
         eq(supportActions.roomId, roomId),
         eq(supportActions.kind, 'message_in'),
         isNull(supportActions.deliveredAt),
+        not(IN_RECEIVER),
       ),
     )
     .returning()
@@ -275,7 +277,7 @@ export async function giveBackFailed(
 
 /** A waiting message no back-off holds: one never tried, or one whose `retryAt` has come. */
 const READY = sql`((NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'retryAt')
-  OR (${supportActions.output}->>'retryAt')::timestamptz <= now()) AND NOT ${SETTLING})`;
+  OR (${supportActions.output}->>'retryAt')::timestamptz <= now()) AND NOT ${SETTLING} AND NOT ${IN_RECEIVER})`;
 
 /**
  * The room's session completed a turn: whatever was backing off from a failed try goes now, since
@@ -447,6 +449,7 @@ export async function undeliveredThreads(roomId: string): Promise<
         eq(supportActions.roomId, roomId),
         eq(supportActions.kind, 'message_in'),
         isNull(supportActions.deliveredAt),
+        not(IN_RECEIVER),
       ),
     )
     .orderBy(asc(supportActions.createdAt));
@@ -499,6 +502,7 @@ export async function waitingMessages(roomId: string): Promise<ActionRow[]> {
         eq(supportActions.roomId, roomId),
         eq(supportActions.kind, 'message_in'),
         isNull(supportActions.deliveredAt),
+        not(IN_RECEIVER),
       ),
     )
     .orderBy(asc(supportActions.createdAt));
