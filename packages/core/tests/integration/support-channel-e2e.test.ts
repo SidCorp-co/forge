@@ -218,7 +218,7 @@ describe('REQ-75 r6: nothing private kept, and one person mentioned', () => {
     await expect.poll(() => flags().length, { timeout: 15_000 }).toBe(1);
     const [flag] = flags();
     expect(flag?.thread).toBe(id);
-    expect(flag?.text).toContain('held a credential');
+    expect(flag?.text).toContain("held a value Forge's screen read as a credential");
     // once per thread, naming what was kept; no deletion ask and no rotation (ISS-1372)
     expect(flag?.text).toContain('secret://kept/');
     expect(flag?.text).toContain('Ask nobody to delete the message');
