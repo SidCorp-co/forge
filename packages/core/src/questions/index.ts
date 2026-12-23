@@ -12,6 +12,11 @@ export {
 export { QUESTION_REST_CARDS } from './cards.js';
 export { type DmQuestion, openQuestionsOfDm, recordDeciderDm } from './decider-dm.js';
 export {
+  openQuestionsOfThread,
+  recordDeciderThread,
+  type ThreadQuestion,
+} from './decider-thread.js';
+export {
   type AgedRound,
   agedRounds,
   DECLINE_OPTION_IDS,

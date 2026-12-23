@@ -26,7 +26,7 @@ import { createSeenTracker, decideSkip, type SeenTracker, versionedKey } from '.
 import { registerLiveConnection, unregisterLiveConnection } from './live-connections.js';
 import { namespaceFromServerUrl } from './namespace.js';
 import { fetchOwnIdentity } from './rest-client.js';
-import { roomHandlers, supportRoomHandler, takeDeciderDmReply } from './room-handlers.js';
+import { roomHandlers, supportRoomHandler, takeDeciderReply } from './room-handlers.js';
 import { buildRoutes, type Route } from './room-routing.js';
 import { resolveRoomShape } from './room-shape.js';
 import { subjectForThread } from './thread-registry.js';
@@ -297,8 +297,8 @@ class RocketChatConnectionManager {
     // never under a copy taken when the socket was dialled (REQ-75 r5)
     ac.routes = await buildRoutes(connectionId);
     const route = ac.routes.get(m.rid);
+    if (!m.isEdited && m.tmid && (await takeDeciderReply(m))) return;
     if (!route) {
-      if (!m.isEdited && (await takeDeciderDmReply(m))) return;
       // a room no binding names, a direct message with the bot included, is nobody's to answer
       logger.debug({ connectionId, rid: m.rid }, 'rocketchat: no binding for room; ignoring');
       return;

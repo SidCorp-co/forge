@@ -202,6 +202,8 @@ export const agentQuestions = pgTable(
       onDelete: 'set null',
     }),
     deciderDmRid: text('decider_dm_rid'),
+    deciderThreadRid: text('decider_thread_rid'),
+    deciderThreadTmid: text('decider_thread_tmid'),
     blockerKind: text('blocker_kind', { enum: questionBlockerKinds }).notNull(),
     /**
      * Whether its asker judged it serious: irreversible, real money, credentials or a new expectation no requirement holds yet
@@ -249,6 +251,13 @@ export const agentQuestions = pgTable(
     index('agent_questions_decider_dm_open_idx')
       .on(t.deciderDmRid)
       .where(sql`${t.status} = 'open' and ${t.deciderDmRid} is not null`),
+    index('agent_questions_decider_thread_open_idx')
+      .on(t.deciderThreadRid, t.deciderThreadTmid)
+      .where(sql`${t.status} = 'open' and ${t.deciderThreadRid} is not null`),
+    check(
+      'agent_questions_decider_thread_pair_chk',
+      sql`(${t.deciderThreadRid} is null) = (${t.deciderThreadTmid} is null)`,
+    ),
     foreignKey({
       name: 'agent_questions_awaits_design_fk',
       columns: [t.awaitsWorkflowId, t.awaitsRevision],

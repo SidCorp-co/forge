@@ -52,12 +52,12 @@ const supportSlot = portSlot<SupportRoomHandler>('rocketchat', 'provideSupportRo
 export const provideSupportRoomHandler = supportSlot.provide;
 export const supportRoomHandler = supportSlot.get;
 
-let deciderDm: ((m: RocketChatIncomingMessage) => Promise<boolean>) | null = null;
-export const provideDeciderDmReply = (take: (m: RocketChatIncomingMessage) => Promise<boolean>) => {
-  deciderDm = take;
+let deciderReply: ((m: RocketChatIncomingMessage) => Promise<boolean>) | null = null;
+export const provideDeciderReply = (take: (m: RocketChatIncomingMessage) => Promise<boolean>) => {
+  deciderReply = take;
 };
-export const takeDeciderDmReply = (m: RocketChatIncomingMessage): Promise<boolean> =>
-  deciderDm ? deciderDm(m) : Promise.resolve(false);
+export const takeDeciderReply = (m: RocketChatIncomingMessage): Promise<boolean> =>
+  deciderReply ? deciderReply(m) : Promise.resolve(false);
 
 /**
  * What the support domain answers the binding door with when a group an outside bot answers is to

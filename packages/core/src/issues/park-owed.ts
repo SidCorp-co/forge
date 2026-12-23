@@ -214,6 +214,17 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
   if (f.waitsOn) {
     // the agent stated whom it waits on: that is the answer, and `needs` is not read (ISS-1865)
     const name = f.waitsOn.who?.trim() || PARTY_LABEL[f.waitsOn.party];
+    if (
+      f.waitsOn.party === 'owner' &&
+      f.decider &&
+      f.waitingKind === 'needs_decision' &&
+      !f.waitsOn.who?.trim()
+    ) {
+      return {
+        ...askedOfMember(f, f.decider),
+        because: `a product decision is ${f.decider.name}'s as decider, not the owner's`,
+      };
+    }
     if (f.waitsOn.party === 'owner') {
       return f.owner
         ? { ...askedOfMember(f, f.owner), because: `it waits on ${name}, who owes it` }
