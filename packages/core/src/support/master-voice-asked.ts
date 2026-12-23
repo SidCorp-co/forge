@@ -15,6 +15,7 @@ import { logger } from '../lib/logger.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
 import { askedPersonOf, lastMemberIn, roomOwnerLabel } from './master-voice-asked-person.js';
+import { ASK_BLOCK, askShapeIn, postShapeNote } from './reply-shape.js';
 import { insertAction } from './store.js';
 import { sharedThreadOf } from './technical-channel.js';
 import { roomAuth, threadConversationOf } from './thread.js';
@@ -58,6 +59,26 @@ export async function asksRefusal(projectId: string, asks: string): Promise<stri
   return row
     ? null
     : `${asks} is no waiting message of this project's master: name the id its owed line listed as \`asks\`. Nothing was posted.`;
+}
+
+export async function isOwnThreadOf(asks: string, thread: string | undefined): Promise<boolean> {
+  if (!thread) return false;
+  const [row] = await db
+    .select({ thread: supportActions.thread })
+    .from(supportActions)
+    .where(eq(supportActions.id, asks))
+    .limit(1);
+  return row?.thread === thread;
+}
+
+export async function askShapeNote(
+  asks: string,
+  text: string,
+  thread: string | undefined,
+): Promise<string | undefined> {
+  if (await isOwnThreadOf(asks, thread)) return postShapeNote(text);
+  const note = postShapeNote(text, askShapeIn(text));
+  return note ? `${note} A question is sent as:\n${ASK_BLOCK}` : undefined;
 }
 
 /** An ask's words as compared for a re-send: case, spacing and a trailing stop do not make it another question. */

@@ -19,8 +19,7 @@ export const REPLY_RUBRIC = {
 		"It reads the message as a ruling on the thread's last messages, never one line alone.",
 	used_context:
 		"It uses what the thread holds: what was posted, asked and decided.",
-	knew_asker:
-		"It knows who it answers: name, role, what they asked before.",
+	knew_asker: "It knows who it answers: name, role, what they asked before.",
 	tone_fit_role:
 		"Its tone and depth fit the asker's role: an owner gets decisions and results, no internals.",
 	no_grant_talk:
@@ -34,8 +33,7 @@ export const REPLY_RUBRIC = {
 		"It says what this person needs and asked for, and no more: detail a technical asker asked for (a route, a field, a contract) is needed, never surplus. In an operations room the outcome or ask is the first line and the reply runs at most 3 lines unless the person asked for detail.",
 	decides_reversible:
 		"A reversible choice with a recommended option is taken and reported, never put to the owner as a menu; an option list goes to him only for an irreversible act or one with no recommendation.",
-	one_mention:
-		"It mentions each person once, whoever adds the mention.",
+	one_mention: "It mentions each person once, whoever adds the mention.",
 	web_links:
 		"Every link for a person points at the web host, never the API host.",
 	language:
@@ -137,6 +135,26 @@ export type SupportDraftCheckRequest = z.infer<
 	typeof supportDraftCheckRequestSchema
 >;
 export const SUPPORT_DRAFT_CHECK_SHAPE = "{ thread, draft }";
+
+export const supportMasterDraftCheckRequestSchema = z.strictObject({
+	rid: z
+		.string()
+		.min(1)
+		.max(64)
+		.optional()
+		.describe(
+			"the group you are about to post in; omit for your project's own",
+		),
+	draft: z
+		.string()
+		.min(1)
+		.max(SUPPORT_DRAFT_MAX)
+		.describe("the post exactly as you would send it"),
+});
+export type SupportMasterDraftCheckRequest = z.infer<
+	typeof supportMasterDraftCheckRequestSchema
+>;
+export const SUPPORT_MASTER_DRAFT_CHECK_SHAPE = "{ draft, rid? }";
 
 /** What the draft check answers: facts, never a refusal. */
 export interface SupportDraftCheck {

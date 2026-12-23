@@ -729,6 +729,11 @@
     "on": "2026-12-23",
     "by": "ISS-2111"
   },
+  "POST /api/projects/:id/support/master-draft-checks": {
+    "hash": "da599b29c10837c0",
+    "on": "2026-12-23",
+    "by": "ISS-2045"
+  },
   "POST /api/projects/:id/support/master-members": {
     "hash": "fe7863df7620121f",
     "on": "2026-12-22",

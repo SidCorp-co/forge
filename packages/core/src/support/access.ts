@@ -33,6 +33,8 @@ const POSTS_DOOR =
   "posts in the room's thread itself with POST /api/projects/:id/support/master-posts { rid, thread, text }";
 const FIXES_DOOR =
   'runs an act a project of a room it voices declares (a login created, say) with POST /api/projects/:id/support/master-fixes { rid, thread, tool, args, asker, message, project? }, and cites the answer that agrees with POST /api/projects/:id/support/master-fixes/agree';
+const DRAFT_DOOR =
+  'reads a draft against the room-reply shape with POST /api/projects/:id/support/master-draft-checks { draft, rid? }';
 const NEEDS_DOOR = 'puts a need to the owner with POST /api/projects/:id/support/technical-needs';
 
 export type RoomVoicing = 'converted' | 'relayed' | 'either';
@@ -46,7 +48,7 @@ export const masterDoors = (voicing: RoomVoicing): string => {
         ? `, ${TELLS_DOOR}`
         : `, ${TELLS_DOOR} in a room still relayed, and in a room its binding converted ${POSTS_DOOR}`;
   const fixes = voicing === 'relayed' ? '' : ` ${FIXES_DOOR},`;
-  return `${ANSWER_DOOR}${room},${fixes} and ${NEEDS_DOOR}.`;
+  return `${ANSWER_DOOR}${room},${fixes} ${DRAFT_DOOR}, and ${NEEDS_DOOR}.`;
 };
 
 export const MASTER_DOORS = masterDoors('either');
