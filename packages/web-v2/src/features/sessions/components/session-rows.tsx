@@ -1,3 +1,4 @@
+import { Fragment, useState } from "react";
 import { useRouter } from "@/lib/navigation/router";
 import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
@@ -15,6 +16,7 @@ import {
   useElapsed,
 } from "@/design";
 import { type StuckRuns, deriveSessionDisplayStatus, sessionStep, isRetryable, type AgentSessionDisplayStatus, type SessionRow } from "../types";
+import { ReceiverDuration, ReceiverTurnList, ReceiverTurnsToggle } from "./receiver-row";
 import { RunnerCell, SessionIdentity, SessionKindTag, StatusCell } from "./session-cells";
 import { OWNER_INDENT_PX, type TreeRow } from "./session-tree";
 
@@ -147,10 +149,13 @@ function SessionTableEntry({ row, slug, deviceName, now, stuck, actions, depth, 
   const live = display === "running" || display === "stalled";
   const startMs = row.startedAt ? new Date(row.startedAt).getTime() : undefined;
   const elapsed = useElapsed(startMs, live);
-  const duration = !startMs ? "—" : live ? elapsed : time.duration(new Date(row.updatedAt).getTime() - startMs);
+  const lifetime = !startMs ? "—" : live ? elapsed : time.duration(new Date(row.updatedAt).getTime() - startMs);
+  const receiver = row.receiver ?? null;
+  const [turnsOpen, setTurnsOpen] = useState(false);
   const stage = sessionStep(row.metadata) ?? undefined;
   const open = slug ? () => router.push(`/projects/${slug}/agents/${row.id}`) : undefined;
   return (
+    <Fragment>
     <TR>
       <TD>
         <div
@@ -184,8 +189,16 @@ function SessionTableEntry({ row, slug, deviceName, now, stuck, actions, depth, 
         <RunnerCell row={row} deviceName={deviceName} display={display} now={now} stuck={stuck} />
       </TD>
       <TD className="whitespace-nowrap font-mono text-muted">{time.when(row.startedAt ?? row.dispatchedAt)}</TD>
-      <TD className="text-right font-mono text-muted">{row.usage?.turns != null ? time.number(row.usage.turns) : "—"}</TD>
-      <TD className="text-right font-mono text-muted">{duration}</TD>
+      <TD className="text-right font-mono text-muted">
+        {receiver ? (
+          <ReceiverTurnsToggle receiver={receiver} open={turnsOpen} onToggle={() => setTurnsOpen((o) => !o)} />
+        ) : row.usage?.turns != null ? (
+          time.number(row.usage.turns)
+        ) : (
+          "—"
+        )}
+      </TD>
+      <TD className="text-right font-mono text-muted">{receiver ? <ReceiverDuration receiver={receiver} /> : lifetime}</TD>
       <TD className="text-right font-mono text-muted">{time.usd(row.estimatedCost)}</TD>
       <TD>
         <StatusCell row={row} display={display} stage={stage} now={now} stuck={stuck} />
@@ -194,5 +207,13 @@ function SessionTableEntry({ row, slug, deviceName, now, stuck, actions, depth, 
         <RowActionsMenu row={row} display={display} actions={actions} />
       </TD>
     </TR>
+    {receiver && turnsOpen ? (
+      <TR>
+        <TD colSpan={9}>
+          <ReceiverTurnList receiver={receiver} />
+        </TD>
+      </TR>
+    ) : null}
+    </Fragment>
   );
 }

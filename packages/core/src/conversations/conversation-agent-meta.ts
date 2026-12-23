@@ -129,11 +129,31 @@ export interface ReceiverSent {
   threads: string[];
 }
 
+/** One turn of a receiver session: when it was built (created) and when it was delivered, null while it works or if it never ended. */
+export interface ReceiverTurnLog {
+  at: string;
+  endedAt: string | null;
+}
+
+/** How many turns a receiver session keeps in its log: the newest ones, so the marker stays small. */
+export const RECEIVER_TURN_LOG_MAX = 50;
+
 export interface RoomReceiverTurn {
   roomId: string;
   actions: string[];
   sent?: ReceiverSent;
   compactedAt?: string;
+  log?: ReceiverTurnLog[];
+}
+
+function logOf(raw: unknown): ReceiverTurnLog[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const log = raw.flatMap((e): ReceiverTurnLog[] => {
+    const t = e as Partial<ReceiverTurnLog> | null;
+    if (!t || !str(t.at)) return [];
+    return [{ at: t.at, endedAt: str(t.endedAt) ? t.endedAt : null }];
+  });
+  return log.length > 0 ? log : undefined;
 }
 
 function sentOf(raw: unknown): ReceiverSent | undefined {
@@ -147,10 +167,12 @@ function receiverOf(raw: unknown): RoomReceiverTurn | undefined {
   const r = raw as Partial<RoomReceiverTurn> | null | undefined;
   if (!r || !str(r.roomId) || !Array.isArray(r.actions)) return undefined;
   const sent = sentOf(r.sent);
+  const log = logOf(r.log);
   return {
     roomId: r.roomId,
     actions: r.actions.filter(str),
     ...(sent ? { sent } : {}),
+    ...(log ? { log } : {}),
     ...(str(r.compactedAt) ? { compactedAt: r.compactedAt } : {}),
   };
 }

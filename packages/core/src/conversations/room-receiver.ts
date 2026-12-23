@@ -4,6 +4,7 @@ import {
   dispatchChatTurn,
   pickTurnCredentialDevice,
   replaceSessionMarker,
+  setReceiverTurnLog,
   stampSessionMarkerOfWindow,
 } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
@@ -19,6 +20,7 @@ import {
 import {
   CONVERSATION_AGENT_MARKER,
   type ConversationAgentMeta,
+  RECEIVER_TURN_LOG_MAX,
   type RoomReceiverTurn,
   readConversationAgentMeta,
 } from './conversation-agent-meta.js';
@@ -153,6 +155,7 @@ export async function startRoomReceiverTurn(args: {
     args.principalUserId,
     {
       ...args.receiver,
+      log: [...(prior?.log ?? []), { at: builtAt, endedAt: null }].slice(-RECEIVER_TURN_LOG_MAX),
       sent: {
         at: builtAt,
         turns: plan.since === null ? 1 : (prior?.sent?.turns ?? 0) + 1,
@@ -223,6 +226,14 @@ export async function endRoomReceiverTurn(
     'deliveredAt',
     at,
   );
+  const log = meta.receiver.log ?? [];
+  const last = log.at(-1);
+  if (last && last.endedAt === null) {
+    await setReceiverTurnLog(session.id, CONVERSATION_AGENT_MARKER, [
+      ...log.slice(0, -1),
+      { ...last, endedAt: at },
+    ]);
+  }
 }
 
 export async function roomReceiverOfSession(sessionId: string): Promise<RoomReceiverTurn | null> {

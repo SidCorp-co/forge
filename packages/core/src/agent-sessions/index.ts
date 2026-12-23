@@ -81,6 +81,7 @@ export {
   mergeSessionMetadata,
   replaceSessionMarker,
   setSessionFailureDetail,
+  setReceiverTurnLog,
   setSessionMarkerField,
   setSessionRuntimeState,
   stampSessionMarker,
