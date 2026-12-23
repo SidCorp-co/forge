@@ -35,6 +35,31 @@ export type TechnicalChannel = z.infer<typeof technicalChannelSchema>;
 export const productDeciderSchema = z.strictObject({ userId: z.uuid() });
 export type ProductDecider = z.infer<typeof productDeciderSchema>;
 
+export const decisionVenueSchema = z.discriminatedUnion(
+	"kind",
+	[
+		z.strictObject({ kind: z.literal("dm") }),
+		z.strictObject({
+			kind: z.literal("thread"),
+			rid: z
+				.string({ error: "`rid` is the room's id, a string" })
+				.regex(/^[A-Za-z0-9._-]{1,64}$/, {
+					error: "`rid` is the room's id as the chat server names it",
+				}),
+			tmid: z
+				.string({ error: "`tmid` is the thread's id, a string" })
+				.regex(/^[A-Za-z0-9_-]{1,64}$/, {
+					error: "`tmid` is the id of the message the thread hangs from",
+				}),
+		}),
+	],
+	{
+		error:
+			'`decisionVenue` is { kind: "dm" } or { kind: "thread", rid, tmid }: a direct message, or one thread of a room',
+	},
+);
+export type DecisionVenue = z.infer<typeof decisionVenueSchema>;
+
 /**
  * The morning reminder of what waits on a person (ISS-1343, owner 2026-11-19): each morning one
  * post in the project's technical channel lists every wait of the project open at least 12 hours,

@@ -18,6 +18,7 @@ import { supportApiBindingConfigSchema } from '@forge/contracts/support';
 import { rocketchatBindingTargetShape } from '@forge/contracts/support-channel';
 import {
   agentDenySchema,
+  decisionVenueSchema,
   productDeciderSchema,
   technicalChannelSchema,
   waitReminderSchema,
@@ -370,6 +371,7 @@ const projectDocumentObject = z.strictObject({
   // and none where it binds none: never the owner's direct message, nor a named one beside that room (ISS-1623).
   technicalChannel: technicalChannelSchema.optional(),
   productDecider: productDeciderSchema.optional(),
+  decisionVenue: decisionVenueSchema.optional(),
   // the morning post in that channel listing every wait of the project open 12 hours or more, until
   // each is settled (ISS-1343, `support/wait-reminder.ts`). Absent is on at 08:00 Asia/Ho_Chi_Minh.
   waitReminder: waitReminderSchema.optional(),

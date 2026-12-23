@@ -65,7 +65,7 @@ export {
   provideAgentProjectsGate,
   provideAgentSwitchGate,
   provideBriefGrantGate,
-  provideDeciderDmReply,
+  provideDeciderReply,
   provideRoomHandlers,
   provideSupportRoomHandler,
 } from './room-handlers.js';

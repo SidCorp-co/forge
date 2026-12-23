@@ -59,7 +59,7 @@ export type CitedDecision =
  * nothing is claimed delivered.
  */
 export type DeciderDelivery =
-  | { reached: true; via: 'room' | 'dm'; where: string }
+  | { reached: true; via: 'room' | 'dm'; where: string; venue: 'named' | 'default' }
   | { reached: false; cause: string; restoredBy: string };
 
 interface QuestionPorts {

@@ -433,3 +433,43 @@ describe('who is asked, named by account (ISS-1936, ISS-1863)', () => {
     );
   });
 });
+
+describe('a decision on the product is the decider’s, never the owner’s by default (ISS-2112)', () => {
+  const members = [{ userId: 'u-tuyen', name: 'tuyendtb' }];
+  const parked = {
+    ...base,
+    waitingKind: 'needs_decision' as const,
+    owner: { userId: 'u-owner', name: 'Owner' },
+    members,
+  };
+
+  it('a park that says the owner on a needs_decision wait, with a decider named, asks the decider', () => {
+    const owed = parkOwedBy({
+      ...parked,
+      decider: members[0],
+      waitingKind: 'needs_decision',
+      waitsOn: { party: 'owner' },
+    });
+    expect(owed).toMatchObject({ blockerKind: 'human', askedOfUserId: 'u-tuyen' });
+    expect(owed.because).toContain('decider');
+  });
+
+  it('a park that names the owner as a person, or waits on something that is no decision, still asks the owner', () => {
+    expect(
+      parkOwedBy({
+        ...parked,
+        decider: members[0],
+        waitingKind: 'needs_decision',
+        waitsOn: { party: 'owner', who: 'Chuong' },
+      }),
+    ).toMatchObject({ askedOfUserId: 'u-owner' });
+    expect(
+      parkOwedBy({
+        ...parked,
+        decider: members[0],
+        waitingKind: 'needs_resource',
+        waitsOn: { party: 'owner' },
+      }),
+    ).toMatchObject({ askedOfUserId: 'u-owner' });
+  });
+});

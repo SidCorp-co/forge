@@ -12,6 +12,7 @@ import { db } from '../db/client.js';
 import { projects } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
+import { readProjectDocument } from '../project-config/index.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
 import { ALREADY_ANSWERED, NEVER_NAME_THE_HAND, READ_BEFORE_ASKING } from './room-voice.js';
@@ -44,6 +45,15 @@ export function surfaceDue(waits: readonly Wait[], now: Date): Wait[] {
   );
 }
 
+export function waitsOfTheOwner(
+  waits: readonly Wait[],
+  decider: string | undefined,
+  owner: string | null,
+): Wait[] {
+  if (!decider || decider === owner) return [...waits];
+  return waits.filter((w) => w.owes.length === 0 || w.owes.some((o) => o.userId !== decider));
+}
+
 /**
  * One sweep: each live project whose technical channel is its thread of the shared operations room
  * has each wait on a person that stood the window handed to that thread's agent, once per wait (the
@@ -52,7 +62,7 @@ export function surfaceDue(waits: readonly Wait[], now: Date): Wait[] {
  */
 export async function surfaceOwnerWaits(now = new Date()): Promise<number> {
   const live = await db
-    .select({ id: projects.id, slug: projects.slug })
+    .select({ id: projects.id, slug: projects.slug, owner: projects.createdBy })
     .from(projects)
     .where(isNull(projects.archivedAt));
   let handed = 0;
@@ -66,11 +76,19 @@ export async function surfaceOwnerWaits(now = new Date()): Promise<number> {
   return handed;
 }
 
-async function surfaceProject(project: { id: string; slug: string }, now: Date): Promise<number> {
+async function surfaceProject(
+  project: { id: string; slug: string; owner: string | null },
+  now: Date,
+): Promise<number> {
   // a direct message has no thread to hand facts to: its owner's morning reminder holds the wait
   const channel = await technicalChannelOf(project.id);
   if (!channel.ok || channel.value.kind !== 'thread') return 0;
-  const waits = surfaceDue(await projectWaits(project.id, project.slug, null, now), now);
+  const decider = (await readProjectDocument(project.id))?.document.productDecider?.userId;
+  const waits = waitsOfTheOwner(
+    surfaceDue(await projectWaits(project.id, project.slug, null, now), now),
+    decider,
+    project.owner,
+  );
   if (waits.length === 0) return 0;
   if (!webBaseUrl()) {
     logger.warn(
