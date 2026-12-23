@@ -50,7 +50,13 @@ beforeAll(async () => {
   if (!row) throw new Error('no room');
   strangerDm = row.id;
   await db.insert(conversationParticipants).values([
-    { conversationId: strangerDm, kind: 'handle', userId: account, projectId: w.project, label: 'agent' },
+    {
+      conversationId: strangerDm,
+      kind: 'handle',
+      userId: account,
+      projectId: w.project,
+      label: 'agent',
+    },
     { conversationId: strangerDm, kind: 'person', userId: w.memberId, label: 'Member' },
   ]);
 }, 120_000);
