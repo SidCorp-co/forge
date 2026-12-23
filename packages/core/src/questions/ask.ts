@@ -90,7 +90,6 @@ export async function askAs(args: AskAsInput) {
   if (!access) return null;
   requireHeld(access, 'project.write', 'asking a question');
   const decider = args.product ? (await representativeOf(projectId)).userId : null;
-  // any other agent's question for a person is addressed to the project's owner, who narrows nobody (REQ-137 BC-6)
   const addressee =
     !args.product && args.agency === 'agent' && args.blockerKind === 'human'
       ? ((await ownerRepresentativeOf(projectId))?.userId ?? null)

@@ -59,11 +59,6 @@ async function ownerHolding(
   return heldOrg ? { userId: heldOrg.userId, via: 'orgOwner' } : null;
 }
 
-/**
- * The project's owner, else its org owner, holding `project.write`: whom an agent's ordinary question
- * for a person is addressed to (REQ-137 BC-6). Null where nobody holds it; the ask then names none,
- * as before, and every writer still answers it.
- */
 export async function ownerRepresentativeOf(
   projectId: string,
 ): Promise<{ userId: string; via: 'projectOwner' | 'orgOwner' } | null> {

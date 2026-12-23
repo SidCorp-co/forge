@@ -150,11 +150,6 @@ export async function mintTurnCredential(args: {
   name?: string;
   ttlMs: number;
   deviceId?: string | null;
-  /**
-   * The agent account the token is held by, where the turn writes as an agent and not as the person
-   * (REQ-137 BC-4): every write then names that agent, and the person stays the token's `onBehalfOf`.
-   * The grant is still cut to the person's own.
-   */
   holder?: string | undefined;
   /** The transaction the token is inserted in, where the caller supersedes an earlier one of its name. */
   tx?: Tx | undefined;

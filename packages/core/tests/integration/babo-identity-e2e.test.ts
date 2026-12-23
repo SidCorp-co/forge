@@ -1,9 +1,4 @@
 /**
- * REQ-137 BC-4 and BC-6 (ISS-1993): a Babo chat turn writes as the organization's one Babo agent
- * account, the person it answers kept as `onBehalfOf` and bounding its reach; and an agent's
- * ordinary question for a person is addressed to the project's owner without narrowing who may see
- * or answer it, where a product question still goes to the one representative alone.
- *
  * @direct-test-of packages/core/src/assistant/babo-account.ts
  * @direct-test-of packages/core/src/questions/ask.ts
  * @direct-test-of packages/core/src/questions/product-decider.ts

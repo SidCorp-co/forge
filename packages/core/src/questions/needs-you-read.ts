@@ -92,7 +92,6 @@ export interface OpenPersonQuestion {
   askedBy: string | null;
   /** The one member a park named as who owes it (ISS-1863); null asks every member who may write. */
   askedOf: string | null;
-  /** The owner an agent addressed it to, who narrows nobody: every writer may answer (REQ-137 BC-6). */
   addressedTo: string | null;
   /** The round being asked, as written; null only on a row with no steps, which the read refuses. */
   current: QuestionStep;

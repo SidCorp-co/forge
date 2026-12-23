@@ -1,7 +1,4 @@
-// The one agent account Babo's chat turns write as in an organization (REQ-137 BC-4, BC-6): minted
-// lazily on the first turn there, a member of each project it acts in, granted per project. Its role
-// is `viewer` with `project.write` as a grant and nothing a role would add, as the steward's is
-// (`steward/account.ts`); a turn's token is cut further to what the person it answers may do.
+// The one agent account Babo's chat turns write as in an organization (REQ-137 BC-4, BC-6).
 
 import type { ProjectPermission } from '@forge/contracts/permissions';
 import { and, eq } from 'drizzle-orm';
@@ -23,7 +20,6 @@ export const BABO_ACCOUNT_NAME = 'Babo';
 
 export const BABO_GRANTS: readonly ProjectPermission[] = ['project.write'];
 
-/** Babo's account in `projectId`'s organization and a member of that project; minted where missing. */
 export async function baboAccountOf(projectId: string): Promise<string> {
   const minted = await db.transaction(async (tx) => {
     const [project] = await tx
@@ -59,12 +55,6 @@ export async function baboAccountOf(projectId: string): Promise<string> {
   return minted.userId;
 }
 
-/**
- * The token a Babo chat turn acts under: held by Babo's account, so every write names Babo, and
- * `onBehalfOf` the person the turn answers, whose own reach bounds it. Babo's account holds
- * `project.write`, so a person who holds none is handed the reads alone: the agent never writes
- * where the person it answers could not.
- */
 export async function mintBaboTurnCredential(args: {
   authority: TurnAuthority;
   ttlMs: number;

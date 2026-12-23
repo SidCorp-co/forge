@@ -75,7 +75,6 @@ export type AskInput = {
   blockerKind: QuestionBlockerKind;
   /** The one member a park's question is asked of (ISS-1863). */
   askedOfUserId?: string;
-  /** The owner an agent's ordinary question is addressed to, narrowing nobody (REQ-137 BC-6). */
   addressedToUserId?: string;
   /** Who owes it (REQ-79 BC-13, `owed.ts:owedBlockerOf`): serious, a decision core asks, an agent's ask. */
   serious?: boolean;
