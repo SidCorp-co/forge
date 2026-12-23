@@ -1,6 +1,7 @@
 // ISS-2118 criteria 1-2: a room receiver is one row for its channel, timed by its newest turn's own
 // working time (never the session's ten-minute lifetime), its turns opening under the row.
 // @direct-test-of packages/web-v2/src/features/sessions/components/session-rows.tsx
+// @direct-test-of packages/web-v2/src/features/sessions/components/receiver-row.tsx
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/design";

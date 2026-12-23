@@ -84,7 +84,11 @@ describe('Agents shows a room receiver as one row per channel, each turn by its 
   it(`${TURNS} messages in one channel leave exactly 1 receiver row with ${TURNS} turns, each turn timed on its own, never the session's lifetime`, async () => {
     let rootId: string | undefined;
     for (let i = 0; i < TURNS; i += 1) {
-      const id = await chat.say([chat.alice, chat.bob, chat.carol][i % 3] ?? chat.bob, `question ${i}`, rootId);
+      const id = await chat.say(
+        [chat.alice, chat.bob, chat.carol][i % 3] ?? chat.bob,
+        `question ${i}`,
+        rootId,
+      );
       rootId ??= id;
       await expect.poll(() => placed(id), { message: `turn ${i}`, timeout: 20_000 }).toBe('placed');
     }
