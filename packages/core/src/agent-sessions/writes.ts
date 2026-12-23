@@ -242,6 +242,24 @@ export async function replaceSessionMarker(
   return row ?? null;
 }
 
+export async function markReceiverCompacted(
+  agentSessionId: string,
+  key: string,
+  at: string,
+): Promise<void> {
+  await db
+    .update(agentSessions)
+    .set({
+      metadata: sql`jsonb_set(${agentSessions.metadata}, ARRAY[${key}::text, 'receiver', 'compactedAt'], to_jsonb(${at}::text), true)`,
+    })
+    .where(
+      and(
+        eq(agentSessions.id, agentSessionId),
+        sql`${agentSessions.metadata} -> ${key}::text -> 'receiver' IS NOT NULL`,
+      ),
+    );
+}
+
 export async function stampSessionMarkerOfWindow(
   agentSessionId: string,
   key: string,

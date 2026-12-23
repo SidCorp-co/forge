@@ -1,4 +1,5 @@
 import {
+  type ReceiverPlan,
   readMessages,
   receiverStateOf,
   type StoredConversationMessage,
@@ -40,6 +41,9 @@ export const DECISION_HOLDS_LINE =
 // a session holds the guide from its first turn: later turns carry this line instead
 export const GUIDE_KEPT_LINE = `The room-receiver guide came with this session's first turn and still binds you: place every message under "Place now" by it. ${DECISION_HOLDS_LINE}`;
 
+export const CHANGES_ONLY_LINE = (since: string): string =>
+  `This turn carries only what changed since your last turn (${since}): the new messages, the points and decisions touched since, and every open ask. What your earlier turns carried still stands; a decision that stopped standing is not repeated. To read a point's branch or a message's path in full, call the tree door "branch" (by node or message); "precedents" reads the standing decisions of a kind.`;
+
 export interface ChannelProject {
   id: string;
   slug: string;
@@ -50,8 +54,9 @@ export async function receiverTurnText(
   room: RoomRow,
   owed: readonly ActionRow[],
   projects: readonly ChannelProject[],
-  opening = true,
-): Promise<string> {
+  plan: ReceiverPlan = { guide: true, since: null, threads: [] },
+): Promise<{ text: string; threads: string[] }> {
+  const opening = plan.guide;
   const guide = opening ? await getGuide(RECEIVER_GUIDE, room.projectId) : null;
   if (opening && !guide) throw new Error(`support: the guide ${RECEIVER_GUIDE} is not registered`);
   const conversations = [
@@ -63,8 +68,11 @@ export async function receiverTurnText(
   });
   const words = (m: StoredConversationMessage) =>
     `${said(m)}\n${markUntrusted(clip(m.content), { source: 'a room thread' })}`;
+  const delta = (conversation: string) =>
+    plan.since !== null && plan.threads.includes(conversation) ? plan.since : null;
   const parts: string[] = [
     guide ? `${DECISION_HOLDS_LINE}\n\n${guide.body}` : GUIDE_KEPT_LINE,
+    ...(plan.since === null ? [] : [CHANGES_ONLY_LINE(plan.since)]),
     JSON.stringify({
       receiver: {
         room: room.id,
@@ -75,8 +83,9 @@ export async function receiverTurnText(
     }),
   ];
   for (const t of threads) {
+    const since = delta(t.conversation);
     const [state, turns] = await Promise.all([
-      receiverStateOf(t.conversation),
+      receiverStateOf(t.conversation, since),
       readMessages(t.conversation, TURNS_SHOWN),
     ]);
     const externals = new Set(t.rows.map((r) => r.externalId));
@@ -89,17 +98,27 @@ export async function receiverTurnText(
     const placing = new Set(toPlace.map((m) => m.id));
     parts.push(
       JSON.stringify({ thread: t.thread, conversation: t.conversation }),
-      section('Points of this thread, oldest touched first', state.points),
+      section(
+        since
+          ? 'Points touched since your last turn, oldest touched first'
+          : 'Points of this thread, oldest touched first',
+        state.points,
+      ),
       section('Asks a person has not answered', state.openAsks),
-      section('Decisions that stand', state.decisions),
-      `Earlier turns of the thread:\n${
+      section(
+        since ? 'Decisions made since your last turn' : 'Decisions that stand',
+        state.decisions,
+      ),
+      `${since ? 'Turns of the thread since your last turn' : 'Earlier turns of the thread'}:\n${
         turns
-          .filter((m) => !placing.has(m.id))
+          .filter(
+            (m) => !placing.has(m.id) && (since === null || m.createdAt.toISOString() > since),
+          )
           .map(words)
           .join('\n') || '(none)'
       }`,
       `Place now (thread ${t.thread}):\n${toPlace.map((m) => `${JSON.stringify({ place: m.id, message: m.externalId, thread: t.thread, ...carriedBy(t.rows, m) })}\n${words(m)}`).join('\n')}`,
     );
   }
-  return parts.join('\n\n');
+  return { text: parts.join('\n\n'), threads: threads.map((t) => t.conversation) };
 }

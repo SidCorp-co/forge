@@ -157,12 +157,12 @@ export async function receiveChannel(roomId: string): Promise<void> {
       project: { id: project.id, slug: project.slug },
       principalUserId: room.principalUserId,
       receiver: { roomId: room.id, actions: owed.map((r) => r.id) },
-      message: (opening) =>
+      message: (plan) =>
         receiverTurnText(
           room,
           owed,
           candidates.map((c) => ({ id: c.id, slug: c.slug, name: c.name })),
-          opening,
+          plan,
         ),
       credential: (sessionId, deviceId) =>
         fencedSessionCredential({

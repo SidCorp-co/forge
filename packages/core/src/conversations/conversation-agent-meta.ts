@@ -123,15 +123,36 @@ export function heldBecause(refusals: readonly HeldRefusal[]): string {
     .join(' ');
 }
 
+export interface ReceiverSent {
+  at: string;
+  turns: number;
+  threads: string[];
+}
+
 export interface RoomReceiverTurn {
   roomId: string;
   actions: string[];
+  sent?: ReceiverSent;
+  compactedAt?: string;
+}
+
+function sentOf(raw: unknown): ReceiverSent | undefined {
+  const s = raw as Partial<ReceiverSent> | null | undefined;
+  if (!s || !str(s.at) || typeof s.turns !== 'number' || !Array.isArray(s.threads))
+    return undefined;
+  return { at: s.at, turns: s.turns, threads: s.threads.filter(str) };
 }
 
 function receiverOf(raw: unknown): RoomReceiverTurn | undefined {
   const r = raw as Partial<RoomReceiverTurn> | null | undefined;
   if (!r || !str(r.roomId) || !Array.isArray(r.actions)) return undefined;
-  return { roomId: r.roomId, actions: r.actions.filter(str) };
+  const sent = sentOf(r.sent);
+  return {
+    roomId: r.roomId,
+    actions: r.actions.filter(str),
+    ...(sent ? { sent } : {}),
+    ...(str(r.compactedAt) ? { compactedAt: r.compactedAt } : {}),
+  };
 }
 
 /** What a session carries about the conversation turn it is answering. */
