@@ -374,11 +374,8 @@ if (red.length) {
     `\nmerge-check: MERGE_CHECK_RED — ${red.map((c) => `${c.name} (${c.scope})`).join(', ')}. Report: ${path}`,
   );
 }
-if (red.length || probeFaults.length) {
-  stateTime();
-  process.exit(1);
-}
+stateTime();
+if (red.length || probeFaults.length) process.exit(1);
 console.log(
   `\n${passedMessage({ mode: report.mode, branch, baseSha, head, path, issues: report.issues })}`,
 );
-stateTime();

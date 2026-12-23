@@ -1,1 +1,1 @@
-**`pnpm merge-check` states its own time.** It ends on how long the whole gate took against the 900 s it states for itself on this box, as `verify` and `verify --cheap` already do for their own; the comment baseline lowers the 16 frozen counts that had fallen since it was frozen.
+**`pnpm merge-check` states its own time.** It ends on how long the whole gate took against the 900 s it states for itself, as `verify` does; the comment baseline lowers 16 frozen counts that had fallen.
