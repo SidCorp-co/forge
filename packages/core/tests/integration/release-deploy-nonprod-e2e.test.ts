@@ -161,3 +161,33 @@ describe('a release run awaiting approval deploys by the environment its binding
     expect(dispatches.mock.calls.length).toBe(1);
   });
 });
+
+describe('ISS-2120: an issue whose builder run is closed deploys by its binding, or is refused by name', () => {
+  it('deploys a staging binding with no open run, at the branch head, and never answers a bare no-run', async () => {
+    const issueId = await fx.insertIssue();
+    const res = await deploy({ issueId, integrationId: stagingBinding });
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    expect(JSON.stringify(res.body)).not.toContain('no-run');
+    expect(res.body).toMatchObject({ dispatched: true });
+    expect(dispatches.mock.calls.length).toBe(1);
+  });
+
+  it('refuses a production binding with no run, naming the run it takes, and sends nothing', async () => {
+    const issueId = await fx.insertIssue();
+    const res = await deploy({ issueId, integrationId: prodBinding });
+    expect(res.status).toBe(422);
+    const text = JSON.stringify(res.body);
+    expect(text).toContain('RELEASE_RUN_NOT_OPEN');
+    expect(text).toContain('pipelineRunId');
+    expect(text).not.toContain('no-run');
+    expect(dispatches.mock.calls.length).toBe(0);
+  });
+
+  it('refuses a call that names no binding where several are active, by name', async () => {
+    const issueId = await fx.insertIssue();
+    const res = await deploy({ issueId });
+    expect(res.status).toBe(422);
+    expect(JSON.stringify(res.body)).toContain('COOLIFY_INTEGRATION_UNRESOLVED');
+    expect(dispatches.mock.calls.length).toBe(0);
+  });
+});
