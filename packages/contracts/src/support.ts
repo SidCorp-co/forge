@@ -1003,6 +1003,8 @@ export const SUPPORT_ACTIONS = [
 	"file_text",
 	// the rows of a Google Sheet a person linked, read-only through the project's service account (ISS-1575)
 	"sheet",
+	// a typed read of the project's own production store: a site's status, its orders, the alerts log (ISS-1847)
+	"data_read",
 	// what Forge already holds for the project, asked before a resource is said missing or asked for (ISS-1693)
 	"holds",
 	"tree",
@@ -2257,6 +2259,7 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_FILE_UNREADABLE",
 	/** The sheet could not be read, the Google code and its words carried: an unshared sheet names the address to share it with (ISS-1575). */
 	"SUPPORT_SHEET_NOT_READ",
+	"SUPPORT_DATA_NOT_READ",
 	/** A master serves the project, so none is placed (ISS-1516). */
 	"SUPPORT_MOVE_MASTER_SERVES",
 	/** No work waits on a master, so none is placed or woken (ISS-1516). */
@@ -2636,6 +2639,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_FILE_HELD_SECRET: 409,
 	SUPPORT_FILE_UNREADABLE: 409,
 	SUPPORT_SHEET_NOT_READ: 409,
+	SUPPORT_DATA_NOT_READ: 409,
 	SUPPORT_MOVE_MASTER_SERVES: 409,
 	SUPPORT_MOVE_NOTHING_ADMISSIBLE: 409,
 	SUPPORT_MOVE_STOOD_DOWN: 409,

@@ -73,6 +73,21 @@ describe('a reported object keeps typed shapes and withholds the rest', () => {
   });
 });
 
+describe('a Coolify status reads whole, a value in its place does not (ISS-2044)', () => {
+  const read = (status: string) =>
+    withheldObject({ status }, { kind: 'coolify', action: 'restart', field: 'before' }).status;
+  it.each([
+    'running:healthy',
+    'exited:unhealthy',
+    'degraded:unhealthy',
+    'running:unknown:excluded',
+  ])('%s', (status) => expect(read(status)).toBe(status));
+  it.each(['running:hunter2', 'admin:healthy', 'running:healthy:s3cretX9'])(
+    'withholds %s',
+    (status) => expect(read(status)).toBe('[withheld: coolify restart before, unknown shape]'),
+  );
+});
+
 describe('a deployed image tag reads whole (ISS-1943)', () => {
   const params = { kind: 'docker', action: 'deploy', field: 'params' };
   it.each(['148.0.7778.97', '2024-12-01.3', 'release_7', '1.2', 'v1.2.3', 'Build_A.7-rc1'])(
@@ -391,5 +406,23 @@ describe('a deploy before and after keeps the whole image (ISS-1847 BC-7)', () =
       at('after'),
     ) as { image: string };
     expect(out.image).toContain('[withheld');
+  });
+});
+
+describe('the rows of a typed data read are shown whole, a credential in one is not (ISS-1847)', () => {
+  const shown = (line: string) =>
+    withheldText(line, { kind: 'k8s', action: 'data_read', field: 'result' });
+  it.each([
+    'site_status: 1 row(s)',
+    'id: 20437; site: MefYu; platform: Etsy; status: Suspended; active: yes; changed: 2026-12-21 22:00:00',
+    'id: 2; origin: 551002; reference: 88; status: Awaiting Shipment; created: 2026-12-21 05:00:00; modified: none; shipped: none',
+    'id: 1; code: site.platform_token_expired; title: Platform token expired for MefYu; severity: critical; subject: site 20437; times: 14; first_seen: 2026-12-19 00:00:00; last_seen: 2026-12-22 23:00:00; resolved: none; muted_until: none',
+  ])('%s', (line) => {
+    expect(shown(line)).toBe(line);
+  });
+  it('withholds a row that carries a credential', () => {
+    expect(shown(`id: 1; title: auth_token=shpat_${'0123456789abcdef'.repeat(2)}`)).toMatch(
+      /^\[withheld:/,
+    );
   });
 });

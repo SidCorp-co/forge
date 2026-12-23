@@ -12,6 +12,7 @@ import {
 import type { SUPPORT_ACTIONS } from '@forge/contracts/support';
 import type { OperationsAction } from '@forge/contracts/support-operations';
 import { CASE_ACT_CARDS } from './case-cards.js';
+import { DATA_READ_ACT_CARDS } from './data-read-cards.js';
 import { DRAFT_ACT_CARDS } from './draft-cards.js';
 import { EDIT_ACT_CARDS } from './edit-cards.js';
 import { FILE_ACT_CARDS } from './file-cards.js';
@@ -49,6 +50,7 @@ export const SUPPORT_ACT_CARDS: Readonly<Partial<Record<SupportAction, Capabilit
   ...RENDER_ACT_CARDS,
   ...FILE_ACT_CARDS,
   ...SHEET_ACT_CARDS,
+  ...DATA_READ_ACT_CARDS,
   ...DRAFT_ACT_CARDS,
   ...HOLDS_ACT_CARDS,
   ...TREE_ACT_CARDS,

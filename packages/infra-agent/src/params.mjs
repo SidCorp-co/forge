@@ -18,6 +18,7 @@ const IMAGE = /^[A-Za-z0-9][A-Za-z0-9._\/:@-]{0,255}$/;
 const SINCE = /^[1-9][0-9]{0,3}[smhd]$/;
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 const VERSION = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/;
+const SITE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._'&-]{0,99}$/u;
 const COMMAND_PART_MAX = 500;
 
 /** Names that read as a secret: their values are written but their names are not listed back. */
@@ -49,6 +50,10 @@ const kinds = {
     v.length <= 50 &&
     new Set(v).size === v.length &&
     v.every((k) => typeof k === 'string' && ENV_KEY.test(k)),
+  dataRead: (v) => typeof v === 'string' && NAME.test(v),
+  site: (v) => typeof v === 'string' && SITE.test(v) && !v.includes('--'),
+  alertState: (v) => v === 'open' || v === 'all',
+  rows: (v) => Number.isInteger(v) && v >= 1 && v <= 20,
   argv: (v) =>
     Array.isArray(v) &&
     v.length > 0 &&
@@ -69,6 +74,10 @@ const SHAPES = {
   tail: 'a whole number from 1 to 500',
   env: 'an object of 1 to 50 NAME: "value" pairs',
   unset: 'a list of 1 to 50 different variable names',
+  dataRead: 'the name of a listed read',
+  site: "a site's id or part of its name: letters, digits, spaces and . _ ' & - (up to 100)",
+  alertState: 'open or all',
+  rows: 'a whole number from 1 to 20',
   argv: 'a list of 1 to 40 non-empty strings, one per argument',
 };
 
@@ -160,6 +169,8 @@ export function scopeToService(server, service) {
     // a service's own scripts and reads replace the machine's, never add to them
     ...(held.scripts ? { scripts: held.scripts } : {}),
     ...(held.reads ? { reads: held.reads } : {}),
+    // never the machine's: a service reads its own app's database or none
+    dataReads: held.dataReads,
   };
 }
 

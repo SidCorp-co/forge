@@ -58,6 +58,7 @@ import {
   supportRuleFieldsSchema,
   supportRuleRequestSchema,
 } from '@forge/contracts/support-channel';
+import { supportDataReadRequestSchema } from '@forge/contracts/support-data-read';
 import { supportEditRequestSchema } from '@forge/contracts/support-edit';
 import {
   supportAttachFileRequestSchema,
@@ -215,6 +216,7 @@ export const SUPPORT_ACT_REQUESTS = {
   attach_file: supportAttachFileRequestSchema,
   file_text: supportFileTextRequestSchema,
   sheet: supportSheetRequestSchema,
+  data_read: supportDataReadRequestSchema,
   holds: supportHoldsRequestSchema,
   tree: supportTreeRequestSchema,
   draft_check: supportDraftCheckRequestSchema,
@@ -345,6 +347,16 @@ const inputSchema = z.strictObject({
   // a Google Sheet a person linked, read (ISS-1575): the fields its act takes beside the ones above
   ...supportSheetRequestSchema
     .pick({ link: true, spreadsheetId: true, tab: true, range: true, rows: true })
+    .partial().shape,
+  // a typed read of the project's own store (ISS-1847): `service` is the secret slot's too, each act's request judging its shape
+  service: z
+    .string()
+    .optional()
+    .describe(
+      'secret_link: the service whose credential the slot holds; data_read: which of the project’s services to read, needed when it has several (a refusal lists them)',
+    ),
+  ...supportDataReadRequestSchema
+    .pick({ read: true, site: true, state: true, limit: true })
     .partial().shape,
   // what Forge holds, asked before a resource is said missing (ISS-1693): the words of the lack
   want: supportHoldsRequestSchema.shape.want.optional(),

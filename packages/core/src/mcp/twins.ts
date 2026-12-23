@@ -59,6 +59,7 @@ const SUPPORT_SESSION_ROUTES = {
   attach_file: 'file-attachments',
   file_text: 'file-texts',
   sheet: 'sheets',
+  data_read: 'data-reads',
   holds: 'holds',
   tree: 'tree',
   draft_check: 'draft-checks',

@@ -65,7 +65,10 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // a reply before it posts; it ends with the same trim of the cards' purposes
     // ISS-2016 trades 10 more (to 15_620) for `project?` on the move_issue signature, so a key several followed
     // projects share can be named; the cost is a map 0.06% longer on every turn; it ends with the same trim
-    expect(tool.description.length).toBeLessThan(15_620);
+    // ISS-1847 trades 130 more (to 15_750) for the data_read act's entry, a signature and a one-line purpose; the
+    // cost is a map 0.8% longer on every turn, for the one read a room agent has of its project's production
+    // data; it ends with the same trim
+    expect(tool.description.length).toBeLessThan(15_750);
   });
 });
 

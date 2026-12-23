@@ -197,6 +197,25 @@ the pod's service account (`KUBERNETES_SERVICE_HOST` and its port), HOME is poin
 and the machine names no `kubeconfig` or `context` (refused at start). Outside a pod every command is refused
 `AGENT_NOT_IN_CLUSTER` and nothing runs.
 
+## Typed reads of the project's own store
+
+`data_read { read, site?, state?, limit? }` on a `k8s` machine answers `site_status`, `site_orders` or
+`system_alerts` and nothing else (`src/data-reads.mjs`). It runs at once, with no approval: the read is one
+SELECT written in this agent, its values bound, executed in a pod of the app the project already owns, over
+that app's own database connection, inside `START TRANSACTION READ ONLY`. No database role or credential is
+added and none is printed; a failure answers its class and code (`AGENT_DATA_READ_FAILED`).
+
+The operator names the app on the machine, or on each service where the machine is shared:
+
+```json
+"hub-cnw": { "targets": ["deployment/hub-cnw-api"], "dataReads": { "target": "deployment/hub-cnw-api", "container": "hub-cnw-api" } }
+```
+
+A service without it is refused `AGENT_DATA_READS_UNDECLARED` and never reads its neighbour's. A name outside
+the list, SQL or a write is `AGENT_DATA_READ_UNLISTED`; a field no read takes is `AGENT_PARAM_UNKNOWN`. The
+cluster key needs `create` on `pods/exec`, as `exec` and `backup_db` do. The reads are the hub's schema: the
+app is a Laravel one with its console at the container's working directory and `php` on its path.
+
 ## Standing full rights
 
 A machine that carries one project may declare `standingFullRights` in core. Each claim tells the agent the
@@ -261,6 +280,11 @@ app's endpoint allows no container to be created. `rollback` runs the kept image
 /applications/<uuid>/rollback { commit }`, no configuration change, so no rebuild), after checking Coolify's `rollback-images`
 lists it, and reads the image id of the container that runs afterwards: it reports done only when that is the kept image, else
 `AGENT_ROLLBACK_IMAGE_MISMATCH`. A docker-image application is pointed at the kept tag. `AGENT_NO_RETAINED_IMAGE` is refused when none is kept.
+
+`restart` waits for the deployment Coolify queues it as (`GET /deployments/applications/<uuid>`, up to two minutes) and
+reports the application's status, image and, with `shell`, its container's image id and start time, before and after. A
+deployment Coolify ends badly is `AGENT_RESTART_FAILED`; one not ended in that time, or whose state cannot be read, is
+`AGENT_RESTART_UNCONFIRMED`: the restart was sent, so read the status before ordering it again.
 
 A `coolify` machine is the Coolify host adapter: the agent holds the team API token (named by
 `tokenEnv`, an upper-case environment variable NAME; a value there is refused when the agent starts) and

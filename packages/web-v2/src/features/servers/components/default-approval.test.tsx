@@ -14,7 +14,7 @@ vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation"
 
 const P = "11111111-1111-4111-8111-111111111111";
 const ANA = "22222222-2222-4222-8222-222222222222";
-const grant = { id: "g1", projectId: P, environment: "prod", action: "restart", grantee: { id: ANA, name: "Ana" }, grantedBy: null, expiresAt: "2027-01-10T00:00:00.000Z", state: "active", revokedAt: null, createdAt: "2026-12-17T00:00:00.000Z" };
+const grant = { id: "g1", projectId: P, environment: "prod", action: "restart", server: null, service: null, grantee: { id: ANA, name: "Ana" }, grantedBy: null, expiresAt: "2027-01-10T00:00:00.000Z", state: "active", revokedAt: null, createdAt: "2026-12-17T00:00:00.000Z" };
 
 describe("the default approval switch", () => {
   it("grants a member one write on prod until a date, and revokes a standing grant", async () => {
@@ -74,6 +74,38 @@ describe("the default approval switch", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Action" }), { target: { value: "restart" } });
     expect(screen.getByText("Auto").getAttribute("data-tone") ?? screen.getByText("Auto").className).toBeTruthy();
     expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it("holds a grant to one service of one machine, and a grant for another service leaves the cell waiting", async () => {
+    const machine = { id: "m1", projectId: "other", projectSlug: "infra", name: "rke2", kind: "k8s", environment: "prod", holder: null, services: [{ id: "s1", name: "hub-cnw", projectId: P, projectSlug: "forge" }, { id: "s2", name: "hub-lsm", projectId: P, projectSlug: "forge" }] };
+    const held = { ...grant, server: "rke2", service: "hub-lsm" };
+    const calls = fakeCore((c) => {
+      if (c.path.endsWith("/members")) return { status: 200, body: [{ userId: ANA, displayName: "Ana", email: "a@x.io" }] };
+      if (c.path.endsWith("/servers")) return { status: 200, body: { servers: [machine, { ...machine, id: "m2", name: "stg-box", environment: "stg", services: [{ id: "s3", name: "stg", projectId: P, projectSlug: "forge" }] }] } };
+      if (c.path.endsWith("/auto-grants")) return c.method === "POST" ? { status: 201, body: { grant: held } } : { status: 200, body: { grants: [held] } };
+      return { status: 200, body: {} };
+    });
+    renderWithQuery(<ServersScreen projectId={P} slug="forge" />);
+    expect((await screen.findByTestId("auto-grant-row")).textContent).toContain("prod, rke2 · hub-lsm");
+    await screen.findByRole("option", { name: "rke2 · hub-cnw" });
+    expect(screen.queryByRole("option", { name: /stg-box/ })).toBeNull();
+    await screen.findByRole("option", { name: "Ana" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Who" }), { target: { value: ANA } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Action" }), { target: { value: "restart" } });
+    const tones = () => screen.getByTestId("auto-cells").innerHTML;
+    const everywhere = tones();
+    fireEvent.change(screen.getByRole("combobox", { name: "Where" }), { target: { value: "s1" } });
+    expect(tones()).toBe(everywhere);
+    fireEvent.change(screen.getByRole("combobox", { name: "Where" }), { target: { value: "s2" } });
+    expect(tones()).not.toBe(everywhere);
+    fireEvent.change(screen.getByRole("combobox", { name: "Where" }), { target: { value: "s1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Grant" }));
+    const post = await vi.waitFor(() => {
+      const hit = calls.find((c) => c.method === "POST");
+      if (!hit) throw new Error("no POST yet");
+      return hit;
+    });
+    expect(post.body).toMatchObject({ server: "rke2", service: "hub-cnw" });
   });
 
   it("answers a member who cannot approve with one short line, and keeps the refusal for a hover", async () => {

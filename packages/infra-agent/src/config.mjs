@@ -56,11 +56,17 @@
 // absolute file, `{version}` is the one whole word an order may fill, and a docker machine's commands
 // run on this agent's own host. A service's own table replaces the machine's for that service.
 //
+// A k8s machine, or one of its services, may declare the app its typed data reads go through (ISS-1847):
+//   "dataReads": { "target": "deployment/hub-api", "container": "hub-api" }
+// `data_read { read, site?, state?, limit? }` answers site_status, site_orders or system_alerts from that
+// app's own database connection, read-only; the SELECTs are this agent's (data-reads.mjs), never an order's.
+//
 // A host or docker machine that takes SSH certificates adds
 //   "ssh": { "caKeyFile": "/etc/forge-infra/ssh-ca", "principals": ["deploy"] }
 // whose sshd trusts the CA's public half (TrustedUserCAKeys); the key stays in that file.
 
 import { readFileSync } from 'node:fs';
+import { dataReadsFault } from './data-reads.mjs';
 import { commandTableFault } from './scripts.mjs';
 import { SERVER_ENVIRONMENTS, SERVER_KINDS } from './vocabulary.mjs';
 
@@ -151,6 +157,12 @@ function serverOf(where, name, raw) {
       fail(`${at}.images`, 'maps each server major (two digits) to a postgres client image pinned by digest, name@sha256:<64 hex>; a tag alone is not a pin');
     }
   }
+  if (raw.dataReads !== undefined) {
+    if (raw.kind !== 'k8s') fail(`${where}.dataReads`, 'only a k8s machine runs the typed data reads');
+    if (raw.services !== undefined) fail(`${where}.dataReads`, 'a machine shared by services declares it on each service, so no service reads another\'s database');
+    const fault = dataReadsFault(raw.dataReads, raw.targets);
+    if (fault) fail(`${where}.dataReads`, fault);
+  }
   if (raw.services !== undefined) {
     if (!isObject(raw.services) || Object.keys(raw.services).length === 0) {
       fail(`${where}.services`, 'a machine shared by services lists each as { "<service>": { "targets": [...] } }');
@@ -166,6 +178,9 @@ function serverOf(where, name, raw) {
         const fault = commandTableFault(s[key], `${at}.${key}`, key === 'scripts');
         if (fault) fail(fault[0], fault[1]);
       }
+      if (s.dataReads !== undefined && raw.kind !== 'k8s') fail(`${at}.dataReads`, 'only a k8s machine runs the typed data reads');
+      const readsFault = dataReadsFault(s.dataReads, s.targets);
+      if (readsFault) fail(`${at}.dataReads`, readsFault);
       for (const t of s.targets) {
         if (!(raw.targets ?? []).includes(t)) fail(`${at}.targets`, `${t} is not one of the machine's targets (${(raw.targets ?? []).join(', ')})`);
       }

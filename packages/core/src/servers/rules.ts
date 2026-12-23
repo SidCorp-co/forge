@@ -76,7 +76,7 @@ export function serviceRequiredRefusal(
   return {
     code: 'SERVER_SERVICE_REQUIRED',
     path: '/service',
-    detail: `project ${projectSlug} has ${names.length} services on machine ${machine} (${names.join(', ')}); name the one the command is for`,
+    detail: `project ${projectSlug} has ${names.length} services on machine ${machine} (${names.join(', ')}); name the one it is for in \`service\``,
   };
 }
 
@@ -132,12 +132,12 @@ export function approverRefusal(userId: string, projectSlug: string): Refusal {
   };
 }
 
-/** A decision by someone outside the machine's set: names the machine and its set, never the members. */
-export function notInSetRefusal(machine: string): Refusal {
+/** A decision by someone outside the machine's set: names the machine and who may decide on it. */
+export function notInSetRefusal(machine: string, approvers: string[]): Refusal {
   return {
     code: 'SERVER_APPROVER_NOT_IN_SET',
     path: '/server',
-    detail: `${machine} names its own approvers and you are not one; ask them via GET /api/projects/<id>/servers`,
+    detail: `${machine} names its own approvers and you are not one; only ${approvers.join(', ')} may decide on it`,
   };
 }
 
@@ -299,6 +299,24 @@ export function autoDeniedRefusal(why: string): Refusal {
     path: '/server',
     detail: `a Deny cell never becomes Auto: ${why}`,
   };
+}
+
+/** A service named with no machine: a service is one of a machine, so the grant would be held to nothing. */
+export function autoServiceAloneRefusal(service: string): Refusal {
+  return {
+    code: 'SERVER_AUTO_CELL_DENIED',
+    path: '/server',
+    detail: `service ${service} is named without its machine; send \`server\` with it, or leave both out for every machine of the cell`,
+  };
+}
+
+/** Whether a grant covers an order: every machine of its cell, or the one service of the one machine it is held to. */
+export function grantCovers(
+  grant: { serverName: string | null; serviceName: string | null },
+  order: { server: string; service: string },
+): boolean {
+  if (grant.serverName === null) return true;
+  return grant.serverName === order.server && grant.serviceName === order.service;
 }
 
 export function granteeRefusal(granteeId: string, projectSlug: string): Refusal {

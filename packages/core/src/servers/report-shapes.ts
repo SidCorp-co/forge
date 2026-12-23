@@ -55,6 +55,10 @@ const K8S_STATES: ReadonlySet<string> = new Set([
   'Terminating',
   'Evicted',
 ]);
+// Coolify's status of a resource: its state, its health and an exclusion mark (`running:healthy`,
+// `exited:unhealthy:excluded`), each a word of a closed list, so no value can ride in it (ISS-2044)
+const COOLIFY_STATUS =
+  /^(?:running|starting|restarting|created|paused|exited|dead|degraded|removing)(?::(?:healthy|unhealthy|starting|unknown|excluded)){1,2}$/;
 const PUNCT = /^[^\p{L}\p{N}]{1,3}$/u;
 const HEX = /^[0-9a-f]{16,128}$/;
 const STAMP =
@@ -125,7 +129,7 @@ export function isTypedToken(raw: string, depth = 0): boolean {
   if (w === '') return true;
   if (PUNCT.test(w)) return true;
   if (DIGEST.test(w) || (ENV_NAME.test(w) && plainKey(w))) return true;
-  if (isProseWord(w) || K8S_STATES.has(w)) return true;
+  if (isProseWord(w) || K8S_STATES.has(w) || COOLIFY_STATUS.test(w)) return true;
   if (
     HEX.test(w) ||
     STAMP.test(w) ||
@@ -167,8 +171,14 @@ function isNoteToken(raw: string): boolean {
   return w.split(/[/+&|]/).every((part) => part === '' || isProseWord(part) || isTypedToken(part));
 }
 
-/** The reads whose result is a machine's own log or event stream: read as a log is, line by line. A status or metrics result stays typed-only (its words are few and fixed). */
-const LOG_ACTIONS: ReadonlySet<string> = new Set(['logs', 'events', 'broker_logs', 'read']);
+/** The reads whose result is a machine's own log or event stream, or the rows of a typed data read: read as a log is, line by line. A status or metrics result stays typed-only (its words are few and fixed). */
+const LOG_ACTIONS: ReadonlySet<string> = new Set([
+  'logs',
+  'events',
+  'broker_logs',
+  'read',
+  'data_read',
+]);
 const LOG_LINE_MAX = 4000;
 
 /** Whether a field is a log read's text: ordinary lines there are shown whole, and only a line that looks like it holds a credential is masked. */

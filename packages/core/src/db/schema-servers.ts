@@ -158,8 +158,9 @@ export const serverCommands = pgTable(
 
 /**
  * An Auto grant (REQ-126 BC-23, BC-24): a cell (project x environment x action) that, for one
- * grantee until `expires_at`, runs without a per-command approval. Without an active row a cell
- * waits for approval. A revoke sets `revoked_at` and is read by the next command and by a claim, so
+ * grantee until `expires_at`, runs without a per-command approval. `server_name` and `service_name`
+ * hold it to one service of one machine, by name as a command is matched; with neither it covers every
+ * machine of the cell. Without an active row a cell waits for approval. A revoke sets `revoked_at` and is read by the next command and by a claim, so
  * it takes effect at once; an expiry is read as the clock passes it, so nothing sweeps.
  */
 export const serverAutoGrants = pgTable(
@@ -171,6 +172,8 @@ export const serverAutoGrants = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     environment: text('environment', { enum: SERVER_ENVIRONMENTS }).notNull(),
     action: text('action', { enum: SERVER_WRITE_ACTIONS }).notNull(),
+    serverName: text('server_name'),
+    serviceName: text('service_name'),
     granteeId: uuid('grantee_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -191,6 +194,10 @@ export const serverAutoGrants = pgTable(
     actionChk: check(
       'server_auto_grants_action_chk',
       sql`${t.action} IN (${inList(SERVER_WRITE_ACTIONS)})`,
+    ),
+    scopeChk: check(
+      'server_auto_grants_scope_chk',
+      sql`(${t.serverName} IS NULL) = (${t.serviceName} IS NULL)`,
     ),
     environmentChk: check(
       'server_auto_grants_environment_chk',

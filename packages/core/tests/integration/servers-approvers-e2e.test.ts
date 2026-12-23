@@ -1,8 +1,8 @@
 /**
  * A machine's own approver set (ISS-1868, REQ-126 BC-6), through the app against real Postgres: a prod
  * write or credential grant on a machine that names approvers is decided only by one of them; a holder
- * of servers.approve outside the set is refused by name; a machine with no set keeps the project-wide
- * permission; only a project admin writes the set, and each change leaves a history row.
+ * of servers.approve outside the set is refused naming the machine and who may decide; a machine with no
+ * set refuses every approval; only a project admin writes the set, and each change leaves a history row.
  *
  * @direct-test-of packages/core/src/servers/approvers.ts
  * @direct-test-of packages/core/src/servers/commands.ts
@@ -13,9 +13,10 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, type Body, patToken, userToken } from '../helpers/api.js';
-import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
+import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const name = (base: string) => `${base}-${tag}`;
@@ -27,6 +28,8 @@ let memberId: string;
 let owner: string;
 let roto: string;
 let member: string;
+
+const OWNER_NAME = 'Olga Owner';
 
 const servers = () => `/api/projects/${projectId}/servers`;
 const list = (body: Body, key: string) => body[key] as Record<string, unknown>[];
@@ -63,6 +66,7 @@ beforeAll(async () => {
   ownerId = ownerUser.id;
   rotoId = rotoUser.id;
   memberId = memberUser.id;
+  await rows(sql`UPDATE users SET display_name = ${OWNER_NAME} WHERE id = ${ownerId}`);
   owner = await userToken(ownerUser.id);
   roto = await userToken(rotoUser.id);
   member = await userToken(memberUser.id);
@@ -81,6 +85,7 @@ describe('a prod command on a machine with a set is decided only by a member of 
       const text = JSON.stringify(res.body);
       expect(text).toContain('SERVER_APPROVER_NOT_IN_SET');
       expect(text).toContain(name('rke2'));
+      expect(text).toContain(`only ${OWNER_NAME} may decide on it`);
       expect(text).not.toContain(ownerId);
     }
     const still = await api(owner, 'GET', `${servers()}/commands?server=${name('rke2')}`);
@@ -146,6 +151,23 @@ describe('a prod command on a machine with a set is decided only by a member of 
       server: name('host04'),
     });
     expect(named.status, JSON.stringify(named.body)).toBe(201);
+  });
+
+  it("refuses a whole-cell Auto grant by one another project's machine leaves out of its set, naming who may decide", async () => {
+    const tenant = (await createTestProject(rotoId)).id;
+    const service = await api(owner, 'POST', `${servers()}/${name('rke2')}/services`, {
+      name: 'tenant-api',
+      projectId: tenant,
+    });
+    expect(service.status, JSON.stringify(service.body)).toBe(201);
+    const res = await api(roto, 'POST', `/api/projects/${tenant}/servers/auto-grants`, {
+      environment: 'prod',
+      action: 'restart',
+      granteeId: rotoId,
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(JSON.stringify(res.body)).toContain(`only ${OWNER_NAME} may decide on it`);
   });
 
   it('refuses a credential grant decided by one outside the set', async () => {

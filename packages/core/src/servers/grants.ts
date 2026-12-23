@@ -13,7 +13,7 @@ import {
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
-import { serverAutoGrants, servers } from '../db/schema-servers.js';
+import { serverAutoGrants } from '../db/schema-servers.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import type { Refusal } from '../lib/refusal.js';
 import { tierDecisionOf } from '../project-config/index.js';
@@ -23,6 +23,7 @@ import { serversOfProject } from './read.js';
 import {
   autoDeniedRefusal,
   autoNotWaitingRefusal,
+  autoServiceAloneRefusal,
   expiryFault,
   granteeRefusal,
   grantStateOf,
@@ -49,6 +50,8 @@ async function viewsOf(rows: Row[], now: Date): Promise<ServerAutoGrantView[]> {
     projectId: r.projectId,
     environment: r.environment,
     action: r.action,
+    server: r.serverName,
+    service: r.serviceName,
     grantee: { id: r.granteeId, name: names.get(r.granteeId) ?? r.granteeId },
     grantedBy: r.grantedBy
       ? { id: r.grantedBy, name: names.get(r.grantedBy) ?? r.grantedBy }
@@ -84,36 +87,57 @@ export async function grantsOfProject(
 const isWriteAction = (a: string): a is ServerWriteAction =>
   !(SERVER_APPROVAL_ACTIONS as readonly string[]).includes(a);
 
-async function denial(projectId: string, request: ServerAutoGrantRequest): Promise<Refusal | null> {
+/** What a grant is held to: the one service of the one machine named, or every machine of the cell; with the machines whose approvers must include the grantor. */
+type Cell = { serverName: string | null; serviceName: string | null; machineIds: string[] };
+
+async function cellOf(
+  projectId: string,
+  request: ServerAutoGrantRequest,
+): Promise<{ refusal: Refusal } | Cell> {
   if (request.server) {
-    const found = await resolveServer(projectId, request.server);
-    if (!found.ok) return autoDeniedRefusal(found.refusals.map((r) => r.detail).join('; '));
-    const { server } = found;
+    const found = await resolveServer(projectId, request.server, request.service);
+    if (!found.ok) {
+      // a service left out where the project has several is a missing field, not a Deny cell
+      const missing = found.refusals.find((r) => r.code === 'SERVER_SERVICE_REQUIRED');
+      return {
+        refusal: missing ?? autoDeniedRefusal(found.refusals.map((r) => r.detail).join('; ')),
+      };
+    }
+    const { server, service } = found;
     if (server.environment !== request.environment) {
-      return autoDeniedRefusal(
-        `server ${server.name} is a ${server.environment} machine, not ${request.environment}`,
-      );
+      return {
+        refusal: autoDeniedRefusal(
+          `server ${server.name} is a ${server.environment} machine, not ${request.environment}`,
+        ),
+      };
     }
     const takes = serverActionsOf(server.kind, server.environment).some(
       (a) => a.action === request.action,
     );
     return takes
-      ? null
-      : autoDeniedRefusal(`server ${server.name} (${server.kind}) takes no ${request.action}`);
+      ? { serverName: server.name, serviceName: service.name, machineIds: [server.id] }
+      : {
+          refusal: autoDeniedRefusal(
+            `server ${server.name} (${server.kind}) takes no ${request.action}`,
+          ),
+        };
   }
-  const own = (await serversOfProject(projectId)).filter((m) =>
-    m.services.some((v) => v.projectId === projectId),
-  );
-  const covered = own.some(
+  if (request.service) return { refusal: autoServiceAloneRefusal(request.service) };
+  const covered = (await serversOfProject(projectId)).filter(
     (s) =>
+      s.services.some((v) => v.projectId === projectId) &&
       s.environment === request.environment &&
       serverActionsOf(s.kind, s.environment).some((a) => a.action === request.action),
   );
-  if (covered) return null;
+  if (covered.length > 0) {
+    return { serverName: null, serviceName: null, machineIds: covered.map((s) => s.id) };
+  }
   const [head] = await listProjectHeads([projectId]);
-  return autoDeniedRefusal(
-    `project ${head?.slug ?? projectId} declares no ${request.environment} machine that takes ${request.action}, so that cell does not exist for it`,
-  );
+  return {
+    refusal: autoDeniedRefusal(
+      `project ${head?.slug ?? projectId} declares no ${request.environment} machine that takes ${request.action}, so that cell does not exist for it`,
+    ),
+  };
 }
 
 export async function grantAuto(
@@ -146,22 +170,11 @@ export async function grantAuto(
   const expiresAt = new Date(request.expiresAt);
   const late = expiryFault(expiresAt, now, SERVER_AUTO_LIMITS.maxDays);
   if (late) return { ok: false, refusals: [late] };
-  const denied = await denial(projectId, request);
-  if (denied) return { ok: false, refusals: [denied] };
-  // a cell for a machine with its own approver set is granted only by one of them; a project-wide
-  // cell covers every machine of the project, so it is granted only by one named on each set
-  const machines = await db
-    .select({ id: servers.id })
-    .from(servers)
-    .where(
-      request.server
-        ? eq(servers.name, request.server)
-        : and(eq(servers.projectId, projectId), eq(servers.environment, request.environment)),
-    );
-  const outside = await approverFault(
-    machines.map((m) => m.id),
-    grantor.id,
-  );
+  const cell = await cellOf(projectId, request);
+  if ('refusal' in cell) return { ok: false, refusals: [cell.refusal] };
+  // a grant held to one machine is made only by one of its approvers; a grant for the whole cell
+  // covers every machine it commands, another project's included, so by one named on each set
+  const outside = await approverFault(cell.machineIds, grantor.id);
   if (outside) return { ok: false, refusals: [outside] };
   // a write waits for a person only where the project's policy says `approval` for the machine's tier
   const decision = await tierDecisionOf(
@@ -183,6 +196,8 @@ export async function grantAuto(
       projectId,
       environment: request.environment,
       action,
+      serverName: cell.serverName,
+      serviceName: cell.serviceName,
       granteeId: request.granteeId,
       grantedBy: grantor.id,
       expiresAt,

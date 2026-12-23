@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { backupDb } from './backup.mjs';
+import { dataRead } from './data-reads.mjs';
 import { childEnv } from './exec.mjs';
 import { ownedPodNames, podAt, requireOwnerApproval } from './k8s-guard.mjs';
 import { AgentRefusal, envChangeOf, paramsOf, SECRET_NAME, targetAllowed } from './params.mjs';
@@ -152,6 +153,11 @@ export const k8sActions = {
     if (r.code !== 0) throw new AgentRefusal('AGENT_COMMAND_FAILED', `kubectl top exited ${r.code}: ${r.stderr.trim()}`);
     return { ok: true, result: r.stdout.trim() || '(no pods)' };
   },
+  data_read: (ctx) =>
+    dataRead(ctx, {
+      podsOf,
+      exec: (pod, container, argv) => kubectl(ctx, ['exec', pod, '-c', container, '--', ...argv], { timeoutMs: 30_000 }),
+    }),
   async restart(ctx) {
     const p = paramsOf('restart', ctx.params, W);
     targetAllowed(ctx.server, p.target);

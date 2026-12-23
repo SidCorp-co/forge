@@ -449,7 +449,7 @@ describe('coolify: the API token is the host’s and never reported', () => {
     const s = server({ kind: 'coolify', url: 'https://coolify.test', tokenEnv: 'CT', targets: ['app-uuid'] });
     const agent = createAgent(configOf({ sso: s }), { env: { T: 'tok-secret-value', CT: 'coolify-key-0123456789' }, fetch });
     await agent.tick();
-    expect(seen.map((x) => x.slice(0, 2))).toEqual([['GET', '/api/v1/applications/app-uuid'], ['POST', '/api/v1/applications/app-uuid/restart']]);
+    expect(seen.map((x) => x.slice(0, 2))).toEqual([['GET', '/api/v1/applications/app-uuid'], ['POST', '/api/v1/applications/app-uuid/restart'], ['GET', '/api/v1/applications/app-uuid']]);
     expect(seen[0][2]).toBe('Bearer coolify-key-0123456789');
     expect(JSON.stringify(core.reports)).not.toContain('coolify-key');
   });

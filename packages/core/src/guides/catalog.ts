@@ -240,6 +240,7 @@ export const GUIDES: readonly GuideMeta[] = [
       'support.file_text',
       'support.attach_file',
       'support.sheet',
+      'support.data_read',
       'support.holds',
       'support.look',
       'support.render',
