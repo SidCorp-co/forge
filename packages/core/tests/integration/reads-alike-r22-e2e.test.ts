@@ -3,7 +3,7 @@
 // an issue, and its merge, are read once a request. Each project's reads answer there what they
 // answer alone, with an ecosystem project outside the person's set consuming and providing contracts,
 // ended run sessions, and open change requests delivering issues. Its own suite, so the reads-alike
-// suites coordinate no more modules than archmap allows (no-coordinator-blob).
+// suites stay small.
 // @direct-test-of packages/core/src/ecosystem/standing/read.ts
 // @direct-test-of packages/core/src/runs/facts-read.ts
 // @direct-test-of packages/core/src/release-batch/change-request-roster.ts

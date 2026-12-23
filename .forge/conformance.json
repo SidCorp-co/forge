@@ -45,21 +45,11 @@
       "owns": "whether a document asking to be adopted prices what adopting it costs; whether the PAT permission menu covers every route it claims; whether one question in the source has more than one answer; whether a document's citations of this repo's own files are still true; whether the committed API and MCP contracts are what the code serves, route by route and tool by tool; whether every pattern catalog entry names a reference, a test shape and a review checklist that exist, and whether the catalog core reads is what the entries say"
     },
     "relations": {
-      "level": 2,
-      "gate": "archmap check + check-module-boundaries + check-module-shape + check-root-dependencies + tc-changed --consumers + check-hand-kept-inventories",
-      "owns": "which module may depend on which: archmap's contracts, and pattern v2's context direction, kind direction, runtime cycles, face-only access and adapter ports (check-module-boundaries, at zero with nothing frozen, so any violation fails); and which module may write which table, where a database call, a refusal and the global fetch may be written (check-module-shape, type-aware ESLint rules ratcheted by the bulk suppressions in .forge/module-shape-suppressions.json, whose per-rule total may not rise over the base revision); and which package a root consumer under scripts/ or .forge/, or a .arch-tsconfig.json paths target, may reach: only one its own manifest declares (check-root-dependencies, at zero but for priced allowances in checkers.root-dependencies, each refused once it covers nothing); and whether every package importing a changed one, by its manifest or by a tsconfig paths entry, still typechecks against it (tc-changed --consumers, at zero: a red names the consumer file); and that test code reads what a registry registers rather than keeping a list of it (check-hand-kept-inventories, at zero but for priced allowances in checkers.hand-kept-inventories, each refused once it covers nothing)",
-      "baseline": {
-        "path": ".arch.json",
-        "keyBy": "contract",
-        "improves": "tighten"
-      },
-      "alsoBaseline": {
-        "$why": "archmap lock writes this, and without a direction that command is an amnesty button: run it and today's violations stop blocking. `down` means the frozen TOTAL may not rise and no per-key count may rise, so freezing a new file in fails and letting a blob grow inside its own entry fails, while fixing one and re-freezing is free.",
-        "path": ".arch.baseline.json",
-        "keyBy": "contract|subject",
-        "improves": "down",
-        "$compositionRoots": "A declared exemption, not a freeze: packages/core/src/index.ts, route-registry.ts, work-ports.ts, execution-ports.ts, integration-registry.ts, timer-registry.ts and outbox-consumers.ts are in .arch.json's exclude (ISS-225): each is a composition root that wires every module at boot, so its fan-out is its purpose. web-v2's app/(workspace)/layout.tsx and app/(workspace)/projects/[slug]/page.tsx are excluded on the same ground: each web feature is its own archmap module (TD-S1), and these two route files compose them. They are named file by file; any other file is still held to 6."
-      }
+      "level": 3,
+      "gate": "check-module-boundaries + check-module-shape + check-root-dependencies + tc-changed --consumers + check-hand-kept-inventories",
+      "owns": "which module may depend on which: pattern v2's context direction, kind direction, runtime cycles, face-only access and adapter ports (check-module-boundaries, at zero with nothing frozen, so any violation fails); and which module may write which table, where a database call, a refusal and the global fetch may be written (check-module-shape, type-aware ESLint rules ratcheted by the bulk suppressions in .forge/module-shape-suppressions.json, whose per-rule total may not rise over the base revision); and which package a root consumer under scripts/ or .forge/ may reach: only one its own manifest declares (check-root-dependencies, at zero but for priced allowances in checkers.root-dependencies, each refused once it covers nothing); and whether every package importing a changed one, by its manifest or by a tsconfig paths entry, still typechecks against it (tc-changed --consumers, at zero: a red names the consumer file); and that test code reads what a registry registers rather than keeping a list of it (check-hand-kept-inventories, at zero but for priced allowances in checkers.hand-kept-inventories, each refused once it covers nothing)",
+      "$level": "Owner 12-23 10:07Z removed archmap: the axis is measured by the checkers that remain, none of them archmap (the contracts and the no-coordinator-blob freeze left with archmap), so none is frozen: check-module-shape's bulk suppressions file is empty, and the checkers measure at zero violations.",
+      "baseline": null
     },
     "behaviour": {
       "level": 3,
@@ -815,10 +805,6 @@
       "generated": "packages/contracts/src/pattern-catalog.ts",
       "changeKinds": ["Core module", "API route", "Screen", "Assistant tool", "Migration", "Runner actor"]
     },
-    "archmap": {
-      "maxUnresolvableEdges": 50,
-      "$comment": "Ceiling on edges `arch check` cannot resolve. Measured 2026-08-23: 171, all of them node_modules subpath exports (hono/http-exception and friends), which belong to no module and so cannot violate a contract. It was 997 until `.arch.json` declared a tsConfig \u2014 841 of those were web-v2's `@/*` alias, and an unresolvable edge is DROPPED, so three locked contracts over that package were being checked against an empty graph. It had drifted back to 201 by 2026-09-16, 167 of them `hono/http-exception`; a `hono/*` entry in `.arch-tsconfig.json` took it to 33 with `archmap check` still reporting 0 blocking and the same 10 frozen, so nothing was being hidden by the drop. The ceiling came down 200 -> 50 in the same change (ISS-1046): a ceiling four times the measurement is not a ratchet. What remains is the MCP SDK's subpath exports and mermaid. Audit rule R7 fails if it climbs back."
-    },
     "status-tuples": {
       "$comment": "ISS-1106 \u2014 one question, one answer, and one name answers one question. Two constants holding the same status tuple are one answer with two labels, and an inline copy is a third label with no name at all; each is a place a later change can move one copy and leave the rest. The vocabularies are read out of their machines in `packages/contracts/src` (`issue-machine.ts`, `job-machine.ts`, `session-machine.ts`, `run-machine.ts`) rather than listed here, so a rename there stops the scan instead of quietly narrowing it. `packages/web-v2/src` is scanned beside core and contracts, and literals are read in either quote style because web-v2 is formatted with double quotes. A `Record<\u2026Status, boolean>` is a declaration of its `true` keys; a `Record<\u2026Status, T>` for any other T is a lookup table and stays unread. A pair that must differ is admitted by a `status-tuple: differs \u2014 <reason>` comment at the declaration, and that marker excuses a declaration only against a peer it names. A name holding two different tuples is refused whatever the markers say. What it deliberately does not read: SQL string literals, type unions, and a tuple written as an object-literal value, which is a table row rather than a named question. In a test file only `.each` case lists are read, because that list is the domain a test claims to cover. The limit: a gate that keys a tuple by its members catches a second copy before it drifts, never one that already has.",
       "scanRoots": [
@@ -855,10 +841,6 @@
         {
           "glob": "docs/proposals/**",
           "why": "A proposal names the tree it WANTS, not the tree there is, so a forward reference and a dead citation are the same text and this checker cannot tell them apart. `check-honest-costs` already owns these documents on the axis they can be measured on: whether they price what adopting them costs."
-        },
-        {
-          "glob": ".forge/archmap/**",
-          "why": "A vendored third-party plugin's own documents, shipped with its source. Its citations are about its own tree and land here only because `pnpm install` needs no path outside the repo."
         },
         {
           "glob": ".forge/backups/**",
@@ -1141,16 +1123,8 @@
     "root-dependencies": {
       "$comment": "ISS-140. A root consumer — a source file under `scan`, or a `paths` target of a resolution map under `pathMaps` — may reach only a package the manifest it stands under declares; under node-linker=hoisted an undeclared one resolves anyway and nothing else says so. Read by scripts/check-root-dependencies.mjs; what it reads and its bounds are stated at the top of scripts/lib/root-dependencies.mjs. An allowance is priced or it is not taken, and one that covers no use is refused, so the list shrinks with its cause.",
       "scan": ["scripts", ".forge"],
-      "pathMaps": [".arch-tsconfig.json"],
-      "allowed": [
-        {
-          "consumer": ".arch-tsconfig.json",
-          "package": "hono",
-          "why": "archmap's resolution map sends `hono/*` to node_modules/hono/dist/* so dependency-cruiser counts core's `hono/http-exception` edges as resolved (167 were dropped without it). hono is core's dependency: the root node_modules holds it only because .npmrc hoists core's copy there.",
-          "$costs": "The map works only while node-linker=hoisted stands: without hoisting the target is gone and archmap's unresolvable edges went from 33 to 208 against R7's ceiling of 50 (measured 2026-09-27). A hono bump in packages/core/package.json moves what archmap resolves, with nothing recording the link.",
-          "endsWhen": "The root manifest declares hono, or .arch-tsconfig.json maps `hono/*` into packages/core/node_modules/hono with hoisting off. Either one turns this entry stale, and the checker refuses it until it is removed."
-        }
-      ]
+      "pathMaps": [],
+      "allowed": []
     },
     "hand-kept-inventories": {
       "$comment": "ISS-1254. Test code keeps no literal list of what a registry registers: such a list fails a builder who never touched the test the day one is added (a new route's inputs, the credential-door inventory), or passes while it no longer covers what it names. A list is refused when at least `min` of its string elements, and half of them, are one registry's names; the test reads the registry instead. A classification a person decides stays a table keyed by the registry, failing by name on an unclassified entry, and is a Record with a value per name rather than a bare list, which this does not read. Source code is not read: a list there is a registration or a vocabulary of its own. Read by scripts/check-hand-kept-inventories.mjs, the rule in scripts/lib/hand-kept-inventories.mjs. An allowance is priced or it is not taken, and one that covers no list is refused.",

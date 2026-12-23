@@ -3,7 +3,7 @@
 // the head designs a re-pin reads, and a design change's workflow read with the suggestion. Each
 // project's reads answer there what they answer alone. Split from
 // `reads-alike-in-one-request-e2e.test.ts`, whose reads already reach as many modules as one test
-// coordinates (archmap's no-coordinator-blob).
+// coordinates.
 // @direct-test-of packages/core/src/automation/facts.ts
 // @direct-test-of packages/core/src/questions/subject.ts
 // @direct-test-of packages/core/src/workflows/head-designs-read.ts

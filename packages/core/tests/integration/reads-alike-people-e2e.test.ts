@@ -4,8 +4,7 @@
 // acts and its record gaps, its facts read a close of the reopened issues alone, and a reopened issue's
 // mark time is read as its core. Each project's reads answer there what they answer alone, with each
 // project's own agent as an admin, a QA member and feedback filed by agents outside the person's
-// projects (`tests/helpers/live-mix-people.ts`). Its own suite, so the reads-alike suites coordinate
-// no more modules than archmap allows (no-coordinator-blob).
+// projects (`tests/helpers/live-mix-people.ts`). Its own suite, so the reads-alike suites stay small.
 // @direct-test-of packages/core/src/runs/viewer-context.ts
 // @direct-test-of packages/core/src/permissions/holders-named.ts
 // @direct-test-of packages/core/src/feedback/list-read.ts

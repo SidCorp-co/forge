@@ -279,7 +279,7 @@ jobs:
           node-version: '22'
       - run: node scripts/check-retired-model.mjs
 
-  archmap:
+  relations:
     needs: changes
     if: needs.changes.outputs.scoped != 'true'
     runs-on: ubuntu-latest
@@ -290,25 +290,6 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup-workspace
-      # All eight contracts are locked. Seven are green at zero debt (four core
-      # purity, three web boundary); `no-coordinator-blob` carries 13 violations
-      # frozen in .arch.baseline.json by `archmap lock`, so it blocks the 14th
-      # while the debt stays visible. exit 1 = a NEW violation · exit 2 = the
-      # gate could not run (unreadable manifest, a scope matching no files) — never read 2 as a pass.
-      # The three web contracts only mean anything because `.arch.json` declares a tsConfig: without
-      # it dependency-cruiser resolves nothing through web-v2's `@/*` alias, and an unresolvable edge
-      # is dropped rather than reported, so they would pass on an empty graph. conformance-audit R7
-      # holds that ceiling.
-      # The vendored copy in .forge/archmap is the authority: a contributor without a global
-      # install and this job are held to the same reviewed version.
-      # Preflight FIRST. archmap's own exit 2 cannot name what stopped it: with no `go.mod`
-      # here its Go provider returns an empty-but-ok graph, so `buildScope` prints
-      # `scope matched no files (.)` and discards the TypeScript provider's reason. That
-      # sentence is about this repo's SCOPE, and it was the only thing #369, #394, #425 and
-      # #448 ever said about a file dependency-cruiser 18.3.0 renamed (ISS-1098). Both steps
-      # exit 2 for the same proposition — the gate could not run — and neither is a pass.
-      - run: node scripts/check-archmap-ready.mjs
-      - run: ./.forge/archmap/archmap check
       # Pattern v2's import rules (ISS-184): dependency-cruiser over packages/core with a rule set
       # generated from packages/core/src/modules.json (context and kind direction, runtime cycles,
       # face-only access, adapters through their port). Nothing is frozen. exit 1 = any violation
@@ -320,7 +301,7 @@ jobs:
       # .forge/module-shape-suppressions.json. exit 1 = a refused declaration, a new violation, a
       # stale entry, or a rule whose frozen count rose · exit 2 = it could not run.
       - run: node scripts/check-module-shape.mjs
-      # A root consumer (scripts/, .forge/, .arch-tsconfig.json's paths) reaches only a package
+      # A root consumer (scripts/, .forge/) reaches only a package
       # the manifest it stands under declares (ISS-140): the hoisted root resolves an undeclared
       # one anyway. Priced allowances live in .forge/conformance.json. exit 1 = an undeclared
       # use or a stale allowance · exit 2 = it could not run.
@@ -375,7 +356,7 @@ jobs:
       # `proved=false` with its reason logged, so a DIRECT push — the owner lane,
       # which sees no pull_request run at all — keeps the full gate. It went red 16
       # times in that same window.
-      # The cheap always-on jobs (lang-check, conformance, archmap, docs,
+      # The cheap always-on jobs (lang-check, conformance, relations, docs,
       # retired-model, install-check) are NOT gated on this: they cost seconds,
       # they are ungated by paths-filter on purpose, and `docs` walks the whole
       # tree so a merge CAN break a link no PR run saw.
@@ -516,8 +497,6 @@ jobs:
             scripts:
               - 'scripts/**'
               - '.forge/conformance.json'
-              # Read by path by scripts/lib/root-dependencies.test.mjs (ISS-140).
-              - '.arch-tsconfig.json'
               # Read by path by packages/core/src/shutdown-grace.test.ts, which holds core's stop
               # grace over its shutdown budget (ISS-930). Here, not under `core:`, so a compose
               # edit runs the core job without a Testcontainers run.
@@ -864,7 +843,7 @@ jobs:
         lang-check,
         conformance,
         retired-model,
-        archmap,
+        relations,
         changes,
         web,
         core,
@@ -885,7 +864,7 @@ jobs:
             "lang-check:${{ needs.lang-check.result }}" \
             "conformance:${{ needs.conformance.result }}" \
             "retired-model:${{ needs.retired-model.result }}" \
-            "archmap:${{ needs.archmap.result }}" \
+            "relations:${{ needs.relations.result }}" \
             "changes:${{ needs.changes.result }}" \
             "web:${{ needs.web.result }}" \
             "core:${{ needs.core.result }}" \
@@ -966,7 +945,7 @@ jobs:
   # makes CI — not the local pre-push hook, which contributors may not have
   # installed and can bypass — the authoritative merge gate. The blocking
   # signals it enforces today: install-check, lang-check, conformance,
-  # archmap, retired-model, the affected package build(s)+test(s) — the Rust
+  # relations, retired-model, the affected package build(s)+test(s) — the Rust
   # runner gate on ubuntu among them — and markdown-link integrity. It does
   # NOT need `core-integration`, `images`, `whole-tree` or `runner-platforms`:
   # those run after the merge (ISS-1370), a red there is fixed forward, and
@@ -989,7 +968,7 @@ jobs:
         runner,
         docs,
         retired-model,
-        archmap,
+        relations,
         conformance,
         merge-check,
       ]
@@ -1006,7 +985,7 @@ jobs:
             "runner:${{ needs.runner.result }}" \
             "docs:${{ needs.docs.result }}" \
             "retired-model:${{ needs.retired-model.result }}" \
-            "archmap:${{ needs.archmap.result }}" \
+            "relations:${{ needs.relations.result }}" \
             "conformance:${{ needs.conformance.result }}" \
             "merge-check:${{ needs.merge-check.result }}"; do
             echo "$r"

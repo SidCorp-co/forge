@@ -1,0 +1,1 @@
+**The architecture-contract check is gone.** Its vendored copy, CI job, verify step, edit hook and baseline files are removed; the relations axis is held by the module-boundaries, module-shape, root-dependencies, consumers and hand-kept-inventories checks.

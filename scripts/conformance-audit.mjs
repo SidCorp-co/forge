@@ -12,19 +12,13 @@
 // Exit: 0 meets the claimed profile · 1 does not · 2 cannot audit.
 //
 // "Does not" and "cannot" are separate accusations and only the first is about
-// the repo. R7 is the one rule here that runs a tool, so it is the one that can
-// be prevented from answering; when its tool is absent it reports `n/a` and
-// takes the script to exit 2 rather than counting as a rule this repo fails.
-// Measured 2026-09-07: without that, a worktree missing `node_modules` printed
-// `claims "hardened" and does not meet it · 1 rule(s) failing` — an accusation
-// against the repo produced entirely by the absence of a binary (ISS-938).
+// the repo. A rule that cannot run reports `n/a` and takes the script to exit 2
+// rather than counting as a rule this repo fails (ISS-938).
 
-import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { branchSetFaults, ciBranches, mergeTarget } from './lib/base-branch.mjs';
 import { dieAs, ROOT } from './lib/gate.mjs';
-import { absentPrerequisites, couldNotStart, remedyLines } from './lib/prerequisite.mjs';
 import { CHECKS, CI_PARITY } from './lib/verify-checks.mjs';
 
 const die = dieAs('conformance-audit');
@@ -57,7 +51,7 @@ const PROFILES = {
   },
 };
 
-const IMPROVES = ['down', 'shrink', 'tighten'];
+const IMPROVES = ['down', 'shrink'];
 
 let manifest;
 try {
@@ -267,38 +261,6 @@ const metaStatus =
 const metaParity = CI_PARITY.label === 'ci-parity' || /ci-parity/.test(ciText);
 const lvl = (n) => Object.values(axes).filter((s) => (s.level ?? 0) >= n).length;
 
-function unresolvableEdges() {
-  const declared = manifest?.checkers?.archmap?.maxUnresolvableEdges;
-  if (typeof declared !== 'number') return { declared: null };
-  const missing = absentPrerequisites(ROOT, [
-    'deps',
-    'archmap-resolver',
-    'observability-build',
-    'contracts-build',
-  ]);
-  if (missing.length > 0) return { declared, blocked: remedyLines(missing)[0] };
-  const r = spawnSync(at('.forge/archmap/archmap'), ['check', '--stats'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  if (couldNotStart(r))
-    return { declared, blocked: '.forge/archmap/archmap is not executable here' };
-  const m = /(\d+)\s+unresolvable(?:\s+of\s+\d+\s+possible)?\s+edges/.exec(r.stdout ?? '');
-  if (m) return { declared, measured: Number(m[1]) };
-  if (r.signal || r.status !== 0) {
-    const how = r.signal ? `was killed by ${r.signal}` : `exited ${r.status}`;
-    const said = (r.stderr ?? '').trim().split('\n').pop() ?? '';
-    return {
-      declared,
-      blocked: `archmap check --stats ${how} before printing a count${said ? ` — ${said.slice(0, 120)}` : ''}`,
-    };
-  }
-  return { declared, measured: null };
-}
-
-const resolution = unresolvableEdges();
-
 const RULES = [
   {
     id: 'R1',
@@ -353,23 +315,6 @@ const RULES = [
     pass: overclaimed.length === 0,
     detail: overclaimed.length ? `level > 1 with no CI: ${overclaimed.join(', ')}` : 'no overclaim',
     why: 'a level that claims to block, where nothing blocks, is the lie this system exists to catch',
-  },
-  {
-    id: 'R7',
-    text: 'the relations gate can resolve the graph it claims to cover',
-    blocked: resolution.blocked ?? null,
-    pass:
-      resolution.declared === null || resolution.blocked
-        ? null
-        : resolution.measured !== null && resolution.measured <= resolution.declared,
-    detail: resolution.blocked
-      ? `could not run — ${resolution.blocked}`
-      : resolution.declared === null
-        ? 'no checkers.archmap.maxUnresolvableEdges declared'
-        : resolution.measured === null
-          ? 'archmap check --stats printed no unresolvable count'
-          : `${resolution.measured} unresolvable (ceiling ${resolution.declared})`,
-    why: 'an unresolvable edge is dropped, not reported — a gate that resolves nothing prints the same "0 violations" a clean repo does',
   },
   {
     id: 'R8',

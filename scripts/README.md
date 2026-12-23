@@ -6,9 +6,7 @@ Project-level utilities. Each script has a comment header explaining its contrac
 
 Each gate sits in `ci-passed`'s `needs` **and** is named in its result loop. Both halves are
 load-bearing: `ci-passed` runs `if: always()`, so a job listed in `needs` but absent from the loop
-completes, is ignored, and cannot fail the gate. `archmap` was in exactly that state — measured
-2026-08-13, documented as the relations gate the whole time it could not block anything.
-`verify --ci-parity` now fails on the mismatch.
+completes, is ignored, and cannot fail the gate. `verify --ci-parity` fails on the mismatch.
 
 **Four jobs gate nothing, on purpose, since PRs #814 and #822** (ISS-1370 on `main`'s tracker, not forge-dev's): `core-integration`, `whole-tree`, `images`
 and `runner-platforms` (the runner's macOS and Windows legs) run on every push to a gated branch and
@@ -74,7 +72,7 @@ passed, because the external record of what shipped belonged to none of them.
 | pattern catalog | `check-pattern-catalog` — `lang-check` | whether every page under `docs/patterns/` (REQ-36 BC-3, BC-4) names its change kind, the issue that introduced it, a `## Reference` of tracked files, a `## Test shape` naming a tracked reference test, and a numbered `## Review checklist`; whether the index links every page; whether every change kind `.forge/conformance.json` declares has a page; and whether `packages/contracts/src/pattern-catalog.ts`, the catalog core reads to tell a catalogued pattern from a new one, is what the pages say (`--write` regenerates it) | whether a reference is a GOOD one, or a checklist line the right one — that is the new-pattern reviewer's; module shape, which is `relations`' and which the core-module page points at rather than restates |
 | teaching literals | `check-teaching-literals` — `conformance` | whether what teaches an agent sits in core source (REQ-140 BC-1, BC-2): a string or template literal of 250 characters or more under a guide or prompt file, or the value of a `*_GUIDE`, `*_PROMPT`, `PERSONA`, `CONDUCT` or `METHOD` declaration, in a file `.forge/teaching-literals.json` does not name (`TEACHING_LITERAL_IN_CORE`), past its entry (`TEACHING_LITERAL_GREW`), or an entry above what is held (`TEACHING_BASELINE_STALE`), so the baseline only falls; files over the 16384-byte session budget are listed on every run | what the teaching says, or whether a short refusal is the right one; a contract message and a safety bar stay in core |
 | costs | `check-honest-costs` — `lang-check` | whether `docs/VISION.md` and every `docs/proposals/*.md` price what adopting them costs; and whether every file directly under `docs/proposals/` opens with a `**Removed when:**` line naming at least one issue key, the issue whose landing change deletes the file (`docs/proposals/destination/` is exempt) | whether the price stated is honest, or whether the named issue really carries the condition — that is review's |
-| relations | `archmap check` + `check-module-boundaries` + `check-module-shape` + `check-root-dependencies` + `check-hand-kept-inventories` — `archmap`; `tc-changed --consumers` — `pnpm verify` | which requirement or workflow step every core module, web-v2 feature and runner crate serves (`check-module-shape`'s trace); which module may depend on which: archmap's contracts, and pattern v2's context direction, kind direction, runtime cycles between modules, face-only access, adapter ports and read models' declared reads over `packages/core/src`, generated from `packages/core/src/modules.json`; which module may write which table, and where a database call, a refusal and the global `fetch` may be written (`check-module-shape`); which package a root consumer may reach — only one its own manifest declares (`check-root-dependencies`); and whether test code keeps its own list of what a registry registers instead of reading the registry (`check-hand-kept-inventories`); and whether every package importing a changed one still typechecks against it (`tc-changed --consumers`, below) | how a file is formatted; a list in source code, which is a registration or a vocabulary of its own; a classification table keyed by registry names; a status written outside the kernel, which the database refuses (`forge_kernel_status_guard`) |
+| relations | `check-module-boundaries` + `check-module-shape` + `check-root-dependencies` + `check-hand-kept-inventories` — `relations`; `tc-changed --consumers` — `pnpm verify` | which requirement or workflow step every core module, web-v2 feature and runner crate serves (`check-module-shape`'s trace); which module may depend on which: pattern v2's context direction, kind direction, runtime cycles between modules, face-only access, adapter ports and read models' declared reads over `packages/core/src`, generated from `packages/core/src/modules.json`; which module may write which table, and where a database call, a refusal and the global `fetch` may be written (`check-module-shape`); which package a root consumer may reach — only one its own manifest declares (`check-root-dependencies`); and whether test code keeps its own list of what a registry registers instead of reading the registry (`check-hand-kept-inventories`); and whether every package importing a changed one still typechecks against it (`tc-changed --consumers`, below) | how a file is formatted; a list in source code, which is a registration or a vocabulary of its own; a classification table keyed by registry names; a status written outside the kernel, which the database refuses (`forge_kernel_status_guard`) |
 | slot rule | `check-run-slots` — `conformance` | whether how many subagents a project may run is worked out anywhere but `packages/core/src/devices/run-slots.ts:slotsFor`, called only where a box is worked out (`packages/core/src/devices/run-slots-work.ts`) and at the door that reads the answer (`packages/core/src/devices/run-slots-read.ts`), which never shares out or lends itself (ISS-1994), and whether the box's size (`maxSubagents`, `max_subagents`) is named outside the files `scripts/lib/run-slots-fence.mjs:SIZE_HOLDERS` lists with a reason (ISS-1245: the prose caps it replaced drifted because each master carried its own) | what the rule answers, which `packages/core/src/devices/run-slots.test.ts` holds |
 | reachability | `check-test-reachability` — `conformance` | whether every tracked test file is collected, and whether a skipped suite says why | what a test asserts once it runs |
 | outside reads | `check-outside-reads` — `conformance` | whether a test reading a file outside its package by path declares it with `@direct-test-of`, so the direct selection runs it on a change to that file alone, and whether the `changes` filter of the ci.yml job running the test matches the declared path, so `main` does too | a read the source does not spell from values it can evaluate; reads inside the test's own package; Rust tests |
@@ -97,13 +95,12 @@ a test file that was clean and untouched.
 
 `.forge/conformance.json` declares each axis's level — `0` no checker · `1` measures, does not
 block · `2` baseline the old, block the new · `3` zero violations. Today: form 2 · knowledge 3 ·
-relations 2 · behaviour 3 · language 3 · record 3. `conformance-status.mjs` prints
+relations 3 · behaviour 3 · language 3 · record 3. `conformance-status.mjs` prints
 them beside what it measured, so this line is a convenience and that command is the answer.
 
 Level 2 is the claim *"old debt frozen, new debt blocked"*, so each such axis must also name where
 its debt is frozen and which direction improves it — `baseline: {path, keyBy, improves}`, where
-`improves` is `down` (a per-key number may only fall), `shrink` (a set may only lose members) or
-`tighten` (a status may only get stricter). The direction lives in the manifest, not in the
+`improves` is `down` (a per-key number may only fall) or `shrink` (a set may only lose members). The direction lives in the manifest, not in the
 baseline file, because `--update-baseline` rewrites those files and a rule a re-freeze can silently
 drop is not a rule.
 
@@ -210,28 +207,6 @@ the config — an undocumented severity downgrade is how an axis stops meaning w
   enclosing block** — no config error, the `overrides` just stop applying. Put the reasoning in the
   commit message.
 
-### archmap
-
-`.arch.json` declares each contract `draft` or `locked`; `archmap lock <id>` (0.1.4) freezes that
-contract's current violations into `.arch.baseline.json`, which is what lets a rule with existing
-debt block the *next* violation instead of waiting for someone to fix all of them first. The last
-`draft` contract, `no-coordinator-blob`, locked that way on 2026-08-25 with 13 frozen — so every
-declared contract now blocks. That file is declared in `conformance.json` under `improves: down`,
-because without a direction `archmap lock` is an amnesty button.
-
-Exit codes: `0` clean · `1` a new violation · `2` **the gate could not run** (bad flag, unreadable
-manifest, a scope matching no files). Never read `2` as a pass — it is the 1-vs-2 split every checker
-here uses.
-
-`.arch.json` declares `tsConfig: .arch-tsconfig.json`, and that line is load-bearing:
-dependency-cruiser runs with `--no-config`, so without it nothing resolves through a tsconfig
-`paths` alias — and an unresolvable edge is **dropped, not reported**. Measured 2026-08-23: 841 of
-997 unresolvable edges were `web-v2`'s `@/*`, i.e. effectively that whole package's graph, while
-three contracts over it sat `locked` and passed on nothing. With the map: 5,206 edges resolved, 170
-unresolvable of 5,376 possible (3.2%) — all of them node_modules subpath exports, which belong to no
-module. Audit rule R7 holds the ceiling, because `.forge/archmap/` is vendored and a re-vendor could
-drop the support without a single test going red.
-
 ### check-module-boundaries
 
 Pattern v2's import rules (ISS-184, ADR 0008). The rule set is generated from
@@ -319,17 +294,12 @@ through a receiver named `handle`, `UPDATE ${issues} AS i SET`, `h.select()` in 
 `new HTTPException(409)`, an `Error` subclass, a thrown code, a hand-built 422 body, a code list,
 and `globalThis.fetch` and a bare `fetch` value, plus a stale and a deleted-file suppression.
 
-### Vendored checkers
+### Committed `.forge/`
 
 **`.forge/` is committed, all of it but the orientation**, which names one Forge instance's
-project and is written per checkout into `CLAUDE.local.md` by the runner. archmap is vendored there (`.forge/archmap/`) and the CI job
-runs that copy, so a contributor without a global install and the gate are held to the same reviewed
-version — bump with `archmap install --force` and commit the result. `.forge/.gitignore` is the only place an exception may be declared,
+project and is written per checkout into `CLAUDE.local.md` by the runner. `.forge/.gitignore` is the only place an exception may be declared,
 and it carries the reason; a blanket `.forge/` in `.git/info/exclude` is a **local** rule teammates
 never see.
-
-The vendored shim must stay mode `100755` — `git ls-files -s .forge/archmap/archmap` to check. A shim
-committed `100644` fails the job with permission denied, not with a violation.
 
 ## verify.mjs — the conformance entrypoint (`pnpm verify`)
 
@@ -364,8 +334,7 @@ Four contracts:
    declared in `CI_COVERAGE` as covered by another root script. `--ci-parity` proves it and is itself
    a CI step, so the two cannot drift. It also proves the second half: every job in `ci-passed`'s
    `needs` is named in its result loop. `ci-passed` runs `if: always()`, so a job it needs but never
-   asserts completes, is ignored, and cannot block a merge — `archmap` sat there while this repo
-   called it the relations gate.
+   asserts completes, is ignored, and cannot block a merge.
 
    **What parity cannot reach: a check with no step in this tree.** CodeQL runs from GitHub's
    default setup, so there is no workflow file for the parser to read and nothing here can run it.
@@ -449,35 +418,12 @@ import both print `Cannot find module`, and classifying by message would turn a 
 "could not run", which is this bug inverted and strictly worse because it goes green.
 
 Preflight happens **before** the spawn. A checker run without its tool produces a sentence about its
-own subject — `biome output in packages/core was not JSON`, `archmap: scope matched no files` — and
+own subject — `biome output in packages/core was not JSON` — and
 once that sentence exists nothing downstream can unsay it.
 
-**A prerequisite is only as good as the thing it resolves.** Measured 2026-09-18: `deps` resolves
-three `node_modules` directories, all three were present, and `archmap` still printed `scope matched
-no files (.)` and exited 2 in 0.117s.
-<!-- doc-citation: unchecked `bin/dependency-cruise.mjs` `bin/dependency-cruiser.mjs` — both are inside the dependency-cruiser package, not in this repo; the whole point of the sentence is that one of them stopped existing THERE. -->
-dependency-cruiser 18.3.0 had renamed the CLI entry point
-`bin/dependency-cruise.mjs` to `bin/dependency-cruiser.mjs`, and the vendored archmap walks
-`node_modules` for the old name alone — so the package was installed, complete and runnable, and the
-resolver was missing. `^18` in `packages/core/package.json` admitted 18.3.x, so every npm
-dependency-group PR met it: #369, #394, #425 and #448 closed unmerged and #509 failed twice, each
-told only that this repo's scope matched nothing. The root `package.json` now pins
-dependency-cruiser to exactly 18.2.0 and `.github/dependabot.yml` ignores every newer version. Both
-go when archmap releases its resolver fix (archmap ISS-10) and `archmap install --force` re-vendors
-it (ISS-1354). The `archmap-resolver` prerequisite resolves the
-entry point archmap actually spawns, and `check-archmap-ready.mjs` runs the same table in the CI job,
-which runs the vendored binary directly rather than through `verify`. A directory is not a tool; name
-the file the gate executes (ISS-1098).
-
-That covers the class "archmap has no resolver to spawn". It does **not** cover "the resolver ran and
-failed" — an unparseable report, a crash, a timeout, a missing tsConfig — because archmap discards
-the provider's reason whenever another provider returns an empty-but-ok graph, which in a repo with
-no `go.mod` is always. That half is archmap's, filed on that project, and no path on disk can stand
-in for it.
-
-Measured 2026-09-07 in a worktree with no `node_modules`: `pnpm verify` reported `FAIL R7 the
-relations gate can resolve the graph it claims to cover` and `conformance: claims "hardened" and
-does not meet it`. Both accuse the repo; both were false; `archmap` and `tsc` were not on disk.
+Measured 2026-09-07 in a worktree with no `node_modules`: `pnpm verify` reported a failing audit
+rule and `conformance: claims "hardened" and does not meet it`. Both accuse the repo; both were
+false; `tsc` was not on disk.
 Nine checks were affected, not the two the report named. Unlike contention this survives a serial
 re-run identically, so it wears the exact signature a reader is told to trust as a real defect
 (ISS-938).
@@ -522,8 +468,8 @@ baseline, then re-measure.
 An axis whose probe is not on disk has **no measured level** — reported as `n/a`, compared against
 nothing, and taking the script to exit `2`. Level `0` is not the answer there: `0` means "no checker
 exists", a measured fact about the repo, and returning it for an absent binary reported three axes
-as having lost their gates. `conformance-audit.mjs` draws the same line for `R7`, its one rule that
-runs a tool: `n/a` rather than a rule this repo fails, and exit `2` before either profile verdict —
+as having lost their gates. `conformance-audit.mjs` draws the same line for a rule it cannot answer:
+`n/a` rather than a rule this repo fails, and exit `2` before either profile verdict —
 a `--` mark means the rule does not apply, `n/a` means it applies and was not answered.
 
 ## check-api-contracts.mjs — the published contracts are the code's
@@ -785,7 +731,7 @@ without anything failing. The census that found six such couplings (ISS-207 decl
 built this) was a procedure in a document; this is the check `pnpm verify` runs instead.
 
 What it reads, from every tracked source file under `checkers.root-dependencies.scan` and every
-`paths` target of a file under `pathMaps` (`.arch-tsconfig.json`):
+`paths` target of a file under `pathMaps` (none is declared today):
 
 - module specifiers — static and dynamic `import`, `export … from`, `require`, `require.resolve` —
   parsed with TypeScript, so an import written inside a string a test writes as a fixture is a
@@ -801,12 +747,11 @@ against the `bin` field of each package the manifest declares, read from that ma
 
 **Allowances are priced.** `checkers.root-dependencies.allowed` names a consumer and a package or
 bin with `why`, `$costs` and `endsWhen`; one missing a field exits 2, and one that covers no use is
-refused as stale, so the list shrinks with its cause. Today it holds one: `.arch-tsconfig.json`
-mapping `hono/*` into the root `node_modules`, where only hoisting puts core's copy.
+refused as stale, so the list shrinks with its cause. Today it holds none.
 
 **Bounds, printed rather than skipped:** a bin named through a variable
 (`join(ROOT, 'node_modules', '.bin', engine)`) is listed as `not read` on every run. Shell files
-(`.githooks/`, the archmap launcher) and `ci.yml` are not read; `ci.yml`'s root commands are held to
+(`.githooks/`) and `ci.yml` are not read; `ci.yml`'s root commands are held to
 `CHECKS` by `--ci-parity`. A file git does not track is not read until it is added.
 
 **Re-measuring hoisting itself** is a different question, and it has to be asked outside every
@@ -1254,7 +1199,7 @@ and verify's declaration to every workspace dependency of core that exports only
 
 | Command | When | What it runs | Exit |
 |---|---|---|---|
-| `pnpm test:changed [--integration] [--report <path>]` | before a push | `tc-changed`'s typecheck (and `cargo check` when the runner is touched), verify's `archmap check` over each touched code file (the whole tree where `.arch.json`, its baseline, `.arch-tsconfig.json` or `.forge/archmap/` is touched; `lib/direct-test-run.mjs:runArchmap`), verify's form-axis lints — core, web and scripts — each its own command over the touched files under its directories (`lib/direct-test-run.mjs:runFormLints`), verify's `check-release-record` where `CHANGELOG.md`, a `changelog.d/` fragment or the amnesty file is touched (`lib/direct-test-run.mjs:runReleaseRecord`), each lint or record check reading nothing touched reported `none`, the direct tests of what changed against the merge-base with the target, committed or not, and the direct core integration tests under `--integration` or where a touched path is in `.forge/high-impact-paths.json`, each timed; writes the checks' report | 0 · 1 a check red · 2 could not run, archmap's or a lint's prerequisites absent, or the high-impact list refused |
+| `pnpm test:changed [--integration] [--report <path>]` | before a push | `tc-changed`'s typecheck (and `cargo check` when the runner is touched), verify's form-axis lints — core, web and scripts — each its own command over the touched files under its directories (`lib/direct-test-run.mjs:runFormLints`), verify's `check-release-record` where `CHANGELOG.md`, a `changelog.d/` fragment or the amnesty file is touched (`lib/direct-test-run.mjs:runReleaseRecord`), each lint or record check reading nothing touched reported `none`, the direct tests of what changed against the merge-base with the target, committed or not, and the direct core integration tests under `--integration` or where a touched path is in `.forge/high-impact-paths.json`, each timed; writes the checks' report | 0 · 1 a check red · 2 could not run, a lint's prerequisites absent, or the high-impact list refused |
 | `GITHUB_BASE_REF=dev pnpm merge-check --probes <file>` | before landing on dev (`--probes none` in `ci.yml`'s `merge-check` job, which names no issue; a batch names each issue it lands, `--probes <issue id>=<file>` once per issue, and its one report carries each issue's probes and standing under its id in `issues`, recorded on each, while core refuses `MERGE_CHECK_ISSUE_NOT_COVERED` an issue it does not name: `lib/merge-probes-batch.mjs`, `packages/core/src/issues/merge-check-batch.ts:reportForIssue`, ISS-1294) | refuses a full-lane run naming neither; fetches the base, refuses `MERGE_BEHIND_BASE` unless HEAD holds its tip and a dirty checkout by name; then the typecheck, the direct tests, the direct core integration tests, the kept probe of each criterion the change claims, from the issue's criteria read `<file>` (`lib/merge-probes.mjs`; a criterion standing on a pass, short or fail at a commit the base carries, or skipped, owes none, and a fail standing so is printed and recorded as a standing fail, never rewritten (ISS-606); `--probe-origin <url>` names a build of the change for them), and `pnpm verify`, each timed; refuses `MERGE_PROBE_MISSING` and `MERGE_PROBE_RED` by name; writes the report, which on either lane carries the change's `patchId` (`git diff --binary <base> <head> \| git patch-id --stable`) — core records it and matches a feedback reporter's Fixed / Not fixed to it (REQ-41 BC-20). **Priced amnesty (REQ-41 BC-20):** a full-lane report from a checkout whose script predates patch ids is still taken, recorded `patch-id: absent (script predates patch ids)`, and answered with a `warnings` entry naming `PATCH_ID_ABSENT`. Traded: a full-lane fix landed from an old checkout cannot close a reporter's confirm. Cost: one extra ask of the reporter. Ends when no open dev branch's merge-base predates this merge — check on 2026-10-23, then make `patchId` required on every lane in `mergeCheckReportSchema` and drop `PATCH_ID_ABSENT` | 0 · 1 red or behind · 2 could not run |
 | `pnpm merge-check --since <sha>` | a push run on dev | the same over a landing already on the base, `<sha>..HEAD`, recorded as `landed`; its `verify` runs under `FORGE_LANDED_SINCE=<sha>`, so the cargo gates, migration order and the baseline ratchets measure that range too (`lib/base-branch.mjs`) | as above |
 | `pnpm merge-check --lane fast` | a change a person approved in its live preview (REQ-39 BC-7) | the fast lane: `rebased-on-base`, the typecheck and the direct tests only — no integration tests, no `verify`; the report carries `lane: 'fast'`, and its `patchId`, which core also holds to the approved preview's and refuses `FAST_LANE_*` by name | as above |
@@ -1778,24 +1723,16 @@ tree: cache HIT without that input, cache MISS with it.
 *around* them still has the shape `.forge/conformance.json`'s `profile` claims. Without it the
 protocol is content-free: a repo can gate nothing, declare a profile, and be perfectly conformant.
 
-R7 is the only rule here that runs anything, and it has to. The others read the setup off disk;
-whether `archmap check` can resolve the graph it covers is only knowable by asking it. Ceiling:
-`checkers.archmap.maxUnresolvableEdges`. It exists because `.forge/archmap/` is vendored and
-`archmap install --force` re-vendors it from an upstream checkout — dropping this repo's `--ts-config`
-support would take the count from 171 straight back to 998, silently, while every contract kept
-printing `0 violations`.
-
 | | Rule | Broken here on |
 |---|---|---|
 | R1 | an entrypoint exists | the repo had 6 checkers and no command for months |
 | R2 | every check proves it scanned something | `core typecheck` and `conformance levels`, 2026-08-14 |
 | R3 | every declared baseline, `alsoBaseline` included, has a direction | all four until `improves` was added; then 3 of 6 again, because the loop read only `spec.baseline` |
-| R4 | every `ci-passed` needs-job is asserted by it | `archmap`, measured 2026-08-13 |
+| R4 | every `ci-passed` needs-job is asserted by it | a gate listed in `needs` and absent from the loop, measured 2026-08-13 |
 | R5 | both meta-checks present | — |
 | R6 | no blocking level without CI to block with | — |
-| R7 | the relations gate can resolve the graph it claims to cover | `archmap check` dropped 841 of 997 edges, 2026-08-23 |
 | R8 | no CI step runs where it cannot fail | the desktop Rust gate, `continue-on-error: true` for months behind a comment promising cleanup |
-| R9 | every **declared** severity biome exits 0 on (`warn`, `info`, `on`) is counted by a baselined checker — it reads the configs, so a rule left non-blocking by preset default is out of its reach | `packages/core`'s 280 `warn` diagnostics, invisible to R1–R7 because all seven judge a *declared* axis |
+| R9 | every **declared** severity biome exits 0 on (`warn`, `info`, `on`) is counted by a baselined checker — it reads the configs, so a rule left non-blocking by preset default is out of its reach | `packages/core`'s 280 `warn` diagnostics, invisible to R1–R6 because all six judge a *declared* axis |
 | R10 | every declared axis declares a numeric level of at least 2 | R1–R9 all skip an axis that is not level 2, and `hardened` needs only 4 of 5 — so an axis could declare 1, omit the key, or quote the digit, and pass the audit |
 | R11 | one branch set across the merge gate, and the merge target is in it | `ci.yml` triggered on `[main]` alone, so a pull request into any other base would have run no CI at all and reported no failure (ISS-1304) |
 | R12 | every `ci.yml` job but `ci-passed` is in exactly one of its `needs`, `$postMerge.jobs` and `$wholeSuite.jobs`, and every declared job exists; `$wholeSuite`, which blocks the release cut, names an axis and a level 1-3 | nothing yet — written with PR #814, which took four jobs out of `needs`: without it the next job left out would block nothing and be declared nowhere. ISS-471 added the third list, and its axis and level once the independent judge found it had neither |

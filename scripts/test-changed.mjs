@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A developer's run before a push (REQ-36 BC-7, BC-17): the typecheck, verify's archmap check and
+// A developer's run before a push (REQ-36 BC-7, BC-17): the typecheck and
 // form-axis lints (Biome, ESLint) over the touched code, its release-record check where a changelog
 // fragment is touched (ISS-1370), and the DIRECT tests of what this checkout changed against the branch it lands
 // on, committed or not, in every package, and a line for each thing it ran. The selection is `scripts/lib/direct-tests.mjs`'s. One thing widens
@@ -26,7 +26,6 @@ import { join } from 'node:path';
 import { baseRef } from './lib/base-branch.mjs';
 import {
   describeChecks,
-  runArchmap,
   runDirectTests,
   runFormLints,
   runReleaseRecord,
@@ -89,11 +88,6 @@ const direct = runDirectTests(ROOT, { touched, integration, narrow: true });
 // any test ran against the old build (ISS-587).
 if (direct.refusal) die(direct.refusal);
 ran.push(...direct.checks);
-// The architecture contracts over the touched code, as verify checks them at the landing; after the
-// tests, whose run has rebuilt the packages archmap's prerequisites name where they load them.
-const archmap = runArchmap(ROOT, touched);
-if (archmap.refusal) die(archmap.refusal);
-ran.push(...archmap.checks);
 // verify's form-axis lints over the touched files each reads, and its record check where a changelog
 // fragment or the record is touched, so a format or entry-budget red is the builder's, not the
 // landing gate's (ISS-1370).

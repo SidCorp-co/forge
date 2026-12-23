@@ -180,7 +180,7 @@ describe('cleanup debt (BC-3, BC-1)', () => {
       impact: { type: 'config', rating: 'low', reason: 'a gate, the app is untouched' },
     });
     const first = await debts({
-      items: [item('.forge/archmap/src/cli.mjs, .forge/archmap/MANIFEST.json')],
+      items: [item('.forge/gatekit/src/cli.mjs, .forge/gatekit/MANIFEST.json')],
     });
     const [openId] = first.body.debts;
     expect(first.body.warnings).toEqual([]);
@@ -188,7 +188,7 @@ describe('cleanup debt (BC-3, BC-1)', () => {
     const again = await debts({
       items: [
         item('packages/core/src/x.ts'),
-        item('./.forge/archmap/src/cli.mjs:main against its MANIFEST'),
+        item('./.forge/gatekit/src/cli.mjs:main against its MANIFEST'),
       ],
     });
     expect(again.status).toBe(201);
@@ -200,7 +200,7 @@ describe('cleanup debt (BC-3, BC-1)', () => {
         debt: {
           id: openId,
           kind: 'debt',
-          where: '.forge/archmap/src/cli.mjs, .forge/archmap/MANIFEST.json',
+          where: '.forge/gatekit/src/cli.mjs, .forge/gatekit/MANIFEST.json',
         },
       }),
     ]);
@@ -215,7 +215,7 @@ describe('cleanup debt (BC-3, BC-1)', () => {
       cleared: open.map((d) => ({ debt: d.id, how: 'fixed' })),
     });
     expect(cleared.status).toBe(201);
-    const afterClear = await debts({ items: [item('.forge/archmap/src/cli.mjs')] });
+    const afterClear = await debts({ items: [item('.forge/gatekit/src/cli.mjs')] });
     expect(afterClear.body.warnings).toEqual([]);
   });
 

@@ -2,9 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { baseRef } from './base-branch.mjs';
 
-const DIRECTIONS = ['down', 'shrink', 'tighten'];
-
-const STRICTNESS = ['draft', 'locked'];
+const DIRECTIONS = ['down', 'shrink'];
 
 function git(args, cwd) {
   return execFileSync('git', args, {
@@ -161,15 +159,6 @@ function members(doc) {
   return out;
 }
 
-/** `.arch.json`'s contracts, as id -> status. */
-function statuses(doc) {
-  const out = new Map();
-  for (const c of doc?.contracts ?? []) {
-    if (c?.id) out.set(c.id, String(c.status ?? 'draft'));
-  }
-  return out;
-}
-
 function area(key) {
   const seg = key.split('::')[0].split('/');
   return seg.length >= 2 ? `${seg[0]}/${seg[1]}` : '';
@@ -211,49 +200,7 @@ function compareShrink(before, now) {
   return n.size > b.size ? [`frozen entries grew ${b.size} -> ${n.size}`] : [];
 }
 
-/** `.arch.json` module id -> the directory roots its globs name (the part before the first wildcard). */
-function moduleRoots(doc) {
-  const out = new Map();
-  for (const [id, globs] of Object.entries(doc?.modules ?? {})) {
-    const list = Array.isArray(globs) ? globs : [];
-    out.set(id, list.map((g) => String(g).split('*')[0].replace(/\/$/, '')).filter(Boolean));
-  }
-  return out;
-}
-
-/** A contract may leave only with the code it governed: its `from` module is gone from `.arch.json` and from the tree at HEAD. */
-function governedCodeGone(root, contract, before, now) {
-  if (!contract?.from || contract.from === '*') return false;
-  if (moduleRoots(now).has(contract.from)) return false;
-  const roots = moduleRoots(before).get(contract.from) ?? [];
-  if (roots.length === 0) return false;
-  return roots.every((r) => {
-    try {
-      return git(['ls-tree', '-r', '--name-only', 'HEAD', '--', r], root) === '';
-    } catch {
-      return false;
-    }
-  });
-}
-
-function compareTighten(before, now, root) {
-  const b = statuses(before);
-  const n = statuses(now);
-  const byId = new Map((before?.contracts ?? []).map((c) => [c?.id, c]));
-  const faults = [];
-  for (const [id, was] of b) {
-    const is = n.get(id);
-    if (is === undefined) {
-      if (!governedCodeGone(root, byId.get(id), before, now))
-        faults.push(`${id}: ${was} -> removed`);
-    } else if (STRICTNESS.indexOf(is) < STRICTNESS.indexOf(was)) {
-      faults.push(`${id}: ${was} -> ${is}`);
-    }
-  }
-  return faults;
-}
-
-const COMPARE = { down: compareDown, shrink: compareShrink, tighten: compareTighten };
+const COMPARE = { down: compareDown, shrink: compareShrink };
 
 /**
  * Judge one declared baseline against the same file at `rev`.
@@ -268,7 +215,7 @@ export function ratchetFault(root, rev, decl) {
   if (before === null) return null;
   const now = readAt(root, 'HEAD', decl.path);
   if (now === null) return `${decl.path} is declared but unreadable at HEAD`;
-  const faults = COMPARE[decl.improves](before, now, root);
+  const faults = COMPARE[decl.improves](before, now);
   if (faults.length === 0) return null;
   const shown = faults.slice(0, 3).join(' · ');
   const more = faults.length > 3 ? ` (+${faults.length - 3} more)` : '';

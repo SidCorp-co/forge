@@ -42,9 +42,6 @@ const CI_COVERAGE = {
   'node scripts/conformance-status.mjs': 'verify',
   'node scripts/conformance-audit.mjs': 'verify',
   'node scripts/verify.mjs --ci-parity': 'verify, as its own final check',
-  'node scripts/check-archmap-ready.mjs':
-    'verify, as the `archmap-resolver` prerequisite the archmap check declares in `needs`',
-  './.forge/archmap/archmap check': 'verify',
   'node scripts/check-module-boundaries.mjs': 'verify',
   'node scripts/check-module-shape.mjs': 'verify',
   'node scripts/check-root-dependencies.mjs': 'verify',

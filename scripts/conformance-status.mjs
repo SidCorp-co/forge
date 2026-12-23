@@ -50,11 +50,11 @@ const PROBES = {
     ],
   },
   relations: {
-    gate: 'archmap check + check-module-boundaries + check-module-shape + check-root-dependencies + tc-changed --consumers + check-hand-kept-inventories',
-    probe: ['./.forge/archmap/archmap', 'check'],
+    from: 'none',
+    gate: 'check-module-boundaries + check-module-shape + check-root-dependencies + tc-changed --consumers + check-hand-kept-inventories',
+    probe: ['node', 'scripts/check-module-boundaries.mjs'],
     needs: ['deps'],
     also: [
-      { from: 'none', needs: ['deps'], probe: ['node', 'scripts/check-module-boundaries.mjs'] },
       { from: 'none', needs: ['deps'], probe: ['node', 'scripts/check-module-shape.mjs'] },
       { from: 'none', needs: ['deps'], probe: ['node', 'scripts/check-root-dependencies.mjs'] },
       { from: 'none', needs: ['deps'], probe: ['node', 'scripts/tc-changed.mjs', '--consumers'] },
@@ -108,7 +108,7 @@ function verifyResults() {
 }
 const VERIFY_RESULTS = verifyResults();
 
-const IMPROVES = ['down', 'shrink', 'tighten'];
+const IMPROVES = ['down', 'shrink'];
 const { rev: BASE_REV, refusal: BASE_REFUSAL } = baseRevision(ROOT);
 
 function declaredBaselines(decl) {

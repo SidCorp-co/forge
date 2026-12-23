@@ -128,14 +128,6 @@ export const CHECKS = [
   },
   {
     axis: 'relations',
-    label: 'archmap',
-    cmd: ['./.forge/archmap/archmap', 'check'],
-    exclusive: 'archmap',
-    scanned: /archmap · (\d+) files/,
-    needs: ['deps', 'archmap-resolver', 'observability-build', 'contracts-build'],
-  },
-  {
-    axis: 'relations',
     label: 'module-boundaries',
     cmd: ['node', 'scripts/check-module-boundaries.mjs'],
     scanned: /^module-boundaries: (\d+) file\(s\) cruised/m,
@@ -295,8 +287,7 @@ export const CHECKS = [
     axis: 'meta',
     label: 'conformance audit',
     cmd: ['node', 'scripts/conformance-audit.mjs'],
-    exclusive: 'archmap',
-    // R7 resolves the relations graph, which needs the builds; and it audits the gate, not the tree
+    // it audits the gate, not the tree
     notCheap: true,
     scanned: /^conformance-audit: (\d+) rules evaluated/m,
     unit: 'rules',
