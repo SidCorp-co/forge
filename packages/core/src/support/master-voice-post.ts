@@ -5,6 +5,7 @@
 // at the room's top level: how a master asks a person for an approval (FB-1130).
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
+import { markAskSent, reserveAsk, settleAsk } from '../conversations/index.js';
 import { FIXED_REPLY_CONSTANT } from '../integrations/rocketchat/index.js';
 import { closesRefusal, forgetPromise, recordPromise } from './master-promise.js';
 import { masterVoiceOf } from './master-voice.js';
@@ -12,7 +13,8 @@ import { no, type Outcome } from './outcome.js';
 import { postReadFacts } from './room-incident-note.js';
 import { readAgentPost } from './room-incident-watch.js';
 import { insertAction, type RoomRow } from './store.js';
-import { postInThread, postTopLevel } from './thread.js';
+import { refusalOf } from './refusals.js';
+import { postInThread, postTopLevel, roomAuth, threadConversationOf } from './thread.js';
 
 const TOOL = 'master_post';
 
@@ -31,10 +33,49 @@ async function incidentsOf(
   return facts.length > 0 ? { incidents: facts } : {};
 }
 
+/** The refusal of an `ask` named where no thread of a voiced room holds its slot: nothing is reserved, nothing is posted. */
+export const askNotInVoicedThreadRefusal = (
+  input: Pick<SupportMasterPostRequest, 'ask'>,
+): Outcome<never> | null =>
+  input.ask
+    ? no(
+        'SUPPORT_ASK_NOT_VOICED',
+        '/ask',
+        'an ask reserves its slot on the conversation of a thread of a room its project master voices (binding `masterVoice`): name that `thread`, or post without `ask`. Nothing was posted.',
+      )
+    : null;
+
+/**
+ * The slot a question to a person holds, reserved before its words go out (ISS-2039 criterion 4): a
+ * person who holds an outstanding ask on the subject refuses the post `TREE_ASK_OUTSTANDING`, naming
+ * the earlier ask and its time.
+ */
+async function reservedBefore(
+  actor: { userId: string },
+  room: RoomRow,
+  thread: string,
+  ask: NonNullable<SupportMasterPostRequest['ask']>,
+): Promise<Outcome<{ conversationId: string; askId: string }>> {
+  const { namespace } = await roomAuth(room);
+  const conversation = await threadConversationOf(room, namespace, thread);
+  const reserved = await reserveAsk(actor.userId, conversation.id, ask);
+  if (!reserved.ok) {
+    return {
+      ok: false,
+      refusals: reserved.refusals.map((r) =>
+        refusalOf('SUPPORT_REFUSED', r.path === '/subject' ? '/ask/subject' : r.path, `${r.code}: ${r.detail} Nothing was posted.`),
+      ),
+    };
+  }
+  return { ok: true, value: { conversationId: conversation.id, askId: reserved.value.id } };
+}
+
 export async function postInVoicedThread(
   actor: { userId: string; projectId: string },
   room: RoomRow,
-  input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes'> & { thread: string },
+  input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes' | 'ask'> & {
+    thread: string;
+  },
 ): Promise<
   Outcome<{
     rid: string;
@@ -46,6 +87,8 @@ export async function postInVoicedThread(
 > {
   const unkept = await closesRefusal(room, input.thread, input.closes);
   if (unkept) return unkept;
+  const slot = input.ask ? await reservedBefore(actor, room, input.thread, input.ask) : null;
+  if (slot && !slot.ok) return slot;
   // the owed item is stored before the words go out; a post that fails takes it back (ISS-1885)
   const promise = input.promise
     ? await recordPromise(room, input.thread, actor.userId, input.promise)
@@ -55,8 +98,10 @@ export async function postInVoicedThread(
     posted = await postInThread({ room, thread: input.thread, text: input.text, verbatim: true });
   } catch (err) {
     if (promise) await forgetPromise(promise);
+    if (slot?.ok) await settleAsk(slot.value.conversationId, slot.value.askId, { state: 'withdrawn' });
     throw err;
   }
+  if (slot?.ok) await markAskSent(slot.value.conversationId, slot.value.askId, {});
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -71,6 +116,7 @@ export async function postInVoicedThread(
       voice: 'master',
       ...(input.closes ? { closes: input.closes } : {}),
       ...(promise ? { promise } : {}),
+      ...(slot?.ok ? { ask: slot.value.askId } : {}),
       ...(room.projectId === actor.projectId ? {} : { for: actor.projectId }),
     },
     externalId: posted.messageId,
@@ -82,6 +128,7 @@ export async function postInVoicedThread(
       messageId: posted.messageId,
       thread: input.thread,
       ...(promise ? { promise } : {}),
+      ...(slot?.ok ? { ask: slot.value.askId } : {}),
       ...(await incidentsOf(room, posted.messageId, input.thread, input.text)),
     },
   };
@@ -96,10 +143,12 @@ export async function postInVoicedThread(
 export async function openVoicedThread(
   actor: { userId: string; projectId: string },
   room: RoomRow,
-  input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes'>,
+  input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes' | 'ask'>,
 ): Promise<
   Outcome<{ rid: string; messageId: string | null; thread: string; incidents?: string[] }>
 > {
+  const noSlot = askNotInVoicedThreadRefusal(input);
+  if (noSlot) return noSlot;
   // a thread that does not exist yet holds no promise to make or keep
   if (input.closes || input.promise) {
     return no(

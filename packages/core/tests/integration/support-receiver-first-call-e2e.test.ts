@@ -14,6 +14,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/tree-act.ts
 // @direct-test-of packages/core/src/support/receiver-turn.ts
 // @direct-test-of packages/core/src/conversations/room-receiver.ts
+// @direct-test-of packages/core/src/support/thread-conversation.ts
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
@@ -100,6 +101,34 @@ describe('the place door takes the chat message id the turn hands', () => {
     await expect.poll(() => placed(id), { timeout: 20_000 }).toBe('placed');
     expect(refusal).toContain('SUPPORT_REFUSED');
     expect(refusal).toContain('more than one message');
+  });
+});
+
+describe('a thread opened by core first is placed in its own conversation (ISS-2039)', () => {
+  it('places a message of a thread whose oldest action is the project-thread opening on the room top-level conversation', async () => {
+    const [room] = await rows<{ id: string; project_id: string }>(
+      sql`SELECT id, project_id FROM support_rooms WHERE rid = ${chat.rid} LIMIT 1`,
+    );
+    const [top] = await rows<{ id: string }>(
+      sql`INSERT INTO conversations (adapter, external_id, shape, title)
+          VALUES ('rocketchat', ${`ns ${chat.rid} top`}, 'group', 'top') RETURNING id`,
+    );
+    const thread = 'ProjectThread2039';
+    // `postForTopLevel` hands the opening line's record the top-level conversation: the first
+    // action of the thread names a conversation no member message of it is in
+    await rows(
+      sql`INSERT INTO support_actions (room_id, project_id, conversation_id, thread, kind, actor_kind, tool, created_at)
+          VALUES (${room?.id}::uuid, ${room?.project_id}::uuid, ${top?.id}::uuid, ${thread}, 'operation', 'core', 'project_thread', now() - interval '2 days')`,
+    );
+    let call: Record<string, unknown> | undefined;
+    w.box.receiverModel = async (turn, tree) => {
+      for (const m of turn.place) {
+        call = await tree('place', { message: m.id, acts: open('A question') }, undefined, m.thread);
+      }
+    };
+    const id = await chat.say(chat.bob, 'is it done?', thread);
+    await expect.poll(() => placed(id), { timeout: 20_000 }).toBe('placed');
+    expect(call?.isError, JSON.stringify(call)).toBe(false);
   });
 });
 

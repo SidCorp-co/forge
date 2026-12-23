@@ -41,7 +41,12 @@ import { promiseNotVoicedRefusal } from './master-promise.js';
 import { reportRefusal } from './master-report.js';
 import { masterVoiceOf } from './master-voice.js';
 import { askedNote, asksRefusal, resendRefusal } from './master-voice-asked.js';
-import { isVoiced, openVoicedThread, postInVoicedThread } from './master-voice-post.js';
+import {
+  askNotInVoicedThreadRefusal,
+  isVoiced,
+  openVoicedThread,
+  postInVoicedThread,
+} from './master-voice-post.js';
 import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
@@ -305,7 +310,7 @@ async function postInNamedThread(
   if (isQuestionThread(input.thread)) return questionThreadRefusal(input.thread);
   // a room its project's master voices: the master answers in the thread, trusted with what it posts (ISS-1885)
   if (await isVoiced(room)) return postInVoicedThread(actor, room, input);
-  const unvoiced = promiseNotVoicedRefusal(input);
+  const unvoiced = promiseNotVoicedRefusal(input) ?? askNotInVoicedThreadRefusal(input);
   if (unvoiced) return unvoiced;
   if (!at.team) return usersThreadRefusal(room.rid, input.thread);
   if (!input.report) return notAReportRefusal(room.rid);
@@ -375,10 +380,10 @@ async function postAtTop(
   given: string,
   thread: string | null,
   report: string | undefined,
-  promised: Pick<SupportMasterPostRequest, 'promise' | 'closes'> = {},
+  promised: Pick<SupportMasterPostRequest, 'promise' | 'closes' | 'ask'> = {},
 ): Promise<Posted> {
   const room = at.room;
-  const unvoiced = promiseNotVoicedRefusal(promised);
+  const unvoiced = promiseNotVoicedRefusal(promised) ?? askNotInVoicedThreadRefusal(promised);
   if (unvoiced) return unvoiced;
   if (!report) return notAReportRefusal(room.rid);
   const unreal = await reportRefusal(actor.projectId, room.rid, report);

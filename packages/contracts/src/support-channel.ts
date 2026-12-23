@@ -5,6 +5,7 @@
 // correction confirms it, and the bot never writes over that (BC-33).
 
 import { z } from "zod";
+import { reserveAskRequestSchema } from "./conversation-tree.js";
 import { REASON_NOTE_MAX } from "./reason-text.js";
 import {
 	chatUsernameSchema,
@@ -694,6 +695,14 @@ export const supportMasterPostRequestSchema = z.strictObject({
 	 * listing it overdue until the person answers or the reminder time passes. It refuses no post.
 	 */
 	asks: z.uuid().optional(),
+	/**
+	 * The question this post puts to a person (ISS-2039): its slot is reserved before the words go out, so a
+	 * person holding an outstanding ask on the subject, in this room or any other, refuses the post by name
+	 * (`TREE_ASK_OUTSTANDING`, the earlier ask and its time) and nothing is posted; a post that goes out marks
+	 * the ask sent. The fields are the tree ask door's (`reserveAskRequestSchema`). Only a thread of a room its
+	 * project's master voices takes one.
+	 */
+	ask: reserveAskRequestSchema.optional(),
 });
 export type SupportMasterPostRequest = z.infer<
 	typeof supportMasterPostRequestSchema

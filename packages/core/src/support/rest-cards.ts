@@ -34,6 +34,12 @@ export const SUPPORT_REST_CARDS = {
           'only a post the chat server delivered closes it, so a prepared question never sent leaves it open and it comes back in your pass once due; a promise or `closes` in any room you do not voice is refused SUPPORT_PROMISE_NOT_VOICED, an id that is no promise of that thread SUPPORT_PROMISE_UNKNOWN, one already kept SUPPORT_PROMISE_CLOSED',
       },
       {
+        when: 'a post in a thread of a room you voice puts a question to a person',
+        do: 'name it in `ask` (`person`, `subject`, `statement`, the tree ask door’s fields): core reserves its slot before the words go out and marks it sent once they have; the answer’s `ask` is its id',
+        watch:
+          'a person who holds an outstanding ask on the subject, in this room or any other, refuses the post TREE_ASK_OUTSTANDING naming the earlier ask and its time, and nothing is posted: wait for it. An `ask` outside a thread of a room you voice is refused SUPPORT_ASK_NOT_VOICED',
+      },
+      {
         when: 'your post landed in the wrong thread',
         do: '`DELETE /api/projects/:id/support/master-posts/:messageId` by the messageId it answered, within its edit window, then post it where it belongs',
       },
