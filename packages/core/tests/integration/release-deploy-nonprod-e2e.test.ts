@@ -85,7 +85,10 @@ beforeEach(async () => {
   await addProjectMember(projectId, ownerId, 'admin');
   token = await userToken(ownerId);
   prodBinding = await fx.declareProduction(
-    { baseUrl: 'http://coolify.invalid', targets: [{ id: 'p', label: 'Prod', resourceUuid: 'prod-uuid' }] },
+    {
+      baseUrl: 'http://coolify.invalid',
+      targets: [{ id: 'p', label: 'Prod', resourceUuid: 'prod-uuid' }],
+    },
     'none',
   );
   stagingBinding = await seedDeployBinding(projectId, ownerId, {
