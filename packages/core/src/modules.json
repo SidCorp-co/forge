@@ -1169,7 +1169,7 @@
     "questions": {
       "kind": "domain",
       "context": "work",
-      "owns": ["agentQuestions", "questionWaiters"],
+      "owns": ["agentQuestions", "questionVenueRedeliveries", "questionWaiters"],
       "serves": ["REQ-2", "agent-run-standing#waiting_person", "feedback-triage#ask"]
     },
     "queue": {

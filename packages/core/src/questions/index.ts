@@ -90,6 +90,7 @@ export {
   suggestAnswerFor,
   sweepQuestionSuggestions,
 } from './suggest-answer.js';
+export { claimVenueRedelivery, settleVenueRedelivery } from './venue-redelivery-ledger.js';
 export { voidQuestionAs } from './void-door.js';
 export {
   type AskInput,
