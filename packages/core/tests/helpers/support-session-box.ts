@@ -4,6 +4,13 @@
 
 import { expect } from 'vitest';
 import WebSocket from 'ws';
+import {
+  placeEach,
+  playReceiver,
+  type ReceiverTurn,
+  receiverTurnOf,
+  type TreeCall,
+} from './support-receiver-turn.js';
 
 /**
  * What a box serving a support room declares: a confined chat turn, the checkout views a grant asks
@@ -156,6 +163,9 @@ export class SessionBox {
     turn: Turn,
     act: (args: Record<string, unknown>) => Promise<Record<string, unknown>>,
   ) => Promise<void> = async () => {};
+  readonly receiverTurns: ReceiverTurn[] = [];
+  receiverModel: (turn: ReceiverTurn, tree: TreeCall) => Promise<void> = placeEach;
+  receiverEnd: 'completed' | 'failed' = 'completed';
   /** Set false to keep a turn running (a message then waits for the next turn). */
   finishTurns = true;
 
@@ -334,6 +344,8 @@ export class SessionBox {
   private async run(frame: { event: string; data: Record<string, unknown> }): Promise<void> {
     const d = frame.data;
     const text = String(d.prompt ?? d.message ?? '');
+    const receiver = receiverTurnOf(d, text);
+    if (receiver) return this.receive(receiver);
     const messages = messagesOf(text);
     const turn: Turn = {
       event: frame.event as Turn['event'],
@@ -375,6 +387,11 @@ export class SessionBox {
       turn.sessionId,
       turn.claudeSessionId ?? `claude-${turn.sessionId.slice(0, 8)}`,
     );
+  }
+
+  private async receive(turn: ReceiverTurn): Promise<void> {
+    this.receiverTurns.push(turn);
+    await playReceiver(this, turn);
   }
 
   /** Messages core wrote into the session's running turn, or refused where none runs. */

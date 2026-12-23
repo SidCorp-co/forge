@@ -138,6 +138,7 @@ fn declare_on(led: &mut Ledger, run_id: &str, wt: &Path, origin: TreeOrigin, bas
         issue_keys: vec!["ISS-23".into()],
         role: None,
         requirement: None,
+        name: None,
         worktree_origin: origin,
         worktree_base: base.map(str::to_string),
     })

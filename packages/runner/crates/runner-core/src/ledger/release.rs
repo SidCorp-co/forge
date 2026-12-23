@@ -346,6 +346,7 @@ mod rearm_tests {
             issue_keys: vec![format!("ISS-{run_id}")],
             role: None,
             requirement: None,
+            name: None,
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
         })

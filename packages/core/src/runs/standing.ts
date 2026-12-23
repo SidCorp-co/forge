@@ -72,6 +72,7 @@ function laneOfRun(f: Pick<RunFacts, 'run' | 'issue' | 'job' | 'deployLocks'>): 
 }
 
 function titleOf(f: RunFacts, lane: RunLane): Said {
+  if (f.session?.runName) return verbatim(f.session.runName);
   if (f.issue) return verbatim(f.issue.title);
   if (lane === 'release') {
     return f.run.releaseVersion
@@ -196,6 +197,7 @@ export function runStandingOf(f: RunFacts, ctx: StandingContext): RunStanding {
     issue: f.issue ? { key: f.issue.key, title: f.issue.title, status: f.issue.status } : null,
     issues: f.issues,
     work: f.work,
+    name: f.session?.runName ?? null,
     sessionId: rootSessionOf(f),
     step,
     attempt: attemptOf(f),

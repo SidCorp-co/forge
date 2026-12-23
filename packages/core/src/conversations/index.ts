@@ -26,6 +26,7 @@ export { AGENT_TURN_NEXT_STEP } from './conversation-agent-failure.js';
 export {
   CONVERSATION_AGENT_MARKER,
   type ConversationAgentTurnResult,
+  type RoomReceiverTurn,
   readConversationAgentMeta,
 } from './conversation-agent-meta.js';
 export {
@@ -96,6 +97,13 @@ export {
   windowAddressesAHandle,
 } from './presence.js';
 export { decideProactivity } from './proactivity.js';
+export {
+  type HandedPoint,
+  type MessageReads,
+  messageReadsOf,
+  type ReceiverState,
+  receiverStateOf,
+} from './receiver-reads.js';
 export { refuseConversation } from './refusals.js';
 export {
   explicitAnchor,
@@ -105,6 +113,12 @@ export {
   withTerminalStatus,
 } from './request-status.js';
 export { roomLanguageOf } from './room-language.js';
+export {
+  provideRoomReceiverEnd,
+  type RoomReceiverEnd,
+  roomReceiverOfSession,
+  startRoomReceiverTurn,
+} from './room-receiver.js';
 export { assertConversationReadable, derivedScope, listableRooms } from './scope.js';
 export { linkedSpeakerOf } from './speaker.js';
 export {

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { type RunWorkIssue, runWorkName, stewardRunTitle } from "./run-work.js";
+import {
+	RUN_NAME_MAX,
+	type RunWorkIssue,
+	runNameFault,
+	runWorkName,
+	stewardRunTitle,
+} from "./run-work.js";
 
 // ISS-2094 criterion 16 (owner, 2026-12-23): a run's row read `run: ISS-1994+ISS-1995+ISS-2028+ISS-2030`,
 
@@ -49,6 +55,35 @@ describe("the name of a run's work", () => {
 	it("keeps a long title whole: the row cuts it and its hover reads it", () => {
 		const title = "A".repeat(400);
 		expect(runWorkName([issue(1, { title })])?.title).toBe(title);
+	});
+});
+
+describe("a name a run is declared with", () => {
+	it("holds words that say something, up to a row's line, counted in characters", () => {
+		for (const name of [
+			"Phòng chat đi qua receiver",
+			"Judge ISS-2094 on the live build",
+			"Gộp 8 nhánh vào dev",
+			"ệ".repeat(RUN_NAME_MAX),
+			"🧭".repeat(RUN_NAME_MAX),
+		]) {
+			expect(runNameFault(name), name).toBeNull();
+		}
+	});
+
+	it("is never empty, past the line, or issue keys alone however they are joined", () => {
+		expect(runNameFault("")).toBe("empty");
+		expect(runNameFault(" \n ")).toBe("empty");
+		expect(runNameFault("a".repeat(RUN_NAME_MAX + 1))).toBe("too_long");
+		for (const keys of [
+			"ISS-1",
+			"ISS-1+ISS-2",
+			"iss-1, ISS-2",
+			"ISS-1 + REQ-76",
+			"ISS-1+ISS-2+14 more",
+		]) {
+			expect(runNameFault(keys), keys).toBe("only_keys");
+		}
 	});
 });
 

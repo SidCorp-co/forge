@@ -113,10 +113,7 @@ pub(crate) async fn preflight_refusal(
     said: Said<'_>,
 ) -> Option<String> {
     let client = core?;
-    let Said { role, requirement } = said;
-    match runner_transport::run_sessions::preflight(client, project_id, issue_keys, role, requirement)
-        .await
-    {
+    match runner_transport::run_sessions::preflight(client, project_id, issue_keys, said).await {
         Ok(()) => None,
         Err(runner_platform::error::Error::Held { said, .. }) => Some(format!(
             "core would not open a run over these issues, so nothing was declared: {said}. A dispatch on them would be accepted by this box and refused at every sweep. Declare it once the hold named above has lifted. Nothing was recorded"
@@ -125,6 +122,12 @@ pub(crate) async fn preflight_refusal(
         // Core admits a run over issues all closed (ISS-576), so a judge never meets this arm.
         Err(runner_platform::error::Error::AtRest { said }) => Some(format!(
             "core would not open a run over these issues, so nothing was declared: {said}"
+        )),
+        // A fault of what was declared, such as a name that is only issue keys (ISS-2094): the open
+        // would earn the same answer and end the run, so it is said here, before a row is written.
+        Err(runner_platform::error::Error::Malformed { named, .. }) => Some(format!(
+            "core refuses this declaration as written: {}. Nothing was recorded",
+            named.join("; ")
         )),
         Err(e) => {
             tracing::warn!(
@@ -143,6 +146,8 @@ pub(crate) struct Declaration<'a> {
     pub role: Option<&'a str>,
     /// The requirement a judge run judges at the requirement, in place of any issue (ISS-735).
     pub requirement: Option<&'a str>,
+    /// The run's name in plain words (`--name`), which core's own door reads.
+    pub name: Option<&'a str>,
     /// The branch to cut the tree on, where the box is to cut it for the run (`--cut`). `None`
     /// adopts a tree that already stands (ISS-1016).
     pub cut: Option<super::cut::Cut<'a>>,
@@ -239,6 +244,7 @@ pub(crate) async fn run_declare_as(
         worktree_path,
         role,
         requirement,
+        name,
         cut,
         scope,
         agent,
@@ -287,7 +293,11 @@ pub(crate) async fn run_declare_as(
     if let Some(refused) = refused {
         return ClaimReply::refused(refused);
     }
-    let said = Said { role, requirement };
+    let said = Said {
+        role,
+        requirement,
+        run_name: name,
+    };
     if let Some(refused) =
         preflight_refusal(ctl.core.as_deref(), project_id, issue_keys, said).await
     {
@@ -312,6 +322,7 @@ pub(crate) async fn run_declare_as(
         issue_keys: issue_keys.to_vec(),
         role: role.map(str::to_string),
         requirement: requirement.map(str::to_string),
+        name: name.map(str::to_string),
         worktree_origin: match cut_from {
             Some(_) => TreeOrigin::Created,
             None => TreeOrigin::Adopted,
@@ -719,8 +730,28 @@ mod preflight_tests {
         assert!(seen[0].1.contains("ISS-575") && seen[0].1.contains("ISS-576"));
     }
 
+    // ISS-2094: core's refusal of a name reaches the pane that typed it, never a sweep's log
     #[tokio::test]
-    async fn the_role_rides_the_preflight_body_only_when_given() {
+    async fn a_name_core_refuses_is_said_to_the_pane_and_nothing_is_declared() {
+        let (client, _) = crate::test_core::fake_core(|_| {
+            (
+                400,
+                r#"{"error":{"code":"RUN_SESSION_REFUSED","refusals":[{"code":"RUN_NAME_ONLY_KEYS","path":"/runName","detail":"the name is only issue keys"}]}}"#,
+            )
+        })
+        .await;
+        let why = preflight_refusal(Some(&client), "proj-1", &keys(), Said::default())
+            .await
+            .expect("refused");
+        assert!(
+            why.contains("runName: the name is only issue keys"),
+            "{why}"
+        );
+        assert!(why.contains("Nothing was recorded"), "{why}");
+    }
+
+    #[tokio::test]
+    async fn the_role_and_the_name_ride_the_preflight_body_only_when_given() {
         let (client, seen) = crate::test_core::fake_core(|_| (200, r#"{"ok":true}"#)).await;
         assert_eq!(
             preflight_refusal(
@@ -729,7 +760,8 @@ mod preflight_tests {
                 &keys(),
                 Said {
                     role: Some("qa"),
-                    requirement: None
+                    requirement: None,
+                    run_name: Some("Room chat goes through the receiver")
                 }
             )
             .await,
@@ -743,14 +775,15 @@ mod preflight_tests {
         let with: serde_json::Value = serde_json::from_str(&seen[0].1).unwrap();
         let without: serde_json::Value = serde_json::from_str(&seen[1].1).unwrap();
         assert_eq!(with["role"], "qa");
+        assert_eq!(with["runName"], "Room chat goes through the receiver");
         assert!(
-            without.get("role").is_none(),
-            "an absent role was sent: {without}"
+            without.get("role").is_none() && without.get("runName").is_none(),
+            "an absent role or name was sent: {without}"
         );
     }
 
     #[tokio::test]
-    async fn the_role_rides_the_open_body_only_when_given() {
+    async fn the_role_and_the_name_ride_the_open_body_only_when_given() {
         let (client, seen) =
             crate::test_core::fake_core(|_| (200, r#"{"sessionId":"s","runId":"r"}"#)).await;
         let keys = keys();
@@ -764,6 +797,7 @@ mod preflight_tests {
             runner_transport::run_sessions::Said {
                 role: Some("qa"),
                 requirement: None,
+                run_name: Some("Room chat goes through the receiver"),
             },
         )
         .await
@@ -783,7 +817,11 @@ mod preflight_tests {
         let with: serde_json::Value = serde_json::from_str(&seen[0].1).unwrap();
         let without: serde_json::Value = serde_json::from_str(&seen[1].1).unwrap();
         assert_eq!(with["role"], "qa");
+        // `name` stays this box's own label, and the master's words go beside it (ISS-2094)
+        assert_eq!(with["runName"], "Room chat goes through the receiver");
+        assert_eq!(with["name"], "n");
         assert!(without.get("role").is_none(), "{without}");
+        assert!(without.get("runName").is_none(), "{without}");
     }
 
     #[tokio::test]
@@ -928,6 +966,7 @@ mod tree_tests {
                 worktree_path: &tree.to_string_lossy(),
                 role: None,
                 requirement: None,
+                name: None,
                 cut: None,
                 scope: None,
                 agent: None,
@@ -1302,6 +1341,7 @@ mod tree_tests {
                 worktree_path: &tree.to_string_lossy(),
                 role: None,
                 requirement: None,
+                name: None,
                 cut: None,
                 scope: None,
                 agent: None,

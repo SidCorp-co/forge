@@ -101,7 +101,7 @@ export interface ConversationAgentTurnRow {
 }
 
 /**
- * Every runner-hosted turn this room has held, newest last.
+ * Every runner-hosted turn that answers in this room, newest last: a room receiver's answers no one.
  */
 export async function readConversationAgentTurns(
   conversationId: string,
@@ -126,7 +126,7 @@ export async function readConversationAgentTurns(
   const out: ConversationAgentTurnRow[] = [];
   for (const row of [...rows].sort((a, b) => +a.createdAt - +b.createdAt)) {
     const meta = readConversationAgentMeta(row.metadata);
-    if (meta) out.push(agentTurnRow(row, meta, viewerId));
+    if (meta && !meta.receiver) out.push(agentTurnRow(row, meta, viewerId));
   }
   return out;
 }

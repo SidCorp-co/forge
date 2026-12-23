@@ -1,0 +1,1 @@
+**A master names each run it declares.** `forge-runner run declare --name` takes a few plain words; Sessions, Runs and the top bar show them first, and an empty, overlong or keys-only name is refused by name.

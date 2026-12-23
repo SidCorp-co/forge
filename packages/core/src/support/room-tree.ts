@@ -1,29 +1,46 @@
 import { and, eq } from 'drizzle-orm';
+import { type MessageReads, messageReadsOf } from '../conversations/index.js';
 import { db } from '../db/client.js';
 import { conversationMessages } from '../db/schema-conversations.js';
+import { receiverMarkOf } from './receiver-state.js';
 import type { ActionRow } from './store.js';
 import { treeFactsOf } from './tree-facts.js';
 
-export interface UnplacedTree {
-  room: string;
-  message: string;
-  placed: false;
-}
+export type HandedTree = { room: string; message: string } & (
+  | { placed: false; receiverFailed?: string }
+  | ({ placed: true } & MessageReads)
+);
 
-export async function unplacedTreeOf(
+export async function handedTreeOf(
   rows: readonly ActionRow[],
-): Promise<ReadonlyMap<string, UnplacedTree>> {
+): Promise<ReadonlyMap<string, HandedTree>> {
   const at = rows.flatMap((r) =>
     r.actorKind === 'member' && r.conversationId && r.externalId && !isContext(r)
-      ? [{ id: r.id, conversation: r.conversationId, external: r.externalId }]
+      ? [
+          {
+            id: r.id,
+            conversation: r.conversationId,
+            external: r.externalId,
+            output: r.output,
+          },
+        ]
       : [],
   );
-  const out = new Map<string, UnplacedTree>();
+  const out = new Map<string, HandedTree>();
   if (at.length === 0) return out;
   const facts = await treeFactsOf(at);
   for (const a of at) {
     const f = facts.get(`${a.conversation}|${a.external}`);
-    if (f && !f.placed) out.set(a.id, { room: f.conversation, message: f.message, placed: false });
+    if (!f) continue;
+    const ids = { room: f.conversation, message: f.message };
+    const reads = f.placed ? await messageReadsOf(f.conversation, f.message) : null;
+    const cause = receiverMarkOf(a.output)?.cause;
+    out.set(
+      a.id,
+      reads
+        ? { ...ids, placed: true, ...reads }
+        : { ...ids, placed: false, ...(cause ? { receiverFailed: cause } : {}) },
+    );
   }
   return out;
 }

@@ -1,5 +1,6 @@
 // @direct-test-of packages/runner/crates/runner-workspace/assets/forge-master-skill.md
 import { readFileSync } from 'node:fs';
+import { RUN_NAME_MAX } from '@forge/contracts/run-work';
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_GUIDE, ISSUE_FLOW_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 
@@ -168,6 +169,22 @@ describe('the dispatch guide teaches batches by default', () => {
     expect(prose).toContain("naming a model the box's account allows");
     expect(prose).toContain(
       "each issue's criteria are on its record (`PUT /api/issues/:id/criteria`), never only in its description",
+    );
+  });
+
+  it('teaches a plain-words name on every run declared, a resumed or direct-mode one too', () => {
+    const declare = prose.slice(prose.indexOf('### 6. Declare'), prose.indexOf('### 7. Fold'));
+    expect(declare).toContain('**Name every run you declare**');
+    expect(declare).toContain('a few plain words of the language your people read');
+    expect(declare).toContain(`one over ${RUN_NAME_MAX} characters (`);
+    for (const code of ['RUN_NAME_EMPTY', 'RUN_NAME_TOO_LONG', 'RUN_NAME_ONLY_KEYS']) {
+      expect(declare).toContain(code);
+    }
+    const calls = prose.match(/`forge-runner run declare --project [^`]*`/g) ?? [];
+    expect(calls).toHaveLength(2);
+    for (const call of calls) expect(call).toContain('--name "<what it does>"');
+    expect(prose.slice(prose.indexOf('### Direct mode'))).toContain(
+      'with a `--name` in plain words',
     );
   });
 

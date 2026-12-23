@@ -149,7 +149,9 @@ describe('ISS-1639 (epod 2026-12-06): a replacement asked of a stood-down projec
     expect(stood.status, JSON.stringify(stood.body)).toBeLessThan(300);
 
     const runsBefore = (
-      await rows<{ n: number }>(sql`SELECT count(*)::int AS n FROM pipeline_runs`)
+      await rows<{ n: number }>(
+        sql`SELECT count(*)::int AS n FROM pipeline_runs WHERE metadata->>'source' IS DISTINCT FROM 'conversation.roomReceiver'`,
+      )
     )[0]?.n;
     let out: Out = {};
     await sessionDoes('Place a master for the order sync', async ({ thread }, act) => {
@@ -160,7 +162,11 @@ describe('ISS-1639 (epod 2026-12-06): a replacement asked of a stood-down projec
       /stood down by chuongld at \d{4}-\d\d-\d\dT[\d:.]+Z: four writes to the release path are outstanding; stand-up is the way back/,
     );
     expect(
-      (await rows<{ n: number }>(sql`SELECT count(*)::int AS n FROM pipeline_runs`))[0]?.n,
+      (
+        await rows<{ n: number }>(
+          sql`SELECT count(*)::int AS n FROM pipeline_runs WHERE metadata->>'source' IS DISTINCT FROM 'conversation.roomReceiver'`,
+        )
+      )[0]?.n,
     ).toBe(runsBefore);
 
     // the stall reader says why nothing drives the work, and not that the driver is gone

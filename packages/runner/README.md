@@ -148,6 +148,8 @@ which core reads as terminal, so the job is not retried
 names the pane's own project when it refuses another. `--role` names the role the
 run is dispatched as: core admits a `qa` or `reviewer` run over closed issues untaken,
 refuses any other role a closed issue, and the box refuses a dispatch of another role onto it.
+`--name` says what the run does in plain words, at most 80 characters; core refuses an empty name, a
+longer one and one that is only issue keys, and a run declared without it reads by its issue's title.
 `--worktree` names a tree that already stands, which the run adopts: no close, release or reaper
 removes it, and `run close` says so. With `--cut <branch>` the box cuts the tree from the master's
 checkout instead, from `--from <ref>` or `origin`'s default branch, and records that ref as the

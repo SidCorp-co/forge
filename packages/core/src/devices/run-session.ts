@@ -21,7 +21,7 @@ import {
   RUN_SESSION_KIND,
 } from '@forge/contracts/agent-sessions';
 import { scrubSecretsDeep } from '@forge/observability';
-import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, eq, notInArray, sql } from 'drizzle-orm';
 import {
   insertSessionRow,
   liveMasterSessionId,
@@ -30,9 +30,8 @@ import {
   transitionSessions,
 } from '../agent-sessions/index.js';
 import { db, type Tx } from '../db/client.js';
-import { agentSessions, issues, pipelineRuns, terminalAgentSessionStatuses } from '../db/schema.js';
+import { agentSessions, pipelineRuns, terminalAgentSessionStatuses } from '../db/schema.js';
 import {
-  heldIssuePrefixes,
   type IssueLeaseRelease,
   refuseHeldTakeForSeqs,
   releaseClosedRunClaims,
@@ -41,7 +40,6 @@ import {
   takeIssueLeases,
 } from '../issues/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
-import { canonicalIssueKey, issueRefNeedsHeldPrefixes, parseIssueRef } from '../lib/issue-ref.js';
 import { logger } from '../lib/logger.js';
 import {
   closeRunIfOneShot,
@@ -56,6 +54,8 @@ import { givenForRun } from './dispatch-given.js';
 import { type GateCondition, RUN_GATE_METADATA_KEY } from './gate-report.js';
 import { projectAdmission, runnerNotAdmitted } from './pool-admission.js';
 import { devicesPorts } from './ports.js';
+import { canonicaliseIssueKeys, readIssueStatuses } from './run-issue-keys.js';
+import { declaredRunName } from './run-name.js';
 import { requirementSubject } from './run-requirement.js';
 import {
   type BoxRunSession,
@@ -79,38 +79,6 @@ export { RUN_GATE_METADATA_KEY } from './gate-report.js';
 interface RunSession {
   sessionId: string;
   runId: string;
-}
-
-/**
- * Each issue's status right now, keyed as the run's metadata will hold it.
- */
-async function readIssueStatuses(
-  projectId: string,
-  seqs: number[],
-): Promise<Record<string, string>> {
-  if (seqs.length === 0) return {};
-  const rows = await db
-    .select({ issSeq: issues.issSeq, status: issues.status })
-    .from(issues)
-    .where(and(eq(issues.projectId, projectId), inArray(issues.issSeq, seqs)));
-  return Object.fromEntries(rows.map((r) => [canonicalIssueKey(r.issSeq), r.status]));
-}
-
-/** Every key this run will be recorded under, in the ONE form the metadata holds. */
-async function canonicaliseIssueKeys(
-  projectId: string,
-  issueKeys: string[],
-): Promise<{ keys: string[]; seqs: number[] }> {
-  const accepts = issueKeys.some((k) => issueRefNeedsHeldPrefixes(k))
-    ? await heldIssuePrefixes(projectId)
-    : [];
-  const seqs: number[] = [];
-  for (const raw of issueKeys) {
-    const parsed = parseIssueRef(raw, accepts);
-    if (!parsed.ok) throw new Error(`openRunSession: ${parsed.message}`);
-    seqs.push(parsed.issSeq);
-  }
-  return { keys: seqs.map(canonicalIssueKey), seqs };
 }
 
 /**
@@ -156,8 +124,10 @@ export async function preflightRunSession(args: {
   projectId: string;
   issueKeys: string[];
   requirement?: string;
+  runName?: string;
   role?: string;
 }): Promise<number[]> {
+  declaredRunName(args.runName);
   if (await requirementSubject(args)) return [];
   const canonical = await canonicaliseIssueKeys(args.projectId, args.issueKeys);
   const statuses = await readIssueStatuses(args.projectId, canonical.seqs);
@@ -170,6 +140,7 @@ export async function openRunSession(args: {
   projectId: string;
   issueKeys: string[];
   name: string;
+  runName?: string;
   boxRunId?: string;
   gate?: GateCondition;
   /** The role the run is dispatched as, where its box said: `qa` and `reviewer` judge, any other builds. */
@@ -190,6 +161,7 @@ export async function openRunSession(args: {
       return { sessionId: existing.sessionId, runId: existing.runId };
     }
   }
+  const runName = declaredRunName(args.runName);
   // After the replay, so a committed open whose reply was lost is answered, not orphaned.
   const admission = await projectAdmission({ projectId: args.projectId, deviceId: args.deviceId });
   if (!admission.admitted) {
@@ -234,6 +206,7 @@ export async function openRunSession(args: {
         projectId: args.projectId,
         boxRunId,
         name: args.name,
+        runName,
         keys: canonical.keys,
         masterSessionId,
         baseMetadata: identity,
@@ -299,6 +272,7 @@ export async function openRunSession(args: {
         deviceId: args.deviceId,
         pipelineRunId: run.id,
         title: `run: ${args.name}`,
+        runName,
         kind: RUN_SESSION_KIND,
         parentSessionId: masterSessionId,
         status: 'running',

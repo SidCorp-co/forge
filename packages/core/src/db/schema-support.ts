@@ -139,6 +139,9 @@ export const supportActions = pgTable(
     undeliveredIdx: index('support_actions_undelivered_idx')
       .on(t.roomId, t.createdAt)
       .where(sql`kind = 'message_in' AND delivered_at IS NULL`),
+    receiverIdx: index('support_actions_receiver_idx')
+      .on(t.conversationId, t.createdAt)
+      .where(sql`kind = 'message_in' AND output->'receiver'->>'state' IN ('pending', 'receiving')`),
     inboundUq: uniqueIndex('support_actions_inbound_uq')
       .on(t.roomId, t.externalId)
       .where(sql`kind = 'message_in'`),

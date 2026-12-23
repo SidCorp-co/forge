@@ -19,11 +19,12 @@ export function runKey(r: Pick<RunStanding, "issue" | "attempt" | "lane" | "rele
   return r.id.slice(0, 8);
 }
 
-/** "Run #4 · ISS-1402", or the run's own title where it carries no issue. */
+/** The name its master gave the run, else "Run #4 · ISS-1402", or the run's own title where it carries no issue. */
 export const runName = (r: RunStanding, language = "en") =>
-  r.issue && r.attempt.source === "runs" ? productCopy(language)("runs.name", { n: r.attempt.n, key: r.issue.key }) : said(r.says.title, language);
+  r.name ?? (r.issue && r.attempt.source === "runs" ? productCopy(language)("runs.name", { n: r.attempt.n, key: r.issue.key }) : said(r.says.title, language));
 
-export function runWorkText(r: Pick<RunStanding, "work" | "says">, language = "en"): string {
+export function runWorkText(r: Pick<RunStanding, "name" | "work" | "says">, language = "en"): string {
+  if (r.name) return r.name;
   const name = runWorkName(r.work);
   if (!name) return said(r.says.title, language);
   return name.more > 0 ? `${name.title} ${productCopy(language)("runs.work.more", { n: name.more })}` : name.title;

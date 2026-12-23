@@ -34,7 +34,7 @@ function formatCountdown(ms: number, t: Copy): string {
 
 /** Title + issue/agent identity shared by table + card layouts. The title
  *  opens the session detail (when a slug is resolvable); the issue tag links
- *  back to the issue; a run is titled by its work, its hover linking every issue. */
+ *  back to the issue; a run is titled by its master's name for it, else its work. */
 export function SessionIdentity({
   row,
   slug,
@@ -54,7 +54,7 @@ export function SessionIdentity({
   const work = row.work ?? [];
   return (
     <div className="min-w-0">
-      <RunWorkLine work={work} slug={slug} otherwise={otherwise} className="fg-body-sm">
+      <RunWorkLine name={row.runName} work={work} slug={slug} otherwise={otherwise} className="fg-body-sm">
         {(title) =>
           onOpen ? (
             <button type="button" onClick={onOpen} className="block min-w-0 truncate text-left text-fg hover:text-accent-text focus-visible:outline-none">

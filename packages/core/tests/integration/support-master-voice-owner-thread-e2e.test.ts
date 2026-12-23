@@ -16,6 +16,7 @@ import { roomById } from '../../src/support/store.js';
 import { roomAuth } from '../../src/support/thread.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { untilReceived } from '../helpers/support-receiver-turn.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-person.ts
@@ -251,7 +252,7 @@ describe('ISS-2043: the owner writes in a thread its master owns', () => {
   });
 });
 
-describe('ISS-2043: the live path raises the wake in the transaction that records the message', () => {
+describe('ISS-2043: the live path raises the wake in the transaction that makes the message owed', () => {
   it('records the block and one roomAsk.asked wake per message, and a redelivered frame adds none', async () => {
     await clear();
     const id = await chat.say(chat.bob, 'a plain request to the master');
@@ -272,6 +273,7 @@ describe('ISS-2043: the live path raises the wake in the transaction that record
           sql`SELECT count(*)::int AS n FROM pipeline_outbox o JOIN support_actions a ON a.id::text = o.payload->>'askId' WHERE o.type = 'roomAsk.asked' AND a.external_id = ${id}`,
         )
       )[0]?.n;
+    await untilReceived();
     expect(await wakeCount()).toBe(1);
     expect(await owedTexts()).toEqual(['a plain request to the master']);
     expect(await wakeCount()).toBe(1);

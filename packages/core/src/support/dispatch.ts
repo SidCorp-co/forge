@@ -44,9 +44,10 @@ import { leftToBoxProcess } from './hand-off.js';
 import { injectWaiting } from './inject.js';
 import { keptCasesNote } from './kept-cases.js';
 import { OFFLINE_GRACE_MS, tellRoomNotice } from './last-resort.js';
-import { noteTurn } from './last-turn.js';
+import { forgetTurn, noteTurn } from './last-turn.js';
 import { masterVoiceOf } from './master-voice.js';
 import { carryCoreNotesToMasters } from './master-voice-notes.js';
+import { oneAtATime } from './one-at-a-time.js';
 import { answeredSince } from './one-voice.js';
 import { postingNoteOf } from './post-budget.js';
 import { productDebtNote } from './product-debt-note.js';
@@ -61,7 +62,7 @@ import { insertAction, type RoomRow } from './store.js';
 import { dropHeldTooLong, retryOrTell, tellUnanswered } from './turn-retry.js';
 
 /** The one grant a support session's token carries: the project's routes, which it may not read. */
-const SUPPORT_SESSION_GRANT = ['projects:write'] as const;
+export const SUPPORT_SESSION_GRANT = ['projects:write'] as const;
 
 export type TurnClient = Awaited<ReturnType<typeof turnCredentialChatDevice>>;
 
@@ -205,7 +206,11 @@ export type DeliverOutcome =
  * try and arms no back-off: each waiting thread is told once (`tellOffline`), and the messages go
  * the moment a box can take them.
  */
-export async function deliverWaiting(roomId: string): Promise<DeliverOutcome> {
+export function deliverWaiting(roomId: string): Promise<DeliverOutcome> {
+  return oneAtATime(roomId, () => deliverNow(roomId));
+}
+
+async function deliverNow(roomId: string): Promise<DeliverOutcome> {
   const room = await roomWithSession(roomId);
   if (!room) return 'nothing-waiting';
   const outcome = await handOn(room);
@@ -269,6 +274,7 @@ async function handOn(found: RoomRow): Promise<DeliverOutcome> {
   } catch (err) {
     // a turn started since the session was read: the messages go into it, and spend no try (ISS-977)
     if (refusedAs(err, 'SESSION_RUNNING')) {
+      forgetTurn(room.id, at);
       await unclaim(
         rows.map((r) => r.id),
         at,

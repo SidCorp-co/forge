@@ -123,6 +123,18 @@ export function heldBecause(refusals: readonly HeldRefusal[]): string {
     .join(' ');
 }
 
+export interface RoomReceiverTurn {
+  roomId: string;
+  thread: string;
+  actions: string[];
+}
+
+function receiverOf(raw: unknown): RoomReceiverTurn | undefined {
+  const r = raw as Partial<RoomReceiverTurn> | null | undefined;
+  if (!r || !str(r.roomId) || !str(r.thread) || !Array.isArray(r.actions)) return undefined;
+  return { roomId: r.roomId, thread: r.thread, actions: r.actions.filter(str) };
+}
+
 /** What a session carries about the conversation turn it is answering. */
 export interface ConversationAgentMeta {
   venue: ConversationVenue;
@@ -155,6 +167,7 @@ export interface ConversationAgentMeta {
   droppedBlocks: DroppedBlock[];
   /** The pictures the turn carried, so a failover copies them onto its retry session too. */
   images: ConversationImage[];
+  receiver?: RoomReceiverTurn | undefined;
 }
 
 function imagesOf(raw: unknown): ConversationImage[] {
@@ -208,6 +221,7 @@ export function readConversationAgentMeta(metadata: unknown): ConversationAgentM
   }
   const replies = (m.replies ?? {}) as Record<string, unknown>;
   const held = heldOf(m.held);
+  const receiver = receiverOf(m.receiver);
   return {
     venue,
     conversationId: m.conversationId,
@@ -236,5 +250,6 @@ export function readConversationAgentMeta(metadata: unknown): ConversationAgentM
     staged: stagedBlocksOf(m.staged),
     droppedBlocks: droppedOf(m.droppedBlocks),
     images: imagesOf(m.images),
+    ...(receiver ? { receiver } : {}),
   };
 }

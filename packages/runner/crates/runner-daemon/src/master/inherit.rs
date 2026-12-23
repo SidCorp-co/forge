@@ -690,6 +690,7 @@ mod resumed_brief_tests {
                 issue_keys: vec![format!("ISS-{n}")],
                 role: None,
                 requirement: None,
+                name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Created,
                 worktree_base: None,
             })

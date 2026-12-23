@@ -16,6 +16,7 @@ import {
   rows,
 } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { untilReceived } from '../helpers/support-receiver-turn.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-reach.ts
@@ -96,6 +97,7 @@ describe('a message of a room three projects share', () => {
     const reply = await chat.say(chat.bob, 'ISS-45 và ISS-46 sao rồi?', root);
     const v = await recorded(reply);
     expect(v).toEqual({ projects: [B], basis: 'thread' });
+    await untilReceived();
     expect(await owedTo(B, reply)).toBe(true);
     expect(await owedTo(A, reply)).toBe(false);
     expect(await owedTo(C, reply)).toBe(false);
@@ -117,6 +119,7 @@ describe('a message of a room three projects share', () => {
   it('with no project signal (a key two hold) goes to the clarifier alone', async () => {
     const id = await chat.say(chat.bob, 'ISS-45 thế nào rồi?');
     expect(await recorded(id)).toEqual({ projects: [A], basis: 'clarifier' });
+    await untilReceived();
     expect(await owedTo(A, id)).toBe(true);
     expect(await owedTo(B, id)).toBe(false);
     expect(await owedTo(C, id)).toBe(false);

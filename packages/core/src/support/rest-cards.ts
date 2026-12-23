@@ -39,7 +39,7 @@ export const SUPPORT_REST_CARDS = {
       },
     ],
     practice: [
-      'Read the thread first (`GET …/master-posts/threads/:thread`): post nothing the room agent or another master already said.',
+      'Read the thread first (`GET …/master-posts/threads/:thread`): post nothing the room agent or another master already said. `claimedBy` on a message names the project that took it; one answer per message is your own discipline, so leave it to that project unless it hands it over.',
       'A report goes in the room’s report thread: name the room’s `reportThread` from the rooms read as `thread`, never an asker’s thread.',
       'Show a person only what opens in the chat: a marked screenshot or a rendered diagram as a picture, never a path, a file:// or a localhost link on this box. This door carries no file (SUPPORT_MASTER_POST_FILE): say in one line what you could not show.',
     ],

@@ -251,6 +251,9 @@ pub struct Run {
     /// The requirement a judge run judges at the requirement, in place of any
     /// issue (ISS-735). `None` for a run over issues.
     pub requirement: Option<String>,
+    /// The plain-words name its master declared it with (`--name`, ISS-2094). `None` where it gave
+    /// none, and core names the run by its work.
+    pub name: Option<String>,
     /// The id this run's issue claims were taken under, read off its tree when
     /// its master closed it (ISS-787): the tree may hold the next run's id by
     /// the time the close reaches core.
@@ -559,6 +562,8 @@ pub struct NewRun {
     /// The requirement a judge run judges at the requirement, in place of any
     /// issue (ISS-735). `None` for a run over issues.
     pub requirement: Option<String>,
+    /// The plain-words name its master declared it with (`--name`), if it gave one.
+    pub name: Option<String>,
     /// Whether the checkout already stood when the run was declared, or was cut for it.
     pub worktree_origin: TreeOrigin,
     /// The ref a cut tree was cut from (`--from`, or the remote's default branch).
@@ -593,7 +598,7 @@ const SELECT_RUN: &str = "SELECT run_id, project_id, master_session_id, session_
         turn_ended_at_ms, agent_transcript, kept_notice, created_at, host_ended_at_ms,
         host_ended_by, host_pid, host_start, close_refused_at, close_refusal,
         session_refused_at, session_refusal, session_retry_at, role, requirement, claim_holder,
-        worktree_origin, worktree_base
+        worktree_origin, worktree_base, name
  FROM runs";
 
 /// Every read of an episode selects these columns in this order, so one mapper
@@ -716,6 +721,7 @@ fn map_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<Run> {
         claim_holder: row.get(40)?,
         worktree_origin: TreeOrigin::from_wire(row.get::<_, Option<String>>(41)?.as_deref()),
         worktree_base: row.get(42)?,
+        name: row.get(43)?,
     })
 }
 

@@ -107,6 +107,7 @@ export interface SessionRow {
    *  brand-new session, or a legacy row with only the jsonb transcript). */
   lastMessagePreview?: string | null;
   work?: RunWorkIssue[];
+  runName?: string | null;
   /** `forge-runner chat attach <slug>` where a channel agent's session runs as a room agent's
    *  background session on its box (ISS-1268); on the `GET /:id` detail row only. */
   paneAttach?: string | null;

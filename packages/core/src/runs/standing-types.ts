@@ -87,6 +87,7 @@ export interface RunFacts {
     updatedAt: Date;
     device: RunDevice | null;
     name: string | null;
+    runName: string | null;
   } | null;
   job: {
     id: string;

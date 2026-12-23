@@ -26,6 +26,7 @@ import {
   TOOL,
 } from './master-post.js';
 import { scrubUnlessVoiced } from './master-voice.js';
+import { type Answerer, answererIn } from './one-answerer.js';
 import type { Outcome } from './outcome.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { type TreeFact, treeFactsOf } from './tree-facts.js';
@@ -52,6 +53,7 @@ export interface ThreadPost {
   at: string;
   text: string;
   tree?: TreeFact;
+  claimedBy?: string;
   message?: string;
   images?: RecordedImage[];
   imagesOmitted?: number;
@@ -93,6 +95,7 @@ const textOf = (v: unknown): string | null => {
 /** What one record says was posted in the thread, or null where it posted nothing there. */
 type RawPost = Omit<ThreadPost, 'project' | 'tree'> & {
   projectId?: string;
+  claim?: Answerer;
   treeAt?: { conversation: string; external: string };
 };
 
@@ -101,6 +104,7 @@ function postOf(row: Row): RawPost | null {
   if (row.kind === 'message_in' && row.actorKind === 'member') {
     const text = textOf(row.input);
     const images = imagesOfInput(row.input);
+    const claim = answererIn(row.output);
     const omitted = (row.input as { imagesOmitted?: unknown } | null)?.imagesOmitted;
     return text === null
       ? null
@@ -112,6 +116,7 @@ function postOf(row: Row): RawPost | null {
           ...(row.conversationId && row.externalId
             ? { treeAt: { conversation: row.conversationId, external: row.externalId } }
             : {}),
+          ...(claim ? { claim } : {}),
           ...(images.length && row.externalId ? { message: row.externalId, images } : {}),
           ...(typeof omitted === 'number' && omitted > 0 ? { imagesOmitted: omitted } : {}),
         };
@@ -193,16 +198,25 @@ export async function threadPosts(
     posts.push(post);
   }
   const newest = posts.slice(-shown);
-  const ids = [...new Set(newest.flatMap((p) => (p.projectId ? [p.projectId] : [])))];
+  const ids = [
+    ...new Set(
+      newest.flatMap((p) => [p.projectId, p.claim?.project].filter((id) => id !== undefined)),
+    ),
+  ];
   const projects = ids.length ? await forgeReads().projectsByIds(ids) : [];
   const slugOf = (id: string) => projects.find((p) => p.id === id)?.slug ?? id;
   const treeOf = await treeFactsOf(newest.flatMap((p) => (p.treeAt ? [p.treeAt] : [])));
   return Promise.all(
-    newest.map(async ({ projectId, treeAt, ...p }) => {
+    newest.map(async ({ projectId, treeAt, claim, ...p }) => {
       const tree = treeAt ? treeOf.get(`${treeAt.conversation}|${treeAt.external}`) : undefined;
       return {
         ...p,
         ...(tree ? { tree } : {}),
+        ...(claim
+          ? {
+              claimedBy: `${slugOf(claim.project)}${claim.by === 'session' ? "'s room agent" : ''}`,
+            }
+          : {}),
         ...(projectId ? { project: slugOf(projectId) } : {}),
         text: await scrubUnlessVoiced(room, p.text),
       };

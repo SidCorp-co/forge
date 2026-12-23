@@ -191,7 +191,7 @@ function runRows(projectIds: string[], ids: string[]) {
     q(sql`
       SELECT DISTINCT ON (s.pipeline_run_id) s.id, s.pipeline_run_id, s.status, s.runtime_state,
              s.failure_reason, s.failure_detail, s.last_heartbeat_at, s.started_at, s.created_at,
-             s.updated_at, s.device_id, d.name AS device_name, s.metadata->>'terminalName' AS name,
+             s.updated_at, s.device_id, d.name AS device_name, s.metadata->>'terminalName' AS name, s.run_name,
              s.parent_session_id
         FROM agent_sessions s LEFT JOIN devices d ON d.id = s.device_id
        WHERE s.pipeline_run_id IN (${uuids(ids)}) AND s.kind = ${RUN_SESSION_KIND}

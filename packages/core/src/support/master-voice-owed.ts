@@ -10,6 +10,7 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { personsOpenQuestions } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
+import { NOT_IN_RECEIVER } from './receiver-state.js';
 import { answersThread, closesCarriedNote } from './thread-answer.js';
 
 /** A message older than this is no one's wait any more. */
@@ -101,6 +102,7 @@ export async function roomMessagesOwed(
       and(
         eq(supportActions.kind, 'message_in'),
         sql`${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text)`,
+        NOT_IN_RECEIVER,
         or(
           and(
             eq(supportActions.actorKind, 'member'),

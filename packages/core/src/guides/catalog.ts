@@ -276,6 +276,13 @@ export const GUIDES: readonly GuideMeta[] = [
     },
   },
   {
+    slug: 'room-receiver',
+    index: {
+      gives: 'placing messages',
+      when: 'you are one',
+    },
+  },
+  {
     slug: 'channel-tree',
     index: {
       gives: 'a room’s tree: branch, precedents, archive',

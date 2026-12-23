@@ -147,13 +147,14 @@ export function conversationTurnAskerOf(session: {
 }): string | null | undefined {
   const marker = (session.metadata as Record<string, unknown> | null)?.[CONVERSATION_AGENT_MARKER];
   if (!marker || typeof marker !== 'object') return undefined;
+  if ((marker as { receiver?: unknown }).receiver) return undefined;
   return readSessionAsker((marker as { asker?: unknown }).asker)?.userId ?? session.userId ?? null;
 }
 
 /** A conversation turn's session is listed to its asker alone, the reader `conversationTurnAskerOf` names. */
 export function conversationTurnListedTo(viewerId: string): SQL {
   const marker = sql`${agentSessions.metadata} -> ${CONVERSATION_AGENT_MARKER}::text`;
-  return sql`(${marker} IS NULL OR coalesce(${marker} -> 'asker' ->> 'userId', ${agentSessions.userId}::text) = ${viewerId})`;
+  return sql`(${marker} IS NULL OR ${marker} -> 'receiver' IS NOT NULL OR coalesce(${marker} -> 'asker' ->> 'userId', ${agentSessions.userId}::text) = ${viewerId})`;
 }
 
 /**

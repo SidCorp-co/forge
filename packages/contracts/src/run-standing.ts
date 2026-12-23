@@ -411,6 +411,7 @@ export interface RunStanding
 	issue: RunIssueRef | null;
 	issues: string[];
 	work: RunWorkIssue[];
+	name: string | null;
 	sessionId: string | null;
 	step: RunStep;
 	attempt: RunAttempt;

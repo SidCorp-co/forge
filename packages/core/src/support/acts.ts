@@ -77,6 +77,7 @@ import { makePromise } from './promise.js';
 import { proposeFix, proposeRecord } from './propose.js';
 import { answerHandedQuestion } from './question-task.js';
 import { type ReactActInput, reactAct } from './react-act.js';
+import { receiverAct, receiverOf } from './receiver-act.js';
 import { type ReferenceActInput, referenceAct } from './reference-acts.js';
 import { decideReleaseFromMessage } from './release-decision.js';
 import { type RenderActInput, renderAct } from './render-act.js';
@@ -248,6 +249,8 @@ export async function supportAct(
   input: SupportActInput,
   where: { rid?: string | undefined } = {},
 ): Promise<OpsOutcome<unknown>> {
+  const receiver = input.action === 'tree' ? await receiverOf(caller) : null;
+  if (receiver && input.action === 'tree') return receiverAct(receiver, input);
   const room = await roomOfCaller(caller, input, where.rid);
   // any act, a read or a refused one included, shows the turn did something (ISS-1007)
   if (room.sessionId) noteSessionAct(room.sessionId);

@@ -8,6 +8,8 @@ pub struct Declare<'a> {
     pub worktree_path: &'a str,
     pub role: Option<&'a str>,
     pub requirement: Option<&'a str>,
+    /// The run's plain-words name (`--name`); core says what it may be.
+    pub name: Option<&'a str>,
     /// The branch the box is to cut the tree on (`--cut`); `None` adopts a tree that stands.
     pub cut: Option<&'a str>,
     /// The ref the cut starts from (`--from`).
@@ -32,6 +34,7 @@ pub async fn request_run_declare(
     for (key, value) in [
         ("role", d.role),
         ("requirement", d.requirement),
+        ("name", d.name),
         ("cut", d.cut),
         ("from", d.from),
         ("scope", d.scope),

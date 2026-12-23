@@ -11,7 +11,7 @@ import type { CapabilityAudience } from '@forge/contracts/capability-check';
 import type { Holdings } from './holdings.js';
 
 /**
- * The most characters the index takes in any prompt (ISS-1693 criterion 1). The 37 guide lines are
+ * The most characters the index takes in any prompt (ISS-1693 criterion 1). The guide lines are
  * whole and take about 3.8k; the head, the tail and the bounded holdings (NAMED_MAX names a kind, the
  * rest counted) take the rest. Priced (ISS-2032): 4800, not 4500, for the room-reply and channel-tree
  * guides, about 75 tokens in every master and room prompt; it ends when two guides fold into others.

@@ -829,6 +829,7 @@ mod tests {
                 issue_keys: vec!["ISS-9".into()],
                 role: None,
                 requirement: None,
+                name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Created,
                 worktree_base: None,
             })

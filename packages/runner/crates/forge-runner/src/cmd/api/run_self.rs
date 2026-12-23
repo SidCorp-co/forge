@@ -152,6 +152,7 @@ mod tests {
             issue_keys: vec!["ISS-49".into()],
             role: Some("qa".into()),
             requirement: None,
+            name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,
         })

@@ -56,14 +56,15 @@ export const DEVICE_REST_CARDS = {
     situations: [
       {
         when: 'you start a builder or judge run on this box',
-        do: 'declare it with `forge-runner run declare`, its issues and its role, then brief it',
+        do: 'declare it with `forge-runner run declare`, its issues, its role and a `--name` in plain words, then brief it',
       },
     ],
     practice: ['Only an upgraded runner binds the declared run; an old one never does.'],
     example: {
       runId: 'b0f3c2a1-5d4e-4f6a-8b7c-9d0e1f2a3b4c',
       projectId: PROJECT,
-      name: 'iss1251-cards',
+      name: 'ISS-1251',
+      runName: 'A capability card on every door',
       issueKeys: ['ISS-1251'],
     },
     // memory direct-mode-run-declare: a run not declared on an old runner had its tree reaped
