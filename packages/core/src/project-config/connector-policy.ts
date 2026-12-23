@@ -72,11 +72,7 @@ export const connectorPolicySchema = z
 
 export type ConnectorPolicy = z.infer<typeof connectorPolicySchema>;
 
-/**
- * The claude.ai connectors the owner's lists name (REQ-142 BC-4), the one set core can know: the
- * account's own list is served to each box over the network, so core cannot read a box's. A test
- * holds this equal to `runner-platform/src/connector_policy.rs:owner_named`.
- */
+/** The claude.ai connectors the owner's lists name: the one set core knows (a test holds it equal to the runner's `owner_named`). */
 export const OWNER_NAMED_CONNECTORS: readonly string[] = [
   'claude.ai SidHub Task',
   'claude.ai Gmail',
@@ -131,13 +127,7 @@ function editDistance(a: string, b: string): number {
   return prev[b.length] as number;
 }
 
-/**
- * A name the policy carries that matches no connector core knows. A warning and never a refusal:
- * core knows only the owner's named connectors, a box may know more (plugin servers, connectors
- * its account added), and the runner refuses a name its own box does not know, by name, before it
- * writes. So a pattern, a `plugin:` name and a name matching a known one by glob stay quiet; the
- * rest are named with the nearest known name, so a misspelling reads as one at the write that holds it.
- */
+/** A name matching no connector core knows is named here, never refused: a box knows more, and its runner refuses by name. */
 export function connectorNameWarnings(policy: ConnectorPolicy | undefined): ConnectorNameWarning[] {
   if (!policy) return [];
   const out: ConnectorNameWarning[] = [];

@@ -1,4 +1,5 @@
 // @direct-test-of packages/core/src/project-config/execution-schema.ts
+// @direct-test-of packages/runner/crates/runner-platform/src/connector_policy.rs
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
