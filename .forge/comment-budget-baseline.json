@@ -4368,7 +4368,6 @@
     "packages/web-v2/src/features/auth/login-form.tsx": 3,
     "packages/web-v2/src/features/auth/register-form.tsx": 4,
     "packages/web-v2/src/features/auth/session-ended.test.tsx": 3,
-    "packages/web-v2/src/features/automation/components/fire-views.test.tsx": 2,
     "packages/web-v2/src/features/automation/components/schedule-form.tsx": 2,
     "packages/web-v2/src/features/automation/schedule-hooks.ts": 4,
     "packages/web-v2/src/features/board/board-canvas.tsx": 16,

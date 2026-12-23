@@ -4,6 +4,7 @@
 
 import type { Said } from "./said.js";
 import type {
+	ScheduleRunRecord,
 	ScheduleRunSkipReason,
 	ScheduleRunStatus,
 	ScheduleRunTrigger,
@@ -184,6 +185,8 @@ export interface FireStanding
 	filings: ScriptFiling[] | null;
 	/** The state a script fire left where it changed it; null where it did not. */
 	stateAfter: Record<string, unknown> | null;
+	record: ScheduleRunRecord | null;
+	recordMissing: boolean;
 	startedAt: string;
 	finishedAt: string | null;
 	durationSeconds: number | null;

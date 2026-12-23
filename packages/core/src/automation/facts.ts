@@ -81,6 +81,8 @@ const fireColumns = {
   opsCalls: scheduleRuns.opsCalls,
   filings: scheduleRuns.filings,
   stateAfter: scheduleRuns.stateAfter,
+  record: scheduleRuns.runRecord,
+  recordFlaggedAt: scheduleRuns.recordFlaggedAt,
   issues: sql<number>`(SELECT count(*)::int FROM issues i WHERE i.schedule_run_id = ${scheduleRuns.id} AND i.project_id = ${scheduleRuns.projectId})`,
   notifications: sql<number>`(SELECT count(*)::int FROM notifications n WHERE n.schedule_run_id = ${scheduleRuns.id})`,
   // the steward run report of the session the fire ran, read with the fire: read on its own, each
@@ -112,6 +114,7 @@ export async function fireFacts(scope: FireScope): Promise<{ fires: FireRow[]; t
         filings,
         stateAfter,
         stewardReport,
+        recordFlaggedAt,
         projectId: _p,
         ...f
       }) => ({
@@ -123,6 +126,7 @@ export async function fireFacts(scope: FireScope): Promise<{ fires: FireRow[]; t
         opsCalls: opsCalls as ScriptOpsCall[] | null,
         filings: filings as ScriptFiling[] | null,
         stateAfter: stateAfter as Record<string, unknown> | null,
+        recordMissing: f.record === null && recordFlaggedAt !== null,
         issues: Number(f.issues),
         notifications: Number(f.notifications),
       }),

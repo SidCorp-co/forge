@@ -17,7 +17,7 @@ import type { ScriptFiling, ScriptOpsCall, ScriptRead } from '@forge/contracts/s
 import { and, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { rowsPerProject } from '../db/read-memo.js';
-import { scheduleRuns, schedules } from '../db/schema.js';
+import { agentSessions, scheduleRuns, schedules } from '../db/schema.js';
 import { type KernelActor, type KernelExecutor, transition } from '../lifecycle/index.js';
 
 /**
@@ -158,6 +158,8 @@ export async function recordRunRecord(
   return rows.length > 0 ? { ok: true } : { ok: false, refusal: 'run-ended' };
 }
 
+export const scheduleRunGroup = (fireId: string): string => `item:schedule-run:${fireId}`;
+
 export function scheduleRunIdOf(metadata: unknown): string | null {
   const meta = (metadata ?? {}) as Record<string, unknown>;
   return typeof meta.scheduleRunId === 'string' ? meta.scheduleRunId : null;
@@ -175,6 +177,8 @@ export async function handFireToRetry(args: {
       sessionId: args.retry.id,
       pipelineRunId: args.retry.pipelineRunId,
       finishedAt: null,
+      judgedAt: null,
+      recordFlaggedAt: null,
       error: null,
       refusal: null,
       disposition: args.disposition,
@@ -323,6 +327,16 @@ export async function fireProjectOf(fireId: string): Promise<string | null> {
     .where(eq(scheduleRuns.id, fireId))
     .limit(1);
   return row?.projectId ?? null;
+}
+
+export async function fireSessionProjectOf(fireId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ projectId: scheduleRuns.projectId, sessionProjectId: agentSessions.projectId })
+    .from(scheduleRuns)
+    .leftJoin(agentSessions, eq(agentSessions.id, scheduleRuns.sessionId))
+    .where(eq(scheduleRuns.id, fireId))
+    .limit(1);
+  return row ? (row.sessionProjectId ?? row.projectId) : null;
 }
 
 /**

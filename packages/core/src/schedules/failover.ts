@@ -17,7 +17,12 @@ import {
 import { db } from '../db/client.js';
 import { agentSessions, projects } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
-import { handFireToRetry, recordFireDisposition, scheduleRunIdOf } from './fires.js';
+import {
+  handFireToRetry,
+  recordFireDisposition,
+  scheduleRunGroup,
+  scheduleRunIdOf,
+} from './fires.js';
 import { schedulesPorts } from './ports.js';
 import { authorizeScheduledRun, failUndeliveredRun } from './scheduled-session.js';
 
@@ -135,6 +140,7 @@ async function alertAbandonedScheduleWork(row: {
       severity: 'warning',
       agentSessionId: row.id,
       scheduleRunId: row.scheduleRunId,
+      ...(row.scheduleRunId ? { groupKey: scheduleRunGroup(row.scheduleRunId) } : {}),
       title: `Scheduled run failed mid-flight: ${row.title ?? 'Scheduled run'}`,
       body: 'The run had already started work when it died, so it was not re-dispatched (re-running it would repeat whatever it committed). Its window is not covered by the next firing — re-run it by hand if the work still matters.',
     });

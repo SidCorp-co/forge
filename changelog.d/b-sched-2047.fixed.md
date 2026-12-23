@@ -1,0 +1,1 @@
+**Every scheduled run that wakes an agent owes its run record.** The cleanup window's included; a failed run without one is flagged, and a posted record is read on the run's page and over the API (ISS-2047).

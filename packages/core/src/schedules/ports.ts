@@ -18,6 +18,7 @@ interface ScheduleNotice {
   severity?: string | null;
   agentSessionId?: string | null;
   scheduleRunId?: string | null;
+  groupKey?: string | null;
 }
 
 /** What a cleanup window's fire does (`cleanup/fire.ts`, REQ-79 BC-7). */
