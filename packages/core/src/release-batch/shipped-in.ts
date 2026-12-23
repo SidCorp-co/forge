@@ -29,6 +29,7 @@ import { RELEASE_GATE_STATUS } from './gate.js';
 import { clearReleaseHolds, RELEASE_SHIPPED_IN_OWED, type ReleaseHold } from './hold.js';
 import { refuseRelease } from './refuse.js';
 import { releaseClaims } from './releasing-recovery.js';
+import { refuseNotHeld } from './shipped-in-held.js';
 import { type ShippedReleaseRun, shippedReleaseRuns } from './shipped-releases.js';
 
 export const SHIPPED_IN_NONE = 'issue.shippedInNone';
@@ -369,6 +370,7 @@ export async function recordShippedIn(args: ShippedInArgs): Promise<ShippedInRes
     args.version,
     filing,
   );
+  await refuseNotHeld(row, release);
   await shipInto({
     projectId: args.projectId,
     row,

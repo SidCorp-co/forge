@@ -191,6 +191,7 @@ export { carriedToLanding, filesNamed, type LandedCarriage } from './landed-carr
 export { landingShortfall } from './landing-evidence.js';
 export { type LandingNotHeld, landingsNotHeldOf } from './landing-not-held.js';
 export { holderFanout, readClaim } from './lease-fanout.js';
+export { leftClosedAfterSql } from './left-closed.js';
 export { listIssues, ownedIssuesIn } from './list-service.js';
 export { NOT_HELD_ROUTE } from './mark-said.js';
 export {

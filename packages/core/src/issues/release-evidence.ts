@@ -3,6 +3,7 @@ import { db, type Tx } from '../db/client.js';
 import { idList, uuidArray } from '../db/raw-sql.js';
 import { memoizedPerId } from '../db/read-memo.js';
 import { issueCoresOf } from './display-ids.js';
+import { leftClosedAfterSql } from './left-closed.js';
 
 /** An undone reopen (first arrival at awaiting_release/closed came straight from reopen) rejected no build: earlier verdicts count again. */
 export function reopenedAtOf(
@@ -93,16 +94,7 @@ function holdsWorkSql(issueId: SQL): SQL {
   const listed = (key: string) => sql`(r.release_roster -> ${key}) @> to_jsonb(${issueId}::text)`;
   return sql`((${listed('issueIds')} AND NOT ${listed('rosterUnclosed')}) OR ${listed('rosterClosed')})
        AND NOT ${listed('rosterSuperseded')}
-       AND NOT EXISTS (
-         SELECT 1 FROM kernel_transitions t
-          WHERE t.entity = 'issue' AND t.entity_id = ${issueId}::uuid
-            AND t.from_status = 'closed' AND t.created_at > r.release_released_at
-            AND NOT coalesce((
-                  SELECT u.from_status = 'reopen' FROM kernel_transitions u
-                   WHERE u.entity = 'issue' AND u.entity_id = t.entity_id
-                     AND u.to_status IN ('awaiting_release', 'closed')
-                     AND u.created_at > t.created_at
-                   ORDER BY u.created_at, u.id LIMIT 1), false))`;
+       AND NOT ${leftClosedAfterSql(issueId, sql`r.release_released_at`)}`;
 }
 
 export function releaseRunsHoldingSql(issueIds: readonly string[], projectId: SQL): SQL {
