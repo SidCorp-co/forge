@@ -598,7 +598,7 @@ export const SAID = {
 		en: "Its release needs its promotion request named",
 	},
 	"issues.releaseHold.act.releasePromotionRequestUnnamed": {
-		en: "cut the release naming its promotion request",
+		en: "name its promotion request, then cut the release",
 	},
 	"issues.releaseHold.cause.releaseHeadCarriesHeld": {
 		en: "What production builds already holds a held issue",
