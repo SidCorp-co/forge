@@ -88,10 +88,14 @@ export async function readNodes(
   opts: {
     states?: readonly TreeNodeState[] | undefined;
     archived?: 'include' | 'only' | undefined;
+    across?: 'room' | undefined;
   },
 ): Promise<TreeNodeView[]> {
   const states = opts.states && opts.states.length > 0 ? [...opts.states] : ['open', 'waiting'];
-  const where = eq(conversationNodes.conversationId, viewer.id);
+  const where =
+    opts.across === 'room'
+      ? inArray(conversationNodes.conversationId, [viewer.id, ...viewer.siblings])
+      : eq(conversationNodes.conversationId, viewer.id);
   const rows = await db
     .select()
     .from(conversationNodes)
@@ -216,14 +220,17 @@ export async function readBranch(
       .select({ id: conversationNodes.id })
       .from(conversationNodes)
       .where(
-        and(eq(conversationNodes.id, by.node), eq(conversationNodes.conversationId, viewer.id)),
+        and(
+          eq(conversationNodes.id, by.node),
+          inArray(conversationNodes.conversationId, [viewer.id, ...viewer.siblings]),
+        ),
       )
       .limit(1);
     if (!row) {
       return refuse(
         'TREE_NODE_UNKNOWN',
         '/node',
-        `${by.node} is no point of this room's tree: list its points with GET /api/conversations/${viewer.id}/tree/nodes`,
+        `${by.node} is no point of this room's tree or of another thread of its chat room: list its points with GET /api/conversations/${viewer.id}/tree/nodes`,
       );
     }
     nodeId = row.id;

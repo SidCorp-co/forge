@@ -114,6 +114,8 @@ export async function messageReadsOf(
 
 export interface ReceiverState {
   points: (HandedPoint & { parent: string | null })[];
+  otherThreads: (HandedPoint & { parent: string | null; thread: string })[];
+  sameSubject: { subject: string; nodes: string[] }[];
   openAsks: HandedAsk[];
   decisions: HandedDecision[];
 }
@@ -126,8 +128,11 @@ export async function receiverStateOf(
   const channel = await channelOf(db, conversationId);
   if (!channel)
     throw new Error(`conversations: ${conversationId} is gone; its tree cannot be read`);
-  const [nodes, asks, decisions] = await Promise.all([
+  const [nodes, roomOpen, asks, decisions] = await Promise.all([
     readNodes(channel, { states: TREE_NODE_STATES }),
+    channel.siblings.length
+      ? readNodes(channel, { states: ['open', 'waiting'], across: 'room' })
+      : Promise.resolve([] as TreeNodeView[]),
     readOpenAsks(channel),
     readEffectiveDecisions(channel),
   ]);
@@ -136,8 +141,17 @@ export async function receiverStateOf(
     .sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt))
     .slice(-STATE_LISTED_MAX);
   const near = new Set(newest.map((n) => n.id));
+  const others = roomOpen
+    .filter((n) => n.conversation !== conversationId)
+    .sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt))
+    .slice(-STATE_LISTED_MAX);
   return {
     points: newest.map((n) => ({ ...pointOf(n), parent: n.parent })),
+    otherThreads: others.map((n) => ({ ...pointOf(n), parent: n.parent, thread: n.conversation })),
+    sameSubject: sameSubjectOf([
+      ...roomOpen,
+      ...nodes.filter((n) => n.state === 'open' || n.state === 'waiting'),
+    ]),
     openAsks: [...asks].sort(nearFirst(conversationId, near)).slice(0, STATE_LISTED_MAX).map(askOf),
     decisions: [...decisions]
       .filter((d) => since === null || d.decidedAt > since)
@@ -145,4 +159,24 @@ export async function receiverStateOf(
       .slice(0, STATE_LISTED_MAX)
       .map(decisionOf),
   };
+}
+
+export const SUBJECT_FIELDS = ['issue', 'commit'] as const;
+
+export function sameSubjectOf(
+  nodes: readonly TreeNodeView[],
+): { subject: string; nodes: string[] }[] {
+  const by = new Map<string, Set<string>>();
+  for (const n of nodes) {
+    if (n.parent !== null) continue;
+    for (const f of SUBJECT_FIELDS) {
+      const v = n.fields[f];
+      if (typeof v !== 'string' || v.trim() === '') continue;
+      const key = `${f} ${v.trim().toLowerCase()}`;
+      by.set(key, (by.get(key) ?? new Set()).add(n.id));
+    }
+  }
+  return [...by.entries()]
+    .filter(([, ids]) => ids.size > 1)
+    .map(([subject, ids]) => ({ subject, nodes: [...ids] }));
 }
