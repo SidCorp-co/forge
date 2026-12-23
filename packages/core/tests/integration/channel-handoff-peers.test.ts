@@ -1,8 +1,5 @@
 /**
- * ISS-2128 (FB-1265): the peer list and the handoff door answer one rule. forge-plugin listed forge as
- * a peer because forge publishes contracts into their ecosystem, and was refused HANDOFF_NOT_LINKED
- * handing it a finding, since the plugin declared no consumption of forge and the ecosystem shows
- * members to counterparties alone. Here neither side consumes the other.
+ * ISS-2128 (FB-1265): forge-plugin listed forge as a peer and was refused HANDOFF_NOT_LINKED, neither consuming the other.
  *
  * @direct-test-of packages/core/src/ecosystem/peer-rule.ts
  * @direct-test-of packages/core/src/ecosystem/peer-read.ts
@@ -25,7 +22,6 @@ let say: ReturnType<typeof speaker>;
 beforeAll(async () => {
   w = await openChannelWorld();
   say = speaker(w);
-  // neither project consumes the other: no counterparty edge, so only publishing lists them
   ok(
     await say('plugin', 'PUT', `/api/projects/${w.project.plugin}/interface`, {
       baseRevision: 1,
