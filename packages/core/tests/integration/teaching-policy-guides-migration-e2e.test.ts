@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0767_a_projects_tier_policy_is_a_validated_teaching_text_it_can_roll_back.sql
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/drizzle/migrations/0774_the_dispatch_guide_asks_a_plain_words_name_of_every_run_declared.sql
+// @direct-test-of packages/core/drizzle/migrations/0775_a_room_message_goes_through_the_threads_receiver_before_it_is_answered.sql
 
 import { randomUUID } from 'node:crypto';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
@@ -15,6 +16,8 @@ import {
 const POLICY = '0767_a_projects_tier_policy_is_a_validated_teaching_text_it_can_roll_back';
 const GUIDES = '0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages';
 const NAMED = '0774_the_dispatch_guide_asks_a_plain_words_name_of_every_run_declared';
+const RECEIVER = '0775_a_room_message_goes_through_the_threads_receiver_before_it_is_answered';
+const TAUGHT_BY_0775 = 'guide-room-receiver';
 const TIERS = { allows: { staging: { configure: true } } };
 
 type Entry = { slug: string; title: string; body: string; version: number; summary?: string };
@@ -68,6 +71,9 @@ const setPlatform = (entries: Record<string, Entry>) => m.sql`
   UPDATE teaching_snapshots SET entries = ${m.sql.json(entries as never)}
   WHERE org_id IS NULL AND project_id IS NULL AND state = 'active'`;
 
+const unheld = (entries: Record<string, Entry>) =>
+  REQUIRED_TEACHING.filter((slug) => !entries[slug]?.body);
+
 describe('0767: the tier policy moves into the project teaching snapshot', () => {
   standingBefore(POLICY);
 
@@ -101,11 +107,11 @@ describe('0767: the tier policy moves into the project teaching snapshot', () =>
 describe('0768: every guide moves into the platform teaching snapshot', () => {
   standingBefore(GUIDES);
 
-  it('leaves no text core requires unheld, and gives a text already held its summary only', async () => {
+  it('leaves one text core requires to a later migration, and gives a text already held its summary only', async () => {
     const before = await platform();
     await m.migrate();
     const after = await platform();
-    expect(REQUIRED_TEACHING.filter((slug) => !after[slug]?.body)).toEqual([]);
+    expect(unheld(after)).toEqual([TAUGHT_BY_0775]);
     const monitoring = before['guide-monitoring'];
     expect(monitoring).toBeDefined();
     expect(after['guide-monitoring']).toEqual({ ...monitoring, summary: expect.any(String) });
@@ -132,7 +138,7 @@ describe('0768: every guide moves into the platform teaching snapshot', () => {
     );
     expect(after['house-rule']).toEqual(own);
     expect(after['guide-room-reply']).toMatchObject(reply);
-    expect(REQUIRED_TEACHING.filter((slug) => !after[slug]?.body)).toEqual([]);
+    expect(unheld(after)).toEqual([TAUGHT_BY_0775]);
   });
 
   it('re-cuts the room agent guide where all of it is still as it was seeded', async () => {
@@ -167,5 +173,25 @@ describe('0774: the dispatch guide asks a name of every run declared', () => {
     const after = await platform();
     expect(after['guide-dispatch']).toEqual(edited);
     expect(after['guide-dispatch-direct']?.version).toBe(26);
+  });
+});
+
+describe('0775: the room receiver is taught by the platform snapshot', () => {
+  standingBefore(RECEIVER);
+
+  it('leaves no text core requires unheld, and every other text as it was', async () => {
+    const before = await platform();
+    await m.migrate();
+    const { [TAUGHT_BY_0775]: receiver, ...others } = await platform();
+    expect(unheld({ ...others, [TAUGHT_BY_0775]: receiver as Entry })).toEqual([]);
+    expect(receiver?.summary).toBeTruthy();
+    expect(others).toEqual(before);
+  });
+
+  it('keeps the text an administrator wrote first', async () => {
+    const own = { slug: TAUGHT_BY_0775, title: 'Ours', body: 'our receiver', version: 3 };
+    await setPlatform({ ...(await platform()), [TAUGHT_BY_0775]: own });
+    await m.migrate();
+    expect((await platform())[TAUGHT_BY_0775]).toEqual(own);
   });
 });
