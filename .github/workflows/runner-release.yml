@@ -133,6 +133,16 @@ jobs:
           # if needed.
     runs-on: ${{ matrix.os }}
     steps:
+      # The proof this leg got a machine (ISS-2127). A leg GitHub never gives one runs no
+      # step and ends `failure` or `cancelled`, the same as a build that ran and broke, so
+      # the release tells the two apart by this marker: present = the leg ran.
+      - name: Mark this leg started
+        shell: bash
+        run: echo "${{ matrix.target }}" > "started-${{ matrix.target }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: started-${{ matrix.target }}
+          path: started-${{ matrix.target }}
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve.outputs.sha }}
@@ -160,14 +170,55 @@ jobs:
           name: forge-runner-${{ matrix.target }}
           path: forge-runner-${{ matrix.target }}
 
+  # Publishes what finished. `!cancelled()` runs it after a failed or cancelled `build`
+  # (a leg GitHub never gave a machine ends as one of those) but not when a person
+  # cancels the run; `check` and `resolve` must still be green. Whether the build
+  # result is acceptable is decided per leg in the `Which legs` step below, because
+  # `needs.build.result` is one aggregate and cannot say which leg failed or why.
   release:
-    needs: [resolve, build]
+    needs: [resolve, check, build]
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.check.result == 'success' && contains(fromJSON('["success","failure","cancelled"]'), needs.build.result) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
         with:
           merge-multiple: true
           path: dist
+      - name: Which legs finished
+        id: legs
+        shell: bash
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          set -u
+          # linux is the platform the dev boxes need and the one that must exist; a leg that
+          # has a start marker but no binary RAN and failed, so nothing is published.
+          missing=""
+          for target in x86_64-unknown-linux-gnu aarch64-apple-darwin; do
+            if [ -f "dist/forge-runner-$target" ]; then continue; fi
+            if [ -f "dist/started-$target" ]; then
+              echo "::error::the $target build started and did not finish (build result: $BUILD_RESULT): nothing is published"
+              exit 1
+            fi
+            if [ "$target" = "x86_64-unknown-linux-gnu" ]; then
+              echo "::error::no $target build: this release has no Linux runner, nothing is published"
+              exit 1
+            fi
+            missing="${missing:+$missing, }$target"
+          done
+          rm -f dist/started-*
+          if [ -n "$missing" ]; then
+            note="Not published for: $missing. GitHub gave that build no machine, so this release has no forge-runner binary for it and a box of that platform is not offered this release."
+            echo "::warning::$note"
+            echo "$note" >> "$GITHUB_STEP_SUMMARY"
+          else
+            note=""
+          fi
+          {
+            echo "note<<NOTE_EOF"
+            echo "$note"
+            echo "NOTE_EOF"
+          } >> "$GITHUB_OUTPUT"
       - name: Write VERSION and COMMIT
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
@@ -195,3 +246,5 @@ jobs:
             auto-populates `RUNNER_RELEASE_DIR` from the latest `runner-v*` release
             (keeps the `forge-runner-<target>` names, `VERSION` and `COMMIT`). Core
             then serves `/install.sh`, `/install/latest.json`, `/install/bin/<target>`.
+
+            ${{ steps.legs.outputs.note }}
