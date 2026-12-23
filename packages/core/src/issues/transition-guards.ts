@@ -138,7 +138,7 @@ import {
   runHoldersOf,
 } from './run-holder.js';
 import { isBlankPlan } from './transition-evidence.js';
-import { edgeFault, quote } from './transition-faults.js';
+import { claimDoor, edgeFault, quote } from './transition-faults.js';
 import { type UndoAct, undoFault, undoNote } from './undo-guard.js';
 import { issueHolder } from './work-state.js';
 
@@ -289,14 +289,6 @@ async function heldTakeGuard(ctx: GuardContext): Promise<GuardFault | null> {
 }
 
 /**
- * How an issue nobody holds is claimed, moved and handed back, named on every refusal that finds no
- * holder: the lease a master's claim writes on the work state (`run-holder.ts`), from the caller's
- * own box or token, and the same lease written again with one minute to let it go.
- */
-const claimDoor = (issueId: string) =>
-  `claim it first: write its lease (PATCH /api/issues/${issueId} with the \`sessionContext\` you read, its \`lease\` set to { holder, renewedAt, minutes }), make the move, then hand it back by writing that lease again with minutes 1`;
-
-/**
  * in_progress, entered by a claim: a run or a lease holds the issue, and where a run holds it, the
  * caller is that run (ISS-589 r2) — the same reading and refusal as awaiting_release. A job or
  * pipeline run over it, with no run holding it, holds it as before.
@@ -308,7 +300,7 @@ async function holderGuard(ctx: GuardContext): Promise<GuardFault | null> {
   if (holder) return null;
   return {
     code: 'NO_HOLDER',
-    detail: `\`in_progress\` says a run is working this issue, and nothing holds it: no live lease on its work state, no live run session over it, and no job or run over it. To take it, ${claimDoor(ctx.issue.id)}, or declare a run session over it; an issue nobody holds stays at ${quote(ctx.from)} where a master can take it.`,
+    detail: `\`in_progress\` says a run is working this issue, and nothing holds it: no live lease on its work state, no live run session over it, and no job or run over it. To take it, ${claimDoor(ctx.issue.id)}, or declare a run session over it; an issue nobody holds stays at ${quote(ctx.from)} where a master can take it.${ctx.from === 'reopen' ? ' Held, and with every criterion passing, its next move is `awaiting_release`.' : ''}`,
     details: { from: ctx.from, to: ctx.to },
   };
 }
@@ -525,7 +517,7 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
       }
       const facts = base.facts.failReturn;
       const fault = facts
-        ? failReturnFault(facts, { from: input.row.status, to: input.to })
+        ? failReturnFault(facts, { from: input.row.status, to: input.to, issueId: input.row.id })
         : {
             code: 'REOPEN_NOT_BY_REQUIREMENT_FAIL' as const,
             detail: `the move back from \`reopen\` was not read for this move to ${quote(input.to)}`,
