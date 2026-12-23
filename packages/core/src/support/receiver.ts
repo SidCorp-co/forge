@@ -126,7 +126,34 @@ async function ownProjectsOf(room: RoomRow): Promise<string[]> {
   return voice ? mastersOfVoicedRoom(room, voice) : [];
 }
 
-export async function receiveChannel(roomId: string): Promise<void> {
+/**
+ * A turn that did not start. No box free, or a turn of the channel still running, is a wait: the
+ * message goes back to pending without spending an attempt and the sweep offers it again when a box
+ * is there, until it has waited RECEIVER_WAIT_MS. A dispatch the box refused spends an attempt like a
+ * turn that placed nothing. Whatever runs out is handed on unplaced, with the cause on the record.
+ */
+async function handOnNotStarted(
+  room: RoomRow,
+  owed: readonly ActionRow[],
+  started: { reason: string; detail: string },
+  now: Date,
+): Promise<void> {
+  const cause = `${started.reason}: ${started.detail}`;
+  const waits = started.reason === 'no-device' || started.reason === 'in-flight';
+  const spent = (r: ActionRow) =>
+    waits
+      ? now.getTime() - r.createdAt.getTime() >= RECEIVER_WAIT_MS
+      : (receiverMarkOf(r.output)?.attempt ?? 0) >= RECEIVER_TRIES;
+  await handOn(room, owed.filter(spent), { state: 'failed', cause });
+  for (const r of owed.filter((row) => !spent(row))) {
+    const attempt = receiverMarkOf(r.output)?.attempt ?? 1;
+    await db.transaction((tx) =>
+      moveReceived(tx, [r.id], { state: 'pending', cause, attempt: waits ? attempt - 1 : attempt }),
+    );
+  }
+}
+
+export async function receiveChannel(roomId: string, now: Date = new Date()): Promise<void> {
   const room = await roomById(roomId);
   if (!room) return;
   await promoteQueued(roomId);
@@ -175,7 +202,10 @@ export async function receiveChannel(roomId: string): Promise<void> {
           permissions: SUPPORT_SESSION_GRANT,
         }),
     });
-    if (!started.started) failed = `${started.reason}: ${started.detail}`;
+    if (!started.started) {
+      await handOnNotStarted(room, owed, started, now);
+      return;
+    }
   } catch (err) {
     logger.error({ err, roomId }, 'support: a receiver turn could not start');
     failed = `the receiver turn could not start: ${err instanceof Error ? err.message : String(err)}`;
@@ -252,7 +282,7 @@ export async function receiveOwed(now: Date = new Date()): Promise<void> {
     });
   }
   for (const roomId of await pendingRooms()) {
-    await receiveChannel(roomId).catch((err) =>
+    await receiveChannel(roomId, now).catch((err) =>
       logger.error({ err, roomId }, 'support: a waiting message was not received'),
     );
   }

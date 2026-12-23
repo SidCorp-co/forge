@@ -5,6 +5,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { db } from '../../src/db/client.js';
 import { casesOwedPorts } from '../../src/execution-ports-cases.js';
 import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
@@ -259,6 +260,49 @@ describe('a receiver that places nothing never costs the message', () => {
         { timeout: 15_000 },
       )
       .toBe(0);
+  });
+});
+
+describe('a message with no box to run its receiver turn (ISS-2131)', () => {
+  it('waits for a box and is received once one is online, never ended not-dispatched', async () => {
+    const seen = (at: string) =>
+      sql`UPDATE runners SET last_seen_at = ${at}::timestamptz WHERE device_id = ${w.box.deviceId}`;
+    await db.execute(seen('2020-01-01T00:00:00Z'));
+    const before = w.box.receiverTurns.length;
+    const thread = await chat.say(chat.bob, 'is anyone there?');
+    // the channel's first try runs on its own a moment after the message lands
+    await new Promise((r) => setTimeout(r, 4_000));
+    await receiveOwed();
+    const failedOf = () =>
+      rows(
+        sql`SELECT 1 FROM support_actions WHERE thread = ${thread} AND tool = 'receiver_failed'`,
+      );
+    expect(await failedOf()).toEqual([]);
+    expect(w.box.receiverTurns.length).toBe(before);
+    await db.execute(seen(new Date().toISOString()));
+    await receiveOwed();
+    await expect.poll(() => w.box.receiverTurns.length - before, { timeout: 15_000 }).toBe(1);
+    await handed(thread, 'is anyone there?');
+    expect(await failedOf()).toEqual([]);
+  });
+
+  it('names a message no box ran in the end, once it has waited the receiver wait', async () => {
+    await db.execute(
+      sql`UPDATE runners SET last_seen_at = '2020-01-01T00:00:00Z'::timestamptz WHERE device_id = ${w.box.deviceId}`,
+    );
+    const thread = await chat.say(chat.bob, 'hello box?');
+    await new Promise((r) => setTimeout(r, 4_000));
+    // past the wait, the sweep's own try is the one that names it
+    const later = new Date(Date.now() + 4 * 60_000);
+    await db.execute(
+      sql`UPDATE support_actions SET output = jsonb_set(output, '{receiver,at}', to_jsonb(${later.toISOString()}::text)) WHERE thread = ${thread} AND kind = 'message_in'`,
+    );
+    await receiveOwed(later);
+    const failed = await rows<{ cause: string }>(
+      sql`SELECT output->>'cause' AS cause FROM support_actions WHERE thread = ${thread} AND tool = 'receiver_failed'`,
+    );
+    expect(failed.map((f) => f.cause)).toEqual([expect.stringContaining('no-device')]);
+    await db.execute(sql`UPDATE runners SET last_seen_at = now() WHERE device_id = ${w.box.deviceId}`);
   });
 });
 
