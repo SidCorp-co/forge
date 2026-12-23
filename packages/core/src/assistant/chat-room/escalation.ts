@@ -123,6 +123,7 @@ export async function startEscalation(args: StartEscalationArgs): Promise<StartE
         sessionId: session.id,
         deviceId,
         value: authorised.value,
+        agent: 'room-agent',
       }),
       message: buildEscalationPrompt(args.question),
       forceLenses: ['product'],
