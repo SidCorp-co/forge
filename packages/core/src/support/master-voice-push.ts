@@ -26,6 +26,7 @@ export interface PushedContext {
     at: string;
     text: string;
     tree?: NonNullable<ThreadPost['tree']>;
+    claimedBy?: string;
     message?: string;
     images?: { name: string; mime: string; ref: string }[];
     imagesOmitted?: number;
@@ -83,6 +84,7 @@ export async function pushedContextOf(
       at: p.at,
       text: clip(p.text, TURN_CLIP),
       ...(p.tree ? { tree: p.tree } : {}),
+      ...(p.claimedBy ? { claimedBy: p.claimedBy } : {}),
       ...(p.images?.length && p.message ? { message: p.message, images: p.images } : {}),
       ...(p.imagesOmitted ? { imagesOmitted: p.imagesOmitted } : {}),
     })),

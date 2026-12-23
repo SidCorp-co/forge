@@ -60,6 +60,7 @@ export interface PushedRoomContext {
     images?: { name: string; mime: string; ref: string }[];
     imagesOmitted?: number;
     tree?: { conversation: string; message: string; placed: boolean };
+    claimedBy?: string;
   }[];
   treeDoor?: string;
   tree?: {

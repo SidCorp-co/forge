@@ -97,23 +97,24 @@ export async function candidatesOfChatRoom(
     .where(inArray(projects.id, [...ids]));
 }
 
-/** The projects, among `candidates`, a text names: by slug, by name, or by an issue key only one of them holds. */
+/** The projects, among `candidates`, a text names (slug, name, or an issue key only one holds), first named first. */
 async function namedIn(text: string, candidates: readonly KeyCandidate[]): Promise<Set<string>> {
-  const found = new Set<string>();
+  const found = new Map<string, number>();
+  const name = (id: string, at: number) => found.set(id, Math.min(at, found.get(id) ?? at));
   for (const p of candidates) {
     for (const word of [p.slug, p.name]) {
-      if (
-        word &&
-        new RegExp(`(^|[^\\p{L}\\p{N}])${escaped(word)}($|[^\\p{L}\\p{N}])`, 'iu').test(text)
-      )
-        found.add(p.id);
+      if (!word) continue;
+      const at = text.search(
+        new RegExp(`(?<![\\p{L}\\p{N}])${escaped(word)}(?![\\p{L}\\p{N}])`, 'iu'),
+      );
+      if (at >= 0) name(p.id, at);
     }
   }
-  for (const [, prefix, seq] of text.matchAll(KEY_RE)) {
-    const owner = await projectOfKey(candidates, prefix as string, Number(seq));
-    if (owner) found.add(owner);
+  for (const key of text.matchAll(KEY_RE)) {
+    const owner = await projectOfKey(candidates, key[1] as string, Number(key[2]));
+    if (owner) name(owner, key.index);
   }
-  return found;
+  return new Set([...found].sort((a, b) => a[1] - b[1]).map(([id]) => id));
 }
 
 /** The voiced records of one chat room, oldest first, with the projects each reaches. */
@@ -241,8 +242,8 @@ async function chooseReach(
     .orderBy(desc(supportActions.createdAt))
     .limit(20);
   for (const text of [message.text, ...earlier.map((e) => e.text ?? '')]) {
-    const named = await namedIn(text, siblings);
-    if (named.size > 0) return { projects: [...named], basis: 'named' };
+    const [first] = await namedIn(text, siblings);
+    if (first) return { projects: [first], basis: 'named' };
   }
   return { projects: [home], basis: 'clarifier' };
 }

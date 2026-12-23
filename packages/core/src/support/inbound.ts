@@ -26,6 +26,7 @@ import { tellLastResort, tellRoomNotice } from './last-resort.js';
 import { masterVoiceOf } from './master-voice.js';
 import { type VoicedReach, voicedBlockOf } from './master-voice-reach.js';
 import { capReached } from './member-cap.js';
+import { answererOf, claimAnswer } from './one-answerer.js';
 import { settleOwnerAnswer } from './owner-answer.js';
 import { receiveThread } from './receiver.js';
 import { pendingMark } from './receiver-state.js';
@@ -336,7 +337,7 @@ async function recordInbound(
   thread: string,
   m: RocketChatIncomingMessage,
   author: { key: string; label: string | null },
-  opts: {
+  asked: {
     deliver: boolean;
     maxChars?: number;
     addressed?: Addressed;
@@ -344,13 +345,26 @@ async function recordInbound(
     elsewhere?: true;
   },
 ): Promise<boolean> {
-  const text = opts.maxChars ? clipMessage(m.text, opts.maxChars) : m.text;
+  const text = asked.maxChars ? clipMessage(m.text, asked.maxChars) : m.text;
   // an edit is its own record under the id and the version of the edit: taken once per version, and the
   // master reads it beside the message it corrects (`editOf`)
   const externalId = versionedKey(m);
-  const answered = opts.deliver && (!opts.voiced || opts.voiced.projects.length > 0);
   let incident: Awaited<ReturnType<typeof readMemberMessage>> = null;
   const fresh = await db.transaction(async (tx) => {
+    const answers = asked.deliver && (!asked.voiced || asked.voiced.projects.length > 0);
+    const claim = answers
+      ? await claimAnswer(tx, room.rid, externalId, answererOf(room, asked.voiced))
+      : null;
+    // another record of this chat room answers it: context here, as a message naming its project is
+    const opts =
+      claim && !claim.won
+        ? {
+            ...asked,
+            deliver: false,
+            elsewhere: true as const,
+            voiced: asked.voiced && { ...asked.voiced, projects: [], notYours: true as const },
+          }
+        : asked;
     const action = await insertAction(
       {
         roomId: room.id,
@@ -385,7 +399,8 @@ async function recordInbound(
         // and whoever answers is handed the message only once the thread's receiver is done with it
         output: {
           ...(opts.voiced ? { voiced: opts.voiced } : {}),
-          ...(answered ? pendingMark() : {}),
+          ...(claim ? { answerer: claim.holder } : {}),
+          ...(claim?.won ? pendingMark() : {}),
         },
         deliveredAt: opts.deliver && !opts.voiced ? null : new Date(),
       },
