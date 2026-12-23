@@ -985,7 +985,7 @@
     "by": "ISS-1251"
   },
   "POST /api/schedules/runs/:fire/record": {
-    "hash": "136cf78725f007b8",
+    "hash": "0a208b789120dbb9",
     "on": "2026-12-23",
     "by": "ISS-2047"
   },

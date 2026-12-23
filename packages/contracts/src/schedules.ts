@@ -86,6 +86,7 @@ export const SCHEDULE_MAX_INTERVAL_FACTOR = 8;
 const RECORD_TEXT_MAX = 600;
 
 export const scheduleRunRecordSchema = z.strictObject({
+	couldNotAct: z.boolean().optional(),
 	delta: z.string().trim().min(1).max(RECORD_TEXT_MAX),
 	conclusion: z.string().trim().min(1).max(RECORD_TEXT_MAX),
 	action: z.strictObject({

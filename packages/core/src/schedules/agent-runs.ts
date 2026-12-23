@@ -19,6 +19,11 @@ const FAILOVER_SETTLES_MS = 60_000;
 const ENDED_AGENT_RUN = sql`(${scheduleRuns.status} IN ('success', 'failed') AND ${scheduleRuns.sessionId} IS NOT NULL AND ${scheduleRuns.refusal} IS NULL)`;
 
 const tookAction = (record: ScheduleRunRecord | null): boolean => record?.action.taken === true;
+const couldNotAct = (record: ScheduleRunRecord | null): boolean => record?.couldNotAct === true;
+const breaksStreak = (r: { runRecord: ScheduleRunRecord | null }): boolean =>
+  tookAction(r.runRecord) || couldNotAct(r.runRecord);
+
+const COUNTED_RUNS = sql`(${scheduleRuns.status} = 'success' OR ${scheduleRuns.runRecord} ->> 'couldNotAct' = 'true')`;
 
 export interface AgentRunSweep {
   flagged: number;
@@ -54,6 +59,7 @@ export async function sweepAgentRuns(now: Date = new Date()): Promise<AgentRunSw
     )
     .orderBy(asc(scheduleRuns.createdAt))
     .limit(SWEEP_BATCH);
+  out.restored += await reviewStretches();
   if (settled.length === 0) return out;
 
   for (const run of settled) {
@@ -132,7 +138,7 @@ async function judgeStreak(
     .where(
       and(
         eq(scheduleRuns.scheduleId, scheduleId),
-        eq(scheduleRuns.status, 'success'),
+        COUNTED_RUNS,
         or(isNotNull(scheduleRuns.runRecord), isNotNull(scheduleRuns.recordFlaggedAt)),
         schedule.adjustedAt ? gt(scheduleRuns.createdAt, schedule.adjustedAt) : undefined,
       ),
@@ -155,7 +161,7 @@ async function judgeStreak(
       .where(eq(schedules.id, scheduleId));
     return 'restored';
   }
-  if (recent.length < SCHEDULE_NO_ACTION_LIMIT || recent.some((r) => tookAction(r.runRecord))) {
+  if (recent.length < SCHEDULE_NO_ACTION_LIMIT || recent.some(breaksStreak)) {
     return null;
   }
 
@@ -180,6 +186,51 @@ async function judgeStreak(
     })
     .where(eq(schedules.id, scheduleId));
   return 'stretched';
+}
+
+// a stretch stands only while the runs it was taken on still read as no-action runs
+async function reviewStretches(): Promise<number> {
+  const stretched = await db
+    .select()
+    .from(schedules)
+    .where(
+      and(
+        eq(schedules.enabled, true),
+        gt(schedules.intervalFactor, 1),
+        isNotNull(schedules.adjustedAt),
+      ),
+    );
+  let restored = 0;
+  for (const schedule of stretched) {
+    if (!schedule.adjustedAt) continue;
+    const evidence = await db
+      .select({ id: scheduleRuns.id, runRecord: scheduleRuns.runRecord })
+      .from(scheduleRuns)
+      .where(
+        and(
+          eq(scheduleRuns.scheduleId, schedule.id),
+          COUNTED_RUNS,
+          or(isNotNull(scheduleRuns.runRecord), isNotNull(scheduleRuns.recordFlaggedAt)),
+          lt(scheduleRuns.createdAt, schedule.adjustedAt),
+        ),
+      )
+      .orderBy(desc(scheduleRuns.createdAt), desc(scheduleRuns.id))
+      .limit(SCHEDULE_NO_ACTION_LIMIT);
+    const bad = evidence.find(breaksStreak);
+    if (evidence.length >= SCHEDULE_NO_ACTION_LIMIT && !bad) continue;
+    const now = new Date();
+    await db
+      .update(schedules)
+      .set({
+        intervalFactor: 1,
+        nextRunAt: nextRunFor(schedule.cron, now, schedule.timeZone),
+        adjustedAt: now,
+        adjustedNote: `back to its cron as written: the stretch to every ${schedule.intervalFactor} slots no longer stands, ${bad ? `run ${bad.id} ${couldNotAct(bad.runRecord) ? 'could not act' : 'took an action'}` : `fewer than ${SCHEDULE_NO_ACTION_LIMIT} runs read as no-action`}`,
+      })
+      .where(eq(schedules.id, schedule.id));
+    restored += 1;
+  }
+  return restored;
 }
 
 async function tellOwnerOfEnd(

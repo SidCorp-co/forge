@@ -442,6 +442,44 @@ describe('runs that take no action stretch a schedule and then end it (criterion
   });
 });
 
+describe('a run whose own record says it could not act is a failure, not a no-op (ISS-2047)', () => {
+  const stuck = { ...record(false), couldNotAct: true };
+
+  it('ends failed naming its own record, stretches nothing, and is no success on the schedule', async () => {
+    const id = await create('cannot read', WAKE);
+    await api(owner, 'PUT', `/api/schedules/${id}`, { enabled: true });
+    await runAndEnd(id, record(false));
+    await runAndEnd(id, record(false));
+    const blind = await runAndEnd(id, stuck);
+    expect(await fire(blind)).toMatchObject({ status: 'failed' });
+    expect(String((await fire(blind)).error)).toContain('its own run record says it could not act');
+    await sweepAgentRuns();
+    expect((await schedule(id)).interval_factor, 'a could-not-act run counted as a no-op').toBe(1);
+    const { fires } = await automation(`schedules/${id}?firesLimit=1`);
+    expect(fires[0]).toMatchObject({ id: blind, status: 'failed' });
+  });
+
+  it('puts a schedule stretched on a miscounted run back to its cron, with no reset', async () => {
+    const id = await create('stuck at 2', WAKE);
+    await api(owner, 'PUT', `/api/schedules/${id}`, { enabled: true });
+    await runAndEnd(id, record(false));
+    await runAndEnd(id, record(false));
+    const miscounted = await runAndEnd(id, record(false));
+    await db.execute(
+      sql`UPDATE schedule_runs SET run_record = ${JSON.stringify(stuck)}::jsonb WHERE id = ${miscounted}`,
+    );
+    await db.execute(
+      sql`UPDATE schedules SET interval_factor = 2, adjusted_at = now() + interval '1 second', adjusted_note = 'stretched: planted' WHERE id = ${id}`,
+    );
+    await new Promise((r) => setTimeout(r, 1100));
+    expect((await schedule(id)).interval_factor).toBe(2);
+    await sweepAgentRuns();
+    const back = await schedule(id);
+    expect(back.interval_factor).toBe(1);
+    expect(String(back.adjusted_note)).toContain('could not act');
+  });
+});
+
 describe("the day's share of runs that acted is in the owner's evening message (criterion 4)", () => {
   it('says how many scheduled agent runs acted, and how many reads woke none', async () => {
     const now = new Date();
