@@ -43,6 +43,7 @@ const PLACES_NOTHING: Record<string, string> = {
   'devices/box-devices.ts': 'the devices a Forge Box may be hosted on, which runs no job',
   'devices/declared-run-of-call.ts': 'whether a device is bound, for a run it declares',
   'devices/device-project.ts': 'whether a device is bound to a project',
+  'devices/machine-hold.ts': 'the boxes of a project, for the holds that stand on them',
   'devices/master-limit.ts': 'the limit state of a master on its box',
   'devices/me-runners.ts': "the runners a device's own credential lists",
   'devices/orientation-revision.ts': 'the orientation a checkout is served',
@@ -53,6 +54,8 @@ const PLACES_NOTHING: Record<string, string> = {
   'devices/stale-epoch-requeue.ts':
     'the ready checkouts of one device whose credential predates the grant epoch, put back in the provision queue',
   'devices/run-ledger.ts': "one box's session registry",
+  'devices/run-slots-work.ts':
+    'the projects bound to a box, whose slots it works out; no run is placed by it',
   'health/project-health.ts': 'the health reads over a project',
   'health/service.ts': 'the liveness probe',
   'issues/issue-lease-read.ts': "a device's issue lease",
