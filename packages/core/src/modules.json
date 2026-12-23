@@ -144,6 +144,7 @@
       "kind": "domain",
       "context": "conversations",
       "owns": [
+        "orgAgentAccounts",
         "assistantSpeakerLinks",
         "chatDecisionFailures",
         "chatDecisionSets",

@@ -92,6 +92,8 @@ export interface OpenPersonQuestion {
   askedBy: string | null;
   /** The one member a park named as who owes it (ISS-1863); null asks every member who may write. */
   askedOf: string | null;
+  /** The owner an agent addressed it to, who narrows nobody: every writer may answer (REQ-137 BC-6). */
+  addressedTo: string | null;
   /** The round being asked, as written; null only on a row with no steps, which the read refuses. */
   current: QuestionStep;
   /** The assistant's record for a round, or null; the round it was drafted for decides whether it stands. */
@@ -126,6 +128,7 @@ function openPersonRowsOf(projectIds: readonly string[]) {
       about: agentQuestions.about,
       askedBy: agentQuestions.askedBy,
       askedOf: agentQuestions.askedOfUserId,
+      addressedTo: agentQuestions.addressedToUserId,
       issueRequirement: sql<string | null>`(SELECT 'REQ-' || r.req_seq FROM issues i
         JOIN requirements r ON r.id = i.requirement_id WHERE i.id = "agent_questions"."issue_id")`,
       issueFeedback: sql<string | null>`(SELECT 'FB-' || f.fb_seq FROM feedback_route_issues ri
@@ -186,6 +189,7 @@ export async function readOpenPersonQuestions(projectId: string): Promise<OpenPe
       aboutFeedback: r.aboutFeedback,
       askedBy: r.askedBy,
       askedOf: r.askedOf,
+      addressedTo: r.addressedTo,
       subject: subjects[i] ?? null,
       issueItem: r.issueRequirement
         ? { kind: 'requirement', key: r.issueRequirement }

@@ -198,6 +198,14 @@ export const agentQuestions = pgTable(
      * you, the waits list, the morning reminder and the owner-wait hand-over name only this person.
      */
     askedOfUserId: uuid('asked_of_user_id').references(() => users.id, { onDelete: 'set null' }),
+    /**
+     * The member an agent's ordinary question for a person is addressed to, the project's owner
+     * (REQ-137 BC-6); null where the ask named none. Unlike `askedOfUserId` it narrows nobody: every
+     * writer still sees and may answer it, and the waits list names this person.
+     */
+    addressedToUserId: uuid('addressed_to_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     deciderDmRid: text('decider_dm_rid'),
     blockerKind: text('blocker_kind', { enum: questionBlockerKinds }).notNull(),
     /**

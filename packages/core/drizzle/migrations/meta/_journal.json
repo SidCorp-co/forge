@@ -4922,6 +4922,13 @@
       "when": 1849910400000,
       "tag": "0775_a_room_message_goes_through_the_threads_receiver_before_it_is_answered",
       "breakpoints": true
+    },
+    {
+      "idx": 776,
+      "version": "7",
+      "when": 1849996800000,
+      "tag": "0776_an_organization_holds_one_agent_account_per_agent_kind",
+      "breakpoints": true
     }
   ]
 }
