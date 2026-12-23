@@ -9,6 +9,7 @@ import { operationsBrief } from './ops-prompt.js';
 import { supportBrief } from './prompt.js';
 import { PLANTED, REPLAYED } from './reply-shape.fixture.js';
 import { formatMeasure, measureReplay, replyShapeIn } from './reply-shape.js';
+import { SIGNATURES } from './tool-signatures.js';
 
 describe('a room post keeps the shape the guide room-reply teaches (REQ-112)', () => {
   it.each(Object.entries(PLANTED))('names %s', (_, { text, rule }) => {
@@ -53,6 +54,32 @@ const CHORE_STAYS: Record<string, RegExp> = {
     /to the project's master in a case \(a master: to the coordinator, roto\)/,
   'answers in the thread once it has the data': /answer in that thread once the data is in/,
 };
+
+/** ISS-2040: the agent said it had no path to a fact already on an issue note and in another thread (AdminHub, 2026-12-23). */
+const RECORDED_FIRST: Record<string, RegExp> = {
+  "searches the project's issues and their notes":
+    /issues and their latest notes \(`support\.issues`\)/,
+  "searches the room's other threads":
+    /this room's other threads \(`support\.search` with `in: 'rooms'`\)/,
+  'answers from what is recorded and cites it':
+    /already recorded is your answer: give it and cite it/,
+  "cites by a person's names, no issue keys in a users' room":
+    /by the names a person uses, no issue keys in a users' room/,
+  'never defers what is already found': /never "I can check later" about something already found/,
+};
+
+describe('a room agent answers from what is already recorded (ISS-2040)', () => {
+  it.each(Object.entries(RECORDED_FIRST))('the served guide %s', async (rule, said) => {
+    const res = await guideRoutes.request('/guides/room-reply.md');
+    expect(res.status).toBe(200);
+    expect(await res.text(), `room-reply, search before you answer: ${rule}`).toMatch(said);
+  });
+
+  it('names acts the room agent holds', () => {
+    const acts = SIGNATURES.map((line) => line.split(' ')[0]);
+    expect(acts).toEqual(expect.arrayContaining(['issues', 'search']));
+  });
+});
 
 describe('a room agent that cannot answer keeps the chore (ISS-2040)', () => {
   it.each(Object.entries(CHORE_STAYS))('the served guide %s', async (rule, said) => {
