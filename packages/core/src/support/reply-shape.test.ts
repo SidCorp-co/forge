@@ -45,7 +45,6 @@ describe('every writer to a room is sent to the guide (ISS-2045 criterion 1)', (
   });
 });
 
-/** ISS-2040, each part of the rule by what a room agent would otherwise do (AdminHub reply NcLoGsyG, 2026-12-23). */
 const CHORE_STAYS: Record<string, RegExp> = {
   'never tells the asker to open another session': /never tell the asker to open another session/,
   'never sends them to the owner': /never to ask the owner/,
@@ -78,6 +77,28 @@ describe('a room agent answers from what is already recorded (ISS-2040)', () => 
   it('names acts the room agent holds', () => {
     const acts = SIGNATURES.map((line) => line.split(' ')[0]);
     expect(acts).toEqual(expect.arrayContaining(['issues', 'search']));
+  });
+});
+
+/** ISS-2040, owner 2026-12-23: "answer by the person's role; do not answer technically to a product role". */
+const BY_ROLE: Record<string, RegExp> = {
+  "reads the asker's role where the turn hands it":
+    /by the asker's role \(`from\.roles` on their message\)/,
+  'keeps the technical detail for an engineer':
+    /`technical` or `maintenance` alone may get the technical detail/,
+  'reads an unknown role as product':
+    /`product`, `user`, the product decider, the owner or `unknown`, reads product terms only/,
+  'says is it live, what they see, when': /is it live, what they see, when;/,
+  'leaves out codes and internal states':
+    /no commit, run id, file name, issue key or internal state/,
+  'puts the detail on the issue': /detail goes in a comment on the issue, never the room/,
+};
+
+describe('a room agent answers by the role of who asks (ISS-2040)', () => {
+  it.each(Object.entries(BY_ROLE))('the served guide %s', async (rule, said) => {
+    const res = await guideRoutes.request('/guides/room-reply.md');
+    expect(res.status).toBe(200);
+    expect(await res.text(), `room-reply, answer by the asker's role: ${rule}`).toMatch(said);
   });
 });
 

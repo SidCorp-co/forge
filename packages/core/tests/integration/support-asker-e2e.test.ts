@@ -115,6 +115,21 @@ describe('the agent reads who is asking and the thread around a ruling', () => {
     expect(JSON.stringify(facts.forge)).toContain('unnamed');
   });
 
+  it('flags a commit in a draft to an asker the record holds in a product role (ISS-2040)', async () => {
+    let out: Record<string, unknown> = {};
+    await w.hear(
+      () => w.stand.say(w.stand.bob, 'is the label fix out?'),
+      async (_t, act, message) => {
+        const { thread, message: id } = message();
+        const draft = 'It is out, commit 4f1c2ab09d7e6b3a58c0d1e2f3a4b5c6d7e8f901.';
+        out = await act({ action: 'draft_check', thread, draft });
+        await act({ action: 'silent', thread, message: id, reason: 'checked the draft' });
+      },
+    );
+    expect(out.isError, JSON.stringify(out)).toBe(false);
+    expect(String(out.flags)).toContain('technical detail to a product role');
+  });
+
   it('teaches the agent to read it before an instruction', () => {
     expect(w.brief()).toContain('support.asker { thread, message }');
     expect(w.brief()).toContain('support.guide {}');

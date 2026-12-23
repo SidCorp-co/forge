@@ -4,15 +4,18 @@
  *
  * @direct-test-of packages/core/src/support/draft-check.ts
  */
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../db/client.js', () => ({ db: {} }));
-
-const { draftFacts } = await import('./draft-check.js');
+import { describe, expect, it } from 'vitest';
+import { draftFacts, readsProductTerms } from './draft-check.js';
 
 const NOW = new Date('2026-12-20T10:00:00Z');
 const ago = (min: number) => new Date(NOW.getTime() - min * 60_000);
-const base = { operations: true, previous: null, now: NOW };
+const base = {
+  operations: true,
+  previous: null,
+  now: NOW,
+  roles: ['technical'],
+  keyPrefixes: ['ISS'],
+};
 
 describe('the draft check before a post', () => {
   it('planted red: a 5-line draft in an operations room names the 3-line limit', () => {
@@ -53,6 +56,33 @@ describe('the draft check before a post', () => {
     expect(out.flags[0]).toContain('one-post-per-15-minutes');
     expect(out.flags[0]).toContain('support.edit');
     expect(out.budget).toContain('holds for 11 more min');
+  });
+
+  describe('a reply to a product role holds no technical detail (ISS-2040)', () => {
+    const sha = '4f1c2ab09d7e6b3a58c0d1e2f3a4b5c6d7e8f901';
+    const run = '9d2b7c14-3e5f-4a68-b7c9-0d1e2f3a4b5c';
+    it.each([
+      ['a 40-hex commit', `The fix is live, commit ${sha}.`, `commit sha "${sha}"`],
+      ['a run id', `Run ${run} finished it.`, 'run or record id "9d2b7c14"'],
+      ['an issue key', 'ISS-12 is done.', 'issue key "ISS-12"'],
+    ])('planted red: %s is flagged, and an engineer may have it', (_, text, named) => {
+      const flags = draftFacts({ ...base, roles: ['product'], text }).flags.join();
+      expect(flags).toContain('technical detail to a product role');
+      expect(flags).toContain(named);
+      expect(draftFacts({ ...base, text }).flags).toEqual([]);
+    });
+
+    it('passes plain product terms, an order number included', () => {
+      const text = 'It is live: order 100012345678 now shows its label.';
+      expect(draftFacts({ ...base, roles: ['product'], text }).flags).toEqual([]);
+    });
+
+    it('a role the record does not hold, or an owner who is also technical, reads product terms', () => {
+      expect(readsProductTerms([])).toBe(true);
+      expect(readsProductTerms(['product', 'technical'])).toBe(true);
+      expect(readsProductTerms(['user'])).toBe(true);
+      expect(readsProductTerms(['technical', 'maintenance'])).toBe(false);
+    });
   });
 
   it('the budget is clear once the person wrote again or fifteen minutes passed', () => {
