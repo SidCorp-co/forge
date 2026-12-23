@@ -6,6 +6,7 @@ import type { ReleasePerson } from '@forge/contracts/releases';
 import { onePerProject } from '../db/read-memo.js';
 import { rulingDecidersOfProjects } from '../knowledge/index.js';
 import { namedHolders } from '../permissions/index.js';
+import { approvalRequired } from '../project-config/index.js';
 
 /**
  * The project's release deciders: holders first, then each declared speaker once. A declaration
@@ -25,4 +26,9 @@ export async function releaseDecidersOf(projectId: string): Promise<ReleasePerso
       kind: 'human' as const,
     }));
   return [...holders, ...declared.filter((d, i) => declared.findIndex((x) => x.id === d.id) === i)];
+}
+
+export async function releaseApproversWaited(projectId: string): Promise<string[] | null> {
+  if (!(await approvalRequired(projectId))) return null;
+  return (await releaseDecidersOf(projectId)).map((d) => d.name);
 }

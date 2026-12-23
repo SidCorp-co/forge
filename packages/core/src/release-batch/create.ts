@@ -409,6 +409,7 @@ async function cutChangeRequestRelease(
     projectId,
     runId: run.id,
     userId,
+    askedAs: args.cutAs,
     body: {
       evidence: {
         commit: evidenceCommit,

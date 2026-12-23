@@ -1,0 +1,186 @@
+// ISS-2088: a master's words saying "released" are read against the build production serves. They speak
+// of what their clause names, else the whole text, else the newest landing still waiting for a release.
+
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { issues, pipelineRuns } from '../db/schema.js';
+import { heldIssuePrefixes, issueDisplayIds, waitingForReleaseSql } from '../issues/index.js';
+import { ISS_SEQ_MAX } from '../lib/issue-ref.js';
+import { environmentsOf, productionOf, readProjectDocument } from '../project-config/index.js';
+import { issueRefPattern } from '../projects/index.js';
+import {
+  commitPlacedOnLanding,
+  issueIdsOf,
+  landedBuildsOf,
+  type Reading,
+  servedCarries,
+  servedProductionCommit,
+} from '../release-batch/index.js';
+import { LIVE_CLAIM_RE } from './live-claims.js';
+import { assertedClauses } from './not-checked.js';
+import { no, type Outcome } from './outcome.js';
+
+const RELEASED_RE = /\breleased\b/i;
+const NOT_SO =
+  /\b(?:not|never|will|would|should|must|until|once|if|whether|when|before|nothing|none|to\s+be)\b|n['’]t\b|\bgo(?:ing)?\s+live\b|(?<![\p{L}])(?:chưa|không|sẽ|nếu|khi|chờ)(?![\p{L}])/iu; // i18n-allow: the Vietnamese words of a state that is not so yet
+const PRODUCTION = /\bprod(?:uction)?\b/i;
+const VERSION = /(?<![\w.])v?(\d+\.\d+\.\d+(?:-[\w.]+)?)(?![\w])/g;
+const short = (sha: string) => sha.slice(0, 12);
+
+export function releasedClaimsIn(text: string, elsewhere: readonly string[] = []): string[] {
+  const other = new Set(['staging', ...elsewhere].map((n) => n.toLowerCase()));
+  return assertedClauses(text, [LIVE_CLAIM_RE, RELEASED_RE])
+    .filter(({ clause, end }) => {
+      if (NOT_SO.test(clause.slice(0, end))) return false;
+      const words = clause.toLowerCase().split(/[^\p{L}\p{N}_-]+/u);
+      return PRODUCTION.test(clause) || !words.some((w) => other.has(w));
+    })
+    .map((c) => c.clause.trim());
+}
+
+async function namedIn(projectId: string, said: string, keys: RegExp): Promise<string[]> {
+  const seqs = [...said.matchAll(keys)].map((m) => Number(m[1])).filter((n) => n <= ISS_SEQ_MAX);
+  const versions = [...said.matchAll(VERSION)].map((m) => m[1] as string);
+  const byKey = seqs.length
+    ? await db
+        .select({ id: issues.id })
+        .from(issues)
+        .where(and(eq(issues.projectId, projectId), inArray(issues.issSeq, seqs)))
+    : [];
+  const runs = versions.length
+    ? await db
+        .select({ metadata: pipelineRuns.metadata })
+        .from(pipelineRuns)
+        .where(
+          and(
+            eq(pipelineRuns.projectId, projectId),
+            inArray(pipelineRuns.releaseVersion, versions),
+            sql`${pipelineRuns.metadata} ->> 'source' = 'release-batch'`,
+          ),
+        )
+    : [];
+  const carried = runs.flatMap((r) => issueIdsOf((r.metadata ?? {}) as Record<string, unknown>));
+  return [...new Set([...byKey.map((r) => r.id), ...carried])];
+}
+
+async function served(projectId: string, landing: string, commit: string) {
+  const host = await servedCarries(projectId, landing, commit);
+  if (host.ok) return host;
+  const placed = await commitPlacedOnLanding(projectId, landing, commit);
+  if ('unread' in placed) return { ok: false as const, why: placed.unread };
+  return { ok: true as const, value: placed.placed && placed.how !== 'carried' };
+}
+
+async function unshippedOf(ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .select({ id: issues.id })
+    .from(issues)
+    .where(
+      and(
+        inArray(issues.id, [...ids]),
+        sql`(${issues.mergedAt} IS NULL OR ${waitingForReleaseSql(sql`${issues}`)})`,
+      ),
+    );
+  return new Set(rows.map((r) => r.id));
+}
+
+async function newestWaiting(projectId: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: issues.id })
+    .from(issues)
+    .where(
+      and(
+        eq(issues.projectId, projectId),
+        sql`${issues.mergedAt} IS NOT NULL`,
+        waitingForReleaseSql(sql`${issues}`),
+      ),
+    )
+    .orderBy(sql`${issues.mergedAt} DESC`, asc(issues.id))
+    .limit(1);
+  return rows.map((r) => r.id);
+}
+
+async function whyNot(
+  projectId: string,
+  id: string,
+  key: string,
+  landing: { sha: string } | { sha: null; why: string } | undefined,
+  production: Reading<string>,
+  unshipped: ReadonlySet<string>,
+): Promise<string | null> {
+  if (!landing || landing.sha === null) {
+    return unshipped.has(id)
+      ? `${key} names no landing production could serve (${landing && 'why' in landing ? landing.why : 'not found'})`
+      : null;
+  }
+  const holds = production.ok ? await served(projectId, landing.sha, production.value) : production;
+  if (holds.ok && holds.value) return null;
+  if (holds.ok && production.ok) {
+    return `production serves ${short(production.value)}, which does not hold ${key}'s landing ${short(landing.sha)}`;
+  }
+  if (!unshipped.has(id)) return null;
+  return `${key} landed at ${short(landing.sha)}, no shipped release holds it, and what production serves could not be read against it: ${holds.ok ? 'no answer' : holds.why}`;
+}
+
+export const postClaimRefusal = (
+  projectId: string,
+  post: { text: string; report?: string | undefined },
+  nothing = 'Nothing was posted.',
+) =>
+  releasedClaimRefusal(projectId, {
+    text: post.text,
+    path: '/text',
+    report: post.report,
+    nothing,
+  });
+
+export async function releasedClaimRefusal(
+  projectId: string,
+  given: { text: string; path: '/text' | '/facts'; report?: string | undefined; nothing: string },
+): Promise<Outcome<never> | null> {
+  const { text, path, nothing } = given;
+  if (releasedClaimsIn(text).length === 0) return null;
+  const document = (await readProjectDocument(projectId))?.document;
+  if (!document || !productionOf(document)) return null;
+  const elsewhere = environmentsOf(document)
+    .filter((e) => e.declaration.tier !== 'production')
+    .map((e) => e.name);
+  const claims = releasedClaimsIn(text, elsewhere);
+  if (claims.length === 0) return null;
+
+  const keys = issueRefPattern(await heldIssuePrefixes(projectId));
+  const own = await namedIn(projectId, claims.join('\n'), keys);
+  const named = own.length ? own : await namedIn(projectId, `${text}\n${given.report ?? ''}`, keys);
+  const about = named.length > 0 ? named : await newestWaiting(projectId);
+  if (about.length === 0) return null;
+
+  const [builds, labels, unshipped, production] = await Promise.all([
+    landedBuildsOf(about),
+    issueDisplayIds(about),
+    unshippedOf(about),
+    servedProductionCommit(projectId),
+  ]);
+  const reasons = await Promise.all(
+    about.map((id) =>
+      whyNot(
+        projectId,
+        id,
+        labels.get(id) ?? id,
+        builds.get(id.toLowerCase()),
+        production,
+        unshipped,
+      ),
+    ),
+  );
+  const unmet = reasons.filter((r): r is string => r !== null);
+  if (unmet.length === 0) return null;
+  const said = named.length
+    ? 'Say it landed and waits for its release; the issue names whom it waits on.'
+    : 'Landed work still waits for its release here, so name the issue or the release version the words are about, or say what waits.';
+  return no(
+    'SUPPORT_RELEASED_NOT_SERVED',
+    path,
+    `"${claims[0]}" says it is released, and it is not: ${unmet.join('; ')}. ${said} ${nothing}`,
+  );
+}

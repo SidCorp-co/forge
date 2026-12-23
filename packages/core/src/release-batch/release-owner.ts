@@ -24,7 +24,7 @@ export function releaseOwnerOf(
     };
   }
   if (latest) {
-    return cutters.get(latest.runId)?.as === 'automatic'
+    return latest.askedAs === 'automatic' || cutters.get(latest.runId)?.as === 'automatic'
       ? { owner: null, act: 'Asked for approval automatically' }
       : { owner: latest.requestedBy, act: 'Asked for approval' };
   }

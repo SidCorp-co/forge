@@ -333,6 +333,8 @@ interface IssuePorts {
     plan: string | null,
   ) => Promise<{ plannedRevision: number | null } | null>;
   approvalRequired: (projectId: string) => Promise<boolean>;
+  approvalAskedSql: (runId: SQLWrapper) => SQL;
+  releaseApproversWaited: (projectId: string) => Promise<string[] | null>;
   /** The project's policy read once: the refusal a dispatch at a status would meet, or null. */
   policyGapsOf: (
     projectId: string,
@@ -479,6 +481,8 @@ export const releaseHoldsOf = port('releaseHoldsOf');
 export const landedRecordOf = port('landedRecordOf');
 export const plannedRevisionFor = port('plannedRevisionFor');
 export const approvalRequired = port('approvalRequired');
+export const approvalAskedSql = port('approvalAskedSql');
+export const releaseApproversWaited = port('releaseApproversWaited');
 export const policyGapsOf = port('policyGapsOf');
 export const contractDrift = port('contractDrift');
 export const contractLag = port('contractLag');

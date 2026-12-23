@@ -53,6 +53,23 @@ function askedNotClaimed(text: string, from: number, to: number): boolean {
   return ASKED_BEFORE.test(before);
 }
 
+export function assertedClauses(
+  text: string,
+  forms: readonly RegExp[],
+): { clause: string; end: number }[] {
+  const out = new Map<number, { clause: string; end: number }>();
+  for (const form of forms) {
+    const every = new RegExp(form.source, form.flags.includes('g') ? form.flags : `${form.flags}g`);
+    for (const found of text.matchAll(every)) {
+      const to = found.index + found[0].length;
+      const clause = clauseAround(text, found.index, to);
+      if (out.has(clause.start) || askedNotClaimed(text, found.index, to)) continue;
+      out.set(clause.start, { clause: clause.text, end: to - clause.start });
+    }
+  }
+  return [...out.values()];
+}
+
 /**
  * The words of the first match of `forms`, in their order, that `text` asserts: one only asked
  * about under a plain "not checked now" is skipped. Null where it asserts none.

@@ -3,7 +3,9 @@ import { gateSays } from '@forge/contracts/gate-profiles';
 import type {
   ReleaseApprovalView,
   ReleaseCarriedCriterion,
+  ReleaseCutAs,
   ReleaseDraftApprovalView,
+  ReleasePerson,
 } from '@forge/contracts/releases';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -114,7 +116,14 @@ export function parseDecision(raw: unknown): Decision {
 
 export interface ApprovalView extends ReleaseApprovalView {
   runId: string;
+  askedAs?: ReleaseCutAs;
 }
+
+export const askerOf = (
+  row: Pick<ReleaseApprovalRow, 'requestedByUser' | 'askedAs'>,
+  person: ReleasePerson,
+): ReleasePerson =>
+  row.askedAs === 'automatic' ? { id: row.requestedByUser, name: 'Forge', kind: 'agent' } : person;
 
 /** A request as it was asked, told what no one owes it where approval is not required or enforced (ISS-1537). */
 export interface RequestedApproval extends ApprovalView {
@@ -142,7 +151,8 @@ export async function approvalViews(rows: readonly ReleaseApprovalRow[]): Promis
   return rows.map((r) => ({
     id: r.id,
     runId: r.runId,
-    requestedBy: who(r.requestedByUser),
+    requestedBy: askerOf(r, who(r.requestedByUser)),
+    askedAs: r.askedAs,
     requestedAt: r.requestedAt.toISOString(),
     evidence: {
       environment: r.evidenceEnvironment,
@@ -212,6 +222,7 @@ export async function requestApproval(input: {
   runId: string;
   userId: string;
   body: ApprovalRequest;
+  askedAs?: ReleaseCutAs | undefined;
 }): Promise<RequestedApproval> {
   const { projectId, runId, userId, body } = input;
   const run = await runOf(runId);
@@ -231,6 +242,7 @@ export async function requestApproval(input: {
       projectId,
       runId,
       requestedByUser: userId,
+      askedAs: input.askedAs ?? 'person',
       evidenceEnvironment: environment,
       evidenceCommit: body.evidence.commit,
       evidenceReading: body.evidence.reading,

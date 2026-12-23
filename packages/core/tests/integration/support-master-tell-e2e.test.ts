@@ -14,6 +14,7 @@ vi.hoisted(() => {
 });
 
 import { api } from '../helpers/api.js';
+import { releaseWorld } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 import { inUntrustedFrame } from '../helpers/untrusted-frame.js';
@@ -151,6 +152,25 @@ describe("ISS-1466: a master hands a room's bot facts for a thread", () => {
     } finally {
       w.box.idleTurnsAct = true;
     }
+  }, 120_000);
+
+  it('refuses facts saying released while production serves the build before the landing, opening no turn (ISS-2088)', async () => {
+    const thread = await asked('Bản sửa đã lên chưa?');
+    await w.settleWarm();
+    const before = '0be4000000000000000000000000000000000001';
+    const ids = { projectId: w.projectId, ownerId: w.ownerId };
+    const fx = releaseWorld(() => ids);
+    await fx.declareProduction();
+    fx.serve(before);
+    await fx.judgedRow('dce6f354c0b7a1e2d3f4a5b6c7d8e9f0a1b2c3d4', '2026-12-22T10:00:00Z');
+    const held = await tell({ thread, facts: 'The print fix is released.' });
+    expect(held.status, JSON.stringify(held.body)).toBe(409);
+    expect(refusalCodes(held.body as Record<string, unknown>)).toEqual([
+      'SUPPORT_RELEASED_NOT_SERVED',
+    ]);
+    expect(JSON.stringify(held.body)).toContain('Nothing reached the thread');
+    const waits = await tell({ thread, facts: 'The print fix landed and waits for its release.' });
+    expect(waits.status, JSON.stringify(waits.body)).toBe(200);
   }, 120_000);
 
   it('refuses by name a thread the chat server does not hold, a room this project does not bind, and a caller who cannot write', async () => {

@@ -9,21 +9,27 @@
 // (`release-batch/hold.ts`), never on the log alone — a row owing its agent a shipped-in record
 // (`shipped-in.ts`) included. ISS-1126: what is eligible is cut only when the first of the project's
 // release triggers is met, and only whole outcomes (`release-cutoff.ts`), never once per recording.
+// ISS-2088: a project whose releases wait on a person's approval is swept too, whatever deploys its
+// production, once its landed work has waited past the ask's threshold with no request open: the cut
+// is made and its approval asked in one act (`approval-ask.ts`), and production waits on the person.
 
 import type { ReleaseHoldOwer } from '@forge/contracts/releases';
-import { sql } from 'drizzle-orm';
-import { db } from '../db/client.js';
 import {
   type IssueCriteriaReport,
   landingsNotHeldOf,
   unearnedCriteriaReports,
-  waitingForReleaseSql,
 } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
-import { advanceSweep, type SweepPosition, sweepWindow } from '../pipeline/index.js';
 import { gateOf, readGateProfile } from '../project-config/index.js';
 import { cutWaitingRelease, loadCreatedBy } from '../schedules/index.js';
+import {
+  approvalDue,
+  raiseReleaseApproval,
+  raiseUnaskedApprovals,
+  readyToAsk,
+  returnedHold,
+} from './approval-ask.js';
 import { type CriteriaBasis, criteriaBasisOf, landingCriteriaReports } from './criteria-basis.js';
 import { criteriaHold, landingCriteriaHold, type ServedRecords } from './criteria-hold-words.js';
 import { draftedVersion } from './draft-version.js';
@@ -60,6 +66,7 @@ import {
   readOutcomes,
   soonestPending,
 } from './release-cutoff.js';
+import { candidateProjectIds } from './release-sweep-candidates.js';
 import {
   reportClaimedFailure,
   reportEndedRunHolds,
@@ -72,9 +79,6 @@ import { shippedInHold, shippedInOwed } from './shipped-in.js';
 import { shippedReleaseRuns } from './shipped-releases.js';
 import { headCarriesHeldHold, readSweepRange } from './sweep-head.js';
 import { clearAnsweredQuestionHolds, clearStaleRefusalHolds } from './unclosed-hold.js';
-
-const CANDIDATE_CURSOR_KEY = 'release-sweep';
-const CANDIDATE_PAGE_LIMIT = 200;
 
 export interface AutomaticReleaseSweepResult {
   /** How many projects had at least one issue cut this tick. */
@@ -93,47 +97,7 @@ export interface AutomaticReleaseSweepResult {
   issuesWaiting: number;
   /** How many earned issues wait for a release trigger, or for the rest of an outcome (ISS-1126). */
   issuesBatching: number;
-}
-
-interface CandidateRow {
-  id: string;
-  project_id: string;
-  cursor_ts: string;
-}
-
-// Projects with an issue waiting unclaimed for a release (`waitingForReleaseSql`), via a bounded,
-// resumable keyset page (`sweep-cursor.ts`) so a project stuck behind 200 others is reached within a
-// few ticks.
-async function candidateProjectIds(now: Date): Promise<string[]> {
-  const window = sweepWindow(CANDIDATE_CURSOR_KEY, now.toISOString());
-  const after = window.after;
-  const resume = after
-    ? sql`AND (i.updated_at, i.id) > (${after.ts}::timestamptz, ${after.id}::uuid)`
-    : sql``;
-
-  const rows = (await db.execute(sql`
-    SELECT i.id, i.project_id, i.updated_at::text AS cursor_ts
-      FROM issues i
-     WHERE ${waitingForReleaseSql(sql`i`)}
-       AND i.release_batch_run_id IS NULL
-       AND i.updated_at <= ${window.until}::timestamptz
-       ${resume}
-     ORDER BY i.updated_at ASC, i.id ASC
-     LIMIT ${CANDIDATE_PAGE_LIMIT}
-  `)) as unknown as CandidateRow[];
-
-  const filled = rows.length === CANDIDATE_PAGE_LIMIT;
-  const lastRow = rows.at(-1);
-  const last: SweepPosition | null = lastRow ? { ts: lastRow.cursor_ts, id: lastRow.id } : null;
-  advanceSweep(CANDIDATE_CURSOR_KEY, window, last, filled);
-  if (filled) {
-    logger.warn(
-      { limit: CANDIDATE_PAGE_LIMIT, resumesAfter: last?.ts ?? null },
-      'release-sweep: the candidate scan filled its page — the rest is read on later ticks',
-    );
-  }
-
-  return [...new Set(rows.map((r) => r.project_id))];
+  approvalsRaised: number;
 }
 
 interface HoldWrite {
@@ -369,6 +333,7 @@ async function cutoffRoster(
   projectId: string,
   eligible: string[],
   base: Base,
+  approvalOverdue: boolean,
 ): Promise<string[] | null> {
   const outcomes = await readOutcomes(projectId, eligible);
   const short = [...outcomes.incomplete.keys()];
@@ -381,6 +346,10 @@ async function cutoffRoster(
   }
   const carried = carriedBy(outcomes.items, eligible);
   const { cutoff, from } = await readCutoff(projectId);
+  if (approvalOverdue && from === 'default') {
+    base.result.issuesBatching += short.length;
+    return carried;
+  }
   const decision = decideCutoff(cutoff, outcomes.items, base.now);
   if (decision.cut) {
     base.result.issuesBatching += short.length;
@@ -406,7 +375,9 @@ async function sweepProject(
   result: AutomaticReleaseSweepResult,
   now: Date,
 ): Promise<void> {
-  if (!(await productionDeploysOnLand(projectId))) {
+  const onLand = await productionDeploysOnLand(projectId);
+  const due = await approvalDue(projectId, now);
+  if (!onLand && !due?.overdue && !due?.returned) {
     await clearProjectReleaseHolds(projectId);
     return;
   }
@@ -448,6 +419,10 @@ async function sweepProject(
     await hold({ ...base, issueIds: [id], holdFor: () => noCriteriaHold(id, key) });
   const waiting = drafted.filter((id) => !bare.has(id));
   if (waiting.length === 0) return;
+  if (due?.returned) {
+    await holdAlike({ ...base, issueIds: waiting }, returnedHold(due.returned));
+    return;
+  }
 
   const releaseGate = await readGate(projectId);
   if (!releaseGate.ok) {
@@ -457,7 +432,7 @@ async function sweepProject(
 
   const earned = await weighWaiting(projectId, waiting, base);
   if (!earned) return;
-  const eligible = await cutoffRoster(projectId, earned, base);
+  const eligible = await cutoffRoster(projectId, earned, base, due?.overdue === true);
   if (!eligible || eligible.length === 0) return;
   const excluded = waiting.length - eligible.length;
 
@@ -471,6 +446,11 @@ async function sweepProject(
   }
 
   if (await waitsOnCarried(projectId, eligible, base)) return;
+  const ask = due?.overdue ? await readyToAsk(projectId, eligible, now) : null;
+  if (ask && !ask.ok) {
+    await holdAlike({ ...base, issueIds: eligible }, ask.hold);
+    return;
+  }
 
   // the owner only acts for the cut: nobody pressed it, and the release reads so (ISS-1153)
   const outcome = await cutWaitingRelease({
@@ -487,6 +467,10 @@ async function sweepProject(
     result.projectsCut += 1;
     result.issuesCut += outcome.named.length;
     await clearReleaseHolds(outcome.named);
+    if (ask && outcome.runId) {
+      const asked = { projectId, runId: outcome.runId, userId: owner, evidence: ask.evidence };
+      if (await raiseReleaseApproval(asked)) result.approvalsRaised += 1;
+    }
     logger.info(
       { projectId, cut: outcome.named.length, behind: behind.length, excluded },
       `release-sweep: ${outcome.output}`,
@@ -519,6 +503,7 @@ export async function sweepAutomaticReleases(
     endedRunClaims: 0,
     issuesWaiting: 0,
     issuesBatching: 0,
+    approvalsRaised: 0,
   };
   await clearStaleReleaseHolds();
   const projectIds = await candidateProjectIds(now);
@@ -532,5 +517,6 @@ export async function sweepAutomaticReleases(
       );
     }
   }
+  result.approvalsRaised += await raiseUnaskedApprovals(now);
   return result;
 }

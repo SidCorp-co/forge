@@ -184,6 +184,26 @@ const WORDS: Readonly<Record<string, Words>> = {
     act: 'issues.releaseHold.act.releaseNoCriteria',
     actor: 'agent',
   },
+  RELEASE_DECIDER_UNNAMED: {
+    cause: 'issues.releaseHold.cause.releaseDeciderUnnamed',
+    act: 'issues.releaseHold.act.releaseDeciderUnnamed',
+    actor: 'admin',
+  },
+  RELEASE_APPROVAL_RETURNED: {
+    cause: 'issues.releaseHold.cause.releaseApprovalReturned',
+    act: 'issues.releaseHold.act.releaseApprovalReturned',
+    actor: 'agent',
+  },
+  RELEASE_APPROVAL_UNASKABLE: {
+    cause: 'issues.releaseHold.cause.releaseApprovalUnaskable',
+    act: 'issues.releaseHold.act.releaseApprovalUnaskable',
+    actor: 'agent',
+  },
+  RELEASE_PROMOTION_REQUEST_UNNAMED: {
+    cause: 'issues.releaseHold.cause.releasePromotionRequestUnnamed',
+    act: 'issues.releaseHold.act.releasePromotionRequestUnnamed',
+    actor: 'agent',
+  },
   RELEASE_SHIPPED_IN_OWED: {
     cause: 'issues.releaseHold.cause.releaseShippedInOwed',
     act: 'issues.releaseHold.act.releaseShippedInOwed',

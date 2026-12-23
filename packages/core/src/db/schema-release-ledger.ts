@@ -3,6 +3,7 @@ import {
   RELEASE_HOLD_OWERS,
   type ReleaseAttemptStage,
   type ReleaseCarriedCriterion,
+  type ReleaseCutAs,
 } from '@forge/contracts/releases';
 import { type InferSelectModel, sql } from 'drizzle-orm';
 import {
@@ -87,6 +88,7 @@ export const releaseApprovals = pgTable(
     requestedByUser: uuid('requested_by_user')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
+    askedAs: text('asked_as').$type<ReleaseCutAs>().notNull().default('person'),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
     /** Null on a change-request release, whose evidence is its change requests' heads (REQ-63). */
     evidenceEnvironment: text('evidence_environment'),
@@ -115,6 +117,10 @@ export const releaseApprovals = pgTable(
       .where(sql`${t.decision} IS NULL`),
     runIdx: index('release_approvals_run_idx').on(t.runId, t.requestedAt),
     projectIdx: index('release_approvals_project_idx').on(t.projectId, t.requestedAt),
+    askedAsChk: check(
+      'release_approvals_asked_as_chk',
+      sql`${t.askedAs} IN ('person', 'automatic')`,
+    ),
     decisionChk: check(
       'release_approvals_decision_chk',
       sql`${t.decision} IS NULL OR ${t.decision} IN ('approved', 'returned')`,

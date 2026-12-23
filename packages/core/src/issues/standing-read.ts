@@ -35,6 +35,7 @@ import {
   changedTracedOf,
   masterServingOf,
   readJudge,
+  releaseApproversWaited,
   releaseHoldsOf,
 } from './ports.js';
 import { reasonedOf } from './record-events/decision-read.js';
@@ -97,6 +98,7 @@ type Facts = {
   feedback: Awaited<ReturnType<typeof feedbackOf>>;
   people: Awaited<ReturnType<typeof peopleOf>>;
   releaseApproval: boolean;
+  approvers: readonly string[] | null;
   writers: string[];
   admins: string[];
   withheld: Map<string, IssueWithheld>;
@@ -219,6 +221,10 @@ function standingInputOf(r: IssueRowRaw, f: Facts): IssueStandingInput {
     touchedAt: latest(r.updated_at, r.ws_updated_at, r.last_activity),
     releaseApproval: f.releaseApproval,
     releaseNoted: r.release_noted,
+    approvalAsked:
+      r.approval_asked && f.approvers
+        ? { version: r.approval_asked, approvers: f.approvers }
+        : null,
     critical: r.priority === 'critical',
     releaseHold: f.releaseHolds.get(r.id) ?? null,
     owedMark: r.owed_mark,
@@ -285,6 +291,7 @@ async function standingRows(
     master,
     judge,
     releaseHolds,
+    approvers,
   ] = await Promise.all([
     activeIssuePrefix(projectId),
     edgesPerIssue(projectId, ids),
@@ -298,6 +305,7 @@ async function standingRows(
     masterServingOf(projectId),
     readJudge(projectId),
     releaseHoldsOf(raws.filter((r) => r.status === 'awaiting_release').map((r) => r.id)),
+    raws.some((r) => r.approval_asked) ? releaseApproversWaited(projectId) : null,
   ]);
   const [requirements, people, changedTraced] = await Promise.all([
     requirementsOf(
@@ -320,6 +328,7 @@ async function standingRows(
     feedback,
     people,
     releaseApproval,
+    approvers,
     writers,
     admins,
     withheld,

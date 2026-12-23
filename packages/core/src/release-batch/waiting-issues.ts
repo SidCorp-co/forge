@@ -1,10 +1,15 @@
-import { sql } from 'drizzle-orm';
+import { type SQL, type SQLWrapper, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { rowsOf, uuidArray } from '../db/raw-sql.js';
 
 // the roster a cut, the draft and the sweep read is the issues module's, so a feedback item's release
 // leg reads the same roster (ISS-1244)
 export { waitingIssueIds } from '../issues/index.js';
+
+export const approvalAskedSql = (runId: SQLWrapper): SQL => sql`(
+  SELECT r.release_version FROM pipeline_runs r
+   WHERE r.id = ${runId} AND r.status IN ('running', 'paused') AND r.release_released_at IS NULL
+     AND EXISTS (SELECT 1 FROM release_approvals a WHERE a.run_id = r.id AND a.decision IS NULL))`;
 
 /** An issue an open release run claims, the run, its version, and its latest approval's decision. */
 export interface RunClaim {

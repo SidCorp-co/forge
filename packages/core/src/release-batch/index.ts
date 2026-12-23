@@ -92,6 +92,7 @@ export {
   servedProductionCommit,
 } from './provider-live.js';
 export {
+  approvalAskedSql,
   loadReleaseRoster,
   owedReleaseNotes,
   releaseVersionsAmong,
@@ -100,6 +101,7 @@ export {
   warnedReleaseNotes,
 } from './queries.js';
 export { bindingReachesProduction, dispatchCoolifyDeployDirect } from './release-coolify.js';
+export { releaseApproversWaited } from './release-deciders.js';
 export type { CarriedVerdict, IssueFact } from './release-facts.js';
 export {
   latestLiveReleases,
