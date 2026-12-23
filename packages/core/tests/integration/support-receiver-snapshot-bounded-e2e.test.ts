@@ -30,7 +30,8 @@ const w = new SupportWorld();
 let chat: StandInRocketChat;
 const SNAPSHOT_BOUND = POINTS_MAX_BYTES + ASKS_MAX_BYTES + DECISIONS_MAX_BYTES + TURNS_MAX_BYTES;
 const FILLER = 'the customer asked about the export of the invoices and the shipping again ';
-const long = (n: number, tag: string) => `${tag}: ${FILLER.repeat(Math.ceil(n / FILLER.length))}`.slice(0, n);
+const long = (n: number, tag: string) =>
+  `${tag}: ${FILLER.repeat(Math.ceil(n / FILLER.length))}`.slice(0, n);
 
 const placed = async (externalId: string) =>
   (
@@ -45,7 +46,10 @@ const model = async (turn: ReceiverTurn, tree: TreeCall): Promise<void> => {
     if (seeded) {
       await tree(
         'place',
-        { message: m.message, acts: [{ act: 'open', kind: 'question', statement: 'a turn matter' }] },
+        {
+          message: m.message,
+          acts: [{ act: 'open', kind: 'question', statement: 'a turn matter' }],
+        },
         undefined,
         m.thread,
       );
@@ -64,7 +68,13 @@ const model = async (turn: ReceiverTurn, tree: TreeCall): Promise<void> => {
       const statement = long(590, `seeded decision ${d}`);
       await tree(
         'decision',
-        { decidedBy: m.person, subject: `seeded subject ${d}`, statement, conditions: long(590, 'holds while'), evidence: [m.id] },
+        {
+          decidedBy: m.person,
+          subject: `seeded subject ${d}`,
+          statement,
+          conditions: long(590, 'holds while'),
+          evidence: [m.id],
+        },
         undefined,
         m.thread,
       );
@@ -111,7 +121,9 @@ describe('a snapshot of a real-size thread stays under its stated bound and name
     for (let i = 0; i < 29; i += 1) await say(`${i} ${long(1150, 'a long question')}`);
     // the old rule put the whole listing (40 points, 40 asks, 40 decisions, the turns at 1200 each) in one snapshot
     const conversation = (
-      await rows<{ id: string }>(sql`SELECT DISTINCT conversation_id AS id FROM support_actions WHERE conversation_id IS NOT NULL`)
+      await rows<{ id: string }>(
+        sql`SELECT DISTINCT conversation_id AS id FROM support_actions WHERE conversation_id IS NOT NULL`,
+      )
     )[0]?.id;
     const state = await receiverStateOf(conversation ?? '');
     const guideBody = (await getGuide(RECEIVER_GUIDE, w.projectId))?.body ?? '';
@@ -145,12 +157,19 @@ describe('a snapshot of a real-size thread stays under its stated bound and name
     const before = w.box.receiverTurns.length;
     const inner = w.box.receiverModel;
     w.box.receiverModel = async (turn, tree) => {
-      if (turn.place.some((m) => m.text.includes('burst 0'))) await new Promise((r) => setTimeout(r, 3000));
+      if (turn.place.some((m) => m.text.includes('burst 0')))
+        await new Promise((r) => setTimeout(r, 3000));
       await inner?.(turn, tree);
     };
     const ids: string[] = [];
     for (let i = 0; i < 5; i += 1) {
-      ids.push(await chat.say([chat.alice, chat.bob, chat.carol][(sent + i) % 3] ?? chat.bob, long(14_000, `burst ${i}`), rootId));
+      ids.push(
+        await chat.say(
+          [chat.alice, chat.bob, chat.carol][(sent + i) % 3] ?? chat.bob,
+          long(14_000, `burst ${i}`),
+          rootId,
+        ),
+      );
       await new Promise((r) => setTimeout(r, 300));
     }
     for (const id of ids) await expect.poll(() => placed(id), { timeout: 60_000 }).toBe('placed');
@@ -159,7 +178,9 @@ describe('a snapshot of a real-size thread stays under its stated bound and name
     expect(batched.length, 'a turn that placed several messages at once').toBeGreaterThan(0);
     for (const text of turns) {
       const place = text.slice(text.indexOf('Place now (thread'));
-      expect(place.length, 'the Place now section of one turn').toBeLessThan(PLACE_TURN_MAX_CHARS + 8_000);
+      expect(place.length, 'the Place now section of one turn').toBeLessThan(
+        PLACE_TURN_MAX_CHARS + 8_000,
+      );
     }
     for (const text of batched) {
       expect(text, 'a message cut to its share names the call that returns it whole').toMatch(

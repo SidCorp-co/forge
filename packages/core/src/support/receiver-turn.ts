@@ -44,7 +44,6 @@ const carriedBy = (owed: readonly ActionRow[], m: StoredConversationMessage) => 
   };
 };
 
-// what a turn carries of the tree and the history is bounded: the part left out is named, never cut silently
 export const POINTS_MAX_BYTES = 10_000;
 export const ASKS_MAX_BYTES = 6_000;
 export const DECISIONS_MAX_BYTES = 8_000;
@@ -54,18 +53,17 @@ export const GROWN_TURN_BYTES = 12_000;
 
 const bytes = (s: string): number => Buffer.byteLength(s);
 
-interface Fitted {
+interface Within {
   text: string;
   bytes: number;
 }
 
-// `keep` says which end survives: the newest of a list sorted oldest first, the nearest of one sorted near first
-function fit(
+function within(
   lines: readonly { line: string; id: string }[],
   max: number,
   keep: 'head' | 'tail',
   readAt: string,
-): Fitted {
+): Within {
   const kept: string[] = [];
   const left: string[] = [];
   let used = 0;
@@ -80,11 +78,15 @@ function fit(
   const note = left.length
     ? `[${left.length} more left out to keep this turn short (${left.slice(0, 40).join(', ')}${left.length > 40 ? ', …' : ''}): ${readAt}]`
     : '';
-  const text = [...(keep === 'tail' && note ? [note] : []), ...kept, ...(keep === 'head' && note ? [note] : [])].join('\n');
+  const text = [
+    ...(keep === 'tail' && note ? [note] : []),
+    ...kept,
+    ...(keep === 'head' && note ? [note] : []),
+  ].join('\n');
   return { text, bytes: bytes(text) };
 }
 
-const section = (title: string, f: Fitted, empty: boolean): string =>
+const section = (title: string, f: Within, empty: boolean): string =>
   `${title}:\n${empty ? '(none)' : f.text}`;
 
 export const DECISION_HOLDS_LINE =
@@ -155,19 +157,19 @@ export async function receiverTurnText(
       `read with support.tree {"thread":"${t.thread}","door":"branch","payload":${payload}}`;
     const lines = <T>(rows: readonly T[], id: (r: T) => string) =>
       rows.map((r) => ({ line: JSON.stringify(r), id: id(r) }));
-    const points = fit(
+    const points = within(
       lines(state.points, (p) => p.node),
       POINTS_MAX_BYTES,
       'tail',
       door('{"node":"<node id>"}'),
     );
-    const asks = fit(
+    const asks = within(
       lines(state.openAsks, (a) => a.ask),
       ASKS_MAX_BYTES,
       'head',
       `read with support.tree {"thread":"${t.thread}","door":"branch","payload":{"message":"<message id>"}}, its openAsks`,
     );
-    const decisions = fit(
+    const decisions = within(
       lines(state.decisions, (d) => d.decision),
       DECISIONS_MAX_BYTES,
       'head',
@@ -176,7 +178,7 @@ export async function receiverTurnText(
     const shown = turns.filter(
       (m) => !placing.has(m.id) && (since === null || m.createdAt.toISOString() > since),
     );
-    const history = fit(
+    const history = within(
       shown.map((m) => ({ line: words(m, t.thread, CONTEXT_CLIP), id: m.id })),
       TURNS_MAX_BYTES,
       'tail',
