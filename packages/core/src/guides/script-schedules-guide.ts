@@ -63,8 +63,9 @@ A daily summary stays a \`prompt\` or \`status_report\` schedule.
 3. **Confirm before filing or proposing.** A script files a breach only when the state says the same
    signal was seen on the previous firing too, drops a signal from the state the firing it reads healthy,
    and files with a stable \`signalKey\` per signal: one breach is one item however long it lasts. A
-   watch never files or proposes an issue for a failing check before it reads that check's latest
-   firings and the closed or shipped issues naming it: a failure that stopped after a recorded fix proposes nothing.
+   watch (a script, or a \`prompt\` schedule's run) never files or proposes an issue for a failing check
+   before it reads that check's latest firings and the closed or shipped issues that name it: if the
+   failure stopped after a recorded fix, it says so and proposes nothing.
 4. **Never write production from a script.** A metric only a query can read is exposed as something a
    read-only call reads (a file the service writes, a log line, a forge-ops read tool), never a query
    command in the declaration.
@@ -77,7 +78,7 @@ A \`prompt\` schedule with a \`script\` (and \`ops\`) reads first: its session s
 \`SCHEDULE_GATE_NO_VERDICT\`. With no script it wakes every slot. The session ends with
 \`POST /api/schedules/runs/:fire/record { delta, conclusion, action: { taken, said, evidence? }, next: { what, who, when } }\`;
 \`taken: true\` needs \`evidence\` (\`SCHEDULE_RECORD_NO_EVIDENCE\`). Three runs with no action double the
-interval (up to eight slots), three more end the schedule; \`adjustedNote\` says so, and a run that acts restores the cron.
+interval (up to eight slots), three more end it (\`adjustedNote\`); a run that acts restores the cron.
 
 ### Turning one on
 1. \`POST /api/schedules { projectId, name, kind: "script", cron, script, params, ops }\`, as the
