@@ -3,12 +3,7 @@ import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { readersOfConfig, supportConfigOf } from './grants.js';
 import { no, type Outcome } from './outcome.js';
-import {
-  checkNameOf,
-  isWindowedNotice,
-  noticeInWindow,
-  STALE_DIGEST_WINDOW_MS,
-} from './owner-notice-window.js';
+import { isWindowedNotice, postedThatDay } from './owner-notice-window.js';
 import { reportThreadFor } from './report-thread.js';
 import { screenForThread } from './screen.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -122,10 +117,7 @@ export async function checkResult(
     input.finding !== null &&
     firing.ownerNotice?.kind !== undefined &&
     isWindowedNotice(firing.ownerNotice.kind) &&
-    (await noticeInWindow(checkNameOf(input.check), STALE_DIGEST_WINDOW_MS, new Date(), {
-      posted: true,
-      except: input.check,
-    }));
+    (await postedThatDay(input.check));
   const finding =
     input.finding === null || heldBack ? null : await scrubbedForRoom(room, input.finding);
   // screened before the firing's one result is taken, so a finding the screen refuses can be rewritten

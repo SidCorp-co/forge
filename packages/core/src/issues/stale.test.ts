@@ -64,6 +64,26 @@ describe('which dated decision may hide an unblocked issue (ISS-2072)', () => {
   });
 });
 
+describe('a dated decision that names whose act it waits for (ISS-1855 c1)', () => {
+  const d = (why: string) => ({ condition: null, decision: null, why });
+
+  it('takes "not to start before he opens it" for a wait, a denial in front of it or not', () => {
+    expect(
+      namesWhatItWaitsOn(
+        d('Hold; do not build. The owner took it back and said not to start before he opens it'),
+      ),
+    ).toBe(true);
+    expect(namesWhatItWaitsOn(d('held until the owner answers'))).toBe(true);
+    expect(namesWhatItWaitsOn(d('not started before the queue empties'))).toBe(false);
+  });
+
+  it("takes a member of the project by name, and no other word's part", () => {
+    expect(namesWhatItWaitsOn(d('waits on Tuyen for the invoice'), ['Tuyen'])).toBe(true);
+    expect(namesWhatItWaitsOn(d('waits on Tuyen for the invoice'))).toBe(false);
+    expect(namesWhatItWaitsOn(d('waits on Tuyenphong to finish'), ['Tuyen'])).toBe(false);
+  });
+});
+
 describe('the newest decision speaks for the issue, and a denial is no wait (ISS-2072)', () => {
   const now = new Date('2026-12-22T10:00:00Z');
   const future = new Date('2026-12-30T00:00:00Z');

@@ -10,9 +10,14 @@ import type { DrizzleTx } from './dependency-executor.js';
 export async function projectMembersOf(
   projectId: string,
   exec: DrizzleTx | typeof db = db,
-): Promise<{ userId: string; name: string }[]> {
+): Promise<{ userId: string; name: string; kind: string }[]> {
   const rows = await exec
-    .select({ userId: users.id, name: users.displayName, email: users.email })
+    .select({
+      userId: users.id,
+      name: users.displayName,
+      email: users.email,
+      kind: users.kind,
+    })
     .from(projectMembers)
     .innerJoin(users, eq(users.id, projectMembers.userId))
     .innerJoin(projects, eq(projects.id, projectMembers.projectId))
@@ -21,7 +26,7 @@ export async function projectMembersOf(
     );
   // an account with no display name is named by its email's local part, as the chat names it
   return rows
-    .map((r) => ({ userId: r.userId, name: r.name?.trim() || (r.email.split('@')[0] ?? '') }))
+    .map(({ email, name, ...r }) => ({ ...r, name: name?.trim() || (email.split('@')[0] ?? '') }))
     .filter((m) => m.name.length >= 3);
 }
 

@@ -19,7 +19,7 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
   staleTold: number;
   latePromisesTold: number;
   summariesTold: number;
-  idleNudged: number;
+  idleWoken: number;
   idleOwnersTold: number;
   agentRunsAdjusted: number;
 }> {
@@ -32,7 +32,7 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
     }
   };
   const idle = await part('idle-masters', () => sweepIdleMasters(now), {
-    nudged: 0,
+    woken: 0,
     ownersTold: 0,
   });
   const agentRuns = await part('agent-runs', () => sweepAgentRuns(now), {
@@ -44,7 +44,7 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
   return {
     agentRunsAdjusted:
       agentRuns.flagged + agentRuns.stretched + agentRuns.ended + agentRuns.restored,
-    idleNudged: idle.nudged,
+    idleWoken: idle.woken,
     idleOwnersTold: idle.ownersTold,
     failuresTold: await part('tell-failures', () => tellStandingMasterFailures(now), 0),
     runsReaped: await part(
@@ -77,7 +77,7 @@ export const masterHealthTimer: Timer = {
         out.staleTold +
         out.latePromisesTold +
         out.summariesTold +
-        out.idleNudged +
+        out.idleWoken +
         out.idleOwnersTold +
         out.agentRunsAdjusted >
       0

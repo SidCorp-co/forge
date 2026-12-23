@@ -4,6 +4,7 @@
 //
 // @direct-test-of packages/web-v2/src/features/issues/components/issues-band.tsx
 // @direct-test-of packages/web-v2/src/features/issues/api.ts
+// @direct-test-of packages/web-v2/src/features/issues/components/issues-board.tsx
 
 import type { IssueStandingRow } from "@forge/contracts/issue-standing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -87,9 +88,16 @@ const FLOW = [
   { day: "2026-11-05", opened: 0, closed: 2 },
 ];
 
-function board(mode: "attention" | "waves" = "attention", issues: IssueStandingRow[] = ROWS) {
-  window.history.replaceState(null, "", "/projects/demo/issues");
+const SILENT = [
+  { key: "ISS-8", lastActivityAt: "2026-11-03T12:00:00.000Z", hours: 48, stage: "owner" },
+  { key: "ISS-5", lastActivityAt: "2026-11-02T12:00:00.000Z", hours: 72, stage: "owner" },
+  { key: "ISS-6", lastActivityAt: "2026-11-04T22:00:00.000Z", hours: 14, stage: "master" },
+];
+
+function board(mode: "attention" | "waves" = "attention", issues: IssueStandingRow[] = ROWS, search = "") {
+  window.history.replaceState(null, "", `/projects/demo/issues${search}`);
   fakeCore((c) => {
+    if (c.path === "/projects/p1/issues/stale") return { body: { items: SILENT } };
     if (c.path.startsWith("/projects/p1/issues/flow")) return { body: { projectId: "p1", tz: "UTC", days: FLOW } };
     return c.path.startsWith("/projects/p1/issues/standing")
       ? { body: { issues, counts: { open: issues.length, closed: 0, all: issues.length, blocked: 0, blocking: 0 }, returned: issues.length, limit: 500, releaseApproval: false } }
@@ -125,6 +133,16 @@ describe("the Issues list's Technical chip (ISS-1001)", () => {
     expect(paygate).toHaveTextContent("Bug 2");
     expect(paygate).toHaveTextContent("Security 1");
     expect(screen.getAllByTestId("list-group")[2]).toHaveTextContent("Debt 1");
+  });
+});
+
+describe("the link of the owner's daily digest (ISS-2072 c1)", () => {
+  it("opens the list on every issue silent 24 hours, longest first, aged by its silence", async () => {
+    board("attention", ROWS, "?f=stale");
+    await waitFor(() => expect(rows()).toEqual(["ISS-5", "ISS-8"]));
+    expect(screen.getByTestId("quick-stale")).toHaveTextContent("Silent 24 h2");
+    expect(screen.getByTestId("quick-stale")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByTestId("list-row")[0]?.innerHTML).toMatch(/title="Last activity[^"]*2\/11|title="Last activity[^"]*Nov 2/);
   });
 });
 

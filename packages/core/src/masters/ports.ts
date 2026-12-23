@@ -111,6 +111,12 @@ export interface StaleWorkOwed {
   holder: string;
 }
 
+export interface IdleOwed {
+  idleSince: string;
+  minutes: number;
+  top: { issueId: string; key: string; title: string | null };
+}
+
 /** A park holding an open question with a comment written since it began (`issues/park-answer-landed.ts`, REQ-130 BC-3). */
 export interface ParkAnswerOwed {
   issueId: string;
@@ -420,6 +426,7 @@ export interface MastersPorts {
   parkAnswersOwed?(projectId: string): Promise<ParkAnswerOwed[]>;
   /** Unblocked issues silent past 12 hours, longest first (REQ-130 BC-2). */
   staleWorkOwed?(projectId: string): Promise<StaleWorkOwed[]>;
+  idleStretch?(projectId: string): Promise<Pick<IdleOwed, 'idleSince' | 'minutes'> | null>;
   /** The rules the daily run found with no spec card and that still hold none (ISS-1539). */
   ruleFindingsOwed?(projectId: string): Promise<RuleFindingOwed[]>;
   /**

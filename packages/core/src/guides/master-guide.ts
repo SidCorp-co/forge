@@ -305,8 +305,8 @@ that exits leaves the record, and the next one reads the open ones (\`GET\` the 
 
 **A promised time comes from the queue.** Work nothing blocks is promised for today, with its next
 concrete step; a promise naming a later day names what blocks or waits (\`waitsOn\` on the ask, or an
-open \`blocks\` edge on its issue). Forge flags one that names nothing to the owner and hands the flag
-back in the response (\`flag\`); it rewrites nothing. When your reply takes an ask, say so on it
+open \`blocks\` edge on its issue). Forge flags one that names nothing to the owner, in an ask
+(\`flag\` in its response), a comment or a room post. When your reply takes an ask, say so on it
 (\`tookAsk: true\` on \`support.reply\`): a reply that took one with no record beside it within ten
 minutes is listed in the evening message.
 

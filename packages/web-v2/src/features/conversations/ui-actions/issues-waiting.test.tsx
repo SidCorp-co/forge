@@ -108,7 +108,7 @@ function page(path: string) {
   fakeCore((c) =>
     c.path.startsWith("/projects/p1/issues/standing")
       ? { body: { issues: ROWS, counts: { open: 4, closed: 0, all: 4, blocked: 0, blocking: 0 }, returned: 4, limit: 500, releaseApproval: false } }
-      : { body: {} },
+      : { body: c.path === "/projects/p1/issues/stale" ? { items: [] } : {} },
   );
   const board = <IssuesBoard scope={{ projectId: "p1", slug: "demo" }} mode="attention" />;
   const view = renderWithQuery(

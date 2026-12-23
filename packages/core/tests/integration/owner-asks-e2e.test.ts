@@ -8,6 +8,7 @@
  * @direct-test-of packages/core/src/support/owner-ask-summary.ts
  * @direct-test-of packages/core/src/owner-summary-sweep.ts
  * @direct-test-of packages/core/src/support/promise-flag.ts
+ * @direct-test-of packages/core/src/support/late-promise.ts
  * @direct-test-of packages/core/src/support/owner-notice.ts
  */
 
@@ -17,12 +18,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
-import { createTestProject, createTestUser } from '../helpers/factories.js';
+import { createTestIssue, createTestProject, createTestUser } from '../helpers/factories.js';
 
 let projectId = '';
 let ownerId = '';
 let token = '';
-const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+const LOCAL = 7 * 3_600_000;
+const inHours = (h: number) => {
+  const midnight = (Math.floor((Date.now() + LOCAL) / 86_400_000) + 1) * 86_400_000 - LOCAL;
+  return new Date(Math.min(Date.now() + h * 3_600_000, midnight - 1_000)).toISOString();
+};
 const base = () => `/api/projects/${projectId}/support/owner-asks`;
 
 beforeAll(async () => {
@@ -140,6 +145,36 @@ describe('a promise is derived from the queue (REQ-130 BC-7, ISS-2042)', () => {
     expect(await bell('late-promise:%')).toBe(1);
   });
 
+  it("reads the later day in the ask's own words when its due says today (ISS-2042 c2)", async () => {
+    const day = new Date(Date.now() + LOCAL + 86_400_000);
+    const said = `em làm ${day.getUTCDate()}/${day.getUTCMonth() + 1}/${day.getUTCFullYear()}`;
+    const late = await api(token, 'POST', base(), { ...filed, what: said, dueAt: inHours(2) });
+    expect(late.body.flag, JSON.stringify(late.body)).toMatchObject({
+      day: day.toISOString().slice(0, 10),
+    });
+    expect(await bell('late-promise:%')).toBe(2);
+  });
+
+  it("flags an agent's comment moving unblocked work to tomorrow, never a person's or a blocked issue's", async () => {
+    const { flagCommentPromise } = await import('../../src/support/late-promise.js');
+    const issue = await createTestIssue(projectId, ownerId, 71, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    const parked = await createTestIssue(projectId, ownerId, 72, {
+      status: 'on_hold',
+      createdAt: new Date(),
+    });
+    const comment = (issueId: string, authored: 'human' | 'agent', body: string) =>
+      flagCommentPromise({ projectId, issueId, commentId: randomUUID(), authored, body });
+    await comment(issue.id, 'human', 'Em làm ngày mai.');
+    await comment(parked.id, 'agent', 'Em làm ngày mai.');
+    await comment(issue.id, 'agent', 'Em làm ngày mai, sau khi release lên.');
+    expect(await bell('late-promise:comment:%')).toBe(0);
+    await comment(issue.id, 'agent', 'Em làm ngày mai.');
+    expect(await bell('late-promise:comment:%')).toBe(1);
+  });
+
   it('does not flag a promise that names what waits, nor one for today', async () => {
     const waits = await api(token, 'POST', base(), {
       ...filed,
@@ -154,7 +189,7 @@ describe('a promise is derived from the queue (REQ-130 BC-7, ISS-2042)', () => {
       dueAt: inHours(2),
     });
     expect(today.body.flag).toBeUndefined();
-    expect(await bell('late-promise:%')).toBe(1);
+    expect(await bell('late-promise:%')).toBe(3);
   });
 
   it('lists a reply that took an ask with no record beside it in the evening message, and not one with a record', async () => {
@@ -178,6 +213,15 @@ describe('a promise is derived from the queue (REQ-130 BC-7, ISS-2042)', () => {
     await rows(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, created_at)
       VALUES (${String(room?.id)}, ${projectId}, 't-took', 'reply', 'session',
               ${JSON.stringify({ text: 'yes', tookAsk: true })}::jsonb, now() - interval '3 hours')`);
+    const { retryLatePromises } = await import('../../src/support/index.js');
+    await rows(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
+      VALUES (${String(room?.id)}, ${projectId}, 't-late', 'reply', 'session',
+              ${JSON.stringify({ text: 'Em làm ngày mai nhé.' })}::jsonb, 'msg-late'),
+             (${String(room?.id)}, ${projectId}, 't-waits', 'reply', 'session',
+              ${JSON.stringify({ text: 'Em làm ngày mai, đang chờ anh duyệt.' })}::jsonb, 'msg-waits')`);
+    await retryLatePromises();
+    await retryLatePromises();
+    expect(await bell('late-promise:post:%')).toBe(1);
     const unrecorded = await ownerAskSummaryOf(projectId, new Date());
     expect(unrecorded?.asks).toBe(asksBefore + 1);
     expect(unrecorded?.body).toContain('has no record');

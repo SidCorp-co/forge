@@ -77,23 +77,26 @@ function waitCell(r: IssueStandingRow, t: Copy): ReactNode {
 export const issueEta = (forecast: Forecast | undefined, clock: EtaClock): Eta | null => (forecast ? etaOfForecast(forecast, clock) : null);
 
 export const issueRowView =
-  (slug: string, { t, time }: RowWords, eta?: { of: (key: string) => Eta | null; clock: EtaClock }) =>
-  (r: IssueStandingRow): ListRowView => ({
-    key: r.key,
-    href: issueHref(slug, r.key),
-    title: <Written text={r.title} lang={r.writtenLang} />,
-    facts: factsLine(r, t),
-    ...(eta ? { eta: <EtaCell eta={eta.of(r.key)} clock={eta.clock} /> } : {}),
-    state: issueBadge(r),
-    waitingOn: waitCell(r, t),
-    owner: r.standing.owner ? (
-      <ActorChip name={r.standing.owner.name ?? t("issues.facts.unknown")} kind={r.standing.owner.kind} size={20} />
-    ) : (
-      <span className="text-subtle">{t("issues.facts.noOwner")}</span>
-    ),
-    age: { text: time.age(r.standing.touchedAt), title: t("needs.lastActivity", { at: time.dateTime(r.standing.touchedAt) }) },
-    dim: r.standing.attentionGroup === "done",
-  });
+  (slug: string, { t, time }: RowWords, eta?: { of: (key: string) => Eta | null; clock: EtaClock; since?: ReadonlyMap<string, string> }) =>
+  (r: IssueStandingRow): ListRowView => {
+    const at = eta?.since?.get(r.key) ?? r.standing.touchedAt;
+    return {
+      key: r.key,
+      href: issueHref(slug, r.key),
+      title: <Written text={r.title} lang={r.writtenLang} />,
+      facts: factsLine(r, t),
+      ...(eta ? { eta: <EtaCell eta={eta.of(r.key)} clock={eta.clock} /> } : {}),
+      state: issueBadge(r),
+      waitingOn: waitCell(r, t),
+      owner: r.standing.owner ? (
+        <ActorChip name={r.standing.owner.name ?? t("issues.facts.unknown")} kind={r.standing.owner.kind} size={20} />
+      ) : (
+        <span className="text-subtle">{t("issues.facts.noOwner")}</span>
+      ),
+      age: { text: time.age(at), title: t("needs.lastActivity", { at: time.dateTime(at) }) },
+      dim: r.standing.attentionGroup === "done",
+    };
+  };
 
 const BANNER: Record<IssueStanding["attentionGroup"], BannerTone> = {
   moving: "agent",

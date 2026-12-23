@@ -1,7 +1,7 @@
 export { resolveNotifications } from './auto-resolve.js';
 export { deliverExisting } from './deliver.js';
 export { emitNotification } from './emit.js';
-export { lastStaleDigestAt } from './last-stale-digest.js';
+export { lastStaleDigest, type StaleDigestSent, staleDigestKey } from './last-stale-digest.js';
 export { registerEcosystemNotifications } from './notify-ecosystem.js';
 export { registerFeedbackNotifications } from './notify-feedback.js';
 export { registerNotifyMentionsSubscriber } from './notify-mentions.js';

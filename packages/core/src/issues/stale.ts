@@ -17,7 +17,7 @@ import { blockedByUnsettledSql } from './blocked-by.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
 import { holdWaitsOnAPerson } from './park-owed.js';
 import { holdsOpenHumanQuestion } from './ports.js';
-import { projectPeopleOf } from './project-people.js';
+import { projectMembersOf, projectOwnerOf, projectPeopleOf } from './project-people.js';
 import { reasonedDecisionsOn } from './record-events/decision-read.js';
 
 /** Hours of silence after which the project's master is nudged (REQ-130 BC-2). */
@@ -95,11 +95,7 @@ export async function staleIssuesOf(
      ORDER BY a.last_at, i.id
   `)) as unknown as Row[];
   if (rows.length === 0) return [];
-  const decided = heldByDecision(
-    await reasonedDecisionsOn(rows.map((r) => r.id)),
-    now,
-    namesWhatItWaitsOn,
-  );
+  const decided = await decidedWaits(rows, now);
   const withAPerson = await parksKeptWithAPerson(
     rows.filter((r) => r.status === 'needs_info').map((r) => r.id),
   );
@@ -126,6 +122,52 @@ export async function staleIssuesOf(
       stage: hours >= STALE_OWNER_HOURS ? 'owner' : 'master',
     };
   });
+}
+
+async function decidedWaits(rows: readonly Row[], now: Date): Promise<Set<string>> {
+  const decisions = await reasonedDecisionsOn(rows.map((r) => r.id));
+  const projectOf = new Map(rows.map((r) => [r.id, r.project_id]));
+  const people = new Map<string, string[]>();
+  for (const id of heldByDecision(decisions, now)) {
+    const project = projectOf.get(id);
+    if (!project || people.has(project)) continue;
+    const [members, owner] = await Promise.all([
+      projectMembersOf(project),
+      projectOwnerOf(project),
+    ]);
+    const humans = members.filter((m) => m.kind !== 'agent');
+    people.set(
+      project,
+      [...humans, ...(owner ? [owner] : [])].map((m) => m.name),
+    );
+  }
+  return heldByDecision(decisions, now, (d) =>
+    namesWhatItWaitsOn(d, people.get(projectOf.get(d.issueId) ?? '')),
+  );
+}
+
+export interface MovedSince {
+  closed: number;
+  dropped: number;
+  dispatched: number;
+  parked: number;
+}
+
+export async function issuesMovedSince(projectId: string, since: Date): Promise<MovedSince> {
+  const to = (...statuses: string[]) =>
+    sql`count(DISTINCT k.entity_id) FILTER (WHERE k.to_status IN (${sql.join(
+      statuses.map((v) => sql`${v}`),
+      sql`, `,
+    )}))::int`;
+  const [row] = (await db.execute(sql`
+    SELECT ${to('closed')} AS closed, ${to('dropped')} AS dropped,
+           ${to('in_progress')} AS dispatched, ${to('on_hold', 'needs_info')} AS parked
+      FROM kernel_transitions k
+      JOIN issues i ON i.id = k.entity_id
+     WHERE k.entity = 'issue' AND i.project_id = ${projectId}::uuid
+       AND k.created_at > ${since.toISOString()}::timestamptz
+  `)) as unknown as MovedSince[];
+  return row ?? { closed: 0, dropped: 0, dispatched: 0, parked: 0 };
 }
 
 /**
@@ -166,25 +208,39 @@ async function parksKeptWithAPerson(ids: readonly string[]): Promise<Set<string>
   );
 }
 
-// A master's own dated "queued" names no blocker, so it must not hide the issue (ISS-2072).
-const PERSON = `(?:owner|orchestrator|operator|BA|vendor|customer|person)`;
+// A master's own dated "queued" names no person, so it must not hide the issue (ISS-2072, ISS-1855).
+const ROLE = 'owner|orchestrator|operator|BA|vendor|customer|person';
 const NEGATED = /\b(?:no|nobody|none|not|never|nor)\b[^.;]{0,20}$/i;
-const OWES = new RegExp(
-  `\\bwait(?:s|ing)? (?:on|for) (?:the |an? )?${PERSON}\\b|\\b${PERSON}\\b[^.;]{0,30}\\b(?:decides?|answers?|supplies|provides?|confirms?|approves?|rules?|owes?|must|to (?:decide|answer|supply|confirm))\\b`,
-  'i',
-);
-export const namesWhatItWaitsOn = (d: {
-  condition: string | null;
-  decision: string | null;
-  why: string;
-}): boolean => d.condition !== null || claimsAWait(`${d.decision ?? ''} ${d.why}`);
+const ACTS =
+  'opens?|answers?|decides?|confirms?|approves?|names?|says?|rules?|supplies|provides?|gives?|signs?|grants?';
 
-function claimsAWait(text: string): boolean {
-  const all = new RegExp(OWES.source, 'gi');
-  for (const m of text.matchAll(all)) {
-    if (!NEGATED.test(text.slice(0, m.index))) return true;
-  }
-  return false;
+function waitPatterns(people: readonly string[]): { may: RegExp; until: RegExp } {
+  const names = people
+    .map((n) => n.trim())
+    .filter((n) => n.length >= 3)
+    .map((n) => n.replace(/[.*+?^$()|{}[\]\\]/g, '\\$&'));
+  const person = `(?<![\\p{L}\\p{N}])(?:${[ROLE, ...names].join('|')})(?![\\p{L}\\p{N}])`;
+  return {
+    may: new RegExp(
+      `\\bwait(?:s|ing)? (?:on|for) (?:the |an? )?${person}|${person}[^.;]{0,30}\\b(?:decides?|answers?|supplies|provides?|confirms?|approves?|rules?|owes?|must|to (?:decide|answer|supply|confirm))\\b`,
+      'giu',
+    ),
+    until: new RegExp(
+      `\\b(?:until|unless|before) (?:(?:the |an? )?${person}|he|she|they) (?:${ACTS})\\b`,
+      'iu',
+    ),
+  };
+}
+
+export const namesWhatItWaitsOn = (
+  d: { condition: string | null; decision: string | null; why: string },
+  people: readonly string[] = [],
+): boolean => d.condition !== null || claimsAWait(`${d.decision ?? ''} ${d.why}`, people);
+
+function claimsAWait(text: string, people: readonly string[]): boolean {
+  const { may, until } = waitPatterns(people);
+  if (until.test(text)) return true;
+  return [...text.matchAll(may)].some((m) => !NEGATED.test(text.slice(0, m.index)));
 }
 
 /**

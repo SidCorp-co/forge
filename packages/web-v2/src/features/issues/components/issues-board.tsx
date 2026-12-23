@@ -39,6 +39,7 @@ import { useCopy, useLabel } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
 import { cn } from "@/lib/utils/cn";
 import { useIssueStanding } from "../hooks";
+import { useStaleIssues } from "../use-stale-issues";
 import { ISSUES_LIST, issueHref } from "@/lib/routes/issues";
 import { statusesFromParam } from "../derive";
 import { issueBadge, issueEta, issueRowView, useRowWords } from "./issue-standing-bits";
@@ -58,7 +59,7 @@ const ISSUE_WAITING_FILTERS: readonly UiWaitingFilter[] = ["agent", "running"];
 
 type BoardMode = "attention" | "module" | "waves";
 
-const QUICK = ["blocked", "blocking", "technical"] as const;
+const QUICK = ["blocked", "blocking", "technical", "stale"] as const;
 type Quick = (typeof QUICK)[number];
 
 const TECHNICAL_KINDS: ReadonlySet<string> = new Set(TECHNICAL_ISSUE_KINDS);
@@ -76,6 +77,7 @@ const scopeOf = (raw: string | null): IssueStandingScope =>
 
 interface Narrowing {
   quick: Set<Quick>;
+  silentSince: ReadonlyMap<string, string> | null;
   statuses: string[];
   priority: string;
   createdBy: string;
@@ -87,12 +89,16 @@ function narrows(r: IssueStandingRow, n: Narrowing): boolean {
   if (n.quick.has("blocked") && r.standing.blockedBy.length === 0) return false;
   if (n.quick.has("blocking") && r.standing.blocks.length === 0) return false;
   if (n.quick.has("technical") && !isTechnicalItem(r)) return false;
+  if (n.quick.has("stale") && !n.silentSince?.has(r.key)) return false;
   if (n.statuses.length && !n.statuses.includes(r.status)) return false;
   if (n.priority && r.priority !== n.priority) return false;
   if (n.createdBy && r.createdById !== n.createdBy) return false;
   if (n.assignee && r.assigneeId !== n.assignee) return false;
   return !n.waiting || waitingFilterOf(r.standing) === n.waiting;
 }
+
+const longestSilentFirst = (rows: readonly IssueStandingRow[], since: ReadonlyMap<string, string>): IssueStandingRow[] =>
+  [...rows].sort((a, b) => (since.get(a.key) ?? "").localeCompare(since.get(b.key) ?? ""));
 
 function attentionGroups(rows: IssueStandingRow[], t: Copy): ListGroup<IssueStandingRow>[] {
   return ISSUE_ATTENTION_GROUPS.map((g) => ({
@@ -300,23 +306,25 @@ function Waves({ rows, onPeek, selected }: { rows: IssueStandingRow[]; onPeek: (
   );
 }
 
-function Toolbar({ data, scope, search, quick, onQuick, waiting, children }: {
+function Toolbar({ data, scope, search, quick, onQuick, waiting, silent, children }: {
   data: IssueStandingList | undefined;
   scope: IssueStandingScope;
   search: { value: string; onChange: (text: string) => void };
   quick: Set<Quick>;
   onQuick: (id: Quick) => void;
   waiting: UiWaitingFilter | null;
+  silent: number | null;
   children?: ReactNode;
 }) {
   const [, set] = useUrlParams();
   const t = useCopy();
   const counts = data?.counts;
-  const chips: { id: Quick; label: ReactNode; count: number | undefined }[] = [
+  const chips: { id: Quick; label: ReactNode; count: number | null | undefined }[] = [
     { id: "blocked", label: <span className="font-mono text-12">{t("issues.board.quickBlocked")}</span>, count: counts?.blocked },
     { id: "blocking", label: <span className="font-mono text-12">{t("issues.board.quickBlocking")}</span>, count: counts?.blocking },
     // the technical backlog is this list narrowed, grouped by module and counted by kind, never a screen of its own (ISS-1001)
     { id: "technical", label: <span className="text-12">{t("issues.board.quickTechnical")}</span>, count: data?.issues.filter(isTechnicalItem).length },
+    { id: "stale", label: <span className="text-12">{t("issues.board.quickStale")}</span>, count: silent },
   ];
   return (
     <ListToolbar testId="issues-toolbar">
@@ -329,7 +337,7 @@ function Toolbar({ data, scope, search, quick, onQuick, waiting, children }: {
       <ListSearch noun={t("issues.board.searchNoun")} {...search} />
       <WaitingFilter value={waiting ?? undefined} kinds={ISSUE_WAITING_FILTERS} />
       {chips.map((c) => (
-        <FilterChip key={c.id} on={quick.has(c.id)} onToggle={() => onQuick(c.id)} count={c.count ?? 0} testId={`quick-${c.id}`}>
+        <FilterChip key={c.id} on={quick.has(c.id)} onToggle={() => onQuick(c.id)} count={c.count === undefined ? 0 : c.count} testId={`quick-${c.id}`}>
           {c.label}
         </FilterChip>
       ))}
@@ -373,8 +381,10 @@ export function IssuesBoard({ scope: project, mode, toolbarLead }: { scope: { pr
   const scope = scopeOf(params.get("filter"));
   const q = useIssueStanding(project.projectId, scope);
   const [quick, toggleQuick] = useUrlFlags(QUICK);
+  const { query: staleQ, since: silentSince } = useStaleIssues(project.projectId);
   const n: Narrowing = {
     quick,
+    silentSince,
     statuses: statusesFromParam(params.get("status")) ?? [],
     priority: params.get("priority") ?? "",
     createdBy: params.get("createdBy") ?? "",
@@ -387,7 +397,7 @@ export function IssuesBoard({ scope: project, mode, toolbarLead }: { scope: { pr
   const [etaSorted, toggleEtaSort] = useEtaSort();
   const etaOf = (k: string) => issueEta(forecasts.get(k), clock);
   const list = useListPage<IssueStandingRow>({
-    rows: q.data?.issues ?? [],
+    rows: quick.has("stale") && silentSince ? longestSilentFirst(q.data?.issues ?? [], silentSince) : (q.data?.issues ?? []),
     keyOf: (r) => r.key,
     searchOf: (r) => `${r.key} ${r.title}`,
     narrow: (r) => narrows(r, n),
@@ -405,7 +415,7 @@ export function IssuesBoard({ scope: project, mode, toolbarLead }: { scope: { pr
     origin: ISSUES_LIST,
   });
   const { peek, rows, fullOf } = list;
-  const row = issueRowView(project.slug, words, { of: etaOf, clock });
+  const row = issueRowView(project.slug, words, { of: etaOf, clock, ...(quick.has("stale") && silentSince ? { since: silentSince } : {}) });
   const openRow = q.data?.issues.find((r) => r.key === peek.open) ?? null;
   const truncated = q.data && q.data.returned >= q.data.limit && q.data.counts[scope] > q.data.returned;
 
@@ -419,7 +429,7 @@ export function IssuesBoard({ scope: project, mode, toolbarLead }: { scope: { pr
           ) : undefined
         }
       >
-          <Toolbar data={q.data} scope={scope} search={list.search} quick={quick} onQuick={toggleQuick} waiting={n.waiting}>
+          <Toolbar data={q.data} scope={scope} search={list.search} quick={quick} onQuick={toggleQuick} waiting={n.waiting} silent={staleQ.isError ? 0 : (silentSince?.size ?? null)}>
             {toolbarLead}
           </Toolbar>
           <AssistantNarrowing n={n} />
@@ -428,6 +438,7 @@ export function IssuesBoard({ scope: project, mode, toolbarLead }: { scope: { pr
               {t("issues.board.truncated", { shown: q.data?.returned ?? 0, total: q.data?.counts[scope] ?? 0 })}
             </p>
           ) : null}
+          {quick.has("stale") && staleQ.isError ? <QueryBoundary query={staleQ} loadingLabel={t("issues.board.loading")} retry="always">{() => null}</QueryBoundary> : null}
           <QueryBoundary query={q} loadingLabel={t("issues.board.loading")} retry="always">
             {(data) =>
               data.issues.length === 0 ? (

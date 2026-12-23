@@ -48,6 +48,13 @@ export const ISSUE_PRIORITIES: IssuePriority[] = [...REGISTRY_ISSUE_PRIORITIES];
 export const ISSUE_COMPLEXITIES: IssueComplexity[] = [...REGISTRY_ISSUE_COMPLEXITIES];
 
 /** Agent run status hydrated by the search endpoint (`withAgentSessions=1`). */
+export interface StaleIssue {
+  key: string;
+  lastActivityAt: string;
+  hours: number;
+  stage: "master" | "owner";
+}
+
 export type IssueAgentStatus = "running" | "queued" | "completed" | "failed" | "cancelled" | null;
 
 export interface IssueAgentSession {

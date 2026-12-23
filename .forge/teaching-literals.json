@@ -82,11 +82,11 @@
     },
     "packages/core/src/guides/issue-guides.ts": {
       "literals": 6,
-      "bytes": 58416
+      "bytes": 58413
     },
     "packages/core/src/guides/master-guide.ts": {
       "literals": 2,
-      "bytes": 39496
+      "bytes": 39488
     },
     "packages/core/src/guides/mockups-guide.ts": {
       "literals": 2,

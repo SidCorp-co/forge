@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/support/master-check.ts
 // @direct-test-of packages/core/src/stale-owner-sweep.ts
+// @direct-test-of packages/core/src/support/owner-notice-window.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -61,9 +62,14 @@ describe('a stale-issue notice in a room its master voices (ISS-1855 REQ-130 BC-
     expect(row?.n).toBe(1);
   });
 
-  it('posts one digest a window: a second firing is handed no second time, and a second answer posts nothing (ISS-2072)', async () => {
-    const [first] = await rows<{ thread: string; room_id: string; project_id: string }>(sql`
-      SELECT thread, room_id, project_id FROM support_actions WHERE kind = 'message_in'
+  it('posts one digest a day: a second prompt to a re-placed master posts nothing, one the next day does (ISS-2072 c4)', async () => {
+    const [first] = await rows<{
+      thread: string;
+      room_id: string;
+      project_id: string;
+      about: string;
+    }>(sql`
+      SELECT thread, room_id, project_id, input -> 'ownerNotice' ->> 'projectId' AS about FROM support_actions WHERE kind = 'message_in'
        AND input -> 'ownerNotice' ->> 'kind' = 'stale-issues' LIMIT 1`);
     await db.execute(
       sql`UPDATE issues SET created_at = now() - interval '31 hours' WHERE id = ${rw.state.issueId}::uuid`,
@@ -73,8 +79,11 @@ describe('a stale-issue notice in a room its master voices (ISS-1855 REQ-130 BC-
     await db.execute(sql`
       INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
       VALUES (${first?.room_id}::uuid, ${first?.project_id}::uuid, ${thread}, 'message_in', 'core',
-              ${JSON.stringify({ ownerNotice: { kind: 'stale-issues', lines: ['x'], projectId: first?.project_id } })}::jsonb, ${thread})`);
-    expect(master).toBeDefined();
+              ${JSON.stringify({ ownerNotice: { kind: 'stale-issues', lines: ['x'], projectId: first?.about } })}::jsonb, ${thread})`);
+    // the master that answered the first prompt is gone; its successor holds no memory of it
+    await db.execute(sql`UPDATE personal_access_tokens SET name = 'master-gone', revoked_at = now()
+      WHERE user_id = ${master.userId}::uuid AND name = 'master'`);
+    master = await supportMaster(w.projectId);
     const url = `/api/projects/${w.projectId}/support/session/check-results`;
     const res = await api(master.token, 'POST', url, {
       check: thread,
@@ -88,5 +97,19 @@ describe('a stale-issue notice in a room its master voices (ISS-1855 REQ-130 BC-
     const [row] = await rows<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM support_actions WHERE kind = 'check_posted' AND thread LIKE 'check:stale-issues-%'`);
     expect(row?.n).toBe(1);
+    // the first was answered late in its day: the next day's prompt is still its own day's
+    await db.execute(sql`UPDATE support_actions SET created_at = created_at - interval '25 hours'
+      WHERE kind = 'message_in' AND thread LIKE 'check:stale-issues-%'`);
+    const next = `${first?.thread.slice(0, first.thread.lastIndexOf(':') + 1)}fedcba543210`;
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
+      VALUES (${first?.room_id}::uuid, ${first?.project_id}::uuid, ${next}, 'message_in', 'core',
+              ${JSON.stringify({ ownerNotice: { kind: 'stale-issues', lines: ['x'], projectId: first?.about } })}::jsonb, ${next})`);
+    const day2 = await api(master.token, 'POST', url, {
+      check: next,
+      finding: 'a new day of silence',
+    });
+    expect(day2.status, JSON.stringify(day2.body)).toBe(200);
+    expect(day2.body.posted, JSON.stringify(day2.body)).not.toBeNull();
   });
 });

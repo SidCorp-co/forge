@@ -107,6 +107,41 @@ describe('stale unblocked work', () => {
   });
 });
 
+describe('the digest after its day (ISS-2072 c4)', () => {
+  it('posts nothing for the same set, and one with what a finished wave closed and dispatched', async () => {
+    const { tellStaleIssues } = await import('../../src/stale-owner-sweep.js');
+    const bodies = async () =>
+      (
+        (await db.execute(sql`
+          SELECT body FROM notifications WHERE project_id = ${projectId} AND dedupe_key LIKE 'stale-issue:%'
+           ORDER BY created_at`)) as unknown as { body: string }[]
+      ).map((r) => r.body);
+    await db.execute(sql`UPDATE notifications SET created_at = now() - interval '25 hours'
+      WHERE project_id = ${projectId} AND dedupe_key LIKE 'stale-issue:%'`);
+    await db.execute(sql`UPDATE issues SET created_at = now() - interval '80 hours'
+      WHERE project_id = ${projectId} AND iss_seq = 1`);
+    await db.execute(sql`UPDATE comments SET created_at = now() - interval '70 hours'
+      WHERE issue_id IN (SELECT id FROM issues WHERE project_id = ${projectId} AND iss_seq = 1)`);
+    await tellStaleIssues();
+    expect(await bodies()).toHaveLength(1);
+
+    for (const to of ['in_progress', 'closed']) {
+      const done = await createTestIssue(projectId, ownerId, to === 'closed' ? 61 : 60, {
+        status: 'closed',
+        createdAt: hoursAgo(1),
+        mergedAt: hoursAgo(1),
+      });
+      await db.execute(sql`
+        INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source)
+        VALUES ('issue', ${done.id}, 'open', ${to}, 'user', 'agent', 'test')`);
+    }
+    await tellStaleIssues();
+    const all = await bodies();
+    expect(all).toHaveLength(2);
+    expect(all[1]).toMatch(/^Since the last digest on \d{4}-\d{2}-\d{2}: 1 closed, 1 dispatched/);
+  });
+});
+
 describe('a park over an answer already given', () => {
   it('names the park once a comment lands after the park, never for its own reason', async () => {
     const { parksAnsweredByComment } = await import('../../src/issues/park-answer-landed.js');
@@ -188,6 +223,38 @@ describe('a decision that waits on a person until its revisit date (ISS-1863, FB
                 ],
               })}::jsonb, ${hoursAgo(2).toISOString()})`);
     expect((await stale()).map((i) => i.key)).toContain(queued.key);
+  });
+
+  it('holds one naming a person of the project, and not one naming an agent (ISS-1855 c1)', async () => {
+    const until = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const [me] = (await db.execute(sql`
+      UPDATE users SET display_name = 'Tuyền' WHERE id = ${ownerId} RETURNING id`)) as unknown as unknown[];
+    expect(me).toBeDefined();
+    const builder = await createTestUser({ kind: 'agent' });
+    await db.execute(sql`UPDATE users SET display_name = 'Builder' WHERE id = ${builder.id}`);
+    await db.execute(sql`
+      INSERT INTO project_members (project_id, user_id, role) VALUES (${projectId}, ${builder.id}, 'member')`);
+    const seqs = { 'waits on Tuyền for the invoice': 42, 'waits on Builder to be free': 43 };
+    for (const [why, seq] of Object.entries(seqs)) {
+      const issue = await createTestIssue(projectId, ownerId, seq, {
+        status: 'open',
+        createdAt: hoursAgo(40),
+      });
+      await db.execute(sql`
+        INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload, created_at)
+        VALUES (${issue.id}, 'user', ${ownerId}, 'agent', 'record.decision',
+                ${JSON.stringify({
+                  contract: 1,
+                  fields: [
+                    { key: 'decision', value: 'hold' },
+                    { key: 'why', value: why },
+                    { key: 'until', value: until },
+                  ],
+                })}::jsonb, ${hoursAgo(2).toISOString()})`);
+    }
+    const keys = (await stale()).map((i) => i.key);
+    expect(keys).not.toContain('ISS-42');
+    expect(keys).toContain('ISS-43');
   });
 
   it('names a park kept by stillWaits once a comment lands after that answer, unless a dated decision holds it', async () => {

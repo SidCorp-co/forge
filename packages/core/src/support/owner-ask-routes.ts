@@ -62,6 +62,7 @@ export async function flagLatePromise(
   if (ask.status !== 'open') return null;
   const flag = await promiseFlagOf({
     dueAt: ask.dueAt,
+    what: ask.what,
     now,
     waitsOn: ask.waitsOn,
     issueId: ask.issueId,

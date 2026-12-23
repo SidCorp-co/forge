@@ -26,6 +26,7 @@ import {
   unhandledRoomLine,
 } from './owed-drafts.js';
 import { holdOffOf, lineOf } from './owed-held.js';
+import { idleLine, idleOwed } from './owed-idle.js';
 import { liveChecksLine, readLiveChecks } from './owed-live-checks.js';
 import { parkAnswersLine } from './owed-parks.js';
 import {
@@ -41,7 +42,7 @@ import { staleWorkLine } from './owed-stale.js';
 import { standingActsDue, standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
 import { type TriageOwed, triagesLine, triagesTheMasterTakes } from './owed-triages.js';
-import { wedgedWorkLine, wedgeLandedLine } from './owed-wedge.js';
+import { mergeFiledLine, wedgedWorkLine, wedgeLandedLine } from './owed-wedge.js';
 import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
 import {
   type AgentConfirmOwed,
@@ -49,6 +50,7 @@ import {
   type DesignApprovalOwed,
   type FilingOwed,
   type FilingRecordOwed,
+  type IdleOwed,
   type IssueHold,
   type LiveCheckOwed,
   type LiveCheckWaiting,
@@ -158,6 +160,7 @@ export interface Owed {
   unhandledRoomMessages?: UnhandledRoomMessages[];
   cases?: CaseOwed[];
   roomAsks?: RoomAskOwed[];
+  idle?: IdleOwed[];
   /** Unblocked issues silent past 12 hours (REQ-130 BC-2). */
   staleWork?: StaleWorkOwed[];
   /** Parks whose question has a comment since they began (REQ-130 BC-3). */
@@ -207,16 +210,10 @@ function mergesLine(marks: MarkOwed[], filings: FilingOwed[]): string {
   return line;
 }
 
-/** REQ-76 BC-8: an issue a merge filed under a profile that lets code come first, owed its claim and move. */
-function mergeFiledLine(filed: Owed['landedWork']): string {
-  if (filed.length === 0) return '';
-  const keys = filed.map((l) => `${l.key} ${l.issueId}${l.commit ? ` at ${l.commit}` : ''}`);
-  return ` ${filed.length} issue${agrees(filed.length, '', 's')} Forge filed from a merge naming no issue ${agrees(filed.length, 'sits', 'sit')} at \`open\` with ${agrees(filed.length, 'its', 'their')} landing already recorded (${keys.join('; ')}): this project's gate profile lets code come first (gate issue_before_code off). Read what each merge changed and give the issue the title and release note it ships under, then claim it as you claim any issue and move it \`in_progress\` → \`awaiting_release\` (\`forge-runner api issues/<id>/transition -X POST -d '{"toStatus":"awaiting_release","reason":"<the commit it landed>"}'\`); a release ships and closes it.`;
-}
-
 /** The sentence a nudge or a first brief carries for what is owed besides issues; empty when nothing is. */
 export function owedLine(owed: Owed): string {
   let line =
+    idleLine(owed.idle) +
     casesLine(owed.cases) +
     roomAsksLine(owed.roomAsks) +
     parkAnswersLine(owed.parkAnswers) +
@@ -329,7 +326,8 @@ export function masterWork(
 ): MasterWork {
   const owedCount = count(owed);
   const line = owedLine(owed);
-  const only = admissible.length === 1 && owedCount === 0 ? admissible[0] : undefined;
+  const only =
+    admissible.length === 1 && owedCount === (owed.idle?.length ?? 0) ? admissible[0] : undefined;
   const direct = mode === 'direct';
   const slotWait = direct && admissible.some((a) => !a.hold) && slotsFull(slots);
   return {
@@ -492,6 +490,7 @@ export async function readMasterWork(
     unhandledRoomMessages,
     cases: (await ports.casesOwed?.(projectId)) ?? [],
     roomAsks: (await ports.roomAsksOwed?.(projectId)) ?? [],
+    idle: await idleOwed(projectId, admissibleNow),
     staleWork: (await ports.staleWorkOwed?.(projectId)) ?? [],
     parkAnswers: (await ports.parkAnswersOwed?.(projectId)) ?? [],
     ruleFindings: (await ports.ruleFindingsOwed?.(projectId)) ?? [],

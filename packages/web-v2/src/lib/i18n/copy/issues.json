@@ -57,6 +57,7 @@
     "issues.board.noModule": "No module",
     "issues.board.quickBlocked": "is:blocked",
     "issues.board.quickBlocking": "is:blocking",
+    "issues.board.quickStale": "Silent 24 h",
     "issues.board.quickTechnical": "Technical",
     "issues.board.searchNoun": "issues",
     "issues.board.truncated": "Newest {shown} of {total}; the Table view shows all.",

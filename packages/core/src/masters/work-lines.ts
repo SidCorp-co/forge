@@ -35,6 +35,7 @@ const OWED_KEYS: OwedKeys = {
   cases: (c) => `case:${c.id}|${c.why}|${c.messages}`,
   roomAsks: (a) => `room-ask:${a.id}`,
   parkAnswers: (p) => `park-answer:${p.issueId}|${p.lastCommentAt}`,
+  idle: (i) => `idle:${i.idleSince}`,
   staleWork: (s) => `stale-work:${s.issueId}|${s.lastActivityAt}`,
   ruleFindings: (r) => `rule-card:${r.slug}`,
   reviews: (r) => `review:${r.issueId}|${r.status}|${r.criteria.join(',')}`,

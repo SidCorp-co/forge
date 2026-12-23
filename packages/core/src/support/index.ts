@@ -33,11 +33,11 @@ import { deliverWaiting, drainSupportRooms } from './dispatch.js';
 import { expireSupportFixes } from './fixes.js';
 import { handleSupportMessage } from './inbound.js';
 import { INJECT_INTENT, onInjectRefused, settleInjects } from './inject.js';
-import { retryLatePromises } from './late-promise.js';
+import { flagCommentPromise, retryLatePromises } from './late-promise.js';
 import { recoverLostTurns } from './lost-turns.js';
 import { carryVoicedRoomBacklogs } from './master-voice-backlog.js';
 import { sweepStaleNotes } from './master-voice-stale.js';
-import { handOwnerNotice, ownerBellOf, ownerNoticeInWindow } from './owner-notice.js';
+import { handOwnerNotice, ownerBellOf } from './owner-notice.js';
 import { ownerRoundPort } from './owner-round.js';
 import { sweepOwnerWaits } from './owner-wait-surface.js';
 import { tellAllPromises } from './promise-watch.js';
@@ -70,6 +70,7 @@ export { pushedContextOf } from './master-voice-push.js';
 export { escalateStaleNotes } from './master-voice-stale.js';
 export { OVERDUE_AFTER_MS, recordStatusDue, STATUS_DUE_AFTER_MS } from './master-voice-status.js';
 export { roomWriterUserId } from './ops-asker.js';
+export { STALE_DIGEST_WINDOW_MS } from './owner-notice-window.js';
 export { debtLine, type ProductDebt } from './product-debt.js';
 export { readProductDebt } from './product-debt-read.js';
 export { deliverToDecider } from './product-decider-delivery.js';
@@ -143,7 +144,6 @@ export {
   fireWaitReminders,
   handOwnerNotice,
   ownerBellOf,
-  ownerNoticeInWindow,
   recoverLostTurns,
   retryLatePromises,
   tellAllResults,
@@ -207,6 +207,12 @@ export function registerSupportConsumers(): void {
   registerSupportReplay();
   // a secret a thread asked for, told there once its slot holds a value (ISS-1348)
   consume('secret.slotFilled', { name: 'support-secret-receipts', handle: tellSlotFilled });
+  consume('comment.created', {
+    name: 'late-promise',
+    handle: async (p) => {
+      await flagCommentPromise(p);
+    },
+  });
   consume('integration.changed', {
     name: 'support-rooms',
     handle: async (p: { projectId: string }) => {

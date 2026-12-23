@@ -3,6 +3,7 @@
 // is given what `support`, `cases` and `knowledge` hold; split out of `execution-ports.ts` to hold its length.
 
 import { casesOwedMaster } from './cases/index.js';
+import { idleStretchOf } from './idle-master-sweep.js';
 import { parksAnsweredByComment, staleIssuesOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts, RoomAskOwed } from './masters/index.js';
@@ -55,7 +56,12 @@ async function heardWithContext(projectId: string) {
 
 export const casesOwedPorts: Pick<
   MastersPorts,
-  'casesOwed' | 'roomAsksOwed' | 'ruleFindingsOwed' | 'staleWorkOwed' | 'parkAnswersOwed'
+  | 'casesOwed'
+  | 'roomAsksOwed'
+  | 'ruleFindingsOwed'
+  | 'staleWorkOwed'
+  | 'parkAnswersOwed'
+  | 'idleStretch'
 > = {
   casesOwed: (projectId) => casesOwedMaster(projectId),
   roomAsksOwed: async (projectId) => [
@@ -72,6 +78,7 @@ export const casesOwedPorts: Pick<
     ...(await heardWithContext(projectId)),
   ],
   parkAnswersOwed: (projectId) => parksAnsweredByComment(projectId),
+  idleStretch: (projectId) => idleStretchOf(projectId),
   staleWorkOwed: async (projectId) =>
     (await staleIssuesOf(projectId)).map((s) => ({
       issueId: s.issueId,

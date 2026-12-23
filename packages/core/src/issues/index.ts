@@ -336,6 +336,8 @@ export {
 } from './session-claim.js';
 export { runShortClosedReconcileOnce } from './short-closed-reconcile.js';
 export {
+  issuesMovedSince,
+  type MovedSince,
   STALE_MASTER_HOURS,
   STALE_OWNER_HOURS,
   type StaleIssue,

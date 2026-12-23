@@ -17,6 +17,7 @@ import type {
   IssueSearchOpts,
   IssueStatus,
   ProjectMember,
+  StaleIssue,
   WaitingCause,
 } from "./types";
 
@@ -47,6 +48,8 @@ export const issuesApi = {
   /** Where each issue stands (core `issues/standing.ts`): the read model the grouped views draw. */
   standing: (projectId: string, scope: IssueStandingScope) =>
     apiClient<IssueStandingList>(`/projects/${projectId}/issues/standing?scope=${scope}`),
+
+  stale: (projectId: string) => apiClient<{ items: StaleIssue[] }>(`/projects/${projectId}/issues/stale`),
 
   /** Issues filed and closed per day in `tz` (core `issues/flow-read.ts`): the Issues band's chart. */
   flow: (projectId: string, tz: string) => apiClient<IssueFlow>(`/projects/${projectId}/issues/flow?tz=${encodeURIComponent(tz)}`),
