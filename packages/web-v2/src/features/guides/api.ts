@@ -10,9 +10,10 @@ export interface Guide {
   summary: string;
   version: number;
   body: string;
+  pages?: readonly { slug: string; title: string }[];
 }
 
-type GuideSummary = Omit<Guide, "body">;
+type GuideSummary = Omit<Guide, "body" | "pages">;
 
 const API = `${CORE_URL}/api`;
 
@@ -65,13 +66,27 @@ export async function fetchGuide(slug: string): Promise<Guide | null> {
   return guide as Guide;
 }
 
-/** Every guide with its body, in registry order — what lets the public search reach the words
- *  inside an agent guide and not only its title. A slug the index lists and core then answers 404
- *  for is refused by name: dropping it would publish a door missing a page with nothing said. */
+/** Every guide with its body, in registry order, each followed by its later pages, so the public
+ *  search reaches the words inside. A listed slug core then answers 404 for is refused by name:
+ *  dropping it would publish a door missing a page with nothing said. */
 export async function fetchGuideCorpus(): Promise<Guide[]> {
   const index = await fetchGuideIndex();
-  const guides = await Promise.all(index.map((g) => fetchGuide(g.slug)));
-  const missing = index.filter((_, i) => guides[i] === null).map((g) => g.slug);
+  const read = await Promise.all(
+    index.map(async ({ slug }) => {
+      const first = await fetchGuide(slug);
+      const pages = await Promise.all((first?.pages ?? []).map((p) => fetchGuide(p.slug)));
+      return [
+        { slug, guide: first },
+        ...pages.map((guide, i) => ({
+          slug: first?.pages?.[i]?.slug ?? "",
+          guide: guide && { ...guide, summary: guide.summary || `A page of ${first?.title}` },
+        })),
+      ];
+    }),
+  );
+  const entries = read.flat();
+  const guides = entries.map((e) => e.guide);
+  const missing = entries.filter((e) => e.guide === null).map((e) => e.slug);
   if (missing.length > 0) {
     throw new GuideFetchError(
       "reading every guide",
