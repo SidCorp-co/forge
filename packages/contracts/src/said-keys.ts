@@ -403,6 +403,10 @@ export const SAID = {
 	"issues.rule.approval": {
 		en: "its work merged; a person approves each release on Releases",
 	},
+	"issues.rule.approvalAsked": {
+		en: "waiting for approval of release {v} by {who}",
+		vars: { v: "version", who: "said" },
+	},
 	"issues.rule.approved": {
 		en: "the plan checkpoint holds; the next run goes straight to build",
 	},
@@ -571,6 +575,30 @@ export const SAID = {
 	},
 	"issues.releaseHold.act.releaseNoCriteria": {
 		en: "write its criteria through the criteria add after landing",
+	},
+	"issues.releaseHold.cause.releaseDeciderUnnamed": {
+		en: "Its releases have no named approver",
+	},
+	"issues.releaseHold.act.releaseDeciderUnnamed": {
+		en: "name a person who may approve its releases",
+	},
+	"issues.releaseHold.cause.releaseApprovalReturned": {
+		en: "Its approver returned the release that carried it",
+	},
+	"issues.releaseHold.act.releaseApprovalReturned": {
+		en: "answer the return, and it is asked again",
+	},
+	"issues.releaseHold.cause.releaseApprovalUnaskable": {
+		en: "Its approval request has no commit or reading to rest on",
+	},
+	"issues.releaseHold.act.releaseApprovalUnaskable": {
+		en: "name its landing commit, or ask by hand",
+	},
+	"issues.releaseHold.cause.releasePromotionRequestUnnamed": {
+		en: "Its release needs its promotion request named",
+	},
+	"issues.releaseHold.act.releasePromotionRequestUnnamed": {
+		en: "cut the release naming its promotion request",
 	},
 	"issues.releaseHold.cause.releaseHeadCarriesHeld": {
 		en: "What production builds already holds a held issue",
@@ -1903,6 +1931,9 @@ export const SAID = {
 	"releases.rule.asked": {
 		en: "{name} asked; a holder of releases.approve approves or returns it",
 		vars: { name: "name" },
+	},
+	"releases.rule.approverUnnamed": {
+		en: "nobody may approve this project's releases, so no approval can be asked",
 	},
 	"releases.rule.noneLeft": {
 		en: "{rule}, and none is left",

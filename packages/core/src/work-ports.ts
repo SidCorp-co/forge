@@ -156,6 +156,7 @@ import {
 } from './questions/index.js';
 import { setReferenceModule } from './references/index.js';
 import {
+  approvalAskedSql,
   approvalRequired,
   approvalsOfRuns,
   awaitsProdConfirm,
@@ -167,6 +168,7 @@ import {
   nextDraftVersion,
   parkSentence,
   pendingProdConfirmsOfRuns,
+  releaseApproversWaited,
   releasedLineReads,
   releaseEndsRun,
   releaseHoldsOf,
@@ -377,6 +379,8 @@ export function provideWorkPorts(): void {
     landedRecordOf,
     plannedRevisionFor,
     approvalRequired,
+    approvalAskedSql,
+    releaseApproversWaited,
     policyGapsOf,
     contractDrift: async (issue, landed) =>
       landingDriftRefusal(landed, await landingWorld(issue, landed)),

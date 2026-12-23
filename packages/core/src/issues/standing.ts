@@ -36,7 +36,7 @@ import { otherPartyNamedBy } from './park-owed.js';
 import { releaseHoldWords } from './release-hold-words.js';
 import { answerTurn } from './standing-answer.js';
 import { awaitsJudge, blockerAct, blockerTurn, heldTurn, withheldTurn } from './standing-held.js';
-import { releaseTurn } from './standing-release.js';
+import { approvalAsked, releaseTurn } from './standing-release.js';
 import { wait } from './standing-wait.js';
 import { landedWait } from './strand-rules.js';
 
@@ -120,6 +120,7 @@ export interface IssueStandingInput {
   /** The automatic release's standing hold on it (`release-batch/hold.ts:releaseHoldsOf`), else null. */
   releaseHold: ReleaseHoldView | null;
   decision?: { at: Date; why: string; until: Date | null; condition: string | null } | null;
+  approvalAsked?: { version: string; approvers: readonly string[] } | null;
   /** The names of the people holding project.write, whom a person's turn names (FB-104). */
   writers: readonly string[];
   /** The names of the people holding project.admin, whom an act only an admin takes names. */
@@ -249,6 +250,7 @@ function answeredParkTurn(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>, p
 /** A status the run cannot move on from by itself: done, paused, a question owed, a draft. */
 function personTurn(input: IssueStandingInput, edgeGroups: EdgeGroups): Turn | null {
   const { status } = input;
+  if (status === 'closed' && input.approvalAsked) return approvalAsked(input.approvalAsked, 'done');
   if (status === 'closed' || status === 'dropped') {
     return {
       group: 'done',
@@ -413,6 +415,7 @@ function turnOf(input: IssueStandingInput, edgeGroups: EdgeGroups): Turn {
   const running = held(input.lease) || input.inFlight;
   if (input.owedMark) return owedMarkTurn(input.owedMark, running);
   if (input.status === 'awaiting_release') {
+    if (input.approvalAsked) return approvalAsked(input.approvalAsked, 'queued');
     const hold = releaseHoldOf(input);
     return hold ? releaseHeldTurn(hold, input) : releaseTurn(input, running);
   }

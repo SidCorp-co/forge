@@ -6,6 +6,7 @@ import { syncAgentSessionLifecycle } from '../jobs/index.js';
 import { logger } from '../lib/logger.js';
 import { transition } from '../lifecycle/index.js';
 import { emitPipelineWedge } from '../pipeline/index.js';
+import { releaseRunParked } from './release-park.js';
 import { recoverStrandedReleasing, runRecordedPromotion } from './releasing-recovery.js';
 
 /**
@@ -40,6 +41,8 @@ async function unstartedBatches(cutoffIso: string): Promise<UnstartedRow[]> {
       AND j.dispatched_at IS NULL
       AND pr.status = 'running'
       AND j.queued_at < ${cutoffIso}
+      AND NOT EXISTS (SELECT 1 FROM release_approvals a
+                       WHERE a.run_id = pr.id AND a.decided_at >= ${cutoffIso})
   `)) as unknown as UnstartedRow[];
 }
 
@@ -91,6 +94,7 @@ export async function recoverUnstartedReleaseBatches(
 
   for (const row of rows) {
     if (await runRecordedPromotion(row.run_id)) continue;
+    if (await releaseRunParked(row.run_id)) continue;
 
     const fenced = await fenceOrResume(row.job_id);
     if (!fenced) continue;

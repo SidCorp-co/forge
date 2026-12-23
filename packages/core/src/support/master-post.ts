@@ -46,6 +46,7 @@ import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
 import { roomHandedQuestion } from './question-task.js';
+import { postClaimRefusal } from './released-claim.js';
 import { reportThreadFor } from './report-thread.js';
 import { boundButUndeclared, declareSupportRooms, heldElsewhere, roomIsBound } from './rooms.js';
 import { isQuestionThread } from './rules.js';
@@ -482,6 +483,8 @@ async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Pr
   if (input.rid && !rooms.some((r) => r.room.rid === input.rid)) {
     return roomRefusal(actor.projectId, input.rid, rooms);
   }
+  const unserved = await postClaimRefusal(actor.projectId, input);
+  if (unserved) return unserved;
   if (input.thread) {
     const recording = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
     if (recording) {

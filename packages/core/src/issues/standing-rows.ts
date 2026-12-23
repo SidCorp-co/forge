@@ -24,7 +24,12 @@ import { leaseByMasterSql } from './master-lease.js';
 import { owedMarkSql } from './owed-merges.js';
 import { parkSinceSql } from './park-since.js';
 import { patternReviewPendingSql } from './patterns.js';
-import { answeredSinceSql, holdsOpenHumanQuestion, namedAnswererOf } from './ports.js';
+import {
+  answeredSinceSql,
+  approvalAskedSql,
+  holdsOpenHumanQuestion,
+  namedAnswererOf,
+} from './ports.js';
 import { WITHDRAWAL_ACTION, WITHDRAWS_KEY } from './record-events/withdrawn.js';
 
 const DONE_SQL = sql`(${sql.join(
@@ -90,6 +95,7 @@ export interface IssueRowRaw {
   pattern_pending: boolean;
   scope_held: boolean;
   owed_mark: { number: number; commit: string } | null;
+  approval_asked: string | null;
   status_since: string;
   project_id: string;
 }
@@ -164,6 +170,7 @@ async function rowsWhere<R = IssueRowRaw>(
              ${patternReviewPendingSql(sql`i.id`)} AS pattern_pending,
              ${scopeHeldSql(sql`i.id`)} AS scope_held,
              ${owedMarkSql(sql`i`)} AS owed_mark,
+             ${approvalAskedSql(sql`i.release_batch_run_id`)} AS approval_asked,
              ${issueWorkMovingSql({
                issueId: sql`i.id`,
                projectId: sql`i.project_id`,

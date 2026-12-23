@@ -87,7 +87,8 @@ export async function refuseAbortWhileParked(runId: string, agency: ActorAgency)
   const [request] = await db
     .select({
       projectId: releaseApprovals.projectId,
-      requestedBy: releaseApprovals.requestedByUser,
+      requestedByUser: releaseApprovals.requestedByUser,
+      askedAs: releaseApprovals.askedAs,
       requestedAt: releaseApprovals.requestedAt,
     })
     .from(releaseApprovals)
@@ -95,10 +96,13 @@ export async function refuseAbortWhileParked(runId: string, agency: ActorAgency)
     .limit(1);
   if (!request) return;
   const [asker, approvers] = await Promise.all([
-    peopleOf([request.requestedBy]),
+    peopleOf([request.requestedByUser]),
     holderNames('releases.approve', request.projectId),
   ]);
-  const askedBy = asker.get(request.requestedBy)?.name ?? request.requestedBy;
+  const askedBy =
+    request.askedAs === 'automatic'
+      ? 'Forge'
+      : (asker.get(request.requestedByUser)?.name ?? request.requestedByUser);
   const deciders =
     approvers.length > 0 ? approvers.join(', ') : 'nobody: no one holds releases.approve';
   const path = `/api/${releaseBatchPath(request.projectId, runId)}`;

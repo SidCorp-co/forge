@@ -22,6 +22,7 @@ import { masterReach, roomOfThread, roomRefusal } from './master-post.js';
 import { checkPostImages, postImagesAfter, stagePostImages } from './master-post-images.js';
 import { relayClosedRefusal } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
+import { releasedClaimRefusal } from './released-claim.js';
 import { ALREADY_ANSWERED, NEVER_NAME_THE_HAND, OPENABLE_IN_CHAT } from './room-voice.js';
 import { roomById } from './store.js';
 import { noteOffer, tellOutcomeOf } from './tell-outcome.js';
@@ -146,6 +147,15 @@ export async function tellRoomAgent(
     'Answer in the thread yourself: `master-posts` with `thread` and `text`.',
   );
   if (closed) return closed;
+  const unserved = opts.need
+    ? null
+    : await releasedClaimRefusal(actor.projectId, {
+        text: input.facts,
+        path: '/facts',
+        report: input.report,
+        nothing,
+      });
+  if (unserved) return unserved;
   // a thread the chat server holds in this room that no member wrote in has no conversation yet: the
   // facts open the agent's turn there, as a notice thread Forge opened for it does (`thread.ts:actingThread`)
   const conversationId =

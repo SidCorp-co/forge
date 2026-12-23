@@ -349,12 +349,21 @@ function confirmTurn(f: TurnFacts, bindingId: string): Turn {
 const confirmEffect = (f: TurnFacts) =>
   f.confirmsProduction ? { effect: say('releases.effect.confirmAfterApproval') } : {};
 
+const nobodyApproves = (rule: Said): Turn =>
+  turn('stuck', 'none', {
+    who: holdersWho([]),
+    act: nobodyHoldsAct(say('standing.act.approve'), 'releases.approve'),
+    rule,
+  });
+
 function approvalTurn(f: TurnFacts): Turn {
   const a = f.approval;
   if (a?.decision === null) {
     const untested = untestedTurn(f);
     if (untested) return untested;
   }
+  if (!a && f.required && f.approvalEnforced !== false && f.approvers.length === 0)
+    return nobodyApproves(say('releases.rule.approverUnnamed'));
   if (!a) {
     const route = f.runId
       ? `POST /api/projects/${f.projectId}/release-batches/${f.runId}/approvals`
@@ -383,13 +392,7 @@ function approvalTurn(f: TurnFacts): Turn {
     });
   }
   const approvers = f.approvers.map((a) => a.name);
-  if (approvers.length === 0) {
-    return turn('stuck', 'none', {
-      who: holdersWho(approvers),
-      act: nobodyHoldsAct(say('standing.act.approve'), 'releases.approve'),
-      rule: say('releases.rule.noneLeft', { rule }),
-    });
-  }
+  if (approvers.length === 0) return nobodyApproves(say('releases.rule.noneLeft', { rule }));
   return turn('waiting', 'person', {
     who: holdersWho(approvers),
     act: say('standing.act.approve'),

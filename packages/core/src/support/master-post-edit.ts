@@ -25,6 +25,7 @@ import { readersOf } from './grants.js';
 import { TOOL } from './master-post.js';
 import { no, type Outcome } from './outcome.js';
 import { editBotPost } from './post-edit-door.js';
+import { postClaimRefusal } from './released-claim.js';
 import { roomIsBound } from './rooms.js';
 import { screenForThread } from './screen.js';
 import { type ActionRow, insertAction, type RoomRow, roomById } from './store.js';
@@ -189,6 +190,8 @@ export async function editMasterPost(
   const own = await ownPost(actor, messageId);
   if (!own.ok) return own;
   const { post, room, team } = own.value;
+  const unserved = await postClaimRefusal(actor.projectId, { text: given }, NOTHING);
+  if (unserved) return unserved;
   const text = await scrubbedForRoom(room, given);
   // a post in a named thread was screened in it; one naming none, as the top level is (`postAtTop`)
   const top = post.kind === 'announced';

@@ -3,7 +3,7 @@
 
 import type { IssueWaitingKind } from '@forge/contracts/issue-standing';
 import { type Said, say } from '@forge/contracts/said';
-import { waitingOn } from '@forge/contracts/standing';
+import { holdersWho, nobodyHoldsAct, waitingOn } from '@forge/contracts/standing';
 import type { IssueStandingInput, IssueWaitingOn, Turn } from './standing.js';
 
 const wait = (kind: IssueWaitingKind, who: Said, act: Said, rule: Said): IssueWaitingOn =>
@@ -32,6 +32,23 @@ function staleCriteriaTurn(input: Pick<IssueStandingInput, 'criteria' | 'judge'>
             rule,
           )
         : wait('master', MASTER, say('issues.standing.act.recordVerdictsAtLanding'), rule),
+  };
+}
+
+export function approvalAsked(
+  asked: NonNullable<IssueStandingInput['approvalAsked']>,
+  group: Turn['group'],
+): Turn {
+  const { version: v, approvers } = asked;
+  const who = holdersWho(approvers);
+  const act = say('standing.act.approveReleaseV', { v });
+  const rule = say('issues.rule.approvalAsked', { v, who });
+  return {
+    group,
+    waitingOn:
+      approvers.length > 0
+        ? wait('person', who, act, rule)
+        : wait('none', who, nobodyHoldsAct(act, 'releases.approve'), rule),
   };
 }
 
