@@ -425,7 +425,7 @@ export interface TreePrecedentsView {
 
 export interface TreeBranchView {
 	/** The message the branch was read for; null where it was read for a point by `node`. */
-	message: { id: string; seq: number; placed: boolean } | null;
+	message: { id: string; seq: number; placed: boolean; content: string } | null;
 	/** The root-to-point path of the point the message was placed on, or empty where it is unplaced. */
 	path: TreeNodeView[];
 	/** The path's last point's own details, archived ones left out unless `archived=include`. */

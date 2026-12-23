@@ -173,11 +173,15 @@ export async function readBranch(
   by: { message: string } | { node: string },
   opts: { archived?: 'include' | undefined } = {},
 ): Promise<TreeOutcome<TreeBranchView>> {
-  let message: { id: string; seq: number } | null = null;
+  let message: { id: string; seq: number; content: string } | null = null;
   let nodeId: string | null = null;
   if ('message' in by) {
     const [row] = await db
-      .select({ id: conversationMessages.id, seq: conversationMessages.seq })
+      .select({
+        id: conversationMessages.id,
+        seq: conversationMessages.seq,
+        content: conversationMessages.content,
+      })
       .from(conversationMessages)
       .where(
         and(

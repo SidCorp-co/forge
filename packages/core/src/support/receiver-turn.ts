@@ -11,9 +11,15 @@ import type { ActionRow, RoomRow } from './store.js';
 export const RECEIVER_GUIDE = 'room-receiver';
 
 const TURNS_SHOWN = 30;
-const TURN_CLIP = 1200;
+// a message to place is read for use (a key given in chat): whole to its bound, then a pointer
+const CONTEXT_CLIP = 1200;
+export const PLACE_CLIP = 16_000;
 
-const clip = (text: string) => (text.length > TURN_CLIP ? `${text.slice(0, TURN_CLIP)}…` : text);
+const clip = (m: StoredConversationMessage, thread: string, cap: number): string => {
+  if (m.content.length <= cap) return m.content;
+  const call = `support.tree {"thread":"${thread}","door":"branch","payload":{"message":"${m.id}"}}, read message.content`;
+  return `${m.content.slice(0, cap)}\n[clipped: ${cap} of ${m.content.length} characters; the whole message is at ${call}]`;
+};
 
 const said = (m: StoredConversationMessage): string =>
   JSON.stringify({
@@ -66,8 +72,8 @@ export async function receiverTurnText(
     const rows = owed.filter((r) => r.conversationId === conversation);
     return { conversation, thread: rows[0]?.thread ?? '', rows };
   });
-  const words = (m: StoredConversationMessage) =>
-    `${said(m)}\n${markUntrusted(clip(m.content), { source: 'a room thread' })}`;
+  const words = (m: StoredConversationMessage, thread: string, cap: number) =>
+    `${said(m)}\n${markUntrusted(clip(m, thread, cap), { source: 'a room thread' })}`;
   const delta = (conversation: string) =>
     plan.since !== null && plan.threads.includes(conversation) ? plan.since : null;
   const parts: string[] = [
@@ -114,10 +120,10 @@ export async function receiverTurnText(
           .filter(
             (m) => !placing.has(m.id) && (since === null || m.createdAt.toISOString() > since),
           )
-          .map(words)
+          .map((m) => words(m, t.thread, CONTEXT_CLIP))
           .join('\n') || '(none)'
       }`,
-      `Place now (thread ${t.thread}):\n${toPlace.map((m) => `${JSON.stringify({ place: m.id, message: m.externalId, thread: t.thread, ...carriedBy(t.rows, m) })}\n${words(m)}`).join('\n')}`,
+      `Place now (thread ${t.thread}):\n${toPlace.map((m) => `${JSON.stringify({ place: m.id, message: m.externalId, thread: t.thread, ...carriedBy(t.rows, m) })}\n${words(m, t.thread, PLACE_CLIP)}`).join('\n')}`,
     );
   }
   return { text: parts.join('\n\n'), threads: threads.map((t) => t.conversation) };
