@@ -50,7 +50,6 @@ function rowFacts(r: RunStanding, t: Copy, language: string): string[] {
   return parts;
 }
 
-/** A run's one line: its work in words, and its state with whom it waits on (and since when) that state's hover. */
 export function RunLine({ r, slug }: { r: RunStanding; slug: string }) {
   const language = useInterfaceLanguage();
   const w = waitingView(r, language);

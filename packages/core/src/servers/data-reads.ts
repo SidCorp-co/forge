@@ -1,8 +1,4 @@
-// The typed reads of a project's own store (ISS-1847, REQ-126 BC-10): a room's agent or a project's
-// master asks for a site's status, a site's orders or the system-alerts log and is answered in the
-// call. A read is an order like any other (`orderCommand`: the project's own service, its tier's
-// policy, one history row), so nothing here reaches a database: the infra agent holds the one SELECT
-// each name stands for, and runs it read-only as the app the project already owns.
+// The typed reads of a project's own store, each an order like any other; the infra agent holds the one SELECT each name stands for (ISS-1847).
 
 import type {
   ServerDataRead,
@@ -22,7 +18,6 @@ import { serversOfProject } from './read.js';
 import { withheldFailure, withheldText } from './report-shapes.js';
 import type { ServerOutcome } from './service.js';
 
-/** The one service of the project the read is for: the named one, or its only one on a machine that takes data reads. */
 async function placeOf(
   projectId: string,
   request: ServerDataReadRequest,
@@ -60,7 +55,6 @@ async function placeOf(
   return only;
 }
 
-/** One typed read of the project's store, waited for: its rows as the agent reported them, or why there are none. */
 export async function readServerData(
   projectId: string,
   actor: CommandActor,

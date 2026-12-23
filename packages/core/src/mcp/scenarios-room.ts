@@ -184,7 +184,7 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     source:
       'AdminHub room, adminhub-api, 2026-12-23 02:07Z: the shell it read with had gone off on 12-21 (ISS-1847)',
     situation: 'customer support asks whether a site is still live or already suspended',
-    bad: 'dự án chưa có đường đọc dữ liệu production', // i18n-allow: a recorded room turn
+    bad: 'it answered that the project has no path to read production data yet',
     good: 'read it with support.data_read { thread, read: site_status, site } and answer from the row; where it gave no rows, say it could not be checked now',
     teaches: [/support\.data_read/, /never “the site is fine”/i],
   },

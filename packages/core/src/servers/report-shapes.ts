@@ -55,8 +55,6 @@ const K8S_STATES: ReadonlySet<string> = new Set([
   'Terminating',
   'Evicted',
 ]);
-// Coolify's status of a resource: its state, its health and an exclusion mark (`running:healthy`,
-// `exited:unhealthy:excluded`), each a word of a closed list, so no value can ride in it (ISS-2044)
 const COOLIFY_STATUS =
   /^(?:running|starting|restarting|created|paused|exited|dead|degraded|removing)(?::(?:healthy|unhealthy|starting|unknown|excluded)){1,2}$/;
 const PUNCT = /^[^\p{L}\p{N}]{1,3}$/u;

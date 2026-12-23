@@ -106,8 +106,6 @@ export interface SessionRow {
    *  endpoint (ISS-698). Null when no previewable turn exists yet (e.g. a
    *  brand-new session, or a legacy row with only the jsonb transcript). */
   lastMessagePreview?: string | null;
-  /** The issues a run session works, each with its title and its parent, attached by the list
-   *  endpoint; empty for a session of another kind (ISS-2094). */
   work?: RunWorkIssue[];
   /** `forge-runner chat attach <slug>` where a channel agent's session runs as a room agent's
    *  background session on its box (ISS-1268); on the `GET /:id` detail row only. */
@@ -167,12 +165,10 @@ export function sessionKind(
   return "chat";
 }
 
-/** What a session is, where its title is a machine's name: a master's, a run's over no issue, a steward's. */
 export function sessionWhat(row: Pick<SessionRow, "title" | "metadata" | "work"> & { kind?: AgentSessionKind | null }): Said | null {
   const kind = sessionKind(row);
   if (kind === "master") return { key: "runs.title.masterPass" };
   if (kind === "run_session" && !row.work?.length) {
-    // a run over a requirement and no issue is its judge's (core `devices/run-requirement.ts`)
     return /^run: REQ-\d+$/.test(row.title ?? "") ? { key: "runs.title.judge" } : null;
   }
   const steward = /^steward-(.+)$/.exec(kind === "pipeline" ? (row.title ?? "") : "");

@@ -1,15 +1,7 @@
-/**
- * A placeholder and a secret's name are no credential (ISS-2015). `Bearer <TOKEN>`, posted in
- * Forge-Communicate on 2026-12-23, was vaulted as `h-authorization-token-…`, and the room's agent
- * told the owner his message contained a token. Held here: such a message is recorded as written,
- * with no vault entry, no flag and no note; a real token beside a placeholder is still kept, and the
- * note shows it by its mask alone.
- *
- * @direct-test-of packages/core/src/support/secret-material.ts
- * @direct-test-of packages/core/src/support/secret-screen.ts
- * @direct-test-of packages/core/src/support/secret-keep.ts
- * @direct-test-of packages/core/src/support/secret-flag.ts
- */
+// @direct-test-of packages/core/src/support/secret-material.ts
+// @direct-test-of packages/core/src/support/secret-screen.ts
+// @direct-test-of packages/core/src/support/secret-keep.ts
+// @direct-test-of packages/core/src/support/secret-flag.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -25,7 +17,6 @@ import type { Member } from '../helpers/support-world.js';
 
 const w = new ChannelWorld();
 const frank: Member = { userId: 'u-frank', username: 'frank' };
-// an obvious fake in a token's shape, built here so no literal token sits in the tree
 const TOKEN = ['fake', 'stg', 'Rt6yU8iO2pA4sD7fG9hJ'].join('-');
 
 beforeAll(() => w.open(), 120_000);

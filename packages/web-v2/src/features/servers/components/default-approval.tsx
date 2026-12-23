@@ -25,7 +25,6 @@ export function DefaultApproval({ projectId }: { projectId: string }) {
   const [where, setWhere] = useState("");
   const [days, setDays] = useState<string>("7");
   const people = new Map((members.data ?? []).map((m) => [m.userId, m.displayName ?? m.email]));
-  // one choice per service of this project on a prod machine; none chosen is every machine of the cell
   const places = (servers.data?.servers ?? [])
     .filter((s) => s.environment === "prod")
     .flatMap((s) => s.services.filter((v) => v.projectId === projectId).map((v) => ({ value: v.id, label: `${s.name} · ${v.name}`, server: s.name, service: v.name })));
@@ -47,7 +46,6 @@ export function DefaultApproval({ projectId }: { projectId: string }) {
               key={g.id}
               title={g.grantee.name}
               facts={[g.action, g.server ? null : t("servers.auto.scope", { env: g.environment }), t("servers.auto.runs"), t("servers.auto.until", { date: day(g.expiresAt) })].filter((f) => f !== null)}
-              // a named place wraps on a line of its own: at phone width a cut fact would hide which service it is
               note={g.server ? t("servers.auto.scopeOne", { env: g.environment, server: g.server, service: g.service ?? "" }) : undefined}
               trailing={
                 denied ? null : (

@@ -101,7 +101,6 @@ export interface NotKept {
   why: NotKeptWhy;
 }
 
-/** A kept value's entry, with what was captured masked by length and shape (ISS-2015). */
 export type Captured = KeptEntry & { captured: string };
 
 export interface KeptHere {
@@ -157,7 +156,6 @@ export async function keepScreened(
   const kept: Captured[] = [];
   const missed: NotKept[] = [];
   for (const [index, value] of screened.values.entries()) {
-    // a member's own words quoting `[Filtered]` hold no value under it
     if (value === FILTERED) continue;
     const unfit: NotKeptWhy | null =
       value.length === 0 ? 'unreadable' : value.length > SECRET_VALUE_MAX ? 'too_long' : null;

@@ -75,7 +75,6 @@ export interface BaseRun extends Row {
   iss_seq: number | null;
   issue_title: string | null;
   issue_status: IssueStatus | null;
-  /** The title of the session a schedule started, which is the schedule's name; null for any other run. */
   schedule_title: string | null;
 }
 

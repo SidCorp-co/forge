@@ -186,17 +186,9 @@ function entryPage(slug: string, projectId: string, ref: string): string | null 
   return `${web}/projects/${slug}/settings?tab=secrets#${anchor}`;
 }
 
-/**
- * What the agent may claim of a kept value (ISS-2015): its name is read from the words around it, so a
- * kept `Bearer <TOKEN>` is named a token, and the mask is what was there.
- */
 const WHAT_THE_MASK_SAYS =
   'Each name comes from the words around the value; the mask after "captured as" is the value itself, a dot for each character. Say a token, a key or a password was sent only where the mask fits one: a long run, or a short one mixing letters, digits and marks. Where it shows a placeholder in brackets, or words of letters alone, no credential was sent: say a piece of the text was kept by mistake, and never that the message contained a token.';
 
-/**
- * One kept entry as the note says it: its name, project, what was captured as a mask, who can use it
- * and where it is revoked.
- */
 function keptLine(e: Captured, project: { id: string; slug: string }, who: string): string {
   const page = entryPage(project.slug, project.id, e.ref);
   const use =

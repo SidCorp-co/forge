@@ -92,8 +92,6 @@ describe('ISS-1372: each filtered value, read back for the vault, and the name i
     expect(screenAlone('my email is tester@example.test').values).toEqual([]);
   });
 
-  // cleanup 10c8cdf9 (debt c586c81f): every read-back value lost a closing `.`, `)` or `]`, so
-  // `P@ss(w0rd)` was kept as `P@ss(w0rd`; the sentence's marks now stay in the text, outside the value
   it.each([
     ['password: P@ss(w0rd)', 'P@ss(w0rd)'],
     ['mk: [Fake-Pass-0042]', '[Fake-Pass-0042]'],
@@ -113,8 +111,6 @@ describe('ISS-1372: each filtered value, read back for the vault, and the name i
     expect(filteredValues('no secret here', 'no secret here')).toEqual([]);
   });
 
-  // cleanup 10c8cdf9 (debt cabd6afd): a value read back from no run was dropped with nothing kept,
-  // and the note then blamed a missing vault key; each is now named as not kept, and why
   it('names each value it could not read back as not kept, and keeps nothing', async () => {
     const held = await keepScreened(
       {} as Parameters<typeof keepScreened>[0],
@@ -150,8 +146,6 @@ describe('ISS-1372: each filtered value, read back for the vault, and the name i
   });
 });
 
-// ISS-1851: a message that talks about a token holds no credential and is kept as written; a token's
-// own value under the same words is still caught.
 describe('ISS-1851: prose about a token is not a secret', () => {
   const PROSE = [
     '1. **Token:** Coolify không có token theo từng app. Token có quyền deploy sẽ deploy được cả 84 app trên đó.', // i18n-allow: the Vietnamese prose that was vaulted
@@ -174,8 +168,6 @@ describe('ISS-1851: prose about a token is not a secret', () => {
   });
 });
 
-// ISS-1740: a message that only names a password, token or key in prose carries no value, so the room
-// records it as written and keeps nothing; the value of one under the same words is still kept.
 describe('ISS-1740: a word after password or token is prose, not a value', () => {
   it.each([
     'Anh ơi password: đã đổi, token: đã cấp, key: chưa có', // i18n-allow: Vietnamese prose naming a password and a token
@@ -196,11 +188,8 @@ describe('ISS-1740: a word after password or token is prose, not a value', () =>
   });
 });
 
-// ISS-2015: a placeholder standing where a credential goes, a secret's name or reference, and a value
-// too short to be one are no credential: the message is recorded as written and nothing is kept.
 describe('ISS-2015: a placeholder, a secret named by reference and a short value are not credentials', () => {
   it.each([
-    // the line vaulted from the Forge-Communicate room on 2026-12-23
     "-H 'Authorization: Bearer <TOKEN>'",
     "curl -X POST 'https://api.example.test/v1/verify' \\\n  -H 'Authorization: Bearer <TOKEN>' \\\n  -d '{\"platform\":\"etsy\"}'",
     `curl -s -H "Authorization: Bearer \${API_TOKEN}" https://api.example.test`,
@@ -237,7 +226,6 @@ describe('ISS-2015: a placeholder, a secret named by reference and a short value
   });
 
   it.each([
-    // the two SidGrowth messages of 2026-12-21, and the two shapes met since
     '@babo (1) Đã đặt `signInOrigin = https://growth.example.test` cho `secret://testing/prod-sidcorp-viewer` (PATCH 200).', // i18n-allow: the Vietnamese message that was vaulted
     'tạo hồ sơ kiểm thử prod (chỉ xem, tenant sidcorp) trỏ vào `secret://testing/prod-sidcorp-viewer`, chạy một lần', // i18n-allow: the Vietnamese message that was vaulted
     'đã thêm `signInOrigin` vào `secret:agenfold-qa/login_v2`. Forge tự thử đăng nhập: 200', // i18n-allow: the Vietnamese message that was vaulted

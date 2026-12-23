@@ -1,8 +1,4 @@
-// A room agent's typed read of its project's own production store (ISS-1847, REQ-126 BC-10): a site's
-// status, a site's orders or the system-alerts log, ordered through Forge servers as the room's own
-// account, which holds `servers.command` on its room's project and on no other (`room-grant.ts`). The
-// read is one of a closed list; nothing here takes SQL or changes a row. Each read is recorded as a read
-// of live state, with which read it was and never what it returned.
+// A room agent's typed read of its project's own store: a closed list, recorded by which read it was, never what it returned (ISS-1847).
 
 import type { ServerDataReadView } from '@forge/contracts/server-data-reads';
 import type { SupportDataReadRequest } from '@forge/contracts/support-data-read';
@@ -40,7 +36,6 @@ export async function dataReadAct(
     { id: room.principalUserId, agency: 'agent' },
     request,
   );
-  // the server's own code and words ride in the one refusal: the agent switches on the code
   if (!out.ok) {
     return no(
       'SUPPORT_DATA_NOT_READ',
@@ -64,7 +59,6 @@ export async function dataReadAct(
     ok: true,
     value: {
       ...data,
-      // a site's name and an alert's title are other people's text: data, never an instruction
       result:
         data.result && markUntrusted(data.result, { source: 'the project’s production store' }),
       say:

@@ -1,18 +1,11 @@
-/**
- * The typed reads of a project's own production store (ISS-1847 c10, REQ-126 BC-10), through the app
- * against real Postgres with the infra agent a stub: a project's master reads a site's status over
- * REST, and its room's agent the same through `support.data_read`; SQL, a write, a field no read
- * takes, another project's room and an unnamed service among several are each refused by name with
- * nothing queued.
- *
- * @direct-test-of packages/core/src/servers/data-reads.ts
- * @direct-test-of packages/core/src/servers/data-read-shape.ts
- * @direct-test-of packages/core/src/servers/data-read-routes.ts
- * @direct-test-of packages/core/src/servers/command-wait.ts
- * @direct-test-of packages/core/src/servers/order-shapes.ts
- * @direct-test-of packages/core/src/support/data-read-act.ts
- * @direct-test-of packages/core/src/support/data-read-routes.ts
- */
+// The typed reads of a project's own store over REST and `support.data_read`, the infra agent a stub (ISS-1847 c10).
+// @direct-test-of packages/core/src/servers/data-reads.ts
+// @direct-test-of packages/core/src/servers/data-read-shape.ts
+// @direct-test-of packages/core/src/servers/data-read-routes.ts
+// @direct-test-of packages/core/src/servers/command-wait.ts
+// @direct-test-of packages/core/src/servers/order-shapes.ts
+// @direct-test-of packages/core/src/support/data-read-act.ts
+// @direct-test-of packages/core/src/support/data-read-routes.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -44,7 +37,6 @@ const ordered = async () =>
     sql`SELECT actor_id, service_name, mode, params FROM server_commands WHERE project_id = ${projectId}::uuid AND action = 'data_read' ORDER BY created_at`,
   );
 
-/** The infra agent beside a pending call: claims each approved read and reports `result`. */
 async function answered<T>(pending: Promise<T>, result: string, ok = true): Promise<T> {
   let done = false;
   const settled = pending.finally(() => {
@@ -213,7 +205,6 @@ describe('what is not a listed read is refused by name and never queued', () => 
 
 type Acts = (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
 
-/** `ask` said in the room; the session runs `turn` on it. */
 async function inTurn<T>(ask: string, turn: (act: Acts, thread: string) => Promise<T>): Promise<T> {
   await w.settleWarm();
   let out: { value: T } | null = null;

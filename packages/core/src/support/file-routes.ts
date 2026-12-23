@@ -1,5 +1,4 @@
-// The session's REST twins of forge_support's attach_file (ISS-1512) and file_text (ISS-1514) acts: each runs the act its MCP action
-// runs (`acts.ts`), and admits only the room's own session under its current turn's token.
+// The session's REST twins of forge_support's file acts, each admitting only the room's own session under its turn's token.
 
 import {
   SUPPORT_ATTACH_FILE_SHAPE,
@@ -19,14 +18,10 @@ import { mountSheetSessionRoutes } from './sheet-routes.js';
 import { mountTreeSessionRoutes } from './tree-routes.js';
 
 export function mountFileSessionRoutes(app: Hono<{ Variables: AuthVars }>): void {
-  // the other document a person hands a room: a Google Sheet's link, read (ISS-1575)
   mountSheetSessionRoutes(app);
   mountDataReadSessionRoutes(app);
-  // and the check of a reply before it posts (ISS-1732)
   mountDraftSessionRoutes(app);
-  // and the check of what Forge already holds, asked before a resource is said missing (ISS-1693)
   mountHoldsSessionRoutes(app);
-  // and the room's tree: place a message, reserve an ask, record a decision (ISS-2041)
   mountTreeSessionRoutes(app);
   app.post(
     '/:id/support/session/file-attachments',

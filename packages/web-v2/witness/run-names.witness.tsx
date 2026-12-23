@@ -1,10 +1,4 @@
 // ISS-2094 criterion 16 (owner, 2026-12-23) as a person sees it: the project bar over the Runs list and
-// the Sessions list, each run named by its work. Four runs of one evening: one over four issues under
-// one parent, one over two issues of their own, one over a very long title, and a judge's over none.
-// A name that reads as keys, a blank row, a title past its row and a page pushed sideways each fail by
-// name; `hover` opens the first run's issues, each key a link.
-//
-//   pnpm --filter web-v2 witness witness/run-names.witness.tsx --out <dir>
 
 import { type RunWorkIssue, runWorkName } from "@forge/contracts/run-work";
 import { QueryClient, QueryClientProvider, type QueryKey } from "@tanstack/react-query";
@@ -23,7 +17,6 @@ window.history.replaceState = (state, unused, url) => {
   try {
     replace(state, unused, url);
   } catch {
-    /* the page stays at its file:// address */
   }
 };
 
@@ -86,7 +79,6 @@ const q = (sel: string) => document.querySelector<HTMLElement>(sel);
 const all = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)];
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** What a run's name may not do on any of the three faces. */
 function named(faces: HTMLElement[], where: string): string[] {
   const out: string[] = [];
   if (faces.length === 0) out.push(`${where}: no run is drawn`);

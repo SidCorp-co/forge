@@ -65,7 +65,6 @@ interface HoverCardProps {
   /** Names the card for assistive tech. */
   label: string;
   placement?: PopoverPlacement;
-  /** Drawn as inline text where the trigger sits inside a button or holds a link of its own, which carries the focus. */
   inline?: boolean;
   className?: string;
   cardClassName?: string;

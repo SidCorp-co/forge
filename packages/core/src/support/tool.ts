@@ -348,7 +348,6 @@ const inputSchema = z.strictObject({
   ...supportSheetRequestSchema
     .pick({ link: true, spreadsheetId: true, tab: true, range: true, rows: true })
     .partial().shape,
-  // a typed read of the project's own store (ISS-1847): `service` is the secret slot's too, each act's request judging its shape
   service: z
     .string()
     .optional()

@@ -56,11 +56,6 @@
 // absolute file, `{version}` is the one whole word an order may fill, and a docker machine's commands
 // run on this agent's own host. A service's own table replaces the machine's for that service.
 //
-// A k8s machine, or one of its services, may declare the app its typed data reads go through (ISS-1847):
-//   "dataReads": { "target": "deployment/hub-api", "container": "hub-api" }
-// `data_read { read, site?, state?, limit? }` answers site_status, site_orders or system_alerts from that
-// app's own database connection, read-only; the SELECTs are this agent's (data-reads.mjs), never an order's.
-//
 // A host or docker machine that takes SSH certificates adds
 //   "ssh": { "caKeyFile": "/etc/forge-infra/ssh-ca", "principals": ["deploy"] }
 // whose sshd trusts the CA's public half (TrustedUserCAKeys); the key stays in that file.

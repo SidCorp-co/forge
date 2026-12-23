@@ -8,8 +8,6 @@
 //   password, unlabelled, where the message or its thread asks for a login;
 // - a key sent alone where its thread says so (ISS-1326, `secret-flag.ts:bareKeyInContext`).
 // What is filtered is the value alone: the email or the user name stays, so the thread still reads.
-// A placeholder, a secret said by its name, a word and a value too short to be a credential are none,
-// and stay as written (ISS-2015, `secret-material.ts`).
 
 import {
   closingKept,
@@ -153,7 +151,6 @@ export function filteredValues(original: string, kept: string): string[] {
   return found.slice(1).map((v) => v.trim());
 }
 
-/** `text` read by the scrubber's labels and as chat credentials, each value that is none left as written. */
 function screenText(text: string, asksLogin: boolean): Screened {
   const hidden = hideNonCredentials(text);
   const labelled = containsSecret(hidden.text) ? scrubLogText(hidden.text) : hidden.text;
@@ -164,7 +161,6 @@ function screenText(text: string, asksLogin: boolean): Screened {
   let kept = parts[0] ?? '';
   for (const [i, part] of parts.slice(1).entries()) {
     const run = runs[i];
-    // a mark no run was read back for stays, and is named as not kept (`secret-keep.ts`)
     if (run === undefined) kept += FILTERED;
     else if (hidden.isNone(run, kept)) kept += run;
     else {

@@ -44,7 +44,6 @@ export const SERVER_READ_ACTIONS = [
 	"metrics",
 	/** A named read the machine's operator listed (`migrate-status`, `app-env`): runs at once, the argv is the operator's. */
 	"read",
-	/** A typed read of the project's own store (`server-data-reads.ts`): a closed list, never SQL. */
 	"data_read",
 ] as const;
 export const SERVER_WRITE_ACTIONS = [
@@ -575,10 +574,9 @@ export const SERVER_COMMAND_LIST_SHAPE = `?server=<name>&state=${SERVER_COMMAND_
 
 /**
  * `POST /api/projects/:id/servers/auto-grants`: the cell (environment x action) switches from
- * Waiting-approval to Auto for one grantee until `expiresAt`. `server`, when given, holds the grant to
- * that machine and `service` to that service of it, needed where the project has several there; with
- * neither, the grant covers every machine of the cell. A machine that is not the project's own is a
- * Deny cell that never becomes Auto (BC-26).
+ * Waiting-approval to Auto for one grantee until `expiresAt`, held to the `server` and `service` named,
+ * or to every machine of the cell with neither. A machine that is not the project's own is a Deny cell
+ * that never becomes Auto (BC-26).
  */
 export const serverAutoGrantRequestSchema = z.strictObject({
 	environment: z.enum(SERVER_ENVIRONMENTS),
@@ -603,9 +601,7 @@ export type ServerAutoGrantView = {
 	projectId: string;
 	environment: ServerEnvironment;
 	action: ServerWriteAction;
-	/** The one machine the grant is held to; null covers every machine of the project's cell. */
 	server: string | null;
-	/** The one service of that machine the grant is held to; null where no machine is named. */
 	service: string | null;
 	grantee: { id: string; name: string };
 	grantedBy: { id: string; name: string } | null;

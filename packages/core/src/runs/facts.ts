@@ -99,7 +99,6 @@ function statusesNow(t: Tables, keys: string[], display: Display): Record<string
   return now;
 }
 
-// each carried issue as the run's row names it, in the run's order; one whose row was not read is left out
 function workOf(t: Tables, keys: string[], prefix: string | null): RunFacts['work'] {
   return keys.flatMap((canonical) => {
     const n = seqOf(canonical);

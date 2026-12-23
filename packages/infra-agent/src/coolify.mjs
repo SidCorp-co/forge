@@ -99,7 +99,6 @@ async function deployedImage(ctx, uuid) {
   return { image: s.image, tag: s.tag, imageId: ins.code === 0 && ins.stdout.trim() ? ins.stdout.trim() : null };
 }
 
-/** What an application reads as now: Coolify's status, name, image and tag, and (with a host docker) the image its container runs and when it started. */
 async function runningState(ctx, uuid) {
   const s = appOf(await api(ctx, 'GET', `/applications/${uuid}`));
   if (!ctx.server.shell) return s;
@@ -116,7 +115,6 @@ const RESTART_WAIT_S = (RESTART_POLLS * POLL_EVERY_MS) / 1000;
 const DONE = 'finished';
 const ENDED_BADLY = ['failed', 'cancelled-by-user', 'cancelled'];
 
-/** The state Coolify gives the deployment a restart was queued as, once it has ended, or the last one read within the wait; null where Coolify lists none. */
 async function restartEnd(ctx, uuid, deployment) {
   const sleep = ctx.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   let seen = null;
@@ -183,8 +181,6 @@ export const coolifyActions = {
     targetAllowed(ctx.server, p.target);
     const before = await runningState(ctx, p.target);
     const out = await api(ctx, 'POST', `/applications/${p.target}/restart`);
-    // Coolify only queues a restart, so what the application reads as is after only once that
-    // deployment has ended; from here a failed read is reported with the before, never thrown away
     let after = null;
     try {
       const end = out.deployment_uuid ? await restartEnd(ctx, p.target, out.deployment_uuid) : null;

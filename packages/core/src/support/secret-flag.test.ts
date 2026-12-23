@@ -51,8 +51,6 @@ describe('the note on a secret a member sent', () => {
     expect(said).not.toMatch(/curl|secret_link|write command/);
   });
 
-  // ISS-2015: the note named a kept `Bearer <TOKEN>` "H Authorization token", and the room agent told
-  // the owner his message contained a token
   it('quotes what was captured as a mask, so a placeholder is said as one and never as a token', () => {
     const token = note([ENTRY], null);
     expect(token).toContain(
@@ -66,7 +64,6 @@ describe('the note on a secret a member sent', () => {
     expect(placeholder).toContain("held a value Forge's screen read as a credential");
   });
 
-  // ISS-1483 judge dev.857:"<slug>'s master and its runs" in the note had the reply name the master
   it('hands the agent no sentence naming a master, a team or a hand-off to say', () => {
     const usable = { ...ENTRY, state: 'usable' as const };
     for (const said of [note([usable], DOOR), note([ENTRY], DOOR)]) {

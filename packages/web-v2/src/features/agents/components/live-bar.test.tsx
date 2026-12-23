@@ -170,7 +170,6 @@ describe("the project bar (REQ-15 BC-10)", () => {
     // ISS-941: a room with a session opens that session's page, where its turns are watched live
     expect(href("Bot answering")).toContain("/projects/forge/agents/s-room-1");
     expect(screen.queryByTestId("live-bar-nothing")).toBeNull();
-    // no face carries a code; each sits in the item's hover, the issue's key a link beside its title
     expect(bar().textContent).not.toMatch(CODES);
     const [build] = screen.getAllByRole("link", { name: "Build: Fix it" });
     if (!build) throw new Error("no run link");
@@ -245,8 +244,6 @@ describe("the project bar (REQ-15 BC-10)", () => {
 });
 
 describe("the project bar names a run by its work (ISS-2094)", () => {
-  // ISS-2094 criterion 16 (owner, 2026-12-23): a run over several issues is said in words, by the
-  // issue they were folded into, never `run: ISS-1994+ISS-1995`
   it("names a run over several issues by their parent and counts the rest, each key a link in its hover", async () => {
     const parent = { key: "ISS-2094", title: "Masters keep working" };
     const work = [

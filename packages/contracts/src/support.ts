@@ -1003,7 +1003,6 @@ export const SUPPORT_ACTIONS = [
 	"file_text",
 	// the rows of a Google Sheet a person linked, read-only through the project's service account (ISS-1575)
 	"sheet",
-	// a typed read of the project's own production store: a site's status, its orders, the alerts log (ISS-1847)
 	"data_read",
 	// what Forge already holds for the project, asked before a resource is said missing or asked for (ISS-1693)
 	"holds",

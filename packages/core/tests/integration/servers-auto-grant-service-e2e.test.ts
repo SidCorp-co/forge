@@ -1,13 +1,8 @@
-/**
- * An Auto grant for one service of a machine that carries several (ISS-2044, REQ-126 BC-24), through
- * the app against real Postgres: the request names the service, a request that names none is refused
- * naming the field and the services, and the grant runs unapproved on that service alone.
- *
- * @direct-test-of packages/core/src/servers/grants.ts
- * @direct-test-of packages/core/src/servers/grant-cover.ts
- * @direct-test-of packages/core/src/servers/commands.ts
- * @direct-test-of packages/core/src/servers/rules.ts
- */
+// An Auto grant for one service of a machine that carries several, through the app against real Postgres (ISS-2044).
+// @direct-test-of packages/core/src/servers/grants.ts
+// @direct-test-of packages/core/src/servers/grant-cover.ts
+// @direct-test-of packages/core/src/servers/commands.ts
+// @direct-test-of packages/core/src/servers/rules.ts
 
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';

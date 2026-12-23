@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { type RunWorkIssue, runWorkName, stewardRunTitle } from "./run-work.js";
 
 // ISS-2094 criterion 16 (owner, 2026-12-23): a run's row read `run: ISS-1994+ISS-1995+ISS-2028+ISS-2030`,
-// which names nothing a person knows.
 
 const issue = (
 	n: number,

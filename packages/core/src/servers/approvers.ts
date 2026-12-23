@@ -20,7 +20,6 @@ async function setsOf(serverIds: string[]): Promise<{ name: string; approverIds:
     .where(inArray(servers.id, serverIds));
 }
 
-/** The people of a set by name, for whoever has to ask one of them; an account since removed says so. */
 async function namesOf(approverIds: string[]): Promise<string[]> {
   const rows = await db
     .select({ id: users.id, name: users.displayName, email: users.email })

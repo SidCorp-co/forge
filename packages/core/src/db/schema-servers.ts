@@ -158,9 +158,8 @@ export const serverCommands = pgTable(
 
 /**
  * An Auto grant (REQ-126 BC-23, BC-24): a cell (project x environment x action) that, for one
- * grantee until `expires_at`, runs without a per-command approval. `server_name` and `service_name`
- * hold it to one service of one machine, by name as a command is matched; with neither it covers every
- * machine of the cell. Without an active row a cell waits for approval. A revoke sets `revoked_at` and is read by the next command and by a claim, so
+ * grantee until `expires_at`, runs without a per-command approval on the one service named, or on every
+ * machine of the cell. Without an active row a cell waits. A revoke is read by the next command and claim, so
  * it takes effect at once; an expiry is read as the clock passes it, so nothing sweeps.
  */
 export const serverAutoGrants = pgTable(

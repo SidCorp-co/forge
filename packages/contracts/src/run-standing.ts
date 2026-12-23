@@ -410,7 +410,6 @@ export interface RunStanding
 	title: string;
 	issue: RunIssueRef | null;
 	issues: string[];
-	/** Each carried issue core could read, in the run's order: what the run's row is named by (`run-work.ts:runWorkName`). */
 	work: RunWorkIssue[];
 	sessionId: string | null;
 	step: RunStep;

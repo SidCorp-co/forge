@@ -1,15 +1,9 @@
-/**
- * ISS-2094 criterion 16 (owner, 2026-12-23): a run's row read `run: ISS-1994+ISS-1995+...`. The runs
- * list and the sessions index now serve each issue a run carries with its title and its parent's: the
- * issue a parent link, its drop or a comment says its work went into. What names no issue of the same
- * project, or only mentions one, is no parent.
- *
- * @direct-test-of packages/core/src/lib/run-work.ts
- * @direct-test-of packages/core/src/agent-sessions/session-work.ts
- * @direct-test-of packages/core/src/agent-sessions/read.ts
- * @direct-test-of packages/core/src/runs/facts-read.ts
- * @direct-test-of packages/core/src/runs/facts.ts
- */
+// The runs list and the sessions index serve each issue a run carries with its title and its parent's (ISS-2094 c16).
+// @direct-test-of packages/core/src/lib/run-work.ts
+// @direct-test-of packages/core/src/agent-sessions/session-work.ts
+// @direct-test-of packages/core/src/agent-sessions/read.ts
+// @direct-test-of packages/core/src/runs/facts-read.ts
+// @direct-test-of packages/core/src/runs/facts.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -38,7 +32,6 @@ async function comment(seq: number, body: string): Promise<void> {
   expect(res.status, JSON.stringify(res.body)).toBe(201);
 }
 
-/** A run its box declared over `seqs`, titled as the box titles it, with its session. */
 async function runOver(seqs: number[], more: Record<string, unknown> = {}): Promise<string> {
   const keys = seqs.map((n) => `ISS-${n}`);
   const run = await insertOneShotRun(db as never, {
@@ -85,7 +78,6 @@ afterAll(async () => {
 
 describe('ISS-2094 the issues a run is named by', () => {
   it('serves each issue with its title and the parent its link, its drop or its comment names', async () => {
-    // 2 is carried under 1 by a comment, 3 was dropped into 1, 4 is 1's child by its link
     await comment(2, 'Carried under ISS-1 (owner-approved plan); it stays open until it lands.');
     const dropped = await api(person, 'POST', `/api/issues/${id(3)}/transition`, {
       toStatus: 'dropped',
@@ -95,7 +87,6 @@ describe('ISS-2094 the issues a run is named by', () => {
     await db.execute(sql`
       INSERT INTO issue_dependencies (project_id, from_issue_id, to_issue_id, kind)
       VALUES (${projectId}, ${id(1)}, ${id(4)}, 'decomposes')`);
-    // none of these names a parent: a mention, another project's key, and itself
     await comment(5, 'This is not a duplicate of ISS-1; read ISS-1 beside it.');
     await comment(6, 'Folded into ZZ-1 on the other board.');
     await comment(7, 'Folded into ISS-7');

@@ -2,9 +2,6 @@
 // @direct-test-of packages/infra-agent/src/k8s.mjs
 // @direct-test-of packages/infra-agent/src/config.mjs
 // @direct-test-of packages/infra-agent/src/params.mjs
-// ISS-1847 c10: the typed reads that stand where a shell on the hub stood. What must never happen: SQL
-// from an order, a write, another service's database, a secret or a customer in a row, or a failure
-// that prints the app's connection.
 
 import { SERVER_DATA_READ_LIMITS, SERVER_DATA_READS } from '@forge/contracts/server-data-reads';
 import { describe, expect, it } from 'vitest';
@@ -26,7 +23,6 @@ const machine = (over = {}) => ({
 const configOf = (s) => parseConfig({ coreUrl: 'https://core.test', projects: [{ id: '11111111-1111-4111-8111-111111111111', tokenEnv: 'T', servers: { rke2: s } }] }).projects[0].servers.rke2;
 
 const POD = 'hub-cnw-api-5d9f7c6b8-abcde';
-/** A cluster whose one pod answers `stdout` to the program; keeps every argv. */
 function cluster(stdout, code = 0) {
   const calls = [];
   const run = async (_file, args) => {

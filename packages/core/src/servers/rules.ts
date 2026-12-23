@@ -301,7 +301,6 @@ export function autoDeniedRefusal(why: string): Refusal {
   };
 }
 
-/** A service named with no machine: a service is one of a machine, so the grant would be held to nothing. */
 export function autoServiceAloneRefusal(service: string): Refusal {
   return {
     code: 'SERVER_AUTO_CELL_DENIED',
@@ -310,7 +309,6 @@ export function autoServiceAloneRefusal(service: string): Refusal {
   };
 }
 
-/** Whether a grant covers an order: every machine of its cell, or the one service of the one machine it is held to. */
 export function grantCovers(
   grant: { serverName: string | null; serviceName: string | null },
   order: { server: string; service: string },

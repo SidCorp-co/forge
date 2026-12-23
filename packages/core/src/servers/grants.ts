@@ -172,8 +172,6 @@ export async function grantAuto(
   if (late) return { ok: false, refusals: [late] };
   const cell = await cellOf(projectId, request);
   if ('refusal' in cell) return { ok: false, refusals: [cell.refusal] };
-  // a grant held to one machine is made only by one of its approvers; a grant for the whole cell
-  // covers every machine it commands, another project's included, so by one named on each set
   const outside = await approverFault(cell.machineIds, grantor.id);
   if (outside) return { ok: false, refusals: [outside] };
   // a write waits for a person only where the project's policy says `approval` for the machine's tier

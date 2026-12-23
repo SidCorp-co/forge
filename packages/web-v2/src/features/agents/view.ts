@@ -23,7 +23,6 @@ export function runKey(r: Pick<RunStanding, "issue" | "attempt" | "lane" | "rele
 export const runName = (r: RunStanding, language = "en") =>
   r.issue && r.attempt.source === "runs" ? productCopy(language)("runs.name", { n: r.attempt.n, key: r.issue.key }) : said(r.says.title, language);
 
-/** The run's work in words, on one line: its issue's title, or its parent's, `+N more` where several share it, else what the run is. */
 export function runWorkText(r: Pick<RunStanding, "work" | "says">, language = "en"): string {
   const name = runWorkName(r.work);
   if (!name) return said(r.says.title, language);

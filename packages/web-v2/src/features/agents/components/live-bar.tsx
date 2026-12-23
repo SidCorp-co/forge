@@ -4,8 +4,7 @@
 // (a direct-mode master's, ISS-1102) is running too, said as the master's where core says it is. It reads the run standing and the rooms'
 // turns once and again only when a project-room frame says they moved; it never polls. Its face is
 // plain words in the person's language (ISS-864, `ui-copy-rule` 10): an issue's title, never its key;
-// room ids, steps and boxes sit in each item's tooltip, and the hover of a run lists every issue it
-// carries by title with its key a link (ISS-2094).
+// keys, room ids, steps and boxes sit behind each item's hover, a run's listing every issue it carries.
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LiveDot, Tooltip, useNow } from "@/design";
@@ -47,7 +46,6 @@ const tipOf = (...parts: (string | null | undefined)[]) => parts.filter(Boolean)
 interface Row {
   key: string;
   text: string;
-  /** The issues the row's work is over, which its hover lists; absent where it is over none. */
   work?: readonly RunWorkIssue[];
   href: string;
   tip: string;

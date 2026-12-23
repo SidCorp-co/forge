@@ -22,7 +22,6 @@ import {
   type SessionRow,
 } from "../types";
 
-/** How many of a run's issues its row links; the title's hover links every one. */
 const LINKED_ISSUES = 3;
 
 /** `m ss` / `s` countdown for the reap-window label. */
@@ -35,8 +34,7 @@ function formatCountdown(ms: number, t: Copy): string {
 
 /** Title + issue/agent identity shared by table + card layouts. The title
  *  opens the session detail (when a slug is resolvable); the issue tag links
- *  back to the issue. A run is titled by its work and links the first issues
- *  it carries, its hover every one (ISS-2094). */
+ *  back to the issue; a run is titled by its work, its hover linking every issue. */
 export function SessionIdentity({
   row,
   slug,

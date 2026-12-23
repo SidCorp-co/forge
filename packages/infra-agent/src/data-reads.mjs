@@ -1,9 +1,5 @@
-// The typed reads of a project's own production store (ISS-1847, REQ-126 BC-10): a site's status, a
-// site's orders and the system-alerts log, asked for by name. An order carries a read's name and typed
-// fields, never SQL: the one SELECT each name stands for is written here, its values are bound, and it
-// runs inside the app the project already owns, over that app's own connection, in a read-only
-// transaction. No database role, credential or client is added, and nothing about the connection is
-// printed: a failure answers its class and code, never its message.
+// The typed reads of a project's own store (ISS-1847): each name's one SELECT, its values bound, run read-only
+// over the app's own connection; a failure answers its class and code, never its message.
 
 import { podAt } from './k8s-guard.mjs';
 import { AgentRefusal, paramsOf, targetAllowed } from './params.mjs';
@@ -18,7 +14,6 @@ const siteId = (read, site) => {
   throw new AgentRefusal('AGENT_PARAM_INVALID', `${read} takes a site's id in "site", a whole number, not its name`);
 };
 
-/** What each read runs: `sql` closed by its row limit, `?` for every value. Customers, amounts, tokens and an alert's context are never selected. */
 export const DATA_READS = {
   site_status: {
     needs: ['site'],
@@ -38,7 +33,6 @@ export const DATA_READS = {
   site_orders: {
     needs: ['site'],
     refuses: ['state'],
-    // a status row is one of several models' and is told apart by its type
     bind: ({ site }) => ['App\\Models\\OrderStatus', siteId('site_orders', site)],
     sql: `SELECT o.id, o.origin_order_id AS origin, o.reference_id AS reference,
  COALESCE((SELECT st.name FROM statuses st WHERE st.model_valuable_type = ? AND st.model_valuable_id = o.order_status_id AND st.deleted_at IS NULL LIMIT 1), CONCAT('unlisted ', o.order_status_id)) AS status,
@@ -66,7 +60,6 @@ export const DATA_READS = {
 
 const WRITES = /\b(?:insert|update|delete|replace|merge|upsert|alter|create|drop|truncate|rename|grant|revoke|set|call|do|load|lock|unlock|into|for\s+update|for\s+share|handler|execute|prepare)\b/i;
 
-/** Refuses a statement that is not one plain SELECT: the guard over this file's own table, so a read added wrong never runs. */
 export function assertReadOnly(name, sql) {
   const bare = sql.replace(/'[^']*'/g, "''");
   if (!/^\s*select\s/i.test(bare) || /;|--|#|\/\*/.test(bare) || WRITES.test(bare)) {
@@ -75,8 +68,6 @@ export function assertReadOnly(name, sql) {
   return sql;
 }
 
-// Boots the app as its own console does and reads through the connection it already uses. The read-only
-// transaction is the database's own bar: a write inside it is refused by the server, whatever its rights.
 const PROGRAM = `ini_set('display_errors','0');
 try {
   $a = json_decode($argv[1], true, 8, JSON_THROW_ON_ERROR);
@@ -98,7 +89,6 @@ try {
 const cell = (v) => (v === null || v === '' ? 'none' : String(v).replace(/\s+/g, ' ').trim());
 const lineOf = (row) => Object.entries(row).map(([k, v]) => `${k}: ${cell(v)}`).join('; ');
 
-/** The rows as lines under a summary, cut at a whole row where they would pass the report's limit. */
 function told(read, rows, limit) {
   const lines = rows.slice(0, limit).map(lineOf);
   const head = (n) => `${read}: ${n} row(s)${rows.length > n ? ', more were left out; narrow the read or raise its limit' : ''}`;
@@ -106,7 +96,6 @@ function told(read, rows, limit) {
   return [head(lines.length), ...lines].join('\n');
 }
 
-/** The config's `dataReads`: which of the listed workloads holds the app, and its container. */
 export function dataReadsFault(value, targets) {
   if (value === undefined) return null;
   const keys = value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value) : [];
@@ -116,7 +105,6 @@ export function dataReadsFault(value, targets) {
   return (targets ?? []).includes(value.target) ? null : `names ${value.target}, which is not one of its targets (${(targets ?? []).join(', ')})`;
 }
 
-/** One typed read, run through `exec(pod, container, argv)` in a pod the declared workload owns. */
 export async function dataRead(ctx, { podsOf, exec }) {
   const { read } = ctx.params;
   const held = Object.hasOwn(DATA_READS, String(read)) ? DATA_READS[read] : null;
@@ -131,7 +119,6 @@ export async function dataRead(ctx, { podsOf, exec }) {
     throw new AgentRefusal('AGENT_DATA_READS_UNDECLARED', `${ctx.server.service ?? ctx.server.name} declares no "dataReads" in this agent's config, so no app is named to read through; the host's operator adds { "target", "container" } to it`);
   }
   const limit = p.limit ?? ROWS.usual;
-  // one row over the limit says whether more exist
   const sql = `${assertReadOnly(read, held.sql)}\n LIMIT ${Math.min(limit, ROWS.most) + 1}`;
   const values = held.bind(p);
   const pod = podAt(app.target, await podsOf(ctx, targetAllowed(ctx.server, app.target)));
