@@ -2,15 +2,15 @@
 // asked of its sender (owner, 2026-11-20), so the slot's door goes only where nothing was kept and
 // the thread still owes the slot (ISS-1348 c4). Every value here is an obvious fake.
 import { describe, expect, it } from 'vitest';
-import type { KeptEntry } from '../project-config/index.js';
 import { secretNote } from './secret-flag.js';
-import type { NotKept } from './secret-keep.js';
+import type { Captured, NotKept } from './secret-keep.js';
+import { maskOf } from './secret-material.js';
 
 const PROJECT = { id: '00000000-0000-4000-8000-000000000001', slug: 'order-desk' };
 const DOOR =
   'This thread asked for variable STRIPE_KEY at environment staging: in that same reply, give the person its link https://forge.example.test/projects/order-desk/settings?tab=secrets&ask=a1';
 
-const ENTRY: KeptEntry = {
+const ENTRY: Captured = {
   name: 'stripe-key-a1b2c3',
   label: 'Stripe key',
   kind: 'key',
@@ -26,9 +26,10 @@ const ENTRY: KeptEntry = {
   fingerprint: null,
   decidedBy: null,
   decidedAt: null,
+  captured: maskOf('fake-key-Zq8vN3pL5tR2'),
 };
 
-const note = (kept: KeptEntry[], door: string | null, missed: NotKept[] = []) =>
+const note = (kept: Captured[], door: string | null, missed: NotKept[] = []) =>
   secretNote({
     messageId: 'm-1',
     who: '@alice',
@@ -50,7 +51,22 @@ describe('the note on a secret a member sent', () => {
     expect(said).not.toMatch(/curl|secret_link|write command/);
   });
 
-  // ISS-1483 judge dev.857: "<slug>'s master and its runs" in the note had the reply name the master
+  // ISS-2015: the note named a kept `Bearer <TOKEN>` "H Authorization token", and the room agent told
+  // the owner his message contained a token
+  it('quotes what was captured as a mask, so a placeholder is said as one and never as a token', () => {
+    const token = note([ENTRY], null);
+    expect(token).toContain(
+      'as secret://kept/stripe-key-a1b2c3, captured as ••••••••••••… (21 characters, one run of letters, digits and marks)',
+    );
+    expect(token).not.toContain('Zq8vN3pL5tR2');
+    const placeholder = note([{ ...ENTRY, captured: maskOf("Bearer <TOKEN>'") }], null);
+    expect(placeholder).toContain("captured as •••••• <•••••>' (15 characters");
+    expect(placeholder).toContain('never that the message contained a token');
+    // the note itself claims only what the screen read
+    expect(placeholder).toContain("held a value Forge's screen read as a credential");
+  });
+
+  // ISS-1483 judge dev.857:"<slug>'s master and its runs" in the note had the reply name the master
   it('hands the agent no sentence naming a master, a team or a hand-off to say', () => {
     const usable = { ...ENTRY, state: 'usable' as const };
     for (const said of [note([usable], DOOR), note([ENTRY], DOOR)]) {

@@ -3,6 +3,7 @@
 import { FILTERED } from '@forge/observability';
 import { describe, expect, it } from 'vitest';
 import { keepScreened, proposalOf } from './secret-keep.js';
+import { maskOf } from './secret-material.js';
 import { filteredValues, screenAlone, scrubChatCredentials } from './secret-screen.js';
 
 const PASS = 'Fake-Pass-0042';
@@ -192,5 +193,114 @@ describe('ISS-1740: a word after password or token is prose, not a value', () =>
     expect(kept.secret).toBe(true);
     expect(kept.values).toEqual([PASS, TOKEN]);
     expect(kept.text).toBe(`password: đã đổi, mật khẩu: ${FILTERED}, token: ${FILTERED}`); // i18n-allow: prose beside real values
+  });
+});
+
+// ISS-2015: a placeholder standing where a credential goes, a secret's name or reference, and a value
+// too short to be one are no credential: the message is recorded as written and nothing is kept.
+describe('ISS-2015: a placeholder, a secret named by reference and a short value are not credentials', () => {
+  it.each([
+    // the line vaulted from the Forge-Communicate room on 2026-12-23
+    "-H 'Authorization: Bearer <TOKEN>'",
+    "curl -X POST 'https://api.example.test/v1/verify' \\\n  -H 'Authorization: Bearer <TOKEN>' \\\n  -d '{\"platform\":\"etsy\"}'",
+    `curl -s -H "Authorization: Bearer \${API_TOKEN}" https://api.example.test`,
+    'header `Authorization: Bearer {{ access_token }}`, body strict',
+    "-H 'Authorization: Bearer xxx'",
+    "-H 'Authorization: Bearer ***'",
+    "-H 'Authorization: Bearer REDACTED'",
+    "-H 'Authorization: Bearer [REDACTED]' -d '{}'",
+    'token: <chuỗi Bearer dài 74 ký tự>', // i18n-allow: a placeholder in Vietnamese
+    'token: <...>',
+    'api_key: sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+    'password: <your-password>',
+    `mk: \${DB_PASS}`,
+    'DATABASE_PASSWORD = <PASSWORD>',
+    `export API_TOKEN=\${{ secrets.API_TOKEN }}`,
+    "curl 'https://api.example.test/v1?token=<TOKEN>' -d '{\"id\":7}'",
+    'postgres://app:<password>@db.example.test/app',
+    'token: [Secret kept: h-authorization-token-ca41c4]',
+    'X-Api-Key: <KEY> goes in every call, 40 a minute',
+    'Cookie: <COOKIE>',
+    'Authorization: Bearer $API_TOKEN, read from the env',
+    'Authorization: Bearer $(gcloud auth print-access-token)',
+  ])('records the placeholder in %s as written', (text) => {
+    expect(screenAlone(text)).toEqual({ text, secret: false, values: [] });
+  });
+
+  it.each([
+    'token: ab12',
+    'secret: x9',
+    "-H 'Authorization: Bearer abc12'",
+    "-H 'X-Api-Key: k3y' -H 'Accept: text/html'",
+  ])('records a value shorter than a real credential as written: %s', (text) => {
+    expect(screenAlone(text)).toEqual({ text, secret: false, values: [] });
+  });
+
+  it.each([
+    // the two SidGrowth messages of 2026-12-21, and the two shapes met since
+    '@babo (1) Đã đặt `signInOrigin = https://growth.example.test` cho `secret://testing/prod-sidcorp-viewer` (PATCH 200).', // i18n-allow: the Vietnamese message that was vaulted
+    'tạo hồ sơ kiểm thử prod (chỉ xem, tenant sidcorp) trỏ vào `secret://testing/prod-sidcorp-viewer`, chạy một lần', // i18n-allow: the Vietnamese message that was vaulted
+    'đã thêm `signInOrigin` vào `secret:agenfold-qa/login_v2`. Forge tự thử đăng nhập: 200', // i18n-allow: the Vietnamese message that was vaulted
+    '- **Quyền ghi secret:** Mình đã cấp `project.admin` cho agent', // i18n-allow: the Vietnamese prose that was vaulted
+    'đặt signInOrigin cho secret', // i18n-allow: Vietnamese prose naming a secret
+    'sidcorp trỏ vào secret', // i18n-allow: Vietnamese prose naming a secret
+    'It lives in secret:GOOGLE_CLIENT_SECRET, not secret:prod-viewer-account-for-the-room.',
+    'the value is at secret://kept/h-authorization-token-ca41c4',
+    'run /gwapi-token --email bot@example.test --days 365',
+  ])('records a secret only named as written, its name readable: %s', (text) => {
+    expect(screenAlone(text)).toEqual({ text, secret: false, values: [] });
+  });
+
+  it('still keeps a real token, alone in the same line and beside a placeholder', () => {
+    const real = screenAlone(`-H 'Authorization: Bearer ${TOKEN}'`);
+    expect(real.secret).toBe(true);
+    expect(real.values.join(' ')).toContain(TOKEN);
+    expect(real.text).not.toContain(TOKEN);
+
+    const beside = screenAlone(
+      `-H 'Authorization: Bearer <TOKEN>' -H 'X-Api-Key: ${TOKEN}'\ntoken: ${TOKEN}\nmk: <PASS>`,
+    );
+    expect(beside.text).toBe(
+      `-H 'Authorization: Bearer <TOKEN>' -H 'X-Api-Key: ${FILTERED}\ntoken: ${FILTERED}\nmk: <PASS>`,
+    );
+    expect(beside.values).toEqual([`${TOKEN}'`, TOKEN]);
+  });
+
+  it.each([
+    ['a token said after its placeholder', `Authorization: Bearer <TOKEN> ${TOKEN}`, TOKEN],
+    ['a real value inside angle brackets', `token: <${TOKEN}>`, TOKEN],
+    ['a password inside angle brackets', `mk: <${PASS}>`, PASS],
+    ['a value glued to a placeholder', `password: <x>${PASS}`, PASS],
+    ['a value attached to the word secret', `secret:${TOKEN}`, TOKEN],
+    ['a hex value attached to the word secret', 'secret:a1b2c3d4e5f60718', 'a1b2c3d4e5f60718'],
+    ['a pin under a password label', 'mk: 4821', '4821'],
+    ['a tagged value', `<b>Bearer ${TOKEN}</b>`, TOKEN],
+    ['the password of an address in angle brackets', `login: <qa@example.test> ${PASS}`, PASS],
+    ['a password opening with a dollar sign', 'mk: $ecretword', '$ecretword'],
+    ['a value under a label after the word secret', `secret:password: ${PASS}`, PASS],
+    ['a value glued by a symbol to a mask', `Authorization: Bearer ***$${PASS}`, PASS],
+    ['a cookie after a placeholder', `Cookie: <A>; sid=${TOKEN}`, TOKEN],
+    ['a value beside the marks of an ellipsis', `password: ...${PASS}`, PASS],
+    ['a default inside a shell variable', `token: \${API_TOKEN:-${TOKEN}}`, TOKEN],
+  ])('still keeps %s', (_what, text, value) => {
+    const kept = screenAlone(text);
+    expect(kept.secret).toBe(true);
+    expect(kept.values.join(' ')).toContain(value);
+    expect(kept.text).not.toContain(value);
+  });
+});
+
+describe('ISS-2015: what was captured, masked by length and shape', () => {
+  it.each([
+    [TOKEN, '••••••••••••… (29 characters, one run of letters, digits and marks)'],
+    ['4821', '•••• (4 characters, one run of digits alone)'],
+    ['mình', '•••• (4 characters, one run of letters alone)'], // i18n-allow: a prose word under test
+    ["Bearer <TOKEN>'", "•••••• <•••••>' (15 characters, 2 runs of letters and marks)"],
+  ])('masks %s as %s', (value, mask) => {
+    expect(maskOf(value)).toBe(mask);
+  });
+
+  it('shows no character of a value but the brackets around it', () => {
+    expect(maskOf(`Bearer ${TOKEN} ${PASS}`)).not.toMatch(/Bearer|fake|Fake|Pass|0042|Zq8/);
   });
 });

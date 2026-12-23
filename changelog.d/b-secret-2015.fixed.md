@@ -1,0 +1,1 @@
+**A room no longer keeps a placeholder or a secret's name as a credential.** `Bearer <TOKEN>`, `secret://testing/viewer` and a value too short to be a credential stay in the message as written, with nothing vaulted and no notice. A real credential is still kept, and the notice to the room's agent shows it as a mask of its length and shape.

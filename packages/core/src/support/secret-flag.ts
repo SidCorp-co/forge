@@ -22,11 +22,11 @@ import { projects } from '../db/schema-projects.js';
 import { supportActions } from '../db/schema-support.js';
 import type { RocketChatIncomingMessage } from '../integrations/rocketchat/index.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
-import { type KeptEntry, SECRET_VALUE_MAX, slotKeyOf } from '../project-config/index.js';
+import { SECRET_VALUE_MAX, slotKeyOf } from '../project-config/index.js';
 import { NEVER_NAME_THE_HAND } from './room-voice.js';
 import { threadOf } from './rules.js';
 import { againOf, openAskIn, recordAsk } from './secret-asks.js';
-import type { KeptHere, NotKept, NotKeptWhy } from './secret-keep.js';
+import type { Captured, KeptHere, NotKept, NotKeptWhy } from './secret-keep.js';
 import { secretWriteOf } from './secret-link.js';
 import { anchorOf } from './secret-page-slots.js';
 import { slotLabelOf } from './secret-receipts.js';
@@ -186,14 +186,24 @@ function entryPage(slug: string, projectId: string, ref: string): string | null 
   return `${web}/projects/${slug}/settings?tab=secrets#${anchor}`;
 }
 
-/** One kept entry as the note says it: its name, project, who can use it and where it is revoked. */
-function keptLine(e: KeptEntry, project: { id: string; slug: string }, who: string): string {
+/**
+ * What the agent may claim of a kept value (ISS-2015): its name is read from the words around it, so a
+ * kept `Bearer <TOKEN>` is named a token, and the mask is what was there.
+ */
+const WHAT_THE_MASK_SAYS =
+  'Each name comes from the words around the value; the mask after "captured as" is the value itself, a dot for each character. Say a token, a key or a password was sent only where the mask fits one: a long run, or a short one mixing letters, digits and marks. Where it shows a placeholder in brackets, or words of letters alone, no credential was sent: say a piece of the text was kept by mistake, and never that the message contained a token.';
+
+/**
+ * One kept entry as the note says it: its name, project, what was captured as a mask, who can use it
+ * and where it is revoked.
+ */
+function keptLine(e: Captured, project: { id: string; slug: string }, who: string): string {
   const page = entryPage(project.slug, project.id, e.ref);
   const use =
     e.state === 'usable'
       ? `usable now for ${project.slug}'s own work, read at GET /api/projects/${project.id}/acting-secrets/${SUPPORT_KEPT_SECRET_SCOPE}/${e.name} and audited on every read; acts done with it are recorded as ${e.actsAs}`
       : `${who} holds no project admin on ${project.slug}, so nobody reads it until a person holding project admin approves it in Forge, and it is destroyed unused at ${e.expiresAt}`;
-  return `"${e.label}" (${e.kind}) kept in ${project.slug}'s vault as ${e.ref}: ${use}; it is revoked or replaced on its page${page ? ` ${page}` : ` (the Secrets page of ${project.slug})`}.`;
+  return `"${e.label}" (${e.kind}) kept in ${project.slug}'s vault as ${e.ref}, captured as ${e.captured}: ${use}; it is revoked or replaced on its page${page ? ` ${page}` : ` (the Secrets page of ${project.slug})`}.`;
 }
 
 /** Why a value was not kept, as the note says it. */
@@ -227,8 +237,9 @@ export function secretNote(input: {
   const { kept, missed } = input.held;
   if (kept.length > 0) {
     return [
-      `Message ${messageId} from ${who} in this thread held ${kept.length === 1 ? 'a credential' : `${kept.length} credentials`}, and Forge kept ${kept.length === 1 ? 'it' : 'them'} before the message was recorded; the room's record and transcript read [Secret kept: <name>] where each stood.`,
+      `Message ${messageId} from ${who} in this thread held ${kept.length === 1 ? "a value Forge's screen read as a credential" : `${kept.length} values Forge's screen read as credentials`}, and Forge kept ${kept.length === 1 ? 'it' : 'them'} before the message was recorded; the room's record and transcript read [Secret kept: <name>] where each stood.`,
       ...kept.map((e) => keptLine(e, project, who)),
+      WHAT_THE_MASK_SAYS,
       ...(missed.length > 0
         ? [
             `Not kept, so the record reads [Filtered] there and no vault holds it: ${missedOf(missed)}.`,
