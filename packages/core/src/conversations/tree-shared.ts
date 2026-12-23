@@ -8,7 +8,7 @@ import type {
   TreeRefusal,
   TreeVisibility,
 } from '@forge/contracts/conversation-tree';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull } from 'drizzle-orm';
 import type {
   conversationAsks,
   conversationDecisions,
@@ -124,7 +124,10 @@ export interface RoomPerson {
   key: string;
 }
 
-/** The live people of a room, each with the key the ledgers know them by. */
+/**
+ * The live people of a room, each with the key the ledgers know them by. A Rocket.Chat thread records
+ * no participants of its own, so whoever wrote in it is one of its people.
+ */
 export async function peopleOf(
   tx: Executor,
   channel: Pick<Channel, 'id' | 'adapter'>,
@@ -135,16 +138,23 @@ export async function peopleOf(
       userId: conversationParticipants.userId,
       externalKey: conversationParticipants.externalKey,
       label: conversationParticipants.label,
+      removedAt: conversationParticipants.removedAt,
     })
     .from(conversationParticipants)
     .where(
       and(
         eq(conversationParticipants.conversationId, channel.id),
         eq(conversationParticipants.kind, 'person'),
-        isNull(conversationParticipants.removedAt),
       ),
     );
-  return rows.flatMap((r) => {
+  const live = rows.filter((r) => r.removedAt === null);
+  if (channel.adapter === 'rocketchat') {
+    const listed = new Set(rows.map((r) => r.externalKey));
+    for (const w of await writersOf(tx, channel.id)) {
+      if (!listed.has(w.externalKey)) live.push({ ...w, removedAt: null });
+    }
+  }
+  return live.flatMap((r) => {
     const key = personKeyOf({
       userId: r.userId,
       externalKey: r.externalKey,
@@ -162,6 +172,28 @@ export async function peopleOf(
         ]
       : [];
   });
+}
+
+async function writersOf(tx: Executor, conversationId: string) {
+  const rows = await tx
+    .selectDistinctOn([conversationMessages.authorKey], {
+      externalKey: conversationMessages.authorKey,
+      label: conversationMessages.authorLabel,
+    })
+    .from(conversationMessages)
+    .where(
+      and(
+        eq(conversationMessages.conversationId, conversationId),
+        eq(conversationMessages.role, 'user'),
+        isNotNull(conversationMessages.authorKey),
+      ),
+    )
+    .orderBy(conversationMessages.authorKey, desc(conversationMessages.seq));
+  return rows.flatMap((r) =>
+    r.externalKey
+      ? [{ id: r.externalKey, userId: null, externalKey: r.externalKey, label: r.label }]
+      : [],
+  );
 }
 
 /** The person a request names, by participant id, user id or external key; the refusal lists who the room holds. */

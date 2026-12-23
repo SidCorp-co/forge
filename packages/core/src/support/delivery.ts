@@ -3,11 +3,11 @@
 // Kept beside `store.ts`, which owns the rest of the support tables' reads and writes.
 
 import type { SupportDeliveryPath } from '@forge/contracts/support';
-import { and, asc, desc, eq, gte, inArray, isNull, lt, not, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { SETTLING } from './case-events.js';
-import { IN_RECEIVER } from './receiver-state.js';
+import { HANDED_ON, NOT_IN_RECEIVER } from './receiver-state.js';
 import type { ActionRow } from './store.js';
 import { reportHandedAt } from './thread-answer.js';
 
@@ -27,14 +27,7 @@ export async function claimUndelivered(
       deliveredAt: at,
       output: sql`COALESCE(${supportActions.output}, '{}'::jsonb) || ${JSON.stringify({ path })}::jsonb`,
     })
-    .where(
-      and(
-        eq(supportActions.roomId, roomId),
-        eq(supportActions.kind, 'message_in'),
-        isNull(supportActions.deliveredAt),
-        not(IN_RECEIVER),
-      ),
-    )
+    .where(and(eq(supportActions.roomId, roomId), HANDED_ON))
     .returning()
     .then((rows) => rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()));
 }
@@ -277,7 +270,7 @@ export async function giveBackFailed(
 
 /** A waiting message no back-off holds: one never tried, or one whose `retryAt` has come. */
 const READY = sql`((NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'retryAt')
-  OR (${supportActions.output}->>'retryAt')::timestamptz <= now()) AND NOT ${SETTLING} AND NOT ${IN_RECEIVER})`;
+  OR (${supportActions.output}->>'retryAt')::timestamptz <= now()) AND NOT ${SETTLING} AND ${NOT_IN_RECEIVER})`;
 
 /**
  * The room's session completed a turn: whatever was backing off from a failed try goes now, since
@@ -444,14 +437,7 @@ export async function undeliveredThreads(roomId: string): Promise<
       at: supportActions.createdAt,
     })
     .from(supportActions)
-    .where(
-      and(
-        eq(supportActions.roomId, roomId),
-        eq(supportActions.kind, 'message_in'),
-        isNull(supportActions.deliveredAt),
-        not(IN_RECEIVER),
-      ),
-    )
+    .where(and(eq(supportActions.roomId, roomId), HANDED_ON))
     .orderBy(asc(supportActions.createdAt));
   const seen = new Map<string, { conversationId: string | null; since: Date; last: Date }>();
   for (const r of rows) {
@@ -497,14 +483,7 @@ export async function waitingMessages(roomId: string): Promise<ActionRow[]> {
   return db
     .select()
     .from(supportActions)
-    .where(
-      and(
-        eq(supportActions.roomId, roomId),
-        eq(supportActions.kind, 'message_in'),
-        isNull(supportActions.deliveredAt),
-        not(IN_RECEIVER),
-      ),
-    )
+    .where(and(eq(supportActions.roomId, roomId), HANDED_ON))
     .orderBy(asc(supportActions.createdAt));
 }
 

@@ -16,7 +16,9 @@ export interface ReceiverMark {
 
 const STATE = sql`(${supportActions.output}->'receiver'->>'state')`;
 
-export const IN_RECEIVER: SQL = sql`COALESCE(${STATE}, '') IN ('pending', 'receiving')`;
+const IN_RECEIVER: SQL = sql`COALESCE(${STATE}, '') IN ('pending', 'receiving')`;
+export const NOT_IN_RECEIVER: SQL = sql`NOT (${IN_RECEIVER})`;
+export const HANDED_ON: SQL = sql`(${supportActions.kind} = 'message_in' AND ${supportActions.deliveredAt} IS NULL AND ${NOT_IN_RECEIVER})`;
 
 const WAITING_ROW: SQL = sql`(${supportActions.kind} = 'message_in' AND ${supportActions.output}->'receiver'->>'state' IN ('pending', 'receiving'))`;
 
