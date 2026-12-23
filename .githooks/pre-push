@@ -15,7 +15,7 @@
 #                                (`pnpm test:changed`, REQ-36 BC-7), never a whole suite
 #   SKIP_PREPUSH=1  git push   — skip everything
 #
-# The whole gate for a tree, with the typecheck and the integration tests, is `pnpm merge-check`.
+# The whole gate for a tree, with the typecheck and the integration tests, is CI's, on the pushed commit.
 
 set -e
 
@@ -79,7 +79,7 @@ if [ "$PREPUSH_TEST" = "1" ]; then
 fi
 
 if [ "$PREPUSH_BUILD" != "1" ]; then
-  echo "[pre-push] verify --cheap passed — builds and tests skipped (CI gates; pnpm merge-check is the whole gate; PREPUSH_BUILD=1 to build, PREPUSH_TEST=1 for the direct tests)"
+  echo "[pre-push] verify --cheap passed — builds and tests skipped (CI is the whole gate; PREPUSH_BUILD=1 to build, PREPUSH_TEST=1 for the direct tests)"
   exit 0
 fi
 

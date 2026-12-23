@@ -11,8 +11,8 @@ completes, is ignored, and cannot fail the gate. `archmap` was in exactly that s
 `verify --ci-parity` now fails on the mismatch.
 
 **Four jobs gate nothing, on purpose, since PRs #814 and #822** (ISS-1370 on `main`'s tracker, not forge-dev's): `core-integration`, `whole-tree`, `images`
-and `runner-platforms` (the runner's macOS and Windows legs) run on every push to a gated branch and
-nightly, never on a pull request, and sit outside `ci-passed`'s `needs`. A red there is fixed forward
+and `runner-platforms` (the runner's macOS and Windows legs) run on every push to `main` and
+nightly, never on a pull request or a push to `dev` (its evidence is the daily whole suite or a dispatch), and sit outside `ci-passed`'s `needs`. A red there is fixed forward
 by whichever run lands next. The owner ruled it for forge-dev while it is a beta with no production;
 `.forge/conformance.json` `$postMerge` names the four, what the move costs and what ends it, and
 conformance-audit R12 fails on a job that is in no list or in two. **Three more gate no merge
@@ -1180,7 +1180,7 @@ selects. Each entry is `{ "pattern", "reason" }`, repo-relative with `*` and `**
 (`HIGH_IMPACT_LIST_MISSING`), malformed (`HIGH_IMPACT_LIST_MALFORMED`, `HIGH_IMPACT_ENTRY_MALFORMED`),
 holds an entry with no reason (`HIGH_IMPACT_REASON_MISSING`) or one no tracked file matches
 (`HIGH_IMPACT_ENTRY_STALE`): a stale entry widens nothing and says nothing. A module that moves takes
-its entry with it. `pnpm merge-check` runs every direct integration test on the full lane, and on every
+its entry with it. `pnpm merge-check` selects every direct integration test on the full lane, and on every
 lane holds the list to the tree HEAD tracks before anything runs: a refused list is exit 1 by the same
 names (`lib/merge-check.mjs:highImpactVerdict`), a sound one a single line.
 
@@ -1201,6 +1201,19 @@ red and the bisect names a merge whose merge check passed (`rule-suite`), the fi
 on the test that caught it; that change kind selects it from then on. A test that reads a file
 outside its package by a path it spells is refused undeclared before that, by `check-outside-reads`. The selection grows, the suite
 size at a merge does not.
+
+**A landing runs the suite once** (ISS-2093). The merge check in CI (`GITHUB_ACTIONS=true`) runs the
+tests it selects; the same command run by a landing builder does not repeat them. On the full lane
+`lib/ci-evidence.mjs:readCiEvidence` reads the latest decided `ci-passed` on HEAD before anything
+runs: none, one still running, or a commit GitHub does not hold is refused `CI_EVIDENCE_ABSENT`
+(exit 2, naming how to start one), a red one `CI_EVIDENCE_RED` (exit 1), and a read `gh` could not
+make `CI_EVIDENCE_UNREADABLE` (exit 2). Under a green one `takeFromCi` records each selected
+collection as a check naming the job that ran it: CI's own `merge-check` job, which covers every
+package, or the collection's `ciJob`. A job that was skipped tested nothing, so its collection runs
+here. `core-integration`, which `ci-passed` does not wait for, is a pass only where it succeeded; started and not
+green, its check is `none` and says how the job stands, never a pass and never a second run. The
+typecheck, the kept probes and `pnpm verify` run here. The fast lane runs its own tests (REQ-39
+BC-7). `lib/ci-evidence.test.mjs` holds all of it.
 
 **A directory declaration may be narrowed for the developer's run, never for the merge.** A test that
 reads a whole tree by path declares the tree, and every change under it then selects the test. Where
@@ -1255,7 +1268,7 @@ and verify's declaration to every workspace dependency of core that exports only
 | Command | When | What it runs | Exit |
 |---|---|---|---|
 | `pnpm test:changed [--integration] [--report <path>]` | before a push | `tc-changed`'s typecheck (and `cargo check` when the runner is touched), verify's `archmap check` over each touched code file (the whole tree where `.arch.json`, its baseline, `.arch-tsconfig.json` or `.forge/archmap/` is touched; `lib/direct-test-run.mjs:runArchmap`), verify's form-axis lints — core, web and scripts — each its own command over the touched files under its directories (`lib/direct-test-run.mjs:runFormLints`), verify's `check-release-record` where `CHANGELOG.md`, a `changelog.d/` fragment or the amnesty file is touched (`lib/direct-test-run.mjs:runReleaseRecord`), each lint or record check reading nothing touched reported `none`, the direct tests of what changed against the merge-base with the target, committed or not, and the direct core integration tests under `--integration` or where a touched path is in `.forge/high-impact-paths.json`, each timed; writes the checks' report | 0 · 1 a check red · 2 could not run, archmap's or a lint's prerequisites absent, or the high-impact list refused |
-| `GITHUB_BASE_REF=dev pnpm merge-check --probes <file>` | before landing on dev (`--probes none` in `ci.yml`'s `merge-check` job, which names no issue; a batch names each issue it lands, `--probes <issue id>=<file>` once per issue, and its one report carries each issue's probes and standing under its id in `issues`, recorded on each, while core refuses `MERGE_CHECK_ISSUE_NOT_COVERED` an issue it does not name: `lib/merge-probes-batch.mjs`, `packages/core/src/issues/merge-check-batch.ts:reportForIssue`, ISS-1294) | refuses a full-lane run naming neither; fetches the base, refuses `MERGE_BEHIND_BASE` unless HEAD holds its tip and a dirty checkout by name; then the typecheck, the direct tests, the direct core integration tests, the kept probe of each criterion the change claims, from the issue's criteria read `<file>` (`lib/merge-probes.mjs`; a criterion standing on a pass, short or fail at a commit the base carries, or skipped, owes none, and a fail standing so is printed and recorded as a standing fail, never rewritten (ISS-606); `--probe-origin <url>` names a build of the change for them), and `pnpm verify`, each timed; refuses `MERGE_PROBE_MISSING` and `MERGE_PROBE_RED` by name; writes the report, which on either lane carries the change's `patchId` (`git diff --binary <base> <head> \| git patch-id --stable`) — core records it and matches a feedback reporter's Fixed / Not fixed to it (REQ-41 BC-20). **Priced amnesty (REQ-41 BC-20):** a full-lane report from a checkout whose script predates patch ids is still taken, recorded `patch-id: absent (script predates patch ids)`, and answered with a `warnings` entry naming `PATCH_ID_ABSENT`. Traded: a full-lane fix landed from an old checkout cannot close a reporter's confirm. Cost: one extra ask of the reporter. Ends when no open dev branch's merge-base predates this merge — check on 2026-10-23, then make `patchId` required on every lane in `mergeCheckReportSchema` and drop `PATCH_ID_ABSENT` | 0 · 1 red or behind · 2 could not run |
+| `GITHUB_BASE_REF=dev pnpm merge-check --probes <file>` | before landing on dev (`--probes none` in `ci.yml`'s `merge-check` job, which names no issue; a batch names each issue it lands, `--probes <issue id>=<file>` once per issue, and its one report carries each issue's probes and standing under its id in `issues`, recorded on each, while core refuses `MERGE_CHECK_ISSUE_NOT_COVERED` an issue it does not name: `lib/merge-probes-batch.mjs`, `packages/core/src/issues/merge-check-batch.ts:reportForIssue`, ISS-1294) | refuses a full-lane run naming neither; fetches the base, refuses `MERGE_BEHIND_BASE` unless HEAD holds its tip and a dirty checkout by name; then the typecheck, the direct tests and the direct core integration tests, taken from `ci-passed` on HEAD outside CI (`CI_EVIDENCE_*` without a green one, ISS-2093), the kept probe of each criterion the change claims, from the issue's criteria read `<file>` (`lib/merge-probes.mjs`; a criterion standing on a pass, short or fail at a commit the base carries, or skipped, owes none, and a fail standing so is printed and recorded as a standing fail, never rewritten (ISS-606); `--probe-origin <url>` names a build of the change for them), and `pnpm verify`, each timed; refuses `MERGE_PROBE_MISSING` and `MERGE_PROBE_RED` by name; writes the report, which on either lane carries the change's `patchId` (`git diff --binary <base> <head> \| git patch-id --stable`) — core records it and matches a feedback reporter's Fixed / Not fixed to it (REQ-41 BC-20). **Priced amnesty (REQ-41 BC-20):** a full-lane report from a checkout whose script predates patch ids is still taken, recorded `patch-id: absent (script predates patch ids)`, and answered with a `warnings` entry naming `PATCH_ID_ABSENT`. Traded: a full-lane fix landed from an old checkout cannot close a reporter's confirm. Cost: one extra ask of the reporter. Ends when no open dev branch's merge-base predates this merge — check on 2026-10-23, then make `patchId` required on every lane in `mergeCheckReportSchema` and drop `PATCH_ID_ABSENT` | 0 · 1 red or behind · 2 could not run |
 | `pnpm merge-check --since <sha>` | a push run on dev | the same over a landing already on the base, `<sha>..HEAD`, recorded as `landed`; its `verify` runs under `FORGE_LANDED_SINCE=<sha>`, so the cargo gates, migration order and the baseline ratchets measure that range too (`lib/base-branch.mjs`) | as above |
 | `pnpm merge-check --lane fast` | a change a person approved in its live preview (REQ-39 BC-7) | the fast lane: `rebased-on-base`, the typecheck and the direct tests only — no integration tests, no `verify`; the report carries `lane: 'fast'`, and its `patchId`, which core also holds to the approved preview's and refuses `FAST_LANE_*` by name | as above |
 

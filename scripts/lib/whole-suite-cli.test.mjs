@@ -35,6 +35,7 @@ const COPIED = [
   'scripts/lib/whole-suite.mjs',
   'scripts/lib/base-branch.mjs',
   'scripts/lib/gate.mjs',
+  'scripts/lib/github-reads.mjs',
   'scripts/lib/assemble-release.mjs',
   'scripts/lib/changelog-fragments.mjs',
 ];

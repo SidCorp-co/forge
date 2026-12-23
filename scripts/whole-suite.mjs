@@ -18,6 +18,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { ROOT } from './lib/gate.mjs';
+import { CannotRead, ghReader, repository } from './lib/github-reads.mjs';
 import {
   bisect,
   bisectReport,
@@ -36,8 +37,6 @@ import {
 
 const USAGE =
   'usage: whole-suite.mjs gate --commit <sha> --branch <b> [--dispatch [--wait <minutes> --poll <seconds>]] | bisect --commit <sha> [--run <id>] | fanout --ran-on <branch>';
-
-class CannotRead extends Error {}
 
 function cannot(message) {
   console.error(`whole-suite: ${message}`);
@@ -69,65 +68,6 @@ function git(args) {
   const r = run('git', args);
   if (r.status !== 0) throw new CannotRead(`git ${args.join(' ')}: ${r.stderr.trim()}`);
   return r.stdout.trim();
-}
-
-function repository() {
-  if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY;
-  const url = git(['remote', 'get-url', 'origin']);
-  const m = /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(url);
-  if (!m)
-    throw new CannotRead(
-      `cannot tell which GitHub repository origin is (${url}); set GITHUB_REPOSITORY`,
-    );
-  return m[1];
-}
-
-/** GitHub, through `gh api`. Every read that fails throws: a gate never reads a failure as none. */
-function ghReader(repo) {
-  const api = (args) => {
-    const r = run('gh', ['api', ...args]);
-    if (r.error) throw new CannotRead(`gh could not be run: ${r.error.message}`);
-    if (r.status !== 0)
-      throw new CannotRead(`gh api ${args.join(' ')}: ${(r.stderr || r.stdout).trim()}`);
-    return r.stdout.trim() ? JSON.parse(r.stdout) : null;
-  };
-  const cache = new Map();
-  return {
-    /** Forget what was read, so a gate waiting on a run reads it again. */
-    fresh() {
-      cache.clear();
-    },
-    rerun(runId) {
-      api(['-X', 'POST', `repos/${repo}/actions/runs/${runId}/rerun-failed-jobs`]);
-    },
-    checkRuns(sha) {
-      if (!cache.has(sha)) {
-        cache.set(
-          sha,
-          api([`repos/${repo}/commits/${sha}/check-runs?per_page=100`]).check_runs ?? [],
-        );
-      }
-      return cache.get(sha);
-    },
-    runs: (sha) =>
-      api([`repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=50`])
-        .workflow_runs ?? [],
-    jobs: (runId) =>
-      api([`repos/${repo}/actions/runs/${runId}/jobs?per_page=100&filter=latest`]).jobs ?? [],
-    dispatch(branch) {
-      api([
-        '-X',
-        'POST',
-        `repos/${repo}/actions/workflows/ci.yml/dispatches`,
-        '-f',
-        `ref=${branch}`,
-        '-f',
-        `inputs[base]=${branch}`,
-        '-f',
-        'inputs[suite]=whole',
-      ]);
-    },
-  };
 }
 
 function workflowText() {

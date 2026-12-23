@@ -3,12 +3,12 @@
 // BC-15, BC-17; ISS-472). On the change as it would land — HEAD containing the latest base — it runs
 // only: the typecheck, the direct tests of the touched files in every package, the direct core
 // integration tests, the issue's kept probes run against the change (`lib/merge-probes.mjs`), and
-// `pnpm verify`. Before the tests it rebuilds the workspace packages they load from dist, and before
-// verify the ones verify loads that the tests did not, and stops PACKAGE_BUILD_STALE where one cannot
-// match its source (`lib/package-builds.mjs`, ISS-587, ISS-679); a checkout with no install of its own
-// is refused NOT_INSTALLED before anything runs, and a stale or malformed `.forge/high-impact-paths.json`
-// is refused by its HIGH_IMPACT_* names, exit 1 (ISS-1061). No
-// import-graph widening, no whole-suite fallback. It writes
+// `pnpm verify`. The suite runs once per landing (ISS-2093): outside CI the full lane takes the tests
+// from `ci-passed` on HEAD, green or refused CI_EVIDENCE_* (`lib/ci-evidence.mjs`), and runs only what
+// no job of that run covered. Before tests and before verify it rebuilds the packages they load from
+// dist, or stops PACKAGE_BUILD_STALE (`lib/package-builds.mjs`, ISS-587, ISS-679); a checkout with no
+// install is refused NOT_INSTALLED, a bad `.forge/high-impact-paths.json` by its HIGH_IMPACT_* names,
+// exit 1 (ISS-1061). No import-graph widening, no whole-suite fallback. It writes
 // the report the tracker records on the issue — each check with its kind and duration, recorded once
 // (ISS-474) — which the merge mark then asks for. On the fast lane (REQ-39 BC-7: a change a person
 // approved in its live preview) it runs the typecheck and the direct tests only, and the report names
@@ -45,6 +45,7 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mergeTarget } from './lib/base-branch.mjs';
+import { readCiEvidence, takeFromCi, testsFrom } from './lib/ci-evidence.mjs';
 import {
   check,
   describeChecks,
@@ -54,6 +55,7 @@ import {
   touchedBetween,
 } from './lib/direct-test-run.mjs';
 import { dieAs, gitOut, ROOT } from './lib/gate.mjs';
+import { ghReader, repository } from './lib/github-reads.mjs';
 import { readHighImpactPaths } from './lib/high-impact-paths.mjs';
 import {
   behindRefusal,
@@ -242,6 +244,19 @@ console.log(
 );
 console.log(highImpact.line);
 
+let ci = null;
+if (testsFrom({ lane, env: process.env }) === 'ci') {
+  const evidence = readCiEvidence(() => ghReader(repository()), { head, branch });
+  if (evidence.refusal) {
+    console.error(`merge-check: ${evidence.refusal}`);
+    process.exit(evidence.exit);
+  }
+  console.log(
+    `merge-check: ci-passed is green on this commit, its tests are not run again: ${evidence.url}`,
+  );
+  ci = (selected) => takeFromCi(evidence, selected);
+}
+
 checks.push(...runTypecheck(ROOT, { baseRef: baseSha, touched: touched.map((t) => t.path) }));
 // No `narrow`: a test's @direct-test-when lines shorten the developer's run only, so every
 // declaration selects here as written and a whole-tree test runs on every change under it (ISS-769).
@@ -259,6 +274,7 @@ const direct = runDirectTests(ROOT, {
   narrow: false,
   exec: recording.exec,
   cache,
+  ci,
 });
 // A package the tests load from its dist that cannot be rebuilt to its source stops the check here,
 // before any test ran against the old build (ISS-587): exit 2, it could not run.

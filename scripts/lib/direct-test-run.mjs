@@ -593,12 +593,20 @@ export function runSelection(
  * cannot be, the answer is its `refusal` (PACKAGE_BUILD_STALE) and no test has run (ISS-587).
  * `narrow` (the developer's run) reads each touched file so a test's `@direct-test-when` lines can
  * leave it out where the file cannot change its answer; the merge check leaves it off, so every
- * declaration selects as written before a merge (ISS-769). `exec` runs one command and
- * `runSelected` runs a selection, `run` and `runSelection` unless a test stands in for them.
+ * declaration selects as written before a merge (ISS-769). `ci` takes out what CI already ran on the
+ * commit (ISS-2093). `exec` runs one command, `runSelected` a selection, unless a test stands in.
  */
 export function runDirectTests(
   root,
-  { touched, integration, narrow = false, exec = run, runSelected = runSelection, cache = null },
+  {
+    touched,
+    integration,
+    narrow = false,
+    exec = run,
+    runSelected = runSelection,
+    cache = null,
+    ci = null,
+  },
 ) {
   const live = touched.filter((t) => t.change !== 'removed').map((t) => t.path);
   const known = knownFiles(root);
@@ -611,10 +619,14 @@ export function runDirectTests(
     }
   };
   const { collections, untested, narrowed } = selectDirect(live, tests, narrow ? { textOf } : {});
-  const unit = collections.filter((c) => !c.collection.integration);
-  const integ = collections.filter((c) => c.collection.integration);
-  const crates = runnerSelection(live);
-  const owed = owedBy({ unit, integ, crates, integration });
+  const selected = {
+    unit: collections.filter((c) => !c.collection.integration),
+    integ: collections.filter((c) => c.collection.integration),
+    crates: runnerSelection(live),
+  };
+  const owed = owedBy({ ...selected, integration });
+  const { checks: taken, rest } = ci ? ci(selected) : { checks: [], rest: selected };
+  const { unit, integ, crates } = rest;
   const running = [...unit, ...(integration ? integ : [])].map((c) => c.collection);
   const builds = rebuildPackages(root, buildsOwed(running), { exec });
   if (builds.refusal) {
@@ -627,13 +639,16 @@ export function runDirectTests(
       refusal: builds.refusal,
     };
   }
-  const checks = runSelected(root, { unit, integ, crates, integration, known, exec, cache });
+  const checks = [
+    ...taken,
+    ...runSelected(root, { unit, integ, crates, integration, known, exec, cache }),
+  ];
   if (!owed.some((o) => o.name === 'direct-tests')) {
     checks.push(
       nothingToRun('direct-tests', 'workspace', 'no test file is direct for any touched file'),
     );
   }
-  if (integration && integ.length === 0) {
+  if (integration && selected.integ.length === 0) {
     checks.push(
       nothingToRun(
         'integration-tests',
@@ -645,9 +660,9 @@ export function runDirectTests(
   checks.push(...notRun(owed, checks));
   return {
     checks,
-    untested: [...untested, ...crates.flatMap((c) => c.untested)],
+    untested: [...untested, ...selected.crates.flatMap((c) => c.untested)],
     inherited: cache?.inherited ?? [],
-    integrationSelected: integ.flatMap((c) => c.files.map((f) => f.test)),
+    integrationSelected: selected.integ.flatMap((c) => c.files.map((f) => f.test)),
     narrowed,
     built: builds.built,
     refusal: null,

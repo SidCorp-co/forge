@@ -30,11 +30,11 @@ ever disagree.
    guard, the migration, the test that goes red without it — and nothing else: cleanup that stands
    alone is a separate change, never folded into this one.
 5. **Per change, run `pnpm test:changed`** — the typecheck and the direct tests of what you
-   touched, never a whole suite. Where the change touches shared logic, billing, permissions or
-   data, check wide early as well: `pnpm test:changed --integration` and the suite of the module it
-   shares. The batch your change lands in is gated once: `pnpm verify`, which
-   declares the suites and the build rather than running them, and `pnpm merge-check` over the batch
-   rebased onto the latest `dev`, which is what a change into `dev` must pass. The whole suite runs
+   touched, never a whole suite, with the direct integration tests added by itself on a high-impact
+   path. Where the change touches shared logic, billing, permissions or data, run the suite of the
+   module it shares too. The batch your change lands in is gated once, by CI: `ci-passed` green on
+   the pushed commit, rebased onto the latest `dev`, and nothing CI ran there is run again by hand
+   ([`CLAUDE.md`](CLAUDE.md), *Commands*). The whole suite runs
    after the push, not before it, and a red there is fixed forward.
 6. **Open a pull request** and fill [the template](.github/PULL_REQUEST_TEMPLATE.md). The
    declarations it asks for decide how your change is handled, so answer them honestly.

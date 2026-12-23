@@ -8,6 +8,7 @@ import {
 } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
+import { takenFromCi } from './ci-evidence.mjs';
 import {
   aliasReader,
   declarationsOf,
@@ -415,7 +416,10 @@ export function recordRedNightly(root, env, { commit, failed, at = Date.now() })
 export function testResultsOf({ checks, inherited = [], reruns = [] }) {
   const ranFiles = checks
     .filter(
-      (c) => (c.name === 'direct-tests' || c.name === 'integration-tests') && c.result === 'pass',
+      (c) =>
+        (c.name === 'direct-tests' || c.name === 'integration-tests') &&
+        c.result === 'pass' &&
+        !takenFromCi(c),
     )
     .flatMap((c) => c.files.map((file) => ({ scope: c.scope, file })));
   const inheritedSet = new Set(inherited.map((i) => `${i.scope}\n${i.file}`));

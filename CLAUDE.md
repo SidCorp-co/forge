@@ -19,14 +19,21 @@ number.
 
 **Work lands in batches, gated once.** The rule is the org's `batch-delivery` (its bar, how a batch
 forms and splits, when wide checks run); what follows is only how this repo runs it. Each builder proves what it built by
-running it and runs `pnpm test:changed` over its own tree: `pnpm tc:changed`'s typecheck and only
+running it and runs `pnpm test:changed` over its own tree: `pnpm tc:changed`'s typecheck, only
 the DIRECT tests of what it touched (a test touched, a test importing a touched file, a test
-declaring `@direct-test-of <path>` over it; `--integration` adds the core integration tests chosen
-the same way), and archmap, Biome or ESLint, and the release record where a changelog fragment is touched, over the files it touched, never a whole suite; a change touching shared logic, billing, permissions or data adds
-`--integration` and the whole suite of the module it shares. The batch's ONE gate is wider than the
-org's bar, because the script runs more than the bar asks: `pnpm verify` — the conformance entrypoint — and `GITHUB_BASE_REF=dev pnpm merge-check --probes <issue id>=<file>`, once per issue, over the batch rebased onto
-the latest `dev`, which refuses a branch behind its base (`MERGE_BEHIND_BASE`) and a claimed
-criterion's probe missing or red (`MERGE_PROBE_MISSING`, `MERGE_PROBE_RED`). Its one report is recorded
+declaring `@direct-test-of <path>` over it), and archmap, Biome or ESLint, and the release record where a changelog fragment is touched, over the files it touched, never a whole suite. Where a touched path is in
+`.forge/high-impact-paths.json` that run adds the direct core integration tests by itself; a change touching shared
+logic, billing, permissions or data also runs the whole suite of the module it shares.
+
+**The landing runs the suite once, and CI is what runs it** (owner, 2026-12-23; ISS-2093). The batch
+rebased onto the latest `dev` goes up on its branch, and its gate is `ci-passed` green on that exact
+sha, from a pull request into `dev` or `gh workflow run CI --ref <branch> -f base=dev`, plus
+`pnpm verify`. Tests CI ran on a sha are not run again on it. The record each issue owes is the report of one
+`GITHUB_BASE_REF=dev pnpm merge-check --probes <issue id>=<file>`, the flag once per issue, on that same sha: it takes the
+tests from `ci-passed`, refused `CI_EVIDENCE_ABSENT` or `CI_EVIDENCE_RED` without a green one, and
+runs the typecheck, the kept probes, `pnpm verify`, and a selection no job of that CI run covered. It refuses a branch
+behind its base (`MERGE_BEHIND_BASE`) and a claimed
+criterion's probe missing or red (`MERGE_PROBE_MISSING`, `MERGE_PROBE_RED`). The report is recorded
 with `POST /api/issues/:id/merge-check` on each issue the batch lands (`MERGE_CHECK_ISSUE_NOT_COVERED` for one it does not name), a high-impact mark is refused
 without it (`MERGE_CHECK_MISSING`), and then comes one landing, one release and one live judge pass.
 A red the batch's own change caused is fixed inside the batch. The whole suite runs on `dev` once a day and on
@@ -56,6 +63,10 @@ nightly, and `ci-passed` does
 not need them (PRs #814 and #822, filed as ISS-1370 on `main`'s tracker, not forge-dev's; priced in `.forge/conformance.json` `$postMerge`). A red there is fixed forward
 by the next run to land: read `main`'s latest run before you push. To run them on a branch before it lands:
 `gh workflow run CI --ref <branch> -f base=<the branch it lands on>`.
+**A push to `dev` runs none of them**: the merge check below skips them, because a small change never
+starts a whole suite (REQ-36 BC-17). What `dev` holds of them comes from the daily whole suite
+(`deploy-dev.yml`'s `daily-suite`) and from that dispatch with `--ref dev -f base=dev`; with neither on
+a commit, nobody ran them there.
 
 **On `dev`, a push and a pull request run the merge check and nothing else** — the `merge-check`
 job (ISS-472, replacing ISS-118's skip): `pnpm merge-check` on a pull request's head against the

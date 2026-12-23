@@ -28,7 +28,7 @@ Closes #
      runs after the push. -->
 
 - [ ] `pnpm test:changed` passes (typecheck and the direct tests of what changed)
-- [ ] `pnpm test:changed --integration`, where a migration, a kernel path, or shared logic, billing, permissions or data changed
+- [ ] The suite of the module it shares, where shared logic, billing, permissions or data changed
 - [ ] Ran it: ...
 
 ## Checklist
