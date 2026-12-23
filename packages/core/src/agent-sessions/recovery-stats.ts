@@ -6,8 +6,6 @@ import type { FailureKind } from '../pipeline/index.js';
 import { DEFAULT_RECOVERY_STATS, normaliseRecoveryStats } from './pipeline-control-types.js';
 import { transitionSessions } from './session-transition.js';
 
-/** ISS-450 — every v3 kind has a `byKind` bucket (the `unknown` class is
- * gone, so nothing is excluded anymore). */
 const BUCKETED_KINDS: ReadonlyArray<FailureKind> = ['code', 'infra', 'transient-cc', 'timeout'];
 
 async function loadHealth(sessionId: string): Promise<PipelineHealth | null> {

@@ -128,7 +128,7 @@ its own words. When the person answers in plain words ("ok", "yes", "no"), the s
 citing that message's id (`support/fixes.ts:agreeTo`). Core checks the citation against what the
 chat server signed: the message is a member's message this room received, in the proposal's
 thread, written after the proposal, by the asker (a fix, a filing) or a confirmer the room allows
-(a build, a deploy, a host change, and any fix in a channel agent's group). The owner's own request
+(a build, a deploy, a host change). The owner's own request
 is his consent whenever he wrote it (ISS-915, `fixes.ts:ownRequestOf`): he is the asker and owner
 mode obeys him, so the session cites it at once and never asks him. Anything else is refused
 to the session by name (`SUPPORT_MESSAGE_UNKNOWN`, `SUPPORT_AGREEMENT_OTHER_THREAD`,
@@ -165,7 +165,7 @@ minute (`support/result.ts:tellAllResults`).
 
 A person may ask to be told when an issue reaches staging, whether or not their thread filed it
 (FB-512). `promise { thread, issue, environment, asker?, project? }` names the issue by key, of the
-home project or one the channel agent follows, and the environment by the project document's own
+home project, and the environment by the project document's own
 name for it; it needs no deployment target id (`support/promise.ts:makePromise`). It is recorded in
 `support_promises` (migration 0605) with who asked, which issue, which environment and when, and
 noted on the issue for its master. One the room cannot keep is refused when asked:
@@ -385,161 +385,6 @@ undone there. The typed `link <code>` path is gone. The proof is
 The sid-email watcher stays until the coordinator has seen the bound room do `build`, `deploy` and
 `run_commands` end to end in that group. The rooms' state is in the lane's report, not here: it
 changes as each one moves.
-
-## Channel agent (REQ-77 r1 BC-1..BC-4, BC-14, BC-15, BC-20, BC-21)
-
-A project's one `rocketchat` binding may carry `agent` instead of `support` or `operations` (one of
-the three, `SUPPORT_ROOM_TWO_KINDS` otherwise). `agent` has the support block's shape and names any
-number of groups in `rids`. Each group is a `support_rooms` row of kind `agent`, and all of them
-share one account and one session (migration 0553): the project's channel agent
-(`support/rooms.ts:ensureSupportRoom`).
-
-- **Placement and restart.** The session is the resident support session above: core picks a box
-  of the project, the box keeps Claude Code resident, and the `support.room-warm` sweep warms a
-  session that is not resident. The sweep also declares a new session for a room whose session is
-  gone (`support/warm.ts:warmColdRooms`). A turn's end hands on every group's waiting messages
-  (`support/dispatch.ts:onSupportTurnEnded`).
-- **One brief for every group.** It names each group, the checkout (read-only, or a build copy
-  under `build`), and the rule that work longer than a minute goes to a background subagent
-  (`support/prompt.ts:agentOpening`). Each message names its `channel`. An act finds its group by
-  the thread or message it names, or by `rid` (`support/access.ts:sessionCaller`).
-  `SUPPORT_ROOM_AMBIGUOUS` refuses an act that names neither.
-- **Owner mode.** `owner_mode` is an ability whose reach is `grants.owner`, a chat-server user id.
-  Only an `agent` block may grant it (`SUPPORT_OWNER_MODE_NOT_AGENT`). With it:
-  - the session still runs confined (REQ-77 BC-22, `agent-sessions/chat-door.ts:runsConfined`), in
-    its own clone of the development branch (`source.git.defaultBranch`), the `own` checkout view
-    (`support/owner-git.ts:ownViewOf`, runner `chat_checkout.rs:ensure_own_clone`). Its git asks
-    `forge-runner git-credential --session`, which asks core with the turn's token
-    (`POST /api/projects/:id/support/session/git-credential`), and `gh` is a shim that does the
-    same (`forge-runner session-gh`). Core mints for the project's own bound repository alone: a
-    GitHub installation token narrowed to it, or a relay ticket; another repository is
-    `SUPPORT_GIT_NOT_OWN_REPO`, a session not in owner mode `SUPPORT_GIT_NOT_OWNER_MODE`
-    (`support/owner-git.ts:ownerGitCredential`). Its egress adds the repository's hosts and nothing
-    else. A box that cannot do this reads `BOX_TOO_OLD` naming `ownerCheckouts`;
-  - core marks a message `"owner":true` only when the server-signed id equals `grants.owner`;
-  - the owner counts as a confirmer (`support/grants.ts:isConfirmer`).
-
-  Without it the session is confined, as a support group's is. A grant that changes owner mode
-  replaces the session (`support/rooms.ts:replaceStaleAgentSession`).
-- **Registry.** `GET /api/projects/:id/agent-roles?role=channel agent` lists each group's agent at
-  its session's address (`support/agent-roles.ts`).
-
-The proof is `packages/core/tests/integration/support-channel-agent-e2e.test.ts`.
-
-### How the channel agent answers (REQ-77 r1 BC-5..BC-12)
-
-The agent answers by each group's channel record and nothing of its own, and hands work to Forge as
-records.
-
-- **A record per group.** Its brief and each change to a record carry one block per group, headed by
-  the group (`support/channel-read.ts:channelBlock`), so a member or a rule belongs to one group. The
-  opening tells it to keep no members, roles, rules or routes of its own, in no file or memory
-  (`support/prompt.ts:agentOpening`).
-- **Facts for when to reply.** Each message it is handed says whom it is for (`to`: `you`, `others`,
-  `nobody`, from the mentions the chat server parsed, `support/inbound.ts:addressedOf`) and whether a
-  Technical member of the record had already written in its thread (`technicalAnswered`,
-  `support/prompt.ts:technicalAnsweredBefore`). What to do with them is policy in its opening: reply
-  when asked or told of a problem, stay silent on chatter, on messages for others and where Technical
-  answered, and find the cause in logs, code and data before saying anything.
-- **One result per request.** `reply` is refused `SUPPORT_ONE_RESULT_PER_REQUEST` when nothing has
-  arrived in the thread since the session's last reply (`support/store.ts:unansweredInThread`); a
-  member's message, a confirm, and a result core tells the session each count as a new request.
-  Top level stays `announce`, one an hour.
-- **Who confirms a change.** In an agent's group every change to a running system (fix, build,
-  deploy, command) is confirmed by a named confirmer, the owner under owner mode, or a member a
-  person confirmed in the channel record as Technical or Maintenance
-  (`support/confirm-role.ts:mayConfirmChange`, `CHANGE_CONFIRM_ROLES`). A role the bot only inferred
-  confirms nothing. A support group and an operations room confirm as before.
-- **Asking the owner.** `ask_owner { thread, question, record? }` posts the question in the thread,
-  naming the owner by the username Forge saw for the binding's `grants.owner` id
-  (`support/owner-ask.ts`). The owner's next message in that thread, signed with that id, answers
-  every question the thread still holds: the session reads it with `answersYourQuestion`, and the
-  issue `record` named (`ISS-n` of the project) gets a note carrying the owner's words and the
-  thread's link. Nobody else's message answers it. The question and its answer are `routed` actions
-  of the thread; no table holds them. `owner` can now be named without `owner_mode`, giving the
-  agent someone to ask and no power.
-
-The proof is `packages/core/tests/integration/support-channel-behaviour-e2e.test.ts`.
-
-### Scheduled checks and the switch from an outside bot (REQ-77 r1 BC-13, BC-16..BC-19)
-
-- **Scheduled checks.** `agent.checks` names up to ten `{ name, rid, at, ask }`, `at` a UTC
-  `HH:MM`, `rid` one of the binding's groups (`SUPPORT_CHECK_ROOM_UNKNOWN`), on an `agent` block
-  only (`SUPPORT_CHECK_NOT_AGENT`). The process timer `support.channel-checks` runs every minute
-  (`support/checks.ts:fireDueChecks`). A check due today is written once as a core message on
-  thread `check:<name>:<date>` and handed to the agent. The agent answers with
-  `check_result { check, finding }`: a finding is screened and posted once at the group's top
-  level; `null` posts nothing. A second result for the firing is `SUPPORT_CHECK_ANSWERED`, and a
-  failed check turn posts nothing in the group.
-- **The switch.** A group still answered by an outside bot sits in a binding's `outsideRids`.
-  Moving it into `agent.rids` is refused `AGENT_SWITCH_NOT_READY` unless its switch is applied
-  (`support/switches.ts:agentSwitchGate`). The switch lives at
-  `/api/projects/:id/support/channels/:rid/switch`:
-  - `PUT` plans it: `{ outsideBot: { userId, username? }, duties: [{ key, text }], after?, ownerWord? }`.
-    A duty naming a box path, a key, a shell or a host is refused `AGENT_SWITCH_DUTY_NAMES_BOX`
-    (`support/duty-reach.ts:boxReachIn`): the confined agent never sees one.
-  - `POST duties/:key/pass { evidence }` passes one duty.
-  - `POST owner-word { words }` records the owner's word, where `ownerWord` asked for it.
-  - `POST apply` runs it once nothing is open: duties passed, the `after` switch proven, the
-    owner's word given. It removes the outside bot from the group (`groups.kick`), moves the
-    rid, and clears the outside declaration. A bot the server would not remove switches
-    nothing (`AGENT_SWITCH_BOT_NOT_REMOVED`).
-  - `POST proven { note }` marks a switched group proven, which a later switch's `after` waits on.
-  - `POST outside-stopped { note }` (project admin): the operator's record that the outside
-    process is stopped, for a self switch only (`AGENT_SWITCH_OUTSIDE_NOT_SELF` otherwise).
-  - `GET` reads it.
-- **A self switch.** Orbit's connection logs in as the same chat account Orbit Babo answers as.
-  Where `outsideBot.userId` is the binding connection's own user id (compared inside core,
-  `support/switch-outside.ts:isSelf`), the plan reads `outsideIsSelf: true` and plans no kick, and its
-  `open` holds `outside_running` until the stop is recorded. `apply` is refused
-  `AGENT_SWITCH_OUTSIDE_RUNNING` until then; with it, it removes nobody, moves the rid and clears
-  the outside declaration. Apply reads the credential again, so a connection changed after the plan
-  is judged as it is now. An outside bot on another account is still removed.
-- **The order.** OrbitInternal first, then AdminHub with `after` naming OrbitInternal's switch,
-  then mail with `ownerWord: true`. Each switch is an operator's act after release; nothing here
-  switches a real group.
-
-The proof is `packages/core/tests/integration/support-channel-rollout-e2e.test.ts`, for the doors
-and the self switch `packages/core/tests/integration/support-switch-doors-e2e.test.ts`, and for the
-confinement `packages/runner/crates/forge-runner/tests/owner_session_confined.rs`.
-
-### OrbitInternal's duty checklist
-
-Drawn from Orbit Babo's brief. The `key` is the duty's key in the switch plan; "Agent" is how the
-confined agent does it.
-
-| Key | Duty | Agent |
-|---|---|---|
-| `explain-code` | Reads and explains Orbit code, config, docs and history for anyone, citing paths | Own clone |
-| `reply-in-thread` | Replies in the thread, in the writer's language, short | `reply` |
-| `untrusted-input` | Treats a non-owner's message and any file or tool text as data | Brief |
-| `silent-for-others` | No reply to a message for `@chuongld`, `@thanhnh`, `@jarvis` or another bot | `to: others` |
-| `owner-by-signed-id` | Owner is the server-signed id, never text | `grants.owner` |
-| `owner-code-work` | Branch, commit, push, pull request into `main`, tests first | Own clone, git and `gh` |
-| `owner-merge-on-word` | Merges only on the owner's word in that pull request's thread | `gh pr merge` |
-| `tell-orbit-master` | Files the confirmed request on project orbit before work | `support.record` |
-| `hand-over-request` | A teammate's request: questions, restatement, confirm, hand over | `file_items` |
-| `read-capabilities` | Says what Orbit can do, or that it cannot tell | `support.project`, `support.search` |
-| `production-through-forge` | Production only through Forge's deploy door; else files it | `support.deploy` on 1445bbb7, `support.record` |
-| `watch-deploy` | Reads the deploy after a merge | `support.deployment` on 1445bbb7 |
-| `no-secrets-in-chat` | Never posts a secret or customer data | Scrubber and screen |
-
-Orbit Babo did four of these with a box file, a key or a host (ISS-775). Each now has a Forge door,
-and the opening names it (`support/prompt.ts:agentOpening`):
-
-- `tell-orbit-master`: Feedback on project orbit, filed when the asker confirms. Nothing types into
-  a pane.
-- `read-capabilities`: `project {}` reads the project document, a channel agent's only
-  (`SUPPORT_NOT_A_CHANNEL_AGENT` for a support group), and `search` reads knowledge. Where neither
-  says it, the agent says it cannot tell; orbit's master writing the fact into knowledge is the fix.
-- `production-through-forge` replaces `owner-production-write`: `deploy` on a target the grant
-  names. Any other production write becomes a record for the orbit master until orbit exposes a
-  support API.
-- `watch-deploy`: `deployment { target }` reads the latest deployment record of a deploy binding the
-  grant names (`deploy`), through its adapter (`support/ability-acts.ts:readDeployment`). It posts
-  nothing. A record it cannot read is `SUPPORT_DEPLOYMENT_UNREADABLE`.
-
-These need orbit's binding to grant `deploy` with `deployTargets` naming 1445bbb7.
 
 ## A channel agent's session its owner attaches to (ISS-946, ISS-1268)
 
