@@ -13,6 +13,7 @@ import { logger } from '../lib/logger.js';
 import { actorFor, can, projectResource } from '../permissions/index.js';
 import { type KeptEntry, keepChatSecret, SECRET_VALUE_MAX } from '../project-config/index.js';
 import { threadOf } from './rules.js';
+import { maskOf } from './secret-material.js';
 import type { Screened } from './secret-screen.js';
 import type { RoomRow } from './store.js';
 import { senderAccount } from './temporary-account.js';
@@ -100,9 +101,12 @@ export interface NotKept {
   why: NotKeptWhy;
 }
 
+/** A kept value's entry, with what was captured masked by length and shape (ISS-2015). */
+export type Captured = KeptEntry & { captured: string };
+
 export interface KeptHere {
   text: string;
-  kept: KeptEntry[];
+  kept: Captured[];
   /** Each value the screen caught that no vault holds, and why. */
   missed: NotKept[];
 }
@@ -150,9 +154,11 @@ export async function keepScreened(
   const label = m.username ?? null;
   const at = new Date().toISOString();
   const marks = screened.values.map(() => FILTERED);
-  const kept: KeptEntry[] = [];
+  const kept: Captured[] = [];
   const missed: NotKept[] = [];
   for (const [index, value] of screened.values.entries()) {
+    // a member's own words quoting `[Filtered]` hold no value under it
+    if (value === FILTERED) continue;
     const unfit: NotKeptWhy | null =
       value.length === 0 ? 'unreadable' : value.length > SECRET_VALUE_MAX ? 'too_long' : null;
     if (unfit) {
@@ -195,7 +201,7 @@ export async function keepScreened(
       missed.push(notKept(screened.text, index, 'no_vault'));
       continue;
     }
-    kept.push(entry);
+    kept.push({ ...entry, captured: maskOf(value) });
     // the value's place in the text names what it became
     marks[index] = `[Secret kept: ${entry.name}]`;
   }

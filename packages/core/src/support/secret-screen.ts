@@ -8,6 +8,8 @@
 //   password, unlabelled, where the message or its thread asks for a login;
 // - a key sent alone where its thread says so (ISS-1326, `secret-flag.ts:bareKeyInContext`).
 // What is filtered is the value alone: the email or the user name stays, so the thread still reads.
+// A placeholder, a secret said by its name, a word and a value too short to be a credential are none,
+// and stay as written (ISS-2015, `secret-material.ts`).
 
 import {
   closingKept,
@@ -22,6 +24,7 @@ import { supportActions } from '../db/schema-support.js';
 import type { RocketChatIncomingMessage } from '../integrations/rocketchat/index.js';
 import { threadOf } from './rules.js';
 import { bareKeyInContext } from './secret-flag.js';
+import { hideNonCredentials } from './secret-material.js';
 import type { RoomRow } from './store.js';
 
 /** How far back a thread's words still say it asks for a login. */
@@ -150,11 +153,33 @@ export function filteredValues(original: string, kept: string): string[] {
   return found.slice(1).map((v) => v.trim());
 }
 
+/** `text` read by the scrubber's labels and as chat credentials, each value that is none left as written. */
+function screenText(text: string, asksLogin: boolean): Screened {
+  const hidden = hideNonCredentials(text);
+  const labelled = containsSecret(hidden.text) ? scrubLogText(hidden.text) : hidden.text;
+  const out = scrubChatCredentials(labelled, asksLogin);
+  const parts = out.split(FILTERED);
+  const runs = filteredValues(hidden.text, out);
+  const values: string[] = [];
+  let kept = parts[0] ?? '';
+  for (const [i, part] of parts.slice(1).entries()) {
+    const run = runs[i];
+    // a mark no run was read back for stays, and is named as not kept (`secret-keep.ts`)
+    if (run === undefined) kept += FILTERED;
+    else if (hidden.isNone(run, kept)) kept += run;
+    else {
+      kept += FILTERED;
+      values.push(hidden.restore(run));
+    }
+    kept += part;
+  }
+  const read = hidden.restore(kept);
+  return { text: read, secret: read !== text, values };
+}
+
 /** A message read without its thread: the scrubber's labels, and a chat credential its own words show. */
 export function screenAlone(text: string): Screened {
-  const labelled = containsSecret(text) ? scrubLogText(text) : text;
-  const out = scrubChatCredentials(labelled, LOGIN_ASK.test(text));
-  return { text: out, secret: out !== text, values: filteredValues(text, out) };
+  return screenText(text, LOGIN_ASK.test(text));
 }
 
 /** A member's message in a room, read with its thread (see the module's doc). */
@@ -162,12 +187,11 @@ export async function screenMessage(
   room: Pick<RoomRow, 'id'>,
   m: Pick<RocketChatIncomingMessage, 'id' | 'tmid' | 'text' | 'userId'>,
 ): Promise<Screened> {
-  const labelled = containsSecret(m.text) ? scrubLogText(m.text) : m.text;
-  const asksLogin = holdsAccount(labelled) && (await threadAsksLogin(room, m));
-  const text = scrubChatCredentials(labelled, asksLogin);
-  if (text !== m.text) return { text, secret: true, values: filteredValues(m.text, text) };
+  const asksLogin = holdsAccount(m.text) && (await threadAsksLogin(room, m));
+  const screened = screenText(m.text, asksLogin);
+  if (screened.secret) return screened;
   if (await bareKeyInContext(room, m)) {
     return { text: FILTERED, secret: true, values: [m.text.trim()] };
   }
-  return { text: m.text, secret: false, values: [] };
+  return screened;
 }
