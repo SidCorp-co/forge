@@ -4936,6 +4936,13 @@
       "when": 1850083200000,
       "tag": "0777_the_room_receiver_is_one_session_per_channel_and_decides_by_meaning",
       "breakpoints": true
+    },
+    {
+      "idx": 778,
+      "version": "7",
+      "when": 1850169600000,
+      "tag": "0778_a_post_to_a_thread_returns_what_stands_in_it",
+      "breakpoints": true
     }
   ]
 }

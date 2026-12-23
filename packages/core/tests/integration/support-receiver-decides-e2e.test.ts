@@ -177,6 +177,53 @@ describe('one receiver session serves a channel', () => {
   });
 });
 
+describe('an ask never re-asks what a decision settled', () => {
+  it('refuses it naming the decision, and takes an ask about anything else', async () => {
+    let decision = '';
+    let refused: Record<string, unknown> = {};
+    let other: Record<string, unknown> = {};
+    w.box.receiverModel = async (turn, tree) => {
+      const m = turn.place[0];
+      await placeEach(turn, tree);
+      if (turn.text.includes('plan da3c16ef') && !decision) {
+        const made = await tree('decision', {
+          decidedBy: m?.person,
+          subject: 'approve plan da3c16ef',
+          kind: 'approval',
+          statement: 'Lucy approved plan da3c16ef',
+          evidence: [m?.id],
+          basis: 'stated',
+          project: turn.home,
+        });
+        ok(made);
+        decision = String(made.id);
+      } else if (decision) {
+        refused = await tree('ask', {
+          person: m?.person,
+          subject: 'approve plan da3c16ef',
+          statement: 'Could you approve plan da3c16ef?',
+          project: turn.home,
+        });
+        other = await tree('ask', {
+          person: m?.person,
+          subject: 'which size chart',
+          statement: 'Men or women size chart?',
+          project: turn.home,
+        });
+      }
+    };
+    const thread = await chat.say(chat.bob, 'I approve plan da3c16ef');
+    await expect.poll(() => decision, { timeout: 20_000 }).not.toBe('');
+    await chat.say(chat.bob, 'any news?', thread);
+    await expect
+      .poll(() => JSON.stringify(refused), { timeout: 20_000 })
+      .toContain('TREE_ASK_DECIDED');
+    expect(JSON.stringify(refused)).toContain(decision);
+    await expect.poll(() => JSON.stringify(other), { timeout: 20_000 }).not.toBe('{}');
+    ok(other);
+  });
+});
+
 describe('a directive is both a decision and a wait', () => {
   it('teaches the receiver both rows, and the thread then shows the decision', async () => {
     let taught = false;

@@ -97,6 +97,8 @@ export const TREE_REFUSAL_CODES = [
 	"TREE_PERSON_UNKNOWN",
 	/** The person already holds an outstanding ask on this subject: the earlier one and its time are named. */
 	"TREE_ASK_OUTSTANDING",
+	/** The ask puts to a person what an effective decision already settled: the decision is named, never asked again. */
+	"TREE_ASK_DECIDED",
 	/** The ask named does not exist in this conversation. */
 	"TREE_ASK_UNKNOWN",
 	/** The ask is settled already and takes no further move. */
@@ -123,6 +125,7 @@ export const TREE_REFUSAL_STATUSES = {
 	TREE_NODE_CLOSED: 409,
 	TREE_DECISION_HOLDS: 409,
 	TREE_ASK_OUTSTANDING: 409,
+	TREE_ASK_DECIDED: 409,
 	TREE_ASK_SETTLED: 409,
 	TREE_DECISION_NOT_YOURS: 403,
 	TREE_DECISION_REPLACES_MISMATCH: 409,

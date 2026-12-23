@@ -241,6 +241,36 @@ describe('REQ-75 r6: nothing private kept, and one person mentioned', () => {
     expect(vault.body.kept).toEqual([]);
   });
 
+  it('hands the thread’s decisions back with a post, so a plan approved is not asked for again (ISS-2111)', async () => {
+    w.box.receiverModel = async (turn, tree) => {
+      const m = turn.place[0];
+      await tree('place', {
+        message: m?.id,
+        acts: [
+          {
+            act: 'open',
+            kind: 'decision',
+            statement: 'Lucy approved the plan for the new size chart',
+          },
+        ],
+      });
+      await tree('decision', {
+        decidedBy: m?.person,
+        subject: 'the plan for the new size chart',
+        kind: 'approval',
+        statement: 'Lucy approved the plan for the new size chart',
+        evidence: [m?.id],
+        basis: 'stated',
+      });
+    };
+    const { out } = await w.ask(w.chat.bob, 'I approve the size chart plan', async (m, act) =>
+      act({ action: 'reply', thread: m.thread, text: 'Thanks, noted.' }),
+    );
+    expect(out?.standing).toMatchObject({
+      decisions: [{ subject: 'the plan for the new size chart' }],
+    });
+  });
+
   it('lets a reply mention one person the channel lists or the asker, and refuses any other (BC-34)', async () => {
     const tries: [string, string | null][] = [
       ['@alice @carol please look', 'SUPPORT_MENTION_REFUSED'],

@@ -93,6 +93,7 @@ import { type SheetActInput, sheetAct } from './sheet-act.js';
 import { linkMember } from './speaker-link.js';
 import type { RoomRow } from './store.js';
 import { raiseTechnical } from './technical-channel.js';
+import { withStanding } from './thread-standing.js';
 import { noteSessionAct } from './turn-acts.js';
 import { turnOfRequest } from './turn-of-act.js';
 
@@ -281,6 +282,7 @@ export async function supportAct(
   if (out.ok && 'thread' in input && input.thread && POSTS.has(input.action)) {
     await settleLatency(room.id, input.thread, new Date());
     await endLastResortWait(room, input.thread);
+    return withStanding(room.id, input.thread, out);
   }
   return out;
 }
