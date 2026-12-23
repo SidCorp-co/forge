@@ -91,4 +91,44 @@ export const DEVICE_REST_CARDS = {
     audience: ['master'],
     scenarios: ['a declared run closed once it reported: ISS-1016 (FB-522)'],
   },
+  'PUT /api/projects/:id/machine-holds': {
+    purpose:
+      'Holds a runner box for this project until a time you name, with the reason others read.',
+    situations: [
+      {
+        when: 'a judging or a measurement needs a runner box to itself for a while',
+        do: 'read who holds it first, then put the hold with its reason and the shortest end time that covers the work',
+      },
+    ],
+    practice: [
+      'A hold refuses no run: others read it and wait or take another box, so its reason and end time must say enough.',
+      'It ends at its end time by itself; delete it sooner when the work is done.',
+    ],
+    example: {
+      deviceId: 'b0f3c2a1-5d4e-4f6a-8b7c-9d0e1f2a3b4c',
+      reason: 'Judging the release on this box; no builds until it ends',
+      until: '2027-01-05T10:00:00Z',
+    },
+    redFlag:
+      'Asking other masters in a room to keep a box quiet: only a hold is read by every run.',
+    family: 'issue-work',
+    audience: ['master'],
+    scenarios: ['a box held for a judging through the door, not by word of mouth: ISS-1995'],
+  },
+  'DELETE /api/projects/:id/machine-holds/:deviceId': {
+    purpose: 'Frees a runner box this project holds before its end time.',
+    situations: [
+      {
+        when: 'the work you held a runner box for is done and its end time is still ahead',
+        do: 'delete the hold, so the runs waiting on the box go on now',
+      },
+    ],
+    practice: ['It frees your own project’s hold only; `released` says whether one stood.'],
+    example: {},
+    redFlag:
+      'Leaving a hold to run out after its work ended, so other projects wait on an idle box.',
+    family: 'issue-work',
+    audience: ['master'],
+    scenarios: ['a box freed as soon as the judging that held it ended: ISS-1995'],
+  },
 } satisfies Record<string, CapabilityCardBody>;

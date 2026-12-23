@@ -39,6 +39,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "DELETE /api/projects/:id/machine-holds/:deviceId": {
+    "hash": "8bea96e6d952f032",
+    "on": "2026-12-23",
+    "by": "ISS-1995"
+  },
   "DELETE /api/projects/:id/requirements/:req/issues/:issue": {
     "hash": "81d5e5363378a23a",
     "on": "2026-11-17",
@@ -980,8 +985,8 @@
     "by": "ISS-1251"
   },
   "POST /api/schedules/runs/:fire/record": {
-    "hash": "58ce132d16fd2a0d",
-    "on": "2026-12-22",
+    "hash": "136cf78725f007b8",
+    "on": "2026-12-23",
     "by": "ISS-2047"
   },
   "PUT /api/admin/teaching/:slug": {
@@ -1023,6 +1028,11 @@
     "hash": "849c9c396e186e11",
     "on": "2026-11-17",
     "by": "ISS-1251"
+  },
+  "PUT /api/projects/:id/machine-holds": {
+    "hash": "817e831e2e2d8913",
+    "on": "2026-12-23",
+    "by": "ISS-1995"
   },
   "PUT /api/projects/:id/policy": {
     "hash": "0287c4d988360c0b",

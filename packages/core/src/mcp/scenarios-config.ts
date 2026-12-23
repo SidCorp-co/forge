@@ -227,6 +227,33 @@ export const CONFIG_SCENARIOS: readonly CardScenario[] = [
     teaches: [/forge-runner run declare/],
   },
   {
+    name: 'a box held for a judging through the door, not by word of mouth: ISS-1995',
+    card: 'PUT /api/projects/:id/machine-holds',
+    source:
+      'ISS-1995, REQ-137 BC-8: another project’s run reads the hold before it uses the machine',
+    situation: 'A master is about to judge on a runner box other projects build on',
+    good: 'hold the box with a reason and the shortest end time that covers the work',
+    teaches: [/read who holds it first/i, /shortest end time that covers the work/i],
+  },
+  {
+    name: 'a box freed as soon as the judging that held it ended: ISS-1995',
+    card: 'DELETE /api/projects/:id/machine-holds/:deviceId',
+    source:
+      'ISS-1995, REQ-137 BC-8: an expired hold frees itself, and its holder may free it sooner',
+    situation: 'The judging that held a runner box ended an hour early',
+    good: 'delete the hold, so the runs waiting on the box go on now',
+    teaches: [/runs waiting on the box go on now/i],
+  },
+  {
+    name: 'a scheduled run ending on a status printout with no record: ISS-2047',
+    card: 'POST /api/schedules/runs/:fire/record',
+    source: 'ISS-2047, REQ-139: scheduled runs re-read the same state and logged “no change”',
+    situation: 'A scheduled run has read its state and its turn is about to end',
+    bad: 'it printed the status and ended, leaving no record',
+    good: 'post the record once: what changed, the conclusion, the action with its evidence or why none, and what is next',
+    teaches: [/post the record once/i, /with its evidence or why nothing/i],
+  },
+  {
     name: 'a declared run closed once it reported: ISS-1016 (FB-522)',
     card: 'POST /api/devices/me/run-sessions/:sessionId/close',
     source: 'ISS-1016, FB-522: the epod master closed its run with forge-runner run close',

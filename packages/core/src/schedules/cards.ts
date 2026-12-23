@@ -71,7 +71,7 @@ export const SCHEDULE_REST_CARDS = {
       'Ending a run with a status printout and no record, or taken: true with nothing behind it.',
     family: 'setup',
     audience: ['run'],
-    scenarios: [],
+    scenarios: ['a scheduled run ending on a status printout with no record: ISS-2047'],
   },
   'PUT /api/schedules/:id': {
     purpose:
