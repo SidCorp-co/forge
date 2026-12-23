@@ -110,6 +110,6 @@ export function buildWedgeLeftLandedBody(args: {
     '',
     `Nothing has written to this issue for ${args.grace}, and ${leaseSentence(args.reading)}.`,
     '',
-    'Its master is woken to move it to `awaiting_release`. If this mark is not this work, clear it with `DELETE /api/issues/:id/merge`; the next pass then tells it as unheld work for its master to decide on.',
+    'Its master is woken to move it to `awaiting_release`. If this mark is not this work, clear it with `DELETE /api/issues/:id/merge` and `{ reason }`; the next pass then tells it as unheld work for its master to decide on.',
   ].join('\n');
 }

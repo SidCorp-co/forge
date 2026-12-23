@@ -119,4 +119,17 @@ describe('an unmark says why and leaves a record of its own (ISS-2122)', () => {
       expect(codeOf(res.body)).toBe('UNMARK_REQUIRES_NOT_CLOSED');
     }
   });
+
+  it('succeeds with the call a mark refusal advises: the clear it teaches names { reason }', async () => {
+    const id = await issue(6, 'awaiting_release');
+    expect((await mark(id, { target: 'main' })).status).toBe(200);
+    expect((await mark(id, { target: 'main' })).status).toBe(200);
+    const [advice] = await rows<{ body: string }>(sql`
+      SELECT body FROM comments WHERE issue_id = ${id} ORDER BY created_at DESC LIMIT 1`);
+    expect(advice?.body).toContain('`DELETE /api/issues/:id/merge` and `{ reason }`');
+    expect((await unmark(id, { reason: 'the first stamp named the wrong round' })).status).toBe(
+      200,
+    );
+    expect((await issueRow(id))?.merged_at).toBeNull();
+  });
 });

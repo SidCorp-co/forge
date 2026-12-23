@@ -173,7 +173,7 @@ async function landedEnvironment(
       ? 'its merge mark names no target branch'
       : 'its work has not landed (no merge mark)';
     const wayOut = issue.mergedAt
-      ? `Clear the standing mark (DELETE /api/issues/${issueId}/merge), then mark it again naming its target.`
+      ? `Clear the standing mark (DELETE /api/issues/${issueId}/merge with { reason }), then mark it again naming its target.`
       : 'Mark it merged with its target first.';
     return refuse(
       422,

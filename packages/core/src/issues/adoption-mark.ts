@@ -53,7 +53,7 @@ function refuseHeldMark(args: AdoptionMarkArgs, held: HeldMark): void {
       : 'by a mark naming no commit';
   throw refuse(
     'ADOPTION_MARK_HELD',
-    `this issue is already marked merged ${what}, so these adoptions would not be written; nothing was marked. Clear that mark first (\`DELETE /api/issues/${args.issue.id}/merge\`), then mark the adoption again.`,
+    `this issue is already marked merged ${what}, so these adoptions would not be written; nothing was marked. Clear that mark first (\`DELETE /api/issues/${args.issue.id}/merge\` with \`{ reason }\`), then mark the adoption again.`,
     '/adoptions',
   );
 }

@@ -117,7 +117,7 @@ export async function readChangeRequestLinks(ref: RequestRef): Promise<LinksOutc
 const merged = (act: LinkAct): LinksOutcome => ({
   ok: false,
   code: 'CHANGE_REQUEST_MERGED',
-  detail: `${act.label} is merged, and the issues it stamped are the record of that landing: its links are no longer changed. Correct an issue's landing on the issue itself (DELETE /api/issues/:id/merge)`,
+  detail: `${act.label} is merged, and the issues it stamped are the record of that landing: its links are no longer changed. Correct an issue's landing on the issue itself (DELETE /api/issues/:id/merge with { reason })`,
 });
 
 /**
