@@ -381,6 +381,6 @@ describe('the preview setting is saved through the project document (BC-11, BC-1
     expect(refused.status, JSON.stringify(refused.body)).toBe(403);
     expect(JSON.stringify(refused.body)).toMatch(/TIER_ACT_EXCEEDS.*preview `dev` is staging tier/);
     await seedTierPolicy(projectId, {});
-    expect((await open(agent, id)).status).toBeLessThan(300);
+    expect((await world.livePreview(id, agent)).id).toBeTruthy();
   });
 });

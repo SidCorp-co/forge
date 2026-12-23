@@ -466,8 +466,8 @@ export class PreviewWorld {
   }
 
   /** Open a preview and let the box take it live; answers the record. */
-  async livePreview(id: string): Promise<{ id: string; url: string }> {
-    const opened = await api(this.owner, 'POST', `/api/issues/${id}/preview`);
+  async livePreview(id: string, opener = this.owner): Promise<{ id: string; url: string }> {
+    const opened = await api(opener, 'POST', `/api/issues/${id}/preview`);
     expect(opened.status, JSON.stringify(opened.body)).toBe(201);
     const preview = opened.body.preview as { id: string; url: string };
     await settleOutbox();
