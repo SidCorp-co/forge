@@ -1,5 +1,6 @@
 // @direct-test-of packages/runner/crates/runner-workspace/assets/forge-master-skill.md
 import { readFileSync } from 'node:fs';
+import { RUN_NAME_MAX } from '@forge/contracts/run-work';
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_GUIDE, ISSUE_FLOW_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 
@@ -175,6 +176,7 @@ describe('the dispatch guide teaches batches by default', () => {
     const declare = prose.slice(prose.indexOf('### 6. Declare'), prose.indexOf('### 7. Fold'));
     expect(declare).toContain('**Name every run you declare**');
     expect(declare).toContain('a few plain words of the language your people read');
+    expect(declare).toContain(`one over ${RUN_NAME_MAX} characters (`);
     for (const code of ['RUN_NAME_EMPTY', 'RUN_NAME_TOO_LONG', 'RUN_NAME_ONLY_KEYS']) {
       expect(declare).toContain(code);
     }

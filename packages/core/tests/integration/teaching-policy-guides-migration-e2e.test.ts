@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/drizzle/migrations/0767_a_projects_tier_policy_is_a_validated_teaching_text_it_can_roll_back.sql
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
+// @direct-test-of packages/core/drizzle/migrations/0774_the_dispatch_guide_asks_a_plain_words_name_of_every_run_declared.sql
 
 import { randomUUID } from 'node:crypto';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
@@ -13,6 +14,7 @@ import {
 
 const POLICY = '0767_a_projects_tier_policy_is_a_validated_teaching_text_it_can_roll_back';
 const GUIDES = '0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages';
+const NAMED = '0774_the_dispatch_guide_asks_a_plain_words_name_of_every_run_declared';
 const TIERS = { allows: { staging: { configure: true } } };
 
 type Entry = { slug: string; title: string; body: string; version: number; summary?: string };
@@ -140,5 +142,30 @@ describe('0768: every guide moves into the platform teaching snapshot', () => {
     const answering = 'guide-room-agent-answering';
     expect(after[answering]?.body).not.toBe(before[answering]?.body);
     expect(after['guide-room-agent-record']?.body).toBeTruthy();
+  });
+});
+
+describe('0774: the dispatch guide asks a name of every run declared', () => {
+  standingBefore(NAMED);
+
+  it('teaches the name on both pages and leaves every other text as it was', async () => {
+    const before = await platform();
+    await m.migrate();
+    const after = await platform();
+    expect(after['guide-dispatch']?.body).toContain('**Name every run you declare**');
+    expect(after['guide-dispatch-direct']?.body).toContain('with a `--name` in');
+    const changed = Object.keys(after).filter((k) => after[k]?.body !== before[k]?.body);
+    expect(changed.sort()).toEqual(['guide-dispatch', 'guide-dispatch-direct']);
+    expect(changed.map((k) => after[k]?.version)).toEqual([26, 26]);
+  });
+
+  it('keeps a page an administrator wrote, and still teaches the other', async () => {
+    const before = await platform();
+    const edited = { ...(before['guide-dispatch'] as Entry), body: 'our wave', version: 26 };
+    await setPlatform({ ...before, 'guide-dispatch': edited });
+    await m.migrate();
+    const after = await platform();
+    expect(after['guide-dispatch']).toEqual(edited);
+    expect(after['guide-dispatch-direct']?.version).toBe(26);
   });
 });
