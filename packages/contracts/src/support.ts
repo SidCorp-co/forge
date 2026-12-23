@@ -665,13 +665,6 @@ export const SUPPORT_OWNER_CREDENTIAL_SCOPE = "owner-acts";
 export const supportOwnerCredentialName = (bindingId: string) =>
 	`binding-${bindingId.toLowerCase()}`;
 
-/**
- * Where core keeps a credential a person hands over in a bound room (ISS-1372): a project secret
- * under this scope, `secret://kept/<name>`, stored before the message is redacted and read by the
- * project's master and its runs at the acting door once usable. Nothing writes one now (ISS-2111).
- */
-export const SUPPORT_KEPT_SECRET_SCOPE = "kept";
-
 const ownerTokenSchema = z.string().min(1).max(4000);
 
 /**

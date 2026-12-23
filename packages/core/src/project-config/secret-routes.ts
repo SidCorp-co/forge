@@ -3,10 +3,7 @@
 // running judge reads it at. A person reads a secret's name here and its value nowhere.
 
 import { secretRefOf } from '@forge/contracts/project-config';
-import {
-  SUPPORT_KEPT_SECRET_SCOPE,
-  SUPPORT_OWNER_CREDENTIAL_SCOPE,
-} from '@forge/contracts/support';
+import { SUPPORT_OWNER_CREDENTIAL_SCOPE } from '@forge/contracts/support';
 import { type Context, Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
@@ -17,7 +14,6 @@ import { invalid, noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { actingDeclarations } from './acting-secret-door.js';
 import { actingSecretRoutes } from './acting-secret-routes.js';
-import { keptSecretRoutes } from './kept-secret-routes.js';
 import {
   actingSecretDoor,
   actingSecretElsewhere,
@@ -39,8 +35,6 @@ export const projectSecretRoutes = new Hono<{ Variables: AuthVars }>();
 
 // the one door a secret declared for acting is read at, and the record of its reads (REQ-88)
 projectSecretRoutes.route('/', actingSecretRoutes);
-// the credentials kept from the project's rooms, and a project admin's word on a pending one (ISS-1372)
-projectSecretRoutes.route('/', keptSecretRoutes);
 
 for (const path of ['/:id/secrets', '/:id/secrets/*', '/:id/test-credentials']) {
   projectSecretRoutes.use(path, requireAuth(), assertEmailVerified());
@@ -146,26 +140,6 @@ function reservedScope(c: Context, id: string, scope: string) {
   return null;
 }
 
-/**
- * A credential kept from a room is written or removed here by a person alone: `kept-secrets.ts`
- * reads a write at this door as an admin's word on the entry, so an agent's token would be approving
- * itself the value it wrote. Its own doors refuse an agent the same way (`kept-secret-routes.ts`).
- */
-function keptByAgent(c: Context<{ Variables: AuthVars }>, id: string, scope: string, name: string) {
-  if (scope !== SUPPORT_KEPT_SECRET_SCOPE || restActor(c).agency !== 'agent') return null;
-  return refused(
-    c,
-    [
-      {
-        code: 'KEPT_SECRET_PERSON_ONLY',
-        path: '/scope',
-        detail: `${secretRefOf(scope, name)} is a credential kept from a room, and it is replaced or removed by a person holding project admin, never by an agent's token: the write would make it usable with no person's word. A person approves it at POST /api/projects/${id}/kept-secrets/${name}/approval or discards it at DELETE /api/projects/${id}/kept-secrets/${name}. Nothing was changed.`,
-      },
-    ],
-    'CONFIG_REFUSED',
-  );
-}
-
 const vaultUnset = (code: string) =>
   new HTTPException(503, {
     message:
@@ -190,7 +164,7 @@ projectSecretRoutes.put(
   ),
   async (c) => {
     const { id, scope, name } = c.req.valid('param');
-    const reservedAnswer = reservedScope(c, id, scope) ?? keptByAgent(c, id, scope, name);
+    const reservedAnswer = reservedScope(c, id, scope);
     if (reservedAnswer) return reservedAnswer;
     await requireAgentTier(
       id,
@@ -234,7 +208,7 @@ projectSecretRoutes.patch(
   ),
   async (c) => {
     const { id, scope, name } = c.req.valid('param');
-    const reservedAnswer = reservedScope(c, id, scope) ?? keptByAgent(c, id, scope, name);
+    const reservedAnswer = reservedScope(c, id, scope);
     if (reservedAnswer) return reservedAnswer;
     await requireAgentTier(
       id,
@@ -290,8 +264,6 @@ projectSecretRoutes.delete(
     if (scope === SUPPORT_OWNER_CREDENTIAL_SCOPE) {
       return refused(c, reserved(ownerScopeSays(id, 'removed')), 'CONFIG_REFUSED');
     }
-    const keptAnswer = keptByAgent(c, id, scope, name);
-    if (keptAnswer) return keptAnswer;
     await requireAgentTier(
       id,
       restActor(c).agency,

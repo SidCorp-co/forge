@@ -236,8 +236,7 @@ describe('REQ-75 r6: nothing private kept, and one person mentioned', () => {
       .filter((m) => m.from === 'forge' && m.text.includes(`Message ${id} from @bob`));
     expect(flagged).toEqual([]);
     const vault = await api(w.owner, 'GET', `/api/projects/${w.projectId}/kept-secrets`);
-    expect(vault.status, JSON.stringify(vault.body)).toBe(200);
-    expect(vault.body.kept).toEqual([]);
+    expect(vault.status, JSON.stringify(vault.body)).toBe(404);
   });
 
   it('hands the thread’s decisions back with a post, so a plan approved is not asked for again (ISS-2111)', async () => {
