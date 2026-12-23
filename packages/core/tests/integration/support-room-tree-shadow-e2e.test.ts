@@ -11,6 +11,7 @@ import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { untilReceived } from '../helpers/support-receiver-turn.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-thread-read.ts
@@ -51,6 +52,12 @@ afterAll(() => w.stop());
 describe('a voiced room reaches the tree through its master', () => {
   it("hands the member message's transcript id, unplaced, and names the door", async () => {
     thread = await chat.say(chat.bob, 'Đơn 123 chưa thấy hàng.');
+    const taken = () =>
+      rows(
+        sql`SELECT 1 FROM support_actions WHERE external_id = ${thread} AND kind = 'message_in'`,
+      );
+    await expect.poll(async () => (await taken()).length, { timeout: 15_000 }).toBe(1);
+    await untilReceived();
     const [row] = await rows<{ slug: string }>(
       sql`SELECT slug FROM projects WHERE id = ${w.projectId}::uuid`,
     );

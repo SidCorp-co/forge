@@ -60,9 +60,14 @@ function play() {
 /** The session's answer to `text`, naming nobody: a reply names at most the asker. */
 const answerTo = (text: string) => `Answered: ${text.replace(/@\S+\s*/g, '')}`;
 
-/** Wait until the bot posted its answer to `text` in `thread`. */
-const answered = (thread: string, text: string) =>
-  w.untilLines((ls) => ls.some((l) => l.tmid === thread && l.text === answerTo(text)));
+/** Wait until the bot posted its answer to `text` in `thread` and core recorded it, which follows the post. */
+const answered = async (thread: string, text: string) => {
+  await w.untilLines((ls) => ls.some((l) => l.tmid === thread && l.text === answerTo(text)));
+  const recorded = () =>
+    rows(sql`SELECT 1 FROM support_actions WHERE room_id = ${roomId}::uuid AND thread = ${thread}
+      AND kind = 'reply' AND input->>'text' = ${answerTo(text)}`);
+  await expect.poll(async () => (await recorded()).length, { timeout: 15_000 }).toBe(1);
+};
 
 /** How core recorded one member message: whether it was kept, and whether a turn was handed it. */
 async function recordOf(messageId: string): Promise<{ kept: boolean; handed: boolean }> {
