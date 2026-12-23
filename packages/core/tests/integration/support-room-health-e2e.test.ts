@@ -272,9 +272,10 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
     expect(await warmSupportRoom(roomId, 'online')).not.toBe('unbound');
   });
 
-  // ISS-1525: the room's box login expired and every turn ended `Login expired · Please run /login`
-  // while the room read healthy and nobody was told
+  // ISS-1525: every turn ended `Login expired · Please run /login` and the room read healthy, untold
   it('reads a room whose last turn ended on a login failure unhealthy, names it, and raises it once', async () => {
+    // a warm-up ending between the lines said below cuts the first: a gap no later turn writes past
+    await w.settleWarm();
     const [{ session_id: sessionId } = { session_id: '' }] = await rows<{ session_id: string }>(
       sql`SELECT session_id FROM support_rooms WHERE id = ${roomId}::uuid`,
     );

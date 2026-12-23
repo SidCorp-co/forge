@@ -1,5 +1,4 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createHash } from 'node:crypto';
 import { frozen } from './frozen.js';
 import {
   currentQueryTiming,
@@ -8,7 +7,7 @@ import {
   whenQuiet,
   withQueryTiming,
 } from './query-timing.js';
-import { keepSet, supersetHeld } from './read-memo-sets.js';
+import { perSet } from './read-memo-sets.js';
 import { isStepOf, learnPath, type Made, mayAsk, type Path, pathOf, stepOf } from './read-order.js';
 import { slotsOf } from './read-slots.js';
 
@@ -318,6 +317,19 @@ export function memoizedPerId<V>(
   return perId(key, ids, read, false);
 }
 
+/**
+ * {@link memoizedPerId} for a small lookup several of a request's lists ask with overlapping ids (the
+ * names of the people a page shows): gathered at the quiet point in a read of one project too, so its
+ * statements never turn on which ask came first. It waits for the statements in flight.
+ */
+export function gatheredPerId<V>(
+  key: string,
+  ids: readonly string[],
+  read: (ids: readonly string[]) => Promise<ReadonlyMap<string, V>>,
+): Promise<Map<string, V>> {
+  return perId(key, ids, read, false, true);
+}
+
 /** The items each memo's {@link memoizedPerItem} reads were asked with, by key and id. */
 const itemsOf = new WeakMap<Map<string, Promise<unknown>>, Map<string, Map<string, unknown>>>();
 
@@ -400,13 +412,18 @@ async function perId<V>(
   ids: readonly string[],
   read: (ids: readonly string[]) => Promise<ReadonlyMap<string, V>>,
   byProject: boolean,
+  gathered = false,
 ): Promise<Map<string, V>> {
   const memo = memos.getStore();
   // no id asks nothing: a read is never sent for an empty list (`IN ()` is no statement)
   if (!memo) return ids.length === 0 ? new Map() : new Map(await read(ids));
   const unique = [...new Set(ids)];
-  // a request reading one project at most has no other project's read to wait for
-  if ((across.get(memo)?.size ?? 0) <= 1) return perSet(memo, key, unique, read);
+  // A request reading one project at most reads each ask as it comes, once for each distinct set of
+  // ids: held for a quiet point, every batch waits on the slowest statement in flight, for a handful
+  // of statements saved (ISS-1070 r6). An ask an earlier one covers whole is answered from it
+  // (ISS-1579), so two overlapping asks nothing orders send one statement or two by which came first.
+  const alone = (across.get(memo)?.size ?? 0) <= 1;
+  if (alone && !gathered) return perSet(memo, key, unique, read);
   const step = asked(memo, key);
   const slots = slotsOf(memo, key);
   const missing = unique.filter((id) => !slots.has(id));
@@ -416,7 +433,7 @@ async function perId<V>(
       batch.ids.add(id);
       hold(memo, key, id, batch);
     }
-  } else {
+  } else if (!alone) {
     // an ask answered from what is held still waits for the quiet point, as one that reads does: the
     // reads of a person's projects then ask each fact in the same wave, whichever asked it first
     await waitingOn(step, () => new Promise<void>((answered) => whenQuiet(answered)));
@@ -436,40 +453,6 @@ async function perId<V>(
     if (m?.has(id)) out.set(id, m.get(id) as V);
   });
   return out;
-}
-
-/**
- * A request that reads one project at most (a project's own page, or a person in one project) reads
- * each ask as it comes, once for each distinct set of ids under `key`, beside the request's other
- * statements: held for a quiet point, every batch waits on the slowest statement in flight and the
- * work of its answer stops overlapping the rest, for a handful of statements saved (ISS-1070 r6).
- * It is keyed by the whole set, as r5's per-set read was: an ask whose ids another ask read in part
- * reads them again, so how many statements a read sends never hangs on which ask came first.
- */
-function perSet<V>(
-  memo: Map<string, Promise<unknown>>,
-  key: string,
-  unique: readonly string[],
-  read: (ids: readonly string[]) => Promise<ReadonlyMap<string, V>>,
-): Promise<Map<string, V>> {
-  if (unique.length === 0) return Promise.resolve(new Map());
-  const set = [...unique].sort();
-  const slot = `${key}\u0002${createHash('sha1').update(set.join(',')).digest('hex')}`;
-  let held = memo.get(slot) as Promise<ReadonlyMap<string, V>> | undefined;
-  held ??= supersetHeld<V>(memo, key, set);
-  if (!held) {
-    held = Promise.resolve(read(set)).then((m) => {
-      for (const v of m.values()) frozen(v);
-      return m;
-    });
-    keepSet(memo, slot, key, set, held);
-    held.catch(() => memo.delete(slot));
-  }
-  return held.then((m) => {
-    const out = new Map<string, V>();
-    for (const id of unique) if (m.has(id)) out.set(id, m.get(id) as V);
-    return out;
-  });
 }
 
 const producing = new AsyncLocalStorage<ReadonlySet<string>>();
