@@ -123,7 +123,6 @@ export function heldBecause(refusals: readonly HeldRefusal[]): string {
     .join(' ');
 }
 
-/** One receiver turn of a room's channel: the messages it places, of whichever threads (ISS-2111). */
 export interface RoomReceiverTurn {
   roomId: string;
   actions: string[];

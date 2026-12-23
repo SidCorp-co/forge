@@ -340,7 +340,6 @@ describe('the shadow report counts the real room', () => {
     };
     // one session row for the channel, whatever its turns (ISS-2111, criterion 6)
     expect(body.sessions.receiver).toBe(1);
-    // one receiver session chain per channel, however many threads it placed (ISS-2111)
     expect(body.sessions.rooms).toBe(1);
     expect(body.rooms.withTree).toBeGreaterThanOrEqual(5);
     expect(body.cases.roots).toBeGreaterThan(0);

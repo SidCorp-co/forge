@@ -227,7 +227,6 @@ export async function setSessionFailureDetail(
     .where(eq(agentSessions.id, agentSessionId));
 }
 
-/** Replace one metadata key whole, as the row holds it now: the next turn of a session that is woken in place. */
 export async function replaceSessionMarker(
   agentSessionId: string,
   key: string,
@@ -243,7 +242,6 @@ export async function replaceSessionMarker(
   return row ?? null;
 }
 
-/** Stamp one field of a marker only while it is still the turn `windowId`'s: a later turn's marker is left as it is. */
 export async function stampSessionMarkerOfWindow(
   agentSessionId: string,
   key: string,

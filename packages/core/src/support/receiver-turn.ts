@@ -34,18 +34,12 @@ const carriedBy = (owed: readonly ActionRow[], m: StoredConversationMessage) => 
 const section = (title: string, rows: readonly unknown[]): string =>
   `${title}:\n${rows.length ? rows.map((r) => JSON.stringify(r)).join('\n') : '(none)'}`;
 
-/** A project the channel is about: the receiver names one per point it opens. */
 export interface ChannelProject {
   id: string;
   slug: string;
   name: string | null;
 }
 
-/**
- * What a channel's receiver turn is handed (ISS-2111): the guide, the channel's room and projects, and for
- * each thread it has a message in, that thread's points, open asks, decisions and last turns, then the
- * messages to place. The tree beyond what is shown it reads through the branch and precedents doors.
- */
 export async function receiverTurnText(
   room: RoomRow,
   owed: readonly ActionRow[],

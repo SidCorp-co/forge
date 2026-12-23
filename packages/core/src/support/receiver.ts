@@ -47,10 +47,6 @@ async function placedAmong(rows: readonly ActionRow[]): Promise<Set<string>> {
   return new Set(rows.filter((r) => facts.get(keyOf(r))?.placed).map((r) => r.id));
 }
 
-/**
- * The channel's conversation: the one every receiver turn of this room carries, so one session
- * serves all its threads (ISS-2111). It is the room's oldest recorded thread, which never changes.
- */
 async function channelConversationOf(roomId: string): Promise<string | null> {
   const [first] = await db
     .select({ id: supportActions.conversationId })
@@ -87,8 +83,6 @@ async function handOn(
       as,
     );
     for (const r of taken) {
-      // the receiver chose the project per point (ISS-2111): the masters of the projects it placed the
-      // message on are owed it; where it placed none, the choice made when it was recorded stands
       const named = (facts.get(keyOf(r))?.projects ?? []).filter((p: string) => reach.includes(p));
       if (named.length > 0 && isVoicedRow(r)) {
         await tx
@@ -126,17 +120,11 @@ async function handOn(
   if (moved.some((r) => !isVoicedRow(r))) await deliverWaiting(room.id);
 }
 
-/** The projects whose masters this room's record may owe a message to: the ones its binding names. */
 async function ownProjectsOf(room: RoomRow): Promise<string[]> {
   const voice = await masterVoiceOf(room);
   return voice ? mastersOfVoicedRoom(room, voice) : [];
 }
 
-/**
- * One receiver turn for the room's whole channel (ISS-2111): every waiting message of every thread,
- * placed by one session that decides the project of each point. The turn is handed what a thread
- * holds, and reads the rest of the tree through its tools.
- */
 export async function receiveChannel(roomId: string): Promise<void> {
   const room = await roomById(roomId);
   if (!room) return;
@@ -191,11 +179,6 @@ export async function receiveChannel(roomId: string): Promise<void> {
   if (failed) await handOn(room, owed, { state: 'failed', cause: failed });
 }
 
-/**
- * Hands on what the receiver has held past its hold (ISS-2111, criterion 7): a voiced room's masters are woken
- * for it, and any other room's session is handed it, unplaced; the receiver's placement catches up when its
- * turn ends. A message the member's reply waits on is never kept back longer than `RECEIVER_HOLD_MS`.
- */
 export async function releaseHeld(now: Date = new Date()): Promise<void> {
   const late = await heldPast(new Date(now.getTime() - RECEIVER_HOLD_MS));
   for (const roomId of new Set(late.map((r) => r.roomId))) {
@@ -207,7 +190,6 @@ export async function releaseHeld(now: Date = new Date()): Promise<void> {
   }
 }
 
-/** Releases what `roomId` still holds once its hold runs out, without waiting for the minute's sweep. */
 export function releaseAfterHold(roomId: string): void {
   const timer = setTimeout(
     () =>
@@ -240,7 +222,6 @@ export async function onReceiverEnded(end: RoomReceiverEnd): Promise<void> {
   if (again.length > 0) {
     await db.transaction((tx) => moveReceived(tx, again, { state: 'pending', cause }));
   }
-  // the channel's next turn goes on this same session, once the end that is being handled has returned
   const next = setTimeout(
     () =>
       void receiveChannel(room.id).catch((err) =>

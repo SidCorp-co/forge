@@ -61,7 +61,6 @@ const masterPost = (project: string, thread: string) =>
 beforeAll(async () => {
   await w.start();
   chat = w.chat as StandInRocketChat;
-  // the receiver agrees with the reach core chose, so what is read here is that choice
   w.box.receiverModel = placeOnReach;
   A = w.projectId;
   const [home] = await rows<{ org_id: string; slug: string }>(

@@ -226,7 +226,6 @@ describe('REQ-75 r6: nothing private kept, and one person mentioned', () => {
     expect((await w.chat.botLines()).filter((l) => l.tmid === id).map((l) => l.text)).toEqual([
       'Checked: it is fine.',
     ]);
-    // no flag, no note handed to the session, no slot of the vault
     expect(
       await rows(
         sql`SELECT 1 FROM support_actions WHERE room_id = ${w.roomId}::uuid AND kind = 'secret_flagged'`,

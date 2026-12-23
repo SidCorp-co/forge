@@ -97,7 +97,6 @@ export const TREE_REFUSAL_CODES = [
 	"TREE_PERSON_UNKNOWN",
 	/** The person already holds an outstanding ask on this subject: the earlier one and its time are named. */
 	"TREE_ASK_OUTSTANDING",
-	/** The ask puts to a person what an effective decision already settled: the decision is named, never asked again. */
 	"TREE_ASK_DECIDED",
 	/** The ask named does not exist in this conversation. */
 	"TREE_ASK_UNKNOWN",

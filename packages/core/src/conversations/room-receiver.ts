@@ -76,15 +76,12 @@ function markerOf(
 
 /**
  * One receiver session per channel (ISS-2111): `conversationId` is the channel's conversation, the one
- * every receiver turn of the room carries and `channelReceiverOf` resumes the session of, whichever
- * thread's message the turn places.
  */
 async function sessionById(id: string): Promise<SessionRow | null> {
   const [row] = await db.select().from(agentSessions).where(eq(agentSessions.id, id)).limit(1);
   return row ?? null;
 }
 
-/** The channel's session takes this turn's marker in place of the last turn's, which was delivered. */
 async function wakeReceiverSession(
   session: SessionRow,
   marker: ConversationAgentMeta,
@@ -131,8 +128,6 @@ export async function startRoomReceiverTurn(args: {
     args.receiver,
   );
   const earlier = await channelReceiverOf(project.id, conversationId);
-  // the channel's one session is woken in place for its next turn, whichever box takes it: the same row,
-  // the same conversation, no new session and no chain of parents (ISS-2111, criterion 6)
   const kept = earlier ? await sessionById(earlier.sessionId) : null;
   const resumed = earlier !== null && earlier.deviceId === deviceId;
   const session = kept
@@ -191,8 +186,6 @@ export async function endRoomReceiverTurn(
     status: session.status,
     failureReason: session.failureReason,
   });
-  // the end hands the channel its next turn on this same session, under a marker of its own: only the
-  // marker of the turn that ended is stamped delivered
   await stampSessionMarkerOfWindow(
     session.id,
     CONVERSATION_AGENT_MARKER,

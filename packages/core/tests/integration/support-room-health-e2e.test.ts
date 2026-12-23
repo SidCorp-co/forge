@@ -382,8 +382,6 @@ describe('REQ-75 r5: a room answering only mentions hands the session only those
     };
     const quiet = await w.chat.say(w.chat.bob, 'lunch at noon?');
     await w.chat.say(w.chat.bob, '@supportbot is the shop down?');
-    // core keeps nothing back for what a message says: the session reads each and stays silent on one
-    // that is not for it
     await expect
       .poll(() => seen, { timeout: 15_000 })
       .toEqual(expect.arrayContaining(['@supportbot is the shop down?', 'lunch at noon?']));

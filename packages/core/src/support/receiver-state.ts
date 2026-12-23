@@ -19,12 +19,9 @@ const STATE = sql`(${supportActions.output}->'receiver'->>'state')`;
 const IN_RECEIVER: SQL = sql`COALESCE(${STATE}, '') IN ('pending', 'receiving')`;
 
 /**
- * How long a member's message waits for its placement before whoever answers it is handed it unplaced
- * (ISS-2111, criterion 7): the reply never waits longer on the receiver, and the placement catches up.
  */
 export const RECEIVER_HOLD_MS = 45_000;
 
-/** In the receiver and still within its hold: the one state a message is kept back from whoever answers it. */
 const HELD_BACK: SQL = sql`(${IN_RECEIVER} AND ${supportActions.createdAt} > now() - (${RECEIVER_HOLD_MS / 1000}::int * interval '1 second'))`;
 export const NOT_IN_RECEIVER: SQL = sql`NOT (${HELD_BACK})`;
 
@@ -48,7 +45,6 @@ const marked = (patch: Partial<ReceiverMark>, now: Date) =>
 const oldestFirst = (rows: ActionRow[]) =>
   rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
-/** Every waiting message of a room, whichever thread: one channel, one receiver turn at a time. */
 export async function claimForReceiver(
   roomId: string,
   now: Date = new Date(),
@@ -120,7 +116,6 @@ export async function pendingRooms(): Promise<string[]> {
   return rows.map((r) => r.roomId);
 }
 
-/** Messages still in the receiver past their hold: handed on unplaced, their placement still to come. */
 export async function heldPast(before: Date): Promise<ActionRow[]> {
   return db
     .select()

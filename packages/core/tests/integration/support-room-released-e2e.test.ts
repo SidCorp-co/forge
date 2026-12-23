@@ -143,7 +143,6 @@ describe('a placed room is handed what its group said while nothing answered it 
       expect(turnsCarrying(id), `${id} is not handed on`).toEqual([]);
     }
     // the bot's and the app's posts of the window reach the session as context notes; core no longer holds
-    // them back for the message they explain (ISS-2111), so they may come in a turn of their own
     const notes = w.box.turns.flatMap((t) => t.messages).filter((m) => m.from === 'forge');
     for (const said of ['Mình đã nhận', 'Báo cáo tự động']) {
       const note = notes.find((m) => m.text.includes(said));

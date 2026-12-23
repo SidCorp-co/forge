@@ -125,7 +125,6 @@ export async function correctionFromReply(
   const person = rows.find((r) => r.id === p.personMessageId && r.role === 'user');
   if (!assistant || !person) return null;
   const posts = await threadBefore(p.conversationId, { id: p.personMessageId });
-  // a room keeps a message as written, so what a model call is handed is scrubbed here, at the call
   const verdict = await classify(
     p.projectId,
     scrubLogText(assistant.content),

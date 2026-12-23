@@ -17,12 +17,9 @@ export async function untilReceived(): Promise<void> {
 export interface ReceiverTurn {
   sessionId: string;
   token: string;
-  /** The thread of the first message to place, and its conversation. */
   thread: string;
   conversation: string;
-  /** The room, its home project and every project the channel is about. */
   room: string;
-  /** The room's home project: the one a point names where the channel is about several. */
   home: string;
   projects: { id: string; slug: string }[];
   text: string;
@@ -132,10 +129,6 @@ export async function playReceiver(box: ReceiverBox, turn: ReceiverTurn): Promis
   if (!res.ok) throw new Error(`the box could not end the receiver's turn: ${res.status}`);
 }
 
-/**
- * A receiver that agrees with the project core chose when it recorded each message (`output.voiced`):
- * it places each on that project, so a test of that choice reads it unchanged through the receiver.
- */
 export const placeOnReach = async (turn: ReceiverTurn, tree: TreeCall): Promise<void> => {
   for (const m of turn.place) {
     const [row] = await rows<{ project: string | null }>(

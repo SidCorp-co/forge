@@ -113,7 +113,6 @@ describe('the receiver decides the project of each point', () => {
         );
       }
     };
-    // it names no project: only the receiver's reading of its meaning puts it on B
     const id = await chat.say(chat.bob, 'the export button is broken in the mobile app');
     const row = await rowOf(id);
     await expect.poll(() => placedState(id), { timeout: 20_000 }).toBe('placed');
@@ -229,7 +228,6 @@ describe('a directive is both a decision and a wait', () => {
     let taught = false;
     w.box.receiverModel = async (turn, tree) => {
       const m = turn.place[0];
-      // what teaches the receiver says a directive is a decision and a wait (guide room-receiver, step 6)
       taught = /so is a directive|and so is a directive/.test(turn.text);
       ok(
         await tree(
