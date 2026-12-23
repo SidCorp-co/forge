@@ -5,7 +5,7 @@
 // at the room's top level: how a master asks a person for an approval (FB-1130).
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
-import { markAskSent, reserveAsk, settleAsk } from '../conversations/index.js';
+import { markAskSent, reserveAsk, settleAsk } from '../conversations/tree-ledgers.js';
 import { FIXED_REPLY_CONSTANT } from '../integrations/rocketchat/index.js';
 import { closesRefusal, forgetPromise, recordPromise } from './master-promise.js';
 import { masterVoiceOf } from './master-voice.js';
@@ -41,7 +41,7 @@ export const askNotInVoicedThreadRefusal = (
     ? no(
         'SUPPORT_ASK_NOT_VOICED',
         '/ask',
-        'an ask reserves its slot on the conversation of a thread of a room its project master voices (binding `masterVoice`): name that `thread`, or post without `ask`. Nothing was posted.',
+        'an ask reserves its slot in a thread of a voiced room (binding `masterVoice`): name that `thread`, or post without `ask`. Nothing was posted.',
       )
     : null;
 
