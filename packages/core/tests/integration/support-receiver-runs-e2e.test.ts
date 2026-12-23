@@ -13,9 +13,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/agent-sessions/receiver-view.ts
 // @direct-test-of packages/core/src/conversations/room-receiver.ts
 // @direct-test-of packages/core/src/agent-sessions/read.ts
-//
-// ISS-2118 (criteria 1-3): what Agents shows of a room's receiver is one row per channel, its turns
-// under it, each turn's own working time (created to delivered), never the session's lifetime.
+// ISS-2118 criteria 1-3: one row per channel, each turn timed created to delivered, never the lifetime.
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
@@ -92,7 +90,6 @@ describe('Agents shows a room receiver as one row per channel, each turn by its 
       rootId ??= id;
       await expect.poll(() => placed(id), { message: `turn ${i}`, timeout: 20_000 }).toBe('placed');
     }
-    // the session has now lived ten minutes since its first turn: a lifetime no turn took
     await rows(
       sql`UPDATE agent_sessions SET started_at = now() - interval '10 minutes'
           WHERE metadata -> 'conversationAgent' -> 'receiver' IS NOT NULL`,

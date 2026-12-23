@@ -70,7 +70,6 @@ export interface SessionMetadata {
   [key: string]: unknown;
 }
 
-/** A room receiver's one row: its turns, each by its own working time (core's `agent-sessions/receiver-view.ts`). */
 export interface ReceiverView {
   conversationId: string;
   turns: number;
@@ -116,7 +115,6 @@ export interface SessionRow {
    *  brand-new session, or a legacy row with only the jsonb transcript). */
   lastMessagePreview?: string | null;
   work?: RunWorkIssue[];
-  /** Set on a room receiver's session only. */
   receiver?: ReceiverView | null;
   runName?: string | null;
   /** `forge-runner chat attach <slug>` where a channel agent's session runs as a room agent's

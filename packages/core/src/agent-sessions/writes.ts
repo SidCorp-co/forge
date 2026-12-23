@@ -260,7 +260,6 @@ export async function markReceiverCompacted(
     );
 }
 
-/** Write a receiver session's turn log, touching nothing else of its marker. */
 export async function setReceiverTurnLog(
   agentSessionId: string,
   key: string,

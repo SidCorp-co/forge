@@ -129,13 +129,11 @@ export interface ReceiverSent {
   threads: string[];
 }
 
-/** One turn of a receiver session: when it was built (created) and when it was delivered, null while it works or if it never ended. */
 export interface ReceiverTurnLog {
   at: string;
   endedAt: string | null;
 }
 
-/** How many turns a receiver session keeps in its log: the newest ones, so the marker stays small. */
 export const RECEIVER_TURN_LOG_MAX = 50;
 
 export interface RoomReceiverTurn {
