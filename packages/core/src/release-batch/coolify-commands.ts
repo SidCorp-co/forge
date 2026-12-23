@@ -144,13 +144,7 @@ export const releaseDeployBeforeRecording = (projectId: string, runId: string): 
   '`"loaded": false` with a `"detail"` saying why is a valid answer; then deploy. ' +
   'A release deploy is refused before production changes, never after.';
 
-/**
- * Whether a release run's deploy puts anything on production, so whether its approval holds it
- * (ISS-2115). Only a deploy that names ONE binding (or reaches the project's sole one) which the
- * project document places in an environment and which shares no application with production is
- * known not to; a deploy that sends to several bindings reaches production. A binding no
- * environment of the document names is refused by name: its tier is never guessed.
- */
+/** Whether a release run's deploy reaches production; a binding no environment names is refused, never guessed (ISS-2115). */
 async function deployReachesProduction(
   projectId: string,
   integrationId: string | undefined,
@@ -208,8 +202,6 @@ export async function runCoolifyDeploy(input: {
         releaseDeployBeforeRecording(projectId, input.pipelineRunId),
       );
     }
-    // A release run's deploy to production is one of its production acts, held to the same approval
-    // its attempts are; one to a binding that reaches no production is not (ISS-2115).
     if (await deployReachesProduction(projectId, input.integrationId)) {
       await assertApprovalAllowsAttempt(input.pipelineRunId, projectId);
       // the head moves between a cut and the agent's deploy: the declared gate is read again at the

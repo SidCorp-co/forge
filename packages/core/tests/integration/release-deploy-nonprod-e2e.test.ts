@@ -1,10 +1,4 @@
 /**
- * ISS-2115 (roto, sidpeak runs 3c37b96a and 22f8836f): a release run's deploy to a staging binding
- * was refused RELEASE_AWAITING_APPROVAL, because the run's deploy asked the run's approval whatever
- * binding it named, so staging could not serve the landed commit while the release waited. The
- * approval holds a deploy that reaches production and nothing else; a binding no environment names
- * is refused by name, never guessed.
- *
  * @direct-test-of packages/core/src/release-batch/coolify-commands.ts
  */
 
@@ -104,7 +98,6 @@ beforeEach(async () => {
   await fx.seedReleaseRunner();
   const cut = await fx.claim([await fx.insertIssue()]);
   runId = cut.runId;
-  // the release asked its approval and nobody has decided it
   await db.execute(sql`
     INSERT INTO release_approvals (project_id, run_id, requested_by_user, evidence_commit, evidence_reading)
     VALUES (${projectId}, ${runId}, ${ownerId}, ${COMMIT}, 'GET /api/health 200')`);
@@ -158,8 +151,6 @@ describe('a release run awaiting approval deploys by the environment its binding
     expect(text).toContain('no environment of the project document');
     expect(text).not.toContain('RELEASE_AWAITING_APPROVAL');
     expect(dispatches.mock.calls.length).toBe(0);
-
-    // the call the refusal advises: the binding declared as an environment's, then the same deploy
     await set('{environments,preview}', {
       tier: 'staging',
       deploysFrom: 'main',
