@@ -24,6 +24,7 @@ import { db } from '../db/client.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { refusalOf } from './refusals.js';
 import type { RoomRow } from './store.js';
+import { withTranscriptIds } from './tree-message-ref.js';
 
 export type TreeActInput = { action: 'tree' } & SupportTreeRequest;
 
@@ -59,6 +60,9 @@ export async function treeAct(room: RoomRow, input: TreeActInput): Promise<Outco
   const conversationId = await knownThread(room, input.thread);
   if (!conversationId) return threadUnknown(input.thread);
   const by = room.principalUserId;
+  const named = await withTranscriptIds(conversationId, input.payload);
+  if (!named.ok) return named.out;
+  const payload = named.payload;
   const askId = (): string | null => input.askId ?? null;
   const needsAsk = () =>
     no<never>(
@@ -68,31 +72,31 @@ export async function treeAct(room: RoomRow, input: TreeActInput): Promise<Outco
     );
   switch (input.door) {
     case 'place': {
-      const r = judged(placeRequestSchema, input.payload, 'place');
+      const r = judged(placeRequestSchema, payload, 'place');
       return r.ok ? answered(await placeMessage(by, conversationId, r.value)) : r.out;
     }
     case 'ask': {
-      const r = judged(reserveAskRequestSchema, input.payload, 'asks');
+      const r = judged(reserveAskRequestSchema, payload, 'asks');
       return r.ok ? answered(await reserveAsk(by, conversationId, r.value)) : r.out;
     }
     case 'sent': {
       const ask = askId();
       if (!ask) return needsAsk();
-      const r = judged(sentAskRequestSchema, input.payload, 'sent');
+      const r = judged(sentAskRequestSchema, payload, 'sent');
       return r.ok ? answered(await markAskSent(conversationId, ask, r.value)) : r.out;
     }
     case 'settle': {
       const ask = askId();
       if (!ask) return needsAsk();
-      const r = judged(settleAskRequestSchema, input.payload, 'settle');
+      const r = judged(settleAskRequestSchema, payload, 'settle');
       return r.ok ? answered(await settleAsk(conversationId, ask, r.value)) : r.out;
     }
     case 'decision': {
-      const r = judged(recordDecisionRequestSchema, input.payload, 'decision');
+      const r = judged(recordDecisionRequestSchema, payload, 'decision');
       return r.ok ? answered(await recordDecision(by, conversationId, r.value)) : r.out;
     }
     case 'branch': {
-      const r = judged(treeBranchQuerySchema, input.payload, 'branch');
+      const r = judged(treeBranchQuerySchema, payload, 'branch');
       if (!r.ok) return r.out;
       const channel = await channelOf(db, conversationId);
       if (!channel) return threadUnknown(input.thread);
@@ -101,7 +105,7 @@ export async function treeAct(room: RoomRow, input: TreeActInput): Promise<Outco
       return at ? answered(await readBranch(channel, at, { archived })) : needsAsk();
     }
     case 'precedents': {
-      const r = judged(treePrecedentsQuerySchema, input.payload, 'precedents');
+      const r = judged(treePrecedentsQuerySchema, payload, 'precedents');
       if (!r.ok) return r.out;
       const channel = await channelOf(db, conversationId);
       if (!channel) return threadUnknown(input.thread);
