@@ -228,12 +228,31 @@ export async function runCoolifyDeploy(input: {
   if (input.issueId) {
     const runId = await resolveLatestIssueRunId(input.issueId);
     if (!runId) {
-      return {
-        dispatched: false,
-        pendingHumanConfirm: false,
-        integrationIds: [],
-        reason: 'no-run',
-      };
+      // ISS-2120: no run behind the issue never answers a bare false. A binding reaching no production
+      // deploys at the branch head with no run; a production one is refused, naming the run it takes.
+      const row = resolveIntegrationRow(await activeCoolifyIntegrations(projectId), input);
+      if (!row) {
+        throw refuseCoolify(
+          'COOLIFY_INTEGRATION_UNRESOLVED',
+          `issue ${input.issueId} has no run and the project has no active Coolify deploy binding to deploy by: declare one as an environment's deployment binding (GET then PUT /api/projects/${projectId}/config)`,
+          '/integrationId',
+        );
+      }
+      if (await deployReachesProduction(projectId, row.id)) {
+        throw refuseRelease(
+          'RELEASE_RUN_NOT_OPEN',
+          `issue ${input.issueId} has no run, and binding ${row.id} reaches production, which deploys only under an open release run and its approval: pass pipelineRunId of the open release-batch run (never issueId); a non-production binding deploys by integrationId with no run`,
+          '/issueId',
+        );
+      }
+      return shape(
+        await dispatchCoolifyDeployDirect({
+          projectId,
+          integrationId: row.id,
+          ...targetLabels,
+          ...ask,
+        }),
+      );
     }
     const allowLive = await isIssueAtReleaseStage(input.issueId);
     const gate = allowLive ? await gateOf(projectId, 'release_approval') : null;
