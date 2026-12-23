@@ -76,7 +76,7 @@ Each entry body is a Markdown document containing:
 
 ### gap mode
 
-1. If `scenarioName` arg provided, proceed. Otherwise ask: "Which user journey should I document?"
+1. If a scenario name came as the argument, proceed. Otherwise ask: "Which user journey should I document?"
 2. Read related issues and existing entries for context.
 3. Write ONE `scenario` entry for the named journey.
 4. Apply verification gate before writing.

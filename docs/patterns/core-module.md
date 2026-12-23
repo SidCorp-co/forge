@@ -282,6 +282,8 @@ và CLI hơn thì không cần MCP"; on 2026-10-16, that it serves the product l
 
 ## Tables (BC-14)
 
+<!-- doc-citation: unchecked `pgEnum` `pgView` `pgMaterializedView` — drizzle's own builders, which no schema here uses -->
+
 - **One owner.** Every table is listed under exactly one module's `owns` in
   `packages/core/src/modules.json`. Only that module inserts, updates or deletes its rows, by
   drizzle or raw SQL. Another module writes by calling the owner's service, and reads through the
@@ -391,10 +393,9 @@ written:
   unless the transaction-local flag `forge.kernel_txn` holds the current transaction. The kernel
   sets it for its own status write only and puts it back after
   (`packages/core/src/db/kernel-marker.ts:asKernelStatusWrite`). A migration that adds a machine
-  calls `forge_guard_status_column` for its column. Two database-side writers remain:
-  `enforce_no_active_child_under_terminal_run` (migration 0113) rewrites a job or session made
-  active under a finished run to `cancelled`/`cancelled_stale` inside the move that made it active,
-  and records its own `kernel_transitions` row with no version; and
+  calls `forge_guard_status_column` for its column. A job or session made active under a finished
+  run is refused by `enforce_no_active_child_under_terminal_run` (migration 0403), naming both rows.
+  One database-side writer remains:
   `forge_session_delete_settles_its_fire` (migration 0381) fails a `running` schedule fire whose
   session row is deleted, since a delete is no move of any machine. It records no
   `kernel_transitions` row, and its deleter runs under `withKernelMarker` (migration 0393).

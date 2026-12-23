@@ -4,6 +4,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { checkerConfig } from './lib/checker-config.mjs';
+import {
+  identifiersIn,
+  judgeIdentifiers,
+  namesMigrationsHold,
+  wordsOf,
+} from './lib/doc-identifiers.mjs';
 import { dieAs, globToRegExp, ROOT } from './lib/gate.mjs';
 import { judgeVision, principlesOf, visionCitationsIn } from './lib/vision-citations.mjs';
 
@@ -16,6 +22,7 @@ const MARKER_REACH = 3;
 const VISION = 'docs/VISION.md';
 const DEFAULTS = {
   skipDocs: [],
+  identifierSkipDocs: [],
   pathExts: [
     'ts',
     'tsx',
@@ -37,6 +44,7 @@ const DEFAULTS = {
   sourceExts: ['ts', 'tsx', 'mjs', 'cjs', 'js', 'jsx', 'rs', 'sql'],
   skipPrefixes: ['dist/', 'node_modules/', '.next/', 'coverage/', 'target/', '.turbo/'],
 };
+const MIGRATIONS = 'packages/core/drizzle/migrations/';
 
 /**
  * The document's home: the nearest ancestor holding a package manifest, or the
@@ -75,6 +83,7 @@ export function citationsIn(rel, source, cfg = DEFAULTS) {
   // three lines above a live `meta/_journal.json`, and would have hidden its deletion
   // under a reason written about something else entirely.
   const excused = new Set();
+  const excusedNames = new Set();
   const markerFaults = [];
   source.split('\n').forEach((line, i) => {
     const marked = line.match(MARKER);
@@ -89,6 +98,7 @@ export function citationsIn(rel, source, cfg = DEFAULTS) {
       return;
     }
     for (const token of named) {
+      excusedNames.add(token);
       for (let l = i + 1; l <= i + 1 + MARKER_REACH; l++) excused.add(`${l}\u0000${token}`);
     }
   });
@@ -118,6 +128,8 @@ export function citationsIn(rel, source, cfg = DEFAULTS) {
     });
   }
   out.markerFaults = markerFaults;
+  out.excusedNames = excusedNames;
+  out.identifiers = identifiersIn(rel, text);
   return out;
 }
 
@@ -206,6 +218,36 @@ export function judge(citations, world) {
 
 const at = (c) => `${c.rel}:${c.line}`;
 
+let changes = null;
+function lastChanges() {
+  if (changes) return changes;
+  changes = new Map();
+  const log = execFileSync('git', ['log', '--format=%x01%ct', '--name-only', '--no-renames'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    maxBuffer: 1024 * 1024 * 1024,
+  });
+  let time = 0;
+  for (const line of log.split('\n')) {
+    if (line.startsWith('\u0001')) time = Number(line.slice(1));
+    else if (line && !changes.has(line)) changes.set(line, time);
+  }
+  return changes;
+}
+
+function namesHeld(files) {
+  const read = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const code = files.filter(
+    (p) => !/\.(md|html|png|svg|ico|woff2?|lock)$/.test(p) && !p.startsWith(MIGRATIONS),
+  );
+  const migrations = files.filter((p) => p.startsWith(MIGRATIONS) && p.endsWith('.sql')).sort();
+  if (migrations.length === 0)
+    die(`no migration under ${MIGRATIONS}, so no name one holds is known`);
+  const words = wordsOf(code.map(read));
+  const made = namesMigrationsHold(migrations.map(read));
+  return (name) => words.has(name) || made.has(name);
+}
+
 function world(cfg) {
   // Tracked AND present. `git ls-files` reads the index, so a file deleted in the
   // working tree and not yet staged is still listed there — and a citation of it would
@@ -229,7 +271,6 @@ function world(cfg) {
     if (MANIFESTS.includes(parts.at(-1))) manifestDirs.add(parts.slice(0, -1).join('/'));
   }
   const body = new Map();
-  const when = new Map();
   const shallow =
     execFileSync('git', ['rev-parse', '--is-shallow-repository'], {
       cwd: ROOT,
@@ -253,16 +294,7 @@ function world(cfg) {
         body.set(p, existsSync(join(ROOT, p)) ? readFileSync(join(ROOT, p), 'utf8') : '');
       return new RegExp(`\\b${symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(body.get(p));
     },
-    changedAt: (p) => {
-      if (!when.has(p)) {
-        const out = execFileSync('git', ['log', '-1', '--format=%ct', '--', p], {
-          cwd: ROOT,
-          encoding: 'utf8',
-        }).trim();
-        when.set(p, Number(out) || 0);
-      }
-      return when.get(p);
-    },
+    changedAt: (p) => lastChanges().get(p) ?? 0,
     cfg,
   };
 }
@@ -355,6 +387,20 @@ function reportFaults({ dead, numbered, badAnchor, markerFaults }) {
   );
 }
 
+function reportGone(gone) {
+  if (gone.length === 0) return;
+  console.error(
+    `check-doc-citations: ${gone.length} identifier(s) a document names are held by nothing in the tree:\n`,
+  );
+  for (const i of gone) console.error(`  ${at(i)} — ${i.token}: no code holds ${i.name}`);
+  console.error(
+    '\nA name the code no longer holds is a document describing what was deleted. Correct the\n' +
+      'sentence, or delete it. A name that is not a claim about this tree (a library\u2019s own symbol, a\n' +
+      'name the text itself says is gone) is excused by the same marker, for the whole document:\n\n' +
+      '  <!-- doc-citation: unchecked `aName` — why it is no claim about this tree -->\n',
+  );
+}
+
 function main() {
   const args = process.argv.slice(2);
   if (!args.includes('--all')) {
@@ -362,7 +408,9 @@ function main() {
   }
   const cfg = checkerConfig(ROOT, 'doc-citations', DEFAULTS, die);
   const w = world(cfg);
-  const skip = (cfg.skipDocs ?? []).map((d) => globToRegExp(typeof d === 'string' ? d : d.glob));
+  const globs = (list) => list.map((d) => globToRegExp(typeof d === 'string' ? d : d.glob));
+  const skip = globs(cfg.skipDocs ?? []);
+  const skipNames = globs(cfg.identifierSkipDocs ?? []);
   const docs = w.files
     .filter((p) => p.endsWith('.md'))
     .filter((p) => !skip.some((re) => re.test(p)));
@@ -372,6 +420,13 @@ function main() {
   const citations = perDoc.flat();
   citations.markerFaults = perDoc.flatMap((one) => one.markerFaults);
   const verdict = judge(citations, w);
+  const identifiers = perDoc.flatMap((one, i) =>
+    skipNames.some((re) => re.test(docs[i])) ? [] : one.identifiers,
+  );
+  const excusedBy = new Map(docs.map((rel, i) => [rel, perDoc[i].excusedNames]));
+  const gone = judgeIdentifiers(identifiers, namesHeld(w.files), (rel, token) =>
+    excusedBy.get(rel).has(token),
+  );
 
   // A principle is cited from code comments as much as from documents, so this scan reads every
   // tracked text file, not only the `.md` ones — under the same exclusions, and never VISION
@@ -396,11 +451,13 @@ function main() {
     verdict.numbered.length +
     verdict.badAnchor.length +
     verdict.markerFaults.length +
+    gone.length +
     vision.unknown.length +
     vision.byNumber.length;
   if (faults > 0) {
     reportVision(vision, read.names);
     reportFaults(verdict);
+    reportGone(gone);
     // The count a red run carries too: `pnpm verify` proves a checker ran by this line, and one
     // printed only on a pass turns every red into "cannot prove it ran".
     console.error(`\ndoc-citations: ${docs.length} document(s) scanned, ${faults} fault(s)`);
@@ -410,7 +467,7 @@ function main() {
   const unmeasured = verdict.ambiguous.length + verdict.unverifiable.length;
   console.log(
     `\ndoc-citations: ${docs.length} document(s) scanned, ${citations.length} citation(s), ` +
-      `${citations.length - unmeasured} checked; ${cited.length} VISION citation(s) checked ` +
+      `${citations.length - unmeasured} checked; ${identifiers.length} identifier(s) checked; ${cited.length} VISION citation(s) checked ` +
       `against ${read.names.length} principle(s)`,
   );
   // One line a passing run carries out of here: `pnpm verify` prints a checker's output

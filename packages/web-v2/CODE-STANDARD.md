@@ -16,6 +16,8 @@ and which block to use) is in [`src/design/README.md`](src/design/README.md).
 
 ## Components
 
+<!-- doc-citation: unchecked `IssueRightPanel` `RunCard` `IssueEvidence` — example names, good and bad -->
+
 - A component is a pure function of its props and its queries. Never mutate during render. Source: [React: keeping components pure](https://react.dev/learn/keeping-components-pure).
 - Prefer composition over prop explosion: pass `children` or slots, never ten boolean flags. Source: [React: passing JSX as children](https://react.dev/learn/passing-props-to-a-component#passing-jsx-as-children).
   - ✗ `<Panel showHeader showFooter compact bordered />`
@@ -47,6 +49,8 @@ and which block to use) is in [`src/design/README.md`](src/design/README.md).
 - Use `select` to shape the data. Never transform it in an effect.
 
 ## TanStack Table and Virtual
+
+<!-- doc-citation: unchecked `useVirtualizer` — @tanstack/react-virtual's own hook -->
 
 - Columns come from `createColumnHelper<T>()`, and rows from the library's row models (`getCoreRowModel`, `getSortedRowModel`). Sources: [Table: column defs](https://github.com/TanStack/table/blob/main/docs/guide/column-defs.md) and [Table: row models](https://github.com/TanStack/table/blob/main/docs/guide/row-models.md).
 - A list that can pass about 200 rows virtualises with `useVirtualizer`. Source: [Virtual: introduction](https://github.com/TanStack/virtual/blob/main/docs/introduction.md).

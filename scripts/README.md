@@ -340,20 +340,23 @@ Hooks are an accelerator, never the mechanism: Claude Code hooks need a plugin, 
 `pnpm install` and an env without `SKIP_*`. Anything correctness depends on has to be reachable from
 this script with nothing but a checkout and node.
 
-**`pnpm verify --cheap` is the same gate before the land (ISS-2028, REQ-140 BC-4).** It runs the
-checks that read the tree alone: no `needs` in `lib/verify-checks.mjs`, no `readsResults`, no
-`notCheap` (the cargo gates, and the conformance audit, whose R7 resolves the relations graph). That
-is 16 of the 36 checks, with `ci-parity`, in about a minute on a loaded box (measured 58 to 73 s at
-load average 11 to 13 on the builder box; the whole `pnpm verify` on that box took 5 min 2 s). The
-stated time is 120 s (`CHEAP_BUDGET_SECONDS` in `lib/verify-checks.mjs`); the run prints what it took
-and says so when it ran over. It is not a second gate: `cheapChecks()` is the one checks list
-filtered, it names the count it ran of the total, and a red it finds is the red `merge-check` and CI
-find under the same check's name — the ISS-2018 class, a changelog fragment citing a file in code
-spans that the tree does not hold, fails as `doc-citations` naming the line (planted:
-a file name the tree lacks, in a staged fragment, exit 1, 73 s). A bare name that matches several files is
-only reported as unmeasured, not red. The `pre-push` hook runs it on every push. What it cannot answer, the typecheck, the direct tests and the integration
-tests, `pnpm test:changed` and `pnpm merge-check` answer. It scans tracked files, so a fragment is
-measured once it is committed or staged.
+**`pnpm verify --cheap` is the same gate before the land (ISS-2028, REQ-140 BC-4).** It runs every
+check that needs at most an install and is quick: no build among its `needs` in
+`lib/verify-checks.mjs`, no `readsResults`, no `notCheap`. That is 29 of the 39 checks, with
+`ci-parity`, in 22 s at load average 20 on the builder box. `notCheap` is declared by the cargo gates
+and the conformance audit, and by three that need only an install and take over a minute alone:
+`module-boundaries` (80 s) and `module-shape` (87 s), which resolve core's whole import graph, and
+`web lint` (198 s). The stated time is 120 s (`BUDGET_SECONDS` in `lib/verify-checks.mjs`; the whole
+`pnpm verify` states 600 s), and each run prints what it took and says so when it ran over.
+
+It is not a second gate: `cheapChecks()` is the one checks list filtered, its last lines name every
+check it left to `pnpm merge-check`, and a red it finds is the red `merge-check` and CI find under
+the same check's name. Release 0.4.0-dev.1132 is why it holds the install-only ones: the push passed
+while the merge check was red on `teaching-literals` and `hand-kept-inventories`, 13 s and 15 s
+each. A bare file name that matches several files is only reported as unmeasured, not red. The
+`pre-push` hook runs it on every push. What it cannot answer, the typecheck, the direct tests and the
+integration tests, `pnpm test:changed` and `pnpm merge-check` answer. It scans tracked files, so a
+fragment is measured once it is committed or staged.
 
 Four contracts:
 
@@ -727,6 +730,25 @@ OpenAPI contract, `MCP_TOOL_NAMES`, `packages/core/src/timer-registry.ts`, the r
 names. A classification a person decides stays a table keyed by those names that fails by name on a
 new one (`packages/core/src/middleware/credential-inputs.fixture.ts`); a Record is not read. Allowances name a file and registry
 with `why` and `endsWhen`, and one that covers no list is refused as stale.
+
+## check-doc-citations.mjs — a document names what the tree holds
+
+The row under *Every gate, six axes* says what a path citation is held to. ISS-2030 added the names
+that carry no path. `docs/modules/issues/issue-lease.md` taught a field and a board column for two
+months after the change that deleted both, with every path citation green, because a bare name was
+nothing this check read.
+
+- **Read** (`lib/doc-identifiers.mjs`): a code span that is one identifier, dotted or closed by `()`,
+  holding a camelCase hump or an underscore, in every document the check scans but `changelog.d/`,
+  whose entries say what a change removed.
+- **Held**: the word stands in a tracked file that is no document. A name only migrations hold counts
+  where it is a function or trigger still standing after the last of them, or a refusal one raises.
+  A table or column does not: the drizzle schema declares every one the database still has, so one
+  only an old migration names was dropped.
+- **Excused**: the same marker, naming the identifier, for the whole document: a library's own
+  symbol, or a name the text itself says is gone.
+- **Not seen**: a hyphenated or one-word name, a phrase of prose, a REST path, and a name the code
+  keeps only in a comment.
 
 ## check-teaching-literals.mjs — what teaches an agent is not core source
 

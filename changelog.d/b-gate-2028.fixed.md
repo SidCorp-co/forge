@@ -1,0 +1,1 @@
+**Documents no longer describe what was deleted.** Passages naming fields, columns and a door that are gone are corrected, and the citation check refuses a document naming an identifier the code does not hold (ISS-2030).

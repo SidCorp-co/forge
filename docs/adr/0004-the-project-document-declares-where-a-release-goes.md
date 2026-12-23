@@ -59,6 +59,8 @@ read from `scripts/export-legacy-project-config.mjs` run against the database be
 
 ## Consequences
 
+<!-- doc-citation: unchecked `RELEASE_RUNNER_AMBIGUOUS` `RELEASE_MULTI_CHANNEL_UNSUPPORTED` `stableReads` — what this decision removed, named as gone -->
+
 - **One production environment means one release channel.** `RELEASE_RUNNER_AMBIGUOUS` and
   `RELEASE_MULTI_CHANNEL_UNSUPPORTED` cannot arise, and they are gone.
 - **A release has no verification window.** `project-v1` carries no `timeoutSeconds` or

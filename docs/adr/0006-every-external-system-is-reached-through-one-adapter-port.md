@@ -16,6 +16,8 @@ vault. Read at `bbc4cb809` on `dev`, these reached an external system from domai
 Each row names the module as it was then, in plain text because it has since moved, and where its
 call sits now.
 
+<!-- doc-citation: unchecked `count_tokens` — Anthropic's own endpoint -->
+
 | Then (under core's `src`) | Now | What it called |
 |---|---|---|
 | memory/llm.ts | `packages/core/src/integrations/llm/fast-model.ts` | LiteLLM `chat/completions` with the global `fetch` — **outside the data-egress guard**. So did every memory and knowledge embedding; only `packages/core/src/knowledge/item-embeddings.ts` and `packages/core/src/requirements/embeddings.ts` gated their text |

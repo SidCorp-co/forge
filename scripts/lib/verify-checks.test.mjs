@@ -1,12 +1,9 @@
 // @direct-test-of scripts/lib/verify-checks.mjs
 // @direct-test-of scripts/verify.mjs
-//
-// What `pnpm verify --cheap` runs (ISS-2028, REQ-140 BC-4): the one checks list, filtered, never a
-// second list; the checks that catch a red before the push are in it, and the ones that need a
-// build, another check's result or cargo are not.
 
 import { describe, expect, it } from 'vitest';
-import { CHECKS, cheapChecks } from './verify-checks.mjs';
+import { CHECKS, cheapChecks, leftToTheFullGate } from './verify-checks.mjs';
+import { timeLine } from './verify-report.mjs';
 
 const labels = (list) => list.map((c) => c.label);
 
@@ -21,13 +18,26 @@ describe('the cheap half of the merge gate', () => {
     );
   });
 
-  it('holds out a check that needs an install or build, reads results, or runs cargo', () => {
-    const cheap = cheapChecks();
-    for (const c of CHECKS) {
-      const heavy = c.needs?.length > 0 || c.readsResults || c.notCheap;
-      expect(cheap.includes(c), c.label).toBe(!heavy);
+  it('holds a check that needs only the install, as the two dev was red on at 0.4.0-dev.1132', () => {
+    expect(labels(cheapChecks())).toEqual(
+      expect.arrayContaining(['teaching-literals', 'hand-kept-inventories']),
+    );
+    const check = { label: 'x', cmd: ['x'], needs: ['deps'] };
+    expect(cheapChecks([check])).toEqual([check]);
+  });
+
+  it('leaves out only a check that needs a build, reads results or declares itself slow', () => {
+    for (const c of leftToTheFullGate()) {
+      const builds = (c.needs ?? []).some((n) => n !== 'deps');
+      expect(Boolean(builds || c.readsResults || c.notCheap), c.label).toBe(true);
     }
-    expect(labels(cheap)).not.toContain('archmap');
-    expect(labels(cheap)).not.toContain('conformance audit');
+    expect(leftToTheFullGate().length + cheapChecks().length).toBe(CHECKS.length);
+  });
+});
+
+describe('the time a run states for itself', () => {
+  it('says within or over, against its own budget', () => {
+    expect(timeLine('verify', 120, 120)).toContain('verify: 120 s, within the 120 s');
+    expect(timeLine('verify', 121, 120)).toContain('verify: 121 s, over the 120 s');
   });
 });

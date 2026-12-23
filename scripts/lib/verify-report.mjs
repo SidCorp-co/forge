@@ -23,3 +23,10 @@ export function tallyLine(t) {
   if (t.red) parts.push(`${t.red} red`);
   return parts.join(' · ');
 }
+
+export const timeLine = (name, seconds, budget) =>
+  `${name}: ${seconds} s, ${
+    seconds > budget
+      ? `over the ${budget} s it states for itself on this box — the box is loaded, or a check grew; the answer above still stands`
+      : `within the ${budget} s it states for itself on this box`
+  }`;

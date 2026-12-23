@@ -20,6 +20,8 @@ agent access token holding the permission approves too).
 
 ## Decision
 
+<!-- doc-citation: unchecked `MOCKUP_DECIDE_FORBIDDEN` `MOCKUP_ACCEPT_OWN_FORBIDDEN` `SUGGESTION_ACCEPT_FORBIDDEN` `SUGGESTION_REVISE_FORBIDDEN` `WORKFLOW_DESIGN_APPROVER_NOT_PERSON` `WORKFLOW_DESIGN_APPROVER_NOT_ADMIN` `WORKFLOW_DESIGN_APPROVER_NOT_PROJECT` `CONTRACT_APPROVER_NOT_PERSON` `CONTRACT_APPROVER_NOT_ADMIN` `CONTRACT_APPROVER_NOT_PROJECT` `CONTRACT_BREAKING_NEEDS_PERSON` `FEEDBACK_DECIDE_FORBIDDEN` `FEEDBACK_VERIFY_FORBIDDEN` `RELEASE_APPROVER_IS_AGENT` `RELEASE_APPROVER_NOT_ADMIN` `RELEASE_APPROVAL_SELF` — the refusals this decision deleted -->
+
 - **Every approve-type act asks one question**: does the actor hold `<resource>.approve` on the
   project? The resources are `requirements`, `mockups`, `suggestions`, `workflow-designs`,
   `contracts`, `feedback`, `releases` and `plans` (`@forge/contracts/permissions:APPROVAL_RESOURCES`).

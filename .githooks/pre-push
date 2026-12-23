@@ -1,8 +1,8 @@
 #!/bin/bash
 # pre-push hook — the merge gate's cheap half, before the land (ISS-2028). CI (`ci-passed`, and on
 # `dev` the `merge-check` job) is the AUTHORITATIVE merge gate; this hook asks the same gate's
-# checks that need no install or build (`pnpm verify --cheap`) so a red they would catch — an
-# unresolved doc citation, a release record, a cost without its price — stops the push on this box.
+# quick checks that need at most an install (`pnpm verify --cheap`) so a red they would catch — an
+# unresolved doc citation, teaching text kept in core, a hand-kept list — stops the push on this box.
 #
 # Default behavior:
 #   - branch-name check (ADR 0014)  → WARN only, never blocks

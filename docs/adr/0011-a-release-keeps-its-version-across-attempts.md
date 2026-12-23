@@ -21,6 +21,8 @@ version named two different deliveries.
 
 How others separate the number from the attempt:
 
+<!-- doc-citation: unchecked `OperationState.RetryCount` `RevisionHistory` `DeployStartedAt` `InitiatedBy` — Argo CD's own fields -->
+
 <!-- doc-citation: unchecked `index.js` `lib/get-next-version.js` — paths inside github.com/semantic-release/semantic-release, read on 2026-10-08, not in this tree -->
 - **semantic-release** (`index.js`, `lib/get-next-version.js` in `semantic-release/semantic-release`)
   creates and pushes the tag **before** the publish plugins run: the `tag(nextRelease.gitTag, …)`

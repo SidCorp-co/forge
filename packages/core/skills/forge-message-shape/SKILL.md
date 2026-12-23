@@ -175,11 +175,9 @@ afternoon is not worth a question; a wrong guess that ships is, even when you
 are fairly sure.
 
 This is **judgement, not a screen**. No rule on this page refuses a question for
-failing it, because nothing in free text can be checked against it. What is
-checked is the typed field: `irreversible_if_wrong` on the issue carries your
-answer, and a park that cannot fill it is a park to reconsider rather than one
-the platform will refuse for you. Presenting this as enforced when it is not is
-the failure mode this section exists to avoid.
+failing it, because nothing in free text can be checked against it. A park whose
+question cannot say what is irreversible about a wrong guess is a park to
+reconsider rather than one the platform will refuse for you.
 
 ## What the message says, and what the issue holds
 
@@ -188,21 +186,9 @@ putting state in prose is how an issue ends up with everything written and
 nothing readable.
 
 So when your comment reports what changed, the facts a surface needs go into the
-issue's typed attributes as well — not instead of your comment, and not as a
-summary of it:
-
-| what you are saying | the attribute that carries it |
-|---|---|
-| this part is still owed | `obligation` |
-| and this is who owes it | `obligation_owner`, or `obligation_carrier` for the issue it moved to |
-| I landed 1 of the 5 things named | `delivered`, `delivered_of` |
-| this cannot proceed without a person | `human_required` |
-| guessing wrong here is irreversible because… | `irreversible_if_wrong` |
-
-Write them with `forge-runner api issues/<id>/attributes -X POST`. An `obligation` sent with
-neither an owner nor a carrier is refused by name — an obligation nobody owns is
-not recorded, it is lost, which is how steps 2-5 of ISS-1002 left without anyone
-noticing.
+record that holds them as well: a status move, a verdict, a `decision` record, a
+filed issue for a part still owed. Which record holds what:
+`forge-runner api guides/records-and-comments.md`.
 
 Your prose stays exactly as long as it needs to be. **Brevity is never enforced
 on evidence; boundedness is enforced on the views built from it.**

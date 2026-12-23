@@ -191,7 +191,7 @@ and before any process starts (`src/k8s-guard.mjs`):
 
 The machine's `mode` in core (`direct_key` or `in_cluster`, declared when the machine is) is also an optional
 `"mode"` here. `direct_key` names a kubeconfig file on this host. `in_cluster` is for an agent running as a pod: kubectl uses
-the pod's service account (`KUBERNETES_SERVICE_HOST` and `_PORT`), HOME is pointed at nowhere so no ambient kubeconfig answers,
+the pod's service account (`KUBERNETES_SERVICE_HOST` and its port), HOME is pointed at nowhere so no ambient kubeconfig answers,
 and the machine names no `kubeconfig` or `context` (refused at start). Outside a pod every command is refused
 `AGENT_NOT_IN_CLUSTER` and nothing runs.
 
