@@ -82,7 +82,7 @@ export const namesTheOrchestrator = (text: string | null | undefined): boolean =
 
 const NAMES_THE_OWNER = /\bowner\b/i;
 
-const PARTY_LABEL: Record<WaitsOnParty, string> = {
+export const PARTY_LABEL: Record<WaitsOnParty, string> = {
   owner: 'the owner',
   ba: 'the BA',
   master: 'the master',
@@ -100,16 +100,22 @@ const OTHER_PARTY_ABBREVIATIONS = /\b(?:BA|PM)\b/;
  * no owner obligation, so it neither vetoes the other party named nor reads as one (ISS-1936, L-364).
  * Clauses end at `;` `.` `,` or a line break.
  */
-const NEGATED_ASK =
-  /\bneed(?:n't| not)\b|(?:\b(?:not|never|no|without|nor)\b|n't)\W+(?:\w+\W+){0,3}?(?:ask\w*|need\w*|requir\w*|bother\w*|involv\w*|consult\w*|disturb\w*)\b/i;
+const ASKING = String.raw`(?:ask\w*|need\w*|requir\w*|bother\w*|involv\w*|consult\w*|disturb\w*)`;
+const NEGATED_BEFORE = new RegExp(
+  String.raw`(?:\b(?:not|never|no|without|nor)\b|n't)\W+(?:\w+\W+){0,3}?${ASKING}\W+(?:(?:the|to|of|from|any|with|him|his)\W+){0,2}owner\b`,
+  'i',
+);
+const NEGATED_AFTER = new RegExp(
+  String.raw`\bowner\W+(?:(?:does|do|did|is|are|has|have|had|should|must|shall|will|would|can|could|may|ruled|said|decided|that|he|she|it|they|also|even|be)\W+){0,5}(?:need(?:n't|\s+not)\b|(?:not|never|\w+n't)\W+(?:(?:be|to)\W+){0,2}(?:${ASKING}|answer\w*|respond\w*))`,
+  'i',
+);
 const NOT_THE_OWNER = /\b(?:not|no|never|without|except)\s+(?:the\s+)?owner\b/i;
 
 const negatedFrom = (clause: string): number => {
-  const owner = clause.search(/\bowner\b/i);
-  if (owner < 0) return -1;
-  const bare = clause.search(NOT_THE_OWNER);
-  const asked = clause.search(NEGATED_ASK);
-  const at = [bare, asked >= 0 ? Math.min(asked, owner) : -1].filter((i) => i >= 0);
+  if (clause.search(/\bowner\b/i) < 0) return -1;
+  const at = [NOT_THE_OWNER, NEGATED_BEFORE, NEGATED_AFTER]
+    .map((re) => clause.search(re))
+    .filter((i) => i >= 0);
   return at.length > 0 ? Math.min(...at) : -1;
 };
 

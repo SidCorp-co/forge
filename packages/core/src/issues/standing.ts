@@ -36,6 +36,7 @@ import { otherPartyNamedBy } from './park-owed.js';
 import { releaseHoldWords } from './release-hold-words.js';
 import { answerTurn } from './standing-answer.js';
 import { awaitsJudge, blockerAct, blockerTurn, heldTurn, withheldTurn } from './standing-held.js';
+import { keptPersonTurn } from './standing-kept.js';
 import { approvalAsked, releaseTurn } from './standing-release.js';
 import { wait } from './standing-wait.js';
 import { landedWait } from './strand-rules.js';
@@ -91,6 +92,7 @@ export interface IssueStandingInput {
   owesAnswer: boolean;
   /** The one member every open person question on it names as who owes it (a product decider, ISS-1978), by name. */
   askedOf?: string | null;
+  projectOwner?: string | null;
   /** At `needs_info`: the question answered since the park, with what it said and did (ISS-258). */
   answered?: Pick<ParkAnsweredView, 'hold' | 'resume'> | null;
   /** The move that parked it at `on_hold`: its reason, and whether a run (not a person) made it. */
@@ -145,7 +147,7 @@ const named = (name: string) => say('standing.who.named', { name });
 const minutesSince = (from: Date | null, now: Date) =>
   from ? Math.max(0, Math.round((now.getTime() - from.getTime()) / 60_000)) : null;
 
-type People = Pick<IssueStandingInput, 'writers' | 'askedOf'>;
+type People = Pick<IssueStandingInput, 'writers' | 'askedOf' | 'projectOwner'>;
 
 /**
  * A person's act the release owes, by its holders' names, grouped `queued` as a wait on them, never on
@@ -238,8 +240,7 @@ function answeredParkTurn(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>, p
     return { group: 'stuck', waitingOn: wait('issue', named(w.ref), w.act, rule, w.ref) };
   }
   if (w.on === 'person') {
-    if (w.otherParty && !p.askedOf) return forPerson(p, say('standing.act.none'), rule);
-    return answerTurn(p, say('issues.standing.who.supply'), rule);
+    return keptPersonTurn(w, p, rule, forPerson);
   }
   if (w.on === 'run') {
     return { group: 'moving', waitingOn: wait('run', say('issues.standing.who.run'), w.act, rule) };
