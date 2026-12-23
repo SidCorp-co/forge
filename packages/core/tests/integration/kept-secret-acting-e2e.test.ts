@@ -1,10 +1,4 @@
 /**
- * ISS-2125, criterion 2: a credential a person handed over in a room and ISS-1372 kept under scope
- * `kept` is read and used by the project's master and its declared runs at the acting door once
- * migration 0780 has moved it. Before it, the door refuses the kept ref `ACTING_SECRET_NOT_DECLARED`
- * (the red that put the secret out of use after ISS-2119); after it, the same name under `room`
- * answers the stored value, each read recorded. The migration's own SQL runs over the live schema.
- *
  * @direct-test-of packages/core/drizzle/migrations/0780_a_kept_secret_is_an_ordinary_project_secret_an_agent_can_use.sql
  * @direct-test-of packages/core/src/project-config/acting-secret-door.ts
  */
@@ -77,7 +71,6 @@ describe('a secret kept from a room is usable at the acting door after 0780', ()
            WHERE project_id = ${world.projectId}::uuid AND act = 'delivered' AND key = ${`secret://room/${NAME}`}`,
     );
     expect(reads[0]?.n).toBe(1);
-    // the old ref names nothing now, and nothing was deleted: one row, the value intact
     expect((await door(world.boxToken, 'kept')).status).toBe(404);
     const held = await rows<{ scope: string }>(
       sql`SELECT scope FROM project_secrets WHERE project_id = ${world.projectId}::uuid AND name = ${NAME}`,

@@ -1,11 +1,4 @@
 /**
- * Migration 0780, run by drizzle's own migrator over the rows a deploy can find (ISS-2125): every
- * `project_secrets` row of scope `kept` becomes an ordinary secret of scope `room`, its name and value
- * kept, declared for the master and runs in its project's document, no row deleted, a NOTICE per
- * project. A project that already holds the target name, holds no document or would pass 50 acting
- * secrets aborts the deploy naming it. Planted red by running the migrator with the scope UPDATE
- * removed: the rows stayed in `kept`.
- *
  * @direct-test-of packages/core/drizzle/migrations/0780_a_kept_secret_is_an_ordinary_project_secret_an_agent_can_use.sql
  */
 
@@ -104,7 +97,6 @@ describe('0780: a kept secret is an ordinary project secret an agent can use', (
     expect(await m.sql`SELECT count(*)::int AS n FROM project_secrets`).toEqual(before);
     expect(await m.sql`SELECT 1 FROM project_secrets WHERE scope = 'kept'`).toEqual([]);
 
-    // declared for the acting door, the owner's own declaration untouched, revision moved
     const [da] = await m.sql<{ revision: number; document: { actingSecrets: unknown[] } }[]>`
       SELECT revision, document FROM project_config_documents WHERE project_id = ${a}`;
     expect(da?.revision).toBe(4);
@@ -119,7 +111,6 @@ describe('0780: a kept secret is an ordinary project secret an agent can use', (
       { secret: 'secret://room/epod-key', readers: ['master', 'runs'] },
     ]);
 
-    // the audit keeps every earlier row and says the pending one is approved
     const events = await m.sql<{ act: string; key: string }[]>`
       SELECT act, key FROM project_variable_events WHERE project_id = ${b} ORDER BY at, id`;
     expect(events).toEqual([
@@ -127,7 +118,6 @@ describe('0780: a kept secret is an ordinary project secret an agent can use', (
       { act: 'approved', key: 'secret://kept/epod-key' },
     ]);
 
-    // the count per project
     expect(notices.filter((n) => n.includes(a) && n.includes('moved 2 kept'))).toHaveLength(1);
     expect(notices.filter((n) => n.includes(b) && n.includes('moved 1 kept'))).toHaveLength(1);
   });
