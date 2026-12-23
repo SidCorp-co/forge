@@ -221,7 +221,7 @@ describe('an ask the master posted outside the waiting message thread', () => {
       text: block('Anh chị cần mức giá cho bao nhiêu cái ạ?'),
       asks: m.id,
     });
-    expect((named.body as { note?: string }).note ?? "").not.toContain(m.id);
+    expect((named.body as { note?: string }).note ?? '').not.toContain(m.id);
   });
 
   it('epod replay: an acknowledgement of a bot notice, posted in its own thread, is no ask waiting on anyone', async () => {
