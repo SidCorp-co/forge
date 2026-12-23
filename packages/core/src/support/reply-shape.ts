@@ -1,4 +1,4 @@
-// The shape REQ-112 asks of a room post (guide `room-reply`): read by draft_check, counted over a replay set; refuses nothing.
+// The shape REQ-112 asks of a room post (guide `room-reply`): read by draft_check, counted over a replay set; refuses nothing: a post off the shape is told so in its own answer (`postShapeNote`).
 
 import { RECOMMENDS } from './reply-audit/hard-shape.js';
 import { median } from './reply-burst.js';
@@ -27,34 +27,113 @@ export function lengthProblemIn(text: string, maxLines: number = REPLY_MAX_LINES
     : null;
 }
 
-export function replyShapeIn(text: string, maxLines: number = REPLY_MAX_LINES): string[] {
-  const found: string[] = [];
+export type ShapeRule =
+  | 'ROOM_REPLY_LENGTH'
+  | 'ROOM_REPLY_TABLE_AS_TEXT'
+  | 'ROOM_REPLY_NO_RECOMMENDATION'
+  | 'ROOM_REPLY_OPTION_LONG'
+  | 'ROOM_REPLY_BACKGROUND_FIRST'
+  | 'ROOM_ASK_OPTIONS';
+
+export interface ShapeFinding {
+  rule: ShapeRule;
+  problem: string;
+}
+
+export function shapeFindingsIn(text: string, maxLines: number = REPLY_MAX_LINES): ShapeFinding[] {
+  const found: ShapeFinding[] = [];
   const lines = linesOf(text);
   const tooLong = lengthProblemIn(text, maxLines);
-  if (tooLong) found.push(tooLong);
+  if (tooLong) found.push({ rule: 'ROOM_REPLY_LENGTH', problem: tooLong });
   if (lines.filter((l) => TABLE_LINE.test(l)).length >= 2) {
-    found.push('it writes a table as text: render it as an image (support.render) and attach it');
+    found.push({
+      rule: 'ROOM_REPLY_TABLE_AS_TEXT',
+      problem: 'it writes a table as text: render it as an image (support.render) and attach it',
+    });
   }
   const options = optionLinesIn(text);
   const asks = options.length >= 2 || decisionsIn(text) > 0;
   if (asks && !RECOMMENDS.test(text)) {
-    found.push(
-      options.length >= 2
-        ? 'it puts an option block with no line recommending one and why'
-        : 'it asks with no line recommending an answer and why',
-    );
+    found.push({
+      rule: 'ROOM_REPLY_NO_RECOMMENDATION',
+      problem:
+        options.length >= 2
+          ? 'it puts an option block with no line recommending one and why'
+          : 'it asks with no line recommending an answer and why',
+    });
   }
   const long = options.filter((l) => wordsIn(l) > OPTION_WORDS_MAX);
   if (long.length > 0) {
-    found.push(
-      `${long.length} option line(s) run over ${OPTION_WORDS_MAX} words: an option and its cost in a few words`,
-    );
+    found.push({
+      rule: 'ROOM_REPLY_OPTION_LONG',
+      problem: `${long.length} option line(s) run over ${OPTION_WORDS_MAX} words: an option and its cost in a few words`,
+    });
   }
   const firstOption = lines.findIndex((l) => OPTION_LINE.test(l));
   if (options.length >= 2 && firstOption > 1) {
-    found.push('it puts background above the question: the block opens on the question itself');
+    found.push({
+      rule: 'ROOM_REPLY_BACKGROUND_FIRST',
+      problem: 'it puts background above the question: the block opens on the question itself',
+    });
   }
   return found;
+}
+
+export function replyShapeIn(text: string, maxLines: number = REPLY_MAX_LINES): string[] {
+  return shapeFindingsIn(text, maxLines).map((f) => f.problem);
+}
+
+export function askShapeIn(text: string): ShapeFinding[] {
+  const found = shapeFindingsIn(text);
+  if (optionLinesIn(text).length < 2) {
+    found.unshift({
+      rule: 'ROOM_ASK_OPTIONS',
+      problem: 'a question is one block with an option per line (1) … 2) …), at least two options',
+    });
+  }
+  return found;
+}
+
+export const READ_GUIDE =
+  'The guide room-reply holds the shape (outcome first, at most 5 lines, a question as one block); read a draft first with POST /api/projects/:id/support/master-draft-checks { draft }.';
+
+export function postShapeNote(
+  text: string,
+  found: readonly ShapeFinding[] = shapeFindingsIn(text),
+): string | undefined {
+  if (found.length === 0) return undefined;
+  return `This post is off the room-reply shape (${found.map((f) => f.rule).join(', ')}): ${found.map((f) => f.problem).join('; ')}. It stands; where it only needs a fix, edit it. ${READ_GUIDE}`;
+}
+
+export const ASK_BLOCK = [
+  'What you need decided, in one line?',
+  '1) First option - its cost in a few words',
+  '2) Second option - its cost in a few words',
+  'I recommend 1: the reason, in one line.',
+].join('\n');
+
+export interface ShapeDay {
+  day: string;
+  posts: number;
+  met: number;
+  share: number;
+  broke: Partial<Record<ShapeRule, number>>;
+}
+
+export function shapeDays(posts: readonly { at: Date; text: string }[]): ShapeDay[] {
+  const days = new Map<string, ShapeDay>();
+  for (const p of posts) {
+    const day = p.at.toISOString().slice(0, 10);
+    const d = days.get(day) ?? { day, posts: 0, met: 0, share: 0, broke: {} };
+    const found = shapeFindingsIn(p.text);
+    d.posts += 1;
+    if (found.length === 0) d.met += 1;
+    for (const f of found) d.broke[f.rule] = (d.broke[f.rule] ?? 0) + 1;
+    days.set(day, d);
+  }
+  return [...days.values()]
+    .map((d) => ({ ...d, share: Math.round((d.met / d.posts) * 100) / 100 }))
+    .sort((x, y) => x.day.localeCompare(y.day));
 }
 
 export type ReplayVisual = 'marked_screenshot' | 'diagram' | 'table';

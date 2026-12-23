@@ -46,6 +46,8 @@ const owed = async () => {
   return all.map((m) => ({ ...m, asked: asked.get(m.id) }));
 };
 /** The waiting message, written 3 hours ago, so it is past the overdue mark the old line reads. */
+const block = (q: string) => `${q}\n1) Có - em làm ngay\n2) Không - em chờ\nĐề xuất 1: nhanh hơn.`;
+
 async function waiting(text: string): Promise<{ thread: string; id: string }> {
   const thread = await chat.say(chat.bob, text);
   await expect.poll(async () => (await recorded(thread)).length, { timeout: 15_000 }).toBe(1);
@@ -115,7 +117,7 @@ describe('an ask the master posted outside the waiting message thread', () => {
     const m = await waiting('Còn kịp đổi màu không ạ?');
     const asked = await post({
       rid: chat.rid,
-      text: 'Anh chị muốn đổi sang màu nào ạ?',
+      text: block('Anh chị muốn đổi sang màu nào ạ?'),
       asks: m.id,
     });
     expect(asked.status, JSON.stringify(asked.body)).toBe(201);
@@ -149,7 +151,7 @@ describe('an ask the master posted outside the waiting message thread', () => {
 
   it('the person writing in the thread ends the wait: it is listed as any waiting message', async () => {
     const m = await waiting('Em cần hỏi về phí ship, bao nhiêu vậy?');
-    await post({ rid: chat.rid, text: 'Anh chị ở tỉnh nào ạ?', asks: m.id });
+    await post({ rid: chat.rid, text: block('Anh chị ở tỉnh nào ạ?'), asks: m.id });
     expect((await owed()).find((o) => o.id === m.id)?.asked).toBeDefined();
     await chat.say(chat.bob, 'Ở Đà Nẵng nhé.', m.thread);
     await expect
@@ -159,7 +161,7 @@ describe('an ask the master posted outside the waiting message thread', () => {
 
   it('past the no-answer time it reads asked with no answer and is never listed as owed again', async () => {
     const m = await waiting('Bao giờ có hàng, cho mình biết với?');
-    await post({ rid: chat.rid, text: 'Anh chị cần hàng ngày nào ạ?', asks: m.id });
+    await post({ rid: chat.rid, text: block('Anh chị cần hàng ngày nào ạ?'), asks: m.id });
     // the message itself is older than the ask, as it is where a master asks after reading it
     await db.execute(
       sql`UPDATE support_actions SET created_at = ${sqlTimestamp(new Date(Date.now() - ASKED_NO_ANSWER_AFTER_MS - 3_600_000))} WHERE id = ${m.id}::uuid`,
@@ -191,7 +193,7 @@ describe('an ask the master posted outside the waiting message thread', () => {
 
   it('SidCRM replay: the same ask posted again while it is open is refused naming the ask; reworded or after the answer it goes', async () => {
     const m = await waiting('Khách muốn đổi địa chỉ giao, được không ạ?');
-    const ask = 'Anh chị gửi giúp địa chỉ mới của khách nhé?';
+    const ask = block('Anh chị gửi giúp địa chỉ mới của khách nhé?');
     const first = await post({ rid: chat.rid, text: ask, asks: m.id });
     expect(first.status, JSON.stringify(first.body)).toBe(201);
     const again = await post({ rid: chat.rid, text: `${ask}  ` });
@@ -216,10 +218,10 @@ describe('an ask the master posted outside the waiting message thread', () => {
     expect(body.note).toContain('asks');
     const named = await post({
       rid: chat.rid,
-      text: 'Anh chị cần mức giá cho bao nhiêu cái ạ?',
+      text: block('Anh chị cần mức giá cho bao nhiêu cái ạ?'),
       asks: m.id,
     });
-    expect((named.body as { note?: string }).note).toBeUndefined();
+    expect((named.body as { note?: string }).note ?? '').not.toContain(m.id);
   });
 
   it('epod replay: an acknowledgement of a bot notice, posted in its own thread, is no ask waiting on anyone', async () => {
@@ -255,6 +257,32 @@ describe('an ask the master posted outside the waiting message thread', () => {
   });
 });
 
+describe('an ask read against the question block', () => {
+  it('an ask that is not the one block stands and comes back with a note naming its rules', async () => {
+    const m = await waiting('Khách hỏi giá sỉ');
+    const bad = await post({
+      rid: chat.rid,
+      text: 'Bối cảnh: khách đã hỏi nhiều lần.\nAnh chị chốt giá sỉ nào ạ?',
+      asks: m.id,
+    });
+    expect(bad.status).toBe(201);
+    expect(JSON.stringify(bad.body)).not.toContain('SUPPORT_ASK_SHAPE');
+    expect(JSON.stringify(bad.body)).toContain('ROOM_ASK_OPTIONS');
+    expect(JSON.stringify(bad.body)).toContain('ROOM_REPLY_NO_RECOMMENDATION');
+  });
+
+  it('an ask in the one block comes back with no shape note', async () => {
+    const m = await waiting('Khách hỏi giá lẻ');
+    const good = await post({
+      rid: chat.rid,
+      text: block('Anh chị chốt giá lẻ nào ạ?'),
+      asks: m.id,
+    });
+    expect(good.status).toBe(201);
+    expect(JSON.stringify(good.body)).not.toContain('room-reply shape');
+  });
+});
+
 // ISS-1985 criterion 8: the raise of an unanswered ask to the owner carries what the record holds: the ask's
 // words and who it was put to. Where the record cannot give them, nothing goes to the owner.
 describe('an unanswered ask raised to the owner', () => {
@@ -275,7 +303,7 @@ describe('an unanswered ask raised to the owner', () => {
   it('quotes the ask and names who was asked, read from the record', async () => {
     await w.bindSharedRoom({ settle: false });
     const m = await waiting('Khách hỏi bao giờ có hàng ạ?');
-    const ask = 'Anh chị cho em biết khách cần hàng vào ngày nào ạ?';
+    const ask = block('Anh chị cho em biết khách cần hàng vào ngày nào ạ?');
     expect((await post({ rid: chat.rid, text: ask, asks: m.id })).status).toBe(201);
     const [mark] = await rows<{ id: string }>(
       sql`SELECT id FROM support_actions WHERE tool = 'asked_waiting' AND input->>'of' = ${m.id}`,
@@ -286,7 +314,12 @@ describe('an unanswered ask raised to the owner', () => {
     await aged(String(mark?.id), m.id);
     expect(await escalateUnansweredAsks()).toContain(String(mark?.id));
     const [digest] = await digestsOf(String(mark?.id));
-    expect(digest?.note).toContain(ask.toLowerCase().replace(/[.!?\s]+$/u, ''));
+    expect(digest?.note).toContain(
+      ask
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .replace(/[.!?\s]+$/u, ''),
+    );
     expect(who?.actor_label, 'the waiting message names its author').toBeTruthy();
     expect(digest?.note).toContain(`asked of ${who?.actor_label}`);
   });
@@ -353,7 +386,7 @@ describe('an unanswered ask raised to the owner', () => {
       sql`UPDATE integration_bindings SET config = jsonb_set(config, '{masterVoice,grants}', COALESCE(config->'masterVoice'->'grants', '{}'::jsonb) - 'owner', true) WHERE id = (SELECT binding_id FROM support_rooms WHERE rid = ${chat.rid} LIMIT 1)`,
     );
     const m = await waiting('Một câu hỏi khác ạ?');
-    await post({ rid: chat.rid, text: 'Anh chị trả lời giúp em câu này nhé?', asks: m.id });
+    await post({ rid: chat.rid, text: block('Anh chị trả lời giúp em câu này nhé?'), asks: m.id });
     const [mark] = await rows<{ id: string }>(
       sql`SELECT id FROM support_actions WHERE tool = 'asked_waiting' AND input->>'of' = ${m.id}`,
     );

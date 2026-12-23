@@ -3,9 +3,10 @@
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
 import { type Actor, postAsMaster } from './master-post.js';
-import { type OwedInRoom, owedAfterPost } from './master-voice-asked.js';
+import { askShapeNote, type OwedInRoom, owedAfterPost } from './master-voice-asked.js';
 import { roomMessagesOwed } from './master-voice-owed.js';
 import type { Outcome } from './outcome.js';
+import { postShapeNote } from './reply-shape.js';
 
 type MasterPostValue = Extract<Awaited<ReturnType<typeof postAsMaster>>, { ok: true }>['value'];
 
@@ -18,6 +19,9 @@ export async function masterPostAnswer(
   if (!out.ok) return out;
   const beside = owedAfterPost(await roomMessagesOwed(actor.projectId), out.value, input.asks);
   const { incidents, ...value } = out.value;
-  const note = [...(incidents ?? []), value.note, beside.note].filter(Boolean).join(' ');
+  const shapeNote = input.asks
+    ? await askShapeNote(input.asks, input.text, input.thread)
+    : postShapeNote(input.text);
+  const note = [...(incidents ?? []), value.note, beside.note, shapeNote].filter(Boolean).join(' ');
   return { ok: true, value: { ...value, ...beside, ...(note ? { note } : {}) } };
 }

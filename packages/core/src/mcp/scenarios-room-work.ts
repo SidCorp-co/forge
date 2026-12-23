@@ -296,4 +296,14 @@ export const ROOM_WORK_SCENARIOS: readonly CardScenario[] = [
     good: 'write one short note on the group, which the context door reads back to every later turn',
     teaches: [/one short note/i, /context door/i],
   },
+  {
+    name: 'a master posts a seven-line report and a question with no block to a room unchecked: ISS-2045',
+    card: 'POST /api/projects/:id/support/master-draft-checks',
+    source:
+      'ISS-2045 judge 2026-12-23: none of 34 posting sessions opened the room-reply guide and the draft check refused masters',
+    situation: 'A master drafts a post to a room, a report or a question to a person',
+    bad: 'it posted seven lines, and a question under a background paragraph, without reading either against the shape',
+    good: 'read the draft at the master draft door, shorten it, put the question in one block with a recommendation, then post',
+    teaches: [/draft/i, /one block/i],
+  },
 ];

@@ -131,6 +131,30 @@ export const SUPPORT_REST_CARDS = {
     audience: ['master'],
     scenarios: ['what a room told a master kept in a memory no later turn read: BC-10'],
   },
+  'POST /api/projects/:id/support/master-draft-checks': {
+    purpose:
+      'Reads a draft post against the room-reply shape before you send it: lines, an option block with no recommendation, background above a question, a table as text.',
+    situations: [
+      {
+        when: 'you have drafted a post to a room (an answer, a result, a question to a person) and are about to send it with master-posts',
+        do: 'send the draft as written: `draft` (and `rid` of the group where you hold several); shorten what it flags, put a question in one block, or hold, then post',
+        watch:
+          'it refuses nothing and keeps nothing; a post naming `asks` that is not the one question block comes back with a note naming each rule, and stands',
+      },
+    ],
+    practice: [
+      'The outcome is the first line, at most 5 lines; longer goes in a picture or a page you link.',
+      'A question: the question, an option per line with its cost in a few words, one line recommending and why.',
+    ],
+    example: { draft: 'Done: the fix is live.\nNothing else is open.' },
+    redFlag:
+      'Posting a question or a long report to a room without having read the draft against the room-reply shape.',
+    family: 'rooms',
+    audience: ['master'],
+    scenarios: [
+      'a master posts a seven-line report and a question with no block to a room unchecked: ISS-2045',
+    ],
+  },
   'POST /api/projects/:id/support/room-decisions': {
     purpose:
       'Records what a member decided in a room, with a stable key, on the feedback or issue it is about; the plan, build and judge of its issues read it.',

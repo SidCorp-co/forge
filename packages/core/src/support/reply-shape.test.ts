@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { FORGE_MASTER_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { getGuide } from '../guides/registry.js';
 import { guideRoutes } from '../guides/routes.js';
+import { NUDGE } from '../masters/pass-order.js';
 import { operationsBrief } from './ops-prompt.js';
 import { supportBrief } from './prompt.js';
 import { PLANTED, REPLAYED } from './reply-shape.fixture.js';
@@ -42,6 +43,14 @@ describe('every writer to a room is sent to the guide (ISS-2045 criterion 1)', (
     });
     for (const text of [support, operations]) expect(text).toContain('the guide room-reply');
     expect(FORGE_MASTER_GUIDE.body).toContain('guides/room-reply.md');
+  });
+  it('the master pass names the guide and the draft door, and the guide keeps what 0778 added beside them', async () => {
+    expect(NUDGE).toContain('guides/room-reply.md');
+    expect(NUDGE).toContain('master-draft-checks');
+    const body = (await getGuide('room-reply'))?.body ?? '';
+    expect(body).toContain('master-draft-checks');
+    expect(body).toContain('standing');
+    expect(body).not.toContain("keeps what it finds on the room's record");
   });
 });
 
@@ -150,5 +159,60 @@ describe('the replay set through the guide', () => {
       { id: 's', text: 'It is top right.', about: 'screen', images: [] },
     ]);
     expect(bare.screens).toEqual({ total: 1, marked: 0 });
+  });
+});
+
+// ISS-2045: the ask turn is read against the block by rule name; no post is refused for its shape
+import { ASK_BLOCK, askShapeIn, postShapeNote, shapeDays } from './reply-shape.js';
+
+describe('a question put as an ask turn is the one block (ISS-2045 criterion 2)', () => {
+  it('green: the guide block itself passes', () => {
+    expect(askShapeIn(ASK_BLOCK)).toEqual([]);
+  });
+
+  it('red: a question with no options is named ROOM_ASK_OPTIONS', () => {
+    expect(askShapeIn('Which size, M or L?').map((f) => f.rule)).toContain('ROOM_ASK_OPTIONS');
+  });
+
+  it('red: background above the question, no recommendation and a long option each name their own rule', () => {
+    const text = [
+      'Background: the customer wrote three times.',
+      'Context: they sit in the north.',
+      'Which do you pick?',
+      '1) Ship now - costs the courier fee that we would then have to refund to the customer later on',
+      '2) Hold - waits a day',
+    ].join('\n');
+    const rules = askShapeIn(text).map((f) => f.rule);
+    expect(rules).toEqual(
+      expect.arrayContaining([
+        'ROOM_REPLY_BACKGROUND_FIRST',
+        'ROOM_REPLY_NO_RECOMMENDATION',
+        'ROOM_REPLY_OPTION_LONG',
+      ]),
+    );
+  });
+});
+
+describe('a post off the shape is told, never held (ISS-2045 criteria 1, 3)', () => {
+  it('names each rule in the note a post comes back with', () => {
+    expect(postShapeNote('1\n2\n3\n4\n5\n6\n7')).toMatch(/ROOM_REPLY_LENGTH.*master-draft-checks/s);
+  });
+
+  it('says nothing about a post that keeps the shape', () => {
+    expect(postShapeNote('Done: it is live.\nNothing else is open.')).toBeUndefined();
+  });
+
+  it('counts the share of posts that met the shape per day, and the rules broken', () => {
+    const at = (d: string) => new Date(`${d}T10:00:00Z`);
+    const days = shapeDays([
+      { at: at('2026-12-22'), text: '1\n2\n3\n4\n5\n6\n7' },
+      { at: at('2026-12-22'), text: 'ok' },
+      { at: at('2026-12-23'), text: 'ok' },
+      { at: at('2026-12-23'), text: 'fine' },
+    ]);
+    expect(days).toEqual([
+      { day: '2026-12-22', posts: 2, met: 1, share: 0.5, broke: { ROOM_REPLY_LENGTH: 1 } },
+      { day: '2026-12-23', posts: 2, met: 2, share: 1, broke: {} },
+    ]);
   });
 });

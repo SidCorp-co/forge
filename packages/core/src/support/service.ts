@@ -24,6 +24,7 @@ import type { Refusal } from './refusals.js';
 import { choicesMissingInText, type ReplyCard, replyAttachments } from './reply-attachments.js';
 import { screenedCard } from './reply-card-screen.js';
 import { decisionsIn } from './reply-metrics.js';
+import { postShapeNote } from './reply-shape.js';
 import { postReplyShots, stageReplyShots } from './reply-shots.js';
 import { postReadFacts } from './room-incident-note.js';
 import { readAgentPost } from './room-incident-watch.js';
@@ -308,6 +309,8 @@ export async function reply(
     correction: Boolean(marks?.correction),
   });
   facts.push(...postReadFacts(read, room));
+  const offShape = postShapeNote(text);
+  if (offShape) facts.push(offShape);
   if (input.tookAsk) {
     facts.push(
       'You marked this reply as taking an ask of the owner. Record it now if you have not: POST /api/projects/<projectId>/support/owner-asks { askedBy, what, carriedBy, dueAt }; an ask taken with no record within ten minutes is listed in his evening message. A time you promised comes from the queue: work nothing blocks is promised for today with its next step, and a later day needs `waitsOn` naming what blocks or waits, else the owner is told it names nothing.',
