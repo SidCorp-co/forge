@@ -1,5 +1,6 @@
 import { BOX_LIMITS, BOX_READ_VERBS } from '@forge/contracts/boxes';
 import { RELEASE_CLIP_MAX_SECONDS } from '@forge/contracts/release-page';
+import { MACHINE_HOLD_RULE } from './machine-hold-rule.js';
 import { MARK_A_BOX_SHOT, SCREEN_REPORT_RULE } from './screen-report-rule.js';
 import type { CoreGuide } from './types.js';
 
@@ -13,7 +14,7 @@ export const BOXES_GUIDE: CoreGuide = {
   index: { gives: 'a watchable browser, android or desktop', when: 'you build or judge a screen' },
   summary:
     "A screen is proven by being used: its builder opens a box (browser, android or desktop) on its worktree's dev server from the first UI change, and its judge on the running build. Drive it with `forge-runner box act` or forge_box; an agent on the box's device with a Playwright or MCP flow attaches it to the box's browser instead of a private headless one. Screenshot and look after each change, mark each criterion's span so it records its own clip and attaches it to the issue, and close it. Nothing records unless asked. A person may take control: your writes are refused BOX_HELD_BY_PERSON, your reads still answer; wait, read what they did, go on.",
-  version: 7,
+  version: 8,
   doors: [
     'POST /api/projects/:id/boxes',
     'POST /api/boxes/:id/acts',
@@ -33,6 +34,8 @@ criterion you show there gets its clip from its span (step 5). Nothing refuses w
 box; a screen line its judge marked no visual for reads "visual owed" on its release.
 
 ### 1. Open one
+${MACHINE_HOLD_RULE}
+
 \`POST /api/projects/:id/boxes\` (or forge_box \`open\`) with the \`mode\`, the \`issueId\`, the
 \`criterion\` you work and your \`runId\`. A browser box takes a \`viewport\` (1440×900 on a desktop,
 390×844 for a phone) and a \`url\`. The box runs on your run's device. It answers \`opening\` until
@@ -101,8 +104,7 @@ agent-desktop for desktop. Every act goes through Forge, which keeps the box's o
 - **Show a screen, never describe it.** ${SCREEN_REPORT_RULE} ${MARK_A_BOX_SHOT}
 
 ### 3. Bring a tool you already use: attach
-The act door comes first: agent-browser's snapshot and refs are compact for an agent, and every act
-is on the record. When you already drive browsers with Playwright or chrome-devtools-mcp, attach it
+The act door comes first: every act is on the record. When you already drive browsers with Playwright or chrome-devtools-mcp, attach it
 to the box rather than start a browser of your own: \`forge-runner box attach <box>\`
 (\`POST /api/boxes/:id/attach\`, forge_box \`attach\`) answers a browser box's CDP URL, served by
 the device's proxy. Connect to it (\`chromium.connectOverCDP(url)\`, \`chrome-devtools-mcp

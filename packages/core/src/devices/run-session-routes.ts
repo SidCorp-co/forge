@@ -32,6 +32,7 @@ import {
 } from './run-evidence.js';
 import { closeRunSession, openRunSession, preflightRunSession } from './run-session.js';
 import { refuseDeclarationWithoutSlot } from './run-slots-read.js';
+import { refreshBoxSlotsLater } from './run-slots-work.js';
 import { runVerdict } from './run-verdict.js';
 
 const DEVICE_OWN = requiresNoPermission(
@@ -89,6 +90,7 @@ deviceRunSessionRoutes.post(
       ...(body.gate ? { gate: body.gate } : {}),
       ...(body.role ? { role: body.role } : {}),
     });
+    refreshBoxSlotsLater(c.get('device').id);
     return c.json(session);
   },
 );
@@ -166,6 +168,7 @@ deviceRunSessionRoutes.post(
       ...(body.claimHolders === undefined ? {} : { claimHolders: body.claimHolders }),
     });
     if (closed === null) throw notFound('run session');
+    refreshBoxSlotsLater(c.get('device').id);
     return c.json(closed);
   },
 );

@@ -160,8 +160,8 @@ describe("a shipped issue's release follow-through runs at its release, given a 
     );
     expect(said.map((c) => c.body).join('\n')).not.toMatch(/next day|UTC day|budget/);
     // the job it started holds a slot of its project on the box, as any run does
-    const { readBoxSlots } = await import('../../src/devices/run-slots-read.js');
-    const mine = (await readBoxSlots(device)).projects.find((p) => p.projectId === pid);
+    const { workOutBoxSlots } = await import('../../src/devices/run-slots-work.js');
+    const mine = (await workOutBoxSlots(device)).projects.find((p) => p.projectId === pid);
     expect(mine).toMatchObject({ inUse: 1 });
   });
 
@@ -170,7 +170,8 @@ describe("a shipped issue's release follow-through runs at its release, given a 
     const { withKernelMarker } = await import('../../src/db/kernel-marker.js');
     const { enqueueStewardJob } = await import('../../src/steward/job.js');
     const { stewardRuns } = await import('../../src/db/schema-steward-runs.js');
-    const { readBoxSlots, subagentSlotsOf } = await import('../../src/devices/run-slots-read.js');
+    const { subagentSlotsOf } = await import('../../src/devices/run-slots-read.js');
+    const { workOutBoxSlots } = await import('../../src/devices/run-slots-work.js');
     const { eq } = await import('drizzle-orm');
     const pid = (await createTestProject(ownerId)).id;
     const device = await createTestDevice(ownerId, { maxSubagents: 1 });
@@ -214,7 +215,7 @@ describe("a shipped issue's release follow-through runs at its release, given a 
     expect(new Date(waiting?.not_before ?? 0).getTime() - Date.now()).toBeLessThanOrEqual(61_000);
     // the slot read counts it as the project's demand, urgent, and the master's standing reads it as
     // one run waiting for a slot like any other
-    const box = await readBoxSlots(device);
+    const box = await workOutBoxSlots(device);
     const mine = box.projects.find((p) => p.projectId === pid);
     expect(mine).toMatchObject({ wants: 2, slots: 1, inUse: 1, waiting: 1, urgent: true });
     expect(subagentSlotsOf(box, pid)).toEqual({

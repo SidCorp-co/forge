@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  allotSlots,
   builderLimitRefusal,
+  ceilingOf,
   LENT_RUN_CEILING,
   lendFor,
   lendIdleSlots,
+  type ProjectNow,
+  roomToLend,
   type ShareNow,
   type SlotDemand,
   slotsFor,
@@ -78,7 +82,7 @@ describe('lendFor', () => {
     slots,
     inUse,
     issues: [{ key: 'ISS-9', priority }],
-    health,
+    room: roomToLend(health),
   });
 
   it('never lends past the most runs urgent work takes, nor for normal work', () => {
@@ -177,7 +181,6 @@ describe('wantsOf with lendIdleSlots', () => {
       readySteward: 0,
       builderRuns: 0,
       builderMax: null,
-      declaring: false,
       ...over,
     });
   // forge's ready work is urgent, so the urgent tier is served first
@@ -202,6 +205,52 @@ describe('wantsOf with lendIdleSlots', () => {
     ).toBe(5);
     expect(want({ runs: 1, readyBuilders: 20, builderRuns: 1, builderMax: 3 })).toBe(3);
     expect(want({ runs: 1, readyBuilders: 20 })).toBe(21);
-    expect(want({ runs: 3, builderRuns: 3, builderMax: 3, declaring: true })).toBe(4);
+  });
+});
+
+describe('ceilingOf', () => {
+  const now = (projectId: string, inUse: number, wants: number, extra = {}): ProjectNow => ({
+    projectId,
+    inUse,
+    wants,
+    urgent: false,
+    owed: false,
+    ...extra,
+  });
+  const admits = (box: ProjectNow[], capacity: number, id: string) => {
+    const held = ceilingOf(box, capacity, id);
+    return (box.find((p) => p.projectId === id)?.inUse ?? 0) < held.share + held.lent;
+  };
+
+  it('admits the next run exactly where the rule asked with that run would', () => {
+    const differ: unknown[] = [];
+    const states = [0, 1, 2, 3].flatMap((inUse) =>
+      [0, 1, 4].flatMap((more) =>
+        [false, true].map((owed) => ({ inUse, wants: inUse + more, owed })),
+      ),
+    );
+    for (const capacity of [0, 1, 2, 4, 7]) {
+      for (const a of states) {
+        for (const b of states) {
+          const box = [
+            now('a', a.inUse, a.wants, { owed: a.owed }),
+            now('b', b.inUse, b.wants, { owed: b.owed, urgent: b.owed }),
+          ];
+          const asked = box.map((p) =>
+            p.projectId === 'a' ? { ...p, wants: Math.max(p.wants, p.inUse + 1) } : p,
+          );
+          const held = allotSlots(asked, capacity).get('a') ?? { share: 0, lent: 0 };
+          const byRule = a.inUse < held.share + held.lent;
+          if (byRule !== admits(box, capacity, 'a')) differ.push({ capacity, a, b, byRule });
+        }
+      }
+    }
+    expect(differ).toEqual([]);
+  });
+
+  it('gives a project its own share on a box others fill, and nothing past it', () => {
+    expect(admits([now('a', 0, 0), now('b', 4, 9)], 4, 'a')).toBe(true);
+    expect(admits([now('a', 1, 1), now('b', 3, 9)], 4, 'a')).toBe(true);
+    expect(admits([now('a', 2, 2), now('b', 2, 9)], 4, 'a')).toBe(false);
   });
 });

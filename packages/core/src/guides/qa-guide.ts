@@ -6,6 +6,7 @@
 // the `issue-flow` guide's (section 5); this page points at it rather than restating it.
 
 import { guideRef } from './guide-ref.js';
+import { MACHINE_HOLD_RULE } from './machine-hold-rule.js';
 import { MARK_A_BOX_SHOT, SCREEN_REPORT_RULE } from './screen-report-rule.js';
 import type { CoreGuide } from './types.js';
 
@@ -19,12 +20,14 @@ export const QA_GUIDE: CoreGuide = {
   },
   summary:
     'The method of a run sent to judge an issue somebody else built: the REST reads for what its verdicts are held to, where to start, the verdict history, how a criterion is exercised and recorded, and which design revision a design issue is judged on.',
-  version: 4,
+  version: 5,
   body: `## Judging an issue's criteria on the running build
 
 This is the method of a run sent to judge one issue somebody else built. It builds nothing, lands
 nothing and moves no status. Every act below is a REST call; on a runner box \`forge-runner api <path>\`
-makes it with the pane's credential, so a judge needs no other tool to follow this page.
+makes it with the pane's credential.
+
+${MACHINE_HOLD_RULE}
 
 ### Four rules
 1. **Judge what is running, not what was written.** Use the thing answering at the build you were

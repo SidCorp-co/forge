@@ -4852,6 +4852,13 @@
       "when": 1849046400000,
       "tag": "0765_a_scheduled_agent_run_ends_in_a_record_and_a_quiet_schedule_stretches",
       "breakpoints": true
+    },
+    {
+      "idx": 766,
+      "version": "7",
+      "when": 1849132800000,
+      "tag": "0766_what_each_project_may_run_on_a_box_is_worked_out_beside_the_calls_that_read_it",
+      "breakpoints": true
     }
   ]
 }

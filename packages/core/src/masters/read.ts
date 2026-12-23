@@ -35,10 +35,9 @@ import {
   masterLastBeatSql,
   masterSilentSql,
   OCCUPYING,
-  readBoxSlotsForView,
   readDialogsAnswered,
+  readSubagentSlots,
   SESSION_SILENCE_TIMEOUT_S,
-  subagentSlotsOf,
 } from '../devices/index.js';
 import { NOT_PARKED } from '../jobs/index.js';
 import { runsOutOf, slotsHeld } from './held-reads.js';
@@ -278,8 +277,8 @@ export function readMasterStanding(projectId: string): Promise<MasterStanding> {
 export async function readMasterStandingWithSlots(projectId: string): Promise<MasterStanding> {
   const standing = await readMasterStanding(projectId);
   if (!standing.slots || !standing.device) return standing;
-  const box = await readBoxSlotsForView(standing.device.id);
-  return { ...standing, slots: { ...standing.slots, subagents: subagentSlotsOf(box, projectId) } };
+  const subagents = await readSubagentSlots(standing.device.id, projectId);
+  return { ...standing, slots: { ...standing.slots, subagents } };
 }
 
 async function standingOf(projectId: string): Promise<MasterStanding> {

@@ -1,21 +1,24 @@
 // How many subagents a project may run is decided in one place (ISS-1245): the pure rule
-// `packages/core/src/devices/run-slots.ts:slotsFor`, called by its one shell,
-// `packages/core/src/devices/run-slots-read.ts`. The prose caps it replaced drifted because every
-// master could carry its own; a second place computing a count would drift the same way. This holds
-// three lines:
+// `packages/core/src/devices/run-slots.ts:slotsFor`, called where a box is worked out
+// (`run-slots-work.ts`) and at the door that reads the answer (`run-slots-read.ts`). The prose caps
+// it replaced drifted because every master could carry its own. This holds four lines:
 //   1. `slotsFor` is defined in the rule's file alone;
-//   2. the rule's file is imported by its shell alone (and its own test);
+//   2. the rule's file is imported by those two and the row's type alone (and its own test);
 //   3. the box's size (`maxSubagents`, `max_subagents`) is read or written only where it is declared,
-//      stored and handed to the shell — never where a count could be worked out beside the rule.
+//      stored and handed to the rule — never where a count could be worked out beside the rule;
+//   4. the door never shares out or lends: that reads every project on the box (ISS-1994).
 
 import { stripComments } from './gate.mjs';
 
 export const RULE = 'packages/core/src/devices/run-slots.ts';
-export const SHELL = 'packages/core/src/devices/run-slots-read.ts';
+export const SHELL = 'packages/core/src/devices/run-slots-work.ts';
+export const DOOR = 'packages/core/src/devices/run-slots-read.ts';
+const IMPORTERS = [SHELL, DOOR, 'packages/core/src/devices/box-slots.ts'];
 
 /** The files that may name the box's size, each for the one reason it does. */
 export const SIZE_HOLDERS = {
   [SHELL]: 'reads it for the rule',
+  [DOOR]: 'names it in a refusal',
   'packages/core/src/db/schema-devices.ts': 'its column',
   'packages/core/src/devices/writes.ts': 'writes what the runner declared',
   'packages/core/src/devices/index.ts': "the devices module's face",
@@ -35,6 +38,7 @@ export const OTHER_SLOTS = {};
 
 const SIZE = /\b(maxSubagents|max_subagents|setMaxSubagents)\b/;
 const DEFINES_RULE = /\b(?:function\s+slotsFor|(?:const|let|var)\s+slotsFor\b|fn\s+slots_for\b)/;
+const LENDS = /\b(lendIdleSlots|allotSlots|ceilingOf|workOutBoxSlots|readAdmissibleIssues)\b/;
 const IMPORTS_RULE = /from\s+['"][^'"]*\/run-slots(?:\.js)?['"]/;
 
 const lineOf = (text, index) => text.slice(0, index).split('\n').length;
@@ -51,7 +55,8 @@ export function fenceFaults(rel, source) {
   };
   if (rel !== RULE && !(rel in OTHER_SLOTS))
     hit(DEFINES_RULE, `defines a slot rule beside ${RULE}`);
-  if (rel !== SHELL && !(isTest(rel) && rel.startsWith('packages/core/src/devices/run-slots'))) {
+  if (rel === DOOR) hit(LENDS, `shares out or lends on the request path, which ${SHELL} does beside it`);
+  if (!IMPORTERS.includes(rel) && !(isTest(rel) && rel.startsWith('packages/core/src/devices/run-slots'))) {
     hit(IMPORTS_RULE, `imports the slot rule, which only ${SHELL} calls`);
   }
   if (!(rel in SIZE_HOLDERS) && !isTest(rel)) {

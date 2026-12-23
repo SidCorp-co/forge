@@ -8,7 +8,7 @@
 // row was asked every pass, though the box refuses each declare RUN_SLOT_UNAVAILABLE; the line says
 // the wait once instead. A row a decision holds is listed apart, with its hold (`masters/owed-held.ts:withHolds`).
 
-import { readBoxSlotsForView, subagentSlotsOf, URGENT_PRIORITIES } from '../devices/index.js';
+import { readSubagentSlots, URGENT_PRIORITIES } from '../devices/index.js';
 import { agrees } from '../lib/plural.js';
 import { holdEnds } from './owed-held.js';
 import type { IssueHold } from './ports.js';
@@ -24,7 +24,7 @@ export interface AdmissibleNamed {
   hold?: IssueHold;
 }
 
-/** The project's run slots on its master's box now (`devices/run-slots-read.ts:subagentSlotsOf`). */
+/** The project's run slots on its master's box now (`devices/run-slots-read.ts:readSubagentSlots`). */
 export interface RunSlotsNow {
   held: number;
   inUse: number;
@@ -32,7 +32,7 @@ export interface RunSlotsNow {
 
 /** The project's run slots on its master's box, read once inside a sweep's read memo. */
 export async function runSlotsOf(deviceId: string, projectId: string): Promise<RunSlotsNow> {
-  return subagentSlotsOf(await readBoxSlotsForView(deviceId), projectId);
+  return (await readSubagentSlots(deviceId, projectId)) ?? { held: 1, inUse: 0 };
 }
 
 /** How many a pass names by key; the rest are counted, never dropped in silence. */

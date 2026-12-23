@@ -10,6 +10,7 @@ import * as activitySchema from './schema-activity.js';
 import * as agentSelvesSchema from './schema-agent-selves.js';
 import * as agentSessionEventsSchema from './schema-agent-session-events.js';
 import * as backfillMarkersSchema from './schema-backfill-markers.js';
+import * as boxSlotsSchema from './schema-box-slots.js';
 import * as chatDecisionsSchema from './schema-chat-decisions.js';
 import * as chatProposalsSchema from './schema-chat-proposals.js';
 import * as conversationsSchema from './schema-conversations.js';
@@ -65,6 +66,7 @@ const schema = {
   ...issueCriteriaSchema,
   ...runLedgerSchema,
   ...machineHoldsSchema,
+  ...boxSlotsSchema,
   ...speakerLinksSchema,
   ...unauditedTransitionsSchema,
   ...repoProjectionSchema,

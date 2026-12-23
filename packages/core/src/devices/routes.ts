@@ -26,6 +26,7 @@ import { getPublishedRunnerBuild } from './published-build.js';
 import { pushDevice } from './push.js';
 import { deviceProjectAgentConfigs } from './read.js';
 import { refuseDevice } from './refusals.js';
+import { refreshBoxSlotsLater } from './run-slots-work.js';
 import { recordHeartbeat, reportProvisionStatus } from './service.js';
 
 const unauth = () =>
@@ -91,7 +92,10 @@ deviceAuthRoutes.post(
     );
     if (!beat) throw unauth();
     // the boxes this device holds and the room it reported: waiting requests start, gone ones fail
-    if (box.report) await devicesPorts().boxHealthBeat(device.id);
+    if (box.report) {
+      refreshBoxSlotsLater(device.id);
+      await devicesPorts().boxHealthBeat(device.id);
+    }
 
     if (wasOffline) {
       await pushDevice({

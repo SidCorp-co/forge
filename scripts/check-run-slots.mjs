@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dieAs, ROOT, walkFiles } from './lib/gate.mjs';
-import { fenceFaults, OTHER_SLOTS, RULE, SHELL, SIZE_HOLDERS } from './lib/run-slots-fence.mjs';
+import { DOOR, fenceFaults, OTHER_SLOTS, RULE, SHELL, SIZE_HOLDERS } from './lib/run-slots-fence.mjs';
 
 const die = dieAs('check-run-slots');
 
@@ -25,7 +25,7 @@ function main() {
   if (process.argv[2] !== '--all') {
     die('the only mode is --all — a staged subset reports clean on a tree that is not');
   }
-  for (const owner of [RULE, SHELL, ...Object.keys(SIZE_HOLDERS), ...Object.keys(OTHER_SLOTS)]) {
+  for (const owner of [RULE, SHELL, DOOR, ...Object.keys(SIZE_HOLDERS), ...Object.keys(OTHER_SLOTS)]) {
     if (!existsSync(join(ROOT, owner))) {
       die(
         `${owner} is not there, so the fence names a holder that no longer exists: move it with the code`,
@@ -39,8 +39,9 @@ function main() {
     console.error(`check-run-slots: ${faults.length} crossing(s) of the subagent slot fence:\n`);
     for (const f of faults) console.error(`  ${f.rel}:${f.line} — ${f.how}`);
     console.error(
-      `\nHow many subagents a project may run is ${RULE}:slotsFor, called by ${SHELL} alone\n` +
-        '(ISS-1245). Ask the shell (`readBoxSlots`, `refuseRunWithoutSlot`) for an answer instead of\n' +
+      `\nHow many subagents a project may run is ${RULE}:slotsFor, worked out by ${SHELL}\n` +
+        `and read at ${DOOR} (ISS-1245, ISS-1994). Ask\n` +
+        'the door (`readSubagentSlots`, `refuseRunWithoutSlot`) for an answer instead of\n' +
         'working one out beside it; a file that truly declares or stores the box size is named in\n' +
         'scripts/lib/run-slots-fence.mjs:SIZE_HOLDERS with its reason.',
     );

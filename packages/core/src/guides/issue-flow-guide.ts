@@ -16,6 +16,7 @@ import {
   VERDICT_EVIDENCE_ITEMS_MAX,
 } from '@forge/contracts/verdict-identity';
 import { guideRef } from './guide-ref.js';
+import { MACHINE_HOLD_RULE } from './machine-hold-rule.js';
 import { OWED_NOW_RULE } from './owed-now.js';
 import { MARK_A_BOX_SHOT, SCREEN_REPORT_RULE } from './screen-report-rule.js';
 import type { CoreGuide } from './types.js';
@@ -27,7 +28,7 @@ export const ISSUE_FLOW_GUIDE: CoreGuide = {
   index: { gives: 'one issue or batch, take to close', when: 'you build and land an issue' },
   summary:
     'The method a run follows for one issue or a batch, every tracker act a REST call: read it whole, take it, write criteria (a plan where the work needs one), build in its own tree, prove it, land, mark the merge, move it to `awaiting_release`, and close it once its criteria are met in scope.',
-  version: 25,
+  version: 26,
   doors: [
     'POST /api/questions',
     'POST /api/issues/:id/transition',
@@ -251,6 +252,7 @@ is; another project's work is a contract wait on its version, never an edge to i
 merge mark answers: how each is written, and what each is refused, is the transition card below.
 
 ### 4. Build
+- ${MACHINE_HOLD_RULE}
 - One branch, cut from \`baseBranch\`, in a worktree of its own — the brief names it.
 - A file another run's tree holds is not yours to edit: the brief lists what the other trees hold.
   Route what you found to the issue that owns it.
@@ -261,8 +263,7 @@ merge mark answers: how each is written, and what each is refused, is the transi
   and the direct tests of what you touched, never a whole suite — the project's knowledge names the
   command. Where the change touches shared logic, billing, permissions or data, check wide early —
   the integration tests and the suites of what it shares — instead of leaving it to the wide check
-  at the release mark; line count is only a secondary signal. A small fix with a clear blast radius
-  goes on without waiting for a person.
+  at the release mark. A small fix with a clear blast radius goes on without waiting for a person.
 - **A screen is proven by using it.** A change a person sees is built with a box open from the first
   UI change (${guideRef('boxes')}): a browser box on your worktree's dev server, desktop and
   390×844, or an android box on the dev build. After each change walk the criterion as a user
