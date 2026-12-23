@@ -4,7 +4,7 @@ import type { ServerDataReadView } from '@forge/contracts/server-data-reads';
 import type { SupportDataReadRequest } from '@forge/contracts/support-data-read';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { actorFor, can, projectResource } from '../permissions/index.js';
-import { readServerData } from '../servers/index.js';
+import { supportLive } from './live-ports.js';
 import { namedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { knownThread, no, threadUnknown } from './outcome.js';
@@ -31,7 +31,7 @@ export async function dataReadAct(
       `this room's agent reads the store of its own room's project, not ${project.slug}'s; ask that project's agent in a case (support.case_say)`,
     );
   }
-  const out = await readServerData(
+  const out = await supportLive().readServerData(
     project.id,
     { id: room.principalUserId, agency: 'agent' },
     request,

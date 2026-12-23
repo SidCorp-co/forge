@@ -5,6 +5,7 @@
 import { reopenOnCheckFail } from './issues/index.js';
 import { provideRoomIncidents } from './masters/index.js';
 import { listRunStanding } from './runs/index.js';
+import { readServerData } from './servers/index.js';
 import {
   incidentsOwedTo,
   provideSupportLivePorts,
@@ -18,6 +19,7 @@ export function provideSupportPorts(): void {
       listRunStanding(projectId, { scope: 'live', limit, offset: 0 }, null),
     wakeProjectMasters: (projectId) =>
       wakeMastersForProject({ projectId, issueId: null, status: 'open' }),
+    readServerData: (projectId, actor, request) => readServerData(projectId, actor, request),
   });
   provideSupportReplayPorts({ reopenOnCheckFail });
   provideRoomIncidents(incidentsOwedTo);

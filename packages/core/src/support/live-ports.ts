@@ -3,6 +3,7 @@
 // `support-ports.ts`; they are read inside a call, so this file loads neither module.
 
 import type { RunStandingList } from '@forge/contracts/run-standing';
+import type { ServerDataReadRequest, ServerDataReadView } from '@forge/contracts/server-data-reads';
 import { portSlot } from '../lib/port-slot.js';
 
 export interface SupportLivePorts {
@@ -10,6 +11,14 @@ export interface SupportLivePorts {
   listLiveRuns(projectId: string, limit: number): Promise<RunStandingList>;
   /** Wake the masters a project's machines hold; how many boxes and how many heard it. */
   wakeProjectMasters(projectId: string): Promise<{ boxes: number; delivered: number }>;
+  readServerData(
+    projectId: string,
+    actor: { id: string; agency: 'agent' },
+    request: ServerDataReadRequest,
+  ): Promise<
+    | { ok: true; data: ServerDataReadView }
+    | { ok: false; refusals: readonly { code: string; path: string; detail: string }[] }
+  >;
 }
 
 const slot = portSlot<SupportLivePorts>('support', 'provideSupportLivePorts');
