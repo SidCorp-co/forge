@@ -81,8 +81,15 @@ import {
   verifyBuildsOwed,
 } from './lib/package-builds.mjs';
 import { openTestCache, testResultsOf } from './lib/test-cache.mjs';
+import { BUDGET_SECONDS } from './lib/verify-checks.mjs';
+import { timeLine } from './lib/verify-report.mjs';
 
 const die = dieAs('merge-check');
+const startedAt = Date.now();
+const stateTime = () =>
+  console.log(
+    timeLine('merge-check', Math.round((Date.now() - startedAt) / 1000), BUDGET_SECONDS.mergeCheck),
+  );
 
 const args = process.argv.slice(2);
 const takes = new Set(['--since', '--report', '--lane', '--probes', '--probe-origin']);
@@ -367,7 +374,11 @@ if (red.length) {
     `\nmerge-check: MERGE_CHECK_RED — ${red.map((c) => `${c.name} (${c.scope})`).join(', ')}. Report: ${path}`,
   );
 }
-if (red.length || probeFaults.length) process.exit(1);
+if (red.length || probeFaults.length) {
+  stateTime();
+  process.exit(1);
+}
 console.log(
   `\n${passedMessage({ mode: report.mode, branch, baseSha, head, path, issues: report.issues })}`,
 );
+stateTime();

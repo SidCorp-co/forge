@@ -308,8 +308,8 @@ export const cheapChecks = (checks = CHECKS) => checks.filter(isCheap);
 
 export const leftToTheFullGate = (checks = CHECKS) => checks.filter((c) => !isCheap(c));
 
-/** The seconds each form of verify states for itself on this box; a run over its own says so. */
-export const BUDGET_SECONDS = { cheap: 120, full: 600 };
+/** The seconds each form of the gate states for itself on this box (`mergeCheck` is the whole of `pnpm merge-check`); a run over its own says so. */
+export const BUDGET_SECONDS = { cheap: 120, full: 600, mergeCheck: 900 };
 
 /** The parity proof verify runs last; its scan proof is declared like any check's. */
 export const CI_PARITY = {
