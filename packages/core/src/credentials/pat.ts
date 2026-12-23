@@ -38,15 +38,11 @@ interface MintPatInput {
   scopes?: string[] | undefined;
   projectIds?: string[] | null | undefined;
   boundProjectId?: string | null | undefined;
-  /** What this token may reach: the names, or `PAT_GRANT_ALL` for the whole menu. */
   permissions: StatedPatGrant;
-  /** The menu epoch this token's reach is fixed at; omitted, it is 1, the narrowest. */
   grantEpoch?: number | undefined;
-  /** The paired box this token is issued to — see `devices/credential.ts`. */
   deviceId?: string | null | undefined;
   expiresAt?: Date | null | undefined;
   rateLimitMax?: number | null | undefined;
-  /** The person this token acts for when it is not its holder's own — see `personalAccessTokens.onBehalfOf`. */
   onBehalfOf?: string | null | undefined;
 }
 
@@ -55,17 +51,14 @@ interface MintedPat {
   plaintext: string;
 }
 
-/** The configured pepper; outside a deployed env (lib/env.ts refuses one without it) the legacy one stands in. */
 function patPepper(): string {
   return env.PAT_PEPPER ?? LEGACY_PAT_PEPPER;
 }
 
-/** The legacy pepper a hash may still verify under, or null when it is the configured one. */
 function legacyPepperFallback(): string | null {
   return patPepper() === LEGACY_PAT_PEPPER ? null : LEGACY_PAT_PEPPER;
 }
 
-/** Hash a plaintext PAT with the configured pepper. */
 async function hashPatPlaintext(plaintext: string): Promise<string> {
   return argon2.hash(plaintext + patPepper(), ARGON2_OPTIONS);
 }
@@ -86,11 +79,6 @@ function getDummyHash(): Promise<string> {
   return dummyHashPromise;
 }
 
-/**
- * Mint a token. `tx` exists so a caller that must decide the token's FENCE and
- * insert it atomically can do both on one connection (ISS-1093); it defaults to
- * the ambient handle, so every other caller is unchanged.
- */
 export async function mintPat(input: MintPatInput, tx: Tx = db): Promise<MintedPat> {
   if (!patGrantIsStated(input.permissions)) {
     throw new Error(`mintPat: token '${input.name}' states no grant; name what it may reach`);
@@ -123,21 +111,11 @@ export async function mintPat(input: MintPatInput, tx: Tx = db): Promise<MintedP
   return { row, plaintext };
 }
 
-/**
- * Order the writers that both mean to own the one live token called `name`.
- * The key is the name ALONE, wider than `pat_user_name_uniq`'s `(user_id,
- * name)`: the device credential writers take that name from another HOLDER as
- * well as their own, so a user-scoped key would order them against nothing.
- */
+// the key is the name ALONE, wider than `pat_user_name_uniq`: device credential writers take that name from another HOLDER too
 export async function lockPatName(tx: Tx, name: string): Promise<void> {
   await lockXact(tx, 'patName', name);
 }
 
-/**
- * Who a live token is revoked for: its holder, the box it was issued to, its name, its holder's name
- * for it, or its holder's family of names (`family` and each `<family> #<n>` beneath it, one steward
- * job's tokens, ISS-1004).
- */
 type TokenHolder =
   | { userId: string; name?: string }
   | { userId: string; family: string }
@@ -145,7 +123,6 @@ type TokenHolder =
   | { deviceIds: readonly string[] }
   | { name: string };
 
-/** Revoke every live token of one holder; answers how many. */
 export async function revokeLiveTokens(holder: TokenHolder, tx: Tx = db): Promise<number> {
   if ('deviceIds' in holder && holder.deviceIds.length === 0) return 0;
   const of =
@@ -175,10 +152,6 @@ export async function revokeLiveTokens(holder: TokenHolder, tx: Tx = db): Promis
   return rows.length;
 }
 
-/**
- * The live token called `name` that a box or its holder carries is superseded, under the name's
- * lock the caller took, before its successor is minted.
- */
 export async function supersedeNamedToken(
   tx: Tx,
   name: string,
@@ -199,11 +172,6 @@ export async function supersedeNamedToken(
     );
 }
 
-/**
- * Keep the live token named `name` working for a session that still holds it, while a new one is
- * minted under the name: it is renamed `retiredName` (so the partial unique index on live
- * `(user, name)` admits the new one) and its expiry is pulled in to `graceSeconds` from now when that is sooner.
- */
 export async function retireNamedToken(
   tx: Tx,
   name: string,
@@ -228,7 +196,6 @@ export async function retireNamedToken(
     );
 }
 
-/** Revoke the live tokens retired from `name` by {@link retireNamedToken}. */
 export async function revokeRetiredTokens(tx: Tx, retiredPrefix: string): Promise<void> {
   await tx
     .update(personalAccessTokens)
@@ -240,7 +207,6 @@ export async function revokeRetiredTokens(tx: Tx, retiredPrefix: string): Promis
       ),
     );
 }
-/** A grant with its token-explicit names replaced by `named`, its route grant kept as it was. */
 function grantNaming(permissions: StatedPatGrant, named: readonly string[]): string[] {
   const routes = permissions.filter(
     (p) => !(PAT_EXPLICIT_PERMISSIONS as readonly string[]).includes(p),
@@ -248,12 +214,7 @@ function grantNaming(permissions: StatedPatGrant, named: readonly string[]): str
   return [...new Set([...routes, ...named])];
 }
 
-/**
- * Every live token of one holder names exactly `named` among its token-explicit permissions;
- * answers how many. A token left naming nothing reaches nothing and is revoked, and one stating no
- * grant is left as it is: refused at every door, and regranting it would hand it a reach nobody
- * chose.
- */
+ // a token left naming nothing is revoked; one stating no grant is left as is, since regranting it would hand it a reach nobody chose
 export async function regrantLiveTokens(
   tx: Tx,
   userId: string,
@@ -278,20 +239,10 @@ export async function regrantLiveTokens(
 
 export interface VerifiedPat {
   row: Pat;
-  /**
-   * The kind of the principal the token belongs to. Read here so the one place
-   * a PAT principal is built can answer `agency` from WHO holds the token.
-   */
   ownerKind: UserKind;
 }
 
-/**
- * Verify a plaintext PAT.
- *
- * Returns the matching row when verification succeeds, otherwise null.
- * Iterates ALL candidate rows even after the first match so the verification
- * latency does not depend on the position of the matching row.
- */
+// iterates ALL candidate rows even after the first match so latency does not depend on the matching row's position
 export async function verifyPat(plaintext: unknown): Promise<VerifiedPat | null> {
   if (typeof plaintext !== 'string') return null;
   if (!isPatValid(plaintext)) return null;
@@ -305,8 +256,7 @@ export async function verifyPat(plaintext: unknown): Promise<VerifiedPat | null>
 
   const legacy = legacyPepperFallback();
   if (rows.length === 0) {
-    // As many verifications as a wrong token under a known prefix costs, so latency does not say
-    // whether the prefix exists.
+    // as many verifications as a wrong token under a known prefix costs, so latency does not say whether the prefix exists
     await verifiesUnder(await getDummyHash(), plaintext, patPepper());
     if (legacy !== null) await verifiesUnder(await getDummyHash(), plaintext, legacy);
     return null;
@@ -333,10 +283,6 @@ export async function verifyPat(plaintext: unknown): Promise<VerifiedPat | null>
   return matched;
 }
 
-/**
- * A token that verified: one that matched only under the legacy pepper is rehashed under the
- * configured one in the same request; one that matched under the configured pepper is marked proven.
- */
 async function provePatPepper(
   matched: VerifiedPat,
   plaintext: string,
@@ -355,10 +301,6 @@ async function provePatPepper(
   return row ? { ...matched, row } : matched;
 }
 
-/**
- * Live tokens whose hash is not yet shown to verify under the configured PAT_PEPPER: the measure
- * of the legacy-pepper amnesty, which ends at zero.
- */
 export async function countUnprovenPatPeppers(): Promise<number> {
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -367,7 +309,6 @@ export async function countUnprovenPatPeppers(): Promise<number> {
   return row?.n ?? 0;
 }
 
-/** Boot: the amnesty's count, in the log, while any token is left under it. */
 export async function logUnprovenPatPeppers(): Promise<void> {
   const unproven = await countUnprovenPatPeppers();
   if (unproven > 0) {
@@ -378,10 +319,7 @@ export async function logUnprovenPatPeppers(): Promise<void> {
   }
 }
 
-/**
- * Fire-and-forget update of last_used_at / last_used_ip. Errors are
- * swallowed (logged) — never block the request path on this write.
- */
+// errors are swallowed: never block the request path on this write
 const touches = background();
 
 export function touchPatUsage(tokenId: string, ip: string | undefined): void {
@@ -395,11 +333,7 @@ export function touchPatUsage(tokenId: string, ip: string | undefined): void {
   );
 }
 
-/**
- * Revoke a single PAT belonging to a user. Idempotent — already-revoked
- * PATs return the current row. Returns `null` if no row matched the
- * (id, userId) pair (caller should surface 404 to avoid existence leak).
- */
+// idempotent; null when no (id, userId) matched, so the caller surfaces 404 without an existence leak
 export async function revokePat(id: string, userId: string): Promise<Pat | null> {
   const [existing] = await db
     .select()
@@ -415,16 +349,6 @@ export async function revokePat(id: string, userId: string): Promise<Pat | null>
     .returning();
   return updated ?? existing;
 }
-/**
- * Replace the project fence of one live personal token its holder minted (FB-48), so reaching one
- * more project does not mean a new secret on every box. Null when the token is not the holder's, is
- * revoked, or belongs to a box (a box's reach is core's to set).
- */
-/**
- * A personal token's new project list, and the record of the change in the same transaction
- * (FB-48): the token keeps its secret, and `token_fence_changes` keeps who moved its fence and what
- * it reached before and after. Null where the token is not the holder's live personal token.
- */
 export async function setPatFence(
   id: string,
   userId: string,
@@ -456,10 +380,7 @@ export async function setPatFence(
   });
 }
 
-/**
- * The live personal access tokens a user holds, for the per-user cap: unrevoked and unexpired
- * (`patIsLive`), and none issued to a box. An expired token, never revoked, holds no seat (ISS-1124).
- */
+// an expired token, never revoked, holds no seat
 export async function countActivePatsForUser(userId: string): Promise<number> {
   const rows = await db
     .select({ id: personalAccessTokens.id })
@@ -474,7 +395,6 @@ export async function countActivePatsForUser(userId: string): Promise<number> {
   return rows.length;
 }
 
-/** Every personal access token a user holds, revoked ones included, newest first. */
 export async function listPatsOf(userId: string) {
   return db
     .select()
@@ -483,7 +403,6 @@ export async function listPatsOf(userId: string) {
     .orderBy(desc(personalAccessTokens.createdAt));
 }
 
-/** Whether the user holds a live token with this name. */
 export async function hasLivePatNamed(userId: string, name: string): Promise<boolean> {
   const [existing] = await db
     .select({ id: personalAccessTokens.id })
@@ -499,7 +418,6 @@ export async function hasLivePatNamed(userId: string, name: string): Promise<boo
   return existing !== undefined;
 }
 
-/** When the user last proved who they are; null when they never have. */
 export async function lastFreshAuthAt(userId: string): Promise<Date | null> {
   const [row] = await db
     .select({ at: users.lastFreshAuthAt })

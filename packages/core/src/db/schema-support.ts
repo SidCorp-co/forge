@@ -1,6 +1,3 @@
-// A support group's and an operations room's record (REQ-75), owned by the `support` domain: the
-// room and the one session that answers it, every action taken in it, the fixes and filings waiting
-// on their asker, and the Feedback the session recorded with the thread it is followed in.
 
 import { FEEDBACK_PHASES } from '@forge/contracts/feedback';
 import {
@@ -41,13 +38,6 @@ import { projects } from './schema-projects.js';
 
 const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(', '));
 
-/**
- * One room a session answers: a support group (`kind` support, one per binding) or an operations
- * room (`kind` operations, several per binding, each with its `scope`). The `rocketchat` binding that
- * names it, the room, the agent account its session acts as (a member of nothing, like a widget's),
- * and the session that answers it. An operations room's project is the binding's: its home, whose
- * box serves the session.
- */
 export const supportRooms = pgTable(
   'support_rooms',
   {
@@ -66,20 +56,13 @@ export const supportRooms = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
     sessionId: uuid('session_id').references(() => agentSessions.id, { onDelete: 'set null' }),
-    /**
-     * The room's report thread (ISS-1224, migration 0653): where a master's post naming no thread and
-     * core's room-down line land, never the top level. Named by a person (`person`), or opened once
-     * by Forge (`forge`) with one anchor line at the top level.
-     */
     reportThread: text('report_thread'),
     reportThreadBy: text('report_thread_by', { enum: SUPPORT_REPORT_THREAD_BY }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
     bindingRidUq: uniqueIndex('support_rooms_binding_rid_uq').on(t.bindingId, t.rid),
-    // a room is held per binding, never per connection: two bindings naming one rid on one bot are
-    // each placed, and a switched-off binding's room holds nothing back (ISS-933, migration 0600)
-    // every room has an account of its own
+    // a room is held per binding, never per connection: two bindings naming one rid on one bot are each placed
     principalUq: uniqueIndex('support_rooms_principal_uq').on(t.principalUserId),
     projectIdx: index('support_rooms_project_idx').on(t.projectId),
     kindChk: check('support_rooms_kind_chk', sql`${t.kind} IN (${inList(SUPPORT_ROOM_KINDS)})`),
@@ -94,10 +77,7 @@ export const supportRooms = pgTable(
   }),
 );
 
-/**
- * Every action in a support group, insert-only but for `delivered_at`, which a `message_in` row
- * takes when a turn hands it to the session. Inputs and outputs are stored scrubbed.
- */
+// insert-only but for delivered_at; inputs and outputs are stored scrubbed
 export const supportActions = pgTable(
   'support_actions',
   {
@@ -114,20 +94,16 @@ export const supportActions = pgTable(
     thread: text('thread').notNull(),
     kind: text('kind', { enum: SUPPORT_ACTION_KINDS }).notNull(),
     actorKind: text('actor_kind', { enum: SUPPORT_ACTOR_KINDS }).notNull(),
-    /** The Rocket.Chat account id for a member's act; null for the session's and core's. */
     actorKey: text('actor_key'),
     actorLabel: text('actor_label'),
     tool: text('tool'),
     input: jsonb('input'),
     output: jsonb('output'),
-    /** The Rocket.Chat message this action is: the inbound message, or the line posted. */
     externalId: text('external_id'),
     proposalId: uuid('proposal_id'),
     feedbackId: uuid('feedback_id').references(() => feedback.id, { onDelete: 'set null' }),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
-    /** The room's session that took this act, where a turn of it did (ISS-1029). */
     sessionId: uuid('session_id').references(() => agentSessions.id, { onDelete: 'set null' }),
-    /** The turn it was taken in: the credential core handed that one turn (ISS-1029). */
     turnId: uuid('turn_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -145,7 +121,6 @@ export const supportActions = pgTable(
     inboundUq: uniqueIndex('support_actions_inbound_uq')
       .on(t.roomId, t.externalId)
       .where(sql`kind = 'message_in'`),
-    // one result per firing of a scheduled check (REQ-77 BC-13), whichever turn sends it
     checkResultUq: uniqueIndex('support_actions_check_result_uq')
       .on(t.roomId, t.thread)
       .where(sql`kind = 'check_result'`),
@@ -161,10 +136,6 @@ export const supportActions = pgTable(
   }),
 );
 
-/**
- * A change the session proposed, waiting on the one account that asked, or what became of it: a
- * `fix` through the product API (its `tool`), or a Feedback `filing` (no tool, `support/propose.ts`).
- */
 export const supportProposals = pgTable(
   'support_proposals',
   {
@@ -217,10 +188,6 @@ export const supportProposals = pgTable(
   }),
 );
 
-/**
- * A Feedback item the session recorded, and the thread its result is told in once it is final
- * (REQ-75 r6 BC-15). `last_phase` is the phase it was last read at; nothing is posted for one.
- */
 export const supportFeedbackLinks = pgTable(
   'support_feedback_links',
   {
@@ -234,10 +201,8 @@ export const supportFeedbackLinks = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     thread: text('thread').notNull(),
-    /** The phase the item was last read at. */
     lastPhase: text('last_phase', { enum: FEEDBACK_PHASES }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    /** Set when its result was told (it shipped, was confirmed or was declined): nothing more is. */
     closedAt: timestamp('closed_at', { withTimezone: true }),
   },
   (t) => ({
@@ -249,13 +214,6 @@ export const supportFeedbackLinks = pgTable(
   }),
 );
 
-/**
- * A promise a room's session made a person in their thread (ISS-1012): to tell them when an issue of
- * a project the room follows reaches an environment, named as that project's document names it. The
- * support-results watch answers it once (`support/promise-watch.ts`): `reached` when the environment
- * first serves a commit holding the issue's landing, `dropped` when the issue is, `untracked` when
- * Forge can no longer read what the environment serves. Nothing is answered twice.
- */
 export const supportPromises = pgTable(
   'support_promises',
   {
@@ -264,20 +222,16 @@ export const supportPromises = pgTable(
       .notNull()
       .references(() => supportRooms.id, { onDelete: 'cascade' }),
     thread: text('thread').notNull(),
-    /** The issue's project: the room's home, or a project its channel agent follows. */
     projectId: uuid('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     issueId: uuid('issue_id')
       .notNull()
       .references(() => issues.id, { onDelete: 'cascade' }),
-    /** The environment by the project document's own name for it. */
     environment: text('environment').notNull(),
-    /** Who asked: the member's chat account id, and their name as the group shows it. */
     askerKey: text('asker_key').notNull(),
     askerLabel: text('asker_label'),
     state: text('state', { enum: SUPPORT_PROMISE_STATES }).notNull().default('open'),
-    /** The commit the environment served when the promise was answered `reached`. */
     servedCommit: text('served_commit'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     answeredAt: timestamp('answered_at', { withTimezone: true }),
@@ -302,13 +256,7 @@ export const supportPromises = pgTable(
   }),
 );
 
-/**
- * The owner's consent to a room acting as him in a product (ISS-1013, REQ-85 BC-3): who gave it (the
- * chat account the binding names as owner, as the server signed his message), when, which product
- * (the support-api binding), which room, and the message he said it in. Withdrawn by his word, it
- * keeps the message and the time, and the room acts as him no more. One standing consent per room
- * and product; a consent given again after a withdrawal is a new row, so the history is read whole.
- */
+ // a consent given again after a withdrawal is a new row, so the history is read whole
 export const supportOwnerConsents = pgTable(
   'support_owner_consents',
   {
@@ -319,23 +267,15 @@ export const supportOwnerConsents = pgTable(
     roomId: uuid('room_id')
       .notNull()
       .references(() => supportRooms.id, { onDelete: 'cascade' }),
-    /** The product: the project's support-api binding the room acts in. */
     bindingId: uuid('binding_id')
       .notNull()
       .references(() => integrationBindings.id, { onDelete: 'cascade' }),
-    /** The owner's chat account id, as the server signed his message, and his name as the group shows it. */
     ownerKey: text('owner_key').notNull(),
     ownerLabel: text('owner_label'),
     thread: text('thread').notNull(),
-    /**
-     * How he gave it (ISS-1047): `message`, in his own words in his room, or `sign_in`, by confirming
-     * the sign-in core started for him in the product.
-     */
     route: text('route', { enum: SUPPORT_OWNER_CONSENT_ROUTES }).notNull().default('message'),
-    /** The owner's own message saying he agrees; null where he gave it by signing in. */
     givenMessage: text('given_message'),
     givenAt: timestamp('given_at', { withTimezone: true }).notNull().defaultNow(),
-    /** The owner's own message taking it back, and when; both null while it stands. */
     withdrawnMessage: text('withdrawn_message'),
     withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
   },
@@ -361,12 +301,7 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   },
 });
 
-/**
- * A sign-in core started for the owner in a product (ISS-1047, REQ-85 BC-3): the room and thread
- * it was asked in, the owner the binding named then, the hash of the OAuth `state` the product
- * returns the browser with, and the PKCE verifier, sealed. Spent once: `completedAt` with what came
- * of it. It holds no token; the credential it yields is kept as the owner-acts project secret.
- */
+ // holds no token: the credential it yields is kept as the owner-acts project secret
 export const supportOwnerSignIns = pgTable(
   'support_owner_sign_ins',
   {
@@ -387,7 +322,6 @@ export const supportOwnerSignIns = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     completedAt: timestamp('completed_at', { withTimezone: true }),
-    /** `kept`, or why nothing was: the product's refusal, his decline, or the binding changed. */
     outcome: text('outcome'),
   },
   (t) => ({
@@ -400,10 +334,6 @@ export const supportOwnerSignIns = pgTable(
   }),
 );
 
-/**
- * A bound group's channel record (REQ-75 r6 BC-41): one per project and group, read by every room
- * row of that project bound to the group, whichever bot answers it.
- */
 export const supportChannels = pgTable(
   'support_channels',
   {
@@ -412,7 +342,6 @@ export const supportChannels = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     rid: text('rid').notNull(),
-    // the agent outside Forge answering the group, as it last declared itself (REQ-75 r7 BC-42)
     agentRole: text('agent_role'),
     agentBox: text('agent_box'),
     agentAddress: text('agent_address'),
@@ -425,10 +354,6 @@ export const supportChannels = pgTable(
   }),
 );
 
-/**
- * A member of a channel by Rocket.Chat username (BC-31..BC-34): the roles the bot inferred or a
- * person confirmed, and what to ask them for. No email or other personal data (BC-40).
- */
 export const supportChannelMembers = pgTable(
   'support_channel_members',
   {
@@ -438,11 +363,9 @@ export const supportChannelMembers = pgTable(
     username: text('username').notNull(),
     roles: text('roles').array().notNull(),
     askFor: text('ask_for'),
-    /** How the person is addressed here (`anh Thanh`), as they or a person confirmed it (ISS-1741). */
     address: text('address'),
     state: text('state', { enum: CHANNEL_MEMBER_STATES }).notNull(),
     confirmedBy: uuid('confirmed_by').references(() => users.id, { onDelete: 'set null' }),
-    /** The message the bot read its inference from. */
     sourceMessage: text('source_message'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -459,10 +382,6 @@ export const supportChannelMembers = pgTable(
   }),
 );
 
-/**
- * A channel rule (BC-35): an instruction a team member gave, linked to the message it came from, or a
- * rule a person added in Forge (no message). A removed rule keeps its row.
- */
 export const supportChannelRules = pgTable(
   'support_channel_rules',
   {
@@ -470,10 +389,8 @@ export const supportChannelRules = pgTable(
     channelId: uuid('channel_id')
       .notNull()
       .references(() => supportChannels.id, { onDelete: 'cascade' }),
-    /** `rule` (a standing instruction), or the room's notebook: a `decision` or an open `wait` (ISS-1834). */
     kind: text('kind', { enum: CHANNEL_NOTE_KINDS }).notNull().default('rule'),
     text: text('text').notNull(),
-    /** When a decision or a wait is to be read again; null for a rule. */
     recheck: text('recheck'),
     author: text('author'),
     messageId: text('message_id'),
@@ -497,10 +414,6 @@ export const supportChannelRules = pgTable(
   }),
 );
 
-/**
- * A question asked in several threads, with its one answer (BC-36); a defect links its Feedback. The
- * session's names two threads or more; one a person adds on the channel's page names none (ISS-1184).
- */
 export const supportChannelCommonIssues = pgTable(
   'support_channel_common_issues',
   {
@@ -509,7 +422,6 @@ export const supportChannelCommonIssues = pgTable(
       .notNull()
       .references(() => supportChannels.id, { onDelete: 'cascade' }),
     question: text('question').notNull(),
-    /** The question folded to lower case and single spaces: one common issue per question. */
     questionKey: text('question_key').notNull(),
     answer: text('answer').notNull(),
     threads: text('threads').array().notNull(),

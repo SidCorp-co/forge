@@ -1,24 +1,5 @@
-/**
- * Which release shipped an issue whose merged mark came after that release was cut (ISS-774, owner
- * 2026-10-29: Forge tells the agent what is owed and the agent records it; nothing is inferred by a
- * hook or a sweep). The agent landed the work, a release was cut from a branch that already held it,
- * and only then was the mark written, so that release never claimed the issue and every later one
- * finds nothing of it in its own range.
- *
- * Forge reads that shape from its own rows alone, never the repository: the issue waits at the
- * release gate unclaimed, its landing (`issues.merged_at`) is no later than a shipped release's cut,
- * and its current mark was recorded after that cut. It is owed to the issue's agent, who checks with
- * its own git which release holds the landing and records it here: a version closes the issue into
- * that release, as its finish would have, and `none` says no shipped release holds it, so the next
- * release takes it. Forge refuses only what its own rows contradict: a release that never shipped,
- * or one cut before the issue landed, which cannot hold it (ISS-759).
- *
- * Two release runs make the same record as their own (ISS-888, owner ruling
- * `release-is-the-agents-record`): a finish records every late-marked landing it holds by that same
- * rule as shipped in the version it ships, and an abort whose roster an earlier release already
- * shipped records it there where it names that release, or holds it for the agent naming this
- * record, never for a person (`shipped-in-runs.ts`).
- */
+// A version closes the issue into the release holding its landing; `none` says no shipped release holds it, so the next release takes it.
+// Only what Forge's rows contradict is refused: a release that never shipped, or one cut before the issue landed.
 
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { postIssueNotice } from '../comments/index.js';
@@ -50,21 +31,13 @@ import { refuseRelease } from './refuse.js';
 import { releaseClaims } from './releasing-recovery.js';
 import { type ShippedReleaseRun, shippedReleaseRuns } from './shipped-releases.js';
 
-/** The record an agent's `none` leaves: no shipped release holds the landing, as of then. */
 export const SHIPPED_IN_NONE = 'issue.shippedInNone';
 
-/** What each owed issue owes, by issue id: the shipped releases it may have shipped in, oldest first,
- *  and the commit its mark names (observed, or as its agent stated it), which the agent checks. */
 export type ShippedInOwed = ReadonlyMap<
   string,
   { releases: readonly ShippedReleaseRun[]; commit: MarkedCommit | null }
 >;
 
-/**
- * Of `issueIds`, those owing a record of the release that shipped them: unclaimed at the gate,
- * landed no later than a shipped release's cut, and marked after it. A `none` recorded after the
- * current mark settles it until the issue is marked again.
- */
 export async function shippedInOwed(
   projectId: string,
   issueIds: readonly string[],
@@ -72,13 +45,11 @@ export async function shippedInOwed(
   return heldBy(projectId, issueIds, await shippedReleaseRuns(projectId), { markedAfterCut: true });
 }
 
-/** A release the containment is weighed against: when it was cut, and what its roster carried. */
 interface CutRelease {
   cutAt: Date;
   issueIds: readonly string[];
 }
 
-/** One issue as a late mark reads it: its project, its landing, and whether it waits unclaimed. */
 interface WaitingRow {
   id: string;
   projectId: string;
@@ -86,11 +57,6 @@ interface WaitingRow {
   waiting: boolean;
 }
 
-/**
- * The issues of `issueIds` on `projectId` waiting for a release with no release claiming them. An
- * issue's row is its own, so every project's asks in a read before the quiet point are one statement
- * (`db/read-memo.ts:memoizedPerId`, ISS-1070 r12); each was one a project's draft.
- */
 async function waitingRowsOf(
   projectId: string,
   issueIds: readonly string[],
@@ -111,14 +77,6 @@ async function waitingRowsOf(
   return [...held.values()].filter((r) => r.projectId === projectId && r.waiting === true);
 }
 
-/**
- * Of `issueIds`, each waiting unclaimed for a release (`waitingForReleaseSql`) whose landing one of
- * `releases` holds by the one rule a
- * shipped-in record is held to from Forge's rows (ISS-759, `refuseCutBeforeLanding`): cut no earlier
- * than the issue landed, and not carrying it. With `markedAfterCut`, only a release cut before the
- * issue's current mark counts: the shape a late mark leaves (ISS-774). A `none` recorded after the
- * current mark settles a row until it is marked again.
- */
 export async function heldBy<R extends CutRelease>(
   projectId: string,
   issueIds: readonly string[],
@@ -164,10 +122,6 @@ async function noneRecordedAt(issueIds: readonly string[]): Promise<Map<string, 
   return new Map(rows.map((r) => [r.issueId, new Date(r.at)]));
 }
 
-/**
- * The gate's reason a roster may not be cut while any of it owes a shipped-in record: a cut carrying
- * it would find nothing of it new (ISS-774). Null where none does.
- */
 export async function shippedInBlocker(
   projectId: string,
   issueIds: readonly string[],
@@ -186,13 +140,11 @@ export async function shippedInBlocker(
   });
 }
 
-/** A release named in a shipped-in hold: its version, and the commit its finish named, where it named one. */
 interface NamedRelease {
   version: string;
   commit: string | null;
 }
 
-/** What the agent checks: whether its landing is in each release named, or which release holds it. */
 function checkClause(releases: readonly NamedRelease[], commit: MarkedCommit | null): string {
   const named = releases
     .map((r) => (r.commit ? `${r.version} at \`${r.commit}\`` : r.version))
@@ -206,11 +158,9 @@ export const RECORD_IT =
   'record it: POST /api/projects/:id/shipped-in-records { issueId, version, evidence }, with ' +
   '`version: null` where none holds it.';
 
-/** The hold an owed row waits under: the agent's act, never a person's and never the sweep's. */
 export function shippedInHold(owed: {
   releases: readonly NamedRelease[];
   commit: MarkedCommit | null;
-  /** Why the finish of the release that may hold it could not record it there (ISS-888). */
   refused?: string | undefined;
 }): ReleaseHold {
   const versions = owed.releases.map((r) => r.version).join(', ');
@@ -228,11 +178,7 @@ export function shippedInHold(owed: {
   };
 }
 
-/**
- * The hold an aborted release leaves on a roster issue whose landing a shipped release cut after it
- * may already hold (ISS-888): whether it shipped is the agent's to read with git and record, so the
- * hold is the agent's whatever blocker the abort named, never a person's.
- */
+// whether it shipped is the agent's to read with git, so the hold is the agent's whatever blocker the abort named
 export function abortShippedInHold(args: {
   version: string | null;
   reason: string;
@@ -258,9 +204,7 @@ export function abortShippedInHold(args: {
 interface ShippedInArgs {
   projectId: string;
   issueId: string;
-  /** The shipped release that holds the landing, or null where none does. */
   version: string | null;
-  /** What the agent read to say so: the git command and its answer. */
   evidence: string;
   userId: string;
 }
@@ -269,7 +213,6 @@ export type ShippedInResult =
   | { issueId: string; version: string; runId: string; closed: true }
   | { issueId: string; version: null; closed: false };
 
-/** The row a shipped-in record is made on, as the record reads it. */
 interface ShippedInRow {
   id: string;
   status: IssueStatus;
@@ -278,7 +221,6 @@ interface ShippedInRow {
   landedAt: Date | null;
   claimedBy: string | null;
   endedClaim: boolean;
-  /** Waiting for a release (`waitingForReleaseSql`): at the gate, or closed with no release holding it. */
   waiting: boolean;
 }
 
@@ -304,20 +246,13 @@ export async function readShippedInRow(
   return row;
 }
 
-/** A release an issue is recorded as shipped in: its run, version, cut, and the commit it named. */
 export interface ShippingRelease {
   runId: string;
   version: string;
   cutAt: Date;
-  /** What its finish named, kept as evidence; null where it named none. */
   commit: string | null;
 }
 
-/**
- * The containment a shipped-in record is held to from Forge's own rows (ISS-759): a release cut
- * before the issue landed cannot hold that landing. The record at a finish (`claimMarkedLate`) is held
- * to it too, so there is one rule, not two.
- */
 export function refuseCutBeforeLanding(
   issSeq: number,
   landedAt: Date,
@@ -331,11 +266,6 @@ export function refuseCutBeforeLanding(
   );
 }
 
-/**
- * Closes the row into the release, as that release's finish would have: claimed for the write, closed,
- * its claim let go, the notice posted, and the outbox told, naming only this issue, since the
- * release's own `release.shipped` named none of it.
- */
 export async function shipInto(args: {
   projectId: string;
   row: ShippedInRow;
@@ -375,8 +305,7 @@ export async function shipInto(args: {
       );
     }
   } finally {
-    // the claim was a lock for this write only; a row taken from an ended release that did not close
-    // goes back to it, held as before
+    // the claim was a lock for this write only; a row taken from an ended release that did not close goes back to it, held as before
     const fromEnded = took.flatMap((c) => (c.heldBy ? [{ id: c.id, heldBy: c.heldBy }] : []));
     await db.transaction(async (tx) => {
       await returnTakenClaims(tx, release.runId, fromEnded);
@@ -393,12 +322,10 @@ export async function shipInto(args: {
   await clearReleaseHolds([row.id]);
 }
 
-/** Records the agent's answer to an owed shipped-in, refusing only what Forge's rows contradict. */
 export async function recordShippedIn(args: ShippedInArgs): Promise<ShippedInResult> {
   const row = await readShippedInRow(args.projectId, args.issueId);
   const live = row?.claimedBy != null && !row.endedClaim;
-  // a draft filed for a merge its project owed a filing for closes on the release that shipped that
-  // merge, from `draft`: its code landed before it was filed (ISS-774, the `filing_released` edge)
+  // a draft filed for a merge its project owed a filing for closes on the release that shipped that merge, from `draft`: its code landed before it was filed
   const filing =
     row && row.status === 'draft' && !live && row.landedAt ? await filingAnsweredBy(row.id) : null;
   const waiting = row?.waiting === true || filing !== null;
@@ -460,12 +387,6 @@ export async function recordShippedIn(args: ShippedInArgs): Promise<ShippedInRes
   return { issueId: row.id, version: release.version, runId: release.runId, closed: true };
 }
 
-/**
- * The shipped release `version` names, held to every check a shipped-in record is: a release of this
- * project that shipped (`RELEASE_SHIPPED_IN_UNKNOWN`), cut no earlier than the issue landed
- * (`refuseCutBeforeLanding`), and for a filing, one whose commit contains the merge it was filed for
- * (`refuseUncontained`). A first record and a correction (`shipped-in-correct.ts`) both pass here.
- */
 export async function shippableRelease(
   projectId: string,
   row: { issSeq: number; landedAt: Date },
@@ -490,12 +411,7 @@ export async function shippableRelease(
   return release;
 }
 
-/**
- * A filing's record is checked against the repository, since nothing in Forge's rows says which
- * release holds a merge filed after it shipped: the release's own commit, the one it was verified
- * serving, must contain the merge. What production serves now is not asked, so the release that
- * first shipped it, or any later one whose commit descends from it, holds it.
- */
+// nothing in Forge's rows says which release holds a merge filed after it shipped, so the release's commit must contain the merge
 async function refuseUncontained(
   projectId: string,
   filing: { number: number; commit: string },

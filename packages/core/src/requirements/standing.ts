@@ -1,9 +1,3 @@
-/**
- * Where a requirement stands, derived from what was read and nothing else: the attention group the
- * list puts it under, whom it waits on and for what, the facts the list's secondary line prints,
- * and each business criterion's coverage by issue verdicts (`standing-coverage.ts`). Pure, so every
- * rule below is a unit test; `standing-read.ts` gathers the facts.
- */
 
 import type { ReleaseLeg } from '@forge/contracts/forecast';
 import type { IssueStatusTone } from '@forge/contracts/issue-vocabulary';
@@ -72,7 +66,6 @@ interface StandingCriterion {
   id: string;
   code: string;
   body: string;
-  /** Its short title (ISS-1131), which a wait names it by (ISS-1184). */
   title?: string | null;
   sinceRevision: number;
   retiredRevision: number | null;
@@ -81,124 +74,61 @@ interface StandingCriterion {
 export interface StandingIssue {
   id: string;
   displayId: string;
-  /** Its project, where it is not the requirement's own (`issue-projects.ts`); absent reads as the requirement's. */
   otherProject?: OtherProject | null;
   title: string;
   status: string;
-  /** The status's tone on this project; awaiting_release is amber only where a release needs approval. */
   tone: IssueStatusTone;
   updatedAt: Date;
-  /** When it last moved to closed; null while it is not closed. */
   closedAt: Date | null;
-  /** When it first moved past draft and open; null while it has not, or where the reader does not say. */
   startedAt?: Date | null;
-  /** Its plan was written against another revision than the current one. */
   changedSincePlan: boolean;
-  /** The revision its plan was written against; null or absent where it records none. */
   plannedRevision?: number | null;
-  /** Where it is parked (`PARK_STATUSES`), what it waits on by its own standing; null otherwise. */
   parkedOn: ParkedWait | null;
-  /** The release run that claims it (`issues.release_batch_run_id`); null or absent where none does. */
   claimedBy?: string | null;
 }
 
 export interface StandingInput {
   status: RequirementStatus;
   owner: RequirementStanding['owner'];
-  /** Null for a reader with no person behind it; nothing then reads as theirs. */
   viewer: RequirementViewer | null;
-  /**
-   * The project document's `approvals` (`@forge/contracts/person-gates`): which steps ask a
-   * person. Absent or null reads every switch off, the default.
-   */
   approvals?: Approvals | null;
   revisions: readonly StandingRevision[];
   currentRevision: number | null;
   criteria: readonly StandingCriterion[];
   issues: readonly StandingIssue[];
   issueCriteria: readonly StandingIssueCriterion[];
-  /** Its criteria's verdicts recorded at the requirement itself (ISS-588); absent reads as none. */
   requirementVerdicts?: readonly StandingRequirementVerdict[];
-  /** Kinds of the suggestions still `proposed` on this requirement. */
   openSuggestionKinds: readonly string[];
-  /** Per BC code, why the newest accepted breakdown naming it left it uncovered. */
   uncovered?: ReadonlyMap<string, string>;
-  /** What the live build holds of the verdict commits; null or absent where it was not read. */
   liveBuild?: LiveBuildHolds | null;
-  /** Linked designs the latest baseline leaves unpinned or pins below their approved revision. */
   stalePins: readonly { flow: string; title: string; pinned: number | null; approved: number }[];
   staleContractPins: readonly { contract: string; pinned: string | null; current: string }[];
-  /**
-   * The nodes live criteria trace that a stale design pin's approval removed or renamed
-   * (`follow-reads.ts:followReadsOf`); absent or empty where none did, and a signer re-pins it.
-   */
   tracedChanges?: readonly TracedChange[];
-  /** An open steward decision on this stuck draft or its draft revision (REQ-48 BC-5, `steward/door-decide.ts`). */
   stewardAsked?: boolean;
-  /** Whether any other open question asked of it waits on a person (REQ-68 BC-9). */
   questionAsked?: boolean;
-  /**
-   * What of its delivery check would refuse the move into delivery now
-   * (`delivery-check.ts:deliveryHoldsOf`). Absent or null where nothing would.
-   */
   deliveryHold?: DeliveryHold | null;
-  /** Linked designs holding no approved revision, which an agree refuses (REQUIREMENT_DESIGN_UNAPPROVED). */
   unapprovedDesigns: readonly { flow: string; title: string; designStatus: string | null }[];
   feedback: { open: number; untriaged: readonly string[] };
-  /** Who judges an issue's criteria: its own runs (`self`) or a judge apart from them (`independent`), the policy's `qa`; null where no policy is declared. */
   judge: VerifiedJudge | null;
-  /**
-   * Whether a runner is bound to the project, so a master can act (FB-77). False reads a wait on
-   * "Master" as the signer's, naming why; absent reads as bound.
-   */
+  // False reads a wait on "Master" as the signer's; absent reads as bound.
   runnerBound?: boolean;
-  /** When the current revision was first agreed: its first baseline. */
   agreedAt: Date | null;
-  /**
-   * What follows a landing on the project (`forecast/release.ts:releaseLegFor`), read where every live
-   * issue not yet shipped awaits release (`standing-work.ts:awaitsReleaseOnly`); null elsewhere.
-   */
   release: ReleaseLeg | null;
-  /**
-   * Each open release run claiming one of its landed issues, and the act it waits on
-   * (`forecast/release.ts:releaseClaimsFor`, ISS-1186); absent or null where none was read.
-   */
   releaseClaims?: ReadonlyMap<string, ClaimingRun> | null;
   updatedAt: Date;
-  /**
-   * When its status last moved (its kernel transitions), else when it was filed. Never `updatedAt`:
-   * a placement or short-name edit moves that and must not restart AGE (live dev.227).
-   */
+  // Never `updatedAt`: a placement or short-name edit moves that and must not restart AGE.
   statusSince: Date;
-  /** Whether a live master serves the project (`masters/read.ts:masterServingOf`), so a wait on it can read stuck. */
   master: MasterServing;
-  /** Where its accept waived the acceptance checklist's blocking items, what and why; else null or absent. */
   acceptedByDecision?: RequirementAcceptanceDecision | null;
-  /**
-   * The project's policy as `whoOwes` reads it (`project-config:readOwedPolicy`), which decides whether
-   * a routine act (a re-pin) is a person's or the master's (ISS-1058, ISS-1068). The read always sets
-   * it; absent, a person's act stays a person's.
-   */
   owed?: OwedPolicy;
-  /**
-   * Whether the project's release asks a criterion's verdict (gate `release_criteria` enforced).
-   * Where it asks none, a verdict owed is cleanup the audit reads (REQ-79 r6), which falls due by no
-   * delivery clock. The read always sets it; absent reads as asked.
-   */
+  // Where the release asks no verdict, a verdict owed is audit cleanup, not a delivery wait.
   verdictsRequired?: boolean;
-  /**
-   * The newest reasoned decision written on the requirement (`comments/decision-answers.ts`), where one
-   * was read: one written since its wait began, dated in the future or naming a condition, holds the
-   * wait, which then never reads stuck or overdue and names the decision (ISS-1078). Absent reads none.
-   */
   decision?: { at: Date; why: string; until: Date | null; condition: string | null } | null;
   now: Date;
 }
 
-/** An issue as the delivery counts and coverage read it: its wait is the turn's, not the proof's. */
 export type ProofIssue = Omit<StandingIssue, 'parkedOn'>;
 
-/** What the delivery counts and coverage read, and nothing else. */
 type ProofInput<I extends ProofIssue = ProofIssue> = Pick<
   StandingInput,
   | 'status'
@@ -242,25 +172,7 @@ function feedbackTurn(input: StandingInput): Turn | null {
   );
 }
 
-// Whose turn it is, first rule wins: 1. dropped, refused or deferred → nobody (ISS-85, REQ-65 BC-6:
-// keeping a refused request is a person's choice, never owed), accepted →
-// done unless feedback waits on triage; 2. a proposed revision → a signer; 3. a draft revision →
-// its author, unless 2b. the steward asked a decision on the stuck draft → a signer answers it
-// (REQ-48 BC-5); 4. a draft requirement → a signer agrees it; 4b. untriaged feedback → a
-// signer triages it (ISS-79); 5. a design approved past the pin → a signer re-pins it (REQ-41 BC-10,
-// ISS-86; nothing re-pins by itself), unless the approval removed
-// or renamed a step a live criterion traces → the assistant revises those criteria, and once a
-// revision is suggested a signer reviews it; 6. every
-// issue closed and every BC proven → the BA's check task, a BC unproven → whoever owes its proof
-// (`proofTurn`); 7. an open breakdown → a signer; 8. an issue planned on an earlier revision or baseline → the master
-// re-plans it (its re-plan tasks); 9a. no issue and a verdict recorded at the requirement → it rests on
-// its shipped capability (`standing-shipped.ts:shippedTurn`, ISS-588): its accept, its judge or, for a
-// failing criterion, the master; 9. no issue → the master breaks it down; 10. only drafts → the master
-// admits them, runner or none (REQ-68 BC-6: no person works an issue);
-// 11. else whom the work waits on (`standing-work.ts:workTurn`): a parked issue's own wait, the release
-// cut once every issue has landed, the issues while one runs, else the master. Then
-// `lib/standing-times.ts:withTimes` reads the stuck rule over the turn: no owner, nobody serving its
-// wait, only draft issues, an issue stuck by its own standing, or the wait falling overdue.
+// Whose turn it is: the first rule that matches wins, so the order of the checks is the contract.
 function turnOf(
   input: StandingInput,
   live: readonly StandingIssue[],
@@ -302,8 +214,7 @@ function turnOf(
   if (draft) return draftTurn(draft, viewer);
   if (status === 'draft') {
     const head = input.currentRevision;
-    // an agree pins a current head (`rules.ts:agreeRefusals`), so with none there is nothing to
-    // agree: its owner writes a revision, own work and never a decision (REQ-48 BC-11)
+    // With no head there is nothing to agree: its owner writes a revision, never a decision.
     if (head === null) {
       return ownerWait(
         input,
@@ -345,8 +256,7 @@ function turnOf(
   if (pinned) return pinned;
   const move = moveTurn(input, live, coverage);
   if (move) return move;
-  // D1: a delivered requirement every criterion of which passes is accepted by rule where no person
-  // gate asks it; the BA's check is a person's step, asked only where the accept gate is on (ISS-616)
+  // Where no person gate asks the accept, a delivered requirement whose criteria all pass is accepted by rule.
   if (
     input.status === 'delivered' &&
     byRule(input) &&
@@ -438,8 +348,7 @@ function turnOf(
   return workTurn(live, input.release, input.releaseClaims ?? null);
 }
 
-// workflow requirement-to-delivery step `rollup`: what the live issues and the coverage count. Which
-// step the requirement stands at is its stored status alone (REQ-74 BC-8): nothing here reads one
+// Which step the requirement stands at is its stored status alone; nothing here reads one.
 function deliveryOf(
   live: readonly ProofIssue[],
   coverage: readonly RequirementCoverage[],
@@ -452,7 +361,6 @@ function deliveryOf(
   };
 }
 
-/** The live issues, their counts and BC coverage at `revision`: the one computation the standing, the moves and the accept read. */
 export function deliveryAt<I extends ProofIssue>(input: ProofInput<I>, revision: number | null) {
   const live = input.issues.filter((i) => i.status !== 'dropped');
   const coverage = coverageOf(input, revision);
@@ -499,14 +407,12 @@ export function deriveStanding(raw: StandingInput): RequirementStanding {
   const state = input.status;
   return {
     state,
-    // a requirement resting on its shipped capability has no issue to move it into delivery
-    // (REQUIREMENT_NO_LIVE_ISSUE): its next step is its accept
+    // A requirement resting on its shipped capability has no issue to move it into delivery.
     next:
       state === 'agreed' && restsOnShipped(live, coverage)
         ? 'accepted'
         : nextStepOf(state, input.agreedAt),
     delivery,
-    // the one state the list and the record read (FB-583): the turn's group in the shared vocabulary
     attentionGroup: attentionGroupOf(timed.group, waitingOn, {
       running: timed.group === 'moving' && live.some((i) => i.status === 'in_progress'),
       dropped: state === 'dropped' || state === 'refused',

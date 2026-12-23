@@ -1,18 +1,3 @@
-/**
- * The build a verdict on an issue is judged against by default (REQ-6 BC-2, BC-4): on a project
- * whose releases are judged on its testing environment (`delivery.judgedOn`, REQ-36 BC-18), the
- * commit that environment serves where it carries the issue's work; else the commit production serves
- * now where Forge can show it carries it, else the build that shipped the work, else the commit it
- * merged as. Read when asked and never stored.
- *
- * The live build is what the production probe answers (`provider-live.ts:servedProductionCommit`),
- * never a branch head. It carries the issue where the release verified at that commit holds the issue
- * on its roster, or where the commit is the issue's own work commit. This is a read path, so it never
- * asks a source host or a box (`ancestry-source.ts` is for the write paths through `ancestryOf`):
- * what Forge's own rows cannot show falls back to the build the issue is known to be in, and `basis`
- * says why. Where that build is not the one served, `served` says whether the served build carries the
- * issue's change unchanged (ISS-1259), so a judge sent after a later deploy knows whether to judge it.
- */
 
 import { judgedOnOf } from '@forge/contracts/delivery-policy';
 import type { JudgedBuild, JudgedBuildIssue } from '@forge/contracts/verdict-identity';
@@ -45,30 +30,14 @@ export interface JudgedBuildDeps {
   served(projectId: string): Promise<Reading<string>>;
   releases(projectId: string): Promise<ShippedReleaseRun[]>;
   ancestry(projectId: string): Promise<AncestrySource>;
-  /** Whether the issue was moved out of `closed` since it last closed, so no release it was closed
-   *  into holds its current work (`issues/release-evidence.ts:shipsWithdrawnOf`). */
   withdrawn(issueId: string): Promise<boolean>;
-  /** On a project with no production environment, the issue's landed build (`landed-build.ts`); null
-   *  on one with production. Absent, the project is read as having one. */
   landed?(issue: { id: string; projectId: string }): Promise<JudgedBuild | null>;
-  /** What the environment the project's releases are judged on (`delivery.judgedOn`) serves; null
-   *  where it names none. Absent, none is named. */
   testing?(projectId: string): Promise<{ name: string; served: Reading<string> } | null>;
-  /** What the source host answered about served and judged commits, as kept (`served-ancestry.ts`);
-   *  absent, nothing was kept. */
   heldAncestry?: typeof persistedCarriage;
-  /** What production was read serving before the live build, per commit asked (`served-builds.ts`);
-   *  absent, nothing was kept. */
   servedBefore?: typeof servedBefore;
-  /** Keep that production was read serving a commit, where a read first reads it (`served-builds.ts:
-   *  keepLiveBuild`); absent, a read keeps nothing. */
   keepServed?: typeof keepLiveBuild;
-  /** The name the project's document gives its production-tier environment; null where it declares
-   *  none. Absent, it is called production. */
   environment?(projectId: string): Promise<string | null>;
-  /** Each release run's kept range reading (`shipped-range.ts:keptRangesOf`); absent, none is kept. */
   ranges?(runIds: readonly string[]): Promise<Map<string, KeptRange>>;
-  /** The issue's key, as a commit subject names it (`ISS-1252`); absent, none is read. */
   keyOf?(issueId: string): Promise<string | null>;
 }
 
@@ -94,14 +63,12 @@ const LIVE_DEPS: JudgedBuildDeps = {
 const ANSWERED = new Map<string, boolean>();
 const ANSWERED_LIMIT = 5_000;
 
-/** The commit production serves now, whole: as the probe answered it, or the release it names. */
 function liveCommitOf(served: string, releases: readonly ShippedReleaseRun[]): string | null {
   if (WHOLE.test(served)) return served.toLowerCase();
   const named = releases.filter((r) => deploymentConfirms(r.commit, served));
   return named.length === 1 ? (named[0] as ShippedReleaseRun).commit : null;
 }
 
-/** What the issue's work is known to be in, without asking the live build. */
 function fallback(
   issue: JudgedBuildIssue,
   shippedIn: ShippedReleaseRun | null,
@@ -135,11 +102,6 @@ function fallback(
   };
 }
 
-/**
- * Where the project names its testing environment (`delivery.judgedOn`, REQ-36 BC-18), its releases
- * are proven by a verdict judged there, so the build it serves is the default where it holds the
- * issue's work (`work`); otherwise why not, for the basis of the build answered instead.
- */
 async function onTesting(
   issue: JudgedBuildIssue,
   work: string | null,
@@ -171,13 +133,11 @@ async function onTesting(
 const withWhy = (build: JudgedBuild, why: string | null): JudgedBuild =>
   why === null ? build : { ...build, basis: `${build.basis}; ${why}` };
 
-/** The build a verdict on `issue` defaults to, and how Forge knows. */
 export async function judgedBuildOf(
   issue: JudgedBuildIssue,
   deps: JudgedBuildDeps = LIVE_DEPS,
 ): Promise<JudgedBuild> {
-  // No production probe can exist there: the landing is the build (`landed-build.ts`), unless the
-  // project names the environment its releases are judged on, whose build is then the one.
+  // No production probe can exist there: the landing is the build, unless the project names its judged-on environment.
   const landed = await deps.landed?.(issue);
   if (landed) {
     const { releases } = await knownWorkOf(issue, deps);
@@ -185,9 +145,7 @@ export async function judgedBuildOf(
     if (testing !== null && typeof testing !== 'string') return testing;
     return withWhy(landed, testing);
   }
-  // A project judged on its testing environment proves a release only by a verdict judged there
-  // (`judgedOnReleaseBuild`), so that build is the default wherever it holds the work, production's
-  // answer only where it does not.
+  // A project judged on its testing environment proves a release only by a verdict judged there, so that build is the default.
   const known = await knownWorkOf(issue, deps);
   const testing = await onTesting(issue, known.work, known.releases, deps);
   if (testing !== null && typeof testing !== 'string') return testing;
@@ -195,17 +153,13 @@ export async function judgedBuildOf(
 }
 
 interface KnownWork {
-  /** Every release Forge verified, without the issue on any its reopen withdrew it from. */
   releases: ShippedReleaseRun[];
-  /** The newest release that shipped the issue, or null. */
   shippedIn: ShippedReleaseRun | null;
-  /** The issue's work commit: the release that shipped it, else its whole merge commit, else null. */
   work: string | null;
 }
 
 async function knownWorkOf(issue: JudgedBuildIssue, deps: JudgedBuildDeps): Promise<KnownWork> {
   const withdrawn = await deps.withdrawn(issue.id);
-  // A release that closed an issue its reopen took back shipped rejected work: none carries it now.
   const releases = (await deps.releases(issue.projectId)).map((r) =>
     withdrawn ? { ...r, issueIds: r.issueIds.filter((id) => id !== issue.id) } : r,
   );
@@ -215,7 +169,6 @@ async function knownWorkOf(issue: JudgedBuildIssue, deps: JudgedBuildDeps): Prom
   return { releases, shippedIn, work: shippedIn?.commit ?? (WHOLE.test(merged) ? merged : null) };
 }
 
-/** On a project with production: the live build where it holds the issue, else what it is known to be in. */
 async function liveJudgedBuild(
   issue: JudgedBuildIssue,
   { releases, shippedIn, work }: KnownWork,
@@ -225,8 +178,7 @@ async function liveJudgedBuild(
   if (!served.ok) {
     return fallback(issue, shippedIn, `the live build could not be read: ${served.why}`);
   }
-  // named as the project's document names it: on forge-dev the production-tier environment is `dev`,
-  // and a judge told "production" there was told of an environment it does not have (ISS-1259)
+  // Named as the project's document names it: forge-dev's production tier is `dev`, and a judge told "production" was told of an environment it lacks.
   const environment = (await deps.environment?.(issue.projectId)) ?? 'production';
   const where = environment === 'production' ? 'production' : `\`${environment}\``;
   const live = liveCommitOf(served.value, releases);
@@ -259,15 +211,6 @@ async function liveJudgedBuild(
   return { ...built, basis: `${built.basis}; ${over.why}`, served: over };
 }
 
-/**
- * Where the issue's project declares no production environment (release mode `none`, or a release
- * through its change requests), the build a verdict on it counts at: its landing, or its request's
- * head (`landed-build.ts:landedJudgedBuild`), `sha` null with the reason where none is read yet. Null
- * on a project that declares production, and on one whose document cannot be read, which declared
- * nothing either way. The verdict door names it when it refuses a `runtime` identity there. Null
- * too on a project that names its testing environment (`delivery.judgedOn`, REQ-36 BC-18): a build
- * runs there, and its releases are proven only by a verdict judged on it.
- */
 export async function unobservedBuildOf(issue: {
   id: string;
   projectId: string;
@@ -286,18 +229,6 @@ export async function unobservedBuildOf(issue: {
   );
 }
 
-/**
- * What the live build holds of the commits verdicts were judged at, for a requirement's coverage
- * (`requirements/standing-coverage.ts:coverageOf`). `runtimes` are the runtimes verdicts were judged
- * at: each resolves to the commit that build served the way production's own answer does
- * (`liveCommitOf`: a whole commit as it reads, else the one release Forge verified whose commit it
- * names), or to null where neither holds, and the commits it resolves to are asked beside `commits`.
- * Per asked commit, lower case, either that it is the commit production serves now or a verified
- * release cut no later than the one serving it (`holds` true), or a verified release cut after it (`holds` false), from Forge's own rows (no host or box is asked),
- * or why nobody could answer (`unanswered`) — never neither, since coverage counts no verdict whose hold it
- * cannot name. `sha` is null, `holds` empty and every commit unanswered where the live build itself
- * cannot be read; the whole answer is null where nothing was asked.
- */
 export async function liveBuildHolds(
   projectId: string,
   asked: { commits: readonly string[]; runtimes?: readonly string[] },
@@ -307,7 +238,6 @@ export async function liveBuildHolds(
   holds: Map<string, boolean>;
   runtimes: Map<string, string | null>;
   unanswered: Map<string, string>;
-  /** Per commit held on the previous build's answer while the new one's is asked, how (ISS-1182). */
   rechecking?: Map<string, string>;
 } | null> {
   const clean = (xs: readonly string[]) => [
@@ -332,8 +262,7 @@ export async function liveBuildHolds(
     for (const commit of commits) unanswered.set(commit, live.unread);
     return { sha: null, holds, runtimes, unanswered };
   }
-  // the build is kept where it is first read, not only by the pass, so one served between two passes
-  // is still the build before the next (ISS-1182 round 2); a statement a new build, never a read
+  // Kept where first read, not only by the pass, so a build served between two passes is still the one before the next.
   if (!live.unreadNow) deps.keepServed?.(projectId, live.sha);
   const releases = await deps.releases(projectId);
   const liveRun = releases.find((r) => r.commit === live.sha) ?? null;
@@ -345,13 +274,9 @@ export async function liveBuildHolds(
     }
     // Releases are cut in sequence on one line, so one cut no later than the live release is in it.
     const run = releases.find((r) => r.commit === commit);
-    // and one cut after it is not.
     if (run && liveRun) holds.set(commit, run.cutAt.getTime() <= liveRun.cutAt.getTime());
     else unplaced.push(commit);
   }
-  // a live build no release recorded (every push deploys on forge-dev): what the host answered the
-  // pass that asks once per pair (`served-ancestry.ts`), never asked from here
-  // what was served before is read beside it, so a deploy's answers add no wave (ISS-1182)
   const [held, before] = await Promise.all([
     deps.heldAncestry
       ? deps.heldAncestry(projectId, unplaced, [live.sha])
@@ -382,8 +307,7 @@ export async function liveBuildHolds(
           : `no release Forge verified, and no answer the source host gave Forge, shows whether the live build \`${live.sha}\` holds it`,
       );
   }
-  // production could not be read just now (a rolling deploy): what the build last read held is kept,
-  // marked as re-checked, never dropped to not judged (ISS-1182 round 2)
+  // Production unreadable just now (a rolling deploy): the last read is kept, marked re-checked, never dropped to not judged.
   for (const [commit, held] of holds) {
     if (live.unreadNow && held && !rechecking.has(commit))
       rechecking.set(
@@ -400,16 +324,11 @@ export async function liveBuildHolds(
   };
 }
 
-// A list of requirements reads its coverage on every load, so the commit production serves is read
-// at most once per project in LIVE_FOR_MS; a deploy shows in coverage that much later at most.
 const LIVE_FOR_MS = 30_000;
 const LIVE_READ = new Map<string, { at: number; sha: string }>();
-// The last commit each project's production answered, per reader: a read that fails within
-// RECHECK_FOR_MS of it (a container restarting under the probe) is answered from it, re-checked.
+// A read failing within RECHECK_FOR_MS of the last answer (a container restarting) is answered from it, re-checked.
 const LAST_READ = new WeakMap<JudgedBuildDeps, Map<string, { at: number; sha: string }>>();
 
-/** The commit production serves now, whole, or why it cannot be read; where it cannot be read just
- *  now, the one it answered last, with why (`unreadNow`). */
 async function liveCommitFor(
   projectId: string,
   deps: JudgedBuildDeps,
@@ -434,11 +353,6 @@ async function liveCommitFor(
   return { sha: live };
 }
 
-/**
- * Asks `pairs` of the project's ancestry reader and keeps each answer; answers, per pair key it could
- * not settle, why — no reader can be asked, the reader was silent, it could not answer that pair, or
- * it failed (logged too).
- */
 async function askAncestry(
   projectId: string,
   pairs: readonly AncestryPair[],
@@ -481,11 +395,6 @@ async function askAncestry(
   return why;
 }
 
-/**
- * Per pair (`pairKey`), whether `commit` is `release` or an ancestor of it, or why nobody could say:
- * the reader and cache the write paths share, for a reader with builds of its own to weigh
- * (`landed-build.ts`). Two spellings of one commit answer yes without a read.
- */
 export async function ancestryOf(
   projectId: string,
   pairs: readonly AncestryPair[],

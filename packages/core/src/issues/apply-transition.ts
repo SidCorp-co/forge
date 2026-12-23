@@ -67,10 +67,6 @@ const CHECKLIST_CODES = new Set<string>(CHECKLIST_REFUSAL_CODES);
 const isStale = (r: Refusal): r is ReturnType<typeof staleTransitionRefusal> =>
   r.code === 'STALE_TRANSITION';
 
-/**
- * A refused move, under the guard's own code and declared status, its structured facts
- * (`openQuestionIds`, `requires`, …) on the refusal row. Both doors answer it in the envelope.
- */
 export function transitionRefused(
   code: IssueTransitionRefusalCode,
   detail: string,
@@ -90,71 +86,24 @@ type TransitionTx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 interface ApplyStatusTransitionOptions {
   beforeStatusWrite?: (tx: TransitionTx) => Promise<void>;
-  /**
-   * A kernel recovery move rather than a lifecycle move: a run that ended, or a wedge nothing holds,
-   * handing an `in_progress` issue back (the issue machine's recovery edges). Refused while anything
-   * still holds the issue. Every other guard runs.
-   */
   recovery?: boolean;
-  /** The run a recovery move hands the issue back from: its own hold is the one ending, not a holder. */
   recoveringRunId?: string;
-  /**
-   * ISS-596 — operator/tooling unblock sentinel or human-supplied reason, recorded on the move and
-   * carried by its outbox event.
-   */
   reason?: string | undefined;
-  /**
-   * Why, in the actor's own words: the question at `needs_info`, the pause at `on_hold`, what was
-   * wrong at `reopen`, why it is not work at `dropped`. Posted as a comment before the status write.
-   */
   transitionReason?: string | undefined;
-  /**
-   * What would settle this park, in the agent's own words. When present, the
-   * park mints a free-text question and the reason becomes its prompt.
-   */
   needs?: string | undefined;
-  /**
-   * The workflow design revisions this park waits on. Each approver's decision answers the question
-   * the park mints for it, and the issue moves on as an answer does once every one is answered
-   * (ISS-254). At `needs_info` already, naming them re-points the park (`park-repoint.ts`).
-   */
   awaitsDesign?: readonly AwaitedDesignRef[] | undefined;
-  /**
-   * The issue whose merge mark this park waits on — its own or another of its project. The stamp
-   * writing the mark answers the question the park mints, which moves the issue on as an answer does.
-   */
   awaitsMerge?: { issueId: string } | undefined;
-  /** The one project member the park's question is asked of (ISS-1863); a park naming none asks every writer. */
   askedOf?: string | undefined;
-  /** Whom the park waits on, as the agent stated it (ISS-1865), and the name it shows. */
   waitsOn?: WaitsOnParty | undefined;
   who?: string | undefined;
-  /**
-   * What the park's question is about (ISS-583): the requirement it delivers, another by key, or a
-   * contract, in the shapes `POST /api/questions` takes. Stored on the question it mints, so its
-   * answer lands on that requirement as a decision.
-   */
   about?: QuestionAboutRequest | undefined;
-  /** Why the open questions died with the work; a terminal move with one open is refused without it. */
   voidQuestions?: string | undefined;
-  /** Refuse OPEN_QUESTIONS if one is open once the row is locked — the answer resume's guard. */
   requireNoOpenQuestions?: boolean;
-  /** What a `needs_info` park is stopped on. REQUIRED entering `needs_info`; at `needs_info` already,
-   *  another kind re-kinds the park where it stands (`park-repoint.ts`). */
   waitingKind?: WaitingKind | undefined;
-  /** The mover's answers to the checklist the move's edge names, as the door received them; the
-   *  kernel parses them and refuses a move that names none for answers it was sent. */
   answers?: unknown;
-  /** Why a reopen is taken, by field (ISS-927): `defect` starts a defect stall, with `evidence`. */
   cause?: ReopenCause | undefined;
-  /** The proof a `cause: defect` reopen cites: a verdict or attachment on the issue, or a live read. */
   evidence?: DefectEvidence | undefined;
-  /**
-   * A close's criteria it did not meet, each with where it goes (`close-in-scope.ts`): moved out on
-   * the record in the close's transaction, and named on the issue. Refused on any other move.
-   */
   unmet?: readonly UnmetInput[] | undefined;
-  /** Set only by the undo door (`undo-routes.ts`, ISS-1653): the wrongful close or reopen taken back. */
   undo?: UndoAct | undefined;
 }
 
@@ -164,33 +113,17 @@ export interface StatusTransitionResult {
   reopenCount: number;
   updatedAt: Date;
   terminal: boolean;
-  /**
-   * Dependents whose `blocks` edge this transition expired, collected before
-   * the expiry ran. Non-empty only on a `dropped` transition. The caller hands
-   * this to `publishUnblockCascade` — it cannot be re-derived, because every
-   * dependent query filters expired edges out.
-   */
+  // collected before the expiry ran: it cannot be re-derived, every dependent query filters expired edges out
   unblockedDependents: UnblockedDependent[];
-  /** The step the run is at inside the status after this move, or null. */
   step: WorkStep | null;
-  /** A re-point of the park (`park-repoint.ts`): the questions it withdrew and those it asked. */
   repointed?: { withdrawn: string[]; asked: string[] };
-  /** Where a close moved each criterion it did not meet, as its notice names them. */
   movedOut?: string[];
-  /** The question a park minted, and who owes it and why (`park-owed.ts:parkOwedBy`, ISS-1292). */
   parkQuestion?: ParkQuestion;
 }
 
 const authorOf = (actor: TransitionActor) => (actor.type === 'user' ? actor.id : actor.ownerId);
 
-/**
- * THE issue state-machine writer. Every surface — REST `/transition`, the reconciler, the release batch — routes through here so
- * the lifecycle's edges and guards (`transition-guards.ts`), the conditional UPDATE, the work state,
- * pipeline-health refresh and run close cannot drift apart. The broadcast is a consumer of the
- * move's outbox event.
- *
- * Throws `transitionRefused`'s refusal.
- */
+// THE issue state-machine writer: every surface routes through here so edges, guards, the conditional UPDATE and run close cannot drift apart
 export async function transitionIssueStatus(
   issue: TransitionIssueRow,
   toStatus: IssueStatus,
@@ -213,7 +146,7 @@ async function moveIssue(
   const leftStatus = (work?.leftStatus ?? null) as IssueStatus | null;
 
   if (fromStatus === toStatus) {
-    // naming what a park waits on, or the kind of wait it is, at the park, replaces it: no status moves
+    // naming what a park waits on, or the kind of wait it is, at the park replaces it: no status moves
     if (repointsPark(fromStatus, options)) {
       return repointPark({ issue, actor, options, step: work?.step ?? null, leftStatus });
     }
@@ -305,9 +238,7 @@ export type TransitionWriteInput = {
   options: ApplyStatusTransitionOptions;
   recovering: boolean;
   step: WorkStep | null;
-  /** The status the park being left was entered from, or null (`issue_work_state.left_status`). */
   leftStatus: IssueStatus | null;
-  /** The defect a reopen naming `cause: defect` starts, with its evidence (`reopen-cause.ts`). */
   defect?: { evidence: DefectEvidence } | null;
 };
 
@@ -318,19 +249,15 @@ type TransitionWriteResult = {
   parkQuestion: ParkQuestion | null;
 };
 
-/** The work state a move leaves: the park's left status and the step. */
 async function writeWorkStateOfMove(tx: TransitionTx, input: TransitionWriteInput): Promise<void> {
   const { issue, fromStatus, toStatus, step } = input;
   const enteringPark = PARK_STATUSES.includes(toStatus);
   const leavingPark = PARK_STATUSES.includes(fromStatus);
   if (enteringPark && !leavingPark) await setLeftStatus(tx, issue.id, fromStatus);
   if (!enteringPark && leavingPark) await setLeftStatus(tx, issue.id, null);
-  // the move's own `issue.transitioned` refreshes the project's Now (ISS-1181)
   await setWorkStep(tx, issue.id, step, new Date(), { reportedBy: 'issue.transitioned' });
 }
 
-/** A reopen on a project that releases through change requests supersedes the merge stamp the
- *  issue carried, so its change request's next merge is the one recorded (REQ-63 BC-3). */
 async function supersedeOnReopen(
   tx: Tx,
   projectId: string,
@@ -359,9 +286,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
     to: toStatus,
     unmet: options.unmet,
   });
-  // the note the way back from a requirement-level fail's reopen posts, left by its guard (ISS-760)
   const failReturned: { note: string | null } = { note: null };
-  // the criteria a close moves out, left by its `in_scope` guard once it lets the close go
   const closeMoves: { moves: MovedCriterion[] } = { moves: [] };
   const closeJudge = toStatus === 'closed' ? await readJudge(issue.projectId) : null;
   let movedOut: string[] = [];
@@ -420,8 +345,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         await postLeaveComment({ issue, fromStatus, toStatus, actor, options }, tx);
         await postRecoveryNotice({ issue, fromStatus, toStatus, actor, recovering, options }, tx);
         parked.question = await mintParkQuestion({ issue, toStatus, actor, options }, tx);
-        // a move ends every steward decision on the issue it moved, before a terminal move meets its
-        // open questions: the drop is an answer to that one (REQ-41 BC-26, REQ-68 BC-7)
+        // a move ends every steward decision on the issue before a terminal move meets its open questions: the drop is an answer to that one
         await voidStewardDecisionsOnMove(tx, {
           item: { kind: 'issue', id: issue.id },
           fromStatus,
@@ -439,8 +363,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
           actor: kernelActorFor(actor),
         });
         if (asked) throw transitionRefused(asked.code, asked.detail, asked.details);
-        // leaving the park ends what it asked, after the refusals above so a terminal move or an
-        // answer's resume still meets an open question first (REQ-41 BC-11)
+        // leaving the park ends what it asked, after the refusals above so a terminal move or an answer's resume still meets an open question first
         if (fromStatus === AUTONOMOUS_QUESTION_STATUS) {
           await withdrawParkQuestions(tx, {
             issueId: issue.id,
@@ -468,8 +391,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         if (toStatus === 'closed' && closeMoves.moves.length > 0) {
           movedOut = await postMovedOut(tx, issue.id, by, closeMoves.moves);
         }
-        // the close is its builder's verdict where the project judges its own work (D2): each
-        // traced criterion it did not move out, holding no verdict, is recorded passing at its landing
+        // the close is its builder's verdict where the project judges its own work: each traced criterion it did not move out, holding no verdict, is recorded passing at its landing
         if (toStatus === 'closed' && !options.undo && closeRecordsVerdicts(closeJudge)) {
           await recordCloseVerdicts(tx, issue.id, { userId: by, agency: actorAgency(actor) });
         }
@@ -479,8 +401,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         }
       },
     });
-  // a park waiting on a design revision takes the project's workflow lock before the issue row, the
-  // order a decision or a superseding write takes them in, so the two cannot deadlock (ISS-254)
+  // a park waiting on a design revision takes the project's workflow lock before the issue row, the order a decision takes them in, so the two cannot deadlock
   const moved = options.awaitsDesign?.length
     ? await db.transaction(async (tx) => {
         await lockXact(tx, 'workflows', issue.projectId);
@@ -496,7 +417,6 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
       actual: lead.actual,
     });
   }
-  // a checklist answers one refusal per gap, each on its question's path: all of them reach the door
   if (lead && CHECKLIST_CODES.has(lead.code)) throw new RefusalError(moved.refusals, lead.code);
   const refused = lead as
     | (Refusal & { code: GuardCode; details?: Record<string, unknown> })
@@ -518,8 +438,6 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
   };
 }
 
-/** Device-actor wrapper for MCP tools and pipeline internals. Same semantics as
- *  `transitionIssueStatus`, refusals included. */
 export async function applyStatusTransition(
   issue: TransitionIssueRow,
   toStatus: IssueStatus,

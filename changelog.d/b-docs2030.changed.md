@@ -1,0 +1,1 @@
+**Comments that narrate history are stripped from the forty core files that carried most of them, and a stale module claim leaves ADR 0008.** Only the why-comments stay, and the comment budget falls with them.

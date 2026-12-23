@@ -1,13 +1,4 @@
 import { conversationAdapters } from './schema-vocabulary.js';
-// The durable conversation: a room that outlives every session that ever spoke
-// in it, addressed by its transport and that transport's own id for it.
-//
-// It replaces `chat_sessions`, which was a project plus a jsonb blob rewritten
-// wholesale on every turn, and whose room-to-row mapping lived only in a
-// Rocket.Chat connection manager's in-process Map.
-//
-// Split out of `schema.ts` for size, like `schema-questions.ts`, and registered
-// in `drizzle.config.ts` and the client's schema map beside it.
 
 import { relations, sql } from 'drizzle-orm';
 import {
@@ -41,35 +32,24 @@ export type ConversationMessageRole = (typeof conversationMessageRoles)[number];
 export const conversationParticipantKinds = ['person', 'handle'] as const;
 export type ConversationParticipantKind = (typeof conversationParticipantKinds)[number];
 
-/** What a `chat_sessions` row held, kept so the reverse migration needs no membership lookup. */
 export interface ConversationOrigin {
   chatSessionId: string;
   projectId: string;
   userId: string | null;
   userKey: string | null;
-  /** The title AS CONSUMED; the conversation's own column carries any rename made since. */
   title: string | null;
   source: string;
-  /** The consumed transcript VERBATIM — what makes the reverse exact rather than equivalent. */
   messages: unknown;
   createdAt: string;
   updatedAt: string;
-  /** The handle 0241 minted for this project, or null where an existing agent account was reused. */
   mintedHandleUserId: string | null;
 }
 
-/**
- * A group room that told its handle to stop: since when, and who asked, until a message names the
- * handle again.
- */
 export interface RoomQuiet {
   since: string;
   by: string | null;
 }
 
-/**
- * What a room may set for itself: the five routing keys, and the quiet a stop request leaves.
- */
 export type RoomPresence = Pick<
   PresenceConfig,
   'dormantMs' | 'backoffAfter' | 'loopBounceMs' | 'loopLimit' | 'answerInGroup'
@@ -86,14 +66,9 @@ export const conversations = pgTable(
     title: text('title'),
     origin: jsonb('origin').$type<ConversationOrigin | null>(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
-    /**
-     * This room's own routing thresholds, winning per key over the fold of
-     * its handles' selves (ISS-1087).
-     */
     presence: jsonb('presence').$type<RoomPresence | null>(),
     ecosystemId: uuid('ecosystem_id').references(() => ecosystems.id, { onDelete: 'restrict' }),
-    // a room opened about a requirement is answered through the BA door with its narrow tool
-    // set; written when the room is opened and never changed
+    // set when the room opens, never changed: it selects the BA door's narrow tool set
     requirementId: uuid('requirement_id').references(() => requirements.id, {
       onDelete: 'cascade',
     }),
@@ -132,9 +107,7 @@ export const conversationPins = pgTable(
   }),
 );
 
-// the one line core said in a thread on its own, where the agent could not speak (ISS-875): a row
-// per thread, keyed by its adapter and that adapter's venue id for the thread itself, written before
-// the line is posted, so a thread is told once across restarts and across the doors into it
+// written before the line is posted, so a thread is told once across restarts
 export const conversationLastResorts = pgTable(
   'conversation_last_resorts',
   {
@@ -161,10 +134,6 @@ export const conversationParticipants = pgTable(
       .references(() => conversations.id, { onDelete: 'cascade' }),
     kind: text('kind', { enum: conversationParticipantKinds }).notNull(),
     userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
-    /**
-     * The project this handle was added FOR — the room's scope, recorded
-     * (ISS-1003).
-     */
     projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
     externalKey: text('external_key'),
     label: text('label'),
@@ -206,46 +175,18 @@ export const conversationMessages = pgTable(
     role: text('role', { enum: conversationMessageRoles }).notNull(),
     authorUserId: uuid('author_user_id').references(() => users.id, { onDelete: 'set null' }),
     authorLabel: text('author_label'),
-    /**
-     * The access token a person sent this message with, where they reached Forge with one
-     * rather than a browser session: the turn answering it is bounded by that token's grant
-     * (ISS-17). No foreign key on purpose — a token row that is gone must refuse the turn,
-     * where `set null` would widen it to the person's whole role.
-     */
+    // no FK on purpose: a gone token must refuse the turn, where `set null` would widen it to the person's whole role
     authorTokenId: uuid('author_token_id'),
     content: text('content').notNull(),
-    /**
-     * The transport's own id for an inbound message, where it named one.
-     */
     externalId: text('external_id'),
-    /**
-     * The transport's own id for whoever spoke, where it named one.
-     */
     authorKey: text('author_key'),
     images: jsonb('images'),
-    /**
-     * The ordered blocks of the canonical transcript entry this row holds
-     * (ISS-1029) — the same `AgentMessage['blocks']` the Claude Code CLI path
-     * produces in `lib/agent-stream-parser.ts`.
-     */
     blocks: jsonb('blocks'),
     deliveryProof: jsonb('delivery_proof'),
     silenceReason: text('silence_reason'),
-    /**
-     * The transport's own id for the message this one replies to or quotes,
-     * where it named one (ISS-1087).
-     */
     replyToExternalId: text('reply_to_external_id'),
-    /**
-     * The turn that wrote this agent reply called `await_reply`, and the reply delivered is the
-     * text it wrote: the one fact "Waiting on you" reads (ISS-277). Never inferred from the text.
-     */
     awaitsReply: boolean('awaits_reply').notNull().default(false),
-    /**
-     * The person an awaiting reply waits on: the one its turn answered, recorded with it. "Waiting
-     * on you" reads this and never who wrote last before the reply (ISS-277, probe P7). Null on a
-     * reply that awaits one and names nobody, which waits on nobody.
-     */
+    // null waits on nobody; never infer it from who wrote last
     awaitsReplyFrom: uuid('awaits_reply_from').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -271,19 +212,9 @@ export const conversationMessages = pgTable(
   }),
 );
 
-/**
- * Why a window stopped, in the vocabulary rule 4 of ISS-1004 names.
- */
-/**
- * What opened a window: a message that arrived, a heartbeat tick re-reading a quiet room (ISS-1034),
- * or the onboarding hand-off that lets the BA draft first requirements unprompted.
- */
 export const conversationWindowOrigins = ['inbound', 'heartbeat', 'onboarding_handoff'] as const;
 export type ConversationWindowOrigin = (typeof conversationWindowOrigins)[number];
 
-/**
- * Why a window stopped collecting when it was claimed (ISS-1086).
- */
 export const conversationWindowCutReasons = ['quiet', 'deadline', 'overflow'] as const;
 export type ConversationWindowCutReason = (typeof conversationWindowCutReasons)[number];
 
@@ -297,14 +228,10 @@ export const conversationWindowDecisions = [
   'unreachable',
   'undetermined',
   'handed-off',
-  /** A person ended the turn this window was for, before it had an answer (ISS-1146). */
   'stopped',
 ] as const;
 export type ConversationWindowDecision = (typeof conversationWindowDecisions)[number];
 
-/**
- * The unit a routing decision is taken over: the messages that arrived together.
- */
 export const conversationWindows = pgTable(
   'conversation_windows',
   {
@@ -312,7 +239,6 @@ export const conversationWindows = pgTable(
     conversationId: uuid('conversation_id')
       .notNull()
       .references(() => conversations.id, { onDelete: 'cascade' }),
-    /** The project whose handle answers in this window — the venue's binding, not the room's scope. */
     projectId: uuid('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
@@ -322,15 +248,8 @@ export const conversationWindows = pgTable(
     firstSeq: integer('first_seq').notNull(),
     lastSeq: integer('last_seq').notNull(),
     claimedAt: timestamp('claimed_at', { withTimezone: true }),
-    /**
-     * When this window's reply was handed to the transport.
-     */
     deliveryReservedAt: timestamp('delivery_reserved_at', { withTimezone: true }),
-    /** Which core holds it — for the log, never for the claim, which is the conditional UPDATE. */
     claimedBy: text('claimed_by'),
-    /**
-     * Why this window stopped collecting when it was claimed.
-     */
     cutReason: text('cut_reason', { enum: conversationWindowCutReasons }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
     decision: text('decision', { enum: conversationWindowDecisions }),
@@ -379,12 +298,6 @@ export const conversationWindows = pgTable(
   }),
 );
 
-/**
- * A file staged in a room's composer and sent with one of its messages. Its own
- * table rather than a fourth use of `session_attachments`, so the cascade a
- * room's deletion owes its files is the room's and not a run's. What a message
- * CARRIES is `conversation_messages.images`; this is where its bytes are found.
- */
 export const conversationAttachments = pgTable(
   'conversation_attachments',
   {

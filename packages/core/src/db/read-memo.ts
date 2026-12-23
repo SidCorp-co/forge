@@ -11,34 +11,20 @@ import { perSet } from './read-memo-sets.js';
 import { isStepOf, learnPath, type Made, mayAsk, type Path, pathOf, stepOf } from './read-order.js';
 import { slotsOf } from './read-slots.js';
 
-/**
- * One read request's answers to the lookups its handlers repeat: who the caller is in a project,
- * the project's configuration document, its issue prefix. A page's reads ask these again for every
- * list they assemble (a project's needs-you asks its access twelve times), and each ask was a round
- * trip that held a pool connection. Inside a read the answer cannot change, so the first ask is
- * reused; a write request takes no memo, so a handler that changes one of these reads its own write.
- */
+/** A read's answers are reused inside it, where they cannot change; a write request takes no memo, so a handler reads its own write. */
 const memos = new AsyncLocalStorage<Map<string, Promise<unknown>>>();
 
-/** Runs `fn` with a fresh memo every {@link memoizedRead} inside it shares. */
 export function withReadMemo<T>(fn: () => T): T {
   return memos.run(new Map(), fn);
 }
 
-/** Whether this code runs inside a read request's memo: a read, which changes nothing it reads. */
 export const inReadMemo = (): boolean => memos.getStore() !== undefined;
 
-/** Runs `fn` outside any read's memo: work a read starts and does not wait for reads afresh. */
 export function withoutReadMemo<T>(fn: () => T): T {
   return memos.exit(fn);
 }
 
-/**
- * `read()` once per `key` inside a {@link withReadMemo} scope, and every time outside one. Every caller
- * is handed the one answer, made read-only (`db/frozen.ts`): a caller that writes into it throws
- * there, so it can never change another caller's answer, and nothing is copied per ask (ISS-1070
- * r6). A read that fails is not kept, so the next ask tries again and fails on its own.
- */
+/** Answers are frozen so a caller that writes into one throws instead of changing another's; a failed read is not kept. */
 export function memoizedRead<T>(key: string, read: () => Promise<T>): Promise<T> {
   const memo = memos.getStore();
   if (!memo) return read();
@@ -52,12 +38,6 @@ export function memoizedRead<T>(key: string, read: () => Promise<T>): Promise<T>
   return held;
 }
 
-/**
- * One project's answer to a read that `readAll` makes for any set of projects: every project asked
- * under `key` before the request's quiet point is read in one statement ({@link rowsPerProject}), and
- * `answer` is handed this project's rows in the order `readAll` sent them, so a project read alone and
- * read beside others answers alike. Outside a scope, every ask reads its own project.
- */
 export async function perProjectRead<R, V>(
   key: string,
   projectId: string,
@@ -68,59 +48,33 @@ export async function perProjectRead<R, V>(
   return answer(await rowsPerProject(key, projectId, readAll, projectOf));
 }
 
-/** The ids asked under one key before the request's next quiet point, read together there. */
 interface PendingBatch {
   ids: Set<string>;
   read: (ids: readonly string[]) => Promise<ReadonlyMap<string, unknown>>;
   done: Promise<ReadonlyMap<string, unknown>>;
-  /** What `done` answers, each value made read-only once: what every id of the batch is held as. */
   answered: Promise<ReadonlyMap<string, unknown>>;
 }
 
-/** The projects a read across projects declared in each memo ({@link readAcross}). */
 const across = new WeakMap<Map<string, Promise<unknown>>, ReadonlySet<string>>();
 
-/**
- * One project's read inside a {@link readAcross}: how many times it has asked each key, the asks it
- * waits on now and every ask it made, each a {@link stepOf} with the quiet point it was made at.
- */
 interface Flow {
   id: string;
-  /** The way this project's read went last time ({@link Path}), undefined before its first. */
   path: Path | undefined;
   asks: Map<string, number>;
   waiting: Map<string, number>;
   made: Made[];
 }
 
-/** The projects' reads of each memo's {@link readAcross} still running. */
 const flowsOf = new WeakMap<Map<string, Promise<unknown>>, Set<Flow>>();
 const inFlow = new AsyncLocalStorage<Flow>();
 
-/**
- * `read` for each of a person's projects, side by side, inside a {@link withReadMemo} scope
- * (`development/needs-you-viewer.ts:readNeedsYouAcross`, the home). A read keyed by project
- * ({@link memoizedPerProject}, {@link rowsPerProject}) reads every one of them in its one statement,
- * so a project whose read reaches it later than the others finds its answer held. A read keyed by
- * id waits, while another project's read can still go on, for every running project's read to ask
- * it, so a project that reaches it a step later than another asks in the same statement: the count
- * of statements does not grow with the projects (ISS-1070 r6). It admits nothing: a project's answer
- * is only ever handed to that project's own read, which its caller has already checked. Outside a
- * scope it opens one of its own for the call.
- */
 export function readAcross<P, T>(
   projects: readonly P[],
   idOf: (project: P) => string,
   read: (project: P) => Promise<T>,
-  /**
-   * Names the read, so the way its code goes for each project ({@link Path}) is kept apart from
-   * another read's (ISS-1070 r10).
-   */
   name = 'read',
 ): Promise<T[]> {
   const memo = memos.getStore();
-  // outside a request the read opens a scope of its own, so its projects still batch rather than
-  // each send its own hundred statements at once to the pool
   if (!memo) {
     const own = () => withReadMemo(() => readAcross(projects, idOf, read, name));
     return currentQueryTiming() ? own() : withQueryTiming(newQueryTiming(), own);
@@ -148,28 +102,18 @@ export function readAcross<P, T>(
       return inFlow.run(flow, () => read(p)).finally(() => live.delete(flow));
     }),
   );
-  // each project's read teaches its own way, what it asked after what (ISS-1070 r15)
   return reads.finally(() => {
     for (const f of flows) learnPath(name, f.id, f.made);
   });
 }
 
-/**
- * Whether this code runs inside a read of more than one project ({@link readAcross}): there every ask
- * made before a quiet point under one key is one statement, so a read may ask ahead of its need.
- */
 export function readsAcrossProjects(): boolean {
   const memo = memos.getStore();
   return memo !== undefined && (across.get(memo)?.size ?? 0) > 1;
 }
 
-/** How many projects' reads of each memo have asked each key. */
 const askersOf = new WeakMap<Map<string, Promise<unknown>>, Map<string, number>>();
 
-/**
- * Records that the project's read running this code asks `key` again, where one does, and answers
- * the step it asks at.
- */
 function asked(memo: Map<string, Promise<unknown>>, key: string): string | undefined {
   const flow = inFlow.getStore();
   if (!flow) return undefined;
@@ -188,15 +132,7 @@ function asked(memo: Map<string, Promise<unknown>>, key: string): string | undef
   return step;
 }
 
-/**
- * How long a read by id asked by a project's read waits (`db/query-timing.ts:whenQuiet`): not at all
- * once no other project's read still running may ask it. A read waiting on something else that, as
- * its project's last read shows ({@link Path}), asks the key after it holds the key past every key only
- * one that never asked it may ask: the batch is read once the reads a step behind have reached it,
- * so a key two projects reach at different steps, or ask again further on, is still read once
- * (ISS-1070 r9). Among keys held alike, those most reads asked are read first: the reads on the path
- * most of them take go on together, and a read off it joins them where the paths meet.
- */
+/** A read by id waits for reads that, by their last path, ask the key later, so a key two projects reach at different steps is still read once. */
 const heldFor = (memo: Map<string, Promise<unknown>>, key: string) => () => {
   const fewer = MOST_READS - (askersOf.get(memo)?.get(key) ?? 0);
   let held = 0;
@@ -211,12 +147,9 @@ const heldFor = (memo: Map<string, Promise<unknown>>, key: string) => () => {
   return held;
 };
 
-/** Above how many project reads ask any one key, so a key more of them asked holds less. */
 const MOST_READS = 1_000_000;
-/** What a key a running read is known to ask later holds for: past any key one only may. */
 const HELD_IN_ORDER = 2 * MOST_READS;
 
-/** Runs `fn` as a wait of the project's read running this code on `step`, where one does. */
 async function waitingOn<T>(step: string | undefined, fn: () => Promise<T>): Promise<T> {
   const flow = inFlow.getStore();
   if (!flow || step === undefined) return fn();
@@ -230,10 +163,6 @@ async function waitingOn<T>(step: string | undefined, fn: () => Promise<T>): Pro
   }
 }
 
-/**
- * Holds `id` under `key` as its batch's answer: one promise and one freeze a batch, not one an id, so
- * a person's twelve projects asking four thousand issues wait on a handful of promises (ISS-1070 r6).
- */
 function hold(
   memo: Map<string, Promise<unknown>>,
   key: string,
@@ -245,13 +174,6 @@ function hold(
 
 const batches = new WeakMap<Map<string, Promise<unknown>>, Map<string, PendingBatch>>();
 
-/**
- * The batch of `key` gathering now, opened on its first ask and read at the request's next quiet
- * point (`db/query-timing.ts:whenQuiet`): every concurrent read has then asked what it can ask before
- * an answer it waits on, so each project's read of a person's projects asks into one statement
- * however many statements it sent before. The first asker's `read` reads for all of them: a key
- * names one read.
- */
 function batchOf(
   memo: Map<string, Promise<unknown>>,
   key: string,
@@ -267,12 +189,9 @@ function batchOf(
   if (held) return held;
   const pending = { ids: new Set<string>(), read } as PendingBatch;
   pending.done = new Promise((resolve, reject) => {
-    // a read by project reads every declared project at once; a read by id a project's read asked
-    // waits for the reads that have yet to ask it ({@link readAcross})
     const held = byProject || !inFlow.getStore() ? undefined : heldFor(memo, key);
     whenQuiet(() => {
       open.delete(key);
-      // a read by project reads every project the read across declared and nothing holds yet
       if (byProject) {
         const slots = slotsOf(memo, key);
         for (const id of across.get(memo) ?? []) {
@@ -281,7 +200,6 @@ function batchOf(
           hold(memo, key, id, pending);
         }
       }
-      // what the read asks in turn is the batch's, not the project's read that opened it
       if (pending.ids.size === 0) resolve(new Map());
       else inFlow.exit(() => Promise.resolve(pending.read([...pending.ids]))).then(resolve, reject);
     }, held);
@@ -290,7 +208,6 @@ function batchOf(
     for (const v of m.values()) frozen(v);
     return m;
   });
-  // a read that fails is not kept: each id it held is asked again by the next read
   pending.answered.catch(() => {
     const slots = slotsOf(memo, key);
     for (const id of pending.ids) if (slots.get(id) === pending.answered) slots.delete(id);
@@ -299,16 +216,6 @@ function batchOf(
   return pending;
 }
 
-/**
- * `read(ids)` keyed per id inside a {@link withReadMemo} scope: an id an earlier ask under `key`
- * already read is answered from that read, and the rest of every ask made before the request's next
- * quiet point are read together, in one statement. A read whose answer for an id does not depend on
- * which other ids it was asked with (a row per issue, filtered by the issue's own id) may take it, so
- * two reads over overlapping sets of issues in one request (Needs you's open issues and the issues
- * its requirements trace), and each project's read of a person's projects read side by side, send
- * each fact once (ISS-1070 r6). The answer holds the ids in the order asked; outside a scope, `read`
- * answers every id itself.
- */
 export function memoizedPerId<V>(
   key: string,
   ids: readonly string[],
@@ -317,11 +224,6 @@ export function memoizedPerId<V>(
   return perId(key, ids, read, false);
 }
 
-/**
- * {@link memoizedPerId} for a small lookup several of a request's lists ask with overlapping ids (the
- * names of the people a page shows): gathered at the quiet point in a read of one project too, so its
- * statements never turn on which ask came first. It waits for the statements in flight.
- */
 export function gatheredPerId<V>(
   key: string,
   ids: readonly string[],
@@ -330,14 +232,8 @@ export function gatheredPerId<V>(
   return perId(key, ids, read, false, true);
 }
 
-/** The items each memo's {@link memoizedPerItem} reads were asked with, by key and id. */
 const itemsOf = new WeakMap<Map<string, Promise<unknown>>, Map<string, Map<string, unknown>>>();
 
-/**
- * {@link memoizedPerId} for a read that needs each item, not only its id (a run's row, which its
- * tables are read from): every item asked under `key` in the read is held by its id, and the batch
- * reads the items of the ids it gathered. An item's answer must depend on that item alone.
- */
 export function memoizedPerItem<I, V>(
   key: string,
   items: readonly I[],
@@ -362,12 +258,6 @@ export function memoizedPerItem<I, V>(
   return memoizedPerId(key, items.map(idOf), (ids) => read(ids.map((id) => registry.get(id) as I)));
 }
 
-/**
- * {@link memoizedPerId} for a read made inside one project (`read(projectId, ids)`): each id is held
- * as the project's, and the asks of every project's read are answered by one batch, which reads each
- * project's ids with that project's read. One key serves every project, so a read across projects
- * waits on it as on any key they share ({@link readAcross}).
- */
 export async function memoizedInProject<V>(
   key: string,
   projectId: string,
@@ -395,10 +285,6 @@ export async function memoizedInProject<V>(
   return new Map([...held].map(([part, v]) => [partsOf(part)[1] as string, v]));
 }
 
-/**
- * {@link memoizedPerId} over project ids: a read keyed by project, which reads with them every
- * project the read across projects declared ({@link readAcross}).
- */
 export function memoizedPerProject<V>(
   key: string,
   projectIds: readonly string[],
@@ -418,10 +304,7 @@ async function perId<V>(
   // no id asks nothing: a read is never sent for an empty list (`IN ()` is no statement)
   if (!memo) return ids.length === 0 ? new Map() : new Map(await read(ids));
   const unique = [...new Set(ids)];
-  // A request reading one project at most reads each ask as it comes, once for each distinct set of
-  // ids: held for a quiet point, every batch waits on the slowest statement in flight, for a handful
-  // of statements saved (ISS-1070 r6). An ask an earlier one covers whole is answered from it
-  // (ISS-1579), so two overlapping asks nothing orders send one statement or two by which came first.
+  // A request reading one project at most reads each ask as it comes: holding for a quiet point would wait on the slowest statement for little saved.
   const alone = (across.get(memo)?.size ?? 0) <= 1;
   if (alone && !gathered) return perSet(memo, key, unique, read);
   const step = asked(memo, key);
@@ -434,11 +317,8 @@ async function perId<V>(
       hold(memo, key, id, batch);
     }
   } else if (!alone) {
-    // an ask answered from what is held still waits for the quiet point, as one that reads does: the
-    // reads of a person's projects then ask each fact in the same wave, whichever asked it first
     await waitingOn(step, () => new Promise<void>((answered) => whenQuiet(answered)));
   }
-  // each id waits on its batch's answer: a handful of batches however many ids
   const held = unique.map((id) => slots.get(id) as Promise<ReadonlyMap<string, V>>);
   const batchesOf = [...new Set(held)];
   const answers = new Map(
@@ -457,11 +337,6 @@ async function perId<V>(
 
 const producing = new AsyncLocalStorage<ReadonlySet<string>>();
 
-/**
- * Offers what `produce` answers under `key` to later asks in this read ({@link heldRead}), where a
- * read assembles a model a second read would otherwise build again from its own statements. Inside
- * `produce` the key is not held, so a read it reaches never waits on its own answer.
- */
 export function offerRead<T>(key: string, produce: () => Promise<T>): Promise<T> {
   const memo = memos.getStore();
   const inside = new Set([...(producing.getStore() ?? []), key]);
@@ -473,22 +348,13 @@ export function offerRead<T>(key: string, produce: () => Promise<T>): Promise<T>
   return made;
 }
 
-/** What an earlier {@link offerRead} in this read holds under `key`, or undefined where none does. */
 export function heldRead<T>(key: string): Promise<T> | undefined {
   if (producing.getStore()?.has(key)) return undefined;
   return memos.getStore()?.get(key) as Promise<T> | undefined;
 }
 
-/** How many reads {@link rowsPerId} has sent, so rows of an earlier one sort before a later's. */
 let statementsSent = 0;
 
-/**
- * The rows `fetch` answers for `ids`, where each row belongs to the one id `idOf` names and a row's
- * presence does not depend on which other ids were asked: asked by several reads before a quiet
- * point (each project's read of a person's projects), one statement answers all of them
- * (`memoizedPerId`). Each id's rows come back in the order `fetch` sent them; an id read in an
- * earlier statement comes before one read in a later.
- */
 export function rowsPerId<R>(
   key: string,
   ids: readonly string[],
@@ -498,11 +364,6 @@ export function rowsPerId<R>(
   return rowsOf(key, ids, fetch, idOf, false);
 }
 
-/**
- * One id's rows of one statement: the statement's whole answer, shared by every id it read, and
- * where in it this id's rows stand. No wrapper an row, so a person's twelve projects asking fifty
- * thousand rows build no object for each (ISS-1070 r11).
- */
 interface RowsOfId<R> {
   sent: number;
   rows: readonly R[];
@@ -530,7 +391,6 @@ async function rowsOf<R>(
     },
     byProject,
   );
-  // each statement's rows in the order it sent them, an earlier statement's first
   const statements = new Map<number, { rows: readonly R[]; at: number[] }>();
   for (const { sent, rows, at } of byId.values()) {
     const held = statements.get(sent);
@@ -545,11 +405,6 @@ async function rowsOf<R>(
   return out;
 }
 
-/**
- * The rows `fetch` answers for `projectId`, every project asked before the request's quiet point,
- * and every project a read across declared ({@link readAcross}), read in one statement, in the
- * order `fetch` sent them.
- */
 export function rowsPerProject<R>(
   key: string,
   projectId: string,
@@ -559,10 +414,6 @@ export function rowsPerProject<R>(
   return rowsOf(key, [projectId], fetch, projectOf, true);
 }
 
-/**
- * What `read` answers for `id`, every id asked under `key` before the request's quiet point read in
- * one statement ({@link memoizedPerId}); undefined where `read` holds no answer for it.
- */
 export async function onePerId<V>(
   key: string,
   id: string,
@@ -571,7 +422,6 @@ export async function onePerId<V>(
   return (await memoizedPerId(key, [id], read)).get(id);
 }
 
-/** {@link onePerId} keyed by project: it reads with it every project a read across declared. */
 export async function onePerProject<V>(
   key: string,
   projectId: string,
@@ -580,8 +430,6 @@ export async function onePerProject<V>(
   return (await memoizedPerProject(key, [projectId], read)).get(projectId);
 }
 
-/** One id for {@link onePerId} made of several parts, a project and a version say ({@link partsOf}). */
 export const idOfParts = (...parts: readonly string[]): string => parts.join('\u0001');
 
-/** The parts {@link idOfParts} joined. */
 export const partsOf = (id: string): string[] => id.split('\u0001');

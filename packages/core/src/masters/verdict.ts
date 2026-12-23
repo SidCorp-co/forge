@@ -11,17 +11,11 @@ import { retryOwed } from './nudge-retry.js';
 import { heldRuns, paneNeedsReplacing } from './pane-spent.js';
 import { retireBecause } from './retire-because.js';
 
-/**
- * An act a release's or an open item's standing waits on the master for, as a placement names it
- * (ISS-1278); of `owed`.
- */
 export interface OwedWait {
-  /** The release's version, or the item's key. */
   on: string;
   act: string;
 }
 
-/** The work core read for the project, as the rules below weigh it. */
 export interface JudgedWork {
   admissible: number;
   owed: number;
@@ -29,23 +23,15 @@ export interface JudgedWork {
   waits: readonly OwedWait[];
 }
 
-/**
- * The box's facts with the work core read beside them: the admissible and owed counts in `work`,
- * the live verdicts of those owed (ISS-1200), the acts releases and items wait on the master for (ISS-1278), and the
- * digest of that work in `nudge`, so every rule below reads one document.
- */
 export type MasterJudged = Omit<MasterFacts, 'work' | 'nudge'> & {
   work: MasterFacts['work'] & JudgedWork;
-  /** `added`: how many lines of work are new since the nudge the box echoed; null where core cannot say (ISS-1632). */
   nudge: MasterFacts['nudge'] & {
     digest: string;
     added?: number | null;
-    /** Seconds since core first composed this digest: bounds the retry of a nudge that started no turn. */
     heldSeconds?: number;
   };
 };
 
-/** The box's facts joined to the work core read for the project. */
 export function judged(
   facts: MasterFacts,
   work: JudgedWork & { digest: string; added?: number | null; heldSeconds?: number },
@@ -68,52 +54,36 @@ export function judged(
   };
 }
 
-/**
- * What core contributes beside the box's facts: its runner row's status, its master's pass record,
- * and when the project was archived (null while it is not).
- */
 export interface MasterRecord {
   runnerStatus: string;
-  /** The runner's `exclusive` mark: a box reserved for work that declares what it needs takes no master (ISS-1494). */
   exclusive: boolean;
   passOpen: boolean;
-  /** A pane of an earlier session already lost its forge server and was ended for it: a second loss is not restarted again (ISS-1689). */
   mcpRestarted?: boolean;
-  /** The tier a pass on the work read this sweep runs on; `large` where the caller names none. */
   model?: MasterPassModel;
-  /** The tier the live pane was placed on (the model its last pass recorded); null or absent where no pass has recorded one (ISS-1633). */
   paneModel?: MasterPassModel | null;
   archivedAt: string | null;
 }
 
 const minutes = (seconds: number) => Math.floor(seconds / 60);
 
-/** A verdict's reason: its English for the box beside the sentence it was rendered from. */
 const because = (s: Said) => ({ because: sayEn(s), says: { because: s } });
 
 function runnerAccepts(status: string): boolean {
   return status !== 'draining' && status !== 'disabled';
 }
 
-/** Whether the project has anything a master would be placed for: issues, owed items or a waiting pool job. */
 function workWaits(facts: MasterJudged): boolean {
   const { admissible, owed, poolWaits } = facts.work;
   return admissible > 0 || owed > 0 || poolWaits;
 }
 
-/**
- * Whether the pane sits behind its account's capacity refusal: the newest thing its conversation
- * says is a quota refusal, and its hooks contradict neither half of that reading — they name no
- * other conversation, and report no turn begun after the refusal. Age does not end it: a refusal
- * with nothing after it is the last thing the pane's account said to it (ISS-1248).
- */
+// Age does not end a refusal: with nothing after it, it is the last thing the pane's account said.
 export function limitHeld(limit: MasterFacts['limit']): boolean {
   const { refusal, hooks, turnStartedAgoMs } = limit;
   if (refusal === null || refusal.reason === 'auth' || hooks === 'other') return false;
   return turnStartedAgoMs === null || turnStartedAgoMs >= refusal.agoMs;
 }
 
-/** Whether a master pass is owed at all: a pool job is taken under the master, not passed to it. */
 function passAsked(facts: MasterJudged): boolean {
   return facts.work.admissible > 0 || facts.work.owed > 0 || limitHeld(facts.limit);
 }
@@ -172,11 +142,7 @@ function withheld(facts: MasterJudged, record: MasterRecord): MasterVerdict | nu
   return null;
 }
 
-/**
- * An archived project drives no master (ISS-353's soft archive): none is placed, and a standing pane
- * is retired. A pane still holding runs or job panes is left undriven until they finish, so the
- * archive ends no in-flight work; nothing here nudges, so no pass is opened for it.
- */
+// A pane still holding runs or job panes is left undriven until they finish.
 function archivedVerdict(facts: MasterJudged, archivedAt: string): MasterVerdict {
   const archived = say('masters.verdict.archived', { at: archivedAt });
   if (facts.pane === 'absent') {
@@ -209,7 +175,6 @@ function archivedVerdict(facts: MasterJudged, archivedAt: string): MasterVerdict
   return { act: 'retire', ...because(say('masters.verdict.archivedRetire', { archived })) };
 }
 
-/** Why a master that has had no work for the idle window still stays, or null where it may be retired. */
 export function idleStay(facts: MasterJudged): Said | null {
   const { noWorkForSeconds, pane, children } = facts.idle;
   const window = MASTER_IDLE_BEFORE_RETIRE_SECONDS;
@@ -233,26 +198,13 @@ export function idleStay(facts: MasterJudged): Said | null {
   return null;
 }
 
-/**
- * What an outdated pane's replacement waits on: every reason that holds against it, named, and
- * whether it drains. A pane drains, taking no new run, only where no work waits for a declaration
- * (ISS-2083) and its successor could resume its conversation, so that what it holds runs out and
- * the replacement is reached; a pane with work to declare keeps declaring until it is idle.
- */
 export interface OutdatedHold {
   why: Said;
   heldBy: Said[];
   drain: boolean;
 }
 
-/**
- * Why the pane is outdated, or null where it is current: outdated only where an input it was
- * placed with differs from what the box would hand a pane now, each named — a rebuild of the runner
- * that changes none of them leaves it current. An input one side could not read is no evidence of a
- * change. A pane with no record of what it was placed with, or one the box cannot read, is outdated
- * by name: it was placed by a build older than any that records one, or adopted by a box that never
- * placed it, and what it runs on is not known.
- */
+// An input one side could not read is no evidence of change; a pane with no placement record is outdated by name.
 export function outdatedWhy(facts: Pick<MasterFacts, 'placement'>): Said | null {
   const placement = facts.placement;
   if (!placement) return null;
@@ -276,7 +228,6 @@ export function outdatedWhy(facts: Pick<MasterFacts, 'placement'>): Said | null 
   return changed.length === 0 ? null : say('masters.verdict.inputsChanged', { changed });
 }
 
-/** Null where the pane is current, unjudged or absent. */
 export function outdatedHold(facts: MasterJudged): OutdatedHold | null {
   const why = outdatedWhy(facts);
   if (facts.pane !== 'alive' || why === null) return null;
@@ -298,7 +249,6 @@ function declarableWaits(facts: MasterJudged): boolean {
   return admissible > 0 || poolWaits;
 }
 
-/** An outdated pane nothing holds is replaced, resuming its conversation; null where something holds it. */
 function outdatedReplace(
   facts: MasterJudged,
   hold: OutdatedHold,
@@ -320,10 +270,7 @@ function outdatedReplace(
   };
 }
 
-/**
- * A kept pane's account of being outdated: why, what its replacement waits on, and whether it
- * drains. Being outdated decides replacement only, so the pane is nudged on a current master's timing.
- */
+// Being outdated decides replacement only, so the pane is nudged on a current master's timing.
 function outdatedKept(hold: OutdatedHold): Said {
   return say(hold.drain ? 'masters.verdict.keptDrains' : 'masters.verdict.keptCold', {
     why: hold.why,
@@ -331,7 +278,6 @@ function outdatedKept(hold: OutdatedHold): Said {
   });
 }
 
-/** A pane the box cannot hear is ended only where a successor would be placed in its stead. */
 export function deafVerdict(facts: MasterJudged, model: MasterPassModel = 'large'): MasterVerdict {
   const left = !workWaits(facts)
     ? say('masters.verdict.deafNoWork')
@@ -357,12 +303,6 @@ export function deafVerdict(facts: MasterJudged, model: MasterPassModel = 'large
   };
 }
 
-/**
- * Whether the master is owed a nudge now. A changed digest waits for the open pass to close; a
- * limited master is asked again every refresh window whatever its pane says, but holds at most one
- * nudge queued behind its refusal (ISS-1688); the same work is asked
- * again only once the window has passed and the last nudge started no turn, a bounded number of times.
- */
 export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean; because: Said } {
   const { last, digest, since, added = null, heldSeconds = 0 } = facts.nudge;
   const windowPassed = last !== null && last.agoSeconds >= MASTER_NUDGE_REFRESH_SECONDS;
@@ -370,8 +310,7 @@ export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean
   if (!passAsked(facts)) return due(false, say('masters.verdict.nudgeNothingOwed'));
   if (last === null) return due(true, say('masters.verdict.nudgeNever'));
   if (limitHeld(facts.limit)) {
-    // a nudge typed after the refusal is queued behind the pane's capped turn and delivered when it lifts:
-    // a second one would only be read again beside it (ISS-1688)
+    // A nudge typed after the refusal is queued behind the capped turn: a second would only be read again beside it.
     if (facts.limit.refusal && last.agoSeconds * 1000 < facts.limit.refusal.agoMs) {
       return due(false, say('masters.verdict.nudgeLimitQueued'));
     }
@@ -380,7 +319,6 @@ export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean
       : due(false, say('masters.verdict.nudgeLimitInside'));
   }
   if (last.digest !== digest) {
-    // work that only left the board (an item done, an answer read) is nothing to act on (ISS-1632)
     if (added === 0) return due(false, say('masters.verdict.nudgeOnlyGone'));
     return passOpen
       ? due(false, say('masters.verdict.nudgeChangedOpen'))
@@ -392,10 +330,7 @@ export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean
   return due(false, say('masters.verdict.nudgeRead', { since }));
 }
 
-/**
- * Every placement is a fresh session: a pass reads its brief from Forge's records and no earlier
- * conversation, so the history one pane accumulates is never re-read by the next (REQ-122 BC-3).
- */
+// Every placement is a fresh session: a pass reads its brief from Forge's records, never an earlier conversation.
 const resumeOf = (_facts: MasterJudged): null => null;
 
 function placeVerdict(facts: MasterJudged, model: MasterPassModel): MasterVerdict {
@@ -430,7 +365,6 @@ function placeVerdict(facts: MasterJudged, model: MasterPassModel): MasterVerdic
   };
 }
 
-/** A placement names each release and item waiting on the master, with its act, so the box's line says why (ISS-1278). */
 function waitsNamed(facts: MasterJudged, placed: Said): Said {
   const waits = facts.work.waits;
   if (waits.length === 0) return placed;
@@ -438,18 +372,10 @@ function waitsNamed(facts: MasterJudged, placed: Said): Said {
   return say('masters.verdict.actsWait', { verdict: placed, n: waits.length, acts });
 }
 
-/**
- * How long a placed pane may go unheard before it is read dead on arrival (ISS-859). A pane is
- * briefed the moment it is up, so its first hook is its brief's `UserPromptSubmit`, seconds after
- * Claude Code starts; five minutes outlasts a cold start loading its MCP servers and plugins, and
- * bounds a pane that came up dead to one window rather than forever.
- */
+// Five minutes outlasts a cold start loading MCP servers and plugins, and bounds a dead-on-arrival pane to one window.
 export const DEAD_ON_ARRIVAL_SECONDS = 300;
 
-/**
- * A pane placed and not heard from inside the window is ended and placed again, once: a second dead
- * arrival in a row is left standing and said, since placing a third would only repeat it.
- */
+// A second dead arrival in a row is left standing and said: placing a third would only repeat it.
 function deadOnArrival(facts: MasterJudged, model: MasterPassModel): MasterVerdict | null {
   const arrival = facts.arrival;
   if (!arrival || arrival.heard || arrival.placedAgoSeconds < DEAD_ON_ARRIVAL_SECONDS) return null;
@@ -471,12 +397,6 @@ function deadOnArrival(facts: MasterJudged, model: MasterPassModel): MasterVerdi
   };
 }
 
-/**
- * A verdict that leaves no pane able to declare a run, said with the live verdicts that wait on one
- * (ISS-1200): a withheld placement, or a pane kept draining, which the box admits no declaration
- * from. Counted as work, they replace an idle outdated pane; where something else holds it, the wait
- * is named, never dropped.
- */
 function liveChecksWait(facts: MasterJudged, verdict: MasterVerdict): MasterVerdict {
   const n = facts.work.liveChecks;
   const stranded = verdict.act === 'withhold' || (verdict.act === 'keep' && verdict.drain);
@@ -487,12 +407,6 @@ function liveChecksWait(facts: MasterJudged, verdict: MasterVerdict): MasterVerd
   };
 }
 
-/**
- * The whole of the placement and retirement decision for one project's master on one box. An
- * outdated pane that may be replaced is; a deaf one is judged next, since a pane nobody can hear
- * holds nothing an outdated pane is kept for; any other pane is kept and driven, an outdated one
- * draining toward its replacement.
- */
 export function masterVerdict(facts: MasterJudged, record: MasterRecord): MasterVerdict {
   return liveChecksWait(facts, judgeMaster(facts, record));
 }

@@ -37,11 +37,6 @@ import { readTranscript, type TranscriptEntry, writeTranscript } from './turns-h
 
 type AgentSessionRow = typeof agentSessions.$inferSelect;
 
-/**
- * Derive a session title from the first user message (ISS-462): collapse all
- * whitespace/newlines to single spaces, trim, cap at 80 chars (ellipsised).
- * Returns '' for blank input so the caller can skip titling.
- */
 export function deriveChatTitle(raw: string): string {
   const collapsed = raw.replace(/\s+/g, ' ').trim();
   if (!collapsed) return '';
@@ -60,19 +55,8 @@ function readLensOverride(metadata: unknown): MemberLens[] | null {
   return value.filter((l): l is MemberLens => typeof l === 'string' && known.has(l));
 }
 
-/**
- * Cap on how much prior transcript we re-inject when a session migrates to a new
- * runner. The full conversation lives in the DB; we replay the tail (newest
- * turns first, then chronological) up to this many characters so the cold-start
- * prompt primes Claude without blowing the context window on a long history.
- */
 const MAX_REHYDRATION_CHARS = 12_000;
 
-/**
- * Build a transcript block that re-establishes prior context after a session
- * migrates to a different runner (the on-disk `--resume` state is unreachable).
- * Returns '' when there is no prior history (a genuine cold start).
- */
 const TYPE_LABEL: Readonly<Record<string, string>> = {
   user: 'User',
   assistant: 'Assistant',
@@ -93,7 +77,6 @@ export function buildRehydrationBlock(
     const role = (m.type && TYPE_LABEL[m.type]) ?? m.type ?? '?';
     const content = typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '');
     const line = `${role}: ${content}`;
-    // Always keep at least the newest turn even if it alone exceeds the budget.
     if (kept.length && total + line.length > MAX_REHYDRATION_CHARS) break;
     kept.push(line);
     total += line.length;
@@ -110,20 +93,11 @@ interface CreateChatSessionArgs {
   repoPath?: string | null;
   claudeSessionId?: string | null;
   metadata?: Record<string, unknown> | null;
-  /** The session this one was cut from — a rerun's source, a failover's
-   *  predecessor. Core's own record, never a caller's claim about a tree. */
   parentSessionId?: string | null;
-  /** Run kind for the one-shot pipeline_run every session belongs to (ISS-101). */
   runKind?: 'interactive' | 'system';
   runMetadata?: Record<string, unknown>;
 }
 
-/**
- * Insert an EMPTY chat session row (no seed turn, status defaults to `idle`).
- * The first turn is delivered later through {@link dispatchChatTurn}, exactly
- * like a follow-up — that uniformity is what collapses "begin a chat" and
- * "continue a chat" into one dispatch path.
- */
 export async function createChatSessionRow(args: CreateChatSessionArgs): Promise<AgentSessionRow> {
   const run = await openOneShotRun({
     projectId: args.projectId,
@@ -152,57 +126,22 @@ export async function createChatSessionRow(args: CreateChatSessionArgs): Promise
 }
 
 export interface DispatchChatTurnArgs {
-  /** The current session row (may be an empty `idle` placeholder). */
   session: AgentSessionRow;
-  /** Loaded project — `slug` feeds the WS payload. */
   project: { id: string; slug: string };
-  /** Client resolved by {@link resolveChatDevice}; caller has already 409'd / skipped on a null remote device. */
   client: ChatClient;
-  /** The user text or prompt, sent as written. */
   message: string;
-  /** /send may carry the client's claudeSessionId; falls back to the row's. */
   claudeSessionId?: string | null;
-  /**
-   * ISS-499 — ids of session attachments (uploaded via POST
-   * /agent-sessions/:id/attachments) to attach to THIS turn. Hydrated to refs,
-   * stamped on the persisted user message (re-render) and sent to the runner in
-   * the WS frame so it can auth-download + feed them to claude.
-   */
   attachmentIds?: string[] | undefined;
-  /** /start passes prompts that already embed the preamble (skip rebuilding it). */
   preBuilt?: boolean;
   forceLenses?: readonly MemberLens[] | null;
-  /**
-   * Which session event to broadcast. A freshly-created session (/start,
-   * schedule) wants `agent-session.created` so web inserts it into the list; a
-   * follow-up (/send) wants `agent-session.updated`. Default: updated.
-   */
   broadcastEvent?: 'agent-session.created' | 'agent-session.updated';
   skillName?: string | null;
   model?: ModelTier | null | undefined;
-  /**
-   * The token this turn acts under in place of the box's own, minted for the person it answers
-   * (`session-credential.ts`). A follow-up carries one too: a person's previous turn's was revoked
-   * when that turn stopped, so the runner respawns the session under this one; a room's session is
-   * handed the one token it holds across turns (ISS-1202). Given as the mint itself, it is minted
-   * only once this turn holds the session (ISS-977): a mint revokes the session's live token, so a
-   * second turn refused beside a running one never revokes the token that turn runs under.
-   */
   credential?: string | (() => Promise<string>) | undefined;
-  /** Who sent the turn, as the kernel records the session's move to `running`; absent, core. */
   actor?: KernelActor | undefined;
-  /**
-   * How the box shows a confined session its checkout (REQ-75 r5 BC-27); absent, writable as
-   * before. Only a confined turn carries one, and only to a box that declares it can.
-   */
   checkout?: CheckoutView | undefined;
 }
 
-/**
- * A cold start carries the tool reference and project preamble; after a migration it also
- * re-injects the prior transcript, since the on-disk `--resume` state stayed on the old box.
- * ISS-733 — the slash-command goes on line 1, as a pipeline job's prompt carries it.
- */
 async function coldStartPrompt(args: DispatchChatTurnArgs, plan: TurnPlan): Promise<string> {
   const { language } = plan;
   let prompt = plan.message;
@@ -217,7 +156,6 @@ async function coldStartPrompt(args: DispatchChatTurnArgs, plan: TurnPlan): Prom
         args.forceLenses ?? readLensOverride(args.session.metadata),
       );
     } catch (err) {
-      // the turn still runs, carrying its history and language, without the project preamble
       logger.error(
         { err, sessionId: args.session.id, projectId: args.project.id },
         'chat-turn: the project preamble could not be built; the cold start goes without it',
@@ -228,13 +166,6 @@ async function coldStartPrompt(args: DispatchChatTurnArgs, plan: TurnPlan): Prom
   return args.skillName ? `/${args.skillName}\n${prompt}` : prompt;
 }
 
-/**
- * The run a chat turn is written under, read FOR SHARE in the turn's transaction: the session's own
- * while it accepts work. A chat whose one-shot run already closed (the session ended, or a reaper
- * closed it) gets a fresh one-shot run of the same kind for this turn, so the follow-up is a new
- * run of work rather than a revival under a dead one. A session under any other run kind is refused
- * by name (`RUN_NOT_ACCEPTING_WORK`).
- */
 async function liveRunFor(
   tx: Tx,
   session: Pick<AgentSessionRow, 'pipelineRunId' | 'projectId'>,
@@ -256,19 +187,12 @@ async function liveRunFor(
   return next.id;
 }
 
-/** What one turn carries, read and refused before anything is written. */
 interface TurnPlan {
   deviceId: string;
   migrated: boolean;
   repoPath: string;
-  /**
-   * The checkout the session ran in on this box before its binding named another (ISS-1101); null
-   * where it runs where it ran. A moved session starts Claude Code fresh, as a migrated one does.
-   */
   movedFrom: string | null;
-  /** What the session is told, before the user's entry, of a move. */
   notices: TranscriptEntry[];
-  /** The user text as the turn sends it. */
   message: string;
   attachments: SessionAttachmentRef[];
   prevMessages: TranscriptEntry[];
@@ -276,26 +200,11 @@ interface TurnPlan {
   now: Date;
   claudeSessionId: string | null;
   resumable: boolean;
-  /** A tier or `default`, or for a support room's agent the one pinned model id (`room-model.ts`). */
   model: ReturnType<typeof readSessionModel> | string;
-  /** A room agent that runs on the second model because the pinned one is limited (ISS-1763). */
   fellBack: boolean;
   language: ContentLanguageView | null;
-  /**
-   * A chat door's turn, or an owner-mode channel agent's: the box runs it holding its turn token and
-   * none of the box's own (`chat-door.ts:runsConfined`).
-   */
   confined: boolean;
-  /**
-   * A POC room's agent (REQ-44 BC-3): the box runs it with every hook off, so no check the checkout
-   * declares runs between an edit and the preview showing it.
-   */
   ungated: boolean;
-  /**
-   * A support group's session (REQ-75 BC-11): the box keeps its process resident across turns that
-   * each carry their own token, reading each turn's token from a file it rewrites, so no turn pays
-   * a cold start.
-   */
   keepResident: boolean;
   checkout: CheckoutView | null;
 }
@@ -338,12 +247,10 @@ async function planTurn(args: DispatchChatTurnArgs): Promise<TurnPlan> {
     ...(attachments.length ? { attachments } : {}),
   };
 
-  // Resolved before the transaction so the ISS-733 `pendingSkillName` marker persists in it.
   const claudeSessionId = args.claudeSessionId ?? session.claudeSessionId ?? null;
   // Claude Code keeps a conversation under the directory it ran in, so a moved one cannot resume
   const resumable = !!claudeSessionId && !migrated && !movedFrom;
-  // a support room's agent runs on the one pinned model, whatever the caller or the row asks: with
-  // none named the box ran its own default (ISS-1605)
+  // a support room's agent runs on the one pinned model, whatever the caller or the row asks: with none named the box ran its own default
   const roomModel = keepResident ? pickRoomModel(now) : null;
   const model = roomModel
     ? roomModel.model
@@ -354,8 +261,7 @@ async function planTurn(args: DispatchChatTurnArgs): Promise<TurnPlan> {
     throw new Error(`dispatchChatTurn: invalid skillName '${args.skillName}'`);
   }
 
-  // a cold start is where core writes the prompt, so it is where the session is told its
-  // project's content language and records it; a resumed or pre-built turn keeps what it was told
+  // a cold start is where core writes the prompt, so it is where the session is told its content language; a resumed or pre-built turn keeps what it was told
   const language =
     !resumable && !args.preBuilt
       ? await agentSessionsPorts().readContentLanguage(args.project.id)
@@ -384,12 +290,7 @@ async function planTurn(args: DispatchChatTurnArgs): Promise<TurnPlan> {
   };
 }
 
-/**
- * The session row a turn writes: heartbeat, checkout and device, the metadata keys a cold start
- * records, and a title derived from the first message of an untitled chat. The keys are merged into
- * the row's metadata as it stands when the turn writes, never over the copy the turn was handed:
- * a sketch's `asked` appended while the turn was being planned survives it.
- */
+/** The keys merge into the row's metadata as it stands when the turn writes, so a sketch's `asked` appended meanwhile survives. */
 function sessionPatch(
   args: DispatchChatTurnArgs,
   plan: TurnPlan,
@@ -408,9 +309,7 @@ function sessionPatch(
 
   const metadata: Record<string, unknown> = { deviceId };
   if (args.model !== undefined && !plan.keepResident) metadata.model = args.model ?? 'default';
-  // the room record reads which model answered from here
   if (plan.keepResident) metadata.answeringModel = plan.model;
-  // visible on the session: the pinned model was limited, so this turn ran on the second one
   if (plan.keepResident) metadata.answeringModelFellBack = plan.fellBack;
   if (language) {
     metadata[CONTENT_LANGUAGE_KEY] = contentLanguageRecord(language, 'chat', language.revision);
@@ -428,7 +327,6 @@ function sessionPatch(
   return { patch, metadata, fallbackTitle };
 }
 
-/** The turn's one transaction: the row under a live run, its move to `running`, and the user entry. */
 async function writeTurn(
   session: AgentSessionRow,
   actor: KernelActor | undefined,
@@ -448,9 +346,7 @@ async function writeTurn(
       .where(eq(agentSessions.id, session.id))
       .returning();
     if (!written) throw new Error('agent_sessions: update returned no row');
-    // One session runs one turn at a time (ISS-977). The update above holds the row, so a second
-    // turn racing this one waits here and reads the first's `running`: it is refused, and rolls
-    // back before it writes a seed row inside the seqs the first turn's lines are numbered into.
+    // One session runs one turn at a time: the update above holds the row, so a racing second turn waits, reads `running` and rolls back before writing.
     if (written.status === 'running' || written.status === 'queued') {
       throw refuseSession(
         'SESSION_RUNNING',
@@ -483,7 +379,6 @@ async function writeTurn(
   });
 }
 
-/** The box frame: `agent:send` resumes Claude's own session, `agent:start` cold-starts one. */
 async function boxFrame(
   args: DispatchChatTurnArgs,
   plan: TurnPlan,
@@ -506,7 +401,6 @@ async function boxFrame(
     ...(plan.keepResident ? { keepResident: true } : {}),
     ...checkoutFields(plan.checkout),
   };
-  // `--resume` keeps the original system prompt and history
   if (plan.resumable) {
     return {
       event: 'agent:send',
