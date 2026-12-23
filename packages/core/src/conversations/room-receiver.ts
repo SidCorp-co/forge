@@ -28,6 +28,35 @@ type SessionRow = typeof agentSessions.$inferSelect;
 
 export const ROOM_RECEIVER_RUN_SOURCE = 'conversation.roomReceiver';
 
+/**
+ * A session holds what its earlier turns carried, so a turn after the first sends only what changed.
+ * A full snapshot goes on a session's first turn, on one that moved device, right after the live feed
+ * reported a compaction, and every SNAPSHOT_EVERY_TURNS turns: core cannot see a compaction the feed
+ * lost, so the count bounds how long a lost one can go unanswered.
+ */
+export const SNAPSHOT_EVERY_TURNS = 20;
+
+export interface ReceiverPlan {
+  /** The guide goes with this turn (a new session, or one that was compacted). */
+  guide: boolean;
+  /** Null: every thread in full. Else the session holds `threads` up to this instant. */
+  since: string | null;
+  threads: string[];
+}
+
+export function receiverPlanOf(
+  prior: RoomReceiverTurn | null,
+  resumed: boolean,
+  fresh: boolean,
+): ReceiverPlan {
+  const sent = prior?.sent;
+  if (fresh || !resumed) return { guide: true, since: null, threads: [] };
+  if (prior?.compactedAt) return { guide: true, since: null, threads: [] };
+  if (!sent || sent.turns >= SNAPSHOT_EVERY_TURNS)
+    return { guide: false, since: null, threads: [] };
+  return { guide: false, since: sent.at, threads: sent.threads };
+}
+
 export type RoomReceiverStart =
   | { started: true; sessionId: string; resumed: boolean }
   | { started: false; reason: 'in-flight' | 'no-device' | 'not-dispatched'; detail: string };
@@ -96,7 +125,7 @@ export async function startRoomReceiverTurn(args: {
   project: { id: string; slug: string };
   principalUserId: string;
   receiver: RoomReceiverTurn;
-  message: (opening: boolean) => Promise<string>;
+  message: (plan: ReceiverPlan) => Promise<{ text: string; threads: string[] }>;
   credential: (sessionId: string, deviceId: string) => Promise<string>;
 }): Promise<RoomReceiverStart> {
   const { conversationId, project } = args;
@@ -121,16 +150,26 @@ export async function startRoomReceiverTurn(args: {
     .where(eq(conversations.id, conversationId))
     .limit(1);
   if (!venue) throw new Error(`conversations: ${conversationId} is gone; nothing receives for it`);
+  const earlier = await channelReceiverOf(project.id, conversationId);
+  const kept = earlier ? await sessionById(earlier.sessionId) : null;
+  const resumed = earlier !== null && earlier.deviceId === deviceId;
+  const prior = kept ? (readConversationAgentMeta(kept.metadata)?.receiver ?? null) : null;
+  const builtAt = new Date().toISOString();
+  const plan = receiverPlanOf(prior, resumed, kept === null);
+  const { text, threads } = await args.message(plan);
   const marker = markerOf(
     { ...venue, projectId: project.id },
     conversationId,
     args.principalUserId,
-    args.receiver,
+    {
+      ...args.receiver,
+      sent: {
+        at: builtAt,
+        turns: plan.since === null ? 1 : (prior?.sent?.turns ?? 0) + 1,
+        threads: [...new Set([...(plan.since === null ? [] : plan.threads), ...threads])],
+      },
+    },
   );
-  const earlier = await channelReceiverOf(project.id, conversationId);
-  const kept = earlier ? await sessionById(earlier.sessionId) : null;
-  const resumed = earlier !== null && earlier.deviceId === deviceId;
-  const text = await args.message(kept === null || !resumed);
   const session = kept
     ? await wakeReceiverSession(kept, marker)
     : await createAgentSession({

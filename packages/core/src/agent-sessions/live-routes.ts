@@ -4,7 +4,7 @@
  * `agent-session.live` frame. Text and thinking stream here as they are generated; the turn's
  * stored transcript (`events-routes.ts`) keeps only the final message, which replaces them.
  *
- * Nothing is written, so nothing is refused for the session's status: the next prompt Claude Code
+ * Nothing is stored but one stamp (a `compacted` item on a receiver session, ISS-2118), so nothing is refused for the session's status: the next prompt Claude Code
  * suggests arrives after the turn has closed. An item core cannot read is refused by name, the
  * batch with it.
  */
@@ -18,6 +18,7 @@ import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { broadcastLive } from './broadcast.js';
 import { DEVICE_OWN } from './declarations.js';
 import { assertDeviceOwnsSession, idParamSchema, loadSessionOr404 } from './session-access.js';
+import { markReceiverCompacted } from './writes.js';
 
 /** The room a session answers a turn of, or null for one that answers none. */
 export function conversationOfSession(metadata: unknown): string | null {
@@ -46,6 +47,9 @@ agentSessionLiveRoutes.post(
       throw forbidden('only the device running this session may post what it produces');
     const session = await loadSessionOr404(id);
     assertDeviceOwnsSession(c, session);
+    if (items.some((item) => item.kind === 'compacted')) {
+      await markReceiverCompacted(session.id, CONVERSATION_AGENT_MARKER, new Date().toISOString());
+    }
     broadcastLive(session, conversationOfSession(session.metadata), items);
     return c.json({ shown: items.length }, 202);
   },

@@ -118,7 +118,11 @@ export interface ReceiverState {
   decisions: HandedDecision[];
 }
 
-export async function receiverStateOf(conversationId: string): Promise<ReceiverState> {
+/** `since`: only the points touched and the decisions made after that instant; the open asks stay whole. */
+export async function receiverStateOf(
+  conversationId: string,
+  since: string | null = null,
+): Promise<ReceiverState> {
   const channel = await channelOf(db, conversationId);
   if (!channel)
     throw new Error(`conversations: ${conversationId} is gone; its tree cannot be read`);
@@ -128,6 +132,7 @@ export async function receiverStateOf(conversationId: string): Promise<ReceiverS
     readEffectiveDecisions(channel),
   ]);
   const newest = [...nodes]
+    .filter((n) => since === null || n.lastTouchedAt > since)
     .sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt))
     .slice(-STATE_LISTED_MAX);
   const near = new Set(newest.map((n) => n.id));
@@ -135,6 +140,7 @@ export async function receiverStateOf(conversationId: string): Promise<ReceiverS
     points: newest.map((n) => ({ ...pointOf(n), parent: n.parent })),
     openAsks: [...asks].sort(nearFirst(conversationId, near)).slice(0, STATE_LISTED_MAX).map(askOf),
     decisions: [...decisions]
+      .filter((d) => since === null || d.decidedAt > since)
       .sort(nearFirst(conversationId, near))
       .slice(0, STATE_LISTED_MAX)
       .map(decisionOf),

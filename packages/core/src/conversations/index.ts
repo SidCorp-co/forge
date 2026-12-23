@@ -116,6 +116,7 @@ export {
 export { roomLanguageOf } from './room-language.js';
 export {
   provideRoomReceiverEnd,
+  type ReceiverPlan,
   type RoomReceiverEnd,
   roomReceiverOfSession,
   startRoomReceiverTurn,

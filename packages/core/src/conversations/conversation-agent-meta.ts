@@ -123,15 +123,40 @@ export function heldBecause(refusals: readonly HeldRefusal[]): string {
     .join(' ');
 }
 
+/** What a receiver turn's prompt carried, so the next turn of the session sends only what changed since. */
+export interface ReceiverSent {
+  at: string;
+  /** Turns since the last full snapshot, that one counted. */
+  turns: number;
+  /** The threads whose points and history the session holds. */
+  threads: string[];
+}
+
 export interface RoomReceiverTurn {
   roomId: string;
   actions: string[];
+  sent?: ReceiverSent;
+  /** Set by the live feed when the session's context was compacted: the next turn sends a snapshot again. */
+  compactedAt?: string;
+}
+
+function sentOf(raw: unknown): ReceiverSent | undefined {
+  const s = raw as Partial<ReceiverSent> | null | undefined;
+  if (!s || !str(s.at) || typeof s.turns !== 'number' || !Array.isArray(s.threads))
+    return undefined;
+  return { at: s.at, turns: s.turns, threads: s.threads.filter(str) };
 }
 
 function receiverOf(raw: unknown): RoomReceiverTurn | undefined {
   const r = raw as Partial<RoomReceiverTurn> | null | undefined;
   if (!r || !str(r.roomId) || !Array.isArray(r.actions)) return undefined;
-  return { roomId: r.roomId, actions: r.actions.filter(str) };
+  const sent = sentOf(r.sent);
+  return {
+    roomId: r.roomId,
+    actions: r.actions.filter(str),
+    ...(sent ? { sent } : {}),
+    ...(str(r.compactedAt) ? { compactedAt: r.compactedAt } : {}),
+  };
 }
 
 /** What a session carries about the conversation turn it is answering. */
