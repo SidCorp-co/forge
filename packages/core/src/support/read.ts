@@ -27,6 +27,14 @@ import { projectThreadOfRoom } from './thread.js';
 
 const ACTIONS_SHOWN = 500;
 
+export async function projectHoldsRoom(
+  projectId: string,
+  room: { id: string; projectId: string },
+): Promise<boolean> {
+  if (room.projectId === projectId) return true;
+  return (await sharedRoomsOf(projectId)).some((r) => r.id === room.id);
+}
+
 export async function supportRoomsOf(
   viewer: string,
   projectId: string,
@@ -151,7 +159,7 @@ export async function supportActionsOf(
 ): Promise<{ actions: SupportActionView[]; truncated: boolean } | null> {
   await requireDeclaredOn(projectId, viewer, 'project.read');
   const room = await roomById(roomId);
-  if (!room || room.projectId !== projectId) return null;
+  if (!room || !(await projectHoldsRoom(projectId, room))) return null;
   const { rows, cut } = await actionsOfRoom(room.id, ACTIONS_SHOWN, window);
   const ids = [...new Set(rows.flatMap((r) => (r.feedbackId ? [r.feedbackId] : [])))];
   // an item a followed project holds is read where it was filed, never within the room's project
