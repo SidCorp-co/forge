@@ -187,6 +187,10 @@ export const supportProposals = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
+    declaredByProjectId: uuid('declared_by_project_id').references(() => projects.id, {
+      onDelete: 'cascade',
+    }),
+    askMessage: text('ask_message'),
   },
   (t) => ({
     pendingCodeUq: uniqueIndex('support_proposals_pending_code_uq')
@@ -205,6 +209,10 @@ export const supportProposals = pgTable(
     kindChk: check(
       'support_proposals_kind_chk',
       sql`${t.kind} IN (${inList(SUPPORT_PROPOSAL_KINDS)}) AND (${t.kind} = 'fix') = (${t.tool} IS NOT NULL)`,
+    ),
+    masterFixChk: check(
+      'support_proposals_master_fix_chk',
+      sql`(${t.declaredByProjectId} IS NULL AND ${t.askMessage} IS NULL) OR (${t.kind} = 'fix' AND ${t.declaredByProjectId} IS NOT NULL AND ${t.askMessage} IS NOT NULL)`,
     ),
   }),
 );

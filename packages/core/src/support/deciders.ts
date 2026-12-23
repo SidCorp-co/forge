@@ -45,9 +45,10 @@ export async function deciderFor(
   act: ChannelDeciderAct,
   writer: { key?: string | null; label: string | null },
   target?: string | null,
+  rulingsOf?: string,
 ): Promise<RulingDeciderRead | null> {
   if (!writer.label && !writer.key) return null;
-  const all = await rulingDecidersOf(room.projectId);
+  const all = await rulingDecidersOf(rulingsOf ?? room.projectId);
   const named = all.filter((d) => namesWriter(d, writer) && d.acts.includes(act));
   if (named.every((d) => !d.targets)) return named[0] ?? null;
   const home = target ? null : await namedProject(room, undefined);

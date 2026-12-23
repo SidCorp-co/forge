@@ -36,6 +36,32 @@ export const ALLOWED: readonly Allowed[] = [
       "a refusal read by a master that called a room act without a room session (ISS-1977): it names the master's own doors, and no sentence a room reader reads",
   },
   {
+    file: 'support/access.ts',
+    phrase:
+      'runs an act a project of a room it voices declares (a login created, say) with POST /api/projects/:id/support/master-fixes { rid, thread, tool, args, asker, message, project? }, and cites the answer that agrees with POST /api/projects/:id/support/master-fixes/agree',
+    reason:
+      "a refusal or next step read by the master at the master-fixes door (ISS-2091): it names the master's own door for a declared act, no sentence a room reader reads",
+  },
+  {
+    file: 'support/master-fix.ts',
+    phrase:
+      "is not a room this project's master voices (its binding carries no `masterVoice`), so no declared act runs from it. A room with its own session proposes with propose_fix; a master runs an act only in a room it voices.",
+    reason:
+      "a refusal or next step read by the master at the master-fixes door (ISS-2091): it names the master's own door for a declared act, no sentence a room reader reads",
+  },
+  {
+    file: 'support/master-fix.ts',
+    phrase: '`GET projects/<projectId>/support/master-fixes?rid=',
+    reason:
+      "a refusal or next step read by the master at the master-fixes door (ISS-2091): it names the master's own door for a declared act, no sentence a room reader reads",
+  },
+  {
+    file: 'support/propose.ts',
+    phrase: 'POST projects/<your projectId>/support/master-fixes/agree',
+    reason:
+      "a refusal or next step read by the master at the master-fixes door (ISS-2091): it names the master's own door for a declared act, no sentence a room reader reads",
+  },
+  {
     file: 'support/master-promise.ts',
     phrase: 'its project master voices',
     reason:

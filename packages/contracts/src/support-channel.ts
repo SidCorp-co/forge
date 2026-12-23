@@ -10,6 +10,7 @@ import {
 	chatUsernameSchema,
 	masterVoiceSchema,
 	ROOM_IMAGE_CAPS,
+	SUPPORT_CONFIRM_CODE_PATTERN,
 	SUPPORT_PROPOSAL_KINDS,
 	supportCheckThreadSchema,
 	supportProjectSlugSchema,
@@ -707,6 +708,32 @@ export const supportMasterPostEditRequestSchema = z.strictObject({
 });
 export type SupportMasterPostEditRequest = z.infer<
 	typeof supportMasterPostEditRequestSchema
+>;
+
+export const supportMasterFixRequestSchema = z.strictObject({
+	rid: z.string().trim().min(1).max(200),
+	thread: supportThreadIdSchema,
+	tool: z.string().min(1).max(48),
+	args: z
+		.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+		.optional(),
+	asker: z.string().min(1).max(64),
+	message: z.string().min(1).max(64),
+	project: supportProjectSlugSchema.optional(),
+});
+export type SupportMasterFixRequest = z.infer<
+	typeof supportMasterFixRequestSchema
+>;
+
+export const supportMasterFixAgreeRequestSchema = z.strictObject({
+	rid: z.string().trim().min(1).max(200),
+	thread: supportThreadIdSchema,
+	proposal: z.string().regex(SUPPORT_CONFIRM_CODE_PATTERN),
+	message: z.string().min(1).max(64),
+	decision: z.enum(["agree", "decline"]).optional(),
+});
+export type SupportMasterFixAgreeRequest = z.infer<
+	typeof supportMasterFixAgreeRequestSchema
 >;
 
 /**

@@ -89,6 +89,7 @@ export async function offerChange(input: {
   /** Who agrees, as the session is told it; the asker when absent. */
   waitsOn?: string;
   args: Record<string, unknown>;
+  master?: { declaredBy: string; askMessage: string };
 }): Promise<ProposeOutcome> {
   const { room, asker } = input;
   const conversationId = await knownThread(room, input.thread);
@@ -103,6 +104,9 @@ export async function offerChange(input: {
       kind: input.change.kind,
       tool: input.change.kind === 'fix' ? input.change.tool : null,
       args: input.args,
+      ...(input.master
+        ? { declaredByProjectId: input.master.declaredBy, askMessage: input.master.askMessage }
+        : {}),
       askerKey: asker.key,
       askerLabel: asker.label,
       code: mintConfirmCode(),
@@ -121,7 +125,14 @@ export async function offerChange(input: {
     actorKind: 'session',
     tool: fix.tool,
     input: input.args,
-    output: { code: fix.code, asker: asker.key, expiresAt: fix.expiresAt.toISOString() },
+    output: {
+      code: fix.code,
+      asker: asker.key,
+      expiresAt: fix.expiresAt.toISOString(),
+      ...(input.master
+        ? { askMessage: input.master.askMessage, declaredBy: input.master.declaredBy, by: 'master' }
+        : {}),
+    },
     proposalId: fix.id,
   });
   await noteInThread(
@@ -138,7 +149,7 @@ export async function offerChange(input: {
       proposal: fix.code,
       waitsOn,
       expiresAt: fix.expiresAt.toISOString(),
-      next: nextStep(fix, asker, waitsOn, consent, request),
+      next: nextStep(fix, asker, waitsOn, consent, request, input.master ? room.rid : null),
       ...(request ? { message: request } : {}),
     },
   };
@@ -151,9 +162,14 @@ function nextStep(
   waitsOn: string,
   consent: RequestConsent | null,
   request: string | null,
+  masterRid: string | null,
 ): string {
+  const agree = (message: string, decline: boolean) =>
+    masterRid
+      ? `POST projects/<your projectId>/support/master-fixes/agree { rid: "${masterRid}", thread, proposal: "${fix.code}", message: ${message}${decline ? ', decision?: "decline"' : ''} }`
+      : `agree { thread, proposal: "${fix.code}", message: ${message}${decline ? ', decision?: "decline"' : ''} }`;
   if (!consent) {
-    return `Nothing was posted. Ask ${waitsOn} in your own words, in this thread. When they answer, call agree { thread, proposal: "${fix.code}", message: <their message id>, decision?: "decline" }.`;
+    return `Nothing was posted. Ask ${waitsOn} in your own words, in this thread. When they answer, call ${agree('<their message id>', true)}.`;
   }
   // a decider's agreement comes from a ruling of the project: the session is told which (ISS-1042)
   const why =
@@ -163,7 +179,7 @@ function nextStep(
         ? 'no ruling of the project names who decides a filing, so their own request is their agreement'
         : 'in this room their own request is their agreement';
   const cite = request ? `"${request}"` : '<the id of their message asking for it>';
-  return `Nothing was posted. @${asker.label ?? asker.key} asked for this themselves, and ${why}: call agree { thread, proposal: "${fix.code}", message: ${cite} } now, and ask them nothing.`;
+  return `Nothing was posted. @${asker.label ?? asker.key} asked for this themselves, and ${why}: call ${agree(cite, false)} now, and ask them nothing.`;
 }
 
 /**
@@ -184,6 +200,7 @@ async function ownRequestConsents(
     asker,
     fix.kind,
     (fix.args as { project?: string } | null)?.project,
+    fix.declaredByProjectId ?? undefined,
   );
 }
 
@@ -193,11 +210,12 @@ export async function proposeFix(input: {
   tool: string;
   args: SupportCallArgs;
   asker: string;
+  master?: { declaredBy: string; askMessage: string; waitsOn: string };
 }): Promise<ProposeOutcome> {
   const { room } = input;
   const asked = await askerOf(room, input.thread, input.asker);
   if (!asked.ok) return asked;
-  const apis = await supportApisOf(room.projectId);
+  const apis = await supportApisOf(input.master?.declaredBy ?? room.projectId);
   if (apis.bindings.length === 0) {
     return {
       ok: false,
@@ -234,6 +252,12 @@ export async function proposeFix(input: {
     asker: asked.asker,
     change: { kind: 'fix', tool: planned.plan.tool.name },
     args: input.args,
+    ...(input.master
+      ? {
+          master: { declaredBy: input.master.declaredBy, askMessage: input.master.askMessage },
+          waitsOn: input.master.waitsOn,
+        }
+      : {}),
   });
 }
 
