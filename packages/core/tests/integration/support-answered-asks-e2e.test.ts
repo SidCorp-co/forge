@@ -28,7 +28,6 @@ import { SupportWorld } from '../helpers/support-world.js';
 //
 // ISS-2129: a post that asks nothing is no ask owed; an ask a person settled elsewhere is cleared; the owner is
 // told a real question; a master's draft check reads the thread for an answer already given (epod, 2026-12-23,
-// four asks after one answer); an answer given in a room is found by subject across the project (gwork ISS-237).
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
@@ -63,7 +62,6 @@ async function waiting(text: string): Promise<{ thread: string; id: string }> {
   return { thread, id };
 }
 
-/** The ask's mark and its waiting message are both past the no-answer time, 41 h old as sid-growth's was. */
 async function aged(mark: string, message: string, ms = 41 * 3_600_000) {
   await db.execute(
     sql`UPDATE support_actions SET created_at = ${ago(ms + 3_600_000)} WHERE id = ${message}::uuid`,

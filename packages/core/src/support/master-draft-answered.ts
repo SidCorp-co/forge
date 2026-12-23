@@ -1,7 +1,4 @@
 // What a master's draft check reads beside the shape (ISS-2129 criterion 4): the thread the draft posts into
-// and the project's recorded decisions. In the epod case the owner answered once at 16:59Z and the
-// master voiced the same ask at 18:07, 18:24 and 20:12Z, each pass having passed the check, because the
-// check read only the draft. Both reads are findings the master reads and weighs: core refuses nothing here.
 
 import type {
   SupportDraftAnswered,
@@ -18,11 +15,6 @@ const SHOWN = 3;
 const WORDS = 200;
 const clipped = (t: string) => (t.length > WORDS ? `${t.slice(0, WORDS - 1).trimEnd()}…` : t);
 
-/**
- * The messages a person wrote in `thread` after the master first posted there: what the addressed person
- * already said in the thread the draft goes into. Empty where the draft asks nothing (it re-asks nothing)
- * or the master never posted there.
- */
 export async function answeredInThread(
   rid: string,
   thread: string,
@@ -56,7 +48,6 @@ export async function answeredInThread(
     }));
 }
 
-/** The decisions of the project that share the draft's subject, with the item each is recorded on. */
 export async function decidedAboutDraft(
   actor: { userId: string; projectId: string },
   draft: string,
@@ -73,7 +64,6 @@ export async function decidedAboutDraft(
   }));
 }
 
-/** The sentence the check's note carries for what it found; empty where it found nothing. */
 export function foundNote(
   answered: readonly SupportDraftAnswered[],
   decided: readonly SupportDraftDecided[],

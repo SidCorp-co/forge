@@ -1,7 +1,4 @@
 // Finds what a person already decided in a room by SUBJECT across the whole project, not only on the item a
-// question came from (ISS-2129 criterion 5): the owner ruled on ISS-237 (a reason is required when adding a
-// customer to a held number) and a master later asked the same thing from a sibling issue, because the only
-// read was per item. Core records and reads; it judges nothing: the master reads the match and cites its item.
 
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -12,30 +9,25 @@ import { supportRoomDecisions } from '../db/schema-support-decisions.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import type { Outcome } from './outcome.js';
 
-/** The newest decisions of a project read for a subject; older ones are read per item. */
 const READ_MAX = 500;
 const MATCHES_MAX = 8;
 
 export interface FoundDecision {
-  /** The item the decision stands on, as a person names it: ISS-n, FB-n, REQ-n, or null for a question alone. */
   item: string | null;
   key: string;
   value: string;
   by: string;
   message: string | null;
   at: string;
-  /** How many of the asked words the decision's key and value hold. */
   matched: number;
 }
 
 const WORD = /[\p{L}\p{N}]{3,}/gu;
 
-/** The distinct words of a text, lower case: the subject a decision is searched by. */
 export const subjectWords = (text: string): string[] => [
   ...new Set((text.toLowerCase().match(WORD) ?? []).map((w) => w.normalize('NFC'))),
 ];
 
-/** The current decisions of the project whose key or value share the subject's words, best match first. */
 export async function findRoomDecisions(
   actor: { userId: string; projectId: string },
   about: string,
