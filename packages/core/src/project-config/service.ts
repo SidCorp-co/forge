@@ -1,3 +1,4 @@
+import type { ActorAgency } from '@forge/contracts/permissions';
 import { parseSecretRef, secretRefOf } from '@forge/contracts/project-config';
 import { parseVariableRef } from '@forge/contracts/variables';
 import type { z } from 'zod';
@@ -31,6 +32,7 @@ import {
   recordConfigChange,
   type StoredDocument,
 } from './store.js';
+import { agentDocumentRefusals } from './tier-loosening.js';
 import { tiersDeclaredOf } from './tier-policy.js';
 import { insertEvents, keysHeld } from './variables-store.js';
 
@@ -212,6 +214,7 @@ async function buildProjectConfigContext(projectId: string): Promise<ProjectConf
 export function writeProjectConfig(input: {
   projectId: string;
   userId: string;
+  agency: ActorAgency;
   baseRevision: number | null;
   raw: unknown;
   /** Why it is written, with the places it changes: kept with the revision it writes (ISS-1487). */
@@ -237,6 +240,7 @@ export async function writeProjectDocument(input: {
   projectId: string;
   /** Null is Forge itself. */
   userId: string | null;
+  agency: ActorAgency | null;
   baseRevision: number | null;
   raw: unknown;
   gates?: { also: (tx: Tx, stored: StoredDocument) => Promise<void> };
@@ -292,6 +296,10 @@ export async function writeProjectDocument(input: {
         });
       }
       refusals.push(...checkProjectConfig(document, await buildProjectConfigContext(projectId)));
+      if (input.agency === 'agent' && current) {
+        const held = reread(projectDocumentSchema, current, `project document of ${projectId}`);
+        refusals.push(...(await agentDocumentRefusals(projectId, held.document, document)));
+      }
       return refusals;
     },
     warn: async (document) => [

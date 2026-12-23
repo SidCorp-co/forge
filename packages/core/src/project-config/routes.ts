@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { verifyDeviceCredential } from '../credentials/device-credential.js';
 import { refused } from '../lib/refusal.js';
 import { envelopeOf } from '../lib/write-envelope.js';
-import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
+import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { parseBearerHeader } from '../middleware/bearer.js';
 import { invalid, noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
@@ -109,7 +109,13 @@ projectConfigRoutes.put(
     const { baseRevision, document } = envelopeOf(c.req.valid('json'));
     return answer(
       c,
-      await writeProjectConfig({ projectId: id, userId, baseRevision, raw: document }),
+      await writeProjectConfig({
+        projectId: id,
+        userId,
+        agency: restActor(c).agency,
+        baseRevision,
+        raw: document,
+      }),
     );
   },
 );

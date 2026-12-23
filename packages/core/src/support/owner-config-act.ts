@@ -236,6 +236,7 @@ export async function setProjectConfigAsOwner(
   // the revision he read where the agent names one, else the one read here: a move in between is the door's STALE_BASE
   const written = await writeProjectConfig({
     ...at,
+    agency: 'human',
     baseRevision: input.baseRevision ?? held.revision,
     raw: document,
     change: { reason, paths: changed.map((c) => c.path) },

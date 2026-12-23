@@ -4,6 +4,7 @@ import {
 	effectiveTierAllows,
 	ORG_TIER_ALLOWS,
 	TIER_BOUNDARY,
+	previewTierOn,
 	readTierPolicy,
 	tierAllowsProblems,
 	tierOfResource,
@@ -35,6 +36,25 @@ describe("the tier a resource reads as", () => {
 		for (const kind of ["preview", "secret", "box"] as const) {
 			expect(tierOfResource({ kind, name: "stg" }, f).tier).toBe("staging");
 		}
+	});
+});
+
+describe("a preview's tier (REQ-141 BC-1)", () => {
+	const environments = { dev: "dev", live: "production" };
+	it("is its own declaration, else its environment's, the policy's declaration of that included", () => {
+		const tier = (declared: Parameters<typeof facts>[1]) =>
+			tierOfResource({ kind: "preview", name: "dev" }, facts(environments, declared)).tier;
+		expect(tier({})).toBe("development");
+		expect(tier({ "environment:dev": "staging" })).toBe("staging");
+		expect(tier({ "environment:dev": "staging", "preview:dev": "sandbox" })).toBe("sandbox");
+	});
+
+	it("is held to the stricter of itself and the environment it talks to", () => {
+		const on = (name: string, declared: Parameters<typeof facts>[1]) =>
+			previewTierOn(name, facts(environments, declared)).tier;
+		expect(on("dev", { "preview:dev": "production" })).toBe("production");
+		expect(on("live", { "preview:live": "sandbox" })).toBe("production");
+		expect(on("dev", {})).toBe("development");
 	});
 });
 

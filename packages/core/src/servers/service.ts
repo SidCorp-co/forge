@@ -15,6 +15,7 @@ import { serverServices, servers } from '../db/schema-servers.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import type { Refusal } from '../lib/refusal.js';
+import { serverLooseningRefusals } from '../project-config/index.js';
 import { listProjectHeads } from '../projects/index.js';
 import { recordSetChange, recordStandingChange } from './approvers.js';
 import { serverNamed, serversOfProject } from './read.js';
@@ -149,6 +150,14 @@ export async function changeServer(
   }
   const found = await resolveOwnMachine(projectId, name);
   if (!found.ok) return found;
+  const opened = await serverLooseningRefusals({
+    projectId,
+    agency: by?.agency,
+    name,
+    was: found.server.environment,
+    now: request.environment ?? found.server.environment,
+  });
+  if (opened.length > 0) return { ok: false, refusals: opened };
   const finalKind = request.kind ?? found.server.kind;
   const finalMode = request.mode === undefined ? found.server.mode : request.mode;
   const kindFault = modeFault(name, finalKind, finalMode);
@@ -199,9 +208,18 @@ export async function changeServer(
 export async function removeServer(
   projectId: string,
   name: string,
+  by?: { agency: 'human' | 'agent' },
 ): Promise<ServerOutcome<{ removed: string }>> {
   const found = await resolveOwnMachine(projectId, name);
   if (!found.ok) return found;
+  const opened = await serverLooseningRefusals({
+    projectId,
+    agency: by?.agency,
+    name,
+    was: found.server.environment,
+    now: null,
+  });
+  if (opened.length > 0) return { ok: false, refusals: opened };
   await db.delete(servers).where(eq(servers.id, found.server.id));
   return { ok: true, removed: name };
 }

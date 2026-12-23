@@ -106,7 +106,7 @@ export async function openIssuePreview(
       `this run already holds preview ${open.id}, ${open.state}, at ${previewOrigin(site, open.slug)}/: a run holds one preview at a time`,
     );
   }
-  const plan = await planOf(projectId);
+  const plan = await planOf(projectId, 'issue', false, actor);
   const row = await insertPreview({ projectId, issueId, run, plan, createdBy: actor.userId });
   return { preview: previewView(row, site), reopened: false };
 }

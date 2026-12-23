@@ -2,8 +2,12 @@
 // is from the project's own declarations and refuses, by name, an act the tier does not reach. What a
 // tier allows is the project's `tier-policy` teaching text (REQ-140 BC-1), else the starting policy.
 
+import { BOX_MODES } from '@forge/contracts/boxes';
+import type { ActorAgency } from '@forge/contracts/permissions';
 import {
   effectiveTierAllows,
+  type PolicyTiers,
+  previewTierOn,
   TIER_BOUNDARY,
   TIER_POLICY_SLUG,
   type TierAct,
@@ -16,8 +20,15 @@ import {
   tierReachOf,
 } from '@forge/contracts/tiers';
 import { type Refusal, RefusalError } from '../lib/refusal.js';
+import { projectConfigPorts } from './ports.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
+import {
+  looseningRefusals,
+  policyLoosenings,
+  policyReadOf,
+  serverLoosenings,
+} from './tier-loosening.js';
 import { policyInForce, type TierPolicySource } from './tier-policy.js';
 
 /** The project's declarations a tier is read from; a project with no document or policy has none. */
@@ -102,7 +113,6 @@ export async function requireAgentTier(
   throw tierActExceeds(decision, grantors, instead);
 }
 
-/** What an agent reads of its project's tiers: each declared environment's tier, what each tier allows, and the boundary. */
 export async function readTierView(projectId: string) {
   const { facts, source } = await factsAndSource(projectId);
   return {
@@ -111,9 +121,99 @@ export async function readTierView(projectId: string) {
       name,
       ...tierOfResource({ kind: 'environment', name }, facts),
     })),
+    previews: Object.keys(facts.environments).map((name) => ({
+      environment: name,
+      ...previewTierOn(name, facts),
+    })),
     declared: facts.declared,
     allows: facts.allows,
     boundary: TIER_BOUNDARY,
     undeclared: 'a resource the project does not declare reads as the production tier',
   };
+}
+
+export type TierPolicyText = { body: string; locked: boolean } | null;
+
+export async function tierPolicyLooseningRefusals(input: {
+  projectId: string | null;
+  permission: 'project.admin' | 'org.admin' | 'instance admin';
+  was: TierPolicyText;
+  now: TierPolicyText;
+  way: string;
+}): Promise<Refusal[]> {
+  const { projectId, permission, was, now, way } = input;
+  if (was?.body === now?.body && was?.locked === now?.locked) return [];
+  const [held, servers] =
+    projectId === null
+      ? [null, []]
+      : await Promise.all([
+          readProjectConfig(projectId),
+          projectConfigPorts().serversHeld(projectId),
+        ]);
+  const environments = Object.fromEntries(
+    held ? environmentsOf(held.document).map((e) => [e.name, e.declaration.tier]) : [],
+  );
+  const opened = policyLoosenings(
+    policyReadOf(was),
+    policyReadOf(now),
+    projectId === null ? null : { environments, servers },
+  );
+  return looseningRefusals(opened, permission, way);
+}
+
+export async function tierPolicyUnknownRefusals(
+  projectId: string,
+  was: TierPolicyText,
+  now: TierPolicyText,
+): Promise<Refusal[]> {
+  const before: PolicyTiers = policyReadOf(was).policy;
+  const added = Object.keys(policyReadOf(now).policy.declared ?? {}).filter(
+    (key) => before.declared?.[key] === undefined,
+  );
+  if (added.length === 0) return [];
+  const [held, servers] = await Promise.all([
+    readProjectConfig(projectId),
+    projectConfigPorts().serversHeld(projectId),
+  ]);
+  const environments = held ? environmentsOf(held.document).map((e) => e.name) : [];
+  const names: Record<string, readonly string[]> = {
+    environment: environments,
+    preview: environments,
+    server: servers.map((s) => s.name),
+    box: BOX_MODES,
+  };
+  return added.flatMap((key) => {
+    const at = key.indexOf(':');
+    const kind = key.slice(0, at);
+    const known = names[kind];
+    if (known === undefined || known.includes(key.slice(at + 1))) return [];
+    const holds = known.join(', ') || 'none';
+    return [
+      {
+        code: 'TIER_RESOURCE_UNKNOWN',
+        path: `/body/declared/${key}`,
+        detail:
+          kind === 'preview'
+            ? `\`${key}\` names no environment of this project, and a preview is named by the environment it talks to: name one of ${holds}, or declare the environment in the project document first`
+            : `\`${key}\` names no ${kind} of this project, so nothing would read its tier: name one of ${holds}${kind === 'environment' ? ', or declare it in the project document first' : ''}`,
+      },
+    ];
+  });
+}
+
+export async function serverLooseningRefusals(input: {
+  projectId: string;
+  agency: ActorAgency | undefined;
+  name: string;
+  was: string;
+  now: string | null;
+}): Promise<Refusal[]> {
+  const { projectId, agency, name, was, now } = input;
+  if (agency !== 'agent' || was === now) return [];
+  const { allows } = await readTierFacts(projectId);
+  return looseningRefusals(
+    serverLoosenings(name, was, now, allows),
+    'project.admin',
+    `To propose a tier, write \`server:${name}\` under \`declared\` in the tier policy (PUT /api/projects/${projectId}/teaching/${TIER_POLICY_SLUG}): the text waits as a candidate until that person activates it.`,
+  );
 }

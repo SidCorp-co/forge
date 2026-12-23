@@ -1,8 +1,8 @@
 // Every act on a box goes through core (ISS-1276, ADR 0015), because no tool holds a lock between an
 // agent and a person (measured: agent-browser ran the agent's commands at 13–158 ms while a person
 // clicked). An agent's command is classed read or write by its verb (`BOX_READ_VERBS`, failing
-// closed), refused `BOX_HELD_BY_PERSON` while a person holds the box if it writes, and otherwise
-// sent to the device as `box.act`; the device's `act` report completes it. A person's input is
+// closed), a write refused `TIER_ACT_EXCEEDS` past the box's tier and `BOX_HELD_BY_PERSON` while a
+// person holds the box, and otherwise sent to the device as `box.act`; the device's `act` report completes it. A person's input is
 // recorded in the same feed, so the agent reads what the person did when the box is handed back.
 
 import type { BoxControlFrames, BoxInput } from '@forge/contracts/box-wire';
@@ -96,7 +96,7 @@ export async function agentAct(
       { kind: 'box', name: first.mode },
       'write',
       'a project admin who is a person',
-      `Declare \`box:${first.mode}\` as sandbox or development in \`tiers.declared\` to let an agent click or type.`,
+      `A person activates a tier policy whose \`declared\` holds \`box:${first.mode}\` as sandbox or development, and an agent may then click and type; you may write that policy as a candidate for them (PUT /api/projects/${first.projectId}/teaching/tier-policy).`,
     );
   }
   const holder = first.heldBy ? ((await personName(first.heldBy)) ?? first.heldBy) : null;

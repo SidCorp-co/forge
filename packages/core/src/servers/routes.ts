@@ -174,7 +174,7 @@ projectServerRoutes.delete(
   noQuery,
   async (c) => {
     const { id, server } = c.req.valid('param');
-    const out = await removeServer(id, server);
+    const out = await removeServer(id, server, restActor(c));
     return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
   },
 );

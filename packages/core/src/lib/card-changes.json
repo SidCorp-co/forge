@@ -135,9 +135,9 @@
     "by": "ISS-1953"
   },
   "POST /api/admin/teaching-snapshots/:snapshotId/activate": {
-    "hash": "dd81ca5b1898bb0d",
-    "on": "2026-12-22",
-    "by": "ISS-2026"
+    "hash": "355321d381e27981",
+    "on": "2026-12-23",
+    "by": "ISS-2034"
   },
   "POST /api/admin/teaching-snapshots/rollback": {
     "hash": "11cbc539798c871c",
@@ -390,9 +390,9 @@
     "by": "ISS-1251"
   },
   "POST /api/orgs/:orgId/teaching-snapshots/:snapshotId/activate": {
-    "hash": "c62a97f0677035e4",
-    "on": "2026-12-22",
-    "by": "ISS-2026"
+    "hash": "0788cec40bc7f86f",
+    "on": "2026-12-23",
+    "by": "ISS-2034"
   },
   "POST /api/orgs/:orgId/teaching-snapshots/rollback": {
     "hash": "184406c0d08c79a8",
@@ -790,9 +790,9 @@
     "by": "ISS-1568"
   },
   "POST /api/projects/:id/teaching-snapshots/:snapshotId/activate": {
-    "hash": "2f7151d29a8e1cad",
-    "on": "2026-12-22",
-    "by": "ISS-2026"
+    "hash": "9114bb8f2660d5d9",
+    "on": "2026-12-23",
+    "by": "ISS-2034"
   },
   "POST /api/projects/:id/teaching-snapshots/rollback": {
     "hash": "dee527c6be1c94a8",

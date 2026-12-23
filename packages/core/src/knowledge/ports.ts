@@ -2,7 +2,10 @@ import type { FindType } from '@forge/contracts/find';
 import type { ItemEmbeddingStatus } from '../db/schema-item-embeddings.js';
 import type { ProjectReader } from '../lib/authz.js';
 import { portSlot } from '../lib/port-slot.js';
+import type { Refusal } from '../lib/refusal.js';
 import type { RecheckChange } from './recheck.js';
+
+export type TierPolicyText = { body: string; locked: boolean } | null;
 
 /** A recall request as the knowledge search route and `forge_knowledge search` take it. */
 export interface KnowledgeRecallInput {
@@ -59,6 +62,25 @@ export interface KnowledgePorts {
   /** The module label a slug names in the project (ISS-1256); refused by name where none does. */
   moduleIdOf(projectId: string, slug: string): Promise<string>;
 }
+
+export interface TierPolicyPorts {
+  tierPolicyLoosenings(input: {
+    projectId: string | null;
+    permission: 'project.admin' | 'org.admin' | 'instance admin';
+    was: TierPolicyText;
+    now: TierPolicyText;
+    way: string;
+  }): Promise<Refusal[]>;
+  tierPolicyUnknown(
+    projectId: string,
+    was: TierPolicyText,
+    now: TierPolicyText,
+  ): Promise<Refusal[]>;
+}
+
+const tierPolicySlot = portSlot<TierPolicyPorts>('knowledge tier policy', 'provideTierPolicyPorts');
+export const provideTierPolicyPorts = tierPolicySlot.provide;
+export const tierPolicyPort = tierPolicySlot.port;
 
 const slot = portSlot<KnowledgePorts>('knowledge', 'provideKnowledgePorts');
 export const provideKnowledgePorts = slot.provide;

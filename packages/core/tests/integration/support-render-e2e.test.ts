@@ -70,6 +70,7 @@ import { deviceRoom, roomManager } from '../../src/lib/rooms.js';
 import { createTestDevice, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 // @direct-test-of packages/core/src/support/render-act.ts
 // @direct-test-of packages/core/src/support/render-script.ts
@@ -133,9 +134,7 @@ const device = {
 
 beforeAll(async () => {
   await w.start();
-  await rows(
-    sql`UPDATE project_policies SET document = jsonb_set(document, '{tiers}', '{"declared":{"box:browser":"development"}}'::jsonb) WHERE project_id = ${w.projectId}`,
-  );
+  await seedTierPolicy(w.projectId, { declared: { 'box:browser': 'development' } });
   await w.bind();
   chat = w.chat as StandInRocketChat;
   fake.deviceId = await createTestDevice(w.ownerId);

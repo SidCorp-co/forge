@@ -9,7 +9,7 @@ import {
 } from '@forge/contracts/teaching';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
-import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
+import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresInstanceAdmin, requiresOnParam } from '../permissions/index.js';
 import {
@@ -45,6 +45,11 @@ type Params = { orgId?: string; id?: string; slug: string; snapshotId: string };
 type Env = { Variables: AuthVars };
 type Ctx<J = never> = Context<Env, string, { in: never; out: { param: Params; json: J } }>;
 
+const writerOf = (c: Ctx<unknown>) => ({
+  userId: c.get('userId'),
+  agency: restActor(c).agency,
+});
+
 function handlersFor(tiersFor: (p: Params) => Promise<Tier[]>) {
   const tiers = (c: Ctx<unknown>) => tiersFor(c.req.valid('param'));
   return {
@@ -73,11 +78,9 @@ function handlersFor(tiersFor: (p: Params) => Promise<Tier[]>) {
         ),
       ),
     activate: async (c: Ctx) =>
-      c.json(
-        await activateTeaching(await tiers(c), c.req.valid('param').snapshotId, c.get('userId')),
-      ),
+      c.json(await activateTeaching(await tiers(c), c.req.valid('param').snapshotId, writerOf(c))),
     rollback: async (c: Ctx<{ reason: string }>) =>
-      c.json(await rollbackTeaching(await tiers(c), c.get('userId'), c.req.valid('json').reason)),
+      c.json(await rollbackTeaching(await tiers(c), writerOf(c), c.req.valid('json').reason)),
   };
 }
 

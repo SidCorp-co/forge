@@ -18,7 +18,6 @@ export type ResourceTier = (typeof RESOURCE_TIERS)[number];
 /** What an undeclared resource reads as. */
 export const STRICTEST_TIER: ResourceTier = "production";
 
-/** What an agent can act on; `server` and `environment` are enforced, the rest read their environment's tier. */
 export const TIER_RESOURCE_KINDS = [
 	"environment",
 	"server",
@@ -221,14 +220,19 @@ export const TIER_POLICY_REFUSAL_CODES = [
 	"TIER_ALLOW_EXCEEDS_BOUNDARY",
 	"TIER_ALLOW_CONTRADICTS",
 	"TIER_POLICY_MALFORMED",
+	"TIER_RESOURCE_UNKNOWN",
 ] as const;
 export type TierPolicyRefusalCode = (typeof TIER_POLICY_REFUSAL_CODES)[number];
 
-export const TIER_REFUSAL_CODES = ["TIER_ACT_EXCEEDS"] as const;
+export const TIER_REFUSAL_CODES = [
+	"TIER_ACT_EXCEEDS",
+	"TIER_LOOSENING_NEEDS_PERSON",
+] as const;
 export type TierRefusalCode = (typeof TIER_REFUSAL_CODES)[number];
 
 export const TIER_REFUSAL_STATUSES = {
 	TIER_ACT_EXCEEDS: 403,
+	TIER_LOOSENING_NEEDS_PERSON: 403,
 } as const satisfies RefusalStatuses<TierRefusalCode>;
 
 /** What a project declares about its resources: the document's environments and its tier policy. */
@@ -255,7 +259,7 @@ export interface TierRead {
 /**
  * The tier a resource reads as: the project's own declaration first, then what the resource itself
  * declares (a server's environment, the document's environment `tier`), and the strictest tier for
- * anything left undeclared.
+ * anything left undeclared. A preview with no declaration of its own reads its environment's tier.
  */
 export function tierOfResource(
 	resource: TierResource,
@@ -269,6 +273,13 @@ export function tierOfResource(
 		const tier = SERVER_ENVIRONMENT_TIER[resource.serverEnvironment];
 		if (tier)
 			return { tier, via: `a ${resource.serverEnvironment} machine` };
+	}
+	if (resource.kind === "preview" && resource.name !== null) {
+		const { tier, via } = tierOfResource(
+			{ kind: "environment", name: resource.name },
+			facts,
+		);
+		return { tier, via: `a preview on ${resource.name}: ${via}` };
 	}
 	if (resource.kind !== "server" && resource.name !== null) {
 		const own = facts.environments[resource.name];
@@ -290,4 +301,16 @@ export function tierReachOf(
 ): TierRead & { reach: TierReach } {
 	const read = tierOfResource(resource, facts);
 	return { ...read, reach: facts.allows[read.tier][act] };
+}
+
+export function previewTierOn(
+	name: string,
+	facts: Pick<TierFacts, "environments" | "declared">,
+): TierRead {
+	const environment = tierOfResource({ kind: "environment", name }, facts);
+	const preview = tierOfResource({ kind: "preview", name }, facts);
+	return RESOURCE_TIERS.indexOf(environment.tier) >=
+		RESOURCE_TIERS.indexOf(preview.tier)
+		? environment
+		: preview;
 }
