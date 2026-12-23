@@ -2076,8 +2076,6 @@
     "packages/core/src/project-config/gates.ts": 27,
     "packages/core/src/project-config/judged-environment.ts": 36,
     "packages/core/src/project-config/judged-on.test.ts": 3,
-    "packages/core/src/project-config/kept-secret-routes.ts": 5,
-    "packages/core/src/project-config/kept-secrets.ts": 35,
     "packages/core/src/project-config/look-sign-in.test.ts": 3,
     "packages/core/src/project-config/look-sign-in.ts": 40,
     "packages/core/src/project-config/master-testing-secrets.ts": 17,

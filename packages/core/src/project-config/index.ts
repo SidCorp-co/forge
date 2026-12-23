@@ -39,14 +39,6 @@ export { announceIntegrationChanged } from './integration-changed.js';
 export { emitJsonSchema } from './json-schema.js';
 export { type JudgingEnvironment, judgingEnvironmentOf } from './judged-environment.js';
 export {
-  decideKept,
-  type KeptEntry,
-  type KeptRecord,
-  type KeptSender,
-  keptEntries,
-  keptEntry,
-} from './kept-secrets.js';
-export {
   type BrowserCookie,
   type BrowserSession,
   type LookSignIn,
