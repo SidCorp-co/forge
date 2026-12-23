@@ -39,7 +39,6 @@ export const promiseNotVoicedRefusal = (input: Names): Outcome<never> | null =>
       )
     : null;
 
-/** The refusal of an `ask` named where no thread of a voiced room holds its slot: nothing is reserved, nothing is posted. */
 export const askNotInVoicedThreadRefusal = (
   input: Pick<SupportMasterPostRequest, 'ask'>,
 ): Outcome<never> | null =>

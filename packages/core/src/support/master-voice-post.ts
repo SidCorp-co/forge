@@ -38,11 +38,6 @@ async function incidentsOf(
   return facts.length > 0 ? { incidents: facts } : {};
 }
 
-/**
- * The slot a question to a person holds, reserved before its words go out (ISS-2039 criterion 4): a
- * person who holds an outstanding ask on the subject refuses the post `TREE_ASK_OUTSTANDING`, naming
- * the earlier ask and its time.
- */
 async function reservedBefore(
   actor: { userId: string },
   room: RoomRow,

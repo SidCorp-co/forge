@@ -12,9 +12,6 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-post.ts
 // @direct-test-of packages/core/src/support/master-post.ts
-//
-// ISS-2039 criterion 4: a question a master puts to a person in a voiced thread reserves its slot before
-// the words go out. Live (2026-12-23 16:57Z) the master's question took none, so nothing could refuse a repeat.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 

@@ -2105,7 +2105,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_MASTER_POST_FILE",
 	/** A master's post naming a promise to make or to close in a room no master voices: a promise is recorded only in a thread of a voiced room (ISS-1885). */
 	"SUPPORT_PROMISE_NOT_VOICED",
-	/** A master's post naming an `ask` where no thread of a voiced room holds its slot (ISS-2039). */
 	"SUPPORT_ASK_NOT_VOICED",
 	/** A master post's `asks` naming no waiting message of its project (ISS-1985). */
 	"SUPPORT_ASKS_UNKNOWN",
