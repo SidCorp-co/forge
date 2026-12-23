@@ -5,7 +5,7 @@
 // at the room's top level: how a master asks a person for an approval (FB-1130).
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
-import { markAskSent, reserveAsk, settleAsk } from '../conversations/tree-ledgers.js';
+import { markAskSent, reserveAsk, settleAsk } from '../conversations/index.js';
 import { FIXED_REPLY_CONSTANT } from '../integrations/rocketchat/index.js';
 import {
   askNotInVoicedThreadRefusal,
