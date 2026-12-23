@@ -107,7 +107,6 @@ const excerpt = (reason: string | null) => {
   return `saying "${text.length > 160 ? `${text.slice(0, 157)}...` : text}"`;
 };
 
-/** The way out of every refusal here: the claim, then the holder's own move to `awaiting_release`. */
 const wayOut = (issueId: string) =>
   `The way out is the claim: ${claimDoor(issueId)}. A run that holds it moves it to \`in_progress\` and, where every criterion passes, on to \`awaiting_release\`.`;
 

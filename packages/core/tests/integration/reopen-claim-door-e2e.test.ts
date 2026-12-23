@@ -1,9 +1,4 @@
 /**
- * ISS-2130: an issue a criterion-level fail reopened, whose criteria all pass again, is refused every
- * move back; each refusal names the claim door, and following it reaches awaiting_release.
- *
- * Planted from sid-growth ISS-29.
- *
  * @direct-test-of packages/core/src/issues/fail-return.ts
  * @direct-test-of packages/core/src/issues/transition-faults.ts
  * @direct-test-of packages/core/src/issues/transition-guards.ts
@@ -94,7 +89,9 @@ function refusal(res: ApiResponse): { code: string; detail: string } {
 
 async function reopenedAllPassing() {
   await judged('fail');
-  const [row] = await rows<{ status: string }>(sql`SELECT status FROM issues WHERE id = ${issueId}`);
+  const [row] = await rows<{ status: string }>(
+    sql`SELECT status FROM issues WHERE id = ${issueId}`,
+  );
   expect(row?.status).toBe('reopen');
   await judged('pass');
 }
