@@ -37,7 +37,7 @@ const DOOR_DEFAULT: Readonly<Record<WayDoor, RefusalWay>> = {
 	release: {
 		way: "meet what the sentence above names through the release door (POST /api/projects/:id/release-batches, its /approvals and /finish acts), then repeat the same call",
 		opens:
-			"the project's release master for roster, record and version steps; a project admin holding releases.approve for an approval",
+			"the project's release master for roster, record and version steps; someone holding releases.approve for an approval",
 	},
 	merge: {
 		way: "record what the sentence above names on the issue (its merge check, review, landing commit or carrier), then repeat the same mark",
@@ -56,7 +56,7 @@ const DOOR_DEFAULT: Readonly<Record<WayDoor, RefusalWay>> = {
 	},
 };
 
-const APPROVER = "a project admin holding releases.approve";
+const APPROVER = "someone holding releases.approve";
 const ADMIN = "a project admin holding project.admin";
 const HOLDER = "the run holding the issue's lease";
 

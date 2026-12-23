@@ -193,7 +193,7 @@
     "releases.split": "Cut the oldest {n} as {version}",
     "releases.stage.deploy": "Deploy",
     "releases.stage.verify": "Verify",
-    "releases.standing.approver.admin": "A project admin",
+    "releases.standing.approver.admin": "A release approver",
     "releases.standing.approver.notNeeded": "Not needed",
     "releases.standing.goesTo.ownerDeploys": "Ends at merge, the owner deploys",
     "releases.standing.goesTo.undeclared": "No production",

@@ -42,6 +42,20 @@ describe("refusal-ways: every refusal of the release, merge, transition and case
 		expect(refusalWaySentence("RELEASE_APPROVAL_RETURNED")).toContain("ask");
 	});
 
+	it("gives an approval to whoever holds releases.approve, never to an admin (ISS-2105)", () => {
+		const approving = wayCodes()
+			.map((code) => ({ code, opens: refusalWayOf(code)?.opens ?? "" }))
+			.filter(({ opens }) => opens.includes("releases.approve"));
+		expect(approving.map(({ code }) => code)).toContain(
+			"RELEASE_AWAITING_APPROVAL",
+		);
+		expect(
+			approving.filter(({ opens }) =>
+				/\badmin\b[^;]*releases\.approve/.test(opens),
+			),
+		).toEqual([]);
+	});
+
 	it("names the gate that relaxes a gate code and says a kernel code is never relaxed", () => {
 		expect(refusalWayOf("MERGE_CHECK_MISSING")?.way).toContain(
 			"gates.overrides.merge_check",
