@@ -68,7 +68,13 @@ export async function recordMarkTrail(
         run: string | null;
         commitReading: CommitReading | null;
       }
-    | { op: 'unmark' }
+    | {
+        op: 'unmark';
+        /** Why the mark was withdrawn, the commit it held and when it landed (ISS-2122). */
+        reason: string | null;
+        priorCommit: string | null;
+        priorMergedAt: Date | null;
+      }
   ),
 ): Promise<void> {
   const { issueId, actor, commentId } = trail;
@@ -87,7 +93,12 @@ export async function recordMarkTrail(
             run: trail.run,
             commitReading: trail.commitReading,
           }
-        : { commentId },
+        : {
+            commentId,
+            reason: trail.reason,
+            priorCommit: trail.priorCommit,
+            priorMergedAt: trail.priorMergedAt,
+          },
   });
 }
 

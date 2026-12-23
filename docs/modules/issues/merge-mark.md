@@ -201,6 +201,13 @@ misread source, beside the `issue.updated` row (`via: correction`). Refused by n
 `closed` (`CORRECTION_REQUIRES_CLOSED`), a commit not a whole sha (`COMMIT_NOT_WHOLE`), no reason
 (`CORRECTION_REASON_MISSING`), the commit the mark already holds (`MARK_ALREADY_STANDS`).
 
+An unmark, `DELETE /api/issues/:id/merge`, on an issue that is not `closed` owes `{ reason }`
+(`packages/core/src/issues/landed-at.ts:unmarkReasonOf`; refused `UNMARK_REASON_MISSING`, and a mark sent a
+`reason` is refused `MARK_TAKES_NO_REASON`). It writes an `issue.mergeUnmarked` row naming the actor, the
+reason, the commit withdrawn and when it landed (`packages/core/src/issues/mark-trail.ts:recordMarkTrail`),
+read on the issue's activity beside the `issue.mergeMarked` rows. A closed issue is still refused
+`UNMARK_REQUIRES_NOT_CLOSED` and takes the correction above.
+
 A request whose head is the branch work lands on, or a declared promotion's source
 (`packages/core/src/project-config/promotion-path.ts:promotionSourcesOf`), promotes what already
 landed and is nobody's landing (REQ-45 BC-16): its links

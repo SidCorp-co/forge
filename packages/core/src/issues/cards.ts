@@ -28,7 +28,7 @@ export const ISSUE_REST_CARDS = {
     situations: [
       {
         when: 'a mark names the wrong commit, or a later round landed the issue again',
-        do: 'clear the mark, then mark again with `commit` naming the landing that holds the work',
+        do: 'clear the mark with `{ reason }`, then mark again with `commit` naming the landing that holds the work',
         watch: 'a merged issue that is closed takes merge/correction instead, never a clear',
       },
       {
@@ -40,7 +40,7 @@ export const ISSUE_REST_CARDS = {
       'The first stamp wins: a second mark changes nothing until the first is cleared.',
       'Mark again in the same breath, naming `commit`, or the release cannot place the issue.',
     ],
-    example: {},
+    example: { reason: 'the mark named the commit of an earlier round' },
     // ISS-489 round 3 and memory remark-must-name-commit: a re-mark naming no commit left an
     // already-shipped issue in no release; MARK_ALREADY_STANDS is the refusal that asks for the clear
     redFlag:

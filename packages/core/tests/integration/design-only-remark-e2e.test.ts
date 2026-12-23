@@ -112,7 +112,7 @@ describe('criterion 1: an agent re-marks a design issue on its approved revision
     await db.execute(
       sql`UPDATE issues SET merged_at = now(), merged_artifacts = ${JSON.stringify(REV2)}::jsonb WHERE id = ${id}`,
     );
-    expect((await api(agent, 'DELETE', `/api/issues/${id}/merge`)).status).toBe(200);
+    expect((await api(agent, 'DELETE', `/api/issues/${id}/merge`, { reason: 'the mark named the wrong commit' })).status).toBe(200);
     expect((await markOf(id))?.merged_at).toBeNull();
 
     const marked = await mark(agent, id);

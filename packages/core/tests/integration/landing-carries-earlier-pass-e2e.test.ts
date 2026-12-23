@@ -124,7 +124,7 @@ async function reopen(issueId: string) {
 async function fixRound(issueId: string, failing: number) {
   await judge(issueId, failing, 'fail', L1);
   await reopen(issueId);
-  await ok(api(world.token, 'DELETE', `/api/issues/${issueId}/merge`));
+  await ok(api(world.token, 'DELETE', `/api/issues/${issueId}/merge`, { reason: 'the mark named the wrong commit' }));
   await ok(
     api(world.token, 'POST', `/api/issues/${issueId}/merge`, { target: BRANCH, commit: L2 }),
   );

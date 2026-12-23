@@ -40,7 +40,7 @@ import { strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnResolved } from '../permissions/index.js';
 import { GATE_LOG_SHAPE, gateLogBodySchema, recordGateLog } from './gate-log.js';
 import { heldIssue, ISSUE_PROJECT, projectScopeQuery } from './issue-route-ref.js';
-import { landingOfMark, refuseLandingOnUnmark } from './landed-at.js';
+import { landingOfMark, refuseLandingOnUnmark, refuseReasonOnMark } from './landed-at.js';
 import { mergedLandingSchema } from './landing-evidence.js';
 import { recordMergeCheck } from './merge-check.js';
 import { warningsOf } from './merge-check-rules.js';
@@ -58,6 +58,8 @@ const mergeMarkerBodySchema = z
   .object({
     target: z.string().trim().min(1).max(200).optional(),
     note: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX).optional(),
+    /** Why a mark is withdrawn: owed by an unmark of an issue not `closed`, refused on a mark (ISS-2122). */
+    reason: z.string().max(REASON_PARAGRAPH_MAX).optional(),
     commit: mergedCommitShaSchema.optional(),
     landing: mergedLandingSchema.optional(),
     artifacts: landingArtifactsSchema.optional(),
@@ -96,6 +98,7 @@ async function runMergeMarker(
 
   // refused before anything is written: a landing not yet come, or one an unmark would drop
   if (op === 'unmark') refuseLandingOnUnmark(body);
+  else refuseReasonOnMark(body.reason);
   const landedAt = op === 'mark' ? landingOfMark(body) : null;
   const actor = restActor(c);
   const { action, mark, markDetail, artifacts, said, by, commitReading } = await applyMergeMarker({
@@ -103,6 +106,7 @@ async function runMergeMarker(
     op,
     ...(body.target ? { target: body.target } : {}),
     ...(body.note ? { note: body.note } : {}),
+    ...(body.reason !== undefined ? { reason: body.reason } : {}),
     ...(body.commit ? { commit: body.commit } : {}),
     ...(body.landing ? { landing: body.landing } : {}),
     ...(body.artifacts ? { artifacts: body.artifacts } : {}),
