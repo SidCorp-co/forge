@@ -27,24 +27,26 @@ export async function openRefreshToken(userId: string): Promise<{ raw: string }>
   return db.transaction((tx) => issueRefreshToken(tx, userId));
 }
 
-/**
- * Every unused refresh token of `userId` marked used, as its own auto-committed statement so it
- * persists independently of any rotation transaction.
- */
-export async function invalidateRefreshTokens(userId: string): Promise<void> {
-  await db
+/** Every unused refresh token marked used, auto-committed without an executor; answers the live ones. */
+export async function invalidateRefreshTokens(userId: string, executor: Tx = db): Promise<number> {
+  const spent = await executor
     .update(refreshTokens)
     .set({ usedAt: sql`now()` })
-    .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.usedAt)));
+    .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.usedAt)))
+    .returning({ expiresAt: refreshTokens.expiresAt });
+  return spent.filter((t) => t.expiresAt.getTime() > Date.now()).length;
 }
 
-/** Logout: refresh tokens are spent and every session JWT issued before this second is refused. */
-export async function endSessions(userId: string): Promise<void> {
-  await invalidateRefreshTokens(userId);
-  await db
-    .update(users)
-    .set({ tokensValidAfter: sql`date_trunc('second', now())` })
-    .where(eq(users.id, userId));
+/**
+ * Refresh tokens are spent and every session JWT issued before this second is refused. The second is
+ * this process's, the clock a JWT is stamped by, so a session opened right after is never refused.
+ */
+export async function endSessions(userId: string, executor: Tx = db): Promise<number> {
+  const live = await invalidateRefreshTokens(userId, executor);
+  const second = new Date();
+  second.setMilliseconds(0);
+  await executor.update(users).set({ tokensValidAfter: second }).where(eq(users.id, userId));
+  return live;
 }
 
 export type RefreshOutcome =

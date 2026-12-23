@@ -12,6 +12,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { setAuthCookie } from '../../credentials/cookie.js';
 import { signUserToken } from '../../credentials/jwt.js';
+import { recordAccountAct } from '../../credentials/mcp-audit.js';
 import { db } from '../../db/client.js';
 import { oauthAccounts, users } from '../../db/schema.js';
 import {
@@ -29,6 +30,7 @@ import { logger } from '../../lib/logger.js';
 import { invalid } from '../../middleware/zod-validator.js';
 import { ensurePersonalOrg } from '../../orgs/index.js';
 import { assertNotAgentUser } from '../agent-login-gate.js';
+import { endSessions } from '../service.js';
 import { getCallbackUrl, getProvider } from './providers.js';
 import {
   clearStateCookie,
@@ -123,20 +125,36 @@ async function verifyByProvider(
   cfg: ProviderConfig,
   identity: OAuthIdentity,
 ): Promise<void> {
-  if (!identity.email || !identity.emailVerified) return;
-  const marked = await db
-    .update(users)
-    .set({ emailVerifiedAt: new Date() })
-    .where(
-      and(
-        eq(users.id, userId),
-        isNull(users.emailVerifiedAt),
-        sql`lower(${users.email}) = lower(${identity.email})`,
-      ),
-    )
-    .returning({ id: users.id });
-  if (marked.length > 0) {
-    logger.info({ userId, provider: cfg.id }, 'oauth: email verified by the provider');
+  const { email, emailVerified } = identity;
+  if (!email || !emailVerified) return;
+  const done = await db.transaction(async (tx) => {
+    const [unverified] = await tx
+      .select({ passwordHash: users.passwordHash })
+      .from(users)
+      .where(
+        and(
+          eq(users.id, userId),
+          isNull(users.emailVerifiedAt),
+          sql`lower(${users.email}) = lower(${email})`,
+        ),
+      )
+      .for('update');
+    if (!unverified) return null;
+    await tx
+      .update(users)
+      .set({ emailVerifiedAt: new Date(), passwordHash: null })
+      .where(eq(users.id, userId));
+    if (unverified.passwordHash === null) return { passwordCleared: false };
+    const live = await endSessions(userId, tx);
+    await recordAccountAct(
+      tx,
+      userId,
+      `password cleared; every session ended, ${live} with a live refresh token; reason: first verified by a sign-in with ${cfg.id}, and the password was set while the email was unverified`,
+    );
+    return { passwordCleared: true };
+  });
+  if (done) {
+    logger.info({ userId, provider: cfg.id, ...done }, 'oauth: email verified by the provider');
   }
 }
 
