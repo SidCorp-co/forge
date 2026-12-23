@@ -730,9 +730,9 @@
     "by": "ISS-2111"
   },
   "POST /api/projects/:id/support/master-draft-checks": {
-    "hash": "da599b29c10837c0",
+    "hash": "ad17a9e9fb94018c",
     "on": "2026-12-23",
-    "by": "ISS-2045"
+    "by": "ISS-2129"
   },
   "POST /api/projects/:id/support/master-members": {
     "hash": "fe7863df7620121f",
@@ -760,9 +760,9 @@
     "by": "ISS-2042"
   },
   "POST /api/projects/:id/support/room-decisions": {
-    "hash": "aa45a2ff65db0e28",
-    "on": "2026-12-21",
-    "by": "ISS-1985"
+    "hash": "bc251461755ce259",
+    "on": "2026-12-23",
+    "by": "ISS-2129"
   },
   "POST /api/projects/:id/support/room-incidents": {
     "hash": "ac56a69022ffcb98",
