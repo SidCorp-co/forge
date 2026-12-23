@@ -96,7 +96,8 @@ export async function startRoomReceiverTurn(args: {
   project: { id: string; slug: string };
   principalUserId: string;
   receiver: RoomReceiverTurn;
-  message: string;
+  /** The turn's text; `opening` is true where the session holds nothing of the channel yet (its guide is sent then, once). */
+  message: (opening: boolean) => Promise<string>;
   credential: (sessionId: string, deviceId: string) => Promise<string>;
 }): Promise<RoomReceiverStart> {
   const { conversationId, project } = args;
@@ -130,6 +131,7 @@ export async function startRoomReceiverTurn(args: {
   const earlier = await channelReceiverOf(project.id, conversationId);
   const kept = earlier ? await sessionById(earlier.sessionId) : null;
   const resumed = earlier !== null && earlier.deviceId === deviceId;
+  const text = await args.message(kept === null || !resumed);
   const session = kept
     ? await wakeReceiverSession(kept, marker)
     : await createAgentSession({
@@ -145,7 +147,7 @@ export async function startRoomReceiverTurn(args: {
       session,
       project,
       client: { deviceId, migrated: kept !== null && !resumed },
-      message: args.message,
+      message: text,
       preBuilt: true,
       credential: () => args.credential(session.id, deviceId),
       actor: { type: 'system' },
