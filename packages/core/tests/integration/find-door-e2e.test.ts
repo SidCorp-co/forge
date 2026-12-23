@@ -348,8 +348,6 @@ describe('criterion 4: a hit reads as the map reads it', () => {
     const pillar = await api(w.token, 'GET', `/api/projects/${w.projectId}/modules/map`);
     const unplaced = (pillar.body as { unplaced: { counts: Record<string, number> } }).unplaced
       .counts;
-    // the facets count every type's hit of the query, whatever `type` keeps, so each type's
-    // Unplaced hits are held to the pillar's count of that type and the facet to their sum
     const every = flat(await find({ q: 'release train tuesday slot' }));
     const unplacedHits = every.filter((h) => h.path[0] === 'Unplaced');
     const byType = (t: string) => unplacedHits.filter((h) => h.type === t).length;
