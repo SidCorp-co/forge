@@ -1,5 +1,4 @@
-// A project's taught texts as core answers them (REQ-140), for the teaching views' test and the page's
-// witness: a shipped guide the project reworded twice, a tier policy it set, and one edit awaiting.
+// A project's taught texts as core answers them: a guide reworded twice, a tier policy set, one edit awaiting.
 
 import type { TeachingEdit, TeachingEditRead, TeachingEntry, TeachingOverview, TeachingText } from "@/features/teaching/types";
 

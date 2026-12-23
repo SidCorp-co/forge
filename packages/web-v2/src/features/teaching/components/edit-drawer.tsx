@@ -1,5 +1,4 @@
-// One edit opened: where it stands, who made it, when and why, who put it in force or ended it, and
-// each text it changed, before against after. Its before is the set it was built on, read by its own id.
+// One edit opened: its before is the set it was built on, read by its own id.
 
 import { DetailDrawer, Property, PropertyList, Section, StatusChip } from "@/design";
 import { QueryBoundary } from "@/lib/api/query-boundary";

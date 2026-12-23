@@ -154,7 +154,6 @@ describe('the room agent reads its guide: its organization’s where it keeps on
     expect(String(kept.body)).toMatch(
       /^When the owner rules, hand it on\.\n\n## The doors this guide acts through/,
     );
-    // a kept body stands for every page, so the acts of all of them are named beneath it
     expect(String(kept.body)).toContain('- `support.decide`: when');
   });
 });

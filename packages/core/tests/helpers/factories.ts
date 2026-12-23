@@ -49,7 +49,6 @@ export async function truncateAll(): Promise<void> {
     await db.execute(sql.raw(`DELETE FROM ${BOSS_SCHEMA}.job WHERE name LIKE 'outbox.%'`));
 }
 
-/** The guides are rows the migrations seed, and TRUNCATE cascades onto them, so they are put back. */
 const KEEP_PLATFORM_TEACHING = `
   CREATE SCHEMA IF NOT EXISTS seeded;
   CREATE TABLE IF NOT EXISTS seeded.platform_teaching AS SELECT * FROM teaching_snapshots

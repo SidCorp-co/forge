@@ -1,11 +1,9 @@
-// What the taught texts' part of the Agreements page draws from core's answer, as pure functions:
-// which texts an edit changed, where an edit stands, and a text's body as a reader reads it.
+// An edit carries its tier's whole set, so what it changed is what its base held at another version, or not at all, and what it dropped.
 
 import type { LegendTone, ListGroup } from "@/design";
 import type { Copy } from "@/lib/i18n/product-copy";
 import type { TeachingEdit, TeachingEntry, TeachingScope, TextInForce } from "./types";
 
-/** Where an edit stands for a person: core's state, and an edit written on a set since replaced, which core will not activate. */
 export type EditStanding = "active" | "waiting" | "outdated" | "replaced" | "rolledBack";
 
 export const STANDING_TONE: Record<EditStanding, LegendTone> = {
@@ -27,17 +25,12 @@ export const activeIdOf = (edits: readonly TeachingEdit[]): string | null => edi
 
 type Versioned = { slug: string; version: number };
 
-/**
- * The texts an edit changed. An edit carries its tier's whole set, so what it changed is what its base
- * held at another version or not at all, and what it dropped. No base: it is the first set, all of it new.
- */
 export function changedSlugs(edit: readonly Versioned[], base: readonly Versioned[] | null): string[] {
   const before = new Map((base ?? []).map((e) => [e.slug, e.version]));
   const after = new Set(edit.map((e) => e.slug));
   return [...edit.filter((e) => before.get(e.slug) !== e.version).map((e) => e.slug), ...[...before.keys()].filter((slug) => !after.has(slug))];
 }
 
-/** The texts an edit in the list changed, or null where its base is older than the list reaches. */
 export function changedInList(edit: TeachingEdit, edits: readonly TeachingEdit[]): string[] | null {
   if (!edit.baseId) return changedSlugs(edit.slugs, null);
   const base = edits.find((e) => e.id === edit.baseId);
@@ -61,13 +54,10 @@ export function changesOf(edit: readonly TeachingEntry[], base: readonly Teachin
   });
 }
 
-/** Who made an edit: the person or agent, or Forge itself where a release seeded the text. */
 export const editorOf = (edit: Pick<TeachingEdit, "createdBy" | "createdByName">, t: Copy): string => (edit.createdBy ? (edit.createdByName ?? "—") : t("teaching.byForge"));
 
-/** A text no longer in force is named from its slug, the only name the list holds for it. */
 export const titleFromSlug = (slug: string) => slug.replace(/^guide-/, "").replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
-/** A policy text is JSON: laid out a key a line, so it reads and compares by its settings. Null for prose. */
 export function asJsonText(body: string): string | null {
   if (!body.trimStart().startsWith("{")) return null;
   try {
@@ -81,7 +71,6 @@ const readable = (body: string) => asJsonText(body) ?? body;
 
 const SOURCES: readonly TeachingScope[] = ["project", "org", "platform"];
 
-/** The texts by the tier each comes from, the project's own first; the shipped ones folded while others stand. */
 export function sourceGroups(texts: readonly TextInForce[], t: Copy): ListGroup<TextInForce>[] {
   const groups = SOURCES.map((from) => ({
     id: from,

@@ -1,8 +1,5 @@
-// What teaches this project's agents, on its Agreements page (REQ-140 BC-1; ISS-2026): a band of
-// figures with the texts by the tier each comes from, then this project's edits newest first with who
-// made each and why, then the texts themselves. An edit opens its texts before and after (`?edit=`), a
-// text opens as an agent reads it (`?text=`). A row names only
-// the texts its edit changed, never the whole set it carries.
+// What teaches this project's agents, on its Agreements page (REQ-140 BC-1; ISS-2026).
+// A row names only the texts its edit changed, never the whole set it carries.
 
 import { GroupHeader, Icon, OverviewBand, RowItem, RowList, StatusChip, useGroupFold, useNow, useUrlParams } from "@/design";
 import { QueryBoundary } from "@/lib/api/query-boundary";

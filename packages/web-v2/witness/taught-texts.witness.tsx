@@ -1,8 +1,4 @@
-// What teaches a project's agents, witnessed on its Agreements page (REQ-140 BC-1; ISS-2026): the
-// section's band, edits and texts at 1440 px and at 390 px without scrolling sideways, an edit opened
-// with its texts before and after, and a text opened. Each stage prints its visible words
-// (witness/first-screen.ts) and is shot in both themes.
-//
+// The taught texts on the Agreements page, at 1440 and 390 px in both themes (REQ-140 BC-1; ISS-2026):
 //   pnpm --filter web-v2 witness witness/taught-texts.witness.tsx --out <dir>
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -67,7 +63,6 @@ const theme = (t: "light" | "dark") => {
   document.documentElement.classList.toggle("dark", t === "dark");
 };
 
-/** Prints the words a person sees, as the word budget counts them. */
 function words(stage: string, root: HTMLElement | null): string[] {
   if (!root) return [`${stage}: nothing to count`];
   const { count, words: w } = firstScreenWords(root);
@@ -79,7 +74,6 @@ const sideways = () => (document.documentElement.scrollWidth > window.innerWidth
 
 const q = (sel: string) => document.querySelector<HTMLElement>(sel);
 
-/** The section scrolled into view, its figures, its edits with their reasons and its texts drawn. */
 function section(): string[] {
   q("[data-testid=taught-texts]")?.scrollIntoView();
   const wrong: string[] = [];

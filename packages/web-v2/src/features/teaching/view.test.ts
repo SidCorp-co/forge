@@ -1,6 +1,4 @@
-// The rules of the taught-texts views no reader of the page can check: which texts an edit changed out
-// of the whole set it carries, when a waiting edit can no longer be put in force, and what a comparison
-// keeps, folds and marks inside a reworded line.
+// The rules of the taught-texts views no reader of the page can check.
 
 import { describe, expect, it } from "vitest";
 import { EDITS, editRead } from "@/test/teaching.fixture";
