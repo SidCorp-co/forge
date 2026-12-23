@@ -270,7 +270,6 @@ describe('a message with no box to run its receiver turn (ISS-2131)', () => {
     await db.execute(seen('2020-01-01T00:00:00Z'));
     const before = w.box.receiverTurns.length;
     const thread = await chat.say(chat.bob, 'is anyone there?');
-    // the channel's first try runs on its own a moment after the message lands
     await new Promise((r) => setTimeout(r, 4_000));
     await receiveOwed();
     const failedOf = () =>
@@ -292,7 +291,6 @@ describe('a message with no box to run its receiver turn (ISS-2131)', () => {
     );
     const thread = await chat.say(chat.bob, 'hello box?');
     await new Promise((r) => setTimeout(r, 4_000));
-    // past the wait, the sweep's own try is the one that names it
     const later = new Date(Date.now() + 4 * 60_000);
     await db.execute(
       sql`UPDATE support_actions SET output = jsonb_set(output, '{receiver,at}', to_jsonb(${later.toISOString()}::text)) WHERE thread = ${thread} AND kind = 'message_in'`,

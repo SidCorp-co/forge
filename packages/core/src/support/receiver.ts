@@ -126,12 +126,7 @@ async function ownProjectsOf(room: RoomRow): Promise<string[]> {
   return voice ? mastersOfVoicedRoom(room, voice) : [];
 }
 
-/**
- * A turn that did not start. No box free, or a turn of the channel still running, is a wait: the
- * message goes back to pending without spending an attempt and the sweep offers it again when a box
- * is there, until it has waited RECEIVER_WAIT_MS. A dispatch the box refused spends an attempt like a
- * turn that placed nothing. Whatever runs out is handed on unplaced, with the cause on the record.
- */
+// no box or a turn still running waits, spending no attempt; a refused dispatch spends one
 async function handOnNotStarted(
   room: RoomRow,
   owed: readonly ActionRow[],
