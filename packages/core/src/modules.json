@@ -1724,6 +1724,9 @@
     "suggestions": {
       "serves": ["REQ-8"]
     },
+    "teaching": {
+      "serves": ["REQ-90"]
+    },
     "tours": {
       "serves": ["REQ-23"]
     },

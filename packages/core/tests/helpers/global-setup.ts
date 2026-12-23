@@ -267,6 +267,19 @@ async function buildTemplate(adminUrl: string): Promise<string> {
   }
 }
 
+async function putSeededGuidesBackAfterTruncate(template: string): Promise<void> {
+  await asAdmin(
+    template,
+    `CREATE SCHEMA seeded;
+     CREATE TABLE seeded.platform_teaching AS
+       SELECT * FROM teaching_snapshots WHERE org_id IS NULL AND project_id IS NULL AND state = 'active';
+     CREATE FUNCTION seeded.put_teaching_back() RETURNS trigger LANGUAGE plpgsql AS
+       $$ BEGIN INSERT INTO public.teaching_snapshots SELECT * FROM seeded.platform_teaching; RETURN NULL; END $$;
+     CREATE TRIGGER put_teaching_back AFTER TRUNCATE ON teaching_snapshots
+       FOR EACH STATEMENT EXECUTE FUNCTION seeded.put_teaching_back();`,
+  );
+}
+
 export async function setup(): Promise<void> {
   const started = await startPostgres();
   owned = started.name;
@@ -280,6 +293,7 @@ export async function setup(): Promise<void> {
   await asAdmin(started.adminUrl, `CREATE DATABASE "${TEMPLATE_DB}"`);
   const began = Date.now();
   const proved = await buildTemplate(started.adminUrl);
+  await putSeededGuidesBackAfterTruncate(urlOf(started.adminUrl, TEMPLATE_DB));
   console.log(
     `[integration] ${started.name} on 127.0.0.1:${started.port}, template migrated in ${Date.now() - began}ms; ${proved}`,
   );
