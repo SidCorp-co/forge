@@ -123,16 +123,16 @@ export function heldBecause(refusals: readonly HeldRefusal[]): string {
     .join(' ');
 }
 
+/** One receiver turn of a room's channel: the messages it places, of whichever threads (ISS-2111). */
 export interface RoomReceiverTurn {
   roomId: string;
-  thread: string;
   actions: string[];
 }
 
 function receiverOf(raw: unknown): RoomReceiverTurn | undefined {
   const r = raw as Partial<RoomReceiverTurn> | null | undefined;
-  if (!r || !str(r.roomId) || !str(r.thread) || !Array.isArray(r.actions)) return undefined;
-  return { roomId: r.roomId, thread: r.thread, actions: r.actions.filter(str) };
+  if (!r || !str(r.roomId) || !Array.isArray(r.actions)) return undefined;
+  return { roomId: r.roomId, actions: r.actions.filter(str) };
 }
 
 /** What a session carries about the conversation turn it is answering. */

@@ -142,9 +142,9 @@ describe('a placed room is handed what its group said while nothing answered it 
     for (const id of [app, own, stale]) {
       expect(turnsCarrying(id), `${id} is not handed on`).toEqual([]);
     }
-    // the bot's and the app's posts of the window ride in the same turn, as context notes (ISS-952)
-    const [turn] = turnsCarrying(asked);
-    const notes = (turn?.messages ?? []).filter((m) => m.from === 'forge');
+    // the bot's and the app's posts of the window reach the session as context notes; core no longer holds
+    // them back for the message they explain (ISS-2111), so they may come in a turn of their own
+    const notes = w.box.turns.flatMap((t) => t.messages).filter((m) => m.from === 'forge');
     for (const said of ['Mình đã nhận', 'Báo cáo tự động']) {
       const note = notes.find((m) => m.text.includes(said));
       expect(note, `${said} reaches the session as context`).toBeDefined();

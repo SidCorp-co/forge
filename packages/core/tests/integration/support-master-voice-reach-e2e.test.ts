@@ -16,7 +16,7 @@ import {
   rows,
 } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
-import { untilReceived } from '../helpers/support-receiver-turn.js';
+import { placeOnReach, untilReceived } from '../helpers/support-receiver-turn.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-reach.ts
@@ -61,6 +61,8 @@ const masterPost = (project: string, thread: string) =>
 beforeAll(async () => {
   await w.start();
   chat = w.chat as StandInRocketChat;
+  // the receiver agrees with the reach core chose, so what is read here is that choice
+  w.box.receiverModel = placeOnReach;
   A = w.projectId;
   const [home] = await rows<{ org_id: string; slug: string }>(
     sql`SELECT org_id, slug FROM projects WHERE id = ${A}::uuid`,

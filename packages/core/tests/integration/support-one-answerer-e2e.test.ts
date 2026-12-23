@@ -20,7 +20,7 @@ import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { addProjectMember, bindTestRunner, createTestProject, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
-import { untilReceived } from '../helpers/support-receiver-turn.js';
+import { placeOnReach, untilReceived } from '../helpers/support-receiver-turn.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
@@ -77,6 +77,7 @@ async function mastersOwed(id: string): Promise<Name[]> {
 
 beforeAll(async () => {
   await w.start();
+  w.box.receiverModel = placeOnReach;
   chat = w.chat as StandInRocketChat;
   const [home] = await rows<{ org_id: string }>(
     sql`SELECT org_id FROM projects WHERE id = ${w.projectId}::uuid`,

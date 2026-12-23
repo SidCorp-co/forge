@@ -1,6 +1,5 @@
 // A room agent's reaction to a message of its own thread (ISS-1475; owner 2026-11-26: "no 'I am
-// checking' message: acknowledge by a reaction on the asker's message"). Core already reacts with the
-// received emoji when a message arrives; this is the agent's own act, for the acknowledgements it
+// checking' message: acknowledge by a reaction on the asker's message"). Core reacts to nothing on arrival; this is the agent's own act, for the acknowledgements it
 // judges right. It posts no text.
 
 import { z } from "zod";

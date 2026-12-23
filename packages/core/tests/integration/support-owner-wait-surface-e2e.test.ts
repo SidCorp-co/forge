@@ -112,15 +112,7 @@ describe('ISS-1609 reverses ISS-1246: one waiting ask is settled only by a reply
       await rows(sql`SELECT 1 FROM support_actions WHERE room_id = ${room.id}::uuid
         AND kind = 'routed' AND tool = 'owner_answer' AND input ->> 'ask' <> ''`),
     ).toEqual([]);
-    // a reply to the ask's own line still settles it
-    const { settleOwnerAnswer } = await import('../../src/support/owner-answer.js');
-    const taken = await settleOwnerAnswer({
-      rid: ops,
-      thread: tech,
-      message: { id: 'm-reply-1', text: 'rotate it after 22:00', replyTo: askId },
-      author: { key: 'u-alice', label: 'alice' },
-    });
-    expect(taken).toBe('answered');
-    expect((await openAsksOf(ops)).map((a) => a.externalId)).not.toContain(askId);
+    // core settles no ask by the line a message replies to (ISS-2111): the ask stays open until an agent settles it
+    expect((await openAsksOf(ops)).map((a) => a.externalId)).toContain(askId);
   });
 });

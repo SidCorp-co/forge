@@ -1,8 +1,9 @@
-// A message in a support group or an operations room (REQ-75 BC-11, BC-13, BC-18, BC-20): recorded on its thread's conversation
-// and as a `message_in` action, marked received, and handed to the group's session — unless the
-// writer is past the per-minute cap, who is told so once in the thread, or the room answers only mentions and the message is
-// neither one nor a reply in a thread the session has replied in (ISS-985), which is kept as the thread's context. A person's
-// answer to a proposal ("ok", "confirm …") is an ordinary message: the session cites it to `agree` (ISS-845).
+// A message in a support group or an operations room (REQ-75 BC-11, BC-13, BC-18, BC-20): recorded as written on its
+// thread's conversation and as a `message_in` action, marked received, and handed to the room's receiver (ISS-2111),
+// which decides by meaning what the message is, whose it is and whether it needs a reaction; the room's session or
+// master is handed it once the receiver is done. Core decides nothing about its content: the one thing it holds back
+// is a writer past the per-minute cap, who is told so once in the thread (ISS-875). A person's answer to a proposal
+// ("ok", "confirm …") is an ordinary message: the session cites it to `agree` (ISS-845).
 
 import type { SupportRoomConfig } from '@forge/contracts/support';
 import { pushProjectNow } from '../agent-sessions/index.js';
@@ -14,35 +15,26 @@ import {
   type RocketChatIncomingMessage,
   type RoomShape,
   type Route,
-  reactToMessage,
   versionedKey,
 } from '../integrations/rocketchat/index.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
 import { recordedFilesOf } from './files.js';
-import { answersOfConfig } from './grants.js';
 import { recordedImagesOf } from './images.js';
 import { tellLastResort, tellRoomNotice } from './last-resort.js';
 import { masterVoiceOf } from './master-voice.js';
 import { type VoicedReach, voicedBlockOf } from './master-voice-reach.js';
 import { capReached } from './member-cap.js';
 import { answererOf, claimAnswer } from './one-answerer.js';
-import { settleOwnerAnswer } from './owner-answer.js';
-import { receiveThread } from './receiver.js';
+import { receiveChannel, releaseAfterHold } from './receiver.js';
 import { pendingMark } from './receiver-state.js';
 import { readMemberMessage, tellSoon } from './room-incident-watch.js';
 import { noteRoomMessage } from './room-replies.js';
 import { ensureSupportRoom } from './rooms.js';
 import { clipMessage, limitsOf, threadOf } from './rules.js';
-import { flagSecret } from './secret-flag.js';
-import { type KeptHere, keepScreened, noneKept } from './secret-keep.js';
-import { type Screened, screenMessage } from './secret-screen.js';
-import { addressedInGroup, groupSharers, threadHeldByAnother } from './shared-group.js';
-import { insertAction, type RoomRow, sessionRepliedInThread } from './store.js';
+import { insertAction, type RoomRow } from './store.js';
 import { senderAccount } from './temporary-account.js';
 import { roomAuth, threadConversationOf } from './thread.js';
-
-const RECEIVED_EMOJI = 'eyes';
 
 /** The `refused` action's tool naming a member message the room could not take (ISS-1046). */
 export const UNHANDLED_TOOL = 'message_unhandled';
@@ -56,40 +48,6 @@ export type Addressed = 'you' | 'others' | 'nobody';
 export function addressedOf(mentions: readonly string[], botUserId: string): Addressed {
   if (mentions.includes(botUserId)) return 'you';
   return mentions.length > 0 ? 'others' : 'nobody';
-}
-
-/**
- * Whether a room answering only mentions hands the session this message (REQ-75 r5, ISS-985): one
- * that mentions the bot, or one mentioning nobody that replies in a thread the session has already
- * replied in, where a person carrying on the conversation they opened with the bot expects it to
- * keep answering. A top-level message, a reply in a thread the bot never answered, and a reply
- * naming someone else stay the thread's context.
- */
-async function heardInMentionsRoom(
-  room: RoomRow,
-  m: Pick<RocketChatIncomingMessage, 'tmid'>,
-  addressed: Addressed,
-): Promise<boolean> {
-  if (addressed === 'you') return true;
-  if (addressed !== 'nobody' || !m.tmid) return false;
-  return sessionRepliedInThread(room.id, m.tmid);
-}
-
-/** A message as the technical channel's answer reads it: where, what, and the server's word on who. */
-function ownerReplyOf(m: RocketChatIncomingMessage) {
-  return {
-    rid: m.rid,
-    thread: m.tmid ?? null,
-    // its pictures go with it, so the asking session is told of them and reads them (ISS-1362)
-    message: {
-      id: m.id,
-      text: m.text,
-      replyTo: m.replyToId ?? null,
-      ...recordedImagesOf(m.images ?? []),
-      ...recordedFilesOf(m.files),
-    },
-    author: { key: m.userId, label: m.username ?? null },
-  };
 }
 
 export async function handleSupportMessage(input: {
@@ -123,40 +81,11 @@ export async function handleSupportMessage(input: {
       ? { kind: 'operations', scope: route.operations.scope }
       : { kind: 'support', support: config },
   });
-  // a posted secret never reaches a record: the message is recorded and handed on without it (REQ-75
-  // r6 BC-40), read by its label in English or Vietnamese, as account credentials written in chat
-  // (ISS-1353), or as a key sent alone where its thread says so (ISS-1326; `secret-screen.ts`); what
-  // was caught is kept in the bound project's vault first, and the text names it (ISS-1372)
-  const screened = await screenMessage(room, input.m);
-  const secret = screened.secret;
-  const held = secret ? await keepHandedOver(room, input.m, screened) : null;
-  const m = held ? { ...input.m, text: held.text } : input.m;
+  const m = input.m;
   try {
-    await takeIntoRoom(room, { ...input, m }, config, held);
+    await takeIntoRoom(room, input, config);
   } catch (err) {
     await recordUnhandled(room, m, err);
-  }
-}
-
-/**
- * What the screen caught, kept in the vault before anything is recorded (`secret-keep.ts`). A keep
- * that fails leaves each value filtered and kept nowhere, logged by the failure's kind alone, so no
- * line can carry what it held; the session is told each was not kept because keeping it failed.
- */
-async function keepHandedOver(
-  room: RoomRow,
-  m: RocketChatIncomingMessage,
-  screened: Screened,
-): Promise<KeptHere> {
-  try {
-    const { namespace } = await roomAuth(room);
-    return await keepScreened(room, m, screened, namespace);
-  } catch (err) {
-    logger.error(
-      { roomId: room.id, msgId: m.id, failure: err instanceof Error ? err.name : typeof err },
-      'support: a credential handed over in a room was not kept; it stays filtered',
-    );
-    return noneKept(screened, 'failed');
   }
 }
 
@@ -217,10 +146,9 @@ async function takeIntoRoom(
     m: RocketChatIncomingMessage;
   },
   config: SupportRoomConfig,
-  held: KeptHere | null,
 ): Promise<void> {
   const { m } = input;
-  const { auth, namespace } = await roomAuth(room);
+  const { namespace } = await roomAuth(room);
   const thread = threadOf(m);
   const conversation = await threadConversationOf(room, namespace, thread);
   const author = { key: m.userId, label: m.username ?? null };
@@ -229,60 +157,11 @@ async function takeIntoRoom(
     { source: 'rocketchat', namespace, externalId: author.key, label: author.label },
     room.kind === 'operations' ? undefined : room.projectId,
   );
-  const recordAndFlag = async (
-    message: RocketChatIncomingMessage,
-    by: { key: string; label: string | null },
-    opts: {
-      deliver: boolean;
-      maxChars?: number;
-      addressed?: Addressed;
-      voiced?: VoicedReach | undefined;
-      elsewhere?: true;
-    },
-  ): Promise<boolean> => {
-    const fresh = await recordInbound(room, conversation.id, thread, message, by, opts);
-    if (fresh && held) await flagSecret(room, conversation.id, thread, m.id, by, held);
-    return fresh;
-  };
-
-  // the owner's reply in the project's technical channel, a thread of the shared operations room,
-  // answers the ask waiting there: it reaches the asking session in the asker's thread, and is kept
-  // here as context alone (ISS-1246). One that answers none of several waiting asks is still his
-  // message to this room: each asker is told, and it goes on below as a turn (ISS-1391)
-  if (room.kind === 'operations' && (await settleOwnerAnswer(ownerReplyOf(m))) === 'answered') {
-    await recordAndFlag(m, author, { deliver: false, elsewhere: true });
-    return;
-  }
-
-  // a room that answers only mentions keeps every other message as the thread's context (REQ-75 r5);
-  // a channel agent's group may say so for itself (ISS-874)
-  const mentionsOnly = answersOfConfig(m, config) === 'mentions';
-  const { addressed, forAnother, namesThis } = addressedInGroup(
-    m.text,
-    addressedOf(m.mentions, input.ac.botUserId),
-    await groupSharers(room),
-    mentionsOnly,
-  );
-  // in a group shared with another project, a message naming that project is its, kept here as
-  // context only (ISS-1220)
-  if (forAnother) {
-    await recordAndFlag(m, author, { deliver: false, elsewhere: true });
-    return;
-  }
-  // a thread another binding of the group holds is its, kept here as context, unless this project is
-  // named (ISS-1243)
-  if (!namesThis && (await threadHeldByAnother(room, thread))) {
-    await recordAndFlag(m, author, { deliver: false, elsewhere: true });
-    return;
-  }
-  if (mentionsOnly && !(await heardInMentionsRoom(room, m, addressed))) {
-    await recordAndFlag(m, author, { deliver: false, addressed });
-    return;
-  }
+  const addressed = addressedOf(m.mentions, input.ac.botUserId);
 
   const limits = limitsOf(config);
   if (await capReached(room, config, author, account)) {
-    await recordAndFlag(m, author, { deliver: false });
+    await recordInbound(room, conversation.id, thread, m, author, { deliver: false });
     // the member is told once in this thread, in core's last-resort line naming them (ISS-875, ISS-1601)
     const who = author.label ?? author.key;
     const told = await tellLastResort(room, thread, 'rate_limited', who);
@@ -315,15 +194,15 @@ async function takeIntoRoom(
   const block = await voicedBlockOf(room, { thread, text: m.text, before: new Date() });
   const voiced =
     block && m.isBot ? { ...block, projects: [], notYours: true as const } : (block ?? undefined);
-  const fresh = await recordAndFlag(m, author, {
+  const fresh = await recordInbound(room, conversation.id, thread, m, author, {
     deliver: true,
     maxChars: limits.messageMaxChars,
     addressed,
     voiced,
   });
   if (!fresh) return;
-  if (!m.isEdited) void reactToMessage(auth, m.id, RECEIVED_EMOJI, true).catch(() => {});
-  await receiveThread(room.id, conversation.id);
+  releaseAfterHold(room.id);
+  await receiveChannel(room.id);
 }
 
 /**

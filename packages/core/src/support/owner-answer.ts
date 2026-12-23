@@ -1,9 +1,8 @@
 // The owner's answer to an ask posted in the project's technical channel (ISS-1246; REQ-77 BC-12):
 // the project's thread of the shared operations room, never his direct message with the bot (ISS-1623,
-// owner ruling 2026-12-06). His reply there, by the id the chat server signed for its writer, reaches the asking session in the
-// asker's thread, marked the answer to that question, and is written on the issue and the Forge
-// question the ask named (ISS-871). Nobody else's message answers it, whatever it says, and a message
-// of his that replies to no ask answers none, even where only one waits (ISS-1609).
+// owner ruling 2026-12-06). The session settles an ask from his message through `owner-settle.ts` (ISS-2111: core no longer
+// routes his reply to an ask by its reply line); `answerAsk` writes the answer on the asking thread, the issue and
+// the Forge question the ask named (ISS-871).
 
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { resolveSpeaker } from '../assistant/index.js';
@@ -15,14 +14,12 @@ import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
 import { answerAs } from '../questions/index.js';
-import { deliverWaiting } from './dispatch.js';
-import { grantsOf, supportConfigOf } from './grants.js';
 import type { RecordedImage } from './images.js';
 import { keepOwnerAnswer, ownerRoleGap, ownerSetupStep } from './kept-answers.js';
 import { ASK, type AskedAt, type AskInput } from './owner-ask.js';
 import { answerCase, answeredInForge } from './owner-ask-case.js';
 import { threadLink } from './record.js';
-import { type ActionRow, insertAction, type RoomRow, roomById } from './store.js';
+import { type ActionRow, insertAction, type RoomRow } from './store.js';
 import { roomAuth, scrubbedForRoom } from './thread.js';
 
 const ANSWER = 'owner_answer';
@@ -94,66 +91,6 @@ export async function openAsksOf(rid: string): Promise<ActionRow[]> {
       !closed.has((a.input as AskInput).questionId ?? '') &&
       !settled.has(`${a.roomId}:${(a.input as AskInput).questionId}`),
   );
-}
-
-/** How the owner's message was taken: as an answer, as an answer to none of the asks waiting, or not at all. */
-export type OwnerAnswerTaken = 'answered' | 'several' | false;
-
-/**
- * The owner's message in a room of the project's technical channel, `rid`, in thread `thread` (null
- * at top level): the answer to the ask it replies to. Where it replies to none, however many wait, it answers
- * none, and nothing is written into any asking room (ISS-1603, ISS-1609).
- * `answered` when it was taken as an answer, and the room it was written in keeps it as context
- * alone; `several` when it answered none of the asks waiting (one or more), so the room it was written in takes it
- * as any other message, a turn its own agent answers (ISS-1391: a new question of his there was
- * never a turn for anyone); false when no ask of his waits there. `author` is the chat server's
- * word: anyone but the owner the asking room's binding names answers nothing.
- */
-export async function settleOwnerAnswer(input: {
-  rid: string;
-  thread: string | null;
-  message: { id: string; text: string; replyTo: string | null; images?: RecordedImage[] };
-  author: { key: string; label: string | null };
-}): Promise<OwnerAnswerTaken> {
-  const { rid, thread, message, author } = input;
-  const open = await openAsksOf(rid);
-  if (open.length === 0) return false;
-  // where it was written: the project's thread of the shared room, and nowhere else (ISS-1623): an
-  // ask left waiting in a direct message by an earlier build is settled by no message there
-  const here = open.filter((a) => {
-    const at = a.output as AskedAt;
-    return at.channel === 'thread' && at.thread === thread;
-  });
-  const rooms = new Map<string, RoomRow>();
-  const his: ActionRow[] = [];
-  for (const ask of here) {
-    const room = rooms.get(ask.roomId) ?? (await roomById(ask.roomId));
-    if (!room) continue;
-    rooms.set(room.id, room);
-    if (grantsOf(await supportConfigOf(room)).owner === author.key) his.push(ask);
-  }
-  if (his.length === 0) return false;
-  const named = his.filter((a) => {
-    const line = (a.output as AskedAt).messageId;
-    return line !== null && (line === message.replyTo || line === thread);
-  });
-  // DELIBERATE REVERSAL of ISS-1246 (ISS-1609): with exactly one ask waiting, a message that does not
-  // reply to it used to settle it as its answer. It no longer does: a wrongly settled ask silently
-  // drops what the owner meant (a new question, or an answer to something else), while an ask left
-  // open costs one turn that reads it. Only a reply to the ask (its line, or its thread) settles it.
-  const answering = named;
-  // he replied to none of the asks waiting: nothing is written into any asking room (ISS-1603). The
-  // message is his to the technical thread alone, one turn there, which is told what waits on him
-  // (`technical-owes.ts`) and settles the asks his words answer
-  if (answering.length === 0) return 'several';
-  for (const ask of answering) {
-    const room = rooms.get(ask.roomId) as RoomRow;
-    await answerAsk(room, ask, message, author);
-    await deliverWaiting(room.id).catch((err) =>
-      logger.error({ err, roomId: room.id }, "support: the owner's answer waits for the next turn"),
-    );
-  }
-  return 'answered';
 }
 
 /**

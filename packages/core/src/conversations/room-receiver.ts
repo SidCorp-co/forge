@@ -3,7 +3,8 @@ import {
   claimSessionMarker,
   dispatchChatTurn,
   pickTurnCredentialDevice,
-  stampSessionMarker,
+  replaceSessionMarker,
+  stampSessionMarkerOfWindow,
 } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
 import { agentSessions } from '../db/schema.js';
@@ -73,6 +74,26 @@ function markerOf(
   };
 }
 
+/**
+ * One receiver session per channel (ISS-2111): `conversationId` is the channel's conversation, the one
+ * every receiver turn of the room carries and `channelReceiverOf` resumes the session of, whichever
+ * thread's message the turn places.
+ */
+async function sessionById(id: string): Promise<SessionRow | null> {
+  const [row] = await db.select().from(agentSessions).where(eq(agentSessions.id, id)).limit(1);
+  return row ?? null;
+}
+
+/** The channel's session takes this turn's marker in place of the last turn's, which was delivered. */
+async function wakeReceiverSession(
+  session: SessionRow,
+  marker: ConversationAgentMeta,
+): Promise<SessionRow> {
+  const row = await replaceSessionMarker(session.id, CONVERSATION_AGENT_MARKER, marker);
+  if (!row) throw new Error(`conversations: receiver session ${session.id} is gone`);
+  return row;
+}
+
 export async function startRoomReceiverTurn(args: {
   conversationId: string;
   project: { id: string; slug: string };
@@ -83,7 +104,11 @@ export async function startRoomReceiverTurn(args: {
 }): Promise<RoomReceiverStart> {
   const { conversationId, project } = args;
   if (await hasInFlightConversationAgentTurn(project.id, conversationId)) {
-    return { started: false, reason: 'in-flight', detail: 'a receiver turn of this thread runs' };
+    return {
+      started: false,
+      reason: 'in-flight',
+      detail: "a receiver turn of this room's channel runs",
+    };
   }
   const deviceId = await pickTurnCredentialDevice(project.id);
   if (!deviceId) {
@@ -106,22 +131,25 @@ export async function startRoomReceiverTurn(args: {
     args.receiver,
   );
   const earlier = await channelReceiverOf(project.id, conversationId);
+  // the channel's one session is woken in place for its next turn, whichever box takes it: the same row,
+  // the same conversation, no new session and no chain of parents (ISS-2111, criterion 6)
+  const kept = earlier ? await sessionById(earlier.sessionId) : null;
   const resumed = earlier !== null && earlier.deviceId === deviceId;
-  const session = await createAgentSession({
-    projectId: project.id,
-    userId: args.principalUserId,
-    title: 'Room receiver',
-    runSource: ROOM_RECEIVER_RUN_SOURCE,
-    ...(earlier ? { parentSessionId: earlier.sessionId } : {}),
-    ...(resumed ? { claudeSessionId: earlier.claudeSessionId } : {}),
-    marker,
-    progressFacts: null,
-  });
+  const session = kept
+    ? await wakeReceiverSession(kept, marker)
+    : await createAgentSession({
+        projectId: project.id,
+        userId: args.principalUserId,
+        title: 'Room receiver',
+        runSource: ROOM_RECEIVER_RUN_SOURCE,
+        marker,
+        progressFacts: null,
+      });
   try {
     await dispatchChatTurn({
       session,
       project,
-      client: { deviceId, migrated: false },
+      client: { deviceId, migrated: kept !== null && !resumed },
       message: args.message,
       preBuilt: true,
       credential: () => args.credential(session.id, deviceId),
@@ -163,7 +191,15 @@ export async function endRoomReceiverTurn(
     status: session.status,
     failureReason: session.failureReason,
   });
-  await stampSessionMarker(session.id, CONVERSATION_AGENT_MARKER, { deliveredAt: at });
+  // the end hands the channel its next turn on this same session, under a marker of its own: only the
+  // marker of the turn that ended is stamped delivered
+  await stampSessionMarkerOfWindow(
+    session.id,
+    CONVERSATION_AGENT_MARKER,
+    meta.windowId,
+    'deliveredAt',
+    at,
+  );
 }
 
 export async function roomReceiverOfSession(sessionId: string): Promise<RoomReceiverTurn | null> {

@@ -23,7 +23,7 @@ import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 
 /** How the masters of a message were chosen; carried on the row as `output.voiced.basis`. */
-export type VoicedBasis = 'only' | 'thread' | 'named' | 'clarifier';
+export type VoicedBasis = 'only' | 'thread' | 'named' | 'clarifier' | 'placed';
 
 export interface VoicedReach {
   projects: string[];

@@ -17,8 +17,8 @@ export const TREE_ACT_CARDS = {
         do: 'reserve it first with door "ask"; a point already waiting on that person refuses a second ask of them by name',
       },
       {
-        when: 'a person decides, or you settle an action the room asked for',
-        do: 'record it with door "decision", so a later message does not reverse it unseen; read a branch or the precedents with doors "branch" and "precedents"',
+        when: 'a person decides, or you settle an action the room asked for, or a person says how something should be ("X should be Y")',
+        do: 'record it with door "decision", so a later message does not reverse it unseen, and place the wait for whoever owes the work beside it: a directive is both rows, never the wait alone; read a branch or the precedents with doors "branch" and "precedents"',
       },
     ],
     practice: [

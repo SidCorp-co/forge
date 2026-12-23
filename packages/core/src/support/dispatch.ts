@@ -57,7 +57,6 @@ import { noteTurnCarried } from './room-reaches.js';
 import { titleWords } from './room-read-words.js';
 import { roomWithSession, type SessionRow, sessionOf, sessionToHand } from './room-session.js';
 import { openSessionTurn } from './session-turns.js';
-import { threadHeldByAnother } from './shared-group.js';
 import { insertAction, type RoomRow } from './store.js';
 import { dropHeldTooLong, retryOrTell, tellUnanswered } from './turn-retry.js';
 
@@ -317,8 +316,6 @@ async function tellOffline(room: RoomRow): Promise<void> {
   for (const waiting of await undeliveredThreads(room.id)) {
     if (now - waiting.since.getTime() < OFFLINE_GRACE_MS) continue;
     if (await answeredSince(room, waiting.thread, waiting.last)) continue;
-    // a thread another binding of a shared group holds is told nothing by this one (ISS-1243)
-    if (await threadHeldByAnother(room, waiting.thread)) continue;
     const told = await tellRoomNotice(
       room,
       'offline',

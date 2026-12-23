@@ -34,40 +34,71 @@ const carriedBy = (owed: readonly ActionRow[], m: StoredConversationMessage) => 
 const section = (title: string, rows: readonly unknown[]): string =>
   `${title}:\n${rows.length ? rows.map((r) => JSON.stringify(r)).join('\n') : '(none)'}`;
 
+/** A project the channel is about: the receiver names one per point it opens. */
+export interface ChannelProject {
+  id: string;
+  slug: string;
+  name: string | null;
+}
+
+/**
+ * What a channel's receiver turn is handed (ISS-2111): the guide, the channel's room and projects, and for
+ * each thread it has a message in, that thread's points, open asks, decisions and last turns, then the
+ * messages to place. The tree beyond what is shown it reads through the branch and precedents doors.
+ */
 export async function receiverTurnText(
   room: RoomRow,
-  conversationId: string,
   owed: readonly ActionRow[],
+  projects: readonly ChannelProject[],
 ): Promise<string> {
   const guide = await getGuide(RECEIVER_GUIDE, room.projectId);
   if (!guide) throw new Error(`support: the guide ${RECEIVER_GUIDE} is not registered`);
-  const [state, turns] = await Promise.all([
-    receiverStateOf(conversationId),
-    readMessages(conversationId, TURNS_SHOWN),
-  ]);
-  const externals = new Set(owed.map((r) => r.externalId));
-  const toPlace = turns.filter((m) => m.role === 'user' && externals.has(m.externalId));
-  if (toPlace.length < owed.length) {
-    throw new Error(
-      `support: ${owed.length - toPlace.length} of ${owed.length} messages are not in the thread's last ${TURNS_SHOWN} turns`,
-    );
-  }
+  const conversations = [
+    ...new Set(owed.flatMap((r) => (r.conversationId ? [r.conversationId] : []))),
+  ];
+  const threads = conversations.map((conversation) => {
+    const rows = owed.filter((r) => r.conversationId === conversation);
+    return { conversation, thread: rows[0]?.thread ?? '', rows };
+  });
   const words = (m: StoredConversationMessage) =>
     `${said(m)}\n${markUntrusted(clip(m.content), { source: 'a room thread' })}`;
-  const placing = new Set(toPlace.map((m) => m.id));
-  const thread = owed[0]?.thread;
-  return [
+  const parts: string[] = [
     guide.body,
-    JSON.stringify({ receiver: { thread, conversation: conversationId, project: room.projectId } }),
-    section('Points of this thread, oldest touched first', state.points),
-    section('Asks a person has not answered', state.openAsks),
-    section('Decisions that stand', state.decisions),
-    `Earlier turns of the thread:\n${
-      turns
-        .filter((m) => !placing.has(m.id))
-        .map(words)
-        .join('\n') || '(none)'
-    }`,
-    `Place now:\n${toPlace.map((m) => `${JSON.stringify({ place: m.id, ...carriedBy(owed, m) })}\n${words(m)}`).join('\n')}`,
-  ].join('\n\n');
+    JSON.stringify({
+      receiver: {
+        room: room.id,
+        home: room.projectId,
+        projects,
+        threads: threads.map((t) => ({ thread: t.thread, conversation: t.conversation })),
+      },
+    }),
+  ];
+  for (const t of threads) {
+    const [state, turns] = await Promise.all([
+      receiverStateOf(t.conversation),
+      readMessages(t.conversation, TURNS_SHOWN),
+    ]);
+    const externals = new Set(t.rows.map((r) => r.externalId));
+    const toPlace = turns.filter((m) => m.role === 'user' && externals.has(m.externalId));
+    if (toPlace.length < t.rows.length) {
+      throw new Error(
+        `support: ${t.rows.length - toPlace.length} of ${t.rows.length} messages are not in thread ${t.thread}'s last ${TURNS_SHOWN} turns`,
+      );
+    }
+    const placing = new Set(toPlace.map((m) => m.id));
+    parts.push(
+      JSON.stringify({ thread: t.thread, conversation: t.conversation }),
+      section('Points of this thread, oldest touched first', state.points),
+      section('Asks a person has not answered', state.openAsks),
+      section('Decisions that stand', state.decisions),
+      `Earlier turns of the thread:\n${
+        turns
+          .filter((m) => !placing.has(m.id))
+          .map(words)
+          .join('\n') || '(none)'
+      }`,
+      `Place now (thread ${t.thread}):\n${toPlace.map((m) => `${JSON.stringify({ place: m.id, message: m.externalId, thread: t.thread, ...carriedBy(t.rows, m) })}\n${words(m)}`).join('\n')}`,
+    );
+  }
+  return parts.join('\n\n');
 }

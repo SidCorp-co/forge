@@ -6,8 +6,8 @@
  * the head (`files`), and `support.attach_file` fetches it with the room's bot credential and stores it
  * as the issue's or feedback's own attachment. Every refusal is named.
  *
- * ISS-1514 adds the read act: `support.file_text` returns a docx, a pdf or a text file's text, and a
- * file of a message whose text had a secret filtered is refused by name, for it and for attach_file.
+ * ISS-1514 adds the read act: `support.file_text` returns a docx, a pdf or a text file's text. No file is
+ * held back for what its message says (ISS-2111).
  *
  * @direct-test-of packages/core/src/support/files.ts
  * @direct-test-of packages/core/src/support/file-text.ts
@@ -228,39 +228,22 @@ describe('ISS-1512: a chat upload that is not a picture is named and attached', 
 });
 
 /**
- * This one test waits on its own polls (15 s for the secret flag, 40 s for the reads) and takes about
+ * This one test waits on its own polls (40 s for the reads) and takes about
  * 25 s alone, so the 30 s default cut it off in the loaded whole-suite run (ISS-1624): its bound is the
  * sum of what it waits for, not the default.
  */
 const READ_TEST_TIMEOUT_MS = 90_000;
 
-describe('ISS-1514: a chat upload is read as text by a room agent, and one beside a secret is refused', () => {
+describe('ISS-1514: a chat upload is read as text by a room agent', () => {
   it(
-    'returns a real docx, pdf and text file as text, hands any other type over as attach, refuses each failure by name, and refuses a secret-filtered message for both acts',
+    'returns a real docx, pdf and text file as text, hands any other type over as attach, refuses each failure by name',
     async () => {
       await w.settleWarm();
-      const issue = await createTestIssue(w.projectId, w.ownerId, 903, {
-        status: 'open',
-        createdAt: new Date(),
-      });
       const out: Record<string, Answer> = {};
       let rest: { status: number; body: Record<string, unknown> } | null = null;
-      let secretSeen = false;
       w.box.model = async (turn, act) => {
         for (const m of turn.messages) {
           if (m.from === 'forge' || !m.files) continue;
-          if (m.text.includes('Secret')) {
-            if (secretSeen) continue;
-            secretSeen = true;
-            out.heldRead = (await act({ action: 'file_text', message: m.message, n: 1 })) as Answer;
-            out.heldAttach = (await act({
-              action: 'attach_file',
-              message: m.message,
-              n: 1,
-              attachTo: issue.key,
-            })) as Answer;
-            continue;
-          }
           const read = (n: number) => act({ action: 'file_text', message: m.message, n });
           if (m.text.includes('second') && !out.denied) {
             out.denied = (await read(1)) as Answer;
@@ -282,27 +265,12 @@ describe('ISS-1514: a chat upload is read as text by a room agent, and one besid
           }
         }
       };
-      const secret = await chat.sayWithImages(
-        w.chat.alice,
-        `Secret: ${'a1b2c3d4e5f60718'.repeat(2)}`,
-        [{ name: 'plan.docx', mime: DOCX, bytes: docx('beside a secret') }],
-      );
-      await expect
-        .poll(
-          async () =>
-            (
-              await rows(sql`SELECT 1 FROM support_actions
-               WHERE kind = 'secret_flagged' AND input->>'message' = ${secret.id}`)
-            ).length,
-          { timeout: 15_000 },
-        )
-        .toBe(1);
       const owed = (keys: string[], rest_ = false) => [
         ...keys.filter((k) => !(k in out)),
         ...(rest_ && rest === null ? ['rest'] : []),
         ...w.undelivered.map((u) => `undelivered: ${u.why}`),
       ];
-      await expect.poll(() => owed(['heldRead', 'heldAttach']), { timeout: 40_000 }).toEqual([]);
+      await expect.poll(() => owed([]), { timeout: 40_000 }).toEqual([]);
       await w.settleWarm();
       await chat.sayWithImages(w.chat.alice, 'Đọc giúp mình mấy file này, first', [
         { name: 'plan.docx', mime: DOCX, bytes: docx('Quarterly plan for the CRM sync') },
@@ -353,17 +321,6 @@ describe('ISS-1514: a chat upload is read as text by a room agent, and one besid
       const got = rest as unknown as { status: number; body: Record<string, unknown> };
       expect(got.status, JSON.stringify(got.body)).toBe(200);
       expect(JSON.stringify(got.body)).toContain('Quarterly plan for the CRM sync');
-
-      // a file of a message whose text had a secret filtered is refused, for the read and the attach
-      expect(refusalCodes(out.heldRead), JSON.stringify(out.heldRead)).toEqual([
-        'SUPPORT_FILE_HELD_SECRET',
-      ]);
-      expect(refusalCodes(out.heldAttach), JSON.stringify(out.heldAttach)).toEqual([
-        'SUPPORT_FILE_HELD_SECRET',
-      ]);
-      expect(
-        await rows(sql`SELECT 1 FROM issue_attachments WHERE issue_id = ${issue.id}::uuid`),
-      ).toEqual([]);
     },
     READ_TEST_TIMEOUT_MS,
   );
