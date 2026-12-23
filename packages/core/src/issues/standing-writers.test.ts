@@ -261,3 +261,40 @@ describe('a hold that waits on someone other than the master', () => {
     expect(plain.waitingOn.kind).toBe('master');
   });
 });
+
+describe('a kept hold names only the one it waits on (ISS-1936)', () => {
+  const kept = (hold: object, over: Partial<IssueStandingInput> = {}) =>
+    deriveIssueStanding({
+      ...input('needs_info', ['Ana', 'Bao']),
+      projectOwner: 'Chuong',
+      answered: { hold, resume: { kind: 'held' } } as NonNullable<IssueStandingInput['answered']>,
+      ...over,
+    });
+
+  it('a stated BA, person or peer is named as that party, never as the people who write', () => {
+    for (const waitsOn of ['ba', 'person', 'peer'] as const) {
+      const s = kept({ reason: 'Tuyen has not confirmed the columns', waitsOn });
+      expect(s.waitingOn.kind, waitsOn).toBe('person');
+      expect(JSON.stringify(s.waitingOn), waitsOn).not.toMatch(/Ana|Bao|Chuong/);
+    }
+  });
+
+  it('a stated owner waits on the owner alone, not on every writer', () => {
+    const s = kept({ reason: 'The owner has not signed the budget', waitsOn: 'owner' });
+    expect(s.waitingOn.kind).toBe('person');
+    expect(JSON.stringify(s.waitingOn)).toMatch(/Chuong/);
+    expect(JSON.stringify(s.waitingOn)).not.toMatch(/Ana|Bao/);
+  });
+
+  it('a designer or customer in the words alone is that party’s wait, not a question for every member', () => {
+    for (const reason of [
+      'The designer has not sent the final mockup',
+      'The customer has not replied',
+    ]) {
+      const s = kept({ reason });
+      expect(s.waitingOn.kind, reason).toBe('person');
+      expect(s.waitingOn.says.who.key, reason).not.toBe('issues.standing.who.supply');
+      expect(JSON.stringify(s.waitingOn), reason).not.toMatch(/Ana|Bao|Chuong/);
+    }
+  });
+});

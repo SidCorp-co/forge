@@ -473,3 +473,16 @@ describe('a decision on the product is the decider’s, never the owner’s by d
     ).toMatchObject({ askedOfUserId: 'u-owner' });
   });
 });
+
+describe('a negation that is not about the owner leaves the owner asked (ISS-1936)', () => {
+  it('"no approval is needed" and "a reason is not required" are not the owner being spared', () => {
+    for (const needs of [
+      'The BA asked the owner to confirm that no approval is needed below 500,000 VND.',
+      'Customer refunds: the owner decides whether a reason is not required.',
+      'The designer asked the owner which colour; nothing else is needed',
+    ]) {
+      const owed = parkOwedBy({ ...base, waitingKind: 'needs_decision', needs });
+      expect(owed.blockerKind, needs).toBe('human');
+    }
+  });
+});

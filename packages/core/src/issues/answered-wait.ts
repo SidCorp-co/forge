@@ -7,8 +7,14 @@
 // park is unmet; no wording of a plain answer is read for it.
 
 import type { ParkAnsweredView } from '@forge/contracts/park';
+import type { WaitsOnParty } from '@forge/contracts/questions';
 import { type Said, say, verbatim } from '@forge/contracts/said';
-import { holdWaitsOnAPerson } from './park-owed.js';
+import {
+  holdWaitsOnAPerson,
+  namesTheOrchestrator,
+  otherPartyNamedBy,
+  PARTY_LABEL,
+} from './park-owed.js';
 
 export interface AnsweredWait {
   /** Whom it waits on, in the standing's vocabulary: the master resumes (REQ-68), so a person only
@@ -17,6 +23,8 @@ export interface AnsweredWait {
   /** What is left is a resume where it stopped, rather than a run reading or another question. */
   resumes: boolean;
   otherParty?: boolean;
+  party?: string;
+  orchestrator?: boolean;
   /** The blocking issue's key, where it waits on one. */
   ref: string | null;
   /** The few words a list shows. */
@@ -29,6 +37,14 @@ export interface AnsweredWait {
 
 const clip = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
+
+function otherPartyOf(hold: { reason: string; waitsOn?: WaitsOnParty | undefined }) {
+  if (hold.waitsOn) {
+    return hold.waitsOn === 'owner' ? {} : { otherParty: true, party: PARTY_LABEL[hold.waitsOn] };
+  }
+  const named = otherPartyNamedBy(hold.reason);
+  return named ? { otherParty: true, party: named } : {};
+}
 
 export function answeredWait(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>): AnsweredWait {
   const { hold, resume } = answered;
@@ -47,7 +63,8 @@ export function answeredWait(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>
     return {
       on: 'person',
       resumes: false,
-      ...(hold.waitsOn && hold.waitsOn !== 'owner' ? { otherParty: true } : {}),
+      ...otherPartyOf(hold),
+      ...(namesTheOrchestrator(hold.reason) ? { orchestrator: true } : {}),
       ref: null,
       act: say('issues.standing.act.resumeOnce', { why: verbatim(clip(hold.reason, 80)) }),
       reason: say('issues.blocker.stillWaits', { why: hold.reason }),

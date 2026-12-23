@@ -38,6 +38,7 @@ import {
   releaseApproversWaited,
   releaseHoldsOf,
 } from './ports.js';
+import { projectOwnerOf } from './project-people.js';
 import { reasonedOf } from './record-events/decision-read.js';
 import { classifyLease } from './session-claim.js';
 import { deriveIssueStanding, type IssueStandingInput, type StandingEdge } from './standing.js';
@@ -100,6 +101,7 @@ type Facts = {
   releaseApproval: boolean;
   approvers: readonly string[] | null;
   writers: string[];
+  projectOwner: string | null;
   admins: string[];
   withheld: Map<string, IssueWithheld>;
   releaseHolds: Map<string, ReleaseHoldView>;
@@ -185,6 +187,7 @@ function standingInputOf(r: IssueRowRaw, f: Facts): IssueStandingInput {
     inFlight: r.moving,
     runLive: r.run_live,
     owesAnswer: r.owes_answer,
+    projectOwner: f.projectOwner,
     askedOf: r.asked_of ? (f.people.get(r.asked_of)?.name ?? null) : null,
     answered: r.answered_park
       ? { hold: r.answered_park.hold ?? null, resume: r.answered_park.resume ?? null }
@@ -287,6 +290,7 @@ async function standingRows(
     releaseApproval,
     withheld,
     writers,
+    projectOwner,
     admins,
     master,
     judge,
@@ -301,6 +305,9 @@ async function standingRows(
     approvalRequired(projectId),
     withheldOf(projectId, raws),
     holderNames('project.write', projectId),
+    raws.some((r) => r.answered_park)
+      ? projectOwnerOf(projectId).then((o) => o?.name ?? null)
+      : null,
     holderNames('project.admin', projectId),
     masterServingOf(projectId),
     readJudge(projectId),
@@ -330,6 +337,7 @@ async function standingRows(
     releaseApproval,
     approvers,
     writers,
+    projectOwner,
     admins,
     withheld,
     releaseHolds,
