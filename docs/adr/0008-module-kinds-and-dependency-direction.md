@@ -131,8 +131,6 @@ reconciliation decision on each module until a check exists.
   2026-10-04 so the kernel goes first: permission, the state machine as data, the refusal body,
   table writers, read models, then events, adapters and doors, as the rebuild issues the pattern-v2
   issue blocks record.
-- **archmap keeps its own contracts.** Its purity and fan-out contracts in `.arch.json` stay; the
-  kinds are not restated as archmap `layers`, because that would declare every kind twice.
 - **`project-config` and `issues` stop being hubs**: their slice mounts are deleted, every router
   is mounted by `packages/core/src/route-registry.ts`, and `refused` lives beside the envelope in
   `packages/core/src/lib/refusal.ts`.
@@ -256,7 +254,7 @@ excluded.
   the refusal shape) stay regex reports run on demand; off-the-shelf tools see
   imports, not behaviour, and a type-aware lint for them is a later change. Sheriff and
   eslint-plugin-boundaries would have served too; one tool is enough, and dependency-cruiser
-  already resolves archmap's graph. Nx needs a project file per module and custom rules on an
+  already resolves the module graph. Nx needs a project file per module and custom rules on an
   Enterprise plan.
 - **Not taken:** a planted-violation test per rule. The owner ruled on 2026-10-04 that dev is code
   only and QA comes later, so each rule is trusted on its generated configuration until QA plants

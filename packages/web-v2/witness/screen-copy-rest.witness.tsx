@@ -7,7 +7,7 @@
 // - channels: each room's row names its agent and whether it is live;
 // - channel: #Forge-Communicate's name on the first view at 390, and Common issues offers Add;
 // - workflows: a design linked to no requirement reads "Unlinked", never "None".
-// The bell is screen-copy-bell.witness.tsx, so neither file coordinates more modules than archmap allows.
+// The bell is screen-copy-bell.witness.tsx, so neither file grows too large.
 // `VITE_WITNESS_BEFORE=1` draws what core said before (keys in the wait, the old notice, no agent on a
 // channel's row), for the before counts on origin/dev's web. Each stage prints `WORDS <screen> <theme>
 // <width> <n> whole <m>` (witness/first-screen.ts) and fails where the screen says what the change removed.

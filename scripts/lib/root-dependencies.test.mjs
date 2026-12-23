@@ -1,11 +1,5 @@
 // @direct-test-of scripts/check-root-dependencies.mjs
-// @direct-test-of .forge/conformance.json
-// @direct-test-of .arch-tsconfig.json
-// @direct-test-of package.json
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ROOT } from './gate.mjs';
 import {
   allowanceFaults,
   declaredNames,
@@ -172,22 +166,5 @@ describe('judge and the allowance list', () => {
     );
     expect(faults).toContain('allowed[1] names neither or both of `package` and `bin`');
     expect(allowanceFaults([priced])).toEqual([]);
-  });
-
-  it("this repository's allowances are priced, and each covers a use the map still makes", () => {
-    const manifest = JSON.parse(readFileSync(join(ROOT, '.forge/conformance.json'), 'utf8'));
-    const cfg = manifest.checkers['root-dependencies'];
-    expect(allowanceFaults(cfg.allowed)).toEqual([]);
-    const uses = pathMapUses(readFileSync(join(ROOT, '.arch-tsconfig.json'), 'utf8'));
-    const rootDeclared = declaredNames(
-      JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')),
-    );
-    const findings = uses
-      .map((u) => undeclared(u, rootDeclared, new Map()))
-      .filter(Boolean)
-      .map((u) => ({ file: '.arch-tsconfig.json', ...u }));
-    const { refused, stale } = judge(findings, cfg.allowed);
-    expect(refused).toEqual([]);
-    expect(stale).toEqual([]);
   });
 });

@@ -76,10 +76,10 @@ describe('a debt whose where names a file an open debt names (ISS-1371)', () => 
   it('reads files and deep paths out of a where, dropping anchors, never prose, versions or a package root', () => {
     expect(
       wherePaths(
-        '`./.forge/archmap/src/cli.mjs:main` against MANIFEST.json, and/or packages/web-v2 (v1.31.1, e.g. ISS-1338) support/x.ts#L12 packages/web-v2/src/features/boxes/',
+        '`./.forge/gatekit/src/cli.mjs:main` against MANIFEST.json, and/or packages/web-v2 (v1.31.1, e.g. ISS-1338) support/x.ts#L12 packages/web-v2/src/features/boxes/',
       ),
     ).toEqual([
-      '.forge/archmap/src/cli.mjs',
+      '.forge/gatekit/src/cli.mjs',
       'MANIFEST.json',
       'support/x.ts',
       'packages/web-v2/src/features/boxes',

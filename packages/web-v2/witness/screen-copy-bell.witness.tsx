@@ -1,5 +1,5 @@
-// ISS-1184's bell, apart from screen-copy-rest.witness.tsx so neither coordinates more modules than
-// archmap allows: a stuck-work notice reads in plain words, never "Pipeline wedge: claim hop miss on
+// ISS-1184's bell, apart from screen-copy-rest.witness.tsx so neither grows too large:
+// a stuck-work notice reads in plain words, never "Pipeline wedge: claim hop miss on
 // session", at 1440 by 900 and 390 by 844, light then dark. `VITE_WITNESS_BEFORE=1` draws the old
 // notice. Each stage prints `WORDS bell <theme> <width> <n> whole <m>` (witness/first-screen.ts).
 //

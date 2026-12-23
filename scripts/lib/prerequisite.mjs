@@ -7,25 +7,6 @@ export const PREREQUISITES = {
     remedy: 'pnpm install --frozen-lockfile',
     paths: ['node_modules', 'packages/core/node_modules', 'packages/web-v2/node_modules'],
   },
-  'archmap-resolver': {
-    // The probe is the absence of ONE path, and two unrelated things empty it, so the message says
-    // what was looked for rather than why it was not there. Naming one cause sent a reader chasing a
-    // version that was never installed (ISS-1287).
-    what:
-      'archmap has no TypeScript resolver to spawn: this repository root has no ' +
-      'node_modules/dependency-cruiser/bin/dependency-cruise.mjs, the entry point archmap 0.1.4 ' +
-      'walks node_modules for. Two things empty that path and this probe cannot tell them apart: ' +
-      'dependency-cruiser 18.3.0 renamed the bin to bin/dependency-cruiser.mjs, and a non-hoisting ' +
-      'node-linker leaves the bin under the package that declares it instead of at the root',
-    remedy:
-      'read `ls packages/*/node_modules/dependency-cruiser/bin` first — a dependency-cruise.mjs ' +
-      'there means the root is simply not hoisting, and .npmrc is what to read, not the version. ' +
-      'Otherwise the installed version is not the 18.2.0 that the root package.json pins ' +
-      'exactly: pnpm install --frozen-lockfile restores it. The pin holds until archmap releases ' +
-      'its resolver fix (archmap ISS-10); then archmap install --force re-vendors it, and the pin ' +
-      'and the dependency-cruiser ignore in .github/dependabot.yml go (ISS-1354)',
-    paths: ['node_modules/dependency-cruiser/bin/dependency-cruise.mjs'],
-  },
   'observability-build': {
     what: '@forge/observability has not been built, so everything importing it fails to resolve',
     remedy: 'pnpm --filter @forge/observability build',
