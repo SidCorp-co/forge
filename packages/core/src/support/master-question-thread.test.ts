@@ -1,11 +1,6 @@
-/**
- * ISS-1977: a parked question's `question-<id>-<round>` thread is a note core opened in the room's
- * record. master-tells finds it (it was refused SUPPORT_THREAD_UNKNOWN), master-posts refuses it by
- * name with the doors that answer it, and the room-session refusal names the master's own doors.
- *
- * @direct-test-of packages/core/src/support/master-post.ts
- * @direct-test-of packages/core/src/support/access.ts
- */
+// ISS-1977: a parked question's thread is a note in the room's record; its refusal names the answer door.
+// @direct-test-of packages/core/src/support/master-post.ts
+// @direct-test-of packages/core/src/support/access.ts
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomRow } from './store.js';
@@ -41,7 +36,16 @@ describe('a parked question thread (ISS-1977)', () => {
     const { roomOfThread } = await import('./master-post.js');
     const found = await roomOfThread(rooms, undefined, 'question-q1-9');
     expect(found.ok).toBe(false);
-    if (!found.ok) expect(found.refusals[0]?.code).toBe('SUPPORT_THREAD_UNKNOWN');
+    if (!found.ok) {
+      expect(found.refusals[0]?.code).toBe('SUPPORT_THREAD_UNKNOWN');
+      expect(found.refusals[0]?.detail).toContain('POST /api/questions/q1/answer');
+    }
+  });
+
+  it('names no answer route for a thread that is no question thread', async () => {
+    const { roomOfThread } = await import('./master-post.js');
+    const found = await roomOfThread(rooms, undefined, 'not-a-question');
+    expect(found.ok ? '' : found.refusals[0]?.detail).not.toContain('/api/questions');
   });
 
   it('names the master doors in the room-session refusal', async () => {

@@ -159,6 +159,10 @@ export const QUESTION_THREAD_PREFIX = 'question-';
 export const REPLAY_THREAD = 'replay_missed';
 export const questionThreadOf = (questionId: string, round: number) =>
   `${QUESTION_THREAD_PREFIX}${questionId}-${round}`;
+export const questionIdOfThread = (thread: string): string | null =>
+  thread.match(/^question-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/i)?.[1] ??
+  thread.match(/^question-(.+?)(?:-\d+)?$/)?.[1] ??
+  null;
 export const isQuestionThread = (thread: string) => thread.startsWith(QUESTION_THREAD_PREFIX);
 
 /** A thread core opened for its own note, no member's: a failure there is recorded, never posted. */

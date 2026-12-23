@@ -32,6 +32,7 @@ import {
   noFileRefusal,
   notAReportRefusal,
   questionThreadRefusal,
+  questionWayOn,
   ridsOf,
   usersRoomRefusal,
   usersThreadRefusal,
@@ -288,7 +289,7 @@ export async function roomOfThread(
   return no(
     'SUPPORT_THREAD_UNKNOWN',
     '/thread',
-    `neither this project's record nor the chat server holds a thread ${thread} in ${where}. ${nothing}`,
+    `neither this project's record nor the chat server holds a thread ${thread} in ${where}.${questionWayOn(thread)} ${nothing}`,
   );
 }
 
