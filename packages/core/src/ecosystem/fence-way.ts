@@ -5,7 +5,7 @@
 // shows them: the handoff door for a finding (ISS-1286), and a change request where the two are
 // counterparties; and who links them where no ecosystem shows it.
 // It says nothing about the named project that its own projects cannot already read: a peer is named
-// only where the ecosystem shows it to them (`party.ts:visibleMembers`), and the rest reads the same
+// only where the ecosystem lists it to them (`peer-rule.ts:isListedPeer`, the rule the peer list reads), and the rest reads the same
 // whether or not the named project exists.
 
 import { inArray } from 'drizzle-orm';
@@ -14,7 +14,9 @@ import { organizations } from '../db/schema.js';
 import { heldEcosystem } from './ecosystem-service.js';
 import { loadGraph } from './graph.js';
 import { membershipsWhere } from './membership-store.js';
-import { liveEdges, visibleMembers } from './party.js';
+import { loadInterface } from './interface-service.js';
+import { liveEdges } from './party.js';
+import { isListedPeer } from './peer-rule.js';
 import { HANDOFF_KINDS } from './refusals.js';
 import { projectsWhere, readEcosystems } from './store.js';
 
@@ -130,10 +132,12 @@ export async function fenceChannelWay(
     edge: { provider: string; contract: string } | null;
   }[] = [];
   const target = named.id?.toLowerCase() ?? null;
+  const targetInterface = target ? await loadInterface(target) : null;
   for (const m of memberships) {
     if (!target || m.projectId === target) continue;
     if (!graph.active.get(m.ecosystemId)?.has(target)) continue;
-    if (!visibleMembers(graph, new Set([m.projectId]), m.ecosystemId).has(target)) continue;
+    if (!isListedPeer(graph, new Set([m.projectId]), m.ecosystemId, target, targetInterface))
+      continue;
     const edge = liveEdges(graph).find(
       (e) =>
         e.ecosystemId === m.ecosystemId &&

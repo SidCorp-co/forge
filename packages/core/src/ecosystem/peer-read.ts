@@ -1,7 +1,7 @@
 import { db } from '../db/client.js';
 import { loadGraph } from './graph.js';
 import { loadInterface } from './interface-service.js';
-import { visibleMembers } from './party.js';
+import { isListedPeer } from './peer-rule.js';
 import { projectsWhere, recordedVersions } from './store.js';
 
 export interface PeerPublication {
@@ -44,7 +44,6 @@ export async function ecosystemPeers(
   }
   const out = new Map<string, Peer[]>(ecosystemIds.map((e) => [e, []]));
   for (const ecosystemId of mine) {
-    const seen = visibleMembers(graph, self, ecosystemId);
     for (const member of graph.active.get(ecosystemId) ?? []) {
       const project = named.get(member);
       if (member === projectId || !project) continue;
@@ -57,7 +56,7 @@ export async function ecosystemPeers(
           type: p.type,
           current: current.get(`${member}/${slug}`) ?? null,
         }));
-      if (seen.has(member) || publishes.length > 0)
+      if (isListedPeer(graph, self, ecosystemId, member, held.get(member)))
         out.get(ecosystemId)?.push({ project, publishes });
     }
   }
