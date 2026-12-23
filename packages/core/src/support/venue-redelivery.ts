@@ -1,11 +1,4 @@
-// An open product question delivered elsewhere is put again to the decision venue its project names
-// later (ISS-1977 criterion 3). A question asked before the project set `decisionVenue` (or while it named
-// another) stays where it was put, and the person who owes it reads the venue. Core puts it there once
-// per (question, venue), through the one delivery path (`deliverToDecider`, which posts, records where
-// and says why where it reached nobody). The claim is the insert of `question_venue_redeliveries`, so a
-// restart or a second core never posts one twice; a put that reached nobody keeps its cause and is tried
-// again at most twice more, an hour apart; a question answered, voided, owed by no one, or already in
-// the venue is skipped by name in the tally.
+// An open product question is put once to the venue its project names later (ISS-1977 c3).
 
 import type { DecisionVenue } from '@forge/contracts/support-technical';
 import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
@@ -22,7 +15,6 @@ const PER_SWEEP = 50;
 export const venueKeyOf = (venue: DecisionVenue): string =>
   venue.kind === 'dm' ? 'dm' : `thread:${venue.rid}:${venue.tmid}`;
 
-/** Whether a question the venue's own delivery recorded is already where the venue says. */
 export function deliveredTo(
   venue: DecisionVenue,
   q: { dmRid: string | null; threadRid: string | null; threadTmid: string | null },
@@ -32,15 +24,11 @@ export function deliveredTo(
 }
 
 export interface VenueRedeliveryTally {
-  /** Questions put to their project's venue now. */
   put: number;
-  /** Puts that reached nobody, each with its cause kept on the question's row. */
   failed: number;
-  /** Open questions already in the venue, claimed before, or past their attempts. */
   skipped: number;
 }
 
-/** The open product questions delivered somewhere (a direct message or a thread), oldest first. */
 async function deliveredOpenQuestions() {
   return db
     .select({
@@ -63,7 +51,6 @@ async function deliveredOpenQuestions() {
     .limit(PER_SWEEP);
 }
 
-/** Claim the (question, venue) put: true to the one caller that may post it. */
 async function claim(questionId: string, venueKey: string): Promise<boolean> {
   const got = await db
     .insert(questionVenueRedeliveries)
@@ -83,7 +70,6 @@ async function claim(questionId: string, venueKey: string): Promise<boolean> {
   return got.length > 0;
 }
 
-/** Put every open delivered question to the venue its project names, once each. */
 export async function redeliverToNamedVenues(): Promise<VenueRedeliveryTally> {
   const tally: VenueRedeliveryTally = { put: 0, failed: 0, skipped: 0 };
   const venues = new Map<string, DecisionVenue | null>();
