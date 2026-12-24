@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1136] - 2026-12-24
+
+Room masters read the whole wait window before asking a question again
+
+### Fixed
+
+- **A master's draft check reads the whole wait window.** It reports the addressed person's answer with its chat id however many messages follow; a refused reopen move names the next calls.
+
 ## [0.4.0-dev.1135] - 2026-12-24
 
 Room agents place and read every message before answering; masters can request testing credentials
