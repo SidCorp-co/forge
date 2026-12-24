@@ -1,0 +1,1 @@
+**Issues the 2026-12-20 boot reconcile reopened on a short no held commit carries go back to `closed`, once.** A boot backfill (`short-closed-restore`) undoes each reopen that is still the issue's latest move with no later comment or verdict and no newest fail or held short, naming the reopen event and the verdicts found not held; the rest stay at `reopen`.
