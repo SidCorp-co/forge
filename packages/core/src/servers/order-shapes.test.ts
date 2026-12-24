@@ -345,14 +345,24 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
     }
   });
 
-  // 2026-12-24 (catalog 0.13.0 half-deployed): the one write on the artisan client is `migrate --force`, nothing wider
   it('admits php artisan migrate --force and still refuses every wider migrate shape by name', () => {
     expect(exec(['php', 'artisan', 'migrate', '--force'])).toBeNull();
     expect(cmd(['php', 'artisan', 'migrate', '--force'])).toBeNull();
     expect(exec(['php', 'artisan', 'migrate', '--seed', '--force'])?.detail).toContain('--seed');
-    expect(exec(['php', 'artisan', 'migrate', '--path=/tmp/x', '--force'])?.detail).toContain('--path');
-    for (const word of ['migrate:fresh', 'migrate:reset', 'migrate:refresh', 'migrate:rollback', 'db:wipe', 'db:seed']) {
-      expect(exec(['php', 'artisan', word, '--force'])?.detail, word).toContain('subcommand is not listed');
+    expect(exec(['php', 'artisan', 'migrate', '--path=/tmp/x', '--force'])?.detail).toContain(
+      '--path',
+    );
+    for (const word of [
+      'migrate:fresh',
+      'migrate:reset',
+      'migrate:refresh',
+      'migrate:rollback',
+      'db:wipe',
+      'db:seed',
+    ]) {
+      expect(exec(['php', 'artisan', word, '--force'])?.detail, word).toContain(
+        'subcommand is not listed',
+      );
     }
   });
 
