@@ -213,28 +213,42 @@ describe('one row follows the secret through its own door', () => {
     const second = await theVariable();
     expect(second.id).toBe(first.id);
     expect(second.version).toBe(first.version + 1);
-    const del = await api(
+    const old = await api(
       w.owner,
       'DELETE',
       `/api/projects/${w.projectId}/secrets/cloudflare/epod-token`,
     );
+    expect(old.status, JSON.stringify(old.body)).toBe(308);
+    const at = `${base()}/${second.id}?baseVersion=${second.version}`;
+    const del = await api(w.owner, 'DELETE', at);
     expect(del.status, JSON.stringify(del.body)).toBe(200);
     expect(((await api(w.owner, 'GET', base())).body as unknown as Listed).variables).toEqual([]);
   });
 
-  it('refuses a change or a delete at the variables door by name, pointing at the secret door', async () => {
+  it('is changed and removed at the variables door as a value, its shape held by name', async () => {
     await stored();
     const v = await theVariable();
+    const bodies = [{ type: 'plain', value: 'x'.repeat(24) }, { protected: true }, {}];
+    for (const body of bodies) {
+      const at = `${base()}/${v.id}`;
+      const res = await api(w.owner, 'PUT', at, { baseVersion: v.version, ...body });
+      expect(res.status, JSON.stringify(body)).toBe(409);
+      expect(codeOf(res.body)).toBe('VARIABLE_NAMED_SECRET');
+    }
     const put = await api(w.owner, 'PUT', `${base()}/${v.id}`, {
       baseVersion: v.version,
-      value: 'x'.repeat(24),
+      value: `${VALUE}-changed`,
     });
-    expect(put.status).toBe(409);
-    expect(codeOf(put.body)).toBe('VARIABLE_NAMED_SECRET');
-    expect(JSON.stringify(put.body)).toContain('/secrets/cloudflare/epod-token');
-    const del = await api(w.owner, 'DELETE', `${base()}/${v.id}?baseVersion=${v.version}`);
-    expect(del.status).toBe(409);
-    expect(codeOf(del.body)).toBe('VARIABLE_NAMED_SECRET');
-    expect(await theVariable()).toMatchObject({ id: v.id });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    expect(JSON.stringify(put.body)).not.toContain(VALUE);
+    expect(await theVariable()).toMatchObject({ id: v.id, version: v.version + 1 });
+    const stale = await api(w.owner, 'PUT', `${base()}/${v.id}`, {
+      baseVersion: v.version,
+      value: `${VALUE}-again`,
+    });
+    expect(stale.status).toBe(409);
+    expect(codeOf(stale.body)).toBe('VARIABLE_STALE');
+    const read = await readProjectSecrets(w.projectId, ['cloudflare/epod-token']);
+    expect(read.ok && read.values.get('cloudflare/epod-token')).toBe(`${VALUE}-changed`);
   });
 });

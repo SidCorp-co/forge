@@ -36,6 +36,7 @@ import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
 import { tierActExceeds, tierDecisionOf } from './tiers.js';
 import { issueOf, noteOnIssue } from './variables-issue.js';
+import { refuseNamedSecretRemoval, writeNamedSecret } from './variables-named-secret.js';
 import { type DeclaredEnvironment, writeRefusals } from './variables-rules.js';
 import {
   deleteVariable,
@@ -343,16 +344,6 @@ export async function createVariable(
   }
 }
 
-export function refuseNamedSecret(row: VariableRow, act: string): void {
-  const ref = namedSecretRefOf(row);
-  if (ref === null) return;
-  const [scope, name] = ref.split('/');
-  throw refuse(
-    'VARIABLE_NAMED_SECRET',
-    `${row.key} is the project secret ${ref}, held here as a sensitive value that is listed, revealed and copied at this door; ${act} it at ${act === 'deleting' ? 'DELETE' : 'PUT'} /api/projects/${row.projectId}/secrets/${scope}/${name}, which checks the sign-in a testing profile makes with it and refuses a delete while a profile names it. Nothing was changed.`,
-  );
-}
-
 export async function heldOrRefuse(tx: Tx, projectId: string, id: string): Promise<VariableRow> {
   const row = await variableById(tx, projectId, id, true);
   if (!row) throw refuse('VARIABLE_NOT_FOUND', `this project holds no variable ${id}.`);
@@ -386,9 +377,18 @@ export async function changeVariable(
   requireVault();
   const environments = await declaredEnvironments(projectId);
   const issueId = req.issue === undefined ? null : await issueOf(projectId, req.issue);
+  const peeked = await variableById(db, projectId, id, false);
+  if (peeked && namedSecretRefOf(peeked) !== null) {
+    staleOrNot(peeked, req.baseVersion);
+    await writeNamedSecret(caller, peeked, req, issueId);
+    return db.transaction(async (tx) => {
+      const written = await heldOrRefuse(tx, projectId, id);
+      await noteOnIssue(tx, caller, issueId, 'changed', written, written.fingerprint);
+      return view(written, null);
+    });
+  }
   const row = await db.transaction(async (tx) => {
     const held = await heldOrRefuse(tx, projectId, id);
-    refuseNamedSecret(held, 'changing');
     staleOrNot(held, req.baseVersion);
     const type = req.type ?? held.type;
     const isProtected = req.protected ?? held.protected;
@@ -450,14 +450,22 @@ export async function removeVariable(
   const issueId = issue === undefined ? null : await issueOf(projectId, issue);
   await db.transaction(async (tx) => {
     const held = await heldOrRefuse(tx, projectId, id);
-    refuseNamedSecret(held, 'deleting');
     staleOrNot(held, baseVersion);
+    const secret = namedSecretRefOf(held) !== null;
+    if (secret) await refuseNamedSecretRemoval(held);
     await deleteVariable(tx, held);
     await insertEvents(tx, [
       eventOf(caller, held, 'deleted', {
         variableId: held.id,
         oldFingerprint: held.fingerprint,
-        ...(issueId ? { detail: { issue: issueId } } : {}),
+        ...(secret || issueId
+          ? {
+              detail: {
+                ...(secret ? { secret: true } : {}),
+                ...(issueId ? { issue: issueId } : {}),
+              },
+            }
+          : {}),
       }),
     ]);
     await noteOnIssue(tx, caller, issueId, 'deleted', held, held.fingerprint);

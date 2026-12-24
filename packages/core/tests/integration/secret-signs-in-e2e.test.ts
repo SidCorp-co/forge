@@ -356,3 +356,95 @@ describe('an actor secret is tried at its environment when it is written (ISS-93
     for (const k of keys) expect(kept, `a check keeps \`${k}\``).toContain(k);
   });
 });
+
+describe('the variables door holds the same check and the same refusal (ISS-2143)', () => {
+  const base = () => `/api/projects/${w.projectId}/variables`;
+  async function variable(ref: string) {
+    const listed = await ok(api(w.token, 'GET', base()));
+    const found = (listed.variables as { id: string; ref: string | null; version: number }[]).find(
+      (v) => v.ref === ref,
+    );
+    if (!found) throw new Error(`${ref} is not listed as a variable`);
+    return found;
+  }
+  const change = (v: { id: string; version: number }, body: Record<string, unknown>) =>
+    api(w.token, 'PUT', `${base()}/${v.id}`, { baseVersion: v.version, ...body });
+
+  it('refuses a value the environment refuses by name, and keeps the value and the version held', async () => {
+    await ok(put('dev', 'qa', secret(RIGHT)));
+    const held = await storedValue();
+    const v = await variable('dev/qa');
+    seen = [];
+    const res = await change(v, { value: secret(WRONG) });
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(JSON.stringify(res.body)).toContain('SECRET_DOES_NOT_SIGN_IN');
+    expect(seen).toEqual([{ url: SIGN_IN, body: { email: EMAIL, password: WRONG } }]);
+    expect(await storedValue()).toBe(held);
+    expect((await variable('dev/qa')).version).toBe(v.version);
+  });
+
+  it('stores a value that signs in, moves the version, and keeps the check in the audit row', async () => {
+    const v = await variable('dev/qa');
+    const res = await change(v, { value: secret(RIGHT) });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(JSON.stringify(res.body)).not.toContain(RIGHT);
+    expect((await variable('dev/qa')).version).toBe(v.version + 1);
+    const [audit] = await rows<{ detail: { signIn?: { answer: string }[]; via?: string } }>(
+      sql`SELECT detail FROM project_variable_events WHERE key = 'secret://dev/qa' ORDER BY at DESC, id DESC LIMIT 1`,
+    );
+    expect(audit?.detail).toMatchObject({ via: 'variables', signIn: [{ answer: 'signs-in' }] });
+  });
+
+  it('refuses a type, a protection, or a change with no value, by name, and writes nothing', async () => {
+    const v = await variable('dev/qa');
+    const bodies = [
+      { type: 'plain', value: 'x-2143-plain' },
+      { protected: true },
+      { type: 'secret' },
+    ];
+    for (const body of bodies) {
+      const res = await change(v, body);
+      expect(res.status, JSON.stringify(body)).toBe(409);
+      expect(JSON.stringify(res.body)).toContain('VARIABLE_NAMED_SECRET');
+    }
+    expect((await variable('dev/qa')).version).toBe(v.version);
+  });
+
+  it('refuses a delete while a testing profile names the secret, and removes one none names', async () => {
+    const named = await variable('dev/qa');
+    const at = `${base()}/${named.id}?baseVersion=${named.version}`;
+    const inUse = await api(w.token, 'DELETE', at);
+    expect(inUse.status, JSON.stringify(inUse.body)).toBe(422);
+    expect(JSON.stringify(inUse.body)).toContain('SECRET_IN_USE');
+    expect(JSON.stringify(inUse.body)).toContain('"/testing-profiles/dev"');
+    await variable('dev/qa');
+
+    await ok(put('dev', 'free', 'a-secret-no-profile-names-2143'));
+    const free = await variable('dev/free');
+    await ok(api(w.token, 'DELETE', `${base()}/${free.id}?baseVersion=${free.version}`));
+    const [audit] = await rows<{ detail: { secret?: boolean } }>(
+      sql`SELECT detail FROM project_variable_events WHERE key = 'secret://dev/free' AND act = 'deleted'`,
+    );
+    expect(audit?.detail).toMatchObject({ secret: true });
+    const [left] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM project_secrets WHERE scope = 'dev' AND name = 'free'`,
+    );
+    expect(left?.n).toBe(0);
+  });
+
+  it('answers the old delete route 308 with the variable and its version, and refuses what no variable holds', async () => {
+    await ok(put('dev', 'free', 'a-secret-no-profile-names-2143'));
+    const free = await variable('dev/free');
+    const old = await api(w.token, 'DELETE', `/api/projects/${w.projectId}/secrets/dev/free`);
+    expect(old.status, JSON.stringify(old.body)).toBe(308);
+    expect(old.headers.get('location')).toBe(`${base()}/${free.id}?baseVersion=${free.version}`);
+    expect(old.body).toMatchObject({ code: 'SECRET_MOVED', variable: free.id });
+    await variable('dev/free');
+    const door = `/api/projects/${w.projectId}/secrets`;
+    const gone = await api(w.token, 'DELETE', `${door}/dev/never-held`);
+    expect(gone.status).toBe(404);
+    expect(JSON.stringify(gone.body)).toContain('SECRET_NOT_FOUND');
+    const reserved = await api(w.token, 'DELETE', `${door}/var/anything`);
+    expect(reserved.status).toBe(422);
+  });
+});
