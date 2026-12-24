@@ -177,7 +177,7 @@ function CredentialFields({
           <div className="flex items-center gap-2">
             <Input
               type="password"
-              autoComplete="off"
+              autoComplete="new-password"
               placeholder={secretPlaceholderOf(connection.provider, language) ?? t("integrations.edit.apiKey")}
               value={key}
               onChange={(e) => setKey(e.target.value)}

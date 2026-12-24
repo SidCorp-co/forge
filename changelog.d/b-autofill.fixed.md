@@ -1,0 +1,1 @@
+**The Store-another-secret form no longer reads as a login form.** Chrome had filled a person's sign-in email into Name and their saved Forge password into Value; every secret, token and key input now asks for `new-password`, and the text fields beside them opt out of autofill and password managers (ISS-2142).

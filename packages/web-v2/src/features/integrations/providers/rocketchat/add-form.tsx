@@ -8,6 +8,7 @@ import type { RocketchatRoom } from "../../types";
 import { AddBindingForm, useAddBinding } from "../add-binding";
 import { rocketchat } from "./index";
 import { RoomSelect } from "./room-select";
+import { noAutofill } from "@/lib/no-autofill";
 
 export function AddRocketchatForm({ projectId }: { projectId: string }) {
   const add = useAddBinding(projectId, rocketchat.agentPathKind);
@@ -39,7 +40,7 @@ export function AddRocketchatForm({ projectId }: { projectId: string }) {
       onSubmit={() => void handleCreate()}
     >
       <Field label={t("integrations.rocket.server")} required>
-        <Input placeholder="https://chat.example.com" value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} />
+        <Input {...noAutofill("rocketchat-server-url")} placeholder="https://chat.example.com" value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} />
       </Field>
       <Field label={t("integrations.rocket.token")} required>
         <Input
@@ -51,7 +52,7 @@ export function AddRocketchatForm({ projectId }: { projectId: string }) {
         />
       </Field>
       <Field label={t("integrations.rocket.userId")} required>
-        <Input placeholder={t("integrations.rocket.userIdExample")} value={botUserId} onChange={(e) => setBotUserId(e.target.value)} />
+        <Input {...noAutofill("rocketchat-bot-user-id")} placeholder={t("integrations.rocket.userIdExample")} value={botUserId} onChange={(e) => setBotUserId(e.target.value)} />
       </Field>
       <FirstRoomField
         projectId={projectId}

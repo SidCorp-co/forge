@@ -8,6 +8,7 @@ import { activeBadge, OrgLockedNote, ProviderSummary, TestOutcome } from "../sha
 import { SingleBindingFooter, useSingleBinding } from "../single-binding";
 import { GITLAB_DEFAULT_BASE_URL, gitlab, gitlabHost } from "./index";
 import { GitlabWebhook } from "./webhook-panel";
+import { noAutofill } from "@/lib/no-autofill";
 
 /** `group/project` or deeper (`group/sub/project`): two or more segments GitLab would accept as a path. */
 const GITLAB_PROJECT_PATH = /^[A-Za-z0-9_.][A-Za-z0-9_.-]*(\/[A-Za-z0-9_.][A-Za-z0-9_.-]*)+$/;
@@ -67,7 +68,7 @@ export function GitlabSettings({ projectId }: { projectId: string }) {
       >
         <Input
           type="password"
-          autoComplete="off"
+          autoComplete="new-password"
           placeholder={existing ? t("integrations.provider.unchanged") : (gitlab.secretPlaceholder ?? undefined)}
           value={form.token}
           onChange={(e) => set("token", e.target.value)}
@@ -78,6 +79,7 @@ export function GitlabSettings({ projectId }: { projectId: string }) {
       {!existing && <ConnectionOwnerField projectId={projectId} value={b.ownerOrgId} onChange={b.setOwnerOrgId} />}
       <Field label={t("integrations.gitlab.baseUrl")}>
         <Input
+          {...noAutofill("gitlab-base-url")}
           value={form.baseUrl}
           onChange={(e) => set("baseUrl", e.target.value)}
           placeholder={GITLAB_DEFAULT_BASE_URL}
@@ -86,6 +88,7 @@ export function GitlabSettings({ projectId }: { projectId: string }) {
       </Field>
       <Field label={t("integrations.gitlab.path")} required>
         <Input
+          {...noAutofill("gitlab-project-path")}
           value={form.projectPath}
           onChange={(e) => {
             set("projectPath", e.target.value);

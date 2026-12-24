@@ -6,6 +6,7 @@ import type { BindingRole } from "../../types";
 import { AddBindingForm, LabelField, labelError, useAddBinding } from "../add-binding";
 import { autoflow } from "./index";
 import { EMPTY_TOKENS, RefreshPairFields, SHOP_REGEX, TOKEN_PREFIX, tokenSecrets, tokensValid } from "./tokens";
+import { noAutofill } from "@/lib/no-autofill";
 
 
 export function AddAutoflowForm({
@@ -66,7 +67,7 @@ export function AddAutoflowForm({
         />
       )}
       <Field label={t("integrations.autoflow.shop")} required>
-        <Input placeholder={t("integrations.autoflow.shopPlaceholder")} value={shop} onChange={(e) => setShop(e.target.value.toLowerCase())} />
+        <Input {...noAutofill("autoflow-shop")} placeholder={t("integrations.autoflow.shopPlaceholder")} value={shop} onChange={(e) => setShop(e.target.value.toLowerCase())} />
         {shopError && <p className="fg-body-sm text-danger">{shopError}</p>}
       </Field>
       <Field label={t("integrations.autoflow.token")} required>

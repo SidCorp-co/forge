@@ -36,7 +36,7 @@ function CompleteApp({ start, onDone }: { start: CompleteStart; onDone: () => vo
       <Field label={t("integrations.github.clientSecret")}>
         <Input
           type="password"
-          autoComplete="off"
+          autoComplete="new-password"
           value={secret}
           onChange={(e) => setSecret(e.target.value)}
           aria-label={t("integrations.github.clientSecret")}
