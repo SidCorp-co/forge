@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { DesignView } from './design-service.js';
 import { designReadOf, designWriteAnswerOf } from './projection.js';
 
-// ISS-87: a design write answered the document of every revision (30k-170k characters). The bound is
-// planted: a design of REVISIONS revisions, each a 200-step document, answers a write under LIMIT
-// characters, and the same design read in full is far over it, so the test goes red if the summary
-// ever carries a document again.
-
 const REVISIONS = 30;
 const LIMIT = 30_000;
 

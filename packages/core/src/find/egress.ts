@@ -11,7 +11,6 @@ import {
 } from '../lib/data-egress.js';
 import { findHitAt, findSurfaceOf } from './egress-surface.js';
 
-/** The decision hits among `hits` that are comments on a feedback item, by hit id. */
 async function feedbackDecisionIds(
   hits: readonly Pick<FindHit, 'id' | 'type' | 'ref'>[],
 ): Promise<Set<string>> {
@@ -38,7 +37,6 @@ export async function egressFindHits<H extends FindHit>(
   return hits.map((h) => findHitAt(level, h, onFeedback.has(h.ref)));
 }
 
-/** An opened hit for a reader: whole for a person, through the one egress rule for a provider-bound reader, refused by name where withheld. */
 export async function egressFindOpened(
   reader: EgressReader,
   projectId: string,

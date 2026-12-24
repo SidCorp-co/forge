@@ -1,8 +1,3 @@
-// A wait on recorded work settles when the work's outcome is recorded (ISS-2111 criterion 13): the issue moved to a
-// landing mark or an end, a verdict was recorded, or an answer was given on the issue. Core settles it by its own record,
-// in the act's own delivery, so a person is not left owed an answer on work already recorded. Nothing is refused and no
-// agent is made to close it: the receiver's turn lists live waits only, and this is what makes a wait stop being live.
-
 import { ISSUE_DISPATCH_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -12,7 +7,6 @@ import { issues } from '../db/schema-issues.js';
 import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
 
-/** A wait is live while it is open or waiting; a decided, closed or dropped one is left as it stands. */
 const LIVE = ['open', 'waiting'] as const;
 const ENDED_STATUSES: ReadonlySet<string> = new Set(ISSUE_DISPATCH_TERMINAL_STATUSES);
 
@@ -22,11 +16,6 @@ export type RecordedOutcome =
   | { kind: 'verdict'; at: Date }
   | { kind: 'answer'; at: Date };
 
-/**
- * Whether an outcome settles a wait born at `born`: only an outcome recorded after the wait began counts, so a wait
- * opened on work already closed is the agent's to read, never settled by an older record. A status settles on a landing
- * mark or an end (awaiting_release, closed, dropped); a verdict and an answer settle by being recorded.
- */
 export function settlesWait(born: Date, outcome: RecordedOutcome): boolean {
   if (outcome.kind === 'status') {
     const landed = outcome.mergedAt !== null && outcome.mergedAt.getTime() > born.getTime();
@@ -41,10 +30,6 @@ export function keyPatternOf(issSeq: number): string {
   return `\\mISS-${issSeq}\\M`;
 }
 
-/**
- * Close every live wait of the project that names the issue and that `outcome` settles. Returns the ids it closed.
- * The wait names the issue in its statement or its exact-identifier fields; a wait naming no issue is never touched.
- */
 export async function settleWaitsNaming(
   projectId: string,
   issueId: string,
@@ -85,7 +70,6 @@ export async function settleWaitsNaming(
   return settled;
 }
 
-/** Whether a comment is an answer on the issue: a pinned decision, or a reply to a question comment. */
 async function commentAnswers(commentId: string): Promise<{ answers: boolean; at: Date } | null> {
   const [c] = await db
     .select({ intent: comments.intent, parentId: comments.parentId, at: comments.createdAt })
@@ -109,7 +93,6 @@ async function guarded(of: string, run: () => Promise<string[]>): Promise<void> 
     if (closed.length > 0)
       logger.info({ of, closed }, 'receiver-wait-settle: waits settled by the record');
   } catch (err) {
-    // a failed settle leaves the wait live, which is the safe side; the delivery retries
     logger.error({ err, of }, 'receiver-wait-settle: settling failed');
     throw err;
   }

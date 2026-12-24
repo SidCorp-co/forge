@@ -117,7 +117,6 @@ export function answer(c: Context, outcome: RequirementOutcome) {
   return c.json(outcome.requirement, outcome.created ? 201 : 200);
 }
 
-/** A link write's answer: the act and what it changed, the whole requirement only with `view=full` (ISS-87). */
 export function answerLink(
   c: Context,
   outcome: RequirementOutcome,

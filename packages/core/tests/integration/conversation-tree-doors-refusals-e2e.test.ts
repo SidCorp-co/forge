@@ -1,7 +1,4 @@
 /**
- * ISS-2137: the tree's write doors take the person the read doors print, and the way from a chat's own
- * message id to its transcript id is a door. Written, not run, by its builder (owner ruling: one integrator gates).
- *
  * @direct-test-of packages/core/src/conversations/tree-shared.ts
  * @direct-test-of packages/core/src/conversations/tree-routes.ts
  */

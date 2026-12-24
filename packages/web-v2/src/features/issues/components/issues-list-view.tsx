@@ -48,7 +48,6 @@ interface IssuesListViewProps {
   canWrite?: boolean;
 }
 
-/** A saved link's filter this page no longer takes is said, never read as the whole list (REQ-147 BC-1). */
 function UnknownFilterNotice({ values, onReset }: { values: readonly string[]; onReset: () => void }) {
   const t = useCopy();
   if (values.length === 0) return null;

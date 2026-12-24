@@ -81,7 +81,6 @@ describe('a run over an issue at rest', () => {
     const detail = isRefusal(err) ? (err.refusals[0]?.detail ?? '') : '';
     expect(detail).toContain('issues/ISS-23/transition');
     expect(detail).toContain('"toStatus"');
-    // a pause is not answered: that sentence belongs to needs_info alone
     expect(detail).not.toContain('answer what it waits on');
   });
 

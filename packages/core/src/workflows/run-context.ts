@@ -92,7 +92,6 @@ export function artifactContextRefusal(
   );
 }
 
-/** The first workflow the issue builds (by flow) that the latest baseline does not pin; null when each is pinned. */
 export function unpinnedBuild(
   built: readonly { id: string; flow: string }[],
   pinnedIds: readonly string[],

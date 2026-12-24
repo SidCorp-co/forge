@@ -75,11 +75,8 @@ type IssueListFilters = {
   module?: readonly string[] | undefined;
   includeArchived?: boolean | undefined;
   source?: 'auto' | 'manual' | undefined;
-  /** Whom the issue waits on, any of: from the standing read, applied before the page and the counts. */
   waitingOn?: readonly WaitingOnFilter[] | undefined;
-  /** What needs a look, any of; see `standing-filter.ts`. */
   attention?: readonly AttentionFilter[] | undefined;
-  /** The signed-in person: whom `waitingOn: me` and the `standing` order's first tier mean. */
   viewerId?: string | undefined;
 };
 
@@ -187,11 +184,9 @@ const uuidList = (ids: readonly string[]) =>
     sql`, `,
   )}]::uuid[]`;
 
-/** The ids among `ids`, as a condition; none matches nothing. */
 const idIn = (ids: readonly string[]): SQL =>
   ids.length > 0 ? sql`${issues.id} = ANY(${uuidList(ids)})` : sql`false`;
 
-/** An unfinished issue nobody has written to for a day. */
 const quietSince = (now: Date): SQL =>
   and(
     lt(issues.updatedAt, new Date(now.getTime() - QUIET_AFTER_MS)),
@@ -202,11 +197,6 @@ type StandingRead =
   | { ok: true; facts: Map<string, StandingFacts> }
   | { ok: false; message: string };
 
-/**
- * Every open issue's standing facts, from the one standing read and the forecast's ETAs. A read that
- * hit its row limit is refused by name: a filter over part of the project would list fewer rows than
- * its count claims, silently.
- */
 async function standingFactsRead(projectId: string, now: Date): Promise<StandingRead> {
   const [list, etas] = await Promise.all([
     listIssueStanding(projectId, 'open', now, STANDING_LIMIT),

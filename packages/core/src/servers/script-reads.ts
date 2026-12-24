@@ -1,8 +1,3 @@
-// A script schedule's declared server reads (ISS-1225 c6): the door a `servers` declaration on a
-// schedule runs through. The read is ordered as the schedule's owner, who must hold `servers.read`
-// on the project, and only from the set that reads and waits for no approval (status, logs, events,
-// and the operator's named read). Anything else is refused by name before a row is written.
-
 import {
   SCRIPT_SERVER_READ_ACTIONS,
   type ScriptServerReadDeclaration,

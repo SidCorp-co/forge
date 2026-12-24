@@ -73,14 +73,12 @@ const pass = (now: Date) => {
   return tellStaleIssues(now);
 };
 const bells = () => emitNotification.mock.calls.length;
-/** The firings a room was handed, each key once as the store keeps it. */
 const firings = () => new Set(handOwnerNotice.mock.calls.map(([n]) => n.key)).size;
 
 beforeEach(() => {
   project = `p${Math.random()}`;
   handOwnerNotice.mockClear();
   emitNotification.mockClear();
-  // the record outlives the process: a restarted core reads the digest the last one sent
   emitNotification.mockImplementation(async (n) => {
     const { dedupeKey, body } = n as { dedupeKey: string; body: string };
     record.last = {
@@ -104,7 +102,7 @@ describe('the digest carries every line (ISS-2072 c1)', () => {
     expect(lines[7]).toMatch(
       /^Title 8 \(https:\/\/forge\.test\/projects\/shop\/issues\/id-8\): 30 h; held by the project master$/,
     );
-    expect(ask).toContain('owner: the project master; act: move it now'); // the master's act is said once, in the ask
+    expect(ask).toContain('owner: the project master; act: move it now');
     expect(ask).toMatch(/every line/i);
     expect(ask).toMatch(/4000/);
   });
@@ -160,7 +158,7 @@ describe('the digest says what to do, in the language of its thread, with no res
     stale.items = [item(1), item(2, { kind: 'run', label: 'box-a' })];
     await pass(T0);
     expect(firstNotice().lines[0]).toMatch(/; held by the project master$/);
-    expect(firstNotice().ask).toContain('act: move it now'); // the master's act is said once, in the ask
+    expect(firstNotice().ask).toContain('act: move it now');
     expect(firstNotice().lines[1]).toMatch(/; owner: .+; act: .+/);
     expect(firstNotice().lines[1]).toContain('act: confirm the run is alive');
   });

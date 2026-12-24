@@ -89,7 +89,6 @@ export function IssuesTable({
   /** Why each issue is stuck and who acts on it, by issue key, from the one standing read (REQ-48 BC-8, REQ-74 BC-5). */
   stuck: ReadonlyMap<string, StuckReason>;
   etaOf: (key: string, status: IssueRow["status"]) => EtaWords | null;
-  /** Whom each open issue waits on, from the one standing read; null where it is finished or the read has not answered. */
   waitingOf: (key: string) => WaitingOnView | null;
 }) {
   const t = useCopy();

@@ -236,7 +236,6 @@ projectServerRoutes.get(
     const bad = commandCursorRefusal(query.before);
     if (bad) return refused(c, [bad], 'SERVER_REFUSED');
     const projectId = c.req.valid('param').id;
-    // the agent's pass over the approved commands is its heartbeat; a reader of the history is not (ISS-1225 c7)
     if (isAgentPass(query, restActor(c).agency)) await recordAgentPass(projectId);
     return c.json(await commandsOfProject(projectId, query));
   },

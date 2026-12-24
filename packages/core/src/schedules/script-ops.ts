@@ -33,7 +33,6 @@ import { schedulesPorts } from './ports.js';
 
 const READ_TOOLS: readonly string[] = FORGE_OPS_READ_TOOLS;
 
-/** The forge-ops half of what a schedule saved under `ops`; null where it declares server reads alone. */
 export function forgeOpsOf(doors: ScriptDoorsDeclaration | null): ScriptOpsDeclaration | null {
   if (!doors?.calls || doors.calls.length === 0 || !doors.program) return null;
   return {
@@ -43,11 +42,6 @@ export function forgeOpsOf(doors: ScriptDoorsDeclaration | null): ScriptOpsDecla
   };
 }
 
-/**
- * What a schedule stored under `ops`, read back by the stored shape: the forge-ops half (which keeps
- * the `script-ops-box-credential` amnesty, ISS-707) and the server reads. A declaration that does not
- * read as either says where.
- */
 export function storedDoorsOf(
   raw: unknown,
 ):
@@ -66,7 +60,6 @@ export function storedDoorsOf(
   return { ok: true, ops: ops.data, servers: reads.data };
 }
 
-/** Every declared call that is not read-only, and every server read that is not one the door lets a script make. */
 export function doorsRefusals(
   ops: ScriptOpsDeclaration | null,
   servers: readonly ScriptServerReadDeclaration[],
@@ -190,9 +183,7 @@ export function openOpsCaller(args: {
   decl: ScriptOpsDeclaration | null;
   /** The schedule's name, which a call's amnesty warning names. */
   scheduleName?: string;
-  /** The server reads the schedule declares (ISS-1225 c6), called by name beside its forge-ops calls. */
   servers?: readonly ScriptServerReadDeclaration[];
-  /** Who a server read runs as: the schedule's owner, whose `servers.read` it needs. */
   ownerId?: string | null;
   /** Stand-in for the box in a unit test; the project's box otherwise. */
   run?: (argv: string[], timeoutMs: number) => Promise<OpsRan>;
@@ -313,7 +304,6 @@ export function openOpsCaller(args: {
     };
   };
 
-  /** A declared server read: the same refusals as a forge-ops call, then the servers door as the schedule's owner. */
   async function callServerRead(
     read: ScriptServerReadDeclaration,
     said: string,
@@ -349,7 +339,6 @@ export function openOpsCaller(args: {
       exitCode: 0,
       durationMs,
     });
-    // the same body a forge-ops call answers, so a script reads either the one way
     return {
       ok: true,
       body: {

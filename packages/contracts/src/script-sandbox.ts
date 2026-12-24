@@ -85,10 +85,6 @@ export const FORGE_OPS_LOGS_TAIL_MAX = 2000;
  * (its secret is not held, the box could not start it). SCRIPT_OPS_BOX_UNREACHABLE: a declared call
  * that never reached a box: none bound is online, the box dropped and did not come back within the
  * call's time, or it took the call and never answered; one cause shared by every call of the firing.
- * SCRIPT_SERVER_READ_REFUSED: a declared server read the servers door refused by name (the schedule's owner
- * holds no servers.read, the machine is not the project's own, the action is not one the machine offers,
- * or the project's tier policy holds it for an approval). SCRIPT_SERVER_READ_FAILED: a declared server read
- * that was ordered and did not come back (the machine's agent failed it or did not answer in time).
  * SCRIPT_OPS_OVER_TARGET_LIMIT: a declared call whose fixed arguments the target refuses
  * (a `logs` tail past FORGE_OPS_LOGS_TAIL_MAX). SCRIPT_FEEDBACK_REFUSED: a filing that does not fit, or a run with no project to file
  * on. SCRIPT_STATE_REFUSED: a state that is not a JSON object, or is past its cap.
@@ -209,14 +205,8 @@ export const storedScriptOpsSchema = scriptOpsSchema.extend({
 });
 export type ScriptOpsDeclaration = z.infer<typeof storedScriptOpsSchema>;
 
-/** The servers-door permission a script's declared server reads run under: the schedule owner's own, never a wider one. */
 export const SCRIPT_SERVER_READ_DOOR = "servers.read" as const;
 
-/**
- * The reads of the server door a script may declare: the set that only reads and needs no approval
- * (`status`, `logs` with a tail, `events`, and the operator's named `read`, such as `health_backend`).
- * `metrics` is a GET already, `data_read` names a store query, and no write or approval act is listed.
- */
 export const SCRIPT_SERVER_READ_ACTIONS = [
 	"status",
 	"logs",
@@ -226,14 +216,8 @@ export const SCRIPT_SERVER_READ_ACTIONS = [
 export type ScriptServerReadAction =
 	(typeof SCRIPT_SERVER_READ_ACTIONS)[number];
 
-/** The most server reads one schedule declares. */
 export const SCRIPT_SERVER_READ_MAX = 20;
 
-/**
- * One server read a script schedule declares, called as `ctx.ops.<name>()` beside its forge-ops calls
- * (ISS-1225 c6): the machine, the action, and the fixed params the door takes for it. The script passes
- * no argument.
- */
 export const scriptServerReadSchema = z.strictObject({
 	name: z
 		.string()
@@ -248,12 +232,10 @@ export const scriptServerReadSchema = z.strictObject({
 			"the machine's lower-case name, as GET /api/projects/<id>/servers lists it",
 		),
 	action: z.enum(SCRIPT_SERVER_READ_ACTIONS),
-	/** The service on the machine, where the machine carries several of the project's. */
 	service: z
 		.string()
 		.regex(/^[a-z0-9][a-z0-9-]{0,59}$/)
 		.optional(),
-	/** The door's own params for the action (`logs`: tail; `read`: the operator's read name), checked by the door. */
 	params: z
 		.record(
 			z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,39}$/),
@@ -265,12 +247,6 @@ export type ScriptServerReadDeclaration = z.infer<
 	typeof scriptServerReadSchema
 >;
 
-/**
- * What a script schedule saves under `ops`: forge-ops calls (`program`, `secrets`, `calls`), declared
- * server reads (`servers`), or both. A schedule that only reads servers carries no forge-ops program
- * or credential; one that declares calls carries both, as before. Every name, of either kind, is
- * one the script calls as `ctx.ops.<name>()`, so a name is held by one.
- */
 export const scriptDoorsSchema = z
 	.strictObject({
 		program: opsProgramSchema.optional(),
@@ -341,7 +317,6 @@ export const ScriptOpsCallSchema = z
 		durationMs: z.number().int().min(0).optional(),
 		/** Why the call ran on a credential Forge does not hold (amnesty `script-ops-box-credential`, ISS-707). */
 		warning: z.string().max(400).optional(),
-		/** `servers.read` where the call was a declared server read, not a forge-ops call (ISS-1225 c6). */
 		door: z.literal(SCRIPT_SERVER_READ_DOOR).optional(),
 	})
 	.strict();

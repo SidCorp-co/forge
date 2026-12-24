@@ -32,10 +32,6 @@ const WORKING_STATUSES = ['open', 'reopen', 'in_progress', 'approved', 'needs_in
 /** Who holds a stale issue: the run whose lease it is, else the project's master. */
 export type StaleHolder = { kind: 'run'; label: string } | { kind: 'master'; label: string };
 
-/**
- * Who holds the project's queue (ISS-2139 c8): its master where a live resident master runs, else the
- * person who owns the project, whom nobody has handed the queue to a master for. Read once per project.
- */
 export type StaleQueueOwner = { kind: 'master'; label: string } | { kind: 'person'; label: string };
 
 export interface StaleIssue {
@@ -49,7 +45,6 @@ export interface StaleIssue {
   /** Whole hours since `lastActivityAt`. */
   hours: number;
   holder: StaleHolder;
-  /** Who holds the project's queue: a master, or a person where no master runs it. */
   queueOwner: StaleQueueOwner;
   /** Who is told next: the master from 12 hours, the owner from 24. */
   stage: 'master' | 'owner';

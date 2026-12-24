@@ -60,7 +60,6 @@ import {
   triageOutcomesOf,
 } from './feedback/index.js';
 import { issueIdsThroughFind } from './find/index.js';
-import { readProjectForecast } from './forecast/index.js';
 import { guideRef } from './guides/index.js';
 import { getStorage, isEnoent, readStorefrontDrafts } from './integrations/index.js';
 import {
@@ -73,7 +72,6 @@ import {
   provideCleanupLandingPort,
   provideCommitPlacement,
   provideFailReturnPort,
-  provideIssueEtaPort,
   provideIssueFindPort,
   provideIssueModuleMapPort,
   provideIssuePorts,
@@ -197,6 +195,7 @@ import { lastFires, readScheduleStreaks, streakFails } from './schedules/index.j
 import { carryStewardDecision } from './steward/index.js';
 import { citedRoomDecision, deliverToDecider } from './support/index.js';
 import { provideUploadPorts } from './uploads/index.js';
+import { provideWorkEtaPort } from './work-eta-port.js';
 import {
   buildsWorkflowOf,
   decisionNodeRefusal,
@@ -324,15 +323,7 @@ export function provideWorkPorts(): void {
 
   provideReleasedLineReads(releasedLineReads);
   provideCommitPlacement({ commitPlacedOnLanding });
-  // the table's ETA cell reads each issue's p50; the Overdue filter and order read the same moment
-  provideIssueEtaPort({
-    etaOf: async (projectId, now) =>
-      new Map(
-        (await readProjectForecast(projectId, now)).issues.flatMap(({ issueId, forecast }) =>
-          forecast.kind === 'forecast' ? [[issueId, forecast.p50At] as const] : [],
-        ),
-      ),
-  });
+  provideWorkEtaPort();
   provideIssuePorts({
     projectCreatorOf,
     keepCorrection: recordCorrection,

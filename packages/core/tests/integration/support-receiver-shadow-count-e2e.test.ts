@@ -11,8 +11,6 @@ import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/conversations/room-receiver.ts
 // @direct-test-of packages/core/src/conversations/conversation-agent-read.ts
-// ISS-2111 criterion 15: a channel's receiver record is woken again even when its first turn failed before the box
-// reported a CLI session, so no second session opens: the shadow count reads one session for the channel.
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 

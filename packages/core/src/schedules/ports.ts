@@ -44,7 +44,6 @@ interface ScriptFilingAsk {
   };
 }
 
-/** What a declared server read came to (`servers/script-reads.ts:readServerForScript`). */
 export type ServerReadAnswer =
   | { ok: true; server: string; action: string; result: string | null; finishedAt: string | null }
   | { ok: false; code: 'SCRIPT_SERVER_READ_REFUSED' | 'SCRIPT_SERVER_READ_FAILED'; why: string };
@@ -68,10 +67,6 @@ interface SchedulesPorts {
   ): Promise<{ ok: true; env: Record<string, string> } | ReadRefused>;
   projectReadBox(projectId: string): Promise<{ ok: true; value: string } | ReadRefused>;
   withoutSecrets(text: string, env: Record<string, string>): string;
-  /**
-   * A script's declared server read (ISS-1225 c6), ordered through the servers door as the schedule's
-   * owner, who must hold `servers.read`; the read-only set only, answered or refused by name.
-   */
   readServer(args: {
     projectId: string;
     ownerId: string | null;

@@ -80,7 +80,6 @@ async function pinnedDesignsOf(issue: Record<string, unknown>): Promise<TracedDe
          ORDER BY revision DESC, seq DESC LIMIT 1)
     ORDER BY w.flow
   `)) as unknown as Array<Record<string, unknown>>;
-  // every workflow the issue builds is checked, not the first one a join returns
   const built = (await db.execute(sql`
     SELECT w.id, w.flow
     FROM workflow_builds wb JOIN project_workflows w ON w.id = wb.workflow_id

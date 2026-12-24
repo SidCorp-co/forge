@@ -101,7 +101,6 @@ const EGRESS_SURFACES = {
 
 export type EgressSurface = keyof typeof EGRESS_SURFACES;
 
-/** What a title reads where its surface is withheld from the reader: the one text every slice shows. */
 export const EGRESS_WITHHELD_TEXT =
   'content withheld: this project keeps its data out of every provider (no_egress)';
 

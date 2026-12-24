@@ -34,11 +34,6 @@ export async function hasInFlightConversationAgentTurn(
   return rows.length > 0;
 }
 
-/**
- * The session record of a room channel's receiver, whatever its end state and whether or not its box ever reported a
- * CLI session (ISS-2111 criterion 15: a turn that failed before that report left no record to wake, and the next
- * turn opened a second session). One that holds a CLI session is preferred.
- */
 export async function channelReceiverRecordOf(
   projectId: string,
   conversationId: string,

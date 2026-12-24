@@ -15,7 +15,6 @@ const PRIORITIES: readonly string[] = ISSUE_PRIORITIES;
 /** The params Clear all resets; sort and the host's own keys stay. */
 const FILTER_PARAMS = ["q", "priority", "createdBy", "assignee", "status", "source", "label", "module", "waiting", "attention", "page"];
 
-/** Needs me, then blocked or stuck, then overdue, then the rest, then priority, then oldest update. */
 export const DEFAULT_SORT: IssueSort = STANDING_SORT;
 
 const oneOf = <T extends string>(raw: string | null, values: readonly string[], fallback: T): T => (raw && values.includes(raw) ? (raw as T) : fallback);
@@ -35,7 +34,6 @@ export function useIssueListParams(slug: string) {
   const source = oneOf<"auto" | "manual" | "">(sp.get("source"), SOURCES, "") || undefined;
   const waiting = waitingFromParam(sp.get("waiting"));
   const attention = attentionFromParam(sp.get("attention"));
-  // a value a saved link carries that this page no longer takes is said, never read as the whole list
   const unknownFilter = [...waiting.unknown, ...attention.unknown];
   const sort = (sp.get("sort") ?? DEFAULT_SORT) as IssueSort;
   const page = Math.max(1, Number(sp.get("page")) || 1);

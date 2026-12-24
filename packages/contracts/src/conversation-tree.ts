@@ -320,7 +320,6 @@ export const treeBranchQuerySchema = z
 
 export const TREE_MESSAGE_SHAPE = "?externalId=<the transport's own message id, as the chat shows it>";
 export const treeMessageQuerySchema = z.strictObject({
-	/** The id a transport gave the message (a Rocket.Chat message id): resolved to the transcript id the write doors take. */
 	externalId: z.string().trim().min(1).max(200),
 });
 
@@ -471,7 +470,6 @@ export const CONVERSATION_TREE_ROUTES = {
 	nodes: "/api/conversations/:id/tree/nodes",
 	/** GET: one message's (or one point's) branch, its path, open asks and effective decisions (`treeBranchQuerySchema`). */
 	branch: "/api/conversations/:id/tree/branch",
-	/** GET: a chat's own message id to its transcript id(s) (`treeMessageQuerySchema`). */
 	message: "/api/conversations/:id/tree/message",
 	/** GET: the inbound messages not yet placed. */
 	unplaced: "/api/conversations/:id/tree/unplaced",

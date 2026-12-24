@@ -130,7 +130,6 @@ export function designWriteRefusals(
   return out;
 }
 
-/** Module names a refusal spells out; a longer list points at the map (ISS-609 judge K80: 112 names in one string). */
 const MODULE_NAMES_SHOWN = 12;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;

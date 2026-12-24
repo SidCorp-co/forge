@@ -44,13 +44,6 @@ export const SUPPORT_MAP_ACTS = [
   'route',
 ] as const satisfies readonly SupportAction[];
 
-/**
- * How a room agent takes an ask it was given (ISS-1855, REQ-130 BC-4): the reply is marked `tookAsk`, the
- * one act that says an ask was taken (ISS-1871 decides no other); the guide's before-you-state page has the detail.
- */
-export const TAKE_AN_ASK =
-  '- When a person asks you for something and you take it: name them as written, answer in their own words, and mark that reply `tookAsk` on support.reply, then record it (POST /api/projects/<projectId>/support/owner-asks); what they already answered in the thread is used, never asked again.';
-
 /** How many threads, and how many lines of each, a cold start re-reads. */
 const COLD_THREADS = 8;
 const COLD_LINES = 12;
@@ -93,7 +86,6 @@ export function supportBrief(input: {
         ]
       : []),
     ...roomConductLines(),
-    TAKE_AN_ASK,
     toolsLine(input.tools),
     grantsLine(grantsOfConfig(config)),
     ...(input.channel ? [input.channel] : []),

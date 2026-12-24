@@ -21,7 +21,6 @@ interface ToolbarField {
   options: ToolbarOption[];
 }
 
-/** A multi-choice filter whose values the server reads from the standing: Waiting on, Needs attention. */
 interface StandingFilter<T extends string> {
   value: readonly T[];
   onChange: (next: T[]) => void;

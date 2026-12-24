@@ -17,23 +17,13 @@ import {
 import { DESIGN_DECISIONS } from './design.js';
 import { readDesignAs } from './design-read.js';
 import { readRepinPlanAs, repinAs } from './design-repin-service.js';
-import {
-  type DesignOutcome,
-  decideDesignAs,
-  linkBuildAs,
-  proposeDesign,
-  withdrawDesignAs,
-} from './design-service.js';
+import { decideDesignAs, linkBuildAs, proposeDesign, withdrawDesignAs } from './design-service.js';
+import { answerDesign, writeView } from './design-write-answer.js';
 import { readWorkflowHealthAs } from './health-read.js';
 import { listWorkflowsWithHealthAs } from './listed.js';
 import { WRITE_OBSERVATION_SHAPE, writeObservationSchema } from './observation-schema.js';
 import { listObservations, observationAs, writeObservation } from './observations.js';
-import {
-  type DesignAct,
-  designReadOf,
-  designWriteAnswerOf,
-  workflowSummaryOf,
-} from './projection.js';
+import { designReadOf, workflowSummaryOf } from './projection.js';
 import { createBodyOf, type IgnoredField, ignoredByWrite, readBackOf } from './read-back.js';
 import { DESIGN, DESIGN_APPROVER, OBSERVATION_WRITE, READ, WRITE } from './route-declarations.js';
 import {
@@ -185,24 +175,6 @@ workflowRoutes.put('/:id/workflows/:workflow', workflowParam, DESIGN, envelope, 
     body.ignored,
   );
 });
-
-const writeView = zValidator(
-  'query',
-  z.strictObject({ view: z.enum(ANSWER_VIEWS).optional() }),
-  invalid('invalid query: view? (summary | full)'),
-);
-
-/** A design write answers a summary unless `view=full`; propose keeps full by default because the design page shows its answer as the design it reads (`web-v2 useProposeDesign`). */
-function answerDesign(
-  c: Context,
-  outcome: DesignOutcome,
-  act: DesignAct,
-  view: (typeof ANSWER_VIEWS)[number] | undefined,
-) {
-  if (!outcome.ok) return refused(c, outcome.refusals, 'WORKFLOW_REFUSED');
-  const shown = view ?? (act === 'propose' ? 'full' : 'summary');
-  return c.json(designWriteAnswerOf(outcome.design, act, shown));
-}
 
 workflowRoutes.get(
   '/:id/workflows/:workflow/design',

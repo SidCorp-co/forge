@@ -70,10 +70,6 @@ export function personKeyOf(person: {
   return null;
 }
 
-/**
- * Whether `named` names this person in any form the tree prints or takes: participant id, user id,
- * external key, or the printed key (`user:<id>`, `ext:<adapter>:<id>`). Exact only: no prefix, no fold.
- */
 export function namesPerson(
   p: { participantId: string; userId: string | null; externalKey: string | null; key: string },
   named: string,
@@ -85,11 +81,6 @@ export function namesPerson(
 
 const PROJECT_LIST_CAP = 5;
 
-/**
- * The detail of a `TREE_PROJECT_INVALID`: what was wrong, and the project to name. The project the
- * room's binding or thread was placed under leads as the suggested value; a room's whole scope is
- * listed only up to a cap, never as every uuid of a large room.
- */
 export function projectRefusalDetail(
   scope: readonly string[],
   named: string | undefined,

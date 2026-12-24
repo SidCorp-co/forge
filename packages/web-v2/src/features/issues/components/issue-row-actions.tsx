@@ -279,7 +279,6 @@ export function IssueTableLine({
   /** Why core reads this issue stuck and who acts on it, from the one standing read, or null. */
   stuck: string | null;
   eta: EtaWords | null;
-  /** Whom it waits on, in words; the phone reads it as the second line. */
   waiting: WaitingOnView | null;
 }) {
   const { open, pending } = useOpenIssue(slug, row.id);

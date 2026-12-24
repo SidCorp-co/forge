@@ -32,7 +32,6 @@ const lineOf = (s: StaleIssue, base: string, slug: string) =>
       : `; held by ${s.queueOwner.label}`
   }`;
 
-/** A digest whose every act is the queue owner's, a person nobody has handed the queue to a master for. */
 const isOwnersQueue = (all: readonly StaleIssue[]) =>
   all.length > 0 && all.every((s) => s.holder.kind === 'master' && s.queueOwner.kind === 'person');
 

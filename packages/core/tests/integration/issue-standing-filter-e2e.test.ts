@@ -1,5 +1,3 @@
-// ISS-2145 / REQ-147 BC-1: the Waiting on and Needs attention filters and the `standing` order are
-// read from the one standing read BEFORE the page and the counts, so a count is the rows of its filter.
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -10,13 +8,12 @@ let say: ReturnType<typeof requester>;
 let projectId = '';
 const ids: Record<number, string> = {};
 const AT = new Date(Date.UTC(2026, 11, 1, 10, 0, 0));
-// seq, status, priority, hours since the last write
 const SEED: [number, string, string, number][] = [
-  [1, 'open', 'low', 100], // the blocker: nothing holds it, quiet
-  [2, 'open', 'critical', 1], // blocked by 1
+  [1, 'open', 'low', 100],
+  [2, 'open', 'critical', 1],
   [3, 'open', 'high', 2],
-  [4, 'open', 'high', 50], // same priority as 3, older write: first
-  [5, 'closed', 'high', 500], // finished: never quiet, blocked or waiting
+  [4, 'open', 'high', 50],
+  [5, 'closed', 'high', 500],
 ];
 
 beforeAll(async () => {
@@ -43,7 +40,6 @@ beforeAll(async () => {
       kind: 'blocks',
     }),
   );
-  // the edge write touches both rows; put the writes back
   for (const [seq, , , hours] of SEED)
     await db.execute(
       sql`UPDATE issues SET updated_at = ${new Date(Date.now() - hours * 3_600_000).toISOString()} WHERE id = ${ids[seq]}`,
@@ -120,7 +116,6 @@ describe('Waiting on', () => {
 describe('the standing order', () => {
   it('reads blocked first, then the rest by priority, then the oldest write', async () => {
     const body = await search('sort=standing&status=open');
-    // 2 is blocked (tier 1) though critical-priority sorts it first anyway; 4 beats 3 on the older write
     expect(keysOf(body)).toEqual(['ISS-2', 'ISS-4', 'ISS-3', 'ISS-1']);
   });
 

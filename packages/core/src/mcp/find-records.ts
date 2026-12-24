@@ -87,8 +87,6 @@ export async function findRecords(
     reader: projectReaderOf(principal),
     askedBy: principal.agency === 'agent' ? 'agent' : 'person',
   });
-  // the door hands content to a model: its hits pass the one egress rule (`find/egress.ts`), as the
-  // REST find does, so an operational record is listed by its key and status alone at no_egress
   const hits = await egressFindHits(
     { agency: principal.agency, ...MCP_DOOR },
     project.projectId,

@@ -84,7 +84,6 @@ export const createSchema = z
     ) {
       const what = SELF_NAMED[kind];
       for (const field of ['prompt', 'script'] as const) {
-        // a gate script is the one thing a daily_review or cleanup schedule takes
         if ((kind === 'daily_review' || kind === 'cleanup') && field === 'script') continue;
         if (data[field] !== undefined && data[field] !== null) {
           ctx.addIssue({

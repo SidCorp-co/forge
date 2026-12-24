@@ -68,8 +68,6 @@ describe('the master skill is a map, its method served by core (ISS-1251)', () =
     expect(MASTER).toContain('one word reopens it');
   });
 
-  // ISS-2146 (REQ-148 BC-1, BC-3): a freed builder slot stayed empty while the queue waited, because the
-  // master opened the next wave only after the last one ended
   it('teaches the same-turn refill of a freed builder slot, the integrator holding none', () => {
     expect(flat(SKILL)).toContain('Refill a freed slot in the same turn.');
     expect(flat(SKILL)).toContain('the integrator holds no slot');

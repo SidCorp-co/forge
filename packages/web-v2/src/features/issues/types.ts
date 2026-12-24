@@ -244,7 +244,6 @@ export type IssueSort =
   | "updatedAt:asc"
   | "priority:desc"
   | "priority:asc"
-  /** Needs me, then blocked or stuck, then overdue, then the rest, then priority, then oldest update (core `issues/standing-filter.ts`). */
   | "standing";
 
 /** Options passed to the search endpoint via the `useIssues` hook. `priority`
@@ -268,9 +267,7 @@ export interface IssueSearchOpts {
    *  REPLACES the tab filter's status set, so a dashboard figure's destination
    *  is the bucket it was drawn from rather than the nearest tab (ISS-988). */
   status?: IssueStatus[];
-  /** Whom the issue waits on, any of (core `standing-filter.ts`). */
   waitingOn?: readonly WaitingOn[];
-  /** What needs a look, any of. */
   attention?: readonly Attention[];
   sort?: IssueSort;
   page?: number;

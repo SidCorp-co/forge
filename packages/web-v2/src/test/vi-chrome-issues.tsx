@@ -160,7 +160,6 @@ const ROWS: IssueRow[] = [
   row(4, { status: "awaiting_release", agentStatus: "completed", releaseBatchRunId: null }),
 ];
 
-// the key the list page itself reads under with no query string: the default status preset, the default sort
 const searchKey = ["issues", "search", P, { q: "", status: [...(selectionOf(null).statuses ?? [])], sort: DEFAULT_SORT, page: 1, pageSize: ISSUES_PAGE_SIZE }];
 const searchPage = { items: ROWS, totalCount: 60, extra: { buckets: { byStatus: { in_progress: 2, open: 2, closed: 3 } } } };
 const members = [

@@ -1,5 +1,3 @@
-// ISS-91: a storefront draft is the identity of a storefront-source project only, and the refusals
-// that say so name the source and the field, so a git project's draft-only verdicts are never taken.
 // @direct-test-of packages/core/src/issues/criteria/storefront-draft.ts
 
 import { describe, expect, it } from 'vitest';

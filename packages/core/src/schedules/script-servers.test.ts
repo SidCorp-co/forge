@@ -5,10 +5,6 @@ import { doorsRefusals, openOpsCaller, storedDoorsOf } from './script-ops.js';
 
 /** @direct-test-of packages/core/src/schedules/script-ops.ts */
 
-// ISS-1225 c6: a script schedule declares server reads like it declares ops names. epod's schedule
-// d056ae64 reads health_frontend and health_backend on sidcorpproxy-epod: green returns the read, red
-// (no declaration, a write action, a refused read) is refused by name and reaches no door.
-
 const asked: { ownerId: string | null; name: string; action: string }[] = [];
 let answer: ServerReadAnswer = {
   ok: true,

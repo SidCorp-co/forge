@@ -34,7 +34,6 @@ export const OUTBOX_CONSUMERS = {
 		"issue-move-reactions",
 		"steward",
 		"support-results",
-		// a wait naming the issue settles when its landing mark or end is recorded (ISS-2111)
 		"support-wait-settle",
 	],
 	"issue.dependency.changed": ["ws-broadcast", "dependency-health"],

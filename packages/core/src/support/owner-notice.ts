@@ -33,10 +33,6 @@ export interface OwnerNotice {
   /** What the agent is asked to do with them, one paragraph. */
   ask: string;
   key?: string;
-  /**
-   * Where it goes: the project's technical channel (default), or `owner`, the owner's own direct
-   * message, for a notice whose only act is the owner's (ISS-2139 c8): never the shared room.
-   */
   channel?: 'technical' | 'owner';
 }
 

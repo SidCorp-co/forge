@@ -387,11 +387,6 @@ export type ServerView = {
 	approvers: { id: string; name: string }[] | null;
 	/** The machine holds one project and declares its agent's standing full rights; never true on a shared machine. */
 	standingFullRights: boolean;
-	/**
-	 * When the machine's infra agent last made its pass over the project's approved commands, as core saw it;
-	 * null where it never has. A watch tells a stale agent (older than its window) from a quiet one
-	 * (recent, with nothing ordered) by this and not by `holder`.
-	 */
 	agentSeenAt: string | null;
 	/** What a master may run on it, and which of that waits for an approval under its project's tier policy. */
 	actions: ServerActionEntry[];

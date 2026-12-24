@@ -62,7 +62,6 @@ export interface Channel {
   visibility: TreeVisibility;
   /** The projects the room is about, sorted. */
   scope: string[];
-  /** The project the room's binding or thread was placed under (its latest window within scope), where one was. */
   placed?: string | null;
   siblings: string[];
 }
@@ -159,7 +158,6 @@ export async function messageOf(
   return row ?? null;
 }
 
-/** The messages of this room carrying a transport's own id (a chat id), by transcript order. */
 export async function messagesByExternalId(
   tx: Executor,
   conversationId: string,

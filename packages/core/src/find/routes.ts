@@ -45,8 +45,6 @@ findRoutes.post(
       reader: requestReader(c.get('userId')),
       askedBy: agency === 'agent' ? 'agent' : 'person',
     });
-    // an agent reads a hit through the one egress rule, as `fetch` does: a withheld surface keeps
-    // its key, type and status and loses its words
     const reader = { agency };
     const groups = await Promise.all(
       result.groups.map(async (g) => ({ ...g, hits: await egressFindHits(reader, id, g.hits) })),

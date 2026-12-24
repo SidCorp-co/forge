@@ -210,7 +210,6 @@ export function registerSupportRooms(): void {
  */
 export function registerSupportConsumers(): void {
   registerSupportResults();
-  // a wait on recorded work settles when its outcome is recorded (ISS-2111)
   registerWaitSettle();
   // a master's say in a case reaches the thread its room agent asked from (ISS-1606)
   registerSupportCaseAnswer();

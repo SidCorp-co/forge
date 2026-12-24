@@ -53,8 +53,6 @@ export const JUDGE_ROUTES =
   'declare the run with `--role qa` for a criterion judged on the running build, or `--role reviewer` for a code-property criterion judged against the diff';
 
 function remedy(status: IssueStatus, role: string | undefined, issueKey: string): string {
-  // a pause is lifted by the move itself, back to the status it left (`left_status`): a run is
-  // never taken over a park, so the way back is named here, where the agent that was refused reads it
   if (status === 'on_hold') {
     return `A pause is lifted, not answered: return it with \`forge-runner api issues/${issueKey}/transition -X POST -d '{"toStatus":"<the status it left>","reason":"<why work resumes>"}'\` (the park's own record names the status it left), then declare again`;
   }
