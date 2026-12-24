@@ -14,7 +14,13 @@ import { assistantSpeakerLinks, speakerLinkNamings } from '../db/schema-speaker-
 import { directRoomFor } from '../integrations/rocketchat/index.js';
 import { logger } from '../lib/logger.js';
 import { holderNames } from '../permissions/index.js';
-import { type DeciderDelivery, recordDeciderDm, recordDeciderThread } from '../questions/index.js';
+import {
+  claimVenueRedelivery,
+  type DeciderDelivery,
+  recordDeciderDm,
+  recordDeciderThread,
+  settleVenueRedelivery,
+} from '../questions/index.js';
 import { decisionVenueOf, roomOfVenue, type VenueSaid } from './decision-venue.js';
 import { heldRoomsOfProject } from './rooms.js';
 import type { RoomRow } from './store.js';
@@ -128,6 +134,10 @@ export async function deliverToDecider(args: {
         const posted = await postTo(anchor, to, text);
         if (posted.ok) {
           await recordDeciderDm(questionId, null);
+          // a room post leaves no room id on the question: the ledger is what says it was put
+          if (await claimVenueRedelivery(questionId, 'default')) {
+            await settleVenueRedelivery(questionId, 'default', { reached: true });
+          }
           return {
             reached: true,
             via: 'room',
