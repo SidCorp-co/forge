@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1137] - 2026-12-24
+
+Judges can check the git credential helper without printing a live password
+
+### Fixed
+
+- **A judge can check the git credential helper without printing its password.** `forge-runner git-credential probe` answers the same lookup and prints no password; `get` refuses a terminal; the judging guide names the probe (ISS-2133).
+
 ## [0.4.0-dev.1136] - 2026-12-24
 
 Room masters read the whole wait window before asking a question again
