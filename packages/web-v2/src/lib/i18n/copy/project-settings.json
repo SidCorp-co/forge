@@ -378,6 +378,8 @@
     "settings.project.gates.saved": "Gates saved",
     "settings.project.section.variables": "Variables",
     "settings.project.variables.title": "Variables",
+    "settings.project.variables.readers": "Admins read values. Every reveal is logged.",
+    "settings.project.variables.viaSecrets": "Edit in Secrets",
     "settings.project.variables.add": "Add variable",
     "settings.project.variables.save": "Save variable",
     "settings.project.variables.none": "No variables",
