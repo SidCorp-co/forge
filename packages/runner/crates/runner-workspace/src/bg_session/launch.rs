@@ -301,7 +301,68 @@ pub async fn logs(id: &str) -> Result<String, String> {
 
 /// Run `claude <args>` with the launcher's scrubbed environment, its output answered whole.
 async fn claude(args: &[String], cwd: Option<&Path>) -> Result<String, String> {
-    let mut cmd = tokio::process::Command::new(super::claude_bin());
+    let cmd = claude_command(args, cwd, scope_prefix().as_deref());
+    output(cmd, args.first().map_or("", String::as_str)).await
+}
+
+/// The memory a daemon's scope may hold before systemd kills in it (ISS-2194): the share of the
+/// box's RAM, or `infinity`, read from `FORGE_CLAUDE_SCOPE_MEMORY_MAX`. The default leaves the
+/// rest of the box (this runner, the panes unit, the database) alive when sessions run away; a
+/// 107.2G peak on one shared cgroup with no cap OOM-killed the whole daemon on 2026-12-22.
+const SCOPE_MEMORY_MAX_DEFAULT: &str = "70%";
+const SCOPE_TASKS_MAX: &str = "50%";
+
+/// The `systemd-run` words that put a launched `claude` in a transient scope of its own, outside
+/// this runner's service cgroup: a restart of the runner's unit (`KillMode=control-group`) then
+/// ends only the runner, not the background daemon `claude --bg` starts nor the sessions it
+/// hosts (ISS-2194). `None` where there is no user systemd (macOS, Windows, a bare container):
+/// the command runs as a child of the runner, as before.
+fn scope_prefix() -> Option<Vec<String>> {
+    // a test never creates a scope on the box it runs on
+    if !cfg!(target_os = "linux") || cfg!(test) {
+        return None;
+    }
+    let bin = which::which("systemd-run").ok()?;
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR")?;
+    if !Path::new(&runtime).join("systemd").exists() {
+        return None;
+    }
+    let max = std::env::var("FORGE_CLAUDE_SCOPE_MEMORY_MAX")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| SCOPE_MEMORY_MAX_DEFAULT.to_string());
+    Some(scope_words(&bin.to_string_lossy(), &max))
+}
+
+fn scope_words(systemd_run: &str, memory_max: &str) -> Vec<String> {
+    vec![
+        systemd_run.into(),
+        "--user".into(),
+        "--scope".into(),
+        "--collect".into(),
+        "--quiet".into(),
+        "--description=forge claude background daemon".into(),
+        format!("--property=MemoryMax={memory_max}"),
+        format!("--property=TasksMax={SCOPE_TASKS_MAX}"),
+        "--".into(),
+    ]
+}
+
+/// The command for `claude <args>`: behind `scope` (the `systemd-run` words) where there is one.
+fn claude_command(
+    args: &[String],
+    cwd: Option<&Path>,
+    scope: Option<&[String]>,
+) -> tokio::process::Command {
+    let claude = super::claude_bin();
+    let mut cmd = match scope {
+        Some([first, rest @ ..]) => {
+            let mut c = tokio::process::Command::new(first);
+            c.args(rest).arg(&claude);
+            c
+        }
+        _ => tokio::process::Command::new(&claude),
+    };
     cmd.args(args)
         .env_clear()
         .envs(
@@ -315,7 +376,7 @@ async fn claude(args: &[String], cwd: Option<&Path>) -> Result<String, String> {
     if let Some(dir) = cwd {
         cmd.current_dir(dir);
     }
-    output(cmd, args.first().map_or("", String::as_str)).await
+    cmd
 }
 
 /// What `cmd`, a `claude <verb> …`, printed, answered whole once it exits 0 within
@@ -411,6 +472,33 @@ pub fn write_settings(path: &Path, doc: &serde_json::Value) -> Result<(), String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_claude_command_starts_with_the_systemd_run_scope_wrapper_where_there_is_one() {
+        let words = scope_words("/usr/bin/systemd-run", "70%");
+        let args = vec!["--bg".to_string(), "--name".to_string(), "m".to_string()];
+        let cmd = claude_command(&args, None, Some(&words));
+        let std = cmd.as_std();
+        assert_eq!(std.get_program(), "/usr/bin/systemd-run");
+        let got: Vec<String> = std
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(&got[..3], ["--user", "--scope", "--collect"]);
+        assert!(got.contains(&"--property=MemoryMax=70%".to_string()));
+        let sep = got.iter().position(|a| a == "--").expect("a separator");
+        assert_eq!(&got[sep + 2..], args.as_slice(), "claude's own args follow it");
+    }
+
+    #[test]
+    fn without_a_scope_the_command_is_claude_itself() {
+        let args = vec!["stop".to_string(), "x".to_string()];
+        let cmd = claude_command(&args, None, None);
+        let std = cmd.as_std();
+        assert_ne!(std.get_program(), "systemd-run");
+        let got: Vec<String> = std.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(got, args);
+    }
 
     #[test]
     fn a_started_session_is_read_from_what_claude_printed_and_a_refusal_by_its_words() {

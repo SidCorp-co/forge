@@ -25,6 +25,9 @@ pub async fn run(ctx: Ctx, _args: Args) -> anyhow::Result<()> {
     for line in daemon_lines() {
         println!("{line}");
     }
+    for line in claude_daemon_lines() {
+        println!("{line}");
+    }
     println!(
         "core_url   {}",
         ctx.resolve_core_url(&cfg).unwrap_or_else(|| "—".into())
@@ -88,6 +91,54 @@ fn daemon_lines() -> Vec<String> {
         runner_update::BUILD_COMMIT,
         runner_core::agent_activity::now_ms(),
     )
+}
+
+/// The unit a Claude Code background daemon (`claude daemon run`) lives in, read from
+/// `/proc/<pid>/cgroup` (ISS-2194): inside the runner's own service, a restart of that service
+/// ends every session the daemon hosts.
+fn claude_daemon_lines() -> Vec<String> {
+    let Ok(procs) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for p in procs.flatten() {
+        let name = p.file_name().to_string_lossy().into_owned();
+        if !name.chars().all(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        let Ok(cmdline) = std::fs::read(p.path().join("cmdline")) else {
+            continue;
+        };
+        let words: Vec<&[u8]> = cmdline.split(|b| *b == 0).collect();
+        if !is_claude_daemon(&words) {
+            continue;
+        }
+        let cgroup = std::fs::read_to_string(p.path().join("cgroup")).unwrap_or_default();
+        out.push(format!("cc daemon  pid {name} — {}", unit_of_cgroup(&cgroup)));
+    }
+    out
+}
+
+fn is_claude_daemon(words: &[&[u8]]) -> bool {
+    let base = |w: &[u8]| String::from_utf8_lossy(w).rsplit('/').next().unwrap_or("").to_string();
+    words.first().is_some_and(|w| base(w).starts_with("claude"))
+        && words.get(1) == Some(&b"daemon".as_slice())
+        && words.get(2) == Some(&b"run".as_slice())
+}
+
+/// The last unit in a `/proc/<pid>/cgroup` path, with a warning where it is a `forge-runner`
+/// service, whose restart would kill the daemon.
+fn unit_of_cgroup(cgroup: &str) -> String {
+    let path = cgroup.lines().next().and_then(|l| l.rsplit(':').next()).unwrap_or("");
+    let unit = path
+        .rsplit('/')
+        .find(|c| c.ends_with(".service") || c.ends_with(".scope"))
+        .unwrap_or("no unit");
+    if path.contains("forge-runner") {
+        format!("unit {unit} — INSIDE the runner's own service: restarting it kills every session")
+    } else {
+        format!("unit {unit} — apart from the runner's service")
+    }
 }
 
 /// The sentence `--version` adds on stderr where a live daemon serves another
@@ -571,6 +622,17 @@ fn span(ms: i64) -> String {
 
 #[cfg(test)]
 mod orientation_tests {
+    #[test]
+    fn a_daemon_in_the_runners_service_is_named_so_and_one_in_a_scope_is_apart() {
+        let inside = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/forge-runner-dev.service\n";
+        assert!(super::unit_of_cgroup(inside).contains("INSIDE the runner's own service"));
+        let apart = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/run-r1.scope\n";
+        let said = super::unit_of_cgroup(apart);
+        assert!(said.contains("run-r1.scope") && said.contains("apart from"));
+        let w: Vec<&[u8]> = vec![b"/x/claude", b"daemon", b"run"];
+        assert!(super::is_claude_daemon(&w));
+    }
+
     /// The count a start's re-arm leaves in the ledger is what `status` says,
     /// and a ledger with none says none rather than nothing.
     #[test]
