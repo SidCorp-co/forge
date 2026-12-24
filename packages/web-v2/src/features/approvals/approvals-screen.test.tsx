@@ -18,7 +18,7 @@ import { APPROVALS_PROJECT as P, APPROVALS_READ as READ, STEWARD_DECISION } from
 import { answerIn, core, DECISIONS, keysDrawn, openAt, openLeftOut, posts, rowOf } from "@/test/approvals-page";
 import { fakeCore, renderWithQuery } from "@/test/render";
 import { ApprovalsScreen } from "./components/approvals-screen";
-import { bulkSummary } from "./derive";
+import { bulkSplit, bulkSummary, declineOf } from "./derive";
 import { UNDO_MS } from "./use-decide";
 
 vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble({ useRouter: () => ({ push: vi.fn() }) }));
@@ -438,6 +438,18 @@ describe("bulkSummary", () => {
     // a question with two plain answers and none recommended is answered in its peek, never guessed
     const open = READ.decisions.filter((d) => d.key === "REQ-141").map((d) => ({ ...d, answers: d.answers.map((a) => ({ ...a, recommended: false })) }));
     expect(bulkSummary(open)).toEqual({ yields: [], checkFirst: 0, noApprove: 1 });
+  });
+});
+
+describe("bulkSplit", () => {
+  it("names the rows a bulk Decline cannot send, never dropping them from the selection", () => {
+    const { sent, left } = bulkSplit(READ.decisions, "decline");
+    expect(sent.map((x) => x.d.id)).toEqual(READ.decisions.filter((d) => declineOf(d)).map((d) => d.id));
+    expect(left.map((d) => d.id)).toEqual(READ.decisions.filter((d) => !declineOf(d)).map((d) => d.id));
+    expect(sent.length + left.length).toBe(READ.decisions.length);
+    expect(sent.every((x) => x.answer.declines)).toBe(true);
+    // a row with no declining answer is left, however many answers it has
+    expect(left.length).toBeGreaterThan(0);
   });
 });
 

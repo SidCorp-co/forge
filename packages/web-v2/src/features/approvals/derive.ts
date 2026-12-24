@@ -65,6 +65,21 @@ export function bulkApproveOf(d: NeedsYouDecision): DecisionAnswer | null {
   return a && !a.needsReason ? a : null;
 }
 
+/**
+ * The selected rows a bulk act sends, each with its answer, and the ones it leaves: a row with no ✓
+ * a bulk approve may send, or no ✕, stays selected for its peek and is named, never dropped (ISS-539).
+ */
+export function bulkSplit(selected: readonly NeedsYouDecision[], how: "approve" | "decline"): { sent: { d: NeedsYouDecision; answer: DecisionAnswer }[]; left: NeedsYouDecision[] } {
+  const sent: { d: NeedsYouDecision; answer: DecisionAnswer }[] = [];
+  const left: NeedsYouDecision[] = [];
+  for (const d of selected) {
+    const answer = how === "approve" ? bulkApproveOf(d) : declineOf(d);
+    if (answer) sent.push({ d, answer });
+    else left.push(d);
+  }
+  return { sent, left };
+}
+
 export interface BulkSummary {
   yields: { kind: NeedsYouYield; n: number }[];
   /** Selected rows the agent asks to be checked first. */
