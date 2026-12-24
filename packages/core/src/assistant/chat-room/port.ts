@@ -13,7 +13,6 @@ import type {
   ConversationVenue,
   DeliveryOptions,
   DeliveryReceipt,
-  RequestAck,
   ScreenedMessage,
 } from '../../conversations/index.js';
 import { db } from '../../db/client.js';
@@ -36,7 +35,6 @@ import {
   type RocketChatRestAuth,
   type RocketChatRestMessage,
   type RoomShape,
-  reactToMessage,
   resolveRoomShape,
   sendFixedReply,
 } from '../../integrations/rocketchat/index.js';
@@ -154,11 +152,6 @@ async function authForVenue(
 ): Promise<RocketChatRestAuth | null> {
   return (await connectionForVenue(namespace, rid, projectId))?.auth ?? null;
 }
-
-/**
- * The emoji a received request is marked with, and the one the terminal clear removes.
- */
-const RECEIVED_EMOJI = 'eyes';
 
 /**
  * Show the room the bot is typing, under the name the server will accept.
@@ -295,24 +288,14 @@ export const rocketChatConversationPorts: ConversationAdapterPorts<RocketChatFra
     return rocketChatVenueId(parts.namespace, parts.rid, anchor);
   },
 
-  async acknowledge(venue: ConversationVenue, ack: RequestAck): Promise<void> {
+  async showWorking(venue: ConversationVenue, on: boolean): Promise<void> {
     const parts = parseRocketChatVenueId(venue.externalId);
     if (!parts) return;
     const conn = await connectionForVenue(parts.namespace, parts.rid, venue.projectId);
     if (!conn) return;
-    if (ack.kind === 'received') {
-      const ok = await reactToMessage(conn.auth, ack.messageId, RECEIVED_EMOJI, ack.on);
-      if (!ok) {
-        logger.warn(
-          { rid: parts.rid, messageId: ack.messageId, on: ack.on, connectionId: conn.connectionId },
-          'rocketchat: the server refused the receipt reaction',
-        );
-      }
-      return;
-    }
     const live = liveConnectionFor(conn.connectionId);
     if (live?.client.getState() !== 'live') return;
-    await showActivity(live, conn.connectionId, parts.rid, ack.on);
+    await showActivity(live, conn.connectionId, parts.rid, on);
   },
 
   async canDeliver(venue: ConversationVenue): Promise<boolean> {

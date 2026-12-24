@@ -528,7 +528,7 @@
     "packages/core/src/comments/tree.ts": 19,
     "packages/core/src/contracts-generate.ts": 9,
     "packages/core/src/conversations/access.ts": 19,
-    "packages/core/src/conversations/acknowledgement.ts": 17,
+    "packages/core/src/conversations/working-indicator.ts": 17,
     "packages/core/src/conversations/answer-turn.ts": 10,
     "packages/core/src/conversations/attachment-service.ts": 35,
     "packages/core/src/conversations/canonical-entry.ts": 11,
