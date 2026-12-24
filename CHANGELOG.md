@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1142] - 2026-12-24
+
+Live runs survive a slow core, and designs record on projects without module labels
+
+### Fixed
+
+- **A server order's result is no longer lost while core is down.** The infra agent resends it until core takes it, a repeat changes nothing, and a refused approver note names its token (ISS-2158, ISS-2159).
+- **The Issues table reads on a phone.** The status leads each row, Waiting on is a short label, the update time opens on tap in one date format, and a filter switch shows a loading sign.
+- **A live run is no longer failed "runner unreachable" by a slow core.** The runner beats each live session on its own clock, each core call bounded to 20 seconds, and core spares a silent session whose device still heartbeats.
+
 ## [0.4.0-dev.1141] - 2026-12-24
 
 Room agents, secrets and the Issues page work more reliably and say more
