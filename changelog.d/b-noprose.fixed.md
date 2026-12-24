@@ -1,0 +1,1 @@
+**Core writes no owner-facing prose.** Venue sweep gone, a product question posts only its asker's words, room notices are facts for the agent, open questions carry facts, a placement settles its answer, a no-change day hands no daily review.

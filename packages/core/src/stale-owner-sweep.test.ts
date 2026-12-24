@@ -272,7 +272,7 @@ describe('the queue owner is told one line (ISS-2139 c8)', () => {
     const { queueOwnerLine } = await import('./stale-owner-sweep.js');
     const mk = (title: string, hours: number) => ({ title, hours }) as StaleIssue;
     const line = queueOwnerLine([mk('Newer', 30), mk('Dán ảnh chụp màn hình', 404), mk('Mid', 90)]); // i18n-allow: Vietnamese title
-    expect(line).toBe('3 việc chưa ai nhận; cũ nhất — Dán ảnh chụp màn hình: 404 giờ'); // i18n-allow: Vietnamese line
+    expect(line).toBe('3 issues nobody has taken; oldest: Dán ảnh chụp màn hình, 404 h'); // i18n-allow: Vietnamese title
     expect(line?.includes('\n')).toBe(false);
     expect(queueOwnerLine([])).toBeNull();
   });
@@ -300,7 +300,7 @@ describe('a queue nobody handed to a master goes to its owner as one line (ISS-2
     expect(handOwnerNotice).toHaveBeenCalledTimes(1);
     const n = noticeCalls()[0] as { channel: string; lines: string[]; ask: string };
     expect(n.channel).toBe('owner');
-    expect(n.lines).toEqual(['3 việc chưa ai nhận; cũ nhất — Dán ảnh chụp màn hình: 404 giờ']); // i18n-allow: Vietnamese line
+    expect(n.lines).toEqual(['3 issues nobody has taken; oldest: Dán ảnh chụp màn hình, 404 h']); // i18n-allow: Vietnamese title
     expect(n.ask).toMatch(/held by the project's owner/);
     expect(n.ask).toMatch(/language of the thread/);
     expect(bells()).toBe(1);

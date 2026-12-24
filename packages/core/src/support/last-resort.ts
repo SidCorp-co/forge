@@ -15,9 +15,10 @@ import {
   releaseLastResort,
 } from '../conversations/index.js';
 import { logger } from '../lib/logger.js';
+import { handOwnerNotice } from './owner-notice.js';
 import { isCoreThread, supportVenueId } from './rules.js';
 import type { RoomRow } from './store.js';
-import { configuredChannelOf, destinationOf, lineOf, postTo } from './technical-channel.js';
+import { configuredChannelOf } from './technical-channel.js';
 import { roomAuth, TOP_LEVEL } from './thread.js';
 
 /**
@@ -54,8 +55,9 @@ export async function endLastResortWait(room: RoomRow, thread: string): Promise<
 }
 
 /**
- * Tell the project's technical channel once that `room`'s session cannot answer (ISS-1531): `detail`
- * says what happened, and the line says the messages stay queued and nothing was posted in the room.
+ * Hand the project's technical channel agent, once, the facts that `room`'s session cannot answer
+ * (ISS-1531): what happened, that the messages stay queued and that nothing was posted in the room.
+ * Core writes no sentence of it (ISS-2228): the agent tells the channel in the readers' words.
  * Told once while the room waits. Where the project has no channel set up, nothing is said anywhere
  * (`no-channel`) and the claim is kept, so the room's wait is read once; one that could not be
  * posted is given back, so the next case tries again.
@@ -66,26 +68,27 @@ export async function tellRoomNotice(
   detail: string,
 ): Promise<Told> {
   const place = await placeOf(room, TOP_LEVEL);
-  const words = `Room ${room.rid}: ${detail}. Messages to it stay queued and are answered once it is back; nothing was posted in the room.`;
-  const claimed = await claimLastResort(place, kind, words);
+  const claimed = await claimLastResort(place, kind, `${kind}: ${detail}`);
   if (!claimed) return { posted: false, why: 'already-told' };
   if (!(await configuredChannelOf(room.projectId))) return { posted: false, why: 'no-channel' };
   try {
-    const to = await destinationOf(room, '/notice');
-    if (!to.ok) {
-      logger.error(
-        { roomId: room.id, refusals: to.refusals },
-        "support: the project's technical channel could not be reached, so the room's notice is not said",
-      );
-    } else {
-      const text = await lineOf(room, to.value.kind, claimed);
-      const out = await postTo(room, to.value, text);
-      if (out.ok) {
-        return { posted: true, messageId: out.value.messageId, conversationId: '' };
-      }
-    }
+    // facts for the channel agent, who writes the line in the reader's language; core composes no sentence (ISS-2228)
+    const handed = await handOwnerNotice({
+      projectId: room.projectId,
+      kind: 'room-notice',
+      key: `room-notice:${room.id}:${kind}:${place.venue}`,
+      lines: [
+        `room: ${room.rid}`,
+        `what happened: ${kind === 'offline' ? 'no box runs the room session' : "the room session's turn failed after retries"}`,
+        `detail: ${detail}`,
+        "members' messages: kept queued, answered once the session is back",
+        'posted in the room: nothing',
+      ],
+      ask: "The room above cannot answer its members now. Tell the project's technical channel once, in its readers' language and your own words, what happened and that nothing was posted in the room; finding null where the record shows the room answering again.",
+    });
+    if (handed) return { posted: true, messageId: null, conversationId: '' };
   } catch (err) {
-    logger.error({ err, roomId: room.id }, "support: the room's notice could not be posted");
+    logger.error({ err, roomId: room.id }, "support: the room's notice could not be handed");
   }
   await releaseLastResort(place);
   return { posted: false, why: 'post-failed' };

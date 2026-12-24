@@ -47,7 +47,7 @@ export const QUESTION_REST_CARDS = {
     practice: [
       'about is one object, `{"requirement":null}` for the requirement your issue delivers; the answer is recorded on that item as a decision.',
       'Ask, then park without `needs` and the park waits on the question; or, asked in words, park once with `needs` and the same `about`.',
-      'Recommend one option and say why in plain words; the person answers by one click.',
+      'Recommend one option and say why in plain words; the person answers by one click. Ask a matter once, here: a chat post is this question’s rendering, and the person’s chat reply settles it (the receiver places it as the answer).',
     ],
     example: {
       issueId: '6f1c2a0e-5b7d-4c1e-9a3f-2d8e4b6c7a10',

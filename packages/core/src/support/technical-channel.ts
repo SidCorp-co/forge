@@ -15,6 +15,7 @@ import type { TechnicalChannel, TechnicalNeed } from '@forge/contracts/support-t
 import {
   directRoomFor,
   FIXED_REPLY_CONSTANT,
+  type ReplySendProof,
   sendFixedReply,
 } from '../integrations/rocketchat/index.js';
 import { readProjectDocument } from '../project-config/index.js';
@@ -172,9 +173,19 @@ export async function projectOfThread(room: RoomRow, thread: string): Promise<st
   return room.projectId;
 }
 
-export async function postTo(room: RoomRow, to: Destination, text: string): Promise<Raised> {
+export async function postTo(
+  room: RoomRow,
+  to: Destination,
+  text: string,
+  proof?: ReplySendProof,
+): Promise<Raised> {
   if (to.kind === 'thread') {
-    const posted = await postInThread({ room: to.room, thread: to.thread, text });
+    const posted = await postInThread({
+      room: to.room,
+      thread: to.thread,
+      text,
+      ...(proof ? { proof } : {}),
+    });
     return {
       ok: true,
       value: {
@@ -186,11 +197,12 @@ export async function postTo(room: RoomRow, to: Destination, text: string): Prom
     };
   }
   const { auth } = await roomAuth(room);
-  const safe = await scrubbedForRoom(room, text);
+  // a line the screen proved (an agent's) goes as it was proved; any other is scrubbed here
+  const safe = proof ? text : await scrubbedForRoom(room, text);
   const { messageId } = await sendFixedReply(
     { kind: 'rest', auth, rid: to.rid },
     safe,
-    FIXED_REPLY_CONSTANT,
+    proof ?? FIXED_REPLY_CONSTANT,
   );
   return { ok: true, value: { channel: 'dm', rid: to.rid, messageId, thread: null } };
 }
@@ -275,43 +287,37 @@ async function turnAt(room: RoomRow, to: Destination): Promise<TechnicalTurn> {
  * posted nothing; the agent reacts to the asker's message and tells it the answer once, when it is in. An agent's raise first reads
  * the thread it posts into (ISS-1299): held while a person's message there within the turn is not the
  * one it answers, and refused where its words are not in his language; its words are posted only
- * once the whole line passed the screen. Core's own line naming an act it refused (`act-deny.ts`) is
- * written by core and posted as written.
+ * once the whole line passed the screen. Core writes no line of its own here (ISS-2228): a refused
+ * act is raised by the agent, in its own words.
  */
 export async function raiseTechnical(
   room: RoomRow,
   input: { thread: string; need: TechnicalNeed; text: string; answers?: string | undefined },
-  written: 'agent' | 'core' = 'agent',
 ): Promise<Raised> {
   // a notice thread Forge handed a task in raises from the same door (ISS-1347)
   const conversationId = await actingThread(room, input.thread);
   if (!conversationId) return threadUnknown(input.thread);
   // an agent's raise citing a project's own thread of the shared room is about that project (ISS-1469)
-  const projectId =
-    written === 'agent' ? await projectOfThread(room, input.thread) : room.projectId;
+  const projectId = await projectOfThread(room, input.thread);
   const to = await destinationOf(room, '/need', projectId);
   if (!to.ok) return to;
   const at = { conversationId, thread: input.thread, tool: TECHNICAL };
-  let text: string;
-  if (written === 'agent') {
-    const turn = await turnAt(room, to.value);
-    const sameRoom = to.value.kind === 'thread' && to.value.room.id === room.id;
-    const unread = heldRaise(turn, input.answers, sameRoom);
-    if (unread) return unread;
-    const line = await screenForThread(
-      room,
-      conversationId,
-      input.thread,
-      await lineOf(room, to.value.kind, input.text, null, projectId),
-      'operations-reply',
-      at.tool,
-    );
-    if (!line.ok) return line;
-    text = line.value.text;
-  } else {
-    text = await lineOf(room, to.value.kind, input.text, null, projectId);
-  }
-  const out = await postTo(room, to.value, text);
+  const turn = await turnAt(room, to.value);
+  const sameRoom = to.value.kind === 'thread' && to.value.room.id === room.id;
+  const unread = heldRaise(turn, input.answers, sameRoom);
+  if (unread) return unread;
+  const line = await screenForThread(
+    room,
+    conversationId,
+    input.thread,
+    await lineOf(room, to.value.kind, input.text, null, projectId),
+    'operations-reply',
+    at.tool,
+  );
+  if (!line.ok) return line;
+  const text = line.value.text;
+  const proof = line.value.proof;
+  const out = await postTo(room, to.value, text, proof);
   if (!out.ok) return out;
   await insertAction({
     roomId: room.id,

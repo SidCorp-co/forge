@@ -57,7 +57,11 @@ export async function chatIdsOf(
   ];
 }
 
-/** The round as the decider reads it: the asker's own plain text where it wrote one, else its prompt, and the options. */
+/**
+ * The round as the decider reads it: the asker's own words alone (its plain text where it wrote one,
+ * else its prompt) and the options. Core adds no heading, lead or instruction of its own: the asker
+ * wrote the question in the reader's language, and what it asks is its to say (ISS-2228).
+ */
 export async function questionText(questionId: string): Promise<string | null> {
   const [q] = await db
     .select({ steps: agentQuestions.steps })
@@ -68,11 +72,7 @@ export async function questionText(questionId: string): Promise<string | null> {
   if (!step) return null;
   const words = (step.plain?.trim() || step.prompt).trim();
   const options = isChoiceStep(step) ? step.options.map((o) => `- ${o.label}`).join('\n') : '';
-  return [
-    'A product question needs your decision. Reply here with your answer:',
-    words,
-    ...(options ? [options] : []),
-  ].join('\n\n');
+  return [words, ...(options ? [options] : [])].join('\n\n');
 }
 
 const failed = async (projectId: string, cause: string): Promise<DeciderDelivery> => {

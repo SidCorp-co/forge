@@ -103,7 +103,7 @@ async function post(
     const to = await destinationOf(room, '/check');
     if (!to.ok) return to;
     send = async () => {
-      const posted = await postTo(room, to.value, screened.text);
+      const posted = await postTo(room, to.value, screened.text, screened.proof);
       if (!posted.ok) return posted;
       const { messageId } = posted.value;
       return { ok: true, value: { messageId, conversationId: null, thread: null } };
@@ -195,6 +195,7 @@ interface Opened {
   to: string;
   dest: Destination;
   text: string;
+  proof: ProvenMessage;
 }
 
 /**
@@ -251,6 +252,7 @@ async function openDirects(
       to: d.to,
       dest: { kind: 'dm', rid: at.rid, user: d.to },
       text: screened.value.text,
+      proof: screened.value.proof,
     });
   }
   return { ok: true, value: opened };
@@ -285,7 +287,7 @@ export async function reminderResult(
   const untold: string[] = [];
   for (const o of opened) {
     try {
-      const sent = await postTo(room, o.dest, o.text);
+      const sent = await postTo(room, o.dest, o.text, o.proof);
       (sent.ok ? told : untold).push(o.to);
       if (sent.ok) {
         await insertAction({
