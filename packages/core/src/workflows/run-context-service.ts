@@ -18,6 +18,7 @@ import {
   artifactContextRefusal,
   type LoadedArtifact,
   type TracedDesignRow,
+  unpinnedBuild,
 } from './run-context.js';
 
 const designRowOf = (r: Record<string, unknown>): TracedDesignRow => ({
@@ -43,11 +44,9 @@ const designRowOf = (r: Record<string, unknown>): TracedDesignRow => ({
  */
 async function tracedDesignsOf(issueId: string): Promise<TracedDesignRow[]> {
   const [issue] = (await db.execute(sql`
-    SELECT i.id AS issue_id, i.requirement_id, r.req_seq, w.id AS built_id, w.flow AS built_flow
+    SELECT i.id AS issue_id, i.requirement_id, r.req_seq
     FROM issues i
     LEFT JOIN requirements r ON r.id = i.requirement_id
-    LEFT JOIN workflow_builds wb ON wb.issue_id = i.id
-    LEFT JOIN project_workflows w ON w.id = wb.workflow_id
     WHERE i.id = ${issueId}
   `)) as unknown as Array<Record<string, unknown>>;
   if (issue?.requirement_id) return pinnedDesignsOf(issue);
@@ -81,13 +80,23 @@ async function pinnedDesignsOf(issue: Record<string, unknown>): Promise<TracedDe
          ORDER BY revision DESC, seq DESC LIMIT 1)
     ORDER BY w.flow
   `)) as unknown as Array<Record<string, unknown>>;
-  if (issue.built_id && !rows.some((r) => String(r.id) === String(issue.built_id))) {
+  // every workflow the issue builds is checked, not the first one a join returns
+  const built = (await db.execute(sql`
+    SELECT w.id, w.flow
+    FROM workflow_builds wb JOIN project_workflows w ON w.id = wb.workflow_id
+    WHERE wb.issue_id = ${String(issue.issue_id)}
+  `)) as unknown as Array<Record<string, unknown>>;
+  const unpinned = unpinnedBuild(
+    built.map((b) => ({ id: String(b.id), flow: String(b.flow) })),
+    rows.map((r) => String(r.id)),
+  );
+  if (unpinned) {
     throw artifactContextRefusal(
       'ARTIFACT_CONTEXT_UNLOADABLE',
       {
         kind: 'workflow-design',
-        ref: String(issue.built_flow),
-        workflowId: String(issue.built_id),
+        ref: unpinned.flow,
+        workflowId: unpinned.id,
         revision: null,
       },
       `the issue builds it, and ${key}'s latest baseline pins no revision of it; link the design to ${key} and re-pin, or unlink the build`,

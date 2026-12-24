@@ -92,6 +92,17 @@ export function artifactContextRefusal(
   );
 }
 
+/** The first workflow the issue builds (by flow) that the latest baseline does not pin; null when each is pinned. */
+export function unpinnedBuild(
+  built: readonly { id: string; flow: string }[],
+  pinnedIds: readonly string[],
+): { id: string; flow: string } | null {
+  return (
+    [...built].sort((a, b) => a.flow.localeCompare(b.flow)).find((b) => !pinnedIds.includes(b.id)) ??
+    null
+  );
+}
+
 type Doc = Record<string, unknown>;
 
 interface SliceStep {
