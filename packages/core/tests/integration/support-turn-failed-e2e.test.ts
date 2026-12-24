@@ -260,7 +260,9 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
     expect(roomLinesAll()).toEqual([]);
     expect(handed(seen, 'Still there?')).toBe(3);
     expect(await failedLines(refund)).toEqual([]);
-    expect(await recorded('turn_failed', refund)).toHaveLength(2);
+    await expect
+      .poll(async () => (await recorded('turn_failed', refund)).length, { timeout: 15_000 })
+      .toBe(2);
     // a turn that completes ends the slow back-off: the held message goes with it and is answered
     play(seen, new Map());
     await w.chat.say(w.chat.bob, 'Thanks', refund);
