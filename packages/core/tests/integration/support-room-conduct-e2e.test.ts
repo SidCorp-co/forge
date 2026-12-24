@@ -218,7 +218,7 @@ describe('wide grants by default, with a deny list raised in the technical chann
     return { out, thread: heard.id };
   }
 
-  it('refuses a production deploy and a data deletion by name, raising each in the technical channel', async () => {
+  it('refuses a production deploy and a data deletion by name, raising nothing itself and teaching the agent to raise each', async () => {
     // a direct message the project names, where its organization binds no shared room (ISS-1623)
     await setChannel({ kind: 'dm' });
     await setDoc('environments,dev,tier', 'production');
@@ -233,13 +233,11 @@ describe('wide grants by default, with a deny list raised in the technical chann
       command: 'rm -rf /var/data/orders',
     });
     expect(code(wipe.out), JSON.stringify(wipe.out)).toBe('SUPPORT_ACT_DENIED');
-    const raised = w.stand
-      .linesIn('D-alice')
-      .slice(before)
-      .map((l) => l.text);
-    expect(raised).toHaveLength(2);
-    expect(raised[0]).toContain('a production deploy');
-    expect(raised[1]).toContain('deleting data');
+    // ISS-2228: core raises nothing itself; the refusal names the class and teaches the agent to raise it
+    expect(w.stand.linesIn('D-alice').slice(before)).toEqual([]);
+    expect(JSON.stringify(deploy.out)).toContain('support.technical');
+    expect(JSON.stringify(wipe.out)).toContain('deleting data');
+    expect(JSON.stringify(wipe.out)).toContain('support.technical');
     expect(w.threadLines(w.stand.rid, deploy.thread)).toEqual([]);
   });
 

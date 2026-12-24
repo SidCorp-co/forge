@@ -49,9 +49,18 @@ const offlineLinesIn = async (thread: string) =>
     (l) => l.tmid === thread && l.text === LAST_RESORT_LINES.offline,
   );
 
-/** The project's technical channel, set up on Forge as a direct message to alice (ISS-1531). */
-const channel = () => `D-${w.chat.alice.username}`;
-const notices = () => (w.chat as StandInRocketChat).linesIn(channel());
+/**
+ * The facts core handed the technical channel's agent for this project's rooms (ISS-2228): core posts
+ * no sentence of a room's break, it hands the agent one `room-notice` firing per wait.
+ */
+const notices = async () =>
+  (
+    await rows<{ lines: string[] }>(sql`
+      SELECT input -> 'ownerNotice' -> 'lines' AS lines FROM support_actions
+       WHERE kind = 'message_in' AND project_id IN (SELECT id FROM projects WHERE org_id =
+             (SELECT org_id FROM projects WHERE id = ${w.projectId}::uuid))
+         AND input -> 'ownerNotice' ->> 'kind' = 'room-notice'`)
+  ).map((r) => r.lines.join('\n'));
 
 /** The member's message in `thread`, recorded and still waiting, made to have waited `ms` already. */
 async function waited(thread: string, ms: number): Promise<void> {
@@ -162,10 +171,8 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
   // ISS-1531: it is said to the technical channel, once, after the grace window, and never in the room
   it('tells the technical channel the offline notice once, only after the grace window, the room nothing, and hands the message on when a box is back', async () => {
     await w.settleWarm();
-    await seedProjectDocument(w.projectId, w.ownerId, {
-      environments: {},
-      extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.userId } },
-    });
+    // the channel agent the facts are handed to: the organization's shared operations room, its session on this box
+    await w.bindSharedRoom();
     const seen: string[] = [];
     w.box.model = async (turn) => {
       for (const m of turn.messages) if (m.from !== 'forge') seen.push(m.text);
@@ -175,11 +182,12 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
     await waited(thread, 0);
     await ticks();
     // [OFFLINE_NO_GRACE] before the fix: the line was posted on the message's first hand-over
-    expect(notices()).toEqual([]);
+    expect(await notices()).toEqual([]);
     await waited(thread, OFFLINE_GRACE_MS + 1_000);
     await ticks();
-    expect(notices()).toHaveLength(1);
-    expect(notices()[0]?.text).toContain(w.chat.rid);
+    expect(await notices()).toHaveLength(1);
+    expect((await notices())[0]).toContain(`room: ${w.chat.rid}`);
+    expect((await notices())[0]).toContain('no box runs the room session');
     expect(await offlineLinesIn(thread)).toEqual([]);
     expect(
       (w.chat as StandInRocketChat)
@@ -224,11 +232,11 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
     await rows(sql`
       INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, external_id, input)
       VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${thread}, 'reply', 'session', 'answered-in-grace', '{"text": "Your import finished."}'::jsonb)`);
-    const told = notices().length;
+    const told = (await notices()).length;
     await waited(thread, OFFLINE_GRACE_MS + 1_000);
     await ticks();
     expect(await offlineLinesIn(thread)).toEqual([]);
-    expect(notices(), 'an answered thread was noticed').toHaveLength(told);
+    expect(await notices(), 'an answered thread was noticed').toHaveLength(told);
     await boxIs('online');
     const { warmRoomsOfDevice } = await import('../../src/support/warm.js');
     await warmRoomsOfDevice(w.box.deviceId);

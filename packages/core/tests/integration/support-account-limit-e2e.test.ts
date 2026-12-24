@@ -126,9 +126,7 @@ describe('ISS-1687: a provider usage limit on the account', () => {
     const seen: Turn[] = [];
     play(seen, 'completed', null);
     await stand().say(stand().alice, 'Back yet?');
-    await expect
-      .poll(() => liftedHanded(), { timeout: 60_000 })
-      .toBe(1);
+    await expect.poll(() => liftedHanded(), { timeout: 60_000 }).toBe(1);
     await stand().say(stand().alice, 'And now?');
     await expect.poll(() => seen.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
     await new Promise((r) => setTimeout(r, 2_000));

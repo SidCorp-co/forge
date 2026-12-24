@@ -27,14 +27,24 @@ describe('an overdue receiving row', () => {
 // `postAnswersMessage` and is what `receiver-retry.ts` calls over the rows it loads), not a second copy in SQL.
 describe('a failed message is settled by the owed read’s rule', () => {
   const message = { id: 'm1', createdAt: new Date('2026-12-24T10:00:00Z'), projects: ['p-orvio'] };
-  const post = (o: { tool?: string | null; answers?: string[]; project?: string | null; at?: string }) => ({
+  const post = (o: {
+    tool?: string | null;
+    answers?: string[];
+    project?: string | null;
+    at?: string;
+  }) => ({
     at: new Date(o.at ?? '2026-12-24T10:05:00Z'),
     tool: o.tool === undefined ? MASTER_POST : o.tool,
     answers: o.answers ?? [],
     project: o.project === undefined ? 'p-orvio' : o.project,
   });
   it('agrees with postAnswersMessage wherever a post names the message or its project', () => {
-    for (const p of [post({ answers: ['m1'] }), post({}), post({ answers: ['other'] }), post({ project: 'p-x' })]) {
+    for (const p of [
+      post({ answers: ['m1'] }),
+      post({}),
+      post({ answers: ['other'] }),
+      post({ project: 'p-x' }),
+    ]) {
       const placed = new Set<string>();
       expect(postSettlesFailed(p, message, placed)).toBe(postAnswersMessage(p, message));
     }
@@ -44,7 +54,13 @@ describe('a failed message is settled by the owed read’s rule', () => {
     expect(postSettlesFailed(named, message, new Set())).toBe(false);
     expect(postSettlesFailed(named, message, new Set(['p-late']))).toBe(true);
     // a post that came BEFORE the message settles nothing, placed project or not
-    expect(postSettlesFailed(post({ at: '2026-12-24T09:00:00Z', project: 'p-late' }), message, new Set(['p-late']))).toBe(false);
+    expect(
+      postSettlesFailed(
+        post({ at: '2026-12-24T09:00:00Z', project: 'p-late' }),
+        message,
+        new Set(['p-late']),
+      ),
+    ).toBe(false);
     // a post that is no master's (a room agent's reply) settles it by being later
     expect(postSettlesFailed(post({ tool: null, project: null }), message, new Set())).toBe(true);
   });

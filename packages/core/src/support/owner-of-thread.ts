@@ -38,7 +38,9 @@ export async function ownersOfThread(room: RoomRow, thread: string): Promise<str
   const slugs = (await projectSlugsOfRecordedThreads(room)).get(thread) ?? [];
   const siblings = slugs.length > 0 ? await orgSiblingProjects(room.projectId) : [];
   const ids = slugs.flatMap((slug) => siblings.find((p) => p.slug === slug)?.id ?? []);
-  const owners = await Promise.all((ids.length > 0 ? ids : [room.projectId]).map((id) => ownerForProject(room, id)));
+  const owners = await Promise.all(
+    (ids.length > 0 ? ids : [room.projectId]).map((id) => ownerForProject(room, id)),
+  );
   return [...new Set(owners.flatMap((o) => (o ? [o] : [])))];
 }
 

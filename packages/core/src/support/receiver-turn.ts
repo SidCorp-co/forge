@@ -264,7 +264,13 @@ export async function receiverTurnText(
   const parts: string[] = [
     guide ? `${DECISION_HOLDS_LINE}\n\n${guide.body}` : GUIDE_KEPT_LINE,
     ...(plan.since === null ? [] : [CHANGES_ONLY_LINE(plan.since)]),
-    receiverLineOf(room, projects, threads, projectsOfThreadId, await reachOf(room, projects, threads)),
+    receiverLineOf(
+      room,
+      projects,
+      threads,
+      projectsOfThreadId,
+      await reachOf(room, projects, threads),
+    ),
     INCIDENT_TEACHING,
     BELONGING_TEACHING,
     WAITS_LINE,

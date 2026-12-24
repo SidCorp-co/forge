@@ -23,6 +23,7 @@ import {
 import {
   bindTestRunner,
   createTestDevice,
+  createTestIssue,
   createTestProject,
   createTestUser,
   rows,
@@ -106,7 +107,7 @@ async function projectWith(labels: string[] | null): Promise<string> {
 }
 
 /** Fire the project's daily review and read the brief its master was handed. */
-async function briefOf(projectId: string): Promise<string> {
+async function fireOf(projectId: string): Promise<Reply> {
   const schedule = ok(
     await say('owner', 'POST', '/api/schedules', {
       projectId,
@@ -117,7 +118,16 @@ async function briefOf(projectId: string): Promise<string> {
     }),
     201,
   ).id as string;
-  const run = await say('owner', 'POST', `/api/schedules/${schedule}/run`);
+  return say('owner', 'POST', `/api/schedules/${schedule}/run`);
+}
+
+/**
+ * Fire the review on a project that changed (ISS-2139: a day nothing changed hands no brief, so one
+ * issue is touched first) and read the brief its master was handed.
+ */
+async function briefOf(projectId: string): Promise<string> {
+  await createTestIssue(projectId, ownerId, 1, { status: 'open', createdAt: new Date() });
+  const run = await fireOf(projectId);
   expect(run.status, JSON.stringify(run.json)).toBe(202);
   const [brief] = await rows<{ body: string }>(sql`
     SELECT i.body FROM session_inbox i
@@ -157,5 +167,18 @@ describe("the daily review's Sentry reads (ISS-973)", () => {
   it('names no Sentry link where no Sentry is bound', async () => {
     const projectId = await projectWith(null);
     expect(sentryLinks(await briefOf(projectId))).toEqual([]);
+  });
+});
+
+describe('a day the project changed nothing (ISS-2139)', () => {
+  it('hands no brief and is refused by name: DAILY_REVIEW_NO_DELTA', async () => {
+    const projectId = await projectWith(null);
+    const run = await fireOf(projectId);
+    expect(run.status, JSON.stringify(run.json)).toBe(422);
+    expect(JSON.stringify(run.json)).toContain('DAILY_REVIEW_NO_DELTA');
+    const handed = await rows<{ id: string }>(sql`
+      SELECT i.id FROM session_inbox i JOIN agent_sessions s ON s.id = i.agent_session_id
+       WHERE s.project_id = ${projectId} AND i.intent_id LIKE 'daily-review:%'`);
+    expect(handed).toEqual([]);
   });
 });

@@ -45,7 +45,9 @@ const NOTHING = 'Nothing was recorded or settled.';
  */
 async function projectsOfThread(room: RoomRow, thread: string): Promise<Outcome<string[]>> {
   const slugs =
-    room.kind === 'operations' ? ((await projectSlugsOfRecordedThreads(room)).get(thread) ?? []) : [];
+    room.kind === 'operations'
+      ? ((await projectSlugsOfRecordedThreads(room)).get(thread) ?? [])
+      : [];
   const siblings = slugs.length > 0 ? await orgSiblingProjects(room.projectId) : [];
   const ids = slugs.flatMap((slug) => siblings.find((p) => p.slug === slug)?.id ?? []);
   if (ids.length === 0) {
@@ -85,7 +87,11 @@ export async function settleOwnerWait(
   const projects = await projectsOfThread(room, input.thread);
   if (!projects.ok) return projects;
   // his message is cited as the owner of whichever project of the thread owes it
-  let cited = await ownersCitedMessage(room, await owedBy(room, projects.value[0] as string), input.message);
+  let cited = await ownersCitedMessage(
+    room,
+    await owedBy(room, projects.value[0] as string),
+    input.message,
+  );
   for (const id of projects.value.slice(1)) {
     if (cited.ok) break;
     cited = await ownersCitedMessage(room, await owedBy(room, id), input.message);

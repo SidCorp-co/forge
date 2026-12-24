@@ -76,7 +76,7 @@ export async function tellRoomNotice(
     const handed = await handOwnerNotice({
       projectId: room.projectId,
       kind: 'room-notice',
-      key: `room-notice:${room.id}:${kind}:${place.venue}`,
+      key: `room-notice:${room.id}:${kind}:${place.venue}:${new Date().toISOString()}`,
       lines: [
         `room: ${room.rid}`,
         `what happened: ${kind === 'offline' ? 'no box runs the room session' : "the room session's turn failed after retries"}`,
@@ -88,7 +88,10 @@ export async function tellRoomNotice(
     });
     if (handed) return { posted: true, messageId: null, conversationId: '' };
   } catch (err) {
-    logger.error({ err, roomId: room.id }, "support: the room's notice facts did not reach the channel agent");
+    logger.error(
+      { err, roomId: room.id },
+      "support: the room's notice facts did not reach the channel agent",
+    );
   }
   await releaseLastResort(place);
   return { posted: false, why: 'post-failed' };

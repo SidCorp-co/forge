@@ -57,7 +57,10 @@ vi.mock('./thread.js', () => ({
     new Map(
       [...world.recorded].map(([thread, slug]) => [
         thread,
-        [slug, ...(world.alsoRecorded.has(thread) ? [world.alsoRecorded.get(thread) as string] : [])],
+        [
+          slug,
+          ...(world.alsoRecorded.has(thread) ? [world.alsoRecorded.get(thread) as string] : []),
+        ],
       ]),
     ),
   projectThreadOfRoom: async () => 'own-thread',

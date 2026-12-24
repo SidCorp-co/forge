@@ -20,6 +20,7 @@ import {
 import {
   bindTestRunner,
   createTestDevice,
+  createTestIssue,
   createTestProject,
   createTestUser,
   rows,
@@ -28,6 +29,7 @@ import {
 type Who = 'owner' | 'box';
 let say: (who: Who, method: string, path: string, body?: unknown) => Promise<Reply>;
 let projectId = '';
+let ownerId = '';
 
 beforeAll(async () => {
   testEnv();
@@ -35,7 +37,7 @@ beforeAll(async () => {
   await startQueue();
   const { signUserToken } = await import('../../src/credentials/jwt.js');
   const { mintPat } = await import('../../src/credentials/pat.js');
-  const ownerId = (await createTestUser({ verified: true })).id;
+  ownerId = (await createTestUser({ verified: true })).id;
   projectId = (await createTestProject(ownerId)).id;
   const deviceId = await createTestDevice(ownerId);
   await bindTestRunner(projectId, deviceId);
@@ -97,6 +99,8 @@ describe('a daily review fire (ISS-862)', () => {
   });
 
   it('is recorded missed by name when the project has no live master', async () => {
+    // ISS-2139: a day nothing changed hands no brief, so the project has an issue touched now
+    await createTestIssue(projectId, ownerId, 1, { status: 'open', createdAt: new Date() });
     const settled = await fire(await dailyReview(), 422);
     expect(settled).toMatchObject({
       status: 'skipped',
@@ -175,6 +179,7 @@ describe('a daily review fire (ISS-862)', () => {
         maxJobPanes: 1,
       }),
     );
+    await createTestIssue(other, owner2, 1, { status: 'open', createdAt: new Date() });
     const created = ok(
       await say2('owner', 'POST', '/api/schedules', {
         projectId: other,

@@ -8,12 +8,12 @@
 import { and, asc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projects } from '../db/schema-projects.js';
-import { heldRoomsOfProject } from './rooms.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { personsReading } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
 import { placedAsExchange } from './placed-exchange.js';
 import { NOT_IN_RECEIVER } from './receiver-state.js';
+import { heldRoomsOfProject } from './rooms.js';
 import { projectThreadOfRoom } from './thread.js';
 import {
   answersOfRow,
@@ -108,7 +108,8 @@ export const roomMessagesOwed = async (projectId: string, now: Date = new Date()
   const own: SQL[] = [];
   for (const room of await heldRoomsOfProject(projectId)) {
     const thread = await projectThreadOfRoom(room, projectId);
-    if (thread) own.push(sql`(${supportRooms.rid} = ${room.rid} AND ${supportActions.thread} = ${thread})`);
+    if (thread)
+      own.push(sql`(${supportRooms.rid} = ${room.rid} AND ${supportActions.thread} = ${thread})`);
   }
   const claimedElsewhere =
     own.length === 0
@@ -122,6 +123,25 @@ export const roomMessagesOwedOn = (roomId: string, now: Date = new Date()) =>
     sql`${supportActions.roomId} = ${roomId}::uuid AND jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
     now,
   );
+
+/**
+ * A message placed on another project in this project's own thread is owed here too, with who claimed
+ * it (ISS-2227): the claimers by row id, the row's projects widened to hold `forProject`.
+ */
+function claimedByOf(
+  rows: { id: string; actorKind: string; projects: unknown }[],
+  forProject: string | undefined,
+): Map<string, string[]> {
+  const claimedBy = new Map<string, string[]>();
+  for (const r of rows) {
+    const placed = answersOfRow(r.projects as never);
+    if (forProject && r.actorKind !== 'core' && placed.length > 0 && !placed.includes(forProject)) {
+      claimedBy.set(r.id, placed);
+      (r as { projects: unknown }).projects = [...placed, forProject];
+    }
+  }
+  return claimedBy;
+}
 
 async function owedRead(
   scope: SQL,
@@ -179,15 +199,7 @@ async function owedRead(
     )
     .orderBy(asc(supportActions.createdAt));
   if (rows.length === 0) return [];
-  // a message placed on another project in this project's own thread is owed here too, with who claimed it (ISS-2227)
-  const claimedBy = new Map<string, string[]>();
-  for (const r of rows) {
-    const placed = answersOfRow(r.projects);
-    if (forProject && r.actorKind !== 'core' && placed.length > 0 && !placed.includes(forProject)) {
-      claimedBy.set(r.id, placed);
-      r.projects = [...placed, forProject];
-    }
-  }
+  const claimedBy = claimedByOf(rows, forProject);
   const answers = await db
     .select({
       rid: supportRooms.rid,

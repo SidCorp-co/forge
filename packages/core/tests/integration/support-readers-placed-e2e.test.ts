@@ -7,14 +7,13 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { supportActions } from '../../src/db/schema-support.js';
-import { receiverTurnText } from '../../src/support/receiver-turn.js';
-import { roomById } from '../../src/support/store.js';
-import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { readThreadAsMaster } from '../../src/support/master-thread-read.js';
+import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { ownersOfThread } from '../../src/support/owner-of-thread.js';
+import { receiverTurnText } from '../../src/support/receiver-turn.js';
 import { routingSignalsOf } from '../../src/support/routing-signals.js';
 import { projectReadsThread } from '../../src/support/shared-thread.js';
-import { type ActionRow, roomsOfProject } from '../../src/support/store.js';
+import { type ActionRow, roomById, roomsOfProject } from '../../src/support/store.js';
 import { technicalOwesNote } from '../../src/support/technical-owes.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
@@ -52,7 +51,9 @@ const now = Date.now();
 let seq = 0;
 
 const slugOf = async (id: string) =>
-  String((await rows<{ slug: string }>(sql`SELECT slug FROM projects WHERE id = ${id}::uuid`))[0]?.slug);
+  String(
+    (await rows<{ slug: string }>(sql`SELECT slug FROM projects WHERE id = ${id}::uuid`))[0]?.slug,
+  );
 
 /** One project's Rocket.Chat binding of the shared operations room, as forge binds Forge-Communicate. */
 async function bindOps(projectId: string, rid: string): Promise<string> {
@@ -61,7 +62,11 @@ async function bindOps(projectId: string, rid: string): Promise<string> {
     displayName: 'Babo',
     config: {
       serverUrl: chat.serverUrl,
-      role: { name: 'babo', persona: 'You are Babo. You coordinate Forge and delivery for the team.', grants: ['read'] },
+      role: {
+        name: 'babo',
+        persona: 'You are Babo. You coordinate Forge and delivery for the team.',
+        grants: ['read'],
+      },
     },
     secrets: { authToken: chat.bot.authToken, userId: chat.bot.userId },
     bindings: [
@@ -93,7 +98,11 @@ async function record(projectId: string, bindingId: string, threads: Record<stri
       ...document,
       target: {
         ...document.target,
-        operations: { ...document.target.operations, scope: 'forge', threads: { [chat.rid3]: threads } },
+        operations: {
+          ...document.target.operations,
+          scope: 'forge',
+          threads: { [chat.rid3]: threads },
+        },
       },
     },
   });
@@ -184,7 +193,10 @@ describe("ISS-2227: the access follows the placement (tonight's case)", () => {
       VALUES (${conv?.conversation_id}::uuid, ${mail}::uuid, 'project', 'who owes the token fix', 'who-owes', 'sidcorp-mail owes it (assumed)',
               'receiver', ARRAY[${msg?.id}::uuid], 'assumption', 'group')`);
 
-    const read = await readThreadAsMaster({ userId: w.ownerId, projectId: mail }, { thread: THREAD_EPOD });
+    const read = await readThreadAsMaster(
+      { userId: w.ownerId, projectId: mail },
+      { thread: THREAD_EPOD },
+    );
     // red before: SUPPORT_THREAD_UNKNOWN — the thread is EPOD's, and sidcorp-mail has no standing in it
     expect(read.ok, JSON.stringify(read)).toBe(true);
     if (!read.ok) return;
@@ -196,7 +208,10 @@ describe("ISS-2227: the access follows the placement (tonight's case)", () => {
   });
 
   it('a thread nothing is placed on the caller in stays another project’s, refused by name', async () => {
-    const read = await readThreadAsMaster({ userId: w.ownerId, projectId: epod }, { thread: THREAD_MAIL });
+    const read = await readThreadAsMaster(
+      { userId: w.ownerId, projectId: epod },
+      { thread: THREAD_MAIL },
+    );
     expect(read.ok).toBe(false);
     expect(JSON.stringify(read)).toContain('SUPPORT_THREAD_UNKNOWN');
   });
@@ -243,7 +258,13 @@ describe('ISS-2193: a thread two projects record is both projects’', () => {
     if (!room) throw new Error('no shared room');
 
     // routing signals: both projects, never one
-    const head = { id: 'm-both', thread: THREAD_BOTH, actorKind: 'member', actorKey: 'u-owner', kind: 'message_in' } as ActionRow;
+    const head = {
+      id: 'm-both',
+      thread: THREAD_BOTH,
+      actorKind: 'member',
+      actorKey: 'u-owner',
+      kind: 'message_in',
+    } as ActionRow;
     const routing = (await routingSignalsOf(room, [head])).get('m-both');
     expect(routing).toEqual({ threadProjects: expect.arrayContaining([epodSlug, mailSlug]) });
 

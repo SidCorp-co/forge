@@ -84,7 +84,8 @@ export async function sharedReach<T extends { room: RoomRow }>(
   const shared = followed.filter((f) => isSharedOps(f.room) && (!rid || f.room.rid === rid));
   for (const at of shared) if (await standingIn(at.room, thread)) return { ok: true, value: at };
   // a message of the thread placed on this project: it owes it, so it reads it (ISS-2227)
-  for (const at of shared) if (await placedOn(at.room, thread, projectId)) return { ok: true, value: at };
+  for (const at of shared)
+    if (await placedOn(at.room, thread, projectId)) return { ok: true, value: at };
   const named = rid ? shared[0] : undefined;
   const elsewhere = named ?? (await firstRecordingElsewhere(shared, thread));
   return elsewhere ? sharedThreadRefusal(projectId, elsewhere.room, thread, nothing) : null;

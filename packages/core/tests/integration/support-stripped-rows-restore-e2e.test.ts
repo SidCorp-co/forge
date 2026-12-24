@@ -120,7 +120,11 @@ describe('ISS-2207: migrations 0804 and 0805 restore the stripped voiced blocks 
     const masterPost = await follow('S3', 5, 'master');
     const byReply = await stripped({ thread: 'S4', text: 'the room agent answered', min: 1 });
     const reply = await follow('S4', 5, 'reply');
-    const byOtherMaster = await stripped({ thread: 'S5', text: 'another project answered', min: 1 });
+    const byOtherMaster = await stripped({
+      thread: 'S5',
+      text: 'another project answered',
+      min: 1,
+    });
     const otherMaster = await follow('S5', 5, 'master', OTHER);
     const byPerson = await stripped({ thread: 'S6', text: 'a person replied', min: 1 });
     const person = await follow('S6', 5, 'person');
