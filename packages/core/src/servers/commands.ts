@@ -463,9 +463,24 @@ export async function reportCommand(
 ): Promise<ServerOutcome<{ command: ServerCommandView }>> {
   const row = await rowOf(projectId, id);
   if (!row) return { ok: false, refusals: [commandUnknownRefusal(id)] };
-  if (row.state !== 'running') return { ok: false, refusals: [notRunningRefusal(id, row.state)] };
+  const settled = row.state === 'succeeded' || row.state === 'failed';
+  if (row.state !== 'running' && !settled) {
+    return { ok: false, refusals: [notRunningRefusal(id, row.state)] };
+  }
   if (!signatureMatches(signCommand(env.JWT_SECRET, signedOf(row)), report.signature)) {
     return { ok: false, refusals: [signatureMismatchRefusal(id)] };
+  }
+  if (row.state !== 'running') {
+    // the agent retries a report core may have taken while the answer was lost (ISS-2158): the same
+    // signed report of the same outcome, on a row an agent report already settled, is accepted and
+    // changes nothing; another outcome, or a row the lease closed, stays refused
+    const sameOutcome = row.state === (report.ok ? 'succeeded' : 'failed');
+    if (!sameOutcome || row.result === LEASE_COMMAND_RESULT) {
+      return { ok: false, refusals: [notRunningRefusal(id, row.state)] };
+    }
+    const [again] = await viewsOf([row]);
+    if (!again) throw new Error('a reported command has no view');
+    return { ok: true, command: again };
   }
   for (const label of ['before', 'after'] as const) {
     const given = report[label];
