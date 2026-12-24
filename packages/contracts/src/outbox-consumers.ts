@@ -34,6 +34,8 @@ export const OUTBOX_CONSUMERS = {
 		"issue-move-reactions",
 		"steward",
 		"support-results",
+		// a wait naming the issue settles when its landing mark or end is recorded (ISS-2111)
+		"support-wait-settle",
 	],
 	"issue.dependency.changed": ["ws-broadcast", "dependency-health"],
 	"issue.landedWorkLeft": ["master-wake"],
@@ -53,6 +55,7 @@ export const OUTBOX_CONSUMERS = {
 		"master-wake",
 		"park-answer",
 		"ws-broadcast",
+		"support-wait-settle",
 	],
 	"comment.updated": ["activity-feed", "ws-broadcast"],
 	"comment.deleted": ["activity-feed", "ws-broadcast"],
@@ -157,7 +160,11 @@ export const OUTBOX_CONSUMERS = {
 	],
 	"release.committed": ["release-tag"],
 	"release.approvalDecided": ["release-approval-wake", "org-activity"],
-	"verdict.recorded": ["release-highlights", "issue-fail-reopen"],
+	"verdict.recorded": [
+		"release-highlights",
+		"issue-fail-reopen",
+		"support-wait-settle",
+	],
 	"credential.tokenChanged": ["ws-broadcast"],
 	// the thread that asked for a secret hears its slot was filled, never what with (ISS-1348)
 	"secret.slotFilled": ["support-secret-receipts"],
