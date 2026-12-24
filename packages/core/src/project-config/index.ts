@@ -74,6 +74,7 @@ export {
 } from './release-path.js';
 export {
   type DeploymentTrigger,
+  GATE_WAIT_DEFAULT_SECONDS,
   type ProjectDocument,
   type SiteDeclaration,
   STOREFRONT_PROVIDERS,

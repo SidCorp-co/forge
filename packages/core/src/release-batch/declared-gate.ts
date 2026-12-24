@@ -22,7 +22,7 @@ import {
   runPassed,
   type SourceHost,
 } from '../integrations/source-host/index.js';
-import { gateOf, readProjectDocument } from '../project-config/index.js';
+import { GATE_WAIT_DEFAULT_SECONDS, gateOf, readProjectDocument } from '../project-config/index.js';
 import { blocker } from './blocker-kit.js';
 import type { ReleaseBlocker } from './blocker-sentences.js';
 import type { ReleaseDeclaration } from './gate.js';
@@ -50,6 +50,7 @@ export type GateReading =
       /** `unreported`: no run of the check exists yet, and the commit is within the report window. */
       status: 'queued' | 'running' | 'unreported';
       since: string | null;
+      waitedSeconds?: number;
     }
   | { state: 'silent'; check: string; commit: string; since: string | null }
   | { state: 'unread'; check: string; where: string; reason: string };
@@ -131,6 +132,13 @@ interface GateDeps {
   now?: () => Date;
 }
 
+export const GATE_POLL_SECONDS = 15;
+
+export const gateClock = {
+  now: (): Date => new Date(),
+  sleep: (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms)),
+};
+
 const whereOf = (at: GateAt): string =>
   'branch' in at
     ? at.commit
@@ -193,6 +201,31 @@ export async function readDeclaredGate(
   }
 }
 
+export async function readDeclaredGateWaiting(
+  projectId: string,
+  at: GateAt | null,
+  deps: GateDeps = {},
+): Promise<GateReading> {
+  const now = deps.now ?? gateClock.now;
+  const read = (where: GateAt | null) => readDeclaredGate(projectId, where, { ...deps, now });
+  let reading = await read(at);
+  if (reading.state !== 'pending') return reading;
+  const gate = (await readProjectDocument(projectId))?.document.validation.gate;
+  const limit =
+    gate && gate.type !== 'none' ? (gate.timeoutSeconds ?? GATE_WAIT_DEFAULT_SECONDS) : 0;
+  if (limit === 0) return reading;
+  const pinned: GateAt | null =
+    at !== null && 'branch' in at ? { branch: at.branch, commit: reading.commit } : at;
+  const began = now().getTime();
+  let waited = 0;
+  while (reading.state === 'pending' && waited < limit) {
+    await gateClock.sleep(Math.min(GATE_POLL_SECONDS, limit - waited) * 1000);
+    waited = Math.round((now().getTime() - began) / 1000);
+    reading = await read(pinned);
+  }
+  return reading.state === 'pending' ? { ...reading, waitedSeconds: waited } : reading;
+}
+
 /** The release blocker a reading stands as, or null where it is a pass or declares nothing. */
 export function declaredGateBlocker(reading: GateReading): ReleaseBlocker | null {
   switch (reading.state) {
@@ -213,6 +246,7 @@ export function declaredGateBlocker(reading: GateReading): ReleaseBlocker | null
         status: reading.status,
         since: reading.since,
         windowMinutes: GATE_REPORT_WINDOW_MINUTES,
+        ...(reading.waitedSeconds === undefined ? {} : { waitedSeconds: reading.waitedSeconds }),
       });
     case 'silent':
       return blocker('RELEASE_GATE_CHECK_SILENT', {
@@ -261,9 +295,12 @@ export async function declaredGateHold(
 export async function assertDeclaredGate(
   projectId: string,
   at: GateAt | null,
-  deps: GateDeps = {},
+  deps: GateDeps & { wait?: boolean } = {},
 ): Promise<void> {
-  const blocked = await declaredGateHold(projectId, await readDeclaredGate(projectId, at, deps));
+  const reading = deps.wait
+    ? await readDeclaredGateWaiting(projectId, at, deps)
+    : await readDeclaredGate(projectId, at, deps);
+  const blocked = await declaredGateHold(projectId, reading);
   if (blocked) throw blockerRefusal(blocked.code, blocked.details);
 }
 

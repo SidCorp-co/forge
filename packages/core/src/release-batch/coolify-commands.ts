@@ -205,10 +205,10 @@ export async function runCoolifyDeploy(input: {
     if (await deployReachesProduction(projectId, input.integrationId)) {
       await assertApprovalAllowsAttempt(input.pipelineRunId, projectId);
       // the head moves between a cut and the agent's deploy: the declared gate is read again at the
-      // commit the deploy would put on production (ISS-809)
+      // commit the deploy would put on production (ISS-809), waiting for a check seconds old (ISS-841)
       const declared = await resolveReleaseDeclaration(projectId);
       if (declared?.kind === 'gated')
-        await assertDeclaredGate(projectId, gateAtProduction(declared));
+        await assertDeclaredGate(projectId, gateAtProduction(declared), { wait: true });
     }
     // ISS-1279 — the release path, and the only caller that takes the deploy lock: a release
     // reaching an environment another is mid-deploy to is refused rather than queued.
