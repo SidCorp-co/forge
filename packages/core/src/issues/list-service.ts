@@ -60,6 +60,8 @@ type IssueListFilters = {
   label?: readonly string[] | undefined;
   module?: readonly string[] | undefined;
   includeArchived?: boolean | undefined;
+  /** `auto`: filed by a detector or a system channel; `manual`: filed by a person or an agent at work. Counted in the buckets too. */
+  source?: 'auto' | 'manual' | undefined;
 };
 
 type IssueListPage = {
@@ -180,6 +182,7 @@ export async function listIssues(
     filters.includeArchived === true || filters.key !== undefined,
   ))
     both(side);
+  if (filters.source) both(buildOriginCondition(filters.source === 'auto' ? 'detector' : 'human'));
   if (filters.key !== undefined) {
     const parsed = parseIssueRef(
       filters.key,
