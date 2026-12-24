@@ -43,6 +43,7 @@ import {
 import { BABO, opsModel, SY } from '../helpers/ops-session-model.js';
 import { issueWithOpenQuestion } from '../helpers/park-with-question.js';
 import { boxToken, type Served, serveCore } from '../helpers/preview-world.js';
+import { SUPPORT_BOX_CAPS } from '../helpers/support-session-box.js';
 import { SessionBox } from '../helpers/support-world.js';
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
@@ -92,7 +93,7 @@ beforeAll(async () => {
   for (const id of Object.values(home)) await bindTestRunner(id, deviceId);
   await db.execute(sql`UPDATE runners SET last_seen_at = now() WHERE device_id = ${deviceId}`);
   await db.execute(
-    sql`UPDATE devices SET capabilities = '{"followUpCredential": true, "turnCredential": true, "confinedChatNetwork": true}'::jsonb WHERE id = ${deviceId}`,
+    sql`UPDATE devices SET capabilities = ${SUPPORT_BOX_CAPS}::jsonb WHERE id = ${deviceId}`,
   );
   box = new SessionBox(core.base, await boxToken(alice.id, deviceId), deviceId);
   await box.connect();
