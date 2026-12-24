@@ -163,6 +163,7 @@ export { readBranch, readPrecedents, readUnplaced } from './tree-read.js';
 export { conversationTreeRoutes } from './tree-routes.js';
 export { placeMessage } from './tree-service.js';
 export { channelOf, type TreeOutcome } from './tree-shared.js';
+export { closeLiveWaitsMatching } from './wait-settle.js';
 export {
   closeWindow,
   releaseWindow,
@@ -180,5 +181,4 @@ export {
   type WindowClaim,
   windowDeliveryKey,
 } from './windows.js';
-export { closeLiveWaitsMatching } from './wait-settle.js';
 export { showWorking } from './working-indicator.js';

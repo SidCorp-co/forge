@@ -47,7 +47,6 @@ async function declare(seq: number): Promise<{ sessionId: string; runId: string 
   const [row] = (await db.execute(
     sql`SELECT pipeline_run_id FROM agent_sessions WHERE id = ${sessionId}`,
   )) as unknown as Array<{ pipeline_run_id: string }>;
-  // declared 50 minutes ago, its taking of the lease too
   await db.execute(sql`UPDATE agent_sessions SET created_at = now() - interval '50 minutes',
     started_at = now() - interval '50 minutes' WHERE id = ${sessionId}`);
   await db.execute(sql`UPDATE issue_leases SET acquired_at = now() - interval '50 minutes'
@@ -92,7 +91,6 @@ describe('silent-run reaper on a real database (ISS-2136)', () => {
   it('a renewed lease keeps a 50-minute-old declaration alive; with none it is a suspect told to its declaring master', async () => {
     const alive = await declare(1);
     const quiet = await declare(2);
-    // the master that declared them: its own session row, owned by masterUserId
     const [master] = (await db.execute(sql`
       INSERT INTO agent_sessions (project_id, user_id, device_id, pipeline_run_id, kind, status)
       VALUES (${projectId}, ${masterUserId}, ${deviceId}, ${alive.runId}, 'master', 'running')

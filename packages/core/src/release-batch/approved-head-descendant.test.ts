@@ -23,7 +23,10 @@ describe('a head past the approved commit', () => {
         { path: 'changelog.d/b.fixed.md', change: 'removed' },
         { path: 'package.json', change: 'changed' },
       ],
-      { [`${A}:package.json`]: pkg({ version: '0.84.0' }), [`${B}:package.json`]: pkg({ version: '0.85.0' }) },
+      {
+        [`${A}:package.json`]: pkg({ version: '0.84.0' }),
+        [`${B}:package.json`]: pkg({ version: '0.85.0' }),
+      },
     );
     expect(await ownReleaseDiff(h, A, B)).toEqual({
       own: true,
@@ -32,7 +35,11 @@ describe('a head past the approved commit', () => {
   });
 
   it('is not where a source file changed', async () => {
-    const r = await ownReleaseDiff(host('ahead', [{ path: 'src/app.ts', change: 'changed' }]), A, B);
+    const r = await ownReleaseDiff(
+      host('ahead', [{ path: 'src/app.ts', change: 'changed' }]),
+      A,
+      B,
+    );
     expect(r).toMatchObject({ own: false });
     expect((r as { why: string }).why).toContain('src/app.ts');
   });

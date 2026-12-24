@@ -70,7 +70,6 @@ describe('a binding converting with messages its old bot left', () => {
         { timeout: 20_000 },
       )
       .toBeGreaterThanOrEqual(3);
-    // the carry reads what the receiver placed, so the seed waits for it to place all three
     await untilReceived();
     await rows(
       sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input)

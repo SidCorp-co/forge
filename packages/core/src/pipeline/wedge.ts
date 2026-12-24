@@ -62,7 +62,6 @@ interface PipelineWedgeEvent {
   nextStep?: string;
   /** The actionable blocker/child issue, when it differs from `issueId`. */
   secondaryIssueId?: string | null;
-  /** Who is told, where not the project's creator (a run's declaring master). */
   notifyUserId?: string | null;
 }
 

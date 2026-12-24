@@ -105,22 +105,13 @@ export function answersMessage(
   return at.getTime() > from;
 }
 
-/** A later row of the thread, as far as "does it answer this message" reads it. */
 export interface PostRead {
   at: Date;
   tool: string | null;
-  /** The message ids a master post names as answered (`input.answers`). */
   answers: readonly string[];
-  /** The project that posted: `input.for`, else the row's own project. */
   project: string | null;
 }
 
-/**
- * Whether one later row of the thread answers THIS message (ISS-2207). A master's post answers only the
- * messages it names in `answers` and only where it is by a project the message was owed to; it settles no
- * other message of the thread, however much older. Any other answer (the room agent's reply, the record of an
- * answer in another thread) keeps the reading by time, `answersMessage`.
- */
 export function postAnswersMessage(
   post: PostRead,
   message: {
@@ -139,9 +130,7 @@ export function postAnswersMessage(
   );
 }
 
-/** SQL over the unaliased `support_actions`: the message ids a master post names (`input.answers`), as text. */
 export const postAnswersOf: SQL = sql`COALESCE(${supportActions.input}->'answers', '[]'::jsonb)`;
-/** SQL over the unaliased `support_actions`: the project a post was made for. */
 export const postProjectOf: SQL = sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text)`;
 export const answersOfRow = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];

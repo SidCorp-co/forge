@@ -93,7 +93,7 @@ describe('a release of a project with no production environment (ISS-2188)', () 
     expect(releasedNotDeployedLabel('draft', false)).toBeNull();
   });
 
-  it('serves no version and names no environment a person\'s home calls live, from the same declaration', () => {
+  it("serves no version and names no environment a person's home calls live, from the same declaration", () => {
     // the shipped release of a no-production project, however it was recorded: production serves nothing
     expect(servedVersionOf(false, '0.5.0')).toBeNull();
     expect(servedVersionOf(true, '0.5.0')).toBe('0.5.0');

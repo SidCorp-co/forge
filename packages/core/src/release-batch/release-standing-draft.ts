@@ -44,12 +44,6 @@ async function rosterNotes(
   ];
 }
 
-/**
- * A draft release has no cut and no run to carry a standing (ISS-1864). Declared live, it is recorded
- * as the release production already serves, on the agent's word and under the version the draft
- * wears: its roster closes into that release, so the draft stops waiting on the master. Any other
- * decision needs a run and is refused by name.
- */
 export async function declareDraftLive(args: {
   projectId: string;
   version: string;
@@ -59,8 +53,6 @@ export async function declareDraftLive(args: {
   production: boolean;
 }): Promise<ReleaseStandingResult> {
   const { projectId, version, userId, body } = args;
-  // no production, and an earlier release already records every issue: what holds the draft open is
-  // criteria no record can wait for, so each refusal here says that (ISS-1880)
   const owed = args.production ? null : await draftOwesCriteria(projectId, args.issueIds);
   if (body.decision !== 'live') {
     if (owed) {
@@ -76,13 +68,11 @@ export async function declareDraftLive(args: {
       '/decision',
     );
   }
-  // no production environment: nothing production serves exists to declare live (ISS-2188)
   if (owed) {
     throw refuseRelease('RELEASE_LIVE_NO_PRODUCTION', await criteriaOwedSentence(owed));
   }
   if (!args.production) {
     const bare = await issuesWithoutCriteria(args.issueIds);
-    // an issue with no criteria is what holds such a draft open: its record closed nothing (ISS-1880)
     const way =
       bare.length > 0
         ? ` ${await noCriteriaWay(bare)} Once it closes the draft is settled by the record.`
@@ -92,7 +82,6 @@ export async function declareDraftLive(args: {
       `This project declares no production environment, so no release of it is declared live there: nothing is served that a live declaration could name. Declare production in the project document, or record the release (POST /api/projects/${projectId}/release-records), which reads it as released, not deployed.${way}`,
     );
   }
-  // read before anything is written: what the roster carries, and the release each carried issue belongs to
   const notes = await rosterNotes(args.issueIds);
   const carried = body.carried ?? [];
   for (const c of carried) {
@@ -120,7 +109,6 @@ export async function declareDraftLive(args: {
   const closed: string[] = [];
   const failed: { id: string; reason: string }[] = [];
   let runId = '';
-  // a draft has no cut and so no promotion to wait on: the record is the performed release, not a promotion's
   if (rest.length > 0) {
     const done = await recordPerformedRelease({
       projectId,

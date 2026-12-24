@@ -10,8 +10,8 @@
 import type { ConfigRefusalCode } from '@forge/contracts/project-config';
 import { type DeployCaller, type SentDeploy, sentDeploysOf } from '../integrations/deploy/index.js';
 import { resolveSourceHost } from '../integrations/source-host/index.js';
-import { refuser } from '../lib/refusal.js';
 import { userNames } from '../lib/people.js';
+import { refuser } from '../lib/refusal.js';
 import { readDeployHolds } from '../pipeline/index.js';
 import {
   bindingOf,
@@ -45,13 +45,6 @@ const short = (sha: string | null) => (sha ? sha.slice(0, 12) : 'an unread commi
 
 const refuseBranch = refuser<ConfigRefusalCode>('DEPLOYS_FROM_MISSING');
 
-/**
- * The branch a binding builds from: its own place's, where a place is an environment or one of its
- * `sites` (a site builds the branch its environment deploys from, `deployedPlacesOf`). A git
- * project's binding that no place declares, or whose place names no `deploysFrom`, is refused by
- * name, never answered with the default branch (ISS-2208). A project with no git source has no
- * branch to name: null, and the commit is unread with its reason.
- */
 export function branchOfBinding(document: ProjectDocument, bindingId: string): string | null {
   if (document.source.type !== 'git') return null;
   const place = environmentsOf(document)
@@ -75,7 +68,6 @@ export function branchOfBinding(document: ProjectDocument, bindingId: string): s
   return branch;
 }
 
-/** The head of the branch the environment or site this binding deploys builds from, read on the host. */
 export async function deployCommitOf(projectId: string, bindingId: string): Promise<DeployCommit> {
   const held = await readProjectDocument(projectId);
   const branch = held ? branchOfBinding(held.document, bindingId) : null;

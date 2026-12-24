@@ -1,11 +1,5 @@
 /**
  * ISS-2179 (FB-1298, FB-953): a release written through release-records reads `shipped` on the release
- * page, so the shipped-in door and the roster-corrections door accept its version: they read "shipped"
- * as the page does (`shipped-versions.ts:shippedVersions`), not through the release-batch-only read.
- * ISS-2204: roster-corrections moves an issue off the record that listed it onto the release that
- * carried it, and a draft declared live names what it closed, under which version, and what the roster
- * carried that the caller should read. Over REST, real Postgres.
- *
  * @direct-test-of packages/core/src/release-batch/shipped-in.ts
  * @direct-test-of packages/core/src/release-batch/shipped-versions.ts
  * @direct-test-of packages/core/src/release-batch/roster-correction.ts
@@ -37,10 +31,7 @@ beforeEach(async () => {
   await seedProduction({ projectId, ownerId: world.ownerId, probes: 'none' });
 });
 
-async function recorded(
-  seq: number,
-  version: string,
-): Promise<{ runId: string; issue: string }> {
+async function recorded(seq: number, version: string): Promise<{ runId: string; issue: string }> {
   const issue = await landedIssue(seq, F4);
   await judgedAll(issue, F4);
   const res = await record([issue], F4, { version });
@@ -48,7 +39,6 @@ async function recorded(
   return { runId: String(res.body.runId), issue };
 }
 
-/** Landed an hour before the record was written, marked only now: the record never claimed it. */
 async function lateIssue(seq: number): Promise<string> {
   const id = await landedIssue(seq, F4);
   await db.execute(sql`UPDATE issues SET merged_at = now() - interval '2 hours' WHERE id = ${id}`);

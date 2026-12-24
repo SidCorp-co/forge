@@ -46,7 +46,6 @@ async function seed(o: {
   deliveredAt?: Date | null;
   unplaced?: true;
   kind?: 'message_in' | 'reply' | 'master_post';
-  /** The messages a master post answers (`input.answers`, ISS-2207). */
   answers?: string[];
 }): Promise<string> {
   const at = o.at ?? ago(60 * MIN);

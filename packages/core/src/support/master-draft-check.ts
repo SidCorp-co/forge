@@ -11,7 +11,11 @@ import {
   foundNote,
   NO_THREAD_NOTE,
 } from './master-draft-answered.js';
-import { noticeLinesMissing, noticeLinesOfThread, noticeMissingNote } from './master-draft-notice.js';
+import {
+  noticeLinesMissing,
+  noticeLinesOfThread,
+  noticeMissingNote,
+} from './master-draft-notice.js';
 import { type Actor, masterReach } from './master-post.js';
 import { no, type Outcome } from './outcome.js';
 

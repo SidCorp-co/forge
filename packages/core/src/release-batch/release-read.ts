@@ -241,22 +241,15 @@ function recordedVerificationOf(metadata: unknown): RecordedVerification | null 
 export async function productionOf(
   projectId: string,
   current: string | null,
+  read?: Awaited<ReturnType<typeof readReleasePath>>,
 ): Promise<ReleaseProduction> {
-  return productionFromPath(await readReleasePath(projectId), current);
-}
-
-/** `productionOf` over a release path already read, so one read answers it and `productionDeclared` (ISS-2188). */
-export function productionFromPath(
-  read: Awaited<ReturnType<typeof readReleasePath>>,
-  current: string | null,
-): ReleaseProduction {
-  if (!read.ok) return { ok: false, reason: read.reason };
-  const prod = read.path.production;
+  const path = read ?? (await readReleasePath(projectId));
+  if (!path.ok) return { ok: false, reason: path.reason };
+  const prod = path.path.production;
   return {
     ok: true,
     name: prod?.name ?? null,
     url: prod?.declaration.url ?? null,
-    // no production environment, nothing is served there: a recorded release is not what production serves (ISS-2188)
     serving: servedVersionOf(prod != null, current),
   };
 }

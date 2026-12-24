@@ -94,7 +94,6 @@ export async function correctShippedIn(
   }
   const current = (await shippedReleasesOf(args.projectId, [row.id])).get(row.id) ?? null;
   const from = current ? await runWearingVersion(args.projectId, current.version) : null;
-  // a record's own roster is the agent's word as a shipped-in record is (`release-is-the-agents-record`), so it is corrected the same way (ISS-2204)
   const viaRecord =
     from !== null &&
     ((idsIn(from.metadata.rosterClosed).includes(row.id) &&

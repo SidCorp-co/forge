@@ -16,7 +16,7 @@ import { releaseRunsByIds } from '../pipeline/index.js';
 import { readReleasePath } from '../project-config/index.js';
 import { readReleaseNaming } from './naming.js';
 import { releaseLinesOf } from './release-cuts.js';
-import { placeDraft, placeParts, productionFromPath, wentOutParts } from './release-read.js';
+import { placeDraft, placeParts, productionOf, wentOutParts } from './release-read.js';
 import type { Part } from './release-read-views.js';
 import { currentReleaseVersion, readLineage } from './version-store.js';
 import { issueIdsOf } from './versions.js';
@@ -26,7 +26,6 @@ export interface LiveRelease {
   version: string;
   name: string | null;
   state: ReleaseState;
-  /** False where the project declares no production environment: a shipped release there is released, not deployed (ISS-2188). */
   deployed: boolean;
   /** The branch it landed on where that is not production's; null on production. */
   landedOn: string | null;
@@ -61,8 +60,7 @@ export async function latestLive(
     readReleasePath(projectId),
     activeIssuePrefix(projectId),
   ]);
-  const production = productionFromPath(path, current);
-  // one read of the release path answers both: what production serves and whether it is declared at all (ISS-2188)
+  const production = await productionOf(projectId, current, path);
   const deployed = path.ok ? path.path.production != null : true;
   const byId = new Map(rows.map((r) => [r.id, r]));
   const carried = new Map(

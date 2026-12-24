@@ -276,12 +276,10 @@ export function releasedNotDeployedLabel(
   return state === 'shipped' && deployable === false ? 'Released, not deployed' : null;
 }
 
-/** The version production serves: none where the project declares no production environment (ISS-2188). */
 export function servedVersionOf(deployable: boolean, current: string | null): string | null {
   return deployable ? current : null;
 }
 
-/** The environment a release that went out reads as live on: a shipped one only where something was deployed (ISS-2188). */
 export function liveEnvironmentOf(
   state: Part['state'],
   deployed: boolean | undefined,

@@ -15,7 +15,6 @@ import { refuseRelease } from './refuse.js';
 /** The issues of `issueIds` that are not closed and hold no live criterion: what a release cannot close. */
 export async function issuesWithoutCriteria(issueIds: readonly string[]): Promise<string[]> {
   if (issueIds.length === 0) return [];
-  // every project's draft asks this in one read (ISS-2205: one statement a project broke the flat-by-shape bar)
   const rows = await rowsPerId(
     'issuesWithoutCriteria',
     issueIds,

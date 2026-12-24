@@ -1,1 +1,1 @@
-**Every read of a project with no production environment agrees its release is "Not deployed".** Production serves no version (release list, project status), a person's home names it on no environment, the Releases page groups it "Not deployed" and the release page headlines it so (ISS-2188).
+**Every read of a project with no production environment says its release is "Not deployed".** Release list, status, home, the Releases page and the release page agree: production serves no version there (ISS-2188).

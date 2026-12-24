@@ -213,7 +213,6 @@ describe('ISS-2043: the owner writes in a thread its master owns', () => {
   });
 
   it('owes nothing once the master answers in the thread, and a rebuild does not owe it again', async () => {
-    // a post settles what it names (ISS-2207)
     await masterPost(
       at(330),
       THREAD,

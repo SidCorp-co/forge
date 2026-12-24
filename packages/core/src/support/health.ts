@@ -211,7 +211,6 @@ export async function roomHealth(
   // a room its project's master voices runs no session by design (ISS-1885): none is a fault there
   const voice = await masterVoiceOf(room);
   if (voice) {
-    // one read for the room's record, a message placed on two projects once (ISS-2207)
     const owed = await roomMessagesOwedOn(room.id);
     const wait = masterWaitOf(owed, room.rid);
     if (wait)

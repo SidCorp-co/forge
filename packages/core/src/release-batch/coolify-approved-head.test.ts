@@ -21,7 +21,9 @@ vi.mock('../db/client.js', () => ({
 const updates: unknown[] = [];
 const own = vi.fn();
 vi.mock('../integrations/source-host/index.js', () => ({ resolveSourceHost: async () => ({}) }));
-vi.mock('./approved-head-descendant.js', () => ({ ownReleaseDiff: (...a: unknown[]) => own(...a) }));
+vi.mock('./approved-head-descendant.js', () => ({
+  ownReleaseDiff: (...a: unknown[]) => own(...a),
+}));
 const head = vi.fn();
 vi.mock('./deploy-once.js', () => ({ deployCommitOf: (...a: unknown[]) => head(...a) }));
 vi.mock('./change-request-roster.js', () => ({
@@ -47,7 +49,10 @@ const setup = (metadata: unknown, approval: unknown) => {
 beforeEach(() => {
   head.mockReset();
   own.mockReset();
-  own.mockResolvedValue({ own: false, why: 'src/app.ts changed beyond the release\'s own changelog and version' });
+  own.mockResolvedValue({
+    own: false,
+    why: "src/app.ts changed beyond the release's own changelog and version",
+  });
   updates.length = 0;
 });
 
@@ -71,7 +76,7 @@ describe('a release deploy after the branch moved past the approval', () => {
     expect(updates).toEqual([]);
   });
 
-  it('goes on where the head is the approved commit plus the release\'s own promotion, and records both commits', async () => {
+  it("goes on where the head is the approved commit plus the release's own promotion, and records both commits", async () => {
     setup(null, { id: 'ap1', decision: 'approved', commit: A, note: null });
     head.mockResolvedValue({ commit: B, why: null });
     own.mockResolvedValue({ own: true, files: ['CHANGELOG.md', 'package.json'] });

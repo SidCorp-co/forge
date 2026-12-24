@@ -94,10 +94,6 @@ export const roomMessagesOwed = (projectId: string, now: Date = new Date()) =>
     now,
   );
 
-/**
- * Every message owed to some master on one room record, once: a message placed on two projects is one row
- * here, where a read per project listed it twice (ISS-2207). One read per room, not one per project.
- */
 export const roomMessagesOwedOn = (roomId: string, now: Date = new Date()) =>
   owedRead(
     sql`${supportActions.roomId} = ${roomId}::uuid AND jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
@@ -133,7 +129,6 @@ async function owedRead(scope: SQL, now: Date): Promise<(HeardMessage & { sinceM
           and(
             eq(supportActions.actorKind, 'member'),
             gt(supportActions.createdAt, new Date(now.getTime() - STALE_AFTER_MS)),
-            // the receiver placed it as an exchange between people, or a sweep carried it in error: no one's wait (ISS-2207)
             sql`NOT ${placedAsExchange}`,
             sql`NOT (${supportActions.output}->'voiced' ? 'retracted')`,
           ),

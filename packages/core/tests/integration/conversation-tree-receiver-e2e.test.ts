@@ -224,11 +224,7 @@ describe('a room is answered from its own receiver session (BC-1)', () => {
       .values({ adapter: 'web', externalId: `rx-${randomUUID()}`, shape: 'direct' })
       .returning({ id: conversations.id });
     const other = a[0]?.id ?? '';
-    const mk = async (
-      conversationId: string,
-      status: 'completed' | 'failed',
-      receiver = true,
-    ) => {
+    const mk = async (conversationId: string, status: 'completed' | 'failed', receiver = true) => {
       const claude = `claude-${randomUUID()}`;
       const s = await createChatSessionRow({
         projectId: w.project,

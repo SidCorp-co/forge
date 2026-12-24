@@ -2,8 +2,8 @@
 
 import { logger } from './lib/logger.js';
 import { emitNotification } from './notifications/index.js';
-import { projectCreatorOf } from './projects/index.js';
 import { OWNER_EVENING_ASK } from './owner-evening-ask.js';
+import { projectCreatorOf } from './projects/index.js';
 import { agentRunShareLine, agentRunShareOf, projectsWithAgentRuns } from './schedules/index.js';
 import {
   handOwnerNotice,

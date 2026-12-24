@@ -29,7 +29,7 @@ export const INCIDENT_TEACHING =
 
 // whose a message is, taught as it places: delivery follows the placement (ISS-2193)
 export const BELONGING_TEACHING =
-  'In the `receiver` line, a thread that carries `project` is that project’s recorded thread: a message inside it belongs to that project unless it plainly concerns another; one that carries `projects` is recorded for each of them: place the message on each it concerns. When you are unsure, name both projects.';
+  'In the `receiver` line, a thread that carries `project` is that project’s recorded thread: a message inside it belongs to that project unless it plainly concerns another. When you are unsure, name both projects.';
 
 const TURNS_SHOWN = 30;
 const COLLECT_TURNS_SHOWN = 80;
@@ -172,13 +172,11 @@ async function recordedProjectsOf(
   const out = new Map<string, string[]>();
   for (const p of projects) {
     const thread = await projectThreadOfRoom(room, p.id);
-    // a thread two projects share (one chat thread bound by both) lists both (ISS-2207)
     if (thread) out.set(thread, [...(out.get(thread) ?? []), p.id]);
   }
   return out;
 }
 
-// one recorded project is `project`; a thread two or more share lists them all as `projects`
 const recordedOf = (ids: readonly string[] | undefined) =>
   !ids || ids.length === 0 ? {} : ids.length === 1 ? { project: ids[0] } : { projects: ids };
 

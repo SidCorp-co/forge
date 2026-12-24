@@ -1,5 +1,4 @@
-// The composition root's half of every port the work context declares: the modules work may not
-// import, handed to it at boot so work stays upstream of execution and of the contexts below it.
+// The composition root's half of every port the work context declares, handed to it at boot.
 
 import { countsAsReport } from '@forge/contracts/feedback';
 import { RUN_STANDING_LIST_MAX } from '@forge/contracts/run-standing';

@@ -232,7 +232,6 @@ interface IssuePorts {
   readJudge: (projectId: string) => Promise<VerifiedJudge | null>;
   /** Whether a live master serves the project (`masters/read.ts:masterServingOf`), so a wait on it can read stuck. */
   masterServingOf: (projectId: string) => Promise<MasterServing>;
-  /** Whether a master session is live for the project (`devices/master-session.ts:projectHasLiveMaster`), so a stale digest names who holds the queue. */
   projectHasLiveMaster: (projectId: string) => Promise<boolean>;
   changedTracedOf: (
     executor: Pick<Tx, 'execute'>,

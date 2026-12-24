@@ -30,9 +30,16 @@ const MASTER_HEAD = 'fe7106727'.padEnd(40, '0');
 // the sidpeak shape: default branch staging; production deploys from master, its api as the
 // environment's own deployment and its web frontend as a sites[] entry
 const document = (production: Record<string, unknown>, source: unknown = undefined) => ({
-  source: source ?? { type: 'git', git: { defaultBranch: 'staging', branches: ['staging', 'master'] } },
+  source: source ?? {
+    type: 'git',
+    git: { defaultBranch: 'staging', branches: ['staging', 'master'] },
+  },
   environments: {
-    staging: { tier: 'staging', deploysFrom: 'staging', deployment: { binding: API, trigger: 'manual' } },
+    staging: {
+      tier: 'staging',
+      deploysFrom: 'staging',
+      deployment: { binding: API, trigger: 'manual' },
+    },
     production,
   },
 });
@@ -74,7 +81,9 @@ describe('the commit a sites[] binding deploys', () => {
   });
 
   it('refuses by name a binding no environment or site declares', async () => {
-    withDoc(document({ tier: 'production', deploysFrom: 'master', deployment: { mode: 'external' } }));
+    withDoc(
+      document({ tier: 'production', deploysFrom: 'master', deployment: { mode: 'external' } }),
+    );
     const err = await deployCommitOf('p', WEB).catch((e) => e);
     expect(refusalCodeOf(err)).toBe('BINDING_NOT_FOUND');
     expect(branchHead).not.toHaveBeenCalled();
@@ -94,7 +103,9 @@ describe('the commit a sites[] binding deploys', () => {
   });
 
   it('still reads an environment binding on its own deploysFrom', async () => {
-    withDoc(document({ tier: 'production', deploysFrom: 'master', deployment: { mode: 'external' } }));
+    withDoc(
+      document({ tier: 'production', deploysFrom: 'master', deployment: { mode: 'external' } }),
+    );
     expect((await deployCommitOf('p', API)).commit).toBe(STAGING_HEAD);
   });
 });

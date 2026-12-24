@@ -46,10 +46,6 @@ export function latestSign(signs: Sign[]): { at: Date; kind: SignKind } | null {
   return best;
 }
 
-/**
- * The newest sign of work in one open-run row. `last_heartbeat_at` is never read: the box beats a
- * run whose master is alive whatever the run does, so a beat is no sign of work (ISS-2136).
- */
 export function signOfRow(row: Record<string, unknown>): { at: Date; kind: SignKind } | null {
   const at = (v: unknown): Date | null => (v ? new Date(String(v)) : null);
   return latestSign([
@@ -62,10 +58,6 @@ export function signOfRow(row: Record<string, unknown>): { at: Date; kind: SignK
   ]);
 }
 
-/**
- * Who the suspect notice goes to: the master that declared the run, and the project's creator only
- * where the run records none (ISS-2136). `fellBack` makes the notice say so.
- */
 export function noticeTarget(args: {
   declaringMasterUserId: string | null;
   creatorUserId: string | null;

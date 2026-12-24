@@ -19,8 +19,6 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/conversations/conversation-agent-read.ts
 //
 // ISS-2190: a message whose receiver did not start is retried when a box frees and given up only after the
-// try limit's worth of waits; a session still marked running with a dead beat holds no box; a failed message
-// answered later no longer reads unplaced. Planted on real sessions, the receiver's model scripted.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
@@ -37,10 +35,8 @@ const stateOf = async (thread: string, text: string) =>
     )
   )[0];
 
-/** The channel's receiver session, marked running with its last beat `ago` seconds old. */
 async function plantRunning(agoSeconds: number): Promise<void> {
   await db.transaction(async (tx) => {
-    // the test's own plant, written under the kernel's transaction marker as a migration's would be
     await tx.execute(sql`SELECT set_config('forge.kernel_txn', txid_current()::text, true)`);
     await tx.execute(sql`
     UPDATE agent_sessions
@@ -142,7 +138,6 @@ describe('a failed message answered later', () => {
       .poll(async () => (await stateOf(thread, 'answered later'))?.state, { timeout: 20_000 })
       .toBe('placed');
     const row = await stateOf(thread, 'answered later');
-    // a message the receiver failed and never placed: no tree message behind it
     await db.execute(sql`
       UPDATE support_actions
          SET output = jsonb_set(output, '{receiver,state}', '"failed"'), conversation_id = NULL, external_id = NULL

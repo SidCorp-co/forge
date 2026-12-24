@@ -26,10 +26,6 @@ async function approvedCommitOf(runId: string) {
   return { id: latest.id, commit: latest.commit.toLowerCase(), note: latest.note };
 }
 
-/**
- * Where the head is the approved commit plus the release's own promotion (changelog and version
- * bump), the deploy goes on and the approval records both commits; the reason it is not, else.
- */
 async function acceptedDescendant(
   projectId: string,
   approval: { id: string; commit: string; note: string | null },
@@ -37,7 +33,11 @@ async function acceptedDescendant(
 ): Promise<string | null> {
   let diff: Awaited<ReturnType<typeof ownReleaseDiff>>;
   try {
-    diff = await ownReleaseDiff(await resolveSourceHost(projectId, 'kernel'), approval.commit, head);
+    diff = await ownReleaseDiff(
+      await resolveSourceHost(projectId, 'kernel'),
+      approval.commit,
+      head,
+    );
   } catch (err) {
     return `the approved commit could not be compared with the head: ${err instanceof Error ? err.message : String(err)}`;
   }

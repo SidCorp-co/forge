@@ -17,7 +17,6 @@ import type { Executor } from './db-executor.js';
 
 /**
  * At most one live runner-hosted turn per room. A session still marked running whose beat is older than the
- * heartbeat bound the reaper uses is not a turn in flight (ISS-2190): it holds no box.
  */
 export async function hasInFlightConversationAgentTurn(
   projectId: string,

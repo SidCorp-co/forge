@@ -14,10 +14,9 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { blockedByUnsettledSql } from './blocked-by.js';
-import { projectHasLiveMaster } from './ports.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
 import { holdWaitsOnAPerson } from './park-owed.js';
-import { holdsOpenHumanQuestion } from './ports.js';
+import { holdsOpenHumanQuestion, projectHasLiveMaster } from './ports.js';
 import { projectMembersOf, projectOwnerOf, projectPeopleOf } from './project-people.js';
 import { reasonedDecisionsOn } from './record-events/decision-read.js';
 

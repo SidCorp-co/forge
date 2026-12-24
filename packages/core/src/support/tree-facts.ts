@@ -10,7 +10,6 @@ export interface TreeFact {
   placed: boolean;
   /** The projects of the points it was placed on, as the receiver named them (ISS-2111). */
   projects: string[];
-  /** Placed only on points that ask nothing of anyone (`placed-exchange.ts`): an exchange between people, owed to no master. */
   exchange: boolean;
 }
 

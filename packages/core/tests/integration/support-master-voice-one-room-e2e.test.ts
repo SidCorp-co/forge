@@ -198,7 +198,6 @@ describe('a chat room bound by two projects has one choice for a message', () =>
       sql`UPDATE support_actions SET output = ${JSON.stringify({ voiced: block })}::jsonb WHERE room_id = ${recA}::uuid AND input->>'text' = ${text}`,
     );
     expect(await owedTo(A, text)).toBe(true);
-    // the answer is stored on the other record, made for A and naming the message (ISS-2207)
     const asked = (await roomMessagesOwed(A)).find((m) => m.text === text);
     await post(recB, 'T3', ago(5 * MIN), A, 'trả lời', [String(asked?.id)]);
     expect(await owedTo(A, text)).toBe(false);

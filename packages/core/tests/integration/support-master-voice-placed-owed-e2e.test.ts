@@ -45,7 +45,6 @@ async function seedPlaced(o: { text: string; created: Date; handed: Date; projec
   return String(r?.id);
 }
 
-// a post settles only the messages it names (ISS-2207)
 const masterPost = (when: Date, answers: string[]) =>
   db.execute(
     sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)

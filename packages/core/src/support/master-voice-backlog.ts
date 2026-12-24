@@ -62,7 +62,6 @@ export async function carryRoomBacklogToMasters(
         sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'voiced')`,
         sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'dropped')`,
         sql`${supportActions.output}->'receiver'->>'state' = 'placed'`,
-        // only what the receiver placed as a wait: an exchange between people is no master's (ISS-2207)
         sql`NOT ${placedAsExchange}`,
       ),
     )
