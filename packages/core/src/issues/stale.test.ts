@@ -84,6 +84,22 @@ describe('a dated decision that names whose act it waits for (ISS-1855 c1)', () 
   });
 });
 
+describe('"owner rule" is a noun, not a wait on the owner (ISS-1855 c1, ISS-2088)', () => {
+  const d = (why: string) => ({ condition: null, decision: null, why });
+
+  it('does not take a queue note that cites an owner rule for a wait', () => {
+    expect(
+      namesWhatItWaitsOn(d('nothing blocks it, no run declared; per the owner rule queue place 4')),
+    ).toBe(false);
+  });
+
+  it('still takes the owner ruling, or waiting on the owner ruling, for a wait', () => {
+    expect(namesWhatItWaitsOn(d('waits on the owner ruling for the key'))).toBe(true);
+    expect(namesWhatItWaitsOn(d('the owner rules on the production role'))).toBe(true);
+    expect(namesWhatItWaitsOn(d('needs the owner to rule on it'))).toBe(true);
+  });
+});
+
 describe('the newest decision speaks for the issue, and a denial is no wait (ISS-2072)', () => {
   const now = new Date('2026-12-22T10:00:00Z');
   const future = new Date('2026-12-30T00:00:00Z');
