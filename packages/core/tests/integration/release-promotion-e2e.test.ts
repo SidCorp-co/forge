@@ -13,7 +13,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { admitChangeRequestMerge } from '../../src/release-batch/change-request-merge.js';
 import { api } from '../helpers/api.js';
@@ -37,6 +37,20 @@ import {
   world,
 } from '../helpers/promotion-world.js';
 import { declareGate } from '../helpers/release-world.js';
+import { gateClock } from '../../src/release-batch/declared-gate.js';
+
+// a cut waits for a running or unreported check, bounded by the declared timeout (ISS-841 c4): the wait runs on a
+// clock that skips its sleeps, so a check that stays pending ends the wait at once, with the seconds it waited.
+beforeEach(() => {
+  let offset = 0;
+  vi.spyOn(gateClock, 'now').mockImplementation(() => new Date(Date.now() + offset));
+  vi.spyOn(gateClock, 'sleep').mockImplementation(async (ms: number) => {
+    offset += ms;
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const planted = vi.hoisted(() => ({
   compares: 0,

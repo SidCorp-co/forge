@@ -9,7 +9,7 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { RefusalError } from '../../src/lib/refusal.js';
 import { runCoolifyDeploy } from '../../src/release-batch/coolify-commands.js';
@@ -26,6 +26,20 @@ import {
   seedProductionDeployTrigger,
   verdictComment,
 } from '../helpers/release-world.js';
+import { gateClock } from '../../src/release-batch/declared-gate.js';
+
+// a cut waits for a running or unreported check, bounded by the declared timeout (ISS-841 c4): the wait runs on a
+// clock that skips its sleeps, so a check that stays pending ends the wait at once, with the seconds it waited.
+beforeEach(() => {
+  let offset = 0;
+  vi.spyOn(gateClock, 'now').mockImplementation(() => new Date(Date.now() + offset));
+  vi.spyOn(gateClock, 'sleep').mockImplementation(async (ms: number) => {
+    offset += ms;
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /**
  * The source host as a planted GitHub: it answers only where a test turns it on, so every other
@@ -269,8 +283,9 @@ describe('under strict, a project’s declared validation gate holds where a com
     const err = await refusedCut(id);
 
     expect(err.refusals[0]?.code).toBe('RELEASE_GATE_CHECK_PENDING');
-    expect(err.refusals[0]?.detail).toContain('has not reported');
-    expect(err.refusals[0]?.detail).toContain('30 minutes');
+    // the cut waited for it (ISS-841 c4) and names the seconds it waited, not the window a wait not taken allows
+    expect(err.refusals[0]?.detail).toContain('had not reported');
+    expect(err.refusals[0]?.detail).toContain('after waiting');
   });
 
   it('holds a check that never reports as SILENT, naming the wait and what clears it', async () => {

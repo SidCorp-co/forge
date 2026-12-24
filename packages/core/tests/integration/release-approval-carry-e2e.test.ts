@@ -23,7 +23,7 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { api, patToken, userToken } from '../helpers/api.js';
 import {
@@ -37,6 +37,18 @@ import { plantLiveBuild } from '../helpers/live-build.js';
 import { declareControls } from '../helpers/project-controls.js';
 import { BUILD, releasePageWorld } from '../helpers/release-page-world.js';
 import { declareProductionDocument, releaseWorld } from '../helpers/release-world.js';
+
+// the approval names the head of the branch production builds (ISS-2208): a world with no source host reads no head
+// and is refused RELEASE_DEPLOY_HEAD_UNKNOWN, so this world reads one the approved build is ahead of.
+vi.mock('../../src/integrations/source-host/resolve.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/integrations/source-host/resolve.js')>()),
+  resolveSourceHost: async () => ({
+    provider: 'github',
+    fullName: 'acme/sidpeak',
+    branchHead: async () => 'a'.repeat(40),
+    compareFiles: async () => ({ status: 'ahead', files: [] }),
+  }),
+}));
 
 type Json = Record<string, unknown>;
 type Refusal = { code: string; path: string; detail: string };
