@@ -48,6 +48,18 @@ async function answeredTarget(issueId: string): Promise<IssueStatus | null> {
   return (work?.leftStatus ?? null) as IssueStatus | null;
 }
 
+const ANSWER_REASON_MAX = 2000;
+
+/** Why the park returns: the answer's own words are the reason a reopen carries, so the next run starts from them. */
+export function answeredReason(
+  answer: { questionId: string; body?: string | undefined },
+  target: IssueStatus,
+): string {
+  const said = answer.body?.trim();
+  const lead = `answered: question ${answer.questionId} was answered, so the park returns to \`${target}\``;
+  return said ? `${lead}. The answer: ${said.slice(0, ANSWER_REASON_MAX)}` : lead;
+}
+
 /**
  * Return the park to the status it left, unless a question on the issue is still open once the
  * transition has the row locked. Any refusal is the outcome, named, never a dead delivery: under
@@ -56,14 +68,16 @@ async function answeredTarget(issueId: string): Promise<IssueStatus | null> {
 async function resumeUnasked(
   issue: ParkedIssue,
   target: IssueStatus | null,
-  answer: { questionId: string; answeredBy: string },
+  answer: { questionId: string; answeredBy: string; body?: string },
 ): Promise<AnswerOutcome> {
   if (target === null) return { kind: 'no_left_status' };
   try {
     // the move names the answer that made it, on its `kernel_transitions` row and outbox event
     await transitionIssueStatus(issue, target, await accountActor(answer.answeredBy), {
       requireNoOpenQuestions: true,
-      reason: `answered: question ${answer.questionId} was answered, so the park returns to \`${target}\``,
+      reason: answeredReason(answer, target),
+      // the guard reads `transitionReason`: a return to `reopen` or `on_hold` is refused without it (ISS-2153)
+      transitionReason: answeredReason(answer, target),
     });
     return { kind: 'resumed', to: target };
   } catch (err) {

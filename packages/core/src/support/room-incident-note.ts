@@ -8,6 +8,7 @@ import { threadDecisionLines } from './room-incident-careful.js';
 import { type IncidentRow, shownIncidents } from './room-incident-store.js';
 import type { PostRead } from './room-incident-watch.js';
 import { type RoomRow, roomById } from './store.js';
+import { projectOfThread } from './technical-channel.js';
 import { SUPPORT_MEMBER_SOURCE } from './thread-context.js';
 
 const QUOTE_MAX = 400;
@@ -63,6 +64,10 @@ export async function incidentsOwedTo(projectId: string): Promise<RoomIncidentOw
     const voice = room ? await masterVoiceOf(room) : null;
     if (!room || !voice) continue;
     if (!(await mastersOfVoicedRoom(room, voice)).includes(projectId)) continue;
+    // a shared operations room holds one thread per project: another project's thread is none the master may post in (ISS-2154)
+    if (room.kind === 'operations' && room.scope === 'forge') {
+      if ((await projectOfThread(room, i.thread)) !== projectId) continue;
+    }
     out.push({
       id: i.id,
       rid: i.rid,
