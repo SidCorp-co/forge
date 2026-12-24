@@ -85,6 +85,16 @@ pub async fn run(
     mut cancel: tokio::sync::watch::Receiver<bool>,
     mut wake: mpsc::Receiver<Wake>,
 ) {
+    // Each core call a sweep makes is given up on after the bound, so one slow call costs that
+    // call and the sweep cannot stretch without limit (ISS-2161).
+    let client = client.bounded(crate::session_beat::CALL_BOUND);
+    // Live sessions are beaten on a clock of their own, never at the end of a sweep (ISS-2161).
+    tokio::spawn(crate::session_beat::run(
+        client.clone(),
+        shared.masters.clone(),
+        shared.activity.clone(),
+        cancel.clone(),
+    ));
     let mut delay = POLL_INTERVAL;
     let mut last_sweep = Instant::now();
     let mut ledger = match Ledger::default_path().and_then(|p| Ledger::open(&p)) {
@@ -105,7 +115,6 @@ pub async fn run(
     let mut prompts = crate::prompt_watch::PromptWatch::default();
     let mut prompt_tick = tokio::time::interval(crate::prompt_watch::EVERY);
     prompt_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    let mut panes = master_pass::PaneBeat::default();
     let mut passes = tokio::time::interval(master_pass::TICK);
     passes.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let sweep_due = tokio::time::sleep(delay);
@@ -116,7 +125,6 @@ pub async fn run(
                 if let Some(led) = ledger.as_mut() {
                     master_pass::reconcile(&client, &shared.masters, &shared.activity, led, master_pass::this_process(), None).await;
                 }
-                master_pass::beat_panes(&client, &shared.masters, &shared.activity, &mut panes).await;
             }
             _ = prompt_tick.tick() => {
                 prompts.pass(&client).await;
