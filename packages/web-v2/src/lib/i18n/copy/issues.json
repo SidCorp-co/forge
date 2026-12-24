@@ -585,6 +585,19 @@
     "issues.source.manual": "Filed by hand",
     "issues.toolbar.reset": "Reset",
     "issues.row.blockedBy": "Blocked by {key}",
-    "issues.eta.expected": "Expected {when}"
+    "issues.eta.expected": "Expected {when}",
+    "issues.col.waiting": "Waiting on",
+    "issues.field.waitingOn": "Waiting on",
+    "issues.field.attention": "Needs attention",
+    "issues.waiting.me": "Me",
+    "issues.waiting.person": "A person",
+    "issues.waiting.agent": "An agent",
+    "issues.waiting.issue": "Another issue",
+    "issues.waiting.release": "A release",
+    "issues.attention.blocked": "Blocked",
+    "issues.attention.blocking": "Blocking others",
+    "issues.attention.overdue": "Overdue",
+    "issues.attention.quiet": "No update 24h",
+    "issues.filter.unknown": "This link's filter is no longer available: {values}."
   }
 }

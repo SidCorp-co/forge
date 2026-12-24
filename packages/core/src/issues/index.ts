@@ -194,6 +194,7 @@ export { type LandingNotHeld, landingsNotHeldOf } from './landing-not-held.js';
 export { holderFanout, readClaim } from './lease-fanout.js';
 export { leftClosedAfterSql } from './left-closed.js';
 export { listIssues, ownedIssuesIn } from './list-service.js';
+export { provideIssueEtaPort } from './standing-filter.js';
 export { NOT_HELD_ROUTE } from './mark-said.js';
 export {
   currentMarkClaims,
