@@ -41,7 +41,7 @@ describe('the security block', () => {
     const block = securityConfigSchema.parse({
       checks: [{ check: 'edge-log', targets: ['webauto-prod'] }],
     });
-    expect(enablementRefusal(block, 'ssh-login')).toMatchObject({
+    expect(enablementRefusal(block, 'host-diff')).toMatchObject({
       code: 'SECURITY_CHECK_NOT_ENABLED',
     });
     expect(enablementRefusal(block, 'edge-log')).toBeNull();
