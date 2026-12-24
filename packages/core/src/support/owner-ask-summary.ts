@@ -47,6 +47,17 @@ export async function projectsWithOwnerAsks(now: Date): Promise<string[]> {
   return [...new Set([...rows.map((r) => r.projectId), ...taken.map((r) => r.projectId)])];
 }
 
+export async function projectsWithIssueMoves(now: Date): Promise<string[]> {
+  const since = new Date(now.getTime() - DAY_MS).toISOString();
+  const rows = (await db.execute(sql`
+    SELECT DISTINCT i.project_id::text AS project_id
+      FROM kernel_transitions k JOIN issues i ON i.id = k.entity_id
+     WHERE k.entity = 'issue' AND k.created_at > ${since}::timestamptz`)) as unknown as {
+    project_id: string;
+  }[];
+  return rows.map((r) => r.project_id);
+}
+
 const STATUS_WORDS = { open: 'open', done: 'done', dropped: 'dropped' } as const;
 
 function lineOf(a: OwnerAskRow, now: Date): string {

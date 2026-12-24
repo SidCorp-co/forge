@@ -244,5 +244,6 @@ export function registerSupportConsumers(): void {
 export {
   type OwnerAskSummary,
   ownerAskSummaryOf,
+  projectsWithIssueMoves,
   projectsWithOwnerAsks,
 } from './owner-ask-summary.js';

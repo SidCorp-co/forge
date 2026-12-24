@@ -288,3 +288,25 @@ describe('a promise is derived from the queue (REQ-130 BC-7, ISS-2042)', () => {
     expect(recorded?.body ?? '').not.toContain('has no record');
   });
 });
+
+describe('a quiet day still ends in one line (REQ-130 BC-5)', () => {
+  it('tells a project whose issues moved but that held no ask one line, once', async () => {
+    const { tellOwnerSummaries } = await import('../../src/owner-summary-sweep.js');
+    const quietOwner = (await createTestUser({ verified: true })).id;
+    const quiet = (await createTestProject(quietOwner)).id;
+    const issue = await createTestIssue(quiet, quietOwner, 1, { status: 'open' });
+    await db.execute(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source)
+      VALUES ('issue', ${issue.id}, 'open', 'in_progress', 'user', 'agent', 'test')`);
+    await tellOwnerSummaries();
+    await tellOwnerSummaries();
+    const told = (await db.execute(sql`
+      SELECT title, count(*) OVER ()::int AS n FROM notifications
+       WHERE project_id = ${quiet} AND dedupe_key LIKE 'owner-asks-summary:%'`)) as unknown as {
+      title: string;
+      n: number;
+    }[];
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ title: 'Today: no asks, nothing slipped', n: 1 });
+  });
+});
