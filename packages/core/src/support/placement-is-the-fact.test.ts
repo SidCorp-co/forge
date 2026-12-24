@@ -1,0 +1,50 @@
+// @direct-test-of packages/core/src/support/thread-answer.ts
+// @direct-test-of packages/core/src/support/one-answerer-placed.ts
+// @direct-test-of packages/core/src/support/master-voice-person.ts
+// @direct-test-of packages/core/src/support/receiver-turn.ts
+import { describe, expect, it } from 'vitest';
+import { isAcknowledgement } from './master-voice-person.js';
+import { answererAfterPlacement } from './one-answerer-placed.js';
+import { BELONGING_TEACHING } from './receiver-turn.js';
+import { answersMessage } from './thread-answer.js';
+
+const at = (m: number) => new Date(Date.UTC(2026, 11, 24, 10, m));
+
+describe('the answerer and the voiced project of one message are one fact (ISS-2193 D)', () => {
+  it('a master answerer follows the project the receiver placed the message on (red before: orvio stayed)', () => {
+    expect(answererAfterPlacement({ by: 'master', project: 'orvio' }, ['epod', 'orvio'])).toEqual({
+      by: 'master',
+      project: 'epod',
+    });
+  });
+  it('a session answerer, or a message placed on nothing, is left alone', () => {
+    expect(answererAfterPlacement({ by: 'session', project: 'orvio' }, ['epod'])).toBeNull();
+    expect(answererAfterPlacement({ by: 'master', project: 'orvio' }, [])).toBeNull();
+    expect(answererAfterPlacement(null, ['epod'])).toBeNull();
+  });
+});
+
+describe('a post answers only a message handed to its master before it (ISS-2193 C)', () => {
+  it('a post written before the message was placed answers nothing (red before: any later-than-arrival post answered)', () => {
+    expect(answersMessage(at(48), { createdAt: at(42), handedAt: at(50) })).toBe(false);
+  });
+  it('a post after the hand-on answers; with no placement time, after arrival', () => {
+    expect(answersMessage(at(54), { createdAt: at(49), handedAt: at(50) })).toBe(true);
+    expect(answersMessage(at(54), { createdAt: at(49) })).toBe(true);
+    expect(answersMessage(at(40), { createdAt: at(49) })).toBe(false);
+  });
+});
+
+describe('the person test names no one by seat or mention (ISS-2193 B)', () => {
+  it('only a bot-shaped or acknowledgement text is dropped by shape', () => {
+    expect(isAcknowledgement('thanks')).toBe(true);
+    expect(isAcknowledgement('@roto please check the deploy')).toBe(false);
+  });
+});
+
+describe('the receiver is taught whose a thread message is (ISS-2193 E)', () => {
+  it('names the belonging rule and to name both when unsure', () => {
+    expect(BELONGING_TEACHING).toMatch(/recorded thread belongs to that project/);
+    expect(BELONGING_TEACHING).toMatch(/name both/);
+  });
+});

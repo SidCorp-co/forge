@@ -12,6 +12,8 @@ import { logger } from '../lib/logger.js';
 import { deliverWaiting, SUPPORT_SESSION_GRANT } from './dispatch.js';
 import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.js';
 import { candidatesOfChatRoom } from './master-voice-reach.js';
+import { answererIn } from './one-answerer.js';
+import { answererAfterPlacement } from './one-answerer-placed.js';
 import {
   claimForReceiver,
   heldPast,
@@ -89,10 +91,15 @@ async function handOn(
       const wake = wakeTargetsOf(placedOn, reach, voicedProjectsOf(r));
       const named = placedOn.some((p: string) => reach.includes(p)) ? wake : [];
       if (named.length > 0 && isVoicedRow(r)) {
+        // the placed projects are the voiced ones and the answerer follows them: one fact (ISS-2193)
+        const answerer = answererAfterPlacement(answererIn(r.output), named);
+        const voiced = sql`jsonb_set(${supportActions.output}, '{voiced}', (${supportActions.output}->'voiced') || ${JSON.stringify({ projects: named, basis: 'placed' })}::jsonb)`;
         await tx
           .update(supportActions)
           .set({
-            output: sql`jsonb_set(${supportActions.output}, '{voiced}', (${supportActions.output}->'voiced') || ${JSON.stringify({ projects: named, basis: 'placed' })}::jsonb)`,
+            output: answerer
+              ? sql`jsonb_set(${voiced}, '{answerer}', ${JSON.stringify(answerer)}::jsonb)`
+              : voiced,
           })
           .where(eq(supportActions.id, r.id));
       }

@@ -26,6 +26,13 @@ export const RECEIVER_GUIDE = 'room-receiver';
 export const INCIDENT_TEACHING =
   'A person’s complaint about the room’s agent, or “the answer was given already”, is an incident: record it in this turn, support.tree { thread, door: "incident", payload: { signal, messages } } (guide room-receiver, section 8).';
 
+/**
+ * Whose a message is, taught to the receiver as it places (ISS-2193, REQ-143 BC-4): no rule in code chooses it,
+ * and delivery follows the placement it makes.
+ */
+export const BELONGING_TEACHING =
+  'A message inside a project’s recorded thread belongs to that project unless it plainly concerns another: place it on that project. When you are unsure, name both projects. What you place is where it is delivered, so a message you place on the wrong project never reaches the right master.';
+
 const TURNS_SHOWN = 30;
 const COLLECT_TURNS_SHOWN = 80;
 // a message to place is read for use (a key given in chat): whole to its bound, then a pointer
@@ -192,6 +199,7 @@ export async function receiverTurnText(
       },
     }),
     INCIDENT_TEACHING,
+    BELONGING_TEACHING,
     WAITS_LINE,
   ];
   const sizes = { place: 0, points: 0, asks: 0, decisions: 0, turns: 0, messages: 0 };
