@@ -232,6 +232,18 @@ export interface FireProducedItems {
 		type: string;
 		title: string;
 		createdAt: string;
+		/** The project the notification belongs to; null where it belongs to none. */
+		projectId: string | null;
+		/** Who it reached: each person its delivery row names, on that channel; empty where it reached nobody. */
+		sentTo: Array<{
+			userId: string;
+			name: string;
+			channel: string;
+			deliveredAt: string;
+			readAt: string | null;
+		}>;
+		/** Whether any delivery carried it: false says it was recorded and reached no one. */
+		delivered: boolean;
 	}>;
 }
 

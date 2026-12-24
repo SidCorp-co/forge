@@ -22,6 +22,7 @@ const selection = {
   holderId: servers.holderId,
   approverIds: servers.approverIds,
   standingFullRights: servers.standingFullRights,
+  agentSeenAt: servers.agentSeenAt,
   holderName: users.displayName,
   holderEmail: users.email,
   createdAt: servers.createdAt,
@@ -40,6 +41,7 @@ type Row = {
   holderId: string | null;
   approverIds: string[];
   standingFullRights: boolean;
+  agentSeenAt: Date | null;
   holderName: string | null;
   holderEmail: string | null;
   createdAt: Date;
@@ -72,6 +74,7 @@ export function serverView(
       : null,
     approvers,
     standingFullRights: row.standingFullRights,
+    agentSeenAt: row.agentSeenAt?.toISOString() ?? null,
     actions: serverActionsOf(row.kind, row.environment, facts?.allows[read.tier]),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

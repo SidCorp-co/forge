@@ -41,6 +41,7 @@ import { refused } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule, requiresOnParam } from '../permissions/index.js';
+import { isAgentPass, recordAgentPass } from './agent-heartbeat.js';
 import {
   accessOfProject,
   approveAccess,
@@ -234,7 +235,10 @@ projectServerRoutes.get(
     const query = c.req.valid('query');
     const bad = commandCursorRefusal(query.before);
     if (bad) return refused(c, [bad], 'SERVER_REFUSED');
-    return c.json(await commandsOfProject(c.req.valid('param').id, query));
+    const projectId = c.req.valid('param').id;
+    // the agent's pass over the approved commands is its heartbeat; a reader of the history is not (ISS-1225 c7)
+    if (isAgentPass(query, restActor(c).agency)) await recordAgentPass(projectId);
+    return c.json(await commandsOfProject(projectId, query));
   },
 );
 
