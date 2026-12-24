@@ -428,6 +428,8 @@ interface StoredBuild {
   title: string;
   status: string;
   linkedAt: Date;
+  stepIds: string[] | null;
+  observedStepIds: string[] | null;
 }
 
 export async function buildsOf(tx: Tx, workflowIds: readonly string[]): Promise<StoredBuild[]> {
@@ -440,6 +442,8 @@ export async function buildsOf(tx: Tx, workflowIds: readonly string[]): Promise<
       title: issues.title,
       status: issues.status,
       linkedAt: workflowBuilds.linkedAt,
+      stepIds: workflowBuilds.stepIds,
+      observedStepIds: workflowBuilds.observedStepIds,
     })
     .from(workflowBuilds)
     .innerJoin(issues, eq(issues.id, workflowBuilds.issueId))
