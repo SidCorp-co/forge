@@ -22,6 +22,12 @@ describe('the owed line of messages heard in a voiced room', () => {
     expect(line.length).toBeLessThan(10_000);
   });
 
+  it('teaches the draft check with its thread, the call a pass opens on (ISS-2129 c4)', () => {
+    expect(roomAsksLine(heard(2))).toContain(
+      'master-draft-checks -X POST -d \'{"draft":"…","rid":"<room>","thread":"<thread>"}\'',
+    );
+  });
+
   it('lists all of a short backlog', () => {
     const line = roomAsksLine(heard(3));
     expect(line).not.toContain('older');
