@@ -74,16 +74,6 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
-  "GET /api/projects/:id/security/findings": {
-    "hash": "bc66a49f7c362bf5",
-    "on": "2026-12-24",
-    "by": "ISS-2147"
-  },
-  "GET /api/projects/:id/security/iocs": {
-    "hash": "ac795b4cae51a7f7",
-    "on": "2026-12-24",
-    "by": "ISS-2147"
-  },
   "PATCH /api/comments/:id": {
     "hash": "3f6fe2261f398c64",
     "on": "2026-11-17",
