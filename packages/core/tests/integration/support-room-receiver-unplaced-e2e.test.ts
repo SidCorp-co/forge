@@ -11,8 +11,6 @@ vi.hoisted(() => {
 import { rows } from '../helpers/factories.js';
 import { GrantedRoom } from '../helpers/support-grants-world.js';
 
-// ISS-2111: the room health read, in the world support-room-health-e2e shares.
-
 const g = new GrantedRoom();
 const w = g.w;
 let roomId = '';
