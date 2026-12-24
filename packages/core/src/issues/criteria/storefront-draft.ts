@@ -23,6 +23,24 @@ export type DraftReader = (
   workflowIds: readonly string[],
 ) => Promise<Map<string, StorefrontDraftReading>>;
 
+/**
+ * A storefront draft is the identity of a project whose work lands in a storefront provider: on a git
+ * or `none` source no provider holds a draft core could read back, so the verdict is refused by name
+ * with the source it found and the identity that project's verdict does take (ISS-91, criterion 6).
+ * A project with no document is left to `environmentFault`, which names that gap.
+ */
+export function sourceAdmissionFault(
+  criterion: number,
+  document: IssueProjectDocument | null,
+): VerdictRefusal | null {
+  if (!document || document.source.type === 'storefront') return null;
+  return {
+    code: 'VERDICT_IDENTITY_NOT_ADMISSIBLE',
+    criterion,
+    detail: `criterion ${criterion} names a storefront draft, and this project's source is \`${document.source.type}\`, not a storefront: no provider holds a draft of its work for core to read back. Name what it was judged at instead: a whole \`commit\` sha, or a \`runtime\` object id it serves.`,
+  };
+}
+
 export function environmentFault(
   criterion: number,
   document: IssueProjectDocument | null,

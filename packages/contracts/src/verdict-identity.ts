@@ -33,6 +33,7 @@ export const STOREFRONT_DRAFT_SHAPE =
 export const STOREFRONT_DRAFT_REFUSAL_CODES = [
 	"VERDICT_STOREFRONT_DRAFT_SHAPE",
 	"VERDICT_ENVIRONMENT_UNKNOWN",
+	"VERDICT_IDENTITY_NOT_ADMISSIBLE",
 ] as const;
 
 /** One workflow draft a storefront_draft verdict was judged on. */
