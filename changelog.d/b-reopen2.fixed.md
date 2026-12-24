@@ -1,1 +1,0 @@
-**Issues the 2026-12-20 boot reconcile reopened on an unheld short go back to `closed`, once.** A boot backfill undoes each reopen still the latest move with no later comment or verdict; the rest stay at `reopen`.

@@ -1,1 +1,0 @@
-**The assistant's "waiting on" filter writes the values the Issues list reads.** Its chip reads as the assistant's until changed, and a suggested answer recommends on a thin record instead of declining (ISS-495).

@@ -1,1 +1,0 @@
-**The Store-another-secret form no longer reads as a login form.** Chrome no longer fills a person's email and Forge password into it: secret inputs ask for `new-password` and neighbouring text fields opt out of autofill (ISS-2142).

@@ -1,1 +1,0 @@
-**A receiver turn on a busy thread stays small, and a channel keeps its one session.** A changes-only turn shares one bound, a failed first turn opens no second session, and a placement wakes that project's master (ISS-2118, ISS-2111).

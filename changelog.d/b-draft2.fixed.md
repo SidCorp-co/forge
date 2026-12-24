@@ -1,1 +1,0 @@
-**A master's draft check now recognises an ask without a question mark, and shows an answer already given only for a draft that asks.** The matching answer comes first among five messages, and decisions recorded on issues are found.

@@ -1,1 +1,0 @@
-**A superseded failing verdict still reads as shipped failing, and source-host errors carry no credential.** A later verdict at an unheld commit no longer hides a fail (ISS-726); host errors are scrubbed and the git credential holds contents only (ISS-708).
