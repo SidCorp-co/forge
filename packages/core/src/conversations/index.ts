@@ -160,7 +160,7 @@ export { recordDeliveredReply, recordDeliveredReplyToVenue, recordSilence } from
 export { conversationsNeedingIndex, indexConversationOnce } from './transcript-index.js';
 export { RETRIEVAL_MAX_RESULTS, searchConversationTranscript } from './transcript-search.js';
 export { markAskSent, recordDecision, reserveAsk, settleAsk } from './tree-ledgers.js';
-export { readBranch, readPrecedents } from './tree-read.js';
+export { readBranch, readPrecedents, readUnplaced } from './tree-read.js';
 export { conversationTreeRoutes } from './tree-routes.js';
 export { placeMessage } from './tree-service.js';
 export { channelOf, type TreeOutcome } from './tree-shared.js';

@@ -1,4 +1,5 @@
-// A room incident (REQ-138): recorded by the agent that read the room, told to its owners, ended by the owner's word.
+// A room incident (REQ-138): recorded by the agent that read the room, told to its owners. It puts its thread in careful mode and
+// stops nothing: an explicit stop said in that thread is the only pause, and the same people's word ends it (ISS-2138).
 
 import { z } from "zod";
 import type { RefusalStatuses } from "./refusal.js";
@@ -10,7 +11,7 @@ export const ROOM_INCIDENT_SIGNALS = [
 ] as const;
 export type RoomIncidentSignal = (typeof ROOM_INCIDENT_SIGNALS)[number];
 
-export const ROOM_INCIDENT_PAUSES: RoomIncidentSignal = "complaint";
+export const ROOM_INCIDENT_CAREFUL: RoomIncidentSignal = "complaint";
 
 export const ROOM_INCIDENT_STATES = ["standing", "resumed"] as const;
 export type RoomIncidentState = (typeof ROOM_INCIDENT_STATES)[number];
@@ -31,6 +32,13 @@ export interface RoomIncidentView {
 	signal: RoomIncidentSignal;
 	state: RoomIncidentState;
 	pauses: boolean;
+	careful: boolean;
+	stop: {
+		by: string | null;
+		messageId: string;
+		text: string | null;
+		at: string;
+	} | null;
 	quotes: RoomIncidentLine[];
 	agentPosts: RoomIncidentLine[];
 	postsAnyway: RoomIncidentLine[];
@@ -39,7 +47,8 @@ export interface RoomIncidentView {
 	toldInChatAt: string | null;
 	word: {
 		text: string;
-		by: string;
+		/** The Forge account of whoever said it; null where the person has no linked account (a complaint's author). */
+		by: string | null;
 		messageId: string | null;
 		at: string;
 	} | null;
@@ -61,7 +70,28 @@ export const roomIncidentWordSchema = z.strictObject({
 });
 export type RoomIncidentWord = z.infer<typeof roomIncidentWordSchema>;
 export const ROOM_INCIDENT_WORD_SHAPE =
-	'{ word, message? }, `word` the owner\'s own words and `message` the id of the chat message he said them in';
+	"{ word, message? }, `word` the owner's own words and `message` the id of the chat message he said them in";
+
+export const roomIncidentStopSchema = z.strictObject({
+	message: z
+		.string()
+		.trim()
+		.min(1)
+		.max(200)
+		.describe(
+			"the chat message, in the incident's thread, in which a binding or org owner or the author of a quoted complaint said stop",
+		),
+	word: z
+		.string()
+		.trim()
+		.min(1)
+		.max(ROOM_INCIDENT_WORD_MAX)
+		.optional()
+		.describe("their stop as they wrote it"),
+});
+export type RoomIncidentStop = z.infer<typeof roomIncidentStopSchema>;
+export const ROOM_INCIDENT_STOP_SHAPE =
+	"{ message, word? }, `message` the id of the chat message in the incident's thread in which they said stop";
 
 export const ROOM_INCIDENT_RECORD_MESSAGES_MAX = 6;
 export const roomIncidentRecordSchema = z.strictObject({
@@ -116,6 +146,7 @@ export const ROOM_INCIDENT_REFUSAL_CODES = [
 	"ROOM_INCIDENT_RESUMED",
 	"ROOM_INCIDENT_WORD_NOT_OWNERS",
 	"ROOM_INCIDENT_WORD_UNCITED",
+	"ROOM_INCIDENT_STOP_WRONG_THREAD",
 	"ROOM_INCIDENT_ROOM_UNKNOWN",
 	"ROOM_INCIDENT_REPLAY_WINDOW",
 	"ROOM_INCIDENT_MESSAGE_UNKNOWN",
@@ -129,6 +160,7 @@ export const ROOM_INCIDENT_REFUSAL_STATUSES = {
 	ROOM_INCIDENT_UNKNOWN: 404,
 	ROOM_INCIDENT_RESUMED: 409,
 	ROOM_INCIDENT_WORD_NOT_OWNERS: 403,
+	ROOM_INCIDENT_STOP_WRONG_THREAD: 409,
 	ROOM_INCIDENT_ROOM_UNKNOWN: 404,
 	ROOM_INCIDENT_MESSAGE_UNKNOWN: 404,
 } as const satisfies RefusalStatuses<RoomIncidentRefusalCode>;

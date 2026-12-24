@@ -50,6 +50,7 @@ export async function channelReceiverOf(
         eq(agentSessions.projectId, projectId),
         isNotNull(agentSessions.claudeSessionId),
         sql`${agentSessions.metadata} -> ${CONVERSATION_AGENT_MARKER}::text ->> 'conversationId' = ${conversationId}`,
+        sql`${agentSessions.metadata} -> ${CONVERSATION_AGENT_MARKER}::text -> 'receiver' IS NOT NULL`,
       ),
     )
     .orderBy(desc(agentSessions.updatedAt), desc(agentSessions.id))

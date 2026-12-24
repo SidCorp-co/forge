@@ -1,7 +1,7 @@
 // Who hears of a room incident (REQ-138): one alert per incident for the owners, retried by a timer.
 
 import {
-  ROOM_INCIDENT_PAUSES,
+  ROOM_INCIDENT_CAREFUL,
   type RoomIncidentLine,
   type RoomIncidentSignal,
 } from '@forge/contracts/room-incidents';
@@ -44,6 +44,8 @@ async function linkOf(incident: IncidentRow): Promise<string | null> {
 
 const wordCall = (i: IncidentRow) =>
   `POST /api/projects/${i.projectId}/support/room-incidents/${i.id}/word { word, message }`;
+const stopCall = (i: IncidentRow) =>
+  `POST /api/projects/${i.projectId}/support/room-incidents/${i.id}/stop { message, word? }`;
 
 export async function tellIncident(id: string): Promise<void> {
   const incident = await incidentById(id);
@@ -54,7 +56,6 @@ export async function tellIncident(id: string): Promise<void> {
   const quotes = incident.quotes.map(quoted);
   const owners = await incidentOwnersOf(projectId);
   const group = { groupKey: `room-incident:${id}`, groupTitle: TITLE[signal] };
-  const pauses = signal === ROOM_INCIDENT_PAUSES;
   if (incident.ownersTold.length === 0 && owners.length > 0) {
     await emitNotification({
       recipients: owners,
@@ -78,9 +79,10 @@ export async function tellIncident(id: string): Promise<void> {
         ...quotes.map((q) => markUntrusted(q, { source: 'a room line' })),
         ...where,
       ],
-      ask: pauses
-        ? `Put this to the owner in one message, quoting the person and with the thread's link: the room's agent is asked to post nothing there until he says it may. When he answers, keep his word on it: ${wordCall(incident)}, \`word\` as he wrote it and \`message\` the id of his message.`
-        : "Put this to the owner in one message, quoting the lines and with the thread's link.",
+      ask:
+        signal === ROOM_INCIDENT_CAREFUL
+          ? `Put this to the owner in one message, quoting the person and with the thread's link: the agent is in careful mode in that thread only and is not paused. Say that a stop ('dừng', 'stop') said in that thread by an owner or by the person who complained is what stops it. Their words are kept on it by core: ${stopCall(incident)} to stop it, ${wordCall(incident)} to let it go on, \`message\` the id of their message.` // i18n-allow: the Vietnamese stop word a person says, read by meaning
+          : "Put this to the owner in one message, quoting the lines and with the thread's link.",
     });
     if (reached) await setTold(id, { toldInChatAt: new Date() });
   }
@@ -96,7 +98,7 @@ async function tellPostsAnyway(
   const { id, projectId, postsAnyway, postsTold } = incident;
   const untold = postsAnyway.slice(postsTold);
   if (untold.length === 0) return;
-  const title = 'The agent posted while paused in this room';
+  const title = 'The agent posted while stopped in this thread';
   if (owners.length > 0) {
     await emitNotification({
       recipients: owners,
@@ -114,7 +116,7 @@ async function tellPostsAnyway(
     kind: 'room-incident',
     key: `room-incident:${id}:posts:${postsAnyway.length}`,
     lines: [`${title} (incident ${id})`, ...untold.map(quoted), ...where],
-    ask: 'Put this to the owner in one line with the link: the agent posted in the room after the complaint and before his word.',
+    ask: 'Put this to the owner in one line with the link: the agent posted in the thread after the stop and before their word.',
   });
   await setTold(id, { postsTold: postsAnyway.length });
 }

@@ -292,7 +292,7 @@ function TestConnection({ mcpUrl, projectSlug }: { mcpUrl: string; projectSlug: 
             <Field label={t("settings.mcp.pat")}>
               <Input
                 type="password"
-                autoComplete="off"
+                autoComplete="new-password"
                 placeholder="forge_pat_…"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}

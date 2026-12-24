@@ -1,8 +1,10 @@
 import {
   ROOM_INCIDENT_RECORD_SHAPE,
+  ROOM_INCIDENT_STOP_SHAPE,
   ROOM_INCIDENT_WORD_SHAPE,
   roomIncidentRecordSchema,
   roomIncidentReplaySchema,
+  roomIncidentStopSchema,
   roomIncidentWordSchema,
 } from '@forge/contracts/room-incidents';
 import type { Hono } from 'hono';
@@ -13,6 +15,7 @@ import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-vali
 import { requiresOnParam } from '../permissions/index.js';
 import { recordIncident } from './room-incident-record.js';
 import { replayRoom } from './room-incident-replay.js';
+import { recordStop } from './room-incident-stop.js';
 import { incidentsOf, incidentView } from './room-incident-store.js';
 import { recordWord } from './room-incident-word.js';
 
@@ -67,6 +70,19 @@ export function mountRoomIncidentRoutes(app: Hono<{ Variables: AuthVars }>): voi
       });
       if (!out.ok) return refused(c, out.refusals, 'ROOM_INCIDENT_REPLAY_WINDOW');
       return c.json(out.value);
+    },
+  );
+
+  app.post(
+    '/:id/support/room-incidents/:incident/stop',
+    incidentParam,
+    requiresOnParam('project.write', 'id'),
+    strictBody(roomIncidentStopSchema, ROOM_INCIDENT_STOP_SHAPE),
+    async (c) => {
+      const { id, incident } = c.req.valid('param');
+      const out = await recordStop(id, incident, c.req.valid('json'));
+      if (!out.ok) return refused(c, out.refusals, 'ROOM_INCIDENT_WORD_NOT_OWNERS');
+      return c.json(out.value, 201);
     },
   );
 

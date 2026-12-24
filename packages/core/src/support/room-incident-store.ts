@@ -5,8 +5,22 @@ import type {
   RoomIncidentSignal,
   RoomIncidentView,
 } from '@forge/contracts/room-incidents';
-import { ROOM_INCIDENT_PAUSES } from '@forge/contracts/room-incidents';
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { ROOM_INCIDENT_CAREFUL } from '@forge/contracts/room-incidents';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { organizationMembers, projects } from '../db/schema.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
@@ -200,18 +214,41 @@ export async function keepIncident(
 
 const standing = eq(supportRoomIncidents.state, 'standing');
 
-export async function pauseOf(roomId: string): Promise<IncidentRow | null> {
+/** The incident whose explicit stop holds the agent in this thread, if one does: a complaint alone holds nothing (ISS-2138). */
+export async function stoppedIn(roomId: string, thread: string): Promise<IncidentRow | null> {
   const [row] = await db
     .select()
     .from(supportRoomIncidents)
     .where(
       and(
         eq(supportRoomIncidents.roomId, roomId),
-        eq(supportRoomIncidents.signal, ROOM_INCIDENT_PAUSES),
+        eq(supportRoomIncidents.thread, thread),
+        isNotNull(supportRoomIncidents.stoppedAt),
         standing,
       ),
     )
-    .orderBy(desc(supportRoomIncidents.createdAt))
+    .orderBy(desc(supportRoomIncidents.stoppedAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** The standing complaint of a thread, which a later line of the same thread joins rather than opening a second incident (ISS-2138). */
+export async function standingComplaintIn(
+  roomId: string,
+  thread: string,
+): Promise<IncidentRow | null> {
+  const [row] = await db
+    .select()
+    .from(supportRoomIncidents)
+    .where(
+      and(
+        eq(supportRoomIncidents.roomId, roomId),
+        eq(supportRoomIncidents.thread, thread),
+        eq(supportRoomIncidents.signal, ROOM_INCIDENT_CAREFUL),
+        standing,
+      ),
+    )
+    .orderBy(asc(supportRoomIncidents.createdAt))
     .limit(1);
   return row ?? null;
 }
@@ -234,11 +271,18 @@ export async function shownIncidents(roomIds?: readonly string[]): Promise<Incid
       and(
         roomIds ? inArray(supportRoomIncidents.roomId, [...roomIds]) : undefined,
         or(
-          and(standing, eq(supportRoomIncidents.signal, ROOM_INCIDENT_PAUSES)),
-          // columns named in full: the subquery's own table holds a room_id and a created_at too
+          and(
+            standing,
+            or(
+              eq(supportRoomIncidents.signal, ROOM_INCIDENT_CAREFUL),
+              isNotNull(supportRoomIncidents.stoppedAt),
+            ),
+          ),
+          // columns named in full: the subquery's own table holds a room_id, a thread and a created_at too
           sql`COALESCE(support_room_incidents.resumed_at, support_room_incidents.created_at) > now() - interval '7 days'
             AND NOT EXISTS (SELECT 1 FROM support_actions a
                WHERE a.room_id = support_room_incidents.room_id
+                 AND a.thread = support_room_incidents.thread
                  AND a.created_at > COALESCE(support_room_incidents.resumed_at, support_room_incidents.created_at)
                  AND (a.kind = 'reply' OR (a.kind = 'routed' AND a.tool = ${MASTER_POST})))`,
         ),
@@ -314,9 +358,10 @@ export async function incidentsOf(projectId: string, limit = 100): Promise<Incid
     .limit(limit);
 }
 
-export async function resumeRoom(
-  room: Pick<IncidentRow, 'projectId' | 'rid'>,
-  word: { word: string; wordBy: string; wordMessageId: string | null },
+/** The word ends the standing incidents of the incident's own thread and no other thread of the room (ISS-2138). */
+export async function resumeThread(
+  room: Pick<IncidentRow, 'projectId' | 'rid' | 'thread'>,
+  word: { word: string; wordBy: string | null; wordMessageId: string | null },
   now: Date,
 ): Promise<IncidentRow[]> {
   return db
@@ -326,6 +371,7 @@ export async function resumeRoom(
       and(
         eq(supportRoomIncidents.projectId, room.projectId),
         eq(supportRoomIncidents.rid, room.rid),
+        eq(supportRoomIncidents.thread, room.thread),
         standing,
       ),
     )
@@ -349,7 +395,17 @@ export const incidentView = (r: IncidentRow): RoomIncidentView => ({
   bindingId: r.bindingId,
   signal: r.signal,
   state: r.state,
-  pauses: r.state === 'standing' && r.signal === ROOM_INCIDENT_PAUSES,
+  pauses: r.state === 'standing' && r.stoppedAt !== null,
+  careful: r.state === 'standing' && r.signal === ROOM_INCIDENT_CAREFUL,
+  stop:
+    r.stoppedAt && r.stopMessageId
+      ? {
+          by: r.stoppedBy,
+          messageId: r.stopMessageId,
+          text: r.stopWord,
+          at: r.stoppedAt.toISOString(),
+        }
+      : null,
   quotes: r.quotes,
   agentPosts: r.agentPosts,
   postsAnyway: r.postsAnyway,
@@ -357,8 +413,21 @@ export const incidentView = (r: IncidentRow): RoomIncidentView => ({
   ownersTold: r.ownersTold,
   toldInChatAt: r.toldInChatAt?.toISOString() ?? null,
   word:
-    r.word !== null && r.wordBy !== null && r.resumedAt
+    r.word !== null && r.resumedAt
       ? { text: r.word, by: r.wordBy, messageId: r.wordMessageId, at: r.resumedAt.toISOString() }
       : null,
   createdAt: r.createdAt.toISOString(),
 });
+
+export async function stopThread(
+  id: string,
+  stop: { stoppedBy: string | null; stopMessageId: string; stopWord: string | null },
+  now: Date,
+): Promise<IncidentRow | null> {
+  const [row] = await db
+    .update(supportRoomIncidents)
+    .set({ ...stop, stoppedAt: now })
+    .where(and(eq(supportRoomIncidents.id, id), standing, isNull(supportRoomIncidents.stoppedAt)))
+    .returning();
+  return row ?? null;
+}

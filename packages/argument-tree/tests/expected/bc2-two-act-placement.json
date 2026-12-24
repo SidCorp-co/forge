@@ -1,0 +1,47 @@
+{
+  "message": "00000001-0000-4000-8000-000000000003",
+  "revision": 1,
+  "already": false,
+  "placed": [
+    {
+      "act": "open",
+      "node": {
+        "id": "#1",
+        "conversation": "00000002-0000-4000-8000-000000000001",
+        "project": "00000003-0000-4000-8000-000000000001",
+        "kind": "wait",
+        "state": "open",
+        "statement": "Legal owes the refund policy wording",
+        "fields": {},
+        "parent": null,
+        "visibility": "group",
+        "bornMessage": "00000001-0000-4000-8000-000000000003",
+        "lastTouchedAt": "T",
+        "createdAt": "T",
+        "archiveMarkedAt": null,
+        "archived": false
+      }
+    },
+    {
+      "act": "reparent",
+      "node": {
+        "id": "#2",
+        "conversation": "00000002-0000-4000-8000-000000000001",
+        "project": "00000003-0000-4000-8000-000000000001",
+        "kind": "question",
+        "state": "open",
+        "statement": "Whether the refund fix ships today",
+        "fields": {
+          "issue": "ISS-1"
+        },
+        "parent": null,
+        "visibility": "group",
+        "bornMessage": "00000001-0000-4000-8000-000000000001",
+        "lastTouchedAt": "T",
+        "createdAt": "T",
+        "archiveMarkedAt": null,
+        "archived": false
+      }
+    }
+  ]
+}

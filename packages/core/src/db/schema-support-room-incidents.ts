@@ -50,6 +50,10 @@ export const supportRoomIncidents = pgTable(
     wordBy: uuid('word_by').references(() => users.id, { onDelete: 'set null' }),
     wordMessageId: text('word_message_id'),
     resumedAt: timestamp('resumed_at', { withTimezone: true }),
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+    stoppedBy: uuid('stopped_by').references(() => users.id, { onDelete: 'set null' }),
+    stopMessageId: text('stop_message_id'),
+    stopWord: text('stop_word'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({

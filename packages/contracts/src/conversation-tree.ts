@@ -447,6 +447,8 @@ export interface UnplacedView {
 	conversation: string;
 	/** Inbound messages no placement has completed, oldest first. */
 	messages: { id: string; seq: number; at: string }[];
+	limit: number;
+	capped: boolean;
 }
 
 export const CONVERSATION_TREE_ROUTES = {

@@ -1,0 +1,52 @@
+[
+  {
+    "id": "#1",
+    "conversation": "00000002-0000-4000-8000-000000000001",
+    "project": "00000003-0000-4000-8000-000000000001",
+    "kind": "question",
+    "state": "open",
+    "statement": "Whether the refund fix ships today",
+    "fields": {
+      "issue": "ISS-1"
+    },
+    "parent": null,
+    "visibility": "group",
+    "bornMessage": "00000001-0000-4000-8000-000000000001",
+    "lastTouchedAt": "T",
+    "createdAt": "T",
+    "archiveMarkedAt": null,
+    "archived": false
+  },
+  {
+    "id": "#2",
+    "conversation": "00000002-0000-4000-8000-000000000001",
+    "project": "00000003-0000-4000-8000-000000000001",
+    "kind": "proposal",
+    "state": "open",
+    "statement": "Ship once the invoice export is checked",
+    "fields": {},
+    "parent": "#1",
+    "visibility": "group",
+    "bornMessage": "00000001-0000-4000-8000-000000000002",
+    "lastTouchedAt": "T",
+    "createdAt": "T",
+    "archiveMarkedAt": null,
+    "archived": false
+  },
+  {
+    "id": "#3",
+    "conversation": "00000002-0000-4000-8000-000000000001",
+    "project": "00000003-0000-4000-8000-000000000001",
+    "kind": "wait",
+    "state": "open",
+    "statement": "Legal owes the refund policy wording",
+    "fields": {},
+    "parent": null,
+    "visibility": "group",
+    "bornMessage": "00000001-0000-4000-8000-000000000003",
+    "lastTouchedAt": "T",
+    "createdAt": "T",
+    "archiveMarkedAt": null,
+    "archived": false
+  }
+]

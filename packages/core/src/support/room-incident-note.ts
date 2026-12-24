@@ -1,9 +1,10 @@
-// What a room's agent reads of an incident (REQ-138): it is told, never stopped.
+// What a room's agent reads of an incident: told, never stopped by it; only an explicit stop in its thread holds the agent (ISS-2138).
 
-import { ROOM_INCIDENT_PAUSES } from '@forge/contracts/room-incidents';
+import { ROOM_INCIDENT_CAREFUL } from '@forge/contracts/room-incidents';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import type { RoomIncidentOwed } from '../masters/index.js';
 import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
+import { threadDecisionLines } from './room-incident-careful.js';
 import { type IncidentRow, shownIncidents } from './room-incident-store.js';
 import type { PostRead } from './room-incident-watch.js';
 import { type RoomRow, roomById } from './store.js';
@@ -12,17 +13,26 @@ import { SUPPORT_MEMBER_SOURCE } from './thread-context.js';
 const QUOTE_MAX = 400;
 const wordDoor = (i: IncidentRow) =>
   `/api/projects/${i.projectId}/support/room-incidents/${i.id}/word`;
+const stopDoor = (i: IncidentRow) =>
+  `/api/projects/${i.projectId}/support/room-incidents/${i.id}/stop`;
 const recordDoor = (room: Pick<RoomRow, 'projectId'>) =>
   `/api/projects/${room.projectId}/support/room-incidents`;
 const quoteLine = (i: IncidentRow) => i.quotes.at(-1)?.text.slice(0, QUOTE_MAX) ?? '';
 
-export function incidentNote(i: IncidentRow): string {
+export function incidentNote(i: IncidentRow, decisions: readonly string[] = []): string {
   if (i.state === 'resumed') {
-    return `The owner's word on incident ${i.id} is recorded (${i.resumedAt?.toISOString()}): "${i.word}". You may post in this room again.`;
+    return `The word on incident ${i.id} is recorded (${i.resumedAt?.toISOString()}): "${i.word}". You may post in thread ${i.thread} again.`;
   }
   const said = markUntrusted(quoteLine(i), { source: SUPPORT_MEMBER_SOURCE });
-  if (i.signal === ROOM_INCIDENT_PAUSES) {
-    return `A person complained about you in this room (incident ${i.id}, thread ${i.thread}):\n${said}\nFrom now, post nothing in this room, in any thread, until the project's owner says you may: he has the quote and the thread. Settle each message with support.silent { thread, message, reason } and keep working in Forge on what was asked. No post is refused; one made before his word is kept on the incident and shown to him. When he says it, in any chat, record it: POST ${wordDoor(i)} { word, message }, \`message\` the id of his message.`;
+  if (i.stoppedAt) {
+    return `You are stopped in this thread (incident ${i.id}, thread ${i.thread}): ${i.stopWord ? `"${markUntrusted(i.stopWord, { source: SUPPORT_MEMBER_SOURCE })}"` : 'a stop'} was said here (message ${i.stopMessageId}, ${i.stoppedAt.toISOString()}). Post nothing in this thread until the same people say you may; other threads of the room are not affected. Settle each message here with support.silent { thread, message, reason } and keep working in Forge on what was asked. No post is refused; one made now is kept on the incident and shown to the owner. When the owner or the author of the quoted complaint says you may, record it: POST ${wordDoor(i)} { word, message }, \`message\` the id of their message.`;
+  }
+  if (i.signal === ROOM_INCIDENT_CAREFUL) {
+    const held =
+      decisions.length > 0
+        ? decisions.map((d) => `- ${d}`).join('\n')
+        : '- none recorded in this thread';
+    return `A person complained about you in this thread (incident ${i.id}, thread ${i.thread}):\n${said}\nThis thread is in careful mode, which pauses nothing: you answer here as the work needs. Before you answer, read the decisions that stand in this thread and the complaint above, and your reply says what you changed in answer to it.\nDecisions that stand in this thread:\n${held}\nOnly an explicit stop ('d\u1eebng', 'stop') said in this thread by the binding's or organization's owner or by the author of the complaint stops you; when one is said, record it: POST ${stopDoor(i)} { message, word? }, \`message\` the id of that message. Other threads of the room get none of this.`;
   }
   if (i.signal === 'question_repeated') {
     return `You asked one question again before anyone answered it (incident ${i.id}, thread ${i.thread}): the first ask still stands, so wait on it and do not ask it a third time.`;
@@ -30,9 +40,18 @@ export function incidentNote(i: IncidentRow): string {
   return `A person says they already gave you the answer (incident ${i.id}, thread ${i.thread}):\n${said}\nRead the thread and what they sent before you post, act on what is there, and never ask for it again.`;
 }
 
-export async function withIncidents(room: RoomRow, messages: string): Promise<string> {
-  const notes = (await shownIncidents([room.id])).map(
-    (i) => `${JSON.stringify({ thread: i.thread, from: 'forge' })}\n${incidentNote(i)}`,
+export async function withIncidents(
+  room: RoomRow,
+  messages: string,
+  threads: ReadonlySet<string>,
+): Promise<string> {
+  const here = (await shownIncidents([room.id])).filter((i) => threads.has(i.thread));
+  const notes = await Promise.all(
+    here.map(async (i) => {
+      const careful = i.state === 'standing' && i.signal === ROOM_INCIDENT_CAREFUL && !i.stoppedAt;
+      const decisions = careful ? await threadDecisionLines(room.id, i.thread) : [];
+      return `${JSON.stringify({ thread: i.thread, from: 'forge' })}\n${incidentNote(i, decisions)}`;
+    }),
   );
   return notes.length === 0 ? messages : `${messages}\n\n${notes.join('\n\n')}`;
 }
@@ -53,6 +72,7 @@ export async function incidentsOwedTo(projectId: string): Promise<RoomIncidentOw
       at: (i.resumedAt ?? i.createdAt).toISOString(),
       wordDoor: wordDoor(i),
       word: i.state === 'resumed' ? i.word : null,
+      stopped: i.state === 'standing' && i.stoppedAt !== null,
     });
   }
   return out;
@@ -60,9 +80,9 @@ export async function incidentsOwedTo(projectId: string): Promise<RoomIncidentOw
 
 export function postReadFacts(read: PostRead, room: Pick<RoomRow, 'projectId'>): string[] {
   const facts: string[] = [];
-  if (read.paused) {
+  if (read.stopped) {
     facts.push(
-      `Incident ${read.paused.id} stands in this room: a person complained and the owner has not yet said you may post. This post went out, is kept on the incident and is shown to him. Post nothing more here until his word is recorded.`,
+      `Incident ${read.stopped.id} holds you stopped in this thread: a stop was said here and no word has ended it. This post went out, is kept on the incident and is shown to the owner. Post nothing more in this thread until their word is recorded.`,
     );
   }
   if (read.unanswered.length > 0) {
