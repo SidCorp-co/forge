@@ -12,7 +12,7 @@ export interface RestoreFacts {
   standingFails: number;
   /** Newest-per-criterion `short` verdicts at a commit or release build the project holds. */
   heldShorts: number;
-  /** Transitions to `reopen` after the reconcile's, by anything but the reconcile itself, as `actor_agency`. */
+  /** Transitions INTO `reopen` (a `reopen`->`reopen` sweep re-entry is not one) after the reconcile's, by anything but the reconcile itself, as `actor_agency`. */
   laterReopenBy: string[];
   /** Comments from the reopen minute on that ask for a reopen, system notices already left out. */
   reopenRequests: number;
@@ -27,16 +27,23 @@ export type RestoreDecision =
 
 /** The words of a person or agent asking for a reopen; a notice's own text is left out in SQL. */
 export const REOPEN_REQUEST_PATTERN =
-  "(re-?open|still (broken|fail|not work)|not fixed|doesn.t work|regress)";
+  '(re-?open|still (broken|fail|not work)|not fixed|doesn.t work|regress)';
 
 export function decideRestore(f: RestoreFacts): RestoreDecision {
-  if (!f.merged) return { kind: 'drop', reason: 'not merged: nothing landed for the reconcile to have misread' };
+  if (!f.merged)
+    return { kind: 'drop', reason: 'not merged: nothing landed for the reconcile to have misread' };
   if (f.standingFails > 0) return { kind: 'stay', reason: 'a newest fail stands' };
   if (f.heldShorts > 0) return { kind: 'stay', reason: 'a short stands at a held commit' };
   if (f.laterReopenBy.length > 0)
-    return { kind: 'stay', reason: `reopened again after the reconcile by ${f.laterReopenBy.join(', ')}` };
+    return {
+      kind: 'stay',
+      reason: `reopened again after the reconcile by ${f.laterReopenBy.join(', ')}`,
+    };
   if (f.reopenRequests > 0) return { kind: 'stay', reason: 'a comment asks for the reopen' };
   if (f.passesAfterReopen > 0)
-    return { kind: 'stay', reason: 'a pass verdict was written after the reopen: the pipeline owns it' };
+    return {
+      kind: 'stay',
+      reason: 'a pass verdict was written after the reopen: the pipeline owns it',
+    };
   return { kind: 'restore' };
 }

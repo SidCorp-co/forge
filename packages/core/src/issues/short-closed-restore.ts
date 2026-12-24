@@ -58,6 +58,7 @@ async function selectCandidates(conn: Executor): Promise<CandidateRow[]> {
               FROM kernel_transitions k
              WHERE k.entity = 'issue' AND k.entity_id = i.id AND k.to_status = 'reopen'
                AND (k.created_at, k.id) > (t.created_at, t.id)
+               AND k.from_status IS DISTINCT FROM 'reopen'
                AND NOT (k.reason LIKE ${`${RECONCILE_LEAD}%`} OR k.reason LIKE '%ISS-1989 reconcile%' OR k.reason LIKE '%stands judged short (verdict %), beside a release feed that counts it failing%')) AS later_reopen_by,
            (SELECT count(*)::int FROM comments m
              WHERE m.issue_id = i.id AND m.created_at >= t.created_at - interval '1 minute'

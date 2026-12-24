@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runShortClosedReconcileOnce } from '../../src/issues/short-closed-reconcile.js';
-import { runShortClosedRestoreOnce } from '../../src/issues/short-closed-restore.js';
+import * as restoreModule from '../../src/issues/short-closed-restore.js';
 import { DEFAULT_POLICY } from '../../src/project-config/default-policy.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, settleOutbox, startQueue, testEnv } from '../helpers/ecosystem-world.js';
@@ -16,6 +16,11 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 
+const { runShortClosedRestoreOnce } = restoreModule;
+// the marker key the module under test names (the pre-fix module named `short-closed-restore`)
+const SHORT_CLOSED_RESTORE_KEY =
+  (restoreModule as { SHORT_CLOSED_RESTORE_KEY?: string }).SHORT_CLOSED_RESTORE_KEY ??
+  'short-closed-restore';
 const SHA = '2222222222222222222222222222222222222222';
 const OTHER = '3333333333333333333333333333333333333333';
 let projectId: string;
@@ -95,7 +100,7 @@ describe('reconcile reopens put back (ISS-2144 c2)', () => {
     expect(said[0]?.body).toContain(report?.restored[0]?.reopenEventId ?? 'missing');
     expect(said[0]?.body).toContain(report?.restored[0]?.notHeld[0] ?? 'missing');
     const marker = await rows<{ report: { restored: unknown[]; stayed: unknown[] } }>(
-      sql`SELECT report FROM backfill_markers WHERE key = 'short-closed-restore-2'`,
+      sql`SELECT report FROM backfill_markers WHERE key = ${SHORT_CLOSED_RESTORE_KEY}`,
     );
     expect(marker[0]?.report.restored).toHaveLength(1);
     expect(marker[0]?.report.stayed).toHaveLength(1);
@@ -139,6 +144,51 @@ describe('reconcile reopens put back (ISS-2144 c2)', () => {
     expect(await statusOf(id)).toBe('closed');
   });
 
+  it('restores a reconcile-reopen a later sweep reopen->reopen row follows; a person-requested reopen, a newest fail and a held short stay (ISS-2144 SQL proof)', async () => {
+    const swept = await reopenedByReconcile(11, OTHER, SHA);
+    await rows(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, reason, actor_type, actor_agency, actor_id, source)
+      VALUES ('issue', ${swept}, 'reopen', 'reopen', 'lease sweep', 'system', 'system', ${ownerId}, 'issues')`);
+    await rows(
+      sql`INSERT INTO comments (issue_id, author_id, body) VALUES (${swept}, ${ownerId}, 'run evidence: the run left no result file')`,
+    );
+    await api(token, 'POST', `/api/issues/${swept}/verdicts`, {
+      criterion: 1,
+      verdict: 'skipped',
+      reason: 'no box to judge on',
+    });
+    const person = await reopenedByReconcile(12, OTHER, SHA);
+    await rows(
+      sql`INSERT INTO comments (issue_id, author_id, body) VALUES (${person}, ${ownerId}, 'please reopen this, it is still broken')`,
+    );
+    const failed = await reopenedByReconcile(13, OTHER, SHA);
+    await api(token, 'POST', `/api/issues/${failed}/verdicts`, {
+      criterion: 1,
+      verdict: 'fail',
+      reason: 'does not answer',
+      identity: { kind: 'commit', sha: SHA },
+      evidence: ['healthz.txt'],
+    });
+    const heldShort = await reopenedByReconcile(14, SHA, SHA);
+    const report = await runShortClosedRestoreOnce();
+    const ids = (xs: Array<{ issueId: string }> | undefined) => (xs ?? []).map((x) => x.issueId);
+    expect(ids(report?.restored)).toContain(swept);
+    expect(ids(report?.restored)).not.toContain(person);
+    expect(ids(report?.restored)).not.toContain(failed);
+    expect(ids(report?.restored)).not.toContain(heldShort);
+    expect(report?.candidates).toBe(4);
+    expect(report?.candidates).toBe(
+      (report?.restored.length ?? 0) +
+        (report?.stayed.length ?? 0) +
+        (report?.droppedTotal ?? 0) +
+        (report?.refusals.length ?? 0),
+    );
+    for (const x of [...(report?.stayed ?? []), ...(report?.dropped ?? [])])
+      expect(x.reason.length).toBeGreaterThan(0);
+    expect(await statusOf(swept)).toBe('closed');
+    for (const id of [person, failed, heldShort]) expect(await statusOf(id)).toBe('reopen');
+  });
+
   it('is idempotent: a second run changes nothing', async () => {
     const id = await reopenedByReconcile(5, OTHER, SHA);
     expect((await runShortClosedRestoreOnce())?.restored).toHaveLength(1);
@@ -155,7 +205,7 @@ describe('reconcile reopens put back (ISS-2144 c2)', () => {
     expect(report?.refusals[0]?.issueId).toBe(id);
     expect(await statusOf(id)).toBe('reopen');
     const marker = await rows(
-      sql`SELECT 1 FROM backfill_markers WHERE key = 'short-closed-restore-2'`,
+      sql`SELECT 1 FROM backfill_markers WHERE key = ${SHORT_CLOSED_RESTORE_KEY}`,
     );
     expect(marker).toHaveLength(0);
   });
