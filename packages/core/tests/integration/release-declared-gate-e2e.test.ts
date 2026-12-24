@@ -9,11 +9,12 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { RefusalError } from '../../src/lib/refusal.js';
 import { runCoolifyDeploy } from '../../src/release-batch/coolify-commands.js';
 import { createReleaseBatch } from '../../src/release-batch/create.js';
+import { gateClock } from '../../src/release-batch/declared-gate.js';
 import { sweepAutomaticReleases } from '../../src/release-batch/release-sweep.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { createTestProject, createTestUser, rows, truncateAll } from '../helpers/factories.js';
@@ -110,6 +111,10 @@ afterAll(async () => {
   await closeWorld();
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 beforeEach(async () => {
   await truncateAll();
   ownerId = (await createTestUser()).id;
@@ -156,6 +161,22 @@ async function heldRow(verdict = 'skipped'): Promise<string> {
 }
 
 const sweep = () => sweepAutomaticReleases();
+
+/**
+ * The wait's clock, so nothing sleeps: each `sleep` moves a fake clock on and runs `onPoll`, which a
+ * test uses to let the planted check make progress while the deploy waits (ISS-841).
+ */
+function fakeGateClock(onPoll: (poll: number) => void = () => undefined): { sleeps: number[] } {
+  let offset = 0;
+  const sleeps: number[] = [];
+  vi.spyOn(gateClock, 'now').mockImplementation(() => new Date(Date.now() + offset));
+  vi.spyOn(gateClock, 'sleep').mockImplementation(async (ms: number) => {
+    offset += ms;
+    sleeps.push(ms);
+    onPoll(sleeps.length);
+  });
+  return { sleeps };
+}
 
 /** The refusal a cut is answered with: its code, its words and whether it was read as a blocker. */
 async function refusedCut(id: string): Promise<RefusalError> {
@@ -350,6 +371,72 @@ describe('under strict, a project’s declared validation gate holds where a com
     expect((err as RefusalError).refusals[0]?.detail).toContain('`gate`');
   });
 
+  it('waits for a check that finishes green after the deploy asks, and deploys with no debt', async () => {
+    await declareControls(projectId, ownerId, {
+      gates: { profile: 'strict', overrides: { release_approval: 'off' } },
+    });
+    const id = await heldRow('pass');
+    gateHost.checks = [run('success')];
+    const cut = await fx.claim([id]);
+    // the release commit was just pushed: its check has not finished when the deploy asks
+    gateHost.checks = [run(null, 'in_progress')];
+    const clock = fakeGateClock((poll) => {
+      if (poll === 3) gateHost.checks = [run('success')];
+    });
+
+    const err = await runCoolifyDeploy({ projectId, pipelineRunId: cut.runId }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+
+    expect(clock.sleeps).toEqual([15_000, 15_000, 15_000]);
+    expect(err instanceof RefusalError ? err.refusals.map((r) => r.code) : []).not.toContain(
+      'RELEASE_GATE_CHECK_PENDING',
+    );
+    expect(await rows(sql`SELECT 1 FROM delivery_debts WHERE project_id = ${projectId}`)).toHaveLength(0);
+  });
+
+  it('refuses a check that never completes within its timeout, naming the seconds waited', async () => {
+    await declareControls(projectId, ownerId, {
+      gates: { profile: 'strict', overrides: { release_approval: 'off' } },
+    });
+    await declareGate(projectId, { ...GATE, timeoutSeconds: 60 });
+    const id = await heldRow('pass');
+    gateHost.checks = [run('success')];
+    const cut = await fx.claim([id]);
+    gateHost.checks = [run(null, 'in_progress')];
+    const clock = fakeGateClock();
+
+    const err = await runCoolifyDeploy({ projectId, pipelineRunId: cut.runId }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+
+    expect(clock.sleeps).toEqual([15_000, 15_000, 15_000, 15_000]);
+    expect(err).toBeInstanceOf(RefusalError);
+    expect((err as RefusalError).refusals[0]?.code).toBe('RELEASE_GATE_CHECK_PENDING');
+    expect((err as RefusalError).refusals[0]?.detail).toContain('after waiting 60 seconds');
+  });
+
+  it('does not wait for a red check, nor with a timeout of 0', async () => {
+    await declareControls(projectId, ownerId, {
+      gates: { profile: 'strict', overrides: { release_approval: 'off' } },
+    });
+    const id = await heldRow('pass');
+    gateHost.checks = [run('success')];
+    const cut = await fx.claim([id]);
+    const clock = fakeGateClock();
+    gateHost.checks = [run('failure')];
+    const red = await runCoolifyDeploy({ projectId, pipelineRunId: cut.runId }).catch((e) => e);
+    expect((red as RefusalError).refusals[0]?.code).toBe('RELEASE_GATE_CHECK_RED');
+
+    await declareGate(projectId, { ...GATE, timeoutSeconds: 0 });
+    gateHost.checks = [run(null, 'in_progress')];
+    const once = await runCoolifyDeploy({ projectId, pipelineRunId: cut.runId }).catch((e) => e);
+    expect((once as RefusalError).refusals[0]?.code).toBe('RELEASE_GATE_CHECK_PENDING');
+    expect(clock.sleeps).toEqual([]);
+  });
+
   it('is held by an override on a standard project, as under strict', async () => {
     await declareControls(projectId, ownerId, {
       gates: { profile: 'standard', overrides: { declared_gate: 'enforce' } },
@@ -437,6 +524,32 @@ describe('outside strict, a declared gate that is not a pass is cleanup debt, ne
     const debts = await openDebts();
     expect(debts.map((d) => d.kind)).toEqual(['debt']);
     expect(debts[0]?.detail).toContain('still running');
+  });
+
+  it('records no debt for a check that finishes green while the deploy waits, one debt where it never does', async () => {
+    const id = await heldRow('pass');
+    gateHost.checks = [{ ...failed, conclusion: 'success' }];
+    const cut = await fx.claim([id]);
+    gateHost.checks = [{ ...failed, status: 'in_progress', conclusion: null, completedAt: null }];
+    fakeGateClock((poll) => {
+      if (poll === 2) gateHost.checks = [{ ...failed, conclusion: 'success' }];
+    });
+
+    await runCoolifyDeploy({ projectId, pipelineRunId: cut.runId }).catch(() => null);
+    expect(await openDebts()).toHaveLength(0);
+  });
+
+  it('records one debt, naming the seconds waited, for a check that never completes', async () => {
+    await declareGate(projectId, { ...GATE, timeoutSeconds: 30 });
+    const id = await heldRow('pass');
+    gateHost.checks = [{ ...failed, conclusion: 'success' }];
+    const cut = await fx.claim([id]);
+    fakeGateClock();
+    gateHost.checks = [{ ...failed, status: 'in_progress', conclusion: null, completedAt: null }];
+    await runCoolifyDeploy({ projectId, pipelineRunId: cut.runId }).catch(() => null);
+    const debts = await openDebts();
+    expect(debts).toHaveLength(1);
+    expect(debts[0]?.detail).toContain('after waiting 30 seconds');
   });
 
   it('the sweep cuts a waiting row at a red head instead of holding it', async () => {

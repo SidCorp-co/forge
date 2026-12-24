@@ -36,6 +36,7 @@ export {
   readVerifiedJudge,
 } from './gates.js';
 export { announceIntegrationChanged } from './integration-changed.js';
+export { GATE_WAIT_DEFAULT_SECONDS } from './schema.js';
 export { emitJsonSchema } from './json-schema.js';
 export { type JudgingEnvironment, judgingEnvironmentOf } from './judged-environment.js';
 export {
