@@ -9,8 +9,14 @@
 
 import { FIND_LIMIT, type FindHit, type FindType } from '@forge/contracts/find';
 import { scrubSecretsDeep } from '@forge/observability';
-import { type FindOutcome, openHit, runFind } from '../find/index.js';
-import { type EgressSurface, egressShown } from '../lib/data-egress.js';
+import {
+  egressFindHits,
+  egressFindOpened,
+  type FindOutcome,
+  openHit,
+  runFind,
+} from '../find/index.js';
+import { MCP_DOOR } from '../lib/data-egress.js';
 import { RefusalError } from '../lib/refusal.js';
 import { loadVisibleProjectIdsForPrincipal, projectReaderOf } from '../lib/tool.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
@@ -81,29 +87,22 @@ export async function findRecords(
     reader: projectReaderOf(principal),
     askedBy: principal.agency === 'agent' ? 'agent' : 'person',
   });
+  // the door hands content to a model: its hits pass the one egress rule (`find/egress.ts`), as the
+  // REST find does, so an operational record is listed by its key and status alone at no_egress
+  const hits = await egressFindHits(
+    { agency: principal.agency, ...MCP_DOOR },
+    project.projectId,
+    result.groups.flatMap((g) => g.hits),
+  );
   return scrubSecretsDeep({
     projectId: project.projectId,
     expanded: result.expanded,
-    records: result.groups.flatMap((g) => g.hits.map(listed)),
+    records: hits.map(listed),
     gap: result.gap,
     degraded: result.degraded,
     open: 'fetch { id } reads a record whole and counts the read.',
   });
 }
-
-const SURFACE: Partial<Record<FindType, EgressSurface>> = {
-  term: 'knowledge',
-  rule: 'knowledge',
-  knowledge: 'knowledge',
-  reference: 'knowledge',
-  lesson: 'lessons',
-  memory: 'memory',
-  decision: 'memory',
-  issue: 'issue',
-  requirement: 'requirement',
-  feedback: 'feedback',
-  conversation: 'conversation',
-};
 
 /** A find hit read whole over MCP, its read recorded against the token's run where it names one. */
 export async function fetchHit(principal: McpPrincipal, id: string) {
@@ -133,15 +132,8 @@ export async function fetchHit(principal: McpPrincipal, id: string) {
     },
     sourcesOf(found),
   );
-  const surface = SURFACE[opened.hit.type];
-  const content = surface
-    ? await egressShown(
-        projectId,
-        surface,
-        { title: opened.hit.title, text: opened.text },
-        opened.hit.type,
-      )
-    : { title: opened.hit.title, text: opened.text };
+  const read = await egressFindOpened({ agency: principal.agency, ...MCP_DOOR }, projectId, opened);
+  const content = { title: read.hit.title, text: read.text };
   return scrubSecretsDeep({
     id,
     title: content.title,

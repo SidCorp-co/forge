@@ -1,6 +1,8 @@
 export type { IssueNative } from './arms-records.js';
 export type { TranscriptRead } from './arms-shared.js';
 export { FIND_REST_CARDS } from './cards.js';
+export { egressFindHits, egressFindOpened } from './egress.js';
+export { FIND_SURFACE } from './egress-surface.js';
 export { ISSUE_FILTER_LIMIT, issueIdsThroughFind } from './issue-filter.js';
 export { memoryThroughFind } from './memory-filter.js';
 export { openHit, parseHitId } from './open.js';
