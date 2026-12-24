@@ -8,6 +8,8 @@ import type { RoomRow } from './store.js';
 export interface Answerer {
   by: 'master' | 'session';
   project: string;
+  /** Every project the receiver placed the message on, where it named several: each is owed it (ISS-2207). */
+  projects?: string[];
 }
 
 const HOLDER = sql<Answerer | null>`${supportActions.output}->'answerer'`;

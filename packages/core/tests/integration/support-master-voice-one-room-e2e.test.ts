@@ -21,6 +21,7 @@ import {
   createTestProject,
   rows,
 } from '../helpers/factories.js';
+import { placeMessage } from '../helpers/placed-message.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -52,12 +53,15 @@ async function message(
   text: string,
   at: Date,
   input: Record<string, unknown> = { addressed: 'you' },
+  /** The projects the receiver placed it on: what the conversion backlog reads (ISS-2207). */
+  placedOn?: readonly string[],
 ) {
-  await db.execute(
+  const [row] = await rows<{ id: string }>(
     sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, delivered_at, created_at)
         VALUES (${room}::uuid, (SELECT project_id FROM support_rooms WHERE id = ${room}::uuid), ${thread}, 'message_in', 'member', 'u-bob', 'bob',
-                ${JSON.stringify({ text, ...input })}::jsonb, ${JSON.stringify({ receiver: { state: 'placed', attempt: 1, at: at.toISOString() } })}::jsonb, ${`ext-${text}`}, ${sqlTimestamp(at)}, ${sqlTimestamp(at)})`,
+                ${JSON.stringify({ text, ...input })}::jsonb, ${JSON.stringify({ receiver: { state: 'placed', attempt: 1, at: at.toISOString() } })}::jsonb, ${`ext-${text}`}, ${sqlTimestamp(at)}, ${sqlTimestamp(at)}) RETURNING id`,
   );
+  if (placedOn && row) await placeMessage(row.id, placedOn);
 }
 async function post(
   room: string,
@@ -164,10 +168,10 @@ describe('a chat room bound by two projects has one choice for a message', () =>
     expect(await owedTo(E, asked)).toBe(false);
   });
 
-  it('is chosen the same by the conversion backlog on each record, owing sid-desk once', async () => {
+  it('is carried by the conversion backlog to the project the receiver placed it on, once across the records', async () => {
     const text = 'Hỏi nữa về T2';
-    await message(recA, 'T2', text, ago(40 * MIN));
-    await message(recB, 'T2', text, ago(40 * MIN));
+    await message(recA, 'T2', text, ago(40 * MIN), undefined, [B]);
+    await message(recB, 'T2', text, ago(40 * MIN), undefined, [B]);
     await post(recB, 'T2', ago(90 * MIN)); // an earlier sid-desk post, before the question
     for (const [id, p] of [
       [recA, A],
@@ -262,12 +266,12 @@ describe('a chat room bound by two projects has one choice for a message', () =>
     expect(await keysOf(recB, 'T4')).not.toContain('ISS-45');
   });
 
-  it('never makes a master that hands the thread off its owner: the earlier post decides', async () => {
+  it('owes the project the receiver placed it on, whatever the masters posted in the thread', async () => {
     await post(recB, 'T6', ago(90 * MIN), undefined, 'ISS-47 đã chốt');
     await post(recA, 'T6', ago(50 * MIN), undefined, 'Not mine, nothing to do here');
     const text = 'Hỏi tiếp T6';
-    await message(recA, 'T6', text, ago(20 * MIN));
-    await message(recB, 'T6', text, ago(20 * MIN));
+    await message(recA, 'T6', text, ago(20 * MIN), undefined, [B]);
+    await message(recB, 'T6', text, ago(20 * MIN), undefined, [B]);
     for (const [id, p] of [
       [recA, A],
       [recB, B],

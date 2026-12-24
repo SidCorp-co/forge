@@ -4,9 +4,10 @@
 // own bot flag on the account (or an account that posted a flagged message), a message kept as the thread's
 // context, and, where the room answers only mentions, whether the live path heard it. It reads no text and drops
 // no one by seat, author or addressee: an "ok", a bold dated opening or a message addressed to others is owed
-// where the receiver placed it as a wait. A message is open until a later row answers THAT message
-// (`thread-answer.ts:postAnswersMessage`: a master post names it in `answers` and is by a project it was owed
-// to; the room agent's reply or a stated silence settle by time), never because some post stands later.
+// where the receiver placed it as a wait. A message is open until a later row of ITS thread settles it
+// (`thread-answer.ts:postAnswersMessage`): a master's post by a project the message was placed on, naming it in
+// `answers` or, naming none, any post of that project in the same thread after it; the room agent's reply or a
+// stated silence settle by time. A post by another project, or in another thread, settles nothing.
 
 import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -67,9 +68,18 @@ export const isMachineNotice = (text: unknown) =>
 export const BOT_SHAPED = /^\s*\*\*[^\n]{0,120}?\b\d{1,2}\/\d{1,2}\b/u;
 export const isBotShaped = (text: unknown) => typeof text === 'string' && BOT_SHAPED.test(text);
 
-/** The ids among `rows` (all of chat room `rid`) that are a person's message with nothing posted after it. */
+/** The ids among `rows` (all of chat room `rid`) that are a person's message nothing has settled. */
 export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promise<Set<string>> {
-  if (rows.length === 0) return new Set();
+  return (await personsReading(rid, rows)).open;
+}
+
+/** The person's messages among `rows`, and which of them nothing has settled. */
+export async function personsReading(
+  rid: string,
+  rows: HeardRow[],
+): Promise<{ persons: HeardRow[]; open: Set<string> }> {
+  const none = { persons: [] as HeardRow[], open: new Set<string>() };
+  if (rows.length === 0) return none;
   const roomIds = (
     await db.select({ id: supportRooms.id }).from(supportRooms).where(eq(supportRooms.rid, rid))
   ).map((r) => r.id);
@@ -101,7 +111,7 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
     if (r.actorKey && bots.has(r.actorKey)) return false;
     return true;
   });
-  if (persons.length === 0) return new Set();
+  if (persons.length === 0) return none;
   const later = await db
     .select({
       thread: supportActions.thread,
@@ -136,7 +146,7 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
         ne(supportActions.actorKind, 'core'),
       ),
     );
-  return new Set(
+  const open = new Set(
     persons
       .filter(
         (p) =>
@@ -156,4 +166,5 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
       )
       .map((p) => p.id),
   );
+  return { persons, open };
 }

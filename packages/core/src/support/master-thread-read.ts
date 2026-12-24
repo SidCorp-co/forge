@@ -201,7 +201,11 @@ export async function threadPosts(
   const newest = posts.slice(-shown);
   const ids = [
     ...new Set(
-      newest.flatMap((p) => [p.projectId, p.claim?.project].filter((id) => id !== undefined)),
+      newest.flatMap((p) =>
+        [p.projectId, p.claim?.project, ...(p.claim?.projects ?? [])].filter(
+          (id) => id !== undefined,
+        ),
+      ),
     ),
   ];
   const projects = ids.length ? await forgeReads().projectsByIds(ids) : [];
@@ -215,7 +219,7 @@ export async function threadPosts(
         ...(tree ? { tree } : {}),
         ...(claim
           ? {
-              claimedBy: `${slugOf(claim.project)}${claim.by === 'session' ? "'s room agent" : ''}`,
+              claimedBy: `${(claim.projects ?? [claim.project]).map(slugOf).join(' and ')}${claim.by === 'session' ? "'s room agent" : ''}`,
             }
           : {}),
         ...(projectId ? { project: slugOf(projectId) } : {}),

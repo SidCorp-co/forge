@@ -39,6 +39,7 @@ export async function treeFactsOf(
           project: conversationNodes.projectId,
           kind: conversationNodes.kind,
           state: conversationNodes.state,
+          placedAt: conversationPlacements.createdAt,
         })
         .from(conversationPlacements)
         .innerJoin(conversationNodes, eq(conversationNodes.id, conversationPlacements.nodeId))

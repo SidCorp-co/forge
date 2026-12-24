@@ -8,15 +8,18 @@
 // master; the support-results watch answers it once (`promise-watch.ts`).
 
 import type { SupportPromiseRequest } from '@forge/contracts/support';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { postIssueNotice } from '../comments/index.js';
 import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
+import { conversationNodes, conversationPlacements } from '../db/schema-conversation-tree.js';
+import { conversationMessages } from '../db/schema-conversations.js';
 import { supportPromises } from '../db/schema-support.js';
 import { feedbackIdOfSeq, triageOutcomesOf } from '../feedback/index.js';
 import { heldIssuePrefixes } from '../issues/index.js';
 import { parseIssueRef } from '../lib/issue-ref.js';
 import { readProjectDocument } from '../project-config/index.js';
+import { orgSiblingProjects } from '../projects/index.js';
 import { keyOf } from './ops-reads.js';
 import { projectOfKey, type ScopedProject } from './ops-scope.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
@@ -25,7 +28,7 @@ import { askerOf } from './propose.js';
 import { threadLink } from './record.js';
 import { titleWords } from './room-read-words.js';
 import { insertAction, type RoomRow } from './store.js';
-import { noteInThread } from './thread.js';
+import { noteInThread, projectSlugsOfRecordedThreads } from './thread.js';
 
 export interface PromiseMade {
   promised: true;
@@ -108,13 +111,44 @@ async function feedbackRefusal(project: ScopedProject, seq: number): Promise<Out
   );
 }
 
+/**
+ * The projects the thread a promise is made in belongs to: those the room's binding records it for, and those the
+ * receiver placed its messages on. A promise is charged to them, not to the room's project of record (ISS-2207).
+ */
+export async function projectsOfThread(
+  room: RoomRow,
+  thread: string,
+  conversationId: string,
+): Promise<string[]> {
+  const ids = new Set<string>();
+  const slugs = (await projectSlugsOfRecordedThreads(room)).get(thread) ?? [];
+  if (slugs.length > 0) {
+    for (const p of await orgSiblingProjects(room.projectId))
+      if (slugs.includes(p.slug)) ids.add(p.id);
+  }
+  const placed = await db
+    .selectDistinct({ project: conversationNodes.projectId })
+    .from(conversationPlacements)
+    .innerJoin(conversationNodes, eq(conversationNodes.id, conversationPlacements.nodeId))
+    .innerJoin(conversationMessages, eq(conversationMessages.id, conversationPlacements.messageId))
+    .where(
+      and(
+        eq(conversationMessages.conversationId, conversationId),
+        isNotNull(conversationNodes.projectId),
+      ),
+    );
+  for (const p of placed) if (p.project) ids.add(p.project);
+  return [...ids];
+}
+
 /** The project and issue a promise names, or why the room cannot promise about it. */
 async function promisedIssue(
   room: RoomRow,
   input: SupportPromiseRequest,
+  inThread: readonly string[],
 ): Promise<Outcome<{ project: ScopedProject; issue: IssueRow; key: string }>> {
   const feedbackSeq = FEEDBACK_KEY.exec(input.issue)?.[1];
-  const project = await projectOfKey(room, input.issue, input.project);
+  const project = await projectOfKey(room, input.issue, input.project, inThread);
   if (!project.ok) {
     if (feedbackSeq) {
       return feedbackNotIssue(
@@ -195,7 +229,11 @@ export async function makePromise(
   if (!conversationId) return threadUnknown(input.thread);
   const asked = await askerOf(room, input.thread, input.asker);
   if (!asked.ok) return asked;
-  const named = await promisedIssue(room, input);
+  const named = await promisedIssue(
+    room,
+    input,
+    await projectsOfThread(room, input.thread, conversationId),
+  );
   if (!named.ok) return named;
   const { project, issue, key } = named.value;
   const environment = await promisedEnvironment(project, input.environment);

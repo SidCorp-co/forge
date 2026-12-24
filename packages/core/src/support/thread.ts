@@ -216,12 +216,25 @@ export async function projectThreadOfRoom(
  */
 export async function projectsOfRecordedThreads(room: RoomRow): Promise<Map<string, string>> {
   const out = new Map<string, string>();
+  for (const [thread, slugs] of await projectSlugsOfRecordedThreads(room)) {
+    const last = slugs[slugs.length - 1];
+    if (last) out.set(thread, last);
+  }
+  return out;
+}
+
+/**
+ * Every project each recorded thread of an operations room is, by thread id: several projects may record one
+ * thread (adminhub-api and adminhub-fe share H5YtqRJbscQFayKxD), and `projectsOfRecordedThreads` keeps one.
+ */
+export async function projectSlugsOfRecordedThreads(room: RoomRow): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
   if (room.kind !== 'operations') return out;
   const pair = await findBindingWithConnectionById(room.bindingId);
   if (!pair?.binding.active) return out;
   const config = pair.binding.config as RocketChatBindingConfig | null;
   for (const [slug, thread] of Object.entries(config?.operations?.threads?.[room.rid] ?? {})) {
-    if (typeof thread === 'string') out.set(thread, slug);
+    if (typeof thread === 'string') out.set(thread, [...(out.get(thread) ?? []), slug]);
   }
   return out;
 }

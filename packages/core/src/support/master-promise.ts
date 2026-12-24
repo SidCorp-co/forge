@@ -50,6 +50,13 @@ export const askNotInVoicedThreadRefusal = (
       )
     : null;
 
+/**
+ * The promise is charged to the project of the master that made it (`input.for`, written where that is not the
+ * record's own project), never to the room record's project it happened to be posted through (ISS-2207).
+ */
+const chargedTo = (projectId: string) =>
+  sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text) = ${projectId}`;
+
 /** Whether a delivered post already closed the promise `id`. */
 async function closedBy(id: string): Promise<boolean> {
   const [row] = await db
@@ -71,6 +78,7 @@ export async function closesRefusal(
   room: RoomRow,
   thread: string,
   closes: string | undefined,
+  projectId: string = room.projectId,
 ): Promise<Outcome<never> | null> {
   if (!closes) return null;
   const [row] = await db
@@ -80,7 +88,7 @@ export async function closesRefusal(
       and(
         eq(supportActions.id, closes),
         eq(supportActions.tool, PROMISE_TOOL),
-        eq(supportActions.projectId, room.projectId),
+        chargedTo(projectId),
       ),
     )
     .limit(1);
@@ -108,6 +116,7 @@ export async function recordPromise(
   by: string,
   promise: NonNullable<SupportMasterPostRequest['promise']>,
   now: Date = new Date(),
+  projectId: string = room.projectId,
 ): Promise<string> {
   const dueAt = new Date(now.getTime() + (promise.dueInHours ?? DEFAULT_DUE_HOURS) * 3_600_000);
   const row = await insertAction({
@@ -118,7 +127,13 @@ export async function recordPromise(
     kind: 'routed',
     actorKind: 'session',
     tool: PROMISE_TOOL,
-    input: { what: promise.what, by, voice: 'master', dueAt: dueAt.toISOString() },
+    input: {
+      what: promise.what,
+      by,
+      voice: 'master',
+      dueAt: dueAt.toISOString(),
+      ...(projectId === room.projectId ? {} : { for: projectId }),
+    },
   });
   if (!row) throw new Error(`the promise in thread ${thread} of room ${room.rid} was not recorded`);
   return row.id;
@@ -147,7 +162,7 @@ export async function roomPromisesOwed(
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(
       and(
-        eq(supportActions.projectId, projectId),
+        chargedTo(projectId),
         eq(supportActions.tool, PROMISE_TOOL),
         sql`(${supportActions.input}->>'dueAt')::timestamptz <= ${now.toISOString()}::timestamptz`,
         sql`NOT EXISTS (SELECT 1 FROM support_actions c WHERE c.tool = ${POST_TOOL}
