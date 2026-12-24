@@ -1,1 +1,1 @@
-**A live run is no longer failed "runner unreachable" because a slow core stretched the master sweep.** The runner beats every live run session and master pane on its own 60-second clock with each core call bounded to 20 seconds, and core leaves a silent session alone while its runner device still heartbeats (ISS-2161).
+**A live run is no longer failed "runner unreachable" by a slow core.** The runner beats each live session on its own clock, each core call bounded to 20 seconds, and core spares a silent session whose device still heartbeats (ISS-2161).

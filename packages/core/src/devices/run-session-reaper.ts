@@ -59,8 +59,6 @@ export async function reapDeadRunSessions(): Promise<ReapedRunSession[]> {
     const sessionId = String(row.id);
     const runId = String(row.pipeline_run_id);
     const issueKeys = (row.issue_keys ?? []) as string[];
-    // a silent session of a box whose device still heartbeats is a late beat, not a gone box: it stays
-    // running for the runner to confirm its end (ISS-2161)
     if (
       deviceKeepsSessionAlive({
         now: new Date(row.db_now as string | Date),

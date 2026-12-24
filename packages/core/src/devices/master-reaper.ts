@@ -30,7 +30,6 @@ export async function reapSilentMasters(): Promise<number> {
   let closed = 0;
   for (const row of silent) {
     const sessionId = String(row.id);
-    // its box's device still heartbeats: the beat is late, the box is not gone (ISS-2161)
     if (
       deviceKeepsSessionAlive({
         now: new Date(row.db_now as string | Date),
