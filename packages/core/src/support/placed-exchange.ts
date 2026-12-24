@@ -8,12 +8,26 @@
 import { type SQL, sql } from 'drizzle-orm';
 import { supportActions } from '../db/schema-support.js';
 
-/** A point that asks nothing: a recorded fact, or a point already closed or dropped. */
-export const asksNothingOfAnyone = (node: { kind: string; state: string }): boolean =>
-  node.kind === 'fact' || node.state === 'closed' || node.state === 'dropped';
+/**
+ * When the receiver was first taught that a `fact` point means "nobody owes this" (guide-room-receiver v6, migration
+ * 0802, served from the 16:34Z deploy of 2026-12-24). Before it a `fact` meant only a statement of fact, so a
+ * placement made earlier says nothing about whether anyone owes the message: the owner's agenfold direction sat on a
+ * `fact` and was on no owed list. Such a placement is read as a wait. It ends by itself: the owed read ignores a
+ * message older than three days, so no pre-v6 placement is read after 2026-12-27 (`master-voice-owed.ts:STALE_AFTER_MS`).
+ */
+export const FACT_MEANS_EXCHANGE_FROM = new Date('2026-12-24T16:34:00Z');
+
+type Point = { kind: string; state: string; placedAt?: Date | undefined };
+
+/** A point that asks nothing: a fact placed under the v6 teaching, or a point already closed or dropped. */
+export const asksNothingOfAnyone = (node: Point): boolean =>
+  (node.kind === 'fact' &&
+    (node.placedAt === undefined || node.placedAt >= FACT_MEANS_EXCHANGE_FROM)) ||
+  node.state === 'closed' ||
+  node.state === 'dropped';
 
 /** True where the points a message was placed on are all ones that ask nothing; false for no placement. */
-export const isExchange = (points: readonly { kind: string; state: string }[]): boolean =>
+export const isExchange = (points: readonly Point[]): boolean =>
   points.length > 0 && points.every(asksNothingOfAnyone);
 
 const PLACED_POINTS = sql`FROM conversation_placements cp
@@ -25,5 +39,7 @@ const PLACED_POINTS = sql`FROM conversation_placements cp
 /** SQL over the unaliased `support_actions`: the message was placed, and only on points that ask nothing (`isExchange`). */
 export const placedAsExchange: SQL = sql`(
   EXISTS (SELECT 1 ${PLACED_POINTS})
-  AND NOT EXISTS (SELECT 1 ${PLACED_POINTS} AND cn.kind <> 'fact' AND cn.state NOT IN ('closed', 'dropped'))
+  AND NOT EXISTS (SELECT 1 ${PLACED_POINTS}
+    AND (cn.kind <> 'fact' OR cp.created_at < ${FACT_MEANS_EXCHANGE_FROM.toISOString()}::timestamptz)
+    AND cn.state NOT IN ('closed', 'dropped'))
 )`;

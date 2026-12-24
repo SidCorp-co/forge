@@ -100,6 +100,8 @@ export async function projectOfKey(
   room: RoomRow,
   key: string,
   slug: string | undefined,
+  /** The projects of the thread the caller acts in: where several hold the number, the one of the thread is meant (ISS-2207). */
+  prefer: readonly string[] = [],
 ): Promise<Outcome<ScopedProject>> {
   if (slug) return projectInScope(room, slug);
   const prefix = key.split('-')[0]?.toUpperCase() ?? '';
@@ -119,6 +121,8 @@ export async function projectOfKey(
       if (listed.ok && listed.rows.length > 0) holding.push(p);
     }
     if (holding.length === 1 && holding[0]) return { ok: true, value: holding[0] };
+    const ofThread = holding.filter((p) => prefer.includes(p.id));
+    if (ofThread.length === 1 && ofThread[0]) return { ok: true, value: ofThread[0] };
     const candidates = (holding.length > 1 ? holding : matching).map((p) => p.slug).join(', ');
     return no(
       'OPS_OUT_OF_SCOPE',

@@ -15,22 +15,29 @@ export async function masterPostAnswer(
   actor: Actor,
   input: SupportMasterPostRequest,
 ): Promise<Outcome<Omit<MasterPostValue, 'incidents'> & { owed: OwedInRoom[]; note?: string }>> {
+  const owedBefore = (await roomMessagesOwed(actor.projectId)).filter(
+    (m) => !m.core && !m.answeredBy,
+  );
   const out = await postAsMaster(actor, input);
   if (!out.ok) return out;
-  const owedNow = await roomMessagesOwed(actor.projectId);
+  // the post's own record is stored before this read, so what it settled is already gone from it (FB-836)
+  const owedNow = (await roomMessagesOwed(actor.projectId)).filter((m) => !m.answeredBy);
   const beside = owedAfterPost(owedNow, out.value, input.asks);
   const { incidents, ...value } = out.value;
   const shapeNote = input.asks
     ? await askShapeNote(input.asks, input.text, input.thread)
     : postShapeNote(input.text);
-  // a post settles only the messages it names (ISS-2207): say which stand, where it named none
-  const standing = (input.answers ? [] : owedNow).filter(
-    (m) => !m.core && m.thread === out.value.thread,
-  );
-  const namedNone = standing.length
-    ? `This post named no message it answers, so it settled none; still owed in this thread: ${standing.map((m) => m.id).join(', ')}. Name those it answers in \`answers\`.`
+  // say which messages the post settled and which stand in its thread (ISS-2207): `answers` names exactly its own
+  const standingIds = new Set(owedNow.map((m) => m.id));
+  const settled = owedBefore.filter((m) => !standingIds.has(m.id));
+  const standing = owedNow.filter((m) => !m.core && m.thread === out.value.thread);
+  const settledNote = settled.length
+    ? `This post settled ${settled.map((m) => m.id).join(', ')}${input.answers ? ' (named in `answers`)' : " (your project's messages in this thread before it; name `answers` to settle only some)"}.`
     : '';
-  const note = [...(incidents ?? []), namedNone, value.note, beside.note, shapeNote]
+  const standingNote = standing.length
+    ? `Still owed in this thread: ${standing.map((m) => m.id).join(', ')}${input.answers ? ' (this post named others in `answers`)' : ' (it arrived after this post)'}.`
+    : '';
+  const note = [...(incidents ?? []), settledNote, standingNote, value.note, beside.note, shapeNote]
     .filter(Boolean)
     .join(' ');
   return { ok: true, value: { ...value, ...beside, ...(note ? { note } : {}) } };

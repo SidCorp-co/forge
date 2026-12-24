@@ -15,6 +15,7 @@ import {
   createTestProject,
   rows,
 } from '../helpers/factories.js';
+import { placeMessage } from '../helpers/placed-message.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { placeOnReach, untilReceived } from '../helpers/support-receiver-turn.js';
 import { SupportWorld } from '../helpers/support-world.js';
@@ -126,7 +127,7 @@ describe('a message of a room three projects share', () => {
     expect(await owedTo(C, id)).toBe(false);
   });
 
-  it('is chosen the same by the conversion backlog as by the live path', async () => {
+  it('is carried by the conversion backlog to the projects the receiver placed it on (placement, never a name or a thread owner)', async () => {
     const ids = {
       thread: await chat.say(chat.bob, 'Hỏi tiếp về phiếu.'),
       named: await chat.say(chat.bob, 'ISS-46 đã xong chưa?'),
@@ -145,6 +146,13 @@ describe('a message of a room three projects share', () => {
         sql`, `,
       )}) AND kind = 'message_in'`,
     );
+    // the receiver's placement is what the backlog reads: here it names what the live path chose
+    for (const id of all) {
+      const [row] = await rows<{ id: string }>(
+        sql`SELECT id FROM support_actions WHERE external_id = ${id} AND kind = 'message_in'`,
+      );
+      await placeMessage(String(row?.id), live.get(id)?.projects ?? []);
+    }
     const carried = await carryRoomBacklogToMasters({
       id: roomId,
       bindingId: await bindingId(),
@@ -155,7 +163,7 @@ describe('a message of a room three projects share', () => {
     for (const id of all) {
       const { backlog, ...block } = ((await voicedOf(id)) ?? {}) as { backlog?: boolean };
       expect(backlog, id).toBe(true);
-      expect(block, id).toEqual(live.get(id));
+      expect(block, id).toEqual({ projects: live.get(id)?.projects, basis: 'placed' });
     }
   });
 });

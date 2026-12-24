@@ -10,7 +10,7 @@ import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { carryRoomBacklogToMasters } from '../../src/support/master-voice-backlog.js';
 import { roomMessagesOwed, roomMessagesOwedOn } from '../../src/support/master-voice-owed.js';
 import { roomById } from '../../src/support/store.js';
-import { rows } from '../helpers/factories.js';
+import { createTestProject, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -30,11 +30,11 @@ const T0 = Date.now() - 60 * MIN;
 const at = (min: number) => new Date(T0 + min * MIN);
 const THREAD = '2LXqedA3ctDszKwHY';
 const OWNER = 'u-owner';
-const EPOD = '00000000-0000-4000-8000-0000000000e1';
+let EPOD = '';
 let seq = 0;
 
 let conversation = '';
-const EPOD2 = '00000000-0000-4000-8000-0000000000e2';
+let EPOD2 = '';
 
 async function seedConversation() {
   const [c] = await rows<{ id: string }>(
@@ -51,27 +51,33 @@ async function seedPlaced(o: {
   points: string[];
   author?: string;
   voiced?: Record<string, unknown> | null;
+  thread?: string;
 }) {
   const n = ++seq;
   const [m] = await rows<{ id: string }>(
     sql`INSERT INTO conversation_messages (conversation_id, seq, role, content, external_id, author_key)
         VALUES (${conversation}::uuid, ${n}, 'user', ${o.text}, ${`ext-${n}`}, ${o.author ?? OWNER}) RETURNING id`,
   );
-  for (const [ord, p] of o.points.entries()) {
+  let ord = 0;
+  for (const p of o.points) {
     const [kind, state] = p.split(':') as [string, string];
-    const [node] = await rows<{ id: string }>(
-      sql`INSERT INTO conversation_nodes (conversation_id, kind, state, statement, visibility, born_message_id)
-          VALUES (${conversation}::uuid, ${kind}, ${state}, ${o.text}, 'group', ${m?.id}::uuid) RETURNING id`,
-    );
-    await db.execute(
-      sql`INSERT INTO conversation_placements (conversation_id, message_id, revision, ord, act, node_id, fingerprint)
-          VALUES (${conversation}::uuid, ${m?.id}::uuid, 1, ${ord}, 'open', ${node?.id}::uuid, 'x')`,
-    );
+    // one point per project the receiver placed it on (the receiver names the project of every point)
+    for (const project of o.projects.length > 0 ? o.projects : [null]) {
+      const [node] = await rows<{ id: string }>(
+        sql`INSERT INTO conversation_nodes (conversation_id, kind, state, statement, visibility, born_message_id, project_id)
+            VALUES (${conversation}::uuid, ${kind}, ${state}, ${o.text}, 'group', ${m?.id}::uuid, ${project}::uuid) RETURNING id`,
+      );
+      await db.execute(
+        sql`INSERT INTO conversation_placements (conversation_id, message_id, revision, ord, act, node_id, fingerprint)
+            VALUES (${conversation}::uuid, ${m?.id}::uuid, 1, ${ord}, 'open', ${node?.id}::uuid, 'x')`,
+      );
+      ord += 1;
+    }
   }
   const voiced = o.voiced === undefined ? { projects: o.projects, basis: 'placed' } : o.voiced;
   await db.execute(
     sql`INSERT INTO support_actions (room_id, project_id, conversation_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, delivered_at, created_at)
-        VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${conversation}::uuid, ${THREAD}, 'message_in', 'member', ${o.author ?? OWNER}, 'someone',
+        VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${conversation}::uuid, ${o.thread ?? THREAD}, 'message_in', 'member', ${o.author ?? OWNER}, 'someone',
                 ${JSON.stringify({ text: o.text })}::jsonb,
                 ${JSON.stringify({ ...(voiced ? { voiced } : {}), receiver: { state: 'placed', attempt: 1, at: new Date(o.created.getTime() + MIN).toISOString() } })}::jsonb,
                 ${`ext-${n}`}, ${sqlTimestamp(o.created)}, ${sqlTimestamp(o.created)})`,
@@ -82,10 +88,13 @@ async function seedPlaced(o: {
   return String(row?.id);
 }
 
-const masterPost = (when: Date, o: { answers?: string[]; forProject?: string } = {}) =>
+const masterPost = (
+  when: Date,
+  o: { answers?: string[]; forProject?: string; thread?: string } = {},
+) =>
   db.execute(
     sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
-        VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${THREAD}, 'routed', 'session', 'master_post',
+        VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${o.thread ?? THREAD}, 'routed', 'session', 'master_post',
                 ${JSON.stringify({ text: 'answered', ...(o.answers ? { answers: o.answers } : {}), ...(o.forProject ? { for: o.forProject } : {}) })}::jsonb,
                 ${sqlTimestamp(when)})`,
   );
@@ -112,6 +121,8 @@ beforeAll(async () => {
     sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${w.projectId}::uuid`,
   );
   roomId = String(r?.id);
+  EPOD = (await createTestProject(w.ownerId, { name: 'Epod Test' })).id;
+  EPOD2 = (await createTestProject(w.ownerId, { name: 'Other Test' })).id;
   await seedConversation();
 }, 120_000);
 
@@ -213,14 +224,14 @@ describe('ISS-2207: the backlog sweep carries only what the receiver placed as a
     await seedPlaced({
       text: 'ask',
       created: recent(30),
-      projects: [],
+      projects: [w.projectId],
       points: ['wait:open'],
       voiced: null,
     });
     await seedPlaced({
       text: 'chat',
       created: recent(29),
-      projects: [],
+      projects: [w.projectId],
       points: ['fact:open'],
       voiced: null,
       author: 'u-roto',
@@ -277,7 +288,7 @@ describe('ISS-2207: a master post answers only the message it names, and only by
     expect(await owedTo(w.projectId)).toEqual([]);
   });
 
-  it('a post naming no message settles none', async () => {
+  it('a post naming no message settles the messages of its own thread placed on its project before it, and nothing else (red before: it settled none)', async () => {
     await clear();
     await seedPlaced({
       text: 'A',
@@ -285,8 +296,28 @@ describe('ISS-2207: a master post answers only the message it names, and only by
       projects: [w.projectId],
       points: ['wait:open'],
     });
+    await seedPlaced({
+      text: 'other thread',
+      created: at(11),
+      projects: [w.projectId],
+      points: ['wait:open'],
+      thread: 'otherThread',
+    });
+    await seedPlaced({
+      text: 'for epod',
+      created: at(12),
+      projects: [EPOD],
+      points: ['wait:open'],
+    });
+    await seedPlaced({
+      text: 'later',
+      created: at(30),
+      projects: [w.projectId],
+      points: ['wait:open'],
+    });
     await masterPost(at(20));
-    expect(await owedTo(w.projectId)).toEqual(['A']);
+    expect(await owedTo(w.projectId)).toEqual(['other thread', 'later']);
+    expect(await owedTo(EPOD)).toEqual(['for epod']);
   });
 
   it('another project’s master post settles nothing, even naming the message (red before)', async () => {
@@ -316,5 +347,101 @@ describe('ISS-2207: a master post answers only the message it names, and only by
       points: ['wait:open'],
     });
     expect(await owedTo(w.projectId)).toEqual(['ok', '**Báo cáo 24/12** please check']);
+  });
+});
+
+describe('ISS-2193 c1: an owner message the forge master answered in its thread without naming it is not owed (message 3c497009)', () => {
+  it('a plain same-thread post by the master settles the owner message placed on its project', async () => {
+    await clear();
+    await seedPlaced({
+      text: 'owner asks',
+      created: at(10),
+      projects: [w.projectId],
+      points: ['wait:open'],
+    });
+    expect(await owedTo(w.projectId)).toEqual(['owner asks']);
+    await masterPost(at(15));
+    expect(await owedTo(w.projectId)).toEqual([]);
+  });
+});
+
+describe('ISS-2207: a message placed on two projects that one master answered reads as answered, by whom, to the other', () => {
+  it('shows the other master the answer, owed to no one, and counts it no wait', async () => {
+    await clear();
+    const both = await seedPlaced({
+      text: 'both',
+      created: at(10),
+      projects: [w.projectId, EPOD],
+      points: ['wait:open'],
+    });
+    await masterPost(at(20), { answers: [both] });
+    // the answering project's own read is clear
+    expect(await owedTo(w.projectId)).toEqual([]);
+    // the other project's read keeps it, marked answered, naming who and when
+    const read = await roomMessagesOwed(EPOD, new Date(T0 + 70 * MIN));
+    expect(read.map((m) => m.text)).toEqual(['both']);
+    expect(read[0]?.answeredBy?.at).toBe(at(20).toISOString());
+    expect(read[0]?.answeredBy?.project).toBeTruthy();
+    // the room's read (health) holds no wait for it
+    expect(await roomMessagesOwedOn(roomId)).toEqual([]);
+  });
+});
+
+describe('ISS-2207: the boot sweep carries only what is genuinely owed (the 460 case)', () => {
+  it('carries the few unanswered, placed-here messages out of ~450 a master already posted after', async () => {
+    await clear();
+    const now = new Date();
+    const ago = (min: number) => new Date(now.getTime() - min * MIN);
+    const placed = { points: ['wait:open'] };
+    // 450 messages placed on this project, all followed by a master post of this project in their thread
+    for (let i = 0; i < 450; i += 1)
+      await seedPlaced({
+        text: `old ${i}`,
+        created: ago(900 - i),
+        projects: [w.projectId],
+        ...placed,
+        voiced: null,
+        thread: `T${i % 30}`,
+      });
+    for (let t = 0; t < 30; t += 1)
+      await db.execute(
+        sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+            VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${`T${t}`}, 'routed', 'session', 'master_post', '{"text":"done"}'::jsonb, ${sqlTimestamp(ago(60))})`,
+      );
+    // the genuinely owed: unanswered, placed on this project, in a thread no master posted in
+    for (const text of ['owed 1', 'owed 2'])
+      await seedPlaced({
+        text,
+        created: ago(30),
+        projects: [w.projectId],
+        ...placed,
+        voiced: null,
+        thread: 'fresh',
+      });
+    // placed on another project: owed to that one, not carried to this record's master
+    await seedPlaced({
+      text: 'epod only',
+      created: ago(29),
+      projects: [EPOD],
+      ...placed,
+      voiced: null,
+      thread: 'fresh',
+    });
+    // placed on no project: the sweep cannot decide by the facts and carries nothing
+    await seedPlaced({
+      text: 'no project',
+      created: ago(28),
+      projects: [],
+      ...placed,
+      voiced: null,
+      thread: 'fresh',
+    });
+    const room = (await roomById(roomId)) as NonNullable<Awaited<ReturnType<typeof roomById>>>;
+    await carryRoomBacklogToMasters(room, now);
+    const carried = await rows<{ text: string }>(
+      sql`SELECT input->>'text' AS text FROM support_actions WHERE room_id = ${roomId}::uuid AND output ? 'voiced' ORDER BY created_at`,
+    );
+    expect(carried.map((c) => c.text)).toEqual(['owed 1', 'owed 2']);
+    expect(await owedTo(w.projectId)).toEqual(['owed 1', 'owed 2']);
   });
 });

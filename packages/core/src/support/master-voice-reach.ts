@@ -272,6 +272,29 @@ export async function voicedBlockOf(
 }
 
 /**
+ * The block of a message the receiver placed on `placedOn` (ISS-2207): the placement is the whole fact, so the
+ * projects are those it named, among the ones a master voices in this chat room and this record carries; null
+ * where it names none of them, which a caller reads as "cannot say" and carries nothing. Reads no thread owner,
+ * no name and no author.
+ */
+export async function placedVoicedBlockOf(
+  room: RoomRow,
+  placedOn: readonly string[],
+): Promise<VoicedReach | null> {
+  const group = await voicedGroupOf(room);
+  if (!group) return null;
+  const ownerOf = (project: string) =>
+    (
+      group.rooms.find((r) => r.room.projectId === project && r.candidates.includes(project)) ??
+      group.rooms.find((r) => r.candidates.includes(project))
+    )?.room.id;
+  const mine = [...new Set(placedOn)].filter(
+    (p) => group.candidates.includes(p) && ownerOf(p) === room.id,
+  );
+  return mine.length > 0 ? { projects: mine, basis: 'placed' } : null;
+}
+
+/**
  * The projects a message of `thread` is owed to, chosen for the whole chat room and not for `room`'s
  * record alone (`voicedBlockOf` narrows it to the record that carries it): where `room`'s record is not the
  * one that carries the choice, `voicedBlockOf` names no project, and a caller that fell back to `room`'s own

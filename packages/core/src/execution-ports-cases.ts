@@ -24,9 +24,9 @@ async function heardWithContext(projectId: string) {
   const pushed = new Map<string, ReturnType<typeof pushedContextOf>>();
   const out: RoomAskOwed[] = [];
   const owed = await roomMessagesOwed(projectId);
-  const askedOfOwed = await askedOf(owed);
+  const askedOfOwed = await askedOf(owed.filter((m) => !m.answeredBy));
   // the wait past the status mark is a fact on the record, read by the room's latency bars
-  await recordStatusDue(owed.filter((m) => !askedOfOwed.has(m.id)));
+  await recordStatusDue(owed.filter((m) => !askedOfOwed.has(m.id) && !m.answeredBy));
   for (const m of owed) {
     const at = `${m.rid}\u0000${m.thread}`;
     if (!pushed.has(at)) pushed.set(at, pushedContextOf(projectId, m.rid, m.thread));
@@ -46,8 +46,13 @@ async function heardWithContext(projectId: string) {
         ...(pushedHere ? { pushed: pushedHere } : {}),
         // asked and waiting on the person is neither: nothing is owed to the thread, and the master is not sent back to the person (ISS-1985)
         ...(asked ? { asked } : {}),
-        ...(!asked && m.sinceMs >= STATUS_DUE_AFTER_MS ? { statusDue: true as const } : {}),
-        ...(!asked && m.sinceMs >= OVERDUE_AFTER_MS ? { overdue: true as const } : {}),
+        ...(m.answeredBy ? { answeredBy: m.answeredBy } : {}),
+        ...(!asked && !m.answeredBy && m.sinceMs >= STATUS_DUE_AFTER_MS
+          ? { statusDue: true as const }
+          : {}),
+        ...(!asked && !m.answeredBy && m.sinceMs >= OVERDUE_AFTER_MS
+          ? { overdue: true as const }
+          : {}),
         ...(m.core ? { core: true as const } : {}),
       },
     });
