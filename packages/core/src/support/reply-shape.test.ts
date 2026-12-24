@@ -27,6 +27,17 @@ describe('a room post keeps the shape the guide room-reply teaches (REQ-112)', (
     );
   });
 
+  it('a question with no question mark is an ask (ISS-2045 c1-c3, the judged 02:38Z and 04:28Z cases)', () => {
+    expect(replyShapeIn('Anh chọn một trong hai: duyệt hay giữ lại.').join()).toMatch( // i18n-allow: Vietnamese ask
+      /choice inside a paragraph/,
+    ); // i18n-allow: a Vietnamese ask without a question mark
+    expect(replyShapeIn('Anh duyệt bản này giúp em.').join()).toMatch(/option block/); // i18n-allow: a one-sentence ask, no block
+    expect(replyShapeIn('Do you want me to ship it now').join()).toMatch(/option block/);
+    expect(replyShapeIn('Which build should we ship').join()).toMatch(/option block/);
+    expect(replyShapeIn('Xong hoặc gần xong rồi, bản mới đã chạy.')).toEqual([]); // i18n-allow: a statement holding hoặc stays clean
+    expect(replyShapeIn('The report which you asked for is ready, either build works.')).toEqual([]);
+  });
+
   it('a numbered status is no option block (ISS-2045 c2)', () => {
     expect(
       replyShapeIn(

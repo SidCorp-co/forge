@@ -17,6 +17,7 @@ vi.mock('./master-voice-asked-person.js', () => ({
   mentionedMemberIn: async () => null,
   roomOwnerLabel: async () => 'Owner',
 }));
+vi.mock('../issues/record-events/decision-read.js', () => ({ reasonedDecisionsOn: async () => [] }));
 vi.mock('./room-decision-search.js', () => ({
   findRoomDecisions: async () => ({ ok: true, value: { about: '', decisions: [] } }),
 }));
@@ -62,9 +63,20 @@ describe('the draft check reads the thread for an answer already given (ISS-2129
   it('red first: his answer stays in view after more than ten later messages of his', async () => {
     const later = Array.from({ length: 25 }, (_, i) => owner(`late${i}`, 100 + i, `other ${i}`));
     m.rows.mockResolvedValue([post, owner('the-answer', 59, 'Mai will create it'), ...later]);
-    const out = await answeredInThread('R', 'T', 'Choose for me.');
+    const out = await answeredInThread('R', 'T', 'Do you want me to create it now?');
     expect(out.map((a) => a.messageId)).toContain('the-answer');
     expect(out.length).toBeLessThanOrEqual(SHOWN);
+  });
+
+  it('red first (c4): the matching answer is first with its id, among at most five messages, and a plain status draft shows none', async () => {
+    const around = Array.from({ length: 20 }, (_, i) => owner(`m${i}`, 10 + i, `note ${i}`));
+    m.rows.mockResolvedValue([post, ...around, owner('the-answer', 59, 'Mai will create it')]);
+    const asked = await answeredInThread('R', 'T', 'Should we create the account today?');
+    expect(asked[0]?.messageId).toBe('the-answer');
+    expect(asked.length).toBeLessThanOrEqual(5);
+    expect(await answeredInThread('R', 'T', 'The account was created and the import ran.')).toEqual(
+      [],
+    );
   });
 
   it('negative: a thread where the master never posted reports nothing', async () => {
