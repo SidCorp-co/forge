@@ -5,8 +5,14 @@ import { env } from '../../lib/env.js';
 let base: string | null = 'https://forge.example';
 vi.mock('../index.js', () => ({ resolveApiBaseUrl: () => base }));
 
-const { gitRelayRequestOf, gitRelayUrlFor, readGitRelayTicket, relayedAskOf, signGitRelayTicket } =
-  await import('./git-relay.js');
+const {
+  gitRelayRequestOf,
+  gitRelayUrlFor,
+  readGitRelayTicket,
+  relayedAskOf,
+  relayedAskShapeRefusal,
+  signGitRelayTicket,
+} = await import('./git-relay.js');
 
 beforeEach(() => {
   base = 'https://forge.example';
@@ -74,6 +80,30 @@ describe("REQ-73 BC-5: a credential ask is the relay's only when it names core's
     base = null;
     expect(relayedAskOf('forge.example', 'api/git/gitlab.com/acme/api.git')).toBeNull();
     expect(gitRelayUrlFor('gitlab.com', 'acme/api')).toBeNull();
+  });
+
+  it('a proxied path whose part after the host is no namespace plus repository is refused by shape, never taken as a direct ask', () => {
+    for (const path of [
+      'api/git/gitlab.com/sidchat.git',
+      'api/git/gitlab.com/a/../b.git',
+      'api/git/gitlab.com/',
+      'api/git/gitlab.com',
+    ]) {
+      expect(relayedAskShapeRefusal('forge.example', path), path).toContain('gitlab.com');
+      expect(relayedAskShapeRefusal('forge.example', path), path).toContain('namespace/repo');
+    }
+    base = 'https://forge.example/core';
+    expect(
+      relayedAskShapeRefusal('forge.example', 'core/api/git/gitlab.com/sidchat.git'),
+    ).not.toBeNull();
+  });
+
+  it('a well-formed proxied path, a direct ask, another host or no public origin has no shape refusal', () => {
+    expect(relayedAskShapeRefusal('forge.example', 'api/git/gitlab.com/acme/api.git')).toBeNull();
+    expect(relayedAskShapeRefusal('forge.example', 'acme/api.git')).toBeNull();
+    expect(relayedAskShapeRefusal('gitlab.com', 'api/git/gitlab.com/sidchat.git')).toBeNull();
+    base = null;
+    expect(relayedAskShapeRefusal('forge.example', 'api/git/gitlab.com/sidchat.git')).toBeNull();
   });
 
   it('the relay URL is one spelling whatever the repository path carries', () => {
