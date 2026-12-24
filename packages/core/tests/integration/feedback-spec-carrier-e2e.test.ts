@@ -8,6 +8,7 @@
  * @direct-test-of packages/core/src/feedback/owed-triage.ts
  * @direct-test-of packages/core/src/issues/round-feedback-link.ts
  * @direct-test-of packages/core/src/issues/create-service.ts
+ * @direct-test-of packages/core/src/issues/dependency-service.ts
  * @direct-test-of packages/core/src/lib/spec-issue.ts
  */
 
@@ -129,6 +130,31 @@ describe('a change request delivered only by a spec is not delivered (ISS-1818)'
     const routed = await read(fb);
     expect(routed.route.carriers.map((c: Doc) => c.key)).toContain(round.displayId);
     expect(routed.phase).toBe('planned');
+  });
+
+  it('links a round whose edge to the spec is added after filing, by the dependencies door', async () => {
+    const late = await filed('Workbench round 2');
+    expect((await read(fb)).route.carriers.map((c: Doc) => c.key)).not.toContain(late.key);
+    ok(
+      await say('owner', 'POST', `/api/issues/${late.id}/dependencies`, {
+        dependsOnId: spec.id,
+        kind: 'blocks',
+      }),
+      201,
+    );
+    expect((await read(fb)).route.carriers.map((c: Doc) => c.key)).toContain(late.key);
+  });
+
+  it('does not link the spec side of a blocks edge that runs from the round to the spec', async () => {
+    const early = await filed('Not a round: it blocks the spec');
+    ok(
+      await say('owner', 'POST', `/api/issues/${spec.id}/dependencies`, {
+        dependsOnId: early.id,
+        kind: 'blocks',
+      }),
+      201,
+    );
+    expect((await read(fb)).route.carriers.map((c: Doc) => c.key)).not.toContain(early.key);
   });
 
   it('links nothing for an edge to an issue that is not a spec', async () => {
