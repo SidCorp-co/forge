@@ -349,6 +349,14 @@ export {
   staleIssuesOf,
 } from './stale.js';
 export { type StallStart, startStall } from './stalls.js';
+export {
+  UNASKED_MASTER_HOURS,
+  UNASKED_OWNER_HOURS,
+  UNASKED_RULE,
+  type UnaskedWait,
+  unaskedPersonWaitsOf,
+  unaskedWaitOf,
+} from './unasked-person-wait.js';
 export { stallsOfRoster } from './stalls-read.js';
 export { LIVE_BLOCKER_ACT_KEYS } from './standing-held.js';
 export { issueWaitsOf, listIssueStanding, openIssueIds } from './standing-read.js';

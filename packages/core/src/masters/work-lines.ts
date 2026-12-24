@@ -37,6 +37,7 @@ const OWED_KEYS: OwedKeys = {
   roomIncidents: (i) => `room-incident:${i.id}|${i.word === null ? 'standing' : 'resumed'}`,
   parkAnswers: (p) => `park-answer:${p.issueId}|${p.lastCommentAt}`,
   idle: (i) => `idle:${i.idleSince}`,
+  unaskedWaits: (u) => `unasked-wait:${u.issueId}|${u.since}`,
   staleWork: (s) => `stale-work:${s.issueId}|${s.lastActivityAt}`,
   ruleFindings: (r) => `rule-card:${r.slug}`,
   reviews: (r) => `review:${r.issueId}|${r.status}|${r.criteria.join(',')}`,

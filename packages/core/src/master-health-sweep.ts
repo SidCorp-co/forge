@@ -11,12 +11,14 @@ import { reapStoodDownEmptyRuns } from './pipeline/index.js';
 import { sweepAgentRuns, type Timer } from './schedules/index.js';
 import { tellStaleIssues } from './stale-owner-sweep.js';
 import { retryLatePromises } from './support/index.js';
+import { tellUnaskedPersonWaits } from './unasked-wait-owner-sweep.js';
 
 export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
   failuresTold: number;
   runsReaped: number;
   daysTold: number;
   staleTold: number;
+  unaskedTold: number;
   latePromisesTold: number;
   summariesTold: number;
   idleWoken: number;
@@ -54,6 +56,7 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
     ),
     daysTold: await part('token-days', () => tellTokenDays(now), 0),
     staleTold: await part('stale-issues', () => tellStaleIssues(now), 0),
+    unaskedTold: await part('unasked-person-waits', () => tellUnaskedPersonWaits(now), 0),
     latePromisesTold: await part('late-promises', () => retryLatePromises(now), 0),
     summariesTold: await part(
       'owner-summary',
@@ -75,6 +78,7 @@ export const masterHealthTimer: Timer = {
         out.runsReaped +
         out.daysTold +
         out.staleTold +
+        out.unaskedTold +
         out.latePromisesTold +
         out.summariesTold +
         out.idleWoken +
