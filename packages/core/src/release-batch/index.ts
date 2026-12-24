@@ -133,6 +133,7 @@ export {
 export { stewardReleaseFacts } from './steward-release-facts.js';
 export { releaseToolView } from './tool-view.js';
 export { recoverUnstartedReleaseBatches } from './unstarted-recovery.js';
+export { endLapsedChangeRequestReleases } from './change-request-lapse.js';
 export { type CommitPlacement, commitPlacedOnLanding } from './verdict-commit-placement.js';
 export { deploymentConfirms } from './verify.js';
 export { parseReleaseVersion } from './version.js';
