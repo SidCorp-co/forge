@@ -222,7 +222,6 @@ export async function landingCoverage(
       s.criteria.map((c) => place(commit, c, headOf(id), s.judgedOn)),
     );
   }
-  // a fail a later verdict superseded, which this landing does not count, still stands against what shipped
   const olderFails = await olderFailsOf(issueIds, (id) => standing.get(id)?.judgedOn ?? null);
   const failsBehind = (id: string, p: Placed): string[] =>
     'candidate' in p || p.basis === 'none' || p.basis === 'unverified'

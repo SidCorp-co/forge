@@ -89,7 +89,6 @@ export function buildGitLabClient(args: {
   const id = projectPath ? encodeURIComponent(projectPath) : String(projectId);
   const fullName = projectPath ?? `project ${projectId}`;
 
-  // the host's own words may echo the token it was sent: they reach an answer and a log line scrubbed
   const scrubbed = (text: string | null) =>
     text === null ? null : scrubLogText(text, [token as string]);
 

@@ -29,7 +29,6 @@ export const can = (level: 'project.read' | 'project.write'): MiddlewareHandler 
  * again, as a time in its sentence and as `retryAt` / `retryAfterSeconds` in its details (ISS-1144).
  */
 export function hostCallRefused(err: SourceHostCallError, now = Date.now()) {
-  // what a host says back may echo a credential it was sent (ISS-708 c2): none reaches the answer
   const said = err.detail ? ` The host said: ${scrubLogText(err.detail)}` : '';
   const retryAt = err.retryAt;
   if (!retryAt) return refuse('HOST_UNAVAILABLE', `${scrubLogText(err.message)}.${said}`);

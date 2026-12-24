@@ -250,10 +250,6 @@ export async function mintInstallationToken(
    * empty list names no repository and is refused: GitHub reads it as all of them (ISS-765).
    */
   repositoryNames?: readonly string[],
-  /**
-   * The permissions the token holds, each narrower than the installation's grant; absent, every
-   * permission the installation was granted, which only core's own server-side clients ask for.
-   */
   permissions?: Readonly<Record<string, 'read' | 'write'>>,
 ): Promise<{ token: string; expiresAt: number }> {
   if (repositoryNames !== undefined && repositoryNames.filter((n) => n.trim()).length === 0) {

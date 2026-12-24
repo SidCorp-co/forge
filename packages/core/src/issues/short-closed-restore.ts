@@ -20,7 +20,6 @@ export interface ShortClosedRestoreReport {
   restored: Array<{ issueId: string; reopenEventId: string; notHeld: string[] }>;
   stayed: Array<{ issueId: string; reason: string; verdictIds: string[] }>;
   refusals: Array<{ issueId: string; reason: string }>;
-  /** Candidates the restore did not decide, with why; capped at `DROPPED_CAP` (the count is `droppedTotal`). */
   dropped: Array<{ issueId: string; reason: string }>;
   droppedTotal: number;
   reopenAfter: number;
@@ -44,11 +43,6 @@ type Executor = Pick<Db, 'execute' | 'transaction'>;
 
 const RECONCILE_LEAD = 'Reopened by reconcile ISS-1989';
 
-/**
- * Every issue at `reopen` that the boot reconcile reopened at some point in its history (not only
- * the newest transition: a later lease sweep or reopen row must not hide it), with the facts
- * `decideRestore` reads. No fact here is "silence": a comment or verdict existing disqualifies nothing.
- */
 async function selectCandidates(conn: Executor): Promise<CandidateRow[]> {
   return (await conn.execute(sql`
     SELECT i.id, i.project_id, i.reopen_count, p.created_by AS admin_id,

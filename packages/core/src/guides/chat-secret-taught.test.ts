@@ -1,7 +1,4 @@
 // @direct-test-of packages/core/drizzle/migrations/0796_a_secret_sent_in_chat_is_taught_at_the_room_path_the_code_serves.sql
-// ISS-2125 criterion 3: the room agent's guide said a secret sent in chat is kept in the vault, and the master's guide sent the master
-// to `kept-secrets` and `acting-secrets/kept/<name>`: both answer 404 (0780 moved the kept scope to `room`; Forge keeps no copy of chat text).
-// An agent that follows the guide it reads must be sent to the route the code serves.
 import { describe, expect, it } from 'vitest';
 import {
   FORGE_MASTER_GUIDE,

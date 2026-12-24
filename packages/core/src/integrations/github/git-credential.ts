@@ -65,8 +65,6 @@ export const githubGitCredential: MintedGitCredential = {
         ...(c.apiBaseUrl ? { apiBaseUrl: c.apiBaseUrl } : {}),
       },
       [c.repo],
-      // git reads and writes contents and nothing else: checks and change requests are read through
-      // Forge's source routes, so a box never holds a token that reaches those APIs (ISS-708 c2)
       GIT_PERMISSIONS,
     );
     return {

@@ -50,7 +50,6 @@ describe('a GitHub git credential', () => {
       config: { installationId: 7, owner: 'sidcorp', repo: 'orbit' },
       secrets,
     });
-    // contents only: a token reaching checks or pull requests would let a box read them past Forge
     expect(asked).toEqual([{ repositoryNames: ['orbit'], permissions: { contents: 'write' } }]);
   });
 
