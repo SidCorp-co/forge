@@ -5020,6 +5020,13 @@
       "when": 1851120000000,
       "tag": "0789_a_copied_variable_is_audited_like_a_revealed_one",
       "breakpoints": true
+    },
+    {
+      "idx": 790,
+      "version": "7",
+      "when": 1851206400000,
+      "tag": "0790_a_project_secret_is_a_sensitive_value_in_the_one_variables_store",
+      "breakpoints": true
     }
   ]
 }

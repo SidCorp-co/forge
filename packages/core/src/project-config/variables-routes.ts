@@ -12,10 +12,11 @@ import {
   updateVariableRequestSchema,
   VARIABLE_KEY,
 } from '@forge/contracts/variables';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { RefusalError } from '../lib/refusal.js';
+import { getClientIp } from '../middleware/rate-limit.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule, requiresOnParam } from '../permissions/index.js';
@@ -166,6 +167,13 @@ variableRoutes.delete(
   },
 );
 
+/** Where a read came from, as the request says it: its address and its client, never its body. */
+const fromOf = (c: Context): string =>
+  `${getClientIp(c) ?? 'direct'} ${c.req.header('user-agent')?.split(' ')[0] ?? 'unknown client'}`.slice(
+    0,
+    200,
+  );
+
 variableRoutes.post(
   '/:id/variables/:variable/reveal',
   variableParam,
@@ -174,14 +182,14 @@ variableRoutes.post(
   async (c) => {
     const { id, variable } = c.req.valid('param');
     c.header('Cache-Control', 'no-store');
-    return c.json(await revealVariable(id, c.get('userId'), variable));
+    return c.json(await revealVariable(id, c.get('userId'), variable, fromOf(c)));
   },
 );
 
 variableRoutes.post('/:id/variables/:variable/copy', variableParam, MANAGE, noQuery, async (c) => {
   const { id, variable } = c.req.valid('param');
   c.header('Cache-Control', 'no-store');
-  return c.json(await copyVariable(id, c.get('userId'), variable));
+  return c.json(await copyVariable(id, c.get('userId'), variable, fromOf(c)));
 });
 
 /**

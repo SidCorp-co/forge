@@ -29,10 +29,19 @@ const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`
 export const VARIABLE_SECRET_SCOPE = 'var';
 
 /**
+ * The key of a project secret held as a sensitive value (ISS-2143, REQ-146): its ref, the key its audit
+ * rows already carry. A key an environment variable can have never starts with it.
+ */
+export const NAMED_SECRET_KEY_PREFIX = 'secret://';
+
+/**
  * A project's environment variable (REQ-80 BC-1, BC-2): a key at a scope (every environment, or one
  * the project document declares), its type and protected flag. Its value is never here: it is the
  * `project_secrets` row `(project_id, 'var', secret_name)`, encrypted by the same vault, and the
- * fingerprint is a keyed digest of it.
+ * fingerprint is a keyed digest of it. A project secret outside scope `var` is the same row kind
+ * (ISS-2143): type `secret`, no environment, keyed `secret://<scope>/<name>`, its `secret_scope` and
+ * `secret_name` the coordinates its value was always stored at, so the testing and acting doors read it
+ * as before; it is never injected into an environment (`listVariables` takes scope `var` alone).
  */
 export const projectVariables = pgTable(
   'project_variables',
@@ -66,8 +75,15 @@ export const projectVariables = pgTable(
       foreignColumns: [projectSecrets.projectId, projectSecrets.scope, projectSecrets.name],
     }),
     typeChk: check('project_variables_type_chk', sql`${t.type} IN (${inList(VARIABLE_TYPES)})`),
-    keyChk: check('project_variables_key_chk', sql`${t.key} ~ '^[A-Za-z_][A-Za-z0-9_]{0,254}$'`),
-    scopeChk: check('project_variables_secret_scope_chk', sql`${t.secretScope} = 'var'`),
+    valueUq: uniqueIndex('project_variables_value_uq').on(t.projectId, t.secretScope, t.secretName),
+    keyChk: check(
+      'project_variables_key_chk',
+      sql`${t.key} ~ '^[A-Za-z_][A-Za-z0-9_]{0,254}$' OR (${t.secretScope} <> 'var' AND ${t.key} = 'secret://' || ${t.secretScope} || '/' || ${t.secretName})`,
+    ),
+    scopeChk: check(
+      'project_variables_secret_scope_chk',
+      sql`${t.secretScope} = 'var' OR (${t.type} = 'secret' AND ${t.environment} IS NULL AND ${t.protected} = false)`,
+    ),
     versionChk: check('project_variables_version_chk', sql`${t.version} >= 1`),
   }),
 );

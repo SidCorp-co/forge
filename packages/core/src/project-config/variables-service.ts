@@ -42,9 +42,10 @@ import {
   type EventInput,
   insertEvents,
   insertVariable,
+  listAllValues,
   listEvents,
   listProposals,
-  listVariables,
+  namedSecretRefOf,
   putValue,
   updateVariable,
   type VariableRow,
@@ -195,7 +196,7 @@ export function decrypted(row: { key: string }, enc: Buffer | undefined): string
 }
 
 export async function heldValue(row: VariableRow, tx: Tx = db): Promise<string> {
-  const values = await valuesOf(row.projectId, [row.secretName], tx);
+  const values = await valuesOf(row.projectId, [row.secretName], tx, row.secretScope);
   return decrypted(row, values.get(row.secretName));
 }
 
@@ -203,6 +204,8 @@ function view(row: VariableRow, value: string | null): VariableView {
   return {
     id: row.id,
     key: row.key,
+    ref: namedSecretRefOf(row),
+    sensitive: MASKED_VARIABLE_TYPES.includes(row.type),
     environment: row.environment,
     type: row.type,
     protected: row.protected,
@@ -218,7 +221,7 @@ function view(row: VariableRow, value: string | null): VariableView {
 export async function readVariables(projectId: string, userId: string) {
   const caller = await callerOf(projectId, userId);
   await requireDeclaredOn(projectId, userId, 'project.read', 'reading the project’s variables');
-  const rows = await listVariables(projectId);
+  const rows = await listAllValues(projectId);
   const seesPlain =
     caller.agency === 'human' && holds(caller.access, ENV_MANAGE) && isVaultConfigured();
   const shown = seesPlain ? rows.filter((r) => r.type === 'plain') : [];
@@ -234,7 +237,7 @@ export async function readVariables(projectId: string, userId: string) {
     environments: await declaredEnvironments(projectId),
     canManage: holds(caller.access, ENV_MANAGE) && caller.agency === 'human',
     proposalsWaiting: proposals.filter((p) => p.status === 'proposed').length,
-    says: `a secret or file value is never listed: a person holding ${ENV_MANAGE} reveals one with POST /api/projects/${projectId}/variables/<variable>/reveal, and a run reads the variables of the environment it targets at ${RUN_DOOR}. The project's own master writes the variables of an environment whose tier its policy lets an agent configure (the org's starting policy: sandbox and development) directly with POST /api/projects/${projectId}/variables { key, value, environment, type, protected, issue: <the issue that needs it> } (PUT and DELETE take issue too), and the write is noted on that issue by core; any other agent, or a master on another environment, proposes a change at POST /api/projects/${projectId}/variables/proposals. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand.`,
+    says: `a sensitive value (type secret or file, and every project secret, listed with its ref) is never listed: a person holding ${ENV_MANAGE} reveals one with POST /api/projects/${projectId}/variables/<variable>/reveal, and a run reads the variables of the environment it targets at ${RUN_DOOR}. The project's own master writes the variables of an environment whose tier its policy lets an agent configure (the org's starting policy: sandbox and development) directly with POST /api/projects/${projectId}/variables { key, value, environment, type, protected, issue: <the issue that needs it> } (PUT and DELETE take issue too), and the write is noted on that issue by core; any other agent, or a master on another environment, proposes a change at POST /api/projects/${projectId}/variables/proposals. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand.`,
   };
 }
 
@@ -340,6 +343,17 @@ export async function createVariable(
   }
 }
 
+/** A project secret is written and removed at its own door, which tries its sign-in and its testing profiles first. */
+export function refuseNamedSecret(row: VariableRow, act: string): void {
+  const ref = namedSecretRefOf(row);
+  if (ref === null) return;
+  const [scope, name] = ref.split('/');
+  throw refuse(
+    'VARIABLE_NAMED_SECRET',
+    `${row.key} is the project secret ${ref}, held here as a sensitive value that is listed, revealed and copied at this door; ${act} it at ${act === 'deleting' ? 'DELETE' : 'PUT'} /api/projects/${row.projectId}/secrets/${scope}/${name}, which checks the sign-in a testing profile makes with it and refuses a delete while a profile names it. Nothing was changed.`,
+  );
+}
+
 export async function heldOrRefuse(tx: Tx, projectId: string, id: string): Promise<VariableRow> {
   const row = await variableById(tx, projectId, id, true);
   if (!row) throw refuse('VARIABLE_NOT_FOUND', `this project holds no variable ${id}.`);
@@ -375,6 +389,7 @@ export async function changeVariable(
   const issueId = req.issue === undefined ? null : await issueOf(projectId, req.issue);
   const row = await db.transaction(async (tx) => {
     const held = await heldOrRefuse(tx, projectId, id);
+    refuseNamedSecret(held, 'changing');
     staleOrNot(held, req.baseVersion);
     const type = req.type ?? held.type;
     const isProtected = req.protected ?? held.protected;
@@ -436,6 +451,7 @@ export async function removeVariable(
   const issueId = issue === undefined ? null : await issueOf(projectId, issue);
   await db.transaction(async (tx) => {
     const held = await heldOrRefuse(tx, projectId, id);
+    refuseNamedSecret(held, 'deleting');
     staleOrNot(held, baseVersion);
     await deleteVariable(tx, held);
     await insertEvents(tx, [
