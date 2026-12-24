@@ -177,7 +177,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:param:executionId field:param:fb field:param:fire field:param:fireId field:param:id field:param:issue
     field:param:issueId field:param:issueKey field:param:itemId field:param:key field:param:link
     field:param:memoryId field:param:mk field:param:module field:param:name field:param:namingId
-    field:param:number
+    field:param:number field:param:findingId field:json:file field:query:externalId
     field:param:orgId field:param:part field:param:participantId field:param:patternId field:param:pid
     field:param:profileId field:param:project field:param:projectId field:param:provider
     field:param:queryId field:param:ref field:param:reportId field:param:req field:param:sha
@@ -459,6 +459,7 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     project-config/routes.ts HonoRequest.valid(json) in module code
     projects/master-charter-routes.ts HonoRequest.valid(json) in module code
     release-batch/version-routes.ts HonoRequest.valid(json) in module code
+    security/routes.ts HonoRequest.valid(json) in module code
     requirements/route-kit.ts HonoRequest.valid(json) in draftPictureFits
     workflows/routes.ts HonoRequest.valid(json) in module code
     feedback/server-key-door.ts HonoRequest.valid(json) in checkedBody

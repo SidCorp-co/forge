@@ -5062,6 +5062,13 @@
       "when": 1851638400000,
       "tag": "0795_a_security_finding_is_one_row_per_fingerprint_and_the_ioc_list_is_shared",
       "breakpoints": true
+    },
+    {
+      "idx": 796,
+      "version": "7",
+      "when": 1851724800000,
+      "tag": "0796_a_secret_sent_in_chat_is_taught_at_the_room_path_the_code_serves",
+      "breakpoints": true
     }
   ]
 }
