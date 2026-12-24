@@ -43,6 +43,16 @@ const run = async (scheduleId: string) => {
   return String(res.body.fireId);
 };
 
+/** A fire core ran itself that failed: Run now refuses SCHEDULE_RUN_FAILED naming the fire (service.ts runScheduleNow). */
+const runFailed = async (scheduleId: string) => {
+  const res = await api(owner, 'POST', `/api/schedules/${scheduleId}/run`);
+  expect(res.status, JSON.stringify(res.body)).toBe(422);
+  expect(JSON.stringify(res.body)).toContain('SCHEDULE_RUN_FAILED');
+  const m = JSON.stringify(res.body).match(/\(fire ([0-9a-f-]{36})\)/);
+  if (!m?.[1]) throw new Error(`no fire id in ${JSON.stringify(res.body)}`);
+  return m[1];
+};
+
 const fire = async (fireId: string) => {
   const [f] = await rows(
     sql`SELECT id, status, reason, refusal, error, session_id, run_record, output FROM schedule_runs WHERE id = ${fireId}`,
@@ -71,12 +81,12 @@ describe('a script fire that read nothing is failed, never success (ISS-2047 cri
     return String(res.body.id);
   };
 
-  it('a script that returns blind: true ends failed, reads failed_or_skipped and counts in the streak', async () => {
+  it('a script that returns blind: true ends failed, Run now refuses naming the fire, and the fire reads failed_or_skipped', async () => {
     const id = await scriptSchedule(
       'blind watch',
       "return { blind: true, why: 'ops reads all exit 1' };",
     );
-    const fireId = await run(id);
+    const fireId = await runFailed(id);
     const f = await fire(fireId);
     expect(f).toMatchObject({ status: 'failed', refusal: 'SCRIPT_FIRE_BLIND' });
     expect(String(f.error)).toContain('ops reads all exit 1');
