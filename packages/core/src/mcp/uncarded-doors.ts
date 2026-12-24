@@ -331,6 +331,5 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/projects/:id/servers/:server/services',
     'DELETE /api/projects/:id/servers/:server/services/:service',
     'POST /api/projects/:projectId/release-batches/:runId/approvals/:approvalId/withdraw',
-    'POST /api/projects/:projectId/releases/:version/standing',
   ],
 };

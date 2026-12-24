@@ -284,6 +284,37 @@ export const RELEASE_REST_CARDS = {
     audience: ['master'],
     scenarios: ['a failed release repaired by routine instead of reported: ISS-928 (FB-484)'],
   },
+  'POST /api/projects/:projectId/releases/:version/standing': {
+    purpose:
+      'Settles a release’s standing: superseded by a later shipped release, declared live, held on its act, or the hold lifted.',
+    situations: [
+      {
+        when: 'a draft’s work is already served by production and the record of it is owed',
+        do: 'declare it `live` with what you read: this RECORDS the performed release under the version the draft wears and CLOSES every issue of its roster, it is not an acknowledgement',
+      },
+      {
+        when: 'a reminder asks for an act you are not taking yet',
+        do: 'hold it (`decision: "hold"` with `until` or `condition`): acknowledging is its own act and the hold is its door',
+      },
+    ],
+    practice: [
+      'The answer names each issue closed and the version it was recorded under (`recorded.closedUnder`), and `recorded.notes` names each roster issue that carries a recorded hold or no criterion, read before the write: read it, no declaration is refused for it.',
+      'An issue whose work an earlier shipped release carried goes in `carried: [{ issueId, version }]` and is recorded under that release, never the draft’s version; write the carrying release first (release-records with the issues it carried) where it has none.',
+      'A record written under the wrong version is moved by POST releases/:version/roster-corrections with `from`.',
+    ],
+    example: {
+      decision: 'live',
+      why: 'production serves the release',
+      evidence: 'curl -s https://app.example/api/version answers 1.2.0',
+    },
+    redFlag:
+      'Declaring a draft live to clear a reminder: it closes the roster against its recorded holds.',
+    family: 'release',
+    audience: ['master'],
+    scenarios: [
+      'a draft declared live to clear a reminder, closing issues that carried a recorded hold (epod ISS-481, 2026-12-24)',
+    ],
+  },
   'POST /api/projects/:projectId/releases/:version/roster-corrections': {
     purpose:
       'Records issues a shipped release’s head already holds but its roster omitted, as shipped in it.',
@@ -296,6 +327,7 @@ export const RELEASE_REST_CARDS = {
     practice: [
       'An issue the record refuses is named in `refused`; the rest are settled.',
       'It takes the release act: a project master or admin.',
+      'An issue recorded on the wrong release moves: send `from` (the release that lists it now) and each issue goes onto this one, the reason kept in both releases’ history. Write the carrying release first (POST release-records with `issueIds: []`) where it has none.',
     ],
     example: {
       issueIds: ['5f54f447-bfac-4197-b223-9568105d2508'],
