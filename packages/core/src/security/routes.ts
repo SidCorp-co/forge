@@ -15,9 +15,7 @@ import { acknowledgeFinding, listFindings, listIocs, reportFindings } from './se
 
 export const projectSecurityRoutes = new Hono<{ Variables: AuthVars }>();
 
-for (const path of ['/:id/security', '/:id/security/*']) {
-  projectSecurityRoutes.use(path, requireAuth(), assertEmailVerified());
-}
+projectSecurityRoutes.use('/:id/security/*', requireAuth(), assertEmailVerified());
 
 const projectParam = zValidator(
   'param',

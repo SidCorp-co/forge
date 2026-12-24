@@ -29,7 +29,7 @@ export const FILE_ACT_CARDS = {
   },
   attach_file: {
     purpose:
-      'Attaches one upload of a member’s message, of any type and a picture too, to an issue or feedback (support.file_text reads it); fetched with the chat credential you lack.',
+      'Attaches one upload of a member’s message, a picture too, to an issue or feedback (support.file_text reads it); fetched with the chat credential you lack.',
     situations: [
       {
         when: 'a message’s head names `files` and the person wants them with an item',
