@@ -169,6 +169,8 @@ export async function readUnplaced(viewer: Channel): Promise<UnplacedView> {
   return {
     conversation: viewer.id,
     messages: rows.map((r) => ({ id: r.id, seq: r.seq, at: r.at.toISOString() })),
+    limit: TREE_LIMITS.listMax,
+    capped: rows.length >= TREE_LIMITS.listMax,
   };
 }
 
