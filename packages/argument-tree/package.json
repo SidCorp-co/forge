@@ -1,0 +1,32 @@
+{
+  "name": "@forge/argument-tree",
+  "version": "0.4.0-dev.1140",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "The argument tree's toolset behind one storage port: analyse a message, place it by meaning, read its context, record decisions and asks. Two sinks — Forge's Postgres (wrapping core's tree-service by injection) and a local SQLite store on the agent's own box — with the same doors, inputs, answers and refusals.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "@forge/contracts": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.4",
+    "@typescript/native-preview": "7.0.0-dev.20260707.2",
+    "typescript": "^5.7.2",
+    "vitest": "^5.0.3"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsgo --noEmit -p tsconfig.json"
+  }
+}
