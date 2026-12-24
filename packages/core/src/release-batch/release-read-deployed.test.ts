@@ -68,7 +68,7 @@ const shared = (deployable?: boolean): Shared => ({
   provider: null,
   changeRequestLinks: [],
   mergeStates: new Map(),
-  deployable,
+  ...(deployable === undefined ? {} : { deployable }),
 });
 
 describe('a release of a project with no production environment (ISS-2188)', () => {
