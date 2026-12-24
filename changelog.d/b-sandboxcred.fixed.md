@@ -1,0 +1,1 @@
+**A resident room keeps the box login current while a turn runs, and never starts on a refresh token.** The login copy is renamed into place, and a copy left holding a refresh token is refused by name.
