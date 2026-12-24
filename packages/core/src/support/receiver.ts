@@ -14,7 +14,12 @@ import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.
 import { candidatesOfChatRoom } from './master-voice-reach.js';
 import { answererIn } from './one-answerer.js';
 import { answererAfterPlacement } from './one-answerer-placed.js';
-import { notStartedBoundMs, settleFailedHandled, splitOverdue } from './receiver-retry.js';
+import {
+  notStartedBoundMs,
+  replaceFailed,
+  settleFailedHandled,
+  splitOverdue,
+} from './receiver-retry.js';
 import {
   claimForReceiver,
   heldPast,
@@ -287,6 +292,9 @@ export async function receiveOwed(now: Date = new Date()): Promise<void> {
   await releaseHeld(now);
   await settleFailedHandled(now, UNPLACED_WINDOW_MS).catch((err) =>
     logger.error({ err }, 'support: failed messages answered or placed since were not settled'),
+  );
+  await replaceFailed(now, UNPLACED_WINDOW_MS, RECEIVER_WAIT_MS).catch((err) =>
+    logger.error({ err }, 'support: failed messages were not put back to the receiver'),
   );
   const late = await receiverOverdue(new Date(now.getTime() - RECEIVER_WAIT_MS));
   for (const roomId of new Set(late.map((r) => r.roomId))) {

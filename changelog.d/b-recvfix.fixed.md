@@ -1,0 +1,1 @@
+A failed receiver message is settled only by a post that names it and is put back to the receiver twice before it stays visibly failed. A wait with an unanswered follow-up is not auto-closed. Master posts name their session, and a silent run is kept alive only by its own lease holder.
