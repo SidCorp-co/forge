@@ -129,6 +129,15 @@ describe('REQ-73 BC-5: the GitLab connection token never leaves Forge', () => {
     }
   });
 
+  it('a proxied path with its namespace missing is refused GIT_PATH_SHAPE, not answered as an unbound repository', async () => {
+    for (const path of [`api/git/${HOST}/sidchat.git`, `api/git/${HOST}/`]) {
+      const res = await ask('forge.example', path);
+      expect([res.status, res.body.code], path).toEqual([400, 'GIT_PATH_SHAPE']);
+      expect(String(res.body.detail)).toContain('group/sub/repo');
+      expect(String(res.body.detail)).not.toContain('bind the repository');
+    }
+  });
+
   it('a nested-group relay path resolves to its host and repository, and is refused as an unbound repository, not as a bad path', async () => {
     const res = await ask('forge.example', `api/git/${HOST}/acme/team/sub/other.git`);
     expect([res.status, res.body.code]).toEqual([404, 'NOT_FOUND']);

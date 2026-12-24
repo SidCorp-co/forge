@@ -37,6 +37,7 @@ import {
   type GitRelayGrant,
   gitRelayUrlFor,
   relayedAskOf,
+  relayedAskShapeRefusal,
   signGitRelayTicket,
 } from './git-relay.js';
 
@@ -158,6 +159,8 @@ export async function mintGitCredentialForDevice(args: {
       `"${args.path}" is not a repository path git can be asked a credential for; the path git sends is ${REPOSITORY_PATH_SHAPES}. The remote URL names none of them; correct it.`,
     );
   }
+  const proxiedShape = relayedAskShapeRefusal(args.host, path);
+  if (proxiedShape) throw refuse('GIT_PATH_SHAPE', proxiedShape);
   const byProvider = mints();
   const relayed = relayedAskOf(args.host, path);
   if (relayed) return relayTicketFor(byProvider, args.deviceId, relayed, args.onlyProject);
