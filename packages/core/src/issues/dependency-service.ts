@@ -9,6 +9,7 @@ import type { DependencyRefusalCode } from '@forge/contracts/issues';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issueDependencies, type issueDependencyKinds, issues } from '../db/schema.js';
+import { isSpecCategory } from '../lib/spec-issue.js';
 import { refuser } from '../lib/refusal.js';
 import { notFound } from '../middleware/route-errors.js';
 import { consume, emitEvent } from '../outbox/index.js';
@@ -18,6 +19,7 @@ import { detectCycle } from './cycle-detect.js';
 import { type DependencyKindEffect, describeDependencyKind } from './dependency-effects.js';
 import type { IssueDependencyExecutor } from './dependency-executor.js';
 import { publishPipelineHealthChanged } from './pipeline-health.js';
+import { linkEdgeToSpecFeedback } from './round-feedback-link.js';
 
 export type IssueDependencyKind = (typeof issueDependencyKinds)[number];
 
@@ -124,7 +126,7 @@ export async function writeIssueDependency(
   }
 
   const sides = await ex
-    .select({ id: issues.id, projectId: issues.projectId })
+    .select({ id: issues.id, projectId: issues.projectId, category: issues.category })
     .from(issues)
     .where(inArray(issues.id, [input.fromIssueId, input.toIssueId]));
   if (sides.length !== 2) throw notFound('one or both issues not found');
@@ -181,6 +183,7 @@ export async function writeIssueDependency(
       ...(input.reason ? { reason: input.reason } : {}),
     });
     await emitEdgeChanged(ex, input, 'added');
+    await joinRoundOfEdge(ex, input, sides);
     return { id, created: true, updated: false, effect: 'added' };
   }
 
@@ -200,8 +203,30 @@ export async function writeIssueDependency(
     });
     await emitEdgeChanged(ex, input, 'updated');
   }
+  // an edge written again still joins the round, so a link that was refused or missed once is mended (ISS-1818)
+  await joinRoundOfEdge(ex, input, sides);
 
   return { id: existing.id, created: false, updated, effect: updated ? 'updated' : null };
+}
+
+/**
+ * Every edge, whichever door wrote it (create, `relations`, `POST /dependencies`), joins the round it
+ * gives a spec, plan or design issue to the feedback that spec carries (ISS-1818). Only an edge with
+ * exactly one spec side reaches feedback, and an edge that retires itself joins nothing.
+ */
+async function joinRoundOfEdge(
+  ex: IssueDependencyExecutor,
+  input: SetIssueDependencyInput,
+  sides: readonly { id: string; category: string | null }[],
+): Promise<void> {
+  if (input.kind !== 'blocks' && input.kind !== 'relates') return;
+  if (expiresEdge(input.validUntil)) return;
+  const specs = sides.filter((s) => isSpecCategory(s.category));
+  if (specs.length !== 1) return;
+  const spec = specs[0];
+  const round = sides.find((s) => s.id !== spec?.id);
+  if (!spec || !round) return;
+  await linkEdgeToSpecFeedback(ex, { ...input, kind: input.kind }, round.id, spec.id);
 }
 
 async function recordOnBothSides(

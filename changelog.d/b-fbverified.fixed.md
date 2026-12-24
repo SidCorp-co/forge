@@ -1,0 +1,1 @@
+**A build round joins its spec's request however its link is added.** An edge between a round and a spec, plan or design issue now joins the round to the request that spec carries, whether written at filing, in the relations list or by the dependencies door (ISS-1818).

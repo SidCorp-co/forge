@@ -2,8 +2,9 @@
  * A build round filed from a spec links back to the feedback the spec carries (ISS-1818). A feedback
  * item whose only delivery is a spec, plan or design issue reads triaged, owed a triage again
  * (`feedback/standing-carrier.ts:issuePhaseOf`); the rounds the spec's own run files afterwards carry
- * the request, so they join the item's carriers the moment they are filed with an edge to that spec:
- * `relates` either way, or `blocks` where the round depends on the spec. Only a live item routed to
+ * the request, so they join the item's carriers the moment an edge to that spec is written, by any door
+ * (`dependency-service.ts:writeIssueDependency`): `relates` either way, or `blocks` where the round
+ * depends on the spec. Only a live item routed to
  * issues in the same project takes one, and an edge to any other issue links nothing. The issue
  * kernel names the specs the new edges point at; the join is feedback's
  * (`feedback/round-link.ts:joinRoundToSpecFeedback`), filled at boot (`work-ports.ts`).
@@ -11,7 +12,6 @@
 
 import type { Tx } from '../db/client.js';
 import { portSlot } from '../lib/port-slot.js';
-import type { AppliedIssueRelation } from './relations-service.js';
 
 const slot = portSlot<{
   /** The feedback ids a new round joined, one per item a spec among `specIds` carries. */
@@ -33,20 +33,16 @@ export const provideRoundFeedbackPort = slot.provide;
 const joinRoundToSpecFeedback = slot.port('joinRoundToSpecFeedback');
 export const linkIssueToFeedback = slot.port('linkIssueToFeedback');
 
-/** The feedback ids the new round `issueId` joined, one per item that its spec carries. */
-export async function linkRoundToSpecFeedback(
+/**
+ * The feedback ids the round `roundId` joined through an edge to `specId`. `blocks` reads from → to:
+ * the round is the dependent only where it is the `to` side; `relates` joins either way.
+ */
+export async function linkEdgeToSpecFeedback(
   tx: Tx,
-  projectId: string,
-  issueId: string,
-  applied: readonly AppliedIssueRelation[],
+  edge: { projectId: string; kind: 'blocks' | 'relates'; toIssueId: string },
+  roundId: string,
+  specId: string,
 ): Promise<string[]> {
-  const specIds = applied.flatMap((rel) => {
-    if (!rel.created && !rel.updated) return [];
-    // blocks reads from → to: the round is the dependent only where it is the `to` side
-    if (rel.kind === 'blocks' && rel.toIssueId !== issueId) return [];
-    const other = rel.fromIssueId === issueId ? rel.toIssueId : rel.fromIssueId;
-    return other === issueId ? [] : [other];
-  });
-  if (specIds.length === 0) return [];
-  return joinRoundToSpecFeedback(tx, projectId, issueId, specIds);
+  if (edge.kind === 'blocks' && edge.toIssueId !== roundId) return [];
+  return joinRoundToSpecFeedback(tx, edge.projectId, roundId, [specId]);
 }
