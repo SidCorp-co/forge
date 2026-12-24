@@ -15,13 +15,17 @@ import {
   releaseLastResort,
 } from '../conversations/index.js';
 import { logger } from '../lib/logger.js';
-import { handOwnerNotice } from './owner-notice.js';
+import { handOwnerNoticeOutcome } from './owner-notice.js';
 import { isCoreThread, supportVenueId } from './rules.js';
-import type { RoomRow } from './store.js';
+import { insertAction, type RoomRow } from './store.js';
 import { configuredChannelOf } from './technical-channel.js';
 import { roomAuth, TOP_LEVEL } from './thread.js';
 
 export const OFFLINE_GRACE_MS = 3 * 60_000;
+
+/** The tool and code a room notice nobody could be told of is recorded under. */
+export const ROOM_NOTICE_TOOL = 'room_notice';
+export const NO_CHANNEL_CODE = 'NO_ROUTABLE_SESSION';
 
 /** What a line came to: the message posted, or why nothing was. */
 export type Told =
@@ -62,10 +66,25 @@ export async function tellRoomNotice(
   const place = await placeOf(room, TOP_LEVEL);
   const claimed = await claimLastResort(place, kind, `${kind}: ${detail}`);
   if (!claimed) return { posted: false, why: 'already-told' };
-  if (!(await configuredChannelOf(room.projectId))) return { posted: false, why: 'no-channel' };
+  if (!(await configuredChannelOf(room.projectId))) {
+    // the room's wait is told nowhere, so the record says so, once per wait: the claim above holds the second
+    await insertAction({
+      roomId: room.id,
+      projectId: room.projectId,
+      conversationId: null,
+      thread: TOP_LEVEL,
+      kind: 'refused',
+      actorKind: 'core',
+      tool: ROOM_NOTICE_TOOL,
+      output: { posted: false, notice: kind, code: NO_CHANNEL_CODE, detail },
+    }).catch((err) =>
+      logger.error({ err, roomId: room.id }, 'support: recording the unsaid room notice failed'),
+    );
+    return { posted: false, why: 'no-channel' };
+  }
   try {
     // facts for the channel agent, who writes the line in the reader's language; core composes no sentence (ISS-2228)
-    const handed = await handOwnerNotice({
+    const handed = await handOwnerNoticeOutcome({
       projectId: room.projectId,
       kind: 'room-notice',
       key: `room-notice:${room.id}:${kind}:${place.venue}:${new Date().toISOString()}`,
@@ -78,7 +97,7 @@ export async function tellRoomNotice(
       ],
       ask: "The room above cannot answer its members now. Tell the project's technical channel once, in its readers' language and your own words, what happened and that nothing was posted in the room; finding null where the record shows the room answering again.",
     });
-    if (handed) return { posted: true, messageId: null, conversationId: '' };
+    if (handed.handed) return { posted: true, messageId: null, conversationId: '' };
   } catch (err) {
     logger.error(
       { err, roomId: room.id },

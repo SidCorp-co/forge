@@ -114,8 +114,12 @@ describe('the digest carries every line (ISS-2072 c1)', () => {
     await pass(T0);
     const { lines } = firstNotice();
     const items = lines.slice(0, -1);
-    expect(items.length).toBeGreaterThanOrEqual(35);
+    // a line names who holds it (ISS-2139), so the 3400-character budget holds fewer than 35 of them: the budget is
+    // what is asserted, filled to within one line, never a count of lines
+    const longest = Math.max(...items.map((l) => l.length));
+    expect(items.length).toBeGreaterThanOrEqual(25);
     expect(lines.join('\n').length).toBeLessThanOrEqual(3700);
+    expect(items.join('\n').length + longest + 1).toBeGreaterThan(3400);
     expect(lines.at(-1)).toMatch(
       new RegExp(
         `^and ${209 - items.length} more, oldest .*: 30 h; .*/projects/shop/issues\\?f=stale$`,
@@ -185,7 +189,8 @@ describe('the digest says what to do, in the language of its thread, with no res
     await pass(T0);
     const text = noteOf();
     expect(text).not.toMatch(/and 0 more/);
-    expect(text).not.toMatch(/Since the last digest/);
+    // the lines, not the ask: the ask teaches the head sentence by name
+    expect(firstNotice().lines.join('\n')).not.toMatch(/Since the last digest/);
     expect(text).not.toMatch(/\bundefined\b|\bnull\b|\{\{|\$\{/);
     expect(firstNotice().lines.every((l) => l.trim().length > 0)).toBe(true);
   });

@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, patToken } from '../helpers/api.js';
 import { closeWorld, settleOutbox, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
@@ -25,6 +25,17 @@ import {
   releaseWorld,
   seedProjectDocument,
 } from '../helpers/release-world.js';
+
+// no source host reads no head (RELEASE_DEPLOY_HEAD_UNKNOWN), so this world reads one the approved build is ahead of.
+vi.mock('../../src/integrations/source-host/resolve.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/integrations/source-host/resolve.js')>()),
+  resolveSourceHost: async () => ({
+    provider: 'github',
+    fullName: 'acme/sidpeak',
+    branchHead: async () => 'a'.repeat(40),
+    compareFiles: async () => ({ status: 'ahead', files: [] }),
+  }),
+}));
 
 type Json = Record<string, unknown>;
 type Answer = { isError: boolean; text: string; json: Json };

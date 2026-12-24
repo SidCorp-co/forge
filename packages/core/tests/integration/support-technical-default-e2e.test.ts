@@ -8,6 +8,7 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { raiseLoginFailure } from '../../src/support/login-failed.js';
 import { tellTechnicalNeed } from '../../src/support/master-technical-tell.js';
+import { handOwnerNotice } from '../../src/support/owner-notice.js';
 import { roomsOfProject } from '../../src/support/store.js';
 import { postTechnical } from '../../src/support/technical-channel.js';
 import { api } from '../helpers/api.js';
@@ -234,13 +235,39 @@ describe("ISS-1623: no path raising in the technical channel picks the owner's d
       const { room, sessionId } = await loginFailedRoom();
       const dmBefore = w.stand.linesIn(DM).length;
       await planted(path, () => raiseLoginFailure(room, sessionId));
-      const [raised] = await rows<{ output: { raised: boolean; code?: string } }>(sql`
+      const [raised] = await rows<{
+        output: { raised: boolean; code?: string; detail?: string };
+      }>(sql`
         SELECT output FROM support_actions WHERE room_id = ${room.id}::uuid AND tool = 'login_failed'`);
-      expect(raised?.output).toMatchObject({
-        raised: false,
-        code: 'SUPPORT_TECHNICAL_RAISE_FAILED',
-      });
+      // the record names the refusal that stopped the raise, never a generic code (ISS-2228)
+      expect(raised?.output).toMatchObject({ raised: false, code: refused });
+      expect(raised?.output.detail ?? '').not.toBe('');
       expect(w.stand.linesIn(DM).length).toBe(dmBefore);
+      // a second turn end tries the raise again and records the same failure once
+      await planted(path, () => raiseLoginFailure(room, sessionId));
+      const [{ n } = { n: 0 }] = await rows<{ n: number }>(sql`
+        SELECT count(*)::int AS n FROM support_actions WHERE room_id = ${room.id}::uuid AND tool = 'login_failed'`);
+      expect(n).toBe(1);
+    });
+
+    it(`owner-notice: a firing no session can take is a refused row naming the cause, once, and handed when a route is back (${path})`, async () => {
+      await db.execute(
+        sql`DELETE FROM support_actions WHERE project_id = ${w.projectId}::uuid AND tool = 'owner_notice'`,
+      );
+      const firing = (key: string) => ({
+        projectId: w.projectId,
+        kind: 'room-notice',
+        key,
+        lines: ['room: r1', 'what happened: no box runs the room session'],
+        ask: 'tell the channel',
+      });
+      expect(await planted(path, () => handOwnerNotice(firing(`${path}:1`)))).toBe(false);
+      expect(await planted(path, () => handOwnerNotice(firing(`${path}:2`)))).toBe(false);
+      const refusedRows = await rows<{ output: { code: string; posted: boolean } }>(sql`
+        SELECT output FROM support_actions
+         WHERE project_id = ${w.projectId}::uuid AND tool = 'owner_notice' AND kind = 'refused'`);
+      expect(refusedRows).toHaveLength(1);
+      expect(refusedRows[0]?.output).toMatchObject({ posted: false, code: refused });
     });
 
     it(`master-technical-tell: a master's need is refused by name (${path}), never read as a direct-message channel`, async () => {

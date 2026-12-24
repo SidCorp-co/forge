@@ -4,7 +4,7 @@ import { agentSessionTurns } from '../db/schema.js';
 import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { loginFailedIn } from './login-failure-text.js';
-import { handOwnerNotice } from './owner-notice.js';
+import { handOwnerNoticeOutcome, type NoticeHanding } from './owner-notice.js';
 import { insertAction, type RoomRow } from './store.js';
 import { technicalChannelOf } from './technical-channel.js';
 import { TOP_LEVEL } from './thread.js';
@@ -49,12 +49,13 @@ export async function raiseLoginFailure(room: RoomRow, sessionId: string): Promi
         eq(supportActions.tool, LOGIN_FAILED_TOOL),
         gt(supportActions.createdAt, since),
         sql`${supportActions.input} ->> 'sessionId' = ${sessionId}`,
+        sql`${supportActions.output} ->> 'raised' = 'true'`,
       ),
     )
     .limit(1);
   if (held) return;
   // facts for the channel agent, who writes the line in its readers' language (ISS-2228)
-  const raised = await handOwnerNotice({
+  const handing = await handOwnerNoticeOutcome({
     projectId: room.projectId,
     kind: 'room-login',
     key: `room-login:${room.id}:${sessionId}`,
@@ -64,12 +65,28 @@ export async function raiseLoginFailure(room: RoomRow, sessionId: string): Promi
       `cause and fix: ${LOGIN_EXPIRED_DETAIL}`,
     ],
     ask: "Tell the project's technical channel once, in its readers' language and your own words, that the room is not answering and what fixes it; finding null where the record shows the room answering again.",
-  }).catch((err) => {
+  }).catch((err: unknown): NoticeHanding => {
     logger.error({ err, roomId: room.id }, 'support: handing a room login failure failed');
-    return false;
+    return {
+      handed: false,
+      why: 'unrouted',
+      code: 'SUPPORT_TECHNICAL_RAISE_FAILED',
+      detail: err instanceof Error ? err.message : String(err),
+    };
   });
   // ISS-1623: refused by name where there is no thread, recorded below, never sent to a direct message
   const channel = await technicalChannelOf(room.projectId);
+  // the real cause, as the refusal gave it; a firing handed before is a raise that already reached the channel
+  const failure =
+    handing.handed || handing.why === 'firedBefore'
+      ? null
+      : {
+          code: 'code' in handing ? handing.code : 'SUPPORT_TECHNICAL_RAISE_FAILED',
+          ...('detail' in handing ? { detail: handing.detail } : {}),
+        };
+  const output = failure ? { raised: false, ...failure } : { raised: true };
+  // a failure is recorded once per run of failures; the next turn's end tries the raise again
+  if (failure && (await failedAlready(room.id, sessionId, since, failure.code))) return;
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -79,6 +96,28 @@ export async function raiseLoginFailure(room: RoomRow, sessionId: string): Promi
     actorKind: 'core',
     tool: LOGIN_FAILED_TOOL,
     input: { sessionId, channel: channel.ok ? channel.value.kind : null },
-    output: raised ? { raised: true } : { raised: false, code: 'SUPPORT_TECHNICAL_RAISE_FAILED' },
+    output,
   });
+}
+
+async function failedAlready(
+  roomId: string,
+  sessionId: string,
+  since: Date,
+  code: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, roomId),
+        eq(supportActions.tool, LOGIN_FAILED_TOOL),
+        gt(supportActions.createdAt, since),
+        sql`${supportActions.input} ->> 'sessionId' = ${sessionId}`,
+        sql`${supportActions.output} ->> 'code' = ${code}`,
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
 }
