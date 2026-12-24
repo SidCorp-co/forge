@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { releaseAttempts } from '../db/schema-release-ledger.js';
+import { sqlTimestamp } from '../db/sql-timestamp.js';
 import {
   buildClient,
   type CoolifyConfig,
@@ -411,7 +412,7 @@ async function settleDeployAttempt(
     .update(releaseAttempts)
     .set({
       // never before its own start: startedAt is the database's clock, this the app's (ISS-2188)
-      settledAt: sql`greatest(${new Date()}, ${releaseAttempts.startedAt})`,
+      settledAt: sql`greatest(${sqlTimestamp(new Date())}, ${releaseAttempts.startedAt})`,
       verdict: failed.length > 0 ? 'failed' : 'ok',
       verdictReason: reason,
     })

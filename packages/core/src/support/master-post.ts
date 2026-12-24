@@ -52,7 +52,7 @@ import { reportThreadFor } from './report-thread.js';
 import { boundButUndeclared, declareSupportRooms, heldElsewhere, roomIsBound } from './rooms.js';
 import { isQuestionThread } from './rules.js';
 import { type SessionDoor, screenForThread } from './screen.js';
-import { sharedReach, sharedThreadRefusal } from './shared-thread.js';
+import { sharedReach } from './shared-thread.js';
 import { insertAction, type RoomRow, roomsOfProject } from './store.js';
 import {
   postInThread,

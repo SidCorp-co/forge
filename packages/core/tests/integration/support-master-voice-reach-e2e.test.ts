@@ -138,9 +138,9 @@ describe('a message of a room three projects share', () => {
     const all = [ids.named, ids.none, followUp];
     const live = new Map<string, Voiced>();
     for (const id of all) live.set(id, await recorded(id));
-    // the same rows as a room converting would find them: no block yet
+    // the same rows as a room converting would find them: placed by the receiver, no block yet
     await db.execute(
-      sql`UPDATE support_actions SET output = output - 'voiced' WHERE external_id IN (${sql.join(
+      sql`UPDATE support_actions SET output = (output - 'voiced') || '{"receiver":{"state":"placed","attempt":1}}'::jsonb WHERE external_id IN (${sql.join(
         all.map((id) => sql`${id}`),
         sql`, `,
       )}) AND kind = 'message_in'`,

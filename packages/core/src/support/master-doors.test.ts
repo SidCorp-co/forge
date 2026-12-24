@@ -47,7 +47,8 @@ describe('the room-session refusal names the master door the room accepts (ISS-2
     world.rooms = [{ rid: 'G2', voiced: false }];
     const text = await refusalOf({ rid: 'G2' });
     expect(text).toContain('master-tells');
-    expect(text).not.toContain('master-posts');
+    // the thread read (ISS-2149) lives under master-posts/threads; it is no post door
+    expect(text).not.toContain('POST /api/projects/:id/support/master-posts');
   });
 
   it('a room not named in a project of both kinds names each door with the room it serves', async () => {

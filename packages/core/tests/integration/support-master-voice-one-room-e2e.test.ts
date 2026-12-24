@@ -54,9 +54,9 @@ async function message(
   input: Record<string, unknown> = { addressed: 'you' },
 ) {
   await db.execute(
-    sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, external_id, delivered_at, created_at)
+    sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, delivered_at, created_at)
         VALUES (${room}::uuid, (SELECT project_id FROM support_rooms WHERE id = ${room}::uuid), ${thread}, 'message_in', 'member', 'u-bob', 'bob',
-                ${JSON.stringify({ text, ...input })}::jsonb, ${`ext-${text}`}, ${sqlTimestamp(at)}, ${sqlTimestamp(at)})`,
+                ${JSON.stringify({ text, ...input })}::jsonb, ${JSON.stringify({ receiver: { state: 'placed', attempt: 1, at: at.toISOString() } })}::jsonb, ${`ext-${text}`}, ${sqlTimestamp(at)}, ${sqlTimestamp(at)})`,
   );
 }
 async function post(room: string, thread: string, at: Date, forProject?: string, said = 'trả lời') {
@@ -273,7 +273,7 @@ describe('a chat room bound by two projects has one choice for a message', () =>
     expect(await owedTo(A, text)).toBe(false);
   });
 
-  it("owes a reply among others once across the room's records: one copy stamped others, the other unstamped", async () => {
+  it("owes a reply among others as the receiver placed it, once across the room's records (ISS-2193 drops none by mention)", async () => {
     const asked = '@levy kiểm giúp T7';
     const reply = '@thanhnh Dạ xong T7';
     const row = (room: string, key: string, text: string, at: Date, input = {}) =>
@@ -287,8 +287,8 @@ describe('a chat room bound by two projects has one choice for a message', () =>
     await row(recA, 'thanhnh', asked, ago(40 * MIN));
     await row(recB, 'levy', reply, ago(30 * MIN), { addressed: 'others' });
     await row(recA, 'levy', reply, ago(30 * MIN)); // no stamp on this copy, the block is on it
-    expect(await owedTo(A, reply)).toBe(false);
-    expect(await owedTo(A, asked)).toBe(false);
+    expect(await owedTo(A, reply)).toBe(true);
+    expect(await owedTo(A, asked)).toBe(true);
   });
 
   it("leaves the owed- notice threads core opens out of the door's other-thread lists", () => {

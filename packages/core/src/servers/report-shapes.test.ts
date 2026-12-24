@@ -448,6 +448,8 @@ describe('ISS-2189: the cut marker and the restart sentence an agent writes reac
     expect(withheldText(marker, { kind: 'k8s', action: 'exec', field: 'result' })).toBe(marker);
     const sentence =
       'deployment/worker restarted; rollout complete. Restarts of the 2 pods that served before: 171. Restarts of the 2 pods serving now: 0';
-    expect(withheldText(sentence, { kind: 'k8s', action: 'restart', field: 'result' })).toBe(sentence);
+    expect(withheldText(sentence, { kind: 'k8s', action: 'restart', field: 'result' })).toBe(
+      sentence,
+    );
   });
 });

@@ -94,7 +94,7 @@ beforeAll(async () => {
 afterAll(() => w.stop());
 
 describe('BC-6: a request that names the bot is owed to the master, whoever wrote it', () => {
-  it('owes a project member her @babo request, and still owes the team no unaddressed report', async () => {
+  it('owes a project member her @babo request, and the team report too, as the receiver placed both (ISS-2193)', async () => {
     await clear();
     const room = await roomById(roomId);
     const { namespace } = await roomAuth(room as never);
@@ -119,7 +119,7 @@ describe('BC-6: a request that names the bot is owed to the master, whoever wrot
         at: ago(20 * 60 * MIN),
         output: block,
       });
-      expect((await roomMessagesOwed(w.projectId)).map((m) => m.thread)).toEqual(['S1']);
+      expect((await roomMessagesOwed(w.projectId)).map((m) => m.thread)).toEqual(['S1', 'S2']);
     } finally {
       await db.execute(sql`DELETE FROM assistant_speaker_links WHERE external_id = 'u-tuyen'`);
     }

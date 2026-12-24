@@ -274,7 +274,10 @@ function splitOf(p: Part, s: Shared): ReleaseSplit | null {
  * ISS-2188: a release that reads `shipped` on a project declaring no production environment shipped
  * by its landing alone (`versions.ts:landingDelivers`); nothing was deployed, so it never reads live.
  */
-export function releasedNotDeployedLabel(state: Part['state'], deployable?: boolean): string | null {
+export function releasedNotDeployedLabel(
+  state: Part['state'],
+  deployable?: boolean,
+): string | null {
   return state === 'shipped' && deployable === false ? 'Released, not deployed' : null;
 }
 
