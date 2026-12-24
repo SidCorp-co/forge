@@ -1,4 +1,5 @@
 import { Field, Input } from "@/design";
+import { noAutofill } from "@/lib/no-autofill";
 import { useCopy } from "@/lib/i18n/interface-language";
 import type { ProductCopyKey } from "@/lib/i18n/product-copy";
 
@@ -53,6 +54,7 @@ export function RefreshPairFields({ value, onChange }: { value: TokenPair; onCha
       </Field>
       <Field label={t("integrations.autoflow.client")}>
         <Input
+          {...noAutofill("autoflow-client-id")}
           placeholder="mcpc_…"
           value={value.clientId}
           onChange={(e) => onChange({ ...value, clientId: e.target.value })}

@@ -21,6 +21,7 @@ import { reauthStartUrl } from "@/features/auth";
 import { useProjects } from "@/features/projects";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy } from "@/lib/i18n/interface-language";
+import { noAutofill } from "@/lib/no-autofill";
 import type { ProductCopyKey } from "@/lib/i18n/product-copy";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -202,6 +203,7 @@ function DraftFields({
     <>
       <Field label={t("settings.agents.name")} required error={err(errors.name)}>
         <Input
+          {...noAutofill("token-name")}
           value={draft.name}
           placeholder={t("settings.tokens.namePlaceholder")}
           onChange={(e) => set("name", e.target.value)}

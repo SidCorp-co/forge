@@ -4,7 +4,7 @@ import { Banner, Button, Field, Input } from "@/design";
 import { formatApiError } from "@/lib/api/error";
 import { useWriteSecret } from "@/features/project-config";
 import { useCopy } from "@/lib/i18n/interface-language";
-import { noAutofill } from "@/lib/no-autofill";
+import { noAutofill, newSecret } from "@/lib/no-autofill";
 import { NAME } from "../secret-refs";
 
 export function SecretForm({ projectId }: { projectId: string }) {
@@ -30,7 +30,7 @@ export function SecretForm({ projectId }: { projectId: string }) {
 				</div>
 				<div className="w-64 max-w-full">
 					<Field label={t("settings.project.raw.secretValue")}>
-						<Input type="password" name="secret-value-field" autoComplete="new-password" value={value} onChange={(e) => setValue(e.target.value)} />
+						<Input {...newSecret("secret-value-field")} value={value} onChange={(e) => setValue(e.target.value)} />
 					</Field>
 				</div>
 			</div>
