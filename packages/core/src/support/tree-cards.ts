@@ -10,7 +10,7 @@ export const TREE_ACT_CARDS = {
         when: 'a message you read carries `tree: { room, message, placed: false }`',
         do: 'place it with support.tree { thread, door: "place", payload: { message: <tree.message>, acts: [...] } }, in your own words, before you answer it or stay silent on it',
         watch:
-          'a silence on a message the tree does not hold is refused TREE_MESSAGE_NOT_PLACED; a reply is never held back',
+          'with `receiverPlacing` the receiver is still placing it: answer, leave it, until `receiverFailed`; a silence on a message the tree does not hold is refused TREE_MESSAGE_NOT_PLACED',
       },
       {
         when: 'you are about to ask a person something',
