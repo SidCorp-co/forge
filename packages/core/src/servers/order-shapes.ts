@@ -29,7 +29,9 @@ import {
   ENV_KEY,
   ENV_LEGAL,
   envValueType,
+  IP_LIST_LEGAL,
   isImageRef,
+  isIpNamed,
   isSecretNamed,
   keyShown,
   refuse,
@@ -292,7 +294,7 @@ function envFault(at: string, where: string, value: unknown): Refusal | null {
     if (typeof v !== 'string' || v.length > 400) {
       return refuse(
         `${where}/${shown}`,
-        `${at}: the value of ${shown} is an unknown shape; it is one of ${ENV_LEGAL}`,
+        `${at}: the value of ${shown} is an unknown shape; ${isIpNamed(k) ? `an address list is ${IP_LIST_LEGAL}; ` : ''}it is one of ${ENV_LEGAL}`,
       );
     }
     // a bare scalar (number, boolean, enum word, duration, version) under a name whose last word says
@@ -307,7 +309,7 @@ function envFault(at: string, where: string, value: unknown): Refusal | null {
     if (envValueType(v, k) === null) {
       return refuse(
         `${where}/${shown}`,
-        `${at}: the value of ${shown} is an unknown shape and is refused unclassified; a value is one of ${ENV_LEGAL} (a path only under a name ending FILE, PATH, DIR, HOME, ROOT or CONFIG). A secret is never typed here: keep it on the machine and order it as secret://<name>`,
+        `${at}: the value of ${shown} is an unknown shape and is refused unclassified; ${isIpNamed(k) ? `an address list is ${IP_LIST_LEGAL}; ` : ''}a value is one of ${ENV_LEGAL} (a path only under a name ending FILE, PATH, DIR, HOME, ROOT or CONFIG). A secret is never typed here: keep it on the machine and order it as secret://<name>`,
       );
     }
   }

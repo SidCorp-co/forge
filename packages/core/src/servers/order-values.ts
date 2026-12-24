@@ -53,6 +53,18 @@ export function isHostname(v: string): boolean {
   return FQDN.test(v) || IPV4.test(v) || HOST_PORT.test(v);
 }
 
+const IPV4_OCTET = '(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)';
+const IPV4_ADDR = `${IPV4_OCTET}(?:\\.${IPV4_OCTET}){3}`;
+const CIDR_ITEM = new RegExp(`^${IPV4_ADDR}(?:/(?:3[0-2]|[12]?\\d))?$`);
+
+/** A comma-separated list of IPv4 addresses or networks (prefix 0-32), no spaces and no empty element. */
+export function isIpList(v: string): boolean {
+  return v.length <= 400 && v.split(',').every((i) => CIDR_ITEM.test(i));
+}
+
+export const IP_LIST_LEGAL =
+  'a comma-separated list of IPv4 addresses or networks with a prefix from 0 to 32, such as 10.0.0.1,192.168.0.0/24 (no spaces, no empty element, up to 400 characters)';
+
 const ENUM_WORDS: ReadonlySet<string> = new Set(
   [
     'trace,debug,info,warn,warning,error,fatal,silent,quiet,verbose',
@@ -147,6 +159,7 @@ export const ENV_VALUE_TYPES: readonly ValueType[] = [
     test: isPath,
   },
   { name: 'hostname', legal: 'a dotted hostname, an IPv4 address or host:port', test: isHostname },
+  { name: 'ip-list', legal: IP_LIST_LEGAL, test: isIpList },
   {
     name: 'image',
     legal: 'an image reference with a version tag or a sha256 digest',
@@ -196,6 +209,10 @@ export function envValueType(v: string, name?: string): string | null {
   if (type === 'path' && name !== undefined && !isPathName(name)) return null;
   return type;
 }
+
+/** A name that says it holds addresses: its refusal also teaches the ip-list shape. */
+export const isIpNamed = (name: string) =>
+  /(?:^|[_-])(?:ip|ips|cidr|cidrs)(?:$|[_-])|(?:deny|allow|block|white|black)list/i.test(name);
 
 export const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 
