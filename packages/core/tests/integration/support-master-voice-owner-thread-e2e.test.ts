@@ -181,33 +181,42 @@ afterAll(async () => {
 });
 
 describe('ISS-2043: the owner writes in a thread its master owns', () => {
-  it('owes each message addressed to the master or to nobody once, and none addressed to the other bot', async () => {
+  it('owes each owner message the receiver placed on the master once, whomever it addresses, and none of the other bot’s', async () => {
     await clear();
     await replay();
     const expected = [
       '@roto follow @babo until the REQ list is done',
+      'is this the Babo that is working @roto',
       'how do you split the work, @babo. Did you read the impact on the codebase',
       '@babo',
+      '@roto why not let babo follow directly?',
     ];
     expect(await owedTexts()).toEqual(expected);
     // read again: a replay lists the same, never twice
     expect(await owedTexts()).toEqual(expected);
   });
 
-  it('keeps each owed through the boot sweeps: only the messages to the other bot lose their block, nothing is carried twice', async () => {
+  it('keeps each owed through the boot sweeps: no owner message loses its block; the sweep carries the three of the other bot, once', async () => {
     expect(await voicedCount()).toBe(5);
-    // the two addressed to roto are taken back, as before; the owner's three keep theirs
-    expect(await retractBacklogBlocks()).toBe(2);
+    // the owner's five keep theirs: a mention of roto drops nothing, the placement decides (ISS-2193)
+    expect(await retractBacklogBlocks()).toBe(0);
+    // roto's three were never placed: the backlog sweep, which reads no addressing now, carries them (a master may see human-to-human lines)
+    const carried = await carryRoomBacklogToMasters({
+      id: roomId,
+      bindingId,
+      projectId: w.projectId,
+    });
+    expect(carried).toHaveLength(3);
     expect(
       await carryRoomBacklogToMasters({ id: roomId, bindingId, projectId: w.projectId }),
     ).toEqual([]);
     expect(await retractBacklogBlocks()).toBe(0);
-    expect(await voicedCount()).toBe(3);
-    expect(await owedTexts()).toHaveLength(3);
+    expect(await voicedCount()).toBe(8);
+    expect(await owedTexts()).toHaveLength(8);
     const [wake] = await rows<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM pipeline_outbox WHERE type = 'roomAsk.asked' AND payload->>'askId' IN (SELECT id::text FROM support_actions WHERE room_id = ${roomId}::uuid)`,
     );
-    expect(wake?.n).toBe(0); // the seeds were written without the live path's wake; a sweep adds none
+    expect(wake?.n).toBe(3); // the seeds were written without the live path's wake; the sweep wakes once for each of the three it carried
   });
 
   it('owes nothing once the master answers in the thread, and a rebuild does not owe it again', async () => {

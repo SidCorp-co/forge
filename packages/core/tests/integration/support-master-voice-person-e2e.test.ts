@@ -92,7 +92,7 @@ beforeAll(async () => {
 afterAll(() => w.stop());
 
 describe('the conversion backlog carries a person open question only', () => {
-  it('owes the person with nothing after it, and no bot, notice, answered, addressed-away or old message', async () => {
+  it('owes every message placed on the project that nothing answers, whoever it addresses, and no bot, notice, answered or old message', async () => {
     await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
     await seed({ thread: 'tOpen', text: 'OPEN person asks' });
     await seed({
@@ -120,7 +120,10 @@ describe('the conversion backlog carries a person open question only', () => {
     });
 
     await carryRoomBacklogToMasters({ id: roomId, bindingId, projectId: w.projectId });
-    expect(await owedTexts()).toEqual(['OPEN person asks', 'SECOND of two']);
+    // a later message by anyone answers nothing, and a mention of someone else drops nothing: the placement decides (ISS-2193)
+    expect((await owedTexts()).sort()).toEqual(
+      ['AWAY to someone else', 'FIRST of two', 'OPEN person asks', 'SECOND of two'].sort(),
+    );
   });
 
   it('takes back a block that fails the test, whoever wrote it, and keeps a person open one', async () => {
@@ -177,7 +180,7 @@ describe('the conversion backlog carries a person open question only', () => {
     expect(await retractBacklogBlocks()).toBe(0);
   });
 
-  it('reads rows as the live path wrote them: a bot answering a mention, machine notices from a member-shaped account, an answered thread', async () => {
+  it('reads rows as the live path wrote them: machine notices from a member-shaped account are dropped by shape; a mention of a bot, and an unflagged account answering it, stay owed as placed', async () => {
     await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
     const block = { projects: [w.projectId] };
     // live rows: voiced as they were recorded, delivered the moment they were recorded, no basis
@@ -208,11 +211,18 @@ describe('the conversion backlog carries a person open question only', () => {
     await live({ thread: 'L', text: 'LEVY second', key: 'u-levy', at: ago(50 * MIN) });
     await live({ thread: 'P', text: 'PERSON open', key: 'u-thanh', at: ago(40 * MIN) });
 
-    const want = ['LEVY second', 'PERSON open'];
+    const want = [
+      'ASK @jarvis hộ em',
+      'JARVIS ack',
+      'JARVIS final',
+      'LEVY first',
+      'LEVY second',
+      'PERSON open',
+    ];
     // the owed read holds whatever the rows carry
     expect(await owedTexts()).toEqual(want);
     // and the boot sweep takes the failing blocks back, the live ones of the same kind too
-    expect(await retractBacklogBlocks()).toBe(7);
+    expect(await retractBacklogBlocks()).toBe(3); // the three machine notices, by their shape
     expect(await owedTexts()).toEqual(want);
     expect(await retractBacklogBlocks()).toBe(0);
   });
@@ -285,7 +295,7 @@ describe('a room that answers only mentions, a team member and an acknowledgemen
     expect(await owedTexts()).toEqual(['PLAIN in an every-message room']);
   });
 
-  it('computes the stamp of an unstamped row from its text: an @name of an account of the room is addressed away, and that account answering is an exchange', async () => {
+  it('reads no addressing from an unstamped row’s text: an @name of an account of the room, that account answering, and a stranger’s are all owed as placed', async () => {
     await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
     await seed({
       thread: 'U1',
@@ -308,10 +318,12 @@ describe('a room that answers only mentions, a team member and an acknowledgemen
       output: block(),
       at: ago(70 * MIN),
     });
-    expect(await owedTexts()).toEqual(['@nobodyknown hello STRANGER']);
+    expect((await owedTexts()).sort()).toEqual(
+      ['@levy kiểm giúp UNSTAMPED', '@thanh Dạ xong REPLY', '@nobodyknown hello STRANGER'].sort(),
+    );
   });
 
-  it('owes a team member no question, and an acknowledgement after an answer is none, but one with no answer before it is', async () => {
+  it('owes a team member’s message as placed, and an acknowledgement after an answer is none, but one with no answer before it is', async () => {
     await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
     const room = await roomById(roomId);
     const { namespace } = await roomAuth(room as never);
@@ -357,7 +369,9 @@ describe('a room that answers only mentions, a team member and an acknowledgemen
         output: block(),
       });
       await seed({ thread: 'C4', text: 'x', kind: 'reply', at: ago(70 * MIN) });
-      expect(await owedTexts()).toEqual(['ok nhưng cho em hỏi thêm', 'oki nhé later']);
+      expect((await owedTexts()).sort()).toEqual(
+        ['REPORT lỗi đã sửa xong', 'ok nhưng cho em hỏi thêm', 'oki nhé later'].sort(),
+      );
     } finally {
       await db.execute(sql`DELETE FROM assistant_speaker_links WHERE external_id = 'u-roto'`);
     }
@@ -413,7 +427,7 @@ describe('ISS-1885 s8: the old session decisions and the 24-hour window', () => 
 });
 
 describe('ISS-1885 s8: a colleague of another project and a bot-shaped report open no question', () => {
-  it('owes no question to an account linked to a member of another project of the org, nor to a report shaped like a bot, but still to a person', async () => {
+  it('owes an account linked to a member of another project of the org what the receiver placed on this project, but no report shaped like a bot', async () => {
     await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
     const [home] = await rows<{ org_id: string }>(
       sql`SELECT org_id FROM projects WHERE id = ${w.projectId}::uuid`,
@@ -442,10 +456,13 @@ describe('ISS-1885 s8: a colleague of another project and a bot-shaped report op
         key: 'u-tram',
       });
       await carryRoomBacklogToMasters({ id: roomId, bindingId, projectId: w.projectId });
-      expect(await owedTexts()).toEqual([
-        'X a customer asks about an order',
-        'X a person writing 3/4 of the order is late',
-      ]);
+      expect((await owedTexts()).sort()).toEqual(
+        [
+          'X colleague report to the customer',
+          'X a customer asks about an order',
+          'X a person writing 3/4 of the order is late',
+        ].sort(),
+      );
     } finally {
       await db.execute(sql`DELETE FROM assistant_speaker_links WHERE external_id = 'u-roto2'`);
     }
