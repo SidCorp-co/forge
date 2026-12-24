@@ -472,7 +472,6 @@ export const CONVERSATION_TREE_ROUTES = {
 	archive: "/api/conversations/:id/tree/nodes/:node/archive",
 } as const;
 
-/** The `answer` door: a person's own message recorded as their answer to one open Forge question of the thread (ISS-2112). */
 export const answerQuestionDoorSchema = z.strictObject({
 	question: z.uuid().describe("the open question, by the id the turn listed"),
 	message: z

@@ -1,5 +1,4 @@
-// A decider's reply in the thread a product question was put to them in is its answer where one question
-// waits on them (ISS-2112); where several do, the message goes to the room's receiver, which records each it answers.
+// A decider's reply in the thread a product question was put to them in is its answer (ISS-2112).
 
 import { HTTPException } from 'hono/http-exception';
 import { isChoiceStep } from '../db/schema-questions.js';
@@ -43,8 +42,6 @@ export async function takeDeciderReply(m: RocketChatIncomingMessage): Promise<bo
   }
   const [question] = mine;
   if (!question) return false;
-  // several questions of one decider in a thread: their post may answer any of them, so the room's
-  // receiver reads it with the open questions listed (`decider-open-note.ts`); core says nothing
   if (mine.length > 1) return false;
   const taken = givenOf(question, m.text);
   if (!taken) return false;
@@ -58,7 +55,6 @@ export async function takeDeciderReply(m: RocketChatIncomingMessage): Promise<bo
     });
   } catch (err) {
     if (!(err instanceof HTTPException)) throw err;
-    // the door refused the reading: core says nothing to the person, the receiver reads the message
     logger.warn({ questionId: question.id, reason: err.message }, 'support: a decider reply was not taken as the answer');
     return false;
   }
