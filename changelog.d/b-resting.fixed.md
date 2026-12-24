@@ -1,0 +1,1 @@
+**A run declared over a paused (`on_hold`) issue is refused with the move that lifts the pause.** The refusal names the transition call and its body field instead of telling the run to answer a question nobody asked (ISS-649).

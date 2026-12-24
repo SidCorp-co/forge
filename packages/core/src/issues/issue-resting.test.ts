@@ -75,6 +75,23 @@ describe('a run over an issue at rest', () => {
     },
   );
 
+  it('teaches an on_hold pause the move that lifts it, by its real body field', async () => {
+    rows = [issue(23, 'on_hold')];
+    const err = await refusalOf([23]);
+    const detail = isRefusal(err) ? (err.refusals[0]?.detail ?? '') : '';
+    expect(detail).toContain('issues/ISS-23/transition');
+    expect(detail).toContain('"toStatus"');
+    // a pause is not answered: that sentence belongs to needs_info alone
+    expect(detail).not.toContain('answer what it waits on');
+  });
+
+  it('keeps the needs_info remedy an answer', async () => {
+    rows = [issue(24, 'needs_info')];
+    const err = await refusalOf([24]);
+    const detail = isRefusal(err) ? (err.refusals[0]?.detail ?? '') : '';
+    expect(detail).toContain('answer what it waits on');
+  });
+
   it('refuses every resting member of a group, and only those', async () => {
     rows = [issue(11, 'open'), issue(12, 'closed'), issue(13, 'dropped')];
     const err = await refusalOf([11, 12, 13]);
