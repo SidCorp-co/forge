@@ -7,6 +7,7 @@ import type {
   FireDetailResponse,
   FireProposal,
   ScheduleDetailResponse,
+  ScheduleFiresResponse,
   ScheduleStanding,
 } from '@forge/contracts/automation-standing';
 import { ADMIN_THRESHOLDS } from '../lib/admin-thresholds.js';
@@ -142,5 +143,23 @@ export async function readFireDetail(
     fire: { ...fire.standing, output: row.output },
     schedule: publicStanding(standing),
     produced: await producedItems(projectId, row, proposals),
+  };
+}
+
+/** One schedule's newest fires, newest first, each with its status, disposition and record. */
+export async function readScheduleFires(
+  projectId: string,
+  scheduleId: string,
+  viewer: AutomationViewer,
+  opts: { firesLimit: number },
+  now: Date = new Date(),
+): Promise<ScheduleFiresResponse | null> {
+  const detail = await readScheduleDetail(projectId, scheduleId, viewer, opts, now);
+  if (!detail) return null;
+  return {
+    scheduleId,
+    fires: detail.fires,
+    firesTotal: detail.firesTotal,
+    firesHasMore: detail.firesHasMore,
   };
 }

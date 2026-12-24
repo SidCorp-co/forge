@@ -134,6 +134,8 @@ export async function deliverDailyReview(args: {
   projectId: string;
   slug: string;
   fireId: string;
+  /** Why the schedule's own gate script woke this review, where it carries one. */
+  wakeNote?: string | null;
   at: Date;
   threads: readonly ProjectThreadRef[];
   sentryTargets: readonly string[] | null;
@@ -178,7 +180,7 @@ export async function deliverDailyReview(args: {
     intentId,
     // Forge's own brief: delivered to the master as written, the box's instruction (ISS-1268 B4)
     from: FORGE_SAYS,
-    body: dailyReviewBrief({
+    body: `${args.wakeNote ? `${args.wakeNote}\n\n` : ''}${dailyReviewBrief({
       projectId: args.projectId,
       slug: args.slug,
       since: new Date(args.at.getTime() - DAILY_REVIEW_WINDOW_MS),
@@ -195,7 +197,7 @@ export async function deliverDailyReview(args: {
         new Date(args.at.getTime() - DAILY_REVIEW_WINDOW_MS),
         args.at,
       ),
-    }),
+    })}`,
   });
   return { kind: 'delivered', sessionId: master.id, published };
 }

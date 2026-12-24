@@ -11,6 +11,7 @@ import { scheduleRuns, schedules } from '../db/schema.js';
 import type { Refusal } from '../lib/refusal.js';
 import type { DispatchScheduleInput, RoutedFire } from './dispatch-types.js';
 import { schedulesPorts } from './ports.js';
+import { gateBeforeWake } from './script-dispatch.js';
 
 type StartSession = (
   input: DispatchScheduleInput,
@@ -53,6 +54,8 @@ export async function routeScheduleCleanupFire(
   startSession: StartSession,
 ): Promise<RoutedFire> {
   const { projectId } = input.schedule;
+  const gate = await gateBeforeWake(input, fireId);
+  if (gate.skip) return gate.skip;
   const plan = await schedulesPorts().cleanupFire({ projectId, fireId });
   if (plan.kind === 'off') {
     return refused({ code: 'FAST_DELIVERY_OFF', path: '', detail: plan.why });
@@ -74,5 +77,9 @@ export async function routeScheduleCleanupFire(
       detail: `the cleanup run fire ${live} started is still live, and a project's cleanup runs one at a time on its own slot (REQ-79 BC-8): this window starts nothing, and the next one finds whatever it leaves`,
     });
   }
-  return startSession(input, fireId, plan.prompt);
+  return startSession(
+    input,
+    fireId,
+    gate.note === null ? plan.prompt : `${plan.prompt}\n\n${gate.note}`,
+  );
 }

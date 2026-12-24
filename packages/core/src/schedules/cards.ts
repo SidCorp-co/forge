@@ -26,6 +26,8 @@ export const SCHEDULE_REST_CARDS = {
       },
     ],
     practice: [
+      'A daily_review or cleanup schedule takes the same gate script: { wake: false } hands the master nothing and the fire ends skipped (no-change) with the read on its record.',
+      'A script that could not read what it watches returns { blind: true, why }: the fire ends failed, never success, and so do all-failed ops calls; it counts toward the fail streak.',
       'A script files a breach only when the previous firing saw it too, under a stable signalKey.',
       'A watch, script or prompt, reads the check’s latest firings and the closed issues naming it before it proposes work: guide script-schedules, rule 3.',
       'Every ops call is declared read-only; anything that can write is refused at save.',
@@ -105,7 +107,7 @@ export const SCHEDULE_REST_CARDS = {
       },
     ],
     practice: [
-      'Read the fire’s record, not the answer: GET …/automation/fires/:fireId keeps every call and filing.',
+      'Read the fire’s record, not the answer: GET …/automation/fires/:fireId keeps every call and filing; GET …/automation/fires?scheduleId= lists the schedule’s last fires newest first, each with status, disposition and record.',
     ],
     example: {},
     redFlag: 'Leaving a planted breach in place after the run that proved it filed.',

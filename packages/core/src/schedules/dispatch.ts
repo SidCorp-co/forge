@@ -16,13 +16,7 @@ import type {
   DispatchScheduleResult,
   RoutedFire,
 } from './dispatch-types.js';
-import {
-  attachFireSession,
-  type FireSettlement,
-  openFire,
-  recordGateRead,
-  settleFire,
-} from './fires.js';
+import { attachFireSession, type FireSettlement, openFire, settleFire } from './fires.js';
 import { routeScheduleReleaseBatchFire } from './release-batch-dispatch.js';
 import { runRecordBrief } from './run-record.js';
 import {
@@ -32,7 +26,7 @@ import {
   refusalOfMint,
   scheduledAsker,
 } from './scheduled-session.js';
-import { readScheduleGate, routeScheduleScriptFire } from './script-dispatch.js';
+import { gateBeforeWake, routeScheduleScriptFire } from './script-dispatch.js';
 import { routeScheduleSentryPullFire } from './sentry-pull-dispatch.js';
 import { routeScheduleStatusReportFire } from './status-report-dispatch.js';
 
@@ -114,20 +108,15 @@ async function routeGatedPromptFire(
   input: DispatchScheduleInput,
   fireId: string,
 ): Promise<RoutedFire> {
-  if (!input.schedule.script) return routePromptFire(input, fireId);
-  const read = await readScheduleGate(input, fireId);
-  if (!('wake' in read)) return read;
-  await recordGateRead(fireId, { output: read.wake.output, ...read.wake.record });
+  const gate = await gateBeforeWake(input, fireId);
+  if (gate.skip) return gate.skip;
   const prompt = input.schedule.prompt;
   return routePromptFire(
     input,
     fireId,
-    prompt === null ? null : `${prompt}\n\n${wakeNote(read.wake.why)}`,
+    prompt === null || gate.note === null ? prompt : `${prompt}\n\n${gate.note}`,
   );
 }
-
-const wakeNote = (why: string | null): string =>
-  `You were woken by this schedule's own read, not by the clock alone: ${why ?? 'its script returned wake: true and said nothing more'}. The read is on this fire's record.`;
 
 const skip = (reason: 'project-not-found' | 'no-device'): RoutedFire => ({
   result: { ok: false, reason, status: 'skipped' },
