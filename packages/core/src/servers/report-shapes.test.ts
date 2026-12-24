@@ -21,6 +21,20 @@ const ctx = { kind: 'k8s', action: 'set_env', field: 'after' };
 const cgj = '͏';
 const polish = 'hasło Secret123'; // i18n-allow: a Polish plant of the judge's
 
+describe('a k8s exec result is read as a log: its ordinary lines are shown', () => {
+  it('shows the output of a migrate and masks only a line that looks like a credential', () => {
+    const out =
+      '  INFO  Running migrations.\n  2026_12_20_000001_create_blocked_users_table ........ 12ms DONE';
+    expect(withheldText(out, { kind: 'k8s', action: 'exec', field: 'result' })).toBe(out);
+    const shown = withheldText(`DB_PASSWORD=${V}`, {
+      kind: 'k8s',
+      action: 'exec',
+      field: 'result',
+    });
+    expect(shown).not.toContain(V);
+  });
+});
+
 describe('a reported object keeps typed shapes and withholds the rest', () => {
   it.each([
     ['k8s DB_PASSWORD', { DB_PASSWORD: V }],

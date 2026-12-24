@@ -319,6 +319,7 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
     'php artisan cache:clear': ['php', 'artisan', 'cache:clear'],
     'php artisan config:clear': ['php', 'artisan', 'config:clear'],
     'php artisan migrate:status': ['php', 'artisan', 'migrate:status'],
+    'php artisan migrate': ['php', 'artisan', 'migrate', '--force'],
     node: ['node', 'dist/worker.js', '--queue=emails', '--concurrency=4'],
     'redis-cli': ['redis-cli', '-h', 'redis', 'ping'],
     psql: ['psql', '-p5432', '-h', 'db', '-U', 'app', '-d', 'hub'],
@@ -341,6 +342,27 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
     for (const [row, argv] of Object.entries(SEEDED)) {
       expect(cmd(argv), row).toBeNull();
       expect(exec(argv), row).toBeNull();
+    }
+  });
+
+  it('admits php artisan migrate --force and still refuses every wider migrate shape by name', () => {
+    expect(exec(['php', 'artisan', 'migrate', '--force'])).toBeNull();
+    expect(cmd(['php', 'artisan', 'migrate', '--force'])).toBeNull();
+    expect(exec(['php', 'artisan', 'migrate', '--seed', '--force'])?.detail).toContain('--seed');
+    expect(exec(['php', 'artisan', 'migrate', '--path=/tmp/x', '--force'])?.detail).toContain(
+      '--path',
+    );
+    for (const word of [
+      'migrate:fresh',
+      'migrate:reset',
+      'migrate:refresh',
+      'migrate:rollback',
+      'db:wipe',
+      'db:seed',
+    ]) {
+      expect(exec(['php', 'artisan', word, '--force'])?.detail, word).toContain(
+        'subcommand is not listed',
+      );
     }
   });
 
