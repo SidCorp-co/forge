@@ -6,6 +6,7 @@
  * the token it issued and is refused naming the transport's error.
  */
 
+import { MAIL_NOT_CONFIGURED_TEXT } from './membership-refusal-texts.js';
 import type { RefusalError } from './refusal.js';
 
 export interface MailSetting {
@@ -20,7 +21,7 @@ type Refuse = (code: InvitationMailCode, detail: string, path?: string) => Refus
 /** Why an invitation cannot be mailed on this instance, or null when it can. */
 export function mailUnconfigured(setting: MailSetting): string | null {
   if (setting.SMTP_HOST || setting.SMTP_DEBUG || setting.NODE_ENV === 'test') return null;
-  return 'this instance has no mail transport (SMTP_HOST is unset), so the invitation could never reach its invitee; an operator sets SMTP_HOST, SMTP_PORT, SMTP_USER and SMTP_PASS, or SMTP_DEBUG=1 to log the link instead';
+  return MAIL_NOT_CONFIGURED_TEXT;
 }
 
 /** Refuse before a token is issued where the instance cannot mail it. */

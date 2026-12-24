@@ -6,6 +6,7 @@ import { loadOrgRole, loadProjectAccess } from '../lib/authz.js';
 import { env } from '../lib/env.js';
 import { mailInvitation, refuseUnmailable } from '../lib/invitation-mail.js';
 import { logger } from '../lib/logger.js';
+import { NOT_ORG_MEMBER_TEXT } from '../lib/membership-refusal-texts.js';
 import { RefusalError } from '../lib/refusal.js';
 import {
   type AuthVars,
@@ -214,7 +215,7 @@ memberRoutes.post(
     if (!targetOrgRole) {
       throw refuse(
         'NOT_ORG_MEMBER',
-        'this user is not a member of the org, so they are added by email invitation, not directly',
+        NOT_ORG_MEMBER_TEXT,
         '/userId',
       );
     }
