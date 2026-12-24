@@ -34,7 +34,7 @@ import {
   resolveProjectHandle,
 } from './conversations/index.js';
 import { provideDevelopmentPorts } from './development/index.js';
-import { ADMITTED_RUNNER, readRunGate } from './devices/index.js';
+import { ADMITTED_RUNNER, projectHasLiveMaster, readRunGate } from './devices/index.js';
 import {
   decideChannelGate,
   doorOf,
@@ -346,6 +346,7 @@ export function provideWorkPorts(): void {
     readProjectDocument,
     readJudge: (projectId) => readVerifiedJudge(projectId),
     masterServingOf,
+    projectHasLiveMaster,
     changedTracedOf,
     readLandingBranches,
     settleChangeRequestRelease,
