@@ -43,6 +43,7 @@ import { criteriaFactsTick } from './requirements/index.js';
 import { reapGhostRunners, runRunnerStaleSweep } from './runners/index.js';
 import type { Timer } from './schedules/index.js';
 import { standingRenewTimer } from './servers/index.js';
+import { silentRunTimer } from './silent-run-timer.js';
 import {
   dispatchStewardRuns,
   type LessonsPassTally,
@@ -399,6 +400,7 @@ export function coreTimers(): Timer[] {
         }
       },
     },
+    silentRunTimer,
     {
       kind: 'cluster',
       name: 'device-status-detector',
