@@ -277,7 +277,7 @@ export async function resolvePerson(
     refusal: {
       code: 'TREE_PERSON_UNKNOWN',
       path,
-      detail: `${named} is no live person of this room: name one by participant id, user id, external key or the printed key (`user:<id>`, `ext:<adapter>:<id>`) the decisions read shows; the room holds ${held || 'no people it records'}`,
+      detail: `${named} is no live person of this room: name one by participant id, user id, external key or the printed key (\`user:<id>\`, \`ext:<adapter>:<id>\`) the decisions read shows; the room holds ${held || 'no people it records'}`,
     },
   };
 }
