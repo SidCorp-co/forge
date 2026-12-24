@@ -238,7 +238,10 @@ describe("ISS-1623: no path raising in the technical channel picks the owner's d
       await planted(path, () => raiseLoginFailure(room, sessionId));
       const [raised] = await rows<{ output: { raised: boolean; code?: string } }>(sql`
         SELECT output FROM support_actions WHERE room_id = ${room.id}::uuid AND tool = 'login_failed'`);
-      expect(raised?.output).toMatchObject({ raised: false, code: 'SUPPORT_TECHNICAL_RAISE_FAILED' });
+      expect(raised?.output).toMatchObject({
+        raised: false,
+        code: 'SUPPORT_TECHNICAL_RAISE_FAILED',
+      });
       expect(w.stand.linesIn(DM).length).toBe(dmBefore);
     });
 

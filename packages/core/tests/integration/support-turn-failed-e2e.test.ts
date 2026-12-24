@@ -219,7 +219,9 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
     expect(roomLinesAll()).toEqual([]);
     expect(await failedLines(refund)).toEqual([]);
     expect((await recorded('turn_retry', refund)).map((a) => a.output.try)).toEqual([1, 2, 3]);
-    await expect.poll(async () => (await recorded('turn_failed', refund)).length, { timeout: 15_000 }).toBe(1);
+    await expect
+      .poll(async () => (await recorded('turn_failed', refund)).length, { timeout: 15_000 })
+      .toBe(1);
     const told = await recorded('turn_failed', refund);
     expect(told[0]?.output).toMatchObject({
       posted: false,
