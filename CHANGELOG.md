@@ -9,6 +9,42 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1135] - 2026-12-24
+
+Room agents place and read every message before answering; masters can request testing credentials
+
+### Added
+
+- **A master reads a draft against the room-reply shape before posting.** A post off the shape, an `asks` question included, comes back with a note naming each rule and stands; a daily share shows how many kept it.
+- **Rooms can now be collected over a window of history.** `POST /api/projects/:id/support/collect` queues each room's answered, unplaced messages and the receiver places them one thread at a time, in chunks.
+
+### Changed
+
+- **One case now spans the threads of a chat room.** A point may attach under another thread's point, nodes read `?across=room`, and a second root for a held issue or commit is shown, never refused.
+- **A question with no stated need reads "The run did not say what would settle this".** The copy check reads that line.
+- **Comments that narrate history are stripped from the forty core files that carried most of them, and a stale module claim leaves ADR 0008.** Only the why-comments stay, and the comment budget falls with them.
+- **`pnpm merge-check` states its own time.** It ends on how long the whole gate took against the 900 s it states for itself, as `verify` does; the comment baseline lowers 16 frozen counts that had fallen.
+- **Cleanup.** The agents screen no longer carries an unused helper that named issues by an older rule.
+
+### Fixed
+
+- **A kept park names only who it waits on.** A negation that is not about the owner no longer spares him, and a designer or customer in a kept hold's words is no member's Needs you.
+- **An unknown question thread names the answer door.** A master's post is refused naming the question's answer route and body. An open product question delivered elsewhere is put once to the decision venue its project names later.
+- **A message in a project's thread of the shared operations room is placed, not refused as unknown.** A master's post can name its `ask`: its slot is reserved before sending, and a repeat is refused naming the earlier ask.
+- **A room incident is recorded by the agent that reads the room, by meaning.** `POST /api/projects/:id/support/room-incidents` takes its judgement over message ids; the phrase list that missed reworded complaints and repeated asks is gone.
+- **A master's fix-act doors carry a capability card.** `POST /api/projects/:id/support/master-fixes` and `.../master-fixes/agree` teach a worked call and the wrong way: an act the project does not declare is refused with the declared fix acts (ISS-2091).
+- **A shared room the list shows now opens in the reader, and a thread acts in its own conversation.** The room list and readers agree on held rooms; a core note no longer pulls a thread elsewhere.
+- **A receiver turn is bounded**: a snapshot carries at most 34 KB of tree and history, the messages to place share 20,000 characters, and what is left out is named with the `branch` call that reads it (ISS-2118).
+- **A room receiver shows as one row per channel, timed by its turn.** Agents lists each turn of the channel under the row with its own working time, created to delivered, not the session lifetime (ISS-2118).
+- **A peer the list shows takes a handoff.** The handoff door and the peer list share one rule: a listed contract publisher is handed a finding without being consumed, and an unlisted project is refused the same way.
+- **A statement is no longer an ask owed, and an answered question is not raised.** A post asking nothing records no ask; a recorded room decision clears one, and the master's draft check reports the answer already in its thread.
+- **An issue a criterion fail reopened, with every criterion passing again, is told the way out.** Each refused move back from `reopen` now names the claim (the lease write, then `in_progress`, then `awaiting_release`) with its exact call.
+- **A room message no box could take a receiver turn for now waits for a box.** It is offered again on each sweep for up to three minutes, then named unplaced with the cause, which now carries the dispatch error.
+- **A shipped-in record naming a release that cannot hold the issue is refused by name.** An issue reopened after that release shipped, or moved off it, answered 201 yet stayed on the roster and was re-cut.
+- **The automatic release no longer cuts a closed issue a shipped release records.** It holds the issue naming `RELEASE_SWEEP_CLOSED_RECORDED`, and cuts it again only after a reopen later than that release.
+- **Settings pages read as state.** Connections, Gates, Delivery, Memory and the runner row drop who may act and raw ids; paths sit on hover.
+- **A fenced credential naming a project by a slug nobody holds is refused by name again.** The fence passed the slug on as a project id and the channel reader answered 500; it resolves the slug first.
+
 ## [0.4.0-dev.1134] - 2026-12-23
 
 Isolated agent runs, a room receiver that places every message, and working SSO sign-in
