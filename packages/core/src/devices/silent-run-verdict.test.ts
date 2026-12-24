@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   latestSign,
+  signOfRow,
   SUSPECT_AFTER_MS,
   SUSPECT_ANSWER_MS,
   silentRunVerdict,
@@ -93,5 +94,36 @@ describe('latestSign: a box beat is no sign of work (ISS-2136)', () => {
       ]),
     ).toEqual({ at: at(20 * MIN), kind: 'turn row' });
     expect(latestSign([{ at: null, kind: 'turn row' }])).toBeNull();
+  });
+});
+
+describe('signOfRow: a beat is no sign of work (ISS-2136 c1, c4)', () => {
+  const row = (extra: Record<string, unknown>) => ({
+    created_at: T0.toISOString(),
+    started_at: T0.toISOString(),
+    ...extra,
+  });
+
+  it('a run beaten every five minutes but with no turn, lease write or answer is a suspect at 45 minutes', () => {
+    // the box beat it a minute ago; the row's heartbeat must not reach the clock
+    const sign = signOfRow(row({ last_heartbeat_at: at(44 * MIN).toISOString() }));
+    expect(sign).toEqual({ at: T0, kind: 'declaration' });
+    expect(
+      silentRunVerdict({ now: at(45 * MIN), lastSignAt: sign!.at, suspectedAt: null }),
+    ).toEqual({ act: 'suspect' });
+  });
+
+  it('a turn row, a lease write or the master answer keeps it unflagged', () => {
+    for (const [col, kind] of [
+      ['last_turn_at', 'turn row'],
+      ['last_lease_at', 'lease write'],
+      ['answered_at', 'master answer'],
+    ] as const) {
+      const sign = signOfRow(row({ [col]: at(40 * MIN).toISOString() }));
+      expect(sign).toEqual({ at: at(40 * MIN), kind });
+      expect(
+        silentRunVerdict({ now: at(60 * MIN), lastSignAt: sign!.at, suspectedAt: null }),
+      ).toEqual({ act: 'none' });
+    }
   });
 });

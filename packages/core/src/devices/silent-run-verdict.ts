@@ -39,3 +39,18 @@ export function latestSign(signs: Sign[]): { at: Date; kind: SignKind } | null {
   }
   return best;
 }
+
+/**
+ * The newest sign of work in one open-run row. `last_heartbeat_at` is never read: the box beats a
+ * run whose master is alive whatever the run does, so a beat is no sign of work (ISS-2136).
+ */
+export function signOfRow(row: Record<string, unknown>): { at: Date; kind: SignKind } | null {
+  const at = (v: unknown): Date | null => (v ? new Date(String(v)) : null);
+  return latestSign([
+    { at: at(row.created_at), kind: 'declaration' },
+    { at: at(row.started_at), kind: 'start' },
+    { at: at(row.last_turn_at), kind: 'turn row' },
+    { at: at(row.last_lease_at), kind: 'lease write' },
+    { at: at(row.answered_at), kind: 'master answer' },
+  ]);
+}

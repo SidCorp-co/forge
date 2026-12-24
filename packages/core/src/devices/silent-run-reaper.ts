@@ -14,7 +14,7 @@ import { emitPipelineWedge, resolvePipelineWedge, writeRunMetadata } from '../pi
 import { masterFailurePorts } from './ports.js';
 import { closeRunSession } from './run-session.js';
 import { refreshBoxSlotsLater } from './run-slots-work.js';
-import { latestSign, SUSPECT_ANSWER_MS, silentRunVerdict } from './silent-run-verdict.js';
+import { SUSPECT_ANSWER_MS, signOfRow, silentRunVerdict } from './silent-run-verdict.js';
 
 export const SUSPECTED_ZOMBIE_METADATA_KEY = 'suspectedZombie';
 export const ZOMBIE_ANSWERED_METADATA_KEY = 'zombieAnsweredAt';
@@ -53,15 +53,7 @@ async function readOpenRuns(): Promise<SilentRunRow[]> {
        AND r.metadata -> ${REVIEW_RUN_METADATA_KEY} IS NULL
   `)) as unknown as Array<Record<string, unknown>>;
   return rows.map((row) => {
-    const at = (v: unknown): Date | null => (v ? new Date(String(v)) : null);
-    // `last_heartbeat_at` is not read at all: a beat is no sign of work (silent-run-verdict.ts:Sign)
-    const sign = latestSign([
-      { at: at(row.created_at), kind: 'declaration' },
-      { at: at(row.started_at), kind: 'start' },
-      { at: at(row.last_turn_at), kind: 'turn row' },
-      { at: at(row.last_lease_at), kind: 'lease write' },
-      { at: at(row.answered_at), kind: 'master answer' },
-    ]);
+    const sign = signOfRow(row);
     if (!sign) throw new Error(`run session ${String(row.session_id)} has no declaration time`);
     return {
       sessionId: String(row.session_id),
@@ -85,7 +77,7 @@ function noticeOf(run: SilentRunRow, now: Date) {
   const answerMin = SUSPECT_ANSWER_MS / 60_000;
   return {
     title: `A builder run on ${work} has gone quiet`,
-    summary: `Core read no turn, no lease write and no answer from run ${run.runId} in ${quiet} minutes (its last was a ${run.lastSignKind})). Core does not read commits, so check the worktree yourself: the run may be a zombie.`,
+    summary: `Core read no turn, no lease write and no answer from run ${run.runId} in ${quiet} minutes (its last was a ${run.lastSignKind}). Core does not read commits, so check the worktree yourself: the run may be a zombie.`,
     nextStep: `Look at it. If it is working, answer from the box: POST /me/run-sessions/${run.sessionId}/still-working with the device credential (a forge-runner verb for it does not exist yet), or let the run write a turn. With no turn, lease write or answer in ${answerMin} minutes its declaration is ended and its slot freed; its worktree is kept.`,
   };
 }
