@@ -1,4 +1,4 @@
-//! `forge-runner git-credential <get|store|erase>` — a git credential helper.
+//! `forge-runner git-credential <get|store|erase|probe>` — a git credential helper.
 //!
 //! Git speaks this over stdin/stdout: `key=value` lines, a blank line, and for
 //! `get` the same shape back. It is invoked as a subprocess of every fetch and
@@ -9,6 +9,8 @@
 //! `store` and `erase` must succeed doing nothing. Git calls them after every
 //! `get`, and a helper that errors there turns a working clone into a failing
 //! one for no reason.
+//!
+//! `probe` is the same lookup as `get` that never prints the password (ISS-2133).
 
 use std::io::{BufRead, Write};
 
@@ -22,7 +24,11 @@ use runner_platform::clock::rfc3339_ms;
 
 #[derive(ClapArgs)]
 pub struct Args {
-    /// The git credential operation: `get`, `store` or `erase`.
+    /// The git credential operation: `get`, `store`, `erase` or `probe`. To check by hand whether
+    /// the helper answers, for whom and until when, use `probe`: same stdin protocol and same
+    /// lookup as `get`, prints protocol, host, username, password_expiry_utc and
+    /// `password=held|absent`, never the password. `get` prints the secret to git's pipe: do not
+    /// run it by hand, its output lands in your transcript.
     pub operation: String,
     /// Ask as the owner-mode channel agent session this runs inside (ISS-765): under its own turn
     /// token, for its own project's repository, never with this box's device token.
@@ -32,7 +38,15 @@ pub struct Args {
 
 pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
     let input = read_request()?;
-    if args.operation != "get" {
+    let probe = args.operation == "probe";
+    if args.operation != "get" && !probe {
+        return Ok(());
+    }
+    if !probe && std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+        eprintln!(
+            "forge-runner git-credential: REFUSED `get` prints the password and its stdout is a terminal; \
+             git always pipes it. To check the helper by hand run `git-credential probe`, which answers the same lookup without the password"
+        );
         return Ok(());
     }
     if args.session {
@@ -42,10 +56,10 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
             .filter(|p| !p.is_empty())
             .unwrap_or_else(|| "https".into());
         return match session_grant(&ctx, &host, &path).await {
-            Ok(grant) => print_grant(&protocol, &host, &grant),
+            Ok(grant) => print_grant(&protocol, &host, &grant, probe),
             Err(e) => {
                 eprintln!("forge-runner git-credential --session: {e}");
-                Ok(())
+                absent(probe)
             }
         };
     }
@@ -65,44 +79,41 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
             "forge-runner git-credential: git sent no repository path for {host}; \
              set credential.https://{host}.useHttpPath=true so this helper can tell repositories apart"
         );
-        return Ok(());
+        return absent(probe);
     }
 
     let cfg = Config::load()?;
     let Some(core_url) = ctx.resolve_core_url(&cfg) else {
         eprintln!("forge-runner git-credential: no core URL configured; run `forge-runner login`");
-        return Ok(());
+        return absent(probe);
     };
     if let Some(refusal) = relay_host_mismatch(&core_url, &host, &path) {
         eprintln!("forge-runner git-credential: {refusal}");
-        return Ok(());
+        return absent(probe);
     }
     let Some(token) = cred_store::load_device_token()? else {
         eprintln!(
             "forge-runner git-credential: this box holds no device token; run `forge-runner login`"
         );
-        return Ok(());
+        return absent(probe);
     };
 
     let client = CoreClient::new(core_url, token);
     match git_credential::ask(&client, &host, &path).await {
-        Ok(grant) => {
-            let mut out = std::io::stdout().lock();
-            writeln!(out, "protocol=https")?;
-            writeln!(out, "host={host}")?;
-            writeln!(out, "username={}", grant.username)?;
-            writeln!(out, "password={}", grant.password)?;
-            if let Some(unix) = grant.expires_at.as_deref().and_then(parse_rfc3339_unix) {
-                writeln!(out, "password_expiry_utc={unix}")?;
-            }
-            out.flush()?;
-            Ok(())
-        }
+        Ok(grant) => print_grant("https", &host, &grant, probe),
         Err(e) => {
             eprintln!("forge-runner git-credential: {e}");
-            Ok(())
+            absent(probe)
         }
     }
+}
+
+/// What a probe prints when the helper has no answer: the password is absent, the reason is on stderr.
+fn absent(probe: bool) -> anyhow::Result<()> {
+    if probe {
+        println!("password=absent");
+    }
+    Ok(())
 }
 
 fn field(input: &[(String, String)], key: &str) -> String {
@@ -118,12 +129,17 @@ fn print_grant(
     protocol: &str,
     host: &str,
     grant: &git_credential::GitCredentialGrant,
+    probe: bool,
 ) -> anyhow::Result<()> {
     let mut out = std::io::stdout().lock();
     writeln!(out, "protocol={protocol}")?;
     writeln!(out, "host={host}")?;
     writeln!(out, "username={}", grant.username)?;
-    writeln!(out, "password={}", grant.password)?;
+    if probe {
+        writeln!(out, "password=held")?;
+    } else {
+        writeln!(out, "password={}", grant.password)?;
+    }
     if let Some(unix) = grant.expires_at.as_deref().and_then(parse_rfc3339_unix) {
         writeln!(out, "password_expiry_utc={unix}")?;
     }

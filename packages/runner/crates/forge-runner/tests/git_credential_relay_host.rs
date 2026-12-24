@@ -15,6 +15,10 @@ impl Drop for Scratch {
 }
 
 fn helper(core_url: &str, host: &str, path: &str) -> (Output, Scratch) {
+    helper_op("get", core_url, host, path)
+}
+
+fn helper_op(op: &str, core_url: &str, host: &str, path: &str) -> (Output, Scratch) {
     let dir = std::env::temp_dir().join(format!("frgc-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
@@ -28,7 +32,7 @@ fn helper(core_url: &str, host: &str, path: &str) -> (Output, Scratch) {
     )
     .unwrap();
     let mut command = Command::new(env!("CARGO_BIN_EXE_forge-runner"));
-    command.args(["git-credential", "get"]).env_clear();
+    command.args(["git-credential", op]).env_clear();
     // Windows opens no socket in a process that does not know its system directory
     if let Some(root) = std::env::var_os("SystemRoot") {
         command.env("SystemRoot", root);
@@ -98,4 +102,77 @@ fn a_relay_request_for_its_own_core_is_sent_there() {
         seen.starts_with("POST /api/devices/me/git-credential"),
         "{seen}"
     );
+}
+
+const TICKET_BODY: &str = "fake";
+
+fn fake_ticket() -> String {
+    format!("tkt_{}", TICKET_BODY.repeat(68))
+}
+
+/// A core that answers every ask with a grant holding `fake_ticket()`.
+fn granting_core() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for conn in listener.incoming() {
+            let Ok(mut conn) = conn else { return };
+            let mut buf = [0u8; 4096];
+            let _ = std::io::Read::read(&mut conn, &mut buf);
+            let body = format!(
+                "{{\"username\":\"x-access-token\",\"password\":\"{}\",\"expiresAt\":\"2026-12-24T01:11:57Z\"}}",
+                fake_ticket()
+            );
+            let _ = write!(
+                conn,
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    format!("http://{addr}")
+}
+
+#[test]
+fn a_probe_answers_the_lookup_and_prints_no_ticket_where_get_prints_it_to_git() {
+    let core = granting_core();
+    let host = core.trim_start_matches("http://").to_string();
+
+    let (probe, _s) = helper_op("probe", &core, &host, RELAY);
+    let seen = format!(
+        "{}{}",
+        String::from_utf8_lossy(&probe.stdout),
+        String::from_utf8_lossy(&probe.stderr)
+    );
+    assert!(
+        !seen.contains(TICKET_BODY) && !seen.contains("tkt_"),
+        "the probe printed the ticket: {seen}"
+    );
+    for want in [
+        "username=x-access-token",
+        "password=held",
+        "password_expiry_utc=",
+        "protocol=https",
+    ] {
+        assert!(seen.contains(want), "probe lacks {want}: {seen}");
+    }
+
+    let (get, _s) = helper_op("get", &core, &host, RELAY);
+    let got = String::from_utf8_lossy(&get.stdout);
+    assert!(
+        got.contains(&format!("password={}", fake_ticket())),
+        "git must still receive the password from get: {got}"
+    );
+}
+
+#[test]
+fn a_probe_with_no_answer_says_the_password_is_absent_and_why() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let core = format!("http://{}", listener.local_addr().unwrap());
+    let (out, _s) = helper_op("probe", &core, "forge-dev-api.sidcorp.co", RELAY);
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).trim(),
+        "password=absent"
+    );
+    assert!(String::from_utf8_lossy(&out.stderr).contains("REFUSED"));
 }
