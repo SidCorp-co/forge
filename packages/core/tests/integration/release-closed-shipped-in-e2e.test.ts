@@ -21,7 +21,12 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 import { A, C1, C2, markTrailWorld } from '../helpers/mark-trail-world.js';
-import { releaseWorld, seedProductionDeployTrigger, stubProbe } from '../helpers/release-world.js';
+import {
+  releaseWorld,
+  seedProductionDeployTrigger,
+  stubProbe,
+  verdictComment,
+} from '../helpers/release-world.js';
 
 vi.mock('../../src/integrations/source-host/resolve.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/integrations/source-host/resolve.js')>()),
@@ -149,5 +154,28 @@ describe('a closed issue reopened after the release it is recorded in shipped', 
       await waits(id),
       'the issue still waits for the next cut, never closed into a release that holds none of it',
     ).toBe(true);
+  });
+});
+
+describe('a shipped-in record over an issue whose live criterion is short (RELEASE_SHIPPED_IN_OWED asks for it)', () => {
+  it('is refused as a close refusal naming the criterion, never as an issue that is not waiting', async () => {
+    const run = await shipped('0.4.0', C1, 60);
+    const id = await fx.judgedRow(A, minutesAgo(120));
+    const short = ['criterion: 2', 'verdict: short', `commit: ${A}`, 'evidence: judge.txt'];
+    await fx.postVerdict(id, verdictComment([short.join('\n')]), 'judge.txt');
+
+    const sent = await record({ issueId: id, version: '0.4.0', evidence: 'git tag says so' });
+
+    expect(sent.status, JSON.stringify(sent.body)).toBe(422);
+    const body = JSON.stringify(sent.body);
+    expect(body).toContain('RELEASE_SHIPPED_IN_CLOSE_REFUSED');
+    expect(body).toContain('CLOSE_LIVE_CRITERION_UNMET');
+    expect(body, 'the issue waits, so the refusal must not say it does not').not.toContain(
+      'RELEASE_SHIPPED_IN_NOT_WAITING',
+    );
+    const [meta] = await rows<{ closed: string[] | null }>(
+      sql`SELECT metadata -> 'rosterClosed' AS closed FROM pipeline_runs WHERE id = ${run}`,
+    );
+    expect(meta?.closed ?? [], 'nothing recorded').toEqual([]);
   });
 });
