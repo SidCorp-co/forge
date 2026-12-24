@@ -1,0 +1,1 @@
+**A deploy approval names the commit the app builds, never the default branch.** The commit a release deploy binding reads is the head of the branch its environment or `sites[]` entry builds from; a binding no place declares is refused `BINDING_NOT_FOUND` and one whose environment has no `deploysFrom` `DEPLOYS_FROM_MISSING`, each naming the binding (ISS-2208).
