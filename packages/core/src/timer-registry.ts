@@ -37,7 +37,11 @@ import { runPipelineSweep } from './pipeline-sweep.js';
 import { sweepPreviews } from './previews/index.js';
 import { sweepQuestionSuggestions } from './questions/index.js';
 import { followReferences } from './references/index.js';
-import { recoverUnstartedReleaseBatches, resumeStrandedFinishes } from './release-batch/index.js';
+import {
+  endLapsedChangeRequestReleases,
+  recoverUnstartedReleaseBatches,
+  resumeStrandedFinishes,
+} from './release-batch/index.js';
 import { sweepExpiredExecutions, sweepExpiredReportRuns } from './reports/index.js';
 import { criteriaFactsTick } from './requirements/index.js';
 import { reapGhostRunners, runRunnerStaleSweep } from './runners/index.js';
@@ -434,6 +438,12 @@ export function coreTimers(): Timer[] {
       name: 'release-batch-unstarted-recovery',
       cron: '* * * * *',
       run: recoverUnstartedReleaseBatches,
+    },
+    {
+      kind: 'cluster',
+      name: 'release-batch-change-request-lapse',
+      cron: '23 * * * *',
+      run: () => endLapsedChangeRequestReleases(),
     },
     {
       kind: 'cluster',

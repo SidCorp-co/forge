@@ -1,0 +1,1 @@
+**A release waiting on its owner no longer stays open for good.** One whose approver returned it and nobody answered in 48 hours, and one whose roster another cut or abort took, is ended with the reason on the record; an undecided request is never ended.
