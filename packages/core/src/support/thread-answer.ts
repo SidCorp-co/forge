@@ -154,6 +154,19 @@ export function postSettlesFailed(
   );
 }
 
+/**
+ * Whether `post` settles a message on a master's owed list (ISS-2193, criterion 7): any later answer of
+ * its thread (`answersThread`: a session reply, a master's post that is no report, a reply naming it from
+ * another thread), by anyone, whether or not it names the message or comes from the project it is owed to.
+ * The caller passes only rows that answer a thread; an unanswered message stays owed.
+ */
+export function postSettlesOwed(
+  post: PostRead,
+  message: { createdAt: Date; handedAt?: Date | undefined },
+): boolean {
+  return answersMessage(post.at, message);
+}
+
 export const postAnswersOf: SQL = sql`COALESCE(${supportActions.input}->'answers', '[]'::jsonb)`;
 export const postProjectOf: SQL = sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text)`;
 export const answersOfRow = (v: unknown): string[] =>

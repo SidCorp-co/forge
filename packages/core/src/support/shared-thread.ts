@@ -36,6 +36,25 @@ export async function placedOn(room: RoomRow, thread: string, projectId: string)
 }
 
 /**
+ * The conversation a message of `thread` placed on `projectId` is recorded in (ISS-2232): the placed
+ * message lives under the record of the room's other project, so a post's own-record thread lookup
+ * finds none and the placed master was refused SUPPORT_THREAD_UNKNOWN. Placement and post agree.
+ */
+export async function placedConversation(
+  room: RoomRow,
+  thread: string,
+  projectId: string,
+): Promise<string | null> {
+  const found = (await db.execute(sql`
+    SELECT a.conversation_id FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
+     WHERE r.rid = ${room.rid} AND a.thread = ${thread} AND a.kind = 'message_in'
+       AND a.conversation_id IS NOT NULL
+       AND jsonb_exists(COALESCE(a.output->'voiced'->'projects', '[]'::jsonb), ${projectId})
+     ORDER BY a.created_at ASC LIMIT 1`)) as unknown as { conversation_id: string }[];
+  return found[0]?.conversation_id ?? null;
+}
+
+/**
  * Whether `projectId`'s master can read `thread` of `room` (what the receiver is shown per candidate
  * project): any room that is no shared operations room, the project's own recorded thread, a thread a
  * member wrote in that no project records, or a thread a message of is placed on it (`placedOn`).

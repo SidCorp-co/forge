@@ -52,7 +52,7 @@ import { reportThreadFor } from './report-thread.js';
 import { boundButUndeclared, declareSupportRooms, heldElsewhere, roomIsBound } from './rooms.js';
 import { isQuestionThread } from './rules.js';
 import { type SessionDoor, screenForThread } from './screen.js';
-import { sharedReach } from './shared-thread.js';
+import { placedConversation, sharedReach } from './shared-thread.js';
 import { insertAction, type RoomRow, roomsOfProject } from './store.js';
 import {
   postInThread,
@@ -249,10 +249,14 @@ export async function roomOfThread(
   rid: string | undefined,
   thread: string,
   nothing = 'Nothing was posted.',
+  placedFor?: string,
 ): Promise<Outcome<Placed>> {
   const named = rid ? rooms.filter((r) => r.room.rid === rid) : rooms;
   for (const at of named) {
-    const conversationId = await threadConversation(at.room.id, thread);
+    // a thread whose message the receiver placed on the caller is the caller's to post in (ISS-2232)
+    const conversationId =
+      (await threadConversation(at.room.id, thread)) ??
+      (placedFor ? await placedConversation(at.room, thread, placedFor) : null);
     if (conversationId) return { ok: true, value: { at, conversationId } };
   }
   // a parked question's thread is core's note in the room's record, no chat thread (ISS-1977)
@@ -299,7 +303,7 @@ async function postInNamedThread(
   rooms: readonly Postable[],
   input: SupportMasterPostRequest & { thread: string },
 ): Promise<Posted> {
-  const found = await roomOfThread(rooms, input.rid, input.thread);
+  const found = await roomOfThread(rooms, input.rid, input.thread, undefined, actor.projectId);
   if (!found.ok) return found;
   const { at, conversationId } = found.value;
   const room = at.room;

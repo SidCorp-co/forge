@@ -15,6 +15,7 @@ import { hasReady, roomsOfProjects, roomsToWarm } from './delivery.js';
 import { deliverWaiting, handTurn } from './dispatch.js';
 import { noteTurn } from './last-turn.js';
 import { masterVoiceOf } from './master-voice.js';
+import { backfillBoundRooms } from './backfill.js';
 import { replayPlacedRooms } from './replay.js';
 import { titleWords } from './room-read-words.js';
 import { roomWithSession, sessionToHand } from './room-session.js';
@@ -163,6 +164,10 @@ export async function warmColdRooms(): Promise<void> {
   }
   // a room placed since the last sweep is handed what its group said while nothing answered it
   await replayPlacedRooms();
+  // what a bound room's group said while core was down is read once per boot, a failed read again (ISS-2231)
+  await backfillBoundRooms().catch((err) =>
+    logger.error({ err }, 'support: backfilling the bound rooms failed'),
+  );
   const now = Date.now();
   for (const { id: roomId, sessionId } of await roomsToWarm()) {
     const why: WarmReason = retellOwed.has(roomId) ? 'bindings' : 'sweep';
