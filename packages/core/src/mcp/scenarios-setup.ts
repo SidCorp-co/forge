@@ -167,4 +167,23 @@ export const SETUP_SCENARIOS: readonly CardScenario[] = [
     good: 'verify those it found still true in one call, by id; rewrite the rest',
     teaches: [/Stamping memories verified without reading the code/i, /MEMORY_NOT_FOUND/],
   },
+  {
+    name: 'a security check that alerts once for a finding however often it is read',
+    card: 'POST /api/projects/:id/security/findings/report',
+    source: `the security checks of ISS-2147 (a script reading its hosts on a schedule); ${NONE}`,
+    situation: 'A security check’s script fires every hour and reads the same findings each time',
+    good: 'report each with a stable fingerprint and alert only for the ones answered in fresh',
+    teaches: [
+      /print the alert only for the ones answered in `fresh`/i,
+      /never a time or a counter/i,
+    ],
+  },
+  {
+    name: 'a handled security finding acknowledged so it stops waking the master',
+    card: 'POST /api/projects/:id/security/findings/:findingId/acknowledge',
+    source: `the security checks of ISS-2147; ${NONE}`,
+    situation: 'A master has looked at a reported finding and handled it',
+    good: 'acknowledge it once; a later report of the same finding wakes nothing',
+    teaches: [/the record keeps who did and when/i, /SECURITY_FINDING_ALREADY_ACKNOWLEDGED/],
+  },
 ];

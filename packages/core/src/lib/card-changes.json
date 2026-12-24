@@ -675,12 +675,12 @@
     "by": "ISS-1284"
   },
   "POST /api/projects/:id/security/findings/:findingId/acknowledge": {
-    "hash": "f7118272658536e4",
+    "hash": "7b7530ca12b5fadb",
     "on": "2026-12-24",
     "by": "ISS-2147"
   },
   "POST /api/projects/:id/security/findings/report": {
-    "hash": "d00694159c069f79",
+    "hash": "ef9f072d83975f5b",
     "on": "2026-12-24",
     "by": "ISS-2147"
   },

@@ -23,6 +23,7 @@ export const SECURITY_REST_CARDS = {
       'Alerting on every reported finding: an unchanged or acknowledged one must wake nothing.',
     family: 'setup',
     audience: ['master'],
+    scenarios: ['a security check that alerts once for a finding however often it is read'],
   },
   'POST /api/projects/:id/security/findings/:findingId/acknowledge': {
     purpose: 'Marks one finding acknowledged, so a later report of it wakes nothing.',
@@ -37,5 +38,6 @@ export const SECURITY_REST_CARDS = {
     redFlag: 'Acknowledging to silence an alert that was not understood.',
     family: 'setup',
     audience: ['master'],
+    scenarios: ['a handled security finding acknowledged so it stops waking the master'],
   },
 } satisfies Record<string, CapabilityCardBody>;

@@ -142,6 +142,11 @@ const RAW_READS: { file: string; at: string; why: string }[] = [
     why: 'the project name the master reach reads to decide whose master a note is owed to (ISS-1885, ISS-1965): matching data, never a line a room reads',
   },
   {
+    file: 'master-voice-owed.ts',
+    at: 'name: projects.name',
+    why: "the master's owed cases (ISS-2207): the name of the project whose master already answered a message, data the master reads to leave the wait alone, never a line a room reads",
+  },
+  {
     file: 'master-context-thread.ts',
     at: 'title: feedback.title,',
     why: "the master's own context read (ISS-1885): the title is data the master reasons from and answers in its own words, never a line a room reads, and a title worded to 'an issue' would take from it what it came to read",
