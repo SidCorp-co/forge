@@ -1,5 +1,6 @@
 /** The shapes an Autoflow connection and binding are allowed to hold. */
 
+import { refusePrivateUrl } from '@forge/contracts/public-url';
 import { z } from 'zod';
 import { RELEASE_CHANNEL_KEYS, releaseChannelFields } from '../index.js';
 
@@ -7,6 +8,7 @@ const httpsUrl = () =>
   z
     .url({ protocol: /^https$/, error: 'must be an https:// URL' })
     .max(500)
+    .superRefine(refusePrivateUrl)
     .optional();
 
 /** A site slug as the platform mints it: the `<shop>` label of `<shop>.auto.sidcorp.co`. */

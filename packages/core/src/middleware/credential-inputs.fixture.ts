@@ -116,7 +116,7 @@ const ROW_KEYS = 'an id, key, number or slug naming a row, checked under the cal
 /** Every input no credential arrives in, grouped by why. */
 export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
   'a header no credential rides in: media types, sizes, a cache validator, the proxy’s view, a trace id, where a provider’s answer redirects': words`
-    header:accept header:accept-encoding header:cf-ray header:content-encoding
+    header:accept header:accept-encoding header:cf-connecting-ip header:cf-ray header:content-encoding
     header:content-length header:content-type header:host header:if-none-match header:link
     header:location header:mcp-protocol-version header:origin header:range
     header:ratelimit-name header:ratelimit-reset header:referer header:retry-after
@@ -407,7 +407,7 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     integrations/rocketchat/rest-client.ts URLSearchParams.toString in fetchBotMembership
     integrations/rocketchat/rest-client.ts URLSearchParams.toString in rcGet
     integrations/sentry/endpoints.ts URLSearchParams.toString in sentryOrgIssuesUrl
-    integrations/support-api/call.ts URL handed to @types/node:(input.fetchImpl ?? fetch) in callGranted
+    integrations/support-api/call.ts URL handed to @types/node:fetchImpl in callGranted
     sandbox/run.ts URL handed to @types/node:Worker in runScript
     sandbox/run.ts URL.href in workerEntry
     skills/builtin-seed.ts URL handed to @types/node:fileURLToPath in defaultSkillsRoot`,
@@ -532,7 +532,14 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     support/ops-research.ts URL handed to @types/node:request in readPublicPage
     support/ops-research.ts URL.href in readPublicPage
     support/ops-research.ts URL.password in readPublicPage
-    support/ops-research.ts URL.username in readPublicPage`,
+    support/ops-research.ts URL.username in readPublicPage
+    lib/public-egress.ts Headers handed to undici-types:Response in publicFetch
+    lib/public-egress.ts IncomingHttpHeaders handed to lib:entries in publicFetch
+    lib/public-egress.ts IncomingMessage handed to @types/node:toWeb in publicFetch
+    lib/public-egress.ts URL handed to @types/node:send in publicFetch
+    lib/public-egress.ts URL handed to lib:String in publicFetch
+    lib/public-egress.ts URL.password in publicFetch
+    lib/public-egress.ts URL.username in publicFetch`,
   'an object S3 answered core’s own read with, an outbound response, never a request to core (ISS-1364)': lines`
     integrations/storage/s3.ts IncomingMessage.transformToByteArray in S3Storage`,
   'the storefront MCP relay, once its relay ticket verified: the transport headers it passes by name, the agent’s message relayed as sent, and the provider’s answer core passes back': lines`

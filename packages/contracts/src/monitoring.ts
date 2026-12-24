@@ -7,6 +7,7 @@
 // item on the project. Forge bundles no Prometheus of its own.
 
 import { z } from "zod";
+import { refusePrivateUrl } from "./public-url.js";
 import type { RefusalStatuses } from "./refusal.js";
 
 /** The `evaluation_interval` the monitoring guide's Prometheus config sets, and the floor a rule's `for` is read against. */
@@ -139,7 +140,11 @@ export type MonitoringRule = z.infer<typeof ruleSchema>;
 /** What each kind needs beyond its target, and the bounds of its threshold. */
 const KIND_NEEDS: Record<
 	MonitoringRuleKind,
-	{ metric: boolean; quantile: boolean; threshold: "none" | "any" | "ratio" | "positive" }
+	{
+		metric: boolean;
+		quantile: boolean;
+		threshold: "none" | "any" | "ratio" | "positive";
+	}
 > = {
 	target_down: { metric: false, quantile: false, threshold: "none" },
 	probe_failed: { metric: false, quantile: false, threshold: "none" },
@@ -387,7 +392,7 @@ export type MonitoringRuler = (typeof MONITORING_RULERS)[number];
 
 const connectionConfigBase = z.strictObject({
 	/** The Prometheus (or Mimir query frontend) core reads and forwards a host agent's writes to. */
-	prometheusUrl: httpUrl(),
+	prometheusUrl: httpUrl().superRefine(refusePrivateUrl),
 	/** The basic-auth user Forge calls the server as; the server's `web.yml` holds its bcrypt. */
 	prometheusUser: z.string().min(1).max(200).optional(),
 	/**
@@ -397,7 +402,7 @@ const connectionConfigBase = z.strictObject({
 	 * MONITORING_BACKEND_TAKES_NO_RULES.
 	 */
 	ruler: z.enum(MONITORING_RULERS),
-	rulerUrl: httpUrl().optional(),
+	rulerUrl: httpUrl().superRefine(refusePrivateUrl).optional(),
 	/** The tenant a Mimir or Cortex backend reads from `X-Scope-OrgID`. */
 	tenant: z.string().min(1).max(200).optional(),
 });
