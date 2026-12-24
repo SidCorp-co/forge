@@ -42,12 +42,6 @@ export const ALLOWED: readonly Allowed[] = [
       'the same operator health line (ISS-2193, MASTER_WAIT): it names the owed list the wait sits in, read at the health door and never relayed to a room',
   },
   {
-    file: 'support/receiver-turn.ts',
-    phrase: 'a message you place on the wrong project never reaches the right master',
-    reason:
-      'teaching read by the receiver at its own turn (ISS-2193): it says where its placement is delivered, and no sentence a room reader reads',
-  },
-  {
     file: 'support/access.ts',
     phrase: "A project's master answers a parked question",
     reason:

@@ -200,7 +200,6 @@ describe('ISS-2043: the owner writes in a thread its master owns', () => {
     expect(await voicedCount()).toBe(5);
     // the owner's five keep theirs: a mention of roto drops nothing, the placement decides (ISS-2193)
     expect(await retractBacklogBlocks()).toBe(0);
-    // roto's three were never placed: the sweep carries only what a receiver placed, never guesses a line's project
     expect(
       await carryRoomBacklogToMasters({ id: roomId, bindingId, projectId: w.projectId }),
     ).toEqual([]);

@@ -4,13 +4,7 @@ import { sql } from 'drizzle-orm';
 import { expect } from 'vitest';
 import { rows } from './factories.js';
 
-/**
- * Wait until every message of the world has been received: ticks the sweep as production's
- * `support.room-drain` timer does every 2 s (`timer-registry.ts`, `receiver.ts:receiveOwed`), because a
- * receiver turn that finds a turn in flight goes back to `pending` and waits for that sweep (ISS-2131).
- * A row waiting on `no-device` is a room whose box is offline by the test's own doing: it stays
- * pending by contract until a box is back, so it is not waited on.
- */
+// Ticks the sweep as production's `support.room-drain` timer does, so a turn sent back to `pending` is received (ISS-2131).
 export async function untilReceived(): Promise<void> {
   const { receiveOwed } = await import('../../src/support/receiver.js');
   const waiting = async () => {

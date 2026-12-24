@@ -44,7 +44,6 @@ async function seed(o: {
   input?: Record<string, unknown>;
   output?: Record<string, unknown>;
   deliveredAt?: Date | null;
-  /** A line no receiver placed: it carries no receiver mark, and the backlog sweep leaves it to the receiver. */
   unplaced?: true;
   kind?: 'message_in' | 'reply' | 'master_post';
 }): Promise<string> {
@@ -115,7 +114,6 @@ describe('the conversion backlog carries a person open question only', () => {
     await seed({ thread: 'tTwo', text: 'FIRST of two', at: ago(90 * MIN) });
     await seed({ thread: 'tTwo', text: 'SECOND of two', key: 'u-alice', at: ago(50 * MIN) });
     await seed({ thread: 'tAway', text: 'AWAY to someone else', input: { addressed: 'others' } });
-    // no receiver placed it: the sweep leaves it to the receiver, whatever it says
     await seed({ thread: 'tUnplaced', text: 'UNPLACED nobody placed it', unplaced: true });
     await seed({
       thread: 'tOld',
@@ -124,7 +122,6 @@ describe('the conversion backlog carries a person open question only', () => {
     });
 
     await carryRoomBacklogToMasters({ id: roomId, bindingId, projectId: w.projectId });
-    // a later message by anyone answers nothing, and a mention of someone else drops nothing: the placement decides (ISS-2193)
     expect((await owedTexts()).sort()).toEqual(
       ['AWAY to someone else', 'FIRST of two', 'OPEN person asks', 'SECOND of two'].sort(),
     );
@@ -287,7 +284,6 @@ describe('a room that answers only mentions, a team member and an acknowledgemen
     } finally {
       await setAnswers(null);
     }
-    // plant: the same context row in a room that answers every message is still no wait (never owed)
     await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
     await seed({
       thread: 'M4',

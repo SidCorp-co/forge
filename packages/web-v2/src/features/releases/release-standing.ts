@@ -22,7 +22,6 @@ function statusOf(r: Standing, t: Copy, date: (iso: string) => string): string {
     return r.releasedAt ? t("releases.standing.status.mergedAt", { at: date(r.releasedAt) }) : t("releases.standing.status.merged");
   }
   if (r.state === "in_progress" && r.ownerDeploys) return t("releases.standing.status.merging");
-  // a project with no production environment: the landing was the release and nothing was deployed (ISS-2188)
   if (r.state === "shipped" && r.deployed === false) return t("releases.standing.status.notDeployed");
   if (r.state === "shipped" && r.releasedAt) return t("releases.standing.status.shippedAt", { at: date(r.releasedAt) });
   // a landing on a branch production does not deploy from: production does not serve it

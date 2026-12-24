@@ -74,7 +74,6 @@ async function snapshot(ctx, target) {
   const w = await json(ctx, ['get', target], `get ${target}`);
   const sel = selectorOf(w);
   const pods = sel ? await json(ctx, ['get', 'pods', '-l', sel], `get pods of ${target}`) : { items: [] };
-  // a pod being terminated no longer serves: counting it made a finished rollout read its old pods' restarts as the new ones'
   const serving = pods.items.filter((pod) => !pod.metadata?.deletionTimestamp);
   const restarts = serving.reduce(
     (n, pod) => n + (pod.status?.containerStatuses ?? []).reduce((m, c) => m + (c.restartCount ?? 0), 0),

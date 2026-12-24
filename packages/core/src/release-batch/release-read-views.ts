@@ -106,7 +106,6 @@ export interface Shared {
   approvalEnforced?: boolean;
   /** Whether the project document declares a production environment. */
   production?: boolean;
-  /** Whether a production environment is declared at all, for a release to be deployed to (ISS-2188); absent reads as declared. */
   deployable?: boolean;
   /** The version of the release already holding the head a cut would carry (`headHeldBy`, ISS-1645); null where none. */
   headHeldBy?: string | null;
@@ -270,10 +269,6 @@ function splitOf(p: Part, s: Shared): ReleaseSplit | null {
   return { issueIds: oldest, rest: p.issueIds.length - oldest.length };
 }
 
-/**
- * ISS-2188: a release that reads `shipped` on a project declaring no production environment shipped
- * by its landing alone (`versions.ts:landingDelivers`); nothing was deployed, so it never reads live.
- */
 export function releasedNotDeployedLabel(
   state: Part['state'],
   deployable?: boolean,

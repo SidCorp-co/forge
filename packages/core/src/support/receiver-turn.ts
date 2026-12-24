@@ -27,12 +27,9 @@ export const RECEIVER_GUIDE = 'room-receiver';
 export const INCIDENT_TEACHING =
   'A person’s complaint about the room’s agent, or “the answer was given already”, is an incident: record it in this turn, support.tree { thread, door: "incident", payload: { signal, messages } } (guide room-receiver, section 8).';
 
-/**
- * Whose a message is, taught to the receiver as it places (ISS-2193, REQ-143 BC-4): no rule in code chooses it,
- * and delivery follows the placement it makes.
- */
+// whose a message is, taught as it places: delivery follows the placement (ISS-2193)
 export const BELONGING_TEACHING =
-  'In the `receiver` line, a thread that carries `project` is that project’s recorded thread: a message inside it belongs to that project unless it plainly concerns another, so place it on that project. When you are unsure, name both projects. What you place is where it is delivered, so a message you place on the wrong project never reaches the right master.';
+  'In the `receiver` line, a thread that carries `project` is that project’s recorded thread: a message inside it belongs to that project unless it plainly concerns another. When you are unsure, name both projects.';
 
 const TURNS_SHOWN = 30;
 const COLLECT_TURNS_SHOWN = 80;

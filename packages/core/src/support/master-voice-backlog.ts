@@ -60,8 +60,6 @@ export async function carryRoomBacklogToMasters(
         gt(supportActions.createdAt, new Date(now.getTime() - BACKLOG_LOOKBACK_MS)),
         sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'voiced')`,
         sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'dropped')`,
-        // only what the receiver placed: a line no receiver placed is the receiver's to place, never this sweep's to
-        // guess (a row already voiced for a project is excluded above, so `receiver.state = placed` is the one door)
         sql`${supportActions.output}->'receiver'->>'state' = 'placed'`,
       ),
     )

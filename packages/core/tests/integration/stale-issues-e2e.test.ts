@@ -115,8 +115,6 @@ describe('stale unblocked work', () => {
        WHERE project_id = ${projectId} AND dedupe_key LIKE 'stale-issue:%'`)) as unknown as {
       body: string;
     }[];
-    // ISS-2139 c8: no live master runs this project's queue, so it is the owner's: ONE line with the
-    // count and the oldest age, no link and no list (the master-held digest shape is the next describe's)
     expect(bell?.body).toMatch(/^1 việc chưa ai nhận; cũ nhất — .+: 26 giờ$/); // i18n-allow: Vietnamese line
     expect(bell?.body).not.toMatch(/\/issues\/|ISS-\d/);
   });
@@ -125,8 +123,6 @@ describe('stale unblocked work', () => {
 describe('the digest after its day (ISS-2072 c4)', () => {
   it('posts nothing for the same set, and one with what a finished wave closed and dispatched', async () => {
     const { tellStaleIssues } = await import('../../src/stale-owner-sweep.js');
-    // a live master runs the queue now (ISS-2139 c8: without one the digest is the owner's one line, which
-    // carries no wave head), so the digest is the master-held list that c4's head is part of
     const runId = randomUUID();
     await db.execute(sql`
       INSERT INTO pipeline_runs (id, project_id, kind, status) VALUES (${runId}, ${projectId}, 'interactive', 'running')`);
@@ -325,7 +321,6 @@ describe('a decision that waits on a person until its revisit date (ISS-1863, FB
     // the decision is itself written moments ago, and neither a comment nor a decision restarts the clock
     expect((await stale()).map((i) => i.key)).not.toContain(waiting.key);
 
-    // a later decision with its date passed no longer holds the issue
     await decide(waiting.id, new Date(Date.now() - 86_400_000).toISOString(), 1);
     expect((await stale()).map((i) => i.key)).toContain(waiting.key);
   });

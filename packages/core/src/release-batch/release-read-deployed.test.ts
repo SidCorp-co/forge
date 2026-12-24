@@ -1,6 +1,5 @@
 // @direct-test-of packages/core/src/release-batch/release-read-views.ts
-// ISS-2188: a shipped release of a project that declares no production environment shipped by its landing
-// alone, so its summary reads "Released, not deployed" and never live; a project declaring one reads as before.
+// ISS-2188: a project declaring no production environment reads "Released, not deployed", never live.
 import { describe, expect, it } from 'vitest';
 import {
   type Part,

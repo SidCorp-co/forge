@@ -18,12 +18,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-voice-owed.ts
 // @direct-test-of packages/core/src/support/thread-answer.ts
 // @direct-test-of packages/core/src/support/health.ts
-//
-// ISS-2193: an owner's messages in Orvio's master-voiced thread were placed by the receiver but never listed as
-// owed to Orvio's master. The receiver's placement rewrote the block to basis `placed`, the owner's seat on the
-// project read as the team reporting, and a master post made before the master was handed a message answered it.
-// Delivery follows the receiver's placement: owed where it placed the message, answered only by a post made after
-// the message was handed on.
+// ISS-2193: delivery follows the receiver's placement: owed where it placed the message, answered only by a later master post.
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
@@ -38,7 +33,6 @@ const OWNER = 'u-owner';
 const EPOD = '00000000-0000-4000-8000-0000000000e1';
 let seq = 0;
 
-/** An owner message the receiver placed on `projects`, handed on at `handed`. */
 async function seedPlaced(o: { text: string; created: Date; handed: Date; projects: string[] }) {
   await rows(
     sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, delivered_at, created_at)
@@ -73,7 +67,6 @@ beforeAll(async () => {
     sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${w.projectId}::uuid`,
   );
   roomId = String(r?.id);
-  // the owner holds a seat on the project: his chat account is linked to it
   const { namespace } = await roomAuth((await roomById(roomId)) as never);
   await db.execute(
     sql`INSERT INTO assistant_speaker_links (source, external_namespace, external_id, user_id, confirmed_via)

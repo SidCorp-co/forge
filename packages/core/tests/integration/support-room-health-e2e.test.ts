@@ -69,11 +69,6 @@ async function waited(thread: string, ms: number): Promise<void> {
      WHERE room_id = ${roomId}::uuid AND thread = ${thread} AND kind = 'message_in'`);
 }
 
-/**
- * A message that waited past the receiver's wait for a box is handed on unplaced and reads
- * RECEIVER_UNPLACED in the room's health for 2 h (`health.ts:unplacedByReceiverOf`): these tests age
- * one on purpose, so once its box is back its mark is moved out of that window, for the health tests after.
- */
 async function pastTheHealthWindow(): Promise<void> {
   await rows(sql`
     UPDATE support_actions SET created_at = now() - interval '3 hours'

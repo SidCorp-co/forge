@@ -231,9 +231,7 @@ async function declareDraftLive(args: {
       '/decision',
     );
   }
-  // no production environment: nothing production serves exists to declare live, and a draft recorded
-  // "live" there read as running in production (ISS-2188). Refused by name, with the way: the record
-  // door writes it as released, not deployed, and settles an issue an earlier release already records.
+  // no production environment: nothing production serves exists to declare live (ISS-2188)
   if (owed) {
     throw refuseRelease('RELEASE_LIVE_NO_PRODUCTION', await criteriaOwedSentence(owed));
   }

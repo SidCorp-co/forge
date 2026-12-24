@@ -122,13 +122,8 @@ async function unplacedByReceiverOf(room: RoomRow, now: Date) {
   return row ?? null;
 }
 
-/** Minutes a message may wait on its master, after the receiver placed it, before the room's health says so (ISS-2193). */
 export const MASTER_WAIT_MINUTES = 10;
 
-/**
- * The messages of chat room `rid` owed to a master for longer than `minutes`, unanswered: the visible wait
- * (REQ-143 BC-3). The owed list is the one the master reads, so a post that answers a message closes its wait here.
- */
 export function masterWaitOf(
   owed: readonly { rid: string; sinceMs: number; core?: boolean }[],
   rid: string,

@@ -376,13 +376,7 @@ export interface ReleaseSummary
 	landedOn: string | null;
 	/** What a recorded landing shipped failing; null where nothing it carried failed. */
 	shippedFailing: ReleaseShippedFailing | null;
-	/**
-	 * Whether a production environment exists for this release to have been deployed to (ISS-2188).
-	 * `false` where the project declares none: the state may read `shipped` (the landing is the
-	 * delivery) but nothing was deployed, and no reader may say the release is live.
-	 */
 	deployed: boolean;
-	/** The plain words for a release that shipped with nothing deployed (`Released, not deployed`); null on every other release. */
 	stateLabel: string | null;
 	/** The release's name and its two-to-three-sentence summary, written when it was cut (REQ-40 BC-14); null until written, and on a draft nobody cut. */
 	name: string | null;

@@ -1,7 +1,6 @@
 // A group room's window, read for whom it speaks to. Production Rocket.Chat rooms, September 2026
 // (chat mining, 2026-10-07): the handle answered messages that tagged only a colleague, said it
-// would stop when told to and spoke again, and people asked for it to be removed. Every message
-// below is one of those, with the people renamed.
+// would stop when told to and spoke again, and people asked for it to be removed.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +15,6 @@ const state: {
   quieted: unknown[];
   turns: { message: string; speakerKey: string }[];
   anchor: { messageId: string | null; receivedAt: Date; authorLabel: string } | null;
-  /** Every call the room's transport took that marks a message: a reaction, whatever its emoji. */
   reactions: unknown[];
   typing: boolean[];
 } = { said: [], presence: null, quieted: [], turns: [], anchor: null, reactions: [], typing: [] };
@@ -72,7 +70,6 @@ vi.mock('../conversations/index.js', async () => {
     roomHandles: async () => [{ userId: 'h-1', handle: 'helper' }],
     assistantSentExternalIds: async () => new Set<string>(),
     conversationTransport: () => ({
-      // a transport that still carried a receipt reaction would be called here; none is expected to be
       acknowledge: async (_venue: unknown, ack: unknown) => {
         state.reactions.push(ack);
       },
@@ -212,7 +209,6 @@ describe('a stop request quiets the room until the handle is named again', () =>
 
 describe('a request that reaches the room is reacted to by no code path of core (ISS-2195)', () => {
   it('records zero reactions over an anchored request, however old it already is', async () => {
-    // older than any "received" floor the removed lifecycle waited for, so it would have fired at once
     state.anchor = {
       messageId: 'x-1',
       receivedAt: new Date(Date.now() - 60_000),
@@ -221,7 +217,6 @@ describe('a request that reaches the room is reacted to by no code path of core 
     await route({ author: 'binh', content: '@helper ISS-84 đang Open mà sao không chạy?' }); // i18n-allow: production message, renamed
     expect(state.turns).toHaveLength(1);
     expect(state.reactions).toEqual([]);
-    // the typing signal is not a reaction: shown, then taken back
     expect(state.typing).toEqual([true, false]);
   });
 });

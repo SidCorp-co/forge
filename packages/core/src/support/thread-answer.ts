@@ -97,12 +97,6 @@ export async function reportHandedAt(
   return allReports ? last : null;
 }
 
-/**
- * Whether a post at `at` can answer a member's message (ISS-2193): only one written after the message
- * was handed to its master (the receiver's placement time; its arrival where none was kept). A post made
- * before the master was handed the message answers some other message, whoever wrote it; the post row
- * records no message it replies to, so this is the per-message bound the record allows.
- */
 export function answersMessage(
   at: Date,
   message: { createdAt: Date; handedAt?: Date | undefined },
