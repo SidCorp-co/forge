@@ -26,9 +26,9 @@ vi.mock('../integrations/source-host/index.js', () => ({
 }));
 
 import { type RefusalError, refusalCodeOf } from '../lib/refusal.js';
+import { makeReleaseTag } from './release-tag-door.js';
 
 const reasonOf = (e: unknown) => (e as RefusalError).message;
-import { makeReleaseTag } from './release-tag-door.js';
 
 const sha = 'a'.repeat(40);
 const call = () => makeReleaseTag({ projectId: 'p', version: '1.2.0', commit: sha });

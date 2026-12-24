@@ -6,8 +6,8 @@
 
 import { desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { releaseApprovals } from '../db/schema-release-ledger.js';
 import { pipelineRuns } from '../db/schema.js';
+import { releaseApprovals } from '../db/schema-release-ledger.js';
 import { mergeStepsOf } from './change-request-roster.js';
 import { deployCommitOf } from './deploy-once.js';
 import { refuseRelease } from './refuse.js';
