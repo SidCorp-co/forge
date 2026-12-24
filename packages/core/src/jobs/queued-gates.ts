@@ -10,11 +10,13 @@ import { patternReviewPendingSql } from '../db/schema-issue-patterns.js';
 import { dispatchLivenessMs } from '../lib/dispatch-liveness.js';
 import {
   capsMeetSql,
-  claimCapableSql,
-  deviceNotDisabled,
   effectiveCapabilitiesSql,
   exclusiveSql,
   requiredOfJobSql,
+} from '../lib/runner-capability.js';
+import {
+  claimCapableSql,
+  deviceNotDisabled,
   runnerFresh,
   runnerMayTakeJob,
   runnerUnlimited,
