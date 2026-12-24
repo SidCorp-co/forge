@@ -135,4 +135,26 @@ describe('ISS-1854: a passing merge check resets the rescue cap count', () => {
     await mergeCheck(other.id, 'pass', minutesAgo(100));
     expect(await capOf(issue)).toEqual({ capped: true });
   });
+
+  it('ISS-649: a landing mark spends the issue — sessions before and after it never park it', async () => {
+    const issue = await fresh();
+    for (const t of [300, 290, 280, 100, 90, 80]) await session(issue.key, minutesAgo(t));
+    await db.execute(sql`UPDATE issues SET merged_at = ${sqlTimestamp(minutesAgo(200))} WHERE id = ${issue.id}`);
+    expect(await capOf(issue)).toEqual({ capped: false });
+    const [row] = await rows<{ status: string }>(
+      sql`SELECT status FROM issues WHERE id = ${issue.id}`,
+    );
+    expect(row?.status).toBe('open');
+  });
+
+  it('ISS-649: a park names its act, its trigger and what lifts it in the transition reason', async () => {
+    const issue = await fresh();
+    for (const t of [300, 290, 280]) await session(issue.key, minutesAgo(t));
+    expect(await capOf(issue)).toEqual({ capped: true });
+    const [k] = await rows<{ reason: string | null }>(
+      sql`SELECT reason FROM kernel_transitions WHERE entity = 'issue' AND entity_id = ${issue.id} AND to_status = 'on_hold' ORDER BY created_at DESC LIMIT 1`,
+    );
+    expect(k?.reason).toMatch(/rescue cap/);
+    expect(k?.reason).toMatch(/lift it by moving the issue back to `open`/);
+  });
 });
