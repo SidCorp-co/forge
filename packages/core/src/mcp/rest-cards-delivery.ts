@@ -8,6 +8,7 @@ import { ISSUE_REST_CARDS } from '../issues/index.js';
 import { MONITORING_REST_CARDS } from '../monitoring/index.js';
 import { RELEASE_REST_CARDS } from '../release-batch/index.js';
 import { SCHEDULE_REST_CARDS } from '../schedules/index.js';
+import { SECURITY_REST_CARDS } from '../security/index.js';
 import { SERVERS_REST_CARDS } from '../servers/index.js';
 import { ownedBy } from './owned-cards.js';
 
@@ -19,4 +20,5 @@ export const DELIVERY_REST_CARDS: readonly CapabilityCard[] = [
   ...ownedBy('schedules', SCHEDULE_REST_CARDS),
   ...ownedBy('monitoring', MONITORING_REST_CARDS),
   ...ownedBy('servers', SERVERS_REST_CARDS),
+  ...ownedBy('security', SECURITY_REST_CARDS),
 ];

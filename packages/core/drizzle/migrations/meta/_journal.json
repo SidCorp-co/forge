@@ -5034,6 +5034,13 @@
       "when": 1851292800000,
       "tag": "0791_a_project_secret_is_a_sensitive_value_in_the_one_variables_store",
       "breakpoints": true
+    },
+    {
+      "idx": 792,
+      "version": "7",
+      "when": 1851379200000,
+      "tag": "0792_a_security_finding_is_one_row_per_fingerprint_and_the_ioc_list_is_shared",
+      "breakpoints": true
     }
   ]
 }
