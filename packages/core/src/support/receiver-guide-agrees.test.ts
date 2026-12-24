@@ -1,6 +1,6 @@
 // ISS-2046 criterion 1: the receiver was told by its turn prompt to record an incident and by its guide that every act but
 // @direct-test-of packages/core/src/support/receiver-turn.ts
-// @direct-test-of packages/core/drizzle/migrations/0785_the_room_receiver_records_an_incident_through_a_tree_door_and_the_reply_block_is_one_unit.sql
+// @direct-test-of packages/core/drizzle/migrations/0786_the_room_receiver_records_an_incident_through_a_tree_door_and_the_reply_block_is_one_unit.sql
 
 import { SUPPORT_TREE_DOORS } from '@forge/contracts/conversation-tree';
 import { describe, expect, it } from 'vitest';
