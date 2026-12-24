@@ -1,0 +1,1 @@
+- The runner starts every `claude` it launches (the background daemon and its sessions) in a transient `systemd-run --user --scope` of its own with a memory and task cap, so restarting the runner's unit no longer kills them; `forge-runner status` names the unit the Claude Code daemon lives in (ISS-2194).
