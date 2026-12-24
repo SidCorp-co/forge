@@ -73,7 +73,7 @@ describe('the sender is read as the chat server wrote them', () => {
 });
 
 describe('the one name to call them by (ISS-1741 c2: address empty, display name has no mark the agent added)', () => {
-  const dn = 'Thanh Nguyen'; // i18n-allow: a name under test
+  const dn = 'Thanh Nguyen';
   it('is the display name as written when no address is set', () => {
     expect(headOf(turnMessages([rowOf(dn)])).from.callThem).toBe(dn);
   });

@@ -339,10 +339,8 @@ export function isProseWord(raw: string): boolean {
   return PROSE_WORD.test(w) && w.length <= 24 && !/\p{Ll}\p{Lu}/u.test(w);
 }
 
-// a version number (0.13.0, v1.2) and a two-part command or label of prose words (migrate:status)
 const VERSION = /^v?\d{1,4}(?:\.\d{1,4}){1,3}$/;
 
-/** A word of a note: prose, a version number, a `word:word` pair, or words joined by a semicolon. */
 function isNoteWord(raw: string): boolean {
   if (isProseWord(raw)) return true;
   const w = raw.replace(/^[("'“‘`]+/, '').replace(/[.,;:!?)"'”’`]+$/, '');
@@ -353,7 +351,6 @@ function isNoteWord(raw: string): boolean {
   return w.includes(';') && w.split(';').every((part) => part === '' || isNoteWord(part));
 }
 
-/** The offending token as the refusal shows it: a word that looks like a credential (mixed case with digits, an assignment, a URL, a long token) is masked, never echoed. */
 function shownToken(raw: string): string {
   const w = raw.length > 40 ? `${raw.slice(0, 4)}…` : raw;
   const looksSecret =

@@ -206,7 +206,6 @@ export function LastWriteCell({ ms, stuck, exact }: { ms: number | null; stuck: 
   const t = useCopy();
   const time = useTimeFormat();
   const clock = useEtaClock();
-  // a tap shows the exact time in place of the age (a hover does not exist on a phone), in the table's one date format
   const [showExact, setShowExact] = useState(false);
   if (ms === null) return <span className="fg-caption">—</span>;
   const age = time.elapsed(ms);

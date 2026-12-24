@@ -195,7 +195,6 @@ export function handedAgainOf(output: unknown): Record<string, unknown> {
   };
 }
 
-/** The name a person is called by: `address` as the record holds it, else `displayName` exactly as written, else @username. */
 export function callThemOf(
   address: string | undefined,
   displayName: string | undefined,
@@ -204,7 +203,6 @@ export function callThemOf(
   return address?.trim() || displayName?.trim() || `@${username ?? ''}`;
 }
 
-/** First line of a turn that carries a person's message: the form of address, read before any message (ISS-1741). */
 export const CALL_THEM_LINE =
   "Call each person by their head's `from.callThem` and by nothing else, every mark as it is written (never made from `from.name`, which is a username).";
 
@@ -255,8 +253,6 @@ export function turnMessages(
             ...(addresses.has((r.actorLabel ?? '').toLowerCase())
               ? { address: addresses.get((r.actorLabel ?? '').toLowerCase()) }
               : {}),
-            // the one name to call them by: the record's address, else the display name as written,
-            // the username only when neither exists (ISS-1741: a name made from a username lost its marks)
             callThem: callThemOf(
               addresses.get((r.actorLabel ?? '').toLowerCase()),
               input.displayName,

@@ -471,9 +471,6 @@ export async function reportCommand(
     return { ok: false, refusals: [signatureMismatchRefusal(id)] };
   }
   if (row.state !== 'running') {
-    // the agent retries a report core may have taken while the answer was lost (ISS-2158): the same
-    // signed report of the same outcome, on a row an agent report already settled, is accepted and
-    // changes nothing; another outcome, or a row the lease closed, stays refused
     const sameOutcome = row.state === (report.ok ? 'succeeded' : 'failed');
     if (!sameOutcome || row.result === LEASE_COMMAND_RESULT) {
       return { ok: false, refusals: [notRunningRefusal(id, row.state)] };

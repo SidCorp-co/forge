@@ -62,15 +62,12 @@ function UnknownFilterNotice({ values, onReset }: { values: readonly string[]; o
   );
 }
 
-/** The rows are as old as the read that brought them; while a filter's rows load, the previous rows
- *  keep the previous read's time (a new query key reads 0, which would age every row to "0s"). */
 function useKeptReadAt(dataUpdatedAt: number): number {
   const atRef = useRef(dataUpdatedAt);
   if (dataUpdatedAt > 0) atRef.current = dataUpdatedAt;
   return atRef.current;
 }
 
-/** Shown while the previous rows stand under a filter whose own rows have not arrived. */
 function SwitchingNotice() {
   const t = useCopy();
   return (

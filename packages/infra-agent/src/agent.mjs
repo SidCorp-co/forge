@@ -19,7 +19,6 @@ import { withStanding } from './standing.mjs';
 const EXECUTORS = { docker: dockerActions, k8s: k8sActions, coolify: { ...coolifyActions, ...brokerActions }, host: hostActions };
 const SECRET_KEY = /secret|passw|token|credential|private[_-]?key|api[_-]?key|auth/i;
 const RESULT_MAX = 4000;
-// waits between report attempts: about 25 minutes in all, inside core's 30-minute claim lease
 const REPORT_RETRY_MS = [2_000, 5_000, 15_000, 30_000, 60_000, 120_000, 240_000, 300_000, 300_000, 300_000, 120_000];
 
 /** An object safe to report: keys named like a secret dropped, strings scrubbed, shape kept. */
@@ -75,12 +74,6 @@ export function createAgent(config, deps = {}) {
     return action(ctx);
   }
 
-  /**
-   * The result of a command that ran is sent until core accepts it (ISS-2158): core down, unready or
-   * unreachable (a thrown fetch, a 5xx, a 429) is waited out and tried again; any other answer is
-   * core's decision and ends it. The report's signature is its idempotency key: core takes a repeat of
-   * a settled report and changes nothing, so a report that landed while its answer was lost is safe to send.
-   */
   async function reportUntilAccepted(project, id, report) {
     const delays = deps.reportRetryMs ?? REPORT_RETRY_MS;
     for (let attempt = 0; ; attempt++) {

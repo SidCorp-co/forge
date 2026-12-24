@@ -248,7 +248,6 @@ function AssigneeCell({ assignee }: { assignee: RowAssignee | null }) {
 /** Since the row was last written, against the table's one instant; every row has one, a settled issue included. */
 const msSinceWrite = (row: IssueRow, now: number): number | null => {
   const at = Date.parse(row.updatedAt);
-  // no read yet (a filter's rows still loading) is no age, never "0s"
   return Number.isNaN(at) || now <= 0 ? null : Math.max(0, now - at);
 };
 
@@ -311,7 +310,6 @@ export function IssueTableLine({
       <TD className="min-w-70 max-w-140 max-md:w-full max-md:max-w-0" data-testid="issue-id-cell">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-2">
-            {/* a phone drops the Status column: the status leads the first line instead */}
             <span className="flex-none md:hidden" data-testid="issue-status-lead">
               <StatusCell row={row} part="lifecycle" />
             </span>

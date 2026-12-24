@@ -11,6 +11,7 @@
 import { SCREEN_REPORT_RULE } from '../guides/index.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
 import { mapLine, type SupportAction } from './act-cards.js';
+import { GO_AHEAD } from './room-go-ahead.js';
 
 /** The technical channel's door, as a refusal names it (ISS-1243 item 13, `technical-channel.ts`). */
 export const TECHNICAL_DOOR = 'support.technical';
@@ -61,13 +62,6 @@ export const ROOM_REPLY =
  */
 export const NAME_AS_WRITTEN =
   '- When you address someone: `from.callThem` (their `address`, else their `displayName` exactly as written, else @username); never add or change a mark in it.';
-
-/**
- * The owner's go-ahead is his agreement to what the agent recommended (ISS-1799): the rule was one page deep
- * in the guide and an agent answering a Vietnamese go-ahead asked again. Where it sits first read: the brief.
- */
-export const GO_AHEAD =
-  '- When the owner answers with a go-ahead in any language ("theo đề xuất", "xử lý luôn"): it agrees every option you recommended, sub-steps included; do them all, then report what was done; ask first only before deleting data, disabling a person\'s account or an unapproved production deploy.'; // i18n-allow: quoted owner go-aheads
 
 /**
  * A dead Forge tool set is told apart from a dead core (ISS-1480): Claude Code never reconnects a

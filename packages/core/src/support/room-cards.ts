@@ -360,7 +360,7 @@ export const ROOM_ACT_CARDS = {
     audience: ['bot'],
     scenarios: [
       'an owner question asked in plain words, with options and a recommendation',
-      'the owner answers “theo đề xuất”: act on the recommendation and report, no second ask', // i18n-allow: a recorded owner turn
+      'the owner answers with a go-ahead: act on the recommendation and report, no second ask',
       'a go-ahead over a recommended step that deletes data still asks first',
     ],
   },
