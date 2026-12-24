@@ -11,6 +11,8 @@ export const MASTER_FAILURE_KINDS = [
 	"pane_dead",
 	"mcp_disconnected",
 	"login_expired",
+	// the box tried to place the master `claude --bg` and stopped at its bound (ISS-2234 criterion 5)
+	"placement_stopped",
 ] as const;
 export type MasterFailureKind = (typeof MASTER_FAILURE_KINDS)[number];
 

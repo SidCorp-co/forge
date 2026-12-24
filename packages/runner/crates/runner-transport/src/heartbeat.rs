@@ -29,6 +29,8 @@ struct HeartbeatResponse {
     #[serde(default)]
     disk: Option<GateAck>,
     #[serde(default)]
+    master_placements: Option<GateAck>,
+    #[serde(default)]
     orientations: Option<Revisions>,
     #[serde(default)]
     runner_release: Option<ServedRelease>,
@@ -100,6 +102,10 @@ pub struct Conditions {
     /// The device's headroom for Forge Boxes and the modes it serves (ISS-1276, `box-wire.ts`
     /// `boxHealthReportSchema`). `None` sends no `box` key: nothing was measured this beat.
     pub boxes: Option<serde_json::Value>,
+    /// The masters this box stopped placing after the bound (ISS-2234). `None` sends no
+    /// `masterPlacements` key, which core reads as "changes nothing"; a list, even an empty one,
+    /// is the box's whole picture, and the empty one is what clears a failure core holds.
+    pub master_placements: Option<Vec<runner_proto::master_placement::Stopped>>,
 }
 
 /// What core answered a beat with.
@@ -120,6 +126,7 @@ pub struct Refused {
     pub pool: Option<String>,
     pub binaries: Option<String>,
     pub disk: Option<String>,
+    pub master_placements: Option<String>,
 }
 
 pub async fn beat(client: &CoreClient, conditions: &Conditions) -> Result<Answer> {
@@ -161,6 +168,7 @@ fn answer_of(parsed: HeartbeatResponse) -> (String, Answer) {
                 pool: gate_refusal(parsed.pool),
                 binaries: gate_refusal(parsed.binaries),
                 disk: gate_refusal(parsed.disk),
+                master_placements: gate_refusal(parsed.master_placements),
             },
             orientations: parsed.orientations,
             release: parsed.runner_release,
@@ -218,6 +226,9 @@ pub(crate) fn heartbeat_body(
     if let Some(boxes) = &conditions.boxes {
         body["box"] = boxes.clone();
     }
+    if let Some(stopped) = &conditions.master_placements {
+        body["masterPlacements"] = serde_json::json!({ "stopped": stopped });
+    }
     body
 }
 
@@ -270,6 +281,54 @@ pub fn pool_body(pool: &[runner_proto::pool_read::Condition]) -> serde_json::Val
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_master_stopped_after_the_bound_rides_on_the_beat_and_an_empty_list_clears_it() {
+        let stopped = runner_proto::master_placement::Stopped {
+            project_id: "7f1d0f0e-0000-4000-8000-000000000001".into(),
+            slug: "sid-growth".into(),
+            name: "forge-master-sid-growth".into(),
+            attempts: 6,
+            error_kind: "ArgumentListTooLong".into(),
+            at: 1_000_000,
+            detail: "`claude --bg` could not be run".into(),
+        };
+        let body = heartbeat_body(
+            "1.0.0",
+            None,
+            &Conditions {
+                master_placements: Some(vec![stopped]),
+                ..Conditions::default()
+            },
+        );
+        assert_eq!(
+            body["masterPlacements"],
+            serde_json::json!({ "stopped": [{
+                "projectId": "7f1d0f0e-0000-4000-8000-000000000001",
+                "slug": "sid-growth",
+                "name": "forge-master-sid-growth",
+                "attempts": 6,
+                "errorKind": "ArgumentListTooLong",
+                "at": 1_000_000,
+                "detail": "`claude --bg` could not be run",
+            }] }),
+            "{body}"
+        );
+        let clear = heartbeat_body(
+            "1.0.0",
+            None,
+            &Conditions {
+                master_placements: Some(Vec::new()),
+                ..Conditions::default()
+            },
+        );
+        assert_eq!(
+            clear["masterPlacements"],
+            serde_json::json!({ "stopped": [] })
+        );
+        let quiet = heartbeat_body("1.0.0", None, &Conditions::default());
+        assert!(quiet.get("masterPlacements").is_none(), "{quiet}");
+    }
 
     #[test]
     fn a_box_that_cannot_confine_a_chat_says_so_and_why() {

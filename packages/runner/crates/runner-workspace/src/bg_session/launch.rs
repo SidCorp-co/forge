@@ -62,8 +62,94 @@ pub struct BgLaunch {
     pub prompt: Option<String>,
 }
 
+/// The text of a launch, written to files beside its settings: `claude --bg` takes the system
+/// prompt and the first turn as a file path, never as argv text (ISS-2234: a master that
+/// inherited many runs carried a brief past `ARG_MAX` and every exec died `E2BIG`, 43 placements
+/// in a row).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Carried {
+    /// The file `--append-system-prompt-file` reads.
+    pub append: Option<PathBuf>,
+    /// The file the first turn tells the session to read.
+    pub prompt: Option<PathBuf>,
+}
+
+impl Carried {
+    /// Take the files back: a start that failed leaves nothing of the launch behind.
+    pub fn remove(&self) {
+        for p in [&self.append, &self.prompt].into_iter().flatten() {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
+/// The first turn a session whose brief is a file starts with.
+fn prompt_pointer(path: &Path) -> String {
+    format!(
+        "Your brief for this first turn is the file {}. It was written by the forge-runner that \
+         placed you, for you alone. Read it in full now and act on it as the message that \
+         started you.",
+        path.display()
+    )
+}
+
 impl BgLaunch {
+    /// The flags alone, carrying no text: what a launch is told apart by (`launch_identity`).
+    /// Starting a session goes through [`BgLaunch::argv_with`], which refuses text argv would hold.
     pub fn argv(&self) -> Vec<String> {
+        self.flags(&Carried::default())
+    }
+
+    /// Write the launch's system prompt and first turn to files beside its settings, owner-only.
+    pub fn carry(&self) -> Result<Carried, String> {
+        let dir = self.settings.parent().ok_or(
+            "[BG_LAUNCH_NO_CARRY_DIR] a settings path with no directory to carry the brief in",
+        )?;
+        let mut carried = Carried::default();
+        let put = |suffix: &str, text: Option<&str>| -> Result<Option<PathBuf>, String> {
+            let Some(text) = text.filter(|t| !t.is_empty()) else {
+                return Ok(None);
+            };
+            let path = dir.join(format!("{}.{suffix}", self.name));
+            write_private(&path, text.as_bytes()).map_err(|e| {
+                format!(
+                    "[BG_LAUNCH_CARRY_UNWRITTEN] the {suffix} of {} could not be written to {}: {e}; it is not put on the command line instead",
+                    self.name,
+                    path.display()
+                )
+            })?;
+            Ok(Some(path))
+        };
+        carried.append = put(
+            "append-system-prompt.md",
+            self.append_system_prompt.as_deref(),
+        )?;
+        match put("prompt.md", self.prompt.as_deref()) {
+            Ok(p) => carried.prompt = p,
+            Err(e) => {
+                carried.remove();
+                return Err(e);
+            }
+        }
+        Ok(carried)
+    }
+
+    /// The argv of a start: text the launch holds travels in `carried`'s files, and a launch
+    /// whose text was not carried is refused by name, never put on the command line.
+    pub fn argv_with(&self, carried: &Carried) -> Result<Vec<String>, String> {
+        let holds = |t: &Option<String>| t.as_deref().is_some_and(|t| !t.is_empty());
+        if (holds(&self.append_system_prompt) && carried.append.is_none())
+            || (holds(&self.prompt) && carried.prompt.is_none())
+        {
+            return Err(format!(
+                "[BG_LAUNCH_TEXT_NOT_CARRIED] {} holds a system prompt or first turn that was not written to a file, and text on the command line is refused: past ARG_MAX the exec dies `Argument list too long`",
+                self.name
+            ));
+        }
+        Ok(self.flags(carried))
+    }
+
+    fn flags(&self, carried: &Carried) -> Vec<String> {
         let mut a: Vec<String> = vec![
             "--bg".into(),
             "--name".into(),
@@ -88,32 +174,36 @@ impl BgLaunch {
                 a.push("--strict-mcp-config".into());
             }
         }
-        if let Some(sp) = self
-            .append_system_prompt
-            .as_deref()
-            .filter(|s| !s.is_empty())
-        {
-            a.push("--append-system-prompt".into());
-            a.push(sp.into());
+        if let Some(f) = &carried.append {
+            a.push("--append-system-prompt-file".into());
+            a.push(f.to_string_lossy().into_owned());
         }
         if let Some(id) = self.resume.as_deref().filter(|s| !s.is_empty()) {
             a.push("--resume".into());
             a.push(id.into());
         }
-        if let Some(p) = self.prompt.as_deref().filter(|p| !p.is_empty()) {
+        if let Some(f) = &carried.prompt {
             a.push("--".into());
-            a.push(p.into());
+            a.push(prompt_pointer(f));
         }
         a
     }
 
     /// Start it, and read back the session it became; a copy it started is stopped first.
     pub async fn start(&self) -> Result<Started, String> {
-        let said = claude(&self.argv(), Some(&self.cwd)).await?;
-        answered(&said, &self.name, self.resume.is_some())
-            .await?
-            .listed()
-            .await
+        let carried = self.carry()?;
+        let started = async {
+            let said = claude(&self.argv_with(&carried)?, Some(&self.cwd)).await?;
+            answered(&said, &self.name, self.resume.is_some())
+                .await?
+                .listed()
+                .await
+        }
+        .await;
+        if started.is_err() {
+            carried.remove();
+        }
+        started
     }
 }
 
@@ -385,7 +475,12 @@ pub(crate) async fn output(mut cmd: tokio::process::Command, verb: &str) -> Resu
     let out = tokio::time::timeout(COMMAND_WITHIN, cmd.output())
         .await
         .map_err(|_| format!("`claude {verb}` did not end within {COMMAND_WITHIN:?}"))?
-        .map_err(|e| format!("`claude {verb}` could not be run: {e}"))?;
+        .map_err(|e| {
+            format!(
+                "`claude {verb}` could not be run: {e} (io error kind: {:?})",
+                e.kind()
+            )
+        })?;
     let said = format!(
         "{}{}",
         String::from_utf8_lossy(&out.stderr),
@@ -442,6 +537,27 @@ pub fn settings_path(name: &str) -> Result<PathBuf, String> {
         .map_err(|e| format!("this runner's directory: {e}"))?
         .join("bg-sessions");
     Ok(dir.join(format!("{name}.settings.json")))
+}
+
+/// Write `body` to `path`, readable by this user alone, creating its directory.
+pub(crate) fn write_private(path: &Path, body: &[u8]) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    #[cfg(unix)]
+    {
+        use std::io::Write as _;
+        use std::os::unix::fs::OpenOptionsExt as _;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)?;
+        f.write_all(body)
+    }
+    #[cfg(not(unix))]
+    std::fs::write(path, body)
 }
 
 /// Write `doc` to `path`, owner-only: it carries the session's capability.
@@ -567,10 +683,24 @@ mod tests {
             prompt: Some("--not-a-flag brief".into()),
             ..BgLaunch::default()
         };
-        let a = l.argv();
+        let c = Carried {
+            prompt: Some("/r/forge-master-p.prompt.md".into()),
+            append: Some("/r/forge-master-p.append-system-prompt.md".into()),
+        };
+        let a = l.argv_with(&c).unwrap();
         assert_eq!(&a[..3], ["--bg", "--name", "forge-master-p"]);
         assert!(a.windows(2).any(|w| w == ["--plugin-dir", "/plug"]));
-        assert_eq!(&a[a.len() - 2..], ["--", "--not-a-flag brief"]);
+        assert_eq!(a[a.len() - 2], "--");
+        assert!(a[a.len() - 1].contains("/r/forge-master-p.prompt.md"));
+        assert!(
+            !a.iter().any(|x| x.contains("--not-a-flag brief")),
+            "the brief's text is on the command line: {a:?}"
+        );
+        let refused = l.argv_with(&Carried::default()).unwrap_err();
+        assert!(
+            refused.starts_with("[BG_LAUNCH_TEXT_NOT_CARRIED]"),
+            "{refused}"
+        );
     }
 }
 

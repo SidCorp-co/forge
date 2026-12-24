@@ -21,6 +21,7 @@ import { heartbeatPatch } from './heartbeat-patch.js';
 import { deviceProvisionRoutes } from './me-provisions.js';
 import { listDeviceAssignments } from './me-runners.js';
 import { deviceOrientationRevisions } from './orientation-revision.js';
+import { heartbeatMasterPlacements } from './placement-report.js';
 import { devicesPorts } from './ports.js';
 import { getPublishedRunnerBuild } from './published-build.js';
 import { pushDevice } from './push.js';
@@ -49,6 +50,8 @@ const heartbeatBodySchema = z
     disk: z.unknown().optional(),
     // Read by `heartbeatBoxHealth`, for the reason `gate` is (ISS-1276).
     box: z.unknown().optional(),
+    // Read by `heartbeatMasterPlacements`, for the reason `gate` is (ISS-2234).
+    masterPlacements: z.unknown().optional(),
   })
   .strict();
 const DEVICE_OWN = requiresNoPermission(
@@ -75,6 +78,7 @@ deviceAuthRoutes.post(
     const binaries = heartbeatBinaries(input.binaries, device.id);
     const disk = heartbeatDisk(input.disk, device);
     const box = heartbeatBoxHealth(input.box, device.id);
+    const placements = await heartbeatMasterPlacements(input.masterPlacements, device.id);
 
     const beat = await recordHeartbeat(
       device.id,
@@ -128,6 +132,7 @@ deviceAuthRoutes.post(
       ...binaries.ack,
       ...disk.ack,
       ...box.ack,
+      ...placements.ack,
       ...beat.poolAck,
     });
   },
