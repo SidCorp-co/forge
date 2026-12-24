@@ -15,8 +15,18 @@ pub(crate) fn account_record(
 }
 
 /// Whether the pane this daemon placed at `placed_at_ms` has met the tool error that says its
-/// `forge` server is not connected (ISS-1639). A pane this daemon did not place has no placement to
-/// read since, so it says nothing rather than read a record an earlier pane wrote.
+/// `forge` server is not connected (ISS-1639). A pane with neither a placement nor a process start says
+/// nothing rather than read a record an earlier pane wrote.
+/// Where a pane's own life begins for the `forge` loss: this daemon's placement of it, else the start
+/// of the process behind it. A daemon restarted after it placed the pane holds no placement, and the
+/// loss read nothing for such a pane for as long as it ran (ISS-1689).
+pub(crate) fn lost_since_ms(
+    placed_at_ms: Option<i64>,
+    process_started_ms: Option<i64>,
+) -> Option<i64> {
+    placed_at_ms.or(process_started_ms)
+}
+
 pub(crate) fn mcp_lost_record(
     transcript: Option<&std::path::Path>,
     placed_at_ms: Option<i64>,
@@ -55,5 +65,33 @@ pub(crate) async fn report_account_limit(
         Err(e) => tracing::warn!(
             "[master] could not give core this box's account record: {e} — core decides nothing about the account until it can be reached, and this is sent again next sweep"
         ),
+    }
+}
+
+#[cfg(test)]
+mod mcp_lost_tests {
+    use super::*;
+
+    const LOST: &str = r#"{"type":"user","timestamp":"2026-12-06T11:00:00.500Z","message":{"content":[{"type":"tool_result","is_error":true,"content":"MCP server \"forge\" is not connected"}]}}"#;
+
+    /// ISS-1689: a pane adopted after a daemon restart has no placement here; its process start
+    /// stands in, and the loss it met since then is read. Red before: `placed_at_ms?` returned None.
+    #[test]
+    fn an_adopted_pane_reads_its_loss_from_its_process_start() {
+        let dir = std::env::temp_dir().join(format!("iss1689-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let t = dir.join("t.jsonl");
+        std::fs::write(&t, format!("{LOST}\n")).unwrap();
+        let started = 1_796_552_400_000; // 2026-12-06T10:20:00Z, before the error
+        let now = started + 3_600_000;
+        assert_eq!(lost_since_ms(None, Some(started)), Some(started));
+        assert_eq!(lost_since_ms(Some(7), Some(started)), Some(7));
+        let got = mcp_lost_record(Some(&t), lost_since_ms(None, Some(started)), now);
+        assert!(got.is_some_and(|l| l.detail.contains("is not connected")));
+        // neither a placement nor a start: nothing is read
+        assert!(mcp_lost_record(Some(&t), lost_since_ms(None, None), now).is_none());
+        // an error written before the process started is a pane that is gone
+        assert!(mcp_lost_record(Some(&t), Some(now), now + 1).is_none());
+        let _ = std::fs::remove_file(&t);
     }
 }

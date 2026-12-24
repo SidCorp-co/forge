@@ -166,7 +166,10 @@ fn facts_for(
         .then(|| {
             mcp_lost_record(
                 transcript.as_deref(),
-                masters.placed_at_ms(&runner.project_id),
+                lost_since_ms(
+                    masters.placed_at_ms(&runner.project_id),
+                    seen.adopted.as_ref().and_then(|a| a.started_at_ms),
+                ),
                 agent_activity::now_ms(),
             )
         })
@@ -303,6 +306,7 @@ async fn adopt_pane(
         session,
         capability,
         incarnation: resident::incarnation(name).await,
+        started_at_ms: resident::started_at_ms(name).await,
     })
 }
 
