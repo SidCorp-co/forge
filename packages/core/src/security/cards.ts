@@ -25,21 +25,6 @@ export const SECURITY_REST_CARDS = {
     audience: ['master'],
     scenarios: ['a security check that alerts once for a finding however often it is read'],
   },
-  'GET /api/projects/:id/security/findings': {
-    purpose: 'Lists the project’s security findings with their state and who acknowledged them.',
-    situations: [
-      {
-        when: 'a security alert woke the master and it must read what is held',
-        do: 'list the findings in state `new`, act on each, then acknowledge it',
-      },
-    ],
-    practice: ['Narrow with `state` and `check`.'],
-    example: {},
-    redFlag: 'Acknowledging a finding that nobody has looked at.',
-    family: 'setup',
-    audience: ['master'],
-    scenarios: ['the open security findings of a project read before the master acts on them'],
-  },
   'POST /api/projects/:id/security/findings/:findingId/acknowledge': {
     purpose: 'Marks one finding acknowledged, so a later report of it wakes nothing.',
     situations: [
@@ -54,21 +39,5 @@ export const SECURITY_REST_CARDS = {
     family: 'setup',
     audience: ['master'],
     scenarios: ['a handled security finding acknowledged so it stops waking the master'],
-  },
-  'GET /api/projects/:id/security/iocs': {
-    purpose:
-      'Reads Forge’s shared list of indicators (nets and user agents) the edge-log and login checks match against.',
-    situations: [
-      {
-        when: 'a check matches log lines or logins against known attacker nets or user agents',
-        do: 'read the list with `scope=log` for web and edge logs or `scope=ssh` for logins',
-      },
-    ],
-    practice: ['Only a project whose document holds a `security` block reads it.'],
-    example: {},
-    redFlag: 'Copying the list into a script: the list is Forge’s, read it each firing.',
-    family: 'setup',
-    audience: ['master'],
-    scenarios: ['an edge-log check reading the shared indicator list instead of its own copy'],
   },
 } satisfies Record<string, CapabilityCardBody>;
