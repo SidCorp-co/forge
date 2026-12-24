@@ -1969,6 +1969,14 @@ export const SAID = {
 		vars: { text: "said", note: "said" },
 	},
 	"requirements.history.note.dedup": { en: " ({why})", vars: { why: "said" } },
+	"requirements.history.note.unchecked": {
+		en: "agreed with a criterion not checkable on the running product: {which}",
+		vars: { which: "text" },
+	},
+	"requirements.history.note.flagged": {
+		en: " ({flagged}){dedup}",
+		vars: { flagged: "said", dedup: "said?" },
+	},
 	"requirements.history.note.ready": {
 		en: " (ready){dedup}",
 		vars: { dedup: "said?" },

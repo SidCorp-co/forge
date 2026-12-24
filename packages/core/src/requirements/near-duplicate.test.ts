@@ -153,4 +153,15 @@ describe('requirement-to-delivery similar -> ready: embeddings down, readiness s
       dedup: unchecked,
     });
   });
+
+  // REQ-67 BC-1: red while the agree recorded only the dedup read, so an uncheckable criterion left no flag
+  it('flags on the baseline each criterion the agree let through that cannot be checked, and only then', async () => {
+    const { baselineReadiness } = await import('./rules.js');
+    const flag = [{ code: 'BC-2', why: 'it says what to check, not what holds' }];
+    expect(baselineReadiness({ ran: true }, [])).toBeNull();
+    expect(baselineReadiness({ ran: true }, flag)).toMatchObject({ unchecked: flag, gate: 'off' });
+    const unchecked = { ran: false as const, why: 'dedup was not checked: x' };
+    expect(baselineReadiness(unchecked, flag)).toMatchObject({ dedup: unchecked, unchecked: flag });
+    expect(baselineReadiness(unchecked, [])).not.toHaveProperty('unchecked');
+  });
 });

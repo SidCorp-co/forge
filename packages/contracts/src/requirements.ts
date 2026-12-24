@@ -606,6 +606,11 @@ export interface BaselineReadiness {
 	failed: string[];
 	/** Absent on a baseline written before the agree recorded it. */
 	dedup?: RequirementDedupCheck;
+	/**
+	 * The criteria the agree let through that cannot be checked on the running product, each with
+	 * why (REQ-67 BC-1): the flag the requirement keeps, and the words the agreeing person is told.
+	 */
+	unchecked?: { code: string; why: string }[];
 }
 
 /** Who a history entry came from, the filter the history is read by. */

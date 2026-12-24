@@ -1,0 +1,1 @@
+**An agree with a criterion no one can check on the running product is flagged.** Where the ready gate advises, the agree passes, and the requirement keeps which criterion and why on its baseline, read in the answer and the history.
