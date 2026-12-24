@@ -328,7 +328,12 @@ async function writeDocument(
   if (denied) return denied;
   const baseRevision = input.baseRevision ?? null;
   if (input.act === 'config.write') {
-    const written = await writeProjectConfig({ ...at, baseRevision, raw: input.document });
+    const written = await writeProjectConfig({
+      ...at,
+      agency: 'human',
+      baseRevision,
+      raw: input.document,
+    });
     if (!written.ok) return { ok: false, refusals: written.refusals.map((r) => ({ ...r })) };
     return {
       ok: true,

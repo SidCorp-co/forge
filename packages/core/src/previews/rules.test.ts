@@ -98,6 +98,45 @@ describe('previewPlan reads the tier the policy declares (ISS-2034)', () => {
   });
 });
 
+describe('previewPlan reads the tier a preview itself is declared (REQ-141 BC-1)', () => {
+  const environments = {
+    dev: { tier: 'dev' as const, deployment: external },
+    live: { tier: 'production' as const, deployment: external },
+  };
+  const named = (environment: string, declared: Record<string, 'production' | 'sandbox'>) =>
+    previewPlan(
+      { preview: { command: 'pnpm dev', port: 3000, environment }, environments },
+      'issue',
+      false,
+      declared,
+    );
+
+  it('refuses the environment whose preview is declared production, naming the declaration', () => {
+    expect(named('dev', { 'preview:dev': 'production' })).toMatchObject({
+      ok: false,
+      refusal: {
+        code: 'PREVIEW_PRODUCTION_ENVIRONMENT',
+        detail: expect.stringContaining('declared in the tier policy as preview:dev'),
+      },
+    });
+    expect(named('dev', { 'preview:dev': 'sandbox' }).ok).toBe(true);
+  });
+
+  it('keeps a preview off a production environment whatever the preview is declared', () => {
+    expect(named('live', { 'preview:live': 'sandbox' })).toMatchObject({
+      ok: false,
+      refusal: {
+        detail: expect.stringContaining('the project document declares live as production'),
+      },
+    });
+  });
+
+  it('does not pick the one dev environment for itself where its preview is declared production', () => {
+    const picked = previewPlan({ environments }, 'issue', false, { 'preview:dev': 'production' });
+    expect(picked.ok && picked.plan.env).toEqual({ FORGE_PREVIEW: '1' });
+  });
+});
+
 describe('previewPlan for a reproduce: demo data where the project names it, else its environment (REQ-41 BC-22)', () => {
   const environments = {
     dev: { tier: 'dev' as const, deployment: external, url: 'https://dev.example.test' },

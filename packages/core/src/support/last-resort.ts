@@ -1,6 +1,6 @@
-// What core says on its own about a support room (ISS-875, ISS-1105, ISS-1224, ISS-1531). Core speaks
-// in a person's thread only to tell one past the room's per-minute cap (`rate_limited`), once per wait
-// (`endLastResortWait` ends it when the session answers the thread, ISS-977). An error notice (the
+// What core says on its own about a support room (ISS-875, ISS-1105, ISS-1224, ISS-1531). Core says
+// nothing in a person's thread: a member past the room's per-minute cap is read by the receiver, told the cap
+// was hit (ISS-2112, `inbound.ts`). An error notice (the
 // room's session is broken, a turn failed once core's retries ran out, no box runs the session) is
 // never posted in a room its people read, whatever the thread (owner ruling 2026-12-03, ISS-1531):
 // it goes to the project's technical channel where one is set up on Forge
@@ -12,14 +12,13 @@
 import {
   claimLastResort,
   type LastResortPlace,
-  rateLimitedLine,
   releaseLastResort,
 } from '../conversations/index.js';
 import { logger } from '../lib/logger.js';
 import { isCoreThread, supportVenueId } from './rules.js';
 import type { RoomRow } from './store.js';
 import { configuredChannelOf, destinationOf, lineOf, postTo } from './technical-channel.js';
-import { postInThread, roomAuth, TOP_LEVEL } from './thread.js';
+import { roomAuth, TOP_LEVEL } from './thread.js';
 
 /**
  * How long a member's message waits on a room with no box before the technical channel is told the
@@ -38,36 +37,6 @@ export type Told =
       posted: false;
       why: 'not-a-member-thread' | 'already-told' | 'post-failed' | 'no-channel';
     };
-
-/**
- * Tell `thread` the rate-limit line, unless it is no member's thread or was told one already: the
- * one line core says in a person's thread, because the person is past the room's per-minute cap and
- * an agent will not answer them. The line names `who`, the account it is about (ISS-1601).
- */
-export async function tellLastResort(
-  room: RoomRow,
-  thread: string,
-  kind: 'rate_limited',
-  who: string,
-): Promise<Told> {
-  if (thread === TOP_LEVEL || isCoreThread(thread)) {
-    return { posted: false, why: 'not-a-member-thread' };
-  }
-  const place = await placeOf(room, thread);
-  const line = await claimLastResort(place, kind, rateLimitedLine(who));
-  if (!line) return { posted: false, why: 'already-told' };
-  try {
-    const posted = await postInThread({ room, thread, text: line });
-    return { posted: true, messageId: posted.messageId, conversationId: posted.conversationId };
-  } catch (err) {
-    logger.error(
-      { err, roomId: room.id, thread, kind },
-      'support: a last-resort line could not be posted',
-    );
-    await releaseLastResort(place);
-    return { posted: false, why: 'post-failed' };
-  }
-}
 
 /** The thread as its chat server knows it, where its one last-resort line is claimed. */
 async function placeOf(room: RoomRow, thread: string): Promise<LastResortPlace> {

@@ -72,15 +72,17 @@ describe('ISS-1601: the per-person cap is thirty messages in a minute', () => {
     expect(await limitLines(first)).toHaveLength(0);
   });
 
-  it('trips on the thirty-first message inside one minute, and the line names the account it is about', async () => {
+  it('trips on the thirty-first message inside one minute: core posts no line, the message stays owed marked over the cap (ISS-2112)', async () => {
     const first = await w.chat.say(w.chat.alice, 'burst 0');
-    for (let i = 1; i <= CAP; i++) await w.chat.say(w.chat.alice, `burst ${i}`, first);
-    await w.untilLines((ls) => ls.some((l) => l.tmid === first && limitLine(l)));
+    let last = first;
+    for (let i = 1; i <= CAP; i++) last = await w.chat.say(w.chat.alice, `burst ${i}`, first);
+    await taken(last);
     await settle();
-    const told = await limitLines(first);
-    expect(told).toHaveLength(1);
-    expect(told[0]?.text).toContain(w.chat.alice.username);
-    expect(told[0]?.text).toContain('trong một phút qua'); // i18n-allow: the Vietnamese words the line must hold (ISS-1601)
+    expect(await limitLines(first)).toHaveLength(0);
+    const [marked] = await rows<{ n: number; delivered: number }>(
+      sql`SELECT count(*)::int AS n, count(*) FILTER (WHERE input->>'context' IS NULL)::int AS delivered FROM support_actions WHERE project_id = ${w.projectId}::uuid AND kind = 'message_in' AND external_id = ${last} AND (input->>'capped')::int = ${CAP}`,
+    );
+    expect(marked).toEqual({ n: 1, delivered: 1 });
   });
 
   it('does not trip on thirty-one messages spread over two minutes', async () => {
@@ -129,6 +131,6 @@ describe('ISS-1601: the per-person cap is thirty messages in a minute', () => {
     const [held] = await rows<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM support_actions WHERE project_id = ${w.projectId}::uuid AND kind = 'refused' AND tool = 'limit'`,
     );
-    expect(held?.n).toBe(1);
+    expect(held?.n).toBe(0);
   });
 });

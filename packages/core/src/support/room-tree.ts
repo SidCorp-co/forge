@@ -7,12 +7,31 @@ import type { ActionRow } from './store.js';
 import { treeFactsOf } from './tree-facts.js';
 
 export type HandedTree = { room: string; message: string } & (
-  | { placed: false; receiverFailed?: string }
+  | { placed: false; receiverPlacing?: { seconds: number; says: string }; receiverFailed?: string }
   | ({ placed: true } & MessageReads)
 );
 
+const PLACING_SAYS = 'being placed: the receiver is still working on it';
+
+// the room agent is handed a message after RECEIVER_HOLD_MS, the receiver may work until RECEIVER_WAIT_MS: it reads "placing" until the receiver failed, "failed" only then
+export function receiverReadOf(
+  output: unknown,
+  createdAt: Date,
+  now: Date,
+): { receiverPlacing: { seconds: number; says: string } } | { receiverFailed: string } | null {
+  const mark = receiverMarkOf(output);
+  if (mark?.state === 'failed')
+    return { receiverFailed: mark.cause ?? 'the receiver placed nothing' };
+  if (mark && ['queued', 'pending', 'receiving'].includes(mark.state)) {
+    const seconds = Math.max(0, Math.round((now.getTime() - createdAt.getTime()) / 1000));
+    return { receiverPlacing: { seconds, says: PLACING_SAYS } };
+  }
+  return null;
+}
+
 export async function handedTreeOf(
   rows: readonly ActionRow[],
+  now: Date = new Date(),
 ): Promise<ReadonlyMap<string, HandedTree>> {
   const at = rows.flatMap((r) =>
     r.actorKind === 'member' && r.conversationId && r.externalId && !isContext(r)
@@ -22,6 +41,7 @@ export async function handedTreeOf(
             conversation: r.conversationId,
             external: r.externalId,
             output: r.output,
+            createdAt: r.createdAt,
           },
         ]
       : [],
@@ -34,12 +54,11 @@ export async function handedTreeOf(
     if (!f) continue;
     const ids = { room: f.conversation, message: f.message };
     const reads = f.placed ? await messageReadsOf(f.conversation, f.message) : null;
-    const cause = receiverMarkOf(a.output)?.cause;
     out.set(
       a.id,
       reads
         ? { ...ids, placed: true, ...reads }
-        : { ...ids, placed: false, ...(cause ? { receiverFailed: cause } : {}) },
+        : { ...ids, placed: false, ...receiverReadOf(a.output, a.createdAt, now) },
     );
   }
   return out;

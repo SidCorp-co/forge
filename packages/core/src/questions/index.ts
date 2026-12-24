@@ -10,6 +10,7 @@ export {
   recordAnswerResume,
 } from './answer-outcome.js';
 export { QUESTION_REST_CARDS } from './cards.js';
+export { answerParkFromComment, parkAnswerPorts } from './comment-answer.js';
 export { type DmQuestion, openQuestionsOfDm, recordDeciderDm } from './decider-dm.js';
 export {
   openQuestionsOfThread,

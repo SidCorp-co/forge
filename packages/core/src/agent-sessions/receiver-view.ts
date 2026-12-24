@@ -8,6 +8,7 @@ export interface ReceiverTurnView {
 
 export interface ReceiverView {
   conversationId: string;
+  roomId: string;
   turns: number;
   earlier: number;
   working: boolean;
@@ -27,10 +28,13 @@ export function receiverViewOf(
   channel: { sessions: number; turns: number } | undefined = undefined,
 ): ReceiverView | null {
   const marker = (metadata as Record<string, unknown> | null)?.[CONVERSATION_AGENT_MARKER] as
-    | { conversationId?: unknown; receiver?: { sent?: { turns?: unknown }; log?: unknown } }
+    | {
+        conversationId?: unknown;
+        receiver?: { roomId?: unknown; sent?: { turns?: unknown }; log?: unknown };
+      }
     | undefined;
   const receiver = marker?.receiver;
-  if (!receiver || !isText(marker?.conversationId)) return null;
+  if (!receiver || !isText(marker?.conversationId) || !isText(receiver.roomId)) return null;
   const raw = (Array.isArray(receiver.log) ? receiver.log : []) as RawTurn[];
   const log = raw.filter((t): t is { at: string; endedAt?: unknown } => isText(t?.at));
   const turnLog = log.map((t): ReceiverTurnView => {
@@ -41,6 +45,7 @@ export function receiverViewOf(
   const sent = typeof receiver.sent?.turns === 'number' ? receiver.sent.turns : 0;
   return {
     conversationId: marker.conversationId,
+    roomId: receiver.roomId,
     turns: Math.max(sent, turnLog.length, channel?.turns ?? 0),
     earlier: Math.max(0, (channel?.sessions ?? 1) - 1),
     working: last !== undefined && !isText(last.endedAt),

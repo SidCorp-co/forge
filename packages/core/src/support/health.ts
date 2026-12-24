@@ -9,7 +9,7 @@ import {
   type SupportHealthCause,
   type SupportRoomHealth,
 } from '@forge/contracts/support';
-import { and, count, eq, gt, max, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, max, sql } from 'drizzle-orm';
 import { boxLacks, sessionRowById, turnCredentialChatDevice } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
@@ -99,6 +99,28 @@ async function unansweredTurnsOf(room: RoomRow, now: Date) {
   return { n: row?.n ?? 0, latest: row?.latest ?? null };
 }
 
+async function unplacedByReceiverOf(room: RoomRow, now: Date) {
+  const floor = new Date(now.getTime() - UNANSWERED_TURNS_WINDOW_MS);
+  const [row] = await db
+    .select({
+      n: sql<number>`count(*) OVER ()`.mapWith(Number),
+      at: supportActions.createdAt,
+      cause: sql<string | null>`${supportActions.output}->'receiver'->>'cause'`,
+    })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, room.id),
+        eq(supportActions.kind, 'message_in'),
+        sql`${supportActions.output}->'receiver'->>'state' = 'failed'`,
+        gt(supportActions.createdAt, floor),
+      ),
+    )
+    .orderBy(desc(supportActions.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
 /** The capabilities the room's box must declare for its turns to run as its grant says. */
 async function capabilitiesNeeded(room: RoomRow): Promise<string[]> {
   if (room.kind === 'operations') return ['confinedChatNetwork'];
@@ -159,6 +181,14 @@ export async function roomHealth(
       listening === 'nowhere'
         ? "no core process holds the bot's live connection, so the group's messages are not heard; core picks it up within a reload — if it stays so, read core's rocketchat log"
         : "this core holds the bot's connection and its socket is reconnecting; messages sent now are not heard until it is live",
+    );
+  }
+
+  const unplaced = await unplacedByReceiverOf(room, new Date());
+  if (unplaced) {
+    add(
+      'RECEIVER_UNPLACED',
+      `${unplaced.n} message(s) of the last 2 h went to the room's agent unplaced after the receiver failed (the latest at ${unplaced.at.toISOString()}${unplaced.cause ? `: ${unplaced.cause}` : ''}); read the room's receiver turns on the Agents page`,
     );
   }
 

@@ -137,4 +137,33 @@ describe('Agents shows a room receiver as one row per channel, each turn by its 
     const folded = await api(w.owner, 'GET', `/api/agent-sessions/${oldest}`);
     expect(folded.status, 'a folded session stays readable by its id').toBe(200);
   });
+  it('shows the receiver session that worked last for the room, not the one created last in another thread conversation (criterion 1-2, judged live at 1137)', async () => {
+    const [live] = await rows<{ id: string }>(
+      sql`SELECT id FROM agent_sessions WHERE metadata -> 'conversationAgent' -> 'receiver' IS NOT NULL AND status <> 'failed' ORDER BY updated_at DESC, id LIMIT 1`,
+    );
+    // the stale row of the judge's list: another thread's conversation, created after the live one, failed long ago
+    const [stale] = await rows<{ id: string }>(
+      sql`INSERT INTO agent_sessions (project_id, pipeline_run_id, user_id, device_id, title, status, kind, metadata, created_at, updated_at)
+          SELECT project_id, pipeline_run_id, user_id, device_id, title, 'failed', kind,
+                 jsonb_set(jsonb_set(metadata, '{conversationAgent,conversationId}', to_jsonb(gen_random_uuid()::text)), '{conversationAgent,receiver,log}', '[]'),
+                 now() + interval '1 hour', updated_at - interval '3 days'
+          FROM agent_sessions WHERE id = ${live?.id}::uuid RETURNING id`,
+    );
+    const receivers = (await sessions()).filter((s) => s.receiver);
+    expect(receivers, 'one row for the room however many thread conversations it had').toHaveLength(
+      1,
+    );
+    expect(receivers[0]?.id, 'the session that worked last stands for the room').toBe(live?.id);
+    expect(receivers[0]?.receiver?.earlier).toBeGreaterThanOrEqual(3);
+    expect(receivers[0]?.receiver?.turnLog.length).toBeGreaterThan(0);
+    const failed = await api(
+      w.owner,
+      'GET',
+      `/api/agent-sessions?projectId=${w.projectId}&pageSize=100&status=failed`,
+    );
+    expect(
+      (failed.body as { items: SessionItem[] }).items.map((i) => i.id),
+      'a status filter still shows the matching row',
+    ).toContain(stale?.id);
+  });
 });

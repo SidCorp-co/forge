@@ -17,7 +17,7 @@ import {
   reproduceDataOf,
 } from '@forge/contracts/preview';
 import { TERMINAL_AGENT_SESSION_STATUSES } from '@forge/contracts/session-machine';
-import { type TierFacts, tierOfResource } from '@forge/contracts/tiers';
+import { previewTierOn, type TierFacts, type TierRead } from '@forge/contracts/tiers';
 import type { Refusal } from '../lib/refusal.js';
 import type { ProjectDocument } from '../project-config/index.js';
 
@@ -56,22 +56,24 @@ type Environments = Record<string, EnvironmentDeclaration>;
 
 /**
  * The variables of the environment `named` at `path` of the setting: one the project declares and
- * whose tier is not production (REQ-39 BC-13), else the project's one `dev`-tier environment when
- * none is named, else none.
+ * whose tier, and a preview's on it, is not production (REQ-39 BC-13, REQ-141 BC-1), else the
+ * project's one `dev`-tier environment when none is named, else none.
  */
 function environmentOf(
   environments: Environments,
   named: string | undefined,
   path: string,
-  tierOf?: (name: string) => string,
+  tierOn: (name: string) => TierRead,
 ): { ok: true; env: Record<string, string> } | { ok: false; refusal: Refusal } {
   if (named !== undefined) {
-    const problem = previewEnvironmentProblem(named, environments, path, tierOf);
+    const problem = previewEnvironmentProblem(named, environments, path, tierOn);
     if (problem) return { ok: false, refusal: refusal(problem.code, problem.detail, path) };
     const environment = environments[named] as EnvironmentDeclaration;
     return { ok: true, env: variablesOf(named, environment) };
   }
-  const dev = Object.entries(environments).filter(([, e]) => e.tier === 'dev');
+  const dev = Object.entries(environments).filter(
+    ([name, e]) => e.tier === 'dev' && tierOn(name).tier !== 'production',
+  );
   const only = dev.length === 1 ? dev[0] : undefined;
   return { ok: true, env: only ? variablesOf(only[0], only[1]) : { FORGE_PREVIEW: '1' } };
 }
@@ -100,12 +102,12 @@ export function previewPlan(
     environments: Object.fromEntries(Object.entries(environments).map(([n, e]) => [n, e.tier])),
     declared,
   };
-  const tierOf = (name: string) => tierOfResource({ kind: 'environment', name }, facts).tier;
+  const tierOn = (name: string) => previewTierOn(name, facts);
   if (subject === 'reproduce' || throwaway) {
     const data = reproduceDataOf(settings ?? {});
     const demoNamed = data.kind === 'demo' && settings?.demo?.environment !== undefined;
     const path = demoNamed ? '/preview/demo/environment' : '/preview/environment';
-    const env = environmentOf(environments, data.environment ?? undefined, path, tierOf);
+    const env = environmentOf(environments, data.environment ?? undefined, path, tierOn);
     if (!env.ok) return env;
     return {
       ok: true,
@@ -117,7 +119,7 @@ export function previewPlan(
       },
     };
   }
-  const env = environmentOf(environments, settings?.environment, '/preview/environment', tierOf);
+  const env = environmentOf(environments, settings?.environment, '/preview/environment', tierOn);
   if (!env.ok) return env;
   return { ok: true, plan: { settings, env: env.env, seed: null, data: 'environment' } };
 }

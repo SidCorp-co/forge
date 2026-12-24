@@ -3844,7 +3844,7 @@
             "type": "object"
           },
           "door": {
-            "description": "place a message you were handed, reserve an ask before you question a person, mark it sent or settled, record a decision, read a branch or the precedents, or record a room incident",
+            "description": "place a message you were handed, reserve an ask before you question a person, mark it sent or settled, record a decision, read a branch or the precedents, record a room incident, or record a person's message as the answer to an open product question of the thread",
             "enum": [
               "place",
               "ask",
@@ -3853,7 +3853,8 @@
               "decision",
               "branch",
               "precedents",
-              "incident"
+              "incident",
+              "answer"
             ],
             "type": "string"
           },
@@ -5450,5 +5451,5 @@
       }
     }
   ],
-  "version": "17.2.1"
+  "version": "17.2.2"
 }

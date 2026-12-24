@@ -135,9 +135,9 @@
     "by": "ISS-1953"
   },
   "POST /api/admin/teaching-snapshots/:snapshotId/activate": {
-    "hash": "dd81ca5b1898bb0d",
-    "on": "2026-12-22",
-    "by": "ISS-2026"
+    "hash": "355321d381e27981",
+    "on": "2026-12-23",
+    "by": "ISS-2034"
   },
   "POST /api/admin/teaching-snapshots/rollback": {
     "hash": "11cbc539798c871c",
@@ -390,9 +390,9 @@
     "by": "ISS-1251"
   },
   "POST /api/orgs/:orgId/teaching-snapshots/:snapshotId/activate": {
-    "hash": "c62a97f0677035e4",
-    "on": "2026-12-22",
-    "by": "ISS-2026"
+    "hash": "0788cec40bc7f86f",
+    "on": "2026-12-23",
+    "by": "ISS-2034"
   },
   "POST /api/orgs/:orgId/teaching-snapshots/rollback": {
     "hash": "184406c0d08c79a8",
@@ -790,9 +790,9 @@
     "by": "ISS-1568"
   },
   "POST /api/projects/:id/teaching-snapshots/:snapshotId/activate": {
-    "hash": "2f7151d29a8e1cad",
-    "on": "2026-12-22",
-    "by": "ISS-2026"
+    "hash": "9114bb8f2660d5d9",
+    "on": "2026-12-23",
+    "by": "ISS-2034"
   },
   "POST /api/projects/:id/teaching-snapshots/rollback": {
     "hash": "dee527c6be1c94a8",
@@ -1150,14 +1150,14 @@
     "by": "ISS-1251"
   },
   "box.act": {
-    "hash": "b7e64956a5f2e1b4",
-    "on": "2026-11-18",
-    "by": "ISS-1320"
+    "hash": "504ca223e8c8c45f",
+    "on": "2026-12-23",
+    "by": "ISS-2034"
   },
   "box.attach": {
-    "hash": "6fe99775dcd3e658",
-    "on": "2026-11-18",
-    "by": "ISS-1322"
+    "hash": "56ae8a4e332c6f27",
+    "on": "2026-12-23",
+    "by": "ISS-2034"
   },
   "box.close": {
     "hash": "864b921bc8c081ff",
@@ -1165,9 +1165,9 @@
     "by": "ISS-1338"
   },
   "box.open": {
-    "hash": "27e4ce7ee4cb66dd",
-    "on": "2026-11-18",
-    "by": "ISS-1320"
+    "hash": "520c312f29106f3d",
+    "on": "2026-12-23",
+    "by": "ISS-2034"
   },
   "box.read": {
     "hash": "3683c65bab6be935",
@@ -2145,9 +2145,9 @@
     "by": "ISS-1251"
   },
   "support.tree": {
-    "hash": "4754d7ed408f4a6b",
+    "hash": "b08859e26df80405",
     "on": "2026-12-24",
-    "by": "ISS-2046"
+    "by": "ISS-2111"
   },
   "support.workflow": {
     "hash": "c92363bc5b7fc839",

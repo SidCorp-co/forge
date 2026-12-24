@@ -7,7 +7,6 @@ import { logger } from '../lib/logger.js';
 import { answerAs, openQuestionsOfThread, type ThreadQuestion } from '../questions/index.js';
 import { chatIdsOf } from './product-decider-delivery.js';
 import { heldRoomsOfProject } from './rooms.js';
-import { postTo } from './technical-channel.js';
 import { roomAuth } from './thread.js';
 
 type Given = Parameters<typeof answerAs>[0]['answer'];
@@ -43,16 +42,7 @@ export async function takeDeciderReply(m: RocketChatIncomingMessage): Promise<bo
   }
   const [question] = mine;
   if (!question) return false;
-  const tell = (line: string) =>
-    postTo(room, { kind: 'thread', room, thread: m.tmid as string }, line).catch((err) =>
-      logger.warn({ err, questionId: question.id }, 'support: a decider reply was not answered'),
-    );
-  if (mine.length > 1) {
-    await tell(
-      `${mine.length} product questions wait on you in this thread, so this reply answered none of them: answer each in Forge, or ask them one at a time`,
-    );
-    return true;
-  }
+  if (mine.length > 1) return false;
   const taken = givenOf(question, m.text);
   if (!taken) return false;
   try {
@@ -65,7 +55,11 @@ export async function takeDeciderReply(m: RocketChatIncomingMessage): Promise<bo
     });
   } catch (err) {
     if (!(err instanceof HTTPException)) throw err;
-    await tell(`this reply was not recorded as the answer: ${err.message}`);
+    logger.warn(
+      { questionId: question.id, reason: err.message },
+      'support: a decider reply was not taken as the answer',
+    );
+    return false;
   }
   return true;
 }

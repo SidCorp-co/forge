@@ -6,7 +6,7 @@ import { MCP_LISTED_TOOLS, MCP_TOOL_NAMES } from '@forge/contracts/mcp-tools';
 import { previewEnvironmentProblem } from '@forge/contracts/preview';
 import type { ConfigRefusalCode } from '@forge/contracts/project-config';
 import { STEWARD_BUDGET_RETIRED_DETAIL } from '@forge/contracts/steward-runtime';
-import { type PolicyTiers, tierOfResource } from '@forge/contracts/tiers';
+import { type PolicyTiers, previewTierOn } from '@forge/contracts/tiers';
 import { resolveProjectTemplates } from '@forge/contracts/workflow-templates';
 import { checkChangeRequestRelease } from './change-request-rule.js';
 import {
@@ -227,7 +227,7 @@ function checkPreviewEnvironment(doc: ProjectDocument, ctx: ProjectConfigContext
     environments: Object.fromEntries(Object.entries(doc.environments).map(([n, e]) => [n, e.tier])),
     declared: ctx.tiersDeclared ?? {},
   };
-  const tierOf = (name: string) => tierOfResource({ kind: 'environment', name }, facts).tier;
+  const tierOn = (name: string) => previewTierOn(name, facts);
   const named = [
     { name: doc.preview?.environment, path: pointer('preview', 'environment') },
     { name: doc.preview?.demo?.environment, path: pointer('preview', 'demo', 'environment') },
@@ -235,7 +235,7 @@ function checkPreviewEnvironment(doc: ProjectDocument, ctx: ProjectConfigContext
   const out: ConfigRefusal[] = [];
   for (const { name, path } of named) {
     if (name === undefined) continue;
-    const problem = previewEnvironmentProblem(name, doc.environments, path, tierOf);
+    const problem = previewEnvironmentProblem(name, doc.environments, path, tierOn);
     if (problem) out.push({ code: problem.code, path, detail: problem.detail });
   }
   return out;

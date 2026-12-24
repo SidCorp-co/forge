@@ -185,7 +185,7 @@ export async function openIdeaPreview(
   );
   const item = await itemOrRefuse(projectId, request.about);
   const kept = request.from === undefined ? null : await keptOf(projectId, request.from);
-  const plan = await planOf(projectId, 'idea', room !== undefined);
+  const plan = await planOf(projectId, 'idea', room !== undefined, actor);
   const placed = await placeOn(projectId, CONFINES_A_CHAT);
   const branch = `sketch/${item.kind === 'requirement' ? 'req' : 'fb'}-${item.key.split('-')[1]}-${suffix(6)}`;
   if (!SKETCH_BRANCH.test(branch))
@@ -480,7 +480,7 @@ async function openReproduce(
     );
   }
   const build = await buildOf(projectId, request, item);
-  const plan = await planOf(projectId, 'reproduce');
+  const plan = await planOf(projectId, 'reproduce', false, actor);
   const placed = await placeOn(projectId);
   const path = checkoutPath(
     placed.repoPath,

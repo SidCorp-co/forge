@@ -14,6 +14,7 @@ import { AUTONOMOUS_QUESTION_STATUS } from './autonomous-mode.js';
 import { isAutonomousProject } from './autonomous-project.js';
 import {
   answeredHoldOf,
+  answerParkFromComment,
   type LoopScope,
   postIssueNoticeOnce,
   recordAnswerResume,
@@ -119,6 +120,17 @@ async function answerThePark(
  * project's answer moves nothing, and that too is recorded on the answer.
  */
 export function registerAnswerResume(): void {
+  consume('comment.created', {
+    name: 'park-answer',
+    handle: async (p) => {
+      await answerParkFromComment({
+        projectId: p.projectId,
+        issueId: p.issueId,
+        commentId: p.commentId,
+        authored: p.authored,
+      });
+    },
+  });
   consume('question.answered', {
     name: 'answer-resume',
     handle: async (p) => {

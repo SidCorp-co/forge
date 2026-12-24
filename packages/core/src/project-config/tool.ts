@@ -241,6 +241,7 @@ async function config(ctx: McpContext, args: Record<string, unknown>) {
   const outcome = await writeProjectConfig({
     projectId: i.projectId,
     userId: ctx.principal.userId,
+    agency: ctx.principal.agency,
     baseRevision,
     raw: document,
   });

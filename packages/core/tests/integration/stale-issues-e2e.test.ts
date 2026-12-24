@@ -8,6 +8,7 @@
  * @direct-test-of packages/core/src/masters/owed-stale.ts
  * @direct-test-of packages/core/src/issues/park-answer-landed.ts
  * @direct-test-of packages/core/src/masters/owed-parks.ts
+ * @direct-test-of packages/core/src/questions/comment-answer.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -79,23 +80,28 @@ describe('stale unblocked work', () => {
     });
   });
 
-  it('a comment restarts the clock', async () => {
+  it('a comment does not restart the clock; a status move does (REQ-130 BC-1)', async () => {
     const [row] = (await db.execute(
       sql`SELECT id FROM issues WHERE project_id = ${projectId} AND iss_seq = 1`,
     )) as unknown as { id: string }[];
     await db.execute(sql`
-      INSERT INTO comments (issue_id, author_id, body) VALUES (${row?.id}, ${ownerId}, 'progress')`);
-    expect(await stale()).toEqual([]);
+      INSERT INTO comments (issue_id, author_id, body) VALUES (${row?.id}, ${ownerId}, 'nothing blocks it, no run owed')`);
+    expect((await stale()).map((i) => i.key)).toContain('ISS-1');
+    await db.execute(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source)
+      VALUES ('issue', ${row?.id}, 'open', 'in_progress', 'user', 'agent', 'test')`);
+    expect((await stale()).map((i) => i.key)).not.toContain('ISS-1');
+    await db.execute(
+      sql`DELETE FROM kernel_transitions WHERE entity_id = ${row?.id} AND source = 'test'`,
+    );
     await db.execute(
       sql`UPDATE issues SET created_at = ${hoursAgo(26).toISOString()} WHERE id = ${row?.id}`,
     );
-    await db.execute(sql`UPDATE comments SET created_at = ${hoursAgo(25).toISOString()}
-                          WHERE issue_id = ${row?.id}`);
   });
 
   it('tells the owner one digest line per issue at 24 hours, once per silence', async () => {
     const { tellStaleIssues } = await import('../../src/stale-owner-sweep.js');
-    expect((await stale())[0]).toMatchObject({ key: 'ISS-1', hours: 25, stage: 'owner' });
+    expect((await stale())[0]).toMatchObject({ key: 'ISS-1', hours: 26, stage: 'owner' });
     expect(await tellStaleIssues()).toBe(1);
     await tellStaleIssues();
     const told = (await db.execute(sql`
@@ -174,6 +180,108 @@ describe('a park over an answer already given', () => {
   });
 });
 
+describe('a park answered in a comment (REQ-130 BC-3)', () => {
+  const park = async (seq: number, askedOf: string | null) => {
+    const issue = await createTestIssue(projectId, ownerId, seq, {
+      status: 'needs_info',
+      createdAt: hoursAgo(5),
+      waitingKind: 'needs_answer',
+    });
+    const step = JSON.stringify([
+      {
+        round: 1,
+        prompt: 'which role?',
+        askedAt: hoursAgo(4).toISOString(),
+        answerShape: 'free_text',
+        needed: 'a role',
+      },
+    ]);
+    const parkedAt = hoursAgo(4).toISOString();
+    const [q] = (await db.execute(sql`
+      INSERT INTO agent_questions (id, project_id, issue_id, status, blocker_kind, asked_of_user_id, steps, created_at)
+      VALUES (${randomUUID()}, ${projectId}, ${issue.id}, 'open', 'human', ${askedOf}, ${step}::jsonb, ${parkedAt})
+      RETURNING id`)) as unknown as { id: string }[];
+    await db.execute(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
+      VALUES ('issue', ${issue.id}, 'in_progress', 'needs_info', 'user', 'agent', 'test', ${parkedAt})`);
+    return { issue, questionId: q?.id ?? '' };
+  };
+  const say = async (
+    issueId: string,
+    authorId: string,
+    body: string,
+    intent = 'note',
+    decision: unknown = null,
+  ) => {
+    const [c] = (await db.execute(sql`
+      INSERT INTO comments (issue_id, author_id, body, intent, decision, created_at)
+      VALUES (${issueId}, ${authorId}, ${body}, ${intent}, ${decision === null ? null : JSON.stringify(decision)}::jsonb, ${hoursAgo(1).toISOString()})
+      RETURNING id`)) as unknown as { id: string }[];
+    return c?.id ?? '';
+  };
+  const statusOf = async (questionId: string) =>
+    (
+      (await db.execute(
+        sql`SELECT status FROM agent_questions WHERE id = ${questionId}`,
+      )) as unknown as { status: string }[]
+    )[0]?.status;
+
+  it('answers the question when the person it is asked of comments, and not when somebody else does', async () => {
+    const { answerParkFromComment } = await import('../../src/questions/index.js');
+    const { issue, questionId } = await park(70, ownerId);
+    const other = await createTestUser({ verified: true });
+    const stranger = await say(issue.id, other.id, 'looks fine to me');
+    expect(
+      await answerParkFromComment({
+        projectId,
+        issueId: issue.id,
+        commentId: stranger,
+        authored: 'human',
+      }),
+    ).toEqual([]);
+    expect(await statusOf(questionId)).toBe('open');
+    const owed = await say(issue.id, ownerId, 'use the viewer role');
+    expect(
+      await answerParkFromComment({
+        projectId,
+        issueId: issue.id,
+        commentId: owed,
+        authored: 'human',
+      }),
+    ).toEqual([questionId]);
+    expect(await statusOf(questionId)).toBe('answered');
+  });
+
+  it("answers it when an agent relays the owner's ruling as a decision citing his authority", async () => {
+    const { answerParkFromComment } = await import('../../src/questions/index.js');
+    const { issue, questionId } = await park(71, null);
+    const agent = await createTestUser({ kind: 'agent' });
+    const plain = await say(issue.id, agent.id, 'the owner said yes in the room');
+    expect(
+      await answerParkFromComment({
+        projectId,
+        issueId: issue.id,
+        commentId: plain,
+        authored: 'agent',
+      }),
+    ).toEqual([]);
+    const ruled = await say(issue.id, agent.id, 'relaying', 'decision', {
+      decision: 'use the viewer role',
+      reason: 'room ruling',
+      authority: 'the owner, in the room',
+    });
+    expect(
+      await answerParkFromComment({
+        projectId,
+        issueId: issue.id,
+        commentId: ruled,
+        authored: 'agent',
+      }),
+    ).toEqual([questionId]);
+    expect(await statusOf(questionId)).toBe('answered');
+  });
+});
+
 describe('a decision that waits on a person until its revisit date (ISS-1863, FB-1164)', () => {
   const decide = async (issueId: string, until: string, ageHours = 2) =>
     db.execute(sql`
@@ -197,7 +305,7 @@ describe('a decision that waits on a person until its revisit date (ISS-1863, FB
 
     const future = new Date(Date.now() + 3 * 86_400_000).toISOString();
     await decide(waiting.id, future);
-    // the decision is itself written moments ago, but a comment restarts a clock and a decision does not
+    // the decision is itself written moments ago, and neither a comment nor a decision restarts the clock
     expect((await stale()).map((i) => i.key)).not.toContain(waiting.key);
 
     // a later decision with its date passed no longer holds the issue

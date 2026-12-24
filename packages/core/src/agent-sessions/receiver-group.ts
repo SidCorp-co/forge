@@ -1,4 +1,4 @@
-// A room's receiver is one row for its channel (ISS-2118 criterion 2): the sessions of one channel fold under the newest,
+// A room's receiver is one row for its room (ISS-2118 criterion 2): the receiver sessions of one room, whatever thread conversation each was opened for, fold under the one that worked last,
 
 import { CONVERSATION_AGENT_MARKER } from '@forge/contracts/agent-sessions';
 import { sql } from 'drizzle-orm';
@@ -6,15 +6,15 @@ import { db } from '../db/client.js';
 import { agentSessions } from '../db/schema.js';
 
 const marker = sql.raw(`'${CONVERSATION_AGENT_MARKER}'`);
-const channelOf = (alias: ReturnType<typeof sql.raw> | typeof agentSessions) =>
-  sql`${alias}.metadata->${marker}->>'conversationId'`;
+const roomOf = (alias: ReturnType<typeof sql.raw> | typeof agentSessions) =>
+  sql`${alias}.metadata->${marker}->'receiver'->>'roomId'`;
 
 export const foldedReceiverSql = sql`(${agentSessions.metadata}->${marker}->'receiver' IS NOT NULL AND EXISTS (
   SELECT 1 FROM agent_sessions newer
   WHERE newer.project_id = ${agentSessions.projectId}
     AND newer.metadata->${marker}->'receiver' IS NOT NULL
-    AND newer.metadata->${marker}->>'conversationId' = ${agentSessions.metadata}->${marker}->>'conversationId'
-    AND (newer.created_at, newer.id) > (${agentSessions.createdAt}, ${agentSessions.id})))`;
+    AND ${roomOf(sql.raw('newer'))} = ${roomOf(agentSessions)}
+    AND (newer.updated_at, newer.id) > (${agentSessions.updatedAt}, ${agentSessions.id})))`;
 
 export interface ReceiverGroup {
   sessions: number;
@@ -23,12 +23,12 @@ export interface ReceiverGroup {
 
 export async function receiverGroups(
   projectIds: readonly string[],
-  conversationIds: readonly string[],
+  roomIds: readonly string[],
 ): Promise<Map<string, ReceiverGroup>> {
   const out = new Map<string, ReceiverGroup>();
-  if (conversationIds.length === 0 || projectIds.length === 0) return out;
+  if (roomIds.length === 0 || projectIds.length === 0) return out;
   const found = (await db.execute(sql`
-    SELECT ${channelOf(sql.raw('s'))} AS conversation,
+    SELECT ${roomOf(sql.raw('s'))} AS room,
            count(DISTINCT s.id)::int AS sessions,
            count(t.id) FILTER (WHERE t.role = 'user')::int AS turns
     FROM agent_sessions s
@@ -38,12 +38,12 @@ export async function receiverGroups(
       sql`, `,
     )})
       AND s.metadata->${marker}->'receiver' IS NOT NULL
-      AND ${channelOf(sql.raw('s'))} IN (${sql.join(
-        conversationIds.map((c) => sql`${c}`),
+      AND ${roomOf(sql.raw('s'))} IN (${sql.join(
+        roomIds.map((c) => sql`${c}`),
         sql`, `,
       )})
     GROUP BY 1
-  `)) as unknown as { conversation: string; sessions: number; turns: number }[];
-  for (const r of found) out.set(r.conversation, { sessions: r.sessions, turns: r.turns });
+  `)) as unknown as { room: string; sessions: number; turns: number }[];
+  for (const r of found) out.set(r.room, { sessions: r.sessions, turns: r.turns });
   return out;
 }

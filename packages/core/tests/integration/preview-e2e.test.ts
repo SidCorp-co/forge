@@ -9,6 +9,7 @@ vi.hoisted(() => {
   process.env.PREVIEW_DOMAIN = 'preview.localhost:7311';
 });
 
+import { mintPat } from '../../src/credentials/pat.js';
 import { db } from '../../src/db/client.js';
 import { signViewer } from '../../src/previews/ticket.js';
 import { api, userToken } from '../helpers/api.js';
@@ -26,6 +27,7 @@ import {
   VITE_PACKAGE,
 } from '../helpers/preview-world.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 // REQ-39: a run's dev server is seen live from a Forge link, by members only, over a tunnel the box
 // dialled, and takes a person's change to the run. Driven over real sockets: core, a dev server, and
@@ -354,5 +356,32 @@ describe('the preview setting is saved through the project document (BC-11, BC-1
       settings: { command: 'npm run dev -- --port {port}' },
     });
     expect(preview.id).toBeTruthy();
+  });
+
+  it("refuses an agent's open past the tier its preview is declared, by name (REQ-141 BC-1)", async () => {
+    expect((await put({ idleMinutes: 45, environment: 'dev' })).status).toBe(200);
+    const agentId = (await createTestUser({ kind: 'agent' })).id;
+    await addProjectMember(projectId, agentId, 'member');
+    const agent = (
+      await mintPat({
+        userId: agentId,
+        name: 'agent:preview',
+        scopes: ['read', 'write'],
+        permissions: ['*'],
+        projectIds: [projectId],
+        grantEpoch: 99,
+      })
+    ).plaintext;
+    const id = await issueWithRun();
+    await seedTierPolicy(projectId, {
+      declared: { 'preview:dev': 'staging' },
+      allows: { staging: { write: 'refuse' }, production: { write: 'refuse' } },
+    });
+    const refused = await open(agent, id);
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(JSON.stringify(refused.body)).toMatch(/TIER_ACT_EXCEEDS.*preview `dev` is staging tier/);
+    expect(JSON.stringify(refused.body)).toMatch(/To open it:.*allows\.staging\.write/);
+    await seedTierPolicy(projectId, {});
+    expect((await world.livePreview(id, agent)).id).toBeTruthy();
   });
 });

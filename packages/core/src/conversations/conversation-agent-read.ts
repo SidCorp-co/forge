@@ -48,12 +48,11 @@ export async function channelReceiverOf(
     .where(
       and(
         eq(agentSessions.projectId, projectId),
-        eq(agentSessions.status, 'completed'),
         isNotNull(agentSessions.claudeSessionId),
         sql`${agentSessions.metadata} -> ${CONVERSATION_AGENT_MARKER}::text ->> 'conversationId' = ${conversationId}`,
       ),
     )
-    .orderBy(desc(agentSessions.createdAt))
+    .orderBy(desc(agentSessions.updatedAt), desc(agentSessions.id))
     .limit(1);
   if (!row?.claudeSessionId) return null;
   return { sessionId: row.id, claudeSessionId: row.claudeSessionId, deviceId: row.deviceId };
