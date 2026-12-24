@@ -1,1 +1,0 @@
-**A failed room message is no longer lost.** Only a post that names it settles it; it goes back to the receiver twice first. A wait with an open follow-up stays, and a silent run is kept by its holder.

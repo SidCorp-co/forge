@@ -9,6 +9,17 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1146] - 2026-12-24
+
+Partial runner releases, clearer sharing refusals, and argument tree rules any agent can run
+
+### Fixed
+
+- **An approval names a commit its production binding can reach.** One that is neither the binding branch's head nor ahead of it is refused by name, and an unreadable deploy head is refused rather than passed (ISS-2208).
+- **A release cut waits for its gate check.** A running or unreported check is waited for within its declared timeout, and a check that never reports names the seconds waited.
+- **A master's post settles the right messages.** It settles those it names in `answers`, or its own project's earlier messages in that thread; wrongly retracted messages are owed again, and promises charge the project that made them.
+- **A failed room message is no longer lost.** Only a post that names it settles it; it goes back to the receiver twice first. A wait with an open follow-up stays, and a silent run is kept by its holder.
+
 ## [0.4.0-dev.1145] - 2026-12-24
 
 Releases accept their own promotion merge, and waiting room messages find a free box

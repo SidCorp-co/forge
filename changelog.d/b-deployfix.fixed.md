@@ -1,1 +1,0 @@
-**An approval names a commit its production binding can reach.** One that is neither the binding branch's head nor ahead of it is refused by name, and an unreadable deploy head is refused rather than passed (ISS-2208).
