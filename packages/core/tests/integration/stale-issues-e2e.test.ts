@@ -110,6 +110,15 @@ describe('stale unblocked work', () => {
       n: number;
     }[];
     expect(told[0]?.n).toBe(1);
+    // ISS-2139 c2, c6: the stored line names who owes the move and links its record, never a raw key
+    const [bell] = (await db.execute(sql`
+      SELECT body FROM notifications
+       WHERE project_id = ${projectId} AND dedupe_key LIKE 'stale-issue:%'`)) as unknown as {
+      body: string;
+    }[];
+    expect(bell?.body).toMatch(/\/issues\/[0-9a-f-]{36}\)/);
+    expect(bell?.body).toMatch(/; owner: .+; act: .+/);
+    expect(bell?.body).not.toMatch(/ISS-\d/);
   });
 });
 
