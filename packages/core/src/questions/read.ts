@@ -38,6 +38,7 @@ import { notFound } from '../middleware/route-errors.js';
 import type { PermissionFacts } from '../permissions/index.js';
 import { answerQuestion, type GivenAnswer, mayAnswerFreeText, type StillWaits } from './answer.js';
 import type { AnswerSourceRecord } from './answer-source.js';
+import { withFacts } from './open-facts.js';
 import { withSubject } from './subject.js';
 import { mayChoose, refuseQuestion } from './write.js';
 
@@ -242,14 +243,16 @@ export async function projectQuestionsFor(
   const pageRows = hasMore ? rows.slice(0, page.limit) : rows;
   const last = pageRows[pageRows.length - 1];
   return {
-    questions: await withSubject(
-      await withAsker(
-        await withAwaitedMerge(
-          pageRows.map(({ cursor: _cursor, ...row }) => ({
-            ...row,
-            rounds: Number(row.rounds),
-            ...shapeOf(row.currentStep ?? undefined, access, itemKindOf(row)),
-          })),
+    questions: await withFacts(
+      await withSubject(
+        await withAsker(
+          await withAwaitedMerge(
+            pageRows.map(({ cursor: _cursor, ...row }) => ({
+              ...row,
+              rounds: Number(row.rounds),
+              ...shapeOf(row.currentStep ?? undefined, access, itemKindOf(row)),
+            })),
+          ),
         ),
       ),
     ),

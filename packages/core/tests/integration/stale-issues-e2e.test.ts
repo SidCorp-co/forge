@@ -115,7 +115,7 @@ describe('stale unblocked work', () => {
        WHERE project_id = ${projectId} AND dedupe_key LIKE 'stale-issue:%'`)) as unknown as {
       body: string;
     }[];
-    expect(bell?.body).toMatch(/^1 việc chưa ai nhận; cũ nhất — .+: 26 giờ$/); // i18n-allow: Vietnamese line
+    expect(bell?.body).toMatch(/^1 issues nobody has taken; oldest: .+, 26 h$/);
     expect(bell?.body).not.toMatch(/\/issues\/|ISS-\d/);
   });
 });

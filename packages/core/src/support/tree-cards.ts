@@ -22,7 +22,7 @@ export const TREE_ACT_CARDS = {
       },
       {
         when: 'the turn lists open product questions of the thread and a person’s message answers one or several, in any order or all in one post',
-        do: 'record each with door "answer", payload { question: <its id>, message: <the message id>, option? }, one call per question the message answers; a question it does not answer stays open, and you say which in your reply',
+        do: 'settle each by the message as you place it: `place` with `answers: [{ question: <its id>, option? }]` beside `acts` (the placement IS the answer), or later with door "answer", payload { question: <its id>, message: <the message id>, option? }; a question the message does not answer stays open, and you say which in your reply',
         watch:
           'a text question records the person’s message as written, never your reading of it; a refusal names why nothing was recorded',
       },

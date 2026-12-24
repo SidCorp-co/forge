@@ -511,6 +511,17 @@ export const answerQuestionDoorSchema = z.strictObject({
 		.describe("for an option that takes words, the person's words"),
 });
 
+/**
+ * What a `place` through `support.tree` adds to the REST request (ISS-2229): the open Forge questions
+ * the placed message answers. The placement IS the answer: each is settled by the message it was
+ * placed from, recorded as the person's own answer (the same record as the `answer` door).
+ */
+export const placeAnswerSchema = answerQuestionDoorSchema.omit({ message: true });
+export const supportPlaceRequestSchema = placeRequestSchema.extend({
+	answers: z.array(placeAnswerSchema).min(1).max(5).optional(),
+});
+export type SupportPlaceRequest = z.infer<typeof supportPlaceRequestSchema>;
+
 export const SUPPORT_TREE_DOORS = [
 	"place",
 	"ask",
