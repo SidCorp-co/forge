@@ -11,6 +11,7 @@ import { receiverStateOf } from '../../src/conversations/index.js';
 import { getGuide } from '../../src/guides/index.js';
 import {
   ASKS_MAX_BYTES,
+  CHANGES_SECTIONS_MAX_BYTES,
   DECISIONS_MAX_BYTES,
   PLACE_TURN_MAX_CHARS,
   POINTS_MAX_BYTES,
@@ -180,6 +181,12 @@ describe('a snapshot of a real-size thread stays under its stated bound and name
       const place = text.slice(text.indexOf('Place now (thread'));
       expect(place.length, 'the Place now section of one turn').toBeLessThan(
         PLACE_TURN_MAX_CHARS + 8_000,
+      );
+    }
+    for (const text of turns.filter((t) => t.includes('carries only what changed'))) {
+      const outside = text.slice(0, text.indexOf('Place now (thread'));
+      expect(Buffer.byteLength(outside), 'a changes-only turn outside its messages').toBeLessThan(
+        CHANGES_SECTIONS_MAX_BYTES + 6_000,
       );
     }
     for (const text of batched) {

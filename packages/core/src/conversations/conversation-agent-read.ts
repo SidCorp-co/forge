@@ -34,6 +34,40 @@ export async function hasInFlightConversationAgentTurn(
   return rows.length > 0;
 }
 
+/**
+ * The session record of a room channel's receiver, whatever its end state and whether or not its box ever reported a
+ * CLI session (ISS-2111 criterion 15: a turn that failed before that report left no record to wake, and the next
+ * turn opened a second session). One that holds a CLI session is preferred.
+ */
+export async function channelReceiverRecordOf(
+  projectId: string,
+  conversationId: string,
+): Promise<{ sessionId: string; claudeSessionId: string | null; deviceId: string | null } | null> {
+  const [row] = await db
+    .select({
+      id: agentSessions.id,
+      claudeSessionId: agentSessions.claudeSessionId,
+      deviceId: agentSessions.deviceId,
+    })
+    .from(agentSessions)
+    .where(
+      and(
+        eq(agentSessions.projectId, projectId),
+        sql`${agentSessions.metadata} -> ${CONVERSATION_AGENT_MARKER}::text ->> 'conversationId' = ${conversationId}`,
+        sql`${agentSessions.metadata} -> ${CONVERSATION_AGENT_MARKER}::text -> 'receiver' IS NOT NULL`,
+      ),
+    )
+    .orderBy(
+      sql`(${agentSessions.claudeSessionId} IS NULL)`,
+      desc(agentSessions.updatedAt),
+      desc(agentSessions.id),
+    )
+    .limit(1);
+  return row
+    ? { sessionId: row.id, claudeSessionId: row.claudeSessionId, deviceId: row.deviceId }
+    : null;
+}
+
 export async function channelReceiverOf(
   projectId: string,
   conversationId: string,
