@@ -168,6 +168,43 @@ describe('criterion 4: the master draft check reads the thread it posts into', (
   });
 });
 
+describe('criterion 4 (reopened): the whole wait window, of the person the draft addresses', () => {
+  it('an answer older than three later messages of another member is still reported with its id', async () => {
+    const root = await chat.say(chat.bob, 'Chị Mai có tạo được tài khoản chưa ạ?');
+    await expect.poll(async () => (await recorded(root)).length, { timeout: 15_000 }).toBe(1);
+    await untilReceived();
+    const ask = '@bob anh chị cho em biết ai tạo tài khoản cho khách ạ?';
+    expect((await post({ rid: chat.rid, thread: root, text: ask })).status).toBe(201);
+    const answer = await chat.say(chat.bob, 'Mai tạo cho', root);
+    const later: string[] = [];
+    for (const t of ['đang xem', 'đã ghi nhận', 'chờ thêm']) {
+      later.push(await chat.say(chat.alice, t, root));
+    }
+    for (const id of [answer, ...later]) {
+      await expect.poll(async () => (await recorded(id)).length, { timeout: 15_000 }).toBe(1);
+    }
+    const re = await check({ rid: chat.rid, thread: root, draft: ask });
+    expect(re.status).toBe(200);
+    const body = re.body as { answered?: { messageId: string; by: string | null }[]; note: string };
+    expect(body.answered?.map((a) => a.messageId)).toEqual([answer]);
+    expect(body.note).toContain(answer);
+  });
+
+  it('a question put to a person by name is recorded as asked of that person, not the waiting message author', async () => {
+    const m = await waiting('Khách cần gì thêm ạ?');
+    const posted = await post({
+      rid: chat.rid,
+      text: '@alice chị cho em biết khách cần gì thêm ạ?',
+      asks: m.id,
+    });
+    expect(posted.status, JSON.stringify(posted.body)).toBe(201);
+    const [mark] = await rows<{ to: string | null }>(
+      sql`SELECT input->>'to' AS "to" FROM support_actions WHERE tool = 'asked_waiting' AND input->>'of' = ${m.id}`,
+    );
+    expect(mark?.to).toBe('alice');
+  });
+});
+
 describe('criterion 5: a decision is found by subject across the project', () => {
   it('gwork ISS-237: the ruling is found from the sibling issue question and cited with its issue', async () => {
     const ruled = await createTestIssue(w.projectId, w.ownerId, 237, {

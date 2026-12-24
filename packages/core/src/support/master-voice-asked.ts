@@ -15,7 +15,12 @@ import { supportRoomDecisions } from '../db/schema-support-decisions.js';
 import { logger } from '../lib/logger.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
-import { askedPersonOf, lastMemberIn, roomOwnerLabel } from './master-voice-asked-person.js';
+import {
+  askedPersonOf,
+  lastMemberIn,
+  mentionedMemberIn,
+  roomOwnerLabel,
+} from './master-voice-asked-person.js';
 import { ASK_BLOCK, askShapeIn, isQuestion, postShapeNote } from './reply-shape.js';
 import { insertAction } from './store.js';
 import { sharedThreadOf } from './technical-channel.js';
@@ -121,6 +126,7 @@ export async function recordAsked(
   if (postedThread && postedThread === row.thread) return 'own-thread';
   if (!isQuestion(text)) return 'no-question';
   const to =
+    (await mentionedMemberIn(row.roomId, text)) ||
     (row.actorKind === 'member' ? row.actorLabel?.trim() : null) ||
     (postedRid && postedThread ? await lastMemberIn(postedRid, postedThread) : null) ||
     (await roomOwnerLabel(row.roomId));

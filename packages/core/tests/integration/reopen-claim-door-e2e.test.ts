@@ -2,6 +2,7 @@
  * @direct-test-of packages/core/src/issues/fail-return.ts
  * @direct-test-of packages/core/src/issues/transition-faults.ts
  * @direct-test-of packages/core/src/issues/transition-guards.ts
+ * @direct-test-of packages/contracts/src/refusal-ways.ts
  */
 
 import { sql } from 'drizzle-orm';
@@ -104,6 +105,12 @@ describe('a criterion fail reopened it and every criterion passes again', () => 
       expect(why.detail, `${to}: ${why.code}`).toContain(`PATCH /api/issues/${issueId}`);
       expect(why.detail).toContain('`lease`');
       expect(why.detail).toContain('awaiting_release');
+      if (to !== 'in_progress') {
+        expect(why.detail, `${to}: never tells the reader to repeat the refused move`).not.toMatch(
+          /make the move|repeat the move/,
+        );
+        expect(why.detail).toContain(`/api/issues/${issueId}/transition { toStatus: "in_progress" }`);
+      }
     }
   });
 

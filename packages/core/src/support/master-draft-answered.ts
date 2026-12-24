@@ -8,10 +8,12 @@ import { and, asc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { TOOL as MASTER_POST_TOOL } from './master-post.js';
+import { ASKED_TOOL } from './master-voice-asked.js';
+import { mentionedMemberIn, roomOwnerLabel } from './master-voice-asked-person.js';
 import { isQuestion } from './reply-shape.js';
 import { findRoomDecisions } from './room-decision-search.js';
 
-const SHOWN = 3;
+const SHOWN = 10;
 const WORDS = 200;
 const clipped = (t: string) => (t.length > WORDS ? `${t.slice(0, WORDS - 1).trimEnd()}…` : t);
 
@@ -24,6 +26,7 @@ export async function answeredInThread(
   const rows = await db
     .select({
       id: supportActions.externalId,
+      roomId: supportActions.roomId,
       kind: supportActions.kind,
       actorKind: supportActions.actorKind,
       tool: supportActions.tool,
@@ -37,15 +40,31 @@ export async function answeredInThread(
     .orderBy(asc(supportActions.createdAt));
   const firstPost = rows.find((r) => r.tool === MASTER_POST_TOOL);
   if (!firstPost) return [];
-  return rows
-    .filter((r) => r.kind === 'message_in' && r.actorKind === 'member' && r.at > firstPost.at)
-    .slice(-SHOWN)
-    .map((r) => ({
-      messageId: r.id,
-      by: r.label?.trim() || null,
-      at: r.at.toISOString(),
-      text: clipped(String((r.input as { text?: unknown } | null)?.text ?? '')),
-    }));
+  const after = rows.filter(
+    (r) => r.kind === 'message_in' && r.actorKind === 'member' && r.at > firstPost.at,
+  );
+  // the whole wait window of the people addressed; where none wrote, whoever did
+  const roomId = firstPost.roomId;
+  const addressed = new Set(
+    (
+      await Promise.all([
+        mentionedMemberIn(roomId, draft),
+        roomOwnerLabel(roomId),
+        ...rows
+          .filter((r) => r.tool === ASKED_TOOL)
+          .map((r) => String((r.input as { to?: unknown } | null)?.to ?? '')),
+      ])
+    )
+      .map((l) => l?.trim().toLowerCase())
+      .filter((l): l is string => !!l),
+  );
+  const theirs = after.filter((r) => addressed.has(r.label?.trim().toLowerCase() ?? ''));
+  return (theirs.length > 0 ? theirs : after).slice(-SHOWN).map((r) => ({
+    messageId: r.id,
+    by: r.label?.trim() || null,
+    at: r.at.toISOString(),
+    text: clipped(String((r.input as { text?: unknown } | null)?.text ?? '')),
+  }));
 }
 
 export async function decidedAboutDraft(

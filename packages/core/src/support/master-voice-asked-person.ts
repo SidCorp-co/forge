@@ -56,3 +56,25 @@ export async function lastMemberIn(rid: string, thread: string): Promise<string 
     .limit(1);
   return last?.label?.trim() || null;
 }
+
+const MENTION = /(?:^|[\s(])@([\w.-]{2,})/gu;
+
+export async function mentionedMemberIn(roomId: string, text: string): Promise<string | null> {
+  const names = [...text.matchAll(MENTION)].map((m) => String(m[1]).toLowerCase());
+  if (names.length === 0) return null;
+  const labels = await db
+    .selectDistinct({ label: supportActions.actorLabel })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, roomId),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+      ),
+    );
+  for (const name of names) {
+    const hit = labels.find((l) => l.label?.trim().toLowerCase() === name);
+    if (hit?.label) return hit.label.trim();
+  }
+  return null;
+}
