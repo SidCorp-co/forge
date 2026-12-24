@@ -7,7 +7,7 @@ import { backupDb } from './backup.mjs';
 import { childEnv } from './exec.mjs';
 import { AgentRefusal, envChangeOf, paramsOf, SECRET_NAME, targetAllowed, unsupported } from './params.mjs';
 import { namedRead, scriptDeploy } from './scripts.mjs';
-import { tailChars } from './scrub.mjs';
+import { tailChars, tailMarked } from './scrub.mjs';
 
 const T = { target: ['name', true] };
 
@@ -272,7 +272,7 @@ const dockerActionsRaw = {
     const p = paramsOf('exec', ctx.params, { ...T, command: ['argv', true] });
     targetAllowed(ctx.server, p.target);
     const r = await docker(ctx, ['exec', p.target, ...p.command], { timeoutMs: 120_000 });
-    const out = tailChars(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
+    const out = tailMarked(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
     return { ok: r.code === 0 && !r.timedOut, result: r.code === 0 ? out : `exec in ${p.target} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
   },
   // brings the compose service back to the image the last deploy retained: the retained image is

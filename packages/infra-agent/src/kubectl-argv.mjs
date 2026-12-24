@@ -17,7 +17,7 @@
 import { podAt, requireOwnerApproval } from './k8s-guard.mjs';
 import { kubectl, podsOf } from './k8s.mjs';
 import { AgentRefusal, targetAllowed } from './params.mjs';
-import { tailChars } from './scrub.mjs';
+import { tailMarked } from './scrub.mjs';
 
 const KINDS = {
   deployment: 'deployment', deployments: 'deployment', deploy: 'deployment',
@@ -199,6 +199,6 @@ function rebuild(verb, sub, object, flags, extra, command) {
 export async function runKubectl(ctx, argv) {
   const c = await classifyKubectl(ctx, argv);
   const r = await kubectl(ctx, c.argv, { timeoutMs: 120_000 });
-  const out = tailChars(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
+  const out = tailMarked(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
   return { ok: r.code === 0 && !r.timedOut, classified: { verb: c.verb, kind: c.kind, name: c.name, pod: c.pod ?? null }, result: r.code === 0 ? out : `kubectl ${c.verb} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
 }
