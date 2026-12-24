@@ -1,5 +1,5 @@
 // Ends a declared run whose process died on a box that still answers: mark, wake its master, close (ISS-2136).
-// Core reads only the heartbeat, transcript rows and lease take; the worktree is never touched here.
+// Core reads only turn rows, lease writes and the master's answer, never the box heartbeat or a commit; the worktree is never touched here.
 
 import {
   REVIEW_RUN_METADATA_KEY,
@@ -14,7 +14,7 @@ import { emitPipelineWedge, resolvePipelineWedge, writeRunMetadata } from '../pi
 import { masterFailurePorts } from './ports.js';
 import { closeRunSession } from './run-session.js';
 import { refreshBoxSlotsLater } from './run-slots-work.js';
-import { SUSPECT_ANSWER_MS, silentRunVerdict } from './silent-run-verdict.js';
+import { latestSign, SUSPECT_ANSWER_MS, silentRunVerdict } from './silent-run-verdict.js';
 
 export const SUSPECTED_ZOMBIE_METADATA_KEY = 'suspectedZombie';
 export const ZOMBIE_ANSWERED_METADATA_KEY = 'zombieAnsweredAt';
@@ -41,34 +41,39 @@ async function readOpenRuns(): Promise<SilentRunRow[]> {
     SELECT s.id AS session_id, s.pipeline_run_id AS run_id, s.device_id, s.project_id,
            COALESCE(r.metadata -> ${RUN_ISSUES_METADATA_KEY}, '[]'::jsonb) AS issue_keys,
            r.metadata -> ${SUSPECTED_ZOMBIE_METADATA_KEY} ->> 'at' AS suspected_at,
-           signs.at AS last_sign_at, signs.kind AS last_sign_kind
+           s.started_at, s.created_at,
+           (SELECT max(t.created_at) FROM agent_session_turns t WHERE t.agent_session_id = s.id) AS last_turn_at,
+           (SELECT max(l.acquired_at) FROM issue_leases l WHERE l.session_id = s.id) AS last_lease_at,
+           (r.metadata ->> ${ZOMBIE_ANSWERED_METADATA_KEY})::timestamptz AS answered_at
       FROM agent_sessions s
       JOIN pipeline_runs r ON r.id = s.pipeline_run_id
-      CROSS JOIN LATERAL (
-        SELECT at, kind FROM (VALUES
-          (s.last_heartbeat_at, 'lease write'),
-          (s.started_at, 'start'),
-          (s.created_at, 'declaration'),
-          ((SELECT max(t.created_at) FROM agent_session_turns t WHERE t.agent_session_id = s.id), 'transcript'),
-          ((SELECT max(l.acquired_at) FROM issue_leases l WHERE l.session_id = s.id), 'issue take'),
-          ((r.metadata ->> ${ZOMBIE_ANSWERED_METADATA_KEY})::timestamptz, 'master answer')
-        ) AS v(at, kind) WHERE at IS NOT NULL ORDER BY at DESC LIMIT 1
-      ) signs
      WHERE s.kind = ${RUN_SESSION_KIND}
        AND s.status = 'running'
        AND s.device_id IS NOT NULL AND s.project_id IS NOT NULL
        AND r.metadata -> ${REVIEW_RUN_METADATA_KEY} IS NULL
   `)) as unknown as Array<Record<string, unknown>>;
-  return rows.map((row) => ({
-    sessionId: String(row.session_id),
-    runId: String(row.run_id),
-    deviceId: String(row.device_id),
-    projectId: String(row.project_id),
-    issueKeys: (row.issue_keys ?? []) as string[],
-    lastSignAt: new Date(String(row.last_sign_at)),
-    lastSignKind: String(row.last_sign_kind),
-    suspectedAt: row.suspected_at ? new Date(String(row.suspected_at)) : null,
-  }));
+  return rows.map((row) => {
+    const at = (v: unknown): Date | null => (v ? new Date(String(v)) : null);
+    // `last_heartbeat_at` is not read at all: a beat is no sign of work (silent-run-verdict.ts:Sign)
+    const sign = latestSign([
+      { at: at(row.created_at), kind: 'declaration' },
+      { at: at(row.started_at), kind: 'start' },
+      { at: at(row.last_turn_at), kind: 'turn row' },
+      { at: at(row.last_lease_at), kind: 'lease write' },
+      { at: at(row.answered_at), kind: 'master answer' },
+    ]);
+    if (!sign) throw new Error(`run session ${String(row.session_id)} has no declaration time`);
+    return {
+      sessionId: String(row.session_id),
+      runId: String(row.run_id),
+      deviceId: String(row.device_id),
+      projectId: String(row.project_id),
+      issueKeys: (row.issue_keys ?? []) as string[],
+      lastSignAt: sign.at,
+      lastSignKind: sign.kind,
+      suspectedAt: row.suspected_at ? new Date(String(row.suspected_at)) : null,
+    };
+  });
 }
 
 const minutesAgo = (now: Date, at: Date): number =>
@@ -80,8 +85,8 @@ function noticeOf(run: SilentRunRow, now: Date) {
   const answerMin = SUSPECT_ANSWER_MS / 60_000;
   return {
     title: `A builder run on ${work} has gone quiet`,
-    summary: `Its last sign of work was a ${run.lastSignKind}, ${quiet} minutes ago, and it has made no commit, written no transcript and renewed no lease since. Run ${run.runId} may be a zombie.`,
-    nextStep: `Look at it; if it is working, say so (run-sessions still-working) or let it write. With no sign and no answer in ${answerMin} minutes its declaration is ended and its slot freed; its worktree is kept.`,
+    summary: `Core read no turn, no lease write and no answer from run ${run.runId} in ${quiet} minutes (its last was a ${run.lastSignKind})). Core does not read commits, so check the worktree yourself: the run may be a zombie.`,
+    nextStep: `Look at it. If it is working, answer from the box: POST /me/run-sessions/${run.sessionId}/still-working with the device credential (a forge-runner verb for it does not exist yet), or let the run write a turn. With no turn, lease write or answer in ${answerMin} minutes its declaration is ended and its slot freed; its worktree is kept.`,
   };
 }
 
@@ -125,7 +130,7 @@ async function endSuspect(run: SilentRunRow): Promise<boolean> {
     deviceId: run.deviceId,
     sessionId: run.sessionId,
     outcome: 'died',
-    detail: `suspected zombie: no commit, transcript or lease write since ${run.lastSignAt.toISOString()} and its master gave no answer in ${SUSPECT_ANSWER_MS / 60_000} minutes; its worktree is kept`,
+    detail: `suspected zombie: no turn row, lease write or answer since ${run.lastSignAt.toISOString()} and its master gave no answer in ${SUSPECT_ANSWER_MS / 60_000} minutes; its worktree is kept`,
   });
   if (!closed || closed.alreadyTerminal) return false;
   await resolvePipelineWedge(run.runId);

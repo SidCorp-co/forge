@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { SUSPECT_AFTER_MS, SUSPECT_ANSWER_MS, silentRunVerdict } from './silent-run-verdict.js';
+import {
+  latestSign,
+  SUSPECT_AFTER_MS,
+  SUSPECT_ANSWER_MS,
+  silentRunVerdict,
+} from './silent-run-verdict.js';
 
 const T0 = new Date('2026-12-24T00:00:00Z');
 const at = (ms: number) => new Date(T0.getTime() + ms);
@@ -58,5 +63,36 @@ describe('silentRunVerdict (ISS-2136)', () => {
     expect(
       silentRunVerdict({ now: at(95 * MIN), lastSignAt: at(50 * MIN), suspectedAt: null }),
     ).toEqual({ act: 'suspect' });
+  });
+});
+
+// criterion 4 (judge A, de6ad78d30): the box beats every held run about every 5 minutes, so a beat
+// counted as a sign kept a zombie unsuspected forever. `latestSign` takes no beat, and the reaper feeds it
+// only turn rows, lease writes, the master's answer and the declaration.
+describe('latestSign: a box beat is no sign of work (ISS-2136)', () => {
+  it('a run that only beats for 45 minutes becomes a suspect', () => {
+    // started at T0, no turn, no lease write, no answer; beats every 5 min are not passed in at all
+    const sign = latestSign([
+      { at: T0, kind: 'declaration' },
+      { at: T0, kind: 'start' },
+      { at: null, kind: 'turn row' },
+      { at: null, kind: 'lease write' },
+      { at: null, kind: 'master answer' },
+    ]);
+    expect(sign?.kind).toBe('declaration');
+    expect(
+      silentRunVerdict({ now: at(SUSPECT_AFTER_MS), lastSignAt: sign?.at ?? T0, suspectedAt: null }),
+    ).toEqual({ act: 'suspect' });
+  });
+
+  it('names the latest real sign, and a turn row after the start is it', () => {
+    expect(
+      latestSign([
+        { at: T0, kind: 'start' },
+        { at: at(20 * MIN), kind: 'turn row' },
+        { at: at(10 * MIN), kind: 'lease write' },
+      ]),
+    ).toEqual({ at: at(20 * MIN), kind: 'turn row' });
+    expect(latestSign([{ at: null, kind: 'turn row' }])).toBeNull();
   });
 });
