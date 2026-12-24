@@ -5034,6 +5034,13 @@
       "when": 1851292800000,
       "tag": "0791_a_project_secret_is_a_sensitive_value_in_the_one_variables_store",
       "breakpoints": true
+    },
+    {
+      "idx": 792,
+      "version": "7",
+      "when": 1851379200000,
+      "tag": "0792_the_room_agent_guide_teaches_taking_an_ask_in_the_persons_words",
+      "breakpoints": true
     }
   ]
 }
