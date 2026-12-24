@@ -4,6 +4,7 @@ import {
   type IconName,
   Menu,
   type MenuItem,
+  Tooltip,
   type SelectOption,
 } from "@/design";
 import { useCopy, useLabel, useTimeFormat } from "@/lib/i18n/interface-language";
@@ -198,20 +199,23 @@ export function DepBadges({
  * `times.stuck` from the one standing read). Nothing here grades the age: an issue untouched for a
  * day is not stuck unless its standing says so, and a stuck one is marked whatever its age.
  */
-export function LastWriteCell({ ms, stuck }: { ms: number | null; stuck: string | null }) {
+export function LastWriteCell({ ms, stuck, exact }: { ms: number | null; stuck: string | null; exact?: string }) {
   const t = useCopy();
   const time = useTimeFormat();
   if (ms === null) return <span className="fg-caption">—</span>;
   const label = time.elapsed(ms);
-  return (
-    <span
+  const cell = (
+    <button
+      type="button"
       className={stuck ? "fg-caption fg-caption-stale inline-flex items-center gap-1 tabular-nums" : "fg-caption inline-flex items-center gap-1 tabular-nums"}
-      title={stuck ?? t("issues.lastWrite.fresh", { age: label })}
+      aria-label={exact ? `${label}, ${time.dateTime(exact)}` : undefined}
+      title={stuck ?? (exact ? undefined : t("issues.lastWrite.fresh", { age: label }))}
       data-testid="issue-last-write"
       data-stuck={stuck ? "true" : "false"}
     >
       {stuck ? <Icon name="clock" size={12} /> : null}
       {label}
-    </span>
+    </button>
   );
+  return exact ? <Tooltip label={[stuck, time.dateTime(exact)].filter(Boolean).join(" · ")}>{cell}</Tooltip> : cell;
 }

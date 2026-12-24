@@ -12,11 +12,12 @@ import {
   updateVariableRequestSchema,
   VARIABLE_KEY,
 } from '@forge/contracts/variables';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { RefusalError } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
+import { getClientIp } from '../middleware/rate-limit.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule, requiresOnParam } from '../permissions/index.js';
 import { jobCredential } from './testing-secrets-routes.js';
@@ -166,6 +167,12 @@ variableRoutes.delete(
   },
 );
 
+const fromOf = (c: Context): string =>
+  `${getClientIp(c) ?? 'direct'} ${c.req.header('user-agent')?.split(' ')[0] ?? 'unknown client'}`.slice(
+    0,
+    200,
+  );
+
 variableRoutes.post(
   '/:id/variables/:variable/reveal',
   variableParam,
@@ -174,14 +181,14 @@ variableRoutes.post(
   async (c) => {
     const { id, variable } = c.req.valid('param');
     c.header('Cache-Control', 'no-store');
-    return c.json(await revealVariable(id, c.get('userId'), variable));
+    return c.json(await revealVariable(id, c.get('userId'), variable, fromOf(c)));
   },
 );
 
 variableRoutes.post('/:id/variables/:variable/copy', variableParam, MANAGE, noQuery, async (c) => {
   const { id, variable } = c.req.valid('param');
   c.header('Cache-Control', 'no-store');
-  return c.json(await copyVariable(id, c.get('userId'), variable));
+  return c.json(await copyVariable(id, c.get('userId'), variable, fromOf(c)));
 });
 
 /**

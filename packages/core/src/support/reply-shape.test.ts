@@ -27,6 +27,21 @@ describe('a room post keeps the shape the guide room-reply teaches (REQ-112)', (
     );
   });
 
+  it('a question with no question mark is an ask (ISS-2045 c1-c3, the judged 02:38Z and 04:28Z cases)', () => {
+    expect(
+      replyShapeIn(
+        /* i18n-allow: a Vietnamese ask without a question mark */ 'Anh chọn một trong hai: duyệt hay giữ lại.',
+      ).join(),
+    ).toMatch(/choice inside a paragraph/);
+    expect(replyShapeIn('Anh duyệt bản này giúp em.').join()).toMatch(/option block/); // i18n-allow: a one-sentence ask, no block
+    expect(replyShapeIn('Do you want me to ship it now').join()).toMatch(/option block/);
+    expect(replyShapeIn('Which build should we ship').join()).toMatch(/option block/);
+    expect(replyShapeIn('Xong hoặc gần xong rồi, bản mới đã chạy.')).toEqual([]); // i18n-allow: a statement holding hoặc stays clean
+    expect(replyShapeIn('The report which you asked for is ready, either build works.')).toEqual(
+      [],
+    );
+  });
+
   it('a numbered status is no option block (ISS-2045 c2)', () => {
     expect(
       replyShapeIn(
@@ -82,7 +97,6 @@ const CHORE_STAYS: Record<string, RegExp> = {
   'answers in the thread once it has the data': /answer in that thread once the data is in/,
 };
 
-/** ISS-2040: the agent said it had no path to a fact already on an issue note and in another thread (AdminHub, 2026-12-23). */
 const RECORDED_FIRST: Record<string, RegExp> = {
   "searches the project's issues and their notes":
     /issues and their latest notes \(`support\.issues`\)/,
@@ -108,7 +122,6 @@ describe('a room agent answers from what is already recorded (ISS-2040)', () => 
   });
 });
 
-/** ISS-2040, owner 2026-12-23: "answer by the person's role; do not answer technically to a product role". */
 const BY_ROLE: Record<string, RegExp> = {
   "reads the asker's role where the turn hands it":
     /by the asker's role \(`from\.roles` on their message\)/,
@@ -181,7 +194,6 @@ describe('the replay set through the guide', () => {
   });
 });
 
-// ISS-2045: the ask turn is read against the block by rule name; no post is refused for its shape
 import { ASK_BLOCK, askShapeIn, postShapeNote, shapeDays } from './reply-shape.js';
 
 describe('a question put as an ask turn is the one block (ISS-2045 criterion 2)', () => {

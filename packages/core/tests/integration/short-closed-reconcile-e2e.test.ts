@@ -47,7 +47,12 @@ beforeEach(async () => {
   token = await userToken(ownerId);
 });
 
-async function closedWith(seq: number, verdict: 'short' | 'pass') {
+async function closedWith(
+  seq: number,
+  verdict: 'short' | 'pass',
+  landedAt: string | null = SHA,
+  newerPass = false,
+) {
   const { id } = await createTestIssue(projectId, ownerId, seq, {
     status: 'in_progress',
     createdAt: new Date('2026-10-01T00:00:00Z'),
@@ -66,6 +71,18 @@ async function closedWith(seq: number, verdict: 'short' | 'pass') {
   });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   await settleOutbox();
+  if (newerPass) {
+    const again = await api(token, 'POST', `/api/issues/${id}/verdicts`, {
+      criterion: 1,
+      verdict: 'pass',
+      reason: 'a later pass replaces the short',
+      identity: { kind: 'commit', sha: SHA },
+      evidence: ['healthz.txt'],
+    });
+    expect(again.status, JSON.stringify(again.body)).toBe(201);
+    await settleOutbox();
+  }
+  await rows(sql`UPDATE issues SET merged_commit_sha = ${landedAt} WHERE id = ${id}`);
   await seedIssueStatus(id, 'closed');
   return id;
 }
@@ -85,7 +102,9 @@ describe('closed issues with a standing short (ISS-1989)', () => {
     const said = await rows<{ reason: string | null }>(
       sql`SELECT reason FROM kernel_transitions WHERE entity_id = ${shorted} AND to_status = 'reopen'`,
     );
-    expect(said[0]?.reason).toContain('ISS-1989 reconcile: criterion 1 stands judged short');
+    expect(said[0]?.reason).toContain(
+      'Reopened by reconcile ISS-1989: criterion 1 stands judged short',
+    );
     // the move reads on the issue's own activity as every move does (`issue.statusChanged`, with its reason)
     await settleOutbox();
     const feed = await rows<{ reason: string | null }>(
@@ -93,6 +112,22 @@ describe('closed issues with a standing short (ISS-1989)', () => {
     );
     expect(feed[0]?.reason).toContain('ISS-1989 reconcile');
     expect(await runShortClosedReconcileOnce()).toBeNull();
+  });
+
+  it('selects only the newest short at a held commit: an old or non-project short is never reopened, marker set or not (ISS-2144 c1)', async () => {
+    const heldShort = await closedWith(4, 'short');
+    const offProject = await closedWith(5, 'short', null);
+    const replaced = await closedWith(6, 'short', SHA, true);
+    const first = await runShortClosedReconcileOnce();
+    expect(first?.reopened).toEqual([{ issueId: heldShort, criteria: [1] }]);
+    expect(await statusOf(offProject)).toBe('closed');
+    expect(await statusOf(replaced)).toBe('closed');
+    await rows(sql`DELETE FROM backfill_markers WHERE key = 'short-closed-reconcile'`);
+    await rows(sql`UPDATE issues SET status = 'closed' WHERE id = ${heldShort}`);
+    await rows(sql`UPDATE issues SET merged_commit_sha = NULL WHERE id = ${heldShort}`);
+    const second = await runShortClosedReconcileOnce();
+    expect(second?.reopened).toEqual([]);
+    expect(await statusOf(heldShort)).toBe('closed');
   });
 
   it('refuses by name and leaves the marker unset where the machine refuses a row', async () => {

@@ -15,7 +15,7 @@ import { projectCreatorOf, projectHead } from './projects/index.js';
 import { handOwnerNotice, STALE_DIGEST_WINDOW_MS } from './support/index.js';
 
 const LINES_CHARS_OF_4000_FINDING = 3400;
-const TITLE_CHARS = 60;
+const TITLE_CHARS = 36;
 
 const clip = (text: string) =>
   text.length <= TITLE_CHARS ? text : `${text.slice(0, TITLE_CHARS - 1).trimEnd()}…`;
@@ -26,11 +26,18 @@ const MASTER_ACT =
 const needsPostLine = (s: StaleIssue) => s.status !== 'needs_info';
 
 const lineOf = (s: StaleIssue, base: string, slug: string) =>
-  `${clip(s.title)} (${base}/projects/${encodeURIComponent(slug)}/issues/${s.issueId}): ${s.hours} h since ${s.lastActivityAt.slice(0, 10)}; ${
+  `${clip(s.title)} (${base}/projects/${encodeURIComponent(slug)}/issues/${s.issueId}): ${s.hours} h${
     s.holder.kind === 'run'
-      ? `owner: its run on ${s.holder.label}; act: confirm the run is alive, or free the lease so the issue is dispatched again`
-      : MASTER_ACT
+      ? `; owner: its run on ${s.holder.label}; act: confirm the run is alive, or free the lease`
+      : ''
   }`;
+
+export function queueOwnerLine(items: readonly StaleIssue[]): string | null {
+  const oldest = [...items].sort((a, b) => b.hours - a.hours)[0];
+  return oldest
+    ? /* i18n-allow: the owner's language */ `${items.length} việc chưa ai nhận; cũ nhất — ${clip(oldest.title)}: ${oldest.hours} giờ`
+    : null;
+}
 
 const crossedAt = (s: StaleIssue) =>
   new Date(s.lastActivityAt).getTime() + STALE_OWNER_HOURS * 3_600_000;
@@ -55,18 +62,28 @@ function digestLines(
   const lines = head ? [head] : [];
   let used = head ? head.length + 1 : 0;
   let shown = 0;
-  for (const line of items.map((i) => lineOf(i, base, slug))) {
-    if (shown > 0 && used + line.length + 1 > LINES_CHARS_OF_4000_FINDING) break;
+  const left: StaleIssue[] = [];
+  for (const item of items) {
+    const line = lineOf(item, base, slug);
+    if (shown > 0 && used + line.length + 1 > LINES_CHARS_OF_4000_FINDING) {
+      left.push(item);
+      continue;
+    }
     lines.push(line);
     used += line.length + 1;
     shown += 1;
   }
-  if (items.length - shown > 0) lines.push(`and ${items.length - shown} more: ${link}`);
+  if (left.length > 0) {
+    const oldest = [...left].sort((a, b) => b.hours - a.hours)[0] as StaleIssue;
+    lines.push(
+      `and ${left.length} more, oldest ${clip(oldest.title)}: ${oldest.hours} h; the lines without an owner are the project master's: ${link}`,
+    );
+  }
   return lines;
 }
 
 export const staleAsk = (masterActs: readonly string[]) =>
-  `Each issue line is work nothing blocks, silent 24 hours or more, with who owes the move and the act. This is the day's one digest. Write it in the language of the thread it is posted in: read that thread's earlier messages and answer in their language, never assume English. Post ONE message of at most 4000 characters that carries every line (never a sample), each as the issue's title linked to its record with its link, how long it sat, who owes the move and what they do; do not write an issue key (the room screens one out of a post). Put a 'Since the last digest' line first only where there is one, and an 'and K more' line with its link only where the last line says so. Say only what a line states; never give a reason the lines do not hold (no build slot, no queue, no capacity), and name no time for when anything will be done.${
+  `A line that names no owner is the project master's, and its act is the same for all: ${MASTER_ACT}. Each issue line is work nothing blocks, silent 24 hours or more, with who owes the move and the act. This is the day's one digest. Write it in the language of the thread it is posted in: read that thread's earlier messages and answer in their language, never assume English. Post ONE message of at most 4000 characters that carries every line (never a sample), each as the issue's title linked to its record with its link, how long it sat, who owes the move and what they do; do not write an issue key (the room screens one out of a post). Put a 'Since the last digest' line first only where there is one, and an 'and K more' line with its link only where the last line says so. Say only what a line states; never give a reason the lines do not hold (no build slot, no queue, no capacity), and name no time for when anything will be done.${
     masterActs.length === 0
       ? ''
       : ` Not lines for the thread, the project master's own acts to take now (a read, a credential or a landing the project already holds): ${masterActs.join('; ')}.`

@@ -211,11 +211,11 @@ async function parksKeptWithAPerson(ids: readonly string[]): Promise<Set<string>
   );
 }
 
-// A master's own dated "queued" names no person, so it must not hide the issue (ISS-2072, ISS-1855).
+// A master's own dated "queued" names no person, so it must not hide the issue; "owner rule" is a noun (ISS-2072, ISS-1855).
 const ROLE = 'owner|orchestrator|operator|BA|vendor|customer|person';
 const NEGATED = /\b(?:no|nobody|none|not|never|nor)\b[^.;]{0,20}$/i;
 const ACTS =
-  'opens?|answers?|decides?|confirms?|approves?|names?|says?|rules?|supplies|provides?|gives?|signs?|grants?';
+  'opens?|answers?|decides?|confirms?|approves?|names?|says?|rules|supplies|provides?|gives?|signs?|grants?';
 
 function waitPatterns(people: readonly string[]): { may: RegExp; until: RegExp } {
   const names = people
@@ -223,9 +223,10 @@ function waitPatterns(people: readonly string[]): { may: RegExp; until: RegExp }
     .filter((n) => n.length >= 3)
     .map((n) => n.replace(/[.*+?^$()|{}[\]\\]/g, '\\$&'));
   const person = `(?<![\\p{L}\\p{N}])(?:${[ROLE, ...names].join('|')})(?![\\p{L}\\p{N}])`;
+  const subject = `${person}(?!\\s+(?:rule|ruling|policy)\\b)`;
   return {
     may: new RegExp(
-      `\\bwait(?:s|ing)? (?:on|for) (?:the |an? )?${person}|${person}[^.;]{0,30}\\b(?:decides?|answers?|supplies|provides?|confirms?|approves?|rules?|owes?|must|to (?:decide|answer|supply|confirm))\\b`,
+      `\\bwait(?:s|ing)? (?:on|for) (?:the |an? )?${person}|${subject}[^.;]{0,30}\\b(?:decides?|answers?|supplies|provides?|confirms?|approves?|rules|owes?|must|to (?:decide|answer|supply|confirm|rule))\\b`,
       'giu',
     ),
     until: new RegExp(

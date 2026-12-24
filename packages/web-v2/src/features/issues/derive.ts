@@ -2,7 +2,6 @@
 import { initialsOf } from "@/design/initials";
 import {
   ISSUE_STATUSES,
-  ISSUE_TERMINAL_STATUSES,
 } from "@forge/contracts/issue-machine";
 import { ISSUE_PRIORITY_LABELS, ISSUE_STATUS_LABELS, ISSUE_STATUS_TONES, type IssueStatusTone, type WorkStep } from "@forge/contracts/issue-vocabulary";
 import {
@@ -10,7 +9,7 @@ import {
   STATUS_KEY_TONE,
   type StatusKey,
 } from "@/design/status";
-import type { CommentKind, FreshReason, GroupBy, IssueAgentSession, IssueAgentStatus, IssueComplexity, IssueDependencies, IssueDependencyEdge, IssueFilter, IssuePark, IssuePriority, IssueRow, IssueStatus, IssueWorkStateRow, PipelineHealth, SessionContinuity } from "./types";
+import type { CommentKind, FreshReason, IssueAgentSession, IssueAgentStatus, IssueComplexity, IssueDependencies, IssueDependencyEdge, IssuePark, IssuePriority, IssueRow, IssueStatus, IssueWorkStateRow, PipelineHealth, SessionContinuity } from "./types";
 
 const STATUS_LABELS: Record<IssueStatus, string> = ISSUE_STATUS_LABELS;
 
@@ -89,34 +88,6 @@ export function otherEnd(e: IssueDependencyEdge, self: string) {
 		: { id: e.fromIssueId, displayId: e.fromDisplayId, title: e.fromTitle, status: e.fromStatus };
 }
 
-/* The toolbar's Closed segment is the two statuses an issue is over at: the release gate
-   (`awaiting_release`) is still open work to the person reading the list. */
-const CLOSED_STATUSES: IssueStatus[] = [...ISSUE_TERMINAL_STATUSES];
-
-/** The search params one status segment of the toolbar stands for. */
-export function filterToQueryParams(filter: IssueFilter): {
-	status?: IssueStatus[];
-	statusNot?: IssueStatus[];
-} {
-	if (filter === "open") return { statusNot: CLOSED_STATUSES };
-	if (filter === "closed") return { status: CLOSED_STATUSES };
-	return {};
-}
-
-/** How many issues a status segment holds, from the search's buckets. */
-export function filterCount(
-	filter: IssueFilter,
-	buckets: { byStatus: Partial<Record<IssueStatus, number>> },
-): number {
-	let all = 0;
-	let closed = 0;
-	for (const [s, v] of Object.entries(buckets.byStatus)) {
-		all += v ?? 0;
-		if ((CLOSED_STATUSES as string[]).includes(s)) closed += v ?? 0;
-	}
-	return filter === "all" ? all : filter === "closed" ? closed : all - closed;
-}
-
 /**
  * The statuses named by a `?status=` parameter, or undefined where it names
  * none the lifecycle has.
@@ -135,12 +106,6 @@ export function statusesFromParam(
 		out.push(s as IssueStatus);
 	}
 	return out.length > 0 ? out : undefined;
-}
-
-interface IssueGroup {
-	key: string;
-	label: string;
-	rows: IssueRow[];
 }
 
 /** Resolve a member display label (email local-part) for grouping/avatars. */
@@ -164,42 +129,6 @@ export function creatorLabelOf(
 /** Two-letter initials from an email or a name, letters only, for an Avatar. */
 export function initials(label: string): string {
 	return initialsOf(label);
-}
-
-/**
- * Group rows client-side. `none` returns a single group. Within each group the
- * server-provided order is preserved (server already sorted). Group ordering is
- * deterministic (by the natural enum/status order, Unassigned last for people).
- */
-export function groupRows(rows: IssueRow[], groupBy: GroupBy): IssueGroup[] {
-	if (groupBy === "none") {
-		return [{ key: "all", label: "", rows }];
-	}
-	const buckets = new Map<string, IssueRow[]>();
-	for (const r of rows) {
-		let key: string;
-		if (groupBy === "status") key = r.status;
-		else if (groupBy === "priority") key = r.priority;
-		else key = r.createdById;
-		const arr = buckets.get(key);
-		if (arr) arr.push(r);
-		else buckets.set(key, [r]);
-	}
-	const groups: IssueGroup[] = [];
-	for (const [key, groupRowsArr] of buckets) {
-		const label =
-			groupBy === "creator" ? creatorLabelOf(groupRowsArr[0]) : key;
-		groups.push({ key, label, rows: groupRowsArr });
-	}
-	if (groupBy === "creator") {
-		// An agent is an account with a name, not a class (ISS-1137).
-		const isAgentGroup = (g: IssueGroup) => g.rows[0].creatorIsAgent;
-		groups.sort((a, b) => {
-			const byKind = Number(isAgentGroup(a)) - Number(isAgentGroup(b));
-			return byKind !== 0 ? byKind : a.label.localeCompare(b.label);
-		});
-	}
-	return groups;
 }
 
 /**

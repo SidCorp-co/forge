@@ -16,7 +16,7 @@ import { RefusalError } from '../lib/refusal.js';
 import type { TransitionActor } from './actor-agency.js';
 import { listCriteriaOf } from './criteria/store.js';
 import { criterionRoutesOf } from './design-record.js';
-import { moveToReopen } from './fail-reopen.js';
+import { heldStandingShorts, moveToReopen } from './fail-reopen.js';
 import { reopenedAtOf } from './release-evidence.js';
 
 /** The `backfill_markers` key set once every closed issue with a standing short is reopened. */
@@ -38,6 +38,18 @@ interface ClosedRow {
 
 type Executor = Pick<Db, 'execute' | 'transaction'>;
 
+async function selectNewestShortIds(conn: Executor): Promise<string[]> {
+  const rows = (await conn.execute(sql`
+    SELECT v.id FROM criterion_verdicts v
+      JOIN issue_criteria c ON c.id = v.criterion_id AND c.retired_at IS NULL
+      JOIN issues i ON i.id = c.issue_id AND i.status = 'closed'
+     WHERE v.verdict = 'short'
+       AND NOT EXISTS (SELECT 1 FROM criterion_verdicts n WHERE n.criterion_id = v.criterion_id
+                        AND (n.created_at, n.id) > (v.created_at, v.id))
+  `)) as unknown as Array<{ id: string }>;
+  return rows.map((r) => r.id);
+}
+
 /** Reopen the closed issues a short stands against, once; null where it already ran to completion. */
 export async function runShortClosedReconcileOnce(
   conn: Executor = db,
@@ -53,6 +65,8 @@ export async function runShortClosedReconcileOnce(
                    WHERE c.issue_id = i.id AND c.retired_at IS NULL AND v.verdict = 'short')
      ORDER BY i.project_id, i.iss_seq
   `)) as unknown as ClosedRow[];
+  const shortIds = await selectNewestShortIds(conn);
+  const standing = await heldStandingShorts(shortIds, conn);
   if (closed.length > 0) {
     const ids = closed.map((r) => r.id);
     const byIssue = await listCriteriaOf(db, ids, true);
@@ -68,6 +82,7 @@ export async function runShortClosedReconcileOnce(
         (c) =>
           routes.get(c.id)?.class !== 'code_property' &&
           c.latest?.verdict === 'short' &&
+          standing.has(c.latest.id) &&
           (since === undefined || new Date(c.latest.createdAt ?? 0).getTime() > since),
       );
       const first = shorts[0]?.latest;
@@ -83,7 +98,8 @@ export async function runShortClosedReconcileOnce(
             reopenCount: row.reopen_count,
           },
           actor,
-          `ISS-1989 reconcile: criterion ${n.join(', ')} stands judged short (verdict ${first.id}), beside a release feed that counts it failing`,
+          `criterion ${n.join(', ')} stands judged short (verdict ${first.id}), beside a release feed that counts it failing`,
+          { kind: 'reconcile', id: 'ISS-1989' },
           'A short on a closed issue reopens the issue that owns the work, as a fail does',
         );
         report.reopened.push({ issueId: row.id, criteria: n });

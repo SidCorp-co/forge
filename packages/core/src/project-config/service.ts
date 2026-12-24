@@ -34,7 +34,7 @@ import {
 } from './store.js';
 import { agentDocumentRefusals } from './tier-loosening.js';
 import { tiersDeclaredOf } from './tier-policy.js';
-import { insertEvents, keysHeld } from './variables-store.js';
+import { insertEvents, keysHeld, releaseNamedSecret } from './variables-store.js';
 
 export {
   type ConfigChangeRecord,
@@ -137,10 +137,6 @@ export function readProjectConfig(projectId: string): Promise<Held<ProjectDocume
   );
 }
 
-/**
- * The deploy-without-production gap of a project as it stands (ISS-1488), for the status read: the
- * stored document and the active bindings, through the one predicate the write's warning uses.
- */
 export async function readProductionGap(projectId: string) {
   const [held, bindings] = await Promise.all([
     readProjectConfig(projectId),
@@ -486,6 +482,7 @@ export async function deleteSecret(input: {
     };
   }
   const deleted = await db.transaction(async (tx) => {
+    await releaseNamedSecret(tx, input.projectId, input.scope, input.name);
     if (!(await drizzleConfigStore.deleteSecret(tx, input.projectId, input.scope, input.name))) {
       return false;
     }

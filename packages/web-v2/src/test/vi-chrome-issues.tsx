@@ -16,7 +16,6 @@ import { IssueChanges } from "@/features/issues/components/issue-changes";
 import { IssueCriteria } from "@/features/issues/components/issue-criteria";
 import { IssueDetailScreen } from "@/features/issues/components/issue-detail-screen";
 import { IssuePeek } from "@/features/issues/components/issue-peek";
-import { IssuesBoard } from "@/features/issues/components/issues-board";
 import { IssuesListView } from "@/features/issues/components/issues-list-view";
 import { IssuesEmptyState } from "@/features/issues/components/list/issues-empty-state";
 import { LiveAgent } from "@/features/issues/components/live-agent";
@@ -266,8 +265,6 @@ export const detailQueries = (): [QueryKey, unknown][] => [
 
 const wrap = (data: [QueryKey, unknown][], children: ReactNode) => <Seeded data={data}>{children}</Seeded>;
 
-const board = (mode: "attention" | "module" | "waves") => () => wrap([[["issues", "standing", P, "open"], STANDING_LIST]], <IssuesBoard scope={{ projectId: P, slug: "hop" }} mode={mode} />);
-
 const peek = { open: "ISS-1", position: { at: 1, of: 6 }, set: noop, move: noop };
 const clock = { lang: "en" as const, now: Date.parse("2026-10-07T12:00:00Z"), timeZone: "UTC" };
 
@@ -344,9 +341,6 @@ export const SCREENS = [
       </>
     ),
   },
-  { name: "Issues board · attention", render: board("attention") },
-  { name: "Issues board · module", render: board("module") },
-  { name: "Issues board · waves", render: board("waves") },
   { name: "Issue peek", render: () => wrap([], <IssuePeek projectId={P} slug="hop" row={STANDING_ROWS[0]} clock={clock} peek={peek} full={{ href: "/projects/hop", origin: null }} />) },
   { name: "Issue detail", render: () => wrap(detailQueries(), <IssueDetailScreen projectId={P} slug="hop" id="i1" />) },
   { name: "Issue detail · actions menu", render: () => wrap(detailQueries(), <IssueDetailScreen projectId={P} slug="hop" id="i1" />), act: click(labelled("issues.actions.menu")) },

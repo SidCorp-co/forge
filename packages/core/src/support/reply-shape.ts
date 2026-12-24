@@ -11,11 +11,34 @@ export const OPTION_WORDS_MAX = 14;
 const OPTION_LINE = BLOCK_OPTION_LINE;
 const CHOICE_WORDS =
   /(?<![\p{L}\p{N}_])(?:either|or|alternatively|two (?:ways|options)|one way|another way|hoặc|hay là|hay|một là|cách một|cách hai)(?![\p{L}\p{N}_])/iu; // i18n-allow: the Vietnamese words of a choice
-const QUESTION_SENTENCE = /[^.?!\n]*\?/gu;
+const SENTENCE = /[^.?!\n]+[.?!]?/gu;
+
+const VI_ASK_WORDS =
+  'anh\\s+(?:chọn|duyệt|quyết|cho\\s+phép|xác\\s+nhận)|chọn\\s+(?:một|giúp|cho)|duyệt\\s+hay|có\\s+cho\\s+phép|em\\s+đề\\s+xuất|cho\\s+em\\s+biết|vui\\s+lòng\\s+(?:chọn|duyệt|cho\\s+biết)'; // i18n-allow: Vietnamese ask words
+const ASK_REQUEST = new RegExp(
+  `(?<![\\p{L}\\p{N}_])(?:${[
+    VI_ASK_WORDS,
+    'do\\s+you\\s+want',
+    'would\\s+you\\s+like',
+    'should\\s+(?:we|i)',
+    'please\\s+(?:choose|decide|confirm|approve)',
+    'i\\s+need\\s+to\\s+know',
+    'let\\s+me\\s+know',
+    'tell\\s+me',
+  ].join('|')})(?![\\p{L}\\p{N}_])`,
+  'iu',
+);
+
+export const asksInSentence = (sentence: string): boolean =>
+  /\?\s*$/u.test(sentence.trim()) ||
+  /^\s*(?:which|anh\s+muốn)(?![\p{L}\p{N}_])/iu.test(sentence) || // i18n-allow: Vietnamese ask word
+  ASK_REQUEST.test(sentence);
+
+const askSentencesIn = (text: string): string[] =>
+  (text.match(SENTENCE) ?? []).filter(asksInSentence);
 
 export const choiceInProse = (text: string): boolean =>
-  optionLinesIn(text).length < 2 &&
-  (text.match(QUESTION_SENTENCE) ?? []).some((q) => CHOICE_WORDS.test(q));
+  optionLinesIn(text).length < 2 && askSentencesIn(text).some((q) => CHOICE_WORDS.test(q));
 const TABLE_LINE = /^\s*\|.*\|\s*$/u;
 
 const linesOf = (text: string): string[] => text.split('\n').filter((l) => l.trim().length > 0);
@@ -26,7 +49,9 @@ export const optionLinesIn = (text: string): string[] =>
   linesOf(text).filter((l) => OPTION_LINE.test(l));
 
 export const asksIn = (text: string): boolean =>
-  linesOf(text).some((l) => !OPTION_LINE.test(l) && decisionsIn(l) > 0) ||
+  linesOf(text).some(
+    (l) => !OPTION_LINE.test(l) && (decisionsIn(l) > 0 || askSentencesIn(l).length > 0),
+  ) ||
   (optionLinesIn(text).length >= 2 && RECOMMENDS.test(text));
 
 const wordsIn = (line: string): number => line.trim().split(/\s+/u).length;
@@ -80,7 +105,7 @@ export function shapeFindingsIn(text: string, maxLines: number = REPLY_MAX_LINES
       problem:
         options.length >= 2
           ? 'it puts an option block with no line recommending one and why'
-          : 'it asks with no line recommending an answer and why',
+          : 'it asks with no option block and no line recommending an answer and why: one block, the question, an option per line, one line recommending one',
     });
   }
   const long = options.filter((l) => wordsIn(l) > OPTION_WORDS_MAX);

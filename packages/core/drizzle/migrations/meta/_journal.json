@@ -5027,6 +5027,13 @@
       "when": 1851206400000,
       "tag": "0790_a_room_incident_stops_an_agent_only_by_an_explicit_stop_recorded_on_its_thread",
       "breakpoints": true
+    },
+    {
+      "idx": 791,
+      "version": "7",
+      "when": 1851292800000,
+      "tag": "0791_a_project_secret_is_a_sensitive_value_in_the_one_variables_store",
+      "breakpoints": true
     }
   ]
 }

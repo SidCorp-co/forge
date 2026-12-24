@@ -21,7 +21,8 @@ import { useCopy, useInterfaceLanguage, useLabel, useTimeFormat } from "@/lib/i1
 import type { Copy } from "@/lib/i18n/product-copy";
 import { useRouter } from "@/lib/navigation/router";
 import { useState } from "react";
-import { initials, workStepOf } from "../derive";
+import { initials, liveDependencies, workStepOf } from "../derive";
+import type { EtaWords } from "../eta-words";
 import { useStatusTone } from "../release-approval";
 import {
   deriveQueuedStep,
@@ -38,13 +39,11 @@ import {
   type IssueRow,
 } from "../types";
 import {
-  DepBadges,
   type RowActions,
   type RowSelection,
   LastWriteCell,
 } from "./issue-table-row";
 import { WaitingOnPersonChip } from "./waiting-on-person-chip";
-import { ISSUE_TERMINAL_STATUSES } from "@forge/contracts/issue-machine";
 
 /** ISS-700 — shared row-open behaviour: a pending flag set synchronously
  *  before navigation (so the row can dim + show a spinner) and a double-click
@@ -244,11 +243,16 @@ function AssigneeCell({ assignee }: { assignee: RowAssignee | null }) {
   );
 }
 
-/** Since the row was last written, against the table's one instant; a settled issue shows a dash. */
-function msSinceWrite(row: IssueRow, now: number): number | null {
-  if ((ISSUE_TERMINAL_STATUSES as readonly string[]).includes(row.status)) return null;
+/** Since the row was last written, against the table's one instant; every row has one, a settled issue included. */
+const msSinceWrite = (row: IssueRow, now: number): number | null => {
   const at = Date.parse(row.updatedAt);
   return Number.isNaN(at) ? null : Math.max(0, now - at);
+};
+
+function actionLine(t: Copy, row: IssueRow, eta: EtaWords | null): string | null {
+  const blocker = liveDependencies(row.dependencies).incoming.find((e) => e.kind === "blocks" && e.holds);
+  if (blocker) return t("issues.row.blockedBy", { key: blocker.fromDisplayId ?? t("issues.deps.anIssue") });
+  return eta?.overdue ? eta.text : null;
 }
 
 export function IssueTableLine({
@@ -259,6 +263,7 @@ export function IssueTableLine({
   assignee,
   now,
   stuck,
+  eta,
 }: {
   row: IssueRow;
   slug: string;
@@ -270,9 +275,11 @@ export function IssueTableLine({
   now: number;
   /** Why core reads this issue stuck and who acts on it, from the one standing read, or null. */
   stuck: string | null;
+  eta: EtaWords | null;
 }) {
   const { open, pending } = useOpenIssue(slug, row.id);
   const t = useCopy();
+  const next = actionLine(t, row, eta);
 
   return (
     <TR
@@ -296,49 +303,53 @@ export function IssueTableLine({
           />
         </TD>
       )}
-      <TD className="w-px whitespace-nowrap" data-testid="issue-id-cell">
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          <button
-            type="button"
-            onClick={open}
-            aria-label={t("issues.row.openKey", { key: row.displayId })}
-            className="cursor-pointer rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:shadow-focus"
-          >
-            <MonoTag hue="cobalt">{row.displayId}</MonoTag>
-          </button>
-          {pending && <Spinner size={14} />}
-        </span>
-      </TD>
-      <TD className="min-w-70 max-w-140">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <button
-            type="button"
-            onClick={open}
-            aria-label={t("issues.row.openTitled", { key: row.displayId, title: row.title })}
-            className="group/title min-w-0 max-w-full cursor-pointer rounded-sm text-left focus-visible:outline-none focus-visible:shadow-focus"
-          >
-            <span className="fg-body-sm block truncate text-fg group-hover/title:text-accent-text group-hover/title:underline">
-              {row.title}
-            </span>
-          </button>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {row.category && <EnumBadge family="category" value={row.category} />}
+      <TD className="min-w-70 max-w-140" data-testid="issue-id-cell">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={open}
+              aria-label={t("issues.row.openKey", { key: row.displayId })}
+              className="flex-none cursor-pointer rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:shadow-focus"
+            >
+              <MonoTag hue="cobalt">{row.displayId}</MonoTag>
+            </button>
+            <button
+              type="button"
+              onClick={open}
+              aria-label={t("issues.row.openTitled", { key: row.displayId, title: row.title })}
+              className="group/title min-w-0 cursor-pointer rounded-sm text-left focus-visible:outline-none focus-visible:shadow-focus"
+            >
+              <span className="fg-body-sm block truncate text-fg group-hover/title:text-accent-text group-hover/title:underline">{row.title}</span>
+            </button>
+            {pending && <Spinner size={14} />}
+            {row.priority !== "none" && <EnumBadge family="priority" value={row.priority} />}
             <WaitingOnPersonChip since={row.waitingOnPersonSince} now={now} />
-            <DepBadges deps={row.dependencies} slug={slug} />
-          </span>
+          </div>
+          {next ? (
+            <span className={eta?.overdue && next === eta.text ? "fg-caption text-danger" : "fg-caption text-muted"} data-testid="issue-next-line">
+              {next}
+            </span>
+          ) : null}
         </div>
       </TD>
       <TD>
         <StatusCell row={row} />
       </TD>
-      <TD className="whitespace-nowrap">
-        {row.priority === "none" ? <span className="fg-caption text-subtle">—</span> : <EnumBadge family="priority" value={row.priority} />}
-      </TD>
-      <TD className="max-w-50">
+      <TD className="max-w-50 max-md:hidden">
         <AssigneeCell assignee={assignee} />
       </TD>
-      <TD className="whitespace-nowrap">
-        <LastWriteCell ms={msSinceWrite(row, now)} stuck={stuck} />
+      <TD className="whitespace-nowrap max-md:hidden" data-testid="issue-eta-cell">
+        {eta ? (
+          <span className={eta.overdue ? "fg-caption font-semibold text-danger" : "fg-caption text-muted"} title={eta.was ? t("issues.eta.expected", { when: eta.was }) : undefined}>
+            {eta.text || "—"}
+          </span>
+        ) : (
+          <span className="fg-caption text-subtle">—</span>
+        )}
+      </TD>
+      <TD className="whitespace-nowrap max-md:hidden">
+        <LastWriteCell ms={msSinceWrite(row, now)} stuck={stuck} exact={row.updatedAt} />
       </TD>
       <TD className="w-px text-right">
         <div className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-lg:opacity-100">

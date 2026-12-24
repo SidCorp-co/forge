@@ -6,15 +6,15 @@
 import { usePathname } from "@/lib/navigation/router";
 import { useEffect, useRef, useState } from "react";
 import { useUrlParams } from "@/design";
-import { statusesFromParam } from "../../derive";
-import { type GroupBy, ISSUE_PRIORITIES, type IssueFilter, type IssuePriority, type IssueSort } from "../../types";
+import { selectionOf } from "../../status-filter";
+import { ISSUE_PRIORITIES, type IssuePriority, type IssueSort } from "../../types";
 
-export const DEFAULT_FILTER: IssueFilter = "open";
-const FILTERS: readonly string[] = ["open", "closed", "all"];
-const GROUPINGS: readonly string[] = ["none", "status", "priority", "creator"];
+const SOURCES: readonly string[] = ["auto", "manual"];
 const PRIORITIES: readonly string[] = ISSUE_PRIORITIES;
 /** The params Clear all resets; sort and the host's own keys stay. */
-const FILTER_PARAMS = ["q", "filter", "priority", "createdBy", "assignee", "status", "label", "module", "groupBy", "page"];
+const FILTER_PARAMS = ["q", "priority", "createdBy", "assignee", "status", "source", "label", "module", "page"];
+
+export const DEFAULT_SORT: IssueSort = "updatedAt:desc";
 
 const oneOf = <T extends string>(raw: string | null, values: readonly string[], fallback: T): T => (raw && values.includes(raw) ? (raw as T) : fallback);
 
@@ -24,16 +24,14 @@ export function useIssueListParams(slug: string) {
   const [sp, writeParams] = useUrlParams();
   const search = sp.toString() ? `?${sp.toString()}` : "";
   const q = (sp.get("q") ?? "").trim();
-  const filter = oneOf<IssueFilter>(sp.get("filter"), FILTERS, DEFAULT_FILTER);
   const priority = oneOf<IssuePriority | "">(sp.get("priority"), PRIORITIES, "") || undefined;
   const createdBy = sp.get("createdBy") ?? "";
   const assignee = sp.get("assignee") ?? "";
   const label = sp.get("label") ?? "";
   const moduleId = sp.get("module") ?? "";
-  const rawStatus = sp.get("status");
-  const statusParam = statusesFromParam(rawStatus);
-  const groupBy = oneOf<GroupBy>(sp.get("groupBy"), GROUPINGS, "none");
-  const sort = (sp.get("sort") ?? "createdAt:desc") as IssueSort;
+  const selection = selectionOf(sp.get("status"));
+  const source = oneOf<"auto" | "manual" | "">(sp.get("source"), SOURCES, "") || undefined;
+  const sort = (sp.get("sort") ?? DEFAULT_SORT) as IssueSort;
   const page = Math.max(1, Number(sp.get("page")) || 1);
 
   /** Merges `patch` into the query string ("" deletes a key), only while this route is the one showing (ISS-332). */
@@ -56,8 +54,8 @@ export function useIssueListParams(slug: string) {
     timerRef.current = window.setTimeout(() => setParams({ q: text.trim(), page: "" }), 300);
   };
 
-  const isFiltered = q !== "" || filter !== DEFAULT_FILTER || !!priority || !!createdBy || !!assignee || !!label || !!moduleId || statusParam !== undefined;
+  const isFiltered = q !== "" || selection.preset !== "default" || !!source || !!priority || !!createdBy || !!assignee || !!label || !!moduleId;
   const clearAll = () => setParams(Object.fromEntries(FILTER_PARAMS.map((k) => [k, ""])));
 
-  return { pathname, search, q, filter, priority, createdBy, assignee, label, moduleId, rawStatus, statusParam, groupBy, sort, page, setParams, rawQ: typed, setRawQ, isFiltered, clearAll };
+  return { pathname, search, q, selection, source, priority, createdBy, assignee, label, moduleId, sort, page, setParams, rawQ: typed, setRawQ, isFiltered, clearAll };
 }

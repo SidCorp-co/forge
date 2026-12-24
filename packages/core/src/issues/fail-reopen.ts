@@ -9,8 +9,9 @@
 
 import { ISSUE_RESOLVED_STATUSES } from '@forge/contracts/issue-machine';
 import type { VerdictFailed } from '@forge/contracts/outbox-events';
-import { eq } from 'drizzle-orm';
-import { db } from '../db/client.js';
+import { eq, sql } from 'drizzle-orm';
+import { type Db, db } from '../db/client.js';
+import { uuidArray } from '../db/raw-sql.js';
 import { devices, issues } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { RefusalError } from '../lib/refusal.js';
@@ -25,6 +26,49 @@ type Failed = VerdictFailed & { issueId: string; verdictId: string };
 
 /** The statuses past an issue's build, where a fail sends it back: its work is resolved. */
 const PAST_BUILD: ReadonlySet<string> = new Set(ISSUE_RESOLVED_STATUSES);
+
+export type ReopenSource =
+  | { kind: 'verdict'; id: string }
+  | { kind: 'reconcile'; id: string }
+  | { kind: 'release_check'; id: string | null };
+
+export function reopenSourceLead(s: ReopenSource): string {
+  const kind = s.kind === 'release_check' ? 'release check' : s.kind;
+  return s.id ? `Reopened by ${kind} ${s.id}` : `Reopened by ${kind}`;
+}
+
+export async function heldStandingShorts(
+  verdictIds: readonly string[],
+  conn: Pick<Db, 'execute'> = db,
+): Promise<Set<string>> {
+  if (verdictIds.length === 0) return new Set();
+  const found = (await conn.execute(sql`
+    SELECT v.id
+      FROM criterion_verdicts v
+      JOIN issue_criteria c ON c.id = v.criterion_id AND c.retired_at IS NULL
+      JOIN issues i ON i.id = c.issue_id
+     WHERE v.id = ANY(${uuidArray(verdictIds)})
+       AND v.verdict = 'short'
+       AND NOT EXISTS (SELECT 1 FROM criterion_verdicts n
+                        WHERE n.criterion_id = v.criterion_id
+                          AND (n.created_at, n.id) > (v.created_at, v.id))
+       AND (
+         v.identity_kind = 'release' OR v.release_version IS NOT NULL
+         OR (
+           lower(coalesce(v.commit_sha, v.runtime_ref, '')) ~ '^[0-9a-f]{7,40}$'
+           AND (
+             (coalesce(trim(i.merged_commit_sha), '') <> ''
+               AND lower(coalesce(v.commit_sha, v.runtime_ref)) LIKE lower(trim(i.merged_commit_sha)) || '%')
+             OR EXISTS (SELECT 1 FROM served_ancestry sa
+                         WHERE sa.project_id = i.project_id
+                           AND ((sa.judged_commit = lower(coalesce(v.commit_sha, v.runtime_ref)) AND sa.carried)
+                                OR sa.served_commit = lower(coalesce(v.commit_sha, v.runtime_ref))))
+           )
+         )
+       )
+  `)) as unknown as Array<{ id: string }>;
+  return new Set(found.map((r) => r.id));
+}
 
 /** Who recorded the fail moves the issue: its account, else its box, else the issue's author. */
 async function actorOf(p: Failed, fallback: string): Promise<TransitionActor> {
@@ -67,11 +111,19 @@ export async function reopenOnFail(p: Failed): Promise<void> {
   // a short at `awaiting_release` is the release's to hold, naming it (`release-batch` criteria hold,
   // RELEASE_CRITERIA_UNEARNED); only `closed`, which says the criteria were met, is contradicted (ISS-1989)
   if (p.verdict === 'short' && row.status !== 'closed') return;
+  if (p.verdict === 'short' && !(await heldStandingShorts([p.verdictId])).has(p.verdictId)) {
+    logger.info(
+      { issueId: row.id, verdictId: p.verdictId },
+      'a short on a closed issue is not newest at a held commit: no reopen',
+    );
+    return;
+  }
   const actor = await actorOf(p, row.createdById);
   await sendBack(
     row,
     actor,
     failedWhat(p),
+    { kind: 'verdict', id: p.verdictId },
     p.verdict === 'short'
       ? 'A short verdict reopens the issue that owns the work, as a fail does'
       : 'A failing verdict reopens the issue that owns the work',
@@ -85,10 +137,11 @@ export async function moveToReopen(
   row: ReopenRow,
   actor: TransitionActor,
   what: string,
+  source: ReopenSource,
   rule: string,
 ): Promise<void> {
   await transitionIssueStatus(row, 'reopen', actor, {
-    transitionReason: `${what}. ${rule}: correct it here, not in a new issue.`,
+    transitionReason: `${reopenSourceLead(source)}: ${what}. ${rule}: correct it here, not in a new issue.`,
     // the reopen is a defect stall on the issue, ended by its next merge mark (REQ-67 BC-6)
     beforeStatusWrite: (tx) =>
       startStall(tx, { projectId: row.projectId, cause: 'defect', issueId: row.id }),
@@ -100,10 +153,11 @@ async function sendBack(
   row: ReopenRow,
   actor: TransitionActor,
   what: string,
+  source: ReopenSource,
   rule: string,
 ): Promise<'reopened' | 'refused'> {
   try {
-    await moveToReopen(row, actor, what, rule);
+    await moveToReopen(row, actor, what, source, rule);
     return 'reopened';
   } catch (err) {
     if (!(err instanceof RefusalError)) throw err;
@@ -129,6 +183,7 @@ async function sendBack(
 export async function reopenOnCheckFail(p: {
   issueId: string;
   what: string;
+  checkId?: string | null;
 }): Promise<'reopened' | 'stays' | 'unknown'> {
   const [row] = await db
     .select({
@@ -155,6 +210,7 @@ export async function reopenOnCheckFail(p: {
     row,
     actor,
     p.what,
+    { kind: 'release_check', id: p.checkId ?? null },
     'A failing release check reopens the issue that owns the work',
   );
   return moved === 'reopened' ? 'reopened' : 'stays';

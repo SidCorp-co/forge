@@ -60,6 +60,7 @@ export const VARIABLE_REFUSAL_CODES = [
 	"VARIABLE_KEY_UNKNOWN",
 	/** A run asked for a protected key it is not given (BC-8). */
 	"VARIABLE_PROTECTED_WITHHELD",
+	"VARIABLE_NAMED_SECRET",
 	/** A stored value does not decrypt under this core's key. */
 	"VARIABLE_VALUE_UNREADABLE",
 	/** The vault key is not set, so nothing can be encrypted or decrypted. */
@@ -86,6 +87,7 @@ export type VariableRefusalCode = (typeof VARIABLE_REFUSAL_CODES)[number];
 export const VARIABLE_REFUSAL_STATUSES = {
 	VARIABLE_EXISTS: 409,
 	VARIABLE_STALE: 409,
+	VARIABLE_NAMED_SECRET: 409,
 	VARIABLE_NOT_FOUND: 404,
 	VARIABLE_AGENT_PROPOSES: 403,
 	VARIABLE_VALUE_AGENT_REFUSED: 403,
@@ -162,6 +164,8 @@ export type DecideVariableProposalRequest = z.infer<typeof decideVariableProposa
 export interface VariableView {
 	id: string;
 	key: string;
+	ref: string | null;
+	sensitive: boolean;
 	environment: string | null;
 	type: VariableType;
 	protected: boolean;

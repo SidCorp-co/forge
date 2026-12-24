@@ -1,0 +1,1 @@
+**A project's secrets and variables are one store.** Every project secret is a sensitive value in `GET /api/projects/:id/variables`, masked on every read and revealed through the variables reveal door. The old secret value route answers 308.

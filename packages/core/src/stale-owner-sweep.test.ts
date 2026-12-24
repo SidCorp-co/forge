@@ -100,8 +100,9 @@ describe('the digest carries every line (ISS-2072 c1)', () => {
     const { lines, ask } = firstNotice();
     expect(lines).toHaveLength(8);
     expect(lines[7]).toMatch(
-      /^Title 8 \(https:\/\/forge\.test\/projects\/shop\/issues\/id-8\): 30 h since 2026-12-20; owner: the project master; act: /,
+      /^Title 8 \(https:\/\/forge\.test\/projects\/shop\/issues\/id-8\): 30 h$/,
     );
+    expect(ask).toContain('owner: the project master; act: move it now'); // the master's act is said once, in the ask
     expect(ask).toMatch(/every line/i);
     expect(ask).toMatch(/4000/);
   });
@@ -116,10 +117,22 @@ describe('the digest carries every line (ISS-2072 c1)', () => {
     expect(items.length).toBeGreaterThanOrEqual(35);
     expect(lines.join('\n').length).toBeLessThanOrEqual(3700);
     expect(lines.at(-1)).toMatch(
-      new RegExp(`^and ${209 - items.length} more: .*/projects/shop/issues\\?f=stale$`),
+      new RegExp(
+        `^and ${209 - items.length} more, oldest .*: 30 h; .*/projects/shop/issues\\?f=stale$`,
+      ),
     );
     expect(lines.at(-1)).not.toMatch(/^and 0 more/);
     expect(lines.join('\n')).not.toContain('/api/');
+  });
+
+  it('red first (ISS-1855 c2): 170 silent master-held issues give 35 lines or a grouped line with count and oldest age', async () => {
+    stale.items = Array.from({ length: 170 }, (_, i) => ({ ...item(i + 2000), hours: 30 + i }));
+    await pass(T0);
+    const { lines } = firstNotice();
+    const grouped = lines.at(-1) ?? '';
+    expect(lines.length - 1 >= 35 || /^and \d+ more, oldest .*: \d+ h;/.test(grouped)).toBe(true);
+    expect(lines.length - 1 + Number(/^and (\d+) more/.exec(grouped)?.[1] ?? 0)).toBe(170);
+    expect(lines.slice(0, -1).join('\n')).not.toContain('act: move it now');
   });
 
   it('never words a build slot or a queue, and names a run that holds one', async () => {
@@ -251,5 +264,16 @@ describe('at most one digest a day (ISS-2072 c4)', () => {
     await pass(at(5));
     expect(handOwnerNotice).toHaveBeenCalledTimes(2);
     expect(firings()).toBe(1);
+  });
+});
+
+describe('the queue owner is told one line (ISS-2139 c8)', () => {
+  it('names the count and the oldest item with its age, never a list; none gives no line', async () => {
+    const { queueOwnerLine } = await import('./stale-owner-sweep.js');
+    const mk = (title: string, hours: number) => ({ title, hours }) as StaleIssue;
+    const line = queueOwnerLine([mk('Newer', 30), mk('Dán ảnh chụp màn hình', 404), mk('Mid', 90)]); // i18n-allow: Vietnamese title
+    expect(line).toBe('3 việc chưa ai nhận; cũ nhất — Dán ảnh chụp màn hình: 404 giờ'); // i18n-allow: Vietnamese line
+    expect(line?.includes('\n')).toBe(false);
+    expect(queueOwnerLine([])).toBeNull();
   });
 });

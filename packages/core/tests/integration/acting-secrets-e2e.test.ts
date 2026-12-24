@@ -370,7 +370,7 @@ describe('BC-4: every read is recorded, and the value leaves only in the read', 
     ]);
   });
 
-  it('points the secrets list and the guessed path at the acting door, and serves no value there', async () => {
+  it('points the secrets list and the old value path at the acting and reveal doors, and serves no value there', async () => {
     const token = await userToken(world.ownerId);
     const list = await ok(api(token, 'GET', `/api/projects/${world.projectId}/secrets`));
     expect(JSON.stringify(list)).toContain(
@@ -381,7 +381,8 @@ describe('BC-4: every read is recorded, and the value leaves only in the read', 
       'GET',
       `/api/projects/${world.projectId}/secrets/test-store/docs-epodsystem-key`,
     );
-    expect(guessed.status).toBe(404);
+    expect(guessed.status).toBe(308);
+    expect(JSON.stringify(guessed.body)).toContain('/reveal');
     expect(JSON.stringify(guessed.body)).toContain(
       '/acting-secrets/test-store/docs-epodsystem-key',
     );

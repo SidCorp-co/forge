@@ -30,6 +30,7 @@ import {
 } from './secret-write.js';
 import { deleteSecret, listSecretNames, listTestingProfiles, SECRET_VALUE_MAX } from './service.js';
 import { requireAgentTier } from './tiers.js';
+import { namedSecretRow } from './variables-store.js';
 
 export const projectSecretRoutes = new Hono<{ Variables: AuthVars }>();
 
@@ -67,6 +68,15 @@ const secretView = (s: { ref: string; scope: string; name: string; updatedAt: Da
   updatedAt: s.updatedAt.toISOString(),
 });
 
+const variablesDoor = (id: string) => `/api/projects/${id}/variables`;
+const revealDoor = (id: string, variable: string) => `POST ${variablesDoor(id)}/${variable}/reveal`;
+const MOVED_SAYS =
+  'a project secret is a sensitive value of the one store project variables live in: it is listed at GET /api/projects/<id>/variables (with its ref) and revealed by a project admin at POST /api/projects/<id>/variables/<variable>/reveal, audited with who, when and from where. This route keeps answering until clients have moved.';
+const successorHeader = (c: Context, id: string) => {
+  c.header('Deprecation', 'true');
+  c.header('Link', `<${variablesDoor(id)}>; rel="successor-version"`);
+};
+
 const READ = requiresOnParam('project.read', 'id');
 const ADMIN = requiresOnParam('project.admin', 'id');
 
@@ -80,6 +90,7 @@ const reserved = (detail: string) => [
 
 projectSecretRoutes.get('/:id/secrets', paramOf(idParam), READ, noQuery, async (c) => {
   const { id } = c.req.valid('param');
+  successorHeader(c, id);
   const [secrets, profiles, acting] = await Promise.all([
     listSecretNames(id),
     listTestingProfiles(id),
@@ -94,10 +105,10 @@ projectSecretRoutes.get('/:id/secrets', paramOf(idParam), READ, noQuery, async (
     })),
     returned: secrets.length,
     says: SECRETS_LIST_SAYS,
+    movedTo: { list: `GET ${variablesDoor(id)}`, says: MOVED_SAYS },
   });
 });
 
-// a value guessed at a secret's own path is refused naming the door each profile reads it at
 projectSecretRoutes.get(
   '/:id/secrets/:scope/:name',
   paramOf(secretParam),
@@ -108,6 +119,28 @@ projectSecretRoutes.get(
     const ref = secretRefOf(scope, name);
     const [door] = secretValueDoors(await listTestingProfiles(id), ref);
     const asked = `GET /api/projects/${id}/secrets/${scope}/${name}`;
+    const held = await namedSecretRow(id, scope, name);
+    if (held) {
+      c.header('Location', variablesDoor(id));
+      c.header('Cache-Control', 'no-store');
+      return c.json(
+        {
+          code: 'SECRET_MOVED',
+          moved: asked,
+          variable: held.id,
+          revealAt: revealDoor(id, held.id),
+          listAt: `GET ${variablesDoor(id)}`,
+          valueAt: [
+            ...secretValueDoors(await listTestingProfiles(id), ref),
+            ...((await actingDeclarations(id)).some((a) => a.secret === ref)
+              ? [actingSecretDoor(id, ref)]
+              : []),
+          ],
+          says: `${ref} is a sensitive value now: a project admin reveals it at ${revealDoor(id, held.id)}, and a run or the project's master reads it at the door in valueAt. ${MOVED_SAYS}`,
+        },
+        308,
+      );
+    }
     if (!door && (await actingDeclarations(id)).some((a) => a.secret === ref)) {
       throw actingSecretElsewhere(asked, actingSecretDoor(id, ref));
     }

@@ -1,10 +1,11 @@
 
-import { Badge, Button, ChoiceChips, Icon, Input, ListToolbar, Popover, SegmentedControl, type SegmentOption } from "@/design";
+import { Badge, Button, ChoiceChips, FilterChip, Icon, Input, ListToolbar, Popover } from "@/design";
 import { useAssistantSetFilter } from "@/features/chat-dock";
-import { useCopy } from "@/lib/i18n/interface-language";
+import { useCopy, useLabel } from "@/lib/i18n/interface-language";
 import { cn } from "@/lib/utils/cn";
 import { type ReactNode, useRef, useState } from "react";
-import type { IssueFilter } from "../types";
+import { presetCount, type StatusPreset, type StatusSelection, statusCounts, visibleChips } from "../status-filter";
+import type { IssueStatus } from "../types";
 
 export interface ToolbarOption {
   value: string;
@@ -20,9 +21,13 @@ interface ToolbarField {
 }
 
 interface IssuesToolbarProps {
-  segments: SegmentOption<IssueFilter>[];
-  segment: IssueFilter;
-  onSegment: (v: IssueFilter) => void;
+  /** The status chips: what is chosen, the search's own counts (null until it answers), and the two acts. */
+  status: {
+    selection: StatusSelection;
+    counts: ReturnType<typeof statusCounts>;
+    onPreset: (p: StatusPreset) => void;
+    onToggle: (s: IssueStatus) => void;
+  };
   query: string;
   onQuery: (v: string) => void;
   fields: ToolbarField[];
@@ -33,12 +38,31 @@ interface IssuesToolbarProps {
   trailing?: ReactNode;
 }
 
+const PRESETS: readonly StatusPreset[] = ["default", "unfinished", "all"];
 
-// one row (owner, 2026-10-02): status segment · search · Filter popover · the active filters as removable chips · Clear, with no stacked rows or wrappers above the flush table
+function StatusChips({ status }: { status: IssuesToolbarProps["status"] }) {
+  const t = useCopy();
+  const L = useLabel();
+  const { selection, counts } = status;
+  return (
+    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label={t("issues.field.status")} data-testid="issues-status-chips">
+      {PRESETS.map((p) => (
+        <FilterChip key={p} on={selection.preset === p} onToggle={() => status.onPreset(p)} count={counts ? presetCount(counts, p) : null} testId={`status-preset-${p}`}>
+          {t(`issues.preset.${p}`)}
+        </FilterChip>
+      ))}
+      <span aria-hidden className="mx-1 h-4 w-px flex-none bg-line" />
+      {(counts ? visibleChips(counts, selection.preset === null ? selection.statuses : []) : []).map((s) => (
+        <FilterChip key={s} on={selection.preset === null && selection.statuses.includes(s)} onToggle={() => status.onToggle(s)} count={counts?.by[s] ?? null} testId={`status-chip-${s}`}>
+          {L("issueStatus", s)}
+        </FilterChip>
+      ))}
+    </div>
+  );
+}
+
 export function IssuesToolbar({
-  segments,
-  segment,
-  onSegment,
+  status,
   query,
   onQuery,
   fields,
@@ -63,7 +87,6 @@ export function IssuesToolbar({
 
   return (
     <ListToolbar testId="issues-table-toolbar">
-      <SegmentedControl options={segments} value={segment} onChange={onSegment} />
       <Input
         icon="search"
         placeholder={t("issues.toolbar.search")}
@@ -133,10 +156,11 @@ export function IssuesToolbar({
       ))}
       {onClear && (
         <button type="button" onClick={onClear} className="fg-body-sm font-semibold text-link hover:underline">
-          {t("issues.toolbar.clear")}
+          {t("issues.toolbar.reset")}
         </button>
       )}
       {trailing ? <div className="ml-auto">{trailing}</div> : null}
+      <StatusChips status={status} />
     </ListToolbar>
   );
 }

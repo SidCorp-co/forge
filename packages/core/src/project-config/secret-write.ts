@@ -49,7 +49,7 @@ import { readProjectSecrets } from './secret-read.js';
 import { listTestingProfiles, readProjectConfig, SECRET_VALUE_MAX } from './service.js';
 import { drizzleConfigStore, type SecretName } from './store.js';
 import { judgedDeployment } from './testing-secret-values.js';
-import { insertEvents } from './variables-store.js';
+import { holdNamedSecret, insertEvents } from './variables-store.js';
 
 const checkSchema = z.object({
   profile: z.string(),
@@ -190,6 +190,14 @@ export async function writeSecret(input: {
       name: input.name,
       valueEnc: encryptSecret(input.value),
     });
+    const fingerprint = fingerprintSecret(projectId, input.value);
+    await holdNamedSecret(tx, {
+      projectId,
+      scope: input.scope,
+      name: input.name,
+      fingerprint,
+      userId: input.actor.id,
+    });
     await insertEvents(tx, [
       {
         projectId,
@@ -201,7 +209,7 @@ export async function writeSecret(input: {
         actorTokenId: input.actor.tokenId,
         agency: input.actor.agency,
         // the keyed digest the asking thread is told (ISS-1348), never the value
-        newFingerprint: fingerprintSecret(projectId, input.value),
+        newFingerprint: fingerprint,
         detail: { ...input.detail, secret: true, signIn },
       },
     ]);
@@ -361,6 +369,13 @@ export async function rewriteSecretAsCore(
     scope: input.scope,
     name: input.name,
     valueEnc: encryptSecret(input.value),
+  });
+  await holdNamedSecret(tx, {
+    projectId: input.projectId,
+    scope: input.scope,
+    name: input.name,
+    fingerprint: fingerprintSecret(input.projectId, input.value),
+    userId: null,
   });
   await insertEvents(tx, [
     {
