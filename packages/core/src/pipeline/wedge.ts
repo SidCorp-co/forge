@@ -62,6 +62,8 @@ interface PipelineWedgeEvent {
   nextStep?: string;
   /** The actionable blocker/child issue, when it differs from `issueId`. */
   secondaryIssueId?: string | null;
+  /** Who is told, where not the project's creator (a run's declaring master). */
+  notifyUserId?: string | null;
 }
 
 /** Raise one open wedge per entity. A failed write throws, so no caller counts an alarm it never raised. */
@@ -81,7 +83,7 @@ export async function emitPipelineWedge(ev: PipelineWedgeEvent): Promise<void> {
     .limit(1);
   if (existing) return;
 
-  const creator = await projectCreatorOf(ev.projectId);
+  const creator = ev.notifyUserId ?? (await projectCreatorOf(ev.projectId));
   if (!creator) throw new Error(`wedge: project ${ev.projectId} not found for ${ev.entityId}`);
 
   const title = ev.title ?? wedgeTitle(ev.hop, ev.entity);
