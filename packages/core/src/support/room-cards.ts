@@ -358,7 +358,11 @@ export const ROOM_ACT_CARDS = {
       'Asking the owner what a record, a log or the code answers, or asking him again from another thread.',
     family: 'room.owner',
     audience: ['bot'],
-    scenarios: ['an owner question asked in plain words, with options and a recommendation'],
+    scenarios: [
+      'an owner question asked in plain words, with options and a recommendation',
+      'the owner answers “theo đề xuất”: act on the recommendation and report, no second ask', // i18n-allow: a recorded owner turn
+      'a go-ahead over a recommended step that deletes data still asks first',
+    ],
   },
   answer_question: {
     purpose:
