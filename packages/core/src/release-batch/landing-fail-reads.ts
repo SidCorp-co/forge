@@ -1,8 +1,7 @@
 /** The older fails each issue's criteria hold, read in one statement for all of them (`landing-fail-history.ts`). */
 
 import { db } from '../db/client.js';
-import { liveVerdictsOfIssues } from '../issues/criteria/live-verdicts.js';
-import { reopenedAtOf } from '../issues/release-evidence.js';
+import { liveVerdictsOfIssues, reopenedAtOf } from '../issues/index.js';
 import { olderFailShas } from './landing-fail-history.js';
 
 /** Each issue's criterion number to its older fail commits (`olderFailShas`). */

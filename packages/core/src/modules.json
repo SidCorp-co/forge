@@ -185,6 +185,8 @@
       "reads": [
         "agentSessions",
         "issues",
+        "notificationDeliveries",
+        "notificationDeliveryMembers",
         "notifications",
         "pipelineRuns",
         "scheduleRuns",

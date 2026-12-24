@@ -1,13 +1,12 @@
 import { ISSUE_DISPATCH_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
+import { closeLiveWaitsMatching } from '../conversations/index.js';
 import { db } from '../db/client.js';
 import { comments } from '../db/schema-comments.js';
-import { conversationNodes } from '../db/schema-conversation-tree.js';
 import { issues } from '../db/schema-issues.js';
 import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
 
-const LIVE = ['open', 'waiting'] as const;
 const ENDED_STATUSES: ReadonlySet<string> = new Set(ISSUE_DISPATCH_TERMINAL_STATUSES);
 
 /** What the record now says of the work a wait names, and when it said it. */
@@ -47,27 +46,7 @@ export async function settleWaitsNaming(
   const recorded = outcome(issue);
   if (!recorded) return [];
   const pattern = keyPatternOf(issue.issSeq);
-  const waits = await db
-    .select({ id: conversationNodes.id, createdAt: conversationNodes.createdAt })
-    .from(conversationNodes)
-    .where(
-      and(
-        eq(conversationNodes.projectId, projectId),
-        eq(conversationNodes.kind, 'wait'),
-        inArray(conversationNodes.state, [...LIVE]),
-        sql`(${conversationNodes.statement} ~* ${pattern} OR ${conversationNodes.fields}::text ~* ${pattern})`,
-      ),
-    );
-  const settled = waits.filter((w) => settlesWait(w.createdAt, recorded)).map((w) => w.id);
-  if (settled.length === 0) return [];
-  const now = new Date();
-  await db
-    .update(conversationNodes)
-    .set({ state: 'closed', closedAt: now, lastTouchedAt: now })
-    .where(
-      and(inArray(conversationNodes.id, settled), inArray(conversationNodes.state, [...LIVE])),
-    );
-  return settled;
+  return closeLiveWaitsMatching(projectId, pattern, (born) => settlesWait(born, recorded));
 }
 
 async function commentAnswers(commentId: string): Promise<{ answers: boolean; at: Date } | null> {

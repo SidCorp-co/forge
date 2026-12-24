@@ -70,6 +70,7 @@ export {
 } from './contract-waits.js';
 export { createIssue, insertIssueRow } from './create-service.js';
 export { runCriteriaBackfillOnce } from './criteria/backfill.js';
+export { liveVerdictsOfIssues } from './criteria/live-verdicts.js';
 export {
   backfillCloseVerdicts,
   notCloseVerdictSql,

@@ -340,6 +340,10 @@
   "REQ-126": {
    "title": "Server và hạ tầng do Forge quản lý, thay forge-ops: danh mục, Grafana, quyền cho master và bot, lịch sử đầy đủ",
    "status": "in_delivery"
+  },
+  "REQ-149": {
+   "title": "A project opts into periodic security checks that run as scripts and wake its master only on a new finding",
+   "status": "agreed"
   }
  },
  "workflows": {

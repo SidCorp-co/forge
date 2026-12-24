@@ -180,4 +180,5 @@ export {
   type WindowClaim,
   windowDeliveryKey,
 } from './windows.js';
+export { closeLiveWaitsMatching } from './wait-settle.js';
 export { showWorking } from './working-indicator.js';
