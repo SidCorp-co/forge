@@ -55,6 +55,11 @@ async function readOpenRuns(): Promise<SilentRunRow[]> {
              WHERE i.project_id = s.project_id AND w.lease_device_id = s.device_id
                AND w.lease ->> 'renewedAt' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
                AND ('ISS-' || i.iss_seq) IN (SELECT jsonb_array_elements_text(COALESCE(r.metadata -> ${RUN_ISSUES_METADATA_KEY}, '[]'::jsonb)))
+               -- only the run's own holder: one that also holds a claim outside this run's issues is a master's or another run's pane, never this run's
+               AND NOT EXISTS (
+                 SELECT 1 FROM issue_work_state w2 JOIN issues i2 ON i2.id = w2.issue_id
+                  WHERE w2.lease_holder = w.lease_holder AND i2.project_id = s.project_id
+                    AND ('ISS-' || i2.iss_seq) NOT IN (SELECT jsonb_array_elements_text(COALESCE(r.metadata -> ${RUN_ISSUES_METADATA_KEY}, '[]'::jsonb))))
            ) AS last_renewal_at,
            (SELECT m.user_id FROM agent_sessions m WHERE m.id = s.parent_session_id AND m.kind = 'master') AS master_user_id,
            (r.metadata ->> ${ZOMBIE_ANSWERED_METADATA_KEY})::timestamptz AS answered_at
