@@ -105,7 +105,7 @@ const fireDetail = {
     proposals: [{ fireId: "a", scheduleId: "s1", scheduleName: "lich-s1", sessionId: "x", skill: "issue-flow", kind: "proposed", summary: "De xuat", at: AT }],
     issues: [{ id: "i1", key: "ISS-4", title: "Muc bon", status: "open" }],
     runs: [{ id: "r1-0000-0000", kind: "release", status: "running" }],
-    notifications: [{ id: "n1", type: "schedule_report", title: "Thong bao", createdAt: AT }],
+    notifications: [{ id: "n1", type: "schedule_report", title: "Thong bao", createdAt: AT, projectId: null, sentTo: [], delivered: false }],
   },
 };
 

@@ -110,6 +110,7 @@ import {
   voidCancelledRunQuestions,
   waiterFor,
 } from './questions/index.js';
+import { readServerForScript } from './servers/index.js';
 import {
   agentOwedHolds,
   createReleaseBatch,
@@ -425,6 +426,7 @@ export function provideExecutionPorts(): void {
     secretEnvOf,
     projectReadBox,
     withoutSecrets,
+    readServer: (a) => readServerForScript(a.projectId, a.ownerId, a.read),
     fileScriptFeedback,
   });
 

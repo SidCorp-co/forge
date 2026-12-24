@@ -1,5 +1,5 @@
 import { SCHEDULE_KINDS } from '@forge/contracts/schedules';
-import type { ScriptOpsDeclaration } from '@forge/contracts/script-sandbox';
+import type { ScriptDoorsDeclaration } from '@forge/contracts/script-sandbox';
 import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
@@ -37,8 +37,8 @@ export const schedules = pgTable(
     params: jsonb('params'),
     kind: text('kind', { enum: scheduleKinds }).notNull().default('prompt'),
     script: text('script'),
-    /** The read-only calls a script schedule declares on its project's forge-ops target (REQ-87 BC-1). */
-    ops: jsonb('ops').$type<ScriptOpsDeclaration>(),
+    /** The read-only calls a script schedule declares on its project's forge-ops target (REQ-87 BC-1) and the server reads it declares (ISS-1225). */
+    ops: jsonb('ops').$type<ScriptDoorsDeclaration>(),
     /** The JSON object a script keeps between firings (ctx.state, REQ-87 BC-3); written by a firing that succeeded. */
     scriptState: jsonb('script_state').$type<Record<string, unknown>>(),
     /** The IANA zone the cron is read in; null reads it in UTC. */

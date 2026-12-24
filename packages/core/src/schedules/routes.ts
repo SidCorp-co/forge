@@ -1,5 +1,5 @@
 import { scheduleRunRecordSchema } from '@forge/contracts/schedules';
-import { scriptOpsSchema } from '@forge/contracts/script-sandbox';
+import { scriptDoorsSchema } from '@forge/contracts/script-sandbox';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { scheduleKinds } from '../db/schema.js';
@@ -34,21 +34,22 @@ const scheduleFields = {
   params: z.record(z.string(), z.unknown()).nullable().optional(),
   timeZone: z.string().trim().min(1).max(64).nullable().optional(),
   /** A script schedule's read-only calls on its project's forge-ops target (REQ-87 BC-1); null clears them. */
-  ops: scriptOpsSchema.nullable().optional(),
+  ops: scriptDoorsSchema.nullable().optional(),
 };
 
 const SELF_NAMED: Record<
-  'release_batch' | 'sentry_pull' | 'status_report' | 'daily_review' | 'beta_port',
+  'release_batch' | 'sentry_pull' | 'status_report' | 'daily_review' | 'cleanup' | 'beta_port',
   string
 > = {
   beta_port: "it ports forge-beta's issues here and mirrors their status back",
   release_batch: 'it cuts whatever is waiting at the gate',
   daily_review: "it hands the project's master its daily review brief",
+  cleanup: "it runs the project's cleanup window",
   sentry_pull: "it pulls whatever the project's Sentry binding declares",
   status_report: 'it sends the project status read to the recipients its params name',
 };
 
-const createSchema = z
+export const createSchema = z
   .object({
     projectId: z.uuid(),
     name: z.string().trim().min(1).max(200),
@@ -78,11 +79,13 @@ const createSchema = z
       kind === 'sentry_pull' ||
       kind === 'status_report' ||
       kind === 'daily_review' ||
+      kind === 'cleanup' ||
       kind === 'beta_port'
     ) {
       const what = SELF_NAMED[kind];
       for (const field of ['prompt', 'script'] as const) {
-        if (kind === 'daily_review' && field === 'script') continue;
+        // a gate script is the one thing a daily_review or cleanup schedule takes
+        if ((kind === 'daily_review' || kind === 'cleanup') && field === 'script') continue;
         if (data[field] !== undefined && data[field] !== null) {
           ctx.addIssue({
             code: 'custom',
