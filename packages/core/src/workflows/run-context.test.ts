@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { artifactContext, type TracedDesignRow } from './run-context.js';
+import { artifactContext, type TracedDesignRow, unpinnedBuild } from './run-context.js';
 
 const document: unknown = JSON.parse(
   readFileSync(
@@ -34,5 +34,34 @@ describe('the approved design a build job is given carries its approval note', (
       expect(given?.text).toContain('`post-discharge` at approved revision 3');
       expect(given?.text).not.toContain('with this note');
     }
+  });
+});
+
+const pinnedAt = (pin: number, currentApproved: number | null): TracedDesignRow => ({
+  ...approvedAt3(null),
+  workflowRevision: 4,
+  approvedRevision: pin,
+  pinnedBy: { key: 'REQ-1', currentApproved, issueId: 'i-1' },
+});
+
+describe('a job on a requirement is given the pinned design revision, never the latest approved (ISS-150)', () => {
+  it('gives the pinned revision, headed as pinned, while the workflow stands at a newer one', () => {
+    const [given] = artifactContext([pinnedAt(3, 3)]);
+    expect(given?.revision).toBe(3);
+    expect(given?.text).toContain("at revision 3, pinned by REQ-1's latest baseline");
+  });
+
+  it('refuses REQUIREMENT_REVISION_NOT_CURRENT, naming the pin and the current one, once a later revision is approved', () => {
+    expect(() => artifactContext([pinnedAt(3, 4)])).toThrow(/REQUIREMENT_REVISION_NOT_CURRENT/);
+    expect(() => artifactContext([pinnedAt(3, 4)])).toThrow(/pins revision 3.*approved at revision 4/);
+  });
+
+  it('names a built workflow the baseline does not pin, whichever of several it is', () => {
+    const built = [
+      { id: 'w-a', flow: 'a' },
+      { id: 'w-b', flow: 'b' },
+    ];
+    expect(unpinnedBuild(built, ['w-a'])).toEqual({ id: 'w-b', flow: 'b' });
+    expect(unpinnedBuild(built, ['w-a', 'w-b'])).toBeNull();
   });
 });
