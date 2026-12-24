@@ -1,0 +1,1 @@
+The argument tree's write doors take the person the read doors print (`user:<id>`, `ext:<adapter>:<id>`, or the bare id), `TREE_PROJECT_INVALID` suggests the project the room's thread was placed under instead of listing every uuid, and `GET /api/conversations/<id>/tree/message?externalId=<chat id>` resolves a chat's own message id to its transcript id (ISS-2137).

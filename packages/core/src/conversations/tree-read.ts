@@ -40,6 +40,7 @@ import {
   type PrecedentMatch,
   precedentMatchOf,
   precedentRank,
+  projectRefusalDetail,
 } from './tree-rules.js';
 import {
   askView,
@@ -318,7 +319,7 @@ export async function readPrecedents(
     return refuse(
       'TREE_PROJECT_INVALID',
       '/project',
-      `project ${q.project} is not one this room is about; its scope is ${viewer.scope.join(', ') || 'empty'}`,
+      projectRefusalDetail(viewer.scope, q.project, viewer.placed),
     );
   }
   const scope = q.project ? [q.project] : viewer.scope;
