@@ -1,0 +1,1 @@
+**A project secret is changed and removed at the variables door.** A new value is tried at the profile sign-in, a delete is refused while a profile names it, and the old secret `DELETE` answers 308 naming that call.

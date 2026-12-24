@@ -1,6 +1,10 @@
-// A project's secrets by name: listed, written (with the sign-in check an actor's secret gets,
-// ISS-937), removed, and a value guessed at any of their paths refused naming the one door a
-// running judge reads it at. A person reads a secret's name here and its value nowhere.
+// A project's secrets by name, on their way onto the variables door (REQ-146, ISS-2143). Answered
+// 308 there: GET of one (value and revealing), DELETE. Kept, each with the caller that holds it: the
+// list (the web Testing tab, `useSecretNames`), PUT (the web Secrets form and the slot fill,
+// `secrets-section.tsx`, `secret-slots.ts`; the variables door adds no key shaped `<scope>/<name>`
+// yet) and PATCH (agents taught `signInOrigin` and `loginRoute` merges; the variables door has no
+// merge). Each ends when its caller reads or writes through the variables door. A person reads a
+// secret's name here and its value nowhere.
 
 import { secretRefOf } from '@forge/contracts/project-config';
 import { SUPPORT_OWNER_CREDENTIAL_SCOPE } from '@forge/contracts/support';
@@ -28,7 +32,7 @@ import {
   mergeSetRefusals,
   writeSecret,
 } from './secret-write.js';
-import { deleteSecret, listSecretNames, listTestingProfiles, SECRET_VALUE_MAX } from './service.js';
+import { listSecretNames, listTestingProfiles, SECRET_VALUE_MAX } from './service.js';
 import { requireAgentTier } from './tiers.js';
 import { namedSecretRow } from './variables-store.js';
 
@@ -276,8 +280,11 @@ projectSecretRoutes.patch(
   },
 );
 
-// remove one secret (ISS-847): the PUT's rule, refused by name while a testing profile names it or
-// when there is none, and written to the project's credential audit (GET /variables/events)
+// remove one secret (ISS-847), retired onto the variables door (ISS-2143): nothing calls this route
+// (the web, the runner and the plugin remove no secret), and the variables door now holds what it
+// checked, the owner-credential scope and the profile-in-use refusal. A held secret is answered 308
+// with its variable and the version to delete against, which DELETE carries to that door as it is;
+// the reserved scopes are refused here as before, and a secret not held is 404, never a 200
 projectSecretRoutes.delete(
   '/:id/secrets/:scope/:name',
   paramOf(secretParam),
@@ -297,28 +304,26 @@ projectSecretRoutes.delete(
     if (scope === SUPPORT_OWNER_CREDENTIAL_SCOPE) {
       return refused(c, reserved(ownerScopeSays(id, 'removed')), 'CONFIG_REFUSED');
     }
-    await requireAgentTier(
-      id,
-      restActor(c).agency,
-      { kind: 'secret', name },
-      'configure',
-      'a project admin who is a person',
-      'A person writes this secret, or declares it in a tier the project lets an agent configure (`declared` in the `tier-policy` text, PUT /api/projects/:id/teaching/tier-policy).',
-    );
-    const actor = restActor(c);
-    const outcome = await deleteSecret({
-      projectId: id,
-      scope,
-      name,
-      actor: { id: actor.id, tokenId: actor.tokenId, agency: actor.agency },
-    });
-    if (outcome.ok) return c.json({ deleted: secretRefOf(scope, name) });
-    if (outcome.notFound) {
+    const held = await namedSecretRow(id, scope, name);
+    if (!held) {
       throw new HTTPException(404, {
-        message: `this project holds no secret ${secretRefOf(scope, name)}; GET /api/projects/${id}/secrets lists the ones it holds`,
+        message: `this project holds no secret ${secretRefOf(scope, name)}; GET /api/projects/${id}/variables lists the ones it holds`,
         cause: { code: 'SECRET_NOT_FOUND' },
       });
     }
-    return refused(c, outcome.refusals, 'CONFIG_REFUSED');
+    const to = `${variablesDoor(id)}/${held.id}?baseVersion=${held.version}`;
+    successorHeader(c, id);
+    c.header('Location', to);
+    c.header('Cache-Control', 'no-store');
+    return c.json(
+      {
+        code: 'SECRET_MOVED',
+        moved: `DELETE /api/projects/${id}/secrets/${scope}/${name}`,
+        variable: held.id,
+        deleteAt: `DELETE ${to}`,
+        says: `${secretRefOf(scope, name)} is removed at DELETE ${to}, against the version read: that door refuses it by name while a testing profile names it (SECRET_IN_USE) and records the removal in the variables audit. Nothing was removed here.`,
+      },
+      308,
+    );
   },
 );

@@ -3,9 +3,12 @@
  * stayed listed beside the live ones, since a secret could only be overwritten). DELETE takes the
  * PUT's rule, project.admin; a secret a testing profile still names is refused by name, naming each
  * profile; an unknown one is refused, never answered 200 with nothing done; the removal is written
- * to the project's credential audit naming who removed which ref, and no value. Against real Postgres.
+ * to the project's credential audit naming who removed which ref, and no value. Since ISS-2143 the
+ * route answers 308 naming the variable and its version, and the removal is that call at the
+ * variables door, which holds the same refusals. Against real Postgres.
  *
  * @direct-test-of packages/core/src/project-config/routes.ts
+ * @direct-test-of packages/core/src/project-config/variables-named-secret.ts
  */
 
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -21,6 +24,15 @@ const VALUE = 'REVOKED-but-still-a-value-9f2c';
 const w = { projectId: '', owner: '', member: '', ownerId: '' };
 const path = (scope: string, name: string) =>
   `/api/projects/${w.projectId}/secrets/${scope}/${name}`;
+/** The old route answers 308 naming the variable and its version; the delete is that call, as it is. */
+const remove = async (token: string, scope: string, name: string) => {
+  const old = await api(token, 'DELETE', path(scope, name));
+  expect(old.status, JSON.stringify(old.body)).toBe(308);
+  const to = old.headers.get('location');
+  expect(to).toContain(`/api/projects/${w.projectId}/variables/`);
+  expect(to).toMatch(/\?baseVersion=\d+$/);
+  return api(token, 'DELETE', to as string);
+};
 const listed = async () => {
   const got = await api(w.owner, 'GET', `/api/projects/${w.projectId}/secrets`);
   expect(got.status).toBe(200);
@@ -67,9 +79,9 @@ describe('DELETE /api/projects/:id/secrets/:scope/:name (ISS-847)', () => {
   });
 
   it('removes a secret no profile names, lists it no more, and records who removed which ref', async () => {
-    const got = await api(w.owner, 'DELETE', path('production', 'channel-reader'));
+    const got = await remove(w.owner, 'production', 'channel-reader');
     expect(got.status, JSON.stringify(got.body)).toBe(200);
-    expect(got.body).toEqual({ deleted: 'secret://production/channel-reader' });
+    expect(got.body).toEqual({ deleted: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(await listed()).not.toContain('secret://production/channel-reader');
     const audit = await api(w.owner, 'GET', `/api/projects/${w.projectId}/variables/events`);
     expect(audit.status).toBe(200);
@@ -93,7 +105,7 @@ describe('DELETE /api/projects/:id/secrets/:scope/:name (ISS-847)', () => {
   });
 
   it('refuses a secret a testing profile names, naming the profile, and keeps it', async () => {
-    const got = await api(w.owner, 'DELETE', path('test', 'stg-admin'));
+    const got = await remove(w.owner, 'test', 'stg-admin');
     expect(got.status).toBe(422);
     const refusals = (
       got.body.error as { refusals: { code: string; path: string; detail: string }[] }
