@@ -181,29 +181,31 @@ afterAll(async () => {
 });
 
 describe('ISS-2043: the owner writes in a thread its master owns', () => {
-  it('owes each message addressed to the master or to nobody once, and none addressed to the other bot', async () => {
+  it('owes each owner message the receiver placed on the master once, whomever it addresses, and none of the other bot’s', async () => {
     await clear();
     await replay();
     const expected = [
       '@roto follow @babo until the REQ list is done',
+      'is this the Babo that is working @roto',
       'how do you split the work, @babo. Did you read the impact on the codebase',
       '@babo',
+      '@roto why not let babo follow directly?',
     ];
     expect(await owedTexts()).toEqual(expected);
     // read again: a replay lists the same, never twice
     expect(await owedTexts()).toEqual(expected);
   });
 
-  it('keeps each owed through the boot sweeps: only the messages to the other bot lose their block, nothing is carried twice', async () => {
+  it('keeps each owed through the boot sweeps: no owner message loses its block, and the three of the other bot, which no receiver placed, are not carried', async () => {
     expect(await voicedCount()).toBe(5);
-    // the two addressed to roto are taken back, as before; the owner's three keep theirs
-    expect(await retractBacklogBlocks()).toBe(2);
+    // the owner's five keep theirs: a mention of roto drops nothing, the placement decides (ISS-2193)
+    expect(await retractBacklogBlocks()).toBe(0);
     expect(
       await carryRoomBacklogToMasters({ id: roomId, bindingId, projectId: w.projectId }),
     ).toEqual([]);
     expect(await retractBacklogBlocks()).toBe(0);
-    expect(await voicedCount()).toBe(3);
-    expect(await owedTexts()).toHaveLength(3);
+    expect(await voicedCount()).toBe(5);
+    expect(await owedTexts()).toHaveLength(5);
     const [wake] = await rows<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM pipeline_outbox WHERE type = 'roomAsk.asked' AND payload->>'askId' IN (SELECT id::text FROM support_actions WHERE room_id = ${roomId}::uuid)`,
     );

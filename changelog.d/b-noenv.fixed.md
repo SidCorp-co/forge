@@ -1,0 +1,1 @@
+**A release of a project with no production environment reads "Released, not deployed", never live.** A `live` declaration there is refused `RELEASE_LIVE_NO_PRODUCTION`, and a release attempt no longer settles before it started (ISS-2188).

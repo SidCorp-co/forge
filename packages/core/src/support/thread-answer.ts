@@ -96,3 +96,11 @@ export async function reportHandedAt(
   );
   return allReports ? last : null;
 }
+
+export function answersMessage(
+  at: Date,
+  message: { createdAt: Date; handedAt?: Date | undefined },
+): boolean {
+  const from = Math.max(message.createdAt.getTime(), message.handedAt?.getTime() ?? 0);
+  return at.getTime() > from;
+}

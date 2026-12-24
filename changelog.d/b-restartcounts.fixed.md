@@ -1,0 +1,1 @@
+**A server restart result names the restarts of the pods that served before and now, and a cut exec result says how many lines of how many it shows.** A pod being terminated no longer counts as serving (ISS-2189).

@@ -12,6 +12,7 @@ const base = {
   approval: null,
   approvalRequired: true,
   landedOn: null,
+  deployed: true,
   verified: { level: "none", proven: 0, total: 0, check: null, provider: null, judgedOn: null },
 } as const;
 
@@ -87,5 +88,13 @@ describe("a release of a project that names its testing environment", () => {
   it("asks the owner once every one has passed on dev", () => {
     expect(standing({ state: "landed", landedOn: "release/stg", verified: onDev(3, 26) }).next).toBe("Have it judged on dev first");
     expect(standing({ state: "landed", landedOn: "release/stg", verified: onDev(26, 26) }).next).not.toBe("Have it judged on dev first");
+  });
+});
+
+describe("a shipped release of a project with no production environment (ISS-2188)", () => {
+  it("reads released, not deployed, never a dated release", () => {
+    const s = standing({ state: "shipped", releasedAt: "2026-12-24T08:15:29Z", deployed: false });
+    expect(s.status).toBe("Released, not deployed");
+    expect(standing({ state: "shipped", releasedAt: "2026-12-24T08:15:29Z" }).status).toBe("Released 2026-12-24");
   });
 });

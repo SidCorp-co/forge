@@ -52,7 +52,7 @@ import { reportThreadFor } from './report-thread.js';
 import { boundButUndeclared, declareSupportRooms, heldElsewhere, roomIsBound } from './rooms.js';
 import { isQuestionThread } from './rules.js';
 import { type SessionDoor, screenForThread } from './screen.js';
-import { sharedThreadRefusal, standingIn } from './shared-thread.js';
+import { sharedReach } from './shared-thread.js';
 import { insertAction, type RoomRow, roomsOfProject } from './store.js';
 import {
   postInThread,
@@ -498,18 +498,19 @@ async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Pr
         );
       return postAtTop(actor, recording, input.text, input.thread, input.report, input);
     }
-    // another project's shared operations room takes this project's posts in its own thread alone
-    const shared = followed.filter((f) => isShared(f.room));
-    // ... but also in a thread it has standing in there (ISS-1439)
-    for (const at of shared) {
-      if (input.rid && at.room.rid !== input.rid) continue;
-      if (await standingIn(at.room, input.thread)) {
-        return postInNamedThread(actor, [at], { ...input, thread: input.thread });
-      }
-    }
-    const named = input.rid ? shared.find((f) => f.room.rid === input.rid) : undefined;
-    if (named) return sharedThreadRefusal(actor.projectId, named.room, input.thread);
-    const open = rooms.filter((r) => !shared.includes(r));
+    // another project's shared operations room takes this project's posts in its own thread alone,
+    // or in one it has standing in (ISS-1439); the reads apply the same rule (`sharedReach`)
+    const reach = await sharedReach(
+      actor.projectId,
+      followed,
+      input.rid,
+      input.thread,
+      'Nothing was posted.',
+    );
+    if (reach?.ok)
+      return postInNamedThread(actor, [reach.value], { ...input, thread: input.thread });
+    if (reach) return reach;
+    const open = rooms.filter((r) => !followed.includes(r) || !isShared(r.room));
     return postInNamedThread(actor, open, { ...input, thread: input.thread });
   }
   // a room its project's master voices takes a post naming it and no thread as the opening of one: how a

@@ -1844,6 +1844,7 @@ export const SUPPORT_HEALTH_CAUSES = [
 	"LOGIN_EXPIRED",
 	"TURNS_UNANSWERED",
 	"RECEIVER_UNPLACED",
+	"MASTER_WAIT",
 ] as const;
 export type SupportHealthCause = (typeof SUPPORT_HEALTH_CAUSES)[number];
 

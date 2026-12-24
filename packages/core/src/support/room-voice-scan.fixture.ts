@@ -30,6 +30,18 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
+    file: 'support/health.ts',
+    phrase: 'message(s) placed for a master have waited over',
+    reason:
+      "an operator health line (ISS-2193, MASTER_WAIT) read at the support health door, never relayed to a room: it names the master's owed list that holds the wait",
+  },
+  {
+    file: 'support/health.ts',
+    phrase: "the master's owed list holds them",
+    reason:
+      'the same operator health line (ISS-2193, MASTER_WAIT): it names the owed list the wait sits in, read at the health door and never relayed to a room',
+  },
+  {
     file: 'support/access.ts',
     phrase: "A project's master answers a parked question",
     reason:

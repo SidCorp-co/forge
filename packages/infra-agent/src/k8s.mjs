@@ -11,7 +11,7 @@ import { childEnv } from './exec.mjs';
 import { ownedPodNames, podAt, requireOwnerApproval } from './k8s-guard.mjs';
 import { AgentRefusal, envChangeOf, paramsOf, SECRET_NAME, targetAllowed } from './params.mjs';
 import { describeTemplate, recordedSpec, recordSpec } from './rollback-record.mjs';
-import { tailChars } from './scrub.mjs';
+import { tailChars, tailMarked } from './scrub.mjs';
 
 const W = { target: ['workload', true] };
 const ROLLOUT_WAIT = '--timeout=180s';
@@ -69,12 +69,13 @@ export async function podsOf(ctx, target) {
   return ownedPodNames(target, await json(ctx, ['get', 'pods', '-l', sel], `get pods of ${target}`));
 }
 
-/** The workload as the ledger reads it: replicas, image per container, and the pods' restart count (BC-12). */
+/** The workload as the ledger reads it: replicas, image per container, and the restart count of the pods serving it now, from its own selector (BC-12). */
 async function snapshot(ctx, target) {
   const w = await json(ctx, ['get', target], `get ${target}`);
   const sel = selectorOf(w);
   const pods = sel ? await json(ctx, ['get', 'pods', '-l', sel], `get pods of ${target}`) : { items: [] };
-  const restarts = pods.items.reduce(
+  const serving = pods.items.filter((pod) => !pod.metadata?.deletionTimestamp);
+  const restarts = serving.reduce(
     (n, pod) => n + (pod.status?.containerStatuses ?? []).reduce((m, c) => m + (c.restartCount ?? 0), 0),
     0,
   );
@@ -84,6 +85,7 @@ async function snapshot(ctx, target) {
       replicas: w.spec?.replicas ?? null,
       ready: w.status?.readyReplicas ?? 0,
       restarts,
+      pods: serving.length,
       images: Object.fromEntries(containers.map((c) => [c.name, c.image])),
       commands: Object.fromEntries(containers.map((c) => [c.name, c.command ?? null])),
       generation: w.metadata?.generation ?? null,
@@ -119,7 +121,7 @@ async function rolled(ctx, target, before, r, say, what) {
   let result;
   if (!changed) result = `FAILED: ${what} of ${target} exited ${r.code}: ${r.stderr.trim()} (asked: ${say})`;
   else if (!done) result = `FAILED: the rollout of ${target} did not finish: ${(wait.stderr || wait.stdout).trim()} (${say})`;
-  else result = `${say}; rollout complete, restarts ${before.restarts} -> ${after.restarts}`;
+  else result = `${say}; rollout complete. Restarts of the ${before.pods ?? 'unread'} pods that served before: ${before.restarts}. Restarts of the ${after.pods} pods serving now: ${after.restarts}`;
   return { ok: done, before, after, result };
 }
 
@@ -257,7 +259,7 @@ export const k8sActions = {
     targetAllowed(ctx.server, p.target);
     const pod = podAt(p.target, await podsOf(ctx, p.target), p.index ?? 0);
     const r = await kubectl(ctx, ['exec', pod, ...(p.container ? ['-c', p.container] : []), '--', ...p.command], { timeoutMs: 120_000 });
-    const out = tailChars(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
+    const out = tailMarked(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
     return { ok: r.code === 0 && !r.timedOut, result: r.code === 0 ? out : `exec in ${pod} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
   },
   async delete_pod(ctx) {

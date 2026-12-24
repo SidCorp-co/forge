@@ -24,7 +24,6 @@ import { pipelineRuns } from '../db/schema.js';
 import { innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { releaseRunsByVersion, writeRunMetadata } from '../pipeline/index.js';
 import {
-  allRecordedEarlier,
   criteriaOwedSentence,
   draftOwesCriteria,
   issuesWithoutCriteria,
@@ -232,12 +231,11 @@ async function declareDraftLive(args: {
       '/decision',
     );
   }
-  // no production environment: a draft is settled only where every issue it holds is already recorded
-  // under an earlier release (ISS-1872): nothing is left to ship, and the record carries them again
+  // no production environment: nothing production serves exists to declare live (ISS-2188)
   if (owed) {
     throw refuseRelease('RELEASE_LIVE_NO_PRODUCTION', await criteriaOwedSentence(owed));
   }
-  if (!args.production && !(await allRecordedEarlier(projectId, args.issueIds))) {
+  if (!args.production) {
     const bare = await issuesWithoutCriteria(args.issueIds);
     // an issue with no criteria is what holds such a draft open: its record closed nothing (ISS-1880)
     const way =
@@ -246,7 +244,7 @@ async function declareDraftLive(args: {
         : '';
     throw refuseRelease(
       'RELEASE_LIVE_NO_PRODUCTION',
-      `This project declares no production environment, so no release of it is declared live there. A draft whose every issue an earlier release already records is settled here; this one still holds work no release records.${way}`,
+      `This project declares no production environment, so no release of it is declared live there: nothing is served that a live declaration could name. Declare production in the project document, or record the release (POST /api/projects/${projectId}/release-records), which reads it as released, not deployed.${way}`,
     );
   }
   // a draft has no cut and so no promotion to wait on: the record is the performed release, not a promotion's

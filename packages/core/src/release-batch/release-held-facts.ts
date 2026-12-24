@@ -13,6 +13,12 @@ export async function deploysFromOf(projectId: string): Promise<string | null> {
   return read.ok ? (read.path.production?.declaration.deploysFrom ?? null) : null;
 }
 
+/** Whether the project declares a production environment at all (ISS-2188); an unreadable path reads as declared, never as a false "not deployed". */
+export async function productionDeclared(projectId: string): Promise<boolean> {
+  const read = await readReleasePath(projectId);
+  return read.ok ? read.path.production != null : true;
+}
+
 export async function heldFactsOf(
   projectId: string,
   parts: readonly Part[],

@@ -48,13 +48,6 @@ export interface DeliveryOptions {
   blocks?: readonly StagedBlock[] | undefined;
 }
 
-/**
- * What a transport is asked to show for a request it is working on.
- */
-export type RequestAck =
-  | { kind: 'received'; messageId: string; on: boolean }
-  | { kind: 'working'; on: boolean };
-
 export interface ConversationHistoryMessage {
   role: 'user' | 'assistant';
   authorLabel: string | null;
@@ -94,9 +87,9 @@ export interface ConversationTransport {
   ): Promise<DeliveryReceipt>;
   fetchHistory(venue: ConversationVenue, limit: number): Promise<ConversationHistoryMessage[]>;
   /**
-   * Show the venue that a request was received, or that work on it is under way.
+   * Show the venue that work on a request is under way (`on`), or take the signal back. Never a reaction.
    */
-  acknowledge?(venue: ConversationVenue, ack: RequestAck): Promise<void>;
+  showWorking?(venue: ConversationVenue, on: boolean): Promise<void>;
   /**
    * Whether this venue is still reachable, asked BEFORE expensive work rather than instead of `deliver`.
    */

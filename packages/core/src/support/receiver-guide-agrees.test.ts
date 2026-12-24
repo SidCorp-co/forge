@@ -5,7 +5,7 @@
 import { SUPPORT_TREE_DOORS } from '@forge/contracts/conversation-tree';
 import { describe, expect, it } from 'vitest';
 import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
-import { INCIDENT_TEACHING } from './receiver-turn.js';
+import { BELONGING_TEACHING, INCIDENT_TEACHING } from './receiver-turn.js';
 import { TREE_ACT_CARDS } from './tree-cards.js';
 
 const guide = () => seededTeaching().get('guide-room-receiver')?.body ?? '';
@@ -33,5 +33,17 @@ describe('the receiver is taught one way to record an incident', () => {
     expect(JSON.stringify(TREE_ACT_CARDS).replaceAll('\\"', '"')).toContain(
       `door "${doorOf(INCIDENT_TEACHING)}"`,
     );
+  });
+});
+
+describe('the receiver is taught a recorded thread is its project’s (ISS-2193)', () => {
+  it('the guide no longer places a point "never by where it was posted"; it takes the thread’s `project` as the default and says to name both', () => {
+    const body = guide();
+    expect(body).not.toContain('never by who wrote it or where it was posted');
+    expect(body).toMatch(/`project` is that project's recorded thread/);
+    expect(body).toMatch(/name both projects/);
+  });
+  it('the turn line names the same field the receiver line carries', () => {
+    expect(BELONGING_TEACHING).toContain('`project`');
   });
 });

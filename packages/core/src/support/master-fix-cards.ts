@@ -46,7 +46,7 @@ export const MASTER_FIX_REST_CARDS = {
     example: {
       rid: 'GENERAL',
       thread: 'q7XkP2mN9aB4cD8e',
-      proposal: 'p4Wn8',
+      proposal: 'K7QW4M',
       message: 'm5Yc1JbE2',
       decision: 'agree',
     },

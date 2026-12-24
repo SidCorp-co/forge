@@ -376,6 +376,8 @@ export interface ReleaseSummary
 	landedOn: string | null;
 	/** What a recorded landing shipped failing; null where nothing it carried failed. */
 	shippedFailing: ReleaseShippedFailing | null;
+	deployed: boolean;
+	stateLabel: string | null;
 	/** The release's name and its two-to-three-sentence summary, written when it was cut (REQ-40 BC-14); null until written, and on a draft nobody cut. */
 	name: string | null;
 	summary: string | null;

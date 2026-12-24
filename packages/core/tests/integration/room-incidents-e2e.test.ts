@@ -361,7 +361,8 @@ describe('a recorded day read by meaning', () => {
       (await rows<{ n: number }>(sql`SELECT count(*)::int AS n FROM support_room_incidents`))[0]?.n,
     ).toBe(before?.n);
 
-    // the agent reads the lines and records what it judged; core records the three, not the ordinary ones
+    // the agent reads the lines and records what it judged; the second complaint is of the first one's
+    // thread, so it joins that incident (ISS-2138) and core holds two incidents, not three, none on the ordinary ones
     for (const [signal, messages] of [
       ['complaint', [complaint1]],
       ['complaint', [complaint2]],
@@ -377,7 +378,6 @@ describe('a recorded day read by meaning', () => {
         h.signal,
       ]),
     ).toEqual([
-      ['09:47', 'complaint'],
       ['10:00', 'complaint'],
       ['10:26', 'question_repeated'],
     ]);

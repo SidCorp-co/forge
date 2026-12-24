@@ -21,7 +21,8 @@ import {
 } from '../integrations/rocketchat/index.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { LOGIN_EXPIRED_DETAIL, lastTurnFailedLogin } from './login-failed.js';
-import { masterVoiceOf } from './master-voice.js';
+import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
+import { roomMessagesOwed } from './master-voice-owed.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { titleWords } from './room-read-words.js';
 import { bindingNamesRoom } from './rooms.js';
@@ -121,6 +122,21 @@ async function unplacedByReceiverOf(room: RoomRow, now: Date) {
   return row ?? null;
 }
 
+export const MASTER_WAIT_MINUTES = 10;
+
+export function masterWaitOf(
+  owed: readonly { rid: string; sinceMs: number; core?: boolean }[],
+  rid: string,
+  minutes: number = MASTER_WAIT_MINUTES,
+): { n: number; oldestMin: number } | null {
+  const waiting = owed.filter((m) => m.rid === rid && !m.core && m.sinceMs >= minutes * 60_000);
+  if (waiting.length === 0) return null;
+  return {
+    n: waiting.length,
+    oldestMin: Math.floor(Math.max(...waiting.map((m) => m.sinceMs)) / 60_000),
+  };
+}
+
 /** The capabilities the room's box must declare for its turns to run as its grant says. */
 async function capabilitiesNeeded(room: RoomRow): Promise<string[]> {
   if (room.kind === 'operations') return ['confinedChatNetwork'];
@@ -193,7 +209,19 @@ export async function roomHealth(
   }
 
   // a room its project's master voices runs no session by design (ISS-1885): none is a fault there
-  if (await masterVoiceOf(room)) return { health: done(causes), name };
+  const voice = await masterVoiceOf(room);
+  if (voice) {
+    const owed = (
+      await Promise.all((await mastersOfVoicedRoom(room, voice)).map((p) => roomMessagesOwed(p)))
+    ).flat();
+    const wait = masterWaitOf(owed, room.rid);
+    if (wait)
+      add(
+        'MASTER_WAIT',
+        `${wait.n} message(s) placed for a master have waited over ${MASTER_WAIT_MINUTES} min with no answer (the oldest ${wait.oldestMin} min); the master's owed list holds them`,
+      );
+    return { health: done(causes), name };
+  }
 
   const session = room.sessionId ? await sessionRowById(room.sessionId) : null;
   if (!session) {

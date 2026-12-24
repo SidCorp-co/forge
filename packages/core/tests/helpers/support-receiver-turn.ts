@@ -4,14 +4,21 @@ import { sql } from 'drizzle-orm';
 import { expect } from 'vitest';
 import { rows } from './factories.js';
 
+// Ticks the sweep as production's `support.room-drain` timer does, so a turn sent back to `pending` is received (ISS-2131).
 export async function untilReceived(): Promise<void> {
-  const waiting = async () =>
-    (
+  const { receiveOwed } = await import('../../src/support/receiver.js');
+  const waiting = async () => {
+    await receiveOwed();
+    return (
       await rows<{ n: number }>(
-        sql`SELECT count(*)::int AS n FROM support_actions WHERE output->'receiver'->>'state' IN ('pending', 'receiving')`,
+        sql`SELECT count(*)::int AS n FROM support_actions
+             WHERE output->'receiver'->>'state' IN ('pending', 'receiving')
+               AND NOT (output->'receiver'->>'state' = 'pending'
+                        AND COALESCE(output->'receiver'->>'cause', '') LIKE 'no-device%')`,
       )
     )[0]?.n;
-  await expect.poll(waiting, { timeout: 30_000 }).toBe(0);
+  };
+  await expect.poll(waiting, { timeout: 30_000, interval: 250 }).toBe(0);
 }
 
 export interface ReceiverTurn {

@@ -11,7 +11,7 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { personsOpenQuestions } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
 import { NOT_IN_RECEIVER } from './receiver-state.js';
-import { answersThread, closesCarriedNote } from './thread-answer.js';
+import { answersMessage, answersThread, closesCarriedNote } from './thread-answer.js';
 
 /** A message older than this is no one's wait any more. */
 const STALE_AFTER_MS = 3 * 24 * 60 * 60_000;
@@ -76,6 +76,9 @@ export interface HeardMessage {
   basis?: VoicedBasis;
 }
 
+const handedOf = (r: { handedAt: string | null }): Date | undefined =>
+  r.handedAt && !Number.isNaN(Date.parse(r.handedAt)) ? new Date(r.handedAt) : undefined;
+
 /** Messages the master of `projectId` was woken for whose thread nothing has answered since, oldest first. */
 export async function roomMessagesOwed(
   projectId: string,
@@ -94,6 +97,7 @@ export async function roomMessagesOwed(
       input: supportActions.input,
       basis: sql<VoicedBasis | null>`${supportActions.output}->'voiced'->>'basis'`,
       backlog: sql<boolean>`COALESCE((${supportActions.output}->'voiced'->>'backlog')::boolean, false)`,
+      handedAt: sql<string | null>`${supportActions.output}->'receiver'->>'at'`,
       createdAt: supportActions.createdAt,
     })
     .from(supportActions)
@@ -162,7 +166,12 @@ export async function roomMessagesOwed(
         ...(r.basis ? { basis: r.basis } : {}),
         createdAt: r.createdAt,
         answered: answers.some(
-          (a) => a.rid === r.rid && a.thread === r.thread && a.at > r.createdAt && (core || a.post),
+          (a) =>
+            a.rid === r.rid &&
+            a.thread === r.thread &&
+            a.at > r.createdAt &&
+            (core ||
+              (a.post && answersMessage(a.at, { createdAt: r.createdAt, handedAt: handedOf(r) }))),
         ),
         sinceMs: Math.max(0, now.getTime() - r.createdAt.getTime()),
       };
@@ -176,7 +185,7 @@ export async function roomMessagesOwed(
     // a core fact is no person's question: it is owed until a post answers it, whoever is in the thread
     const ofRid = rows
       .filter((r) => r.rid === rid && r.actorKind !== 'core')
-      .map((r) => ({ ...r, ownThread: r.basis === 'thread' && !r.backlog }));
+      .map((r) => ({ ...r, handedAt: handedOf(r) }));
     for (const id of await personsOpenQuestions(rid, ofRid)) keep.add(id);
   }
   // one fact owed once: copies of it on several records of the room, or recorded twice, are one wait (ISS-1965)

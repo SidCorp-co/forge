@@ -15,13 +15,14 @@ export interface ReleaseStanding {
   next: string | null;
 }
 
-type Standing = Pick<ReleaseDetail, "state" | "releasedAt" | "approval" | "approvalRequired" | "production" | "ownerDeploys" | "verified" | "landedOn">;
+type Standing = Pick<ReleaseDetail, "state" | "releasedAt" | "approval" | "approvalRequired" | "production" | "ownerDeploys" | "deployed" | "verified" | "landedOn">;
 
 function statusOf(r: Standing, t: Copy, date: (iso: string) => string): string {
   if (r.state === "shipped" && r.ownerDeploys) {
     return r.releasedAt ? t("releases.standing.status.mergedAt", { at: date(r.releasedAt) }) : t("releases.standing.status.merged");
   }
   if (r.state === "in_progress" && r.ownerDeploys) return t("releases.standing.status.merging");
+  if (r.state === "shipped" && r.deployed === false) return t("releases.standing.status.notDeployed");
   if (r.state === "shipped" && r.releasedAt) return t("releases.standing.status.shippedAt", { at: date(r.releasedAt) });
   // a landing on a branch production does not deploy from: production does not serve it
   if (r.state === "landed" && r.landedOn) return t("releases.standing.status.landedOn", { branch: r.landedOn });

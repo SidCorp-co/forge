@@ -115,15 +115,20 @@ describe('stale unblocked work', () => {
        WHERE project_id = ${projectId} AND dedupe_key LIKE 'stale-issue:%'`)) as unknown as {
       body: string;
     }[];
-    expect(bell?.body).toMatch(/\/issues\/[0-9a-f-]{36}\)/);
-    expect(bell?.body).toMatch(/; owner: .+; act: .+/);
-    expect(bell?.body).not.toMatch(/ISS-\d/);
+    expect(bell?.body).toMatch(/^1 việc chưa ai nhận; cũ nhất — .+: 26 giờ$/); // i18n-allow: Vietnamese line
+    expect(bell?.body).not.toMatch(/\/issues\/|ISS-\d/);
   });
 });
 
 describe('the digest after its day (ISS-2072 c4)', () => {
   it('posts nothing for the same set, and one with what a finished wave closed and dispatched', async () => {
     const { tellStaleIssues } = await import('../../src/stale-owner-sweep.js');
+    const runId = randomUUID();
+    await db.execute(sql`
+      INSERT INTO pipeline_runs (id, project_id, kind, status) VALUES (${runId}, ${projectId}, 'interactive', 'running')`);
+    await db.execute(sql`
+      INSERT INTO agent_sessions (id, project_id, user_id, pipeline_run_id, kind, status, last_heartbeat_at)
+      VALUES (${randomUUID()}, ${projectId}, ${ownerId}, ${runId}, 'master', 'running', now())`);
     const bodies = async () =>
       (
         (await db.execute(sql`
@@ -316,7 +321,6 @@ describe('a decision that waits on a person until its revisit date (ISS-1863, FB
     // the decision is itself written moments ago, and neither a comment nor a decision restarts the clock
     expect((await stale()).map((i) => i.key)).not.toContain(waiting.key);
 
-    // a later decision with its date passed no longer holds the issue
     await decide(waiting.id, new Date(Date.now() - 86_400_000).toISOString(), 1);
     expect((await stale()).map((i) => i.key)).toContain(waiting.key);
   });

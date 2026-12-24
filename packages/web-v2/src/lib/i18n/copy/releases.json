@@ -223,6 +223,7 @@
     "releases.standing.status.mergedAt": "Merged {at}",
     "releases.standing.status.merging": "Accepted, merging",
     "releases.standing.status.returned": "Returned for changes",
+    "releases.standing.status.notDeployed": "Released, not deployed",
     "releases.standing.status.shipped": "Released",
     "releases.standing.status.shippedAt": "Released {at}",
     "releases.standing.tag.none": "None",

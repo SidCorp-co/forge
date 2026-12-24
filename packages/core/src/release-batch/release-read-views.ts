@@ -106,6 +106,7 @@ export interface Shared {
   approvalEnforced?: boolean;
   /** Whether the project document declares a production environment. */
   production?: boolean;
+  deployable?: boolean;
   /** The version of the release already holding the head a cut would carry (`headHeldBy`, ISS-1645); null where none. */
   headHeldBy?: string | null;
   /** Per landed version, the request that promoted its branch into production's, merged after it landed (ISS-1731). */
@@ -268,6 +269,13 @@ function splitOf(p: Part, s: Shared): ReleaseSplit | null {
   return { issueIds: oldest, rest: p.issueIds.length - oldest.length };
 }
 
+export function releasedNotDeployedLabel(
+  state: Part['state'],
+  deployable?: boolean,
+): string | null {
+  return state === 'shipped' && deployable === false ? 'Released, not deployed' : null;
+}
+
 export function summaryOf(p: Part, s: Shared): ReleaseSummary {
   const facts = p.issueIds.flatMap((id) => s.facts.issues.get(id) ?? []);
   const judged = weighedOf(p, s).map((w) => w.readings.map((r) => r.view));
@@ -296,6 +304,8 @@ export function summaryOf(p: Part, s: Shared): ReleaseSummary {
     current: s.current === p.version,
     landedOn: p.landedOn,
     shippedFailing: p.shippedFailing,
+    deployed: s.deployable !== false,
+    stateLabel: releasedNotDeployedLabel(p.state, s.deployable),
     ...turn,
     name: p.naming?.name ?? null,
     summary: p.naming?.summary ?? null,

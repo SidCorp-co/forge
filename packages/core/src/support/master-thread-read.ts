@@ -28,6 +28,7 @@ import {
 import { scrubUnlessVoiced } from './master-voice.js';
 import { type Answerer, answererIn } from './one-answerer.js';
 import type { Outcome } from './outcome.js';
+import { sharedReach } from './shared-thread.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { type TreeFact, treeFactsOf } from './tree-facts.js';
 
@@ -243,10 +244,15 @@ export async function readThreadAsMaster(
   let at = recording;
   if (!at) {
     // another project's shared operations room shows this project's own thread alone (ISS-1242)
+    const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing);
+    if (reach && !reach.ok) return reach;
     const open = rooms.filter((r) => !(followed.includes(r) && isShared(r.room)));
-    const found = await roomOfThread(open, input.rid, input.thread, nothing);
-    if (!found.ok) return found;
-    at = found.value.at;
+    if (reach?.ok) at = reach.value;
+    else {
+      const found = await roomOfThread(open, input.rid, input.thread, nothing);
+      if (!found.ok) return found;
+      at = found.value.at;
+    }
   }
   return {
     ok: true,
@@ -275,10 +281,15 @@ export async function readThreadImageAsMaster(
   }
   let at = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
   if (!at) {
+    const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing);
+    if (reach && !reach.ok) return reach;
     const open = rooms.filter((r) => !(followed.includes(r) && isShared(r.room)));
-    const found = await roomOfThread(open, input.rid, input.thread, nothing);
-    if (!found.ok) return found;
-    at = found.value.at;
+    if (reach?.ok) at = reach.value;
+    else {
+      const found = await roomOfThread(open, input.rid, input.thread, nothing);
+      if (!found.ok) return found;
+      at = found.value.at;
+    }
   }
   return readImage(at.room, { message: input.message, n: input.n, thread: input.thread });
 }

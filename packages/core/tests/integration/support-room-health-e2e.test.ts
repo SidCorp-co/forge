@@ -69,11 +69,17 @@ async function waited(thread: string, ms: number): Promise<void> {
      WHERE room_id = ${roomId}::uuid AND thread = ${thread} AND kind = 'message_in'`);
 }
 
+async function pastTheHealthWindow(): Promise<void> {
+  await rows(sql`
+    UPDATE support_actions SET created_at = now() - interval '3 hours'
+     WHERE room_id = ${roomId}::uuid AND output->'receiver'->>'state' = 'failed'`);
+}
+
 /** Two of the drain's ticks, as its process timer runs them every 2 s (`timer-registry.ts`). */
 async function ticks(): Promise<void> {
-  const { drainSupportRooms } = await import('../../src/support/dispatch.js');
-  await drainSupportRooms();
-  await drainSupportRooms();
+  const { recoverSupportRooms } = await import('../../src/support/index.js');
+  await recoverSupportRooms();
+  await recoverSupportRooms();
 }
 
 beforeAll(async () => {
@@ -189,6 +195,7 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
     // well inside the 30 s a failed dispatch waits: finding no box is not a failed dispatch
     await expect.poll(() => seen, { timeout: 5_000 }).toContain('is the export stuck?');
     await w.settleWarm();
+    await pastTheHealthWindow();
   });
 
   // ISS-1467: a master never posts into a room its users read, so the answer a waiting thread of this
@@ -227,6 +234,7 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
     await warmRoomsOfDevice(w.box.deviceId);
     await expect.poll(() => seen, { timeout: 5_000 }).toContain('did my import finish?');
     await w.settleWarm();
+    await pastTheHealthWindow();
   });
 
   it('names a binding switched off', async () => {

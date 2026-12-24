@@ -1,7 +1,6 @@
 // A group room's window, read for whom it speaks to. Production Rocket.Chat rooms, September 2026
 // (chat mining, 2026-10-07): the handle answered messages that tagged only a colleague, said it
-// would stop when told to and spoke again, and people asked for it to be removed. Every message
-// below is one of those, with the people renamed.
+// would stop when told to and spoke again, and people asked for it to be removed.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,7 +14,10 @@ const state: {
   presence: Record<string, unknown> | null;
   quieted: unknown[];
   turns: { message: string; speakerKey: string }[];
-} = { said: [], presence: null, quieted: [], turns: [] };
+  anchor: { messageId: string | null; receivedAt: Date; authorLabel: string } | null;
+  reactions: unknown[];
+  typing: boolean[];
+} = { said: [], presence: null, quieted: [], turns: [], anchor: null, reactions: [], typing: [] };
 
 vi.mock('../orgs/index.js', async () => {
   const { z } = await import('zod');
@@ -28,6 +30,9 @@ vi.mock('../orgs/index.js', async () => {
 vi.mock('../conversations/index.js', async () => {
   const presence = await vi.importActual<typeof import('../conversations/presence.js')>(
     '../conversations/presence.js',
+  );
+  const working = await vi.importActual<typeof import('../conversations/working-indicator.js')>(
+    '../conversations/working-indicator.js',
   );
   return {
     applyRoomPresence: presence.applyRoomPresence,
@@ -64,7 +69,14 @@ vi.mock('../conversations/index.js', async () => {
       })),
     roomHandles: async () => [{ userId: 'h-1', handle: 'helper' }],
     assistantSentExternalIds: async () => new Set<string>(),
-    conversationTransport: () => null,
+    conversationTransport: () => ({
+      acknowledge: async (_venue: unknown, ack: unknown) => {
+        state.reactions.push(ack);
+      },
+      showWorking: async (_venue: unknown, on: boolean) => {
+        state.typing.push(on);
+      },
+    }),
     decideProactivity: async () => ({ speak: true }),
     setRoomQuiet: async (_id: string, quiet: unknown) => {
       state.quieted.push(quiet);
@@ -73,11 +85,11 @@ vi.mock('../conversations/index.js', async () => {
     linkedSpeakerOf: () => ({ userId: null }),
     handleForProject: async () => 'h-1',
     effectiveConversationMode: () => 'assistant',
-    explicitAnchor: () => null,
+    explicitAnchor: () => state.anchor,
     replyLanguageOf: () => 'vi',
     languageOfTag: () => 'vi',
     personCount: async () => 3,
-    acknowledgeRequest: () => null,
+    showWorking: working.showWorking,
     reserveDelivery: async () => undefined,
     withTerminalStatus: async (routed: unknown) => routed,
   };
@@ -140,6 +152,9 @@ beforeEach(() => {
   state.presence = null;
   state.quieted = [];
   state.turns = [];
+  state.anchor = null;
+  state.reactions = [];
+  state.typing = [];
 });
 
 describe('a group room message that tags only a person is theirs', () => {
@@ -189,5 +204,19 @@ describe('a stop request quiets the room until the handle is named again', () =>
     await route({ author: 'dung', content: '@helper kiểm tra giúp ISS-12' }); // i18n-allow: production message, renamed
     expect(state.turns).toHaveLength(1);
     expect(state.quieted).toEqual([null]);
+  });
+});
+
+describe('a request that reaches the room is reacted to by no code path of core (ISS-2195)', () => {
+  it('records zero reactions over an anchored request, however old it already is', async () => {
+    state.anchor = {
+      messageId: 'x-1',
+      receivedAt: new Date(Date.now() - 60_000),
+      authorLabel: 'binh',
+    };
+    await route({ author: 'binh', content: '@helper ISS-84 đang Open mà sao không chạy?' }); // i18n-allow: production message, renamed
+    expect(state.turns).toHaveLength(1);
+    expect(state.reactions).toEqual([]);
+    expect(state.typing).toEqual([true, false]);
   });
 });

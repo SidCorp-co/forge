@@ -29,7 +29,7 @@ import { type RoomRow, roomById } from './store.js';
  */
 export const BACKLOG_LOOKBACK_MS = 24 * 60 * 60_000;
 
-/** Makes each unanswered member message of a voiced room owed to its masters; returns the message rows it carried. */
+/** Makes each unanswered member message of a voiced room that the receiver placed owed to its masters; returns the message rows it carried. */
 export async function carryRoomBacklogToMasters(
   room: Pick<RoomRow, 'id' | 'bindingId' | 'projectId'>,
   now: Date = new Date(),
@@ -60,6 +60,7 @@ export async function carryRoomBacklogToMasters(
         gt(supportActions.createdAt, new Date(now.getTime() - BACKLOG_LOOKBACK_MS)),
         sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'voiced')`,
         sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'dropped')`,
+        sql`${supportActions.output}->'receiver'->>'state' = 'placed'`,
       ),
     )
     .orderBy(asc(supportActions.createdAt));
@@ -178,10 +179,7 @@ export async function retractBacklogBlocks(now: Date = new Date()): Promise<numb
       );
     if (swept.length === 0) continue;
     const backlogIds = new Set(swept.filter((m) => m.backlog).map((m) => m.id));
-    const open = await personsOpenQuestions(
-      rid,
-      swept.map((m) => ({ ...m, ownThread: m.basis === 'thread' && !m.backlog })),
-    );
+    const open = await personsOpenQuestions(rid, swept);
     // a backlog block on a row older than the window is taken back too, whatever the person test says
     const cutoff = now.getTime() - BACKLOG_LOOKBACK_MS;
     const failing = swept

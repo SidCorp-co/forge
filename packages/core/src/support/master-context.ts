@@ -58,6 +58,7 @@ import { mountRoomDecisionRoutes } from './room-decision-route.js';
 import { recentThreadsNamed } from './room-reads.js';
 import { ROOM_SESSION_THREAD } from './room-session-watch.js';
 import { QUESTION_THREAD_PREFIX, REPLAY_THREAD } from './rules.js';
+import { sharedReach } from './shared-thread.js';
 import { STALL_THREAD_PREFIX } from './stall-wake.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { projectThreadOfRoom, TOP_LEVEL } from './thread.js';
@@ -319,10 +320,15 @@ export async function readContextAsMaster(
   if (input.thread) {
     at = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
     if (!at) {
+      const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing);
+      if (reach && !reach.ok) return reach;
       const open = rooms.filter((r) => !(followed.includes(r) && isShared(r.room)));
-      const found = await roomOfThread(open, input.rid, input.thread, nothing);
-      if (!found.ok) return found;
-      at = found.value.at;
+      if (reach?.ok) at = reach.value;
+      else {
+        const found = await roomOfThread(open, input.rid, input.thread, nothing);
+        if (!found.ok) return found;
+        at = found.value.at;
+      }
     }
   }
   const everyRoom = (await Promise.all(rooms.map((r) => roomsOnRid(r.room.rid)))).flat();
