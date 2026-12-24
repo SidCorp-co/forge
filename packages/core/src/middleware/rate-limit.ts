@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import type { Context, MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import pg from 'pg';
@@ -105,11 +106,16 @@ export async function consumeRateLimit(
 }
 
 /**
- * Extract client IP. Trusts `x-forwarded-for` (left-most) then `x-real-ip`.
- * NOTE: assumes deployment behind a trusted proxy (Traefik/Coolify). Without
- * one, these headers are client-supplied and spoofable.
+ * Extract client IP. `cf-connecting-ip` first: Cloudflare writes it on every request it forwards and
+ * replaces one the client sent, where a client writes the left-most `x-forwarded-for` hop itself, so
+ * a limit keyed by that hop is one a rotating header walks past (ISS-2237). Then `x-forwarded-for`
+ * (left-most) and `x-real-ip`.
+ * NOTE: assumes deployment behind a trusted proxy (Cloudflare, then Traefik/Coolify). A request that
+ * reaches the origin without passing the edge carries headers the client wrote.
  */
 export function getClientIp(c: Context): string | undefined {
+  const edge = c.req.header('cf-connecting-ip')?.trim();
+  if (edge && isIP(edge) !== 0) return edge;
   const xff = c.req.header('x-forwarded-for');
   if (xff) {
     const first = xff.split(',')[0]?.trim();

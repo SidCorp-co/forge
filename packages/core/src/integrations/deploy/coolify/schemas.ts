@@ -8,6 +8,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { refusePrivateUrl } from '@forge/contracts/public-url';
 import { z } from 'zod';
 import { RELEASE_CHANNEL_KEYS, releaseChannelFields } from '../../index.js';
 
@@ -16,7 +17,7 @@ const coolifyTargetSchema = z
     id: z.string().min(1).max(64).optional(),
     label: z.string().min(1).max(100),
     resourceUuid: z.string().min(1).max(200),
-    healthUrl: z.string().url().max(500).optional(),
+    healthUrl: z.string().url().max(500).superRefine(refusePrivateUrl).optional(),
   })
   .transform((t) => ({
     id: t.id ?? randomUUID(),
@@ -28,7 +29,7 @@ const coolifyTargetSchema = z
 const TARGETS_ON_CONNECTION =
   "a Coolify connection carries no deploy target: the application a project deploys is its binding's (`PUT /api/projects/:id/bindings/:bindingId` with `target.applications`). Send this connection config without `targets`.";
 
-const coolifyBaseUrl = z.string().url().max(500);
+const coolifyBaseUrl = z.string().url().max(500).superRefine(refusePrivateUrl);
 
 /** The owner-scoped credential tier: where Coolify is, and nothing a project deploys to. */
 export const coolifyConnectionConfigSchema = z.object({

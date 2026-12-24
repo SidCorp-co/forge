@@ -1,10 +1,11 @@
+import { refusePrivateUrl } from '@forge/contracts/public-url';
 import { rocketchatBindingTargetShape } from '@forge/contracts/support-channel';
 import { chatRoleSchema } from '@forge/contracts/support-operations';
 import { z } from 'zod';
 import { RELEASE_CHANNEL_KEYS, releaseChannelFields } from '../index.js';
 
 export const rocketchatConfigBase = z.object({
-  serverUrl: z.string().url().max(500),
+  serverUrl: z.string().url().max(500).superRefine(refusePrivateUrl),
   // the groups the binding names and who answers them (REQ-75, REQ-77)
   ...rocketchatBindingTargetShape,
   /** The bot account's one role (BC-22): kept on the connection, which is the account. */

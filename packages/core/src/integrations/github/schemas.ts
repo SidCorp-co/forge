@@ -1,5 +1,6 @@
 /** The shapes a GitHub connection and binding are allowed to hold (moved here by ISS-1071). */
 
+import { refusePrivateUrl } from '@forge/contracts/public-url';
 import { z } from 'zod';
 import { RELEASE_CHANNEL_KEYS, releaseChannelFields } from '../index.js';
 
@@ -7,7 +8,7 @@ export const githubConfigBase = z.object({
   installationId: z.number().int().positive().optional(),
   owner: z.string().min(1).max(200).optional(),
   repo: z.string().min(1).max(200).optional(),
-  apiBaseUrl: z.string().url().max(500).optional(),
+  apiBaseUrl: z.string().url().max(500).superRefine(refusePrivateUrl).optional(),
   ...releaseChannelFields,
 });
 

@@ -116,7 +116,7 @@ const ROW_KEYS = 'an id, key, number or slug naming a row, checked under the cal
 /** Every input no credential arrives in, grouped by why. */
 export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
   'a header no credential rides in: media types, sizes, a cache validator, the proxy’s view, a trace id, where a provider’s answer redirects': words`
-    header:accept header:accept-encoding header:cf-ray header:content-encoding
+    header:accept header:accept-encoding header:cf-connecting-ip header:cf-ray header:content-encoding
     header:content-length header:content-type header:host header:if-none-match header:link
     header:location header:mcp-protocol-version header:origin header:range
     header:ratelimit-name header:ratelimit-reset header:referer header:retry-after
