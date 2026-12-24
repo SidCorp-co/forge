@@ -139,8 +139,8 @@ export const PLANTED: Record<string, { text: string; rule: RegExp }> = {
     text: 'Which rule should apply?\n1) Flat fee - simple\n2) By weight - fair',
     rule: /option block with no line recommending/,
   },
-  'a choice buried in a paragraph (two ways, no recommendation)': {
-    text: 'The release is blocked on the key. It can go on either by asking the owner for the key or by rebuilding on the old one, and the first takes a day.',
+  'a choice asked inside a paragraph (two ways, no recommendation)': {
+    text: 'The release is blocked on the key. Should it go on either by asking the owner for the key or by rebuilding on the old one? The first takes a day.',
     rule: /choice inside a paragraph/,
   },
   'a question offering A or B inside prose': {
