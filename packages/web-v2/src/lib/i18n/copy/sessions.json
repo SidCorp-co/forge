@@ -108,6 +108,8 @@
     "sessions.outcome.failed": "Failed",
     "sessions.outcome.swept": "Swept (overdue)",
     "sessions.owns": "this session owns others in this list",
+    "sessions.receiver.earlier": "{n} earlier sessions",
+    "sessions.receiver.noLog": "No log",
     "sessions.receiver.turn": "Turn {n}",
     "sessions.receiver.turns": "Turns of this channel",
     "sessions.receiver.working": "working",

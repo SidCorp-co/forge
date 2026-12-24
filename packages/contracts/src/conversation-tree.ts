@@ -480,11 +480,12 @@ export const SUPPORT_TREE_DOORS = [
 	"decision",
 	"branch",
 	"precedents",
+	"incident",
 ] as const;
 export type SupportTreeDoor = (typeof SUPPORT_TREE_DOORS)[number];
 
 export const SUPPORT_TREE_SHAPE =
-	"{ thread, door: place | ask | sent | settle | decision | branch | precedents, askId?: <ask id> (sent, settle), payload: the door's own request (read the guide channel-tree) }";
+	"{ thread, door: place | ask | sent | settle | decision | branch | precedents | incident, askId?: <ask id> (sent, settle), payload: the door's own request (read the guide channel-tree) }";
 
 export const supportTreeRequestSchema = z.strictObject({
 	thread: supportThreadIdSchema.describe(
@@ -493,7 +494,7 @@ export const supportTreeRequestSchema = z.strictObject({
 	door: z
 		.enum(SUPPORT_TREE_DOORS)
 		.describe(
-			"place a message you were handed, reserve an ask before you question a person, mark it sent or settled, record a decision, or read a branch or the precedents",
+			"place a message you were handed, reserve an ask before you question a person, mark it sent or settled, record a decision, read a branch or the precedents, or record a room incident",
 		),
 	askId: z.uuid().optional().describe("the ask's id: sent and settle name it"),
 	payload: z

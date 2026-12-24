@@ -73,6 +73,7 @@ export interface SessionMetadata {
 export interface ReceiverView {
   conversationId: string;
   turns: number;
+  earlier: number;
   working: boolean;
   lastTurn: { at: string; workingMs: number | null } | null;
   turnLog: { at: string; workingMs: number | null }[];

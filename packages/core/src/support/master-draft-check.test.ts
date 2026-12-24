@@ -1,5 +1,4 @@
 // ISS-2045 criterion 1: a project master reads a draft against the room-reply shape; the session's own
-// draft_check refused it SUPPORT_NOT_THE_ROOM_SESSION.
 // @direct-test-of packages/core/src/support/master-draft-check.ts
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +10,7 @@ vi.mock('./room-decision-search.js', () => ({
 }));
 
 import { masterDraftCheck } from './master-draft-check.js';
+import { ASK_BLOCK } from './reply-shape.js';
 
 const actor = { userId: 'u', projectId: 'p' };
 const team = { room: { rid: 'OPS', kind: 'operations' } };
@@ -40,6 +40,26 @@ describe('a master reads a draft', () => {
   it('an operations room reads the lower 3-line bar', async () => {
     const out = await masterDraftCheck(actor, { draft: 'a\nb\nc\nd' });
     expect(out.ok && out.value.flags.join(' ')).toMatch(/over the 3-line limit/);
+  });
+
+  it('green: the guide’s own four-line question block keep the shape in an operations room (ISS-2045 c1)', async () => {
+    const out = await masterDraftCheck(actor, { draft: ASK_BLOCK });
+    expect(out.ok && out.value.flags).toEqual([]);
+  });
+
+  it('red: a choice buried in a paragraph is reported as a finding, and the post is not refused (ISS-2045 c1)', async () => {
+    const out = await masterDraftCheck(actor, {
+      draft:
+        'It is blocked. It can go on either by asking the owner for the key or by rebuilding on the old one.',
+    });
+    expect(out.ok && out.value.flags.join(' ')).toMatch(/choice inside a paragraph/);
+  });
+
+  it('red: a block of the lines the guide allows is still held to its recommendation', async () => {
+    const out = await masterDraftCheck(actor, {
+      draft: 'Which?\n1) A - cheap\n2) B - slow\n3) C - late',
+    });
+    expect(out.ok && out.value.flags.join(' ')).toMatch(/no line recommending/);
   });
 
   it('a room it does not post in is refused by name', async () => {

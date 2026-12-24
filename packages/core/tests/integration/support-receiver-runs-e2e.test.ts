@@ -25,6 +25,7 @@ const TEN_MINUTES = 10 * 60_000;
 interface ReceiverRow {
   conversationId: string;
   turns: number;
+  earlier: number;
   working: boolean;
   lastTurn: { at: string; workingMs: number | null } | null;
   turnLog: { at: string; workingMs: number | null }[];
@@ -108,5 +109,32 @@ describe('Agents shows a room receiver as one row per channel, each turn by its 
     }
     expect(row.receiver.lastTurn?.workingMs).toBe(row.receiver.turnLog.at(-1)?.workingMs);
     expect(row.receiver.working).toBe(false);
+  });
+
+  it('folds the sessions that began before one channel had a single receiver under its one row, and counts their turns from their transcripts (criterion 2, live-judged at 92 rows)', async () => {
+    // the channel's two earlier sessions as the judge found them: no turn log, a turn count that restarted at a snapshot
+    const legacy = async (day: number, turns: number) => {
+      const [made] = await rows<{ id: string }>(
+        sql`INSERT INTO agent_sessions (project_id, pipeline_run_id, user_id, device_id, title, status, kind, metadata, created_at, updated_at)
+            SELECT project_id, pipeline_run_id, user_id, device_id, title, 'completed', kind,
+                   jsonb_set(jsonb_set(metadata, '{conversationAgent,receiver,log}', '[]'), '{conversationAgent,receiver,sent,turns}', '3'),
+                   created_at - make_interval(days => ${day}), updated_at - make_interval(days => ${day})
+            FROM agent_sessions WHERE metadata -> 'conversationAgent' -> 'receiver' IS NOT NULL ORDER BY created_at DESC LIMIT 1 RETURNING id`,
+      );
+      await rows(
+        sql`INSERT INTO agent_session_turns (agent_session_id, turn_index, role, content)
+            SELECT ${made?.id}::uuid, g, 'user', '{}'::jsonb FROM generate_series(1, ${turns}) g RETURNING id`,
+      );
+      return String(made?.id);
+    };
+    const oldest = await legacy(2, 29);
+    await legacy(1, 13);
+    const receivers = (await sessions()).filter((s) => s.receiver);
+    expect(receivers, 'the channel is one row however many sessions it has had').toHaveLength(1);
+    expect(receivers[0]?.id).not.toBe(oldest);
+    expect(receivers[0]?.receiver?.earlier).toBe(2);
+    expect(receivers[0]?.receiver?.turns).toBeGreaterThanOrEqual(42);
+    const folded = await api(w.owner, 'GET', `/api/agent-sessions/${oldest}`);
+    expect(folded.status, 'a folded session stays readable by its id').toBe(200);
   });
 });

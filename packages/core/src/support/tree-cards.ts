@@ -20,6 +20,12 @@ export const TREE_ACT_CARDS = {
         when: 'a person decides, or you settle an action the room asked for, or a person says how something should be ("X should be Y")',
         do: 'record it with door "decision", so a later message does not reverse it unseen, and place the wait for whoever owes the work beside it: a directive is both rows, never the wait alone; read a branch or the precedents with doors "branch" and "precedents"',
       },
+      {
+        when: 'a person complains about the room’s agent, in any wording, or says the answer was given already',
+        do: 'record it in the same turn with door "incident", payload { signal: "complaint" | "answer_already_given", messages: [<the id of the message you read>] }; the agent’s own ask posted twice is signal "question_repeated" with its posts, oldest first',
+        watch:
+          'recording an incident refuses nothing and stops nothing: the binding owner is told, and a message that is the agent’s own, or no line of this room, is refused by name',
+      },
     ],
     practice: [
       'The payload is the same request the REST door takes (guide `channel-tree`); a refusal names its own TREE_ code and what to send.',

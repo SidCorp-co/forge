@@ -1,6 +1,6 @@
-// The shape REQ-112 asks of a room post (guide `room-reply`): read by draft_check, counted over a replay set; refuses nothing: a post off the shape is told so in its own answer (`postShapeNote`).
+// The shape REQ-112 asks of a room post (guide `room-reply`): read by draft_check, counted over a replay set; refuses nothing.
 
-import { RECOMMENDS } from './reply-audit/hard-shape.js';
+import { BLOCK_OPTION_LINE, isAskBlock, RECOMMENDS } from './reply-audit/hard-shape.js';
 import { median } from './reply-burst.js';
 import { decisionsIn } from './reply-patterns.js';
 
@@ -8,7 +8,13 @@ export const REPLY_MAX_LINES = 5;
 
 export const OPTION_WORDS_MAX = 14;
 
-const OPTION_LINE = /^\s*(?:[-*•]|\(?(?:[1-9]|[a-d])[.)])\s+\S/iu;
+const OPTION_LINE = BLOCK_OPTION_LINE;
+const CHOICE_WORDS =
+  /(?<![\p{L}\p{N}_])(?:either|alternatively|two (?:ways|options)|one way|another way|hoặc|hay là|một là|cách một|cách hai)(?![\p{L}\p{N}_])/iu; // i18n-allow: the Vietnamese words of a choice
+const OR_QUESTION = /[^.?!\n]*(?<![\p{L}\p{N}_])(?:or|hay|hoặc)(?![\p{L}\p{N}_])[^.?!\n]*\?/iu; // i18n-allow: the Vietnamese words of a choice
+
+export const choiceInProse = (text: string): boolean =>
+  optionLinesIn(text).length < 2 && (CHOICE_WORDS.test(text) || OR_QUESTION.test(text));
 const TABLE_LINE = /^\s*\|.*\|\s*$/u;
 
 const linesOf = (text: string): string[] => text.split('\n').filter((l) => l.trim().length > 0);
@@ -22,7 +28,7 @@ const wordsIn = (line: string): number => line.trim().split(/\s+/u).length;
 
 export function lengthProblemIn(text: string, maxLines: number = REPLY_MAX_LINES): string | null {
   const n = lineCountIn(text);
-  return n > maxLines
+  return n > maxLines && !isAskBlock(text)
     ? `it runs ${n} lines, the bar is ${maxLines}: the outcome first, the rest in a picture or a page you link`
     : null;
 }
@@ -33,6 +39,7 @@ export type ShapeRule =
   | 'ROOM_REPLY_NO_RECOMMENDATION'
   | 'ROOM_REPLY_OPTION_LONG'
   | 'ROOM_REPLY_BACKGROUND_FIRST'
+  | 'ROOM_REPLY_CHOICE_IN_PROSE'
   | 'ROOM_ASK_OPTIONS';
 
 export interface ShapeFinding {
@@ -52,7 +59,15 @@ export function shapeFindingsIn(text: string, maxLines: number = REPLY_MAX_LINES
     });
   }
   const options = optionLinesIn(text);
-  const asks = options.length >= 2 || decisionsIn(text) > 0;
+  const prose = choiceInProse(text);
+  const asks = options.length >= 2 || decisionsIn(text) > 0 || prose;
+  if (prose) {
+    found.push({
+      rule: 'ROOM_REPLY_CHOICE_IN_PROSE',
+      problem:
+        'it puts a choice inside a paragraph: ask it as one block (the question, an option per line, one line recommending one and why)',
+    });
+  }
   if (asks && !RECOMMENDS.test(text)) {
     found.push({
       rule: 'ROOM_REPLY_NO_RECOMMENDATION',
@@ -156,7 +171,6 @@ export interface ReplayMeasure {
   broken: { id: string; problems: string[] }[];
 }
 
-/** Whether a post puts a question to a person: a question mark ending a sentence or line, or an option block. */
 export const isQuestion = (text: string): boolean =>
   optionLinesIn(text).length >= 2 || decisionsIn(text) > 0;
 
