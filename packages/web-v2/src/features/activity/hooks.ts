@@ -2,6 +2,7 @@ import { ORG_ACTIVITY_GROUPS, type OrgActivity, type OrgActivityGroup, orgRoom }
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useActiveOrg } from "@/features/orgs";
+import { pacedPoll } from "@/lib/api/poll-pace";
 import { useRoom } from "@/lib/ws/use-room";
 import { activityApi } from "./api";
 
@@ -22,17 +23,22 @@ const stillReading = new Map<string, number>();
 export function useOrgActivity(orgId: string | null) {
   useRoom(orgId ? orgRoom(orgId) : null);
   const client = useQueryClient();
-  return useQuery({
-    queryKey: [ORG_ACTIVITY_ROOT, orgId ?? ""],
-    queryFn: async ({ queryKey }) => {
+  const queryKey = [ORG_ACTIVITY_ROOT, orgId ?? ""] as const;
+  const paced = pacedPoll(
+    queryKey,
+    (data: OrgActivity | undefined) =>
+      data?.refreshing ? Math.min(REFRESHING_CAP_MS, REFRESHING_AGAIN_MS * 2 ** Math.max(0, (stillReading.get(orgId as string) ?? 0) - 1)) : false,
+    async () => {
       const fresh = await activityApi.read(orgId as string);
       stillReading.set(orgId as string, fresh.refreshing ? (stillReading.get(orgId as string) ?? 0) + 1 : 0);
       return keepReadWaits(fresh, client.getQueryData<OrgActivity>(queryKey));
     },
+  );
+  return useQuery({
+    queryKey,
+    ...paced,
     enabled: Boolean(orgId),
     placeholderData: keepPreviousData,
-    refetchInterval: (q) => (q.state.data?.refreshing ? Math.min(REFRESHING_CAP_MS, REFRESHING_AGAIN_MS * 2 ** Math.max(0, (stillReading.get(orgId as string) ?? 0) - 1)) : false),
-    refetchIntervalInBackground: false,
   });
 }
 

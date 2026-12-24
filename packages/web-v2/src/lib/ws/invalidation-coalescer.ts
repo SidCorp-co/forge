@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { POLL_ANSWER_FACTOR, POLL_MAX_MS } from "@/lib/api/poll-pace";
+import { notePollAnswer, pollGapMs } from "@/lib/api/poll-pace";
 import { noteInvalidated } from "@/lib/api/ref-bridge";
 import { invalidateThroughInFlight } from "./invalidate-through-inflight";
 
@@ -14,7 +14,6 @@ interface Window {
 }
 
 const open = new Map<string, Window>();
-const tookMs = new WeakMap<QueryClient, Map<string, number>>();
 const heldHidden = new Map<string, { clients: Set<QueryClient>; queryKey: readonly unknown[] }>();
 
 const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
@@ -31,9 +30,8 @@ function timeAnswer(qc: QueryClient, hash: string, queryKey: readonly unknown[])
 		}
 		if (!began) return;
 		off();
-		const took = tookMs.get(qc) ?? new Map<string, number>();
-		took.set(hash, Date.now() - t0);
-		tookMs.set(qc, took);
+		const failed = cache.findAll({ queryKey }).some((q) => q.state.status === "error");
+		notePollAnswer(hash, Date.now() - t0, failed);
 	});
 	setTimeout(() => {
 		if (!began) off();
@@ -95,7 +93,7 @@ export function scheduleInvalidation(qc: QueryClient, queryKey: readonly unknown
 		return;
 	}
 	const last = lastFired.get(qc)?.get(hash);
-	const gap = Math.min(POLL_MAX_MS, Math.max(LIVE_MIN_GAP_MS, POLL_ANSWER_FACTOR * (tookMs.get(qc)?.get(hash) ?? 0)));
+	const gap = pollGapMs(hash, LIVE_MIN_GAP_MS);
 	const gapLeft = last === undefined ? 0 : last + gap - Date.now();
 	open.set(hash, {
 		clients: new Set([qc]),
