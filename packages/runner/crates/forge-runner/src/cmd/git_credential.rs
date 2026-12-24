@@ -133,7 +133,12 @@ fn stdout_is_regular_file() -> bool {
     let owned = std::os::windows::io::AsHandle::as_handle(&stdout).try_clone_to_owned();
     #[cfg(any(unix, windows))]
     return owned
-        .map(|fd| std::fs::File::from(fd).metadata().map(|m| m.is_file()).unwrap_or(false))
+        .map(|fd| {
+            std::fs::File::from(fd)
+                .metadata()
+                .map(|m| m.is_file())
+                .unwrap_or(false)
+        })
         .unwrap_or(false);
     #[cfg(not(any(unix, windows)))]
     false
@@ -301,7 +306,9 @@ mod tests {
     #[test]
     fn get_is_refused_on_a_terminal_or_a_file_and_answers_on_a_pipe() {
         assert!(stdout_refusal(true, false).unwrap().contains("terminal"));
-        assert!(stdout_refusal(false, true).unwrap().contains("regular file"));
+        assert!(stdout_refusal(false, true)
+            .unwrap()
+            .contains("regular file"));
         assert!(stdout_refusal(false, false).is_none());
     }
 
