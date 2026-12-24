@@ -1,1 +1,1 @@
-The release cut now waits, bounded by the declared timeout, for a running or unreported gate check; a never-reporting check names the seconds waited; a decision park never delivered is put once to the project's named venue.
+**A release cut waits for its gate check.** A running or unreported check is waited for within its declared timeout, a silent one names the seconds waited, and a decision park never delivered goes once to the project's named venue.

@@ -223,10 +223,6 @@ export async function projectsOfRecordedThreads(room: RoomRow): Promise<Map<stri
   return out;
 }
 
-/**
- * Every project each recorded thread of an operations room is, by thread id: several projects may record one
- * thread (adminhub-api and adminhub-fe share H5YtqRJbscQFayKxD), and `projectsOfRecordedThreads` keeps one.
- */
 export async function projectSlugsOfRecordedThreads(room: RoomRow): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (room.kind !== 'operations') return out;

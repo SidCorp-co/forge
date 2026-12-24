@@ -1,6 +1,4 @@
-// An open product question is put once to the venue its project names later (ISS-1977 c3), and one
-// that was written without ever being delivered (a park for a decision, ISS-2112 c5/c7) is put once
-// to the venue its project names, or the default route where it names none.
+// A question written without ever being delivered (ISS-2112) is put once to its project's venue, or the default route.
 
 import type { DecisionVenue } from '@forge/contracts/support-technical';
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
@@ -12,7 +10,6 @@ import { decisionVenueOf } from './decision-venue.js';
 import { deliverToDecider } from './product-decider-delivery.js';
 
 const PER_SWEEP = 50;
-/** A question younger than this may still be on its way through the door that asked it. */
 const UNDELIVERED_AFTER_MS = 2 * 60 * 1000;
 export const DEFAULT_VENUE_KEY = 'default';
 
@@ -51,7 +48,6 @@ async function openQuestionsToPut() {
         or(
           isNotNull(agentQuestions.deciderDmRid),
           isNotNull(agentQuestions.deciderThreadRid),
-          // written, never delivered, and not already given up: a park holds no delivery of its own
           and(
             eq(agentQuestions.blockerKind, 'human'),
             isNull(agentQuestions.deciderDmRid),

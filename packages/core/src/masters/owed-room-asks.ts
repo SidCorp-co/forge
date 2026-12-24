@@ -108,7 +108,6 @@ function heardLine(everything: readonly RoomAskOwed[]): string {
   return waitingLine(all) + answeredLine(answered);
 }
 
-/** A message the receiver placed on two projects that the other's master answered: read, never answered again. */
 function answeredLine(all: readonly RoomAskOwed[]): string {
   if (all.length === 0) return '';
   const named = all.map((a) => {

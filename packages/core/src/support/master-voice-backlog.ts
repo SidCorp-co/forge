@@ -5,13 +5,8 @@
 // rows and wakes the masters the same way (`master-voice.ts:wakeMasters`), so the one owed read
 // (`master-voice-owed.ts:roomMessagesOwed`) lists them: no second path.
 //
-// What is carried is a message the receiver placed as a WAIT on a project (`placed-exchange.ts`, `tree-facts.ts`: the
-// placement names the project; core reads no name, thread owner or author), that is a PERSON's (`master-voice-person.ts`:
-// not a bot's post or a machine notice), that no master of its project has answered since in its own thread, and that
-// was not dropped. A message the placement does not decide is carried by nobody, and the sweep says how many. Rows the
-// first sweep marked that fail the person test are retracted, block and reason kept (`retractBacklogBlocks`). The look-back is 24 hours
-// (BACKLOG_LOOKBACK_MS); past it a block on an older backlog row is marked retracted too (never removed). Run twice, the second finds every
-// message already carrying its block and adds nothing.
+// Carried: a PERSON's message the receiver placed as a WAIT on a project (`tree-facts.ts`), that no master of
+// that project has answered since in its thread, and that was not dropped. Idempotent.
 
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -32,15 +27,7 @@ import { treeFactsOf } from './tree-facts.js';
  */
 export const BACKLOG_LOOKBACK_MS = 24 * 60 * 60_000;
 
-/**
- * Makes each member message of a voiced room that the receiver placed as a WAIT on a project, and that no master of
- * that project has answered since, owed to that project's master; returns the message rows it carried. The
- * project is the receiver's placement (`tree-facts.ts`), never a name, a thread owner or a time: a message whose
- * placement names no project this record carries is left uncarried and counted in the log, because a boot sweep
- * that cannot decide by the facts carries nothing. Answered is the one read of the owed list
- * (`thread-answer.ts:postAnswersMessage`), so a message a master of its project posted after in its thread is
- * not carried (ISS-2207: the sweep re-carried 444 messages, 443 of them already followed by a master post).
- */
+/** Carries each placed, unanswered member message of a voiced room to its project's master (ISS-2207: a sweep that cannot decide by the facts carries nothing); returns the rows carried. */
 export async function carryRoomBacklogToMasters(
   room: Pick<RoomRow, 'id' | 'bindingId' | 'projectId'>,
   now: Date = new Date(),
@@ -80,7 +67,6 @@ export async function carryRoomBacklogToMasters(
   if (heard.length === 0) return [];
   const record = await roomById(room.id);
   if (!record) return [];
-  // the receiver's placement says the project; no placement naming one of this record's masters, nothing is carried
   const facts = await treeFactsOf(
     heard.flatMap((m) =>
       m.conversationId && m.externalId
@@ -112,7 +98,6 @@ export async function carryRoomBacklogToMasters(
       projects: reached.get(m.id)?.projects ?? [],
     }));
   if (decided.length === 0) return [];
-  // a person's message that no master of its project has answered since, in its own thread
   const open = await personsOpenQuestions(rid, decided);
   const owed = decided.filter((m) => open.has(m.id));
   if (owed.length === 0) return [];
@@ -224,7 +209,6 @@ export async function retractBacklogBlocks(now: Date = new Date()): Promise<numb
     if (failing.length === 0) continue;
     const done = await db
       .update(supportActions)
-      // a retraction keeps the block and says why: no row is left without its reason (state-never-lies)
       .set({
         output: sql`jsonb_set(${supportActions.output}, '{voiced,retracted}', ${JSON.stringify({
           issue: 'ISS-2207',

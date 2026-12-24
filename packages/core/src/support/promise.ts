@@ -111,10 +111,6 @@ async function feedbackRefusal(project: ScopedProject, seq: number): Promise<Out
   );
 }
 
-/**
- * The projects the thread a promise is made in belongs to: those the room's binding records it for, and those the
- * receiver placed its messages on. A promise is charged to them, not to the room's project of record (ISS-2207).
- */
 export async function projectsOfThread(
   room: RoomRow,
   thread: string,

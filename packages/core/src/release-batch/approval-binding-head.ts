@@ -1,8 +1,4 @@
-// An approval names a commit that production can reach through the binding's own branch (ISS-2208).
-// A caller's commit is a claim: the approval stores it as fact only where it is the head of the
-// branch each production deploy binding builds, or ahead of that head (work judged on a branch the
-// release's promotion merge has not yet carried; `approved-head-descendant.ts` accepts the merge
-// at deploy). Any other commit is refused by name, never stored.
+// A caller's commit is a claim: stored only as a production binding branch's head or ahead of it (ISS-2208).
 
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -28,7 +24,6 @@ export async function assertApprovalNamesBindingHead(args: {
     .from(pipelineRuns)
     .where(eq(pipelineRuns.id, args.runId))
     .limit(1);
-  // a release that merges change requests approves the requests' heads, which no branch holds yet
   if (mergeStepsOf(run?.metadata)) return;
   const held = await readProjectDocument(args.projectId);
   if (!held) return;

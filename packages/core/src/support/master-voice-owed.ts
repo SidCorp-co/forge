@@ -84,15 +84,9 @@ export interface HeardMessage {
   core?: boolean;
   /** Why this master was chosen for it (`master-voice-reach.ts`); absent on a row recorded before the basis was kept. */
   basis?: VoicedBasis;
-  /**
-   * Set where another project's master, one of those the receiver placed the message on, already answered it
-   * and this master's project has not: the entry stays for the master to read as answered, by whom and when,
-   * so it does not answer again. It is owed to no one and counts as no wait.
-   */
   answeredBy?: { project: string; at: string };
 }
 
-/** How long a message another placed project's master answered stays on this master's read, marked answered. */
 export const ANSWERED_BY_OTHER_SHOWN_MS = 6 * 60 * 60_000;
 
 const handedOf = (r: { handedAt: string | null }): Date | undefined =>
@@ -206,7 +200,6 @@ async function owedRead(
           },
         ),
     );
-  // a message placed on two projects that the other's master answered: this master reads it as answered, by whom
   const answeredByOther = (r: (typeof rows)[number]) => {
     if (!forProject || r.actorKind === 'core') return null;
     const settled = settlers(r);
@@ -261,7 +254,6 @@ async function owedRead(
       .map((r) => ({ ...r, handedAt: handedOf(r), projects: answersOfRow(r.projects) }));
     const { persons, open } = await personsReading(rid, ofRid);
     for (const id of open) keep.add(id);
-    // answered by another placed project's master: still the person's message, shown as answered
     const shown = new Set(unanswered.filter((m) => m.other).map((m) => m.id));
     for (const p of persons) if (shown.has(p.id)) keep.add(p.id);
   }

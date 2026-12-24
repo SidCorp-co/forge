@@ -134,7 +134,6 @@ export async function deliverToDecider(args: {
         const posted = await postTo(anchor, to, text);
         if (posted.ok) {
           await recordDeciderDm(questionId, null);
-          // a room post leaves no room id on the question: the ledger is what says it was put
           if (await claimVenueRedelivery(questionId, 'default')) {
             await settleVenueRedelivery(questionId, 'default', { reached: true });
           }

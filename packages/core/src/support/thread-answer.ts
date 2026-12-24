@@ -112,14 +112,6 @@ export interface PostRead {
   project: string | null;
 }
 
-/**
- * Whether `post` settles `message`; the caller has already matched the thread. A master's post settles by
- * the project it is by, never by time alone (ISS-2207): with `answers` it settles exactly the messages it
- * names; with none it settles the messages of its own thread posted before it that were placed on its own
- * project, since a master's natural reading of a reply in the thread is that it answers it. A message
- * placed on another project, or on none, is not settled by it. The room agent's reply and a stated silence
- * settle by time, as the old room session did.
- */
 export function postAnswersMessage(
   post: PostRead,
   message: {

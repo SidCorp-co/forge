@@ -100,7 +100,6 @@ export async function projectOfKey(
   room: RoomRow,
   key: string,
   slug: string | undefined,
-  /** The projects of the thread the caller acts in: where several hold the number, the one of the thread is meant (ISS-2207). */
   prefer: readonly string[] = [],
 ): Promise<Outcome<ScopedProject>> {
   if (slug) return projectInScope(room, slug);

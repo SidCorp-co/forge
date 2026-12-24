@@ -1,5 +1,4 @@
 /**
- * ISS-2088: landed work nobody asked approval for has Forge ask its approver, once, and name them.
  *
  * @direct-test-of packages/core/src/release-batch/approval-ask.ts
  * @direct-test-of packages/core/src/release-batch/release-sweep.ts
@@ -36,8 +35,7 @@ import {
 import { declareControls } from '../helpers/project-controls.js';
 import { registerAllIntegrations, releaseWorld } from '../helpers/release-world.js';
 
-// the approval names the head of the branch production builds (ISS-2208): a world with no source host reads no head
-// and is refused RELEASE_DEPLOY_HEAD_UNKNOWN, so this world reads one the approved build is ahead of.
+// no source host reads no head (RELEASE_DEPLOY_HEAD_UNKNOWN), so this world reads one the approved build is ahead of.
 vi.mock('../../src/integrations/source-host/resolve.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/integrations/source-host/resolve.js')>()),
   resolveSourceHost: async () => ({

@@ -12,7 +12,6 @@ export interface ReceiverMark {
   at: string;
   sessionId?: string;
   cause?: string;
-  /** Times a failed message was put back to the receiver (`receiver-retry.ts:replaceFailed`). */
   replaced?: number;
   exhausted?: boolean;
 }

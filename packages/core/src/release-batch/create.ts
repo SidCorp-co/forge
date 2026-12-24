@@ -283,8 +283,6 @@ export async function createReleaseBatch(
   const decl = report.declaration;
   if (decl?.kind !== 'gated') throw blockerRefusal('NO_RELEASE_GATE');
   // the project's declared validation gate, read at the commit this release would put on production
-  // a check still running or not yet reported is waited for, bounded by the declared timeout: a cut taken
-  // before it ends would leave a debt on a commit that then goes green (ISS-841 c4)
   await assertDeclaredGate(projectId, gateAtProduction(decl), { wait: true });
   await assertHeadNotTagged(projectId, issueIds);
   const { defaultBranch, promotePlanned } = releaseBranches(decl.path);

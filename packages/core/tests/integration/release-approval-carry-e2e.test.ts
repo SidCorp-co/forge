@@ -38,8 +38,6 @@ import { declareControls } from '../helpers/project-controls.js';
 import { BUILD, releasePageWorld } from '../helpers/release-page-world.js';
 import { declareProductionDocument, releaseWorld } from '../helpers/release-world.js';
 
-// the approval names the head of the branch production builds (ISS-2208): a world with no source host reads no head
-// and is refused RELEASE_DEPLOY_HEAD_UNKNOWN, so this world reads one the approved build is ahead of.
 vi.mock('../../src/integrations/source-host/resolve.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/integrations/source-host/resolve.js')>()),
   resolveSourceHost: async () => ({

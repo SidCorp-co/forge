@@ -3,8 +3,8 @@
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
-import { type ActionRow, insertAction } from './store.js';
 import { logger } from '../lib/logger.js';
+import { type ActionRow, insertAction } from './store.js';
 import { MASTER_POST } from './thread-answer.js';
 import { treeFactsOf } from './tree-facts.js';
 
@@ -27,12 +27,7 @@ export const notStartedBoundMs = (waitMs: number, tries: number): number => wait
 const FAILED = sql`(${supportActions.kind} = 'message_in' AND ${supportActions.output}->'receiver'->>'state' = 'failed')`;
 const settled = sql`jsonb_set(${supportActions.output}, '{receiver,state}', '"placed"'::jsonb)`;
 
-/**
- * What settles a failed message is a fact that names it (ISS-2190): a room agent's reply, the record of a
- * reply elsewhere, a master's post that lists it in `answers` for a project it was placed on, or a master's
- * post of a project that took an earlier message of the same thread (the owner-side rule). A master post that
- * names nothing settles nothing, so a failed message is never read as answered by a later, unrelated post.
- */
+// A master post that names nothing settles nothing: a failed message is never read as answered by an unrelated post (ISS-2190).
 const SETTLES_FAILED = sql`EXISTS (
   SELECT 1 FROM support_actions p
    WHERE p.room_id = m.room_id AND p.thread = m.thread AND p.created_at > m.created_at
@@ -84,15 +79,8 @@ export async function settleFailedHandled(now: Date, windowMs: number): Promise<
   return (answered as unknown as unknown[]).length + placed.length;
 }
 
-/** How many times a failed, still unsettled message is put back to the receiver before it stays visibly failed. */
 export const REPLACE_TRIES = 2;
 
-/**
- * A failure leads to another placement (ISS-2190): a failed message nothing settled, one wait after it failed,
- * goes back to `pending` for the receiver, up to REPLACE_TRIES times. Past that it stays `failed`, marked
- * `exhausted`, and the room health line keeps naming it (RECEIVER_UNPLACED) — never a longer wait alone.
- * Returns the ids put back and the ids that ran out.
- */
 export async function replaceFailed(
   now: Date,
   windowMs: number,

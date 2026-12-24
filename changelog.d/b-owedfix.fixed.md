@@ -1,1 +1,1 @@
-Fixes the owed read: a master post settles by `answers` or its own project's same-thread messages; the boot sweep carries only placed, unanswered waits; 0803 un-retracts wrongly retracted rows; promises charge the making project.
+**A master's post settles the right messages.** It settles those it names in `answers`, or its own project's earlier messages in that thread; wrongly retracted messages are owed again, and promises charge the project that made them.

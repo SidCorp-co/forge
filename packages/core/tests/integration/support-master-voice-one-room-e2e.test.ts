@@ -53,7 +53,6 @@ async function message(
   text: string,
   at: Date,
   input: Record<string, unknown> = { addressed: 'you' },
-  /** The projects the receiver placed it on: what the conversion backlog reads (ISS-2207). */
   placedOn?: readonly string[],
 ) {
   const [row] = await rows<{ id: string }>(

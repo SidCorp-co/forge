@@ -1,9 +1,8 @@
 // What a master promised a room, kept as data (ISS-1885, REQ-128, roto 2026-12-18): "I will ask you X" in
 // prose was owed to nobody and was asked eleven hours late. A post naming `promise` has core store one owed
 // item of its thread BEFORE the words go out (a `routed` row under the tool `master_promise`, so no new
-// storage), and only a later post the chat server delivered and that names it in `closes` settles it: a
-// question prepared and never sent leaves it open. It reaches the master's pass once its time is out
-// (`masters/owed-room-asks.ts`). Core writes none of the words and refuses nothing about their content.
+// storage), and only a later delivered post naming it in `closes` settles it. It reaches the master's pass
+// once its time is out (`masters/owed-room-asks.ts`). Core writes none of the words.
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
@@ -50,10 +49,7 @@ export const askNotInVoicedThreadRefusal = (
       )
     : null;
 
-/**
- * The promise is charged to the project of the master that made it (`input.for`, written where that is not the
- * record's own project), never to the room record's project it happened to be posted through (ISS-2207).
- */
+// Charged to the master's project (`input.for`), not the record's project it was posted through (ISS-2207).
 const chargedTo = (projectId: string) =>
   sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text) = ${projectId}`;
 

@@ -1,26 +1,15 @@
-import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { conversationNodes } from '../db/schema-conversation-tree.js';
 
 const LIVE = ['open', 'waiting'] as const;
 
 export interface WaitSettleResult {
-  /** The waits the record answered and this call closed. */
   closed: string[];
-  /** The waits the record answered that stay live because a follow-up is attached to them, unanswered. */
   keptForFollowUp: string[];
 }
 
-const ENDED = ['closed', 'dropped'] as const;
-
-/**
- * Closes the live wait nodes of a project whose statement or fields match `pattern` (a Postgres
- * regex) and whose birth `settles` says the record has answered. A wait that a person has since
- * followed up on (a live point attached under it, placed after the wait began) is not closed: the
- * record's outcome did not answer that follow-up, so the wait stays and is returned in
- * `keptForFollowUp` for the caller to say so. The support module decides what settles a wait; this
- * module owns the node table the close writes.
- */
+/** A wait with a live follow-up under it stays open: the record's outcome did not answer that follow-up. */
 export async function closeLiveWaitsMatching(
   projectId: string,
   pattern: string,
@@ -45,7 +34,8 @@ export async function closeLiveWaitsMatching(
     .where(
       and(
         inArray(conversationNodes.parentId, answered),
-        notInArray(conversationNodes.state, [...ENDED]),
+        ne(conversationNodes.state, 'closed'),
+        ne(conversationNodes.state, 'dropped'),
       ),
     );
   const kept = new Set(followed.flatMap((f) => (f.id ? [f.id] : [])));

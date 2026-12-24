@@ -1,8 +1,4 @@
-// Which turn of a room's session an action is written in (ISS-1029): the session the request's token
-// was minted for, and its turn open when the request arrived. The session holds one token across its
-// turns (ISS-1202), so the turn is its own row (`session-turns.ts`), never the token. A request on
-// the session's token between its turns names the session and no turn; a row written on no turn's
-// token (a member's message, a core note, a sweep) names neither.
+// The session holds one token across its turns (ISS-1202), so the turn is its own row, never the token.
 
 import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import { and, desc, eq, notInArray } from 'drizzle-orm';
@@ -20,7 +16,6 @@ export interface ActTurn {
 
 const NO_TURN: ActTurn = { sessionId: null, turnId: null };
 
-/** The session and turn this request acts in, or neither when it arrived on no session's token. */
 export async function turnOfRequest(): Promise<ActTurn> {
   const tokenId = currentPatScope()?.tokenId;
   if (!tokenId) return NO_TURN;
@@ -28,13 +23,6 @@ export async function turnOfRequest(): Promise<ActTurn> {
   return sessionId ? { sessionId, turnId: await openTurnOf(sessionId) } : NO_TURN;
 }
 
-/**
- * The master session behind a master's own post, edit or delete (`master_post*` rows): the door is called
- * on the master's checkout credential, which is no turn token, so `turnOfRequest` names nothing and the row
- * read as written by no one. The post names its author (`by`) and the project it speaks for (`for`, else the
- * room's); that user's newest live master session of the project is the session. No turn: a master
- * session keeps no support turns.
- */
 export async function masterSessionOfPost(action: {
   tool?: string | null;
   projectId: string;

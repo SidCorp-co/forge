@@ -271,12 +271,6 @@ export async function voicedBlockOf(
   return { projects: mine, basis: reach.basis };
 }
 
-/**
- * The block of a message the receiver placed on `placedOn` (ISS-2207): the placement is the whole fact, so the
- * projects are those it named, among the ones a master voices in this chat room and this record carries; null
- * where it names none of them, which a caller reads as "cannot say" and carries nothing. Reads no thread owner,
- * no name and no author.
- */
 export async function placedVoicedBlockOf(
   room: RoomRow,
   placedOn: readonly string[],

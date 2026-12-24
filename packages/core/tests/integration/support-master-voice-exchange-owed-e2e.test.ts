@@ -61,7 +61,6 @@ async function seedPlaced(o: {
   let ord = 0;
   for (const p of o.points) {
     const [kind, state] = p.split(':') as [string, string];
-    // one point per project the receiver placed it on (the receiver names the project of every point)
     for (const project of o.projects.length > 0 ? o.projects : [null]) {
       const [node] = await rows<{ id: string }>(
         sql`INSERT INTO conversation_nodes (conversation_id, kind, state, statement, visibility, born_message_id, project_id)
@@ -382,7 +381,6 @@ describe('ISS-2207: a message placed on two projects that one master answered re
     expect(read.map((m) => m.text)).toEqual(['both']);
     expect(read[0]?.answeredBy?.at).toBe(at(20).toISOString());
     expect(read[0]?.answeredBy?.project).toBeTruthy();
-    // the room's read (health) holds no wait for it
     expect(await roomMessagesOwedOn(roomId)).toEqual([]);
   });
 });

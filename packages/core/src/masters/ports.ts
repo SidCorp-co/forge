@@ -104,7 +104,6 @@ export interface RoomAskOwed {
     overdue?: true;
     core?: true;
     asked?: { at: string; messageId: string | null; sinceMs: number; noAnswer?: true };
-    /** Another project's master the receiver placed it on already answered it: nothing is owed here, and it is not answered again. */
     answeredBy?: { project: string; at: string };
   };
 }

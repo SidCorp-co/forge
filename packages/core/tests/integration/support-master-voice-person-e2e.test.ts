@@ -65,7 +65,6 @@ async function seed(o: {
               VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${o.thread}, 'routed', 'session', 'master_post', ${JSON.stringify({ text: o.text, voice: 'master', ...(o.answers ? { answers: o.answers } : {}) })}::jsonb, ${sqlTimestamp(at)}) RETURNING id`,
   );
   const id = String(r?.id);
-  // the receiver's placement names the project the sweep carries it to (ISS-2207)
   if (kind === 'message_in' && !o.unplaced) await placeMessage(id, [w.projectId]);
   return id;
 }
@@ -75,7 +74,6 @@ const voicedOf = async (id: string) =>
       sql`SELECT output->'voiced' AS v FROM support_actions WHERE id = ${id}::uuid`,
     )
   )[0]?.v;
-// a retraction keeps the block and says why (ISS-2207): nothing is removed
 const retractedOf = async (id: string) =>
   ((await voicedOf(id)) as { retracted?: { reason?: string }; projects?: string[] } | null)
     ?.retracted?.reason !== undefined;

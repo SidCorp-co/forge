@@ -146,7 +146,6 @@ describe('a message of a room three projects share', () => {
         sql`, `,
       )}) AND kind = 'message_in'`,
     );
-    // the receiver's placement is what the backlog reads: here it names what the live path chose
     for (const id of all) {
       const [row] = await rows<{ id: string }>(
         sql`SELECT id FROM support_actions WHERE external_id = ${id} AND kind = 'message_in'`,
