@@ -9,6 +9,7 @@ import { providerLabel } from "../registry";
 import { SingleBindingFooter, useSingleBinding } from "../single-binding";
 import { sentry } from "./index";
 import { initialTargets, rowInvalid, SentryTargetsField, type TargetItem, toTargets } from "./targets-field";
+import { noAutofill } from "@/lib/no-autofill";
 
 interface FormState {
   authToken: string;
@@ -70,6 +71,7 @@ export function SentrySettings({ projectId }: { projectId: string }) {
         required={!existing || !form.host.trim()}
       >
         <Input
+          {...noAutofill("sentry-host")}
           value={form.host}
           onChange={(e) => set("host", e.target.value)}
           placeholder="logs.canawan.com"
@@ -83,7 +85,7 @@ export function SentrySettings({ projectId }: { projectId: string }) {
       >
         <Input
           type="password"
-          autoComplete="off"
+          autoComplete="new-password"
           placeholder={existing ? t("integrations.provider.unchanged") : "sntryu_…"}
           value={form.authToken}
           onChange={(e) => set("authToken", e.target.value)}

@@ -81,7 +81,7 @@ export function VariableForm({
 				{type === "file" ? (
 					<Textarea value={value} onChange={(e) => setValue(e.target.value)} rows={4} />
 				) : (
-					<Input type={type === "secret" ? "password" : "text"} autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} />
+					<Input type={type === "secret" ? "password" : "text"} autoComplete={type === "secret" ? "new-password" : "off"} value={value} onChange={(e) => setValue(e.target.value)} />
 				)}
 			</Field>
 			<Checkbox checked={isProtected} onChange={setIsProtected} label={t("settings.project.variables.protectedLabel")} />

@@ -19,6 +19,7 @@ import { healthBadge, OrgLockedNote, ProviderSummary, TestOutcome, useBindingTes
 import type { CoolifyReadConfig } from "./config";
 import { ProdGate } from "./gates";
 import { CoolifyTargetsField } from "./targets-field";
+import { noAutofill } from "@/lib/no-autofill";
 
 const NEW_BINDING = "new";
 
@@ -194,6 +195,7 @@ function CoolifyServerFields(p: {
       <Field label={t("integrations.gitlab.baseUrl")} required>
         <Input
           type="url"
+          {...noAutofill("coolify-base-url")}
           value={p.baseUrl}
           onChange={(e) => p.setBaseUrl(e.target.value)}
           placeholder="https://coolify.example.com"
