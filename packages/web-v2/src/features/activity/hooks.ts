@@ -8,8 +8,10 @@ import { activityApi } from "./api";
 /** The root the event router invalidates on `org.activity.changed` (`lib/ws/event-router.ts`). */
 export const ORG_ACTIVITY_ROOT = "org-activity";
 
-/** How soon the page reads again while core says a project's release or decisions are still being read. */
-const REFRESHING_AGAIN_MS = 3_000;
+/** How soon the page reads again while core says a project's release or decisions are still being read; each answer still reading doubles it, to the cap. */
+export const REFRESHING_AGAIN_MS = 3_000;
+export const REFRESHING_CAP_MS = 30_000;
+const stillReading = new Map<string, number>();
 
 /**
  * What each project of the workspace works now and next, as core reads it (ISS-951), kept live by the
@@ -22,10 +24,15 @@ export function useOrgActivity(orgId: string | null) {
   const client = useQueryClient();
   return useQuery({
     queryKey: [ORG_ACTIVITY_ROOT, orgId ?? ""],
-    queryFn: async ({ queryKey }) => keepReadWaits(await activityApi.read(orgId as string), client.getQueryData<OrgActivity>(queryKey)),
+    queryFn: async ({ queryKey }) => {
+      const fresh = await activityApi.read(orgId as string);
+      stillReading.set(orgId as string, fresh.refreshing ? (stillReading.get(orgId as string) ?? 0) + 1 : 0);
+      return keepReadWaits(fresh, client.getQueryData<OrgActivity>(queryKey));
+    },
     enabled: Boolean(orgId),
     placeholderData: keepPreviousData,
-    refetchInterval: (q) => (q.state.data?.refreshing ? REFRESHING_AGAIN_MS : false),
+    refetchInterval: (q) => (q.state.data?.refreshing ? Math.min(REFRESHING_CAP_MS, REFRESHING_AGAIN_MS * 2 ** Math.max(0, (stillReading.get(orgId as string) ?? 0) - 1)) : false),
+    refetchIntervalInBackground: false,
   });
 }
 

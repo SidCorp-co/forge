@@ -1,0 +1,1 @@
+**Answering a parked issue now resumes it, and a master no longer reads another project's thread.** The answer text is the reason a reopen carries, and a pass brief lists recorded words only for its own project's threads (ISS-2153, ISS-2154).

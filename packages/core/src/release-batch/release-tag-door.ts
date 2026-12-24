@@ -37,6 +37,18 @@ function otherDoor(projectId: string, kind: string): string {
   return `Forge tags the release itself where it cuts it: cut it with POST /api/projects/${projectId}/release-batches, and the tag is put on the commit the release names`;
 }
 
+function hostFailed(
+  doing: string,
+  host: { fullName: string; host: string },
+  err: unknown,
+): ReturnType<typeof refuseRelease> {
+  const why = err instanceof Error ? err.message : String(err);
+  return refuseRelease(
+    'RELEASE_TAG_HOST_FAILED',
+    `${host.fullName} on ${host.host} failed ${doing}: ${why}. Nothing was changed and the call is safe to repeat (a tag already made is read, never moved); if it fails the same way again, check that the project's source host binding can read and write tags on ${host.fullName}, then repeat.`,
+  );
+}
+
 export async function makeReleaseTag(args: {
   projectId: string;
   version: string;
@@ -102,7 +114,12 @@ export async function makeReleaseTag(args: {
     }
     throw err;
   }
-  const landed = await host.branchContains(branch, commit);
+  let landed: boolean;
+  try {
+    landed = await host.branchContains(branch, commit);
+  } catch (err) {
+    throw hostFailed(`reading whether ${commit.slice(0, 7)} is on \`${branch}\``, host, err);
+  }
   if (!landed) {
     throw refuseRelease(
       'RELEASE_TAG_COMMIT_NOT_LANDED',
@@ -115,11 +132,7 @@ export async function makeReleaseTag(args: {
   try {
     answer = await host.tagCommit({ name, sha: commit });
   } catch (err) {
-    const why = err instanceof Error ? err.message : String(err);
-    throw refuseRelease(
-      'RELEASE_TAG_HOST_FAILED',
-      `${host.fullName} on ${host.host} failed tagging ${name} on ${commit}: ${why}`,
-    );
+    throw hostFailed(`tagging ${name} on ${commit}`, host, err);
   }
   if (answer.kind === 'conflict') {
     throw refuseRelease(
