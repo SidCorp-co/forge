@@ -1829,7 +1829,8 @@ export const SUPPORT_LATENCY_WINDOW = 200;
  * of the project can run the session, or it lacks what the room's grants need; the session is not
  * resident on its box; the box's Claude login ran out, so its last turn ended asking for one (ISS-1525);
  * the resident session's recent turns completed with nothing said for the messages they took, and it
- * has not replied or stated a silence since (`turn_unanswered`, ISS-1791).
+ * has not replied or stated a silence since (`turn_unanswered`, ISS-1791); the room's receiver failed
+ * on messages that went on unplaced within the last two hours (`receiver_failed`, ISS-2111).
  */
 export const SUPPORT_HEALTH_CAUSES = [
 	"BINDING_OFF",
@@ -1843,6 +1844,7 @@ export const SUPPORT_HEALTH_CAUSES = [
 	"SESSION_NOT_LISTENING",
 	"LOGIN_EXPIRED",
 	"TURNS_UNANSWERED",
+	"RECEIVER_UNPLACED",
 ] as const;
 export type SupportHealthCause = (typeof SUPPORT_HEALTH_CAUSES)[number];
 

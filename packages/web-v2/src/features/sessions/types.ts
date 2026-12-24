@@ -72,6 +72,7 @@ export interface SessionMetadata {
 
 export interface ReceiverView {
   conversationId: string;
+  roomId: string;
   turns: number;
   earlier: number;
   working: boolean;

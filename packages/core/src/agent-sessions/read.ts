@@ -355,7 +355,7 @@ export async function listAgentSessionsPage(f: AgentSessionListFilter) {
   const channels = [
     ...new Set(
       rows
-        .map((r) => receiverViewOf(r.metadata)?.conversationId)
+        .map((r) => receiverViewOf(r.metadata)?.roomId)
         .filter((c): c is string => c !== undefined),
     ),
   ];
@@ -367,7 +367,7 @@ export async function listAgentSessionsPage(f: AgentSessionListFilter) {
     work: work.get(r.id) ?? [],
     receiver: receiverViewOf(
       r.metadata,
-      groups.get(receiverViewOf(r.metadata)?.conversationId ?? ''),
+      groups.get(receiverViewOf(r.metadata)?.roomId ?? ''),
     ),
   }));
   return { items, total: totalRow?.n ?? 0 };
