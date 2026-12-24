@@ -3,6 +3,7 @@
 import { logger } from './lib/logger.js';
 import { emitNotification } from './notifications/index.js';
 import { projectCreatorOf } from './projects/index.js';
+import { OWNER_EVENING_ASK } from './owner-evening-ask.js';
 import { agentRunShareLine, agentRunShareOf, projectsWithAgentRuns } from './schedules/index.js';
 import {
   handOwnerNotice,
@@ -43,7 +44,7 @@ export async function tellOwnerSummaries(now: Date = new Date()): Promise<number
       projectId,
       kind: 'owner-evening',
       lines: summary.body ? summary.body.split('\n') : [summary.title],
-      ask: "This is the owner's one evening message: the day's asks, each with its record, status and who it waits on; where nothing slipped it is one line. Say it in his language and your own words, one post; if the room refuses the post, reword it and post again, never filler.",
+      ask: OWNER_EVENING_ASK,
     }).catch((err) => logger.error({ err, projectId }, 'owner-summary: the chat notice failed'));
     told += 1;
   }
