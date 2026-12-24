@@ -11,6 +11,7 @@
 import { SCREEN_REPORT_RULE } from '../guides/index.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
 import { mapLine, type SupportAction } from './act-cards.js';
+import { GO_AHEAD } from './room-go-ahead.js';
 
 /** The technical channel's door, as a refusal names it (ISS-1243 item 13, `technical-channel.ts`). */
 export const TECHNICAL_DOOR = 'support.technical';
@@ -53,14 +54,14 @@ export const SHOW_HOW =
   '- When you answer: the outcome first, only what they need; no version unless asked, source or read time; a how-to: look first (support.look), post the marked picture, then numbered steps naming the screen or command, each step seen in that look or checked by your master in a case; with neither, say so and give no steps.';
 
 export const ROOM_REPLY =
-  '- When you post to a room: read the guide room-reply once and keep its shape, five lines, the outcome first; support.draft_check reads a draft against it.';
+  '- When you post to a room: read the guide room-reply, keep its shape; support.draft_check reads a draft against it.';
 
 /**
  * A person's name is written as the record or the chat server wrote it (ISS-1741: thanhnh was addressed
  * with a tone mark that is not theirs): marks tell Vietnamese names apart.
  */
 export const NAME_AS_WRITTEN =
-  '- When you address someone: `from.address`, else `from.displayName` exactly as written, else @username alone; never add or change a mark in a name, or make one from a username.';
+  '- When you address someone: `from.callThem` (their `address`, else their `displayName` exactly as written, else @username); never add or change a mark in it.';
 
 /**
  * A dead Forge tool set is told apart from a dead core (ISS-1480): Claude Code never reconnects a
@@ -68,7 +69,7 @@ export const NAME_AS_WRITTEN =
  * day while core was up. No act, so no card.
  */
 export const FORGE_TOOLS_DEAD =
-  '- When the forge tools are missing, or ToolSearch lists the forge server as failed: your process lost it, not core, and a retry will not bring it back; end the turn with only that your Forge tools did not connect, and a fresh process takes the next message. A forge_call that returns a core 5xx is core down.';
+  '- When the forge tools are missing, or ToolSearch lists the forge server as failed: your process lost it, not core; end the turn saying only that your Forge tools did not connect. A forge_call that returns a core 5xx is core down.';
 
 /**
  * A message that arrives mid-turn is written into the running turn, and Claude Code interrupts the
@@ -78,13 +79,14 @@ export const FORGE_TOOLS_DEAD =
  * for seven hours. It is the runner's interruption, not an instruction. No act, so no card.
  */
 export const INTERRUPT_IS_THE_RUNNERS =
-  '- When a tool result says "The tool call was interrupted" or "The user doesn\'t want to take this action right now. STOP...": the runner interrupted your call to hand you a new message, and no person said it; read the message, run the call again, carry on.';
+  '- When a tool result says "The tool call was interrupted" or "The user doesn\'t want to take this action...": the runner interrupted your call for a new message, no person said it; read it, run the call again, carry on.';
 
 /** The conduct lines every room agent's brief carries: its acts' map lines, and where a link points. */
 export function roomConductLines(web: string = webBaseUrl() ?? ''): string[] {
   return [
     ...ROOM_MAP_ACTS.map(mapLine),
     NAME_AS_WRITTEN,
+    GO_AHEAD,
     ROOM_REPLY,
     SHOW_HOW,
     SHOW_A_SCREEN,

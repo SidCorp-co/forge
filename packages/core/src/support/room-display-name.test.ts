@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parseStreamMessage } from '../integrations/rocketchat/ddp-client.js';
-import { turnMessages } from './prompt.js';
+import { CALL_THEM_LINE, callThemOf, turnMessages } from './prompt.js';
 import { roomConductLines } from './room-conduct.js';
 import type { ActionRow } from './store.js';
 
@@ -35,7 +35,7 @@ const rowOf = (displayName?: string) =>
 
 const headOf = (text: string) =>
   JSON.parse(text.split('\n')[0] ?? '{}') as {
-    from: { name: string; displayName?: string; address?: string };
+    from: { name: string; displayName?: string; address?: string; callThem: string };
   };
 
 describe('the sender is read as the chat server wrote them', () => {
@@ -72,15 +72,27 @@ describe('the sender is read as the chat server wrote them', () => {
   });
 });
 
-describe('the brief teaches the name as written', () => {
-  const line = roomConductLines('http://w').find((l) => l.includes('from.address')) ?? '';
-  it('names the order: address, display name, @username alone', () => {
-    expect(line).toContain('`from.address`');
-    expect(line).toContain('`from.displayName` exactly as written');
-    expect(line).toContain('@username alone');
+describe('the one name to call them by (ISS-1741 c2: address empty, display name has no mark the agent added)', () => {
+  const dn = 'Thanh Nguyen';
+  it('is the display name as written when no address is set', () => {
+    expect(headOf(turnMessages([rowOf(dn)])).from.callThem).toBe(dn);
   });
-  it('forbids a mark added or a name made from a username', () => {
+  it('is the record address when one is set, over the display name', () => {
+    const head = headOf(
+      turnMessages([rowOf(dn)], new Map(), null, new Map(), new Map([['thanhnh', 'anh Thanh']])),
+    );
+    expect(head.from.callThem).toBe('anh Thanh');
+  });
+  it('is @username only when neither exists, and a blank address does not count', () => {
+    expect(headOf(turnMessages([rowOf()])).from.callThem).toBe('@thanhnh');
+    expect(callThemOf('  ', undefined, 'thanhnh')).toBe('@thanhnh');
+  });
+  it('is told at the top of the turn text and in the brief, with the marks left alone', () => {
+    expect(CALL_THEM_LINE).toContain('from.callThem');
+    expect(CALL_THEM_LINE).toContain('every mark as it is written');
+    const line = roomConductLines('http://w').find((l) => l.includes('from.callThem')) ?? '';
+    expect(line).toContain('`displayName` exactly as written');
+    expect(line).toContain('@username');
     expect(line).toContain('never add or change a mark');
-    expect(line).toContain('or make one from a username');
   });
 });

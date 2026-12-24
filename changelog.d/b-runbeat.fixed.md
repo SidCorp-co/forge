@@ -1,0 +1,1 @@
+**A live run is no longer failed "runner unreachable" by a slow core.** The runner beats each live session on its own clock, each core call bounded to 20 seconds, and core spares a silent session whose device still heartbeats.

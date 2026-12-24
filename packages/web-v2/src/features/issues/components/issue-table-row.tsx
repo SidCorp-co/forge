@@ -7,9 +7,12 @@ import {
   Tooltip,
   type SelectOption,
 } from "@/design";
+import { useEtaClock } from "@/lib/i18n/eta-clock";
 import { useCopy, useLabel, useTimeFormat } from "@/lib/i18n/interface-language";
 import { useRouter } from "@/lib/navigation/router";
+import { useState } from "react";
 import type { PatchIssueInput } from "../api";
+import { etaDate } from "../eta-words";
 import {
   COMPLEXITY_LABELS,
   PRIORITY_LABELS,
@@ -202,14 +205,20 @@ export function DepBadges({
 export function LastWriteCell({ ms, stuck, exact }: { ms: number | null; stuck: string | null; exact?: string }) {
   const t = useCopy();
   const time = useTimeFormat();
+  const clock = useEtaClock();
+  const [showExact, setShowExact] = useState(false);
   if (ms === null) return <span className="fg-caption">—</span>;
-  const label = time.elapsed(ms);
+  const age = time.elapsed(ms);
+  const at = exact && !Number.isNaN(Date.parse(exact)) ? etaDate(exact, clock.now, clock.timeZone) : null;
+  const label = showExact && at ? at : age;
   const cell = (
     <button
       type="button"
       className={stuck ? "fg-caption fg-caption-stale inline-flex items-center gap-1 tabular-nums" : "fg-caption inline-flex items-center gap-1 tabular-nums"}
-      aria-label={exact ? `${label}, ${time.dateTime(exact)}` : undefined}
-      title={stuck ?? (exact ? undefined : t("issues.lastWrite.fresh", { age: label }))}
+      aria-label={at ? `${age}, ${at}` : undefined}
+      aria-pressed={at ? showExact : undefined}
+      onClick={at ? () => setShowExact((v) => !v) : undefined}
+      title={stuck ?? (at ? undefined : t("issues.lastWrite.fresh", { age }))}
       data-testid="issue-last-write"
       data-stuck={stuck ? "true" : "false"}
     >
@@ -217,5 +226,5 @@ export function LastWriteCell({ ms, stuck, exact }: { ms: number | null; stuck: 
       {label}
     </button>
   );
-  return exact ? <Tooltip label={[stuck, time.dateTime(exact)].filter(Boolean).join(" · ")}>{cell}</Tooltip> : cell;
+  return at ? <Tooltip label={[stuck, at].filter(Boolean).join(" · ")}>{cell}</Tooltip> : cell;
 }

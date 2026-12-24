@@ -4,7 +4,8 @@
 // anything derived from `rows` describes the page and never the project. Live via WS on
 // `['issues','search']`, the one key the event-router invalidates.
 
-import { LoadingState, ErrorState, Pagination } from "@/design";
+import { LoadingState, ErrorState, Pagination, Spinner } from "@/design";
+import { useRef } from "react";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy, useLabel } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
@@ -61,6 +62,22 @@ function UnknownFilterNotice({ values, onReset }: { values: readonly string[]; o
   );
 }
 
+function useKeptReadAt(dataUpdatedAt: number): number {
+  const atRef = useRef(dataUpdatedAt);
+  if (dataUpdatedAt > 0) atRef.current = dataUpdatedAt;
+  return atRef.current;
+}
+
+function SwitchingNotice() {
+  const t = useCopy();
+  return (
+    <div role="status" className="fg-caption flex items-center gap-2 px-4 py-2 text-muted sm:px-6" data-testid="issues-switching">
+      <Spinner size={14} />
+      {t("issues.board.loading")}
+    </div>
+  );
+}
+
 export function IssuesListView({
   scope,
   onNewIssue,
@@ -103,8 +120,8 @@ export function IssuesListView({
 
   const rows = issuesQ.data?.items ?? [];
   useReportShown(rows.map((r) => r.displayId));
-  // the rows are as old as the read that brought them
-  const now = issuesQ.dataUpdatedAt;
+  const now = useKeptReadAt(issuesQ.dataUpdatedAt);
+  const switching = issuesQ.isPlaceholderData;
   const total = issuesQ.data?.totalCount ?? 0;
   // the chips' counts are the search's own buckets, read under every filter but status: one query for rows and counts
   const counts = statusCounts(issuesQ.data?.extra?.buckets);
@@ -191,6 +208,8 @@ export function IssuesListView({
 
       {!issuesQ.isLoading && !issuesQ.isError && rows.length > 0 && (
         <>
+          {switching && <SwitchingNotice />}
+          <div aria-busy={switching} className={switching ? "opacity-50 transition-opacity" : "transition-opacity"}>
           <IssuesTable
             rows={rows}
             sort={sort}
@@ -204,6 +223,7 @@ export function IssuesListView({
             memberNames={options.memberNames}
             selection={bulkEnabled ? selection : undefined}
           />
+          </div>
 
           {pageCount > 1 && (
             <div className="flex justify-end px-4 py-4 sm:px-6">

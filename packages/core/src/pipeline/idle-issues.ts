@@ -37,13 +37,13 @@ import {
   readClaim,
   readJudge,
   SHORTEST_GRACE_MS,
-  STRAND_RULES,
   type StrandEvidence,
   type StrandWithheld,
   strandReason,
   strandRuleFor,
   withheldWait,
 } from '../issues/index.js';
+import { STRAND_RULES } from '../issues/strand-rules.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { logger } from '../lib/logger.js';
 import {

@@ -799,3 +799,41 @@ describe('the agent runs the lines of a recorded session', () => {
     expect(wrong.reports[0].result).toContain('AGENT_SESSION_LINE_KIND');
   });
 });
+
+describe('a result report core did not take is sent again until it is (ISS-2158)', () => {
+  it('retries a report refused by an unready core and a thrown fetch, with the same signed body, then settles', async () => {
+    const core = fakeCore(cmd());
+    let reportCalls = 0;
+    const fetch = async (url, init = {}) => {
+      if (new URL(url).pathname.endsWith('/report')) {
+        reportCalls++;
+        if (reportCalls === 1) return new Response(JSON.stringify({ code: 'NO_AVAILABLE_SERVER' }), { status: 503 });
+        if (reportCalls === 2) throw new Error('connect ECONNREFUSED');
+      }
+      return core.fetch(url, init);
+    };
+    const waits = [];
+    const agent = createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch, run: dockerRun([]), sleep: async (ms) => void waits.push(ms) });
+    const done = await agent.tick();
+    expect(done).toEqual([{ id: cmd().id, action: 'restart', ok: true, reported: true }]);
+    expect(reportCalls).toBe(3);
+    expect(waits).toHaveLength(2);
+    expect(core.reports).toHaveLength(1);
+    expect(core.reports[0].signature).toBe('ab'.repeat(32));
+  });
+
+  it('does not retry a report core refused by decision (a 409)', async () => {
+    let reportCalls = 0;
+    const core = fakeCore(cmd());
+    const fetch = async (url, init = {}) => {
+      if (new URL(url).pathname.endsWith('/report')) {
+        reportCalls++;
+        return new Response(JSON.stringify({ code: 'SERVER_COMMAND_NOT_RUNNING' }), { status: 409 });
+      }
+      return core.fetch(url, init);
+    };
+    const agent = createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch, run: dockerRun([]), sleep: async () => {} });
+    expect((await agent.tick())[0].reported).toBe(false);
+    expect(reportCalls).toBe(1);
+  });
+});

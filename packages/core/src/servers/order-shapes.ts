@@ -339,6 +339,25 @@ export function isProseWord(raw: string): boolean {
   return PROSE_WORD.test(w) && w.length <= 24 && !/\p{Ll}\p{Lu}/u.test(w);
 }
 
+const VERSION = /^v?\d{1,4}(?:\.\d{1,4}){1,3}$/;
+
+function isNoteWord(raw: string): boolean {
+  if (isProseWord(raw)) return true;
+  const w = raw.replace(/^[("'“‘`]+/, '').replace(/[.,;:!?)"'”’`]+$/, '');
+  if (VERSION.test(w)) return true;
+  if (/^[\p{L}\p{M}-]+(?::[\p{L}\p{M}-]+)+$/u.test(w)) {
+    return w.split(':').every((part) => isProseWord(part));
+  }
+  return w.includes(';') && w.split(';').every((part) => part === '' || isNoteWord(part));
+}
+
+function shownToken(raw: string): string {
+  const w = raw.length > 40 ? `${raw.slice(0, 4)}…` : raw;
+  const looksSecret =
+    /[=@]|:\/\//.test(raw) || raw.length > 24 || (/\d/.test(raw) && /[A-Za-z]/.test(raw));
+  return looksSecret ? `“${raw.slice(0, 2)}…” (${raw.length} characters, masked)` : `“${w}”`;
+}
+
 /**
  * The refusal for a note, a role or a reason that is not prose: a reason is words (letters), two at
  * least and up to NOTE_MAX characters; a token mixing digits, symbols or cases, a URL, an assignment
@@ -359,10 +378,15 @@ export function proseFault(text: string | undefined, where: string, minWords = 2
     /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]{4,}$/u.test(
       text.trim(),
     );
-  if ((words.length < minWords && !sentence) || !words.every(isProseWord)) {
+  const offending = words.find((w) => !isNoteWord(w));
+  if ((words.length < minWords && !sentence) || offending !== undefined) {
+    const named =
+      offending === undefined
+        ? `it has ${words.length} word${words.length === 1 ? '' : 's'}, and at least ${minWords} are needed`
+        : `the token ${shownToken(offending)} reads as a value`;
     return refuse(
       where,
-      `${field} write a reason, not a value: it is prose of at least ${minWords === 1 ? 'one word' : 'two words'} (letters, with an issue key, a date or a short number), up to ${NOTE_MAX} characters. A token with digits mixed into letters, symbols, a URL, an assignment or a single bare word reads as a value, so it is refused; keep any credential on the machine and name it by secret://<name>`,
+      `${field} write a reason, not a value: ${named}. A note is prose of at least ${minWords === 1 ? 'one word' : 'two words'} (letters, with an issue key, a date, a version number, a short number, or a command like migrate:status), up to ${NOTE_MAX} characters. A token with digits mixed into letters, symbols, a URL, an assignment or a single bare word reads as a value, so it is refused; keep any credential on the machine and name it by secret://<name>`,
     );
   }
   return null;

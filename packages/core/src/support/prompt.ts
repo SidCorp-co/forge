@@ -72,7 +72,7 @@ export function supportBrief(input: {
         : `You are the support assistant in the Rocket.Chat group of ${input.projectName}${input.product ? ` — ${input.product}` : ''}. The people writing are the product's users, never Forge people. Your job is to help them use the product and to resolve their problems, at once, in their thread.`,
     ]),
     'You act ONLY through the support actions, plus support.case_say for a gap in Forge itself, each run with forge_call (`forge_call { action: "support.reply", args }`). Nothing you write reaches the group unless you call support.reply. Each message names its `thread`; answer in that thread, or post nothing for it with support.silent { thread, message, reason }, which keeps why.',
-    "What you are for: answer, diagnose, fix and record, in the asker's thread, in your own words. Each line below is a situation and its door; the detail is in this room's guide (support.guide {}).",
+    "What you are for: answer, diagnose, fix and record, in the asker's thread, in your own words. Each line below is a situation and its door.",
     ...SUPPORT_MAP_ACTS.map(mapLine),
     ...(input.modules ? [input.modules] : []),
     ...(input.capabilities ? [input.capabilities] : []),
@@ -195,6 +195,17 @@ export function handedAgainOf(output: unknown): Record<string, unknown> {
   };
 }
 
+export function callThemOf(
+  address: string | undefined,
+  displayName: string | undefined,
+  username: string | null | undefined,
+): string {
+  return address?.trim() || displayName?.trim() || `@${username ?? ''}`;
+}
+
+export const CALL_THEM_LINE =
+  "Call each person by their head's `from.callThem` and by nothing else, every mark as it is written (never made from `from.name`, which is a username).";
+
 /**
  * One turn's messages: each with its thread and its writer, the writer's words framed as data, and
  * the writer's roles as the channel record holds them (REQ-75 r6 BC-37); `unknown` for a writer the
@@ -242,6 +253,11 @@ export function turnMessages(
             ...(addresses.has((r.actorLabel ?? '').toLowerCase())
               ? { address: addresses.get((r.actorLabel ?? '').toLowerCase()) }
               : {}),
+            callThem: callThemOf(
+              addresses.get((r.actorLabel ?? '').toLowerCase()),
+              input.displayName,
+              r.actorLabel,
+            ),
             roles: roles.get((r.actorLabel ?? '').toLowerCase()) ?? 'unknown',
             ...(owner ? { owner: true } : {}),
           },
@@ -325,10 +341,15 @@ async function roomMessagesOf(room: RoomRow, rows: readonly ActionRow[]): Promis
   const addresses = await writerAddresses(room.projectId, room.rid);
   const routing = await routingSignalsOf(room, rows);
   const tree = await handedTreeOf(rows);
+  const messages = await withOwes(
+    room,
+    rows,
+    turnMessages(rows, roles, null, routing, addresses, tree),
+  );
   return withStall(
     room,
     rows,
-    await withOwes(room, rows, turnMessages(rows, roles, null, routing, addresses, tree)),
+    rows.some((r) => r.actorKind === 'member') ? `${CALL_THEM_LINE}\n\n${messages}` : messages,
   );
 }
 

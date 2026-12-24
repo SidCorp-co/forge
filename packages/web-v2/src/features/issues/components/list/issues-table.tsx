@@ -23,8 +23,8 @@ import { IssueTableLine, type RowAssignee } from "../issue-row-actions";
 import type { RowActions } from "../issue-table-row";
 import { DEFAULT_SORT } from "./use-list-params";
 
-/** The columns a phone leaves out: it keeps Issue and Status, and the next action rides the issue's second line. */
-const NARROW_HIDDEN: ReadonlySet<string> = new Set(["waiting", "assignee", "eta", "updatedAt"]);
+/** The columns a phone leaves out: it keeps the Issue column, whose first line leads with the status and whose second carries the next action and the age. */
+const NARROW_HIDDEN: ReadonlySet<string> = new Set(["status", "waiting", "assignee", "eta", "updatedAt"]);
 
 const columnsOf = (t: Copy): ColumnDef<IssueRow, unknown>[] => [
   { id: "createdAt", header: t("issues.col.issue"), enableSorting: true, sortDescFirst: true },

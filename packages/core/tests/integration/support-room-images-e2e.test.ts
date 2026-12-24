@@ -122,6 +122,7 @@ describe('ISS-1010: a support room message hands its pictures to the session', (
       count: 4,
       mimes: ['image/png', 'image/png', 'image/png', 'image/png'],
       read: `support.image { message: "${posted.id}", n } with n 1..4`,
+      attach: `support.attach_file { message: "${posted.id}", picture: n, attachTo: "ISS-n" | "FB-n" } with n 1..4`,
       // each read before an answer about what the person did, or said unread (ISS-1328)
       before: 'answering about what the person did or saw; say so of one you could not read',
       omitted: 1,
