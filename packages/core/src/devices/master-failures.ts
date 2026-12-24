@@ -129,7 +129,11 @@ export async function standingFailureSession(args: {
 
 const WORDS: Record<
   MasterFailureKind,
-  (who: { project: string; box: string }) => { title: string; summary: string; nextStep: string }
+  (who: { project: string; box: string; detail: string }) => {
+    title: string;
+    summary: string;
+    nextStep: string;
+  }
 > = {
   pane_dead: ({ project, box }) => ({
     title: `The master of ${project} is gone`,
@@ -145,6 +149,11 @@ const WORDS: Record<
     title: `The master of ${project} is signed out`,
     summary: `The Claude login on ${box} has run out, so the master of ${project} cannot take a turn.`,
     nextStep: `Sign in to Claude Code on ${box}; only the masters that failed are woken after.`,
+  }),
+  placement_stopped: ({ project, box, detail }) => ({
+    title: `The master of ${project} could not be started`,
+    summary: `${box} stopped trying to start the master of ${project} after repeated failed starts, so nothing is driving its work. ${detail}`,
+    nextStep: `Read the error named above, fix it on ${box}, then restart the runner daemon there: it tries no further start until it is restarted. \`forge-runner master status\` shows the same record.`,
   }),
 };
 
@@ -170,6 +179,7 @@ export async function tellMasterFailure(failure: MasterFailureRow): Promise<bool
     const words = WORDS[failure.kind]({
       project: who?.project ?? 'a project',
       box: who?.box ?? 'its box',
+      detail: failure.detail,
     });
     await masterFailurePorts().tellOwner({
       projectId: failure.projectId,

@@ -5111,6 +5111,13 @@
       "when": 1852329600000,
       "tag": "0803_a_retracted_backlog_message_no_master_answered_is_owed_again",
       "breakpoints": true
+    },
+    {
+      "idx": 804,
+      "version": "7",
+      "when": 1852416000000,
+      "tag": "0804_a_placement_stopped_after_its_bound_is_a_master_failure_of_its_own_kind",
+      "breakpoints": true
     }
   ]
 }

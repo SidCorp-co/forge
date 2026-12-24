@@ -311,11 +311,19 @@ pub(crate) fn spawn_heartbeat(
     client: &Arc<CoreClient>,
     heard: Heard,
     boxes: runner_box::Boxes,
+    masters: Arc<crate::master::Masters>,
     cancel: &watch::Receiver<bool>,
 ) {
     let disk = spawn_headroom(cancel.clone());
     let cancel = cancel.clone();
-    tokio::spawn(heartbeat(client.clone(), disk, heard, boxes, cancel));
+    tokio::spawn(heartbeat(
+        client.clone(),
+        disk,
+        heard,
+        boxes,
+        masters,
+        cancel,
+    ));
 }
 
 /// The heartbeat, carrying the gate, pool-read and binary conditions and the
@@ -327,8 +335,12 @@ async fn heartbeat(
     disk: watch::Receiver<Option<Vec<runner_proto::disk::Root>>>,
     heard: Heard,
     boxes: runner_box::Boxes,
+    masters: Arc<crate::master::Masters>,
     cancel: watch::Receiver<bool>,
 ) {
+    // Whether core may hold a stopped placement of this box's that no beat has cleared: true at
+    // start, because a daemon restart forgets what it stopped and core still holds the row.
+    let mut may_hold_stopped = true;
     // The verdict this loop last shouted about, so a gate failing open says so
     // once rather than every thirty seconds. Held here and not on disk: a daemon
     // that starts into a gate already failing open states what it inherited.
@@ -343,6 +355,7 @@ async fn heartbeat(
             disk: disk.borrow().clone(),
             chat_rooms: runner_agent::claude_code::room::chat_room_facts(),
             boxes: boxes.health(),
+            master_placements: placements_report(&masters, may_hold_stopped),
             ..heartbeat_conditions(
                 runner_platform::config::config_dir().as_deref(),
                 agent_activity::now_ms(),
@@ -351,8 +364,24 @@ async fn heartbeat(
         if let Some(g) = conditions.gate.as_ref() {
             let _ = announce_gate(g, &mut shouted);
         }
-        beat_once(&client, &conditions, &heard).await;
+        if beat_once(&client, &conditions, &heard).await {
+            may_hold_stopped = conditions
+                .master_placements
+                .as_ref()
+                .is_some_and(|p| !p.is_empty());
+        }
     }
+}
+
+/// The stopped placements this beat names: the list while any stands, one empty list after the last
+/// is gone (or at start) so core clears its row, and no key otherwise: a core that predates the
+/// field refuses an unknown key, so a box that never stopped one says nothing it must not.
+pub(crate) fn placements_report(
+    masters: &crate::master::Masters,
+    may_hold_stopped: bool,
+) -> Option<Vec<runner_proto::master_placement::Stopped>> {
+    let stopped = masters.stopped_placements();
+    (!stopped.is_empty() || may_hold_stopped).then_some(stopped)
 }
 
 /// One beat: what core refused is said, and the revisions it named are
@@ -364,9 +393,12 @@ pub(crate) async fn beat_once(
     client: &CoreClient,
     conditions: &heartbeat::Conditions,
     heard: &Heard,
-) {
+) -> bool {
     match heartbeat::beat(client, conditions).await {
-        Err(e) => tracing::warn!("[heartbeat] {e}"),
+        Err(e) => {
+            tracing::warn!("[heartbeat] {e}");
+            false
+        }
         Ok(answer) => {
             warn_refused(&answer.refused);
             heard.revisions.send_replace(answer.orientations);
@@ -377,6 +409,7 @@ pub(crate) async fn beat_once(
                 }
                 changed
             });
+            true
         }
     }
 }
@@ -610,6 +643,12 @@ fn warn_refused(refused: &heartbeat::Refused) {
              filesystems have left is reaching nobody"
         );
     }
+    if let Some(r) = &refused.master_placements {
+        tracing::warn!(
+            "[master] core refused this box's stopped-placement report: {r} — a master this box \
+             stopped placing is reaching nobody but this box's own log"
+        );
+    }
     if let Some(r) = &refused.binaries {
         tracing::warn!(
             "[binaries] core refused this box's missing-binary report: {r} — which pane binaries \
@@ -721,6 +760,7 @@ fn heartbeat_conditions(
         disk: None,
         chat_rooms: None,
         boxes: None,
+        master_placements: None,
     }
 }
 

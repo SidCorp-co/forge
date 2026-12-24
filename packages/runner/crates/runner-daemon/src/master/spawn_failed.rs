@@ -14,6 +14,8 @@ const WAIT_CAP_SECS: i64 = 30 * 60;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct SpawnFailure {
+    pub(crate) slug: String,
+    pub(crate) name: String,
     pub(crate) kind: String,
     pub(crate) attempts: u32,
     pub(crate) first_at: i64,
@@ -82,6 +84,8 @@ impl Masters {
     pub(crate) fn note_spawn_failed(
         &self,
         project_id: &str,
+        slug: &str,
+        name: &str,
         detail: &str,
         now: i64,
     ) -> SpawnFailure {
@@ -92,11 +96,15 @@ impl Masters {
             .entry(project_id.to_string())
             .and_modify(|f| {
                 f.attempts += 1;
+                f.slug = slug.to_string();
+                f.name = name.to_string();
                 f.last_at = now;
                 f.kind = kind.clone();
                 f.detail = detail.to_string();
             })
             .or_insert_with(|| SpawnFailure {
+                slug: slug.to_string(),
+                name: name.to_string(),
                 kind,
                 attempts: 1,
                 first_at: now,
@@ -104,6 +112,32 @@ impl Masters {
                 detail: detail.to_string(),
             });
         entry.clone()
+    }
+
+    /// The placements this box stopped trying after the bound, as the heartbeat names them to
+    /// core (ISS-2234 criterion 5); empty once a placement succeeded (`clear_spawn_failed`).
+    pub fn stopped_placements(&self) -> Vec<runner_proto::master_placement::Stopped> {
+        let reg = self.0.lock().expect("masters poisoned");
+        let mut out: Vec<_> = reg
+            .spawn_failed
+            .iter()
+            .filter(|(_, f)| f.stopped())
+            .map(|(project_id, f)| {
+                runner_proto::master_placement::Stopped {
+                    project_id: project_id.clone(),
+                    slug: f.slug.clone(),
+                    name: f.name.clone(),
+                    attempts: f.attempts,
+                    error_kind: f.kind.clone(),
+                    at: f.last_at,
+                    detail: f.detail.clone(),
+                }
+                .clipped()
+            })
+            .take(runner_proto::master_placement::WIRE_MAX)
+            .collect();
+        out.sort_by(|a, b| a.project_id.cmp(&b.project_id));
+        out
     }
 
     pub(crate) fn clear_spawn_failed(&self, project_id: &str) {
@@ -122,7 +156,7 @@ pub(crate) fn failed_start(
     detail: &str,
 ) -> String {
     let now = master_limit::now_unix();
-    let f = masters.note_spawn_failed(project_id, detail, now);
+    let f = masters.note_spawn_failed(project_id, slug, name, detail, now);
     let dir = runner_platform::config::master_dir(slug).map_err(|e| e.to_string());
     keep_exit(
         slug,
@@ -202,7 +236,7 @@ mod tests {
             match m.spawn_gate("p", now) {
                 Gate::Go => {
                     tried += 1;
-                    let f = m.note_spawn_failed("p", E2BIG, now);
+                    let f = m.note_spawn_failed("p", "s", "n", E2BIG, now);
                     assert_eq!(f.kind, "ArgumentListTooLong");
                     assert_eq!(f.attempts, tried);
                 }
@@ -226,6 +260,44 @@ mod tests {
     }
 
     #[test]
+    fn a_stop_after_the_bound_is_what_the_heartbeat_names_until_a_placement_succeeds() {
+        let m = Masters::new();
+        for n in 1..SPAWN_ATTEMPTS_MAX {
+            m.note_spawn_failed(
+                "p",
+                "sid-growth",
+                "forge-master-sid-growth",
+                E2BIG,
+                1_000 + n as i64,
+            );
+            assert!(
+                m.stopped_placements().is_empty(),
+                "attempt {n} is still retried"
+            );
+        }
+        m.note_spawn_failed("p", "sid-growth", "forge-master-sid-growth", E2BIG, 2_000);
+        assert_eq!(
+            m.stopped_placements(),
+            vec![runner_proto::master_placement::Stopped {
+                project_id: "p".into(),
+                slug: "sid-growth".into(),
+                name: "forge-master-sid-growth".into(),
+                attempts: SPAWN_ATTEMPTS_MAX,
+                error_kind: "ArgumentListTooLong".into(),
+                at: 2_000,
+                detail: E2BIG.into(),
+            }]
+        );
+        // the beat names it while it stands, says one empty list after the last is gone, then nothing
+        let named = crate::actors::placements_report(&m, false).expect("a stopped one is named");
+        assert_eq!(named.len(), 1);
+        m.clear_spawn_failed("p");
+        assert!(m.stopped_placements().is_empty());
+        assert_eq!(crate::actors::placements_report(&m, true), Some(Vec::new()));
+        assert_eq!(crate::actors::placements_report(&m, false), None);
+    }
+
+    #[test]
     fn the_waits_double_and_cap() {
         assert_eq!(
             (1..=7).map(wait_after).collect::<Vec<_>>(),
@@ -239,7 +311,7 @@ mod tests {
     fn a_failed_start_is_kept_where_master_status_reads_it() {
         let dir = std::env::temp_dir().join(format!("forge-spawnfail-{}", uuid::Uuid::new_v4()));
         let m = Masters::new();
-        let f = m.note_spawn_failed("p", E2BIG, 1_000_000);
+        let f = m.note_spawn_failed("p", "s", "n", E2BIG, 1_000_000);
         keep_exit(
             "sid-growth",
             "forge-master-sid-growth",

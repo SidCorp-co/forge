@@ -735,7 +735,7 @@ pub async fn run(
     ));
     let boxes = previews::boxes(&client, &cfg);
     let heard = actors::Heard { revisions, release };
-    actors::spawn_heartbeat(&client, heard, boxes.clone(), &cancel_rx);
+    actors::spawn_heartbeat(&client, heard, boxes.clone(), masters.clone(), &cancel_rx);
 
     spawn_ctrl_c(cancel_tx.clone());
 
