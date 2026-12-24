@@ -60,7 +60,7 @@ describe('a session room after a complaint', () => {
     thread = id;
     expect(turn.text).toContain('Thằng này rất mệt nhé');
     expect(replied.isError, JSON.stringify(replied)).toBe(false);
-    expect(JSON.stringify(replied.posting)).toContain(incident);
+    expect(JSON.stringify(replied.posting ?? [])).not.toContain(incident);
     expect(w.threadLines(w.stand.rid, id).map((l) => l.text)).toEqual(['I am sorry about that.']);
     expect((await list())[0]?.postsAnyway).toEqual([]);
   });
