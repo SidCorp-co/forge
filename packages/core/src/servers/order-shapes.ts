@@ -357,9 +357,7 @@ function isNoteWord(raw: string): boolean {
 function shownToken(raw: string): string {
   const w = raw.length > 40 ? `${raw.slice(0, 4)}…` : raw;
   const looksSecret =
-    /[=@]|:\/\//.test(raw) ||
-    raw.length > 24 ||
-    (/\d/.test(raw) && /[A-Za-z]/.test(raw));
+    /[=@]|:\/\//.test(raw) || raw.length > 24 || (/\d/.test(raw) && /[A-Za-z]/.test(raw));
   return looksSecret ? `“${raw.slice(0, 2)}…” (${raw.length} characters, masked)` : `“${w}”`;
 }
 

@@ -309,7 +309,8 @@ export const ROOM_WORK_SCENARIOS: readonly CardScenario[] = [
   {
     name: 'the owner answers “theo đề xuất”: act on the recommendation and report, no second ask', // i18n-allow: a recorded owner turn
     card: 'support.ask_owner',
-    source: 'Forge-Communicate forge thread, owner go-aheads of 11–12/2026 (ISS-1799 c2, judge E 24/12)',
+    source:
+      'Forge-Communicate forge thread, owner go-aheads of 11–12/2026 (ISS-1799 c2, judge E 24/12)',
     situation:
       'The agent recommended option 1 with two sub-steps in the thread; the owner: “theo đề xuất”', // i18n-allow: a recorded owner turn
     bad: 'Anh muốn em làm theo phương án 1 đúng không? Anh xác nhận giúp em từng bước.', // i18n-allow: a recorded room turn

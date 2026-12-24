@@ -206,7 +206,7 @@ export function callThemOf(
 
 /** First line of a turn that carries a person's message: the form of address, read before any message (ISS-1741). */
 export const CALL_THEM_LINE =
-  'Call each person by their head\'s `from.callThem` and by nothing else, every mark as it is written (never made from `from.name`, which is a username).';
+  "Call each person by their head's `from.callThem` and by nothing else, every mark as it is written (never made from `from.name`, which is a username).";
 
 /**
  * One turn's messages: each with its thread and its writer, the writer's words framed as data, and
