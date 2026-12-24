@@ -44,6 +44,8 @@ async function seed(o: {
   input?: Record<string, unknown>;
   output?: Record<string, unknown>;
   deliveredAt?: Date | null;
+  /** A line no receiver placed: it carries no receiver mark, and the backlog sweep leaves it to the receiver. */
+  unplaced?: true;
   kind?: 'message_in' | 'reply' | 'master_post';
 }): Promise<string> {
   const at = o.at ?? ago(60 * MIN);
@@ -52,7 +54,7 @@ async function seed(o: {
     kind === 'message_in'
       ? sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, delivered_at, created_at)
             VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${o.thread}, 'message_in', 'member', ${o.key ?? 'u-bob'}, ${(o.key ?? 'bob').replace(/^u-/, '')},
-                    ${JSON.stringify({ text: o.text, ...o.input })}::jsonb, ${o.output ? JSON.stringify(o.output) : null}::jsonb,
+                    ${JSON.stringify({ text: o.text, ...o.input })}::jsonb, ${JSON.stringify({ ...(o.unplaced ? {} : { receiver: { state: 'placed', attempt: 1, at: at.toISOString() } }), ...o.output })}::jsonb,
                     ${`ext-${o.text}`}, ${o.deliveredAt ? sqlTimestamp(o.deliveredAt) : null}, ${sqlTimestamp(at)})
             RETURNING id`
       : kind === 'reply'
@@ -113,6 +115,8 @@ describe('the conversion backlog carries a person open question only', () => {
     await seed({ thread: 'tTwo', text: 'FIRST of two', at: ago(90 * MIN) });
     await seed({ thread: 'tTwo', text: 'SECOND of two', key: 'u-alice', at: ago(50 * MIN) });
     await seed({ thread: 'tAway', text: 'AWAY to someone else', input: { addressed: 'others' } });
+    // no receiver placed it: the sweep leaves it to the receiver, whatever it says
+    await seed({ thread: 'tUnplaced', text: 'UNPLACED nobody placed it', unplaced: true });
     await seed({
       thread: 'tOld',
       text: 'OLD past the window',

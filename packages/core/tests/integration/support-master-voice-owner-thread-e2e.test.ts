@@ -196,27 +196,21 @@ describe('ISS-2043: the owner writes in a thread its master owns', () => {
     expect(await owedTexts()).toEqual(expected);
   });
 
-  it('keeps each owed through the boot sweeps: no owner message loses its block; the sweep carries the three of the other bot, once', async () => {
+  it('keeps each owed through the boot sweeps: no owner message loses its block, and the three of the other bot, which no receiver placed, are not carried', async () => {
     expect(await voicedCount()).toBe(5);
     // the owner's five keep theirs: a mention of roto drops nothing, the placement decides (ISS-2193)
     expect(await retractBacklogBlocks()).toBe(0);
-    // roto's three were never placed: the backlog sweep, which reads no addressing now, carries them (a master may see human-to-human lines)
-    const carried = await carryRoomBacklogToMasters({
-      id: roomId,
-      bindingId,
-      projectId: w.projectId,
-    });
-    expect(carried).toHaveLength(3);
+    // roto's three were never placed: the sweep carries only what a receiver placed, never guesses a line's project
     expect(
       await carryRoomBacklogToMasters({ id: roomId, bindingId, projectId: w.projectId }),
     ).toEqual([]);
     expect(await retractBacklogBlocks()).toBe(0);
-    expect(await voicedCount()).toBe(8);
-    expect(await owedTexts()).toHaveLength(8);
+    expect(await voicedCount()).toBe(5);
+    expect(await owedTexts()).toHaveLength(5);
     const [wake] = await rows<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM pipeline_outbox WHERE type = 'roomAsk.asked' AND payload->>'askId' IN (SELECT id::text FROM support_actions WHERE room_id = ${roomId}::uuid)`,
     );
-    expect(wake?.n).toBe(3); // the seeds were written without the live path's wake; the sweep wakes once for each of the three it carried
+    expect(wake?.n).toBe(0); // the seeds were written without the live path's wake; a sweep adds none
   });
 
   it('owes nothing once the master answers in the thread, and a rebuild does not owe it again', async () => {
