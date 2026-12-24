@@ -1,1 +1,0 @@
-**A server order's result is no longer lost while core is down.** The infra agent resends it until core takes it, a repeat changes nothing, and a refused approver note names its token (ISS-2158, ISS-2159).
