@@ -20,8 +20,22 @@ const TITLE_CHARS = 60;
 const clip = (text: string) =>
   text.length <= TITLE_CHARS ? text : `${text.slice(0, TITLE_CHARS - 1).trimEnd()}…`;
 
-const lineOf = (s: StaleIssue) =>
-  `${s.key} ${clip(s.title)}: ${s.hours} h since ${s.lastActivityAt.slice(0, 10)}${s.holder.kind === 'run' ? `, held by its run on ${s.holder.label}` : ''}`;
+const MASTER_ACT =
+  'owner: the project master; act: move it now, dispatch it or park it at on_hold with the reason and the date that ends the hold';
+
+/**
+ * The act a silent issue owes, from facts core holds. A `needs_info` park nobody owes waits on a
+ * read, a credential or a landing the project gets for itself: that is the master's act now, never a
+ * line for a thread (ISS-2139 c3). Every other silent issue is a line naming who owes the move.
+ */
+const needsPostLine = (s: StaleIssue) => s.status !== 'needs_info';
+
+const lineOf = (s: StaleIssue, base: string, slug: string) =>
+  `${clip(s.title)} (${base}/projects/${encodeURIComponent(slug)}/issues/${s.issueId}): ${s.hours} h since ${s.lastActivityAt.slice(0, 10)}; ${
+    s.holder.kind === 'run'
+      ? `owner: its run on ${s.holder.label}; act: confirm the run is alive, or free the lease so the issue is dispatched again`
+      : MASTER_ACT
+  }`;
 
 const crossedAt = (s: StaleIssue) =>
   new Date(s.lastActivityAt).getTime() + STALE_OWNER_HOURS * 3_600_000;
@@ -36,27 +50,46 @@ function movedLine(moved: MovedSince | null, since: Date | null): string | null 
     : `Since the last digest on ${since.toISOString().slice(0, 10)}: ${said.join(', ')}`;
 }
 
-function digestLines(items: readonly StaleIssue[], head: string | null, link: string): string[] {
+function digestLines(
+  items: readonly StaleIssue[],
+  head: string | null,
+  link: string,
+  base: string,
+  slug: string,
+): string[] {
   const lines = head ? [head] : [];
   let used = head ? head.length + 1 : 0;
   let shown = 0;
-  for (const line of items.map(lineOf)) {
+  for (const line of items.map((i) => lineOf(i, base, slug))) {
     if (shown > 0 && used + line.length + 1 > LINES_CHARS_OF_4000_FINDING) break;
     lines.push(line);
     used += line.length + 1;
     shown += 1;
   }
-  if (shown < items.length) lines.push(`and ${items.length - shown} more: ${link}`);
+  if (items.length - shown > 0) lines.push(`and ${items.length - shown} more: ${link}`);
   return lines;
 }
 
-const hand = (projectId: string, digest: string, lines: readonly string[]) =>
+/** The ask the channel agent follows: facts and the shape of a useful post, never a refusal of one. */
+export const staleAsk = (masterActs: readonly string[]) =>
+  `Each issue line is work nothing blocks, silent 24 hours or more, with who owes the move and the act. This is the day's one digest. Write it in the language of the thread it is posted in: read that thread's earlier messages and answer in their language, never assume English. Post ONE message of at most 4000 characters that carries every line (never a sample), each as the issue's title linked to its record with its link, how long it sat, who owes the move and what they do; do not write an issue key (the room screens one out of a post). Put a 'Since the last digest' line first only where there is one, and an 'and K more' line with its link only where the last line says so. Say only what a line states; never give a reason the lines do not hold (no build slot, no queue, no capacity), and name no time for when anything will be done.${
+    masterActs.length === 0
+      ? ''
+      : ` Not lines for the thread, the project master's own acts to take now (a read, a credential or a landing the project already holds): ${masterActs.join('; ')}.`
+  }`;
+
+const hand = (
+  projectId: string,
+  digest: string,
+  lines: readonly string[],
+  masterActs: readonly string[] = [],
+) =>
   handOwnerNotice({
     projectId,
     kind: 'stale-issues',
     key: `stale:${projectId}:${STALE_OWNER_HOURS}:${digest}`,
     lines,
-    ask: "Each issue line is work nothing blocks and nobody owes an answer on, silent 24 hours or more. This is the day's one digest: post ONE message of at most 4000 characters that carries every line, never one per issue and never a sample: each issue by its title (the room screens an issue key out of a post) with how long it sat and since when, a 'Since the last digest' line where there is one, and the last line as it stands ('and K more' with its link, which opens the whole list). Say only what a line states; never give a reason the lines do not hold (no build slot, no queue, no capacity). Do not promise a time; the master is nudged separately.",
+    ask: staleAsk(masterActs),
   }).catch((err) => {
     logger.error({ err, projectId }, 'stale-owner-sweep: the chat notice failed');
     return false;
@@ -64,9 +97,11 @@ const hand = (projectId: string, digest: string, lines: readonly string[]) =>
 
 async function tellProject(
   projectId: string,
-  items: readonly StaleIssue[],
+  all: readonly StaleIssue[],
   now: Date,
 ): Promise<number> {
+  const items = all.filter(needsPostLine);
+  const owedByMaster = all.filter((s) => !needsPostLine(s));
   const last = await lastStaleDigest(projectId);
   if (last && now.getTime() - last.at.getTime() < STALE_DIGEST_WINDOW_MS) {
     // the day's digest stands; a chat that had no way to take it is handed the same one, once by its key
@@ -76,9 +111,15 @@ async function tellProject(
   const moved = last ? await issuesMovedSince(projectId, last.at) : null;
   const isNew = (s: StaleIssue) => last === null || crossedAt(s) > last.at.getTime();
   const head = movedLine(moved, last?.at ?? null);
+  if (items.length === 0) return 0;
   if (last && !head && !items.some(isNew)) return 0;
   const [owner, project] = await Promise.all([projectCreatorOf(projectId), projectHead(projectId)]);
   if (!owner || !project) return 0;
+  const base = webBaseUrl() ?? '';
+  const masterActs = owedByMaster.map(
+    (s) =>
+      `${clip(s.title)} (${base}/projects/${encodeURIComponent(project.slug)}/issues/${s.issueId})`,
+  );
   const digest = createHash('sha1')
     .update(
       [
@@ -91,7 +132,9 @@ async function tellProject(
   const lines = digestLines(
     [...items.filter(isNew), ...items.filter((s) => !isNew(s))],
     head,
-    `${webBaseUrl() ?? ''}/projects/${encodeURIComponent(project.slug)}/issues?f=stale`,
+    `${base}/projects/${encodeURIComponent(project.slug)}/issues?f=stale`,
+    base,
+    project.slug,
   );
   await emitNotification({
     userId: owner,
@@ -103,7 +146,7 @@ async function tellProject(
     body: lines.join('\n'),
     dedupeKey: staleDigestKey(projectId, digest),
   });
-  await hand(projectId, digest, lines);
+  await hand(projectId, digest, lines, masterActs);
   return items.length;
 }
 
