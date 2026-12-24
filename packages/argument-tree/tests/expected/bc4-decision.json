@@ -1,0 +1,23 @@
+{
+  "id": "#1",
+  "conversation": "00000002-0000-4000-8000-000000000001",
+  "project": "00000003-0000-4000-8000-000000000001",
+  "scope": "project",
+  "subject": "refund approval limit",
+  "statement": "Refunds above five hundred need a second approver",
+  "conditions": null,
+  "decidedBy": "user:00000004-0000-4000-8000-000000000001",
+  "decidedByLabel": "Ann",
+  "kind": "approval rule",
+  "basis": "stated",
+  "evidence": [
+    "00000001-0000-4000-8000-000000000005"
+  ],
+  "node": null,
+  "state": "effective",
+  "visibility": "group",
+  "supersededBy": null,
+  "decidedAt": "T",
+  "already": false,
+  "replaced": null
+}
