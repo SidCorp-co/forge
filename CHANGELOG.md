@@ -9,6 +9,17 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1140] - 2026-12-24
+
+Agents follow each resource's tier, silent issues get flagged, and room answers are all recorded
+
+### Fixed
+
+- **Silent issues are flagged whatever was said on them.** A comment no longer restarts the 12-hour clock, the person a park asks lifts it by commenting, and a quiet day still gets the owner's one evening line.
+- **A decider's one post answering several open product questions is no longer met with a core refusal.** The receiver is shown the open questions and records each answer through a tree door; the rest stay open.
+- **A room's receiver shows as one row, the one that worked last.** A failed turn resumes the same session, and a message the receiver is still placing reads "being placed", not unplaced.
+- **An agent no longer lifts a production limit by itself (ISS-2034).** Lowering a tier waits for a person, and a preview reads its own declared tier. Forge Box use is never refused for its tier, only recorded.
+
 ## [0.4.0-dev.1139] - 2026-12-24
 
 Room incidents are recorded, and a release waits for its gate check
