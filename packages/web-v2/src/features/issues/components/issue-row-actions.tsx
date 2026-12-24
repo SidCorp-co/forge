@@ -16,7 +16,6 @@ import {
   TD,
   Tooltip,
   TR,
-  WaitingOn,
   type WaitingOnView,
 } from "@/design";
 import { useCopy, useInterfaceLanguage, useLabel, useTimeFormat } from "@/lib/i18n/interface-language";
@@ -45,6 +44,7 @@ import {
   type RowSelection,
   LastWriteCell,
 } from "./issue-table-row";
+import { WaitingCell } from "./waiting-cell";
 import { WaitingOnPersonChip } from "./waiting-on-person-chip";
 
 /** ISS-700 — shared row-open behaviour: a pending flag set synchronously
@@ -107,7 +107,7 @@ function AgentChip({
 
 /** ISS-436 merged status cell: the issue's lifecycle chip, the live agent's chip, and the gate
  *  holding a queued step — three chips, each carrying a fact something recorded. */
-export function StatusCell({ row }: { row: IssueRow }) {
+export function StatusCell({ row, part = "all" }: { row: IssueRow; part?: "all" | "lifecycle" | "live" }) {
   const queuedStep = deriveQueuedStep(
     row.pipelineHealth,
     hasLiveAgentSession(row.agentStatus),
@@ -115,9 +115,9 @@ export function StatusCell({ row }: { row: IssueRow }) {
   const tone = useStatusTone(row.status);
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <StatusBadge family="issue" value={row.status} step={workStepOf(row)} tone={tone} size="sm" />
-      <AgentChip agentStatus={row.agentStatus} failureInfo={row.failureInfo} />
-      {queuedStep && <QueuedChip step={queuedStep} />}
+      {part !== "live" && <StatusBadge family="issue" value={row.status} step={workStepOf(row)} tone={tone} size="sm" />}
+      {part !== "lifecycle" && <AgentChip agentStatus={row.agentStatus} failureInfo={row.failureInfo} />}
+      {part !== "lifecycle" && queuedStep && <QueuedChip step={queuedStep} />}
     </div>
   );
 }
@@ -232,7 +232,7 @@ export interface RowAssignee {
 function AssigneeCell({ assignee }: { assignee: RowAssignee | null }) {
   if (!assignee) return <span className="fg-caption text-subtle">—</span>;
   return (
-    <span className="inline-flex min-w-0 items-center gap-2" title={assignee.label}>
+    <span className="flex min-w-0 max-w-48 items-center gap-2" title={assignee.label}>
       {assignee.agent ? (
         <span className="inline-flex size-5.5 flex-none items-center justify-center rounded-pill bg-accent-tint text-accent-text">
           <Icon name="agent" size={13} />
@@ -248,7 +248,8 @@ function AssigneeCell({ assignee }: { assignee: RowAssignee | null }) {
 /** Since the row was last written, against the table's one instant; every row has one, a settled issue included. */
 const msSinceWrite = (row: IssueRow, now: number): number | null => {
   const at = Date.parse(row.updatedAt);
-  return Number.isNaN(at) ? null : Math.max(0, now - at);
+  // no read yet (a filter's rows still loading) is no age, never "0s"
+  return Number.isNaN(at) || now <= 0 ? null : Math.max(0, now - at);
 };
 
 function actionLine(t: Copy, row: IssueRow, eta: EtaWords | null): string | null {
@@ -307,9 +308,13 @@ export function IssueTableLine({
           />
         </TD>
       )}
-      <TD className="min-w-70 max-w-140" data-testid="issue-id-cell">
+      <TD className="min-w-70 max-w-140 max-md:w-full max-md:max-w-0" data-testid="issue-id-cell">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-2">
+            {/* a phone drops the Status column: the status leads the first line instead */}
+            <span className="flex-none md:hidden" data-testid="issue-status-lead">
+              <StatusCell row={row} part="lifecycle" />
+            </span>
             <button
               type="button"
               onClick={open}
@@ -331,21 +336,25 @@ export function IssueTableLine({
             <WaitingOnPersonChip since={row.waitingOnPersonSince} now={now} />
           </div>
           {next ? (
-            <span className={eta?.overdue && next === eta.text ? "fg-caption text-danger" : "fg-caption text-muted"} data-testid="issue-next-line">
+            <span className={eta?.overdue && next === eta.text ? "fg-caption truncate text-danger" : "fg-caption truncate text-muted"} data-testid="issue-next-line">
               {next}
             </span>
           ) : waiting ? (
             <span className="min-w-0 md:hidden" data-testid="issue-waiting-line">
-              <WaitingOn w={waiting} />
+              <WaitingCell w={waiting} />
             </span>
           ) : null}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 md:hidden" data-testid="issue-phone-line">
+            <StatusCell row={row} part="live" />
+            <LastWriteCell ms={msSinceWrite(row, now)} stuck={stuck} exact={row.updatedAt} />
+          </span>
         </div>
       </TD>
-      <TD>
+      <TD className="max-md:hidden">
         <StatusCell row={row} />
       </TD>
       <TD className="max-w-60 max-md:hidden" data-testid="issue-waiting-cell">
-        {waiting ? <WaitingOn w={waiting} /> : <span className="fg-caption text-subtle">—</span>}
+        {waiting ? <WaitingCell w={waiting} /> : <span className="fg-caption text-subtle">—</span>}
       </TD>
       <TD className="max-w-50 max-md:hidden">
         <AssigneeCell assignee={assignee} />
