@@ -176,6 +176,7 @@ const LOG_ACTIONS: ReadonlySet<string> = new Set([
   'broker_logs',
   'read',
   'data_read',
+  'exec',
 ]);
 const LOG_LINE_MAX = 4000;
 

@@ -1,0 +1,1 @@
+**A machine can run the one migrate its image needs.** `php artisan migrate --force` is an order a person approves, wider migrate shapes stay refused by name, and an exec result is shown line by line.

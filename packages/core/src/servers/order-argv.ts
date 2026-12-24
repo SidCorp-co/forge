@@ -107,6 +107,7 @@ export const CLIENT_ROWS: readonly ClientRow[] = [
   { words: ['php', 'artisan', 'cache:clear'], flags: {} },
   { words: ['php', 'artisan', 'config:clear'], flags: {} },
   { words: ['php', 'artisan', 'migrate:status'], flags: {} },
+  { words: ['php', 'artisan', 'migrate'], flags: { '--force': 'switch' } },
   {
     words: ['node'],
     flags: {
