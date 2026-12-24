@@ -140,19 +140,20 @@ type GroupId = "you" | "going" | "production";
 const GROUP_TONE = { you: "you", going: "run", production: "done" } as const;
 
 /** A group's name: going and shipped say the environment the project releases to, where core names one. */
-function groupLabel(t: Copy, id: GroupId, env: string | null): string {
+function groupLabel(t: Copy, id: GroupId, env: string | null, deployed = true): string {
+  if (id === "production" && !deployed) return t("releases.group.notDeployed");
   if (env && id === "going") return t("releases.group.goingTo", { env });
   if (env && id === "production") return t("releases.group.on", { env });
   return t(`releases.group.${id}`);
 }
 
-function Group({ id, count, env, children, empty }: { id: GroupId; count: number; env: string | null; children: React.ReactNode; empty?: string }) {
+function Group({ id, count, env, children, empty, deployed }: { id: GroupId; count: number; env: string | null; children: React.ReactNode; empty?: string; deployed?: boolean }) {
   const t = useCopy();
   const fold = useGroupFold("web-v2:releases-groups");
   const open = fold.isOpen(id);
   return (
     <div data-testid="release-group" data-group={id}>
-      <GroupHeader id={id} label={groupLabel(t, id, env)} count={count} tone={GROUP_TONE[id]} open={open} onToggle={() => fold.toggle(id)} />
+      <GroupHeader id={id} label={groupLabel(t, id, env, deployed)} count={count} tone={GROUP_TONE[id]} open={open} onToggle={() => fold.toggle(id)} />
       {open ? (count === 0 && empty ? <p className={cn("border-b border-line-divider py-2.5 text-13 text-muted", GROUP_ROW_INDENT)}>{empty}</p> : children) : null}
     </div>
   );
@@ -206,7 +207,7 @@ export function ReleasesScreen({ projectId, slug }: { projectId: string; slug: s
                   <ReleaseLineView key={l.release.version} line={l} slug={slug} acts={false} />
                 ))}
               </Group>
-              <Group id="production" count={production.length + older.length} env={path.ok ? path.name : null}>
+              <Group id="production" count={production.length + older.length} env={path.ok ? path.name : null} deployed={![...production, ...older].some((l) => l.release.deployed === false)}>
                 {production.map((l) => (
                   <ReleaseLineView key={l.release.version} line={l} slug={slug} acts={false} />
                 ))}

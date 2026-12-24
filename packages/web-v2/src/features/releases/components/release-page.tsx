@@ -114,6 +114,7 @@ function NextStep({ r }: { r: ReleaseDetail }) {
  * the track and draws none.
  */
 export function ReleaseSteps({ r }: { r: ReleaseDetail }) {
+  const t = useCopy();
   const language = useInterfaceLanguage();
   const track: ReleaseState[] = ["draft", ...(r.approvalRequired ? (["awaiting_approval"] as const) : []), "in_progress", r.state === "landed" ? "landed" : "shipped"];
   const at = track.indexOf(r.state);
@@ -125,7 +126,7 @@ export function ReleaseSteps({ r }: { r: ReleaseDetail }) {
         named={false}
         steps={track.map((s, i) => {
           const reading = statusReading("releaseState", s, language);
-          return { key: s, label: reading.label, tone: reading.tone, state: i < at || (i === at && i === last) ? "done" : i === at ? "now" : "next" };
+          return { key: s, label: s === "shipped" && r.deployed === false ? t("releases.group.notDeployed") : reading.label, tone: reading.tone, state: i < at || (i === at && i === last) ? "done" : i === at ? "now" : "next" };
         })}
       />
     </div>

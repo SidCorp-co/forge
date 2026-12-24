@@ -12,6 +12,8 @@ import { ReleasePage } from "./release-page";
 /** A shipped release that closed none of its issues reads Awaiting live verdicts; core's release state stays shipped. */
 function ReleaseBadge({ r }: { r: ReleaseDetail }) {
   const t = useCopy();
+  // a release of a project with no production environment is released, not in production (ISS-2188)
+  if (r.state === "shipped" && r.deployed === false && !heldBadgeOf(r)) return <StatusBadge family="releaseState" value={r.state} label={t("releases.group.notDeployed")} />;
   return heldBadgeOf(r) ? <StatusBadge family="releaseState" value={r.state} label={t("releases.held.awaiting")} tone="blocked" /> : <StatusBadge family="releaseState" value={r.state} />;
 }
 
