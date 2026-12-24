@@ -67,8 +67,15 @@ export async function assertHeadIsApproved(args: {
   if (!approval) return;
   const approved = approval.commit;
   for (const bindingId of args.bindingIds) {
-    const { commit: head } = await deployCommitOf(args.projectId, bindingId);
-    if (head && head !== approved) {
+    const { commit: head, why } = await deployCommitOf(args.projectId, bindingId);
+    if (!head) {
+      throw refuseRelease(
+        'RELEASE_DEPLOY_HEAD_UNKNOWN',
+        `release run ${args.runId} was approved at ${approved.slice(0, 7)}, but the head of the branch deploy binding ${bindingId} builds from cannot be read (${why ?? 'no reason given'}), so nothing says the deploy would build the approved commit. Nothing was sent. Declare the binding's environment deploysFrom and make the source host readable, then deploy.`,
+        '/pipelineRunId',
+      );
+    }
+    if (head !== approved) {
       const notOwn = await acceptedDescendant(args.projectId, approval, head);
       if (notOwn === null) continue;
       throw refuseRelease(
