@@ -21,7 +21,12 @@ import { emitEvent } from '../outbox/index.js';
 import { gateOf, personGateOf } from '../project-config/index.js';
 import { signoffReasonRefusal } from './acceptance-rules.js';
 import { linkedContracts, writePinsIn } from './baselines.js';
-import { readyAnswersOf, readyFactsAt, requirementReadyRecord } from './checklist-record.js';
+import {
+  readyAnswersOf,
+  readyFactsAt,
+  readyFactsIn,
+  requirementReadyRecord,
+} from './checklist-record.js';
 import { accepterColumns, agreerColumns, type DeclaredAccepter } from './declared-accepter.js';
 import { requirementDependents } from './dependents.js';
 import { embedRequirementHeadLater } from './embeddings.js';
@@ -34,7 +39,7 @@ import {
 import { linkedDesigns, type RequirementActor, rowIn, signerRefusal } from './read.js';
 import {
   agreeRefusals,
-  baselineDedup,
+  baselineReadiness,
   deferredRefusal,
   droppedRefusal,
   type LinkedDesign,
@@ -177,7 +182,15 @@ export async function acceptRevision(input: {
         currentRevision: target.revision,
         alsoDecidedAt: [current.currentRevision],
       });
-      readiness = baselineDedup(check);
+      // the criteria the accept lets through that no judge can check there stay flagged on the baseline (BC-1)
+      const facts = await readyFactsAt(
+        tx,
+        row.id,
+        requirementKey(current.reqSeq),
+        target.revision,
+        'proposed',
+      );
+      readiness = baselineReadiness(check, facts.uncheckable);
       const duplicate = nearDuplicateRefusal(
         requirementKey(current.reqSeq),
         near,
@@ -296,7 +309,9 @@ export async function agreeRequirement(input: {
     });
     if (guards.length) return guards;
     const { check, near } = await nearDuplicatesOf(current);
-    const readiness = baselineDedup(check);
+    // where the ready gate advises, an agree with an uncheckable criterion passes: the baseline keeps
+    // which criterion and why, and the baseline rides the answer, so the agreeing person is told (BC-1)
+    const readiness = baselineReadiness(check, (await readyFactsIn(tx, row.id)).uncheckable);
     const duplicate = nearDuplicateRefusal(requirementKey(current.reqSeq), near);
     if (duplicate) {
       undecided = { near, currentRevision: current.currentRevision };

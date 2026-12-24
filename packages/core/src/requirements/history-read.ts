@@ -253,7 +253,12 @@ function readinessNote(r: BaselineRow['readiness']): Said | null {
   if (!r) return null;
   const why = r.dedup ? dedupWhy(r.dedup) : null;
   const dedup = why ? say('requirements.history.note.dedup', { why }) : null;
-  if (r.gate === 'off') return dedup;
+  const flagged = r.unchecked?.length
+    ? say('requirements.history.note.unchecked', {
+        which: r.unchecked.map((c) => `${c.code} (${c.why})`).join('; '),
+      })
+    : null;
+  if (r.gate === 'off') return flagged ? say('requirements.history.note.flagged', { flagged, dedup }) : dedup;
   if (r.ready) return say('requirements.history.note.ready', { dedup });
   if (r.suggestionId === null) return say('requirements.history.note.noResult', { dedup });
   return say('requirements.history.note.notReady', { failed: r.failed.join(', '), dedup });
