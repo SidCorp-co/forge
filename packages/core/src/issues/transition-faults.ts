@@ -8,8 +8,8 @@ import type { GuardContext, GuardFault } from './transition-guards.js';
 
 export const quote = (s: string) => `\`${s}\``;
 
-export const claimDoor = (issueId: string) =>
-  `claim it first: write its lease (PATCH /api/issues/${issueId} with the \`sessionContext\` you read, its \`lease\` set to { holder, renewedAt, minutes }), make the move, then hand it back by writing that lease again with minutes 1`;
+export const claimDoor = (issueId: string, then = 'make the move') =>
+  `claim it first: write its lease (PATCH /api/issues/${issueId} with the \`sessionContext\` you read, its \`lease\` set to { holder, renewedAt, minutes }), ${then}, then hand it back by writing that lease again with minutes 1`;
 
 const list = (statuses: readonly string[]) => statuses.map(quote).join(', ');
 

@@ -260,6 +260,14 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		way: "move along an edge the status offers (GET /api/issues/:id lists the moves open from it), or reach the target through its own act (merge mark, release record)",
 		opens: `${HOLDER}`,
 	},
+	REOPEN_NOT_BY_REQUIREMENT_FAIL: {
+		way: "take the issue's lease (the claim named above), move it to in_progress, and where every criterion passes on to awaiting_release; this move is refused the same way from reopen",
+		opens: `the run that takes the lease; ${APPROVER} moves it with no holder`,
+	},
+	REOPEN_CRITERIA_NOT_PASSING: {
+		way: "take the issue's lease (the claim named above), correct what the criteria named above lack, move it to in_progress, and on to awaiting_release once they pass; this move is refused the same way from reopen",
+		opens: `the run that takes the lease; ${APPROVER} moves it with no holder`,
+	},
 	ISSUE_BLOCKED: {
 		way: "settle the blocking issue (GET /api/issues/:id/dependencies names it), or retract the edge with a validUntil in the past where it no longer holds",
 		opens:

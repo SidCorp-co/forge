@@ -108,7 +108,7 @@ const excerpt = (reason: string | null) => {
 };
 
 const wayOut = (issueId: string) =>
-  `The way out is the claim: ${claimDoor(issueId)}. A run that holds it moves it to \`in_progress\` and, where every criterion passes, on to \`awaiting_release\`.`;
+  `The way out is the claim, never this move again (it is refused from \`reopen\` the same way): ${claimDoor(issueId, `move it with POST /api/issues/${issueId}/transition { toStatus: "in_progress" } and, where every criterion passes, on with { toStatus: "awaiting_release" }`)}.`;
 
 /** The guard's fault, or null where the fail is routed past the issue and the move may go back. */
 export function failReturnFault(
