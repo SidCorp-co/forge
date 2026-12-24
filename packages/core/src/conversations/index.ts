@@ -5,7 +5,6 @@ export {
   withMembershipLock,
   writableConversation,
 } from './access.js';
-export { acknowledgeRequest } from './acknowledgement.js';
 export { type AnswerTurn, readAnswerTurn } from './answer-turn.js';
 export {
   attachmentIdFromRef,
@@ -81,7 +80,6 @@ export {
   conversationTransport,
   type DeliveryOptions,
   type DeliveryReceipt,
-  type RequestAck,
   registerConversationTransport,
   type ScreenedMessage,
   type SpeakerRefusal,
@@ -182,3 +180,4 @@ export {
   type WindowClaim,
   windowDeliveryKey,
 } from './windows.js';
+export { showWorking } from './working-indicator.js';

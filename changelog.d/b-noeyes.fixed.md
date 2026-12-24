@@ -1,0 +1,1 @@
+**The chat-room assistant no longer reacts with an automatic eyes on receipt.** Nothing in core marks a request as received; acknowledging is the agent's own `support.react` act, and only the typing signal remains while a turn runs (ISS-2195).

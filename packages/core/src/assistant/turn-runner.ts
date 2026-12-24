@@ -97,7 +97,7 @@ const STOPPED: TurnOutcome = { kind: 'stopped', reason: STOPPED_BY_A_PERSON };
 /**
  * A turn that outran its first ceiling: the work still running. Nothing is posted for it in the
  * meantime — no line core wrote stands in for the agent's own (owner ruling agent-is-the-voice,
- * ISS-857); the room's acknowledgement is the transport's own mark, not words.
+ * ISS-857); acknowledging is the agent's own react act, never core's.
  */
 interface ContinuingTurn {
   rest: Promise<TurnReply | TurnOutcome>;

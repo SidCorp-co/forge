@@ -2,7 +2,6 @@
 // the room addressed a handle and may be spoken in, and the one turn taken over the window.
 
 import {
-  acknowledgeRequest,
   applyRoomPresence,
   assistantSentExternalIds,
   type ConversationVenue,
@@ -25,6 +24,7 @@ import {
   roomHandles,
   type StoredConversationMessage,
   setRoomQuiet,
+  showWorking,
   splitWindowTail,
   type WindowClaim,
   windowAddressesAHandle,
@@ -394,11 +394,10 @@ async function takeTurn(
   const group = venue.shape === 'group';
   const addressee =
     anchor && group && (await personCount(window.conversationId)) > 1 ? anchor.authorLabel : null;
-  const ack = anchor
-    ? acknowledgeRequest({
+  const working = anchor
+    ? showWorking({
         transport: conversationTransport(venue.adapter),
         venue,
-        anchor,
         log: { windowId: window.id },
       })
     : null;
@@ -424,7 +423,7 @@ async function takeTurn(
       onBeforeDeliver: () => reserveDelivery(window.id, claim),
     });
   } finally {
-    await ack?.settle();
+    await working?.settle();
   }
   return withTerminalStatus(routedOutcome(outcome), {
     window,
