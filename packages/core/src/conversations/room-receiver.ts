@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   claimSessionMarker,
   dispatchChatTurn,
@@ -6,10 +6,13 @@ import {
   replaceSessionMarker,
   setReceiverTurnLog,
   stampSessionMarkerOfWindow,
+  transitionSessions,
 } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
 import { agentSessions } from '../db/schema.js';
 import { conversations } from '../db/schema-conversations.js';
+import { heartbeatBeatSql } from '../db/session-vocabulary.js';
+import { getLoopThresholds } from '../jobs/index.js';
 import { logger } from '../lib/logger.js';
 import {
   cannotConfineSentence,
@@ -116,6 +119,24 @@ async function wakeReceiverSession(
   return row;
 }
 
+/**
+ * A receiver session still marked running whose beat is older than the reaper's bound holds no box: it is
+ * ended as the reaper ends it, so the next turn resumes it instead of being refused beside a dead one (ISS-2190).
+ */
+async function endSilentReceiver(sessionId: string): Promise<void> {
+  const floor = new Date(Date.now() - getLoopThresholds().heartbeatMs);
+  const silent = sql`${heartbeatBeatSql(sql`${agentSessions}`)} < ${floor.toISOString()}`;
+  await transitionSessions(db, {
+    to: 'failed',
+    from: 'running',
+    where: and(eq(agentSessions.id, sessionId), silent),
+    set: { failureReason: 'heartbeat_timeout', updatedAt: new Date() },
+    reason: 'heartbeat_timeout',
+    actor: { type: 'sweeper' },
+    source: 'room-receiver',
+  });
+}
+
 export async function startRoomReceiverTurn(args: {
   conversationId: string;
   project: { id: string; slug: string };
@@ -147,6 +168,7 @@ export async function startRoomReceiverTurn(args: {
     .limit(1);
   if (!venue) throw new Error(`conversations: ${conversationId} is gone; nothing receives for it`);
   const earlier = await channelReceiverRecordOf(project.id, conversationId);
+  if (earlier) await endSilentReceiver(earlier.sessionId);
   const kept = earlier ? await sessionById(earlier.sessionId) : null;
   const resumed = receiverResumes(earlier, deviceId);
   const prior = kept ? (readConversationAgentMeta(kept.metadata)?.receiver ?? null) : null;
