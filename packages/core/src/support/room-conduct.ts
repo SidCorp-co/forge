@@ -60,7 +60,14 @@ export const ROOM_REPLY =
  * with a tone mark that is not theirs): marks tell Vietnamese names apart.
  */
 export const NAME_AS_WRITTEN =
-  '- When you address someone: `from.address`, else `from.displayName` exactly as written, else @username alone; never add or change a mark in a name, or make one from a username.';
+  '- When you address someone: `from.callThem` (their `address`, else their `displayName` exactly as written, else @username); never add or change a mark in it, or make a name from `from.name`.';
+
+/**
+ * The owner's go-ahead is his agreement to what the agent recommended (ISS-1799): the rule was one page deep
+ * in the guide and an agent answering a Vietnamese go-ahead asked again. Where it sits first read: the brief.
+ */
+export const GO_AHEAD =
+  '- When the owner answers with a go-ahead in a thread, in any language ("as you recommend", "handle it now", "theo đề xuất", "xử lý luôn"): that agrees every option you recommended there, sub-steps included; do them all, then report what was done, and ask nothing you had recommended an answer to; ask first only before deleting data, locking or disabling a real person\'s account, or a production deploy with no approved release.'; // i18n-allow: quoted owner go-aheads
 
 /**
  * A dead Forge tool set is told apart from a dead core (ISS-1480): Claude Code never reconnects a
@@ -85,6 +92,7 @@ export function roomConductLines(web: string = webBaseUrl() ?? ''): string[] {
   return [
     ...ROOM_MAP_ACTS.map(mapLine),
     NAME_AS_WRITTEN,
+    GO_AHEAD,
     ROOM_REPLY,
     SHOW_HOW,
     SHOW_A_SCREEN,
