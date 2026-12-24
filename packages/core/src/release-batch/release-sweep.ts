@@ -30,6 +30,7 @@ import {
   readyToAsk,
   returnedHold,
 } from './approval-ask.js';
+import { CLOSED_RECORDED_HOLD, closedRecordedOf } from './closed-recorded.js';
 import { type CriteriaBasis, criteriaBasisOf, landingCriteriaReports } from './criteria-basis.js';
 import { criteriaHold, landingCriteriaHold, type ServedRecords } from './criteria-hold-words.js';
 import { draftedVersion } from './draft-version.js';
@@ -393,7 +394,11 @@ async function sweepProject(
   // First, a row whose landing an earlier release may already have shipped is its agent's to settle
   // (ISS-774): it is held naming the act, never closed here, and no cut is opened that would find
   // nothing of it new. A row a person owes is then not weighed at all; its abort hold stands.
-  const gate = await waitingIssueIds(projectId);
+  const waitingAll = await waitingIssueIds(projectId);
+  const recorded = await closedRecordedOf(waitingAll);
+  for (const id of recorded)
+    await hold({ projectId, now, result, issueIds: [id], holdFor: () => CLOSED_RECORDED_HOLD });
+  const gate = waitingAll.filter((id) => !recorded.has(id));
   const owed = await shippedInOwed(projectId, gate);
   result.shippedInOwed += owed.size;
   // a finish's refusal that was an open question ends with it: the row is weighed again below

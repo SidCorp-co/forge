@@ -52,6 +52,7 @@ export {
 export { citedIssues, issueStandingsBySeq } from './cited-issues.js';
 export { provideCleanupLandingPort } from './cleanup-landing-port.js';
 export { liveUnmetFault } from './close-live-unmet.js';
+export { closedRecordedSql } from './closed-recorded.js';
 export { provideCommitPlacement } from './commit-placement.js';
 export {
   assertContractWaitsSettledForIssue,
