@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
@@ -6,6 +6,9 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
+import { supportActions } from '../../src/db/schema-support.js';
+import { receiverTurnText } from '../../src/support/receiver-turn.js';
+import { roomById } from '../../src/support/store.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { readThreadAsMaster } from '../../src/support/master-thread-read.js';
 import { ownersOfThread } from '../../src/support/owner-of-thread.js';
@@ -253,5 +256,49 @@ describe('ISS-2193: a thread two projects record is both projects’', () => {
 
     // owners of the thread: the project's owner of each; the operations binding names none here, so none is named
     expect(await ownersOfThread(room, THREAD_BOTH)).toEqual([]);
+  });
+});
+
+// @direct-test-of packages/core/src/support/receiver-turn.ts
+describe('ISS-2227: the receiver line names, per thread, what each candidate project can do with it', () => {
+  it('lists the project that reads the thread as reading (as projectReadsThread says of each), each with the credential names it holds', async () => {
+    const put = await api(w.owner, 'PUT', `/api/projects/${epod}/secrets/production/cf-token`, {
+      value: 'planted-value-7d1e',
+    });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    const id = await message({
+      roomId: epodRoom,
+      projectId: mail,
+      thread: THREAD_MAIL,
+      text: 'Mail thread question for the reach line',
+      voiced: [mail],
+      min: 5,
+    });
+    const [owed] = await db.select().from(supportActions).where(eq(supportActions.id, id));
+    const room = await roomById(epodRoom);
+    if (!owed || !room) throw new Error('no owed row or room');
+    const projects = await Promise.all(
+      [epod, mail].map(async (pid) => ({ id: pid, slug: await slugOf(pid), name: null })),
+    );
+    const { text } = await receiverTurnText(room, [owed], projects);
+    const line = text.split('\n').find((l) => l.startsWith('{"receiver"'));
+    const reach = (
+      JSON.parse(String(line)).receiver.threads as {
+        thread: string;
+        reach?: { project: string; reads: boolean; credentials: string[] }[];
+      }[]
+    ).find((t) => t.thread === THREAD_MAIL)?.reach;
+    // red when the reach line misstates who reads the thread or which credential a project holds
+    expect(reach, 'the receiver line carries no `reach` for the thread').toBeDefined();
+    expect(reach?.find((r) => r.project === mail)).toEqual({
+      project: mail,
+      reads: true,
+      credentials: [],
+    });
+    expect(reach?.find((r) => r.project === epod)).toEqual({
+      project: epod,
+      reads: await projectReadsThread(room, THREAD_MAIL, epod),
+      credentials: ['cf-token'],
+    });
   });
 });

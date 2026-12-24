@@ -4,15 +4,17 @@
 // @direct-test-of packages/core/src/conversations/last-resort.ts
 
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { LIMIT_LIFTED_LINE, tellAccountLimit } from '../../src/support/account-limit.js';
+import { tellAccountLimit } from '../../src/support/account-limit.js';
 import type { SessionRow } from '../../src/support/room-session.js';
 import { roomById } from '../../src/support/store.js';
+import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld, type Turn } from '../helpers/support-world.js';
 
@@ -25,15 +27,21 @@ const w = new SupportWorld();
 const LIMIT_TEXT = "You've hit your 5-hour limit · resets 11am (Asia/Bangkok)";
 
 const stand = () => w.chat as StandInRocketChat;
-/** What the bot said at the shared room's top level: the account's one channel. */
-const channelLines = () =>
-  stand()
-    .linesIn(stand().rid3)
-    .filter((l) => !l.tmid);
 /** What the bot said in a thread of the shared room: a project's technical thread. */
 const threadLines = () => w.sharedLines();
-const limitPosts = () =>
-  channelLines().filter((l) => l.text.startsWith('Provider usage limit reached'));
+/**
+ * Core writes no sentence of a limit (ISS-2228): it hands the technical channel's agent the facts as
+ * an owner-notice firing, one `message_in` per start and one per lift, and posts nothing itself.
+ */
+const handed = async (marker: string) =>
+  (
+    await rows<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM support_actions
+       WHERE kind = 'message_in' AND input -> 'ownerNotice' ->> 'kind' = 'account-limit'
+         AND input -> 'ownerNotice' -> 'lines' ->> 0 LIKE ${`%${marker}%`}`)
+  )[0]?.n ?? 0;
+const startedHanded = () => handed('limit was reached');
+const liftedHanded = () => handed('limit lifted');
 
 let roomId = '';
 
@@ -62,13 +70,20 @@ function play(seen: Turn[], end: 'completed' | 'failed', failWith: string | null
 }
 
 describe('ISS-1687: a provider usage limit on the account', () => {
-  it('posts once in the shared channel for a room whose turn fails on it, and its project thread is told nothing', async () => {
+  it('hands the facts once in the shared channel for a room whose turn fails on it, and its project thread is told nothing', async () => {
     await w.untilWarm();
     const seen: Turn[] = [];
     play(seen, 'failed', LIMIT_TEXT);
     await stand().say(stand().alice, 'Is the shop open?');
-    await expect.poll(() => limitPosts().length, { timeout: 60_000 }).toBe(1);
-    expect(limitPosts()[0]?.text).toContain('The provider printed its reset time: ');
+    await expect.poll(() => startedHanded(), { timeout: 60_000 }).toBe(1);
+    expect(
+      (
+        await rows<{ n: number }>(sql`
+          SELECT count(*)::int AS n FROM support_actions
+           WHERE kind = 'message_in' AND input -> 'ownerNotice' ->> 'kind' = 'account-limit'
+             AND input -> 'ownerNotice' -> 'lines' ->> 1 LIKE 'reset time the provider printed: %'`)
+      )[0]?.n,
+    ).toBe(1);
     // the room's tries run out (5 s and 20 s back-offs): its record names why no thread was told
     await expect
       .poll(
@@ -81,11 +96,11 @@ describe('ISS-1687: a provider usage limit on the account', () => {
         { timeout: 90_000 },
       )
       .toBe(1);
-    expect(limitPosts()).toHaveLength(1);
+    expect(await startedHanded()).toBe(1);
     expect(threadLines()).toEqual([]);
   }, 180_000);
 
-  it('posts once for three rooms failing on the same limit', async () => {
+  it('hands the facts once for three rooms failing on the same limit', async () => {
     const room = await roomById(roomId);
     if (!room) throw new Error('no room');
     // a turn that ended on the limit, on the box the first failure above was told for
@@ -104,32 +119,37 @@ describe('ISS-1687: a provider usage limit on the account', () => {
       'already-told',
       'already-told',
     ]);
-    expect(limitPosts()).toHaveLength(1);
+    expect(await startedHanded()).toBe(1);
   });
 
-  it('posts once more when a turn completes again, and a second completed turn posts nothing', async () => {
+  it('hands the facts once more when a turn completes again, and a second completed turn posts nothing', async () => {
     const seen: Turn[] = [];
     play(seen, 'completed', null);
     await stand().say(stand().alice, 'Back yet?');
     await expect
-      .poll(() => channelLines().filter((l) => l.text === LIMIT_LIFTED_LINE).length, {
-        timeout: 60_000,
-      })
+      .poll(() => liftedHanded(), { timeout: 60_000 })
       .toBe(1);
     await stand().say(stand().alice, 'And now?');
     await expect.poll(() => seen.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
     await new Promise((r) => setTimeout(r, 2_000));
-    expect(channelLines().filter((l) => l.text === LIMIT_LIFTED_LINE)).toHaveLength(1);
-    expect(limitPosts()).toHaveLength(1);
+    expect(await liftedHanded()).toBe(1);
+    expect(await startedHanded()).toBe(1);
     expect(threadLines()).toEqual([]);
   }, 120_000);
 
-  it('still tells a failure of any other cause in its own project thread', async () => {
+  it('still hands a failure of any other cause as a room notice, never as the account limit', async () => {
     const seen: Turn[] = [];
     play(seen, 'failed', 'API Error: 500 the provider broke');
     await stand().say(stand().alice, 'Refund please');
-    await expect.poll(() => threadLines().length, { timeout: 90_000 }).toBeGreaterThan(0);
-    expect(threadLines().some((l) => l.text.includes("its assistant's turn failed"))).toBe(true);
-    expect(limitPosts()).toHaveLength(1);
+    // ISS-2228: core writes no sentence of it either; the facts of the failed room are handed to the technical channel's agent
+    const roomNotices = async () =>
+      (
+        await rows<{ n: number }>(sql`
+          SELECT count(*)::int AS n FROM support_actions
+           WHERE kind = 'message_in' AND input -> 'ownerNotice' ->> 'kind' = 'room-notice'
+             AND input -> 'ownerNotice' -> 'lines' ->> 2 LIKE '%assistant''s turn failed%'`)
+      )[0]?.n ?? 0;
+    await expect.poll(roomNotices, { timeout: 90_000 }).toBeGreaterThan(0);
+    expect(await startedHanded()).toBe(1);
   }, 120_000);
 });
