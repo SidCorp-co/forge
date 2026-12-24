@@ -15,6 +15,7 @@ import { formatIssueRef } from '../lib/issue-ref.js';
 import { releaseRunsByIds } from '../pipeline/index.js';
 import { readReleaseNaming } from './naming.js';
 import { releaseLinesOf } from './release-cuts.js';
+import { productionDeclared } from './release-held-facts.js';
 import { placeDraft, placeParts, productionOf, wentOutParts } from './release-read.js';
 import type { Part } from './release-read-views.js';
 import { currentReleaseVersion, readLineage } from './version-store.js';
@@ -25,6 +26,8 @@ export interface LiveRelease {
   version: string;
   name: string | null;
   state: ReleaseState;
+  /** False where the project declares no production environment: a shipped release there is released, not deployed (ISS-2188). */
+  deployed: boolean;
   /** The branch it landed on where that is not production's; null on production. */
   landedOn: string | null;
   releasedAt: string;
@@ -50,13 +53,14 @@ export async function latestLive(
   const picked = [out.find((p) => p.state === 'shipped'), out.find((p) => p.state === 'landed')]
     .filter((p): p is Part => p !== undefined)
     .flatMap((p) => (p.runId ? [{ part: p, runId: p.runId }] : []));
-  const [rows, production, prefix] = await Promise.all([
+  const [rows, production, prefix, deployed] = await Promise.all([
     releaseRunsByIds(
       projectId,
       picked.map((p) => p.runId),
     ),
     productionOf(projectId, current),
     activeIssuePrefix(projectId),
+    productionDeclared(projectId),
   ]);
   const byId = new Map(rows.map((r) => [r.id, r]));
   const carried = new Map(
@@ -72,6 +76,7 @@ export async function latestLive(
         version: part.version,
         name: readReleaseNaming(run.metadata)?.name ?? null,
         state: part.state,
+        deployed,
         landedOn: part.landedOn,
         releasedAt: (part.releasedAt as Date).toISOString(),
         issueKeys: (carried.get(runId) ?? []).flatMap((id) => keys.get(id) ?? []),

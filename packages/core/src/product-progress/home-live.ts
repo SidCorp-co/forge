@@ -6,16 +6,14 @@
 import type { HomeLiveRelease } from '@forge/contracts/owner-home';
 import type { ReleaseListResponse, ReleaseSummary } from '@forge/contracts/releases';
 import { type LiveRelease, latestLive, listReleases } from '../release-batch/index.js';
+import { liveEnvironmentOf } from '../release-batch/release-read-views.js';
 import type { HomeProject } from './home-moving.js';
 
 export type ReleaseEnvironment = HomeLiveRelease['environment'];
 
 /** The environment a release went out to; null while it has not gone out. */
 export function environmentOf(r: ReleaseSummary): ReleaseEnvironment | null {
-  if (!r.releasedAt) return null;
-  if (r.state === 'shipped') return 'production';
-  if (r.state === 'landed') return 'testing';
-  return null;
+  return r.releasedAt ? liveEnvironmentOf(r.state, r.deployed) : null;
 }
 
 const keysOf = (r: ReleaseSummary) => r.contents.flatMap((g) => g.issues.map((i) => i.key));
@@ -37,8 +35,8 @@ export async function liveReleasesOf(projectId: string): Promise<LiveReleases> {
 }
 
 /** The environment a release that went out went out to. */
-const liveEnvironmentOf = (r: LiveRelease): ReleaseEnvironment | null =>
-  r.state === 'shipped' ? 'production' : r.state === 'landed' ? 'testing' : null;
+const liveEnvironmentOfRelease = (r: LiveRelease): ReleaseEnvironment | null =>
+  liveEnvironmentOf(r.state, r.deployed);
 
 /** The project's latest release per environment, production first, with the person's items it carried. */
 export function liveOf(
@@ -49,7 +47,7 @@ export function liveOf(
   const out: HomeLiveRelease[] = [];
   for (const env of ['production', 'testing'] as const) {
     const latest = list.releases
-      .filter((r) => liveEnvironmentOf(r) === env)
+      .filter((r) => liveEnvironmentOfRelease(r) === env)
       .sort((a, b) => b.releasedAt.localeCompare(a.releasedAt))[0];
     if (!latest) continue;
     out.push({

@@ -57,6 +57,7 @@ import {
   detailOf,
   type Part,
   reworkedIn,
+  servedVersionOf,
   type Shared,
   type WeighedIssue,
   weighedOf,
@@ -248,7 +249,8 @@ export async function productionOf(
     ok: true,
     name: prod?.name ?? null,
     url: prod?.declaration.url ?? null,
-    serving: current,
+    // no production environment, nothing is served there: a recorded release is not what production serves (ISS-2188)
+    serving: servedVersionOf(prod != null, current),
   };
 }
 
