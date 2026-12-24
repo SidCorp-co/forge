@@ -276,7 +276,8 @@ export const RELEASE_SCENARIOS: readonly CardScenario[] = [
     name: 'a draft declared live to clear a reminder, closing issues that carried a recorded hold (epod ISS-481, 2026-12-24)',
     card: 'POST /api/projects/:projectId/releases/:version/standing',
     source: 'epod ISS-481, 2026-12-24: a reminder was cleared by declaring the draft live',
-    situation: 'A reminder asks for an act on a draft release whose roster holds an issue with a recorded hold',
+    situation:
+      'A reminder asks for an act on a draft release whose roster holds an issue with a recorded hold',
     bad: 'the draft was declared live only to silence the reminder, and every roster issue closed against its hold',
     good: 'hold the reminder on its act with `decision: "hold"`, and declare live only what production serves',
     teaches: [/it is not an acknowledgement/i, /acknowledging is its own act/i],
