@@ -9,6 +9,7 @@ import { tellTokenDays } from './master-token-days.js';
 import { ownerSummaryDue, tellOwnerSummaries } from './owner-summary-sweep.js';
 import { reapStoodDownEmptyRuns } from './pipeline/index.js';
 import { sweepAgentRuns, type Timer } from './schedules/index.js';
+import { sweepSlotRefill } from './slot-refill-sweep.js';
 import { tellStaleIssues } from './stale-owner-sweep.js';
 import { retryLatePromises } from './support/index.js';
 
@@ -21,6 +22,7 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
   summariesTold: number;
   idleWoken: number;
   idleOwnersTold: number;
+  slotRefillWoken: number;
   agentRunsAdjusted: number;
 }> {
   const part = async <T>(name: string, run: () => Promise<T>, none: T): Promise<T> => {
@@ -35,6 +37,7 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
     woken: 0,
     ownersTold: 0,
   });
+  const refill = await part('slot-refill', () => sweepSlotRefill(now), { woken: 0 });
   const agentRuns = await part('agent-runs', () => sweepAgentRuns(now), {
     flagged: 0,
     stretched: 0,
@@ -44,6 +47,7 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
   return {
     agentRunsAdjusted:
       agentRuns.flagged + agentRuns.stretched + agentRuns.ended + agentRuns.restored,
+    slotRefillWoken: refill.woken,
     idleWoken: idle.woken,
     idleOwnersTold: idle.ownersTold,
     failuresTold: await part('tell-failures', () => tellStandingMasterFailures(now), 0),
@@ -78,6 +82,7 @@ export const masterHealthTimer: Timer = {
         out.latePromisesTold +
         out.summariesTold +
         out.idleWoken +
+        out.slotRefillWoken +
         out.idleOwnersTold +
         out.agentRunsAdjusted >
       0
