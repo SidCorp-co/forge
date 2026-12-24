@@ -1,5 +1,3 @@
-// The comment that answers a park (REQ-130 BC-3): who wrote it, or whose ruling it records, decides; never what it says.
-
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { comments, issues, users } from '../db/schema.js';
@@ -13,7 +11,6 @@ type Question = typeof agentQuestions.$inferSelect;
 
 const NAMES_THE_OWNER = /(?<![\p{L}])(?:owner|chủ dự án)(?![\p{L}])/iu; // i18n-allow: a ruling names its owner in Vietnamese too
 
-/** Whether a comment is the owed answer: the asked person's own words, or an agent's decision citing their authority. */
 function answersFor(
   c: { authorId: string; authored: 'human' | 'agent'; authority: string | null },
   asked: string | null,
@@ -27,10 +24,6 @@ function answersFor(
   return personNamedBy(c.authority, people.names(who)) !== null;
 }
 
-/**
- * Answer the open free-text park question a comment answers, so the park returns by the answer's own
- * door. Returns the answered question ids, or none where the comment is nobody's owed answer.
- */
 export async function answerParkFromComment(p: {
   projectId: string;
   issueId: string;
