@@ -218,13 +218,17 @@ describe('a message needing no reply completes only once placed (BC-3)', () => {
 });
 
 describe('a room is answered from its own receiver session (BC-1)', () => {
-  it("resumes the room's latest turn session whatever its end state, never another room's", async () => {
+  it("resumes the room's latest receiver session whatever its end state, never another room's nor an answering agent's", async () => {
     const a = await db
       .insert(conversations)
       .values({ adapter: 'web', externalId: `rx-${randomUUID()}`, shape: 'direct' })
       .returning({ id: conversations.id });
     const other = a[0]?.id ?? '';
-    const mk = async (conversationId: string, status: 'completed' | 'failed') => {
+    const mk = async (
+      conversationId: string,
+      status: 'completed' | 'failed',
+      receiver = true,
+    ) => {
       const claude = `claude-${randomUUID()}`;
       const s = await createChatSessionRow({
         projectId: w.project,
@@ -235,6 +239,7 @@ describe('a room is answered from its own receiver session (BC-1)', () => {
           conversationAgent: {
             venue: { adapter: 'web', externalId: 'x', shape: 'direct', projectId: w.project },
             conversationId,
+            ...(receiver ? { receiver: { roomId: conversationId } } : {}),
             windowId: randomUUID(),
             deliveryKey: randomUUID(),
             claimedAt: new Date().toISOString(),
@@ -258,12 +263,16 @@ describe('a room is answered from its own receiver session (BC-1)', () => {
     const mine = await mk(roomId, 'completed');
     const failedAfter = await mk(roomId, 'failed');
     const theirs = await mk(other, 'completed');
+    const answering = await mk(roomId, 'completed', false);
     const found = await channelReceiverOf(w.project, roomId);
     expect(found?.sessionId, 'a failed turn is followed by its own session, not a new one').toBe(
       failedAfter.id,
     );
     expect(found?.claudeSessionId).toBe(failedAfter.claude);
     expect(found?.sessionId).not.toBe(mine.id);
+    expect(found?.sessionId, 'an answering agent of the room is no receiver').not.toBe(
+      answering.id,
+    );
     expect((await channelReceiverOf(w.project, other))?.sessionId).toBe(theirs.id);
     expect(await channelReceiverOf(w.project, randomUUID())).toBeNull();
   });
