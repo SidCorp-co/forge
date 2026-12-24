@@ -267,6 +267,36 @@ export async function appendMessagesIn(
 }
 
 /**
+ * The same append for a chat message another record of the same chat room may already have stored
+ * here (ISS-2109 D5, ISS-1220): a message whose transport id the conversation already holds is
+ * stored once, so a second project's binding of one shared room adds no second copy. Returns only the
+ * rows this call wrote; a replay of the same window writes nothing.
+ */
+export async function appendMessagesInOnce(
+  tx: TxOnly,
+  args: Omit<AppendMessagesArgs, 'db'>,
+): Promise<StoredConversationMessage[]> {
+  const ids = args.messages.flatMap((m) => (m.externalId ? [m.externalId] : []));
+  const held =
+    ids.length === 0
+      ? []
+      : await tx
+          .select({ externalId: conversationMessages.externalId })
+          .from(conversationMessages)
+          .where(
+            and(
+              eq(conversationMessages.conversationId, args.conversationId),
+              inArray(conversationMessages.externalId, ids),
+            ),
+          );
+  const stored = new Set(held.map((r) => r.externalId));
+  return appendMessagesIn(tx, {
+    ...args,
+    messages: args.messages.filter((m) => !m.externalId || !stored.has(m.externalId)),
+  });
+}
+
+/**
  * The messages a closed seq range holds, oldest first.
  */
 export async function readMessagesInRange(

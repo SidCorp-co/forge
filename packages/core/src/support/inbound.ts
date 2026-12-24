@@ -7,7 +7,7 @@
 
 import type { SupportRoomConfig } from '@forge/contracts/support';
 import { pushProjectNow } from '../agent-sessions/index.js';
-import { appendMessagesIn } from '../conversations/index.js';
+import { appendMessagesInOnce } from '../conversations/index.js';
 import { db } from '../db/client.js';
 import { meetRoomConfirmWaits } from '../feedback/index.js';
 import {
@@ -277,7 +277,7 @@ async function recordInbound(
       });
     // the bar on the project's pages reads the room's waiting message (REQ-15 BC-10)
     await pushProjectNow(tx, room.projectId, 'rooms');
-    const written = await appendMessagesIn(tx, {
+    const written = await appendMessagesInOnce(tx, {
       conversationId,
       messages: [
         {
@@ -291,6 +291,9 @@ async function recordInbound(
         },
       ],
     });
+    // a shared room’s message is stored once: another project’s record of it already wrote the row, so
+    // this binding keeps its action alone and `written` is empty (ISS-2109 D5)
+    if (written.length === 0) return true;
     // a message handed to the session, and not for others, that follows the bot's answer is read
     // for a correction (REQ-50 BC-1, room source); its text is the scrubbed text stored here
     if (opts.deliver && opts.addressed !== 'others') {
