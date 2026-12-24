@@ -1,22 +1,24 @@
 
-// Issues List view (the "List" tab of the Issues screen, ISS-364/293). Filtering, sorting and
+// The Issues page: one table with filters (REQ-147, ISS-2145). Filtering, sorting and
 // pagination are SERVER-side through the search endpoint — the rows on screen are one page, so
 // anything derived from `rows` describes the page and never the project. Live via WS on
 // `['issues','search']`, the one key the event-router invalidates.
 
-import { LoadingState, ErrorState, Pagination, type SegmentOption } from "@/design";
+import { LoadingState, ErrorState, Pagination } from "@/design";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy, useLabel } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
+import { useEtaClock } from "@/lib/i18n/eta-clock";
+import { issueEta } from "./issue-standing-bits";
+import { useProjectForecast } from "@/features/forecast";
 import { projectRoom } from "@/lib/ws/rooms";
 import { useRoom } from "@/lib/ws/use-room";
-import { listFilterFromSearch } from "@forge/contracts/ui-list-filters";
 import { useReportShown } from "@/design/hooks/use-page-shown";
-import { writeUrlParams } from "@/design/hooks/use-url-params";
-import { type IssueBuckets, ISSUES_PAGE_SIZE } from "../api";
-import { filterCount } from "../derive";
+import { ISSUES_PAGE_SIZE } from "../api";
 import { useIssues, usePatchIssue } from "../hooks";
-import { ISSUE_PRIORITIES, type IssueFilter } from "../types";
+import { ISSUE_PRIORITIES, type IssueStatus } from "../types";
+import { etaWords, expectedAt } from "../eta-words";
+import { paramOf, PRESET_PARAM, statusCounts, toggled } from "../status-filter";
 import { BulkActionBar } from "./bulk-action-bar";
 import { IssuesToolbar, type ToolbarOption } from "./issues-toolbar";
 import type { RowActions } from "./issue-table-row";
@@ -24,30 +26,15 @@ import { IssuesEmptyState } from "./list/issues-empty-state";
 import { IssuesTable } from "./list/issues-table";
 import { PinViewButton } from "./list/pin-view-button";
 import { useIssueFilterOptions } from "./list/use-filter-options";
-import { DEFAULT_FILTER, useIssueListParams } from "./list/use-list-params";
+import { DEFAULT_SORT, useIssueListParams } from "./list/use-list-params";
 import { usePageSelection } from "./list/use-page-selection";
 import { useGuardedTransition } from "./use-guarded-transition";
 import { useStuckReasons } from "@/features/standing";
 
-const segmentsOf = (t: Copy): SegmentOption<IssueFilter>[] => [
-  { value: "open", label: t("issues.segment.open") },
-  { value: "closed", label: t("issues.segment.closed") },
-  { value: "all", label: t("issues.segment.all") },
-];
-
-function withCounts(
-  options: SegmentOption<IssueFilter>[],
-  buckets: IssueBuckets | undefined,
-): SegmentOption<IssueFilter>[] {
-  if (!buckets) return options;
-  return options.map((o) => ({ ...o, count: filterCount(o.value, buckets) }));
-}
-
-const groupOptionsOf = (t: Copy): ToolbarOption[] => [
-  { value: "", label: t("issues.group.none") },
-  { value: "status", label: t("issues.field.status") },
-  { value: "priority", label: t("issues.field.priority") },
-  { value: "creator", label: t("issues.field.creator") },
+const sourceOptionsOf = (t: Copy): ToolbarOption[] => [
+  { value: "", label: t("issues.filter.any") },
+  { value: "auto", label: t("issues.source.auto") },
+  { value: "manual", label: t("issues.source.manual") },
 ];
 
 interface IssuesListViewProps {
@@ -67,24 +54,23 @@ export function IssuesListView({
 }: IssuesListViewProps) {
   const { projectId, slug } = scope;
   const view = useIssueListParams(slug);
-  const { q, filter, priority, createdBy, assignee, label, moduleId, statusParam, groupBy, sort, page, setParams } =
-    view;
+  const { q, selection: statusSel, source, priority, createdBy, assignee, label, moduleId, sort, page, setParams } = view;
   const t = useCopy();
   const L = useLabel();
-  const defaultPinLabel = `${t("issues.screen.title")}${filter !== DEFAULT_FILTER ? ` · ${filter}` : ""}${q ? ` · "${q}"` : ""}`;
+  const defaultPinLabel = `${t("issues.screen.title")}${q ? ` · "${q}"` : ""}`;
   const priorityOptions: ToolbarOption[] = [{ value: "", label: t("issues.filter.any") }, ...ISSUE_PRIORITIES.map((p) => ({ value: p, label: L("issuePriority", p) }))];
 
   useRoom(projectRoom(projectId));
 
   const issuesQ = useIssues(projectId, {
     q,
-    filter,
     priority,
     createdBy: createdBy || undefined,
     assignee: assignee || undefined,
     label: label || undefined,
     module: moduleId || undefined,
-    status: statusParam,
+    status: statusSel.statuses ? [...statusSel.statuses] : undefined,
+    source,
     sort,
     page,
     pageSize: ISSUES_PAGE_SIZE,
@@ -100,13 +86,17 @@ export function IssuesListView({
 
   const rows = issuesQ.data?.items ?? [];
   useReportShown(rows.map((r) => r.displayId));
-  // whom an issue waits on is the standing read's, which the grouped views draw; the paged search has none
-  const waiting = listFilterFromSearch("issues", view.search).waitingOn;
   // the rows are as old as the read that brought them
   const now = issuesQ.dataUpdatedAt;
   const total = issuesQ.data?.totalCount ?? 0;
-  const buckets = issuesQ.data?.extra?.buckets;
-  const segments = withCounts(segmentsOf(t), buckets);
+  // the chips' counts are the search's own buckets, read under every filter but status: one query for rows and counts
+  const counts = statusCounts(issuesQ.data?.extra?.buckets);
+  const forecasts = new Map((useProjectForecast(projectId).data?.issues ?? []).map((i) => [i.key, i.forecast]));
+  const clock = useEtaClock();
+  const etaOf = (key: string, status: IssueStatus) => {
+    const forecast = forecasts.get(key);
+    return forecasts.size === 0 ? null : etaWords(status, expectedAt(issueEta(forecast, clock)), clock.now, clock.timeZone);
+  };
   const pageCount = Math.max(1, Math.ceil(total / ISSUES_PAGE_SIZE));
 
   const actions: RowActions = {
@@ -119,18 +109,21 @@ export function IssuesListView({
   const bulkEnabled = canWrite;
   const selection = usePageSelection(
     rows,
-    JSON.stringify([q, filter, priority, createdBy, assignee, label, moduleId, sort, page]),
+    JSON.stringify([q, statusSel.statuses, source, priority, createdBy, assignee, label, moduleId, sort, page]),
   );
 
-  const projectHasIssues = segments.some((o) => (o.count ?? 0) > 0);
+  const projectHasIssues = (counts?.all ?? 0) > 0;
 
   return (
     <>
       {reasonDialog}
       <IssuesToolbar
-        segments={segments}
-        segment={filter}
-        onSegment={(v) => setParams({ filter: v !== DEFAULT_FILTER ? v : "", page: "" })}
+        status={{
+          selection: statusSel,
+          counts,
+          onPreset: (p) => setParams({ status: PRESET_PARAM[p], page: "" }),
+          onToggle: (st) => setParams({ status: paramOf(toggled(statusSel, st)), page: "" }),
+        }}
         query={view.rawQ}
         onQuery={view.setRawQ}
         fields={[
@@ -139,26 +132,13 @@ export function IssuesListView({
           { param: "assignee", title: t("issues.field.assignee"), value: assignee, options: options.assigneeOptions },
           { param: "label", title: t("issues.field.label"), value: label, options: options.labelOptions },
           { param: "module", title: t("issues.field.module"), value: moduleId, options: options.moduleOptions },
-          { param: "groupBy", title: t("common.groupBy"), value: groupBy === "none" ? "" : groupBy, options: groupOptionsOf(t) },
+          { param: "source", title: t("issues.field.source"), value: source ?? "", options: sourceOptionsOf(t) },
         ]}
-        extraChips={
-          statusParam
-            ? [{ param: "status", value: view.rawStatus ?? "", label: `${t("issues.field.status")}: ${statusParam.map((s) => L("issueStatus", s)).join(", ")}` }]
-            : []
-        }
+        extraChips={[]}
         onParam={(param, value) => setParams({ [param]: value, page: "" })}
-        onClear={view.isFiltered || groupBy !== "none" ? view.clearAll : undefined}
+        onClear={view.isFiltered ? view.clearAll : undefined}
         trailing={<PinViewButton pathname={view.pathname} search={view.search} defaultLabel={defaultPinLabel} />}
       />
-
-      {waiting ? (
-        <p className="flex flex-wrap items-center gap-2 border-y border-line-subtle bg-app px-4 py-1.5 text-13 text-muted sm:px-6" data-testid="issues-table-no-waiting">
-          {t("conversations.list.tableNoWaiting")}
-          <button type="button" className="font-semibold text-link hover:underline" onClick={() => writeUrlParams({ group: null })}>
-            {t("conversations.list.showGrouped")}
-          </button>
-        </p>
-      ) : null}
 
       {bulkEnabled && (
         <div className="px-4 sm:px-6">
@@ -192,13 +172,13 @@ export function IssuesListView({
         <>
           <IssuesTable
             rows={rows}
-            groupBy={groupBy}
             sort={sort}
-            onSort={(next) => setParams({ sort: next !== "createdAt:desc" ? next : "", page: "" })}
+            onSort={(next) => setParams({ sort: next !== DEFAULT_SORT ? next : "", page: "" })}
             slug={slug}
             actions={actions}
             now={now}
             stuck={stuck}
+            etaOf={etaOf}
             memberNames={options.memberNames}
             selection={bulkEnabled ? selection : undefined}
           />

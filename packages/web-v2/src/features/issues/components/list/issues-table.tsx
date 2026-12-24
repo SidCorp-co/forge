@@ -12,22 +12,24 @@ import {
   type ColumnDef,
   type SortingState,
 } from "@/design";
-import { Fragment } from "react";
 import type { StuckReason } from "@/features/standing";
-import { useCopy, useLabel } from "@/lib/i18n/interface-language";
+import { useCopy } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
-import { groupRows } from "../../derive";
 import { hasLiveAgentSession } from "../../waiting";
-import type { GroupBy, IssueRow, IssueSort } from "../../types";
+import type { EtaWords } from "../../eta-words";
+import type { IssueRow, IssueSort } from "../../types";
 import { IssueTableLine, type RowAssignee } from "../issue-row-actions";
 import type { RowActions } from "../issue-table-row";
+import { DEFAULT_SORT } from "./use-list-params";
+
+/** The columns a phone leaves out: it keeps Issue and Status, and the next action rides the issue's second line. */
+const NARROW_HIDDEN: ReadonlySet<string> = new Set(["assignee", "eta", "updatedAt"]);
 
 const columnsOf = (t: Copy): ColumnDef<IssueRow, unknown>[] => [
-  { id: "createdAt", header: t("issues.col.id"), enableSorting: true, sortDescFirst: true },
-  { id: "title", header: t("issues.col.title"), enableSorting: false },
+  { id: "createdAt", header: t("issues.col.issue"), enableSorting: true, sortDescFirst: true },
   { id: "status", header: t("issues.field.status"), enableSorting: false },
-  { id: "priority", header: t("issues.field.priority"), enableSorting: true, sortDescFirst: true },
   { id: "assignee", header: t("issues.field.assignee"), enableSorting: false },
+  { id: "eta", header: t("issues.col.eta"), enableSorting: false },
   { id: "updatedAt", header: t("issues.col.updated"), enableSorting: true, sortDescFirst: true },
 ];
 
@@ -47,7 +49,7 @@ function sortToState(sort: IssueSort): SortingState {
 
 function stateToSort(state: SortingState): IssueSort {
   const first = state[0];
-  if (!first) return "createdAt:desc";
+  if (!first) return DEFAULT_SORT;
   return `${first.id}:${first.desc ? "desc" : "asc"}` as IssueSort;
 }
 
@@ -59,10 +61,9 @@ interface TableSelection {
   toggleAllOnPage: (next: boolean) => void;
 }
 
-/** One page of issues, grouped as header rows inside one flush table, sorted on the server. */
+/** One page of issues in one flush table, sorted on the server. */
 export function IssuesTable({
   rows,
-  groupBy,
   sort,
   onSort,
   slug,
@@ -71,9 +72,9 @@ export function IssuesTable({
   memberNames,
   selection,
   stuck,
+  etaOf,
 }: {
   rows: IssueRow[];
-  groupBy: GroupBy;
   sort: IssueSort;
   onSort: (next: IssueSort) => void;
   slug: string;
@@ -84,14 +85,12 @@ export function IssuesTable({
   selection?: TableSelection;
   /** Why each issue is stuck and who acts on it, by issue key, from the one standing read (REQ-48 BC-8, REQ-74 BC-5). */
   stuck: ReadonlyMap<string, StuckReason>;
+  /** The ETA cell's words for an issue key; null while the forecast has not answered. */
+  etaOf: (key: string, status: IssueRow["status"]) => EtaWords | null;
 }) {
   const t = useCopy();
-  const L = useLabel();
   const columns = columnsOf(t);
   const sorting = sortToState(sort);
-  const groups = groupRows(rows, groupBy);
-  const groupLabel = (g: { key: string; label: string }) =>
-    groupBy === "status" ? L("issueStatus", g.key) : groupBy === "priority" ? L("issuePriority", g.key) : g.label;
   const sortTable = useReactTable<IssueRow>({
     columns,
     data: rows,
@@ -106,8 +105,8 @@ export function IssuesTable({
   const headers = sortTable.getHeaderGroups()[0]?.headers ?? [];
 
   return (
-    // One table runs edge to edge from the sidebar, scrolling sideways inside itself at phone width; a grouping is a header row in it, not a box per group (ISS-49)
-    <Table aria-label={t("issues.screen.title")} className="min-w-215">
+    // One table runs edge to edge from the sidebar, scrolling sideways inside itself at phone width; one list with no group headings (ISS-49, REQ-147)
+    <Table aria-label={t("issues.screen.title")} className="md:min-w-215">
       <THead>
         <TR>
           {selection && (
@@ -124,46 +123,32 @@ export function IssuesTable({
             <SortableTH
               key={header.id}
               header={header}
-              className={header.id === "createdAt" ? "w-px whitespace-nowrap" : undefined}
+              className={NARROW_HIDDEN.has(header.id) ? "max-md:hidden" : undefined}
             />
           ))}
           <TH className="sr-only">{t("issues.table.actions")}</TH>
         </TR>
       </THead>
       <TBody>
-        {groups.map((g) => (
-          <Fragment key={g.key}>
-            {groupBy !== "none" && (
-              <TR className="bg-sunken hover:bg-sunken">
-                <TH
-                  scope="colgroup"
-                  colSpan={headers.length + (selection ? 2 : 1)}
-                  className="text-left"
-                >
-                  {groupLabel(g)} · {g.rows.length}
-                </TH>
-              </TR>
-            )}
-            {g.rows.map((row) => (
-              <IssueTableLine
-                key={row.id}
-                row={row}
-                slug={slug}
-                actions={actions}
-                now={now}
-                stuck={stuck.get(row.displayId)?.line ?? null}
-                assignee={assigneeOf(row, memberNames, t)}
-                selection={
-                  selection
-                    ? {
-                        selected: selection.selected.has(row.id),
-                        onToggle: (next) => selection.toggleRow(row.id, next),
-                      }
-                    : undefined
-                }
-              />
-            ))}
-          </Fragment>
+        {rows.map((row) => (
+          <IssueTableLine
+            key={row.id}
+            row={row}
+            slug={slug}
+            actions={actions}
+            now={now}
+            stuck={stuck.get(row.displayId)?.line ?? null}
+            assignee={assigneeOf(row, memberNames, t)}
+            eta={etaOf(row.displayId, row.status)}
+            selection={
+              selection
+                ? {
+                    selected: selection.selected.has(row.id),
+                    onToggle: (next) => selection.toggleRow(row.id, next),
+                  }
+                : undefined
+            }
+          />
         ))}
       </TBody>
     </Table>

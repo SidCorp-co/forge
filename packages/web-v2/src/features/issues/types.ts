@@ -48,13 +48,6 @@ export const ISSUE_PRIORITIES: IssuePriority[] = [...REGISTRY_ISSUE_PRIORITIES];
 export const ISSUE_COMPLEXITIES: IssueComplexity[] = [...REGISTRY_ISSUE_COMPLEXITIES];
 
 /** Agent run status hydrated by the search endpoint (`withAgentSessions=1`). */
-export interface StaleIssue {
-  key: string;
-  lastActivityAt: string;
-  hours: number;
-  stage: "master" | "owner";
-}
-
 export type IssueAgentStatus = "running" | "queued" | "completed" | "failed" | "cancelled" | null;
 
 export interface IssueAgentSession {
@@ -243,12 +236,6 @@ export interface IssueDependencies {
   incoming: IssueDependencyEdge[];
 }
 
-/** The toolbar's status segment. */
-export type IssueFilter = "open" | "closed" | "all";
-
-/** Client-side grouping for the list. */
-export type GroupBy = "none" | "status" | "priority" | "creator";
-
 export type IssueSort =
   | "createdAt:desc"
   | "createdAt:asc"
@@ -262,7 +249,8 @@ export type IssueSort =
  *  supported them; the UI just never exposed a control). */
 export interface IssueSearchOpts {
   q?: string;
-  filter?: IssueFilter;
+  /** Leaves the automatic check drafts out of the rows and the status counts. */
+  hideChecks?: boolean;
   priority?: IssuePriority;
   /** Member userId, or the literal "agent" (ISS-756). */
   createdBy?: string;

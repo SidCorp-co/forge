@@ -1,10 +1,8 @@
 
 import { parseReleaseRoster } from "@/features/releases";
-import type { IssueFlow } from "@forge/contracts/issue-flow";
 import type { IssueStandingDetail, IssueStandingList, IssueStandingScope } from "@forge/contracts/issue-standing";
 import type { RecordedReleaseVerification } from "@forge/contracts/releases";
 import { apiClient, apiClientList } from "@/lib/api/client";
-import { filterToQueryParams } from "./derive";
 import type {
   CreatedIssue,
   IssueComplexity,
@@ -17,7 +15,6 @@ import type {
   IssueSearchOpts,
   IssueStatus,
   ProjectMember,
-  StaleIssue,
   WaitingCause,
 } from "./types";
 
@@ -49,11 +46,6 @@ export const issuesApi = {
   standing: (projectId: string, scope: IssueStandingScope) =>
     apiClient<IssueStandingList>(`/projects/${projectId}/issues/standing?scope=${scope}`),
 
-  stale: (projectId: string) => apiClient<{ items: StaleIssue[] }>(`/projects/${projectId}/issues/stale`),
-
-  /** Issues filed and closed per day in `tz` (core `issues/flow-read.ts`): the Issues band's chart. */
-  flow: (projectId: string, tz: string) => apiClient<IssueFlow>(`/projects/${projectId}/issues/flow?tz=${encodeURIComponent(tz)}`),
-
   standingOf: (projectId: string, key: string) =>
     apiClient<IssueStandingDetail>(`/projects/${projectId}/issues/standing/${encodeURIComponent(key)}`),
 
@@ -82,10 +74,9 @@ export const issuesApi = {
     if (opts.assignee) params.set("assignee", opts.assignee);
     if (opts.label) params.set("label", opts.label);
     if (opts.module) params.set("module", opts.module);
-    // an explicit `status` (the assistant's, ISS-47) names the statuses outright, so the segment's cut is not added under it
-    const segment = opts.status ? {} : filterToQueryParams(opts.filter ?? "all");
-    for (const s of opts.status ?? segment.status ?? []) params.append("status", s);
-    for (const s of segment.statusNot ?? []) params.append("statusNot", s);
+    // the status filter is the stored statuses and nothing else; the buckets are counted under every other filter, check drafts included
+    for (const s of opts.status ?? []) params.append("status", s);
+    if (opts.hideChecks) params.set("hideChecks", "true");
     return apiClientList<IssueRow, { buckets?: IssueBuckets }>(
       `/projects/${projectId}/issues/search?${params}`,
     );
