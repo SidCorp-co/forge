@@ -114,13 +114,22 @@ fn claude_daemon_lines() -> Vec<String> {
             continue;
         }
         let cgroup = std::fs::read_to_string(p.path().join("cgroup")).unwrap_or_default();
-        out.push(format!("cc daemon  pid {name} — {}", unit_of_cgroup(&cgroup)));
+        out.push(format!(
+            "cc daemon  pid {name} — {}",
+            unit_of_cgroup(&cgroup)
+        ));
     }
     out
 }
 
 fn is_claude_daemon(words: &[&[u8]]) -> bool {
-    let base = |w: &[u8]| String::from_utf8_lossy(w).rsplit('/').next().unwrap_or("").to_string();
+    let base = |w: &[u8]| {
+        String::from_utf8_lossy(w)
+            .rsplit('/')
+            .next()
+            .unwrap_or("")
+            .to_string()
+    };
     words.first().is_some_and(|w| base(w).starts_with("claude"))
         && words.get(1) == Some(&b"daemon".as_slice())
         && words.get(2) == Some(&b"run".as_slice())
@@ -129,7 +138,11 @@ fn is_claude_daemon(words: &[&[u8]]) -> bool {
 /// The last unit in a `/proc/<pid>/cgroup` path, with a warning where it is a `forge-runner`
 /// service, whose restart would kill the daemon.
 fn unit_of_cgroup(cgroup: &str) -> String {
-    let path = cgroup.lines().next().and_then(|l| l.rsplit(':').next()).unwrap_or("");
+    let path = cgroup
+        .lines()
+        .next()
+        .and_then(|l| l.rsplit(':').next())
+        .unwrap_or("");
     let unit = path
         .rsplit('/')
         .find(|c| c.ends_with(".service") || c.ends_with(".scope"))
@@ -624,7 +637,8 @@ fn span(ms: i64) -> String {
 mod orientation_tests {
     #[test]
     fn a_daemon_in_the_runners_service_is_named_so_and_one_in_a_scope_is_apart() {
-        let inside = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/forge-runner-dev.service\n";
+        let inside =
+            "0::/user.slice/user-1000.slice/user@1000.service/app.slice/forge-runner-dev.service\n";
         assert!(super::unit_of_cgroup(inside).contains("INSIDE the runner's own service"));
         let apart = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/run-r1.scope\n";
         let said = super::unit_of_cgroup(apart);

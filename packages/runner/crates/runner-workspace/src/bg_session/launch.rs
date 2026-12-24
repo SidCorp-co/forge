@@ -487,7 +487,11 @@ mod tests {
         assert_eq!(&got[..3], ["--user", "--scope", "--collect"]);
         assert!(got.contains(&"--property=MemoryMax=70%".to_string()));
         let sep = got.iter().position(|a| a == "--").expect("a separator");
-        assert_eq!(&got[sep + 2..], args.as_slice(), "claude's own args follow it");
+        assert_eq!(
+            &got[sep + 2..],
+            args.as_slice(),
+            "claude's own args follow it"
+        );
     }
 
     #[test]
@@ -496,7 +500,10 @@ mod tests {
         let cmd = claude_command(&args, None, None);
         let std = cmd.as_std();
         assert_ne!(std.get_program(), "systemd-run");
-        let got: Vec<String> = std.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        let got: Vec<String> = std
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
         assert_eq!(got, args);
     }
 
