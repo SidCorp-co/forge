@@ -1125,7 +1125,6 @@ const RELEASE_APPROVAL_REFUSAL_CODES = [
 	"RELEASE_AWAITING_APPROVAL",
 	"RELEASE_APPROVAL_RETURNED",
 	"RELEASE_APPROVAL_REQUIRED",
-	/** The branch a deploy builds moved past the commit the release was approved at (ISS-2152). */
 	"RELEASE_DEPLOY_HEAD_MOVED",
 	/** An agent's abort of a release run parked on its undecided approval: only the decision or a person ends it (ISS-1253). */
 	"RELEASE_ABORT_AWAITS_APPROVAL",

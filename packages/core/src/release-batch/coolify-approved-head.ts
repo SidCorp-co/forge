@@ -1,8 +1,4 @@
-// A Coolify deploy builds the head of the branch, never a commit it is told (ISS-2152): the deploy
-// call takes a resource uuid and `force` and nothing that names a commit, so a landing between the
-// approval and the deploy (sid-sso 0.16.0: approved at 6041be9, a direct landing 5d01f75 moved the
-// branch) makes the release build what nobody approved and then abort. Until the deploy can be
-// pinned, the one honest act is to refuse before anything is sent, naming both commits and the way on.
+// A Coolify deploy builds the branch head, never a commit it is told, so a landing after the approval is refused before the deploy (ISS-2152).
 
 import { desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -12,7 +8,6 @@ import { mergeStepsOf } from './change-request-roster.js';
 import { deployCommitOf } from './deploy-once.js';
 import { refuseRelease } from './refuse.js';
 
-/** The commit the run's latest approval was given at, where that approval is an approval. */
 async function approvedCommitOf(runId: string): Promise<string | null> {
   const [latest] = await db
     .select({ decision: releaseApprovals.decision, commit: releaseApprovals.evidenceCommit })
@@ -24,17 +19,11 @@ async function approvedCommitOf(runId: string): Promise<string | null> {
   return latest.commit ? latest.commit.toLowerCase() : null;
 }
 
-/**
- * Refuses the release deploy through `bindingIds` when the branch each builds from is no longer at
- * the approved commit. A run with no approved commit, or a head that cannot be read, is left to the
- * gates that already speak for those (`approvals.ts:assertApprovalAllowsAttempt`).
- */
 export async function assertHeadIsApproved(args: {
   projectId: string;
   runId: string;
   bindingIds: readonly string[];
 }): Promise<void> {
-  // a release that merges change requests moves the branch itself, past the head it was approved at
   const [run] = await db
     .select({ metadata: pipelineRuns.metadata })
     .from(pipelineRuns)

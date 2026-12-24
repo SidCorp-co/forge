@@ -37,7 +37,6 @@ function otherDoor(projectId: string, kind: string): string {
   return `Forge tags the release itself where it cuts it: cut it with POST /api/projects/${projectId}/release-batches, and the tag is put on the commit the release names`;
 }
 
-/** A host call that threw: refused by name with the host's own words and the next step (ISS-2151). */
 function hostFailed(
   doing: string,
   host: { fullName: string; host: string },

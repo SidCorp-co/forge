@@ -1,5 +1,3 @@
-// A mounted read, a hidden tab and a slow answer (ISS-2162): frames that land while the tab is hidden
-// ask core for nothing, and a read core answers slowly is asked again no sooner than a few answers' time.
 // @direct-test-of packages/web-v2/src/lib/ws/invalidation-coalescer.ts
 // @direct-test-of packages/web-v2/src/lib/api/poll-pace.ts
 
@@ -65,7 +63,6 @@ describe("a read core answers slowly", () => {
 		await vi.advanceTimersByTimeAsync(20_001);
 		expect(ask).toHaveBeenCalledTimes(2);
 
-		// the second answer took 20 s: the next fire waits 80 s, so frames every 6 s (> the 5 s live gap) do not bring it sooner
 		for (let i = 0; i < 10; i++) {
 			scheduleInvalidation(qc, ["attention-slow"]);
 			await vi.advanceTimersByTimeAsync(LIVE_MIN_GAP_MS + 1_000);

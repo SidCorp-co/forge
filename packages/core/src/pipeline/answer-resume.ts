@@ -50,7 +50,6 @@ async function answeredTarget(issueId: string): Promise<IssueStatus | null> {
 
 const ANSWER_REASON_MAX = 2000;
 
-/** Why the park returns: the answer's own words are the reason a reopen carries, so the next run starts from them. */
 export function answeredReason(
   answer: { questionId: string; body?: string | undefined },
   target: IssueStatus,
@@ -76,7 +75,6 @@ async function resumeUnasked(
     await transitionIssueStatus(issue, target, await accountActor(answer.answeredBy), {
       requireNoOpenQuestions: true,
       reason: answeredReason(answer, target),
-      // the guard reads `transitionReason`: a return to `reopen` or `on_hold` is refused without it (ISS-2153)
       transitionReason: answeredReason(answer, target),
     });
     return { kind: 'resumed', to: target };

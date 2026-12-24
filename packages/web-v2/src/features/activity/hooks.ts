@@ -11,7 +11,6 @@ export const ORG_ACTIVITY_ROOT = "org-activity";
 /** How soon the page reads again while core says a project's release or decisions are still being read; each answer still reading doubles it, to the cap. */
 export const REFRESHING_AGAIN_MS = 3_000;
 export const REFRESHING_CAP_MS = 30_000;
-/** Answers in a row, per org, that were still reading; back to 0 when core says it is done. */
 const stillReading = new Map<string, number>();
 
 /**

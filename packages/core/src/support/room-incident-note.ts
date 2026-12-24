@@ -64,7 +64,6 @@ export async function incidentsOwedTo(projectId: string): Promise<RoomIncidentOw
     const voice = room ? await masterVoiceOf(room) : null;
     if (!room || !voice) continue;
     if (!(await mastersOfVoicedRoom(room, voice)).includes(projectId)) continue;
-    // a shared operations room holds one thread per project: another project's thread is none the master may post in (ISS-2154)
     if (room.kind === 'operations' && room.scope === 'forge') {
       if ((await projectOfThread(room, i.thread)) !== projectId) continue;
     }
