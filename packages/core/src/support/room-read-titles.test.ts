@@ -122,6 +122,16 @@ function rawReads(file: string, source: string): Raw[] {
 /** Reads reviewed as safe: `at` is a fragment of the line, `why` is what makes it not an agent's words about a record. */
 const RAW_READS: { file: string; at: string; why: string }[] = [
   {
+    file: 'master-draft-answered.ts',
+    at: 'title: issues.title',
+    why: 'a matching read: the issue title only feeds the word overlap that picks which owner ruling answers a draft; the line handed back is the ruling, never the title',
+  },
+  {
+    file: 'master-draft-answered.ts',
+    at: 'const held = wordsOf(',
+    why: 'the same matching read: the title joins the ruling text as words to match, and is never shown',
+  },
+  {
     file: 'master-voice-push.ts',
     at: 'title: l.title,',
     why: "the master's own context read (ISS-1885): the title is data the master reasons from and answers in its own words, never a line a room reads (the pushed owed context, ISS-1885)",
