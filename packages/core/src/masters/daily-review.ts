@@ -68,6 +68,33 @@ function sentryLinks(at: (path: string) => string, targets: readonly string[] | 
   return targets.map((label) => `${door}?target=${encodeURIComponent(label)}`);
 }
 
+/**
+ * What changed on the project since the last review was handed, as a count: issues touched, runs
+ * started and room turns or acts. Zero is a day the master has nothing to report, so no brief is
+ * handed (ISS-2139: a scheduled run is woken by a change, never by the clock alone).
+ */
+export async function changesSinceLastReview(
+  projectId: string,
+  windowStart: Date,
+): Promise<{ since: Date; changes: number }> {
+  const [last] = rowsOf<{ at: Date | string | null }>(
+    await db.execute(sql`
+      SELECT max(i.send_requested_at) AS at
+        FROM session_inbox i
+        JOIN agent_sessions s ON s.id = i.agent_session_id
+       WHERE s.project_id = ${projectId} AND i.intent_id LIKE ${`daily-review:${projectId}:%`}`),
+  );
+  const since = last?.at ? new Date(last.at) : windowStart;
+  const [row] = rowsOf<{ n: number | string }>(
+    await db.execute(sql`
+      SELECT (SELECT count(*) FROM issues WHERE project_id = ${projectId} AND updated_at > ${since.toISOString()}::timestamptz)
+           + (SELECT count(*) FROM agent_sessions WHERE project_id = ${projectId} AND kind <> ${MASTER_SESSION_KIND} AND created_at > ${since.toISOString()}::timestamptz)
+           + (SELECT count(*) FROM support_actions WHERE project_id = ${projectId} AND created_at > ${since.toISOString()}::timestamptz)
+           AS n`),
+  );
+  return { since, changes: Number(row?.n ?? 0) };
+}
+
 /** The brief: a goal, the window and where its facts are read. Never the report itself. */
 export function dailyReviewBrief(args: {
   projectId: string;
@@ -112,6 +139,7 @@ export function dailyReviewBrief(args: {
           `Watches (ISS-1638): ${args.unwitnessedWatches} Carry it as one line in the report, in your own words: a watch nobody saw is an expectation to re-aim or retire, never a block.`,
         ]
       : []),
+    `Open product questions: read ${`/api/questions?projectId=${args.projectId}&status=open`}; each carries \`facts\` (age, duplicateOf, heardSince, owedBy, namedDecider, onIssue). Core posts none of them to any room: settle a duplicate or one the thread already answered, and ask the rest yourself, once, in the room's language, through the room's bot.`,
     postLine(at('/support/master-posts'), args.slug, args.threads),
   ].join('\n');
 }
@@ -155,6 +183,17 @@ export async function deliverDailyReview(args: {
       kind: 'missed',
       code: 'DAILY_REVIEW_ALREADY_TODAY',
       detail: `${args.slug}'s daily review for ${intentId.slice(-10)} (UTC) was already handed to master session ${already.session_id}: this fire handed nothing, and the next UTC day's fire hands the next`,
+    };
+  }
+  const delta = await changesSinceLastReview(
+    args.projectId,
+    new Date(args.at.getTime() - DAILY_REVIEW_WINDOW_MS),
+  );
+  if (delta.changes === 0) {
+    return {
+      kind: 'missed',
+      code: 'DAILY_REVIEW_NO_DELTA',
+      detail: `${args.slug} changed nothing since ${delta.since.toISOString()} (no issue touched, no run started, no room turn): no brief was handed, and the next fire reads again`,
     };
   }
   const masters = await liveMasters(args.projectId);

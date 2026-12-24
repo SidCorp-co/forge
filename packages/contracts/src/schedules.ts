@@ -24,6 +24,8 @@ export const DAILY_REVIEW_FIRE_REFUSALS = [
 	"DAILY_REVIEW_NO_MASTER",
 	"DAILY_REVIEW_MASTER_SILENT",
 	"DAILY_REVIEW_ALREADY_TODAY",
+	/** Nothing changed on the project since the last review: no brief is typed into the master's pane (ISS-2139). */
+	"DAILY_REVIEW_NO_DELTA",
 ] as const;
 export type DailyReviewFireRefusal =
 	(typeof DAILY_REVIEW_FIRE_REFUSALS)[number];

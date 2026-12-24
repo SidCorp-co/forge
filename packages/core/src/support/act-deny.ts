@@ -11,7 +11,6 @@ import { supportApisOf } from '../integrations/support-api/index.js';
 import { readProjectDocument } from '../project-config/index.js';
 import { no, type Outcome } from './outcome.js';
 import { insertAction, type RoomRow } from './store.js';
-import { raiseTechnical } from './technical-channel.js';
 
 /** What each denied class is, in the words the refusal and the technical channel use. */
 const DENY_MEANING: Record<AgentDenyClass, string> = {
@@ -117,16 +116,7 @@ export async function deniedActRefusal(
   if (!act) return null;
   const classed = await classOf(room.projectId, act);
   if (!classed || !(await deniedClassesOf(room.projectId)).includes(classed.found)) return null;
-  const { found, what } = classed;
-  const raised = await raiseTechnical(
-    room,
-    {
-      thread: act.thread,
-      need: 'approval',
-      text: `A room agent was asked for ${DENY_MEANING[found]} (${act.action}: ${what}), which this project keeps from its room agents; a person who may decide it acts on it.`,
-    },
-    'core',
-  );
+  const { found } = classed;
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -136,14 +126,11 @@ export async function deniedActRefusal(
     actorKind: 'session',
     tool: act.action,
     input,
-    output: { code: 'SUPPORT_ACT_DENIED', class: found, raised: raised.ok },
+    output: { code: 'SUPPORT_ACT_DENIED', class: found },
   });
-  const where = raised.ok
-    ? "it was raised in the project's technical channel, so react to the asker's message with support.react and tell the thread once, when the answer is in"
-    : `it could not be raised in the technical channel (${raised.refusals.map((r) => r.detail).join('; ')})`;
   return no(
     'SUPPORT_ACT_DENIED',
     '/action',
-    `${act.action} here is ${DENY_MEANING[found]}, which this project keeps from its room agents (the project document's \`agentDeny\`, all of production_deploy, data_deletion, money_movement and credential_change when it names none): nothing was proposed or run, and ${where}.`,
+    `${act.action} here is ${DENY_MEANING[found]}, which this project keeps from its room agents (the project document's \`agentDeny\`, all of production_deploy, data_deletion, money_movement and credential_change when it names none): nothing was proposed or run and core raised nothing: where a person who may decide it should know, raise the need yourself with support.technical { thread, need: "approval", text } in the reader's language and your own words (the act, what it would do, why it is refused here), react to the asker's message with support.react, and tell the thread once, when the answer is in.`,
   );
 }
