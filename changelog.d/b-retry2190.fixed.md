@@ -1,1 +1,0 @@
-**A room message whose receiver did not start now waits for a free box, and one answered or placed later no longer reads RECEIVER_UNPLACED.** A receiver session still marked running with a dead beat no longer holds the box (ISS-2190).

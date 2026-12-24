@@ -1,1 +1,0 @@
-**A release written through release-records is accepted by shipped-in-records and roster-corrections.** Declaring a draft live names each issue closed and its version; roster-corrections takes `from` to move an issue to the release that carried it (ISS-2179, ISS-2204).

@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1145] - 2026-12-24
+
+Releases accept their own promotion merge, and waiting room messages find a free box
+
+### Fixed
+
+- **A release deploy is no longer refused for its own promotion merge.** A head descended from the approved commit, differing only in the changelog and `package.json` version, goes on and records both commits; any other change is `RELEASE_DEPLOY_HEAD_MOVED` (ISS-2208).
+- **Every read of a project with no production environment says its release is "Not deployed".** Release list, status, home, the Releases page and the release page agree: production serves no version there (ISS-2188).
+- **A person in many projects no longer waits on one status read per project.** The release draft's check for issues with no criteria reads every project's issues in one statement, keeping attention and home flat (ISS-2205).
+- **A room message whose receiver did not start now waits for a free box, and one answered or placed later no longer reads RECEIVER_UNPLACED.** A receiver session still marked running with a dead beat no longer holds the box (ISS-2190).
+- **A release written through release-records is accepted by shipped-in-records and roster-corrections.** Declaring a draft live names each issue closed and its version; roster-corrections takes `from` to move an issue to the release that carried it (ISS-2179, ISS-2204).
+
 ## [0.4.0-dev.1144] - 2026-12-24
 
 Releases refuse moved heads by name, parked answers resume issues, and idle clients poll less

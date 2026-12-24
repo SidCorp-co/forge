@@ -1,1 +1,0 @@
-**A person in many projects no longer waits on one status read per project.** The release draft's check for issues with no criteria reads every project's issues in one statement, keeping attention and home flat (ISS-2205).
