@@ -47,7 +47,6 @@ beforeAll(async () => {
   await w.start();
   await w.bind();
   await w.bindSharedRoom();
-  // a project whose organization binds no shared room has no technical channel until a test sets one up
   await w.sharedRoomIs(false);
   const [room] = await w.rooms();
   roomId = String(room?.id);
@@ -94,15 +93,10 @@ const failedLine = (l: { text: string }) =>
 const failedLines = async (thread: string) =>
   (await w.chat.botLines()).filter((l) => l.tmid === thread && failedLine(l));
 
-/** The project's technical channel is its thread in the organization's shared room (ISS-1623): turned on, a notice has a route (ISS-2228). */
 const setUpChannel = async () => {
   await w.sharedRoomIs(true);
 };
 
-/**
- * Core's notice of a failed room is facts handed to the technical channel's agent (ISS-2228), one
- * `message_in` per wait whose `ownerNotice.kind` is 'room-notice'; core posts no line of it anywhere.
- */
 const notices = async () =>
   rows<{ lines: string[] }>(sql`
     SELECT input -> 'ownerNotice' -> 'lines' AS lines FROM support_actions
@@ -212,7 +206,6 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
     const refund = await w.chat.say(w.chat.bob, 'Refund please');
     await expect.poll(noticeCount, { timeout: 60_000 }).toBe(1);
     expect(handed(seen, 'Refund please')).toBe(3);
-    // one notice handed to the channel agent, naming the room; nothing in the room: no thread, no top level, no
     // "Assistant reports" thread (ISS-1531)
     const [handedNotice] = await notices();
     expect(handedNotice?.lines.join('\n')).toMatch(/turn failed after retries|turn failed/);

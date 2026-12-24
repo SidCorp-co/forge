@@ -1,9 +1,3 @@
-// A project's daily review (ISS-862; owner, 2026-11-01: every day a report of what happened, and the
-// agents finding problems to fix, optimise or build on their own). A `daily_review` schedule's fire
-// hands the project's live master a goal-based brief, typed into its pane as a nudge through the
-// session inbox every live session takes input by (`agent-sessions/session-send.ts`). Core writes
-// the goal, the window and where to read the facts; the master writes the report itself, in its own
-// words (agent-is-the-voice), and hunts. A fire with no master to tell is missed, by name.
 
 import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import type { DailyReviewFireRefusal } from '@forge/contracts/schedules';

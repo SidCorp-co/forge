@@ -15,10 +15,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/drizzle/migrations/0804_the_97_rows_the_backlog_sweep_stripped_that_nobody_answered_are_owed_again.sql
 // @direct-test-of packages/core/drizzle/migrations/0805_the_97_rows_the_backlog_sweep_stripped_that_a_reply_answered_are_restored_retracted.sql
 //
-// ISS-2207: 97 messages lost their whole `voiced` block to the 13:08Z sweep's `retractBacklogBlocks`. The oracle
-// (roto's read) names them by their 13:08Z `roomAsk.asked` outbox events. 0804 restores the ones no reply of any
-// kind follows, owed again; 0805 restores the rest retracted, naming the answering row. A row that was not stripped,
-// or whose events lie outside the window, is left alone.
+// ISS-2207: 0804 restores the stripped rows no reply follows, owed again; 0805 the rest, retracted.
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
@@ -146,7 +143,6 @@ describe('ISS-2207: migrations 0804 and 0805 restore the stripped voiced blocks 
     });
 
     await db.execute(sql.raw(migration(M0804)));
-    // 0804: the two nobody answered (a report answers no one) are owed again, marked reconstructed
     for (const id of [owed, reportOnly, twoProjects]) {
       const v = await voicedOf(id);
       expect(v, id).toMatchObject({
@@ -158,7 +154,6 @@ describe('ISS-2207: migrations 0804 and 0805 restore the stripped voiced blocks 
     }
     expect((await voicedOf(owed))?.projects).toEqual([w.projectId]);
     expect((await voicedOf(twoProjects))?.projects).toEqual([w.projectId, OTHER].sort());
-    // the answered ones wait for 0805, and nothing else was touched
     for (const id of [byMaster, byReply, byOtherMaster, byPerson, outside]) {
       expect(await voicedOf(id), id).toBeNull();
     }
@@ -178,11 +173,9 @@ describe('ISS-2207: migrations 0804 and 0805 restore the stripped voiced blocks 
       expect((await retracted(id)).reason).toContain('another reply followed');
       expect(await voicedOf(id)).toMatchObject({ basis: 'reconstructed', backlog: true });
     }
-    // 0805 left the owed ones as 0804 made them, and the untouched rows untouched
     expect((await voicedOf(owed))?.retracted).toBeUndefined();
     expect(await voicedOf(outside)).toBeNull();
     expect(await voicedOf(intact)).toEqual({ projects: ['x'], basis: 'only' });
-    // the restored owed row is on the master's owed read again; a retracted one is not
     const listed = (await roomMessagesOwed(w.projectId)).map((m) => m.id);
     expect(listed).toContain(owed);
     expect(listed).not.toContain(byMaster);

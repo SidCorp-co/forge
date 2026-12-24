@@ -1,7 +1,3 @@
-// What the project's master reads of an open question before it asks or settles it (ISS-2228): facts
-// only, never a post. Core once swept the open questions to the owner's room on a timer, raw and in
-// the asker's language; the master now reads these beside each open question in its pass and writes
-// to the room itself, in the room's language, through the room's bot. Nothing here speaks.
 
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -9,23 +5,16 @@ import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
 import { supportActions } from '../db/schema-support.js';
 
 export interface QuestionFacts {
-  /** Hours since the question was asked. */
   ageHours: number;
-  /** The id of an older open question of the project that carries the same words: asking both asks one thing twice. */
   duplicateOf: string | null;
-  /** Who owes the decision, as the row says it: a person, the master or a peer agent, or a machine. */
   owedBy: 'person' | 'master_or_peer' | 'machine';
-  /** Whether a person is named to decide it. */
   namedDecider: boolean;
-  /** Whether it stands on an issue (a criterion or an internal note of that issue is no owner decision). */
   onIssue: boolean;
-  /** Messages a member wrote in the thread it was put to since it was asked, or null where it was put to no thread: what they say is the master's to read, not core's to judge. */
   heardSince: number | null;
 }
 
 const OWED = { human: 'person', master_or_peer: 'master_or_peer', machine: 'machine' } as const;
 
-/** The words a person reads, folded so the same question typed twice compares equal. */
 export const foldedWords = (step: Pick<QuestionStep, 'prompt' | 'plain'> | undefined): string =>
   (step?.plain?.trim() || step?.prompt || '').toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -35,7 +24,6 @@ interface Candidate {
   words: string;
 }
 
-/** The older open question each id duplicates, among `candidates` (every open question of the project). */
 export function duplicatesOf(candidates: readonly Candidate[]): Map<string, string> {
   const firstByWords = new Map<string, Candidate>();
   const dup = new Map<string, string>();

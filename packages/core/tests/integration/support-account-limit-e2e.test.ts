@@ -29,10 +29,6 @@ const LIMIT_TEXT = "You've hit your 5-hour limit · resets 11am (Asia/Bangkok)";
 const stand = () => w.chat as StandInRocketChat;
 /** What the bot said in a thread of the shared room: a project's technical thread. */
 const threadLines = () => w.sharedLines();
-/**
- * Core writes no sentence of a limit (ISS-2228): it hands the technical channel's agent the facts as
- * an owner-notice firing, one `message_in` per start and one per lift, and posts nothing itself.
- */
 const handed = async (marker: string) =>
   (
     await rows<{ n: number }>(sql`
@@ -139,7 +135,6 @@ describe('ISS-1687: a provider usage limit on the account', () => {
     const seen: Turn[] = [];
     play(seen, 'failed', 'API Error: 500 the provider broke');
     await stand().say(stand().alice, 'Refund please');
-    // ISS-2228: core writes no sentence of it either; the facts of the failed room are handed to the technical channel's agent
     const roomNotices = async () =>
       (
         await rows<{ n: number }>(sql`

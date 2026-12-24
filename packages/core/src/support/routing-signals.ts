@@ -1,10 +1,3 @@
-// The signals a room agent decides which project a message concerns from (ISS-1243), read from what
-// core already holds and handed on each message's head as `routing`: who the sender is (the Forge
-// account their chat account is linked to; their channel-record roles ride on `from.roles`), what
-// they worked on before (the projects of their past threads in this binding's groups, the records
-// filed for them, the issues they reported), what the thread already holds (the records filed from
-// it and the project its earlier decisions named), and the projects the room reaches. Nothing is
-// inferred here: an empty list is "none recorded", and the agent weighs them before it guesses.
 
 import { sql } from 'drizzle-orm';
 import { resolveSpeaker } from '../assistant/index.js';

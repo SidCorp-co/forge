@@ -55,7 +55,6 @@ const slugOf = async (id: string) =>
     (await rows<{ slug: string }>(sql`SELECT slug FROM projects WHERE id = ${id}::uuid`))[0]?.slug,
   );
 
-/** One project's Rocket.Chat binding of the shared operations room, as forge binds Forge-Communicate. */
 async function bindOps(projectId: string, rid: string): Promise<string> {
   const rc = await api(w.owner, 'POST', '/api/integration-connections', {
     provider: 'rocketchat',
@@ -86,7 +85,6 @@ async function bindOps(projectId: string, rid: string): Promise<string> {
   return String(b?.id);
 }
 
-/** Record the room's per-project threads on a binding, through the binding door. */
 async function record(projectId: string, bindingId: string, threads: Record<string, string>) {
   const path = `/api/projects/${projectId}/bindings/${bindingId}`;
   const got = await api(w.owner, 'GET', path);
@@ -109,7 +107,6 @@ async function record(projectId: string, bindingId: string, threads: Record<stri
   expect(put.status, JSON.stringify(put.body)).toBe(200);
 }
 
-/** A member message in the room, written under `roomId`'s record, placed on `projects` (voiced to them). */
 async function message(o: {
   roomId: string;
   projectId: string;
@@ -148,7 +145,6 @@ const ownerCaseOf = async (projectId: string, title: string): Promise<string> =>
 beforeAll(async () => {
   await w.start();
   chat = w.chat as StandInRocketChat;
-  // EPOD holds the zone and the token; sidcorp-mail is the project the receiver placed the owner's message on
   epod = w.projectId;
   const [org] = await rows<{ org_id: string }>(
     sql`SELECT org_id FROM projects WHERE id = ${epod}::uuid`,
@@ -157,7 +153,6 @@ beforeAll(async () => {
     .id;
   await addProjectMember(mail, w.ownerId, 'owner');
   await bindTestRunner(mail, w.box.deviceId);
-  // the shared room is bound once, by EPOD; every other project of the organization follows it
   const binding = await bindOps(epod, chat.rid3);
   const threads = {
     [await slugOf(epod)]: THREAD_EPOD,
@@ -181,7 +176,6 @@ describe("ISS-2227: the access follows the placement (tonight's case)", () => {
       voiced: [mail],
       min: 10,
     });
-    // the receiver's decision that placed it: an assumption, with the message as its evidence
     const [msg] = await rows<{ id: string }>(
       sql`SELECT cm.id FROM conversation_messages cm JOIN support_actions a ON a.conversation_id = cm.conversation_id AND a.external_id = cm.external_id WHERE a.id = ${id}::uuid`,
     );
@@ -197,7 +191,6 @@ describe("ISS-2227: the access follows the placement (tonight's case)", () => {
       { userId: w.ownerId, projectId: mail },
       { thread: THREAD_EPOD },
     );
-    // red before: SUPPORT_THREAD_UNKNOWN — the thread is EPOD's, and sidcorp-mail has no standing in it
     expect(read.ok, JSON.stringify(read)).toBe(true);
     if (!read.ok) return;
     const post = read.value.posts.find((p) => p.text.includes('CF token'));
@@ -221,19 +214,15 @@ describe("ISS-2227: the access follows the placement (tonight's case)", () => {
     expect(room).toBeTruthy();
     if (!room) return;
     expect(await projectReadsThread(room, THREAD_EPOD, epod)).toBe(true);
-    // placed on mail by the test above
     expect(await projectReadsThread(room, THREAD_EPOD, mail)).toBe(true);
-    // the mail thread was never placed on epod, and epod holds no standing there
     expect(await projectReadsThread(room, THREAD_MAIL, epod)).toBe(false);
   });
 
   it('the thread’s own project still sees the message owed, with who claimed it, and a post of its answers it', async () => {
     const owed = await roomMessagesOwed(epod);
     const mine = owed.find((m) => m.text.includes('CF token'));
-    // red before: the message was voiced to sidcorp-mail alone, so EPOD's master read nothing owed
     expect(mine, JSON.stringify(owed)).toBeTruthy();
     expect(mine?.claimedBy).toEqual(['Sidcorp Mail']);
-    // and sidcorp-mail's own list still carries it, unclaimed by anyone else
     const theirs = (await roomMessagesOwed(mail)).find((m) => m.text.includes('CF token'));
     expect(theirs?.claimedBy).toBeUndefined();
   });
@@ -243,7 +232,6 @@ describe('ISS-2193: a thread two projects record is both projects’', () => {
   it('every reader takes both', async () => {
     const epodSlug = await slugOf(epod);
     const mailSlug = await slugOf(mail);
-    // both bindings now record THREAD_BOTH for the two projects (a reducing reader keeps the last one listed)
     const bindingOf = async (project: string) =>
       String(
         (
@@ -257,7 +245,6 @@ describe('ISS-2193: a thread two projects record is both projects’', () => {
     const [room] = (await roomsOfProject(epod)).filter((r) => r.rid === chat.rid3);
     if (!room) throw new Error('no shared room');
 
-    // routing signals: both projects, never one
     const head = {
       id: 'm-both',
       thread: THREAD_BOTH,
@@ -268,14 +255,12 @@ describe('ISS-2193: a thread two projects record is both projects’', () => {
     const routing = (await routingSignalsOf(room, [head])).get('m-both');
     expect(routing).toEqual({ threadProjects: expect.arrayContaining([epodSlug, mailSlug]) });
 
-    // what waits on the owner in either project shows in a turn in the thread
     const epodCase = await ownerCaseOf(epod, 'EPOD case for the owner');
     const mailCase = await ownerCaseOf(mail, 'Mail case for the owner');
     const note = (await technicalOwesNote(room, THREAD_BOTH)) ?? '';
     expect(note).toContain(epodCase);
     expect(note).toContain(mailCase);
 
-    // owners of the thread: the project's owner of each; the operations binding names none here, so none is named
     expect(await ownersOfThread(room, THREAD_BOTH)).toEqual([]);
   });
 });
@@ -309,7 +294,6 @@ describe('ISS-2227: the receiver line names, per thread, what each candidate pro
         reach?: { project: string; reads: boolean; credentials: string[] }[];
       }[]
     ).find((t) => t.thread === THREAD_MAIL)?.reach;
-    // red when the reach line misstates who reads the thread or which credential a project holds
     expect(reach, 'the receiver line carries no `reach` for the thread').toBeDefined();
     expect(reach?.find((r) => r.project === mail)).toEqual({
       project: mail,

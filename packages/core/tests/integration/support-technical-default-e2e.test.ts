@@ -230,8 +230,6 @@ describe("ISS-1623: no path raising in the technical channel picks the owner's d
     [DM_NAMED, 'SUPPORT_TECHNICAL_CHANNEL_DM_REFUSED'],
     [NO_THREAD, 'SUPPORT_TECHNICAL_CHANNEL_UNNAMED'],
   ] as const) {
-    // ISS-2228: core no longer posts the login failure; it hands the facts to the channel agent, and where
-    // that route is not there it records the failed hand-over (raised: false) and writes nothing to the direct message
     it(`login-failed: a room's login failure is recorded not raised (${path}), nothing in the direct message`, async () => {
       const { room, sessionId } = await loginFailedRoom();
       const dmBefore = w.stand.linesIn(DM).length;

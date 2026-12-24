@@ -76,13 +76,6 @@ export async function caseAct(room: RoomRow, input: CaseActInput): Promise<OpsOu
   );
 }
 
-/**
- * The conversation of a thread a case_say may name (ISS-1844): one a member wrote in, or a notice
- * thread Forge opened to hand the agent a task, a `question-<id>-<round>` thread above all, whose own
- * text tells the agent to answer there (`thread.ts:actingThread`, the same reading `ask_owner` and
- * `silent` take). Any other is refused by name: a question thread this group was not handed as
- * `SUPPORT_QUESTION_UNKNOWN`, the rest as `SUPPORT_THREAD_UNKNOWN`.
- */
 async function threadOfSay(
   room: RoomRow,
   thread: string,

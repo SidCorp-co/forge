@@ -49,10 +49,6 @@ const offlineLinesIn = async (thread: string) =>
     (l) => l.tmid === thread && l.text === LAST_RESORT_LINES.offline,
   );
 
-/**
- * The facts core handed the technical channel's agent for this project's rooms (ISS-2228): core posts
- * no sentence of a room's break, it hands the agent one `room-notice` firing per wait.
- */
 const notices = async () =>
   (
     await rows<{ lines: string[] }>(sql`
@@ -171,7 +167,6 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
   // ISS-1531: it is said to the technical channel, once, after the grace window, and never in the room
   it('tells the technical channel the offline notice once, only after the grace window, the room nothing, and hands the message on when a box is back', async () => {
     await w.settleWarm();
-    // the channel agent the facts are handed to: the organization's shared operations room, its session on this box
     await w.bindSharedRoom();
     const seen: string[] = [];
     w.box.model = async (turn) => {

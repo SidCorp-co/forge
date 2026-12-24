@@ -1,10 +1,3 @@
-// A product question reaches the project's named product decider where they read it (REQ-136 BC-3,
-// BC-4, BC-5, BC-9, ISS-1978): the project's thread of the shared operations room where they are a
-// member of it, else a direct message the chat server can open, and neither is a room session: a
-// master asks through the questions door and core posts the asker's own words. The decider's reply
-// is the answer, recorded on the question by the project's channel agent (`question-task.ts:
-// answerAsOwner`, which reads the question's named person as who owes it). Where no route reaches
-// them nothing is claimed delivered: the result names the cause and who can restore a route.
 
 import type { DecisionVenue } from '@forge/contracts/support-technical';
 import { and, eq, isNull } from 'drizzle-orm';

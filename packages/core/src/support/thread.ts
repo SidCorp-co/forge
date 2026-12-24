@@ -51,13 +51,6 @@ export async function roomAuth(
   return { auth, namespace };
 }
 
-/**
- * A thread's conversation for the room's project. A group two projects' bindings share (ISS-933) is
- * ONE thread on the chat server and is stored once (ISS-2109 D5): the standing conversation of its
- * venue is every sharing project's record, widened to name the project, so a shared room's message
- * is one row and one tree (`recordInbound` keeps only the other binding's action). A project that
- * already holds its own qualified record from before keeps it, so its thread does not split.
- */
 export async function threadConversationOf(
   room: RoomRow,
   namespace: string,

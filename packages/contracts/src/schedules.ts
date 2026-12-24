@@ -30,11 +30,6 @@ export const DAILY_REVIEW_FIRE_REFUSALS = [
 export type DailyReviewFireRefusal =
 	(typeof DAILY_REVIEW_FIRE_REFUSALS)[number];
 
-/**
- * Where a `beta_port` fire reads forge-beta's address and token: two secrets of the schedule's own
- * project, written with `PUT /api/projects/:id/secrets/integration/forge-beta-url` and
- * `.../integration/forge-beta-token`. Nothing else is read: no env var, no file.
- */
 export const BETA_PORT_SECRET_SCOPE = "integration";
 export const BETA_PORT_SECRET_NAMES = {
 	url: "forge-beta-url",

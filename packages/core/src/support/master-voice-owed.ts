@@ -1,9 +1,3 @@
-// What a project's master has heard in the rooms it voices and not yet answered (ISS-1885, REQ-128): each
-// member message core chose it for (`output.voiced.projects` on the message's own row, written with the
-// message) whose thread has no answer since. A backlog read, not an ownership record: a message is owed to the master
-// of the project it belongs to (`master-voice-reach.ts`), or to the room's clarifier where none shows. One definition of
-// "answered" with the rest of support (`thread-answer.ts`), so a report's post answers nobody here
-// either. Core composes no answer: it lists what waits.
 
 import { and, asc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -56,13 +50,6 @@ export const asksNothing: SQL = sql`(${supportActions.input}->'report' IS NOT NU
 /** SQL: the note's case is resolved, so its answer is told and nobody waits on it. */
 export const ofResolvedCase: SQL = sql`EXISTS (SELECT 1 FROM cases c WHERE c.id::text = ${supportActions.input}->>'case' AND c.state = 'resolved')`;
 
-/**
- * SQL: the note hands a parked Forge question's round (`question-task.ts:handQuestionToChannelAgent`,
- * `input.forgeQuestion` and `input.round`) and the record has settled that round: the question is
- * answered, void or expired, or a later round was asked. Answered on the record is answered here
- * (ISS-1980): the room agent's `answer_question` may be refused to a master-voiced room, so no act of
- * the room's thread ever closes the note, and the question's own status is the one answer there is.
- */
 export const ofSettledQuestion: SQL = sql`EXISTS (
   SELECT 1 FROM agent_questions q
    WHERE q.id::text = ${supportActions.input}->>'forgeQuestion'

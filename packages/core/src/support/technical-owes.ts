@@ -1,10 +1,3 @@
-// What a turn in a project's technical thread is told of what its owner owes (ISS-1603). His message
-// there opens ONE turn, in that thread, and its reply is posted there: it is never copied into a users'
-// room's thread, where it opened a turn per room whose reply landed in a stale thread. The asks the
-// project's rooms put to him in this thread that he has not answered, and the cases waiting on his
-// seat, ride that one turn as facts, so the agent settles the ones his words answer from here
-// (`support.answer_question`, `support.case_say`), and reads a room's thread it is pointed at
-// (`technical-thread-room.ts:roomsHoldingThread`). Core writes no word of the answer.
 
 import { casesWaitingOnOwner } from '../cases/index.js';
 import { markUntrusted } from '../lib/untrusted-text.js';

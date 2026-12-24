@@ -23,8 +23,6 @@ describe('an overdue receiving row', () => {
   });
 });
 
-// ISS-2190: the settle rule of a failed message is the owed read's rule, one function (`postSettlesFailed` extends
-// `postAnswersMessage` and is what `receiver-retry.ts` calls over the rows it loads), not a second copy in SQL.
 describe('a failed message is settled by the owed read’s rule', () => {
   const message = { id: 'm1', createdAt: new Date('2026-12-24T10:00:00Z'), projects: ['p-orvio'] };
   const post = (o: {
@@ -53,7 +51,6 @@ describe('a failed message is settled by the owed read’s rule', () => {
     const named = post({ answers: ['other'], project: 'p-late' });
     expect(postSettlesFailed(named, message, new Set())).toBe(false);
     expect(postSettlesFailed(named, message, new Set(['p-late']))).toBe(true);
-    // a post that came BEFORE the message settles nothing, placed project or not
     expect(
       postSettlesFailed(
         post({ at: '2026-12-24T09:00:00Z', project: 'p-late' }),
@@ -61,7 +58,6 @@ describe('a failed message is settled by the owed read’s rule', () => {
         new Set(['p-late']),
       ),
     ).toBe(false);
-    // a post that is no master's (a room agent's reply) settles it by being later
     expect(postSettlesFailed(post({ tool: null, project: null }), message, new Set())).toBe(true);
   });
 });

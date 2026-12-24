@@ -121,10 +121,6 @@ async function fireOf(projectId: string): Promise<Reply> {
   return say('owner', 'POST', `/api/schedules/${schedule}/run`);
 }
 
-/**
- * Fire the review on a project that changed (ISS-2139: a day nothing changed hands no brief, so one
- * issue is touched first) and read the brief its master was handed.
- */
 async function briefOf(projectId: string): Promise<string> {
   await createTestIssue(projectId, ownerId, 1, { status: 'open', createdAt: new Date() });
   const run = await fireOf(projectId);

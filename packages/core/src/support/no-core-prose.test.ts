@@ -1,6 +1,4 @@
-// Core writes no owner-facing prose (ISS-2228, REQ-143, prompt-is-a-map): every post into a room is
-// an agent's or a master's own words, or a structural thread label; a core notice is FACTS handed to
-// the agent that writes it (`owner-notice.ts:handOwnerNotice`). This reads the one door's callers.
+// Core writes no owner-facing prose (ISS-2228): a core notice is facts handed to the agent that words it.
 // @direct-test-of packages/core/src/support/last-resort.ts
 // @direct-test-of packages/core/src/support/login-failed.ts
 // @direct-test-of packages/core/src/support/account-limit.ts
@@ -20,7 +18,6 @@ function sources(dir: string): string[] {
   });
 }
 
-/** Each file that calls a room-posting door, with why what it posts is no core-written sentence. */
 const REVIEWED: Record<string, string> = {
   'support/thread.ts': 'the one door itself (postInThread, postForTopLevel, postTopLevel)',
   'support/technical-channel.ts': 'the destination door: an agent line carries its screen proof',
@@ -37,7 +34,6 @@ const REVIEWED: Record<string, string> = {
   'support/report-thread.ts': 'a structural thread opener for reports',
 };
 
-/** The files that once posted a sentence core wrote: they hand facts now and may not post at all. */
 const HAND_FACTS = [
   'support/last-resort.ts',
   'support/login-failed.ts',

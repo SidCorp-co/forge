@@ -58,10 +58,6 @@ const recorded = async (tool: string) =>
     output: Record<string, unknown>;
   }[];
 
-/**
- * Core's notice of a failed room is facts handed to the technical channel's agent (ISS-2228), one
- * `message_in` per wait whose `ownerNotice.kind` is 'room-notice'; core posts no line of it anywhere.
- */
 const handedNotices = async () =>
   rows<{ lines: string[] }>(sql`
     SELECT input -> 'ownerNotice' -> 'lines' AS lines FROM support_actions
@@ -133,7 +129,6 @@ describe('ISS-1105: a held message has an age bound, and a broken session is tol
 
   it('hands the facts of a fresh failure to the technical channel agent once, and the room and its threads nothing', async () => {
     await breakTheSession();
-    // the project's technical channel is its thread in the shared room bound above (ISS-1623: a direct message is none)
     const asks = [
       await w.chat.say(w.chat.alice, '@supportbot is the shop down?'),
       await w.chat.say(w.chat.bob, 'my order page is blank'),

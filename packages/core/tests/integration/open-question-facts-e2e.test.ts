@@ -1,8 +1,5 @@
-// ISS-2228: core posts no open question to a room from a timer; the project's master READS each open
-// question with its facts (age, duplicate, what was said in its thread, who owes it) and writes to the
-// room itself. The 2026-12-24 18:00Z flood is planted: the same CF-token question twice, an
-// urgentOnly one the thread already spoke to, an issue criterion posted as a question, and a fresh
-// owner decision that is none of those.
+// ISS-2228: core posts no open question from a timer; the master reads each with its facts.
+// The 2026-12-24 flood is planted: duplicates, a thread-answered one, a criterion, a fresh decision.
 // @direct-test-of packages/core/src/questions/open-facts.ts
 // @direct-test-of packages/core/src/questions/read.ts
 

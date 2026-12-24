@@ -106,8 +106,6 @@ export async function treeAct(room: RoomRow, input: TreeActInput): Promise<Outco
       const { answers, ...request } = r.value;
       const placed = answered(await placeMessage(by, conversationId, request));
       if (!placed.ok || !answers) return placed;
-      // the placement is the answer (ISS-2229): each question it names is settled by this message;
-      // a refusal leaves the placement standing, and placing again reads it back and retries the rest
       const settled: string[] = [];
       for (const a of answers) {
         const out = await answerQuestion(room, input.thread, { ...a, message: request.message });

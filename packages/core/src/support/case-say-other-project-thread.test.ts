@@ -109,7 +109,6 @@ describe('case_say and another project’s thread of a shared room (ISS-1981)', 
   });
 
   it('accepts a thread two projects record when the case is either one’s (ISS-2193)', async () => {
-    // sidcorp-mail is listed first: a reader that kept the LAST project would read it as orbit's alone
     world.recorded = new Map([['both-thread', 'sidcorp-mail']]);
     world.alsoRecorded = new Map([['both-thread', 'orbit']]);
     const out = await caseAct(shared, {

@@ -1,8 +1,3 @@
-// A room whose turn ends on a login failure is not healthy (ISS-1525). Claude Code answers every
-// turn with `Login expired · Please run /login` once the box's login it reads has run out, and the
-// session still reads `running` or `completed`: a failed turn that looked like a healthy room. Core
-// names it where it reads rooms (`health.ts`) and hands it once to the project's technical channel agent as facts
-// when the turn ends (`dispatch.ts:onSupportTurnEnded`). It restarts nothing and blocks no reply.
 
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';

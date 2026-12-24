@@ -55,10 +55,6 @@ const failureRecords = () =>
     SELECT output FROM support_actions
      WHERE room_id = ${roomId}::uuid AND kind = 'refused' AND tool = 'turn_failed'`);
 
-/**
- * Core's notice of a failed room is facts handed to the technical channel's agent (ISS-2228), one
- * `message_in` per wait whose `ownerNotice.kind` is 'room-notice'; core posts no line of it anywhere.
- */
 const handedNotices = async () =>
   rows<{ lines: string[] }>(sql`
     SELECT input -> 'ownerNotice' -> 'lines' AS lines FROM support_actions
@@ -96,11 +92,9 @@ describe('ISS-1531: a failing room turn', () => {
     await expect.poll(async () => (await handedNotices()).length, { timeout: 60_000 }).toBe(1);
     const [notice] = await handedNotices();
     expect(notice?.lines.join('\n')).toMatch(/failed/i);
-    // a second failure of the same wait hands nothing more
     await w.chat.say(w.chat.bob, 'Anyone?', thread);
     await new Promise((r) => setTimeout(r, 2_000));
     expect(await handedNotices()).toHaveLength(1);
-    // core posts no line of it: the technical channel's DM stands empty
     expect(stand().linesIn(`D-${w.chat.alice.username}`)).toEqual([]);
     expect(userRoomLines(), 'a notice reached the user room').toEqual([]);
   }, 120_000);

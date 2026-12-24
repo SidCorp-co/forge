@@ -6,7 +6,6 @@ const state = { delivered: new Set<string>(), sent: [] as string[], changes: 3 }
 vi.mock('../db/client.js', () => {
   return {
     db: {
-      // the already-handed lookup finds nothing; the live-masters lookup finds one
       execute: async (q: { queryChunks?: unknown[] }) => {
         const text = JSON.stringify(q);
         if (text.includes('support_actions')) return [{ n: state.changes }];

@@ -15,11 +15,6 @@ export interface TreeFact {
   /** The projects of the points it was placed on, as the receiver named them (ISS-2111). */
   projects: string[];
   exchange: boolean;
-  /**
-   * The decisions that stand on this message as evidence: the receiver's placement of it (a decision
-   * it took by `assumption` or `precedent` says so in `basis`), shown to every project the message is
-   * placed on, so a master placed on another project's thread reads why (ISS-2227).
-   */
   decisions: { id: string; basis: string; project: string; statement: string }[];
 }
 

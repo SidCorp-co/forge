@@ -1,6 +1,5 @@
 // @direct-test-of packages/core/src/support/owner-settle.ts
-// ISS-2193: a thread two projects record is both projects': a case of EITHER settles from it. Read as the
-// last recorded project only, a case of the other was refused SUPPORT_ASK_OTHER_PROJECT.
+// ISS-2193: a thread two projects record is both projects': a case of either settles from it.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomRow } from './store.js';
 

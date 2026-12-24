@@ -42,12 +42,6 @@ export const TECHNICAL = 'technical';
 const KEY =
   'the project document\'s `technicalChannel` ({ kind: "thread" } for its own thread of the shared operations room, or { kind: "dm", user } for a direct message where the organization binds none)';
 
-/**
- * The project's channel as it stands (ISS-1623): the one its document names, else its thread of the
- * operations room its organization shares. A direct message the document names where the
- * organization shares such a room is refused by name, and a project with neither is refused by
- * name: the owner's direct message is never picked for it.
- */
 export async function technicalChannelOf(
   projectId: string,
   path = '/need',

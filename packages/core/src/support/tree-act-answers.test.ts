@@ -1,6 +1,4 @@
-// ISS-2229: the receiver's placement of a member's message IS the answer to the open Forge questions
-// it names: one `place` through support.tree places it and settles each question by that message, so a
-// reply like "Ok go ahead" is never left beside a question that stays open and is asked again.
+// ISS-2229: placing a member's message through support.tree settles the open question it names.
 // @direct-test-of packages/core/src/support/tree-act.ts
 import { describe, expect, it, vi } from 'vitest';
 

@@ -1,4 +1,3 @@
-// A project posts in a shared operations room only in its own recorded thread or one it has standing in (ISS-1242, ISS-1439).
 
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -19,13 +18,6 @@ export async function standingIn(room: RoomRow, thread: string): Promise<boolean
   return !(await recordedFor(room, thread));
 }
 
-/**
- * Whether a message of `thread` was placed on `projectId` (ISS-2227): the receiver's placement, kept as
- * the message's `voiced.projects`, on any record of the chat room. A project placed as the one that
- * owes a message reads that message, the thread it is in, and what placed it: the access follows the
- * placement, or the placed master got SUPPORT_THREAD_UNKNOWN on a thread the room recorded for another
- * project and nobody answered the owner.
- */
 export async function placedOn(room: RoomRow, thread: string, projectId: string): Promise<boolean> {
   const found = (await db.execute(sql`
     SELECT 1 FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
@@ -35,11 +27,6 @@ export async function placedOn(room: RoomRow, thread: string, projectId: string)
   return found.length > 0;
 }
 
-/**
- * Whether `projectId`'s master can read `thread` of `room` (what the receiver is shown per candidate
- * project): any room that is no shared operations room, the project's own recorded thread, a thread a
- * member wrote in that no project records, or a thread a message of is placed on it (`placedOn`).
- */
 export async function projectReadsThread(
   room: RoomRow,
   thread: string,

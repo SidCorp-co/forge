@@ -99,7 +99,6 @@ describe('a daily review fire (ISS-862)', () => {
   });
 
   it('is recorded missed by name when the project has no live master', async () => {
-    // ISS-2139: a day nothing changed hands no brief, so the project has an issue touched now
     await createTestIssue(projectId, ownerId, 1, { status: 'open', createdAt: new Date() });
     const settled = await fire(await dailyReview(), 422);
     expect(settled).toMatchObject({

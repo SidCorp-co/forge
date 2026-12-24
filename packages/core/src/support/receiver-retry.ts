@@ -33,12 +33,6 @@ export const notStartedBoundMs = (waitMs: number, tries: number): number => wait
 const FAILED = sql`(${supportActions.kind} = 'message_in' AND ${supportActions.output}->'receiver'->>'state' = 'failed')`;
 const settled = sql`jsonb_set(${supportActions.output}, '{receiver,state}', '"placed"'::jsonb)`;
 
-/**
- * The failed messages of the window that something already settled (ISS-2190), by the one rule
- * `thread-answer.ts:postSettlesFailed` states; a master post that names nothing settles nothing, so a
- * failed message is never read as answered by an unrelated post. Read as rows and judged in code, so
- * the receiver's retry and the owed read share one definition and not a second copy in SQL.
- */
 async function settledFailedOf(now: Date, windowMs: number): Promise<Set<string>> {
   const since = new Date(now.getTime() - windowMs);
   const failed = await db

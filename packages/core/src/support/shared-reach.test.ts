@@ -7,7 +7,6 @@ const state = {
   placedOn: new Set<string>(),
 };
 vi.mock('../db/client.js', () => ({
-  // placedOn's one query binds (rid, thread, project): a row exists where that thread is placed on that project
   db: {
     execute: async (q: { queryChunks: unknown[] }) => {
       const [, thread, project] = q.queryChunks.filter((c) => typeof c === 'string');

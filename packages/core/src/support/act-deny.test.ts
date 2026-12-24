@@ -56,7 +56,6 @@ describe('deniedActRefusal: a production deploy is named as people know it, and 
     expect(detail).toContain('a production deploy');
     expect(detail).toContain('support.technical');
     expect(detail).not.toContain(binding);
-    // core composes and posts no sentence of the denial: the agent raises it
     expect(raiseTechnical).not.toHaveBeenCalled();
   });
 });

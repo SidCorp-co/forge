@@ -233,7 +233,6 @@ describe('wide grants by default, with a deny list raised in the technical chann
       command: 'rm -rf /var/data/orders',
     });
     expect(code(wipe.out), JSON.stringify(wipe.out)).toBe('SUPPORT_ACT_DENIED');
-    // ISS-2228: core raises nothing itself; the refusal names the class and teaches the agent to raise it
     expect(w.stand.linesIn('D-alice').slice(before)).toEqual([]);
     expect(JSON.stringify(deploy.out)).toContain('support.technical');
     expect(JSON.stringify(wipe.out)).toContain('deleting data');
