@@ -1,9 +1,8 @@
 import type { SensitiveDataLevel } from '@forge/contracts/data-policy';
 import type { ActorAgency } from '@forge/contracts/permissions';
-import { type EgressReader, egressReading } from '../lib/data-egress.js';
+import { EGRESS_WITHHELD_TEXT, type EgressReader, egressReading } from '../lib/data-egress.js';
 
-export const WITHHELD =
-  'content withheld: this project keeps its data out of every provider (no_egress)';
+export const WITHHELD = EGRESS_WITHHELD_TEXT;
 
 export type ReadDoor = Pick<EgressReader, 'providerBound'>;
 
