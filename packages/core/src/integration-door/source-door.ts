@@ -4,6 +4,7 @@
  */
 
 import type { IntegrationRefusalCode } from '@forge/contracts/integrations';
+import { scrubLogText } from '@forge/observability';
 import type { Hono, MiddlewareHandler } from 'hono';
 import {
   resolveSourceHost,
@@ -28,13 +29,13 @@ export const can = (level: 'project.read' | 'project.write'): MiddlewareHandler 
  * again, as a time in its sentence and as `retryAt` / `retryAfterSeconds` in its details (ISS-1144).
  */
 export function hostCallRefused(err: SourceHostCallError, now = Date.now()) {
-  const said = err.detail ? ` The host said: ${err.detail}` : '';
+  const said = err.detail ? ` The host said: ${scrubLogText(err.detail)}` : '';
   const retryAt = err.retryAt;
-  if (!retryAt) return refuse('HOST_UNAVAILABLE', `${err.message}.${said}`);
+  if (!retryAt) return refuse('HOST_UNAVAILABLE', `${scrubLogText(err.message)}.${said}`);
   const retryAfterSeconds = Math.max(1, Math.ceil((retryAt.getTime() - now) / 1000));
   return refuse(
     'HOST_UNAVAILABLE',
-    `${err.message}.${said} Ask again at ${retryAt.toISOString()} (in ${retryAfterSeconds} s).`,
+    `${scrubLogText(err.message)}.${said} Ask again at ${retryAt.toISOString()} (in ${retryAfterSeconds} s).`,
   ).withDetails({ retryAt: retryAt.toISOString(), retryAfterSeconds });
 }
 

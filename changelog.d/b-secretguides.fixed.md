@@ -1,0 +1,1 @@
+**The room agent and master guides send a chat secret to the path that serves it.** Both named a kept vault that answers 404; they now teach store at `secrets/room/<name>`, declare in `actingSecrets`, read at `acting-secrets/room/<name>` (ISS-2125).

@@ -7,14 +7,21 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const asked: Array<{ repositoryNames?: string[] }> = [];
+const asked: Array<{ repositoryNames?: string[]; permissions?: Record<string, string> }> = [];
 vi.mock('@octokit/auth-app', async (load) => {
   const real = await load<typeof import('@octokit/auth-app')>();
   return {
     ...real,
     createAppAuth: () => {
-      const auth = async (opts: { type: string; repositoryNames?: string[] }) => {
-        asked.push({ ...(opts.repositoryNames ? { repositoryNames: opts.repositoryNames } : {}) });
+      const auth = async (opts: {
+        type: string;
+        repositoryNames?: string[];
+        permissions?: Record<string, string>;
+      }) => {
+        asked.push({
+          ...(opts.repositoryNames ? { repositoryNames: opts.repositoryNames } : {}),
+          ...(opts.permissions ? { permissions: opts.permissions } : {}),
+        });
         return { type: 'token', token: 'ghs_planted', expiresAt: '2026-10-30T12:00:00Z' };
       };
       return Object.assign(auth, {
@@ -43,7 +50,7 @@ describe('a GitHub git credential', () => {
       config: { installationId: 7, owner: 'sidcorp', repo: 'orbit' },
       secrets,
     });
-    expect(asked).toEqual([{ repositoryNames: ['orbit'] }]);
+    expect(asked).toEqual([{ repositoryNames: ['orbit'], permissions: { contents: 'write' } }]);
   });
 
   it('is refused by name for a binding that names no repository, and nothing is minted', async () => {

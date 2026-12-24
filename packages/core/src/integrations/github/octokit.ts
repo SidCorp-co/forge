@@ -250,6 +250,7 @@ export async function mintInstallationToken(
    * empty list names no repository and is refused: GitHub reads it as all of them (ISS-765).
    */
   repositoryNames?: readonly string[],
+  permissions?: Readonly<Record<string, 'read' | 'write'>>,
 ): Promise<{ token: string; expiresAt: number }> {
   if (repositoryNames !== undefined && repositoryNames.filter((n) => n.trim()).length === 0) {
     throw new GitHubAuthError(
@@ -262,6 +263,7 @@ export async function mintInstallationToken(
     auth = (await installationOctokit(cred).auth({
       type: 'installation',
       ...(repositoryNames ? { repositoryNames: [...repositoryNames] } : {}),
+      ...(permissions ? { permissions: { ...permissions } } : {}),
     })) as {
       token: string;
       expiresAt?: string;
