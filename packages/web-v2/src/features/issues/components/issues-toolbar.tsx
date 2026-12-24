@@ -1,9 +1,10 @@
 
-import { Badge, Button, ChoiceChips, FilterChip, Icon, Input, ListToolbar, Popover } from "@/design";
+import { Badge, Button, ChoiceChips, FilterChip, Icon, Input, ListToolbar, Popover, SlideOver, useMediaQuery } from "@/design";
 import { useAssistantSetFilter } from "@/features/chat-dock";
 import { useCopy, useLabel } from "@/lib/i18n/interface-language";
 import { cn } from "@/lib/utils/cn";
 import { type ReactNode, useRef, useState } from "react";
+import { ATTENTION, type Attention, WAITING_ON, type WaitingOn } from "../attention-filter";
 import { presetCount, type StatusPreset, type StatusSelection, statusCounts, visibleChips } from "../status-filter";
 import type { IssueStatus } from "../types";
 
@@ -20,7 +21,15 @@ interface ToolbarField {
   options: ToolbarOption[];
 }
 
+/** A multi-choice filter whose values the server reads from the standing: Waiting on, Needs attention. */
+interface StandingFilter<T extends string> {
+  value: readonly T[];
+  onChange: (next: T[]) => void;
+}
+
 interface IssuesToolbarProps {
+  waiting: StandingFilter<WaitingOn>;
+  attention: StandingFilter<Attention>;
   /** The status chips: what is chosen, the search's own counts (null until it answers), and the two acts. */
   status: {
     selection: StatusSelection;
@@ -62,6 +71,8 @@ function StatusChips({ status }: { status: IssuesToolbarProps["status"] }) {
 }
 
 export function IssuesToolbar({
+  waiting,
+  attention,
   status,
   query,
   onQuery,
@@ -75,9 +86,49 @@ export function IssuesToolbar({
   const anchorRef = useRef<HTMLDivElement>(null);
   const assistantSet = useAssistantSetFilter();
   const t = useCopy();
+  const phone = useMediaQuery("(max-width: 767px)");
   const active = fields.filter((f) => f.value !== "");
+  const standingActive = waiting.value.length + attention.value.length;
+  const filterBody = (
+    <div className="flex flex-col gap-3">
+      <fieldset className="m-0 border-0 p-0">
+        <legend className="fg-caption mb-1.5 font-semibold text-muted">{t("issues.field.waitingOn")}</legend>
+        <ChoiceChips
+          label={t("issues.field.waitingOn")}
+          multiple
+          options={WAITING_ON.map((w) => ({ value: w, label: t(`issues.waiting.${w}`) }))}
+          value={[...waiting.value]}
+          onChange={(next) => waiting.onChange(WAITING_ON.filter((w) => next.includes(w)))}
+        />
+      </fieldset>
+      <fieldset className="m-0 border-0 p-0">
+        <legend className="fg-caption mb-1.5 font-semibold text-muted">{t("issues.field.attention")}</legend>
+        <ChoiceChips
+          label={t("issues.field.attention")}
+          multiple
+          options={ATTENTION.map((a) => ({ value: a, label: t(`issues.attention.${a}`) }))}
+          value={[...attention.value]}
+          onChange={(next) => attention.onChange(ATTENTION.filter((a) => next.includes(a)))}
+        />
+      </fieldset>
+      {fields.map((f) => (
+        <fieldset key={f.param} className="m-0 border-0 p-0">
+          <legend className="fg-caption mb-1.5 font-semibold text-muted">{f.title}</legend>
+          <ChoiceChips
+            label={f.title}
+            options={f.options.map((o) => ({ value: o.value, label: o.label }))}
+            value={[f.value]}
+            onChange={(next) => onParam(f.param, next[0] ?? "")}
+            className="max-h-32 overflow-y-auto"
+          />
+        </fieldset>
+      ))}
+    </div>
+  );
   const chips = [
     ...extraChips,
+    ...waiting.value.map((w) => ({ param: `waiting:${w}`, value: w, label: `${t("issues.field.waitingOn")}: ${t(`issues.waiting.${w}`)}` })),
+    ...attention.value.map((a) => ({ param: `attention:${a}`, value: a, label: t(`issues.attention.${a}`) })),
     ...active.map((f) => ({
       param: f.param,
       value: f.value,
@@ -105,8 +156,13 @@ export function IssuesToolbar({
           onClick={() => setOpen((o) => !o)}
         >
           {t("issues.toolbar.filter")}
-          {active.length > 0 && <Badge tone="accent">{active.length}</Badge>}
+          {active.length + standingActive > 0 && <Badge tone="accent">{active.length + standingActive}</Badge>}
         </Button>
+        {phone ? (
+          <SlideOver open={open} onClose={() => setOpen(false)} title={t("issues.toolbar.filterLabel")} width="100%">
+            <div className="p-4" data-testid="issues-filter-sheet">{filterBody}</div>
+          </SlideOver>
+        ) : (
         <Popover
           open={open}
           anchor={anchorRef}
@@ -117,21 +173,9 @@ export function IssuesToolbar({
           aria-label={t("issues.toolbar.filterLabel")}
           className="w-72 overflow-y-auto rounded-md p-3"
         >
-          <div className="flex flex-col gap-3">
-            {fields.map((f) => (
-              <fieldset key={f.param} className="m-0 border-0 p-0">
-                <legend className="fg-caption mb-1.5 font-semibold text-muted">{f.title}</legend>
-                <ChoiceChips
-                  label={f.title}
-                  options={f.options.map((o) => ({ value: o.value, label: o.label }))}
-                  value={[f.value]}
-                  onChange={(next) => onParam(f.param, next[0] ?? "")}
-                  className="max-h-32 overflow-y-auto"
-                />
-              </fieldset>
-            ))}
-          </div>
+          {filterBody}
         </Popover>
+        )}
       </div>
       {chips.map((c) => (
         <span
@@ -147,7 +191,7 @@ export function IssuesToolbar({
           <button
             type="button"
             aria-label={t("issues.toolbar.removeChip", { label: c.label })}
-            onClick={() => onParam(c.param, "")}
+            onClick={() => (c.param.startsWith("waiting:") ? waiting.onChange(waiting.value.filter((w) => w !== c.value)) : c.param.startsWith("attention:") ? attention.onChange(attention.value.filter((a) => a !== c.value)) : onParam(c.param, ""))}
             className="leading-none"
           >
             <Icon name="x" size={11} />

@@ -77,6 +77,8 @@ export const issuesApi = {
     // the status filter is the stored statuses and nothing else; the buckets are counted under every other filter, check drafts included
     for (const s of opts.status ?? []) params.append("status", s);
     if (opts.source) params.set("source", opts.source);
+    for (const w of opts.waitingOn ?? []) params.append("waitingOn", w);
+    for (const a of opts.attention ?? []) params.append("attention", a);
     return apiClientList<IssueRow, { buckets?: IssueBuckets }>(
       `/projects/${projectId}/issues/search?${params}`,
     );

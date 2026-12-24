@@ -46,6 +46,7 @@ import {
   tokenIdOf,
 } from './ecosystem/index.js';
 import { fastLaneMergeRefusal } from './fast-lane/index.js';
+import { readProjectForecast } from './forecast/index.js';
 import {
   attachToFiled,
   createFeedback,
@@ -74,6 +75,7 @@ import {
   provideFailReturnPort,
   provideIssueFindPort,
   provideIssueModuleMapPort,
+  provideIssueEtaPort,
   provideIssuePorts,
   provideReleasedLineReads,
   provideRequestHeadPort,
@@ -322,6 +324,15 @@ export function provideWorkPorts(): void {
 
   provideReleasedLineReads(releasedLineReads);
   provideCommitPlacement({ commitPlacedOnLanding });
+  // the table's ETA cell reads each issue's p50; the Overdue filter and order read the same moment
+  provideIssueEtaPort({
+    etaOf: async (projectId, now) =>
+      new Map(
+        (await readProjectForecast(projectId, now)).issues.flatMap(({ issueId, forecast }) =>
+          forecast.kind === 'forecast' ? [[issueId, forecast.p50At] as const] : [],
+        ),
+      ),
+  });
   provideIssuePorts({
     projectCreatorOf,
     keepCorrection: recordCorrection,

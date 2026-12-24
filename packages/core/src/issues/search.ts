@@ -59,7 +59,11 @@ searchRoutes.get(
     const { id: projectId } = c.req.valid('param');
     const q = c.req.valid('query');
 
-    const listed = await listIssues(projectId, { ...q, search: q.q, assigneeId: q.assignee }, q);
+    const listed = await listIssues(
+      projectId,
+      { ...q, search: q.q, assigneeId: q.assignee, viewerId: c.get('userId') },
+      q,
+    );
     if (!listed.ok) throw badRequest({ [listed.field]: listed.message });
     const { rows, total, buckets } = listed;
 

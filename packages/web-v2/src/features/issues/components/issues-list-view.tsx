@@ -29,7 +29,8 @@ import { useIssueFilterOptions } from "./list/use-filter-options";
 import { DEFAULT_SORT, useIssueListParams } from "./list/use-list-params";
 import { usePageSelection } from "./list/use-page-selection";
 import { useGuardedTransition } from "./use-guarded-transition";
-import { useStuckReasons } from "@/features/standing";
+import { standingKeyOf, useStandings, useStuckReasons } from "@/features/standing";
+import { paramOfList, ATTENTION, WAITING_ON } from "../attention-filter";
 
 const sourceOptionsOf = (t: Copy): ToolbarOption[] => [
   { value: "", label: t("issues.filter.any") },
@@ -47,6 +48,20 @@ interface IssuesListViewProps {
   canWrite?: boolean;
 }
 
+/** A saved link's filter this page no longer takes is said, never read as the whole list (REQ-147 BC-1). */
+function UnknownFilterNotice({ values, onReset }: { values: readonly string[]; onReset: () => void }) {
+  const t = useCopy();
+  if (values.length === 0) return null;
+  return (
+    <p role="status" className="fg-body-sm px-4 text-warning sm:px-6" data-testid="issues-unknown-filter">
+      {t("issues.filter.unknown", { values: values.join(", ") })}{" "}
+      <button type="button" onClick={onReset} className="font-semibold text-link hover:underline">
+        {t("issues.toolbar.reset")}
+      </button>
+    </p>
+  );
+}
+
 export function IssuesListView({
   scope,
   onNewIssue,
@@ -54,7 +69,7 @@ export function IssuesListView({
 }: IssuesListViewProps) {
   const { projectId, slug } = scope;
   const view = useIssueListParams(slug);
-  const { q, selection: statusSel, source, priority, createdBy, assignee, label, moduleId, sort, page, setParams } = view;
+  const { q, selection: statusSel, waiting, attention, unknownFilter, source, priority, createdBy, assignee, label, moduleId, sort, page, setParams } = view;
   const t = useCopy();
   const L = useLabel();
   const defaultPinLabel = `${t("issues.screen.title")}${q ? ` · "${q}"` : ""}`;
@@ -71,12 +86,15 @@ export function IssuesListView({
     module: moduleId || undefined,
     status: statusSel.statuses ? [...statusSel.statuses] : undefined,
     source,
+    waitingOn: waiting,
+    attention,
     sort,
     page,
     pageSize: ISSUES_PAGE_SIZE,
   });
   const options = useIssueFilterOptions(projectId, moduleId);
   const stuck = useStuckReasons(projectId, "issue");
+  const standings = useStandings(projectId);
   const patch = usePatchIssue();
   const {
     requestTransition,
@@ -109,7 +127,7 @@ export function IssuesListView({
   const bulkEnabled = canWrite;
   const selection = usePageSelection(
     rows,
-    JSON.stringify([q, statusSel.statuses, source, priority, createdBy, assignee, label, moduleId, sort, page]),
+    JSON.stringify([q, statusSel.statuses, waiting, attention, source, priority, createdBy, assignee, label, moduleId, sort, page]),
   );
 
   const projectHasIssues = (counts?.all ?? 0) > 0;
@@ -118,6 +136,8 @@ export function IssuesListView({
     <>
       {reasonDialog}
       <IssuesToolbar
+        waiting={{ value: waiting, onChange: (next) => setParams({ waiting: paramOfList(next, WAITING_ON), page: "" }) }}
+        attention={{ value: attention, onChange: (next) => setParams({ attention: paramOfList(next, ATTENTION), page: "" }) }}
         status={{
           selection: statusSel,
           counts,
@@ -139,6 +159,8 @@ export function IssuesListView({
         onClear={view.isFiltered ? view.clearAll : undefined}
         trailing={<PinViewButton pathname={view.pathname} search={view.search} defaultLabel={defaultPinLabel} />}
       />
+
+      <UnknownFilterNotice values={unknownFilter} onReset={view.clearAll} />
 
       {bulkEnabled && (
         <div className="px-4 sm:px-6">
@@ -178,6 +200,7 @@ export function IssuesListView({
             actions={actions}
             now={now}
             stuck={stuck}
+            waitingOf={(key) => standings.get(standingKeyOf("issue", key))?.waitingOn ?? null}
             etaOf={etaOf}
             memberNames={options.memberNames}
             selection={bulkEnabled ? selection : undefined}
