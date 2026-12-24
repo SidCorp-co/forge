@@ -18,12 +18,15 @@ import {
   conversationMessages,
   conversationParticipants,
   conversations,
+  conversationWindows,
 } from '../db/schema-conversations.js';
 import type { Executor } from './db-executor.js';
 import { derivedScope } from './scope.js';
 import {
   isArchived,
+  namesPerson,
   personKeyOf,
+  projectRefusalDetail,
   statementCopiesRefusal,
   visibilityOfShape,
 } from './tree-rules.js';
@@ -59,7 +62,19 @@ export interface Channel {
   visibility: TreeVisibility;
   /** The projects the room is about, sorted. */
   scope: string[];
+  /** The project the room's binding or thread was placed under (its latest window within scope), where one was. */
+  placed?: string | null;
   siblings: string[];
+}
+
+async function placedUnderOf(tx: Executor, conversationId: string, scope: string[]) {
+  const rows = await tx
+    .select({ projectId: conversationWindows.projectId })
+    .from(conversationWindows)
+    .where(eq(conversationWindows.conversationId, conversationId))
+    .orderBy(desc(conversationWindows.openedAt))
+    .limit(20);
+  return rows.find((r) => scope.includes(r.projectId))?.projectId ?? null;
 }
 
 async function siblingsOf(
@@ -95,12 +110,14 @@ export async function channelOf(tx: Executor, conversationId: string): Promise<C
     .where(eq(conversations.id, conversationId))
     .limit(1);
   if (!row) return null;
+  const scope = await derivedScope(conversationId, tx);
   return {
     id: row.id,
     shape: row.shape,
     adapter: row.adapter,
     visibility: visibilityOfShape(row.shape),
-    scope: await derivedScope(conversationId, tx),
+    scope,
+    placed: scope.length > 1 ? await placedUnderOf(tx, conversationId, scope) : (scope[0] ?? null),
     siblings: await siblingsOf(tx, row),
   };
 }
@@ -140,6 +157,31 @@ export async function messageOf(
     )
     .limit(1);
   return row ?? null;
+}
+
+/** The messages of this room carrying a transport's own id (a chat id), by transcript order. */
+export async function messagesByExternalId(
+  tx: Executor,
+  conversationId: string,
+  externalId: string,
+) {
+  return tx
+    .select({
+      id: conversationMessages.id,
+      seq: conversationMessages.seq,
+      role: conversationMessages.role,
+      externalId: conversationMessages.externalId,
+      authorKey: conversationMessages.authorKey,
+      authorLabel: conversationMessages.authorLabel,
+    })
+    .from(conversationMessages)
+    .where(
+      and(
+        eq(conversationMessages.conversationId, conversationId),
+        eq(conversationMessages.externalId, externalId),
+      ),
+    )
+    .orderBy(conversationMessages.seq);
 }
 
 export interface RoomPerson {
@@ -226,25 +268,23 @@ export async function resolvePerson(
   path: string,
 ): Promise<{ person: RoomPerson } | { refusal: TreeRefusal }> {
   const people = await peopleOf(tx, channel);
-  const found = people.find(
-    (p) => p.participantId === named || p.userId === named || p.externalKey === named,
-  );
+  const found = people.find((p) => namesPerson(p, named));
   if (found) return { person: found };
   const held = people
-    .map((p) => `${p.label ?? 'unnamed'} (${p.userId ?? p.externalKey ?? p.participantId})`)
+    .map((p) => `${p.label ?? 'unnamed'} (${p.key})`)
     .join(', ');
   return {
     refusal: {
       code: 'TREE_PERSON_UNKNOWN',
       path,
-      detail: `${named} is no live person of this room: name one by participant id, user id or external key; the room holds ${held || 'no people it records'}`,
+      detail: `${named} is no live person of this room: name one by participant id, user id, external key or the printed key (`user:<id>`, `ext:<adapter>:<id>`) the decisions read shows; the room holds ${held || 'no people it records'}`,
     },
   };
 }
 
 /** The project a row is for: the one named inside the room's scope, or the room's only one. */
 export function projectOf(
-  channel: Pick<Channel, 'scope'>,
+  channel: Pick<Channel, 'scope' | 'placed'>,
   named: string | undefined,
   path: string,
 ): { project: string } | { refusal: TreeRefusal } {
@@ -254,7 +294,7 @@ export function projectOf(
       refusal: {
         code: 'TREE_PROJECT_INVALID',
         path,
-        detail: `project ${named} is not one this room is about; its scope is ${channel.scope.join(', ') || 'empty'}`,
+        detail: projectRefusalDetail(channel.scope, named, channel.placed),
       },
     };
   }
@@ -264,7 +304,7 @@ export function projectOf(
     refusal: {
       code: 'TREE_PROJECT_INVALID',
       path,
-      detail: `this room is about ${channel.scope.length === 0 ? 'no project' : `${channel.scope.length} projects (${channel.scope.join(', ')})`}: name the project the row is for`,
+      detail: projectRefusalDetail(channel.scope, undefined, channel.placed),
     },
   };
 }

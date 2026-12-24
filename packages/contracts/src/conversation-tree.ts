@@ -268,7 +268,14 @@ export const recordDecisionRequestSchema = z
 		/** What was decided, in the agent's own words. */
 		statement: statementSchema,
 		/** The messages the person decided in: at least one, each written by them. */
-		evidence: z.array(z.uuid()).min(1).max(TREE_LIMITS.evidenceMax),
+		evidence: z
+			.array(
+				z.uuid({
+					message:
+						"evidence takes transcript message ids (uuid); resolve a chat's own message id with GET /api/conversations/<id>/tree/message?externalId=<chat id>",
+				}),
+			)
+			.min(1).max(TREE_LIMITS.evidenceMax),
 		/** Where it holds ("project" by default): a site, an order, a release. */
 		scope: z.string().trim().min(1).max(TREE_LIMITS.subjectMax).optional(),
 		basis: z.enum(TREE_DECISION_BASES).default("stated"),
@@ -310,6 +317,12 @@ export const treeBranchQuerySchema = z
 	.refine((q) => (q.message === undefined) !== (q.node === undefined), {
 		message: "name exactly one of message and node",
 	});
+
+export const TREE_MESSAGE_SHAPE = "?externalId=<the transport's own message id, as the chat shows it>";
+export const treeMessageQuerySchema = z.strictObject({
+	/** The id a transport gave the message (a Rocket.Chat message id): resolved to the transcript id the write doors take. */
+	externalId: z.string().trim().min(1).max(200),
+});
 
 export const TREE_ARCHIVE_SHAPE = "{ marked: true | false }";
 export const archiveRequestSchema = z.strictObject({
@@ -458,6 +471,8 @@ export const CONVERSATION_TREE_ROUTES = {
 	nodes: "/api/conversations/:id/tree/nodes",
 	/** GET: one message's (or one point's) branch, its path, open asks and effective decisions (`treeBranchQuerySchema`). */
 	branch: "/api/conversations/:id/tree/branch",
+	/** GET: a chat's own message id to its transcript id(s) (`treeMessageQuerySchema`). */
+	message: "/api/conversations/:id/tree/message",
 	/** GET: the inbound messages not yet placed. */
 	unplaced: "/api/conversations/:id/tree/unplaced",
 	/** GET: the visible open asks. POST: reserve a slot before asking (`reserveAskRequestSchema`). */

@@ -21,7 +21,9 @@ import {
   TREE_PRECEDENTS_SHAPE,
   TREE_REFUSAL_CODES,
   type TreeRefusal,
+  TREE_MESSAGE_SHAPE,
   treeBranchQuerySchema,
+  treeMessageQuerySchema,
   treeNodesQuerySchema,
   treePrecedentsQuerySchema,
 } from '@forge/contracts/conversation-tree';
@@ -45,7 +47,7 @@ import {
 } from './tree-read.js';
 import { placeMessage } from './tree-service.js';
 import { readTreeShadow } from './tree-shadow.js';
-import { channelOf, type TreeOutcome } from './tree-shared.js';
+import { channelOf, messagesByExternalId, refuse, type TreeOutcome } from './tree-shared.js';
 
 const FALLBACK = TREE_REFUSAL_CODES[0];
 const READ = requiresByRule(
@@ -178,6 +180,30 @@ conversationTreeRoutes.post(
     const { id, node } = c.req.valid('param');
     await writableConversation(id, c.get('userId'), c.get('onBehalfOf'));
     return answer(c, await markArchive(id, node, c.req.valid('json')));
+  },
+);
+
+conversationTreeRoutes.get(
+  '/:id/tree/message',
+  roomParam,
+  READ,
+  zValidator('query', treeMessageQuerySchema, invalid(`invalid query: ${TREE_MESSAGE_SHAPE}`)),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
+    const { externalId } = c.req.valid('query');
+    const messages = await messagesByExternalId(db, id, externalId);
+    if (messages.length === 0) {
+      return answer(
+        c,
+        refuse(
+          'TREE_MESSAGE_UNKNOWN',
+          '/externalId',
+          `${externalId} is the external id of no message of this room: name the id the chat shows for a message written here`,
+        ),
+      );
+    }
+    return c.json({ messages });
   },
 );
 
