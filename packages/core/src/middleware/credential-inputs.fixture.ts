@@ -158,6 +158,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:query:server`,
   'a recorded shell session’s grant, its id and the entries an agent appends, which core scrubs of secrets before storing them (ISS-1847)': words`
     field:json:entries field:json:grantId field:param:session`,
+  'the masters a runner box reports it stopped placing after the bound of failed starts: a project slug, the attempt count and the last failure, stored as a master failure, never a credential (ISS-2234)': words`
+    field:json:masterPlacements`,
   'the app a grantee names and the id of the app_token grant a broker relay call runs under: a service name and the id of a record, never the credential (there is none, ISS-1960)': words`
     field:param:app field:query:grantId`,
   'which typed read of a project’s own store is asked and the shop site it is about, a listed name and a site’s id or name; the door takes no SQL and no credential (ISS-1847)': words`
