@@ -21,6 +21,7 @@ import { issueMetadataSchema } from './metadata.js';
 import { issueRelationInputSchema } from './relations-service.js';
 import { sessionContextExpectSchema, sessionContextSchema } from './session-context.js';
 import { issueSortValues } from './sort.js';
+import { ATTENTION_FILTERS, STANDING_SORT, WAITING_ON_FILTERS } from './standing-filter.js';
 
 export const issuePatchSchema = z
   .object({
@@ -87,7 +88,9 @@ export const issueListFilterFields = {
   label: oneOrMany(z.string().trim().min(1)),
   module: oneOrMany(z.string().trim().min(1)),
   // absent: a `search` list reads in the find door's order (ISS-1256), any other newest first
-  sort: z.enum(issueSortValues).optional(),
+  sort: z.enum([...issueSortValues, STANDING_SORT]).optional(),
+  waitingOn: oneOrMany(z.enum(WAITING_ON_FILTERS)),
+  attention: oneOrMany(z.enum(ATTENTION_FILTERS)),
   withAgentSessions: z.coerce.boolean().optional().default(false),
   /** ISS-1237 — archived issues are left out unless asked for; a `key` is retrieval and always answers. */
   includeArchived: z.stringbool().optional(),

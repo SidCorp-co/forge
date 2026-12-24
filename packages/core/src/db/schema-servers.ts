@@ -59,6 +59,7 @@ export const servers = pgTable(
     approverIds: uuid('approver_ids').array().notNull().default(sql`'{}'::uuid[]`),
     /** The one project this machine holds declares full rights for its agent (REQ-132 BC-6); never set on a machine of several projects. */
     standingFullRights: boolean('standing_full_rights').notNull().default(false),
+    agentSeenAt: timestamp('agent_seen_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

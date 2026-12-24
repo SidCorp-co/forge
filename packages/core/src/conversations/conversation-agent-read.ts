@@ -34,6 +34,35 @@ export async function hasInFlightConversationAgentTurn(
   return rows.length > 0;
 }
 
+export async function channelReceiverRecordOf(
+  projectId: string,
+  conversationId: string,
+): Promise<{ sessionId: string; claudeSessionId: string | null; deviceId: string | null } | null> {
+  const [row] = await db
+    .select({
+      id: agentSessions.id,
+      claudeSessionId: agentSessions.claudeSessionId,
+      deviceId: agentSessions.deviceId,
+    })
+    .from(agentSessions)
+    .where(
+      and(
+        eq(agentSessions.projectId, projectId),
+        sql`${agentSessions.metadata} -> ${CONVERSATION_AGENT_MARKER}::text ->> 'conversationId' = ${conversationId}`,
+        sql`${agentSessions.metadata} -> ${CONVERSATION_AGENT_MARKER}::text -> 'receiver' IS NOT NULL`,
+      ),
+    )
+    .orderBy(
+      sql`(${agentSessions.claudeSessionId} IS NULL)`,
+      desc(agentSessions.updatedAt),
+      desc(agentSessions.id),
+    )
+    .limit(1);
+  return row
+    ? { sessionId: row.id, claudeSessionId: row.claudeSessionId, deviceId: row.deviceId }
+    : null;
+}
+
 export async function channelReceiverOf(
   projectId: string,
   conversationId: string,

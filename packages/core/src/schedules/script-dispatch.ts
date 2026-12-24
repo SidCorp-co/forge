@@ -8,12 +8,12 @@
 // and ctx.state is what the last successful firing left (BC-3), written back only when this one
 // succeeds. Every call, filing and state change is recorded on the fire.
 
-import {
-  type ScriptFiling,
-  type ScriptOpsCall,
-  type ScriptOpsDeclaration,
-  type ScriptRead,
-  storedScriptOpsSchema,
+import type {
+  ScriptFiling,
+  ScriptOpsCall,
+  ScriptOpsDeclaration,
+  ScriptRead,
+  ScriptServerReadDeclaration,
 } from '@forge/contracts/script-sandbox';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -26,7 +26,7 @@ import { schedulesPorts } from './ports.js';
 import { resolveScheduleTargetProject } from './release-batch-dispatch.js';
 import { scheduledAsker } from './scheduled-session.js';
 import { openFiler } from './script-feedback.js';
-import { openOpsCaller, opsRefusals } from './script-ops.js';
+import { doorsRefusals, openOpsCaller, storedDoorsOf } from './script-ops.js';
 
 const GATE_NO_VERDICT = 'SCHEDULE_GATE_NO_VERDICT';
 const SCRIPT_BLIND = 'SCRIPT_FIRE_BLIND';
@@ -146,15 +146,16 @@ async function fireScript(
   // the declaration is checked before anything runs: a call that is not read-only fails the fire by name
   const doors = await doorsOf(schedule.id);
   let decl: ScriptOpsDeclaration | null = null;
+  let serverReads: ScriptServerReadDeclaration[] = [];
   if (doors.ops !== null) {
     // read back by the stored shape, which carries the `script-ops-box-credential` amnesty (ISS-707)
-    const parsed = storedScriptOpsSchema.safeParse(doors.ops);
-    const refusals = parsed.success
-      ? opsRefusals(parsed.data)
+    const parsed = storedDoorsOf(doors.ops);
+    const refusals = parsed.ok
+      ? doorsRefusals(parsed.ops, parsed.servers)
       : [
           {
             code: 'SCRIPT_OPS_NOT_READ_ONLY' as const,
-            detail: `SCRIPT_OPS_NOT_READ_ONLY: the schedule's ops declaration does not read as one (${parsed.error.issues[0]?.message ?? 'malformed'}); save it again`,
+            detail: `SCRIPT_OPS_NOT_READ_ONLY: the schedule's ops declaration does not read as one (${parsed.why}); save it again`,
           },
         ];
     if (refusals.length > 0) {
@@ -171,7 +172,10 @@ async function fireScript(
         },
       };
     }
-    if (parsed.success) decl = parsed.data;
+    if (parsed.ok) {
+      decl = parsed.ops;
+      serverReads = parsed.servers;
+    }
   }
 
   const owner = scheduledAsker(input.actor, schedule.ownerId);
@@ -185,6 +189,8 @@ async function fireScript(
     projectId: schedule.projectId,
     decl,
     scheduleName: schedule.name ?? 'script schedule',
+    servers: serverReads,
+    ownerId: owner?.userId ?? null,
   });
   const filer = openFiler({
     projectId: schedule.projectId,

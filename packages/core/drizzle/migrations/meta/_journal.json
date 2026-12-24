@@ -5034,6 +5034,27 @@
       "when": 1851292800000,
       "tag": "0791_a_project_secret_is_a_sensitive_value_in_the_one_variables_store",
       "breakpoints": true
+    },
+    {
+      "idx": 792,
+      "version": "7",
+      "when": 1851379200000,
+      "tag": "0792_the_room_agent_guide_teaches_taking_an_ask_in_the_persons_words",
+      "breakpoints": true
+    },
+    {
+      "idx": 793,
+      "version": "7",
+      "when": 1851465600000,
+      "tag": "0793_a_machine_row_carries_when_its_agent_last_made_its_pass",
+      "breakpoints": true
+    },
+    {
+      "idx": 794,
+      "version": "7",
+      "when": 1851552000000,
+      "tag": "0794_the_dispatch_guide_refills_a_freed_builder_slot_in_the_same_turn",
+      "breakpoints": true
     }
   ]
 }

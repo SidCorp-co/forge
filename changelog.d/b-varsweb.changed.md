@@ -1,0 +1,1 @@
+**Settings → Variables lists every project value in one table.** Named secrets sit beside variables, masked, with an audited Reveal for holders of `env.manage`; a named secret is edited and deleted in Secrets, not here.

@@ -52,6 +52,7 @@ import {
   revokeAccess,
 } from './access.js';
 import { mayRevokeAccess } from './access-standing.js';
+import { isAgentPass, recordAgentPass } from './agent-heartbeat.js';
 import { registerBrokerRoutes } from './broker-routes.js';
 import { commandCursorRefusal } from './command-cursor.js';
 import {
@@ -234,7 +235,9 @@ projectServerRoutes.get(
     const query = c.req.valid('query');
     const bad = commandCursorRefusal(query.before);
     if (bad) return refused(c, [bad], 'SERVER_REFUSED');
-    return c.json(await commandsOfProject(c.req.valid('param').id, query));
+    const projectId = c.req.valid('param').id;
+    if (isAgentPass(query, restActor(c).agency)) await recordAgentPass(projectId);
+    return c.json(await commandsOfProject(projectId, query));
   },
 );
 

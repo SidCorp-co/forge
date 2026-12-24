@@ -232,6 +232,15 @@ export interface FireProducedItems {
 		type: string;
 		title: string;
 		createdAt: string;
+		projectId: string | null;
+		sentTo: Array<{
+			userId: string;
+			name: string;
+			channel: string;
+			deliveredAt: string;
+			readAt: string | null;
+		}>;
+		delivered: boolean;
 	}>;
 }
 

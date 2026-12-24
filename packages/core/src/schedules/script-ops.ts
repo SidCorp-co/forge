@@ -15,16 +15,67 @@ import {
   SCRIPT_OPS_CALL_CAP,
   SCRIPT_OPS_TARGET,
   SCRIPT_OPS_TIMEOUT_DEFAULT_MS,
+  SCRIPT_SERVER_READ_ACTIONS,
+  SCRIPT_SERVER_READ_DOOR,
   type ScriptDoorRefusal,
+  type ScriptDoorsDeclaration,
   type ScriptOpsCall,
   type ScriptOpsCallDeclaration,
   type ScriptOpsDeclaration,
+  type ScriptServerReadDeclaration,
+  scriptServerReadSchema,
+  storedScriptOpsSchema,
 } from '@forge/contracts/script-sandbox';
+import { z } from 'zod';
 import { runOpsRead } from '../runners/index.js';
 import type { ReadOutcome, ScriptOpsCaller } from '../sandbox/index.js';
 import { schedulesPorts } from './ports.js';
 
 const READ_TOOLS: readonly string[] = FORGE_OPS_READ_TOOLS;
+
+export function forgeOpsOf(doors: ScriptDoorsDeclaration | null): ScriptOpsDeclaration | null {
+  if (!doors?.calls || doors.calls.length === 0 || !doors.program) return null;
+  return {
+    program: doors.program,
+    calls: doors.calls,
+    ...(doors.secrets ? { secrets: doors.secrets } : {}),
+  };
+}
+
+export function storedDoorsOf(
+  raw: unknown,
+):
+  | { ok: true; ops: ScriptOpsDeclaration | null; servers: ScriptServerReadDeclaration[] }
+  | { ok: false; why: string } {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, why: 'it is not an object' };
+  }
+  const { servers, ...rest } = raw as Record<string, unknown>;
+  const reads = z.array(scriptServerReadSchema).safeParse(servers ?? []);
+  if (!reads.success)
+    return { ok: false, why: reads.error.issues[0]?.message ?? 'malformed servers' };
+  if (Object.keys(rest).length === 0) return { ok: true, ops: null, servers: reads.data };
+  const ops = storedScriptOpsSchema.safeParse(rest);
+  if (!ops.success) return { ok: false, why: ops.error.issues[0]?.message ?? 'malformed' };
+  return { ok: true, ops: ops.data, servers: reads.data };
+}
+
+export function doorsRefusals(
+  ops: ScriptOpsDeclaration | null,
+  servers: readonly ScriptServerReadDeclaration[],
+): OpsRefusal[] {
+  const out = ops ? opsRefusals(ops) : [];
+  servers.forEach((read, i) => {
+    if (!(SCRIPT_SERVER_READ_ACTIONS as readonly string[]).includes(read.action)) {
+      out.push({
+        code: 'SCRIPT_SERVER_READ_REFUSED',
+        path: `/ops/servers/${i}/action`,
+        detail: `SCRIPT_SERVER_READ_REFUSED: ${read.name} reads ${read.action} on ${read.server}, which is not a read a script declares (${SCRIPT_SERVER_READ_ACTIONS.join(', ')}). A script schedule reads production and never changes it.`,
+      });
+    }
+  });
+  return out;
+}
 
 /** Why a declared call is not read-only on the forge-ops target, or null where it only reads. */
 export function callNotReadOnly(call: ScriptOpsCallDeclaration): string | null {
@@ -107,7 +158,9 @@ export function opsArgv(decl: ScriptOpsDeclaration, call: ScriptOpsCallDeclarati
 
 /** A call that was asked of the box and did not run: it failed, where every other refusal refused it. */
 const didNotRun = (code: ScriptDoorRefusal): boolean =>
-  code === 'SCRIPT_OPS_FAILED' || code === 'SCRIPT_OPS_BOX_UNREACHABLE';
+  code === 'SCRIPT_OPS_FAILED' ||
+  code === 'SCRIPT_OPS_BOX_UNREACHABLE' ||
+  code === 'SCRIPT_SERVER_READ_FAILED';
 
 const refused = (code: ScriptDoorRefusal, message: string): ReadOutcome => ({
   ok: false,
@@ -130,11 +183,14 @@ export function openOpsCaller(args: {
   decl: ScriptOpsDeclaration | null;
   /** The schedule's name, which a call's amnesty warning names. */
   scheduleName?: string;
+  servers?: readonly ScriptServerReadDeclaration[];
+  ownerId?: string | null;
   /** Stand-in for the box in a unit test; the project's box otherwise. */
   run?: (argv: string[], timeoutMs: number) => Promise<OpsRan>;
 }): { names: string[]; call: ScriptOpsCaller; calls(): ScriptOpsCall[] } {
   const log: ScriptOpsCall[] = [];
   const declared = new Map((args.decl?.calls ?? []).map((c) => [c.name, c]));
+  const serverReads = new Map((args.servers ?? []).map((r) => [r.name, r]));
   let box: ReturnType<ReturnType<typeof schedulesPorts>['projectReadBox']> | null = null;
   const run =
     args.run ??
@@ -190,9 +246,11 @@ export function openOpsCaller(args: {
       log.push({ name: said, outcome: didNotRun(code) ? 'failed' : 'refused', code });
       return refused(code, message);
     };
+    const serverRead = serverReads.get(name);
+    if (serverRead) return callServerRead(serverRead, said, given, refuse);
     const decl = declared.get(name);
     if (!decl || !args.decl) {
-      const names = [...declared.keys()].join(', ');
+      const names = [...declared.keys(), ...serverReads.keys()].join(', ');
       return refuse(
         'SCRIPT_OPS_UNDECLARED',
         `SCRIPT_OPS_UNDECLARED: ctx.ops.${said} is not declared on this schedule; it declares ${names || 'no call'}. Declare it under the schedule's ops to call it. Nothing ran.`,
@@ -246,5 +304,60 @@ export function openOpsCaller(args: {
     };
   };
 
-  return { names: [...declared.keys()], call, calls: () => log.map((c) => ({ ...c })) };
+  async function callServerRead(
+    read: ScriptServerReadDeclaration,
+    said: string,
+    given: unknown,
+    refuse: (code: ScriptDoorRefusal, message: string) => ReadOutcome,
+  ): Promise<ReadOutcome> {
+    if (given !== null && given !== undefined) {
+      return refuse(
+        'SCRIPT_OPS_UNDECLARED',
+        `SCRIPT_OPS_UNDECLARED: ctx.ops.${said} takes no arguments: its machine, action and params are fixed in the schedule's declaration. Nothing ran.`,
+      );
+    }
+    if (log.length >= SCRIPT_OPS_CALL_CAP) {
+      return refuse(
+        'SCRIPT_OPS_UNDECLARED',
+        `SCRIPT_OPS_UNDECLARED: this firing has made ${SCRIPT_OPS_CALL_CAP} ops calls, its cap; the rest are not run`,
+      );
+    }
+    const started = Date.now();
+    const answer = await schedulesPorts().readServer({
+      projectId: args.projectId,
+      ownerId: args.ownerId ?? null,
+      read,
+    });
+    if (!answer.ok) {
+      return refuse(answer.code, `${answer.code}: ctx.ops.${said} did not run: ${answer.why}`);
+    }
+    const durationMs = Math.max(0, Date.now() - started);
+    log.push({
+      name: said,
+      outcome: 'answered',
+      door: SCRIPT_SERVER_READ_DOOR,
+      exitCode: 0,
+      durationMs,
+    });
+    return {
+      ok: true,
+      body: {
+        exitCode: 0,
+        stdout: answer.result ?? '',
+        stderr: '',
+        truncated: false,
+        timedOut: false,
+        durationMs,
+        server: answer.server,
+        action: answer.action,
+        finishedAt: answer.finishedAt,
+      },
+    };
+  }
+
+  return {
+    names: [...declared.keys(), ...serverReads.keys()],
+    call,
+    calls: () => log.map((c) => ({ ...c })),
+  };
 }

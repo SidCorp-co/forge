@@ -7,10 +7,19 @@ import type { ScriptFiling, ScriptOpsCall, ScriptRead } from '@forge/contracts/s
 import { and, asc, count, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { onePerProject, rowsPerProject } from '../db/read-memo.js';
-import { issues, notifications, pipelineRuns, scheduleRuns, schedules } from '../db/schema.js';
+import {
+  issues,
+  notificationDeliveries,
+  notificationDeliveryMembers,
+  notifications,
+  pipelineRuns,
+  scheduleRuns,
+  schedules,
+} from '../db/schema.js';
 import { activeIssuePrefix } from '../issues/issue-prefix-read.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
-import { peopleOf } from '../lib/people.js';
+import { peopleOf, userNames } from '../lib/people.js';
+import { type DeliveryRow, withTargets } from './notification-targets.js';
 import type { FireFacts, ScheduleFacts, StewardAction } from './standing.js';
 
 export async function scheduleFacts(
@@ -255,6 +264,7 @@ export async function producedItems(
         type: notifications.type,
         title: notifications.title,
         createdAt: notifications.createdAt,
+        projectId: notifications.projectId,
       })
       .from(notifications)
       .where(eq(notifications.scheduleRunId, fire.id))
@@ -270,6 +280,29 @@ export async function producedItems(
     projectId,
     issueRows.map((i) => i.id),
   );
+  const deliveries: DeliveryRow[] =
+    notes.length === 0
+      ? []
+      : await db
+          .select({
+            notificationId: notificationDeliveryMembers.notificationId,
+            userId: notificationDeliveries.userId,
+            channel: notificationDeliveries.channel,
+            createdAt: notificationDeliveries.createdAt,
+            readAt: notificationDeliveries.readAt,
+          })
+          .from(notificationDeliveryMembers)
+          .innerJoin(
+            notificationDeliveries,
+            eq(notificationDeliveries.id, notificationDeliveryMembers.deliveryId),
+          )
+          .where(
+            inArray(
+              notificationDeliveryMembers.notificationId,
+              notes.map((n) => n.id),
+            ),
+          );
+  const names = await userNames(deliveries.map((d) => d.userId));
   return {
     proposals,
     issues: issueRows.flatMap((i) => {
@@ -277,6 +310,10 @@ export async function producedItems(
       return k ? [k] : [];
     }),
     runs: run,
-    notifications: notes.map((n) => ({ ...n, createdAt: n.createdAt.toISOString() })),
+    notifications: withTargets(
+      notes.map((n) => ({ ...n, createdAt: n.createdAt.toISOString() })),
+      deliveries,
+      names,
+    ),
   };
 }

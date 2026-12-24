@@ -1,4 +1,4 @@
-import { pickFields } from '@forge/contracts/projection';
+import { type ANSWER_VIEWS, pickFields } from '@forge/contracts/projection';
 import type { WorkflowHealthSummary } from '@forge/contracts/workflow-health';
 import {
   DESIGN_HEAD_FIELDS,
@@ -162,4 +162,21 @@ export function designReadOf(
   if (view === 'summary') return designSummaryOf(design);
   if (view === 'steps') return designStepsOf(design, range);
   return design;
+}
+
+export type DesignAct = 'propose' | 'decide' | 'withdraw' | 'link_build';
+
+export function designWriteAnswerOf(
+  design: DesignView,
+  act: DesignAct,
+  view: (typeof ANSWER_VIEWS)[number],
+) {
+  if (view === 'full') return design;
+  return {
+    act,
+    ...designSummaryOf(design),
+    documents:
+      'not carried; read one with design_get view=steps revision=<n>, or send view=full to this write',
+    ...(design.designIssue ? { designIssue: design.designIssue } : {}),
+  };
 }

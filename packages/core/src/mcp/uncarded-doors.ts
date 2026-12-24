@@ -181,6 +181,7 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     // SUPPORT_SECRET_ASK_PERSON_ONLY), and the person PUTs the value to it with the token as credential
     'POST /api/projects/:id/support/secrets/requests/:ask/write-url',
     'DELETE /api/projects/:id/testing-profiles/:profileId',
+    'POST /api/projects/:id/variables/:variable/copy',
     'PATCH /api/projects/:id/workflows/:workflow/comments/:comment',
     'POST /api/projects/:projectId/integrations/:id/confirm-prod-deploy',
     'POST /api/projects/:projectId/integrations/:id/rotate-secret',
@@ -303,6 +304,7 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/projects/:id/support/session/git-credential',
   ],
   debt: [
+    'POST /api/devices/me/run-sessions/:sessionId/still-working',
     'POST /api/projects/:id/servers',
     'POST /api/projects/:id/servers/access-grants',
     'DELETE /api/projects/:id/servers/access-grants/:grant',

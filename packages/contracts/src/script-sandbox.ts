@@ -95,6 +95,8 @@ export const SCRIPT_DOOR_REFUSALS = [
 	"SCRIPT_OPS_FAILED",
 	"SCRIPT_OPS_BOX_UNREACHABLE",
 	"SCRIPT_OPS_OVER_TARGET_LIMIT",
+	"SCRIPT_SERVER_READ_REFUSED",
+	"SCRIPT_SERVER_READ_FAILED",
 	"SCRIPT_FEEDBACK_REFUSED",
 	"SCRIPT_STATE_REFUSED",
 ] as const;
@@ -203,6 +205,106 @@ export const storedScriptOpsSchema = scriptOpsSchema.extend({
 });
 export type ScriptOpsDeclaration = z.infer<typeof storedScriptOpsSchema>;
 
+export const SCRIPT_SERVER_READ_DOOR = "servers.read" as const;
+
+export const SCRIPT_SERVER_READ_ACTIONS = [
+	"status",
+	"logs",
+	"events",
+	"read",
+] as const;
+export type ScriptServerReadAction =
+	(typeof SCRIPT_SERVER_READ_ACTIONS)[number];
+
+export const SCRIPT_SERVER_READ_MAX = 20;
+
+export const scriptServerReadSchema = z.strictObject({
+	name: z
+		.string()
+		.regex(
+			/^[a-z][A-Za-z0-9_]{0,39}$/,
+			"a read's name is what the script writes after ctx.ops.: a letter, then letters, digits or _, at most 40",
+		),
+	server: z
+		.string()
+		.regex(
+			/^[a-z0-9][a-z0-9-]{0,59}$/,
+			"the machine's lower-case name, as GET /api/projects/<id>/servers lists it",
+		),
+	action: z.enum(SCRIPT_SERVER_READ_ACTIONS),
+	service: z
+		.string()
+		.regex(/^[a-z0-9][a-z0-9-]{0,59}$/)
+		.optional(),
+	params: z
+		.record(
+			z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,39}$/),
+			opsArgValueSchema,
+		)
+		.optional(),
+});
+export type ScriptServerReadDeclaration = z.infer<
+	typeof scriptServerReadSchema
+>;
+
+export const scriptDoorsSchema = z
+	.strictObject({
+		program: opsProgramSchema.optional(),
+		secrets: scriptOpsSecretsSchema.optional(),
+		calls: z.array(scriptOpsCallSchema).max(20).optional(),
+		servers: z
+			.array(scriptServerReadSchema)
+			.min(1)
+			.max(SCRIPT_SERVER_READ_MAX)
+			.optional(),
+	})
+	.superRefine((d, ctx) => {
+		const calls = d.calls ?? [];
+		const servers = d.servers ?? [];
+		if (calls.length === 0 && servers.length === 0) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["calls"],
+				message:
+					"ops declares nothing: declare forge-ops calls (program, secrets, calls) or server reads (servers), or send ops: null",
+			});
+		}
+		if (calls.length > 0 && !d.program) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["program"],
+				message:
+					"calls need the forge-ops program: its absolute path on the box, such as /home/dev/.local/bin/forge-ops",
+			});
+		}
+		if (calls.length > 0 && !d.secrets) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["secrets"],
+				message:
+					"name the forge-ops credential as a project secret: secrets: [{ env, secret: secret://<scope>/<name> }]",
+			});
+		}
+		if (calls.length === 0 && (d.program || d.secrets)) {
+			ctx.addIssue({
+				code: "custom",
+				path: [d.program ? "program" : "secrets"],
+				message:
+					"program and secrets belong to forge-ops calls: declare calls, or drop them",
+			});
+		}
+		const names = [...calls, ...servers].map((c) => c.name);
+		if (new Set(names).size !== names.length) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["servers"],
+				message:
+					"two declarations share a name; a name, of a forge-ops call or a server read, names one",
+			});
+		}
+	});
+export type ScriptDoorsDeclaration = z.infer<typeof scriptDoorsSchema>;
+
 /** One ops call a firing made, as its run history keeps it: never what the call printed. */
 export const ScriptOpsCallSchema = z
 	.object({
@@ -215,6 +317,7 @@ export const ScriptOpsCallSchema = z
 		durationMs: z.number().int().min(0).optional(),
 		/** Why the call ran on a credential Forge does not hold (amnesty `script-ops-box-credential`, ISS-707). */
 		warning: z.string().max(400).optional(),
+		door: z.literal(SCRIPT_SERVER_READ_DOOR).optional(),
 	})
 	.strict();
 export type ScriptOpsCall = z.infer<typeof ScriptOpsCallSchema>;

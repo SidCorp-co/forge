@@ -16,6 +16,7 @@ import { idParamSchema } from '../middleware/route-errors.js';
 import { zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { recordFindOpened } from '../run-context/index.js';
+import { egressFindHits, egressFindOpened } from './egress.js';
 import { readFindGaps } from './gaps.js';
 import { openHit } from './open.js';
 import { runFind } from './service.js';
@@ -36,14 +37,19 @@ findRoutes.post(
   zValidator('json', findQuerySchema),
   async (c) => {
     const { id } = c.req.valid('param');
+    const agency = restAuthored(c);
     const { result } = await runFind({
       projectId: id,
       projectIds: [id],
       query: c.req.valid('json'),
       reader: requestReader(c.get('userId')),
-      askedBy: restAuthored(c) === 'agent' ? 'agent' : 'person',
+      askedBy: agency === 'agent' ? 'agent' : 'person',
     });
-    return c.json(result);
+    const reader = { agency };
+    const groups = await Promise.all(
+      result.groups.map(async (g) => ({ ...g, hits: await egressFindHits(reader, id, g.hits) })),
+    );
+    return c.json({ ...result, groups });
   },
 );
 
@@ -60,7 +66,7 @@ findRoutes.get(
       id: c.req.valid('query').id,
     });
     recordFindOpened(c, id, found);
-    return c.json(opened);
+    return c.json(await egressFindOpened({ agency: restAuthored(c) }, id, opened));
   },
 );
 

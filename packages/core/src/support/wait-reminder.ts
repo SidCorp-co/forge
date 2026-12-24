@@ -71,7 +71,7 @@ export function forgetSettledMornings(): void {
 const PATH = '/waitReminder';
 
 /** The project's own room holding a session and naming an owner, for a direct message. */
-async function ownRoomOf(projectId: string): Promise<RoomRow | null> {
+export async function ownRoomOf(projectId: string): Promise<RoomRow | null> {
   const rooms = (await roomsOfProject(projectId)).filter((r) => r.sessionId);
   for (const room of rooms) {
     if (grantsOf(await supportConfigOf(room)).owner) return room;

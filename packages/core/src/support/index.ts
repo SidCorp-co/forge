@@ -44,6 +44,7 @@ import { sweepOwnerWaits } from './owner-wait-surface.js';
 import { tellAllPromises } from './promise-watch.js';
 import { handQuestionToChannelAgent } from './question-task.js';
 import { onReceiverEnded, receiveOwed } from './receiver.js';
+import { registerWaitSettle } from './receiver-wait-settle.js';
 import { registerSupportReplay } from './reply-replay-release.js';
 import { registerSupportResults, tellAllResults } from './result.js';
 import { roomAccountGrant } from './room-grant.js';
@@ -209,6 +210,7 @@ export function registerSupportRooms(): void {
  */
 export function registerSupportConsumers(): void {
   registerSupportResults();
+  registerWaitSettle();
   // a master's say in a case reaches the thread its room agent asked from (ISS-1606)
   registerSupportCaseAnswer();
   // a release reaching production, handed to each opted-in room's agent (ISS-854)

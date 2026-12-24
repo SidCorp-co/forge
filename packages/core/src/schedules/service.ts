@@ -1,5 +1,5 @@
 import { type ScheduleRefusalCode, scheduleWritePermission } from '@forge/contracts/schedules';
-import type { ScriptOpsDeclaration } from '@forge/contracts/script-sandbox';
+import type { ScriptDoorsDeclaration } from '@forge/contracts/script-sandbox';
 import { and, asc, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { SessionAsker } from '../agent-sessions/index.js';
@@ -13,7 +13,7 @@ import { requireDeclared, requireHeld } from '../permissions/index.js';
 import { isTimeZone, nextRunFor, validateCron } from './cron.js';
 import { dispatchScheduleRun } from './dispatch.js';
 import { type LastFire, lastFires } from './fires.js';
-import { opsRefusals } from './script-ops.js';
+import { doorsRefusals, forgeOpsOf } from './script-ops.js';
 import { statusReportParamsOf } from './status-report-params.js';
 
 const refuse = refuser<ScheduleRefusalCode>('SCHEDULE_REFUSED');
@@ -25,7 +25,7 @@ const refuse = refuser<ScheduleRefusalCode>('SCHEDULE_REFUSED');
 const GATE_KINDS: ReadonlySet<ScheduleKind> = new Set(['prompt', 'daily_review', 'cleanup']);
 
 function assertOps(
-  ops: ScriptOpsDeclaration | null | undefined,
+  ops: ScriptDoorsDeclaration | null | undefined,
   kind: ScheduleKind,
   targetProjectSlug: string | null | undefined,
   hasScript = kind === 'script',
@@ -33,14 +33,14 @@ function assertOps(
   if (ops == null) return;
   if (kind !== 'script' && !(GATE_KINDS.has(kind) && hasScript))
     throw badRequest(
-      `ops must be omitted when kind is "${kind}"${GATE_KINDS.has(kind) ? ' and the schedule has no script' : ''}: only a script schedule, or a gate script of a prompt, daily_review or cleanup schedule, calls its project's forge-ops target`,
+      `ops must be omitted when kind is "${kind}"${GATE_KINDS.has(kind) ? ' and the schedule has no script' : ''}: only a script schedule, or a gate script of a prompt, daily_review or cleanup schedule, calls its project's forge-ops target or reads its project's servers`,
     );
   if (targetProjectSlug) {
     throw badRequest(
       "ops and targetProjectSlug do not go together: a script schedule reads its own project's forge-ops target and files on its own project",
     );
   }
-  const refusals = opsRefusals(ops);
+  const refusals = doorsRefusals(forgeOpsOf(ops), ops.servers ?? []);
   if (refusals.length > 0) {
     throw new RefusalError(
       refusals.map((r) => ({ code: r.code, path: r.path, detail: r.detail })),
@@ -148,7 +148,7 @@ interface CreateScheduleInput {
   targetProjectSlug?: string | null | undefined;
   params?: Record<string, unknown> | null | undefined;
   timeZone?: string | null | undefined;
-  ops?: ScriptOpsDeclaration | null | undefined;
+  ops?: ScriptDoorsDeclaration | null | undefined;
 }
 
 export async function createSchedule(input: CreateScheduleInput, actorUserId: string) {
@@ -240,7 +240,7 @@ interface UpdateSchedulePatch {
   targetProjectSlug?: string | null | undefined;
   params?: Record<string, unknown> | null | undefined;
   timeZone?: string | null | undefined;
-  ops?: ScriptOpsDeclaration | null | undefined;
+  ops?: ScriptDoorsDeclaration | null | undefined;
 }
 
 export async function updateSchedule(id: string, patch: UpdateSchedulePatch, actorUserId: string) {

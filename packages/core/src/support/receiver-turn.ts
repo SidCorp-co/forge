@@ -11,6 +11,13 @@ import { conversationMessages } from '../db/schema-conversations.js';
 import { getGuide } from '../guides/index.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { deciderOpenNote } from './decider-open-note.js';
+import {
+  CHANGES_SECTIONS_MAX_BYTES,
+  GROWN_TURN_BYTES,
+  OTHER_THREADS_SHARE,
+  SAME_SUBJECT_MAX_BYTES,
+  sectionCaps,
+} from './receiver-budget.js';
 import { placeFactsOf, WAITS_LINE } from './receiver-facts.js';
 import type { ActionRow, RoomRow } from './store.js';
 
@@ -56,14 +63,16 @@ const carriedBy = (owed: readonly ActionRow[], m: StoredConversationMessage) => 
   };
 };
 
-export const POINTS_MAX_BYTES = 10_000;
-export const OTHER_THREADS_SHARE = 0.3;
-export const SAME_SUBJECT_MAX_BYTES = 1_000;
-export const ASKS_MAX_BYTES = 6_000;
-export const DECISIONS_MAX_BYTES = 8_000;
-export const TURNS_MAX_BYTES = 10_000;
-// a changes-only turn above this says what made it so
-export const GROWN_TURN_BYTES = 12_000;
+export {
+  ASKS_MAX_BYTES,
+  CHANGES_SECTIONS_MAX_BYTES,
+  DECISIONS_MAX_BYTES,
+  GROWN_TURN_BYTES,
+  OTHER_THREADS_SHARE,
+  POINTS_MAX_BYTES,
+  SAME_SUBJECT_MAX_BYTES,
+  TURNS_MAX_BYTES,
+} from './receiver-budget.js';
 
 const bytes = (s: string): number => Buffer.byteLength(s);
 
@@ -188,6 +197,7 @@ export async function receiverTurnText(
   const sizes = { place: 0, points: 0, asks: 0, decisions: 0, turns: 0, messages: 0 };
   for (const t of threads) {
     const since = delta(t.conversation);
+    const caps = sectionCaps(since !== null, threads.length);
     const [state, turns] = await Promise.all([
       receiverStateOf(t.conversation, since),
       turnsOf(t.conversation, t.rows),
@@ -204,7 +214,7 @@ export async function receiverTurnText(
       `read with support.tree {"thread":"${t.thread}","door":"branch","payload":${payload}}`;
     const lines = <T>(rows: readonly T[], id: (r: T) => string) =>
       rows.map((r) => ({ line: JSON.stringify(r), id: id(r) }));
-    const otherLimit = Math.floor(OTHER_THREADS_SHARE * POINTS_MAX_BYTES);
+    const otherLimit = Math.floor(OTHER_THREADS_SHARE * caps.points);
     const otherWithin = within(
       lines(state.otherThreads, (p) => p.node),
       otherLimit,
@@ -231,19 +241,19 @@ export async function receiverTurnText(
     };
     const points = within(
       lines(state.points, (p) => p.node),
-      Math.max(POINTS_MAX_BYTES - other.bytes - same.bytes, 1_000),
+      Math.max(caps.points - other.bytes - same.bytes, 1_000),
       'tail',
       door('{"node":"<node id>"}'),
     );
     const asks = within(
       lines(state.openAsks, (a) => a.ask),
-      ASKS_MAX_BYTES,
+      caps.asks,
       'head',
       `read with support.tree {"thread":"${t.thread}","door":"branch","payload":{"message":"<message id>"}}, its openAsks`,
     );
     const decisions = within(
       lines(state.decisions, (d) => d.decision),
-      DECISIONS_MAX_BYTES,
+      caps.decisions,
       'head',
       `read with support.tree {"thread":"${t.thread}","door":"precedents"}`,
     );
@@ -254,7 +264,7 @@ export async function receiverTurnText(
     );
     const history = within(
       shown.map((m) => ({ line: words(m, t.thread, CONTEXT_CLIP), id: m.id })),
-      TURNS_MAX_BYTES,
+      caps.turns,
       'tail',
       door('{"message":"<message id>"}'),
     );
@@ -310,7 +320,7 @@ export async function receiverTurnText(
     parts.splice(
       2,
       0,
-      `This turn is larger than a changes-only turn usually is (${total} bytes) because of: ${sizes.messages} message(s) to place (${sizes.place} bytes, each whole to ${PLACE_CLIP} characters), points touched (${sizes.points}), open asks (${sizes.asks}), decisions made (${sizes.decisions}), thread turns since (${sizes.turns}). Nothing is cut without being named.`,
+      `This turn is larger than a changes-only turn usually is (${total} bytes) because of: ${sizes.messages} message(s) to place (${sizes.place} bytes, each whole to ${PLACE_CLIP} characters), points touched (${sizes.points}), open asks (${sizes.asks}), decisions made (${sizes.decisions}), thread turns since (${sizes.turns}). Every section but the messages shares ${CHANGES_SECTIONS_MAX_BYTES} bytes; nothing is cut without being named.`,
     );
   }
   return { text: parts.join('\n\n'), threads: threads.map((t) => t.conversation) };

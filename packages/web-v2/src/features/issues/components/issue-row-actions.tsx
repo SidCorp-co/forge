@@ -16,6 +16,8 @@ import {
   TD,
   Tooltip,
   TR,
+  WaitingOn,
+  type WaitingOnView,
 } from "@/design";
 import { useCopy, useInterfaceLanguage, useLabel, useTimeFormat } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
@@ -264,6 +266,7 @@ export function IssueTableLine({
   now,
   stuck,
   eta,
+  waiting,
 }: {
   row: IssueRow;
   slug: string;
@@ -276,6 +279,7 @@ export function IssueTableLine({
   /** Why core reads this issue stuck and who acts on it, from the one standing read, or null. */
   stuck: string | null;
   eta: EtaWords | null;
+  waiting: WaitingOnView | null;
 }) {
   const { open, pending } = useOpenIssue(slug, row.id);
   const t = useCopy();
@@ -330,11 +334,18 @@ export function IssueTableLine({
             <span className={eta?.overdue && next === eta.text ? "fg-caption text-danger" : "fg-caption text-muted"} data-testid="issue-next-line">
               {next}
             </span>
+          ) : waiting ? (
+            <span className="min-w-0 md:hidden" data-testid="issue-waiting-line">
+              <WaitingOn w={waiting} />
+            </span>
           ) : null}
         </div>
       </TD>
       <TD>
         <StatusCell row={row} />
+      </TD>
+      <TD className="max-w-60 max-md:hidden" data-testid="issue-waiting-cell">
+        {waiting ? <WaitingOn w={waiting} /> : <span className="fg-caption text-subtle">—</span>}
       </TD>
       <TD className="max-w-50 max-md:hidden">
         <AssigneeCell assignee={assignee} />

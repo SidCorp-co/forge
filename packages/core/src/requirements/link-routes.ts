@@ -15,7 +15,15 @@ import { requiresOnParam } from '../permissions/index.js';
 import { linkContract, unlinkContract } from './contract-links.js';
 import { putCriterionSteps } from './criterion-steps.js';
 import { linkIssue, linkWorkflow, unlinkIssue, unlinkWorkflow } from './issue-links.js';
-import { actorOf, answer, type RequirementEnv, reqAnd, reqParam } from './route-kit.js';
+import {
+  actorOf,
+  answer,
+  answerLink,
+  type RequirementEnv,
+  reqAnd,
+  reqParam,
+  viewQuery,
+} from './route-kit.js';
 
 export const requirementLinkRoutes = new Hono<RequirementEnv>();
 
@@ -43,6 +51,7 @@ const agentsOnly: MiddlewareHandler<RequirementEnv> = async (c, next) => {
 requirementLinkRoutes.post(
   '/:id/requirements/:req/issues',
   reqParam,
+  viewQuery,
   requiresOnParam('project.write', 'id'),
   agentsOnly,
   strictBody(
@@ -52,7 +61,7 @@ requirementLinkRoutes.post(
   holdChatWrite('requirement_link'),
   async (c) => {
     const { id, req } = c.req.valid('param');
-    return answer(
+    return answerLink(
       c,
       await linkIssue({
         projectId: id,
@@ -61,6 +70,8 @@ requirementLinkRoutes.post(
         issue: c.req.valid('json').issue,
         adoptPlan: c.req.valid('json').adoptPlan,
       }),
+      'link_issue',
+      c.req.valid('query').view,
     );
   },
 );
@@ -68,18 +79,25 @@ requirementLinkRoutes.post(
 requirementLinkRoutes.delete(
   '/:id/requirements/:req/issues/:issue',
   reqAnd({ issue: z.string().trim().min(1).max(200) }, ' and an issue'),
+  viewQuery,
   requiresOnParam('project.write', 'id'),
   agentsOnly,
   holdChatWrite('requirement_link'),
   async (c) => {
     const { id, req, issue } = c.req.valid('param');
-    return answer(c, await unlinkIssue({ projectId: id, ref: req, actor: actorOf(c), issue }));
+    return answerLink(
+      c,
+      await unlinkIssue({ projectId: id, ref: req, actor: actorOf(c), issue }),
+      'unlink_issue',
+      c.req.valid('query').view,
+    );
   },
 );
 
 requirementLinkRoutes.post(
   '/:id/requirements/:req/workflows',
   reqParam,
+  viewQuery,
   requiresOnParam('project.write', 'id'),
   strictBody(
     z.strictObject({ workflowId: z.uuid() }),
@@ -88,7 +106,7 @@ requirementLinkRoutes.post(
   holdChatWrite('requirement_link'),
   async (c) => {
     const { id, req } = c.req.valid('param');
-    return answer(
+    return answerLink(
       c,
       await linkWorkflow({
         projectId: id,
@@ -96,6 +114,8 @@ requirementLinkRoutes.post(
         actor: actorOf(c),
         workflowId: c.req.valid('json').workflowId,
       }),
+      'link_design',
+      c.req.valid('query').view,
     );
   },
 );
@@ -103,12 +123,13 @@ requirementLinkRoutes.post(
 requirementLinkRoutes.post(
   '/:id/requirements/:req/contracts',
   reqParam,
+  viewQuery,
   requiresOnParam('project.write', 'id'),
   strictBody(linkRequirementContractRequestSchema, LINK_REQUIREMENT_CONTRACT_SHAPE),
   holdChatWrite('requirement_link'),
   async (c) => {
     const { id, req } = c.req.valid('param');
-    return answer(
+    return answerLink(
       c,
       await linkContract({
         projectId: id,
@@ -116,6 +137,8 @@ requirementLinkRoutes.post(
         actor: actorOf(c),
         contract: c.req.valid('json').contract,
       }),
+      'link_contract',
+      c.req.valid('query').view,
     );
   },
 );
@@ -126,11 +149,12 @@ requirementLinkRoutes.delete(
     { project: z.string().trim().min(1).max(63), contract: z.string().trim().min(1).max(63) },
     ', and the contract as <project>/<contract>',
   ),
+  viewQuery,
   requiresOnParam('project.write', 'id'),
   holdChatWrite('requirement_link'),
   async (c) => {
     const { id, req, project, contract } = c.req.valid('param');
-    return answer(
+    return answerLink(
       c,
       await unlinkContract({
         projectId: id,
@@ -138,6 +162,8 @@ requirementLinkRoutes.delete(
         actor: actorOf(c),
         contract: `${project}/${contract}`,
       }),
+      'unlink_contract',
+      c.req.valid('query').view,
     );
   },
 );
@@ -145,13 +171,16 @@ requirementLinkRoutes.delete(
 requirementLinkRoutes.delete(
   '/:id/requirements/:req/workflows/:workflowId',
   reqAnd({ workflowId: z.uuid() }, ' and a workflow uuid'),
+  viewQuery,
   requiresOnParam('project.write', 'id'),
   holdChatWrite('requirement_link'),
   async (c) => {
     const { id, req, workflowId } = c.req.valid('param');
-    return answer(
+    return answerLink(
       c,
       await unlinkWorkflow({ projectId: id, ref: req, actor: actorOf(c), workflowId }),
+      'unlink_design',
+      c.req.valid('query').view,
     );
   },
 );

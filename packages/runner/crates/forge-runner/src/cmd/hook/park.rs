@@ -25,14 +25,17 @@ pub async fn taught(ctx: &Ctx, payload: &[u8]) -> Option<String> {
         .get("stop_hook_active")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    // the transcript's tail is what the session said and read: the issues it names are its own
+    let transcript = v
+        .get("transcript_path")
+        .and_then(Value::as_str)
+        .and_then(tail);
     let text = v
         .get("last_assistant_message")
         .and_then(Value::as_str)
         .map(str::to_string)
-        .or_else(|| {
-            let path = v.get("transcript_path")?.as_str()?;
-            last_assistant_text(&tail(path)?)
-        })?;
+        .or_else(|| last_assistant_text(transcript.as_deref()?))?;
+    let seen = format!("{}\n{text}", transcript.unwrap_or_default());
     // cheap checks first: core is asked only for a turn that ended on a question
     if !worth_asking(active, &text) {
         return None;
@@ -51,11 +54,12 @@ pub async fn taught(ctx: &Ctx, payload: &[u8]) -> Option<String> {
         held.extend(held_in(&page));
     }
     let runner = std::env::current_exe().ok()?.to_str()?.to_string();
-    hint(active, &text, &held, &runner)
+    hint(active, &text, &seen, &held, &runner)
 }
 
-/// The issues of one list page that a session holds (a lease holder on its work state), with
-/// whether each already records a wait on a person.
+/// The issues of one list page under a lease (a holder on its work state), with whether each
+/// already records a wait on a person. A holder is the box's, shared by its panes, so the caller
+/// narrows these to the issues its session names (`park_hint::hint`).
 pub fn held_in(page: &Value) -> Vec<Held> {
     page.get("items")
         .and_then(Value::as_array)

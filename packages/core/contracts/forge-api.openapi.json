@@ -98,7 +98,7 @@
   "info": {
     "description": "Every route packages/core/src/index.ts mounts, generated from the running app. A request part is described where a zod validator holds it, and `x-forge-validated` on each operation lists which parts those are. The generator refuses a route whose handlers read a body or a query no validator declares, so a part missing from that list is one the route does not read: a path parameter with no validator is any string, a body declared with rawBody() is not JSON and carries its media type and description only, and `x-forge-input: none` marks an operation that reads no input at all. `x-forge-query-closed` marks a read whose query refuses a key it does not take; every GET carries it, or carries `x-forge-query-open` naming why a third party chooses its keys. `x-forge-refinements` on a schema names each refine() by the message it refuses with; the predicate itself is not described. `x-forge-auth` lists, in the order they run, the gate middlewares mounted on the route, each defined under `x-forge-auth-gates`; an empty list means no gate middleware, and a handler may still check a credential of its own. Every 4XX and 5XX answers `application/problem+json` (`components.responses.Problem`). A success response is undeclared, but where an operation declares one under its status: that answer names the credential it is given under, and its schema is anyOf that body and the answer to every other caller, which stays undeclared: Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers.",
     "title": "forge-api",
-    "version": "52.8.1",
+    "version": "53.0.0",
     "x-forge-generator": "packages/core/src/contracts-generate.ts"
   },
   "openapi": "3.1.0",
@@ -8509,6 +8509,56 @@
         "x-forge-validated": [
           "json",
           "param"
+        ]
+      }
+    },
+    "/api/conversations/{id}/tree/message": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "externalId",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified"
+        ],
+        "x-forge-permission": {
+          "rule": "conversations/access.ts:readableConversation",
+          "why": "a reader of the room: a role reaching its derived scope, and a one-to-one room only its people"
+        },
+        "x-forge-query-closed": true,
+        "x-forge-validated": [
+          "param",
+          "query"
         ]
       }
     },
@@ -39981,9 +40031,74 @@
                 "updatedAt:desc",
                 "updatedAt:asc",
                 "priority:asc",
-                "priority:desc"
+                "priority:desc",
+                "standing"
               ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "waitingOn",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "me",
+                    "person",
+                    "agent",
+                    "issue",
+                    "release"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "enum": [
+                      "me",
+                      "person",
+                      "agent",
+                      "issue",
+                      "release"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "attention",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "blocked",
+                    "blocking",
+                    "stuck",
+                    "overdue",
+                    "quiet"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "enum": [
+                      "blocked",
+                      "blocking",
+                      "stuck",
+                      "overdue",
+                      "quiet"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
             }
           },
           {
@@ -40699,9 +40814,74 @@
                 "updatedAt:desc",
                 "updatedAt:asc",
                 "priority:asc",
-                "priority:desc"
+                "priority:desc",
+                "standing"
               ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "waitingOn",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "me",
+                    "person",
+                    "agent",
+                    "issue",
+                    "release"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "enum": [
+                      "me",
+                      "person",
+                      "agent",
+                      "issue",
+                      "release"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "attention",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "blocked",
+                    "blocking",
+                    "stuck",
+                    "overdue",
+                    "quiet"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "enum": [
+                      "blocked",
+                      "blocking",
+                      "stuck",
+                      "overdue",
+                      "quiet"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
             }
           },
           {
@@ -49087,6 +49267,18 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -49130,9 +49322,11 @@
           },
           "permission": "project.write"
         },
+        "x-forge-query-closed": true,
         "x-forge-validated": [
           "json",
-          "param"
+          "param",
+          "query"
         ]
       }
     },
@@ -49178,6 +49372,18 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -49201,8 +49407,10 @@
           },
           "permission": "project.write"
         },
+        "x-forge-query-closed": true,
         "x-forge-validated": [
-          "param"
+          "param",
+          "query"
         ]
       }
     },
@@ -49563,6 +49771,18 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -49610,9 +49830,11 @@
           },
           "permission": "project.write"
         },
+        "x-forge-query-closed": true,
         "x-forge-validated": [
           "json",
-          "param"
+          "param",
+          "query"
         ]
       }
     },
@@ -49648,6 +49870,18 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -49671,8 +49905,10 @@
           },
           "permission": "project.write"
         },
+        "x-forge-query-closed": true,
         "x-forge-validated": [
-          "param"
+          "param",
+          "query"
         ]
       }
     },
@@ -52385,6 +52621,18 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -52429,9 +52677,11 @@
           },
           "permission": "project.write"
         },
+        "x-forge-query-closed": true,
         "x-forge-validated": [
           "json",
-          "param"
+          "param",
+          "query"
         ]
       }
     },
@@ -52467,6 +52717,18 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -52490,8 +52752,10 @@
           },
           "permission": "project.write"
         },
+        "x-forge-query-closed": true,
         "x-forge-validated": [
-          "param"
+          "param",
+          "query"
         ]
       }
     },
@@ -72139,6 +72403,18 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -72199,9 +72475,11 @@
           },
           "permission": "project.write"
         },
+        "x-forge-query-closed": true,
         "x-forge-validated": [
           "json",
-          "param"
+          "param",
+          "query"
         ]
       }
     },
@@ -72871,6 +73149,18 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -72932,9 +73222,11 @@
           "rule": "workflows/design-service.ts:approverRefusalFor",
           "why": "the design's approver rule decides who approves, returns or re-pins onto a revision"
         },
+        "x-forge-query-closed": true,
         "x-forge-validated": [
           "json",
-          "param"
+          "param",
+          "query"
         ]
       }
     },
@@ -72958,6 +73250,18 @@
             "schema": {
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "enum": [
+                "summary",
+                "full"
+              ],
               "type": "string"
             }
           }
@@ -73009,9 +73313,11 @@
           },
           "permission": "workflow-designs.write"
         },
+        "x-forge-query-closed": true,
         "x-forge-validated": [
           "json",
-          "param"
+          "param",
+          "query"
         ]
       }
     },
@@ -73183,6 +73489,18 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -73223,9 +73541,11 @@
           },
           "permission": "workflow-designs.write"
         },
+        "x-forge-query-closed": true,
         "x-forge-validated": [
           "json",
-          "param"
+          "param",
+          "query"
         ]
       }
     },
@@ -82719,11 +83039,7 @@
                               "type": "object"
                             },
                             "maxItems": 20,
-                            "minItems": 1,
-                            "type": "array",
-                            "x-forge-refinements": [
-                              "two calls share a name; a name names one call"
-                            ]
+                            "type": "array"
                           },
                           "program": {
                             "maxLength": 300,
@@ -82755,14 +83071,70 @@
                             "x-forge-refinements": [
                               "two secrets share a variable; a variable is named once"
                             ]
+                          },
+                          "servers": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "action": {
+                                  "enum": [
+                                    "status",
+                                    "logs",
+                                    "events",
+                                    "read"
+                                  ],
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "pattern": "^[a-z][A-Za-z0-9_]{0,39}$",
+                                  "type": "string"
+                                },
+                                "params": {
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "maxLength": 2000,
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "boolean"
+                                      }
+                                    ]
+                                  },
+                                  "propertyNames": {
+                                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,39}$",
+                                    "type": "string"
+                                  },
+                                  "type": "object"
+                                },
+                                "server": {
+                                  "pattern": "^[a-z0-9][a-z0-9-]{0,59}$",
+                                  "type": "string"
+                                },
+                                "service": {
+                                  "pattern": "^[a-z0-9][a-z0-9-]{0,59}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "server",
+                                "action"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 20,
+                            "minItems": 1,
+                            "type": "array"
                           }
                         },
-                        "required": [
-                          "program",
-                          "secrets",
-                          "calls"
-                        ],
-                        "type": "object"
+                        "type": "object",
+                        "x-forge-refinements": [
+                          "a refinement with no fixed message, whose rule this contract cannot state"
+                        ]
                       },
                       {
                         "type": "null"
@@ -83125,11 +83497,7 @@
                               "type": "object"
                             },
                             "maxItems": 20,
-                            "minItems": 1,
-                            "type": "array",
-                            "x-forge-refinements": [
-                              "two calls share a name; a name names one call"
-                            ]
+                            "type": "array"
                           },
                           "program": {
                             "maxLength": 300,
@@ -83161,14 +83529,70 @@
                             "x-forge-refinements": [
                               "two secrets share a variable; a variable is named once"
                             ]
+                          },
+                          "servers": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "action": {
+                                  "enum": [
+                                    "status",
+                                    "logs",
+                                    "events",
+                                    "read"
+                                  ],
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "pattern": "^[a-z][A-Za-z0-9_]{0,39}$",
+                                  "type": "string"
+                                },
+                                "params": {
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "maxLength": 2000,
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "boolean"
+                                      }
+                                    ]
+                                  },
+                                  "propertyNames": {
+                                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,39}$",
+                                    "type": "string"
+                                  },
+                                  "type": "object"
+                                },
+                                "server": {
+                                  "pattern": "^[a-z0-9][a-z0-9-]{0,59}$",
+                                  "type": "string"
+                                },
+                                "service": {
+                                  "pattern": "^[a-z0-9][a-z0-9-]{0,59}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "server",
+                                "action"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 20,
+                            "minItems": 1,
+                            "type": "array"
                           }
                         },
-                        "required": [
-                          "program",
-                          "secrets",
-                          "calls"
-                        ],
-                        "type": "object"
+                        "type": "object",
+                        "x-forge-refinements": [
+                          "a refinement with no fixed message, whose rule this contract cannot state"
+                        ]
                       },
                       {
                         "type": "null"

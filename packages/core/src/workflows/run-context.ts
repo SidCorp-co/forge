@@ -92,6 +92,17 @@ export function artifactContextRefusal(
   );
 }
 
+export function unpinnedBuild(
+  built: readonly { id: string; flow: string }[],
+  pinnedIds: readonly string[],
+): { id: string; flow: string } | null {
+  return (
+    [...built]
+      .sort((a, b) => a.flow.localeCompare(b.flow))
+      .find((b) => !pinnedIds.includes(b.id)) ?? null
+  );
+}
+
 type Doc = Record<string, unknown>;
 
 interface SliceStep {

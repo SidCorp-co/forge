@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { fireEvent } from "@testing-library/react";
 import { ISSUES_PAGE_SIZE } from "@/features/issues/api";
 import { issueKeys } from "@/features/issues/queries";
+import { selectionOf } from "@/features/issues/status-filter";
+import { DEFAULT_SORT } from "@/features/issues/components/list/use-list-params";
 import { ActivityFeed } from "@/features/issues/components/activity-feed";
 import { AwaitingReleaseBanner } from "@/features/issues/components/awaiting-release-banner";
 import { BatchReleaseDialog } from "@/features/issues/components/batch-release-dialog";
@@ -158,7 +160,7 @@ const ROWS: IssueRow[] = [
   row(4, { status: "awaiting_release", agentStatus: "completed", releaseBatchRunId: null }),
 ];
 
-const searchKey = ["issues", "search", P, { q: "", filter: "open", sort: "createdAt:desc", page: 1, pageSize: ISSUES_PAGE_SIZE }];
+const searchKey = ["issues", "search", P, { q: "", status: [...(selectionOf(null).statuses ?? [])], sort: DEFAULT_SORT, page: 1, pageSize: ISSUES_PAGE_SIZE }];
 const searchPage = { items: ROWS, totalCount: 60, extra: { buckets: { byStatus: { in_progress: 2, open: 2, closed: 3 } } } };
 const members = [
   { userId: "u1", email: "lan@hop.vn", displayName: "Lan", kind: "human", role: "admin", createdAt: AT },

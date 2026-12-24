@@ -52,7 +52,10 @@ export function judgesOnly(role: string): boolean {
 export const JUDGE_ROUTES =
   'declare the run with `--role qa` for a criterion judged on the running build, or `--role reviewer` for a code-property criterion judged against the diff';
 
-function remedy(status: IssueStatus, role: string | undefined): string {
+function remedy(status: IssueStatus, role: string | undefined, issueKey: string): string {
+  if (status === 'on_hold') {
+    return `A pause is lifted, not answered: return it with \`forge-runner api issues/${issueKey}/transition -X POST -d '{"toStatus":"<the status it left>","reason":"<why work resumes>"}'\` (the park's own record names the status it left), then declare again`;
+  }
   if (PARK_STATUSES.includes(status)) {
     return 'Return it from its park first (answer what it waits on), then declare again';
   }
@@ -73,7 +76,7 @@ export function restingRefusal(
     resting.map((i) => ({
       code: AT_REST,
       path: '',
-      detail: `${door} is refused. ${i.issueKey} is at \`${i.status}\` (${ISSUE_STATUS_LABELS[i.status]}), which is at rest: no run works an issue at ${ISSUE_RESTING_STATUSES.map((s) => `\`${s}\``).join(', ')}. ${remedy(i.status, role)}. Nothing was recorded.`,
+      detail: `${door} is refused. ${i.issueKey} is at \`${i.status}\` (${ISSUE_STATUS_LABELS[i.status]}), which is at rest: no run works an issue at ${ISSUE_RESTING_STATUSES.map((s) => `\`${s}\``).join(', ')}. ${remedy(i.status, role, i.issueKey)}. Nothing was recorded.`,
     })),
     AT_REST,
   );

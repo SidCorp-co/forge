@@ -17,13 +17,8 @@ import {
 import { DESIGN_DECISIONS } from './design.js';
 import { readDesignAs } from './design-read.js';
 import { readRepinPlanAs, repinAs } from './design-repin-service.js';
-import {
-  type DesignOutcome,
-  decideDesignAs,
-  linkBuildAs,
-  proposeDesign,
-  withdrawDesignAs,
-} from './design-service.js';
+import { decideDesignAs, linkBuildAs, proposeDesign, withdrawDesignAs } from './design-service.js';
+import { answerDesign, writeView } from './design-write-answer.js';
 import { readWorkflowHealthAs } from './health-read.js';
 import { listWorkflowsWithHealthAs } from './listed.js';
 import { WRITE_OBSERVATION_SHAPE, writeObservationSchema } from './observation-schema.js';
@@ -181,11 +176,6 @@ workflowRoutes.put('/:id/workflows/:workflow', workflowParam, DESIGN, envelope, 
   );
 });
 
-function answerDesign(c: Context, outcome: DesignOutcome) {
-  if (!outcome.ok) return refused(c, outcome.refusals, 'WORKFLOW_REFUSED');
-  return c.json(outcome.design);
-}
-
 workflowRoutes.get(
   '/:id/workflows/:workflow/design',
   workflowParam,
@@ -245,6 +235,7 @@ workflowRoutes.get(
 workflowRoutes.post(
   '/:id/workflows/:workflow/design/propose',
   workflowParam,
+  writeView,
   DESIGN,
   strictBody(
     z.strictObject({
@@ -259,6 +250,8 @@ workflowRoutes.post(
     return answerDesign(
       c,
       await proposeDesign({ projectId: id, id: workflow, writer: writerOf(c), revision, issue }),
+      'propose',
+      c.req.valid('query').view,
     );
   },
 );
@@ -266,6 +259,7 @@ workflowRoutes.post(
 workflowRoutes.post(
   '/:id/workflows/:workflow/design/decision',
   workflowParam,
+  writeView,
   DESIGN_APPROVER,
   strictBody(
     z.strictObject({
@@ -288,6 +282,8 @@ workflowRoutes.post(
         decision: body.decision,
         reason: body.reason ?? null,
       }),
+      'decide',
+      c.req.valid('query').view,
     );
   },
 );
@@ -295,6 +291,7 @@ workflowRoutes.post(
 workflowRoutes.post(
   '/:id/workflows/:workflow/design/withdraw',
   workflowParam,
+  writeView,
   DESIGN,
   strictBody(
     z.strictObject({ reason: z.string().max(REASON_TEXT_MAX).optional() }),
@@ -311,6 +308,8 @@ workflowRoutes.post(
         writer: writerOf(c),
         reason: reason ?? null,
       }),
+      'withdraw',
+      c.req.valid('query').view,
     );
   },
 );
@@ -366,6 +365,7 @@ workflowRoutes.post(
 workflowRoutes.post(
   '/:id/workflows/:workflow/builds',
   workflowParam,
+  writeView,
   WRITE,
   strictBody(
     z.strictObject({
@@ -388,6 +388,8 @@ workflowRoutes.post(
         steps: body.steps,
         observedSteps: body.observedSteps,
       }),
+      'link_build',
+      c.req.valid('query').view,
     );
   },
 );

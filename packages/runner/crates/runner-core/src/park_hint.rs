@@ -55,6 +55,19 @@ pub fn last_assistant_text(jsonl: &str) -> Option<String> {
     })
 }
 
+/// Whether `seen` names `key` as a whole key: `ISS-2` is not named by `ISS-26`.
+pub fn names_key(seen: &str, key: &str) -> bool {
+    if key.is_empty() {
+        return false;
+    }
+    let word = |c: char| c.is_alphanumeric() || c == '-' || c == '_';
+    seen.match_indices(key).any(|(at, _)| {
+        let before = seen[..at].chars().next_back();
+        let after = seen[at + key.len()..].chars().next();
+        !before.is_some_and(word) && !after.is_some_and(word)
+    })
+}
+
 /// Whether the turn is one to read the issues for: it does not already follow this hint and it ended
 /// on a question. Core is asked only then.
 pub fn worth_asking(stop_hook_active: bool, last_text: &str) -> bool {
@@ -63,17 +76,24 @@ pub fn worth_asking(stop_hook_active: bool, last_text: &str) -> bool {
 
 /// The teaching for a turn that ends on `last_text`, or `None` where there is nothing to teach:
 /// the stop already follows this hint (`stop_hook_active`), the turn did not end on a question, or
-/// every issue held already records its wait.
+/// every issue this session holds already records its wait. `seen` is what the session has said
+/// and read (its transcript's tail and last words): a lease on the project's work state names a
+/// box's holder, shared by every pane on it, so only an issue the session itself names is its own
+/// (ISS-1516, criterion 5: "names only the issues this session holds").
 pub fn hint(
     stop_hook_active: bool,
     last_text: &str,
+    seen: &str,
     held: &[Held],
     runner: &str,
 ) -> Option<String> {
     if !worth_asking(stop_hook_active, last_text) {
         return None;
     }
-    let unrecorded: Vec<&Held> = held.iter().filter(|h| !h.records_wait).collect();
+    let unrecorded: Vec<&Held> = held
+        .iter()
+        .filter(|h| !h.records_wait && names_key(seen, &h.key))
+        .collect();
     let first = unrecorded.first()?;
     let keys = unrecorded
         .iter()
@@ -111,7 +131,14 @@ mod tests {
 
     #[test]
     fn a_turn_ending_on_a_question_with_no_wait_recorded_is_taught_the_missing_park() {
-        let said = hint(false, ASKED, &[held("ISS-26", false)], "forge-runner").expect("taught");
+        let said = hint(
+            false,
+            ASKED,
+            ASKED,
+            &[held("ISS-26", false)],
+            "forge-runner",
+        )
+        .expect("taught");
         assert!(said.contains("ISS-26 (open)"));
         assert!(said.contains("needs_info"));
         assert!(said.contains("forge-runner api issues/ISS-26/transition"));
@@ -122,11 +149,20 @@ mod tests {
     fn nothing_is_taught_where_the_wait_is_recorded_the_turn_is_no_question_or_the_stop_follows_a_hint(
     ) {
         let recorded = [held("ISS-26", true)];
-        assert_eq!(hint(false, ASKED, &recorded, "forge-runner"), None);
-        assert_eq!(hint(false, ASKED, &[], "forge-runner"), None);
+        assert_eq!(hint(false, ASKED, ASKED, &recorded, "forge-runner"), None);
+        assert_eq!(hint(false, ASKED, ASKED, &[], "forge-runner"), None);
         let open = [held("ISS-26", false)];
-        assert_eq!(hint(false, "Landed ISS-26.", &open, "forge-runner"), None);
-        assert_eq!(hint(true, ASKED, &open, "forge-runner"), None);
+        assert_eq!(
+            hint(
+                false,
+                "Landed ISS-26.",
+                "Landed ISS-26.",
+                &open,
+                "forge-runner"
+            ),
+            None
+        );
+        assert_eq!(hint(true, ASKED, ASKED, &open, "forge-runner"), None);
     }
 
     #[test]
@@ -134,6 +170,7 @@ mod tests {
         let said = hint(
             false,
             ASKED,
+            "ISS-1 ISS-2 ISS-3",
             &[
                 held("ISS-1", true),
                 held("ISS-2", false),
@@ -144,6 +181,36 @@ mod tests {
         .unwrap();
         assert!(said.contains("ISS-2 (open), ISS-3 (open) are held"));
         assert!(!said.contains("ISS-1 "));
+    }
+
+    #[test]
+    fn only_an_issue_the_session_names_is_its_own_not_every_lease_on_the_box() {
+        let leased = [
+            held("ISS-26", false),
+            held("ISS-27", false),
+            held("ISS-2", false),
+        ];
+        // ISS-27 is held under the same box holder by another pane; ISS-2 is not ISS-26
+        let said = hint(false, ASKED, "worked ISS-26 today", &leased, "forge-runner").unwrap();
+        assert!(said.contains("ISS-26 (open) is held"), "{said}");
+        assert!(
+            !said.contains("ISS-27") && !said.contains("ISS-2 "),
+            "{said}"
+        );
+        // a session that names none of the leased issues is taught nothing
+        assert_eq!(
+            hint(false, ASKED, "no keys here", &leased, "forge-runner"),
+            None
+        );
+    }
+
+    #[test]
+    fn a_key_is_named_whole_or_not_at_all() {
+        assert!(names_key("land (ISS-26)?", "ISS-26"));
+        assert!(names_key("ISS-26", "ISS-26"));
+        assert!(!names_key("ISS-261 and XISS-26 and ISS-26-b", "ISS-26"));
+        assert!(!names_key("ISS-2", "ISS-26"));
+        assert!(!names_key("anything", ""));
     }
 
     #[test]

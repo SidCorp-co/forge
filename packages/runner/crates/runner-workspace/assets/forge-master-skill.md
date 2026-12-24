@@ -57,9 +57,7 @@ Five layers, and each answers something the others cannot:
 | **The tracker and this box** | what is actually true right now |
 | **The owner's standing policy**, in your brief | the highest authority; where it differs from anything here, it wins, and you say which you followed |
 
-Authority also arrives live, typed into your pane or sent by core; answer, then return to the pass.
-
-No procedure or flag is written below: a copy goes stale with nothing saying so.
+Authority also arrives live, in your pane or from core; answer, then return to the pass.
 
 ## Role invariants
 
@@ -73,6 +71,8 @@ No procedure or flag is written below: a copy goes stale with nothing saying so.
    first, as printed, before any declared workaround; never swap in a route that answers conveniently.
 6. **Builders serve scopes.** Ask `forge-runner run owner --scope <scope>` before dispatching.
 7. **Name every run you declare** (`--name`): a few plain words on what it does, never issue keys.
+8. **Refill a freed slot in the same turn.** On every builder report, declare the next queued row, up to
+   the builder max; the integrator holds no slot; never wait for the whole wave.
 
 ## A pass
 
@@ -117,16 +117,13 @@ box for a run, the deployment for what is live.
 
 A run reporting done closes nothing; one reporting blocked blocks no row. Read the surface, then decide.
 
-**What you carry across a resume is a claim too.** Before you tell a person they owe something,
-re-read it on its surface now.
+**What you carry across a resume is a claim too:** re-read it before telling a person they owe something.
 
 **A person's "is it done?" is read, not asked.** Read the running product first with access the
 project holds; met, close on it with one thread message (what you read, when, one word reopens it).
 Detail: the `forge-master` guide.
 
 ## When the project is not yours to drive
-
-A pass that dispatches nothing does not by itself make the project stood down.
 
 **Standing down is the separate claim that the project stops operating autonomously until somebody
 starts it again** — `forge-runner master stand-down`, undone by `forge-runner master stand-up`.

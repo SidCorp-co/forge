@@ -23,6 +23,18 @@ export type DraftReader = (
   workflowIds: readonly string[],
 ) => Promise<Map<string, StorefrontDraftReading>>;
 
+export function sourceAdmissionFault(
+  criterion: number,
+  document: IssueProjectDocument | null,
+): VerdictRefusal | null {
+  if (!document || document.source.type === 'storefront') return null;
+  return {
+    code: 'VERDICT_IDENTITY_NOT_ADMISSIBLE',
+    criterion,
+    detail: `criterion ${criterion} names a storefront draft, and this project's source is \`${document.source.type}\`, not a storefront: no provider holds a draft of its work for core to read back. Name what it was judged at instead: a whole \`commit\` sha, or a \`runtime\` object id it serves.`,
+  };
+}
+
 export function environmentFault(
   criterion: number,
   document: IssueProjectDocument | null,

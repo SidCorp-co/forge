@@ -30,6 +30,7 @@ const machine = (
   tier: environment === 'prod' ? 'production' : environment === 'stg' ? 'staging' : 'development',
   holder: null,
   standingFullRights: false,
+  agentSeenAt: null,
   actions: [],
   createdAt: '',
   updatedAt: '',

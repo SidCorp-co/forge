@@ -194,8 +194,9 @@ jobs:
           # linux is the platform the dev boxes need and the one that must exist; a leg that
           # has a start marker but no binary RAN and failed, so nothing is published.
           missing=""
+          present=""
           for target in x86_64-unknown-linux-gnu aarch64-apple-darwin; do
-            if [ -f "dist/forge-runner-$target" ]; then continue; fi
+            if [ -f "dist/forge-runner-$target" ]; then present="${present:+$present, }$target"; continue; fi
             if [ -f "dist/started-$target" ]; then
               echo "::error::the $target build started and did not finish (build result: $BUILD_RESULT): nothing is published"
               exit 1
@@ -208,11 +209,11 @@ jobs:
           done
           rm -f dist/started-*
           if [ -n "$missing" ]; then
-            note="Not published for: $missing. GitHub gave that build no machine, so this release has no forge-runner binary for it and a box of that platform is not offered this release."
+            note="Binaries present: $present. Not published for: $missing. GitHub gave that build no machine, so this release has no forge-runner binary for it and a box of that platform is not offered this release."
             echo "::warning::$note"
             echo "$note" >> "$GITHUB_STEP_SUMMARY"
           else
-            note=""
+            note="Binaries present: $present (every platform)."
           fi
           {
             echo "note<<NOTE_EOF"

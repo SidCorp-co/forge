@@ -1,5 +1,7 @@
+import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import {
   and,
+  asc,
   count,
   desc,
   eq,
@@ -30,9 +32,21 @@ import { issueIdsFound } from './find-port.js';
 import { heldIssuePrefixes } from './issue-prefix-read.js';
 import { resolveLabelIdsTolerant, resolveModuleIdsTolerant } from './label-service.js';
 import { REST_ISSUE_LIST_COLUMNS } from './list-projection.js';
-import { holdsOpenHumanQuestion, usageSessionMatch } from './ports.js';
+import { holdsOpenHumanQuestion, namedAnswererOf, usageSessionMatch } from './ports.js';
 import { matchedSearchFieldsSql } from './search-predicate.js';
 import { buildIssueOrderBy, type IssueSort, issueTiebreak } from './sort.js';
+import {
+  type AttentionFilter,
+  idsAtTier,
+  idsMatching,
+  issueEtas,
+  QUIET_AFTER_MS,
+  STANDING_SORT,
+  type StandingFacts,
+  standingFactsOf,
+  type WaitingOnFilter,
+} from './standing-filter.js';
+import { listIssueStanding, STANDING_LIMIT } from './standing-read.js';
 
 /** Every filter the issue list takes; both REST list routes read the same set. */
 type IssueListFilters = {
@@ -61,11 +75,14 @@ type IssueListFilters = {
   module?: readonly string[] | undefined;
   includeArchived?: boolean | undefined;
   source?: 'auto' | 'manual' | undefined;
+  waitingOn?: readonly WaitingOnFilter[] | undefined;
+  attention?: readonly AttentionFilter[] | undefined;
+  viewerId?: string | undefined;
 };
 
 type IssueListPage = {
   /** Absent: a `search` list in the find door's order, any other newest first. */
-  sort?: IssueSort | undefined;
+  sort?: IssueSort | typeof STANDING_SORT | undefined;
   limit: number;
   offset: number;
   withBuckets?: boolean | undefined;
@@ -84,6 +101,7 @@ export interface IssueBuckets {
 
 /** The order a page reads in: the sort sent, else the find door's rank of a search, else newest first. */
 function orderOf(page: IssueListPage, ranked: readonly string[] | null): SQL[] {
+  if (page.sort === STANDING_SORT) return issueTiebreak();
   if (page.sort || !ranked) return buildIssueOrderBy(page.sort ?? 'createdAt:desc');
   if (ranked.length === 0) return issueTiebreak();
   const ids = sql.join(
@@ -98,6 +116,7 @@ function pageQuery(
   page: IssueListPage,
   search: string | undefined,
   ranked: readonly string[] | null,
+  order?: SQL[],
 ) {
   const columns = search
     ? { ...REST_ISSUE_LIST_COLUMNS, matchedFields: matchedSearchFieldsSql(search) }
@@ -106,7 +125,7 @@ function pageQuery(
     .select(columns)
     .from(issues)
     .where(where)
-    .orderBy(...orderOf(page, ranked))
+    .orderBy(...(order ?? orderOf(page, ranked)))
     .limit(page.limit)
     .offset(page.offset);
 }
@@ -115,7 +134,11 @@ type IssueListRow = Awaited<ReturnType<typeof pageQuery>>[number];
 
 type IssueListAnswer =
   | { ok: true; rows: IssueListRow[]; total: number; buckets: IssueBuckets | null }
-  | { ok: false; field: 'key' | 'orWaitingOnPerson'; message: string };
+  | {
+      ok: false;
+      field: 'key' | 'orWaitingOnPerson' | 'waitingOn' | 'attention' | 'sort';
+      message: string;
+    };
 
 const labelledWith = (labelIds: string[]) =>
   exists(
@@ -152,6 +175,42 @@ async function countBuckets(axisFree: SQL[]): Promise<IssueBuckets> {
     detector: Number(detector?.n ?? 0),
     humanDraft: Number(humanDraft?.n ?? 0),
     waitingOnPersonByStatus: tally(marked),
+  };
+}
+
+const uuidList = (ids: readonly string[]) =>
+  sql`ARRAY[${sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  )}]::uuid[]`;
+
+const idIn = (ids: readonly string[]): SQL =>
+  ids.length > 0 ? sql`${issues.id} = ANY(${uuidList(ids)})` : sql`false`;
+
+const quietSince = (now: Date): SQL =>
+  and(
+    lt(issues.updatedAt, new Date(now.getTime() - QUIET_AFTER_MS)),
+    notInArray(issues.status, [...ISSUE_TERMINAL_STATUSES]),
+  ) as SQL;
+
+type StandingRead =
+  | { ok: true; facts: Map<string, StandingFacts> }
+  | { ok: false; message: string };
+
+async function standingFactsRead(projectId: string, now: Date): Promise<StandingRead> {
+  const [list, etas] = await Promise.all([
+    listIssueStanding(projectId, 'open', now, STANDING_LIMIT),
+    issueEtas(projectId, now),
+  ]);
+  if (list.returned < list.counts.open) {
+    return {
+      ok: false,
+      message: `the standing read holds ${list.returned} of the project's ${list.counts.open} open issues (its limit is ${list.limit}), so this filter or order would answer from part of the project. Narrow the request with \`status\` or send neither \`waitingOn\`, \`attention\` nor \`sort=standing\``,
+    };
+  }
+  return {
+    ok: true,
+    facts: new Map(list.issues.map((r) => [r.id, standingFactsOf(r, etas.get(r.id) ?? null, now)])),
   };
 }
 
@@ -220,10 +279,71 @@ export async function listIssues(
     both(labelledWith(ids));
   }
 
+  const now = new Date();
+  const waitingOn = filters.waitingOn ?? [];
+  const attention = filters.attention ?? [];
+  const wantsMe = waitingOn.includes('me');
+  if (wantsMe && !filters.viewerId) {
+    return {
+      ok: false,
+      field: 'waitingOn',
+      message:
+        '`me` is the signed-in person, and this request carries none (a token with no user). Send `person` for any person, or sign in',
+    };
+  }
+  const meCond = filters.viewerId
+    ? (sql`${namedAnswererOf(issues.id)} = ${filters.viewerId}` as SQL)
+    : null;
+  const standingClasses = waitingOn.filter((w): w is Exclude<WaitingOnFilter, 'me'> => w !== 'me');
+  const standingFlags = attention.filter(
+    (a): a is Exclude<AttentionFilter, 'quiet'> => a !== 'quiet',
+  );
+  let facts: Map<string, StandingFacts> | null = null;
+  if (standingClasses.length > 0 || standingFlags.length > 0 || page.sort === STANDING_SORT) {
+    const read = await standingFactsRead(projectId, now);
+    if (!read.ok) {
+      const field =
+        page.sort === STANDING_SORT ? 'sort' : waitingOn.length > 0 ? 'waitingOn' : 'attention';
+      return { ok: false, field, message: read.message };
+    }
+    facts = read.facts;
+  }
+  if (waitingOn.length > 0) {
+    both(
+      or(
+        ...(wantsMe && meCond ? [meCond] : []),
+        ...(facts && standingClasses.length > 0
+          ? [idIn(idsMatching(facts, { waiting: standingClasses }))]
+          : []),
+      ) as SQL,
+    );
+  }
+  if (attention.length > 0) {
+    both(
+      or(
+        ...(facts && standingFlags.length > 0
+          ? [idIn(idsMatching(facts, { attention: standingFlags }))]
+          : []),
+        ...(attention.includes('quiet') ? [quietSince(now)] : []),
+      ) as SQL,
+    );
+  }
+  const order: SQL[] | undefined =
+    facts && page.sort === STANDING_SORT
+      ? [
+          sql`CASE WHEN ${meCond ?? sql`false`} THEN 0
+            WHEN ${idIn(idsAtTier(facts, 1))} THEN 1
+            WHEN ${idIn(idsAtTier(facts, 2))} THEN 2 ELSE 3 END`,
+          buildIssueOrderBy('priority:asc')[0] as SQL,
+          asc(issues.updatedAt),
+          ...issueTiebreak(),
+        ]
+      : undefined;
+
   const where = and(...conditions);
   const [[{ n } = { n: 0 }], rows, buckets] = await Promise.all([
     db.select({ n: count() }).from(issues).where(where),
-    pageQuery(where, page, filters.search, ranked),
+    pageQuery(where, page, filters.search, ranked, order),
     page.withBuckets ? countBuckets(axisFree) : Promise.resolve(null),
   ]);
   return { ok: true, rows, total: Number(n), buckets };

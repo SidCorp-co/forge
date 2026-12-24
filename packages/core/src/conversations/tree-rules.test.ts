@@ -2,7 +2,15 @@
 // ISS-2040 (REQ-143 BC-7, BC-8): archive v1's three-part rule and the precedent match, pure.
 import { TREE_ARCHIVE_IDLE_MS } from '@forge/contracts/conversation-tree';
 import { describe, expect, it } from 'vitest';
-import { isArchived, precedentMatchOf, precedentRank, subjectCovers } from './tree-rules.js';
+import {
+  isArchived,
+  namesPerson,
+  personKeyOf,
+  precedentMatchOf,
+  precedentRank,
+  projectRefusalDetail,
+  subjectCovers,
+} from './tree-rules.js';
 
 const now = new Date('2026-12-22T00:00:00Z');
 const ago = (ms: number) => new Date(now.getTime() - ms);
@@ -57,5 +65,38 @@ describe('precedentMatchOf', () => {
     expect(subjectCovers(layout, 'layout for the winter sale')).toBe(true);
     expect(subjectCovers(layout, 'refund policy for late deliveries')).toBe(false);
     expect(subjectCovers(layout, 'a b')).toBe(false);
+  });
+});
+
+describe('ISS-2137: the write doors take what the read doors print', () => {
+  const key =
+    personKeyOf({ userId: null, externalKey: 'RDJAkAgNzqJNttd8b', adapter: 'rocketchat' }) ?? '';
+  const person = { participantId: 'p1', userId: null, externalKey: 'RDJAkAgNzqJNttd8b', key };
+  it('the printed key and the bare id name one person; a near miss names nobody', () => {
+    expect(key).toBe('ext:rocketchat:RDJAkAgNzqJNttd8b');
+    expect(namesPerson(person, key)).toBe(true);
+    expect(namesPerson(person, 'RDJAkAgNzqJNttd8b')).toBe(true);
+    expect(namesPerson(person, 'ext:rocketchat:RDJAkAgNzqJNttd8')).toBe(false);
+    expect(namesPerson(person, 'ext:slack:RDJAkAgNzqJNttd8b')).toBe(false);
+  });
+  it('a 20-project room is refused naming the placed project, not the twenty ids', () => {
+    const scope = Array.from(
+      { length: 20 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    );
+    const placed = scope[7] as string;
+    const d = projectRefusalDetail(scope, undefined, placed);
+    expect(d).toContain(`project: ${placed}`);
+    expect(d).toContain('20 projects');
+    expect(d).not.toContain(scope[0] as string);
+  });
+  it('with no placement the list is capped, and a placed project outside the scope is not suggested', () => {
+    const scope = Array.from(
+      { length: 20 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    );
+    const d = projectRefusalDetail(scope, 'not-in-scope', null);
+    expect(d).toContain('and 15 more');
+    expect(projectRefusalDetail(scope, undefined, 'elsewhere')).not.toContain('placed under');
   });
 });

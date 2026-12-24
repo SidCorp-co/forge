@@ -101,6 +101,9 @@ const EGRESS_SURFACES = {
 
 export type EgressSurface = keyof typeof EGRESS_SURFACES;
 
+export const EGRESS_WITHHELD_TEXT =
+  'content withheld: this project keeps its data out of every provider (no_egress)';
+
 /** Whether `surface` is declared in EGRESS_SURFACES. */
 export const isEgressSurface = (surface: unknown): surface is EgressSurface =>
   typeof surface === 'string' && Object.hasOwn(EGRESS_SURFACES, surface);

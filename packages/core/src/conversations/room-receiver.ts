@@ -24,7 +24,11 @@ import {
   type RoomReceiverTurn,
   readConversationAgentMeta,
 } from './conversation-agent-meta.js';
-import { channelReceiverOf, hasInFlightConversationAgentTurn } from './conversation-agent-read.js';
+import {
+  channelReceiverRecordOf,
+  hasInFlightConversationAgentTurn,
+} from './conversation-agent-read.js';
+import { receiverResumes } from './receiver-resume.js';
 
 type SessionRow = typeof agentSessions.$inferSelect;
 
@@ -142,9 +146,9 @@ export async function startRoomReceiverTurn(args: {
     .where(eq(conversations.id, conversationId))
     .limit(1);
   if (!venue) throw new Error(`conversations: ${conversationId} is gone; nothing receives for it`);
-  const earlier = await channelReceiverOf(project.id, conversationId);
+  const earlier = await channelReceiverRecordOf(project.id, conversationId);
   const kept = earlier ? await sessionById(earlier.sessionId) : null;
-  const resumed = earlier !== null && earlier.deviceId === deviceId;
+  const resumed = receiverResumes(earlier, deviceId);
   const prior = kept ? (readConversationAgentMeta(kept.metadata)?.receiver ?? null) : null;
   const builtAt = new Date().toISOString();
   const plan = receiverPlanOf(prior, resumed, kept === null);

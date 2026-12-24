@@ -149,7 +149,7 @@ export const PLANTED: Record<string, { text: string; rule: RegExp }> = {
   },
   'a question with no recommendation': {
     text: 'Should I archive the closed campaigns?',
-    rule: /asks with no line recommending/,
+    rule: /asks with no option block and no line recommending/,
   },
   'an option that explains itself': {
     text: 'Which rule should apply?\n1) Flat fee, which charges the same for every parcel whatever it weighs and so is simple to explain to customers\n2) By weight - fair\nI recommend 2: fair.',

@@ -4,6 +4,7 @@
 
 import type { ReleaseNaming } from '@forge/contracts/release-notes';
 import type { ReleaseCutAs } from '@forge/contracts/releases';
+import type { ScriptServerReadDeclaration } from '@forge/contracts/script-sandbox';
 import type { SupportReadSecret } from '@forge/contracts/support';
 import type { NotificationType } from '../db/schema.js';
 import { portSlot } from '../lib/port-slot.js';
@@ -43,6 +44,10 @@ interface ScriptFilingAsk {
   };
 }
 
+export type ServerReadAnswer =
+  | { ok: true; server: string; action: string; result: string | null; finishedAt: string | null }
+  | { ok: false; code: 'SCRIPT_SERVER_READ_REFUSED' | 'SCRIPT_SERVER_READ_FAILED'; why: string };
+
 /** A declared read refused: each detail names what could not stand (`support/outcome.ts:Outcome`). */
 type ReadRefused = { ok: false; refusals: readonly { detail: string }[] };
 
@@ -62,6 +67,11 @@ interface SchedulesPorts {
   ): Promise<{ ok: true; env: Record<string, string> } | ReadRefused>;
   projectReadBox(projectId: string): Promise<{ ok: true; value: string } | ReadRefused>;
   withoutSecrets(text: string, env: Record<string, string>): string;
+  readServer(args: {
+    projectId: string;
+    ownerId: string | null;
+    read: ScriptServerReadDeclaration;
+  }): Promise<ServerReadAnswer>;
   /**
    * File a script schedule's feedback on its own project as the project's own agent, joined by its
    * signal key (REQ-87 BC-2): the item's key, and whether it was filed new or joined.

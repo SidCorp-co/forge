@@ -1,4 +1,5 @@
 import type { NeedsInfoKind } from "@forge/contracts/issue-vocabulary";
+import type { Attention, WaitingOn } from "./attention-filter";
 import type { DesignRevisionState, DesignStatus } from "@forge/contracts/design-status";
 import type { IssueMove } from "@forge/contracts/issue-machine";
 
@@ -242,7 +243,8 @@ export type IssueSort =
   | "updatedAt:desc"
   | "updatedAt:asc"
   | "priority:desc"
-  | "priority:asc";
+  | "priority:asc"
+  | "standing";
 
 /** Options passed to the search endpoint via the `useIssues` hook. `priority`
  *  maps 1:1 onto the server search params (ISS-436 — the endpoint always
@@ -265,6 +267,8 @@ export interface IssueSearchOpts {
    *  REPLACES the tab filter's status set, so a dashboard figure's destination
    *  is the bucket it was drawn from rather than the nearest tab (ISS-988). */
   status?: IssueStatus[];
+  waitingOn?: readonly WaitingOn[];
+  attention?: readonly Attention[];
   sort?: IssueSort;
   page?: number;
   pageSize?: number;
