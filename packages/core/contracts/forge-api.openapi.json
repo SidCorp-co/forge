@@ -40031,9 +40031,74 @@
                 "updatedAt:desc",
                 "updatedAt:asc",
                 "priority:asc",
-                "priority:desc"
+                "priority:desc",
+                "standing"
               ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "waitingOn",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "me",
+                    "person",
+                    "agent",
+                    "issue",
+                    "release"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "enum": [
+                      "me",
+                      "person",
+                      "agent",
+                      "issue",
+                      "release"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "attention",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "blocked",
+                    "blocking",
+                    "stuck",
+                    "overdue",
+                    "quiet"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "enum": [
+                      "blocked",
+                      "blocking",
+                      "stuck",
+                      "overdue",
+                      "quiet"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
             }
           },
           {
@@ -40749,9 +40814,74 @@
                 "updatedAt:desc",
                 "updatedAt:asc",
                 "priority:asc",
-                "priority:desc"
+                "priority:desc",
+                "standing"
               ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "waitingOn",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "me",
+                    "person",
+                    "agent",
+                    "issue",
+                    "release"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "enum": [
+                      "me",
+                      "person",
+                      "agent",
+                      "issue",
+                      "release"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "attention",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "blocked",
+                    "blocking",
+                    "stuck",
+                    "overdue",
+                    "quiet"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "enum": [
+                      "blocked",
+                      "blocking",
+                      "stuck",
+                      "overdue",
+                      "quiet"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
             }
           },
           {
