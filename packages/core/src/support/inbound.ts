@@ -7,7 +7,7 @@
 
 import type { SupportRoomConfig } from '@forge/contracts/support';
 import { pushProjectNow } from '../agent-sessions/index.js';
-import { appendMessagesIn, rateLimitedLine } from '../conversations/index.js';
+import { appendMessagesIn } from '../conversations/index.js';
 import { db } from '../db/client.js';
 import { meetRoomConfirmWaits } from '../feedback/index.js';
 import {
@@ -21,7 +21,7 @@ import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
 import { recordedFilesOf } from './files.js';
 import { recordedImagesOf } from './images.js';
-import { tellLastResort, tellRoomNotice } from './last-resort.js';
+import { tellRoomNotice } from './last-resort.js';
 import { masterVoiceOf } from './master-voice.js';
 import { type VoicedReach, voicedBlockOf } from './master-voice-reach.js';
 import { capReached } from './member-cap.js';
@@ -159,32 +159,7 @@ async function takeIntoRoom(
   const addressed = addressedOf(m.mentions, input.ac.botUserId);
 
   const limits = limitsOf(config);
-  if (await capReached(room, config, author, account)) {
-    await recordInbound(room, conversation.id, thread, m, author, { deliver: false });
-    // the member is told once in this thread, in core's last-resort line naming them (ISS-875, ISS-1601)
-    const who = author.label ?? author.key;
-    const told = await tellLastResort(room, thread, 'rate_limited', who);
-    if (told.posted) {
-      await insertAction({
-        roomId: room.id,
-        projectId: room.projectId,
-        conversationId: conversation.id,
-        thread,
-        kind: 'refused',
-        actorKind: 'member',
-        actorKey: author.key,
-        actorLabel: author.label,
-        tool: 'limit',
-        output: {
-          messagesPerUserPerMinute: limits.messagesPerUserPerMinute,
-          posted: true,
-          line: rateLimitedLine(who),
-        },
-        externalId: told.messageId,
-      });
-    }
-    return;
-  }
+  const capped = await capReached(room, config, author, account);
 
   // a converted room is voiced by its project's master (ISS-1885): the message is recorded with the
   // projects whose masters it wakes once the receiver placed it (`receiver.ts`)
@@ -198,6 +173,7 @@ async function takeIntoRoom(
     maxChars: limits.messageMaxChars,
     addressed,
     voiced,
+    ...(capped ? { capped: limits.messagesPerUserPerMinute } : {}),
   });
   if (!fresh) return;
   releaseAfterHold(room.id);
@@ -221,6 +197,7 @@ async function recordInbound(
     addressed?: Addressed;
     voiced?: VoicedReach | undefined;
     elsewhere?: true;
+    capped?: number;
   },
 ): Promise<boolean> {
   const text = asked.maxChars ? clipMessage(m.text, asked.maxChars) : m.text;
@@ -266,6 +243,7 @@ async function recordInbound(
           ...(m.isBot ? { bot: true } : {}),
           // kept as the thread's context, handed to no turn: no one's wait (ISS-1678)
           ...(opts.deliver ? {} : { context: true }),
+          ...(opts.capped ? { capped: opts.capped } : {}),
           // the pictures it carries, which the session reads through support.image (ISS-1010)
           ...recordedImagesOf(m.images),
           // and every other upload, which attach_file carries to an item (ISS-1512)

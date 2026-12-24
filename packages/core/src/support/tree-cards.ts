@@ -21,6 +21,12 @@ export const TREE_ACT_CARDS = {
         do: 'record it with door "decision", so a later message does not reverse it unseen, and place the wait for whoever owes the work beside it: a directive is both rows, never the wait alone; read a branch or the precedents with doors "branch" and "precedents"',
       },
       {
+        when: 'the turn lists open product questions of the thread and a person’s message answers one or several, in any order or all in one post',
+        do: 'record each with door "answer", payload { question: <its id>, message: <the message id>, option? }, one call per question the message answers; a question it does not answer stays open, and you say which in your reply',
+        watch:
+          'a text question records the person’s message as written, never your reading of it; a refusal names why nothing was recorded',
+      },
+      {
         when: 'a person complains about the room’s agent, in any wording, or says the answer was given already',
         do: 'record it in the same turn with door "incident", payload { signal: "complaint" | "answer_already_given", messages: [<the id of the message you read>] }; the agent’s own ask posted twice is signal "question_repeated" with its posts, oldest first',
         watch:

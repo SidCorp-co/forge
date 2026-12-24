@@ -1,4 +1,5 @@
 import {
+  answerQuestionDoorSchema,
   placeRequestSchema,
   recordDecisionRequestSchema,
   reserveAskRequestSchema,
@@ -9,6 +10,7 @@ import {
   treePrecedentsQuerySchema,
 } from '@forge/contracts/conversation-tree';
 import { roomIncidentRecordSchema } from '@forge/contracts/room-incidents';
+import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import {
   channelOf,
@@ -22,7 +24,9 @@ import {
   type TreeOutcome,
 } from '../conversations/index.js';
 import { db } from '../db/client.js';
+import { conversationMessages } from '../db/schema-conversations.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
+import { answerHandedQuestion } from './question-task.js';
 import { refusalOf } from './refusals.js';
 import { recordIncident } from './room-incident-record.js';
 import type { RoomRow } from './store.js';
@@ -56,7 +60,7 @@ function judged<S extends z.ZodType>(
     out: no(
       'SUPPORT_REFUSED',
       `/body${issue?.path.length ? `/${issue.path.join('/')}` : ''}`,
-      `the ${door} door takes another shape: ${issue?.message ?? 'invalid'}; its fields are in the capability card of POST /api/conversations/:id/tree/${door === 'decision' ? 'decisions' : door}`,
+      `the ${door} door takes another shape: ${issue?.message ?? 'invalid'}; its fields are in ${door === 'answer' ? 'the capability card of support.tree' : `the capability card of POST /api/conversations/:id/tree/${door === 'decision' ? 'decisions' : door}`}`,
     ),
   };
 }
@@ -121,6 +125,22 @@ export async function treeAct(room: RoomRow, input: TreeActInput): Promise<Outco
               refusalOf('SUPPORT_REFUSED', x.path, `${x.code}: ${x.detail}`),
             ),
           };
+    }
+    case 'answer': {
+      const r = judged(answerQuestionDoorSchema, payload, 'answer');
+      if (!r.ok) return r.out;
+      const [said] = await db
+        .select({ externalId: conversationMessages.externalId })
+        .from(conversationMessages)
+        .where(eq(conversationMessages.id, r.value.message))
+        .limit(1);
+      const { question, message, ...rest } = r.value;
+      return answerHandedQuestion(room, {
+        thread: input.thread,
+        forgeQuestion: question,
+        message: said?.externalId ?? message,
+        ...rest,
+      });
     }
     case 'precedents': {
       const r = judged(treePrecedentsQuerySchema, payload, 'precedents');
