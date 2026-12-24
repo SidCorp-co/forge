@@ -194,11 +194,20 @@ const SHAPE_REFUSAL: &str = "its stdout is";
 fn a_get_whose_stdout_is_a_regular_file_is_refused_and_writes_nothing() {
     let file = std::env::temp_dir().join(format!("frgc-out-{}", uuid::Uuid::new_v4().simple()));
     let out_file = std::fs::File::create(&file).unwrap();
-    let (out, _s) = helper_out("get", "http://127.0.0.1:9", "example.com", "x.git", out_file.into());
+    let (out, _s) = helper_out(
+        "get",
+        "http://127.0.0.1:9",
+        "example.com",
+        "x.git",
+        out_file.into(),
+    );
     let err = String::from_utf8_lossy(&out.stderr);
     let written = std::fs::read_to_string(&file).unwrap();
     let _ = std::fs::remove_file(&file);
-    assert!(err.contains("REFUSED") && err.contains("regular file"), "{err}");
+    assert!(
+        err.contains("REFUSED") && err.contains("regular file"),
+        "{err}"
+    );
     assert!(err.contains("probe"), "names the valid shape: {err}");
     assert!(written.is_empty(), "the file got: {written}");
 }
@@ -218,7 +227,11 @@ fn a_get_whose_stdout_is_a_terminal_is_refused() {
     std::fs::create_dir_all(&dir).unwrap();
     let bin = env!("CARGO_BIN_EXE_forge-runner");
     let cmd = format!("{bin} git-credential get < {}/in", dir.display());
-    std::fs::write(dir.join("in"), "protocol=https\nhost=example.com\npath=x.git\n\n").unwrap();
+    std::fs::write(
+        dir.join("in"),
+        "protocol=https\nhost=example.com\npath=x.git\n\n",
+    )
+    .unwrap();
     let out = Command::new("script")
         .args(["-qec", &cmd, "/dev/null"])
         .env("HOME", &dir)
@@ -227,5 +240,8 @@ fn a_get_whose_stdout_is_a_terminal_is_refused() {
         .expect("util-linux `script` is required for the terminal case");
     let _ = std::fs::remove_dir_all(&dir);
     let seen = String::from_utf8_lossy(&out.stdout);
-    assert!(seen.contains("REFUSED") && seen.contains("a terminal"), "{seen}");
+    assert!(
+        seen.contains("REFUSED") && seen.contains("a terminal"),
+        "{seen}"
+    );
 }
