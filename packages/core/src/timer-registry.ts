@@ -58,7 +58,6 @@ import {
   followSupportResults,
   recoverLostWork,
   recoverSupportRooms,
-  redeliverToNamedVenues,
   replayExport,
   tellUntoldIncidents,
   warmColdRooms,
@@ -157,16 +156,6 @@ function stewardTimers(): Timer[] {
           };
           return voided > 0 || reminded > 0 || escalated > 0;
         },
-      ),
-    },
-    {
-      kind: 'cluster',
-      name: 'venue-redelivery',
-      cron: '*/5 * * * *',
-      run: logged(
-        'venue-redelivery: put',
-        () => redeliverToNamedVenues(),
-        (r) => (r as { put: number; failed: number }).put + (r as { failed: number }).failed > 0,
       ),
     },
     {

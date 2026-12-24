@@ -90,7 +90,6 @@ export { unhandledMessagesOf } from './room-reads.js';
 export { supportRoutes } from './routes.js';
 export { RULE_CARD_RULE, ruleCheckOf, ruleFindingsOwed } from './rule-findings.js';
 export { forgeSupportTool, SUPPORT_TOOL_READS } from './tool.js';
-export { redeliverToNamedVenues } from './venue-redelivery.js';
 /**
  * What a recorded item or a release came to, and each promise an environment answered (ISS-1012),
  * handed on to the sessions owed it (a process timer).

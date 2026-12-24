@@ -32,3 +32,8 @@ it('every outbox consumer registers under a name the contracts declare', () => {
 it('the timer registry builds', () => {
   expect(() => coreTimers()).not.toThrow();
 });
+
+// the venue re-delivery sweep posted raw stale questions to a room on a */5 tick (ISS-2228): no timer runs it
+it('the timer registry holds no venue-redelivery timer', () => {
+  expect(coreTimers().map((t) => t.name)).not.toContain('venue-redelivery');
+});
