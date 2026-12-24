@@ -236,7 +236,6 @@ export {
 export { type ParkAnswerLanded, parksAnsweredByComment } from './park-answer-landed.js';
 export { personNamedBy } from './park-owed.js';
 export { parkSince, parkSinceSql } from './park-since.js';
-export { projectMembersOf, projectOwnerOf } from './project-people.js';
 export { loadIssuePark } from './park-view.js';
 export {
   assertPatternReviewsSettledForIssue,
@@ -253,6 +252,7 @@ export {
   computeProjectProgress,
   type ProjectProgress,
 } from './progress.js';
+export { projectMembersOf, projectOwnerOf } from './project-people.js';
 export {
   findIssueById,
   isProjectMember,

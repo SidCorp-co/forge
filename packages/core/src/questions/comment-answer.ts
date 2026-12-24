@@ -5,6 +5,7 @@ import { db } from '../db/client.js';
 import { comments, issues, users } from '../db/schema.js';
 import { agentQuestions } from '../db/schema-questions.js';
 import { parkSince, personNamedBy, projectMembersOf, projectOwnerOf } from '../issues/index.js';
+import { answeredHoldOf, recordAnswerResume } from './answer-outcome.js';
 import { answerWaitingQuestions } from './answer-record.js';
 import { openParkWaitsOn } from './issue-coupling.js';
 
@@ -100,3 +101,5 @@ export async function answerParkFromComment(p: {
     });
   });
 }
+
+export const parkAnswerPorts = { answeredHoldOf, answerParkFromComment, recordAnswerResume };

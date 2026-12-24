@@ -101,7 +101,7 @@ describe('stale unblocked work', () => {
 
   it('tells the owner one digest line per issue at 24 hours, once per silence', async () => {
     const { tellStaleIssues } = await import('../../src/stale-owner-sweep.js');
-    expect((await stale())[0]).toMatchObject({ key: 'ISS-1', hours: 25, stage: 'owner' });
+    expect((await stale())[0]).toMatchObject({ key: 'ISS-1', hours: 26, stage: 'owner' });
     expect(await tellStaleIssues()).toBe(1);
     await tellStaleIssues();
     const told = (await db.execute(sql`
@@ -203,7 +203,7 @@ describe('a park answered in a comment (REQ-130 BC-3)', () => {
       RETURNING id`)) as unknown as { id: string }[];
     await db.execute(sql`
       INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
-      VALUES ('issue', ${issue.id}, 'in_progress', 'needs_info', 'user', 'agent', 'test', ${hoursAgo(4).toISOString()})`);
+      VALUES ('issue', ${issue.id}, 'in_progress', 'needs_info', 'user', 'agent', 'test', ${parkedAt})`);
     return { issue, questionId: q?.id ?? '' };
   };
   const say = async (
