@@ -270,6 +270,23 @@ describe('a note is a reason, not a value (criterion 2)', () => {
     }
   });
 
+  it('names the token that tripped the refusal, masks a credential-shaped one, and takes migrate:status, a version and a semicolon (ISS-2159)', () => {
+    for (const note of [
+      'ran migrate:status before the roll',
+      'upgrade to 0.13.0 after the check',
+      'checked logs; then approved the restart',
+      'restart v1.2 after migrate:status; approved',
+    ]) {
+      expect(proseFault(note, '/note'), note).toBeNull();
+    }
+    expect(proseFault('restart after the roll **now**', '/note')?.detail).toContain('“**now**”');
+    const masked = proseFault('db password is Secret123', '/note')?.detail ?? '';
+    expect(masked).toContain('the token “Se…” (9 characters, masked) reads as a value');
+    expect(masked).not.toContain('Secret123');
+    expect(proseFault('PGPASSWORD=Secret123 ran it', '/note')?.detail).not.toContain('PGPASSWORD');
+    expect(proseFault('restart', '/note')?.detail).toContain('it has 1 word');
+  });
+
   it(`refuses a note over ${NOTE_MAX} characters and a note with an invisible character`, () => {
     expect(proseFault(`ok ${'word '.repeat(60)}`, '/note')?.detail).toContain(`${NOTE_MAX}`);
     expect(proseFault('restart​ after', '/note')?.code).toBe('SERVER_COMMAND_PARAM_SHAPE');
