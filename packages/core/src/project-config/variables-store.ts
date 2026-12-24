@@ -4,10 +4,11 @@
 // together or not at all.
 
 import type { VariableEventAct, VariableType } from '@forge/contracts/variables';
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { projectSecrets } from '../db/schema-project-config.js';
 import {
+  NAMED_SECRET_KEY_PREFIX,
   projectVariableEvents,
   projectVariableProposals,
   projectVariables,
@@ -22,12 +23,124 @@ export type EventRow = typeof projectVariableEvents.$inferSelect;
 /** The name a value is stored under: one per variable or proposal, never reused. */
 export const valueNameOf = (kind: 'v' | 'p', id: string) => `${kind}-${id.replaceAll('-', '')}`;
 
+/**
+ * The variables an environment is given: scope `var` alone. A project secret held as a sensitive value
+ * (`listAllValues`) is read by its testing or acting door and never injected into a run or an env file.
+ */
 export async function listVariables(projectId: string, tx: Tx = db): Promise<VariableRow[]> {
+  return tx
+    .select()
+    .from(projectVariables)
+    .where(
+      and(
+        eq(projectVariables.projectId, projectId),
+        eq(projectVariables.secretScope, VARIABLE_SECRET_SCOPE),
+      ),
+    )
+    .orderBy(projectVariables.key, projectVariables.environment);
+}
+
+/** Every value the project holds, plain and sensitive, variables and named secrets alike (ISS-2143). */
+export async function listAllValues(projectId: string, tx: Tx = db): Promise<VariableRow[]> {
   return tx
     .select()
     .from(projectVariables)
     .where(eq(projectVariables.projectId, projectId))
     .orderBy(projectVariables.key, projectVariables.environment);
+}
+
+/** The ref (`<scope>/<name>`) of a row that is a named project secret; null for an environment variable. */
+export const namedSecretRefOf = (row: Pick<VariableRow, 'key' | 'secretScope'>): string | null =>
+  row.secretScope !== VARIABLE_SECRET_SCOPE && row.key.startsWith(NAMED_SECRET_KEY_PREFIX)
+    ? row.key.slice(NAMED_SECRET_KEY_PREFIX.length)
+    : null;
+
+/**
+ * A named secret just written is held as a sensitive value: its row is created, or its fingerprint
+ * and version move with the write. Runs in the write's own transaction, beside the value.
+ */
+export async function holdNamedSecret(
+  tx: Tx,
+  row: {
+    projectId: string;
+    scope: string;
+    name: string;
+    fingerprint: string;
+    userId: string | null;
+  },
+): Promise<void> {
+  await tx
+    .insert(projectVariables)
+    .values({
+      projectId: row.projectId,
+      key: `${NAMED_SECRET_KEY_PREFIX}${row.scope}/${row.name}`,
+      environment: null,
+      type: 'secret',
+      protected: false,
+      secretScope: row.scope,
+      secretName: row.name,
+      fingerprint: row.fingerprint,
+      createdBy: row.userId,
+      updatedBy: row.userId,
+    })
+    .onConflictDoUpdate({
+      target: [projectVariables.projectId, projectVariables.secretScope, projectVariables.secretName],
+      set: {
+        fingerprint: row.fingerprint,
+        version: sql`${projectVariables.version} + 1`,
+        updatedBy: row.userId,
+        updatedAt: new Date(),
+      },
+    });
+}
+
+/** The sensitive value that holds a project secret, by its ref; null where the project holds none. */
+export async function namedSecretRow(
+  projectId: string,
+  scope: string,
+  name: string,
+): Promise<VariableRow | null> {
+  const [row] = await db
+    .select()
+    .from(projectVariables)
+    .where(
+      and(
+        eq(projectVariables.projectId, projectId),
+        eq(projectVariables.secretScope, scope),
+        eq(projectVariables.secretName, name),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+/** A named secret removed leaves no row naming a value that is gone. */
+export async function releaseNamedSecret(
+  tx: Tx,
+  projectId: string,
+  scope: string,
+  name: string,
+): Promise<void> {
+  await tx
+    .delete(projectVariables)
+    .where(
+      and(
+        eq(projectVariables.projectId, projectId),
+        eq(projectVariables.secretScope, scope),
+        eq(projectVariables.secretName, name),
+      ),
+    );
+}
+
+/** What the migration records for a secret no audit row ever gave a fingerprint. */
+export const UNRECORDED = 'unrecorded';
+
+/** Settle a fingerprint a migrated secret held as `unrecorded`, once a read has the value to digest. */
+export async function healFingerprint(tx: Tx, id: string, fingerprint: string): Promise<void> {
+  await tx
+    .update(projectVariables)
+    .set({ fingerprint })
+    .where(and(eq(projectVariables.id, id), eq(projectVariables.fingerprint, UNRECORDED)));
 }
 
 export async function variableById(
@@ -80,24 +193,35 @@ export async function keysHeld(projectId: string, keys: readonly string[]): Prom
 }
 
 /** Write a value into the one store, replacing what the name held. */
-export async function putValue(tx: Tx, projectId: string, name: string, valueEnc: Buffer) {
+export async function putValue(
+  tx: Tx,
+  projectId: string,
+  name: string,
+  valueEnc: Buffer,
+  scope: string = VARIABLE_SECRET_SCOPE,
+) {
   const now = new Date();
   await tx
     .insert(projectSecrets)
-    .values({ projectId, scope: VARIABLE_SECRET_SCOPE, name, valueEnc, updatedAt: now })
+    .values({ projectId, scope, name, valueEnc, updatedAt: now })
     .onConflictDoUpdate({
       target: [projectSecrets.projectId, projectSecrets.scope, projectSecrets.name],
       set: { valueEnc, updatedAt: now },
     });
 }
 
-export async function dropValue(tx: Tx, projectId: string, name: string): Promise<void> {
+export async function dropValue(
+  tx: Tx,
+  projectId: string,
+  name: string,
+  scope: string = VARIABLE_SECRET_SCOPE,
+): Promise<void> {
   await tx
     .delete(projectSecrets)
     .where(
       and(
         eq(projectSecrets.projectId, projectId),
-        eq(projectSecrets.scope, VARIABLE_SECRET_SCOPE),
+        eq(projectSecrets.scope, scope),
         eq(projectSecrets.name, name),
       ),
     );
@@ -108,6 +232,7 @@ export async function valuesOf(
   projectId: string,
   names: readonly string[],
   tx: Tx = db,
+  scope: string = VARIABLE_SECRET_SCOPE,
 ): Promise<Map<string, Buffer>> {
   if (names.length === 0) return new Map();
   const rows = await tx
@@ -116,7 +241,7 @@ export async function valuesOf(
     .where(
       and(
         eq(projectSecrets.projectId, projectId),
-        eq(projectSecrets.scope, VARIABLE_SECRET_SCOPE),
+        eq(projectSecrets.scope, scope),
         inArray(projectSecrets.name, [...names]),
       ),
     );
@@ -184,7 +309,7 @@ export async function updateVariable(
 
 export async function deleteVariable(tx: Tx, row: VariableRow): Promise<void> {
   await tx.delete(projectVariables).where(eq(projectVariables.id, row.id));
-  await dropValue(tx, row.projectId, row.secretName);
+  await dropValue(tx, row.projectId, row.secretName, row.secretScope);
 }
 
 export interface EventInput {

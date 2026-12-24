@@ -34,7 +34,7 @@ import {
 } from './store.js';
 import { agentDocumentRefusals } from './tier-loosening.js';
 import { tiersDeclaredOf } from './tier-policy.js';
-import { insertEvents, keysHeld } from './variables-store.js';
+import { insertEvents, keysHeld, releaseNamedSecret } from './variables-store.js';
 
 export {
   type ConfigChangeRecord,
@@ -486,6 +486,8 @@ export async function deleteSecret(input: {
     };
   }
   const deleted = await db.transaction(async (tx) => {
+    // its sensitive-value row names the stored value, so it leaves first (ISS-2143)
+    await releaseNamedSecret(tx, input.projectId, input.scope, input.name);
     if (!(await drizzleConfigStore.deleteSecret(tx, input.projectId, input.scope, input.name))) {
       return false;
     }
