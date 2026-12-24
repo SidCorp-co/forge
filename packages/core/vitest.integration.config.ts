@@ -31,6 +31,7 @@ export default defineConfig({
       '../../scripts/lib/whole-tree-guard.mjs',
       './tests/helpers/file-database.ts',
       './tests/helpers/outbox-fact-guard.ts',
+      './tests/helpers/loopback-stands.ts',
     ],
     hookTimeout: 60_000,
     testTimeout: 30_000,
