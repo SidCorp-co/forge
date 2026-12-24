@@ -453,7 +453,7 @@ describe('a room agent says what a screen shows only from a look at it (ISS-1356
   // ISS-1475 (owner 2026-11-26): the 30-minute "on it, will report" line taught a progress message
   it('a reaction acknowledges, one message follows when done, and no 30-minute progress line stays', () => {
     for (const said of [
-      'acknowledged by a reaction on it (support.react with hourglass_flowing_sand: core already set eyes on the incoming message), never by a message saying you are checking',
+      'acknowledged by a reaction on it (support.react with hourglass_flowing_sand: nothing reacts for you on arrival, so acknowledging is your own act), never by a message saying you are checking',
       'stays silent until it is DONE, then ONE message: the cause, what was done, what they must do',
       'One answer is one message, never split in two, and a later thought is folded into your next answer',
       'never made from numbers an earlier read gave',

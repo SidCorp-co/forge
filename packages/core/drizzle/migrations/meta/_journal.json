@@ -5076,6 +5076,13 @@
       "when": 1851811200000,
       "tag": "0797_the_go_ahead_and_the_form_of_address_open_the_room_agent_guide",
       "breakpoints": true
+    },
+    {
+      "idx": 800,
+      "version": "7",
+      "when": 1852070400000,
+      "tag": "0800_nothing_reacts_for_the_room_agent_so_its_guide_says_acknowledging_is_its_own_act",
+      "breakpoints": true
     }
   ]
 }
