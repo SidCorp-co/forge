@@ -83039,11 +83039,7 @@
                               "type": "object"
                             },
                             "maxItems": 20,
-                            "minItems": 1,
-                            "type": "array",
-                            "x-forge-refinements": [
-                              "two calls share a name; a name names one call"
-                            ]
+                            "type": "array"
                           },
                           "program": {
                             "maxLength": 300,
@@ -83075,14 +83071,70 @@
                             "x-forge-refinements": [
                               "two secrets share a variable; a variable is named once"
                             ]
+                          },
+                          "servers": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "action": {
+                                  "enum": [
+                                    "status",
+                                    "logs",
+                                    "events",
+                                    "read"
+                                  ],
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "pattern": "^[a-z][A-Za-z0-9_]{0,39}$",
+                                  "type": "string"
+                                },
+                                "params": {
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "maxLength": 2000,
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "boolean"
+                                      }
+                                    ]
+                                  },
+                                  "propertyNames": {
+                                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,39}$",
+                                    "type": "string"
+                                  },
+                                  "type": "object"
+                                },
+                                "server": {
+                                  "pattern": "^[a-z0-9][a-z0-9-]{0,59}$",
+                                  "type": "string"
+                                },
+                                "service": {
+                                  "pattern": "^[a-z0-9][a-z0-9-]{0,59}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "server",
+                                "action"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 20,
+                            "minItems": 1,
+                            "type": "array"
                           }
                         },
-                        "required": [
-                          "program",
-                          "secrets",
-                          "calls"
-                        ],
-                        "type": "object"
+                        "type": "object",
+                        "x-forge-refinements": [
+                          "a refinement with no fixed message, whose rule this contract cannot state"
+                        ]
                       },
                       {
                         "type": "null"
@@ -83445,11 +83497,7 @@
                               "type": "object"
                             },
                             "maxItems": 20,
-                            "minItems": 1,
-                            "type": "array",
-                            "x-forge-refinements": [
-                              "two calls share a name; a name names one call"
-                            ]
+                            "type": "array"
                           },
                           "program": {
                             "maxLength": 300,
@@ -83481,14 +83529,70 @@
                             "x-forge-refinements": [
                               "two secrets share a variable; a variable is named once"
                             ]
+                          },
+                          "servers": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "action": {
+                                  "enum": [
+                                    "status",
+                                    "logs",
+                                    "events",
+                                    "read"
+                                  ],
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "pattern": "^[a-z][A-Za-z0-9_]{0,39}$",
+                                  "type": "string"
+                                },
+                                "params": {
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "maxLength": 2000,
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "boolean"
+                                      }
+                                    ]
+                                  },
+                                  "propertyNames": {
+                                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,39}$",
+                                    "type": "string"
+                                  },
+                                  "type": "object"
+                                },
+                                "server": {
+                                  "pattern": "^[a-z0-9][a-z0-9-]{0,59}$",
+                                  "type": "string"
+                                },
+                                "service": {
+                                  "pattern": "^[a-z0-9][a-z0-9-]{0,59}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "server",
+                                "action"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 20,
+                            "minItems": 1,
+                            "type": "array"
                           }
                         },
-                        "required": [
-                          "program",
-                          "secrets",
-                          "calls"
-                        ],
-                        "type": "object"
+                        "type": "object",
+                        "x-forge-refinements": [
+                          "a refinement with no fixed message, whose rule this contract cannot state"
+                        ]
                       },
                       {
                         "type": "null"
