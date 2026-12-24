@@ -695,6 +695,12 @@ export const supportMasterPostRequestSchema = z.strictObject({
 	 * listing it overdue until the person answers or the reminder time passes. It refuses no post.
 	 */
 	asks: z.uuid().optional(),
+	/**
+	 * The waiting messages (their ids, as the owed line names them) this post answers (ISS-2207): a post settles
+	 * only the messages it names, and only where it is by the project the message was owed to. A post naming none
+	 * settles none, whatever else stands in the thread.
+	 */
+	answers: z.array(z.uuid()).min(1).max(50).optional(),
 	ask: reserveAskRequestSchema.optional(),
 });
 export type SupportMasterPostRequest = z.infer<

@@ -1,10 +1,12 @@
-// Whether a recorded message is a PERSON's open question, for the conversion backlog (ISS-1885, REQ-128
-// BC-14). The backlog carries a message to a master only if all of these hold, read from the record:
-// it was written by a person (not an account the server marks a bot, not the group's outside bot, not
-// an account that has posted a flagged bot message), it does not address someone else, and no later post
-// by anyone stands in its thread on any record of the chat room, and the old session decided nothing on
-// it (a `silent`, `diagnose` or `feedback_recorded` row it wrote on the thread after the message). A bot's post, a machine notice from a
-// flagged account, a message already answered and a human-to-human exchange are no master's wait.
+// Whether a recorded message is a PERSON's open question, read from the record beside the receiver's placement
+// (ISS-1885, REQ-128 BC-14; ISS-2193, ISS-2207). Who a message is owed to is the receiver's placement
+// (`placed-exchange.ts`, `master-voice-owed.ts`); this reads only facts the record holds: the chat server's
+// own bot flag on the account (or an account that posted a flagged message), a message kept as the thread's
+// context, and, where the room answers only mentions, whether the live path heard it. It reads no text and drops
+// no one by seat, author or addressee: an "ok", a bold dated opening or a message addressed to others is owed
+// where the receiver placed it as a wait. A message is open until a later row answers THAT message
+// (`thread-answer.ts:postAnswersMessage`: a master post names it in `answers` and is by a project it was owed
+// to; the room agent's reply or a stated silence settle by time), never because some post stands later.
 
 import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -12,7 +14,13 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportChannelSwitches } from '../db/schema-support-switches.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { roomsOnRid } from './store.js';
-import { answersMessage, answersThread, settlesThread } from './thread-answer.js';
+import {
+  answersOfRow,
+  postAnswersMessage,
+  postAnswersOf,
+  postProjectOf,
+  settlesThread,
+} from './thread-answer.js';
 
 export interface HeardRow {
   id: string;
@@ -27,6 +35,8 @@ export interface HeardRow {
    * written before it answers nothing (ISS-2193). Absent: the message's own arrival.
    */
   handedAt?: Date | undefined;
+  /** The projects the message is owed to (`output.voiced.projects`): a master post by another project answers it not. */
+  projects?: readonly string[] | undefined;
 }
 
 const inputOf = (r: HeardRow) =>
@@ -37,15 +47,6 @@ const inputOf = (r: HeardRow) =>
     text?: unknown;
     context?: unknown;
   };
-
-/**
- * A short acknowledgement ("oki", "thanks", a thumbs-up): shaped, small, and a question to nobody.
- * Its limit: only this closed list of words, up to 40 characters; any other short reply still counts.
- */
-export const ACKNOWLEDGEMENT =
-  /^\s*(?:ok(?:i|ie|e|ay)?|thanks?(?:\s+you)?|thx|cảm\s+ơn|cám\s+ơn|dạ|vâng|ừ|👍|🙏)(?:[\s!.,~]|xong|nhé|nha|nhỉ|ạ|rồi|em|anh|chị|bạn|nhiều|nhe|👍|🙏|❤️)*$/iu; // i18n-allow: Vietnamese acknowledgement words
-export const isAcknowledgement = (text: unknown) =>
-  typeof text === 'string' && text.length <= 40 && ACKNOWLEDGEMENT.test(text);
 
 /**
  * A status line a machine posts (`✅ Machine "x" has room again; ...`): a status mark, then the word
@@ -92,29 +93,12 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
   const mentionsOnly = new Map<string, boolean>();
   for (const rec of records)
     mentionsOnly.set(rec.id, answersOfConfig({ rid }, await supportConfigOf(rec)) === 'mentions');
-  // what an agent or master posted in these threads, for the acknowledgement rule
-  const posted = await db
-    .select({ thread: supportActions.thread, at: supportActions.createdAt })
-    .from(supportActions)
-    .where(
-      and(
-        inArray(supportActions.roomId, roomIds),
-        inArray(supportActions.thread, [...new Set(rows.map((r) => r.thread))]),
-        // an answer as every reader reads one: a report is none (ISS-1647, `thread-answer.ts`)
-        answersThread,
-      ),
-    );
   const persons = rows.filter((r) => {
     const i = inputOf(r);
-    if (i.bot === true || isMachineNotice(i.text) || isBotShaped(i.text)) return false;
+    if (i.bot === true) return false; // the chat server's own flag on the account, a recorded fact
     if (i.context === true) return false; // kept as the thread's context, handed to no turn
     if (mentionsOnly.get(r.roomId) && i.addressed === undefined) return false;
     if (r.actorKey && bots.has(r.actorKey)) return false;
-    if (
-      isAcknowledgement(i.text) &&
-      posted.some((p) => p.thread === r.thread && p.at < r.createdAt)
-    )
-      return false;
     return true;
   });
   if (persons.length === 0) return new Set();
@@ -124,6 +108,9 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
       at: supportActions.createdAt,
       externalId: supportActions.externalId,
       kind: supportActions.kind,
+      tool: supportActions.tool,
+      named: sql<unknown>`${postAnswersOf}`,
+      project: sql<string | null>`${postProjectOf}`,
     })
     .from(supportActions)
     .where(
@@ -156,7 +143,15 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
           !later.some(
             (l) =>
               l.thread === p.thread &&
-              answersMessage(l.at, { createdAt: p.createdAt, handedAt: p.handedAt }),
+              postAnswersMessage(
+                { at: l.at, tool: l.tool, answers: answersOfRow(l.named), project: l.project },
+                {
+                  id: p.id,
+                  createdAt: p.createdAt,
+                  handedAt: p.handedAt,
+                  projects: p.projects ?? [],
+                },
+              ),
           ),
       )
       .map((p) => p.id),

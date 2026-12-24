@@ -46,6 +46,8 @@ async function seed(o: {
   deliveredAt?: Date | null;
   unplaced?: true;
   kind?: 'message_in' | 'reply' | 'master_post';
+  /** The messages a master post answers (`input.answers`, ISS-2207). */
+  answers?: string[];
 }): Promise<string> {
   const at = o.at ?? ago(60 * MIN);
   const kind = o.kind ?? 'message_in';
@@ -60,7 +62,7 @@ async function seed(o: {
         ? sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
               VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${o.thread}, 'reply', 'session', 'reply', ${JSON.stringify({ text: o.text })}::jsonb, ${sqlTimestamp(at)}) RETURNING id`
         : sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
-              VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${o.thread}, 'routed', 'session', 'master_post', ${JSON.stringify({ text: o.text, voice: 'master' })}::jsonb, ${sqlTimestamp(at)}) RETURNING id`,
+              VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${o.thread}, 'routed', 'session', 'master_post', ${JSON.stringify({ text: o.text, voice: 'master', ...(o.answers ? { answers: o.answers } : {}) })}::jsonb, ${sqlTimestamp(at)}) RETURNING id`,
   );
   return String(r?.id);
 }
@@ -104,11 +106,12 @@ describe('the conversion backlog carries a person open question only', () => {
     });
     // an account flagged in the room: its later post, unflagged, is the same account's (a machine notice)
     await seed({ thread: 'tNotice', text: 'NOTICE machine has room again', key: 'u-jarvis' });
-    await seed({ thread: 'tAnswered', text: 'ANSWERED person asks' });
+    const askedAnswered = await seed({ thread: 'tAnswered', text: 'ANSWERED person asks' });
     await seed({
       thread: 'tAnswered',
       text: 'the master answers',
       kind: 'master_post',
+      answers: [askedAnswered],
       at: ago(30 * MIN),
     });
     await seed({ thread: 'tTwo', text: 'FIRST of two', at: ago(90 * MIN) });
@@ -169,7 +172,13 @@ describe('the conversion backlog carries a person open question only', () => {
       output: { voiced: { ...block, backlog: true } },
       at: ago(80 * MIN),
     });
-    await seed({ thread: 'rMarkAns', text: 'answer', kind: 'master_post', at: ago(70 * MIN) });
+    await seed({
+      thread: 'rMarkAns',
+      text: 'answer',
+      kind: 'master_post',
+      answers: [markedAnswered],
+      at: ago(70 * MIN),
+    });
 
     expect(await retractBacklogBlocks()).toBe(4);
     expect(await voicedOf(botOld)).toBeNull();
@@ -181,7 +190,7 @@ describe('the conversion backlog carries a person open question only', () => {
     expect(await retractBacklogBlocks()).toBe(0);
   });
 
-  it('reads rows as the live path wrote them: machine notices from a member-shaped account are dropped by shape; a mention of a bot, and an unflagged account answering it, stay owed as placed', async () => {
+  it('reads rows as the live path wrote them: no text rule drops a machine notice, a mention of a bot or an unflagged account answering it; all stay owed as placed', async () => {
     await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
     const block = { projects: [w.projectId] };
     // live rows: voiced as they were recorded, delivered the moment they were recorded, no basis
@@ -219,11 +228,12 @@ describe('the conversion backlog carries a person open question only', () => {
       'LEVY first',
       'LEVY second',
       'PERSON open',
-    ];
+      ...[0, 1, 2].map((i) => `✅ Machine "m${i}" has room again; these schedules run again:`),
+    ].sort();
     // the owed read holds whatever the rows carry
     expect(await owedTexts()).toEqual(want);
     // and the boot sweep takes the failing blocks back, the live ones of the same kind too
-    expect(await retractBacklogBlocks()).toBe(3); // the three machine notices, by their shape
+    expect(await retractBacklogBlocks()).toBe(0); // nothing fails a record fact: no text rule takes a notice back
     expect(await owedTexts()).toEqual(want);
     expect(await retractBacklogBlocks()).toBe(0);
   });
@@ -323,7 +333,7 @@ describe('a room that answers only mentions, a team member and an acknowledgemen
     );
   });
 
-  it('owes a team member’s message as placed, and an acknowledgement after an answer is none, but one with no answer before it is', async () => {
+  it('owes a team member’s message as placed, and an “oki” is owed too: no text rule reads it as an acknowledgement', async () => {
     await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
     const room = await roomById(roomId);
     const { namespace } = await roomAuth(room as never);
@@ -339,14 +349,20 @@ describe('a room that answers only mentions, a team member and an acknowledgemen
         output: block(),
         at: ago(90 * MIN),
       });
-      await seed({
+      const real = await seed({
         thread: 'C2',
         text: 'a real question from a person',
         key: 'u-nhi',
         at: ago(120 * MIN),
         output: block(),
       });
-      await seed({ thread: 'C2', text: 'the answer', kind: 'master_post', at: ago(110 * MIN) });
+      await seed({
+        thread: 'C2',
+        text: 'the answer',
+        kind: 'master_post',
+        answers: [real],
+        at: ago(110 * MIN),
+      });
       await seed({
         thread: 'C2',
         text: 'oki nhé',
@@ -370,7 +386,7 @@ describe('a room that answers only mentions, a team member and an acknowledgemen
       });
       await seed({ thread: 'C4', text: 'x', kind: 'reply', at: ago(70 * MIN) });
       expect((await owedTexts()).sort()).toEqual(
-        ['REPORT lỗi đã sửa xong', 'ok nhưng cho em hỏi thêm', 'oki nhé later'].sort(),
+        ['REPORT lỗi đã sửa xong', 'ok nhưng cho em hỏi thêm', 'oki nhé', 'oki nhé later'].sort(),
       );
     } finally {
       await db.execute(sql`DELETE FROM assistant_speaker_links WHERE external_id = 'u-roto'`);
@@ -426,8 +442,8 @@ describe('ISS-1885 s8: the old session decisions and the 24-hour window', () => 
   });
 });
 
-describe('ISS-1885 s8: a colleague of another project and a bot-shaped report open no question', () => {
-  it('owes an account linked to a member of another project of the org what the receiver placed on this project, but no report shaped like a bot', async () => {
+describe('ISS-1885 s8: a colleague of another project and a bot-shaped report are owed as placed', () => {
+  it('owes an account linked to a member of another project of the org what the receiver placed on this project, and a bold dated opening too', async () => {
     await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
     const [home] = await rows<{ org_id: string }>(
       sql`SELECT org_id FROM projects WHERE id = ${w.projectId}::uuid`,
@@ -458,6 +474,8 @@ describe('ISS-1885 s8: a colleague of another project and a bot-shaped report op
       await carryRoomBacklogToMasters({ id: roomId, bindingId, projectId: w.projectId });
       expect((await owedTexts()).sort()).toEqual(
         [
+          '**CDP hằng ngày – 15/12/2026** - 114 đơn',
+          '**Kiểm tra mail 17/12: không có lỗi**',
           'X colleague report to the customer',
           'X a customer asks about an order',
           'X a person writing 3/4 of the order is late',
