@@ -234,7 +234,9 @@ export {
   settleReleaseOnMark,
 } from './owed-merges.js';
 export { type ParkAnswerLanded, parksAnsweredByComment } from './park-answer-landed.js';
-export { parkSinceSql } from './park-since.js';
+export { personNamedBy } from './park-owed.js';
+export { parkSince, parkSinceSql } from './park-since.js';
+export { projectMembersOf, projectOwnerOf } from './project-people.js';
 export { loadIssuePark } from './park-view.js';
 export {
   assertPatternReviewsSettledForIssue,

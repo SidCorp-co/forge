@@ -134,6 +134,7 @@ import {
 import { provideQuestionnairePorts } from './questionnaires/index.js';
 import {
   answerDesignQuestions,
+  answerParkFromComment,
   answeredHoldOf,
   answeredSince,
   answeredSinceSql,
@@ -254,6 +255,7 @@ function provideWorkPipelinePorts(): void {
     personOwesAnAnswer,
     voidCancelledRunQuestions,
     answeredHoldOf,
+    answerParkFromComment,
     recordAnswerResume,
     refreshModuleKnowledgeForIssue,
     readEffectivePolicy,
