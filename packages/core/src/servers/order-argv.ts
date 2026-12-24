@@ -107,6 +107,8 @@ export const CLIENT_ROWS: readonly ClientRow[] = [
   { words: ['php', 'artisan', 'cache:clear'], flags: {} },
   { words: ['php', 'artisan', 'config:clear'], flags: {} },
   { words: ['php', 'artisan', 'migrate:status'], flags: {} },
+  // the one write: pending migrations of a deployed image (catalog 0.13.0, 2026-12-24); no --seed, --pretend or path flag, and never migrate:fresh, migrate:reset or db:wipe
+  { words: ['php', 'artisan', 'migrate'], flags: { '--force': 'switch' } },
   {
     words: ['node'],
     flags: {
