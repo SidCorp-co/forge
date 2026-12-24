@@ -9,7 +9,7 @@ import { db } from '../../src/db/client.js';
 import { casesOwedPorts } from '../../src/execution-ports-cases.js';
 import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
-import { receiveOwed } from '../../src/support/receiver.js';
+import { RECEIVER_TRIES, RECEIVER_WAIT_MS, receiveOwed } from '../../src/support/receiver.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -245,7 +245,7 @@ describe('a receiver that places nothing never costs the message', () => {
     await expect.poll(turns, { timeout: 15_000 }).toBe(1);
     await receiveOwed(new Date(Date.now() + 60_000));
     expect((await roomMessagesOwed(w.projectId)).map((m) => m.text)).not.toContain('still there?');
-    await receiveOwed(new Date(Date.now() + 4 * 60_000));
+    await receiveOwed(new Date(Date.now() + (RECEIVER_TRIES * RECEIVER_WAIT_MS + 60_000)));
     expect(await handed(thread, 'still there?')).toContain('the receiver could not place');
     release();
     // the channel takes its next turn only once that session has ended (ISS-2111)
@@ -291,7 +291,7 @@ describe('a message with no box to run its receiver turn (ISS-2131)', () => {
     );
     const thread = await chat.say(chat.bob, 'hello box?');
     await new Promise((r) => setTimeout(r, 4_000));
-    const later = new Date(Date.now() + 4 * 60_000);
+    const later = new Date(Date.now() + (RECEIVER_TRIES * RECEIVER_WAIT_MS + 60_000));
     await db.execute(
       sql`UPDATE support_actions SET output = jsonb_set(output, '{receiver,at}', to_jsonb(${later.toISOString()}::text)) WHERE thread = ${thread} AND kind = 'message_in'`,
     );
