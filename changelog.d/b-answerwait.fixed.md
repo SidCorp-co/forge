@@ -1,0 +1,2 @@
+- Answering a park whose left status is `reopen` or `on_hold` now resumes it: the answer-resume sent its reason under a key the transition guard does not read, so the move was refused `TRANSITION_REASON_REQUIRED` and the issue stayed at `needs_info`; the answer text is now the reason (ISS-2153).
+- A master's pass brief lists recorded owner words only for threads of its own project in a shared operations room, never another project's thread that `master-posts` refuses `SUPPORT_THREAD_UNKNOWN` (ISS-2154).
