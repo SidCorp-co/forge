@@ -1,4 +1,5 @@
-// The owner's word on an incident (REQ-138 BC-4): core checks who wrote the message, never what it means.
+// The word that ends a stop on an incident's thread (REQ-138 BC-4, ISS-2138): core checks who wrote the message, never what
+// it means. The people who may say it are the binding's and the organization's owners and the author of a quoted complaint.
 
 import type { Refusal } from '@forge/contracts/refusal';
 import type {
@@ -10,7 +11,13 @@ import { and, desc, eq } from 'drizzle-orm';
 import { resolveSpeaker } from '../assistant/index.js';
 import { db } from '../db/client.js';
 import { conversationMessages, conversations } from '../db/schema-conversations.js';
-import { incidentById, incidentOwnersOf, incidentView, resumeRoom } from './room-incident-store.js';
+import {
+  type IncidentRow,
+  incidentById,
+  incidentOwnersOf,
+  incidentView,
+  resumeThread,
+} from './room-incident-store.js';
 import { type RoomRow, roomById } from './store.js';
 import { roomAuth } from './thread.js';
 
@@ -23,10 +30,13 @@ export const refuseIncident = <T>(
 
 const NOTHING = 'Nothing was recorded and the incident stands.';
 
-async function writerOf(
-  room: RoomRow,
-  message: string,
-): Promise<{ userId: string | null; at: Date } | null> {
+export interface Writer {
+  userId: string | null;
+  key: string | null;
+  at: Date;
+}
+
+export async function writerOf(room: RoomRow, message: string): Promise<Writer | null> {
   const [row] = await db
     .select({
       userId: conversationMessages.authorUserId,
@@ -45,14 +55,41 @@ async function writerOf(
     .orderBy(desc(conversationMessages.createdAt))
     .limit(1);
   if (!row) return null;
-  if (row.userId || !row.key) return { userId: row.userId, at: row.at };
+  if (row.userId || !row.key) return { userId: row.userId, key: row.key, at: row.at };
   const { namespace } = await roomAuth(room);
   const who = await resolveSpeaker(
     { source: 'rocketchat', namespace, externalId: row.key },
     room.projectId,
   );
-  return { userId: who.linked ? who.userId : null, at: row.at };
+  return { userId: who.linked ? who.userId : null, key: row.key, at: row.at };
 }
+
+export interface Parties {
+  userIds: Set<string>;
+  keys: Set<string>;
+}
+
+/** Who may stop an incident's thread and let it go on: the owners, and whoever wrote a message the incident quotes. */
+export async function partiesOf(
+  room: RoomRow | null,
+  incident: IncidentRow,
+  owners: readonly string[],
+): Promise<Parties> {
+  const parties: Parties = { userIds: new Set(owners), keys: new Set() };
+  if (!room) return parties;
+  for (const q of incident.quotes) {
+    const quoted = q.messageId ? await writerOf(room, q.messageId) : null;
+    if (quoted?.userId) parties.userIds.add(quoted.userId);
+    if (quoted?.key) parties.keys.add(quoted.key);
+  }
+  return parties;
+}
+
+export const isParty = (w: Writer, p: Parties): boolean =>
+  (w.userId !== null && p.userIds.has(w.userId)) || (w.key !== null && p.keys.has(w.key));
+
+export const WHO_MAY =
+  "an owner of this room's binding or of its organization, or the author of a message quoted on the incident";
 
 export async function recordWord(
   projectId: string,
@@ -73,33 +110,34 @@ export async function recordWord(
     return refuseIncident(
       'ROOM_INCIDENT_RESUMED',
       '/incident',
-      `the owner's word on incident ${incidentId} was recorded at ${incident.resumedAt?.toISOString()}: posting there stands already`,
+      `the word on incident ${incidentId} was recorded at ${incident.resumedAt?.toISOString()}: posting there stands already`,
     );
   }
   const owners = await incidentOwnersOf(projectId);
-  let by = caller.userId;
+  const room = await roomById(incident.roomId);
+  const parties = await partiesOf(room, incident, owners);
+  let by: string | null = caller.userId;
   if (caller.agent || input.message) {
     if (!input.message) {
       return refuseIncident(
         'ROOM_INCIDENT_WORD_UNCITED',
         '/message',
-        `an agent records the owner's word, never its own: name in \`message\` the id of the chat message he said it in, or the owner records it himself. ${NOTHING}`,
+        `an agent records the word of an owner or of the complaint's author, never its own: name in \`message\` the id of the chat message they said it in, or they record it themselves. ${NOTHING}`,
       );
     }
-    const room = await roomById(incident.roomId);
     const writer = room ? await writerOf(room, input.message) : null;
     if (!writer) {
       return refuseIncident(
         'ROOM_INCIDENT_WORD_NOT_OWNERS',
         '/message',
-        `core holds no person's chat message ${input.message}: name the id of a message the owner wrote in a chat Forge reads. ${NOTHING}`,
+        `core holds no person's chat message ${input.message}: name the id of a message ${WHO_MAY} wrote in a chat Forge reads. ${NOTHING}`,
       );
     }
-    if (!writer.userId || !owners.includes(writer.userId)) {
+    if (!isParty(writer, parties)) {
       return refuseIncident(
         'ROOM_INCIDENT_WORD_NOT_OWNERS',
         '/message',
-        `message ${input.message} was written by no account linked to an owner of this room's binding or of its organization, and only an owner's word ends the pause. ${NOTHING}`,
+        `message ${input.message} was written by none of ${WHO_MAY}, and only theirs ends a stop. ${NOTHING}`,
       );
     }
     if (writer.at < incident.createdAt) {
@@ -110,14 +148,14 @@ export async function recordWord(
       );
     }
     by = writer.userId;
-  } else if (!owners.includes(caller.userId)) {
+  } else if (!parties.userIds.has(caller.userId)) {
     return refuseIncident(
       'ROOM_INCIDENT_WORD_NOT_OWNERS',
       '',
-      `only an owner of this room's binding or of its organization ends the pause in his own name; name the chat message he said it in as \`message\`. ${NOTHING}`,
+      `only ${WHO_MAY} records a word in their own name; name the chat message they said it in as \`message\`. ${NOTHING}`,
     );
   }
-  const resumed = await resumeRoom(
+  const resumed = await resumeThread(
     incident,
     { word: input.word, wordBy: by, wordMessageId: input.message ?? null },
     now,

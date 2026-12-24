@@ -5013,6 +5013,13 @@
       "when": 1851033600000,
       "tag": "0788_the_room_receiver_records_each_open_product_question_a_deciders_one_post_answers",
       "breakpoints": true
+    },
+    {
+      "idx": 789,
+      "version": "7",
+      "when": 1851120000000,
+      "tag": "0789_a_room_incident_stops_an_agent_only_by_an_explicit_stop_recorded_on_its_thread",
+      "breakpoints": true
     }
   ]
 }

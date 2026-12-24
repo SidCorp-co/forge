@@ -1,4 +1,4 @@
-// The capability cards of a room incident, recorded by the agent that read the room, and of the owner's word on it (REQ-138, ISS-2046).
+// The capability cards of a room incident, recorded by the agent that read the room, and of the owner's word on it (REQ-138, ISS-2046, ISS-2138).
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
@@ -9,7 +9,7 @@ export const ROOM_INCIDENT_REST_CARDS = {
     situations: [
       {
         when: 'a person writes about you or your work what a colleague would call a complaint, in any wording: weary, sarcastic, “this one”, said to you or to someone else about you',
-        do: 'record signal complaint with the id of that one message in `messages`, and post nothing more in the room',
+        do: 'record signal complaint with the id of that one message in `messages`: its thread goes into careful mode (you are told the thread’s decisions and the quote before you answer there, and say what you changed); you are not paused anywhere',
         watch:
           'a message the agent wrote, or one that is no line of this room in its last 7 days, is refused ROOM_INCIDENT_MESSAGE_WRONG_WRITER or ROOM_INCIDENT_MESSAGE_UNKNOWN; the same message recorded twice is one incident',
       },
@@ -39,24 +39,45 @@ export const ROOM_INCIDENT_REST_CARDS = {
   },
   'POST /api/projects/:id/support/room-incidents/:incident/word': {
     purpose:
-      'Records the owner’s word on a room incident, which ends the pause in that room so its agent posts there again.',
+      'Records the word of an owner, or of the author of a quoted complaint, on a room incident: it ends a stop on that incident’s thread and its careful mode, so the agent posts there again.',
     situations: [
       {
-        when: 'a room is paused by a complaint and its owner says you may post there again',
-        do: 'record his words as he wrote them in `word`, with `message` the id of the chat message he said it in; every incident standing in that room ends with it',
+        when: 'a thread is stopped, or in careful mode after a complaint, and its owner or the person who complained says you may go on there',
+        do: 'record their words as they wrote them in `word`, with `message` the id of the chat message they said it in; every incident standing in that thread ends with it, no other thread',
         watch:
-          'a message no account linked to an owner wrote, or one from before the incident, is refused ROOM_INCIDENT_WORD_NOT_OWNERS, and a word with no message ROOM_INCIDENT_WORD_UNCITED',
+          'a message written by neither an owner nor the author of a quoted message, or one from before the incident, is refused ROOM_INCIDENT_WORD_NOT_OWNERS, and a word with no message ROOM_INCIDENT_WORD_UNCITED',
       },
     ],
     practice: [
-      'Wait for his words: the notice he got is no word from him, and a member of the room saying “go on” is not the owner.',
+      'Wait for their words: the notice the owner got is no word from them, and a member of the room who neither owns the binding nor wrote a quoted line saying “go on” is no word.',
       'What stands, with its quotes, the posts made anyway and the word: `GET /api/projects/:id/support/room-incidents`. How the reader would read a room’s past, writing nothing: `GET …/room-incidents/replay?rid=&from=&to=`.',
     ],
     example: { word: 'Ok, go on, but keep it short.', message: 'q7XkP2mN9aB4cD8e' },
-    redFlag:
-      'Posting in a paused room because a day has passed, with no word of the owner recorded.',
+    redFlag: 'Posting in a stopped thread because a day has passed, with no word recorded.',
     family: 'rooms',
     audience: ['master', 'bot'],
-    scenarios: ['a room’s agent kept posting after a person complained about it'],
+    scenarios: ['a room’s agent kept posting in a stopped thread'],
+  },
+  'POST /api/projects/:id/support/room-incidents/:incident/stop': {
+    purpose:
+      'Records an explicit stop said in an incident’s thread by an owner or by the author of a quoted complaint: the only thing that holds you from posting there. Other threads of the room are not affected.',
+    situations: [
+      {
+        when: 'in a thread with an incident, a binding or org owner or the person whose complaint is quoted tells you to stop (“dừng”, “stop”, in any wording)', // i18n-allow: the Vietnamese stop word a person says, read by meaning
+        do: 'record it with `message` the id of that message, and post nothing more in that thread until their word is recorded',
+        watch:
+          'a message from anyone else is refused ROOM_INCIDENT_WORD_NOT_OWNERS, and one said in another thread ROOM_INCIDENT_STOP_WRONG_THREAD; a complaint alone is never a stop',
+      },
+    ],
+    practice: [
+      'Read the meaning, not the word: a complaint, a sigh or “this one is tiring” is no stop; an instruction to stop answering is.',
+      'Settle each message of the stopped thread with support.silent and keep working in Forge on what was asked.',
+    ],
+    example: { message: 'q7XkP2mN9aB4cD8e', word: 'dừng' }, // i18n-allow: the Vietnamese stop word a person says, read by meaning
+    redFlag:
+      'Stopping in a thread, or in the whole room, because someone complained, when nobody said stop.',
+    family: 'rooms',
+    audience: ['master', 'bot'],
+    scenarios: ['an owner told the agent to stop in one thread'],
   },
 } satisfies Record<string, CapabilityCardBody>;

@@ -9,6 +9,7 @@ import {
   linesOf,
   postsBefore,
   quoteOf,
+  standingComplaintIn,
 } from './room-incident-store.js';
 import { tellSoon } from './room-incident-watch.js';
 import { type IncidentOutcome, refuseIncident } from './room-incident-word.js';
@@ -80,9 +81,12 @@ export async function recordIncident(
   const [first] = ordered;
   const [last] = ordered.slice(-1);
   if (!first || !last) throw new Error('support: a recorded incident cites no message');
+  // a second complaint line of a thread already in careful mode joins that incident: the owners are told once of it
+  const joined =
+    repeat || body.signal !== 'complaint' ? null : await standingComplaintIn(room.id, last.thread);
   const row = await keepIncident(room, {
     signal: body.signal,
-    subjectKey: first.messageId ?? `${first.thread}@${first.at}`,
+    subjectKey: joined?.subjectKey ?? first.messageId ?? `${first.thread}@${first.at}`,
     thread: last.thread,
     quotes: ordered.map(quoteOf),
     agentPosts: repeat ? [] : await postsBefore(room.id),

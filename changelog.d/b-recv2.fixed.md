@@ -1,0 +1,1 @@
+**A room incident pauses no agent by itself.** A complaint records the incident, tells the owners once and puts its own thread in careful mode (the thread's decisions and the quote ride the turn); an agent stops posting in a thread only on an explicit stop said there by an owner or the complaint's author, and the same people's word ends it, in that thread alone (ISS-2138).

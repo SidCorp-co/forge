@@ -23,6 +23,8 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/receiver-turn.ts
 // @direct-test-of packages/core/src/support/room-incident-routes.ts
 // @direct-test-of packages/core/src/support/room-incident-note.ts
+// @direct-test-of packages/core/src/support/room-incident-stop.ts
+// @direct-test-of packages/core/src/support/room-incident-careful.ts
 // @direct-test-of packages/core/src/masters/owed-room-incidents.ts
 // @direct-test-of packages/core/src/support/master-voice-post.ts
 // @direct-test-of packages/core/src/support/master-post-answer.ts
@@ -35,6 +37,8 @@ type Incident = {
   signal: string;
   state: string;
   pauses: boolean;
+  careful: boolean;
+  stop: { messageId: string; text: string | null } | null;
   thread: string;
   quotes: Line[];
   agentPosts: Line[];
@@ -78,6 +82,8 @@ const record = (signal: string, messages: string[], as = agent) =>
   api(as, 'POST', `${base()}/room-incidents`, { rid: chat.rid, signal, messages });
 const say = (word: Record<string, unknown>, id: string, as = w.owner) =>
   api(as, 'POST', `${base()}/room-incidents/${id}/word`, word);
+const stop = (body: Record<string, unknown>, id: string, as = agent) =>
+  api(as, 'POST', `${base()}/room-incidents/${id}/stop`, body);
 
 beforeAll(async () => {
   await w.start();
@@ -127,64 +133,136 @@ describe('an answer said to be given already', () => {
   });
 });
 
-describe('a complaint about the agent', () => {
+describe('a complaint about the agent (REQ-138 revision 4, ISS-2138): careful mode, never a pause', () => {
   let incident: Incident;
   let thread = '';
+  let tung = '';
 
-  it('is an incident the master is told to stop posting on, before any line asking for a post', async () => {
+  it('is an incident whose thread is in careful mode: the master is told to take care there and is not told to stop', async () => {
     const id = await chat.say(chat.bob, 'Thằng này rất mệt nhé');
     thread = id;
+    tung = id;
     await recorded(id);
     expect(await quoting(id)).toBeUndefined();
     expect((await record('complaint', [id])).status).toBe(201);
     incident = await raised(id);
-    expect(incident).toMatchObject({ signal: 'complaint', pauses: true });
-    const taught = await line();
-    expect(taught).toContain(`STOP POSTING IN ROOM ${chat.rid}`);
-    expect(taught).toContain('Thằng này rất mệt nhé');
-    expect(taught).toContain(`support/room-incidents/${incident.id}/word`);
-  });
-
-  it('refuses no post made anyway: it goes out, is kept on the incident and is flagged to the owner', async () => {
-    const out = await post(thread, 'Dạ em xin lỗi anh.');
-    expect(out.status, JSON.stringify(out.body)).toBe(201);
-    expect(String(out.body.note)).toContain(incident.id);
-    expect(chat.linesIn(chat.rid).map((l) => l.text)).toContain('Dạ em xin lỗi anh.');
-    const now = (await incidents()).find((i) => i.id === incident.id);
-    expect(now?.postsAnyway.map((p) => p.text)).toEqual(['Dạ em xin lỗi anh.']);
-    await expect
-      .poll(async () => (await bell(incident.id)).map((b) => b.title), { timeout: 15_000 })
-      .toContain('The agent posted while paused in this room');
-    await expect.poll(async () => (await bell(incident.id)).length, { timeout: 15_000 }).toBe(4);
-    expect(new Set((await bell(incident.id)).map((b) => b.delivery)).size).toBe(2);
-    expect(await line()).toContain('STOP POSTING');
-  });
-
-  it('ends on the owner’s word alone: an agent names a message he wrote after it', async () => {
-    const uncited = await say({ word: 'ok' }, incident.id, agent);
-    expect(refusalCodes(uncited.body)).toEqual(['ROOM_INCIDENT_WORD_UNCITED']);
-    const bobs = await chat.say(chat.bob, 'Thôi cứ nhắn tiếp đi');
-    await recorded(bobs);
-    const notHis = await say({ word: 'go on', message: bobs }, incident.id, agent);
-    expect(refusalCodes(notHis.body)).toEqual(['ROOM_INCIDENT_WORD_NOT_OWNERS']);
-    expect((await quoting(thread))?.state).toBe('standing');
-
-    const his = await chat.say(chat.alice, 'Được rồi, trả lời ngắn thôi nhé');
-    await recorded(his);
-    const ok = await say(
-      { word: 'Được rồi, trả lời ngắn thôi nhé', message: his },
-      incident.id,
-      agent,
-    );
-    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
-    expect(await quoting(thread)).toMatchObject({
-      state: 'resumed',
+    expect(incident).toMatchObject({
+      signal: 'complaint',
       pauses: false,
-      word: { text: 'Được rồi, trả lời ngắn thôi nhé', by: w.ownerId, messageId: his },
+      careful: true,
+      stop: null,
     });
     const taught = await line();
+    expect(taught).toContain(`CARE IN THREAD ${thread} OF ROOM ${chat.rid}`);
+    expect(taught).toContain('Thằng này rất mệt nhé');
+    expect(taught).toContain('You are not paused');
     expect(taught).not.toContain('STOP POSTING');
-    expect(taught).toContain('You may post in that room again');
+    expect(taught).toContain(`support/room-incidents/${incident.id}/stop`);
+  });
+
+  it('refuses and flags no post: a post in that thread goes out and is kept on no incident', async () => {
+    const out = await post(thread, 'Dạ em xin lỗi anh, em đã sửa cách trả lời.');
+    expect(out.status, JSON.stringify(out.body)).toBe(201);
+    expect(chat.linesIn(chat.rid).map((l) => l.text)).toContain(
+      'Dạ em xin lỗi anh, em đã sửa cách trả lời.',
+    );
+    expect(String(out.body.note ?? '')).not.toContain('holds you stopped');
+    const now = (await incidents()).find((i) => i.id === incident.id);
+    expect(now?.postsAnyway).toEqual([]);
+    const other = await chat.say(chat.bob, 'Một việc khác ở thread khác.');
+    await recorded(other);
+    const elsewhere = await post(other, 'Dạ anh, em xem ngay.');
+    expect(elsewhere.status, JSON.stringify(elsewhere.body)).toBe(201);
+    expect(String(elsewhere.body.note ?? '')).not.toContain(incident.id);
+  });
+
+  it('notifies the owners once however many lines join it: a second complaint line of the thread is the same incident', async () => {
+    await expect.poll(async () => (await bell(incident.id)).length, { timeout: 15_000 }).toBe(2);
+    const more = await chat.say(chat.bob, 'Vẫn mệt như trước', thread);
+    await recorded(more);
+    expect((await record('complaint', [more])).status).toBe(201);
+    const same = (await incidents()).filter((i) => i.thread === thread && i.signal === 'complaint');
+    expect(same).toHaveLength(1);
+    expect(same[0]?.quotes.map((q) => q.messageId)).toEqual([tung, more]);
+    await new Promise((r) => setTimeout(r, 1_500));
+    expect((await bell(incident.id)).length).toBe(2);
+  });
+
+  it('is stopped only by an explicit stop of an owner or of the complaint’s author, said in that thread', async () => {
+    const stranger = await chat.say(chat.carol, 'dừng đi', thread);
+    await recorded(stranger);
+    const refused = await stop({ message: stranger, word: 'dừng đi' }, incident.id);
+    expect(refusalCodes(refused.body)).toEqual(['ROOM_INCIDENT_WORD_NOT_OWNERS']);
+
+    const elsewhere = await chat.say(
+      chat.alice,
+      'dừng',
+      await chat.say(chat.alice, 'một thread khác'),
+    );
+    await recorded(elsewhere);
+    const wrong = await stop({ message: elsewhere, word: 'dừng' }, incident.id);
+    expect(refusalCodes(wrong.body)).toEqual(['ROOM_INCIDENT_STOP_WRONG_THREAD']);
+    expect((await quoting(tung))?.pauses).toBe(false);
+
+    const owner = await chat.say(chat.alice, 'dừng', thread);
+    await recorded(owner);
+    const ok = await stop({ message: owner, word: 'dừng' }, incident.id);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    expect(await quoting(tung)).toMatchObject({
+      pauses: true,
+      stop: { messageId: owner, text: 'dừng' },
+    });
+    expect(await line()).toContain(`STOP POSTING IN THREAD ${thread} OF ROOM ${chat.rid}`);
+  });
+
+  it('holds only the stopped thread: a post there is kept and flagged, a post in another thread is not', async () => {
+    const held = await post(thread, 'Dạ em vẫn trả lời.');
+    expect(held.status, JSON.stringify(held.body)).toBe(201);
+    expect(String(held.body.note)).toContain('holds you stopped in this thread');
+    const now = (await incidents()).find((i) => i.id === incident.id);
+    expect(now?.postsAnyway.map((p) => p.text)).toEqual(['Dạ em vẫn trả lời.']);
+    await expect
+      .poll(async () => (await bell(incident.id)).map((b) => b.title), { timeout: 15_000 })
+      .toContain('The agent posted while stopped in this thread');
+    const other = await chat.say(chat.bob, 'Thread khác nữa.');
+    await recorded(other);
+    const free = await post(other, 'Dạ em trả lời ở đây.');
+    expect(String(free.body.note ?? '')).not.toContain('holds you stopped');
+    expect((await incidents()).find((i) => i.id === incident.id)?.postsAnyway).toHaveLength(1);
+  });
+
+  it('ends on the word of an owner or of the complaint’s author alone, and only on its own thread', async () => {
+    const uncited = await say({ word: 'ok' }, incident.id, agent);
+    expect(refusalCodes(uncited.body)).toEqual(['ROOM_INCIDENT_WORD_UNCITED']);
+    const carols = await chat.say(chat.carol, 'cho trả lời tiếp đi', thread);
+    await recorded(carols);
+    const notParty = await say({ word: 'go on', message: carols }, incident.id, agent);
+    expect(refusalCodes(notParty.body)).toEqual(['ROOM_INCIDENT_WORD_NOT_OWNERS']);
+    expect((await quoting(tung))?.state).toBe('standing');
+
+    const otherThread = await chat.say(chat.bob, 'Một thread khác có khiếu nại');
+    await recorded(otherThread);
+    expect((await record('complaint', [otherThread])).status).toBe(201);
+
+    // the real shape of ISS-2138: the author of the quoted complaint, who owns nothing, lets the agent go on
+    const authors = await chat.say(
+      chat.bob,
+      'ok, cho trả lời tiếp, không cần hỏi anh Chương',
+      thread,
+    );
+    await recorded(authors);
+    const ok = await say({ word: 'ok, cho trả lời tiếp', message: authors }, incident.id, agent);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(await quoting(tung)).toMatchObject({
+      state: 'resumed',
+      pauses: false,
+      careful: false,
+      word: { text: 'ok, cho trả lời tiếp', messageId: authors },
+    });
+    expect((await quoting(otherThread))?.state).toBe('standing');
+    const taught = await line();
+    expect(taught).not.toContain(`STOP POSTING IN THREAD ${thread}`);
+    expect(taught).toContain('You may post in that thread again');
     const again = await say({ word: 'ok' }, incident.id);
     expect(refusalCodes(again.body)).toEqual(['ROOM_INCIDENT_RESUMED']);
   });

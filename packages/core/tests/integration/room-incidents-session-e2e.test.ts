@@ -17,6 +17,7 @@ import { AgentWorld } from '../helpers/support-agent-world.js';
 
 const w = new AgentWorld();
 let incident = '';
+let thread = '';
 
 const list = async () =>
   (await api(w.owner, 'GET', `/api/projects/${w.projectId}/support/room-incidents`)).body
@@ -29,7 +30,7 @@ beforeAll(async () => {
 afterAll(() => w.stop());
 
 describe('a session room after a complaint', () => {
-  it('keeps the post an agent made after recording a complaint, and refuses it no post', async () => {
+  it('is in careful mode after a complaint: the agent’s post is refused nothing and kept on no incident (ISS-2138)', async () => {
     let replied: Record<string, unknown> = {};
     const { id, turn } = await w.hear(
       () => w.stand.say(w.stand.alice, '@babo Thằng này rất mệt nhé'),
@@ -56,11 +57,12 @@ describe('a session room after a complaint', () => {
     const [found] = await list();
     expect(found?.signal).toBe('complaint');
     incident = String(found?.id);
+    thread = id;
     expect(turn.text).toContain('Thằng này rất mệt nhé');
     expect(replied.isError, JSON.stringify(replied)).toBe(false);
     expect(JSON.stringify(replied.posting)).toContain(incident);
     expect(w.threadLines(w.stand.rid, id).map((l) => l.text)).toEqual(['I am sorry about that.']);
-    expect((await list())[0]?.postsAnyway.map((p) => p.text)).toEqual(['I am sorry about that.']);
+    expect((await list())[0]?.postsAnyway).toEqual([]);
   });
 
   it('gives the owner’s chat the incident with its quote and the thread link', async () => {
@@ -71,23 +73,62 @@ describe('a session room after a complaint', () => {
            WHERE kind = 'message_in' AND actor_kind = 'core'
              AND input->'ownerNotice'->>'kind' = 'room-incident' ORDER BY created_at`)
       ).map((r) => r.note);
-    await expect.poll(async () => (await notice()).length, { timeout: 30_000 }).toBe(2);
-    const [told, flagged] = await notice();
+    await expect.poll(async () => (await notice()).length, { timeout: 30_000 }).toBe(1);
+    const [told] = await notice();
     expect(told).toContain('Thằng này rất mệt nhé');
     expect(told).toContain(`Thread: ${w.stand.serverUrl}`);
     expect(told).toContain(`room-incidents/${incident}/word`);
-    expect(flagged).toContain('I am sorry about that.');
   });
 
-  it('keeps the pause on each turn until the owner’s word, then carries the word', async () => {
-    const quiet = await w.hear(
+  it('puts careful mode in the complaint’s thread only, stops on an explicit stop there, and carries the word', async () => {
+    const reply = async (
+      _t: unknown,
+      act: (a: Record<string, unknown>) => Promise<unknown>,
+      message: () => { thread: string },
+    ) => {
+      await act({ action: 'reply', thread: message().thread, text: 'Noted.' });
+    };
+    const other = await w.hear(
       () => w.stand.say(w.stand.bob, '@babo how do I print a label?'),
+      reply,
+    );
+    expect(other.turn.text).not.toContain('careful mode');
+    expect(other.turn.text).not.toContain(incident);
+
+    const here = await w.hear(
+      () => w.stand.say(w.stand.bob, '@babo and an envelope?', thread),
+      reply,
+    );
+    expect(here.turn.text).toContain('careful mode');
+    expect(here.turn.text).toContain('Thằng này rất mệt nhé');
+    expect(here.turn.text).toContain('Decisions that stand in this thread');
+
+    const stopped = await w.hear(
+      () => w.stand.say(w.stand.alice, '@babo dừng', thread),
       async (_t, act, message) => {
         const m = message();
-        await act({ action: 'silent', thread: m.thread, message: m.message, reason: 'paused' });
+        const out = await api(
+          w.owner,
+          'POST',
+          `/api/projects/${w.projectId}/support/room-incidents/${incident}/stop`,
+          { message: m.message, word: 'dừng' },
+        );
+        expect(out.status, JSON.stringify(out.body)).toBe(201);
+        await act({ action: 'silent', thread: m.thread, message: m.message, reason: 'stopped' });
       },
     );
-    expect(quiet.turn.text).toContain("until the project's owner says you may");
+    expect(stopped.turn.text).toContain('careful mode');
+    const held = await w.hear(
+      () => w.stand.say(w.stand.bob, '@babo and a stamp?', thread),
+      async (_t, act, message) => {
+        const m = message();
+        await act({ action: 'silent', thread: m.thread, message: m.message, reason: 'stopped' });
+      },
+    );
+    expect(held.turn.text).toContain('You are stopped in this thread');
+    const free = await w.hear(() => w.stand.say(w.stand.bob, '@babo and tape?'), reply);
+    expect(free.turn.text).not.toContain('You are stopped');
+
     const word = await api(
       w.owner,
       'POST',
@@ -96,12 +137,10 @@ describe('a session room after a complaint', () => {
     );
     expect(word.status, JSON.stringify(word.body)).toBe(200);
     const next = await w.hear(
-      () => w.stand.say(w.stand.bob, '@babo and an envelope?'),
-      async (_t, act, message) => {
-        await act({ action: 'reply', thread: message().thread, text: 'From the order page.' });
-      },
+      () => w.stand.say(w.stand.bob, '@babo and an envelope?', thread),
+      reply,
     );
-    expect(next.turn.text).not.toContain("until the project's owner says you may");
+    expect(next.turn.text).not.toContain('You are stopped');
     expect(next.turn.text).toContain('Answer them again, short.');
   });
 });
