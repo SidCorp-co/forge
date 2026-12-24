@@ -31,15 +31,17 @@ export function gateCheckLead(
         : `none reported in the ${window} minutes allowed after the commit was made at ${since}`;
     return `${declared} has not reported on commit ${commit}: ${waited}.`;
   }
+  const waitedFor = typeof d?.waitedSeconds === 'number' ? d.waitedSeconds : null;
+  const gaveUp = waitedFor === null ? '' : ` after waiting ${waitedFor} seconds for it`;
   if (d?.status === 'unreported') {
+    // a wait that ran names the seconds it ran; the report window is only what a wait not yet taken allows
+    if (waitedFor !== null) {
+      const made = since === null ? '' : ` (made at ${since})`;
+      return `${declared} had not reported on commit ${commit}${gaveUp}${made}.`;
+    }
     const wait =
       since === null ? '' : ` (made at ${since}, waited for up to ${window ?? '?'} minutes)`;
     return `${declared} has not reported on commit ${commit} yet${wait}.`;
-  }
-  const waitedFor = typeof d?.waitedSeconds === 'number' ? d.waitedSeconds : null;
-  const gaveUp = waitedFor === null ? '' : ` after waiting ${waitedFor} seconds for it`;
-  if (d?.status === 'unreported' && waitedFor !== null) {
-    return `${declared} had not reported on commit ${commit}${gaveUp}.`;
   }
   const state = d?.status === 'queued' ? 'queued' : 'still running';
   return `${declared} is ${state} on commit ${commit}${since === null ? '' : `, started at ${since}`}${gaveUp}.`;

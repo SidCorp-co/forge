@@ -136,4 +136,11 @@ describe('the release blocker a reading stands as', () => {
     expect(wait?.message).toContain('still running');
     expect(wait?.message).not.toMatch(/\d+s ago|\d+ minutes ago/);
   });
+  it('names the seconds waited for a check that never reported, not the report window (ISS-841 c4)', () => {
+    const base = read([], minutesBefore(5));
+    expect(base.state).toBe('pending');
+    const waited = declaredGateBlocker({ ...base, waitedSeconds: 900 } as never);
+    expect(waited?.message).toContain('after waiting 900 seconds');
+    expect(waited?.message).not.toContain('waited for up to');
+  });
 });
