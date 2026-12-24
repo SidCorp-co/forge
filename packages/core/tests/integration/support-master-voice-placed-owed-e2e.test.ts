@@ -34,7 +34,7 @@ const EPOD = '00000000-0000-4000-8000-0000000000e1';
 let seq = 0;
 
 async function seedPlaced(o: { text: string; created: Date; handed: Date; projects: string[] }) {
-  await rows(
+  const [r] = await rows<{ id: string }>(
     sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, delivered_at, created_at)
         VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${THREAD}, 'message_in', 'member', ${OWNER}, 'owner',
                 ${JSON.stringify({ text: o.text, addressed: 'others', replyTo: 'relayed-1' })}::jsonb,
@@ -42,12 +42,13 @@ async function seedPlaced(o: { text: string; created: Date; handed: Date; projec
                 ${`ext-${++seq}`}, ${sqlTimestamp(o.created)}, ${sqlTimestamp(o.created)})
         RETURNING id`,
   );
+  return String(r?.id);
 }
 
-const masterPost = (when: Date) =>
+const masterPost = (when: Date, answers: string[]) =>
   db.execute(
     sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
-        VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${THREAD}, 'routed', 'session', 'master_post', '{"text":"answered"}'::jsonb, ${sqlTimestamp(when)})`,
+        VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${THREAD}, 'routed', 'session', 'master_post', ${JSON.stringify({ text: 'answered', answers })}::jsonb, ${sqlTimestamp(when)})`,
   );
 const clear = () => db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
 const owedTo = async (project: string) => (await roomMessagesOwed(project)).map((m) => m.text);
@@ -82,9 +83,14 @@ afterAll(async () => {
 describe('ISS-2193: the owed read follows the receiver’s placement', () => {
   it('lists a placed owner message (team seat, addressed others, a reply) though a master post answered an earlier-handed message', async () => {
     await clear();
-    await seedPlaced({ text: 'earlier', created: at(0), handed: at(1), projects: [w.projectId] });
+    const earlier = await seedPlaced({
+      text: 'earlier',
+      created: at(0),
+      handed: at(1),
+      projects: [w.projectId],
+    });
     await seedPlaced({ text: 'later', created: at(10), handed: at(30), projects: [w.projectId] });
-    await masterPost(at(20)); // answers `earlier`; `later` was handed only at 30
+    await masterPost(at(20), [earlier]); // answers `earlier`; `later` was handed only at 30
     expect(await owedTo(w.projectId)).toEqual(['later']);
   });
 
@@ -97,13 +103,13 @@ describe('ISS-2193: the owed read follows the receiver’s placement', () => {
 
   it('does not list a message once a post was made after it was handed on', async () => {
     await clear();
-    await seedPlaced({
+    const answered = await seedPlaced({
       text: 'answered',
       created: at(10),
       handed: at(11),
       projects: [w.projectId],
     });
-    await masterPost(at(20));
+    await masterPost(at(20), [answered]);
     expect(await owedTo(w.projectId)).toEqual([]);
   });
 });
@@ -115,9 +121,14 @@ describe('ISS-2193: a message waiting on its master past ten minutes is on the r
 
   it('reads MASTER_WAIT while an old placed message is unanswered, and not once a post answers it', async () => {
     await clear();
-    await seedPlaced({ text: 'waiting', created: at(10), handed: at(11), projects: [w.projectId] });
+    const waiting = await seedPlaced({
+      text: 'waiting',
+      created: at(10),
+      handed: at(11),
+      projects: [w.projectId],
+    });
     expect(await codes()).toContain('MASTER_WAIT');
-    await masterPost(at(20));
+    await masterPost(at(20), [waiting]);
     expect(await codes()).not.toContain('MASTER_WAIT');
   });
 });

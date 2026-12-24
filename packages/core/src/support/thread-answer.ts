@@ -104,3 +104,33 @@ export function answersMessage(
   const from = Math.max(message.createdAt.getTime(), message.handedAt?.getTime() ?? 0);
   return at.getTime() > from;
 }
+
+export interface PostRead {
+  at: Date;
+  tool: string | null;
+  answers: readonly string[];
+  project: string | null;
+}
+
+export function postAnswersMessage(
+  post: PostRead,
+  message: {
+    id: string;
+    createdAt: Date;
+    handedAt?: Date | undefined;
+    projects: readonly string[];
+  },
+): boolean {
+  if (!answersMessage(post.at, message)) return false;
+  if (post.tool !== MASTER_POST) return true;
+  if (!post.answers.includes(message.id)) return false;
+  return (
+    message.projects.length === 0 ||
+    (post.project !== null && message.projects.includes(post.project))
+  );
+}
+
+export const postAnswersOf: SQL = sql`COALESCE(${supportActions.input}->'answers', '[]'::jsonb)`;
+export const postProjectOf: SQL = sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text)`;
+export const answersOfRow = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];

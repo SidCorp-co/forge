@@ -241,6 +241,7 @@ describe("inside one read across a person's projects, each project's reads answe
             state: r.state,
             landedOn: r.landedOn,
             releasedAt: r.releasedAt,
+            deployed: r.deployed,
             issueKeys: r.contents.flatMap((g) => g.issues.map((i) => i.key)).sort(),
           })),
         );

@@ -2,6 +2,8 @@ import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { noTurnCredentialDeviceReason, pickTurnCredentialDevice } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
 import { agentSessions } from '../db/schema.js';
+import { heartbeatBeatSql } from '../db/session-vocabulary.js';
+import { getLoopThresholds } from '../jobs/index.js';
 import type { ContentBlock } from '../lib/agent-stream-parser.js';
 import { agentTurnFailure, type EndedSession } from './conversation-agent-failure.js';
 import {
@@ -14,12 +16,13 @@ import {
 import type { Executor } from './db-executor.js';
 
 /**
- * At most one live runner-hosted turn per room.
+ * At most one live runner-hosted turn per room. A session still marked running whose beat is older than the
  */
 export async function hasInFlightConversationAgentTurn(
   projectId: string,
   conversationId: string,
 ): Promise<boolean> {
+  const beatFloor = new Date(Date.now() - getLoopThresholds().heartbeatMs).toISOString();
   const rows = await db
     .select({ id: agentSessions.id })
     .from(agentSessions)
@@ -27,6 +30,7 @@ export async function hasInFlightConversationAgentTurn(
       and(
         eq(agentSessions.projectId, projectId),
         eq(agentSessions.status, 'running'),
+        sql`${heartbeatBeatSql(sql`${agentSessions}`)} >= ${beatFloor}`,
         sql`${agentSessions.metadata} -> ${CONVERSATION_AGENT_MARKER}::text ->> 'conversationId' = ${conversationId}`,
       ),
     )

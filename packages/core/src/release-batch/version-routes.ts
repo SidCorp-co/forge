@@ -418,10 +418,11 @@ const rosterCorrectionBody = zValidator(
       issueIds: z.array(z.uuid()).min(1).max(200),
       reason: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX),
       evidence: z.string().trim().min(10).max(REASON_PARAGRAPH_MAX),
+      from: z.string().trim().min(1).max(40).optional(),
     })
     .strict(),
   invalid(
-    'the correction is { issueIds, reason, evidence }: the issues the release omitted (1 to 200), why its roster was incomplete, and the git command and answer showing its head holds them',
+    'the correction is { issueIds, reason, evidence, from? }: the issues the release omitted (1 to 200), why its roster was incomplete, and the git command and answer showing its head holds them; `from` names the release that lists them now and did not carry them, so each moves onto this one',
     'RELEASE_ROSTER_CORRECTION_SHAPE',
   ),
 );

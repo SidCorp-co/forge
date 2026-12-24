@@ -13,6 +13,7 @@ import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { untilReceived } from '../helpers/support-receiver-turn.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-backlog.ts
@@ -69,6 +70,7 @@ describe('a binding converting with messages its old bot left', () => {
         { timeout: 20_000 },
       )
       .toBeGreaterThanOrEqual(3);
+    await untilReceived();
     await rows(
       sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input)
           VALUES (${room?.id}::uuid, ${w.projectId}::uuid, ${answered}, 'reply', 'session', 'reply', '{"text":"ok"}'::jsonb)`,

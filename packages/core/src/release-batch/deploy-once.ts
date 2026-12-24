@@ -7,11 +7,19 @@
 // and the commit is the head of the branch the binding's environment deploys from, read on the
 // project's source host as the door is called. An explicit redeploy still goes out, and says so.
 
+import type { ConfigRefusalCode } from '@forge/contracts/project-config';
 import { type DeployCaller, type SentDeploy, sentDeploysOf } from '../integrations/deploy/index.js';
 import { resolveSourceHost } from '../integrations/source-host/index.js';
 import { userNames } from '../lib/people.js';
+import { refuser } from '../lib/refusal.js';
 import { readDeployHolds } from '../pipeline/index.js';
-import { bindingOf, environmentsOf, readProjectDocument } from '../project-config/index.js';
+import {
+  bindingOf,
+  deployedPlacesOf,
+  environmentsOf,
+  type ProjectDocument,
+  readProjectDocument,
+} from '../project-config/index.js';
 
 export type { DeployCaller };
 
@@ -35,13 +43,34 @@ export interface AlreadySent {
 
 const short = (sha: string | null) => (sha ? sha.slice(0, 12) : 'an unread commit');
 
-/** The head of the branch the environment this binding deploys builds from, read on the host. */
+const refuseBranch = refuser<ConfigRefusalCode>('DEPLOYS_FROM_MISSING');
+
+export function branchOfBinding(document: ProjectDocument, bindingId: string): string | null {
+  if (document.source.type !== 'git') return null;
+  const place = environmentsOf(document)
+    .flatMap(deployedPlacesOf)
+    .find((p) => bindingOf(p) === bindingId);
+  if (!place) {
+    throw refuseBranch(
+      'BINDING_NOT_FOUND',
+      `deploy binding ${bindingId} is declared by no environment and no site of this project's document, so no branch can be read for it; a deploy binding is written at /environments/<name>/deployment/binding or /environments/<name>/sites/<i>/deployment/binding.`,
+      '/environments',
+    );
+  }
+  const branch = place.declaration.deploysFrom;
+  if (!branch) {
+    throw refuseBranch(
+      'DEPLOYS_FROM_MISSING',
+      `deploy binding ${bindingId} belongs to "${place.name}", whose environment declares no deploysFrom, so the branch it builds is unknown and the default branch is never assumed; set /environments/<name>/deploysFrom to one of source.git.branches.`,
+      '/environments',
+    );
+  }
+  return branch;
+}
+
 export async function deployCommitOf(projectId: string, bindingId: string): Promise<DeployCommit> {
   const held = await readProjectDocument(projectId);
-  const env = held ? environmentsOf(held.document).find((e) => bindingOf(e) === bindingId) : null;
-  const source = held?.document.source;
-  const branch =
-    env?.declaration.deploysFrom ?? (source?.type === 'git' ? source.git.defaultBranch : null);
+  const branch = held ? branchOfBinding(held.document, bindingId) : null;
   if (!branch) return { commit: null, why: 'no branch is declared for this binding to deploy' };
   try {
     const host = await resolveSourceHost(projectId, 'kernel');

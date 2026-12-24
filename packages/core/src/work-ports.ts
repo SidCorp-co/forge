@@ -1,5 +1,4 @@
-// The composition root's half of every port the work context declares: the modules work may not
-// import, handed to it at boot so work stays upstream of execution and of the contexts below it.
+// The composition root's half of every port the work context declares, handed to it at boot.
 
 import { countsAsReport } from '@forge/contracts/feedback';
 import { RUN_STANDING_LIST_MAX } from '@forge/contracts/run-standing';
@@ -34,7 +33,7 @@ import {
   resolveProjectHandle,
 } from './conversations/index.js';
 import { provideDevelopmentPorts } from './development/index.js';
-import { ADMITTED_RUNNER, readRunGate } from './devices/index.js';
+import { ADMITTED_RUNNER, projectHasLiveMaster, readRunGate } from './devices/index.js';
 import {
   decideChannelGate,
   doorOf,
@@ -346,6 +345,7 @@ export function provideWorkPorts(): void {
     readProjectDocument,
     readJudge: (projectId) => readVerifiedJudge(projectId),
     masterServingOf,
+    projectHasLiveMaster,
     changedTracedOf,
     readLandingBranches,
     settleChangeRequestRelease,

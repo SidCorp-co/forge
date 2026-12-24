@@ -1,0 +1,4 @@
+// What the evening notice asks of the master (ISS-2047 c4): core writes no word of the message, and
+// teaches that every line it hands is said, in the master's own words.
+export const OWNER_EVENING_ASK =
+  'This is the owner\'s one evening message: the day\'s asks, each with its record, status and who it waits on; where nothing slipped it is one line. Every line below is said, each in your own words: a line may be reworded or folded into a sentence, never left out (the scheduled agent runs share, \'N of M took an action\', is one of them, with its figures). Before you post, read the draft with `forge-runner api projects/<projectId>/support/master-draft-checks -X POST -d \'{"draft":"…","rid":"<room>","thread":"<the check id above>"}\'`: it names a line whose figures the draft shows none of. Say it in his language and your own words, one post; if the room refuses the post, reword it and post again, never filler.';

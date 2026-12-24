@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const rows: unknown[][] = [];
 vi.mock('../db/client.js', () => ({
   db: {
+    update: () => ({ set: (v: unknown) => ({ where: async () => void updates.push(v) }) }),
     select: () => ({
       from: () => ({
         where: () => {
@@ -16,6 +17,12 @@ vi.mock('../db/client.js', () => ({
       }),
     }),
   },
+}));
+const updates: unknown[] = [];
+const own = vi.fn();
+vi.mock('../integrations/source-host/index.js', () => ({ resolveSourceHost: async () => ({}) }));
+vi.mock('./approved-head-descendant.js', () => ({
+  ownReleaseDiff: (...a: unknown[]) => own(...a),
 }));
 const head = vi.fn();
 vi.mock('./deploy-once.js', () => ({ deployCommitOf: (...a: unknown[]) => head(...a) }));
@@ -39,7 +46,15 @@ const setup = (metadata: unknown, approval: unknown) => {
   rows.push([{ metadata }], approval ? [approval] : []);
 };
 
-beforeEach(() => head.mockReset());
+beforeEach(() => {
+  head.mockReset();
+  own.mockReset();
+  own.mockResolvedValue({
+    own: false,
+    why: "src/app.ts changed beyond the release's own changelog and version",
+  });
+  updates.length = 0;
+});
 
 describe('a release deploy after the branch moved past the approval', () => {
   it('is refused RELEASE_DEPLOY_HEAD_MOVED naming both commits and the way on, before anything is sent', async () => {
@@ -51,6 +66,24 @@ describe('a release deploy after the branch moved past the approval', () => {
     expect(said).toContain('aaaaaaa');
     expect(said).toContain('bbbbbbb');
     expect(said).toContain('/approvals');
+  });
+
+  it('names why the head is no promotion of the approved commit', async () => {
+    setup(null, { decision: 'approved', commit: A });
+    head.mockResolvedValue({ commit: B, why: null });
+    const err = await run().catch((e) => e);
+    expect((err as RefusalError).message).toContain('src/app.ts changed beyond');
+    expect(updates).toEqual([]);
+  });
+
+  it("goes on where the head is the approved commit plus the release's own promotion, and records both commits", async () => {
+    setup(null, { id: 'ap1', decision: 'approved', commit: A, note: null });
+    head.mockResolvedValue({ commit: B, why: null });
+    own.mockResolvedValue({ own: true, files: ['CHANGELOG.md', 'package.json'] });
+    await expect(run()).resolves.toBeUndefined();
+    const note = (updates[0] as { note: string }).note;
+    expect(note).toContain(A);
+    expect(note).toContain(B);
   });
 
   it('passes where the head is the approved commit', async () => {

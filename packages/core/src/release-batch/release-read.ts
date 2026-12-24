@@ -58,6 +58,7 @@ import {
   type Part,
   reworkedIn,
   type Shared,
+  servedVersionOf,
   type WeighedIssue,
   weighedOf,
 } from './release-read-views.js';
@@ -240,15 +241,16 @@ function recordedVerificationOf(metadata: unknown): RecordedVerification | null 
 export async function productionOf(
   projectId: string,
   current: string | null,
+  read?: Awaited<ReturnType<typeof readReleasePath>>,
 ): Promise<ReleaseProduction> {
-  const read = await readReleasePath(projectId);
-  if (!read.ok) return { ok: false, reason: read.reason };
-  const prod = read.path.production;
+  const path = read ?? (await readReleasePath(projectId));
+  if (!path.ok) return { ok: false, reason: path.reason };
+  const prod = path.path.production;
   return {
     ok: true,
     name: prod?.name ?? null,
     url: prod?.declaration.url ?? null,
-    serving: current,
+    serving: servedVersionOf(prod != null, current),
   };
 }
 

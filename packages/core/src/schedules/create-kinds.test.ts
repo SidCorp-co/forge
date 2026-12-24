@@ -25,7 +25,7 @@ describe('creating a cleanup schedule', () => {
   it('refuses a prompt, naming the kind and why (it runs the cleanup window)', () => {
     const out = createSchema.safeParse({ ...base, kind: 'cleanup', prompt: 'do it' });
     expect(out.success).toBe(false);
-    expect(JSON.stringify(out.error?.issues)).toContain(
+    expect(out.error?.issues.map((i) => i.message).join(' ')).toContain(
       'prompt must be omitted when kind is "cleanup"',
     );
   });

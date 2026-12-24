@@ -1,0 +1,1 @@
+**Every read of a project with no production environment says its release is "Not deployed".** Release list, status, home, the Releases page and the release page agree: production serves no version there (ISS-2188).

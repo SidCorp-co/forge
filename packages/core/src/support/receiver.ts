@@ -14,7 +14,7 @@ import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.
 import { candidatesOfChatRoom } from './master-voice-reach.js';
 import { answererIn } from './one-answerer.js';
 import { answererAfterPlacement } from './one-answerer-placed.js';
-import { splitOverdue } from './receiver-retry.js';
+import { notStartedBoundMs, settleFailedHandled, splitOverdue } from './receiver-retry.js';
 import {
   claimForReceiver,
   heldPast,
@@ -33,6 +33,8 @@ import { treeFactsOf } from './tree-facts.js';
 
 export const RECEIVER_TRIES = 2;
 export const RECEIVER_WAIT_MS = 3 * 60_000;
+/** The window the room health line reads failed messages over (`health.ts:unplacedByReceiverOf`). */
+const UNPLACED_WINDOW_MS = 2 * 60 * 60_000;
 export const RECEIVER_FAILED_TOOL = 'receiver_failed';
 
 const keyOf = (r: ActionRow) => `${r.conversationId}|${r.externalId}`;
@@ -88,6 +90,8 @@ async function handOn(
       as,
     );
     for (const r of taken) {
+      // placed only as an exchange between people: nobody owes it, so no master is woken (ISS-2207)
+      if (facts.get(keyOf(r))?.exchange) continue;
       const placedOn = facts.get(keyOf(r))?.projects ?? [];
       const wake = wakeTargetsOf(placedOn, reach, voicedProjectsOf(r));
       const named = placedOn.some((p: string) => reach.includes(p)) ? wake : [];
@@ -152,7 +156,7 @@ async function handOnNotStarted(
   const waits = started.reason === 'no-device' || started.reason === 'in-flight';
   const spent = (r: ActionRow) =>
     waits
-      ? now.getTime() - r.createdAt.getTime() >= RECEIVER_WAIT_MS
+      ? now.getTime() - r.createdAt.getTime() >= notStartedBoundMs(RECEIVER_WAIT_MS, RECEIVER_TRIES)
       : (receiverMarkOf(r.output)?.attempt ?? 0) >= RECEIVER_TRIES;
   await handOn(room, owed.filter(spent), { state: 'failed', cause });
   for (const r of owed.filter((row) => !spent(row))) {
@@ -281,6 +285,9 @@ export async function onReceiverEnded(end: RoomReceiverEnd): Promise<void> {
 
 export async function receiveOwed(now: Date = new Date()): Promise<void> {
   await releaseHeld(now);
+  await settleFailedHandled(now, UNPLACED_WINDOW_MS).catch((err) =>
+    logger.error({ err }, 'support: failed messages answered or placed since were not settled'),
+  );
   const late = await receiverOverdue(new Date(now.getTime() - RECEIVER_WAIT_MS));
   for (const roomId of new Set(late.map((r) => r.roomId))) {
     const room = await roomById(roomId);

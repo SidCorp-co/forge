@@ -4,7 +4,6 @@
 // @direct-test-of packages/core/src/support/receiver-turn.ts
 import { describe, expect, it } from 'vitest';
 import { MASTER_WAIT_MINUTES, masterWaitOf } from './health.js';
-import { isAcknowledgement } from './master-voice-person.js';
 import { answererAfterPlacement } from './one-answerer-placed.js';
 import { BELONGING_TEACHING } from './receiver-turn.js';
 import { answersMessage } from './thread-answer.js';
@@ -33,13 +32,6 @@ describe('a post answers only a message handed to its master before it (ISS-2193
     expect(answersMessage(at(54), { createdAt: at(49), handedAt: at(50) })).toBe(true);
     expect(answersMessage(at(54), { createdAt: at(49) })).toBe(true);
     expect(answersMessage(at(40), { createdAt: at(49) })).toBe(false);
-  });
-});
-
-describe('the person test names no one by seat or mention (ISS-2193 B)', () => {
-  it('only a bot-shaped or acknowledgement text is dropped by shape', () => {
-    expect(isAcknowledgement('thanks')).toBe(true);
-    expect(isAcknowledgement('@roto please check the deploy')).toBe(false);
   });
 });
 

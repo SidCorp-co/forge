@@ -74,6 +74,7 @@ describe('the sentences a room reads', () => {
   it('turn red on a planted sentence, naming its file and its words', () => {
     const planted = literalsNaming(
       'support/rules.ts',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the planted file's own source text
       'export const note = (key: string) => `${key} will not be done: the team declined it.`;\n',
     );
     expect(planted).toHaveLength(1);

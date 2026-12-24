@@ -232,6 +232,7 @@ interface IssuePorts {
   readJudge: (projectId: string) => Promise<VerifiedJudge | null>;
   /** Whether a live master serves the project (`masters/read.ts:masterServingOf`), so a wait on it can read stuck. */
   masterServingOf: (projectId: string) => Promise<MasterServing>;
+  projectHasLiveMaster: (projectId: string) => Promise<boolean>;
   changedTracedOf: (
     executor: Pick<Tx, 'execute'>,
     issueIds: readonly string[],
@@ -429,6 +430,7 @@ export const projectCreatorOf = port('projectCreatorOf');
 
 export const settleOpenQuestions = port('settleOpenQuestions');
 export const masterServingOf = port('masterServingOf');
+export const projectHasLiveMaster = port('projectHasLiveMaster');
 export const withdrawParkQuestions = port('withdrawParkQuestions');
 export const voidStewardDecisionsOnMove = port('voidStewardDecisionsOnMove');
 export const openParkWaitsOn = port('openParkWaitsOn');

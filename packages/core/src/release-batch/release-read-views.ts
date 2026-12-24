@@ -276,6 +276,18 @@ export function releasedNotDeployedLabel(
   return state === 'shipped' && deployable === false ? 'Released, not deployed' : null;
 }
 
+export function servedVersionOf(deployable: boolean, current: string | null): string | null {
+  return deployable ? current : null;
+}
+
+export function liveEnvironmentOf(
+  state: Part['state'],
+  deployed: boolean | undefined,
+): 'production' | 'testing' | null {
+  if (state === 'shipped') return deployed === false ? null : 'production';
+  return state === 'landed' ? 'testing' : null;
+}
+
 export function summaryOf(p: Part, s: Shared): ReleaseSummary {
   const facts = p.issueIds.flatMap((id) => s.facts.issues.get(id) ?? []);
   const judged = weighedOf(p, s).map((w) => w.readings.map((r) => r.view));

@@ -59,11 +59,18 @@ async function message(
                 ${JSON.stringify({ text, ...input })}::jsonb, ${JSON.stringify({ receiver: { state: 'placed', attempt: 1, at: at.toISOString() } })}::jsonb, ${`ext-${text}`}, ${sqlTimestamp(at)}, ${sqlTimestamp(at)})`,
   );
 }
-async function post(room: string, thread: string, at: Date, forProject?: string, said = 'trả lời') {
+async function post(
+  room: string,
+  thread: string,
+  at: Date,
+  forProject?: string,
+  said = 'trả lời',
+  answers?: string[],
+) {
   await db.execute(
     sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
         VALUES (${room}::uuid, (SELECT project_id FROM support_rooms WHERE id = ${room}::uuid), ${thread}, 'routed', 'session', 'master_post',
-                ${JSON.stringify({ text: said, voice: 'master', ...(forProject ? { for: forProject } : {}) })}::jsonb, ${sqlTimestamp(at)})`,
+                ${JSON.stringify({ text: said, voice: 'master', ...(forProject ? { for: forProject } : {}), ...(answers ? { answers } : {}) })}::jsonb, ${sqlTimestamp(at)})`,
   );
 }
 const owedTo = async (p: string, text: string) =>
@@ -191,7 +198,8 @@ describe('a chat room bound by two projects has one choice for a message', () =>
       sql`UPDATE support_actions SET output = ${JSON.stringify({ voiced: block })}::jsonb WHERE room_id = ${recA}::uuid AND input->>'text' = ${text}`,
     );
     expect(await owedTo(A, text)).toBe(true);
-    await post(recB, 'T3', ago(5 * MIN));
+    const asked = (await roomMessagesOwed(A)).find((m) => m.text === text);
+    await post(recB, 'T3', ago(5 * MIN), A, 'trả lời', [String(asked?.id)]);
     expect(await owedTo(A, text)).toBe(false);
   });
 

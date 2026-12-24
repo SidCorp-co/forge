@@ -79,10 +79,8 @@ describe('an ask the master posted outside the waiting message thread', () => {
       asks: m.id,
     });
     expect(asked.status, JSON.stringify(asked.body)).toBe(201);
-    expect(
-      (await post({ rid: chat.rid, thread: m.thread, text: 'Mình đang hỏi người giữ token.' }))
-        .status,
-    ).toBe(201);
+    const said = { rid: chat.rid, thread: m.thread, text: 'Mình đang hỏi người giữ token.' };
+    expect((await post({ ...said, answers: [m.id] })).status).toBe(201);
     expect(
       (await owed()).find((o) => o.id === m.id),
       'closed',

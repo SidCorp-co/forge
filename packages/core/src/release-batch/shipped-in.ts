@@ -31,6 +31,7 @@ import { refuseRelease } from './refuse.js';
 import { releaseClaims } from './releasing-recovery.js';
 import { refuseNotHeld } from './shipped-in-held.js';
 import { type ShippedReleaseRun, shippedReleaseRuns } from './shipped-releases.js';
+import { type ShippedVersion, shippedVersions } from './shipped-versions.js';
 
 export const SHIPPED_IN_NONE = 'issue.shippedInNone';
 
@@ -384,7 +385,7 @@ export async function recordShippedIn(args: ShippedInArgs): Promise<ShippedInRes
         `it is closed into ${release.version} from \`draft\`.`
       : `Shipped in ${release.version}, recorded by its agent: ${args.evidence}. ` +
         `That release was cut before this issue's merged mark was written, so it never claimed it; ` +
-        `it is closed into ${release.version}, which was verified serving \`${release.commit}\`.`,
+        `it is closed into ${release.version}${release.commit ? `, which was verified serving \`${release.commit}\`` : ', as its release record names it'}.`,
   });
   return { issueId: row.id, version: release.version, runId: release.runId, closed: true };
 }
@@ -394,11 +395,11 @@ export async function shippableRelease(
   row: { issSeq: number; landedAt: Date },
   version: string,
   filing: { number: number; commit: string } | null,
-): Promise<ShippedReleaseRun> {
-  const releases = await shippedReleaseRuns(projectId);
-  const release = releases.find((r) => r.version === version);
+): Promise<ShippedVersion> {
+  // the read the release page uses, so what it reads shipped is never refused here as unknown (ISS-2179)
+  const [release] = await shippedVersions(projectId, version);
   if (!release) {
-    const shipped = releases
+    const shipped = (await shippedVersions(projectId))
       .slice(-5)
       .map((r) => r.version)
       .join(', ');
@@ -417,8 +418,15 @@ export async function shippableRelease(
 async function refuseUncontained(
   projectId: string,
   filing: { number: number; commit: string },
-  release: ShippedReleaseRun,
+  release: ShippedVersion,
 ): Promise<void> {
+  if (release.commit === null) {
+    throw refuseRelease(
+      'RELEASE_SHIPPED_IN_UNVERIFIED',
+      `${release.version} names no commit (its record was written without one), so whether it contains \`${filing.commit}\`, the merge of change request ${filing.number}, cannot be read. Record it on a release that names its commit.`,
+      '/version',
+    );
+  }
   let status: string;
   try {
     const host = await resolveSourceHost(projectId, 'kernel');

@@ -64,10 +64,10 @@ async function seedMember(o: {
   return String(r?.id);
 }
 
-const masterPost = (at_: Date, thread = THREAD) =>
+const masterPost = (at_: Date, thread = THREAD, answers: string[] = []) =>
   db.execute(
     sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
-        VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${thread}, 'routed', 'session', 'master_post', '{"text":"answered"}'::jsonb, ${sqlTimestamp(at_)})`,
+        VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${thread}, 'routed', 'session', 'master_post', ${JSON.stringify({ text: 'answered', answers })}::jsonb, ${sqlTimestamp(at_)})`,
   );
 const silent = (at_: Date, thread = THREAD) =>
   db.execute(
@@ -213,7 +213,11 @@ describe('ISS-2043: the owner writes in a thread its master owns', () => {
   });
 
   it('owes nothing once the master answers in the thread, and a rebuild does not owe it again', async () => {
-    await masterPost(at(330));
+    await masterPost(
+      at(330),
+      THREAD,
+      (await roomMessagesOwed(w.projectId)).map((m) => m.id),
+    );
     expect(await owedTexts()).toEqual([]);
     // the sweeps may take the answered blocks back; nothing is then carried again
     await retractBacklogBlocks();

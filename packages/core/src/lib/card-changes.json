@@ -970,14 +970,19 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:projectId/releases/:version/roster-corrections": {
-    "hash": "f913a9ddd77634f0",
-    "on": "2026-12-11",
-    "by": "ISS-1693"
+    "hash": "ca6e1562292fef51",
+    "on": "2026-12-24",
+    "by": "ISS-2204"
   },
   "POST /api/projects/:projectId/releases/:version/roster-judgement": {
     "hash": "ba01510bf474db00",
     "on": "2026-12-06",
     "by": "ISS-1638"
+  },
+  "POST /api/projects/:projectId/releases/:version/standing": {
+    "hash": "a4578a5141f0fe3e",
+    "on": "2026-12-24",
+    "by": "ISS-2204"
   },
   "POST /api/projects/:projectId/releases/harm-check": {
     "hash": "45532fb2c6c59924",

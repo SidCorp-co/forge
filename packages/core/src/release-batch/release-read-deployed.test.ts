@@ -2,9 +2,11 @@
 // ISS-2188: a project declaring no production environment reads "Released, not deployed", never live.
 import { describe, expect, it } from 'vitest';
 import {
+  liveEnvironmentOf,
   type Part,
   releasedNotDeployedLabel,
   type Shared,
+  servedVersionOf,
   summaryOf,
 } from './release-read-views.js';
 
@@ -89,5 +91,15 @@ describe('a release of a project with no production environment (ISS-2188)', () 
     });
     expect(summaryOf(part('draft'), shared(false)).stateLabel).toBeNull();
     expect(releasedNotDeployedLabel('draft', false)).toBeNull();
+  });
+
+  it("serves no version and names no environment a person's home calls live, from the same declaration", () => {
+    // the shipped release of a no-production project, however it was recorded: production serves nothing
+    expect(servedVersionOf(false, '0.5.0')).toBeNull();
+    expect(servedVersionOf(true, '0.5.0')).toBe('0.5.0');
+    expect(liveEnvironmentOf('shipped', false)).toBeNull();
+    expect(liveEnvironmentOf('shipped', true)).toBe('production');
+    expect(liveEnvironmentOf('shipped', undefined)).toBe('production');
+    expect(liveEnvironmentOf('landed', false)).toBe('testing');
   });
 });

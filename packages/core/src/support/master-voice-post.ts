@@ -65,7 +65,7 @@ async function reservedBefore(
 export async function postInVoicedThread(
   actor: { userId: string; projectId: string },
   room: RoomRow,
-  input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes' | 'ask'> & {
+  input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes' | 'ask' | 'answers'> & {
     thread: string;
   },
 ): Promise<
@@ -108,6 +108,7 @@ export async function postInVoicedThread(
       by: actor.userId,
       voice: 'master',
       ...(input.closes ? { closes: input.closes } : {}),
+      ...(input.answers ? { answers: input.answers } : {}),
       ...(promise ? { promise } : {}),
       ...(slot?.ok ? { ask: slot.value.askId } : {}),
       ...(room.projectId === actor.projectId ? {} : { for: actor.projectId }),

@@ -22,6 +22,7 @@ import { issues } from '../db/schema.js';
 import { filingAnsweredBy, issueKeysAndTitles, recordActivityTx } from '../issues/index.js';
 import { peopleOf } from '../lib/people.js';
 import { runWearingVersion, shippedReleasesOf, writeRunMetadata } from '../pipeline/index.js';
+import { RELEASE_RECORD_SOURCE } from './claim-conflicts.js';
 import { refuseRelease } from './refuse.js';
 import { readShippedInRow, shippableRelease } from './shipped-in.js';
 
@@ -95,8 +96,10 @@ export async function correctShippedIn(
   const from = current ? await runWearingVersion(args.projectId, current.version) : null;
   const viaRecord =
     from !== null &&
-    idsIn(from.metadata.rosterClosed).includes(row.id) &&
-    !idsIn(from.metadata.issueIds).includes(row.id);
+    ((idsIn(from.metadata.rosterClosed).includes(row.id) &&
+      !idsIn(from.metadata.issueIds).includes(row.id)) ||
+      (from.metadata.source === RELEASE_RECORD_SOURCE &&
+        idsIn(from.metadata.issueIds).includes(row.id)));
   if (row.status !== 'closed' || !current || !from || !viaRecord || !row.landedAt) {
     throw refuseRelease(
       'RELEASE_SHIPPED_IN_NOT_CORRECTABLE',
@@ -105,7 +108,7 @@ export async function correctShippedIn(
         : !current || !from
           ? `ISS-${row.issSeq} is \`closed\` and no shipped release lists it, so there is no shipped-in record to correct.`
           : !viaRecord
-            ? `ISS-${row.issSeq} shipped on release ${current.version}'s own roster, not through a shipped-in record, so there is no shipped-in record to correct.`
+            ? `ISS-${row.issSeq} shipped on release ${current.version}'s own roster, and that release was cut by Forge, not recorded by an agent, so there is no record to correct.`
             : `ISS-${row.issSeq} holds no merged mark, so there is no landing a release could have shipped.`,
       '/issueId',
     );

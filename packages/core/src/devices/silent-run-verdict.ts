@@ -25,7 +25,13 @@ export function silentRunVerdict(args: {
     : { act: 'none' };
 }
 
-export type SignKind = 'start' | 'declaration' | 'turn row' | 'lease write' | 'master answer';
+export type SignKind =
+  | 'start'
+  | 'declaration'
+  | 'turn row'
+  | 'lease write'
+  | 'lease renewal'
+  | 'master answer';
 
 export interface Sign {
   at: Date | null;
@@ -38,4 +44,24 @@ export function latestSign(signs: Sign[]): { at: Date; kind: SignKind } | null {
     if (s.at && (!best || s.at.getTime() > best.at.getTime())) best = { at: s.at, kind: s.kind };
   }
   return best;
+}
+
+export function signOfRow(row: Record<string, unknown>): { at: Date; kind: SignKind } | null {
+  const at = (v: unknown): Date | null => (v ? new Date(String(v)) : null);
+  return latestSign([
+    { at: at(row.created_at), kind: 'declaration' },
+    { at: at(row.started_at), kind: 'start' },
+    { at: at(row.last_turn_at), kind: 'turn row' },
+    { at: at(row.last_lease_at), kind: 'lease write' },
+    { at: at(row.last_renewal_at), kind: 'lease renewal' },
+    { at: at(row.answered_at), kind: 'master answer' },
+  ]);
+}
+
+export function noticeTarget(args: {
+  declaringMasterUserId: string | null;
+  creatorUserId: string | null;
+}): { userId: string | null; fellBack: boolean } {
+  if (args.declaringMasterUserId) return { userId: args.declaringMasterUserId, fellBack: false };
+  return { userId: args.creatorUserId, fellBack: true };
 }

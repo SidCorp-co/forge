@@ -6,7 +6,7 @@ import { and, asc, desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues } from '../db/schema-issues.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
-import { reasonedDecisionsOn } from '../issues/record-events/decision-read.js';
+import { reasonedDecisionsOn } from '../issues/index.js';
 import { TOOL as MASTER_POST_TOOL } from './master-post.js';
 import { ASKED_TOOL } from './master-voice-asked.js';
 import { mentionedMemberIn, roomOwnerLabel } from './master-voice-asked-person.js';
