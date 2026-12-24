@@ -1,4 +1,3 @@
-
 import { sql } from 'drizzle-orm';
 import { resolveSpeaker } from '../assistant/index.js';
 import { db } from '../db/client.js';

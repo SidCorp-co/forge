@@ -1,4 +1,3 @@
-
 import type { SupportAnswerQuestionRequest } from '@forge/contracts/support-channel';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';

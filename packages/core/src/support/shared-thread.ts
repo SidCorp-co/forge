@@ -1,4 +1,3 @@
-
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';

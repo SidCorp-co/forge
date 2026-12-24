@@ -1,4 +1,3 @@
-
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentSessionTurns } from '../db/schema.js';

@@ -1,4 +1,3 @@
-
 import { and, asc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projects } from '../db/schema-projects.js';

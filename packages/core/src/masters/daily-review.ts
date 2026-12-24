@@ -1,4 +1,3 @@
-
 import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import type { DailyReviewFireRefusal } from '@forge/contracts/schedules';
 import { sql } from 'drizzle-orm';
