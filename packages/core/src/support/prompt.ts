@@ -303,7 +303,11 @@ async function withOwes(
 
 /** A room's messages as its session reads them: a channel agent's with their group and what core read of them. */
 export async function roomMessages(room: RoomRow, rows: readonly ActionRow[]): Promise<string> {
-  return withIncidents(room, await withGatherOwed(room, await roomMessagesOf(room, rows)));
+  return withIncidents(
+    room,
+    await withGatherOwed(room, await roomMessagesOf(room, rows)),
+    new Set(rows.map((r) => r.thread)),
+  );
 }
 
 /** The messages with, after them, each gather-decided message of the room still unanswered (ISS-1685). */

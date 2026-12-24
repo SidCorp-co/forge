@@ -5020,6 +5020,13 @@
       "when": 1851120000000,
       "tag": "0789_a_copied_variable_is_audited_like_a_revealed_one",
       "breakpoints": true
+    },
+    {
+      "idx": 790,
+      "version": "7",
+      "when": 1851206400000,
+      "tag": "0790_a_room_incident_stops_an_agent_only_by_an_explicit_stop_recorded_on_its_thread",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
-// The live side of a bound room: it refuses and rewrites no post, and reads no meaning (REQ-138).
+// The live side of a bound room: it refuses and rewrites no post, and reads no meaning (REQ-138). A post is only
+// flagged when an explicit stop stands in its own thread; a complaint alone pauses nothing (ISS-2138).
 
 import type { RoomIncidentLine } from '@forge/contracts/room-incidents';
 import { logger } from '../lib/logger.js';
@@ -6,9 +7,9 @@ import type { RoomLine } from './room-incident-read.js';
 import {
   addPostAnyway,
   type IncidentRow,
-  pauseOf,
   quoteOf,
   recentLines,
+  stoppedIn,
   unansweredPostsOf,
 } from './room-incident-store.js';
 import { tellIncident } from './room-incident-tell.js';
@@ -24,7 +25,8 @@ export function tellSoon(incident: IncidentRow): void {
 }
 
 export interface PostRead {
-  paused: IncidentRow | null;
+  /** The incident whose explicit stop holds the agent in the post's thread. */
+  stopped: IncidentRow | null;
   unanswered: RoomIncidentLine[];
 }
 
@@ -41,18 +43,18 @@ export async function readAgentPost(
       authorKey: null,
       at: now.toISOString(),
     };
-    const paused = await pauseOf(room.id);
-    if (paused) {
-      await addPostAnyway(paused.id, quoteOf(line));
-      tellSoon(paused);
+    const stopped = await stoppedIn(room.id, post.thread);
+    if (stopped) {
+      await addPostAnyway(stopped.id, quoteOf(line));
+      tellSoon(stopped);
     }
     const lines = await recentLines(room.id, now);
-    return { paused, unanswered: unansweredPostsOf(line, lines) };
+    return { stopped, unanswered: unansweredPostsOf(line, lines) };
   } catch (err) {
     logger.error(
       { err, roomId: room.id, messageId: post.messageId },
       'support: a post was made and its room could not be read for an incident',
     );
-    return { paused: null, unanswered: [] };
+    return { stopped: null, unanswered: [] };
   }
 }
