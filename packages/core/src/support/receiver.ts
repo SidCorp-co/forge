@@ -24,6 +24,7 @@ import {
   receivingRows,
 } from './receiver-state.js';
 import { receiverTurnText } from './receiver-turn.js';
+import { wakeTargetsOf } from './receiver-wake.js';
 import { type ActionRow, insertAction, type RoomRow, roomById } from './store.js';
 import { treeFactsOf } from './tree-facts.js';
 
@@ -84,7 +85,9 @@ async function handOn(
       as,
     );
     for (const r of taken) {
-      const named = (facts.get(keyOf(r))?.projects ?? []).filter((p: string) => reach.includes(p));
+      const placedOn = facts.get(keyOf(r))?.projects ?? [];
+      const wake = wakeTargetsOf(placedOn, reach, voicedProjectsOf(r));
+      const named = placedOn.some((p: string) => reach.includes(p)) ? wake : [];
       if (named.length > 0 && isVoicedRow(r)) {
         await tx
           .update(supportActions)
@@ -93,7 +96,7 @@ async function handOn(
           })
           .where(eq(supportActions.id, r.id));
       }
-      await wakeMasters(tx, named.length > 0 ? named : voicedProjectsOf(r), r.id);
+      await wakeMasters(tx, wake, r.id);
     }
     return taken;
   });
@@ -121,9 +124,13 @@ async function handOn(
   if (moved.some((r) => !isVoicedRow(r))) await deliverWaiting(room.id);
 }
 
+// the receiver is offered every project of the chat room (candidatesOfChatRoom), so a placement on any of them is honoured
 async function ownProjectsOf(room: RoomRow): Promise<string[]> {
   const voice = await masterVoiceOf(room);
-  return voice ? mastersOfVoicedRoom(room, voice) : [];
+  if (!voice) return [];
+  const own = await mastersOfVoicedRoom(room, voice);
+  const offered = await candidatesOfChatRoom(room);
+  return [...new Set([...own, ...offered.map((c) => c.id)])];
 }
 
 // no box or a turn still running waits, spending no attempt; a refused dispatch spends one

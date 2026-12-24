@@ -1,0 +1,1 @@
+**A receiver turn on a busy thread stays small, and a channel keeps its one session.** A changes-only turn shares 12 KB across its sections, a failed first turn no longer opens a second session, and a placement on a project of the chat room wakes that project's master (ISS-2118, ISS-2111).
