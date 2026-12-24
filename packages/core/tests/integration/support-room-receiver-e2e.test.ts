@@ -187,7 +187,11 @@ describe('a message of a bound room goes through the receiver before its master 
     });
     w.box.receiverModel = async (turn, tree) => {
       await held;
-      ok(await place(turn, tree, [{ act: 'open', kind: 'fact', statement: 'He thanks the team' }]));
+      ok(
+        await place(turn, tree, [
+          { act: 'open', kind: 'question', statement: 'He thanks the team' },
+        ]),
+      );
     };
     await chat.say(chat.bob, 'thanks', thread);
     await expect.poll(() => w.box.receiverTurns.length, { timeout: 15_000 }).toBe(turns + 2);
@@ -357,7 +361,7 @@ describe('what a receiver may do', () => {
       const act = (args: Record<string, unknown>) => w.box.tool(turn.token, args);
       out.push(await act({ action: 'reply', thread: turn.thread, text: 'I am speaking' }));
       out.push(await act({ action: 'tree', thread: 'other', door: 'precedents', payload: {} }));
-      ok(await place(turn, tree, [{ act: 'open', kind: 'fact', statement: 'He says hello' }]));
+      ok(await place(turn, tree, [{ act: 'open', kind: 'question', statement: 'He says hello' }]));
     };
     const said = chat.lines.length;
     await handed(await chat.say(chat.bob, 'hello there'), 'hello there');

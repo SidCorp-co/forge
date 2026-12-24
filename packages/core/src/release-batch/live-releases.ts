@@ -13,10 +13,10 @@ import { issues } from '../db/schema.js';
 import { activeIssuePrefix } from '../issues/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { releaseRunsByIds } from '../pipeline/index.js';
+import { readReleasePath } from '../project-config/index.js';
 import { readReleaseNaming } from './naming.js';
 import { releaseLinesOf } from './release-cuts.js';
-import { productionDeclared } from './release-held-facts.js';
-import { placeDraft, placeParts, productionOf, wentOutParts } from './release-read.js';
+import { placeDraft, placeParts, productionFromPath, wentOutParts } from './release-read.js';
 import type { Part } from './release-read-views.js';
 import { currentReleaseVersion, readLineage } from './version-store.js';
 import { issueIdsOf } from './versions.js';
@@ -53,15 +53,17 @@ export async function latestLive(
   const picked = [out.find((p) => p.state === 'shipped'), out.find((p) => p.state === 'landed')]
     .filter((p): p is Part => p !== undefined)
     .flatMap((p) => (p.runId ? [{ part: p, runId: p.runId }] : []));
-  const [rows, production, prefix, deployed] = await Promise.all([
+  const [rows, path, prefix] = await Promise.all([
     releaseRunsByIds(
       projectId,
       picked.map((p) => p.runId),
     ),
-    productionOf(projectId, current),
+    readReleasePath(projectId),
     activeIssuePrefix(projectId),
-    productionDeclared(projectId),
   ]);
+  const production = productionFromPath(path, current);
+  // one read of the release path answers both: what production serves and whether it is declared at all (ISS-2188)
+  const deployed = path.ok ? path.path.production != null : true;
   const byId = new Map(rows.map((r) => [r.id, r]));
   const carried = new Map(
     picked.map((p) => [p.runId, issueIdsOf(byId.get(p.runId)?.metadata ?? {})]),

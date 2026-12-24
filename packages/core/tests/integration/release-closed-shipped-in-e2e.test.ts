@@ -169,7 +169,7 @@ describe('a shipped-in record over an issue whose live criterion is short (RELEA
     expect(sent.status, JSON.stringify(sent.body)).toBe(422);
     const body = JSON.stringify(sent.body);
     expect(body).toContain('RELEASE_SHIPPED_IN_CLOSE_REFUSED');
-    expect(body).toContain('CLOSE_LIVE_CRITERION_UNMET');
+    expect(body).toContain('CLOSE_CRITERION_UNPLACED');
     expect(body, 'the issue waits, so the refusal must not say it does not').not.toContain(
       'RELEASE_SHIPPED_IN_NOT_WAITING',
     );

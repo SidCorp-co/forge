@@ -57,8 +57,8 @@ import {
   detailOf,
   type Part,
   reworkedIn,
-  servedVersionOf,
   type Shared,
+  servedVersionOf,
   type WeighedIssue,
   weighedOf,
 } from './release-read-views.js';
@@ -242,7 +242,14 @@ export async function productionOf(
   projectId: string,
   current: string | null,
 ): Promise<ReleaseProduction> {
-  const read = await readReleasePath(projectId);
+  return productionFromPath(await readReleasePath(projectId), current);
+}
+
+/** `productionOf` over a release path already read, so one read answers it and `productionDeclared` (ISS-2188). */
+export function productionFromPath(
+  read: Awaited<ReturnType<typeof readReleasePath>>,
+  current: string | null,
+): ReleaseProduction {
   if (!read.ok) return { ok: false, reason: read.reason };
   const prod = read.path.production;
   return {
