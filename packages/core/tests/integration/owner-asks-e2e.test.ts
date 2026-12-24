@@ -294,7 +294,10 @@ describe('a quiet day still ends in one line (REQ-130 BC-5)', () => {
     const { tellOwnerSummaries } = await import('../../src/owner-summary-sweep.js');
     const quietOwner = (await createTestUser({ verified: true })).id;
     const quiet = (await createTestProject(quietOwner)).id;
-    const issue = await createTestIssue(quiet, quietOwner, 1, { status: 'open', createdAt: new Date() });
+    const issue = await createTestIssue(quiet, quietOwner, 1, {
+      status: 'open',
+      createdAt: new Date(),
+    });
     await db.execute(sql`
       INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source)
       VALUES ('issue', ${issue.id}, 'open', 'in_progress', 'user', 'agent', 'test')`);
