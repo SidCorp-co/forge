@@ -380,6 +380,7 @@ describe('the preview setting is saved through the project document (BC-11, BC-1
     const refused = await open(agent, id);
     expect(refused.status, JSON.stringify(refused.body)).toBe(403);
     expect(JSON.stringify(refused.body)).toMatch(/TIER_ACT_EXCEEDS.*preview `dev` is staging tier/);
+    expect(JSON.stringify(refused.body)).toMatch(/To open it:.*allows\.staging\.write/);
     await seedTierPolicy(projectId, {});
     expect((await world.livePreview(id, agent)).id).toBeTruthy();
   });

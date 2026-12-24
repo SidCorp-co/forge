@@ -108,12 +108,16 @@ export async function requireAgentTier(
   resource: HeldResource,
   act: TierAct,
   grantors: string,
-  instead?: string,
+  instead?: string | ((tier: TierDecision['tier']) => string),
 ): Promise<void> {
   if (agency !== 'agent') return;
   const decision = await tierDecisionOf(projectId, resource, act);
   if (decision.reach === 'allow') return;
-  throw tierActExceeds(decision, grantors, instead);
+  throw tierActExceeds(
+    decision,
+    grantors,
+    typeof instead === 'function' ? instead(decision.tier) : instead,
+  );
 }
 
 export async function boxWriteTier(
