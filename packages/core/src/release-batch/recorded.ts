@@ -350,9 +350,13 @@ export async function writeLedger(
     recorded: `recorded by its agent as ${args.version}`,
     landed: `landed on ${args.branch} as ${args.version}, recorded by the agent; no environment is declared, so nothing was deployed`,
   };
+  // one clock for both stamps: startedAt defaults to the database's now(), settledAt came from the
+  // app's, so a skewed pair read settled before started (ISS-2188)
+  const at = new Date();
   await db.insert(releaseAttempts).values({
     runId,
     stage: 'verify',
+    startedAt: at,
     idempotencyKey: RECORD_ATTEMPT_KEY,
     commit: args.commit,
     providerRef: args.providerRef,
@@ -362,7 +366,7 @@ export async function writeLedger(
     readings: outcome.readings,
     verdict: args.how === 'landed' ? 'ok' : RECORDED_VERIFICATION,
     verdictReason: reasons[args.how],
-    settledAt: new Date(),
+    settledAt: at,
   });
 }
 
