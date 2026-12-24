@@ -134,7 +134,6 @@ const BINDING_TARGET_REFUSAL_CODES = [
 	"SUPPORT_TOOL_NAME_TAKEN",
 	/** A monitoring binding's target: its rules, names, `for`, or its connection's ruler (ISS-1225). */
 	...MONITORING_CONFIG_REFUSAL_CODES,
-	/** A `security` block naming a check the registry does not hold (ISS-2147). */
 	...SECURITY_CONFIG_REFUSAL_CODES,
 	/** A provider bound under a role it does not serve, or a role no bound provider serves (ISS-1225). */
 	"BINDING_ROLE_UNSUPPORTED",

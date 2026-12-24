@@ -193,7 +193,6 @@ function Decisions({ read, slug }: { read: NeedsYouDecisions; slug: string }) {
   const bulk = (how: "approve" | "decline", reason: string | null) => {
     const { sent, left } = bulkSplit(selected, how);
     const batch = sent.map(({ d, answer }) => decidedOf(d, answer, reason));
-    // a row the act cannot send stays selected, named by the bar, never dropped from the selection unsaid
     setPicked(new Set(left.map((d) => d.id)));
     if (peek.open && batch.some((b) => b.id === peek.open)) peek.set(null);
     decide.decide(batch);

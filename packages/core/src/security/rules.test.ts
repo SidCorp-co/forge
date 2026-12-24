@@ -24,10 +24,7 @@ describe('diffFindings: only a fingerprint not on the record wakes', () => {
   });
 
   it('a new one beside a held one wakes for the new one alone', () => {
-    const d = diffFindings(
-      [f('a'), f('b')],
-      [{ fingerprint: 'a', state: 'acknowledged' }],
-    );
+    const d = diffFindings([f('a'), f('b')], [{ fingerprint: 'a', state: 'acknowledged' }]);
     expect(d.fresh.map((x) => x.fingerprint)).toEqual(['b']);
   });
 });
@@ -91,7 +88,10 @@ describe('the security block', () => {
     if (!issue) throw new Error('no issue');
     expect(securityRefusalCode(asDocument(issue))).toBe('SECURITY_CHECK_UNKNOWN');
     expect(
-      securityRefusalCode({ code: 'invalid_format', path: ['security', 'checks', 0, 'targets', 0] }),
+      securityRefusalCode({
+        code: 'invalid_format',
+        path: ['security', 'checks', 0, 'targets', 0],
+      }),
     ).toBeNull();
   });
 });

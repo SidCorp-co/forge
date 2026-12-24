@@ -132,7 +132,6 @@ describe('a landing record over an issue with no criteria, no production declare
     expect(await statusOf(good)).toBe('closed');
     expect(await statusOf(bare)).toBe('awaiting_release');
 
-    // planted: before the draft read excluded it, the unclosed issue opened a draft the master line carried again
     expect(
       await draftsOf(),
       'no draft forms around an issue an earlier release recorded',

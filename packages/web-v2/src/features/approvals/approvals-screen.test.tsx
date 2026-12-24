@@ -448,7 +448,6 @@ describe("bulkSplit", () => {
     expect(left.map((d) => d.id)).toEqual(READ.decisions.filter((d) => !declineOf(d)).map((d) => d.id));
     expect(sent.length + left.length).toBe(READ.decisions.length);
     expect(sent.every((x) => x.answer.declines)).toBe(true);
-    // a row with no declining answer is left, however many answers it has
     expect(left.length).toBeGreaterThan(0);
   });
 });

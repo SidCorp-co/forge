@@ -291,8 +291,6 @@ async function recordInbound(
         },
       ],
     });
-    // a shared room’s message is stored once: another project’s record of it already wrote the row, so
-    // this binding keeps its action alone and `written` is empty (ISS-2109 D5)
     if (written.length === 0) return true;
     // a message handed to the session, and not for others, that follows the bot's answer is read
     // for a correction (REQ-50 BC-1, room source); its text is the scrubbed text stored here

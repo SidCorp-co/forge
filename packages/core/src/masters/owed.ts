@@ -70,9 +70,9 @@ import {
   type RoomAskOwed,
   type RuleFindingOwed,
   type StaleWorkOwed,
-  type UnaskedWaitOwed,
   type StandingActOwed,
   type StewardAsk,
+  type UnaskedWaitOwed,
   type UnhandledRoomMessages,
   type WaitingRequest,
 } from './ports.js';
@@ -172,7 +172,6 @@ export interface Owed {
   roomIncidents?: RoomIncidentOwed[];
   /** Unblocked issues silent past 12 hours (REQ-130 BC-2). */
   staleWork?: StaleWorkOwed[];
-  /** Rows waiting on a named person nobody asked, flagged from 2 hours (REQ-130 BC-8). */
   unaskedWaits?: UnaskedWaitOwed[];
   /** Parks whose question has a comment since they began (REQ-130 BC-3). */
   parkAnswers?: ParkAnswerOwed[];

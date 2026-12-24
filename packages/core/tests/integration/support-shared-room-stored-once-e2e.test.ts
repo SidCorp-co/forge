@@ -1,10 +1,4 @@
 /**
- * ISS-2109 D5: a chat room two projects' bindings share is stored once. Both bindings' records of a
- * thread are one conversation (widened to name both projects), a message both receive is one row,
- * and replaying the same window writes nothing. Written, not run, by its builder (owner ruling: one
- * integrator gates). Red on the old code: the second project got `<venue> <projectId>`, a second
- * conversation, and a second copy of every message.
- *
  * @direct-test-of packages/core/src/support/thread.ts
  * @direct-test-of packages/core/src/conversations/store.ts
  * @direct-test-of packages/core/src/support/inbound.ts
@@ -18,8 +12,8 @@ import { db } from '../../src/db/client.js';
 import { conversationMessages, conversations } from '../../src/db/schema-conversations.js';
 import type { RoomRow } from '../../src/support/store.js';
 import { threadConversationOf } from '../../src/support/thread.js';
-import { closeWorld } from '../helpers/ecosystem-world.js';
 import { type TreeWorld, treeWorld } from '../helpers/conversation-tree-world.js';
+import { closeWorld } from '../helpers/ecosystem-world.js';
 
 let w: TreeWorld;
 beforeAll(async () => {
@@ -66,7 +60,9 @@ describe('ISS-2109 D5: a shared room is stored once', () => {
   it('a project that already holds its own qualified record keeps it, so its thread does not split', async () => {
     const rid = `rid-${randomUUID()}`;
     const venue = `chat.test ${rid} top`;
-    await db.insert(conversations).values({ adapter: 'rocketchat', externalId: venue, shape: 'group' });
+    await db
+      .insert(conversations)
+      .values({ adapter: 'rocketchat', externalId: venue, shape: 'group' });
     const qualifiedVenue = `${venue} ${w.otherProject}`;
     const [own] = await db
       .insert(conversations)

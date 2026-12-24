@@ -89,8 +89,6 @@ export interface DraftPart {
  */
 export async function placeDraft(projectId: string): Promise<DraftPart | null> {
   const waiting = await waitingIssueIds(projectId);
-  // ISS-1880 c2: an issue an earlier release recorded and left unclosed for want of criteria is held out
-  // by name (`no-criteria-hold.ts`), so no draft forms around it for the master line to carry again
   const owed = new Set(await recordedButBare(projectId, waiting));
   const ids = waiting.filter((id) => !owed.has(id));
   if (ids.length === 0) return null;

@@ -1,15 +1,3 @@
-/**
- * A row waiting on a named person with no question delivered to that person (REQ-130 BC-8, ISS-2076).
- * A master's reasoned decision that says an issue waits on the owner, a member or another person is
- * the only trace of that wait when nobody was asked: the stale list hides such an issue because its
- * decision "names what it waits on" (`stale.ts:decidedWaits`), though no person was ever told, which
- * is how a critical deploy sat on the owner's word until the owner complained. The wait stands as
- * written; what is missing is the question, so core raises an ALARM, never a refusal (an agent that
- * skips a step is answered with a signal and teaching, `prompt-is-a-map`): the project's master is
- * nudged from 2 hours, the owner is told from 12. A question delivered to a person (an open human
- * question, or one answered since the decision) ends it.
- */
-
 import { recordAction } from '@forge/contracts/record-events';
 import { and, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -22,49 +10,44 @@ import { projectPeopleOf } from './project-people.js';
 import { type ReasonedDecision, reasonedDecisionsOn } from './record-events/decision-read.js';
 import { namesWhatItWaitsOn } from './stale.js';
 
-/** Hours after which the master is nudged to ask the person. */
 export const UNASKED_MASTER_HOURS = 2;
 /** Hours after which the owner is told. */
 export const UNASKED_OWNER_HOURS = 12;
-/** The rule the alarm names, in the master's line and the owner's notice. */
 export const UNASKED_RULE = 'person-wait-unasked';
 
-const LIVE_STATUSES = ['open', 'reopen', 'in_progress', 'approved', 'needs_info', 'on_hold'] as const;
+const LIVE_STATUSES = [
+  'open',
+  'reopen',
+  'in_progress',
+  'approved',
+  'needs_info',
+  'on_hold',
+] as const;
 
 export interface UnaskedWait {
   projectId: string;
   issueId: string;
   key: string;
   status: string;
-  /** Who the decision says it waits on: a member's name, else "the owner" or "a person". */
   who: string;
-  /** ISO 8601: when the decision that states the wait was written; the clock starts here. */
   since: string;
   hours: number;
   stage: 'master' | 'owner';
   rule: typeof UNASKED_RULE;
 }
 
-/** A question put to a person on the issue, as the delivery read sees it. */
 export interface PersonQuestion {
   createdAt: Date;
   status: string;
 }
 
-/** Which of the two alarms the hours have reached, or null below the first. */
 export const unaskedStageOf = (hours: number): 'master' | 'owner' | null =>
   hours >= UNASKED_OWNER_HOURS ? 'owner' : hours >= UNASKED_MASTER_HOURS ? 'master' : null;
 
-/** The one who the words name, for the line; a person the project does not know is "a person". */
 export function waitingOnWho(text: string, people: readonly string[]): string {
   return personNamedBy(text, people) ?? (/\bowner\b/i.test(text) ? 'the owner' : 'a person');
 }
 
-/**
- * The alarm one issue owes, or null. `latest` is the issue's newest reasoned decision: it speaks for
- * the issue (an older one never does). A question counts as delivered when it is still open, or was
- * asked of a person since the decision; a voided one was never an answer to wait for.
- */
 export function unaskedWaitOf(input: {
   latest: Pick<ReasonedDecision, 'at' | 'decision' | 'why' | 'condition'>;
   questions: readonly PersonQuestion[];
@@ -73,7 +56,9 @@ export function unaskedWaitOf(input: {
 }): { who: string; hours: number; stage: 'master' | 'owner' } | null {
   const { latest, questions, people, now } = input;
   const words = `${latest.decision ?? ''} ${latest.why} ${latest.condition ?? ''}`;
-  if (!namesWhatItWaitsOn({ condition: null, decision: latest.decision, why: words.trim() }, people)) {
+  if (
+    !namesWhatItWaitsOn({ condition: null, decision: latest.decision, why: words.trim() }, people)
+  ) {
     return null;
   }
   const delivered = questions.some(
@@ -85,7 +70,6 @@ export function unaskedWaitOf(input: {
   return stage ? { who: waitingOnWho(words, people), hours, stage } : null;
 }
 
-/** Every live issue of the project (all projects where `projectId` is null) waiting on a person nobody asked, longest first. */
 export async function unaskedPersonWaitsOf(
   projectId: string | null,
   now: Date = new Date(),
@@ -108,8 +92,8 @@ export async function unaskedPersonWaitsOf(
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const latest = new Map<string, ReasonedDecision>();
-  // newest first: the first of an issue is the one that speaks for it
-  for (const d of await reasonedDecisionsOn(ids)) if (!latest.has(d.issueId)) latest.set(d.issueId, d);
+  for (const d of await reasonedDecisionsOn(ids))
+    if (!latest.has(d.issueId)) latest.set(d.issueId, d);
   const asked = await db
     .select({
       issueId: agentQuestions.issueId,

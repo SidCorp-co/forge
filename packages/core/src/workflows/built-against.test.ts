@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { builtAgainstOf, buildNodesOf } from './design-standing.js';
+import { buildNodesOf, builtAgainstOf } from './design-standing.js';
 
 const at = (iso: string) => new Date(iso);
 const designs = [

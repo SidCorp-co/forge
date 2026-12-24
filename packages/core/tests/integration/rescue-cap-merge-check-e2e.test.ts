@@ -139,7 +139,9 @@ describe('ISS-1854: a passing merge check resets the rescue cap count', () => {
   it('ISS-649: a landing mark spends the issue — sessions before and after it never park it', async () => {
     const issue = await fresh();
     for (const t of [300, 290, 280, 100, 90, 80]) await session(issue.key, minutesAgo(t));
-    await db.execute(sql`UPDATE issues SET merged_at = ${sqlTimestamp(minutesAgo(200))} WHERE id = ${issue.id}`);
+    await db.execute(
+      sql`UPDATE issues SET merged_at = ${sqlTimestamp(minutesAgo(200))} WHERE id = ${issue.id}`,
+    );
     expect(await capOf(issue)).toEqual({ capped: false });
     const [row] = await rows<{ status: string }>(
       sql`SELECT status FROM issues WHERE id = ${issue.id}`,

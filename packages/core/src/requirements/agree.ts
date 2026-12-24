@@ -20,6 +20,7 @@ import { movedRow, transition } from '../lifecycle/index.js';
 import { emitEvent } from '../outbox/index.js';
 import { gateOf, personGateOf } from '../project-config/index.js';
 import { signoffReasonRefusal } from './acceptance-rules.js';
+import { baselineReadiness } from './baseline-readiness.js';
 import { linkedContracts, writePinsIn } from './baselines.js';
 import {
   readyAnswersOf,
@@ -39,7 +40,6 @@ import {
 import { linkedDesigns, type RequirementActor, rowIn, signerRefusal } from './read.js';
 import {
   agreeRefusals,
-  baselineReadiness,
   deferredRefusal,
   droppedRefusal,
   type LinkedDesign,
@@ -182,7 +182,6 @@ export async function acceptRevision(input: {
         currentRevision: target.revision,
         alsoDecidedAt: [current.currentRevision],
       });
-      // the criteria the accept lets through that no judge can check there stay flagged on the baseline (BC-1)
       const facts = await readyFactsAt(
         tx,
         row.id,
@@ -309,8 +308,6 @@ export async function agreeRequirement(input: {
     });
     if (guards.length) return guards;
     const { check, near } = await nearDuplicatesOf(current);
-    // where the ready gate advises, an agree with an uncheckable criterion passes: the baseline keeps
-    // which criterion and why, and the baseline rides the answer, so the agreeing person is told (BC-1)
     const readiness = baselineReadiness(check, (await readyFactsIn(tx, row.id)).uncheckable);
     const duplicate = nearDuplicateRefusal(requirementKey(current.reqSeq), near);
     if (duplicate) {

@@ -25,7 +25,6 @@ vi.hoisted(() => {
 
 const NAME = 'user-id-user-credential-ddc186';
 const VALUE = 'kept-from-a-room-Zq8vN3pL5tR2wX7yK4mB';
-// in the order a database meets them: 0780 moves the kept row, 0791 then holds it as a variable
 const MIGRATIONS = [
   '0780_a_kept_secret_is_an_ordinary_project_secret_an_agent_can_use',
   '0791_a_project_secret_is_a_sensitive_value_in_the_one_variables_store',
@@ -48,8 +47,6 @@ async function runMigration(): Promise<void> {
 
 beforeEach(async () => {
   await seedDeclaredRunWorld();
-  // a kept row as ISS-1372 left it: a value and no variable row. Writing it through the secrets door
-  // now holds a variable row beside it (0791), and 0780's move of its scope would break on that row.
   await db.execute(
     sql`INSERT INTO project_secrets (project_id, scope, name, value_enc)
          VALUES (${world.projectId}::uuid, 'kept', ${NAME}, ${encryptSecret(VALUE)})`,

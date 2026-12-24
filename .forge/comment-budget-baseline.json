@@ -1937,7 +1937,7 @@
     "packages/core/src/pipeline-sweep.ts": 21,
     "packages/core/src/pipeline/analytics-routes.ts": 8,
     "packages/core/src/pipeline/answer-resume.ts": 37,
-    "packages/core/src/pipeline/autonomous-rescue-cap.ts": 23,
+    "packages/core/src/pipeline/autonomous-rescue-cap.ts": 22,
     "packages/core/src/pipeline/cards.ts": 6,
     "packages/core/src/pipeline/deploy-confirmations.ts": 40,
     "packages/core/src/pipeline/deploy-lock.ts": 27,

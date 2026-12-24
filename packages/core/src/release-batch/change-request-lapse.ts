@@ -1,18 +1,9 @@
-// ISS-670 (reopened): the wait of a change-request release on its owner ends in the owner's own
-// act, accept or decline, or when the release is superseded; it is never left open for good. The
-// orphan sweep skips such a run (`change-request-roster.ts:releaseEndsRun`) because it holds no job
-// and no session, and that skip left two ends nothing took: an approver's return that nobody
-// answered, and a roster another cut or abort already took from the run. This sweep ends those two,
-// through the abort door, with the reason on the record. An undecided request is the owner's wait
-// and is never ended here (`release-park.ts:refuseAbortWhileParked`).
-
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { logger } from '../lib/logger.js';
 import { projectCreatorOf } from '../projects/index.js';
 import { abortReleaseBatch } from './finish.js';
 
-/** How long a returned release may wait for its master to answer or ask again. */
 export const RETURNED_RELEASE_LAPSE_MS = 48 * 3_600_000;
 
 export type ApprovalState = 'approved' | 'returned' | 'pending' | null;
@@ -22,12 +13,10 @@ export interface LapseFacts {
   decision: ApprovalState;
   decidedAt: Date | null;
   now: Date;
-  /** How many of the release's roster issues still hold this run's claim. */
   rosterHolding: number;
   rosterSize: number;
 }
 
-/** Why a change-request release's wait is over, or null where it still stands. */
 export function lapseOf(f: LapseFacts): { kind: 'declined' | 'superseded'; reason: string } | null {
   if (f.decision === 'pending') return null;
   if (f.rosterSize > 0 && f.rosterHolding === 0) {
@@ -60,7 +49,6 @@ interface Row extends Record<string, unknown> {
   roster_holding: number;
 }
 
-/** End every change-request release whose wait is over; one that fails to end is left for the next pass. */
 export async function endLapsedChangeRequestReleases(
   now: Date = new Date(),
 ): Promise<{ ended: number }> {
@@ -99,7 +87,10 @@ export async function endLapsedChangeRequestReleases(
       ended++;
       logger.info({ runId: row.id, kind: lapse.kind }, 'change-request-lapse: release ended');
     } catch (err) {
-      logger.error({ err, runId: row.id }, 'change-request-lapse: ending a release failed (skipped)');
+      logger.error(
+        { err, runId: row.id },
+        'change-request-lapse: ending a release failed (skipped)',
+      );
     }
   }
   return { ended };

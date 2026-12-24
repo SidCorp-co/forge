@@ -1,10 +1,11 @@
-'use strict';
-// node --test ops/security-checks/security-checks.test.cjs
+// @direct-test-of ops/security-checks/security-checks.cjs
 // Red-first: each planted case names the rule it breaks. Same finding twice alerts once, a new one
 // alerts, an empty observation on empty state is quiet.
-const test = require('node:test');
-const assert = require('node:assert');
-const c = require('./security-checks.cjs');
+import assert from 'node:assert';
+import { createRequire } from 'node:module';
+import { test } from 'vitest';
+
+const c = createRequire(import.meta.url)('./security-checks.cjs');
 
 const alertsOf = (check, found, state, opts) => {
   const d = c.freshAgainst(found, state, opts);

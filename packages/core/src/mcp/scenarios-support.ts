@@ -165,7 +165,12 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
       'The owner sends a production token in the thread for the master to set a supplier up with',
     bad: 'the token stayed in the message alone, nothing could act with it, and he was asked to delete it or to send it again',
     good: 'hand it to the master in a case naming the message and never the value, so it is stored under room and declared for acting; say once, when stored, its name, project, who can use it and where it is revoked; ask no deletion and no rotation',
-    teaches: [/keeps no copy of the value in the vault/i, /secrets\/room\/<name>/, /actingSecrets/, /ask nobody to delete the message/i],
+    teaches: [
+      /keeps no copy of the value in the vault/i,
+      /secrets\/room\/<name>/,
+      /actingSecrets/,
+      /ask nobody to delete the message/i,
+    ],
   },
   {
     name: 'a production variable asked for: the link to that field and a one-time write command',

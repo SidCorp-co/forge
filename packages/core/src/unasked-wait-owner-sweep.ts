@@ -21,7 +21,12 @@ export async function tellUnaskedPersonWaits(now: Date = new Date()): Promise<nu
   let told = 0;
   for (const [projectId, items] of byProject) {
     const digest = createHash('sha1')
-      .update(items.map((w) => `${w.issueId}:${w.since}`).sort().join('\n'))
+      .update(
+        items
+          .map((w) => `${w.issueId}:${w.since}`)
+          .sort()
+          .join('\n'),
+      )
       .digest('hex')
       .slice(0, 12);
     try {

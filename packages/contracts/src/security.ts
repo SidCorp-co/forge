@@ -1,12 +1,8 @@
-// REQ-149 (ISS-2147): the opt-in `security` block of a project's document, the finding record a
-// check's script reports against, and the Forge-level IOC list the edge-log check reads. A project
-// without the block runs no security check; Forge holds every secret and the block names it by ref.
 
 import { z } from "zod";
 import { supportReadSecretSchema } from "./support.js";
 import type { RefusalStatuses } from "./refusal.js";
 
-/** The one registry of checks a `security` block may name; a check is added here and nowhere else. */
 export const SECURITY_CHECKS = [
 	"dependency-audit",
 	"secret-scan",
@@ -52,7 +48,6 @@ export const securityCheckEntrySchema = z.strictObject({
 		.optional(),
 });
 
-/** `security` on the project document: absent, the project runs no security check. */
 export const securityConfigSchema = z.strictObject({
 	checks: z
 		.array(securityCheckEntrySchema)
@@ -65,10 +60,8 @@ export const securityConfigSchema = z.strictObject({
 });
 export type SecurityConfig = z.infer<typeof securityConfigSchema>;
 
-/** Codes a `security` block is refused by on the project-document write. */
 export const SECURITY_CONFIG_REFUSAL_CODES = ["SECURITY_CHECK_UNKNOWN"] as const;
 
-/** The code a schema issue under `security.checks[].check` is refused by: an unlisted check is an unknown check. */
 export function securityRefusalCode(issue: {
 	code: string;
 	path: readonly PropertyKey[];
@@ -86,7 +79,6 @@ export type FindingState = (typeof FINDING_STATES)[number];
 
 export const FINDINGS_PER_REPORT_MAX = 200;
 
-/** One finding a check's script reports: a stable fingerprint and a short line a person reads, never a secret. */
 export const findingReportItemSchema = z.strictObject({
 	fingerprint: z
 		.string()
@@ -121,7 +113,6 @@ export interface FindingView {
 	acknowledgedAt: string | null;
 }
 
-/** What a report answers: only `fresh` is a wake; `seen` and `acknowledged` are recorded and silent. */
 export interface FindingReportOutcome {
 	fresh: FindingView[];
 	seen: number;
@@ -129,26 +120,20 @@ export interface FindingReportOutcome {
 	wake: boolean;
 }
 
-/** The Forge-level indicators every project's edge-log and login checks read (REQ-149 BC-4). */
 export const IOC_KINDS = ["net", "user_agent"] as const;
 export const IOC_SCOPES = ["ssh", "log"] as const;
 export const iocEntrySchema = z.strictObject({
 	kind: z.enum(IOC_KINDS),
-	/** `net`: a CIDR; `user_agent`: the exact string. */
 	value: z.string().min(1).max(200),
-	/** Where it is an indicator: `log` (web and edge logs), `ssh` (logins). */
 	scopes: z.array(z.enum(IOC_SCOPES)).min(1),
 });
 export type IocEntry = z.infer<typeof iocEntrySchema>;
 
 export const SECURITY_REFUSAL_CODES = [
-	/** A report or read for a project whose document holds no `security` block: it runs nothing. */
 	"SECURITY_NOT_ENABLED",
-	/** A report for a check the project's `security` block does not name. */
 	"SECURITY_CHECK_NOT_ENABLED",
 	"SECURITY_REPORT_INVALID",
 	"SECURITY_FINDING_NOT_FOUND",
-	/** An acknowledgement of a finding already acknowledged. */
 	"SECURITY_FINDING_ALREADY_ACKNOWLEDGED",
 	"SECURITY_IOC_FILTER_INVALID",
 ] as const;

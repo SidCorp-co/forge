@@ -454,7 +454,6 @@ export async function deleteTestingProfile(
 
 export const SECRET_VALUE_MAX = 16_384;
 
-/** One refusal per testing profile naming `ref`: no door removes a secret a profile still uses (ISS-847). */
 export async function secretInUseRefusals(projectId: string, ref: string): Promise<ApiRefusal[]> {
   const users = (await listTestingProfiles(projectId)).filter((p) =>
     credentialRefs(p.document).some((r) => r.ref === ref),

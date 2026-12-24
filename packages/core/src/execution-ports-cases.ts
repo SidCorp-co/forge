@@ -4,11 +4,7 @@
 
 import { casesOwedMaster } from './cases/index.js';
 import { idleStretchOf } from './idle-master-sweep.js';
-import {
-  parksAnsweredByComment,
-  staleIssuesOf,
-  unaskedPersonWaitsOf,
-} from './issues/index.js';
+import { parksAnsweredByComment, staleIssuesOf, unaskedPersonWaitsOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts, RoomAskOwed } from './masters/index.js';
 import {
@@ -80,6 +76,7 @@ export const casesOwedPorts: Pick<
   | 'staleWorkOwed'
   | 'parkAnswersOwed'
   | 'idleStretch'
+  | 'unaskedWaitsOwed'
 > = {
   casesOwed: (projectId) => casesOwedMaster(projectId),
   roomAsksOwed: async (projectId) => [

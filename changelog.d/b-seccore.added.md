@@ -1,1 +1,1 @@
-**A project opts into security checks with a `security` block.** An unknown check is refused by name, findings are kept one row per fingerprint and wake the master once, and one shared list of attacker nets and user agents is kept.
+**A project opts into security checks with a `security` block.** An unknown check is refused by name, findings are kept one row per fingerprint, and one shared attacker list is kept.

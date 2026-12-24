@@ -86,7 +86,6 @@ function issueRefusals(
   const cutoff = releaseCutoffRefusalCode(issue);
   // ISS-1225: a monitoring binding's rule of a kind outside the closed set
   const kind = monitoringRefusalCode(issue);
-  // ISS-2147: a security block's check outside the registry is an unknown check
   const check = securityRefusalCode(issue);
   return [
     {

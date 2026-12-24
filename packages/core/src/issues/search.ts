@@ -69,7 +69,6 @@ searchRoutes.get(
     const { rows, total, buckets } = listed;
 
     const searchPrefix = await activeIssuePrefix(projectId);
-    // on a change-request project the head is the request's, not a run's capture (REQ-63 BC-6)
     let serialized: Record<string, unknown>[] = (await withDeliveryHeads(projectId, rows)).map(
       (r) => ({ ...serializeRestListRow(r, searchPrefix) }),
     );

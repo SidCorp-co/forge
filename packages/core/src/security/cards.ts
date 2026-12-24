@@ -1,6 +1,3 @@
-// The capability cards of the security doors a project's master calls over REST (REQ-149, ISS-2147),
-// beside their routes (`routes.ts`).
-
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
 export const SECURITY_REST_CARDS = {
@@ -18,9 +15,12 @@ export const SECURITY_REST_CARDS = {
     ],
     example: {
       check: 'edge-log',
-      findings: [{ fingerprint: 'edge-log:45.8.68.7:curl/8.22.0', summary: 'curl from a listed net' }],
+      findings: [
+        { fingerprint: 'edge-log:45.8.68.7:curl/8.22.0', summary: 'curl from a listed net' },
+      ],
     },
-    redFlag: 'Alerting on every reported finding: an unchanged or acknowledged one must wake nothing.',
+    redFlag:
+      'Alerting on every reported finding: an unchanged or acknowledged one must wake nothing.',
     family: 'setup',
     audience: ['master'],
     scenarios: ['a security check that alerts once for a finding however often it is read'],

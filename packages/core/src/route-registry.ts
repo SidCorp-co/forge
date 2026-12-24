@@ -219,7 +219,6 @@ import {
 
 // The issue router serves its comments too; the comments module adds them here, once, at load.
 registerIssueCommentRoutes(issueRoutes);
-
 export function mountRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
   // the widget's frame page answers with its binding's frame-ancestors, the boundary on embedding
   hostTheWeb(app, { widgetFrameAncestors });
@@ -234,7 +233,6 @@ export function mountRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
   mountAdminAndDeviceRoutes(app);
   mountRemainingRoutes(app);
 }
-
 /** The unauthenticated surfaces: health, the MCP endpoint and how to sign in to it, install, guides, the published API and tool contracts, the build's trace, the feedback widget, the monitoring doors (each by its own bearer) and the root. */
 function mountPublicDoors(app: Hono<{ Variables: RequestIdVars }>): void {
   // a product server's feedback key, first; no router gates past its own routes since ISS-925

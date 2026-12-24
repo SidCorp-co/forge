@@ -1,9 +1,3 @@
-/**
- * A project's security doors (REQ-149, ISS-2147): the finding record a check's script reports
- * against, its acknowledgement, and the shared IOC list the checks read. Every door is refused
- * `SECURITY_NOT_ENABLED` for a project whose document holds no `security` block.
- */
-
 import { FINDING_STATES, IOC_KINDS, IOC_SCOPES, SECURITY_CHECKS } from '@forge/contracts/security';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -44,9 +38,7 @@ const iocQuery = zValidator(
     scope: z.enum(IOC_SCOPES).optional(),
     kind: z.enum(IOC_KINDS).optional(),
   }),
-  invalid(
-    `invalid query: scope is ${IOC_SCOPES.join(' or ')}, kind is ${IOC_KINDS.join(' or ')}`,
-  ),
+  invalid(`invalid query: scope is ${IOC_SCOPES.join(' or ')}, kind is ${IOC_KINDS.join(' or ')}`),
 );
 
 projectSecurityRoutes.post(

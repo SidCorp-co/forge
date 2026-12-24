@@ -148,8 +148,6 @@ export function designListReadingOf(
   };
 }
 
-/** The nodes a build link names, as a read serves them: none named reads as empty lists, never null,
- *  so a reader tells "names no step" from a field that was not served. */
 export function buildNodesOf(b: {
   stepIds: readonly string[] | null;
   observedStepIds: readonly string[] | null;

@@ -1,1 +1,1 @@
-**Shipped issues stop looping on the release roster.** A shipped-in record the issue's own state refuses now names the failing criterion instead of claiming the issue is not waiting, and no draft forms around an issue a release recorded but could not close for want of criteria.
+**Shipped issues stop looping on the release roster.** A refused shipped-in record names the failing criterion, and no draft forms around an issue a release could not close for want of criteria.

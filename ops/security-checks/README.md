@@ -8,7 +8,7 @@ secret value. Every read is read-only. The project must opt in with a `security`
 (`dependency-audit`, `secret-scan`, `host-diff`, `edge-log`, `db-drift`); without it the door refuses
 `SECURITY_NOT_ENABLED` and nothing runs.
 
-Test: `node --test ops/security-checks/security-checks.test.cjs`.
+Test: `pnpm --filter @forge/core exec vitest run ../../ops/security-checks/security-checks.test.mjs`.
 
 | Check | Runs as | Cadence | Reads through |
 |---|---|---|---|
@@ -36,7 +36,7 @@ the operator vet these named reads (what each prints is the contract; override a
 | name | prints |
 |---|---|
 | `sec_users` | `getent passwd` lines |
-| `sec_authkeys` | `<user> <bits> SHA256:<fp> <comment> (<type>)` per key of every `authorized_keys` (`ssh-keygen -lf`) |
+| `sec_authkeys` | `<user> <bits> SHA256:<fp> <comment> (<type>)` per key of every authorized-keys file (`ssh-keygen -lf`) |
 | `sec_cron` | `<file>\|<line>` for `/etc/crontab`, `/etc/cron.d/*`, each user's crontab |
 | `sec_units` | `systemctl list-unit-files --state=enabled --no-legend` |
 | `sec_ports` | `ss -H -tulnp` |

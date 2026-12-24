@@ -21,16 +21,28 @@ describe('a row waiting on a named person with no question delivered (REQ-130 BC
 
   it('is quiet below 2 hours', () => {
     expect(unaskedStageOf(1)).toBeNull();
-    expect(unaskedWaitOf({ latest: decision(hoursAgo(1)), questions: [], people: [], now })).toBeNull();
+    expect(
+      unaskedWaitOf({ latest: decision(hoursAgo(1)), questions: [], people: [], now }),
+    ).toBeNull();
   });
 
   it('is quiet once a question is open with a person, or answered since the decision', () => {
     const latest = decision(hoursAgo(5));
     expect(
-      unaskedWaitOf({ latest, questions: [{ createdAt: hoursAgo(9), status: 'open' }], people: [], now }),
+      unaskedWaitOf({
+        latest,
+        questions: [{ createdAt: hoursAgo(9), status: 'open' }],
+        people: [],
+        now,
+      }),
     ).toBeNull();
     expect(
-      unaskedWaitOf({ latest, questions: [{ createdAt: hoursAgo(4), status: 'answered' }], people: [], now }),
+      unaskedWaitOf({
+        latest,
+        questions: [{ createdAt: hoursAgo(4), status: 'answered' }],
+        people: [],
+        now,
+      }),
     ).toBeNull();
   });
 
@@ -55,7 +67,12 @@ describe('a row waiting on a named person with no question delivered (REQ-130 BC
       })?.who,
     ).toBe('Tuyen');
     expect(
-      unaskedWaitOf({ latest: decision(hoursAgo(30), 'queued behind the batch, next pass'), questions: [], people: [], now }),
+      unaskedWaitOf({
+        latest: decision(hoursAgo(30), 'queued behind the batch, next pass'),
+        questions: [],
+        people: [],
+        now,
+      }),
     ).toBeNull();
   });
 });

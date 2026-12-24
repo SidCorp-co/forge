@@ -1,1 +1,1 @@
-**The five security checks exist as scripts.** Dependency audit, secret scan, host diff, edge logs against the shared list and production database drift each alert only on a finding new against stored state; the registered checks are now exactly those five.
+**The five security checks exist as scripts.** Each alerts only on a finding new against stored state, and the registered checks are exactly those five.

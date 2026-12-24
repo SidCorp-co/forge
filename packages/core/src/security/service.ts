@@ -38,12 +38,6 @@ async function securityOf(projectId: string) {
   return (await readProjectDocument(projectId))?.document.security;
 }
 
-/**
- * One check's report. Refused by name where the project opts into no security (or not this check) or
- * the body is not a report; otherwise stored: a fingerprint not on the record is inserted `new`, one
- * that is only moves `last_seen_at`. Two reports racing for one fingerprint wake once: the insert
- * is `ON CONFLICT DO NOTHING` and only the rows it returns are fresh.
- */
 export async function reportFindings(args: {
   projectId: string;
   body: unknown;
@@ -127,8 +121,8 @@ export async function reportFindings(args: {
 
 export async function listFindings(args: {
   projectId: string;
-  state?: FindingView['state'];
-  check?: SecurityCheck;
+  state?: FindingView['state'] | undefined;
+  check?: SecurityCheck | undefined;
 }): Promise<Outcome<FindingView[]>> {
   const refusal = enablementRefusal(await securityOf(args.projectId), null);
   if (refusal) return { ok: false, refusals: [refusal] };
@@ -197,15 +191,10 @@ export async function acknowledgeFinding(args: {
   return { ok: true, value: viewOf(updated) };
 }
 
-/**
- * The Forge-level IOC list, as a check reads it. Read through a project that opted into security:
- * a project without the block reads nothing. `scope` narrows to the indicators of one place (`log`
- * for the edge-log check, `ssh` for logins).
- */
 export async function listIocs(args: {
   projectId: string;
-  scope?: 'ssh' | 'log';
-  kind?: IocEntry['kind'];
+  scope?: 'ssh' | 'log' | undefined;
+  kind?: IocEntry['kind'] | undefined;
 }): Promise<Outcome<IocEntry[]>> {
   const refusal = enablementRefusal(await securityOf(args.projectId), null);
   if (refusal) return { ok: false, refusals: [refusal] };

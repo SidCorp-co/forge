@@ -258,7 +258,8 @@ function readinessNote(r: BaselineRow['readiness']): Said | null {
         which: r.unchecked.map((c) => `${c.code} (${c.why})`).join('; '),
       })
     : null;
-  if (r.gate === 'off') return flagged ? say('requirements.history.note.flagged', { flagged, dedup }) : dedup;
+  if (r.gate === 'off')
+    return flagged ? say('requirements.history.note.flagged', { flagged, dedup }) : dedup;
   if (r.ready) return say('requirements.history.note.ready', { dedup });
   if (r.suggestionId === null) return say('requirements.history.note.noResult', { dedup });
   return say('requirements.history.note.notReady', { failed: r.failed.join(', '), dedup });

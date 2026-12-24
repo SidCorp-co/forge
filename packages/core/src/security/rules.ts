@@ -1,6 +1,3 @@
-// Pure guards of the security module (REQ-149, ISS-2147): what a report adds to the finding record,
-// and whether a project's document lets a check run at all. No database, no clock.
-
 import type { FindingState, SecurityConfig } from '@forge/contracts/security';
 import { SECURITY_CHECKS } from '@forge/contracts/security';
 import type { Refusal } from '../lib/refusal.js';
@@ -16,11 +13,9 @@ export interface StoredFinding {
 }
 
 export interface FindingDiff {
-  /** Not on the record: inserted `new`, the only part of a report that wakes. */
   fresh: ReportedFinding[];
   /** On the record and unacknowledged: its `last_seen_at` moves, nothing wakes. */
   seen: string[];
-  /** On the record and acknowledged: its `last_seen_at` moves, it stays acknowledged, nothing wakes. */
   acknowledged: string[];
 }
 
@@ -39,10 +34,6 @@ export function diffFindings(
   return diff;
 }
 
-/**
- * A project runs a check only when its document's `security` block names it. No block: nothing runs,
- * and nothing is recorded or read for the project.
- */
 export function enablementRefusal(
   security: SecurityConfig | undefined,
   check: string | null,

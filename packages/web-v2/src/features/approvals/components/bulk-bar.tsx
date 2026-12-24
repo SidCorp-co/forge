@@ -40,7 +40,7 @@ function SharedReason({ n, left, onSend, onCancel }: { n: number; left: number; 
       <Textarea ref={fieldRef} rows={2} aria-label={t("approvals.bulk.reason")} placeholder={t("approvals.bulk.reason")} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="approval-bulk-reason" />
       {left > 0 ? (
         <p className="text-12 text-muted" data-testid="approval-bulk-no-decline">
-          {t("approvals.bulk.noDecline", { n: left })}
+          {t("approvals.bulk.keptSelected", { n: left })}
         </p>
       ) : null}
       {refused ? (

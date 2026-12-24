@@ -2963,7 +2963,7 @@ export const SAID = {
 		vars: { keys: "key" },
 	},
 	"workflows.reconcile.notReobserved": {
-		en: "{v} carried the builds, and the code was observed before it, so it is not re-observed at the deployed commit",
+		en: "Observed before {v} carried the builds; not re-observed at deploy",
 		vars: { v: "version" },
 	},
 	"workflows.reconcile.unproven": {

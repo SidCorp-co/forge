@@ -1,9 +1,3 @@
-// A named secret (`secret://<scope>/<name>`) is a sensitive row of the variables store with a shape
-// of its own: type secret, every environment, unprotected, a value and nothing else (ISS-2143). Its
-// changes and removals are judged here, so the variables door holds what the secrets door held: the
-// sign-in a testing profile makes with a new value (ISS-937), the refusal while a profile names it
-// (ISS-847), and the owner's credential for a product kept at its own door (ISS-1013).
-
 import { secretRefOf } from '@forge/contracts/project-config';
 import { SUPPORT_OWNER_CREDENTIAL_SCOPE } from '@forge/contracts/support';
 import type { UpdateVariableRequest, VariableRefusalCode } from '@forge/contracts/variables';
@@ -17,7 +11,6 @@ const refuse = refuser<VariableRefusalCode>('VARIABLE_REFUSED');
 const ownerDoor = (row: VariableRow, act: 'written' | 'removed') =>
   `${row.key} holds the owner's credential a support room acts in a product with, which is ${act} only at ${act === 'written' ? 'PUT' : 'DELETE'} /api/projects/${row.projectId}/support/owner-credentials/<support-api binding id>. Nothing was changed.`;
 
-/** A change to a named secret is a new value; anything else is refused by name before it is tried. */
 function refuseShape(row: VariableRow, req: UpdateVariableRequest): void {
   if (row.secretScope === SUPPORT_OWNER_CREDENTIAL_SCOPE) {
     throw refuse('VARIABLE_NAMED_SECRET', ownerDoor(row, 'written'));
@@ -41,11 +34,6 @@ function refuseShape(row: VariableRow, req: UpdateVariableRequest): void {
   }
 }
 
-/**
- * The new value of a named secret, tried at the environment of each testing profile naming it and
- * stored with its check in the write's audit row (`writeSecret`); a value no environment signs in
- * with is refused by name and the one held stays.
- */
 export async function writeNamedSecret(
   caller: { userId: string; tokenId: string | null; agency: 'human' | 'agent' },
   row: VariableRow,

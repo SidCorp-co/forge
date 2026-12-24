@@ -88,7 +88,6 @@ export function filesHeadOf(input: unknown, messageId: string | null): Record<st
       count: files.length,
       items: files.map((f, i) => ({
         n: i + 1,
-        // the chat server's id for it, which `attach_file { file }` takes in place of `n`
         ...(fileIdOf(f.ref) ? { id: fileIdOf(f.ref) } : {}),
         name: f.name.slice(0, 80),
         mime: f.mime,

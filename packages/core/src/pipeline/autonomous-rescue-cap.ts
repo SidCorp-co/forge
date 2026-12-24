@@ -47,10 +47,6 @@ const movedOnList = sql.join(
  * Run sessions over this issue that ended since it last moved on (issue-lifecycle `needs_info`): a
  * status move into `MOVED_ON_STATUSES`, or the issue's latest passing merge check, whichever is
  * later (ISS-1854: a slice lands under a passing check and the status stays). A failed check, or a
- * passing one on another issue, clears nothing. An issue with a landing mark (`merged_at`) spent
- * nothing: its work is delivered and waits on its record, so parking it at `on_hold` would hide a
- * landed issue behind a stop it never earned (ISS-649; ISS-2143 and ISS-2144 were parked this way
- * after their marks, by builder runs that ended on an `open` issue).
  */
 async function countSpentRunSessions(projectId: string, issueId: string): Promise<number> {
   const checks = await listRecordEvents(issueId, { kinds: ['verification'], kernelOnly: true });

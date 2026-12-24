@@ -310,7 +310,6 @@ const projectDocumentObject = z.strictObject({
   agentDeny: agentDenySchema.optional(),
   actingSecrets: actingSecretsSchema.optional(),
   productionRead: productionReadSchema.optional(),
-  // opt-in (REQ-149): absent, no security check runs for the project
   security: securityConfigSchema.optional(),
   execution: executionSchema,
 });

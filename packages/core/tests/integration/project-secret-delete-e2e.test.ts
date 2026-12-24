@@ -3,9 +3,6 @@
  * stayed listed beside the live ones, since a secret could only be overwritten). DELETE takes the
  * PUT's rule, project.admin; a secret a testing profile still names is refused by name, naming each
  * profile; an unknown one is refused, never answered 200 with nothing done; the removal is written
- * to the project's credential audit naming who removed which ref, and no value. Since ISS-2143 the
- * route answers 308 naming the variable and its version, and the removal is that call at the
- * variables door, which holds the same refusals. Against real Postgres.
  *
  * @direct-test-of packages/core/src/project-config/routes.ts
  * @direct-test-of packages/core/src/project-config/variables-named-secret.ts

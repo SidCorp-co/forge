@@ -1,8 +1,3 @@
-// Which upload of a member's message an act means (ISS-1512, criterion 3): by its place among the
-// non-picture files (`n`), by the chat server's id for it (`file`, any type, a picture included), or by
-// its place among the pictures (`picture`). One selector at a time; no selector is the first file. Pure:
-// the act maps a refusal here to its named code.
-
 export interface PickableUpload {
   name: string;
   mime: string;
@@ -45,8 +40,10 @@ export function pickUpload(
           ok: false,
           path: '/file',
           why: `message ${message} carries no upload with id ${by.file}; its uploads are ${
-            [...held.files, ...held.images].map((u) => fileIdOf(u.ref)).filter(Boolean).join(', ') ||
-            'none'
+            [...held.files, ...held.images]
+              .map((u) => fileIdOf(u.ref))
+              .filter(Boolean)
+              .join(', ') || 'none'
           }`,
         };
   }

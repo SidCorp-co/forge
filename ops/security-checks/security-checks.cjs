@@ -1,15 +1,5 @@
 'use strict';
-// REQ-149 security checks (ISS-2148): dependency-audit, secret-scan, host-diff, edge-log, db-drift.
-// One file, two runtimes. As a script schedule's body (kind script) it runs in Forge's sandbox, where
-// `ctx` exists, reads a machine only through the declared ctx.ops.<name>() reads, keeps its stored
-// state in ctx.state and tells ctx.notify. As `node security-checks.cjs <check> ...` on a box it
-// collects its observation itself and reports through the finding door
-// (POST /api/projects/:id/security/findings/report), which is the stored state there.
-// Every check is a pure function (observation, params) -> findings [{ fingerprint, summary }]; what is
-// NEW against stored state is `freshAgainst` (sandbox) or the door's `fresh` (box). Nothing here
-// writes to a machine, and no summary ever carries a secret value.
 
-// ---------- pure core ----------
 
 const SEVERITY = { low: 1, moderate: 2, medium: 2, high: 3, critical: 4 };
 const sevAtLeast = (s, min) => (SEVERITY[String(s || '').toLowerCase()] || 1) >= (SEVERITY[min || 'low'] || 1);
@@ -34,12 +24,6 @@ const one = (s, n) => String(s).replace(/\s+/g, ' ').trim().slice(0, n);
 const finding = (fingerprint, summary) => ({ fingerprint, summary: one(summary, 500) });
 const dedupe = (fs) => [...new Map(fs.map((f) => [f.fingerprint, f])).values()];
 
-/**
- * What is new against stored state. `state.fps` holds the hash of every fingerprint seen on the last
- * firing; the next state is exactly what is observed now, so a finding that went away and came back
- * alerts again, and the state never outgrows one firing's findings. `learn` records the first
- * firing's findings as the baseline without an alert (an explicit opt-in per schedule).
- */
 function freshAgainst(findings, state, opts) {
   const stored = new Set((state && state.fps) || []);
   const first = !(state && Array.isArray(state.fps));
@@ -109,8 +93,6 @@ const nets = (list, what) =>
   });
 const isLoopback = (ip) => !!ip && ((ip.v === 4 && ip.n >> 24n === 127n) || (ip.v === 6 && ip.n === 1n));
 
-// --- (a) dependency-audit ---
-/** A stream of concatenated JSON values (govulncheck -json prints pretty objects back to back). */
 function jsonStream(text) {
   const out = [];
   let depth = 0, start = -1, inStr = false, esc = false;
@@ -182,8 +164,6 @@ function dependencyAuditFindings(obs, params) {
   return dedupe(all.filter((x) => sevAtLeast(x.sev, min)).map((x) => x.f));
 }
 
-// --- (b) secret-scan ---
-/** The git range of commits not yet scanned: after `lastSha` up to `head`, or the newest `initial` on a first run or a rewritten history. */
 function scanRange(lastSha, head, opts) {
   const initial = (opts && opts.initial) || 50;
   if (lastSha && lastSha === head) return null;
@@ -201,11 +181,6 @@ function secretScanFindings(obs) {
 // --- (c) host-diff ---
 const lines = (t) => String(t || '').split('\n').map((l) => l.trim()).filter(Boolean);
 const has = (list, x) => (list || []).includes(x);
-/**
- * obs: { host, users, authkeys, cron, units, ports, containers, logins } as the operator's named reads
- * print them (README). params.allow: { users, keys (SHA256:...), cronFiles, units, ports, containers,
- * images (name prefixes), loginNets, ioc (CIDRs of attacker nets, flagged in a login's summary) }.
- */
 function hostDiffFindings(obs, params) {
   const allow = (params && params.allow) || {};
   const h = obs.host;
@@ -281,7 +256,6 @@ function parseEdgeLine(line) {
   const m = /^(\S+) \S+ \S+ \[[^\]]*\] "(\S+) (\S+)[^"]*" \d{3} \S+(?: "[^"]*" "([^"]*)")?/.exec(t);
   return m ? { ip: m[1], req: `${m[2]} ${m[3]}`, ua: m[4] || '' } : null;
 }
-/** obs: { lines: [access log lines], iocs: [{ kind: net|user_agent, value }] } (the Forge list, scope log). */
 function edgeLogFindings(obs, params) {
   const iocs = obs.iocs || [];
   const netList = iocs.filter((i) => i.kind === 'net').map((i) => ({ ...parseNet(i.value), cidr: i.value }));
@@ -316,12 +290,7 @@ function edgeLogFindings(obs, params) {
   return out;
 }
 
-// --- (e) db-drift ---
 const unq = (s) => String(s).replace(/"/g, '').replace(/^public\./i, '').toLowerCase();
-/**
- * What the migrations leave standing: functions, triggers (table.name), policies (table.name) and roles,
- * replayed in file order so a later DROP removes what an earlier CREATE added. files: [{ name, sql }].
- */
 function expectedFromMigrations(files) {
   const have = new Set();
   const sorted = [...files].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -346,7 +315,6 @@ function expectedFromMigrations(files) {
   }
   return [...have].sort();
 }
-/** obs: { catalog: "kind|name" lines read from the catalog }; params: { expected: ["kind|name"], allow: ["kind|name"] }. */
 function dbDriftFindings(obs, params) {
   const known = new Set([...((params && params.expected) || []), ...((params && params.allow) || [])].map((x) => String(x).toLowerCase()));
   if (!(params && Array.isArray(params.expected) && params.expected.length > 0)) throw new Error('db-drift: params.expected is empty; generate it with drift-expected.cjs from the migrations');
@@ -374,7 +342,6 @@ function evaluate(check, obs, params) {
   return f(obs, params || {});
 }
 
-// ---------- sandbox runtime ----------
 async function read(ctx, name) {
   const r = await ctx.ops[name]();
   if (r.exitCode !== 0) throw new Error(`read ${name} exited ${r.exitCode}: ${one(r.stderr, 200)}`);
@@ -416,7 +383,6 @@ async function runSandbox(ctx) {
   return { check, observed: found.length, fresh: fresh.length };
 }
 
-// ---------- box runtime ----------
 function runCli(argv) {
   const cp = require('node:child_process');
   const fs = require('node:fs');

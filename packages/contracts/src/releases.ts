@@ -1208,7 +1208,6 @@ export const RELEASE_REFUSAL_CODES = [
 	/** A shipped-in record naming a release cut before the issue landed, which cannot hold it (ISS-759). */
 	"RELEASE_SHIPPED_IN_BEFORE_LANDING",
 	"RELEASE_SHIPPED_IN_NOT_HELD",
-	/** A shipped-in record whose close the issue's own state refuses (a live criterion short or failing, an open question): the issue is waiting, so it is not NOT_WAITING (ISS-2132). */
 	"RELEASE_SHIPPED_IN_CLOSE_REFUSED",
 	/** A filing's shipped-in record naming a release whose commit does not contain the merge it was filed for (ISS-774). */
 	"RELEASE_SHIPPED_IN_NOT_CONTAINED",

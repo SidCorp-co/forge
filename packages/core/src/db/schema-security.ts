@@ -1,25 +1,11 @@
 import { FINDING_STATES, IOC_KINDS, SECURITY_CHECKS } from '@forge/contracts/security';
 import { sql } from 'drizzle-orm';
-import {
-  check,
-  index,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { check, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { users } from './schema-auth.js';
 import { projects } from './schema-projects.js';
 
-const inList = (values: readonly string[]) =>
-  sql.raw(values.map((v) => `'${v}'`).join(', '));
+const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(', '));
 
-/**
- * A security finding a check's script reported (REQ-149 BC-6, ISS-2147): one row per fingerprint of a
- * project's check. A report that names a fingerprint not on the table inserts it `new` and wakes; a
- * fingerprint already here only moves `last_seen_at`, and an acknowledged one stays acknowledged.
- */
 export const securityFindings = pgTable(
   'security_findings',
   {
@@ -65,10 +51,7 @@ export const securityIocs = pgTable(
   (t) => ({
     valueUq: uniqueIndex('security_iocs_value_uq').on(t.kind, t.value),
     kindChk: check('security_iocs_kind_chk', sql`${t.kind} in (${inList(IOC_KINDS)})`),
-    netChk: check(
-      'security_iocs_net_chk',
-      sql`${t.kind} <> 'net' or ${t.value}::cidr is not null`,
-    ),
+    netChk: check('security_iocs_net_chk', sql`${t.kind} <> 'net' or ${t.value}::cidr is not null`),
     scopesChk: check(
       'security_iocs_scopes_chk',
       sql`cardinality(${t.scopes}) > 0 and ${t.scopes} <@ array['ssh','log']::text[]`,

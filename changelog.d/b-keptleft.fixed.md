@@ -1,1 +1,1 @@
-**A credential sent in chat is taught as stored for use (ISS-2125).** The secret card no longer says Forge keeps it; the master stores it under `room` and declares it for acting. The acting test seeds the row as 0780 found it.
+**A credential sent in chat is taught as stored for use.** The secret card no longer says Forge keeps it; the master stores it under `room` and declares it for acting (ISS-2125).

@@ -11,6 +11,7 @@ export {
 export { assertAttemptHoldsRun } from './attempt-holds.js';
 export { RELEASE_REST_CARDS } from './cards.js';
 export { holdingReleaseOf, holdsAnAct, releaseRunsCarrying } from './carrying-release.js';
+export { endLapsedChangeRequestReleases } from './change-request-lapse.js';
 export { admitChangeRequestMerge, refuseCallerRun } from './change-request-merge.js';
 export { releaseEndsRun } from './change-request-roster.js';
 export { settleChangeRequestRelease } from './change-request-settle.js';
@@ -133,7 +134,6 @@ export {
 export { stewardReleaseFacts } from './steward-release-facts.js';
 export { releaseToolView } from './tool-view.js';
 export { recoverUnstartedReleaseBatches } from './unstarted-recovery.js';
-export { endLapsedChangeRequestReleases } from './change-request-lapse.js';
 export { type CommitPlacement, commitPlacedOnLanding } from './verdict-commit-placement.js';
 export { deploymentConfirms } from './verify.js';
 export { parseReleaseVersion } from './version.js';

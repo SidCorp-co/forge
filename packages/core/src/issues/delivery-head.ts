@@ -40,8 +40,6 @@ export function withDeliveryHead<W extends Head>(
   };
 }
 
-/** Every row of a page with the issue's head in its work state: the one door the list, the search
- *  and the detail serve a head through, so none of them hands out a run's capture as the head. */
 export async function withDeliveryHeads<R extends { id: string; workState: Head | null }>(
   projectId: string,
   rows: readonly R[],
@@ -50,6 +48,5 @@ export async function withDeliveryHeads<R extends { id: string; workState: Head 
     projectId,
     rows.map((r) => r.id),
   );
-  // the work state only gains `captured` and `headBasis`, so each row stays the shape it came in
   return rows.map((r) => ({ ...r, workState: withDeliveryHead(r.id, r.workState, heads) }) as R);
 }

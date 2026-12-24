@@ -9,8 +9,8 @@ import type { DependencyRefusalCode } from '@forge/contracts/issues';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issueDependencies, type issueDependencyKinds, issues } from '../db/schema.js';
-import { isSpecCategory } from '../lib/spec-issue.js';
 import { refuser } from '../lib/refusal.js';
+import { isSpecCategory } from '../lib/spec-issue.js';
 import { notFound } from '../middleware/route-errors.js';
 import { consume, emitEvent } from '../outbox/index.js';
 import { type Actor, recordActivityTx } from './activity.js';
@@ -203,17 +203,11 @@ export async function writeIssueDependency(
     });
     await emitEdgeChanged(ex, input, 'updated');
   }
-  // an edge written again still joins the round, so a link that was refused or missed once is mended (ISS-1818)
   await joinRoundOfEdge(ex, input, sides);
 
   return { id: existing.id, created: false, updated, effect: updated ? 'updated' : null };
 }
 
-/**
- * Every edge, whichever door wrote it (create, `relations`, `POST /dependencies`), joins the round it
- * gives a spec, plan or design issue to the feedback that spec carries (ISS-1818). Only an edge with
- * exactly one spec side reaches feedback, and an edge that retires itself joins nothing.
- */
 async function joinRoundOfEdge(
   ex: IssueDependencyExecutor,
   input: SetIssueDependencyInput,

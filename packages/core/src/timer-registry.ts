@@ -37,11 +37,7 @@ import { runPipelineSweep } from './pipeline-sweep.js';
 import { sweepPreviews } from './previews/index.js';
 import { sweepQuestionSuggestions } from './questions/index.js';
 import { followReferences } from './references/index.js';
-import {
-  endLapsedChangeRequestReleases,
-  recoverUnstartedReleaseBatches,
-  resumeStrandedFinishes,
-} from './release-batch/index.js';
+import { releaseBatchTimers } from './release-batch-timers.js';
 import { sweepExpiredExecutions, sweepExpiredReportRuns } from './reports/index.js';
 import { criteriaFactsTick } from './requirements/index.js';
 import { reapGhostRunners, runRunnerStaleSweep } from './runners/index.js';
@@ -433,24 +429,7 @@ export function coreTimers(): Timer[] {
     },
     // Domain sweeps.
     standingRenewTimer,
-    {
-      kind: 'cluster',
-      name: 'release-batch-unstarted-recovery',
-      cron: '* * * * *',
-      run: recoverUnstartedReleaseBatches,
-    },
-    {
-      kind: 'cluster',
-      name: 'release-batch-change-request-lapse',
-      cron: '23 * * * *',
-      run: () => endLapsedChangeRequestReleases(),
-    },
-    {
-      kind: 'cluster',
-      name: 'release-batch-finish-resume',
-      cron: '* * * * *',
-      run: () => resumeStrandedFinishes(),
-    },
+    ...releaseBatchTimers(),
     {
       kind: 'cluster',
       name: 'memory-consolidation',

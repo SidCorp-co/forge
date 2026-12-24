@@ -1,11 +1,3 @@
-// A project's secrets by name, on their way onto the variables door (REQ-146, ISS-2143). Answered
-// 308 there: GET of one (value and revealing), DELETE. Kept, each with the caller that holds it: the
-// list (the web Testing tab, `useSecretNames`), PUT (the web Secrets form and the slot fill,
-// `secrets-section.tsx`, `secret-slots.ts`; the variables door adds no key shaped `<scope>/<name>`
-// yet) and PATCH (agents taught `signInOrigin` and `loginRoute` merges; the variables door has no
-// merge). Each ends when its caller reads or writes through the variables door. A person reads a
-// secret's name here and its value nowhere.
-
 import { secretRefOf } from '@forge/contracts/project-config';
 import { SUPPORT_OWNER_CREDENTIAL_SCOPE } from '@forge/contracts/support';
 import { type Context, Hono } from 'hono';

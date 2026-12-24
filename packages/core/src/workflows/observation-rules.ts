@@ -19,7 +19,6 @@ export interface ObservationRefusal {
 /** A symbol that is a line number, or a file path carrying one, names a place that moves. */
 const LINE_SYMBOL = /^(L?\d+(-\d+)?|line\s*\d+)$/i;
 const LINE_IN_FILE = /:\d+(:\d+)?$/;
-/** A symbol names something only when a dotted part of it holds a letter, an underscore or a $; "   " and "..." name nothing. */
 const IDENTIFIER_CHAR = /[\p{L}_$]/u;
 
 export const symbolNamesSomething = (symbol: string): boolean =>
@@ -53,8 +52,7 @@ function citationRefusal(
   if (c.kind === 'storefront') return null;
   if (LINE_IN_FILE.test(c.file)) return uncited(`names a line in its file (${c.file})`);
   const symbol = (c.symbol ?? '').trim();
-  if (!symbolNamesSomething(symbol))
-    return uncited(`names the file ${c.file} and no symbol in it`);
+  if (!symbolNamesSomething(symbol)) return uncited(`names the file ${c.file} and no symbol in it`);
   if (LINE_SYMBOL.test(symbol))
     return uncited(`names a line number (${symbol}) in place of a symbol`);
   return null;
