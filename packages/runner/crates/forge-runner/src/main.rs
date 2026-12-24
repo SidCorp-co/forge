@@ -49,7 +49,8 @@ enum Command {
     Connectors(cmd::connectors::Args),
     /// Diagnose the environment (claude CLI, git, cred store, core reachability).
     Doctor(cmd::doctor::Args),
-    /// git credential helper: hand git a GitHub App token for one repository.
+    /// git credential helper: hand git a GitHub App token for one repository. `probe` is the way to
+    /// check it by hand (no password printed); `get` prints the secret to git.
     #[command(name = "git-credential")]
     GitCredential(cmd::git_credential::Args),
     /// Report a Claude Code hook event from inside a pane this daemon spawned.
