@@ -1,1 +1,1 @@
-**A connection to a private, loopback or metadata address is refused when it is written, and a sign-in is limited per account as well as per address.** Forge reads the client address from Cloudflare's header, not a forwarded-for chain the client can write.
+**A connection to a private, loopback or metadata address is refused when written, and sign-in is limited per account as well as per address.** The client address is read from Cloudflare's header, not a forwarded-for chain a client writes.
