@@ -27,7 +27,7 @@ pub struct Args {
     /// The git credential operation: `get`, `store`, `erase` or `probe`. To check by hand whether
     /// the helper answers, for whom and until when, use `probe`: same stdin protocol and same
     /// lookup as `get`, prints protocol, host, username, password_expiry_utc and
-    /// `password=held|absent`, never the password. `get` prints the secret to git's pipe: do not
+    /// `password=held|absent`, never the password. `get` prints the secret to git's pipe and refuses a terminal or a file: do not
     /// run it by hand, its output lands in your transcript.
     pub operation: String,
     /// Ask as the owner-mode channel agent session this runs inside (ISS-765): under its own turn
@@ -42,12 +42,17 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
     if args.operation != "get" && !probe {
         return Ok(());
     }
-    if !probe && std::io::IsTerminal::is_terminal(&std::io::stdout()) {
-        eprintln!(
-            "forge-runner git-credential: REFUSED `get` prints the password and its stdout is a terminal; \
-             git always pipes it. To check the helper by hand run `git-credential probe`, which answers the same lookup without the password"
-        );
-        return Ok(());
+    if !probe {
+        if let Some(why) = stdout_refusal(
+            std::io::IsTerminal::is_terminal(&std::io::stdout()),
+            stdout_is_regular_file(),
+        ) {
+            eprintln!(
+                "forge-runner git-credential: REFUSED `get` prints the password and its stdout is {why}; \
+                 git always pipes it. Run it through git, or `git-credential probe` to check the helper by hand: it answers the same lookup without the password"
+            );
+            return Ok(());
+        }
     }
     if args.session {
         let host = field(&input, "host");
@@ -106,6 +111,32 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
             absent(probe)
         }
     }
+}
+
+/// Why `get` may not print here: only a pipe, which is what git reads, is a valid stdout.
+fn stdout_refusal(is_terminal: bool, is_file: bool) -> Option<&'static str> {
+    if is_terminal {
+        Some("a terminal")
+    } else if is_file {
+        Some("a regular file (a redirect lands the ticket in a log)")
+    } else {
+        None
+    }
+}
+
+/// True when stdout is a regular file (`> file`), by fstat on the inherited descriptor.
+fn stdout_is_regular_file() -> bool {
+    let stdout = std::io::stdout();
+    #[cfg(unix)]
+    let owned = std::os::fd::AsFd::as_fd(&stdout).try_clone_to_owned();
+    #[cfg(windows)]
+    let owned = std::os::windows::io::AsHandle::as_handle(&stdout).try_clone_to_owned();
+    #[cfg(any(unix, windows))]
+    return owned
+        .map(|fd| std::fs::File::from(fd).metadata().map(|m| m.is_file()).unwrap_or(false))
+        .unwrap_or(false);
+    #[cfg(not(any(unix, windows)))]
+    false
 }
 
 /// What a probe prints when the helper has no answer: the password is absent, the reason is on stderr.
@@ -266,6 +297,13 @@ mod tests {
     use super::*;
 
     const RELAY: &str = "api/git/gitlab.com/thanhnguyen21/sidchat.git";
+
+    #[test]
+    fn get_is_refused_on_a_terminal_or_a_file_and_answers_on_a_pipe() {
+        assert!(stdout_refusal(true, false).unwrap().contains("terminal"));
+        assert!(stdout_refusal(false, true).unwrap().contains("regular file"));
+        assert!(stdout_refusal(false, false).is_none());
+    }
 
     #[test]
     fn a_relay_request_for_another_core_is_refused_naming_both_hosts() {

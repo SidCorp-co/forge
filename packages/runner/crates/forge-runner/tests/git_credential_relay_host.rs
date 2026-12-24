@@ -19,6 +19,16 @@ fn helper(core_url: &str, host: &str, path: &str) -> (Output, Scratch) {
 }
 
 fn helper_op(op: &str, core_url: &str, host: &str, path: &str) -> (Output, Scratch) {
+    helper_out(op, core_url, host, path, Stdio::piped())
+}
+
+fn helper_out(
+    op: &str,
+    core_url: &str,
+    host: &str,
+    path: &str,
+    stdout: Stdio,
+) -> (Output, Scratch) {
     let dir = std::env::temp_dir().join(format!("frgc-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
@@ -43,7 +53,7 @@ fn helper_op(op: &str, core_url: &str, host: &str, path: &str) -> (Output, Scrat
         .env("FORGE_RUNNER_CONFIG_DIR", &dir)
         .env("FORGE_RUNNER_CRED_STORE", "file")
         .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
+        .stdout(stdout)
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
@@ -175,4 +185,47 @@ fn a_probe_with_no_answer_says_the_password_is_absent_and_why() {
         "password=absent"
     );
     assert!(String::from_utf8_lossy(&out.stderr).contains("REFUSED"));
+}
+
+// ISS-2133 c2: `get` answers git's pipe only; a terminal or a redirect to a file is refused by name.
+const SHAPE_REFUSAL: &str = "its stdout is";
+
+#[test]
+fn a_get_whose_stdout_is_a_regular_file_is_refused_and_writes_nothing() {
+    let file = std::env::temp_dir().join(format!("frgc-out-{}", uuid::Uuid::new_v4().simple()));
+    let out_file = std::fs::File::create(&file).unwrap();
+    let (out, _s) = helper_out("get", "http://127.0.0.1:9", "example.com", "x.git", out_file.into());
+    let err = String::from_utf8_lossy(&out.stderr);
+    let written = std::fs::read_to_string(&file).unwrap();
+    let _ = std::fs::remove_file(&file);
+    assert!(err.contains("REFUSED") && err.contains("regular file"), "{err}");
+    assert!(err.contains("probe"), "names the valid shape: {err}");
+    assert!(written.is_empty(), "the file got: {written}");
+}
+
+#[test]
+fn a_get_whose_stdout_is_a_pipe_is_not_refused_for_its_shape() {
+    let (out, _s) = helper("http://127.0.0.1:9", "example.com", "x.git");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(!err.contains(SHAPE_REFUSAL), "{err}");
+}
+
+// a pty stdout through util-linux `script`; the child sees a terminal on fd 1
+#[cfg(target_os = "linux")]
+#[test]
+fn a_get_whose_stdout_is_a_terminal_is_refused() {
+    let dir = std::env::temp_dir().join(format!("frgc-pty-{}", uuid::Uuid::new_v4().simple()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let bin = env!("CARGO_BIN_EXE_forge-runner");
+    let cmd = format!("{bin} git-credential get < {}/in", dir.display());
+    std::fs::write(dir.join("in"), "protocol=https\nhost=example.com\npath=x.git\n\n").unwrap();
+    let out = Command::new("script")
+        .args(["-qec", &cmd, "/dev/null"])
+        .env("HOME", &dir)
+        .env("FORGE_RUNNER_CONFIG_DIR", &dir)
+        .output()
+        .expect("util-linux `script` is required for the terminal case");
+    let _ = std::fs::remove_dir_all(&dir);
+    let seen = String::from_utf8_lossy(&out.stdout);
+    assert!(seen.contains("REFUSED") && seen.contains("a terminal"), "{seen}");
 }
