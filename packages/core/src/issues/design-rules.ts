@@ -130,6 +130,9 @@ export function designWriteRefusals(
   return out;
 }
 
+/** Module names a refusal spells out; a longer list points at the map (ISS-609 judge K80: 112 names in one string). */
+const MODULE_NAMES_SHOWN = 12;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 /**
@@ -142,13 +145,17 @@ export function resolveModules(
   modules: readonly { id: string; name: string }[],
 ): { ids: string[]; refusals: IssueDesignRefusal[] } {
   if (named.length === 0 && modules.length > 0) {
-    const names = modules.map((m) => m.name).sort();
+    const sorted = modules.map((m) => m.name).sort();
+    const names =
+      sorted.length > MODULE_NAMES_SHOWN
+        ? `${sorted.slice(0, MODULE_NAMES_SHOWN).join(', ')}, and ${sorted.length - MODULE_NAMES_SHOWN} more: GET /api/projects/:id/modules/map lists them`
+        : sorted.join(', ');
     return {
       ids: [],
       refusals: [
         refusal(
           'DESIGN_MODULE_REQUIRED',
-          `no module is named, and this project declares module labels (${names.join(', ')}): name each one the change touches, at least one`,
+          `no module is named, and this project declares module labels (${names}): name each one the change touches, at least one`,
           '/modules',
         ),
       ],
