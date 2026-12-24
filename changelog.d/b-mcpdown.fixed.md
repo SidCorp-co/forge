@@ -1,0 +1,1 @@
+**A master pane that lost its Forge connection is now restarted even after the runner restarted.** A pane the runner did not place itself is read from its process start, where it was read as healthy for as long as it ran.
