@@ -3,7 +3,8 @@
 // plain value inline, reveals a secret one at a time, adds, edits and deletes, and decides what
 // agents proposed; anyone else reads names. Values are never kept past the row that revealed them.
 import type { VariableView } from "@forge/contracts/variables";
-import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import {
 	Badge,
 	Button,
@@ -24,7 +25,8 @@ import {
 } from "@/design";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy } from "@/lib/i18n/interface-language";
-import { useDeleteVariable, useVariables, variablesApi } from "../variables";
+import { refreshVariableEvents, useDeleteVariable, useVariables, variablesApi } from "../variables";
+import { CopyVariable } from "./copy-variable";
 import { VariableForm } from "./variable-form";
 import { TYPE_LABEL } from "./variable-labels";
 import { VariableHistory, VariableProposals } from "./variable-proposals";
@@ -96,6 +98,11 @@ function VariableTable({
 	onDelete: (v: VariableView) => void;
 }) {
 	const t = useCopy();
+	// a link from the Secrets tab names a row (`#variable-<id>`): it is brought into view once drawn
+	useEffect(() => {
+		const id = window.location.hash.slice(1);
+		if (id.startsWith("variable-")) document.getElementById(id)?.scrollIntoView?.({ block: "center" });
+	}, []);
 	return (
 		<Table aria-label={t("settings.project.variables.title")}>
 			<THead>
@@ -109,7 +116,7 @@ function VariableTable({
 			</THead>
 			<TBody>
 				{rows.map((v) => (
-					<TR key={v.id} data-testid="variable-row">
+					<TR key={v.id} id={`variable-${v.id}`} className="scroll-mt-24" data-testid="variable-row">
 						<TD>
 							<code translate="no" className="font-mono text-fg">
 								{v.key}
@@ -141,6 +148,7 @@ function VariableTable({
 /** A plain value inline for a holder; a secret or file value masked until revealed, then hidden again. */
 function ValueCell({ projectId, variable, canManage }: { projectId: string; variable: VariableView; canManage: boolean }) {
 	const t = useCopy();
+	const client = useQueryClient();
 	const [shown, setShown] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -177,12 +185,16 @@ function ValueCell({ projectId, variable, canManage }: { projectId: string; vari
 							.reveal(projectId, variable.id)
 							.then((r) => setShown(r.value))
 							.catch((err: unknown) => setError(formatApiError(err)))
-							.finally(() => setBusy(false));
+							.finally(() => {
+								setBusy(false);
+								void refreshVariableEvents(client, projectId);
+							});
 					}}
 				>
 					{t("settings.project.variables.reveal")}
 				</Button>
 			)}
+			{canManage && variable.type === "secret" && <CopyVariable projectId={projectId} variableId={variable.id} name={variable.key} />}
 			{error && <span className="text-12 text-danger">{error}</span>}
 		</span>
 	);

@@ -179,6 +179,7 @@ export const VARIABLE_EVENT_ACTS = [
 	"updated",
 	"deleted",
 	"revealed",
+	"copied",
 	"proposed",
 	"approved",
 	"rejected",
