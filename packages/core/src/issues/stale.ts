@@ -12,6 +12,7 @@
 
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { projectHasLiveMaster } from '../devices/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { blockedByUnsettledSql } from './blocked-by.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
@@ -31,6 +32,14 @@ const WORKING_STATUSES = ['open', 'reopen', 'in_progress', 'approved', 'needs_in
 /** Who holds a stale issue: the run whose lease it is, else the project's master. */
 export type StaleHolder = { kind: 'run'; label: string } | { kind: 'master'; label: string };
 
+/**
+ * Who holds the project's queue (ISS-2139 c8): its master where a live resident master runs, else the
+ * person who owns the project, whom nobody has handed the queue to a master for. Read once per project.
+ */
+export type StaleQueueOwner =
+  | { kind: 'master'; label: string }
+  | { kind: 'person'; label: string };
+
 export interface StaleIssue {
   projectId: string;
   issueId: string;
@@ -42,6 +51,8 @@ export interface StaleIssue {
   /** Whole hours since `lastActivityAt`. */
   hours: number;
   holder: StaleHolder;
+  /** Who holds the project's queue: a master, or a person where no master runs it. */
+  queueOwner: StaleQueueOwner;
   /** Who is told next: the master from 12 hours, the owner from 24. */
   stage: 'master' | 'owner';
 }
@@ -108,6 +119,8 @@ export async function staleIssuesOf(
   for (const id of new Set(live.map((r) => r.project_id))) {
     prefixes.set(id, await activeIssuePrefix(id));
   }
+  const queueOwners = new Map<string, StaleQueueOwner>();
+  for (const id of prefixes.keys()) queueOwners.set(id, await queueOwnerOf(id));
   return live.map((r) => {
     const at = new Date(r.last_at);
     const hours = Math.floor((now.getTime() - at.getTime()) / 3_600_000);
@@ -122,9 +135,18 @@ export async function staleIssuesOf(
       holder: r.lease_device
         ? { kind: 'run', label: r.lease_device }
         : { kind: 'master', label: 'the project master' },
+      queueOwner: queueOwners.get(r.project_id) as StaleQueueOwner,
       stage: hours >= STALE_OWNER_HOURS ? 'owner' : 'master',
     };
   });
+}
+
+async function queueOwnerOf(projectId: string): Promise<StaleQueueOwner> {
+  if (await projectHasLiveMaster(projectId)) {
+    return { kind: 'master', label: 'the project master' };
+  }
+  const owner = await projectOwnerOf(projectId);
+  return { kind: 'person', label: owner?.name ?? 'the project owner' };
 }
 
 async function decidedWaits(rows: readonly Row[], now: Date): Promise<Set<string>> {

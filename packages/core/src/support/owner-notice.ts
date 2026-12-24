@@ -15,12 +15,13 @@ import { findBindingWithConnectionById } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
 import { projectCreatorOf } from '../projects/index.js';
 import { deliverWaiting } from './dispatch.js';
+import { no } from './outcome.js';
 import { noticeCheckOf } from './owner-notice-window.js';
 import { sharedRoomOf } from './project-thread.js';
 import { titleWords } from './room-read-words.js';
 import { checkThreadOf } from './rules.js';
 import { insertAction, roomsOfProject } from './store.js';
-import { reminderRouteOf } from './wait-reminder.js';
+import { ownRoomOf, reminderRouteOf } from './wait-reminder.js';
 import { warmSupportRoom } from './warm.js';
 
 export interface OwnerNotice {
@@ -32,6 +33,11 @@ export interface OwnerNotice {
   /** What the agent is asked to do with them, one paragraph. */
   ask: string;
   key?: string;
+  /**
+   * Where it goes: the project's technical channel (default), or `owner`, the owner's own direct
+   * message, for a notice whose only act is the owner's (ISS-2139 c8): never the shared room.
+   */
+  channel?: 'technical' | 'owner';
 }
 
 export async function ownerBellOf(projectId: string): Promise<string | null> {
@@ -51,6 +57,21 @@ const keyOf = (day: string, lines: readonly string[]) =>
     .digest('hex')
     .slice(0, 8)}`;
 
+async function routeOf(
+  projectId: string,
+  channel: OwnerNotice['channel'],
+): ReturnType<typeof reminderRouteOf> {
+  if (channel !== 'owner') return reminderRouteOf(projectId);
+  const own = await ownRoomOf(projectId);
+  return own
+    ? { ok: true, value: { kind: 'dm', room: own } }
+    : no(
+        'SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE',
+        '/ownerNotice',
+        'no room of the project holds an agent session whose binding names the owner to write to; bind one',
+      );
+}
+
 /** True where the firing was handed now; false where it was handed before, or has nowhere to go. */
 export async function handOwnerNotice(
   notice: OwnerNotice,
@@ -63,8 +84,8 @@ export async function handOwnerNotice(
     .where(eq(projects.id, notice.projectId))
     .limit(1);
   if (!project) return false;
-  let route = await reminderRouteOf(project.id);
-  if (!route.ok) {
+  let route = await routeOf(project.id, notice.channel);
+  if (!route.ok && notice.channel !== 'owner') {
     const shared = await sharedRoomOf(project.id);
     if (shared && !shared.sessionId) {
       await warmSupportRoom(shared.id, 'bindings').catch((err) =>
@@ -73,7 +94,7 @@ export async function handOwnerNotice(
           'owner notice: warming the operations room failed',
         ),
       );
-      route = await reminderRouteOf(project.id);
+      route = await routeOf(project.id, notice.channel);
     }
     if (
       !route.ok &&

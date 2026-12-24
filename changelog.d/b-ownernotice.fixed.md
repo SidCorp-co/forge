@@ -1,0 +1,1 @@
+**A stale digest for a queue nobody handed to a master now reaches that owner as one line in their own channel.** Each stale issue line says who holds it (`held by the project master`), and a digest whose every act is the queue owner's goes once to the owner's direct message, never as a list in the shared room.
