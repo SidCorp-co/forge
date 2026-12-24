@@ -5,8 +5,8 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { warmColdRooms } from '../../src/support/index.js';
 import { backfillBoundRooms, resetBackfillForTest } from '../../src/support/backfill.js';
+import { warmColdRooms } from '../../src/support/index.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { rows } from '../helpers/factories.js';

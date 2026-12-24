@@ -7,7 +7,7 @@
 // `ROOM_BACKFILL_UNREADABLE` (the row the project's master is already told of) and read again on the next
 // sweep; a backfill that finds nothing records that it read and found nothing. Core words nothing to a person.
 
-import { desc, eq, and } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import {
@@ -117,8 +117,7 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
   }
   failing.delete(room.id);
   const person = read.filter(
-    (m) =>
-      !m.isBot && !(m.ts && new Date(m.ts) <= since) && decideSkip(m, auth.userId) === null,
+    (m) => !m.isBot && !(m.ts && new Date(m.ts) <= since) && decideSkip(m, auth.userId) === null,
   );
   const recorded = await recordedMessageIdsOn(
     room.rid,

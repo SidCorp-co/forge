@@ -5,7 +5,9 @@ const state = { history: null as unknown[] | null, inserted: [] as Record<string
 vi.mock('../db/client.js', () => ({
   db: {
     select: () => ({
-      from: () => ({ innerJoin: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [] }) }) }) }),
+      from: () => ({
+        innerJoin: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [] }) }) }),
+      }),
     }),
   },
 }));
@@ -21,7 +23,10 @@ vi.mock('./thread.js', () => ({
 vi.mock('./store.js', () => ({
   insertAction: async (a: Record<string, unknown>) => void state.inserted.push(a),
 }));
-vi.mock('./inbound.js', () => ({ handleSupportMessage: async () => {}, UNHANDLED_TOOL: 'message_unhandled' }));
+vi.mock('./inbound.js', () => ({
+  handleSupportMessage: async () => {},
+  UNHANDLED_TOOL: 'message_unhandled',
+}));
 vi.mock('./replay-store.js', () => ({ recordedMessageIdsOn: async () => new Set() }));
 vi.mock('./rooms.js', () => ({ roomIsBound: async () => true }));
 vi.mock('../lib/logger.js', () => ({ logger: { error() {}, info() {}, warn() {} } }));

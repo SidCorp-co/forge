@@ -7,8 +7,8 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { supportActions } from '../../src/db/schema-support.js';
-import { readThreadAsMaster } from '../../src/support/master-thread-read.js';
 import { postAsMaster } from '../../src/support/master-post.js';
+import { readThreadAsMaster } from '../../src/support/master-thread-read.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { ownersOfThread } from '../../src/support/owner-of-thread.js';
 import { receiverTurnText } from '../../src/support/receiver-turn.js';
@@ -115,6 +115,7 @@ async function message(o: {
   text: string;
   voiced: string[];
   min: number;
+  placeOn?: string[];
 }): Promise<string> {
   seq += 1;
   const [row] = await rows<{ id: string }>(sql`
@@ -125,7 +126,7 @@ async function message(o: {
             ${`ext-${seq}`}, ${new Date(now - o.min * MIN).toISOString()}::timestamptz, ${new Date(now - o.min * MIN).toISOString()}::timestamptz)
     RETURNING id`);
   const id = String(row?.id);
-  await placeMessage(id, o.voiced, { kind: 'wait', state: 'open' });
+  await placeMessage(id, o.placeOn ?? o.voiced, { kind: 'wait', state: 'open' });
   return id;
 }
 
@@ -312,17 +313,19 @@ describe('ISS-2227: the receiver line names, per thread, what each candidate pro
 describe('ISS-2232: the post follows the placement as the read does', () => {
   it('a master the thread’s message is placed on posts in it; one it is not placed on is refused by name', async () => {
     const text = 'Đã xử lý phần token cho sidemail.';
-    const placed = await postAsMaster(
-      { userId: w.ownerId, projectId: mail },
-      { thread: THREAD_EPOD, text, report: 'placed-answer' } as never,
-    );
+    const placed = await postAsMaster({ userId: w.ownerId, projectId: mail }, {
+      thread: THREAD_EPOD,
+      text,
+      report: 'placed-answer',
+    } as never);
     // red before: SUPPORT_THREAD_UNKNOWN — the placed master could read the thread and not post in it
     expect(JSON.stringify(placed)).not.toContain('SUPPORT_THREAD_UNKNOWN');
     console.log('PLACED POST', JSON.stringify(placed));
-    const fenced = await postAsMaster(
-      { userId: w.ownerId, projectId: epod },
-      { thread: THREAD_MAIL, text, report: 'placed-answer' } as never,
-    );
+    const fenced = await postAsMaster({ userId: w.ownerId, projectId: epod }, {
+      thread: THREAD_MAIL,
+      text,
+      report: 'placed-answer',
+    } as never);
     expect(fenced.ok).toBe(false);
     expect(JSON.stringify(fenced)).toContain('SUPPORT_THREAD_UNKNOWN');
   });
@@ -331,16 +334,94 @@ describe('ISS-2232: the post follows the placement as the read does', () => {
 describe('ISS-2193 criterion 7: any later answer in the thread settles a message', () => {
   it('another project’s post settles the owner’s older message; an unanswered one stays owed', async () => {
     const T = 'SETTLEthread00001';
-    const settled = await message({ roomId: epodRoom, projectId: epod, thread: T, text: 'SETTLED-ASK nói gì đó', voiced: [mail], min: 30 });
+    const settled = await message({
+      roomId: epodRoom,
+      projectId: epod,
+      thread: T,
+      text: 'SETTLED-ASK nói gì đó',
+      voiced: [mail],
+      min: 30,
+    });
     // a master of ANOTHER project answers the thread later, naming nothing
     await rows(sql`
       INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
       VALUES (${epodRoom}::uuid, ${epod}::uuid, ${T}, 'routed', 'session', 'master_post',
               ${JSON.stringify({ text: 'Đã xong', by: w.ownerId, for: epod })}::jsonb, ${new Date(now - 20 * MIN).toISOString()}::timestamptz)`);
-    const open = await message({ roomId: epodRoom, projectId: epod, thread: T, text: 'OPEN-ASK sau câu trả lời', voiced: [mail], min: 5 });
+    const open = await message({
+      roomId: epodRoom,
+      projectId: epod,
+      thread: T,
+      text: 'OPEN-ASK sau câu trả lời',
+      voiced: [mail],
+      min: 5,
+    });
     const owed = await roomMessagesOwed(mail);
     // red before: the older message stayed owed to mail, as only mail's own post settled it
     expect(owed.find((m) => m.id === settled)?.answered ?? true, JSON.stringify(owed)).toBe(true);
     expect(owed.find((m) => m.id === open)?.answered).toBe(false);
+  });
+});
+
+describe('ISS-2193 c1/c4, ISS-2227 c3: owed_by is the receiver’s placement, read from the tree in both directions', () => {
+  const THREAD_NONE = 'NONEthread0000001';
+
+  it('a message placed on a project in ANOTHER project’s thread of a room the other holds is owed to the placed project and to the thread’s project', async () => {
+    // each project records its own thread again (the test before recorded one thread for both)
+    const [b] = await rows<{ id: string }>(
+      sql`SELECT id FROM integration_bindings WHERE project_id = ${epod}::uuid AND active ORDER BY created_at DESC LIMIT 1`,
+    );
+    await record(epod, String(b?.id), {
+      [await slugOf(epod)]: THREAD_EPOD,
+      [await slugOf(mail)]: THREAD_MAIL,
+    });
+    // mail's thread, in the room epod holds; the receiver voiced it to mail on arrival and placed it on epod
+    const id = await message({
+      roomId: epodRoom,
+      projectId: mail,
+      thread: THREAD_MAIL,
+      text: 'PLACED-ELSEWHERE hãy làm phần EPOD',
+      voiced: [mail],
+      placeOn: [epod],
+      min: 12,
+    });
+    const onEpod = (await roomMessagesOwed(epod)).find((m) => m.id === id);
+    // red before: the voiced block names mail only, so the placed project's list lacked it
+    expect(onEpod, 'owed to the project it was placed on').toBeTruthy();
+    const onMail = (await roomMessagesOwed(mail)).find((m) => m.id === id);
+    // red before: mail holds no room, so its own thread in epod's shared room was read as no thread
+    expect(onMail, 'readable by the thread’s own project').toBeTruthy();
+    expect(onMail?.claimedBy).toEqual([expect.any(String)]);
+  });
+
+  it('a message with no voiced project at all, placed on a project, is owed to it', async () => {
+    const id = await message({
+      roomId: epodRoom,
+      projectId: epod,
+      thread: THREAD_NONE,
+      text: 'UNVOICED-PLACED không ai được gọi',
+      voiced: [],
+      placeOn: [mail],
+      min: 11,
+    });
+    expect(
+      (await roomMessagesOwed(mail)).find((m) => m.id === id),
+      'placed on mail',
+    ).toBeTruthy();
+    expect((await roomMessagesOwed(epod)).find((m) => m.id === id)).toBeUndefined();
+  });
+
+  it('a row voiced to a project but placed on another outside the first’s own thread is owed to the placement only', async () => {
+    const id = await message({
+      roomId: epodRoom,
+      projectId: epod,
+      thread: THREAD_NONE,
+      text: 'VOICED-EPOD-PLACED-MAIL',
+      voiced: [epod],
+      placeOn: [mail],
+      min: 10,
+    });
+    // red before: the voiced block kept it on epod's list
+    expect((await roomMessagesOwed(epod)).find((m) => m.id === id)).toBeUndefined();
+    expect((await roomMessagesOwed(mail)).find((m) => m.id === id)).toBeTruthy();
   });
 });

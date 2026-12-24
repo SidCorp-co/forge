@@ -43,3 +43,20 @@ export async function threadConversation(roomId: string, thread: string): Promis
     .orderBy(asc(supportActions.createdAt));
   return rows.find((r) => isVenueOfThread(r.venue, room.rid, thread))?.conversationId ?? null;
 }
+
+/** Whether a member wrote in the thread: a person asked or answered there, so the words are the agent's to say. */
+export async function memberWroteIn(roomId: string, thread: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, roomId),
+        eq(supportActions.thread, thread),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}

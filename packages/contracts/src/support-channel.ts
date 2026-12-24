@@ -696,6 +696,20 @@ export const supportMasterPostRequestSchema = z.strictObject({
 	 */
 	asks: z.uuid().optional(),
 	answers: z.array(z.uuid()).min(1).max(50).optional(),
+	/**
+	 * The open Forge question of this project the person's message in `answers` answers (ISS-2229): the question is
+	 * settled by that message, recorded as the person who wrote it, once and idempotently; a question already
+	 * answered is left as it stands. A choice names the `option` the words pick.
+	 */
+	settles: z
+		.strictObject({
+			question: z.uuid(),
+			option: z.string().trim().min(1).max(200).optional(),
+		})
+		.optional()
+		.describe(
+			"an open Forge question of your project the person's message named in `answers` answers: it is settled by that message, as them, once (a question already answered stays as it is); for a choice, `option` is the id of the option their words pick",
+		),
 	ask: reserveAskRequestSchema.optional(),
 });
 export type SupportMasterPostRequest = z.infer<

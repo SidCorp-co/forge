@@ -206,7 +206,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:requirement
     field:json:resourceUuid field:json:rid field:json:run field:json:runId field:json:runIds field:json:runnerId
     field:json:sessionId field:json:slug field:json:rule field:json:sourceRef field:json:subjectId
-    field:json:targetProjectSlug field:json:templateId field:json:turnId field:json:thread field:json:followsUp field:json:report field:json:closes field:json:asks field:json:promise field:json:changed field:query:attachTo field:query:question field:query:about
+    field:json:targetProjectSlug field:json:templateId field:json:turnId field:json:thread field:json:followsUp field:json:report field:json:closes field:json:asks field:json:settles field:json:promise field:json:changed field:query:attachTo field:query:question field:query:about
     field:json:asker field:json:tool field:json:connectionId field:json:agreement field:query:thread field:param:thread
     field:json:userId field:json:workflowId field:json:signalKey field:json:detectorKey
     field:json:operationId field:json:issuePrefix field:query:deploymentUuid field:query:target

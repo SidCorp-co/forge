@@ -16,9 +16,9 @@ import { answersOfConfig, supportConfigOf } from './grants.js';
 import { roomsOnRid } from './store.js';
 import {
   answersOfRow,
-  postSettlesOwed,
   postAnswersOf,
   postProjectOf,
+  postSettlesOwed,
   settlesThread,
 } from './thread-answer.js';
 
