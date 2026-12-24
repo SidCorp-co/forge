@@ -182,7 +182,8 @@ export function designWriteAnswerOf(
     act,
     ...designSummaryOf(design),
     // said where the agent reads it: a revision's document is one more read, never this answer's weight
-    documents: 'not carried; read one with design_get view=steps revision=<n>, or send view=full to this write',
+    documents:
+      'not carried; read one with design_get view=steps revision=<n>, or send view=full to this write',
     ...(design.designIssue ? { designIssue: design.designIssue } : {}),
   };
 }

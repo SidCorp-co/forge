@@ -5,10 +5,10 @@
 // box's worked-out answer (`devices/run-slots-read.ts:readSubagentSlots`), and the only output is
 // the master wake, once per shortfall stretch. A project at its max, or with nothing waiting, says nothing.
 
+import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import { and, eq, notInArray } from 'drizzle-orm';
 import { db } from './db/client.js';
 import { agentSessions, terminalAgentSessionStatuses } from './db/schema.js';
-import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import { readAdmissibleForProjects, readSubagentSlots } from './devices/index.js';
 import { logger } from './lib/logger.js';
 import { wakeMastersForProject } from './ws/index.js';
@@ -88,7 +88,9 @@ async function masterBoxes(): Promise<Array<{ projectId: string; deviceId: strin
         notInArray(agentSessions.status, [...terminalAgentSessionStatuses]),
       ),
     );
-  return rows.flatMap((r) => (r.projectId && r.deviceId ? [{ projectId: r.projectId, deviceId: r.deviceId }] : []));
+  return rows.flatMap((r) =>
+    r.projectId && r.deviceId ? [{ projectId: r.projectId, deviceId: r.deviceId }] : [],
+  );
 }
 
 export async function readSlotShortfalls(): Promise<SlotReading[]> {

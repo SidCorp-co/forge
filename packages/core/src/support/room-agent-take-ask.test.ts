@@ -13,7 +13,12 @@ describe('a room agent is taught to take an ask (ISS-1855)', () => {
   it('the brief names tookAsk, the person, their words and the no-repeat rule', () => {
     const brief = flat(supportBrief({ projectName: 'P', product: null, tools: [] }));
     expect(brief).toContain(flat(TAKE_AN_ASK));
-    for (const part of ['tookAsk', 'name them as written', 'in their own words', 'never asked again'])
+    for (const part of [
+      'tookAsk',
+      'name them as written',
+      'in their own words',
+      'never asked again',
+    ])
       expect(brief).toContain(part);
   });
 

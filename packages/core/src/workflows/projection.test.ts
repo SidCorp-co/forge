@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { designReadOf, designWriteAnswerOf } from './projection.js';
 import type { DesignView } from './design-service.js';
+import { designReadOf, designWriteAnswerOf } from './projection.js';
 
 // ISS-87: a design write answered the document of every revision (30k-170k characters). The bound is
 // planted: a design of REVISIONS revisions, each a 200-step document, answers a write under LIMIT
@@ -31,7 +31,11 @@ function bigDesign(): DesignView {
     approver: 'workflow-designs.approve',
     canDecide: true,
     waitingOn: { kind: 'none' },
-    current: { revision: REVISIONS, updatedAt: '2026-10-04T00:00:00.000Z', document: document(REVISIONS) },
+    current: {
+      revision: REVISIONS,
+      updatedAt: '2026-10-04T00:00:00.000Z',
+      document: document(REVISIONS),
+    },
     revisions: Array.from({ length: REVISIONS }, (_, i) => ({
       revision: REVISIONS - i,
       designIssueId: null,

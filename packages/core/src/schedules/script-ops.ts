@@ -58,7 +58,8 @@ export function storedDoorsOf(
   }
   const { servers, ...rest } = raw as Record<string, unknown>;
   const reads = z.array(scriptServerReadSchema).safeParse(servers ?? []);
-  if (!reads.success) return { ok: false, why: reads.error.issues[0]?.message ?? 'malformed servers' };
+  if (!reads.success)
+    return { ok: false, why: reads.error.issues[0]?.message ?? 'malformed servers' };
   if (Object.keys(rest).length === 0) return { ok: true, ops: null, servers: reads.data };
   const ops = storedScriptOpsSchema.safeParse(rest);
   if (!ops.success) return { ok: false, why: ops.error.issues[0]?.message ?? 'malformed' };

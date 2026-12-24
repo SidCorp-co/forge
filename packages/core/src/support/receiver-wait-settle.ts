@@ -3,6 +3,7 @@
 // in the act's own delivery, so a person is not left owed an answer on work already recorded. Nothing is refused and no
 // agent is made to close it: the receiver's turn lists live waits only, and this is what makes a wait stop being live.
 
+import { ISSUE_DISPATCH_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { comments } from '../db/schema-comments.js';
@@ -13,7 +14,7 @@ import { consume } from '../outbox/index.js';
 
 /** A wait is live while it is open or waiting; a decided, closed or dropped one is left as it stands. */
 const LIVE = ['open', 'waiting'] as const;
-const ENDED_STATUSES: ReadonlySet<string> = new Set(['awaiting_release', 'closed', 'dropped']);
+const ENDED_STATUSES: ReadonlySet<string> = new Set(ISSUE_DISPATCH_TERMINAL_STATUSES);
 
 /** What the record now says of the work a wait names, and when it said it. */
 export type RecordedOutcome =
@@ -78,7 +79,9 @@ export async function settleWaitsNaming(
   await db
     .update(conversationNodes)
     .set({ state: 'closed', closedAt: now, lastTouchedAt: now })
-    .where(and(inArray(conversationNodes.id, settled), inArray(conversationNodes.state, [...LIVE])));
+    .where(
+      and(inArray(conversationNodes.id, settled), inArray(conversationNodes.state, [...LIVE])),
+    );
   return settled;
 }
 
@@ -103,7 +106,8 @@ async function commentAnswers(commentId: string): Promise<{ answers: boolean; at
 async function guarded(of: string, run: () => Promise<string[]>): Promise<void> {
   try {
     const closed = await run();
-    if (closed.length > 0) logger.info({ of, closed }, 'receiver-wait-settle: waits settled by the record');
+    if (closed.length > 0)
+      logger.info({ of, closed }, 'receiver-wait-settle: waits settled by the record');
   } catch (err) {
     // a failed settle leaves the wait live, which is the safe side; the delivery retries
     logger.error({ err, of }, 'receiver-wait-settle: settling failed');

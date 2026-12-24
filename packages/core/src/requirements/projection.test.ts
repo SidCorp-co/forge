@@ -29,7 +29,9 @@ const detail = {
   issues: [
     { displayId: 'ISS-9', title: 'Build it', status: 'open', plannedRevision: 40, shippedIn: null },
   ],
-  workflows: [{ workflowId: 'w', flow: 'f', title: 'F', designStatus: 'approved', approvedRevision: 2 }],
+  workflows: [
+    { workflowId: 'w', flow: 'f', title: 'F', designStatus: 'approved', approvedRevision: 2 },
+  ],
   contracts: [],
 } as unknown as RequirementDetail;
 

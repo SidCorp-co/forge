@@ -46,7 +46,6 @@ import {
   tokenIdOf,
 } from './ecosystem/index.js';
 import { fastLaneMergeRefusal } from './fast-lane/index.js';
-import { readProjectForecast } from './forecast/index.js';
 import {
   attachToFiled,
   createFeedback,
@@ -61,6 +60,7 @@ import {
   triageOutcomesOf,
 } from './feedback/index.js';
 import { issueIdsThroughFind } from './find/index.js';
+import { readProjectForecast } from './forecast/index.js';
 import { guideRef } from './guides/index.js';
 import { getStorage, isEnoent, readStorefrontDrafts } from './integrations/index.js';
 import {
@@ -73,9 +73,9 @@ import {
   provideCleanupLandingPort,
   provideCommitPlacement,
   provideFailReturnPort,
+  provideIssueEtaPort,
   provideIssueFindPort,
   provideIssueModuleMapPort,
-  provideIssueEtaPort,
   provideIssuePorts,
   provideReleasedLineReads,
   provideRequestHeadPort,

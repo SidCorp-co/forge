@@ -98,8 +98,9 @@ export function unpinnedBuild(
   pinnedIds: readonly string[],
 ): { id: string; flow: string } | null {
   return (
-    [...built].sort((a, b) => a.flow.localeCompare(b.flow)).find((b) => !pinnedIds.includes(b.id)) ??
-    null
+    [...built]
+      .sort((a, b) => a.flow.localeCompare(b.flow))
+      .find((b) => !pinnedIds.includes(b.id)) ?? null
   );
 }
 

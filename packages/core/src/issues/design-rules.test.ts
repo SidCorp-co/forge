@@ -191,7 +191,10 @@ describe('the module scope (ISS-609)', () => {
   });
 
   it('spells out at most a dozen labels and points at the module map for the rest', () => {
-    const many = Array.from({ length: 112 }, (_, i) => ({ id: `id-${i}`, name: `m${String(i).padStart(3, '0')}` }));
+    const many = Array.from({ length: 112 }, (_, i) => ({
+      id: `id-${i}`,
+      name: `m${String(i).padStart(3, '0')}`,
+    }));
     const detail = resolveModules([], many).refusals[0]?.detail ?? '';
     expect(detail).toContain('and 100 more: GET /api/projects/:id/modules/map lists them');
     expect(detail).not.toContain('m050');

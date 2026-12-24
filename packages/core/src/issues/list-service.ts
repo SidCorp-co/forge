@@ -35,7 +35,6 @@ import { REST_ISSUE_LIST_COLUMNS } from './list-projection.js';
 import { holdsOpenHumanQuestion, namedAnswererOf, usageSessionMatch } from './ports.js';
 import { matchedSearchFieldsSql } from './search-predicate.js';
 import { buildIssueOrderBy, type IssueSort, issueTiebreak } from './sort.js';
-import { listIssueStanding, STANDING_LIMIT } from './standing-read.js';
 import {
   type AttentionFilter,
   idsAtTier,
@@ -47,6 +46,7 @@ import {
   standingFactsOf,
   type WaitingOnFilter,
 } from './standing-filter.js';
+import { listIssueStanding, STANDING_LIMIT } from './standing-read.js';
 
 /** Every filter the issue list takes; both REST list routes read the same set. */
 type IssueListFilters = {

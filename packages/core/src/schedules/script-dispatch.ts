@@ -8,12 +8,12 @@
 // and ctx.state is what the last successful firing left (BC-3), written back only when this one
 // succeeds. Every call, filing and state change is recorded on the fire.
 
-import {
-  type ScriptFiling,
-  type ScriptOpsCall,
-  type ScriptOpsDeclaration,
-  type ScriptRead,
-  type ScriptServerReadDeclaration,
+import type {
+  ScriptFiling,
+  ScriptOpsCall,
+  ScriptOpsDeclaration,
+  ScriptRead,
+  ScriptServerReadDeclaration,
 } from '@forge/contracts/script-sandbox';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';

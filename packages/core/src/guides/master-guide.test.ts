@@ -77,7 +77,7 @@ describe('the master skill is a map, its method served by core (ISS-1251)', () =
     expect(DISPATCH).toContain('**A freed slot is refilled in the same turn.**');
     expect(DISPATCH).toContain('The integrator holds no slot');
     expect(DISPATCH).toContain('Never wait for the whole wave to end before opening the next');
-    expect(DISPATCH).toContain('A builder\'s report is first a freed slot');
+    expect(DISPATCH).toContain("A builder's report is first a freed slot");
   });
 
   it('serves the master its map, rendered from the cards', async () => {

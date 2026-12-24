@@ -597,7 +597,7 @@
     "issues.attention.blocked": "Blocked",
     "issues.attention.blocking": "Blocking others",
     "issues.attention.overdue": "Overdue",
-    "issues.attention.quiet": "No update 24h",
+    "issues.attention.quiet": "Quiet 24h",
     "issues.filter.unknown": "This link's filter is no longer available: {values}."
   }
 }

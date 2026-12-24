@@ -194,7 +194,6 @@ export { type LandingNotHeld, landingsNotHeldOf } from './landing-not-held.js';
 export { holderFanout, readClaim } from './lease-fanout.js';
 export { leftClosedAfterSql } from './left-closed.js';
 export { listIssues, ownedIssuesIn } from './list-service.js';
-export { provideIssueEtaPort } from './standing-filter.js';
 export { NOT_HELD_ROUTE } from './mark-said.js';
 export {
   currentMarkClaims,
@@ -352,6 +351,7 @@ export {
 } from './stale.js';
 export { type StallStart, startStall } from './stalls.js';
 export { stallsOfRoster } from './stalls-read.js';
+export { provideIssueEtaPort } from './standing-filter.js';
 export { LIVE_BLOCKER_ACT_KEYS } from './standing-held.js';
 export { issueWaitsOf, listIssueStanding, openIssueIds } from './standing-read.js';
 export { withheldAmong } from './standing-withheld-read.js';

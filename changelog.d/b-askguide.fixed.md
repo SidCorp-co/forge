@@ -1,1 +1,1 @@
-**A room agent is taught to take an ask it was given.** Its brief and guide say to name the person, answer in their words, mark the reply `tookAsk` (the existing act) and record the ask, and never to ask again what a person already answered in the thread.
+**A room agent is taught to take an ask it was given.** Its brief and guide say to answer in the person's words, mark `tookAsk`, and never ask again what was answered (ISS-1855).

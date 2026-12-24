@@ -41,7 +41,6 @@ import { refused } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule, requiresOnParam } from '../permissions/index.js';
-import { isAgentPass, recordAgentPass } from './agent-heartbeat.js';
 import {
   accessOfProject,
   approveAccess,
@@ -53,6 +52,7 @@ import {
   revokeAccess,
 } from './access.js';
 import { mayRevokeAccess } from './access-standing.js';
+import { isAgentPass, recordAgentPass } from './agent-heartbeat.js';
 import { registerBrokerRoutes } from './broker-routes.js';
 import { commandCursorRefusal } from './command-cursor.js';
 import {

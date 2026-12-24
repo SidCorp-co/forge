@@ -42,7 +42,13 @@ describe('a fire’s notification names where it went', () => {
     const rows = withTargets(
       [note('n1'), note('n2')],
       [
-        { notificationId: 'n2', userId: 'u9', channel: 'toast', createdAt: new Date(0), readAt: new Date(5) },
+        {
+          notificationId: 'n2',
+          userId: 'u9',
+          channel: 'toast',
+          createdAt: new Date(0),
+          readAt: new Date(5),
+        },
       ],
       new Map(),
     );

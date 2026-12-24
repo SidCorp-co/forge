@@ -10,7 +10,6 @@ let say: ReturnType<typeof requester>;
 let projectId = '';
 const ids: Record<number, string> = {};
 const AT = new Date(Date.UTC(2026, 11, 1, 10, 0, 0));
-const DAY = 86_400_000;
 // seq, status, priority, hours since the last write
 const SEED: [number, string, string, number][] = [
   [1, 'open', 'low', 100], // the blocker: nothing holds it, quiet
@@ -28,7 +27,11 @@ beforeAll(async () => {
   say = requester(app, { owner: await signUserToken(owner) });
   projectId = (await createTestProject(owner)).id;
   for (const [seq, status, priority, hours] of SEED) {
-    const { id } = await createTestIssue(projectId, owner, seq, { status, priority, createdAt: AT });
+    const { id } = await createTestIssue(projectId, owner, seq, {
+      status,
+      priority,
+      createdAt: AT,
+    });
     ids[seq] = id;
     await db.execute(
       sql`UPDATE issues SET updated_at = ${new Date(Date.now() - hours * 3_600_000).toISOString()} WHERE id = ${id}`,
@@ -60,7 +63,11 @@ const search = async (qs: string) =>
     ),
   );
 const keysOf = (body: Doc) => (body.items as Doc[]).map((r) => r.displayId as string);
-const total = (body: Doc) => Object.values((body.buckets as { byStatus: Record<string, number> }).byStatus).reduce((a, b) => a + b, 0);
+const total = (body: Doc) =>
+  Object.values((body.buckets as { byStatus: Record<string, number> }).byStatus).reduce(
+    (a, b) => a + b,
+    0,
+  );
 
 describe('Needs attention', () => {
   it.each([
@@ -87,7 +94,11 @@ describe('Needs attention', () => {
   });
 
   it('an unknown flag is refused by name', async () => {
-    const res = await say('owner', 'GET', `/api/projects/${projectId}/issues/search?attention=late`);
+    const res = await say(
+      'owner',
+      'GET',
+      `/api/projects/${projectId}/issues/search?attention=late`,
+    );
     expect(res.status).toBe(400);
   });
 });
@@ -123,6 +134,8 @@ describe('the standing order', () => {
   it('pages in that order without skipping or repeating', async () => {
     const one = await search('sort=standing&status=open&limit=2&offset=0');
     const two = await search('sort=standing&status=open&limit=2&offset=2');
-    expect([...keysOf(one), ...keysOf(two)]).toEqual(keysOf(await search('sort=standing&status=open')));
+    expect([...keysOf(one), ...keysOf(two)]).toEqual(
+      keysOf(await search('sort=standing&status=open')),
+    );
   });
 });

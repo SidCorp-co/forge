@@ -31,7 +31,10 @@ export async function egressFindHits<H extends FindHit>(
   hits: readonly H[],
 ): Promise<H[]> {
   if (!isProviderBound(reader)) return [...hits];
-  const [level, onFeedback] = await Promise.all([dataPolicyOf(projectId), feedbackDecisionIds(hits)]);
+  const [level, onFeedback] = await Promise.all([
+    dataPolicyOf(projectId),
+    feedbackDecisionIds(hits),
+  ]);
   return hits.map((h) => findHitAt(level, h, onFeedback.has(h.ref)));
 }
 

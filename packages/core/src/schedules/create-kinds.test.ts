@@ -6,7 +6,11 @@ import { createSchema } from './routes.js';
 // Debt 8b35a08a: creating a cleanup schedule was refused `prompt is required when kind is "prompt"`
 // though the served card says cleanup takes a gate script. A cleanup names its own work, like a
 // daily_review: its one free field is the gate script.
-const base = { projectId: '0b8e6f4a-2c1d-4e3f-9a5b-7c6d8e9f0a1b', name: 'Cleanup', cron: '0 2 * * *' };
+const base = {
+  projectId: '0b8e6f4a-2c1d-4e3f-9a5b-7c6d8e9f0a1b',
+  name: 'Cleanup',
+  cron: '0 2 * * *',
+};
 
 describe('creating a cleanup schedule', () => {
   it('takes no prompt and no script', () => {
@@ -21,7 +25,9 @@ describe('creating a cleanup schedule', () => {
   it('refuses a prompt, naming the kind and why (it runs the cleanup window)', () => {
     const out = createSchema.safeParse({ ...base, kind: 'cleanup', prompt: 'do it' });
     expect(out.success).toBe(false);
-    expect(JSON.stringify(out.error?.issues)).toContain('prompt must be omitted when kind is "cleanup"');
+    expect(JSON.stringify(out.error?.issues)).toContain(
+      'prompt must be omitted when kind is "cleanup"',
+    );
   });
   it('still wants a prompt of a prompt schedule', () => {
     expect(createSchema.safeParse({ ...base, kind: 'prompt' }).success).toBe(false);

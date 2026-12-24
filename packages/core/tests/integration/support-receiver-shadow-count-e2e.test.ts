@@ -78,7 +78,10 @@ describe('a failed first turn does not open a second receiver session for the ch
     expect(await placed(first)).toBeDefined();
 
     const sessions = await receiverSessions();
-    expect(sessions, 'one session for the channel, never one per turn (red before: 2)').toHaveLength(1);
+    expect(
+      sessions,
+      'one session for the channel, never one per turn (red before: 2)',
+    ).toHaveLength(1);
     expect(sessions[0]?.id).toBe(failed?.id);
     expect(sessions[0]?.claude, 'the woken record now holds the CLI session').not.toBeNull();
   });

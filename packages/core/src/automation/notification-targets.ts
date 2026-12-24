@@ -5,7 +5,10 @@
 
 import type { FireProducedItems } from '@forge/contracts/automation-standing';
 
-type Note = Pick<FireProducedItems['notifications'][number], 'id' | 'type' | 'title' | 'createdAt'> & {
+type Note = Pick<
+  FireProducedItems['notifications'][number],
+  'id' | 'type' | 'title' | 'createdAt'
+> & {
   projectId: string | null;
 };
 

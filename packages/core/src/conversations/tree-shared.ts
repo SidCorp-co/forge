@@ -270,9 +270,7 @@ export async function resolvePerson(
   const people = await peopleOf(tx, channel);
   const found = people.find((p) => namesPerson(p, named));
   if (found) return { person: found };
-  const held = people
-    .map((p) => `${p.label ?? 'unnamed'} (${p.key})`)
-    .join(', ');
+  const held = people.map((p) => `${p.label ?? 'unnamed'} (${p.key})`).join(', ');
   return {
     refusal: {
       code: 'TREE_PERSON_UNKNOWN',

@@ -131,7 +131,14 @@ mod tests {
 
     #[test]
     fn a_turn_ending_on_a_question_with_no_wait_recorded_is_taught_the_missing_park() {
-        let said = hint(false, ASKED, ASKED, &[held("ISS-26", false)], "forge-runner").expect("taught");
+        let said = hint(
+            false,
+            ASKED,
+            ASKED,
+            &[held("ISS-26", false)],
+            "forge-runner",
+        )
+        .expect("taught");
         assert!(said.contains("ISS-26 (open)"));
         assert!(said.contains("needs_info"));
         assert!(said.contains("forge-runner api issues/ISS-26/transition"));
@@ -145,7 +152,16 @@ mod tests {
         assert_eq!(hint(false, ASKED, ASKED, &recorded, "forge-runner"), None);
         assert_eq!(hint(false, ASKED, ASKED, &[], "forge-runner"), None);
         let open = [held("ISS-26", false)];
-        assert_eq!(hint(false, "Landed ISS-26.", "Landed ISS-26.", &open, "forge-runner"), None);
+        assert_eq!(
+            hint(
+                false,
+                "Landed ISS-26.",
+                "Landed ISS-26.",
+                &open,
+                "forge-runner"
+            ),
+            None
+        );
         assert_eq!(hint(true, ASKED, ASKED, &open, "forge-runner"), None);
     }
 
@@ -169,13 +185,23 @@ mod tests {
 
     #[test]
     fn only_an_issue_the_session_names_is_its_own_not_every_lease_on_the_box() {
-        let leased = [held("ISS-26", false), held("ISS-27", false), held("ISS-2", false)];
+        let leased = [
+            held("ISS-26", false),
+            held("ISS-27", false),
+            held("ISS-2", false),
+        ];
         // ISS-27 is held under the same box holder by another pane; ISS-2 is not ISS-26
         let said = hint(false, ASKED, "worked ISS-26 today", &leased, "forge-runner").unwrap();
         assert!(said.contains("ISS-26 (open) is held"), "{said}");
-        assert!(!said.contains("ISS-27") && !said.contains("ISS-2 "), "{said}");
+        assert!(
+            !said.contains("ISS-27") && !said.contains("ISS-2 "),
+            "{said}"
+        );
         // a session that names none of the leased issues is taught nothing
-        assert_eq!(hint(false, ASKED, "no keys here", &leased, "forge-runner"), None);
+        assert_eq!(
+            hint(false, ASKED, "no keys here", &leased, "forge-runner"),
+            None
+        );
     }
 
     #[test]

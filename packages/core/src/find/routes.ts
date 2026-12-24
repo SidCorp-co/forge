@@ -16,8 +16,8 @@ import { idParamSchema } from '../middleware/route-errors.js';
 import { zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { recordFindOpened } from '../run-context/index.js';
-import { readFindGaps } from './gaps.js';
 import { egressFindHits, egressFindOpened } from './egress.js';
+import { readFindGaps } from './gaps.js';
 import { openHit } from './open.js';
 import { runFind } from './service.js';
 

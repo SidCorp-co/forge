@@ -11,7 +11,10 @@ import {
   sourceAdmissionFault,
 } from './storefront-draft.js';
 
-const doc = (type: 'git' | 'storefront' | 'none', production = 'production'): IssueProjectDocument =>
+const doc = (
+  type: 'git' | 'storefront' | 'none',
+  production = 'production',
+): IssueProjectDocument =>
   ({
     environments: { [production]: { tier: 'production' }, preview: { tier: 'preview' } },
     source: { type },

@@ -36,9 +36,7 @@ export type StaleHolder = { kind: 'run'; label: string } | { kind: 'master'; lab
  * Who holds the project's queue (ISS-2139 c8): its master where a live resident master runs, else the
  * person who owns the project, whom nobody has handed the queue to a master for. Read once per project.
  */
-export type StaleQueueOwner =
-  | { kind: 'master'; label: string }
-  | { kind: 'person'; label: string };
+export type StaleQueueOwner = { kind: 'master'; label: string } | { kind: 'person'; label: string };
 
 export interface StaleIssue {
   projectId: string;

@@ -96,11 +96,15 @@ export function projectRefusalDetail(
   placed: string | null | undefined,
 ): string {
   const suggest =
-    placed && scope.includes(placed) ? `; this room's thread is placed under ${placed}: name \`project: ${placed}\`` : '';
+    placed && scope.includes(placed)
+      ? `; this room's thread is placed under ${placed}: name \`project: ${placed}\``
+      : '';
   const shown = scope.slice(0, PROJECT_LIST_CAP).join(', ');
-  const rest = scope.length > PROJECT_LIST_CAP ? ` and ${scope.length - PROJECT_LIST_CAP} more` : '';
+  const rest =
+    scope.length > PROJECT_LIST_CAP ? ` and ${scope.length - PROJECT_LIST_CAP} more` : '';
   const listed = suggest ? '' : `; it is about ${shown}${rest}`;
-  const count = scope.length === 0 ? 'no project' : `${scope.length} project${scope.length === 1 ? '' : 's'}`;
+  const count =
+    scope.length === 0 ? 'no project' : `${scope.length} project${scope.length === 1 ? '' : 's'}`;
   return named
     ? `project ${named} is not one this room is about (${count})${suggest}${listed}: \`project\` is a project id of the room`
     : `this room is about ${count} and the row names none${suggest}${listed}: \`project\` is a project id of the room`;

@@ -1,1 +1,1 @@
-**A design write and a requirement link answer what they changed, not every document.** Propose, decide, withdraw and link-build on a design, and link or unlink of an issue, design or contract on a requirement, answer the act and the head with counts by default; `view=full` reads the whole document. The design page's propose keeps its full answer.
+**A design write and a requirement link answer what they changed, not every document.** They answer the act and the head with counts; `view=full` reads the whole document (ISS-87).

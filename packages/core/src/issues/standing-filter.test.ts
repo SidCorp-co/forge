@@ -60,13 +60,27 @@ describe('standingFactsOf', () => {
 
   it('never reads a finished issue as overdue, blocked, stuck or waiting', () => {
     for (const status of ['closed', 'dropped'] as const) {
-      const f = standingFactsOf(row({ status, blockedBy: 1, blocks: 1, stuck: true, kind: 'person' }), PAST, NOW);
-      expect(f).toMatchObject({ overdue: false, blocked: false, blocking: false, stuck: false, waiting: 'none', tier: 3 });
+      const f = standingFactsOf(
+        row({ status, blockedBy: 1, blocks: 1, stuck: true, kind: 'person' }),
+        PAST,
+        NOW,
+      );
+      expect(f).toMatchObject({
+        overdue: false,
+        blocked: false,
+        blocking: false,
+        stuck: false,
+        waiting: 'none',
+        tier: 3,
+      });
     }
   });
 
   it('blocking is its own flag, not a tier', () => {
-    expect(standingFactsOf(row({ blocks: 2 }), null, NOW)).toMatchObject({ blocking: true, tier: 3 });
+    expect(standingFactsOf(row({ blocks: 2 }), null, NOW)).toMatchObject({
+      blocking: true,
+      tier: 3,
+    });
   });
 });
 
@@ -88,7 +102,11 @@ describe('idsMatching', () => {
     expect(idsMatching(facts, { attention: ['blocked'] })).toEqual(['a']);
     expect(idsMatching(facts, { attention: ['stuck'] })).toEqual(['c']);
     expect(idsMatching(facts, { attention: ['overdue'] })).toEqual(['b']);
-    expect(idsMatching(facts, { attention: ['blocked', 'stuck', 'overdue'] })).toEqual(['a', 'b', 'c']);
+    expect(idsMatching(facts, { attention: ['blocked', 'stuck', 'overdue'] })).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
   });
 
   it('waiting and attention narrow each other', () => {

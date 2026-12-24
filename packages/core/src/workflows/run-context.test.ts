@@ -53,7 +53,9 @@ describe('a job on a requirement is given the pinned design revision, never the 
 
   it('refuses REQUIREMENT_REVISION_NOT_CURRENT, naming the pin and the current one, once a later revision is approved', () => {
     expect(() => artifactContext([pinnedAt(3, 4)])).toThrow(/REQUIREMENT_REVISION_NOT_CURRENT/);
-    expect(() => artifactContext([pinnedAt(3, 4)])).toThrow(/pins revision 3.*approved at revision 4/);
+    expect(() => artifactContext([pinnedAt(3, 4)])).toThrow(
+      /pins revision 3.*approved at revision 4/,
+    );
   });
 
   it('names a built workflow the baseline does not pin, whichever of several it is', () => {
