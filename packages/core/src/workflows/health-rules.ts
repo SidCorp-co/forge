@@ -23,6 +23,7 @@ import {
   masterOwes,
   type NodeTarget,
   OPEN_ISSUE,
+  ownerDecides,
   PROVENANCE,
   personDecides,
   targetKey,
@@ -184,6 +185,10 @@ function reconciliationOf(
     total: f.criteria.length,
     proven: f.criteria.filter((c) => c.proof === 'pass').length,
   };
+  const unproven = criteria.total - criteria.proven;
+  const obsAt = f.observation?.createdAt;
+  const staleObservation =
+    newest !== undefined && version !== null && obsAt !== undefined && obsAt < newest.releasedAt;
   const why = !f.observation
     ? say('workflows.reconcile.unobserved')
     : undecided > 0
@@ -200,7 +205,11 @@ function reconciliationOf(
               ? say('workflows.reconcile.unreleased', {
                   keys: unreleased.map((b) => b.issueKey).join(', '),
                 })
-              : null;
+              : staleObservation && version
+                ? say('workflows.reconcile.notReobserved', { v: version.version })
+                : unproven > 0
+                  ? say('workflows.reconcile.unproven', { n: unproven })
+                  : null;
   const rule =
     why ??
     (version
@@ -211,7 +220,9 @@ function reconciliationOf(
     undecided === 0 &&
     cleaning === 0 &&
     unbuilt === 0 &&
-    (builds.length === 0 || version !== null);
+    (builds.length === 0 || version !== null) &&
+    !staleObservation &&
+    unproven === 0;
   return {
     state: reconciled ? 'reconciled' : 'open',
     undecided,
@@ -335,12 +346,10 @@ export function deriveHealth(facts: HealthFacts): WorkflowHealth {
           VERDICT_ACT[decision.node.verdict],
           say('workflows.rule.decided', { verdict: decision.node.verdict }),
         );
-      } else if (m.kind === 'not_in_design' || rule) {
-        m.waitingOn = personDecides(
-          m.kind === 'not_in_design'
-            ? say('workflows.rule.notInDesign')
-            : say('workflows.rule.rewriteDue', { rule: String(rule) }),
-        );
+      } else if (rule) {
+        m.waitingOn = ownerDecides(say('workflows.rule.rewriteDue', { rule: String(rule) }));
+      } else if (m.kind === 'not_in_design') {
+        m.waitingOn = personDecides(say('workflows.rule.notInDesign'));
       } else if (m.kind === 'upcoming') {
         m.waitingOn = masterOwes(say('workflows.act.buildToPlan'), say('workflows.rule.upcoming'));
       } else {

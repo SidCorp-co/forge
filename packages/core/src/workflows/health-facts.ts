@@ -137,6 +137,9 @@ export const personDecides = (rule: Said) =>
     say('workflows.act.decideNode'),
     rule,
   );
+/** A keep past the rewrite threshold is the owner's call, never the orchestrator's (REQ-18 BC-8). */
+export const ownerDecides = (rule: Said) =>
+  wait('person', say('standing.who.owner'), say('workflows.act.decideNode'), rule);
 /** A marker's rule code (`outdated.drift`) as its wait's rule. */
 export const ruleCode = (code: string) => say('workflows.rule.code', { code });
 export const waitsOnPerson = (w: WaitingOn) => {
