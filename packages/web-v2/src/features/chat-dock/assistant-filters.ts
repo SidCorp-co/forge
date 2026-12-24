@@ -12,6 +12,13 @@ const emit = (next: ReadonlyMap<string, string>) => {
   for (const l of listeners) l();
 };
 
+/** A plain param holds its value; `param:value` is one member of a comma list the param holds (the Issues Waiting on chips). */
+function holds(search: URLSearchParams, param: string, value: string): boolean {
+  const at = param.indexOf(":");
+  if (at < 0) return search.get(param) === value;
+  return (search.get(param.slice(0, at)) ?? "").split(",").includes(value);
+}
+
 export const assistantFilters = {
   /** Record what one applied action set; `replace` forgets every earlier mark first. */
   mark(set: Record<string, string>, replace: boolean) {
@@ -21,7 +28,7 @@ export const assistantFilters = {
   },
   /** Forget each mark whose param the URL no longer holds at the assistant's value. */
   forgetChanged(search: URLSearchParams) {
-    const kept = new Map([...marks].filter(([param, value]) => search.get(param) === value));
+    const kept = new Map([...marks].filter(([param, value]) => holds(search, param, value)));
     if (kept.size !== marks.size) emit(kept);
   },
   subscribe(l: () => void) {

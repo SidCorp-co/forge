@@ -33,6 +33,7 @@ import { ISSUE_STATUSES } from "@forge/contracts/issue-machine";
 import { REGISTRY_ISSUE_PRIORITIES } from "@forge/contracts/pipeline-registry";
 import { applyWireframePatch, type WireframeDoc } from "@forge/contracts/wireframe";
 import { mockupOpenOn, pageItemOf } from "./page-item";
+import { issueWaitingParam, waitingOfIssueParam } from "./issue-waiting";
 import { boardStore } from "@/features/board";
 import { toolOutputText } from "@/lib/tool-output";
 import { assistantFilters } from "@/features/chat-dock";
@@ -82,7 +83,7 @@ function filterFromSearch(search: string, userId: string | null): UiIssueFilter 
     out.priority = priority as UiIssueFilter["priority"];
   if (userId && sp.get("createdBy") === userId) out.createdBy = "me";
   if (userId && sp.get("assignee") === userId) out.assignee = "me";
-  const waiting = listFilterFromSearch("issues", sp).waitingOn;
+  const waiting = waitingOfIssueParam(sp.get(UI_FILTER_PARAMS.waitingOn));
   if (waiting) out.waitingOn = waiting;
   const q = sp.get("q")?.trim();
   if (q) out.text = q;
@@ -327,15 +328,14 @@ function applyIssuesFilter(action: UiActionNamed<"ui.issues.filter">, env: UiAct
   if (set.priority) next.set("priority", set.priority);
   if (set.createdBy) next.set("createdBy", env.userId as string);
   if (set.assignee) next.set("assignee", env.userId as string);
-  if (set.waitingOn) {
-    next.set(UI_FILTER_PARAMS.waitingOn, set.waitingOn);
-    // whom an issue waits on is read by the grouped views (the standing read); the paged Table has none
-    if (next.get("group") === "table") next.delete("group");
-  }
+  if (set.waitingOn) next.set(UI_FILTER_PARAMS.waitingOn, issueWaitingParam(set.waitingOn));
   if (set.text) next.set("q", set.text);
   const qs = next.toString();
   env.go(`${issuesPath(env.slug)}${qs ? `?${qs}` : ""}`);
-  markSet(set, next, mode);
+  const { waitingOn: _w, ...rest } = set;
+  markSet(rest, next, mode);
+  // the Issues toolbar reads one chip per class, so the assistant's mark is one per class too
+  if (set.waitingOn) assistantFilters.mark(Object.fromEntries(issueWaitingParam(set.waitingOn).split(",").map((c) => [`waiting:${c}`, c])), false);
   const fields = (Object.keys(set) as UiFilterField[]).filter((f) => (set as Record<string, unknown>)[f] !== undefined);
   const verb = env.t(mode === "replace" ? "conversations.ui.filtered" : "conversations.ui.narrowed");
   const what = fields.map((f) => chipLabel(f, set as Record<string, unknown>, env)).join(", ");

@@ -11,7 +11,6 @@
  * only a person's answer moves the question. The pattern is `release-page/draft.ts:draftHighlights`.
  */
 
-import { contentLanguageBlock } from '@forge/contracts/content-language';
 import { feedbackKey } from '@forge/contracts/feedback';
 import {
   QUESTION_SUGGESTION_ATTEMPTS,
@@ -49,6 +48,7 @@ import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
 import { readContentLanguage } from '../project-config/index.js';
 import { recordModelCallUsage } from './ports.js';
+import { suggestionSystemPrompt as systemPrompt } from './suggest-answer-prompt.js';
 
 /** A hung provider cannot hold a delivery longer than this per call. */
 const CALL_TIMEOUT_MS = 60_000;
@@ -172,26 +172,6 @@ async function readRecord(row: typeof agentQuestions.$inferSelect): Promise<Prod
     }
   }
   return out;
-}
-
-function systemPrompt(
-  language: Parameters<typeof contentLanguageBlock>[0],
-  choice: boolean,
-): string {
-  return [
-    'A run of the Forge pipeline stopped to ask a person one question and gave no answer of its own. You draft the answer the person is most likely to want, so they can send it with one click.',
-    'Your only input is the question and the product record it stands on, below: the issue, the requirement and its criteria, the feedback item. You have not seen the code, so state nothing the record does not hold. Where the record does not settle the question, decline instead of guessing.',
-    '',
-    'Rules:',
-    '- Answer with one JSON object and nothing else.',
-    choice
-      ? `- To answer: {"option": "<the id of ONE of the offered options, exactly as listed>", "why": "<one line naming the record it rests on, at most ${QUESTION_SUGGESTION_WHY_MAX} characters>"}. You may only pick an offered option; never write one of your own.`
-      : `- To answer: {"answer": "<the answer, written as the person would send it, at most ${QUESTION_SUGGESTION_TEXT_MAX} characters>", "why": "<one line naming the record it rests on, at most ${QUESTION_SUGGESTION_WHY_MAX} characters>"}.`,
-    '- To decline: {"decline": "<one line saying what the record lacks>"}.',
-    '- The answer is for the person to send as it stands; it makes no promise and takes no action by itself.',
-    '',
-    contentLanguageBlock(language, 'artifact'),
-  ].join('\n');
 }
 
 const SHAPE =
