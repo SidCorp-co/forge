@@ -1,1 +1,0 @@
-**A script schedule can read its servers.** It declares status, logs, events or named reads under `ops.servers`, run as its owner; a machine row carries `agentSeenAt`; a fire's notifications name who they reached; a cleanup schedule creates without a prompt.

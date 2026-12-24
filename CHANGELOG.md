@@ -9,6 +9,69 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1141] - 2026-12-24
+
+Room agents, secrets and the Issues page work more reliably and say more
+
+### Added
+
+- **Project settings → Secrets lists each secret-typed variable with Reveal and a one-click Copy.** Copy is an audited server act; every reveal and copy shows in the project's activity without its value, and a 503 is retried once.
+- **A declared run that goes quiet is called by Forge.** After 45 minutes with no sign of work its master is told; 30 minutes on with no answer, its declaration ends and its slot frees, the worktree kept.
+- **The argument tree now has one toolset with one storage port.** @forge/argument-tree runs analyse, place, context, decision and ask doors on Forge's Postgres or a local SQLite file, with the same answers and refusals.
+- **A project's secrets and variables are one store.** Every project secret is a sensitive value in `GET /api/projects/:id/variables`, masked on every read and revealed through the variables reveal door. The old secret value route answers 308.
+- **The five security checks exist as scripts.** Each alerts only on a finding new against stored state, and the registered checks are exactly those five.
+- **A project opts into security checks with a `security` block.** An unknown check is refused by name, findings are kept one row per fingerprint, and one shared attacker list is kept.
+
+### Changed
+
+- **An agree with a criterion no one can check on the running product is flagged.** The agree passes, and the requirement keeps which criterion and why on its baseline.
+- **The Issues page is one table with filters.** Status chips are the stored statuses, Closed and Dropped apart, each counting the rows it lists; the groups, chart and view tabs are gone, and Source tells auto-filed issues from the rest.
+- **A project secret is changed and removed at the variables door.** A new value is tried at the profile sign-in, a delete is refused while a profile names it, and the old secret `DELETE` answers 308 naming that call.
+- **A script schedule can read its servers.** It declares status, logs, events or named reads under `ops.servers`, run as its owner; a machine row carries `agentSeenAt`; a fire's notifications name who they reached; a cleanup schedule creates without a prompt.
+- **The Issues page filters by whom an issue waits on and what needs attention.** A Waiting on column, a Needs attention filter and a default order are read inside the paged search (ISS-2145).
+- **Settings → Variables lists every project value in one table.** Named secrets sit beside variables, masked, with an audited Reveal for holders of `env.manage`; a named secret is edited and deleted in Secrets, not here.
+
+### Fixed
+
+- **An issue whose latest decision only cites an "owner rule" is no longer read as waiting on the owner.** It is flagged stale after 12 silent hours like any queued issue.
+- **A script schedule that read nothing now ends `failed`.** A daily_review or cleanup schedule can carry a gate script (`wake: false` wakes no master), and `GET /api/projects/:id/automation/fires?scheduleId=` lists a schedule's newest fires.
+- **A hand-run `git-credential get` can no longer print a live relay ticket.** It refuses when its stdout is a terminal or a file and answers only on a pipe; `git-credential probe` checks the helper without the password.
+- **A refusal to add a member now names the way out.** `NOT_ORG_MEMBER`, `PERSONAL_ORG_IMMUTABLE` and `MAIL_NOT_CONFIGURED` say to move the project into an org the person belongs to, or add them directly; codes are unchanged.
+- **A run that only beats is now a suspect.** Core counts a turn row, a lease write or the master's answer, never the box heartbeat, so a zombie is marked after 45 minutes. Membership refusals name "Move to another organization".
+- **A room agent is taught to take an ask it was given.** Its guide says to answer in the person's words, mark `tookAsk`, and never ask again what was answered (ISS-1855).
+- **The Store-another-secret form no longer reads as a login form.** Chrome no longer fills a person's email and Forge password into it: secret inputs ask for `new-password` and neighbouring text fields opt out of autofill (ISS-2142).
+- **A bulk Decline no longer drops rows silently.** Approvals rows with no declining answer stay selected and the bar says how many have no Decline, instead of clearing them unsaid.
+- **The assistant's "waiting on" filter writes the values the Issues list reads.** Its chip reads as the assistant's until changed, and a suggested answer recommends on a thin record instead of declining (ISS-495).
+- **A design write and a requirement link answer what they changed, not every document.** They answer the act and the head with counts; `view=full` reads the whole document (ISS-87).
+- **The daily stale-issues notice lists only issues that need someone, each with its owner, act and link.** It follows the thread's language, and with no such issue there is no notice.
+- **A master's draft check shows the answer a person already gave, whatever the punctuation, and reads a statement as a statement.** The incident door takes the `place` transcript id.
+- **A master's draft check now recognises an ask without a question mark, and shows an answer already given only for a draft that asks.** The matching answer comes first among five messages, and decisions recorded on issues are found.
+- **A build round joins its spec's request however its link is added.** A round-to-spec edge joins the round to the spec's request, whether written at filing, in relations or by the dependencies door (ISS-1818).
+- **A credential sent in chat is taught as stored for use.** The secret card no longer says Forge keeps it; the master stores it under `room` and declares it for acting (ISS-2125).
+- **A master pane that lost its Forge connection is restarted even after the runner restarted.** A pane the runner did not place is read from its process start, not as healthy.
+- **On a merge-request project the issue search and a PATCH answer now show the merge request's head.** They served a run's worklog capture as the head; the list, search and detail all read one door, `withDeliveryHeads`.
+- **A stale digest for a queue nobody handed to a master now reaches its owner as one line in their own channel.** Each stale line says who holds it, and the shared room no longer gets the list (ISS-2139).
+- **A design read serves the nodes each build link names.** `builds[].stepIds` and `observedStepIds` read back what the link carries, and the refusal names the design the issue already builds (ISS-144).
+- **A room receiver's turn carries more of what core can read.** Owner messages are marked as rulings, replies carry their point, the oldest unplaced rows arrive with a declared cap, and only live waits are listed (ISS-2111).
+- **A room incident pauses no agent by itself.** A complaint records the incident, tells the owners and puts its thread in careful mode; an agent stops there only on an explicit stop from an owner or the complainant (ISS-2138).
+- **A receiver turn on a busy thread stays small, and a channel keeps its one session.** A changes-only turn shares one bound, a failed first turn opens no second session, and a placement wakes that project's master (ISS-2118, ISS-2111).
+- **A wait settles when the work it names is recorded.** A landing mark, an end, a verdict or an answer closes that wait in the same delivery, so nobody is left owed one (ISS-2111).
+- **A release waiting on its owner no longer stays open for good.** One returned and unanswered for 48 hours, or whose roster another cut took, is ended with the reason recorded.
+- **A short reopens a closed issue only as its criterion's newest verdict, at a commit the project holds.** An older, unheld or replaced short reopens nothing. Each reopen's reason now leads with its cause.
+- **Issues the 2026-12-20 boot reconcile reopened on an unheld short go back to `closed`, once.** A boot backfill undoes each reopen still the latest move with no later comment or verdict; the rest stay at `reopen`.
+- **A run declared over a paused (`on_hold`) issue is refused with the move that lifts the pause.** The refusal names the transition call and its body field instead of telling the run to answer a question nobody asked (ISS-649).
+- **A room agent attaches a chat upload, a picture too, by its chat id.** `attach_file` takes `file` or `picture` beside `n`, and refuses two selectors by name (ISS-1512).
+- **Shipped issues stop looping on the release roster.** A refused shipped-in record names the failing criterion, and no draft forms around an issue a release could not close for want of criteria.
+- **A runner release body now names the platforms whose binaries it carries,** beside the one it lacks when GitHub gave a build no machine.
+- **A resident room keeps the box login current while a turn runs, and never starts on a refresh token.** The login copy is renamed into place, and a copy left holding a refresh token is refused by name.
+- **The room agent and master guides send a chat secret to the path that serves it.** Both named a kept vault that answers 404; they now teach store at `secrets/room/<name>`, declare in `actingSecrets`, read at `acting-secrets/room/<name>` (ISS-2125).
+- **A freed builder slot is refilled in the same turn.** The master skill and dispatch guide say so, and core wakes a master whose queue waits beside an empty slot for over 10 minutes.
+- **A superseded failing verdict still reads as shipped failing, and source-host errors carry no credential.** A later verdict at an unheld commit no longer hides a fail (ISS-726); host errors are scrubbed and the git credential holds contents only (ISS-708).
+- **A chat room two projects share is stored once.** Both projects' bindings of one thread record into one conversation naming both, and a message both receive is one row, so a replayed window adds no second copy (ISS-2109).
+- **The argument tree's write doors take the person the read doors print.** `TREE_PROJECT_INVALID` suggests the placed project, and a chat message id resolves to its transcript id (ISS-2137).
+- **A machine can run the one migrate its image needs.** `php artisan migrate --force` is an order a person approves, wider migrate shapes stay refused by name, and an exec result is shown line by line.
+- **Core starts again.** The two security read routes no longer carry a capability card the door catalog refused at start, and a test now builds the catalog as start does (ISS-2147).
+
 ## [0.4.0-dev.1140] - 2026-12-24
 
 Agents follow each resource's tier, silent issues get flagged, and room answers are all recorded

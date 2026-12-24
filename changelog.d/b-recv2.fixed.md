@@ -1,1 +1,0 @@
-**A room incident pauses no agent by itself.** A complaint records the incident, tells the owners and puts its thread in careful mode; an agent stops there only on an explicit stop from an owner or the complainant (ISS-2138).

@@ -1,1 +1,0 @@
-**The Issues page is one table with filters.** Status chips are the stored statuses, Closed and Dropped apart, each counting the rows it lists; the groups, chart and view tabs are gone, and Source tells auto-filed issues from the rest.

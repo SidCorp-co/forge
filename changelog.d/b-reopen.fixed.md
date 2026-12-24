@@ -1,1 +1,0 @@
-**A short reopens a closed issue only as its criterion's newest verdict, at a commit the project holds.** An older, unheld or replaced short reopens nothing. Each reopen's reason now leads with its cause.

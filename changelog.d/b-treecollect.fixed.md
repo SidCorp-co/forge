@@ -1,1 +1,0 @@
-**A chat room two projects share is stored once.** Both projects' bindings of one thread record into one conversation naming both, and a message both receive is one row, so a replayed window adds no second copy (ISS-2109).

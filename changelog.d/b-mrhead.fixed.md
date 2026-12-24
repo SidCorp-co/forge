@@ -1,1 +1,0 @@
-**On a merge-request project the issue search and a PATCH answer now show the merge request's head.** They served a run's worklog capture as the head; the list, search and detail all read one door, `withDeliveryHeads`.
