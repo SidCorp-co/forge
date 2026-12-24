@@ -95,7 +95,7 @@ describe('reconcile reopens put back (ISS-2144 c2)', () => {
     expect(said[0]?.body).toContain(report?.restored[0]?.reopenEventId ?? 'missing');
     expect(said[0]?.body).toContain(report?.restored[0]?.notHeld[0] ?? 'missing');
     const marker = await rows<{ report: { restored: unknown[]; stayed: unknown[] } }>(
-      sql`SELECT report FROM backfill_markers WHERE key = 'short-closed-restore'`,
+      sql`SELECT report FROM backfill_markers WHERE key = 'short-closed-restore-2'`,
     );
     expect(marker[0]?.report.restored).toHaveLength(1);
     expect(marker[0]?.report.stayed).toHaveLength(1);
@@ -116,6 +116,29 @@ describe('reconcile reopens put back (ISS-2144 c2)', () => {
     expect(await statusOf(reopenedAgain)).toBe('reopen');
   });
 
+  it('restores a reconcile-reopen that collected a run-evidence notice and a skipped verdict (ISS-2144)', async () => {
+    const id = await reopenedByReconcile(7, OTHER, SHA);
+    await rows(
+      sql`INSERT INTO comments (issue_id, author_id, body) VALUES (${id}, ${ownerId}, 'run evidence: the run left no result file')`,
+    );
+    await api(token, 'POST', `/api/issues/${id}/verdicts`, {
+      criterion: 1,
+      verdict: 'skipped',
+      reason: 'no box to judge on',
+    });
+    const stuck = await reopenedByReconcile(8, SHA, SHA); // a held short stays, with its reason
+    const report = await runShortClosedRestoreOnce();
+    expect(report?.restored.map((r) => r.issueId)).toEqual([id]);
+    expect(report?.stayed.map((r) => r.issueId)).toEqual([stuck]);
+    expect(report?.candidates).toBe(
+      (report?.restored.length ?? 0) +
+        (report?.stayed.length ?? 0) +
+        (report?.droppedTotal ?? 0) +
+        (report?.refusals.length ?? 0),
+    );
+    expect(await statusOf(id)).toBe('closed');
+  });
+
   it('is idempotent: a second run changes nothing', async () => {
     const id = await reopenedByReconcile(5, OTHER, SHA);
     expect((await runShortClosedRestoreOnce())?.restored).toHaveLength(1);
@@ -132,7 +155,7 @@ describe('reconcile reopens put back (ISS-2144 c2)', () => {
     expect(report?.refusals[0]?.issueId).toBe(id);
     expect(await statusOf(id)).toBe('reopen');
     const marker = await rows(
-      sql`SELECT 1 FROM backfill_markers WHERE key = 'short-closed-restore'`,
+      sql`SELECT 1 FROM backfill_markers WHERE key = 'short-closed-restore-2'`,
     );
     expect(marker).toHaveLength(0);
   });
