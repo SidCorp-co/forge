@@ -1,10 +1,12 @@
 // The agents feature's reads: the runs read model's key factory and its queryOptions. Every key sits
 // under `runs-standing`, so a write that moves a run invalidates them all (lib/ws/event-router.ts).
+import { pacedPoll } from "@/lib/api/poll-pace";
 import { readOf } from "@/lib/api/query-kit";
 import { runsApi } from "./api";
 import type { RunStandingScope } from "./types";
 
-const RUNS_POLL_MS = 20_000;
+/** The runs read model moves on a frame for most changes (the router invalidates the root); the poll is the backstop for the rest, so 30 s. */
+const RUNS_POLL_MS = 30_000;
 
 /** Every key the runs read model answers under; a write that moves a run invalidates it. */
 export const RUNS_STANDING_ROOT = "runs-standing";
@@ -26,7 +28,7 @@ export const runKeys = {
 };
 
 /** A runs read, polled: the read model moves without a frame for every change. */
-const polled = <T>(key: readonly unknown[], fn: () => Promise<T>) => ({ ...readOf(key, fn), refetchInterval: RUNS_POLL_MS });
+const polled = <T>(key: readonly unknown[], fn: () => Promise<T>) => ({ ...readOf(key, fn), ...pacedPoll(key, RUNS_POLL_MS, fn) });
 
 export const runQueries = {
   standing: (projectId: string | undefined, scope: RunStandingScope) => polled(runKeys.standing(projectId, scope), () => runsApi.standing(projectId as string, scope)),
