@@ -14,7 +14,7 @@ export const FILE_ACT_CARDS = {
         when: 'a message’s head names `files` and the answer depends on what a file says',
         do: 'read each with support.file_text { message, n } before you answer, and answer from its text; say plainly which you could not read and why',
         watch:
-          'a type with no text (a sheet, an archive, a picture) is refused by name: attach it with support.attach_file; a file beside a filtered secret is refused; a cut text says so in `truncated`, so never answer as if you read past it',
+          'a type with no text (a sheet, an archive, a picture) is refused by name: attach it with support.attach_file; a cut text says so in `truncated`, so never answer as if you read past it',
       },
     ],
     practice: [
@@ -29,13 +29,13 @@ export const FILE_ACT_CARDS = {
   },
   attach_file: {
     purpose:
-      'Attaches one upload of a member’s message, of any type, to an issue or feedback (support.file_text reads it); fetched with the chat credential you lack.',
+      'Attaches one upload of a member’s message, of any type and a picture too, to an issue or feedback (support.file_text reads it); fetched with the chat credential you lack.',
     situations: [
       {
         when: 'a message’s head names `files` and the person wants them with an item',
-        do: 'read a docx, pdf or text with support.file_text { message, n }, and attach each with support.attach_file { message, n, attachTo: ISS-n | FB-n } and say they are attached, or say plainly which could not be read or attached and why',
+        do: 'read a docx, pdf or text with support.file_text { message, n }, and attach each with support.attach_file { message, n, attachTo: ISS-n | FB-n } (or { message, file: id } by the id its head names, or { message, picture: n } for a picture) and say they are attached, or say plainly which could not be read or attached and why',
         watch:
-          'never fetch its link yourself, it answers 403 to you; an upload of another room, or an item of a project your room does not reach, is refused by name; a message that held a filtered secret is refused for both acts; a refusal means it is not attached, so never say you received it',
+          'never fetch its link yourself, it answers 403 to you; an upload of another room, or an item of a project your room does not reach, is refused by name; name an upload one way only (n, file or picture); a refusal means it is not attached, so never say you received it',
       },
     ],
     practice: [
