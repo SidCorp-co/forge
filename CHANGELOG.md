@@ -9,6 +9,20 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1144] - 2026-12-24
+
+Releases refuse moved heads by name, parked answers resume issues, and idle clients poll less
+
+### Fixed
+
+- **Answering a parked issue now resumes it, and a master no longer reads another project's thread.** The answer text is the reason a reopen carries, and a pass brief lists recorded words only for its own project's threads (ISS-2153, ISS-2154).
+- **The runner starts every `claude` it launches in a transient capped `systemd-run --user --scope` of its own.** Restarting the runner's unit no longer kills them, and `forge-runner status` names the unit the Claude Code daemon lives in (ISS-2194).
+- **A release of a project with no production environment reads "Released, not deployed", never live.** A `live` declaration there is refused `RELEASE_LIVE_NO_PRODUCTION`, and a release attempt no longer settles before it started (ISS-2188).
+- **The chat-room assistant no longer reacts with an automatic eyes on receipt.** Nothing in core marks a request as received; acknowledging is the agent's own `support.react` act, and only the typing signal remains while a turn runs (ISS-2195).
+- **Idle clients no longer poll dev core to a standstill.** The infra agent waits longer while idle or when core answers slowly, and the web app reads less often, not at all on a hidden tab (ISS-2162).
+- **A failed release tag or a moved branch is refused by name.** `POST release-tags` answers `RELEASE_TAG_HOST_FAILED`, and a Coolify deploy past the approved commit is refused `RELEASE_DEPLOY_HEAD_MOVED` before it builds (ISS-2151, ISS-2152).
+- **A server restart result names the restarts of the pods that served before and now, and a cut exec result says how many lines of how many it shows.** A pod being terminated no longer counts as serving (ISS-2189).
+
 ## [0.4.0-dev.1142] - 2026-12-24
 
 Live runs survive a slow core, and designs record on projects without module labels

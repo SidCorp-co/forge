@@ -1,1 +1,0 @@
-**A failed release tag or a moved branch is refused by name.** `POST release-tags` answers `RELEASE_TAG_HOST_FAILED`, and a Coolify deploy past the approved commit is refused `RELEASE_DEPLOY_HEAD_MOVED` before it builds (ISS-2151, ISS-2152).
