@@ -113,7 +113,7 @@ export {
 export { readReleaseOwes } from './release-owes.js';
 export { parkSentence, type ReleasePark, releaseRunParked } from './release-park.js';
 export { type ReleaseRecord, readRelease, readReleaseRecord } from './release-read.js';
-export type { WeighedIssue } from './release-read-views.js';
+export { liveEnvironmentOf, type WeighedIssue } from './release-read-views.js';
 export {
   type PromotedStanding,
   readReleaseStanding,

@@ -1,6 +1,6 @@
 // A release's own promotion merge moves the deploy branch after the approval (ISS-2208: sidpeak 0.85.0,
 
-import type { SourceHost } from '../integrations/source-host/types.js';
+import type { SourceHost } from '../integrations/source-host/index.js';
 
 const MAX_MANIFEST_BYTES = 262_144;
 

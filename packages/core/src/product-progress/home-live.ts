@@ -5,8 +5,12 @@
 
 import type { HomeLiveRelease } from '@forge/contracts/owner-home';
 import type { ReleaseListResponse, ReleaseSummary } from '@forge/contracts/releases';
-import { type LiveRelease, latestLive, listReleases } from '../release-batch/index.js';
-import { liveEnvironmentOf } from '../release-batch/release-read-views.js';
+import {
+  type LiveRelease,
+  latestLive,
+  listReleases,
+  liveEnvironmentOf,
+} from '../release-batch/index.js';
 import type { HomeProject } from './home-moving.js';
 
 export type ReleaseEnvironment = HomeLiveRelease['environment'];
