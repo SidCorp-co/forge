@@ -19,23 +19,20 @@ import type { ReleaseState } from '@forge/contracts/releases';
 import { say, sayEn } from '@forge/contracts/said';
 import type { WaitingOn } from '@forge/contracts/standing';
 import { sql } from 'drizzle-orm';
-import { z } from 'zod';
 import { pipelineRuns } from '../db/schema.js';
 import { innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { releaseRunsByVersion, writeRunMetadata } from '../pipeline/index.js';
-import {
-  criteriaOwedSentence,
-  draftOwesCriteria,
-  issuesWithoutCriteria,
-  noCriteriaWay,
-} from './record-no-criteria.js';
-import { recordPerformedRelease } from './recorded.js';
 import { refuseRelease } from './refuse.js';
 import { listReleases } from './release-list-read.js';
+import type { ReleaseStandingBody } from './release-standing-body.js';
+import { declareDraftLive } from './release-standing-draft.js';
 import { compareReleaseVersions, parseReleaseVersion } from './version.js';
-import { givenVersionOrRefuse } from './version-store.js';
 
-const WHY_MAX = 1_000;
+export {
+  type ReleaseStandingBody,
+  releaseStandingBodySchema,
+  STANDING_BODY_HINT,
+} from './release-standing-body.js';
 
 /** What the master may settle a landed release as: it is carried, or production already serves it. */
 export type SettledStanding =
@@ -162,103 +159,20 @@ export function heldOver<T extends { waitingOn: WaitingOn }>(
   return { ...base, waitingOn: { ...w, rule: sayEn(rule), says: { ...w.says, rule } } };
 }
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/;
-
-const reason = z.string().trim().min(1).max(WHY_MAX);
-
-export const releaseStandingBodySchema = z.discriminatedUnion('decision', [
-  z.strictObject({
-    decision: z.literal('supersede'),
-    by: z.string().trim().min(1).max(40),
-    why: reason,
-  }),
-  z.strictObject({
-    decision: z.literal('live'),
-    why: reason,
-    evidence: z.string().trim().min(10).max(WHY_MAX),
-  }),
-  z.strictObject({
-    decision: z.literal('hold'),
-    why: reason,
-    until: z.string().trim().regex(ISO_DATE).optional(),
-    condition: z.string().trim().min(1).max(300).optional(),
-  }),
-  z.strictObject({ decision: z.literal('lift'), why: reason }),
-]);
-export type ReleaseStandingBody = z.infer<typeof releaseStandingBodySchema>;
-
-export const STANDING_BODY_HINT =
-  'the body is { decision: "supersede", by: <a later shipped version>, why } | { decision: "live", why, evidence: <what was read showing production serves it> } | { decision: "hold", why, until: <ISO 8601 date to come> | condition: <text> } (exactly one of until and condition) | { decision: "lift", why }';
-
 const ENDED: ReadonlySet<ReleaseState> = new Set(['shipped', 'failed', 'aborted']);
 
 export interface ReleaseStandingResult {
   version: string;
   standing: ReleaseStandingRecord;
   /** Where a draft with no run was declared live (ISS-1864): the release record it was written as, and the issues it closed. */
-  recorded?: { runId: string; closed: string[]; failed: { id: string; reason: string }[] };
-}
-
-/**
- * A draft release has no cut and no run to carry a standing (ISS-1864). Declared live, it is recorded
- * as the release production already serves, on the agent's word and under the version the draft
- * wears: its roster closes into that release, so the draft stops waiting on the master. Any other
- * decision needs a run and is refused by name.
- */
-async function declareDraftLive(args: {
-  projectId: string;
-  version: string;
-  userId: string;
-  body: ReleaseStandingBody;
-  issueIds: string[];
-  production: boolean;
-}): Promise<ReleaseStandingResult> {
-  const { projectId, version, userId, body } = args;
-  // no production, and an earlier release already records every issue: what holds the draft open is
-  // criteria no record can wait for, so each refusal here says that (ISS-1880)
-  const owed = args.production ? null : await draftOwesCriteria(projectId, args.issueIds);
-  if (body.decision !== 'live') {
-    if (owed) {
-      throw refuseRelease(
-        'RELEASE_STANDING_DRAFT',
-        `Release ${version} is a draft with no cut and no run, so a \`${body.decision}\` decision has nothing to be written on. ${await criteriaOwedSentence(owed)}`,
-        '/decision',
-      );
-    }
-    throw refuseRelease(
-      'RELEASE_STANDING_DRAFT',
-      `Release ${version} is a draft with no cut and no run, so a \`${body.decision}\` decision has nothing to be written on: a draft whose work production already serves is declared \`live\` (${STANDING_BODY_HINT}), and one with work still to ship is cut.`,
-      '/decision',
-    );
-  }
-  // no production environment: nothing production serves exists to declare live (ISS-2188)
-  if (owed) {
-    throw refuseRelease('RELEASE_LIVE_NO_PRODUCTION', await criteriaOwedSentence(owed));
-  }
-  if (!args.production) {
-    const bare = await issuesWithoutCriteria(args.issueIds);
-    // an issue with no criteria is what holds such a draft open: its record closed nothing (ISS-1880)
-    const way =
-      bare.length > 0
-        ? ` ${await noCriteriaWay(bare)} Once it closes the draft is settled by the record.`
-        : '';
-    throw refuseRelease(
-      'RELEASE_LIVE_NO_PRODUCTION',
-      `This project declares no production environment, so no release of it is declared live there: nothing is served that a live declaration could name. Declare production in the project document, or record the release (POST /api/projects/${projectId}/release-records), which reads it as released, not deployed.${way}`,
-    );
-  }
-  // a draft has no cut and so no promotion to wait on: the record is the performed release, not a promotion's
-  const done = await recordPerformedRelease({
-    projectId,
-    userId,
-    issueIds: args.issueIds,
-    version: givenVersionOrRefuse(version),
-    account: `Declared live at the release standing door: ${body.why}\n\nEvidence: ${body.evidence}`,
-  });
-  return {
-    version,
-    standing: { settled: null, hold: null, promoted: null },
-    recorded: { runId: done.runId, closed: done.closed, failed: done.failed },
+  recorded?: {
+    runId: string;
+    closed: string[];
+    failed: { id: string; reason: string }[];
+    /** Each issue the declaration closed, the version it was recorded under, and the release run that holds it. */
+    closedUnder: { issueId: string; key: string; version: string; runId: string }[];
+    /** What the roster carried that the caller should read: a recorded hold or an issue with no criterion to close on (information, never a refusal). */
+    notes: { issueId: string; key: string; kind: 'hold' | 'no-criteria'; says: string }[];
   };
 }
 
