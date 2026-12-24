@@ -10,6 +10,7 @@ import { db } from '../db/client.js';
 import { conversationMessages } from '../db/schema-conversations.js';
 import { getGuide } from '../guides/index.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
+import { deciderOpenNote } from './decider-open-note.js';
 import type { ActionRow, RoomRow } from './store.js';
 
 export const RECEIVER_GUIDE = 'room-receiver';
@@ -239,6 +240,7 @@ export async function receiverTurnText(
       'head',
       `read with support.tree {"thread":"${t.thread}","door":"precedents"}`,
     );
+    const productQuestions = await deciderOpenNote(room.rid, t.thread);
     const shown = turns.filter(
       (m) => !placing.has(m.id) && (since === null || m.createdAt.toISOString() > since),
     );
@@ -275,6 +277,7 @@ export async function receiverTurnText(
       ...(other.text ? [other.text] : []),
       ...(same.text ? [same.text] : []),
       section('Asks a person has not answered', asks, state.openAsks.length === 0),
+      ...(productQuestions ? [productQuestions] : []),
       section(
         since ? 'Decisions made since your last turn' : 'Decisions that stand',
         decisions,

@@ -291,6 +291,42 @@ describe('a product question goes where the project says (REQ-136, ISS-2112)', (
     expect(row?.answered_by).toBe(decider);
   });
 
+  it('ISS-2112 incident: one post answering four open questions is not met with a refusal, and the receiver is shown all four', async () => {
+    ok(await setVenue(projectId, thread));
+    const asked: string[] = [];
+    for (const topic of ['ISS-145 Mã', 'Beta 317/280/320/518', 'D-661..D-850', 'ISS-118 hai lựa chọn']) {
+      asked.push(((await ask(`Four: ${topic}?`)) as Doc).id as string);
+    }
+    const posted = chat.posts.length;
+    const { takeDeciderReply } = await import('../../src/support/decider-reply.js');
+    const { deciderOpenNote } = await import('../../src/support/decider-open-note.js');
+    const post = {
+      id: randomUUID(),
+      rid: 'rid-shared',
+      tmid: 'tmid-crm',
+      userId: chatId,
+      isSystem: false,
+      isEdited: false,
+      images: [],
+      text: [
+        'A. ISS-145: lấy Mã theo cột B, đúng như đề xuất.',
+        'B. Beta 317, 280, 320 làm trước; 518 để sau.',
+        'C. D-661..D-850: gộp thành một đợt, không tách.',
+        'D. ISS-118: chọn phương án 2 cho cả hai lựa chọn.',
+        'E. ISS-155 bước 1: chạy ngay hôm nay.',
+      ].join('\n'),
+    } as never;
+    expect(await takeDeciderReply(post)).toBe(false);
+    expect(chat.posts).toHaveLength(posted);
+    const open = await rows<{ id: string }>(
+      sql`SELECT id FROM agent_questions WHERE status = 'open' AND decider_thread_tmid = 'tmid-crm'`,
+    );
+    for (const id of asked) expect(open.map((r) => r.id)).toContain(id);
+    const note = (await deciderOpenNote('rid-shared', 'tmid-crm')) as string;
+    for (const id of asked) expect(note).toContain(id);
+    expect(note).toContain('door: "answer"');
+  });
+
   it('a direct message is named: the room is not tried though the decider reads it', async () => {
     ok(await setVenue(projectId, { kind: 'dm' }));
     const asked = await ask('Explicit DM: may exports carry drafts?');

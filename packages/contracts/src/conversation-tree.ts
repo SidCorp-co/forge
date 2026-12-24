@@ -472,6 +472,31 @@ export const CONVERSATION_TREE_ROUTES = {
 	archive: "/api/conversations/:id/tree/nodes/:node/archive",
 } as const;
 
+/** The `answer` door: a person's own message recorded as their answer to one open Forge question of the thread (ISS-2112). */
+export const answerQuestionDoorSchema = z.strictObject({
+	question: z.uuid().describe("the open question, by the id the turn listed"),
+	message: z
+		.string()
+		.trim()
+		.min(1)
+		.max(200)
+		.describe("the message that answers it: the `place` id or the chat id you were handed"),
+	option: z
+		.string()
+		.trim()
+		.min(1)
+		.max(200)
+		.optional()
+		.describe("for a choice, the id of the option the message picks"),
+	answer: z
+		.string()
+		.trim()
+		.min(1)
+		.max(4000)
+		.optional()
+		.describe("for an option that takes words, the person's words"),
+});
+
 export const SUPPORT_TREE_DOORS = [
 	"place",
 	"ask",
@@ -481,11 +506,12 @@ export const SUPPORT_TREE_DOORS = [
 	"branch",
 	"precedents",
 	"incident",
+	"answer",
 ] as const;
 export type SupportTreeDoor = (typeof SUPPORT_TREE_DOORS)[number];
 
 export const SUPPORT_TREE_SHAPE =
-	"{ thread, door: place | ask | sent | settle | decision | branch | precedents | incident, askId?: <ask id> (sent, settle), payload: the door's own request (read the guide channel-tree) }";
+	"{ thread, door: place | ask | sent | settle | decision | branch | precedents | incident | answer, askId?: <ask id> (sent, settle), payload: the door's own request (read the guide channel-tree) }";
 
 export const supportTreeRequestSchema = z.strictObject({
 	thread: supportThreadIdSchema.describe(
@@ -494,7 +520,7 @@ export const supportTreeRequestSchema = z.strictObject({
 	door: z
 		.enum(SUPPORT_TREE_DOORS)
 		.describe(
-			"place a message you were handed, reserve an ask before you question a person, mark it sent or settled, record a decision, read a branch or the precedents, or record a room incident",
+			"place a message you were handed, reserve an ask before you question a person, mark it sent or settled, record a decision, read a branch or the precedents, record a room incident, or record a person's message as the answer to an open product question of the thread",
 		),
 	askId: z.uuid().optional().describe("the ask's id: sent and settle name it"),
 	payload: z
