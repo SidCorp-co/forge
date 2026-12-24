@@ -50,6 +50,8 @@ export async function channelReceiverOf(
         eq(agentSessions.projectId, projectId),
         isNotNull(agentSessions.claudeSessionId),
         sql`${agentSessions.metadata} -> ${CONVERSATION_AGENT_MARKER}::text ->> 'conversationId' = ${conversationId}`,
+        // the channel's receiver alone: an answering agent's session of the same conversation is no receiver to resume (ISS-2111)
+        sql`${agentSessions.metadata} -> ${CONVERSATION_AGENT_MARKER}::text -> 'receiver' IS NOT NULL`,
       ),
     )
     .orderBy(desc(agentSessions.updatedAt), desc(agentSessions.id))

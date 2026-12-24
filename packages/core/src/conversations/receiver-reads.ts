@@ -8,6 +8,7 @@ import { db } from '../db/client.js';
 import { readBranch, readEffectiveDecisions, readNodes, readOpenAsks } from './tree-read.js';
 import { channelOf } from './tree-shared.js';
 
+const ENDED: ReadonlySet<string> = new Set(['decided', 'closed', 'dropped']);
 const READS_LISTED_MAX = 10;
 const STATE_LISTED_MAX = 40;
 
@@ -136,7 +137,9 @@ export async function receiverStateOf(
     readOpenAsks(channel),
     readEffectiveDecisions(channel),
   ]);
-  const newest = [...nodes]
+  // a wait whose work is done reads settled: only the live waits of the thread are listed (ISS-2111)
+  const listed = nodes.filter((n) => !(n.kind === 'wait' && ENDED.has(n.state)));
+  const newest = [...listed]
     .filter((n) => since === null || n.lastTouchedAt > since)
     .sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt))
     .slice(-STATE_LISTED_MAX);

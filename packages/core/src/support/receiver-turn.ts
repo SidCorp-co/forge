@@ -11,6 +11,7 @@ import { conversationMessages } from '../db/schema-conversations.js';
 import { getGuide } from '../guides/index.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { deciderOpenNote } from './decider-open-note.js';
+import { placeFactsOf, WAITS_LINE } from './receiver-facts.js';
 import type { ActionRow, RoomRow } from './store.js';
 
 export const RECEIVER_GUIDE = 'room-receiver';
@@ -182,6 +183,7 @@ export async function receiverTurnText(
       },
     }),
     INCIDENT_TEACHING,
+    WAITS_LINE,
   ];
   const sizes = { place: 0, points: 0, asks: 0, decisions: 0, turns: 0, messages: 0 };
   for (const t of threads) {
@@ -246,6 +248,7 @@ export async function receiverTurnText(
       `read with support.tree {"thread":"${t.thread}","door":"precedents"}`,
     );
     const productQuestions = await deciderOpenNote(room.rid, t.thread);
+    const facts = await placeFactsOf(room, t, toPlace, placing);
     const shown = turns.filter(
       (m) => !placing.has(m.id) && (since === null || m.createdAt.toISOString() > since),
     );
@@ -261,7 +264,14 @@ export async function receiverTurnText(
         const later = (toPlace.length - 1 - i) * CONTEXT_CLIP;
         const cap = Math.min(PLACE_CLIP, Math.max(CONTEXT_CLIP, shareLeft - later));
         shareLeft -= Math.min(m.content.length, cap);
-        return `${JSON.stringify({ place: m.id, message: m.externalId, thread: t.thread, ...carriedBy(t.rows, m) })}\n${words(m, t.thread, cap)}`;
+        const head = {
+          place: m.id,
+          message: m.externalId,
+          thread: t.thread,
+          ...facts.headOf(m),
+          ...carriedBy(t.rows, m),
+        };
+        return `${JSON.stringify(head)}\n${words(m, t.thread, cap)}`;
       })
       .join('\n');
     sizes.place += bytes(placeText);
@@ -291,6 +301,7 @@ export async function receiverTurnText(
       `${since ? 'Turns of the thread since your last turn' : 'Earlier turns of the thread'}:\n${
         shown.length ? history.text : '(none)'
       }`,
+      ...facts.lines,
       `Place now (thread ${t.thread}):\n${placeText}`,
     );
   }
