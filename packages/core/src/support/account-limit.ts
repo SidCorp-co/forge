@@ -1,8 +1,8 @@
 // A provider's usage limit is one event, not one per room (ISS-1687, owner ruling 2026-12-08). The
 // box's Claude account hit its 5-hour limit and every room whose turn failed told its own project's
 // technical thread "its assistant's turn failed (provider_usage_limit)". An account-wide limit is
-// told once in the shared operations room's top level (Forge-Communicate at SidCorp) when it starts
-// and once when it lifts, and no project thread is told anything for it; a room failure of any other
+// handed once, as facts, to the technical channel's agent when it starts and once when it lifts (core
+// composes no sentence of it, ISS-2228), and no project thread is told anything for it; a room failure of any other
 // cause goes to its project's technical thread as before (`last-resort.ts:tellRoomNotice`).
 //
 // The event is keyed by the box the failed turn ran on (`agent_sessions.device_id`): the one account
@@ -23,12 +23,10 @@ import {
   type LastResortPlace,
   releaseLastResort,
 } from '../conversations/index.js';
-import { FIXED_REPLY_CONSTANT } from '../integrations/rocketchat/index.js';
 import { logger } from '../lib/logger.js';
-import { sharedRoomOf } from './project-thread.js';
+import { handOwnerNotice } from './owner-notice.js';
 import type { SessionRow } from './room-session.js';
 import type { RoomRow } from './store.js';
-import { postTopLevel, scrubbedForRoom } from './thread.js';
 
 /** The failure cause of a session that ended on the provider's account-wide usage limit. */
 export const USAGE_LIMIT_CAUSE = 'provider_usage_limit';
@@ -55,34 +53,45 @@ export function printedResetOf(row: Pick<SessionRow, 'metadata'>): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** The line that tells the limit started, naming the reset time or saying plainly why it is absent. */
-export function limitStartedLine(reset: Date | null): string {
-  const when = reset
-    ? `The provider printed its reset time: ${reset.toISOString().slice(0, 16)}Z.`
-    : 'The provider printed no reset time in its error, so this post omits it.';
-  return `Provider usage limit reached: room assistants cannot answer on the limited model until it lifts (a second model answers where it is not limited). ${when} Messages to the rooms stay queued and are answered once it lifts. This is told once; no project thread is told it.`;
+/** The facts of a limit that started: the reset time the provider printed, or that it printed none. */
+export function limitStartedFacts(reset: Date | null): string[] {
+  return [
+    'what happened: the provider usage limit was reached; room assistants cannot answer on the limited model until it lifts (a second model answers where it is not limited)',
+    reset
+      ? `reset time the provider printed: ${reset.toISOString().slice(0, 16)}Z`
+      : 'the provider printed no reset time in its error',
+    "members' messages: kept queued, answered once it lifts",
+    "who is told: the technical channel once; no project's room thread",
+  ];
 }
 
-/** The line that tells the limit lifted. */
-export const LIMIT_LIFTED_LINE =
-  'Provider usage limit lifted: a room assistant turn completed again, and queued messages are being answered.';
+/** The fact of a limit that lifted. */
+export const LIMIT_LIFTED_FACTS = [
+  'what happened: the provider usage limit lifted; a room assistant turn completed again, and queued messages are being answered',
+];
 
-async function postInSharedRoom(
+const LIMIT_ASK =
+  "Tell the project's technical channel once, in its readers' language and your own words, what the facts say; finding null where the record already shows the same.";
+
+async function handLimit(
   room: RoomRow,
-  text: string,
-): Promise<
-  { ok: true; messageId: string | null } | { ok: false; why: 'no-channel' | 'post-failed' }
-> {
-  const shared = await sharedRoomOf(room.projectId);
-  if (!shared) return { ok: false, why: 'no-channel' };
+  place: LastResortPlace,
+  lines: readonly string[],
+  what: 'started' | 'lifted',
+): Promise<{ ok: true } | { ok: false; why: 'no-channel' | 'post-failed' }> {
   try {
-    const safe = await scrubbedForRoom(shared, text);
-    const posted = await postTopLevel({ room: shared, text: safe, proof: FIXED_REPLY_CONSTANT });
-    return { ok: true, messageId: posted.messageId };
+    const handed = await handOwnerNotice({
+      projectId: room.projectId,
+      kind: 'account-limit',
+      key: `account-limit:${place.venue}:${what}:${new Date().toISOString().slice(0, 13)}`,
+      lines,
+      ask: LIMIT_ASK,
+    });
+    return handed ? { ok: true } : { ok: false, why: 'no-channel' };
   } catch (err) {
     logger.error(
       { err, roomId: room.id },
-      "support: the account's usage-limit line could not be posted in the shared room",
+      "support: the account's usage-limit facts did not reach the channel agent",
     );
     return { ok: false, why: 'post-failed' };
   }
@@ -96,14 +105,11 @@ async function postInSharedRoom(
  */
 export async function tellAccountLimit(room: RoomRow, row: SessionRow): Promise<LimitTold> {
   const place = placeOf(row);
-  const claimed = await claimLastResort(
-    place,
-    'turn_failed',
-    limitStartedLine(printedResetOf(row)),
-  );
+  const facts = limitStartedFacts(printedResetOf(row));
+  const claimed = await claimLastResort(place, 'turn_failed', facts.join('; '));
   if (!claimed) return { posted: false, why: 'already-told' };
-  const out = await postInSharedRoom(room, claimed);
-  if (out.ok) return { posted: true, messageId: out.messageId };
+  const out = await handLimit(room, place, facts, 'started');
+  if (out.ok) return { posted: true, messageId: null };
   if (out.why === 'post-failed') await releaseLastResort(place);
   return { posted: false, why: out.why };
 }
@@ -114,6 +120,6 @@ export async function tellAccountLimit(room: RoomRow, row: SessionRow): Promise<
  */
 export async function tellAccountLimitLifted(room: RoomRow, row: SessionRow): Promise<LimitTold> {
   if (!(await releaseLastResort(placeOf(row)))) return { posted: false, why: 'not-told' };
-  const out = await postInSharedRoom(room, LIMIT_LIFTED_LINE);
-  return out.ok ? { posted: true, messageId: out.messageId } : { posted: false, why: out.why };
+  const out = await handLimit(room, placeOf(row), LIMIT_LIFTED_FACTS, 'lifted');
+  return out.ok ? { posted: true, messageId: null } : { posted: false, why: out.why };
 }

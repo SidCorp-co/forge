@@ -1,17 +1,12 @@
-// A room whose turn ends on a login failure is not healthy (ISS-1525). Claude Code answers every
-// turn with `Login expired · Please run /login` once the box's login it reads has run out, and the
-// session still reads `running` or `completed`: a failed turn that looked like a healthy room. Core
-// names it where it reads rooms (`health.ts`) and raises it once in the project's technical channel
-// when the turn ends (`dispatch.ts:onSupportTurnEnded`). It restarts nothing and blocks no reply.
-
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentSessionTurns } from '../db/schema.js';
 import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { loginFailedIn } from './login-failure-text.js';
+import { handOwnerNotice } from './owner-notice.js';
 import { insertAction, type RoomRow } from './store.js';
-import { postTechnical, technicalChannelOf } from './technical-channel.js';
+import { technicalChannelOf } from './technical-channel.js';
 import { TOP_LEVEL } from './thread.js';
 
 /** The tool a raised login failure is recorded under, and what holds a second raise back. */
@@ -58,10 +53,20 @@ export async function raiseLoginFailure(room: RoomRow, sessionId: string): Promi
     )
     .limit(1);
   if (held) return;
-  const text = `The room's turns are ending on a login failure ("Login expired · Please run /login"), so it is not answering. ${LOGIN_EXPIRED_DETAIL}.`;
-  const raised = await postTechnical(room, text, '/need').catch((err) => {
-    logger.error({ err, roomId: room.id }, 'support: raising a room login failure failed');
-    return null;
+  // facts for the channel agent, who writes the line in its readers' language (ISS-2228)
+  const raised = await handOwnerNotice({
+    projectId: room.projectId,
+    kind: 'room-login',
+    key: `room-login:${room.id}:${sessionId}`,
+    lines: [
+      `room: ${room.rid}`,
+      'what happened: the last turn of the room session ended on a login failure ("Login expired · Please run /login"), so the room is not answering',
+      `cause and fix: ${LOGIN_EXPIRED_DETAIL}`,
+    ],
+    ask: "Tell the project's technical channel once, in its readers' language and your own words, that the room is not answering and what fixes it; finding null where the record shows the room answering again.",
+  }).catch((err) => {
+    logger.error({ err, roomId: room.id }, 'support: handing a room login failure failed');
+    return false;
   });
   // ISS-1623: refused by name where there is no thread, recorded below, never sent to a direct message
   const channel = await technicalChannelOf(room.projectId);
@@ -69,17 +74,11 @@ export async function raiseLoginFailure(room: RoomRow, sessionId: string): Promi
     roomId: room.id,
     projectId: room.projectId,
     conversationId: null,
-    thread: raised?.ok ? (raised.value.thread ?? TOP_LEVEL) : TOP_LEVEL,
+    thread: TOP_LEVEL,
     kind: 'operation',
     actorKind: 'core',
     tool: LOGIN_FAILED_TOOL,
     input: { sessionId, channel: channel.ok ? channel.value.kind : null },
-    output: raised?.ok
-      ? { raised: true, ...raised.value }
-      : {
-          raised: false,
-          code:
-            (raised && !raised.ok && raised.refusals[0]?.code) || 'SUPPORT_TECHNICAL_RAISE_FAILED',
-        },
+    output: raised ? { raised: true } : { raised: false, code: 'SUPPORT_TECHNICAL_RAISE_FAILED' },
   });
 }

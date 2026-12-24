@@ -4,7 +4,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = {
   recorded: { sid: 'T-own', other: 'T-other' } as Record<string, string>,
   members: new Set<string>(),
+  placedOn: new Set<string>(),
 };
+vi.mock('../db/client.js', () => ({
+  db: {
+    execute: async (q: { queryChunks: unknown[] }) => {
+      const [, thread, project] = q.queryChunks.filter((c) => typeof c === 'string');
+      return state.placedOn.has(`${thread}|${project}`) ? [{}] : [];
+    },
+  },
+}));
 vi.mock('../integrations/index.js', () => ({
   findBindingWithConnectionById: async () => ({
     binding: { config: { operations: { threads: { R: state.recorded } } } },
@@ -15,13 +24,17 @@ vi.mock('./store.js', () => ({
 }));
 vi.mock('./thread.js', () => ({
   topLevelThreadOf: async () => ({ ok: true, value: 'T-own' }),
+  projectThreadOfRoom: async () => 'T-own',
 }));
 
 const { sharedReach } = await import('./shared-thread.js');
 const room = { id: 'r1', rid: 'R', kind: 'operations', scope: 'forge', bindingId: 'b' } as never;
 const followed = [{ room }];
 
-beforeEach(() => state.members.clear());
+beforeEach(() => {
+  state.members.clear();
+  state.placedOn.clear();
+});
 
 describe('sharedReach', () => {
   it('refuses another project\u2019s recorded thread by name, naming the caller\u2019s own', async () => {
@@ -44,5 +57,14 @@ describe('sharedReach', () => {
   it('refuses an unrecorded memberless thread of a named shared room, as the post does', async () => {
     const out = await sharedReach('p', followed, 'R', 'T-none', 'x');
     expect(out?.ok).toBe(false);
+  });
+  it("lets in another project's recorded thread a message of is placed on the caller (ISS-2227)", async () => {
+    state.placedOn.add('T-other|p');
+    const out = await sharedReach('p', followed, undefined, 'T-other', 'x');
+    expect(out).toEqual({ ok: true, value: followed[0] });
+  });
+  it('still refuses that thread where the placement is on another project', async () => {
+    state.placedOn.add('T-other|someone-else');
+    expect((await sharedReach('p', followed, undefined, 'T-other', 'x'))?.ok).toBe(false);
   });
 });

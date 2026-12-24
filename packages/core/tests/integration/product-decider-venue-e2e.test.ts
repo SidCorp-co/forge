@@ -261,6 +261,8 @@ describe('a product question goes where the project says (REQ-136, ISS-2112)', (
     expect(asked.delivery).toMatchObject({ reached: true, via: 'room', venue: 'named' });
     expect(chat.posts).toHaveLength(1);
     expect(chat.posts[0]?.to).toMatchObject({ kind: 'thread', thread: 'tmid-crm' });
+    // ISS-2228: the post is the asker's own words and its options, with no heading of core's
+    expect(chat.posts[0]?.text).toMatch(/^Thread: may exports carry drafts\?\n\n- Yes\n- No$/);
     expect(chat.opened).toEqual([]);
     const { takeDeciderReply } = await import('../../src/support/decider-reply.js');
     const reply = (userId: string, text: string, tmid = 'tmid-crm') =>

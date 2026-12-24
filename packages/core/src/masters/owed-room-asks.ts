@@ -23,7 +23,7 @@ export function roomAsksLine(owed: readonly RoomAskOwed[] | undefined): string {
 
 /** Why this master was chosen for a message of a room several projects share (`support/master-voice-reach.ts`). */
 function basisNote(
-  basis: 'only' | 'thread' | 'named' | 'clarifier' | 'placed' | undefined,
+  basis: 'only' | 'thread' | 'named' | 'clarifier' | 'placed' | 'reconstructed' | undefined,
 ): string {
   if (basis === 'placed') return " (the room's receiver placed it on your project's point)";
   if (basis === 'clarifier')

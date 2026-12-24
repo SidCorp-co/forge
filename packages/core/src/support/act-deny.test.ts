@@ -43,16 +43,19 @@ describe("deniedActRefusal: a support tool's class read from its binding", () =>
   });
 });
 
-describe('deniedActRefusal: a production deploy is named as people know it', () => {
-  it("raises the deploy by its environment's name, never the binding's id", async () => {
+describe('deniedActRefusal: a production deploy is named as people know it, and core raises nothing (ISS-2228)', () => {
+  it("refuses the deploy by its class, never the binding's id, and teaches the agent to raise it itself", async () => {
     const binding = '6f1c2a9e-4b7d-4c1e-9a3f-2d8e7b6c5a41';
     readProjectDocument.mockResolvedValue({
       document: { environments: { live: { tier: 'production', deployment: { binding } } } },
     });
+    raiseTechnical.mockClear();
     const out = await deniedActRefusal(room, { action: 'deploy', thread: 't-1', target: binding });
     expect(out && !out.ok ? out.refusals[0]?.code : undefined).toBe('SUPPORT_ACT_DENIED');
-    const text = String((raiseTechnical.mock.calls[0]?.[1] as { text?: string } | undefined)?.text);
-    expect(text).toContain('(deploy: deploy to live)');
-    expect(text).not.toContain(binding);
+    const detail = String(out && !out.ok ? out.refusals[0]?.detail : '');
+    expect(detail).toContain('a production deploy');
+    expect(detail).toContain('support.technical');
+    expect(detail).not.toContain(binding);
+    expect(raiseTechnical).not.toHaveBeenCalled();
   });
 });

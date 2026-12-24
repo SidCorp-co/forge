@@ -12,6 +12,7 @@ import type { RoomRow } from './store.js';
 
 const world = vi.hoisted(() => ({
   recorded: new Map<string, string>(),
+  alsoRecorded: new Map<string, string>(),
   opened: 0,
   said: 0,
 }));
@@ -52,7 +53,16 @@ vi.mock('./question-task.js', () => ({
 vi.mock('./store.js', () => ({ insertAction: async () => {} }));
 vi.mock('./thread.js', () => ({
   actingThread: async () => 'conv',
-  projectsOfRecordedThreads: async () => world.recorded,
+  projectSlugsOfRecordedThreads: async () =>
+    new Map(
+      [...world.recorded].map(([thread, slug]) => [
+        thread,
+        [
+          slug,
+          ...(world.alsoRecorded.has(thread) ? [world.alsoRecorded.get(thread) as string] : []),
+        ],
+      ]),
+    ),
   projectThreadOfRoom: async () => 'own-thread',
 }));
 
@@ -67,6 +77,7 @@ beforeEach(() => {
     ['orbit-thread', 'orbit'],
     ['own-thread', 'sidcorp-mail'],
   ]);
+  world.alsoRecorded = new Map();
   world.opened = 0;
   world.said = 0;
 });
@@ -95,6 +106,18 @@ describe('case_say and another project’s thread of a shared room (ISS-1981)', 
     });
     expect(refusal(out)?.code).toBe('SUPPORT_THREAD_OF_ANOTHER_PROJECT');
     expect(world.said).toBe(0);
+  });
+
+  it('accepts a thread two projects record when the case is either one’s (ISS-2193)', async () => {
+    world.recorded = new Map([['both-thread', 'sidcorp-mail']]);
+    world.alsoRecorded = new Map([['both-thread', 'orbit']]);
+    const out = await caseAct(shared, {
+      action: 'case_say',
+      title: 't',
+      body: 'b',
+      thread: 'both-thread',
+    });
+    expect(out.ok).toBe(true);
   });
 
   it('accepts the project’s own thread', async () => {

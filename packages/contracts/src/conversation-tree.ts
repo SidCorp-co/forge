@@ -511,6 +511,12 @@ export const answerQuestionDoorSchema = z.strictObject({
 		.describe("for an option that takes words, the person's words"),
 });
 
+export const placeAnswerSchema = answerQuestionDoorSchema.omit({ message: true });
+export const supportPlaceRequestSchema = placeRequestSchema.extend({
+	answers: z.array(placeAnswerSchema).min(1).max(5).optional(),
+});
+export type SupportPlaceRequest = z.infer<typeof supportPlaceRequestSchema>;
+
 export const SUPPORT_TREE_DOORS = [
 	"place",
 	"ask",

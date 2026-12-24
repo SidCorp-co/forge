@@ -35,10 +35,11 @@ const lineOf = (s: StaleIssue, base: string, slug: string) =>
 const isOwnersQueue = (all: readonly StaleIssue[]) =>
   all.length > 0 && all.every((s) => s.holder.kind === 'master' && s.queueOwner.kind === 'person');
 
+/** The queue owner's fact line: the count and the oldest item with its age. Core writes it as facts; the agent words it in the thread's language. */
 export function queueOwnerLine(items: readonly StaleIssue[]): string | null {
   const oldest = [...items].sort((a, b) => b.hours - a.hours)[0];
   return oldest
-    ? /* i18n-allow: the owner's language */ `${items.length} việc chưa ai nhận; cũ nhất — ${clip(oldest.title)}: ${oldest.hours} giờ`
+    ? `${items.length} issues nobody has taken; oldest: ${clip(oldest.title)}, ${oldest.hours} h`
     : null;
 }
 
@@ -94,7 +95,7 @@ export const staleAsk = (masterActs: readonly string[]) =>
 
 /** The queue owner's own notice: ONE line, in their direct message, never a list in a room (ISS-2139 c8). */
 export const staleOwnerAsk =
-  "These stale issues are held by the project's owner: no master runs the queue. The one line is the whole digest. Post it as ONE short message, as it stands, in the language of the thread you are writing in (read its earlier messages; never assume English), keeping the count and the oldest item with its age; add no list, no link and no issue key, and name no time for when anything will be done.";
+  "These stale issues are held by the project's owner: no master runs the queue. The one fact line is the whole digest. Post it as ONE short message in your own words, in the language of the thread you are writing in (read its earlier messages; never assume English), keeping the count and the oldest item with its age; add no list, no link and no issue key, and name no time for when anything will be done.";
 
 const hand = (
   projectId: string,

@@ -230,13 +230,16 @@ describe("ISS-1623: no path raising in the technical channel picks the owner's d
     [DM_NAMED, 'SUPPORT_TECHNICAL_CHANNEL_DM_REFUSED'],
     [NO_THREAD, 'SUPPORT_TECHNICAL_CHANNEL_UNNAMED'],
   ] as const) {
-    it(`login-failed: a room's login failure is recorded refused by name (${path}), nothing in the direct message`, async () => {
+    it(`login-failed: a room's login failure is recorded not raised (${path}), nothing in the direct message`, async () => {
       const { room, sessionId } = await loginFailedRoom();
       const dmBefore = w.stand.linesIn(DM).length;
       await planted(path, () => raiseLoginFailure(room, sessionId));
       const [raised] = await rows<{ output: { raised: boolean; code?: string } }>(sql`
         SELECT output FROM support_actions WHERE room_id = ${room.id}::uuid AND tool = 'login_failed'`);
-      expect(raised?.output).toMatchObject({ raised: false, code: refused });
+      expect(raised?.output).toMatchObject({
+        raised: false,
+        code: 'SUPPORT_TECHNICAL_RAISE_FAILED',
+      });
       expect(w.stand.linesIn(DM).length).toBe(dmBefore);
     });
 

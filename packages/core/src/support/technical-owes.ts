@@ -1,18 +1,10 @@
-// What a turn in a project's technical thread is told of what its owner owes (ISS-1603). His message
-// there opens ONE turn, in that thread, and its reply is posted there: it is never copied into a users'
-// room's thread, where it opened a turn per room whose reply landed in a stale thread. The asks the
-// project's rooms put to him in this thread that he has not answered, and the cases waiting on his
-// seat, ride that one turn as facts, so the agent settles the ones his words answer from here
-// (`support.answer_question`, `support.case_say`), and reads a room's thread it is pointed at
-// (`technical-thread-room.ts:roomsHoldingThread`). Core writes no word of the answer.
-
 import { casesWaitingOnOwner } from '../cases/index.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { openAsksOf } from './owner-answer.js';
 import type { AskedAt, AskInput } from './owner-ask.js';
 import { type ActionRow, type RoomRow, roomById } from './store.js';
-import { projectsOfRecordedThreads } from './thread.js';
+import { projectSlugsOfRecordedThreads } from './thread.js';
 
 const SHOWN = 8;
 const WORDS = 240;
@@ -29,12 +21,13 @@ async function waitingAsks(rid: string, thread: string): Promise<ActionRow[]> {
  */
 export async function technicalOwesNote(room: RoomRow, thread: string): Promise<string | null> {
   if (room.kind !== 'operations') return null;
-  const slug = (await projectsOfRecordedThreads(room)).get(thread);
-  if (!slug) return null;
-  const projectId = (await orgSiblingProjects(room.projectId)).find((p) => p.slug === slug)?.id;
-  if (!projectId) return null;
+  // a thread several projects record is each one's: what waits on his seat in ANY of them is shown (ISS-2193)
+  const slugs = (await projectSlugsOfRecordedThreads(room)).get(thread) ?? [];
+  const siblings = await orgSiblingProjects(room.projectId);
+  const projectIds = slugs.flatMap((slug) => siblings.find((p) => p.slug === slug)?.id ?? []);
+  if (projectIds.length === 0) return null;
   const asks = await waitingAsks(room.rid, thread);
-  const cases = await casesWaitingOnOwner(projectId);
+  const cases = (await Promise.all(projectIds.map((id) => casesWaitingOnOwner(id)))).flat();
   if (asks.length === 0 && cases.length === 0) return null;
   const lines: string[] = [];
   for (const a of asks.slice(0, SHOWN)) {

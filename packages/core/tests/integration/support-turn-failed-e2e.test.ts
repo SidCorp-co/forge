@@ -28,7 +28,6 @@ import { roomById } from '../../src/support/store.js';
 import { onSupportTurnEnded } from '../../src/support/turn-end.js';
 import { RETRY_DELAYS_MS, tellUnanswered } from '../../src/support/turn-retry.js';
 import { rows } from '../helpers/factories.js';
-import { seedProjectDocument } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld, type Turn } from '../helpers/support-world.js';
 
@@ -47,6 +46,8 @@ let sessionId = '';
 beforeAll(async () => {
   await w.start();
   await w.bind();
+  await w.bindSharedRoom();
+  await w.sharedRoomIs(false);
   const [room] = await w.rooms();
   roomId = String(room?.id);
   sessionId = String(room?.sessionId);
@@ -92,16 +93,16 @@ const failedLine = (l: { text: string }) =>
 const failedLines = async (thread: string) =>
   (await w.chat.botLines()).filter((l) => l.tmid === thread && failedLine(l));
 
-/** The project's technical channel, set up on Forge as a direct message to alice (ISS-1531). */
-const channel = () => `D-${w.chat.alice.username}`;
-const setUpChannel = () =>
-  seedProjectDocument(w.projectId, w.ownerId, {
-    environments: {},
-    extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.userId } },
-  });
+const setUpChannel = async () => {
+  await w.sharedRoomIs(true);
+};
 
-/** Core's one failed-turn notice in the technical channel, each time the room's break was told. */
-const notices = () => (w.chat as StandInRocketChat).linesIn(channel());
+const notices = async () =>
+  rows<{ lines: string[] }>(sql`
+    SELECT input -> 'ownerNotice' -> 'lines' AS lines FROM support_actions
+     WHERE kind = 'message_in' AND input -> 'ownerNotice' ->> 'kind' = 'room-notice'
+       AND input -> 'ownerNotice' -> 'lines' ->> 0 = ${`room: ${w.chat.rid}`}`);
+const noticeCount = async () => (await notices()).length;
 
 /** Core's error notices in the user's room (the agent's replies and the rate-limit line are not): none. */
 const roomLinesAll = () =>
@@ -179,7 +180,7 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
     const before = (await w.chat.botLines()).length;
     await tellUnanswered(room, [parcel], 'a planted failure');
     expect(await w.chat.botLines()).toHaveLength(before);
-    expect(notices()).toEqual([]);
+    expect(await notices()).toEqual([]);
     const told = await recorded('turn_failed', parcel.thread);
     expect(told.at(-1)?.output).toMatchObject({
       posted: false,
@@ -203,16 +204,18 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
     const seen: Turn[] = [];
     play(seen, new Map([['Refund please', 99]]));
     const refund = await w.chat.say(w.chat.bob, 'Refund please');
-    await expect.poll(() => notices().length, { timeout: 60_000 }).toBe(1);
+    await expect.poll(noticeCount, { timeout: 60_000 }).toBe(1);
     expect(handed(seen, 'Refund please')).toBe(3);
-    // one notice in the channel, naming the room; nothing in the room: no thread, no top level, no
     // "Assistant reports" thread (ISS-1531)
-    expect(notices()[0]?.text).toContain(w.chat.rid);
+    const [handedNotice] = await notices();
+    expect(handedNotice?.lines.join('\n')).toMatch(/turn failed after retries|turn failed/);
     expect(roomLinesAll()).toEqual([]);
     expect(await failedLines(refund)).toEqual([]);
     expect((await recorded('turn_retry', refund)).map((a) => a.output.try)).toEqual([1, 2, 3]);
+    await expect
+      .poll(async () => (await recorded('turn_failed', refund)).length, { timeout: 15_000 })
+      .toBe(1);
     const told = await recorded('turn_failed', refund);
-    expect(told).toHaveLength(1);
     expect(told[0]?.output).toMatchObject({
       posted: false,
       noticeSent: true,
@@ -230,7 +233,7 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
     // the slow back-off holds it: nothing hands it on meanwhile, and nothing more is posted
     await new Promise((r) => setTimeout(r, 3_000));
     expect(handed(seen, 'Refund please')).toBe(3);
-    expect(notices()).toHaveLength(1);
+    expect(await notices()).toHaveLength(1);
   }, 90_000);
 
   it('a held message goes with the next turn, and a room answered since is told again when it fails again', async () => {
@@ -253,7 +256,7 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
       .toBe(true);
     // a turn completed, so the room's wait is over: its next failure is told again, once
     await w.chat.say(w.chat.bob, 'Still there?', refund);
-    await expect.poll(() => notices().length, { timeout: 60_000, interval: 250 }).toBe(2);
+    await expect.poll(noticeCount, { timeout: 60_000, interval: 250 }).toBe(2);
     expect(roomLinesAll()).toEqual([]);
     expect(handed(seen, 'Still there?')).toBe(3);
     expect(await failedLines(refund)).toEqual([]);

@@ -32,14 +32,6 @@ export const answersThread: SQL =
     and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, ANSWERED_ELSEWHERE)),
   ) ?? sql`false`;
 
-/**
- * What closes a fact core recorded for a thread (a result, a check's firing) once it is carried to a
- * master (ISS-1965): every answer `answersThread` knows, and the three that post nothing in the room: the
- * agent's `support.answer_question` (recorded as a routed act of the thread it answered), a check's one
- * `support.check_result` (its own record, in the check's thread) and a case said or resolved from the
- * thread (`case_say`, a resolve being a say that names it). Kept apart from `answersThread` because the
- * one-result rule must not count a check's own result or a case's say as the reply a request is owed.
- */
 export const closesCarriedNote: SQL =
   or(
     answersThread,
@@ -131,6 +123,27 @@ export function postAnswersMessage(
     );
   }
   return post.project !== null && message.projects.includes(post.project);
+}
+
+/**
+ * Whether `post` settles a message the receiver failed (ISS-2190): `postAnswersMessage`'s rule, plus a
+ * master's post that names nothing settling a message when an EARLIER placed message of the thread was
+ * voiced to that post's project (`placedProjects`), the carried wait that master answered. A report
+ * is no post (`answersThread` leaves it out), so the caller passes only posts that answer a thread.
+ * The one definition the receiver's retry reads, over rows it loaded (`receiver-retry.ts`).
+ */
+export function postSettlesFailed(
+  post: PostRead,
+  message: { id: string; createdAt: Date; projects: readonly string[] },
+  placedProjects: ReadonlySet<string>,
+): boolean {
+  if (postAnswersMessage(post, message)) return true;
+  return (
+    post.tool === MASTER_POST &&
+    post.project !== null &&
+    placedProjects.has(post.project) &&
+    answersMessage(post.at, message)
+  );
 }
 
 export const postAnswersOf: SQL = sql`COALESCE(${supportActions.input}->'answers', '[]'::jsonb)`;

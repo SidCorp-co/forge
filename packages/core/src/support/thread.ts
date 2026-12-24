@@ -51,13 +51,6 @@ export async function roomAuth(
   return { auth, namespace };
 }
 
-/**
- * A thread's conversation for the room's project. A group two projects' bindings share (ISS-933) is
- * ONE thread on the chat server and is stored once (ISS-2109 D5): the standing conversation of its
- * venue is every sharing project's record, widened to name the project, so a shared room's message
- * is one row and one tree (`recordInbound` keeps only the other binding's action). A project that
- * already holds its own qualified record from before keeps it, so its thread does not split.
- */
 export async function threadConversationOf(
   room: RoomRow,
   namespace: string,
@@ -211,18 +204,11 @@ export async function projectThreadOfRoom(
 }
 
 /**
- * The project each recorded thread of an operations room is, by thread id: the inverse of the
- * binding's `operations.threads[rid]` (slug to thread). Empty for any other room or an inactive binding.
+ * The projects each recorded thread of an operations room is, by thread id: the inverse of the
+ * binding's `operations.threads[rid]` (slug to thread). A thread two projects record is BOTH
+ * projects' (ISS-2193): every reader takes the whole list, never one of them. Empty for any other
+ * room or an inactive binding.
  */
-export async function projectsOfRecordedThreads(room: RoomRow): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  for (const [thread, slugs] of await projectSlugsOfRecordedThreads(room)) {
-    const last = slugs[slugs.length - 1];
-    if (last) out.set(thread, last);
-  }
-  return out;
-}
-
 export async function projectSlugsOfRecordedThreads(room: RoomRow): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (room.kind !== 'operations') return out;

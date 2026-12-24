@@ -1,11 +1,11 @@
 import {
   answerQuestionDoorSchema,
-  placeRequestSchema,
   recordDecisionRequestSchema,
   reserveAskRequestSchema,
   type SupportTreeRequest,
   sentAskRequestSchema,
   settleAskRequestSchema,
+  supportPlaceRequestSchema,
   treeBranchQuerySchema,
   treePrecedentsQuerySchema,
 } from '@forge/contracts/conversation-tree';
@@ -65,6 +65,26 @@ function judged<S extends z.ZodType>(
   };
 }
 
+/** Record a person's message (a transcript id, or the chat's own) as the answer to an open Forge question. */
+async function answerQuestion(
+  room: RoomRow,
+  thread: string,
+  given: z.infer<typeof answerQuestionDoorSchema>,
+): Promise<Outcome<{ recorded: true }>> {
+  const [said] = await db
+    .select({ externalId: conversationMessages.externalId })
+    .from(conversationMessages)
+    .where(eq(conversationMessages.id, given.message))
+    .limit(1);
+  const { question, message, ...rest } = given;
+  return answerHandedQuestion(room, {
+    thread,
+    forgeQuestion: question,
+    message: said?.externalId ?? message,
+    ...rest,
+  });
+}
+
 export async function treeAct(room: RoomRow, input: TreeActInput): Promise<Outcome<unknown>> {
   const conversationId = await knownThread(room, input.thread);
   if (!conversationId) return threadUnknown(input.thread);
@@ -81,8 +101,18 @@ export async function treeAct(room: RoomRow, input: TreeActInput): Promise<Outco
     );
   switch (input.door) {
     case 'place': {
-      const r = judged(placeRequestSchema, payload, 'place');
-      return r.ok ? answered(await placeMessage(by, conversationId, r.value)) : r.out;
+      const r = judged(supportPlaceRequestSchema, payload, 'place');
+      if (!r.ok) return r.out;
+      const { answers, ...request } = r.value;
+      const placed = answered(await placeMessage(by, conversationId, request));
+      if (!placed.ok || !answers) return placed;
+      const settled: string[] = [];
+      for (const a of answers) {
+        const out = await answerQuestion(room, input.thread, { ...a, message: request.message });
+        if (!out.ok) return out;
+        settled.push(a.question);
+      }
+      return { ok: true, value: { ...placed.value, answered: settled } };
     }
     case 'ask': {
       const r = judged(reserveAskRequestSchema, payload, 'asks');
@@ -129,18 +159,7 @@ export async function treeAct(room: RoomRow, input: TreeActInput): Promise<Outco
     case 'answer': {
       const r = judged(answerQuestionDoorSchema, payload, 'answer');
       if (!r.ok) return r.out;
-      const [said] = await db
-        .select({ externalId: conversationMessages.externalId })
-        .from(conversationMessages)
-        .where(eq(conversationMessages.id, r.value.message))
-        .limit(1);
-      const { question, message, ...rest } = r.value;
-      return answerHandedQuestion(room, {
-        thread: input.thread,
-        forgeQuestion: question,
-        message: said?.externalId ?? message,
-        ...rest,
-      });
+      return answerQuestion(room, input.thread, r.value);
     }
     case 'precedents': {
       const r = judged(treePrecedentsQuerySchema, payload, 'precedents');

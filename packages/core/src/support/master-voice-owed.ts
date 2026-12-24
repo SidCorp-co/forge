@@ -1,10 +1,3 @@
-// What a project's master has heard in the rooms it voices and not yet answered (ISS-1885, REQ-128): each
-// member message core chose it for (`output.voiced.projects` on the message's own row, written with the
-// message) whose thread has no answer since. A backlog read, not an ownership record: a message is owed to the master
-// of the project it belongs to (`master-voice-reach.ts`), or to the room's clarifier where none shows. One definition of
-// "answered" with the rest of support (`thread-answer.ts`), so a report's post answers nobody here
-// either. Core composes no answer: it lists what waits.
-
 import { and, asc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projects } from '../db/schema-projects.js';
@@ -13,6 +6,8 @@ import { personsReading } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
 import { placedAsExchange } from './placed-exchange.js';
 import { NOT_IN_RECEIVER } from './receiver-state.js';
+import { heldRoomsOfProject } from './rooms.js';
+import { projectThreadOfRoom } from './thread.js';
 import {
   answersOfRow,
   answersThread,
@@ -54,13 +49,6 @@ export const asksNothing: SQL = sql`(${supportActions.input}->'report' IS NOT NU
 /** SQL: the note's case is resolved, so its answer is told and nobody waits on it. */
 export const ofResolvedCase: SQL = sql`EXISTS (SELECT 1 FROM cases c WHERE c.id::text = ${supportActions.input}->>'case' AND c.state = 'resolved')`;
 
-/**
- * SQL: the note hands a parked Forge question's round (`question-task.ts:handQuestionToChannelAgent`,
- * `input.forgeQuestion` and `input.round`) and the record has settled that round: the question is
- * answered, void or expired, or a later round was asked. Answered on the record is answered here
- * (ISS-1980): the room agent's `answer_question` may be refused to a master-voiced room, so no act of
- * the room's thread ever closes the note, and the question's own status is the one answer there is.
- */
 export const ofSettledQuestion: SQL = sql`EXISTS (
   SELECT 1 FROM agent_questions q
    WHERE q.id::text = ${supportActions.input}->>'forgeQuestion'
@@ -85,6 +73,13 @@ export interface HeardMessage {
   /** Why this master was chosen for it (`master-voice-reach.ts`); absent on a row recorded before the basis was kept. */
   basis?: VoicedBasis;
   answeredBy?: { project: string; at: string };
+  /**
+   * The projects the receiver placed this message on, named, where it is NOT this master's project's but sits in
+   * this project's own recorded thread (ISS-2227): the owner wrote it in this project's thread, another
+   * project was placed on it, and the one claim cannot be told to hold what the work needs. It stays owed here
+   * beside the claimer, and a post of this project answers it as one of the claimer's does.
+   */
+  claimedBy?: string[];
 }
 
 export const ANSWERED_BY_OTHER_SHOWN_MS = 6 * 60 * 60_000;
@@ -93,18 +88,46 @@ const handedOf = (r: { handedAt: string | null }): Date | undefined =>
   r.handedAt && !Number.isNaN(Date.parse(r.handedAt)) ? new Date(r.handedAt) : undefined;
 
 /** Messages the master of `projectId` was woken for whose thread nothing has answered since, oldest first. */
-export const roomMessagesOwed = (projectId: string, now: Date = new Date()) =>
-  owedRead(
-    sql`${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text)`,
-    now,
-    projectId,
-  );
+export const roomMessagesOwed = async (projectId: string, now: Date = new Date()) => {
+  const placedOnIt = sql`${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text)`;
+  // a message of the project's own recorded thread stays owed here when the receiver placed it on another project alone (ISS-2227)
+  const own: SQL[] = [];
+  for (const room of await heldRoomsOfProject(projectId)) {
+    const thread = await projectThreadOfRoom(room, projectId);
+    if (thread)
+      own.push(sql`(${supportRooms.rid} = ${room.rid} AND ${supportActions.thread} = ${thread})`);
+  }
+  const claimedElsewhere =
+    own.length === 0
+      ? sql`false`
+      : sql`(${sql.join(own, sql` OR `)}) AND jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`;
+  return owedRead(sql`(${placedOnIt} OR (${claimedElsewhere}))`, now, projectId);
+};
 
 export const roomMessagesOwedOn = (roomId: string, now: Date = new Date()) =>
   owedRead(
     sql`${supportActions.roomId} = ${roomId}::uuid AND jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
     now,
   );
+
+/**
+ * A message placed on another project in this project's own thread is owed here too, with who claimed
+ * it (ISS-2227): the claimers by row id, the row's projects widened to hold `forProject`.
+ */
+function claimedByOf(
+  rows: { id: string; actorKind: string; projects: unknown }[],
+  forProject: string | undefined,
+): Map<string, string[]> {
+  const claimedBy = new Map<string, string[]>();
+  for (const r of rows) {
+    const placed = answersOfRow(r.projects as never);
+    if (forProject && r.actorKind !== 'core' && placed.length > 0 && !placed.includes(forProject)) {
+      claimedBy.set(r.id, placed);
+      (r as { projects: unknown }).projects = [...placed, forProject];
+    }
+  }
+  return claimedBy;
+}
 
 async function owedRead(
   scope: SQL,
@@ -162,6 +185,7 @@ async function owedRead(
     )
     .orderBy(asc(supportActions.createdAt));
   if (rows.length === 0) return [];
+  const claimedBy = claimedByOf(rows, forProject);
   const answers = await db
     .select({
       rid: supportRooms.rid,
@@ -217,6 +241,7 @@ async function owedRead(
       const core = r.actorKind === 'core';
       const other = answeredByOther(r);
       if (other) projectNames.set(other.project, other.project);
+      for (const id of claimedBy.get(r.id) ?? []) projectNames.set(id, id);
       return {
         core,
         id: r.id,
@@ -229,6 +254,7 @@ async function owedRead(
         ...(r.basis ? { basis: r.basis } : {}),
         createdAt: r.createdAt,
         other,
+        claimedBy: claimedBy.get(r.id) ?? [],
         answered: core
           ? answers.some((a) => a.rid === r.rid && a.thread === r.thread && a.at > r.createdAt)
           : settlers(r).length > 0,
@@ -269,8 +295,9 @@ async function owedRead(
       seen.add(key);
       return true;
     })
-    .map(({ other, answered: _answered, ...m }) => ({
+    .map(({ other, answered: _answered, claimedBy: claimed, ...m }) => ({
       ...m,
+      ...(claimed.length > 0 ? { claimedBy: claimed.map((id) => projectNames.get(id) ?? id) } : {}),
       answered: Boolean(other),
       ...(other
         ? {

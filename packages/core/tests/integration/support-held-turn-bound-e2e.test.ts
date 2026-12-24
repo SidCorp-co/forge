@@ -14,7 +14,6 @@ vi.hoisted(() => {
 
 import { HELD_MESSAGE_MAX_AGE_MS } from '../../src/support/turn-retry.js';
 import { rows } from '../helpers/factories.js';
-import { seedProjectDocument } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { untilReceived } from '../helpers/support-receiver-turn.js';
 import { SupportWorld, type Turn } from '../helpers/support-world.js';
@@ -34,6 +33,7 @@ beforeAll(async () => {
   await w.start();
   await w.bind();
   roomId = String((await w.rooms())[0]?.id);
+  await w.bindSharedRoom();
 }, 120_000);
 
 /** Every turn the session is handed fails from now, as one behind a broken session does. */
@@ -57,6 +57,12 @@ const recorded = async (tool: string) =>
     thread: string;
     output: Record<string, unknown>;
   }[];
+
+const handedNotices = async () =>
+  rows<{ lines: string[] }>(sql`
+    SELECT input -> 'ownerNotice' -> 'lines' AS lines FROM support_actions
+     WHERE kind = 'message_in' AND input -> 'ownerNotice' ->> 'kind' = 'room-notice'
+       AND input -> 'ownerNotice' -> 'lines' ->> 0 = ${`room: ${w.chat.rid}`}`);
 
 describe('ISS-1105: a held message has an age bound, and a broken session is told once per room', () => {
   it('drops 19 chatter messages held 12 hours with a record on the room, and tells none of their threads', async () => {
@@ -121,21 +127,16 @@ describe('ISS-1105: a held message has an age bound, and a broken session is tol
     expect(texts.map(handed)).toEqual(before);
   }, 150_000);
 
-  it('tells the technical channel of a fresh failure once, and the room and its threads nothing', async () => {
+  it('hands the facts of a fresh failure to the technical channel agent once, and the room and its threads nothing', async () => {
     await breakTheSession();
-    // the project's technical channel, set up on Forge (ISS-1531); no direct message is a fallback
-    await seedProjectDocument(w.projectId, w.ownerId, {
-      environments: {},
-      extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.userId } },
-    });
-    const direct = `D-${w.chat.alice.username}`;
     const asks = [
       await w.chat.say(w.chat.alice, '@supportbot is the shop down?'),
       await w.chat.say(w.chat.bob, 'my order page is blank'),
       await w.chat.say(w.chat.bob, '@alice did you get my mail'),
     ];
-    const notices = () => (w.chat as StandInRocketChat).linesIn(direct);
-    await expect.poll(() => notices().length, { timeout: 60_000 }).toBe(1);
+    const notices = handedNotices;
+    const noticeCount = async () => (await notices()).length;
+    await expect.poll(noticeCount, { timeout: 60_000 }).toBe(1);
     await new Promise((r) => setTimeout(r, 5_000));
     const lines = (w.chat as StandInRocketChat).linesIn(w.chat.rid);
     // nothing in the room: no top level line, no report thread, no line in any thread
@@ -149,7 +150,7 @@ describe('ISS-1105: a held message has an age bound, and a broken session is tol
       })
       .toBe(asks.length);
     const told = await recorded('turn_failed');
-    expect(notices()).toHaveLength(1);
+    expect(await notices()).toHaveLength(1);
     // the message to someone else was never what the room was told for
     const forOthers = told.find((a) => a.thread === asks[2]);
     expect(forOthers?.output).toMatchObject({ waitsOnAnswer: false });

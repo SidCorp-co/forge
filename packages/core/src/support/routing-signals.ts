@@ -1,17 +1,9 @@
-// The signals a room agent decides which project a message concerns from (ISS-1243), read from what
-// core already holds and handed on each message's head as `routing`: who the sender is (the Forge
-// account their chat account is linked to; their channel-record roles ride on `from.roles`), what
-// they worked on before (the projects of their past threads in this binding's groups, the records
-// filed for them, the issues they reported), what the thread already holds (the records filed from
-// it and the project its earlier decisions named), and the projects the room reaches. Nothing is
-// inferred here: an empty list is "none recorded", and the agent weighs them before it guesses.
-
 import { sql } from 'drizzle-orm';
 import { resolveSpeaker } from '../assistant/index.js';
 import { db } from '../db/client.js';
 import { projectsInScope } from './ops-scope.js';
 import type { ActionRow, RoomRow } from './store.js';
-import { projectsOfRecordedThreads, roomAuth } from './thread.js';
+import { projectSlugsOfRecordedThreads, roomAuth } from './thread.js';
 
 /** How many of a sender's past records, issues and thread projects a head carries. */
 const HISTORY_SHOWN = 5;
@@ -52,9 +44,10 @@ export interface RoutingSignals {
  * project the binding records that thread for, a fact core read and the agent weighs; the project
  * an owner calls it by may differ from this slug.
  */
-export interface ThreadProjectSignal {
-  threadProject: string;
-}
+export type ThreadProjectSignal =
+  | { threadProject: string }
+  /** A thread two projects record is each one's (ISS-2193): the message concerns each of them. */
+  | { threadProjects: string[] };
 
 /** What a message head's `routing` holds. */
 export type MessageRouting = RoutingSignals | ThreadProjectSignal;
@@ -177,11 +170,14 @@ export async function routingSignalsOf(
   if (members.length === 0) return out;
   const scope = await projectsInScope(room);
   if (room.kind === 'operations') {
-    const recorded = await projectsOfRecordedThreads(room);
+    const recorded = await projectSlugsOfRecordedThreads(room);
     const inScope = new Set(scope.map((p) => p.slug));
     for (const r of members) {
-      const slug = recorded.get(r.thread);
-      if (slug && inScope.has(slug)) out.set(r.id, { threadProject: slug });
+      // a thread two projects record is both's (ISS-2193): one named as `threadProject`, several as `threadProjects`
+      const slugs = (recorded.get(r.thread) ?? []).filter((s) => inScope.has(s));
+      const [only] = slugs;
+      if (slugs.length === 1 && only) out.set(r.id, { threadProject: only });
+      else if (slugs.length > 1) out.set(r.id, { threadProjects: slugs });
     }
     return out;
   }

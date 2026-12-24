@@ -14,7 +14,6 @@ import { sql } from 'drizzle-orm';
 import { endRoomLastResortWait } from '../../src/support/last-resort.js';
 import { roomById } from '../../src/support/store.js';
 import { rows } from '../helpers/factories.js';
-import { seedProjectDocument } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -29,6 +28,8 @@ let roomId = '';
 beforeAll(async () => {
   await w.start();
   await w.bind();
+  await w.bindSharedRoom();
+  await w.sharedRoomIs(false);
   const [room] = await w.rooms();
   roomId = String(room?.id);
 }, 120_000);
@@ -54,6 +55,12 @@ const failureRecords = () =>
     SELECT output FROM support_actions
      WHERE room_id = ${roomId}::uuid AND kind = 'refused' AND tool = 'turn_failed'`);
 
+const handedNotices = async () =>
+  rows<{ lines: string[] }>(sql`
+    SELECT input -> 'ownerNotice' -> 'lines' AS lines FROM support_actions
+     WHERE kind = 'message_in' AND input -> 'ownerNotice' ->> 'kind' = 'room-notice'
+       AND input -> 'ownerNotice' -> 'lines' ->> 0 = ${`room: ${w.chat.rid}`}`);
+
 describe('ISS-1531: a failing room turn', () => {
   it('posts nothing in the user room, and nothing anywhere where the project has no technical channel', async () => {
     await w.untilWarm();
@@ -75,25 +82,20 @@ describe('ISS-1531: a failing room turn', () => {
     expect(thread).toBeTruthy();
   }, 90_000);
 
-  it("posts one notice in the project's technical channel where one is configured, and nothing in the user room", async () => {
+  it("hands one notice's facts to the project's technical channel agent where one is configured, and posts nothing in the user room", async () => {
     const room = await roomById(roomId);
     if (!room) throw new Error('no room');
     // the earlier failure's wait is over, as a turn that completed ends it
     await endRoomLastResortWait(room);
-    await seedProjectDocument(w.projectId, w.ownerId, {
-      environments: {},
-      extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.userId } },
-    });
+    await w.sharedRoomIs(true);
     const thread = await w.chat.say(w.chat.bob, 'Where is my invoice?');
-    const direct = `D-${w.chat.alice.username}`;
-    await expect.poll(() => stand().linesIn(direct).length, { timeout: 60_000 }).toBe(1);
-    const [notice] = stand().linesIn(direct);
-    expect(notice?.text).toContain(w.chat.rid);
-    expect(notice?.text).toMatch(/failed/i);
-    // a second failure of the same wait says nothing more
+    await expect.poll(async () => (await handedNotices()).length, { timeout: 60_000 }).toBe(1);
+    const [notice] = await handedNotices();
+    expect(notice?.lines.join('\n')).toMatch(/failed/i);
     await w.chat.say(w.chat.bob, 'Anyone?', thread);
     await new Promise((r) => setTimeout(r, 2_000));
-    expect(stand().linesIn(direct)).toHaveLength(1);
+    expect(await handedNotices()).toHaveLength(1);
+    expect(stand().linesIn(`D-${w.chat.alice.username}`)).toEqual([]);
     expect(userRoomLines(), 'a notice reached the user room').toEqual([]);
   }, 120_000);
 });
