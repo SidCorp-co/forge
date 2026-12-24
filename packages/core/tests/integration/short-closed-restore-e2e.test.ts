@@ -63,9 +63,8 @@ async function reopenedByReconcile(seq: number, shortAt: string, landedAt: strin
   await settleOutbox();
   await rows(sql`UPDATE issues SET merged_commit_sha = ${landedAt} WHERE id = ${id}`);
   await seedIssueStatus(id, 'closed');
-  await rows(
-    sql`UPDATE issues SET status = 'reopen', reopen_count = reopen_count + 1 WHERE id = ${id}`,
-  );
+  await seedIssueStatus(id, 'reopen');
+  await rows(sql`UPDATE issues SET reopen_count = reopen_count + 1 WHERE id = ${id}`);
   await rows(sql`
     INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, reason, actor_type, actor_agency, actor_id, source)
     VALUES ('issue', ${id}, 'closed', 'reopen',
