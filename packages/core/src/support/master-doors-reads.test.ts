@@ -6,7 +6,9 @@ describe('masterDoors', () => {
     const { masterDoors } = await import('./access.js');
     for (const v of ['converted', 'relayed', 'either'] as const) {
       const text = masterDoors(v);
-      expect(text).toContain('GET /api/projects/:id/support/master-posts/threads/:thread?rid=<room>');
+      expect(text).toContain(
+        'GET /api/projects/:id/support/master-posts/threads/:thread?rid=<room>',
+      );
       expect(text).toContain('GET /api/projects/:id/support/context?rid=<room>&thread=<thread>');
     }
   });

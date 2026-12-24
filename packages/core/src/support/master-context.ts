@@ -58,8 +58,8 @@ import { mountRoomDecisionRoutes } from './room-decision-route.js';
 import { recentThreadsNamed } from './room-reads.js';
 import { ROOM_SESSION_THREAD } from './room-session-watch.js';
 import { QUESTION_THREAD_PREFIX, REPLAY_THREAD } from './rules.js';
-import { STALL_THREAD_PREFIX } from './stall-wake.js';
 import { sharedReach } from './shared-thread.js';
+import { STALL_THREAD_PREFIX } from './stall-wake.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { projectThreadOfRoom, TOP_LEVEL } from './thread.js';
 
