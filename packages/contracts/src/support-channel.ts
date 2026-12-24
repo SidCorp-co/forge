@@ -695,7 +695,6 @@ export const supportMasterPostRequestSchema = z.strictObject({
 	 * listing it overdue until the person answers or the reminder time passes. It refuses no post.
 	 */
 	asks: z.uuid().optional(),
-	 */
 	answers: z.array(z.uuid()).min(1).max(50).optional(),
 	ask: reserveAskRequestSchema.optional(),
 });

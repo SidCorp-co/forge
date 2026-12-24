@@ -1,1 +1,1 @@
-**A release deploy is no longer refused for its own promotion merge.** A head descended from the approved commit that differs only in the changelog and `package.json` version goes on and records both commits; any other change is `RELEASE_DEPLOY_HEAD_MOVED` naming the file (ISS-2208).
+**A release deploy is no longer refused for its own promotion merge.** A head descended from the approved commit, differing only in the changelog and `package.json` version, goes on and records both commits; any other change is `RELEASE_DEPLOY_HEAD_MOVED` (ISS-2208).
