@@ -65,6 +65,7 @@ export function imagesHeadOf(input: unknown, messageId: string | null): Record<s
       count: images.length,
       mimes: images.map((i) => i.mime),
       read: `support.image { message: "${messageId}", n } with n 1..${images.length}`,
+      attach: `support.attach_file { message: "${messageId}", picture: n, attachTo: "ISS-n" | "FB-n" } with n 1..${images.length}`,
       // ISS-1328: the 10:19 screenshot showed the saved form, and the answer read the text alone
       before: 'answering about what the person did or saw; say so of one you could not read',
       ...(typeof omitted === 'number' && omitted > 0 ? { omitted } : {}),

@@ -29,6 +29,7 @@ export default defineConfig({
       '../contracts/src/**/*.test.ts',
       '../observability/src/**/*.test.ts',
       '../../scripts/**/*.test.mjs',
+      '../../ops/**/*.test.mjs',
       '../infra-agent/src/**/*.test.mjs',
     ],
     environment: 'node',

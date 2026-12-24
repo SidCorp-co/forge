@@ -15,7 +15,7 @@ import { decisionHref, useNeedsYouDecisions, wordsAsItStands } from "@/features/
 import { QueryBoundary } from "@/lib/api/query-boundary";
 import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
 import { Link, useRouter } from "@/lib/navigation/router";
-import { approveOf, bulkApproveOf, CHIPS, declineOf, drawnAnswers, drawnOrder, groupsOf, narrowed, oldestOf, recommends } from "../derive";
+import { approveOf, bulkSplit, CHIPS, declineOf, drawnAnswers, drawnOrder, groupsOf, narrowed, oldestOf, recommends } from "../derive";
 import { approvalsHref } from "@/lib/routes/approvals";
 import { type Decided, useDecide } from "../use-decide";
 import { useDecisionKeys } from "../use-decision-keys";
@@ -191,11 +191,9 @@ function Decisions({ read, slug }: { read: NeedsYouDecisions; slug: string }) {
   });
 
   const bulk = (how: "approve" | "decline", reason: string | null) => {
-    const batch = selected.flatMap((d) => {
-      const a = how === "approve" ? bulkApproveOf(d) : declineOf(d);
-      return a ? [decidedOf(d, a, reason)] : [];
-    });
-    setPicked(new Set());
+    const { sent, left } = bulkSplit(selected, how);
+    const batch = sent.map(({ d, answer }) => decidedOf(d, answer, reason));
+    setPicked(new Set(left.map((d) => d.id)));
     if (peek.open && batch.some((b) => b.id === peek.open)) peek.set(null);
     decide.decide(batch);
   };

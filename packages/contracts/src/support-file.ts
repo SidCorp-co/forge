@@ -26,6 +26,24 @@ export const supportAttachFileRequestSchema = z.strictObject({
 		.describe(
 			"which of its uploads, 1 to the `files.count` you were handed; 1 when omitted",
 		),
+	file: z
+		.string()
+		.min(1)
+		.max(64)
+		.regex(/^[A-Za-z0-9_-]+$/, "a Rocket.Chat file id")
+		.optional()
+		.describe(
+			"the chat server's id for the upload, the `id` its head names, in place of `n`; any type, a picture included",
+		),
+	picture: z
+		.number()
+		.int()
+		.min(1)
+		.max(16)
+		.optional()
+		.describe(
+			"which of its pictures, 1 to the picture `count` you were handed, in place of `n`",
+		),
 	// ISS-1361: the room-ambiguous refusal tells the session to name the thread it was handed
 	thread: supportThreadIdSchema
 		.optional()
@@ -49,7 +67,7 @@ export type SupportAttachFileRequest = z.infer<
 >;
 
 export const SUPPORT_ATTACH_FILE_SHAPE =
-	"{ message, n?, thread?, attachTo: ISS-n | FB-n, project? }";
+	"{ message, n? | file? | picture?, thread?, attachTo: ISS-n | FB-n, project? }";
 
 /** What `file_text` reads of an upload: fetched up to `bytes`, handed back cut to `chars` of text (ISS-1514). */
 export const SUPPORT_FILE_TEXT_CAPS = { bytes: 10_000_000, chars: 20_000 } as const;

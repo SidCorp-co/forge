@@ -79,6 +79,7 @@
     "approvals.bulk.makesNoChange": "Approving makes no listed change",
     "approvals.bulk.checkFirst": "{n} marked Check first",
     "approvals.bulk.peekOnly": "{n} answered in their peek",
+    "approvals.bulk.keptSelected": "{n} have no Decline and stay selected",
     "approvals.bulk.approve": "Approve {n}",
     "approvals.bulk.decline": "Decline…",
     "approvals.bulk.clear": "Clear",

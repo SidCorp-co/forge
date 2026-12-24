@@ -44,7 +44,7 @@ import {
   roomIncidentsLine,
 } from './owed-room-incidents.js';
 import { ruleFindingsLine } from './owed-rules.js';
-import { staleWorkLine } from './owed-stale.js';
+import { staleWorkLine, unaskedWaitLine } from './owed-stale.js';
 import { standingActsDue, standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
 import { type TriageOwed, triagesLine, triagesTheMasterTakes } from './owed-triages.js';
@@ -72,6 +72,7 @@ import {
   type StaleWorkOwed,
   type StandingActOwed,
   type StewardAsk,
+  type UnaskedWaitOwed,
   type UnhandledRoomMessages,
   type WaitingRequest,
 } from './ports.js';
@@ -171,6 +172,7 @@ export interface Owed {
   roomIncidents?: RoomIncidentOwed[];
   /** Unblocked issues silent past 12 hours (REQ-130 BC-2). */
   staleWork?: StaleWorkOwed[];
+  unaskedWaits?: UnaskedWaitOwed[];
   /** Parks whose question has a comment since they began (REQ-130 BC-3). */
   parkAnswers?: ParkAnswerOwed[];
   ruleFindings?: RuleFindingOwed[];
@@ -205,6 +207,7 @@ export function owedLine(owed: Owed): string {
     roomIncidentsLine(owed.roomIncidents) +
     roomAsksLine(owed.roomAsks) +
     parkAnswersLine(owed.parkAnswers) +
+    unaskedWaitLine(owed.unaskedWaits) +
     staleWorkLine(owed.staleWork) +
     ruleFindingsLine(owed.ruleFindings) +
     returnedLine(owed) +
@@ -486,6 +489,7 @@ export async function readMasterWork(
     idle: await idleOwed(projectId, admissibleNow),
     roomIncidents: await readRoomIncidents(projectId),
     staleWork: (await ports.staleWorkOwed?.(projectId)) ?? [],
+    unaskedWaits: (await ports.unaskedWaitsOwed?.(projectId)) ?? [],
     parkAnswers: (await ports.parkAnswersOwed?.(projectId)) ?? [],
     ruleFindings: (await ports.ruleFindingsOwed?.(projectId)) ?? [],
     reviews,

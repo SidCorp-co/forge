@@ -54,6 +54,21 @@ pub async fn incarnation(name: &str) -> Option<String> {
     }
 }
 
+/// When the process running `name` started, on the wall clock in milliseconds. The roster writes
+/// `startedAt` as epoch milliseconds; a value under 10^11 can only be epoch seconds and is read so.
+pub async fn started_at_ms(name: &str) -> Option<i64> {
+    match presence(name).await {
+        Presence::Alive(s) => started_ms_of(&s),
+        _ => None,
+    }
+}
+
+pub fn started_ms_of(s: &BgSession) -> Option<i64> {
+    s.started_at
+        .filter(|t| *t > 0)
+        .map(|t| if t < 100_000_000_000 { t * 1000 } else { t })
+}
+
 pub fn incarnation_of(s: &BgSession) -> String {
     format!(
         "{}:{}:{}",

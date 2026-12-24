@@ -174,26 +174,6 @@ async function readRecord(row: typeof agentQuestions.$inferSelect): Promise<Prod
   return out;
 }
 
-function systemPrompt(
-  language: Parameters<typeof contentLanguageBlock>[0],
-  choice: boolean,
-): string {
-  return [
-    'A run of the Forge pipeline stopped to ask a person one question and gave no answer of its own. You draft the answer the person is most likely to want, so they can send it with one click.',
-    'Your only input is the question and the product record it stands on, below: the issue, the requirement and its criteria, the feedback item. You have not seen the code, so state nothing the record does not hold. Where the record does not settle the question, decline instead of guessing.',
-    '',
-    'Rules:',
-    '- Answer with one JSON object and nothing else.',
-    choice
-      ? `- To answer: {"option": "<the id of ONE of the offered options, exactly as listed>", "why": "<one line naming the record it rests on, at most ${QUESTION_SUGGESTION_WHY_MAX} characters>"}. You may only pick an offered option; never write one of your own.`
-      : `- To answer: {"answer": "<the answer, written as the person would send it, at most ${QUESTION_SUGGESTION_TEXT_MAX} characters>", "why": "<one line naming the record it rests on, at most ${QUESTION_SUGGESTION_WHY_MAX} characters>"}.`,
-    '- To decline: {"decline": "<one line saying what the record lacks>"}.',
-    '- The answer is for the person to send as it stands; it makes no promise and takes no action by itself.',
-    '',
-    contentLanguageBlock(language, 'artifact'),
-  ].join('\n');
-}
-
 const SHAPE =
   'the answer is not one JSON object {"answer": string, "why": string} or {"decline": string}, within the length limits';
 
@@ -393,7 +373,7 @@ export async function suggestAnswerFor(questionId: string): Promise<SuggestResul
   const from = [...new Set(record.from)];
   const language = await readContentLanguage(row.projectId);
   const messages: ChatMessage[] = [
-    { role: 'system', content: systemPrompt(language, isChoiceStep(step)) },
+    { role: 'system', content: suggestionSystemPrompt(language, isChoiceStep(step)) },
     {
       role: 'user',
       content: [
@@ -520,4 +500,25 @@ export async function sweepQuestionSuggestions(
     else if (out.kind === 'failed') failed += 1;
   }
   return { suggested, failed };
+}
+
+export function suggestionSystemPrompt(
+  language: Parameters<typeof contentLanguageBlock>[0],
+  choice: boolean,
+): string {
+  return [
+    'A run of the Forge pipeline stopped to ask a person one question and gave no answer of its own. You draft the answer you recommend, so the person can send it with one click or change it.',
+    'Your only input is the question and the product record it stands on, below: the issue, the requirement and its criteria, the feedback item. You have not seen the code, so state no fact the record does not hold.',
+    'Always recommend. Where the record does not settle the question, recommend the safest answer it does support: the reversible one, the one that keeps the work moving without a new commitment. Say in "why" what the record lacks, so the person knows how far to trust it. A recommendation is a proposal the person reads before sending, not a claim about the code.',
+    '',
+    'Rules:',
+    '- Answer with one JSON object and nothing else.',
+    choice
+      ? `- To answer: {"option": "<the id of ONE of the offered options, exactly as listed>", "why": "<one line naming the record it rests on, or what it lacks, at most ${QUESTION_SUGGESTION_WHY_MAX} characters>"}. You may only pick an offered option; never write one of your own.`
+      : `- To answer: {"answer": "<the answer, written as the person would send it, at most ${QUESTION_SUGGESTION_TEXT_MAX} characters>", "why": "<one line naming the record it rests on, or what it lacks, at most ${QUESTION_SUGGESTION_WHY_MAX} characters>"}.`,
+    '- Decline only when the answer is a fact, a secret or a choice that only the person holds and no safe default exists: {"decline": "<one line saying what only the person can supply>"}. A thin record is not a reason to decline.',
+    '- The answer is for the person to send as it stands; it makes no promise and takes no action by itself.',
+    '',
+    contentLanguageBlock(language, 'artifact'),
+  ].join('\n');
 }

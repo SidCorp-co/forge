@@ -148,6 +148,13 @@ export function designListReadingOf(
   };
 }
 
+export function buildNodesOf(b: {
+  stepIds: readonly string[] | null;
+  observedStepIds: readonly string[] | null;
+}) {
+  return { stepIds: [...(b.stepIds ?? [])], observedStepIds: [...(b.observedStepIds ?? [])] };
+}
+
 /** The revision a build was linked against: the newest approval decided at or before the link,
  *  null where none was. Decisions are rows that are never rewritten, so their times are the record. */
 export function builtAgainstOf(

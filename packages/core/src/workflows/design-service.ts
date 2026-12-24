@@ -30,7 +30,12 @@ import { workflowLogOf } from './design-log.js';
 import { recordDecision, recordWithdrawal } from './design-record.js';
 import { pinOnlyOf } from './design-repin.js';
 import { designRequirementsOf, matchingRequirementOf } from './design-requirements.js';
-import { builtAgainstOf, designWaitingOn, revisionStateOf } from './design-standing.js';
+import {
+  buildNodesOf,
+  builtAgainstOf,
+  designWaitingOn,
+  revisionStateOf,
+} from './design-standing.js';
 import { nodeSetRefusals, nodesOfDocument, observedNodesIn } from './node-refs.js';
 import { readMasterDecidesDesigns } from './owed-designs.js';
 import { readStoredWorkflow } from './schema.js';
@@ -194,6 +199,7 @@ export async function designView(
       title: b.title,
       status: b.status,
       builtAgainst: builtAgainstOf(b.linkedAt, designs),
+      ...buildNodesOf(b),
     })),
     requirements,
     matchingRequirement: await matchingRequirementOf(row, requirements.length),
@@ -476,10 +482,11 @@ export async function linkBuildAs(input: {
       };
     }
     if (held) {
+      const other = await readWorkflow(tx, held.workflowId);
       return {
         code: 'WORKFLOW_BUILD_ALREADY_LINKED',
         path: '/issue',
-        detail: `${input.issue} already builds workflow ${held.workflowId}; an issue builds one workflow, so its approver unlinks that one first.`,
+        detail: `${input.issue} already builds workflow ${other?.flow ?? held.workflowId}; an issue builds one workflow, and a link is not undone here: name another issue for ${row.flow}.`,
       };
     }
     await linkBuild(tx, {

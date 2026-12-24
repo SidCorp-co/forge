@@ -39,3 +39,14 @@ export function withDeliveryHead<W extends Head>(
     headBasis: head.basis,
   };
 }
+
+export async function withDeliveryHeads<R extends { id: string; workState: Head | null }>(
+  projectId: string,
+  rows: readonly R[],
+): Promise<R[]> {
+  const heads = await deliveryHeads(
+    projectId,
+    rows.map((r) => r.id),
+  );
+  return rows.map((r) => ({ ...r, workState: withDeliveryHead(r.id, r.workState, heads) }) as R);
+}

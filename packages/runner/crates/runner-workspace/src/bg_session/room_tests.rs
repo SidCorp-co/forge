@@ -344,3 +344,31 @@ fn a_room_runs_claude_at_the_path_its_launcher_link_resolves_to() {
         "a bare name that resolves nowhere stays as it is"
     );
 }
+
+/// ISS-1525: the copy is renamed into place, never truncated where a session may read it, and no
+/// scratch file is left in the room's config dir. A copy an older runner left whole is seen.
+#[cfg(unix)]
+#[test]
+fn the_login_copy_is_renamed_into_place_and_a_whole_old_copy_is_seen() {
+    let rooms = scratch("atomic");
+    let host = rooms.join("host-credentials.json");
+    std::fs::write(&host, login("ACCESS-A", "REFRESH-A", now_ms() + 3_600_000)).unwrap();
+    let dirs = RoomDirs::under(&rooms.join("rooms"), "p");
+    let repo = rooms.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    dirs.make(&repo).unwrap();
+    let mine = dirs.claude.join(".credentials.json");
+    let held = std::fs::File::open(&mine).unwrap();
+    assert!(dirs.sync_login(&host).unwrap());
+    let ino =
+        |p: &std::path::Path| std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(p).unwrap());
+    assert_ne!(
+        ino(&mine),
+        std::os::unix::fs::MetadataExt::ino(&held.metadata().unwrap()),
+        "a copy written in place is a torn read for a session mid-read"
+    );
+    assert!(!dirs.claude.join(".credentials.json.sync").exists());
+    assert!(!dirs.login_carries_refresh_token());
+    std::fs::write(&mine, "{\"refreshToken\":\"OLD-WHOLE-COPY\"}").unwrap();
+    assert!(dirs.login_carries_refresh_token());
+}

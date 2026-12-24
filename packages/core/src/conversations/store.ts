@@ -266,6 +266,30 @@ export async function appendMessagesIn(
   }
 }
 
+export async function appendMessagesInOnce(
+  tx: TxOnly,
+  args: Omit<AppendMessagesArgs, 'db'>,
+): Promise<StoredConversationMessage[]> {
+  const ids = args.messages.flatMap((m) => (m.externalId ? [m.externalId] : []));
+  const held =
+    ids.length === 0
+      ? []
+      : await tx
+          .select({ externalId: conversationMessages.externalId })
+          .from(conversationMessages)
+          .where(
+            and(
+              eq(conversationMessages.conversationId, args.conversationId),
+              inArray(conversationMessages.externalId, ids),
+            ),
+          );
+  const stored = new Set(held.map((r) => r.externalId));
+  return appendMessagesIn(tx, {
+    ...args,
+    messages: args.messages.filter((m) => !m.externalId || !stored.has(m.externalId)),
+  });
+}
+
 /**
  * The messages a closed seq range holds, oldest first.
  */

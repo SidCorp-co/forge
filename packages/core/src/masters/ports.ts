@@ -116,6 +116,17 @@ export interface StaleWorkOwed {
   holder: string;
 }
 
+/** A row waiting on a named person nobody asked (REQ-130 BC-8): the rule it names is `person-wait-unasked`. */
+export interface UnaskedWaitOwed {
+  issueId: string;
+  key: string;
+  status: string;
+  who: string;
+  hours: number;
+  since: string;
+  rule: string;
+}
+
 export interface IdleOwed {
   idleSince: string;
   minutes: number;
@@ -305,6 +316,7 @@ export interface MastersPorts {
   roomAsksOwed?(projectId: string): Promise<RoomAskOwed[]>;
   parkAnswersOwed?(projectId: string): Promise<ParkAnswerOwed[]>;
   staleWorkOwed?(projectId: string): Promise<StaleWorkOwed[]>;
+  unaskedWaitsOwed?(projectId: string): Promise<UnaskedWaitOwed[]>;
   idleStretch?(projectId: string): Promise<Pick<IdleOwed, 'idleSince' | 'minutes'> | null>;
   ruleFindingsOwed?(projectId: string): Promise<RuleFindingOwed[]>;
   reviewsOwed(projectId: string): Promise<ReviewOwed[]>;

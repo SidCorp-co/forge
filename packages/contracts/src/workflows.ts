@@ -275,6 +275,8 @@ export interface DesignBuild {
 	/** The revision approved when the issue was linked as this design's build, read off the
 	 *  decisions' own times; null where none was approved then. */
 	builtAgainst: number | null;
+	stepIds: string[];
+	observedStepIds: string[];
 }
 
 /** The design's working document as it stands now, at its own revision, proposed or not: a

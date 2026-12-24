@@ -21,11 +21,13 @@ import {
 import { issueIdOfKey, persistIssueAttachment } from '../issues/index.js';
 import { env } from '../lib/env.js';
 import { isRefusal } from '../lib/refusal.js';
+import { imagesOfInput, type RecordedImage } from './images.js';
 import { namedProject, projectOfKey } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
 import type { RoomRow } from './store.js';
 import { citableRoomOf, technicalThreadOf } from './technical-thread-room.js';
 import { roomAuth } from './thread.js';
+import { fileIdOf, pickUpload } from './upload-pick.js';
 
 export type AttachFileActInput = { action: 'attach_file' } & SupportAttachFileRequest;
 
@@ -86,12 +88,13 @@ export function filesHeadOf(input: unknown, messageId: string | null): Record<st
       count: files.length,
       items: files.map((f, i) => ({
         n: i + 1,
+        ...(fileIdOf(f.ref) ? { id: fileIdOf(f.ref) } : {}),
         name: f.name.slice(0, 80),
         mime: f.mime,
         ...(typeof f.size === 'number' ? { size: f.size } : {}),
       })),
       read: `support.file_text { message: "${messageId}", n } with n 1..${files.length}: a docx, pdf or text file as its text`,
-      attach: `support.attach_file { message: "${messageId}", n, attachTo: "ISS-n" | "FB-n" } with n 1..${files.length}`,
+      attach: `support.attach_file { message: "${messageId}", n, attachTo: "ISS-n" | "FB-n" } with n 1..${files.length}, or { file: id } by an upload's id`,
       notOpenable:
         'its link answers 403 to you, so never fetch it; read it with the read act or attach it with the attach act, and say what the act returned or why it was refused; never that you received a file you did not read',
       ...(typeof omitted === 'number' && omitted > 0 ? { omitted } : {}),
@@ -128,7 +131,12 @@ const FAILURE: Record<AttachmentFetchFailure, { code: SupportRefusalCode; why: s
 export async function messageFiles(
   room: RoomRow,
   message: string,
-): Promise<{ files: RecordedFile[]; from: RoomRow; at: RoomRow } | null> {
+): Promise<{
+  files: RecordedFile[];
+  images: RecordedImage[];
+  from: RoomRow;
+  at: RoomRow;
+} | null> {
   const where = await citableRoomOf(room, message);
   if (!where.ok) return null;
   const [row] = await db
@@ -147,7 +155,7 @@ export async function messageFiles(
   const channel = (row.input as { technicalChannel?: unknown } | null)?.technicalChannel;
   const technical = typeof channel === 'string' ? await technicalThreadOf(room) : null;
   const from = technical && technical.shared.rid === channel ? technical.shared : where.at;
-  return { files: filesOfInput(row.input), from, at: where.at };
+  return { files: filesOfInput(row.input), images: imagesOfInput(row.input), from, at: where.at };
 }
 
 /** The item `attachTo` names in a project the room reaches: an issue by its key or a feedback by FB-n. */
@@ -182,7 +190,6 @@ export async function attachFile(
   room: RoomRow,
   input: AttachFileActInput,
 ): Promise<Outcome<{ attached: true; item: string; name: string; mime: string; size: number }>> {
-  const n = input.n ?? 1;
   const found = await messageFiles(room, input.message);
   if (!found) {
     return no(
@@ -191,8 +198,10 @@ export async function attachFile(
       `neither this room nor this project's technical thread received a member message ${input.message}; name a message you were handed (\`message\`)`,
     );
   }
-  const file = found.files[n - 1];
-  if (!file) return noFileAt(found.files.length, input.message);
+  const picked = pickUpload(input.message, found, input);
+  if (!picked.ok) return no('SUPPORT_FILE_UNKNOWN', picked.path, picked.why);
+  const file = picked.upload;
+  const place = picked.place;
   const target = await targetOf(room, input.attachTo, input.project);
   if (!target.ok) return { ok: false, refusals: target.refusals };
   const item = target.value;
@@ -204,7 +213,7 @@ export async function attachFile(
     return no(
       f.code,
       '/n',
-      `file ${n} of message ${input.message} could not be fetched: ${f.why}${got.status ? ` (it answered ${got.status})` : ''}. It is not attached; tell the person so in your own words, and ask them to post it again if it matters.`,
+      `${place} of message ${input.message} could not be fetched: ${f.why}${got.status ? ` (it answered ${got.status})` : ''}. It is not attached; tell the person so in your own words, and ask them to post it again if it matters.`,
     );
   }
   const refused = (code: string, detail: string) =>

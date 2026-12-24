@@ -10,6 +10,7 @@ import { holdChatWrite } from '../middleware/chat-write-hold.js';
 import { zValidator } from '../middleware/zod-validator.js';
 import { hydrateAgentSessionsForIssues } from './agent-sessions-hydrator.js';
 import { heldTakeRefusal } from './blocked-by.js';
+import { withDeliveryHeads } from './delivery-head.js';
 import { serializeIssue } from './detail-projection.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
 import {
@@ -178,8 +179,9 @@ issueRoutes.patch(
       throw heldTakeRefusal(err) ?? err;
     }
 
+    const [headed] = await withDeliveryHeads(issue.projectId, [updated.issue]);
     const patched = serializeIssue(
-      updated.issue,
+      headed ?? updated.issue,
       await activeIssuePrefix(issue.projectId),
       await readLandingShape(issue.projectId),
     );

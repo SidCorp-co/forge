@@ -11,6 +11,7 @@ export {
 export { assertAttemptHoldsRun } from './attempt-holds.js';
 export { RELEASE_REST_CARDS } from './cards.js';
 export { holdingReleaseOf, holdsAnAct, releaseRunsCarrying } from './carrying-release.js';
+export { endLapsedChangeRequestReleases } from './change-request-lapse.js';
 export { admitChangeRequestMerge, refuseCallerRun } from './change-request-merge.js';
 export { releaseEndsRun } from './change-request-roster.js';
 export { settleChangeRequestRelease } from './change-request-settle.js';

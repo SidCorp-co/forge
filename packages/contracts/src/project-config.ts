@@ -6,6 +6,7 @@ import { GATE_PROFILE_REFUSAL_CODES } from "./gate-profiles.js";
 import { MONITORING_CONFIG_REFUSAL_CODES } from "./monitoring.js";
 import type { RefusalStatuses } from "./refusal.js";
 import { RELEASE_CUTOFF_REFUSAL_CODES } from "./release-cutoff.js";
+import { SECURITY_CONFIG_REFUSAL_CODES } from "./security.js";
 import { TEMPLATE_REFUSAL_CODES } from "./workflow-template-schema.js";
 
 const PURE_REFUSAL_CODES = [
@@ -133,6 +134,7 @@ const BINDING_TARGET_REFUSAL_CODES = [
 	"SUPPORT_TOOL_NAME_TAKEN",
 	/** A monitoring binding's target: its rules, names, `for`, or its connection's ruler (ISS-1225). */
 	...MONITORING_CONFIG_REFUSAL_CODES,
+	...SECURITY_CONFIG_REFUSAL_CODES,
 	/** A provider bound under a role it does not serve, or a role no bound provider serves (ISS-1225). */
 	"BINDING_ROLE_UNSUPPORTED",
 ] as const;

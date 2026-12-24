@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { builtAgainstOf } from './design-standing.js';
+import { buildNodesOf, builtAgainstOf } from './design-standing.js';
 
 const at = (iso: string) => new Date(iso);
 const designs = [
@@ -19,5 +19,18 @@ describe('the revision a build was linked against (R-22)', () => {
   it('is none where nothing was approved when it was linked; a return or a proposal is no approval', () => {
     expect(builtAgainstOf(at('2026-09-30T00:00:00Z'), designs)).toBeNull();
     expect(builtAgainstOf(at('2026-10-09T00:00:00Z'), designs.slice(0, 1))).toBeNull();
+  });
+});
+
+describe('a build link reads back the nodes it names (ISS-144 c4)', () => {
+  it('serves the steps it was linked with, and empty lists where it names none', () => {
+    expect(buildNodesOf({ stepIds: ['s1', 's2'], observedStepIds: ['o1'] })).toEqual({
+      stepIds: ['s1', 's2'],
+      observedStepIds: ['o1'],
+    });
+    expect(buildNodesOf({ stepIds: null, observedStepIds: null })).toEqual({
+      stepIds: [],
+      observedStepIds: [],
+    });
   });
 });

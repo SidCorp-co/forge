@@ -22,7 +22,7 @@ function Summary({ selected }: { selected: readonly NeedsYouDecision[] }) {
   );
 }
 
-function SharedReason({ n, onSend, onCancel }: { n: number; onSend: (reason: string) => void; onCancel: () => void }) {
+function SharedReason({ n, left, onSend, onCancel }: { n: number; left: number; onSend: (reason: string) => void; onCancel: () => void }) {
   const t = useCopy();
   const [reason, setReason] = useState("");
   const [refused, setRefused] = useState(false);
@@ -38,6 +38,11 @@ function SharedReason({ n, onSend, onCancel }: { n: number; onSend: (reason: str
       }}
     >
       <Textarea ref={fieldRef} rows={2} aria-label={t("approvals.bulk.reason")} placeholder={t("approvals.bulk.reason")} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="approval-bulk-reason" />
+      {left > 0 ? (
+        <p className="text-12 text-muted" data-testid="approval-bulk-no-decline">
+          {t("approvals.bulk.keptSelected", { n: left })}
+        </p>
+      ) : null}
       {refused ? (
         <p role="alert" className="text-12 text-danger-11">
           {t("approvals.declineNeeded")}
@@ -76,6 +81,7 @@ export function BulkBar({ selected, onApprove, onDecline, onClear }: BulkProps) 
       {declining ? (
         <SharedReason
           n={declinable}
+          left={selected.length - declinable}
           onSend={(r) => {
             setDeclining(false);
             onDecline(r);

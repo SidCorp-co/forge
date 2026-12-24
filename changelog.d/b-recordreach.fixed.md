@@ -1,0 +1,1 @@
+**A design read serves the nodes each build link names.** `builds[].stepIds` and `observedStepIds` read back what the link carries, and the refusal names the design the issue already builds (ISS-144).

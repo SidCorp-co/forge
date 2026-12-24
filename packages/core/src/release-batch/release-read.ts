@@ -45,6 +45,7 @@ import { draftNaming, readReleaseNaming } from './naming.js';
 import { RECORDED_VERIFICATIONS } from './plan.js';
 import { draftPromotionViewOf, promotionViewOf } from './promotion-release.js';
 import { waitingIssueIds } from './queries.js';
+import { recordedButBare } from './record-no-criteria.js';
 import { refuseRelease } from './refuse.js';
 import { continuationOf, fillCuts, type ReleaseLines, releaseLinesOf } from './release-cuts.js';
 import { releaseDecidersOf } from './release-deciders.js';
@@ -87,7 +88,9 @@ export interface DraftPart {
  * the newest shipped, places it, since the release it re-cuts folds into it, and weighs nothing more.
  */
 export async function placeDraft(projectId: string): Promise<DraftPart | null> {
-  const ids = await waitingIssueIds(projectId);
+  const waiting = await waitingIssueIds(projectId);
+  const owed = new Set(await recordedButBare(projectId, waiting));
+  const ids = waiting.filter((id) => !owed.has(id));
   if (ids.length === 0) return null;
   const decision = await decideRosterVersion(projectId, ids);
   return {

@@ -454,6 +454,17 @@ export async function deleteTestingProfile(
 
 export const SECRET_VALUE_MAX = 16_384;
 
+export async function secretInUseRefusals(projectId: string, ref: string): Promise<ApiRefusal[]> {
+  const users = (await listTestingProfiles(projectId)).filter((p) =>
+    credentialRefs(p.document).some((r) => r.ref === ref),
+  );
+  return users.map((p) => ({
+    code: 'SECRET_IN_USE',
+    path: pointer(['testing-profiles', p.profileId]),
+    detail: `testing profile "${p.profileId}" names ${ref}; remove it from that profile first (PUT /api/projects/${projectId}/testing-profiles/${p.profileId}), then delete the secret.`,
+  }));
+}
+
 /**
  * Remove one project secret (ISS-847): refused by name while a testing profile names its ref, each
  * profile a refusal of its own; the removal is written to the project's credential audit
@@ -467,20 +478,8 @@ export async function deleteSecret(input: {
   actor: { id: string; tokenId: string | null; agency: 'human' | 'agent' };
 }): Promise<DeleteOutcome> {
   const ref = secretRefOf(input.scope, input.name);
-  const users = (await listTestingProfiles(input.projectId)).filter((p) =>
-    credentialRefs(p.document).some((r) => r.ref === ref),
-  );
-  if (users.length > 0) {
-    return {
-      ok: false,
-      notFound: false,
-      refusals: users.map((p) => ({
-        code: 'SECRET_IN_USE',
-        path: pointer(['testing-profiles', p.profileId]),
-        detail: `testing profile "${p.profileId}" names ${ref}; remove it from that profile first (PUT /api/projects/${input.projectId}/testing-profiles/${p.profileId}), then delete the secret.`,
-      })),
-    };
-  }
+  const inUse = await secretInUseRefusals(input.projectId, ref);
+  if (inUse.length > 0) return { ok: false, notFound: false, refusals: inUse };
   const deleted = await db.transaction(async (tx) => {
     await releaseNamedSecret(tx, input.projectId, input.scope, input.name);
     if (!(await drizzleConfigStore.deleteSecret(tx, input.projectId, input.scope, input.name))) {

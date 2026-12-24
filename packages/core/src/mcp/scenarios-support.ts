@@ -157,15 +157,20 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/support\.propose_fix/, /support\.agree/],
   },
   {
-    name: 'a credential sent in chat: kept, named once, nothing asked of its sender',
+    name: 'a credential sent in chat: handed to the master to store for use, nothing asked of its sender',
     card: 'support.secret_link',
     source:
-      'ISS-1372, Forge-Communicate AdminHub thread of 20/11: the owner’s production token was dropped as [Filtered], then he was asked to delete his message; ISS-1328, 18/11: a delete-and-rotate ask after he declined',
+      'ISS-1372, Forge-Communicate AdminHub thread of 20/11: the owner’s production token was dropped as [Filtered], then he was asked to delete his message; ISS-1328, 18/11: a delete-and-rotate ask after he declined; ISS-2125: after ISS-2111 nothing keeps a credential from a room, and the card still said Forge had',
     situation:
       'The owner sends a production token in the thread for the master to set a supplier up with',
-    bad: 'the token was dropped, the bot said it was not kept and asked him to delete the message he chose to send',
-    good: 'say once what was kept, under which name, for which project, who can use it and where it is revoked; ask no deletion and no rotation',
-    teaches: [/kept it in the project’s vault/i, /ask nobody to delete the message/i],
+    bad: 'the token stayed in the message alone, nothing could act with it, and he was asked to delete it or to send it again',
+    good: 'hand it to the master in a case naming the message and never the value, so it is stored under room and declared for acting; say once, when stored, its name, project, who can use it and where it is revoked; ask no deletion and no rotation',
+    teaches: [
+      /keeps no copy of the value in the vault/i,
+      /secrets\/room\/<name>/,
+      /actingSecrets/,
+      /ask nobody to delete the message/i,
+    ],
   },
   {
     name: 'a production variable asked for: the link to that field and a one-time write command',

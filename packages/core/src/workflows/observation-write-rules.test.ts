@@ -3,6 +3,7 @@ import {
   commitOffBranchRefusal,
   missingCitationRefusals,
   namesSymbol,
+  observationRefusals,
   revisionRefusal,
 } from './observation-rules.js';
 import type { WriteObservation } from './observation-schema.js';
@@ -102,5 +103,40 @@ describe('every cited file and symbol exists at the commit (cited)', () => {
     const r = commitOffBranchRefusal(SHA, 'dev');
     expect(r.code).toBe('WORKFLOW_OBSERVATION_COMMIT_OFF_BRANCH');
     expect(r.detail).toMatch(/not on dev/);
+  });
+});
+
+describe('a symbol that names nothing is uncited (ISS-120 criterion 3, BC-6)', () => {
+  const refused = (symbol: string) =>
+    observationRefusals({
+      write: write([{ id: 'x', file: 'src/a.ts', symbol }]),
+      planned: new Set(),
+      revision: 2,
+      flow: 'pilot',
+      source: { kind: 'repo' },
+    });
+
+  it.each(['   ', '.', '...', ' . '])('refuses %j by name, at the node evidence path', (symbol) => {
+    const [r, ...rest] = refused(symbol);
+    expect(rest).toEqual([]);
+    expect(r?.code).toBe('WORKFLOW_OBSERVATION_UNCITED');
+    expect(r?.path).toBe('/steps/0/evidence');
+    expect(r?.detail).toMatch(/no symbol in it/);
+  });
+
+  it('still refuses a line number, once, without repeating the word line', () => {
+    const [r] = refused('line 12');
+    expect(r?.code).toBe('WORKFLOW_OBSERVATION_UNCITED');
+    expect(r?.detail).not.toMatch(/line line/);
+  });
+
+  it('admits a dotted and a plain symbol', () => {
+    expect(refused('A.b')).toEqual([]);
+    expect(refused('writeThing')).toEqual([]);
+  });
+
+  it('never reads a symbol of no identifier as named by the file text', () => {
+    expect(namesSymbol('anything at all', '...')).toBe(false);
+    expect(namesSymbol('anything at all', '   ')).toBe(false);
   });
 });

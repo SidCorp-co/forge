@@ -373,6 +373,14 @@ export {
   runSecretRefsOfSession,
 } from './testing-secret-audit.js';
 export {
+  UNASKED_MASTER_HOURS,
+  UNASKED_OWNER_HOURS,
+  UNASKED_RULE,
+  type UnaskedWait,
+  unaskedPersonWaitsOf,
+  unaskedWaitOf,
+} from './unasked-person-wait.js';
+export {
   BUILT_STATUSES,
   type HeadGate,
   listUnlandedWork,

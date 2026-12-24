@@ -74,6 +74,16 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "GET /api/projects/:id/security/findings": {
+    "hash": "bc66a49f7c362bf5",
+    "on": "2026-12-24",
+    "by": "ISS-2147"
+  },
+  "GET /api/projects/:id/security/iocs": {
+    "hash": "ac795b4cae51a7f7",
+    "on": "2026-12-24",
+    "by": "ISS-2147"
+  },
   "PATCH /api/comments/:id": {
     "hash": "3f6fe2261f398c64",
     "on": "2026-11-17",
@@ -673,6 +683,16 @@
     "hash": "d112255b5a0aba87",
     "on": "2026-11-17",
     "by": "ISS-1284"
+  },
+  "POST /api/projects/:id/security/findings/:findingId/acknowledge": {
+    "hash": "7b7530ca12b5fadb",
+    "on": "2026-12-24",
+    "by": "ISS-2147"
+  },
+  "POST /api/projects/:id/security/findings/report": {
+    "hash": "ef9f072d83975f5b",
+    "on": "2026-12-24",
+    "by": "ISS-2147"
   },
   "POST /api/projects/:id/servers/broker/:app/deploy": {
     "hash": "1a86e4fda1914979",
@@ -1830,9 +1850,9 @@
     "by": "ISS-1522"
   },
   "support.attach_file": {
-    "hash": "dddb24bde0552cbc",
-    "on": "2026-12-01",
-    "by": "ISS-1514"
+    "hash": "73b09154c0152510",
+    "on": "2026-12-24",
+    "by": "ISS-1512"
   },
   "support.audit": {
     "hash": "44a8a9dd2ffb8742",
@@ -1925,9 +1945,9 @@
     "by": "ISS-1727"
   },
   "support.file_text": {
-    "hash": "a65d925c5a1fbbdf",
-    "on": "2026-12-01",
-    "by": "ISS-1514"
+    "hash": "fa8c6013ddb72350",
+    "on": "2026-12-24",
+    "by": "ISS-1512"
   },
   "support.guide": {
     "hash": "e9f8115d2ff31ab8",
@@ -2110,9 +2130,9 @@
     "by": "ISS-1607"
   },
   "support.secret_link": {
-    "hash": "bdb97057b201fd7d",
-    "on": "2026-12-04",
-    "by": "ISS-1536"
+    "hash": "526de323a7812f61",
+    "on": "2026-12-24",
+    "by": "ISS-2125"
   },
   "support.sheet": {
     "hash": "2174eb91641b0a59",

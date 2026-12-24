@@ -69,7 +69,7 @@ export const SIGNATURES = [
   'look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, mark?, close? } (a first look names environment; a look again names box)',
   'react { thread, message, emoji: any emoji name the chat server has }',
   'render { thread, form: diagram | chart | drawing, spec }',
-  'attach_file { message, n?, thread?, attachTo: ISS-n | FB-n, project? }',
+  'attach_file { message, n? | file? | picture?, thread?, attachTo: ISS-n | FB-n, project? }',
   'file_text { message, n?, thread? }',
   'draft_check { thread, draft }',
   'holds { thread, want } (what Forge holds: accounts, boxes, keys)',

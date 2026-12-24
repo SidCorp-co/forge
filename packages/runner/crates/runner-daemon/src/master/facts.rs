@@ -30,6 +30,9 @@ pub(crate) struct Adopted {
     pub(crate) session: master_api::MasterSession,
     pub(crate) capability: Capability,
     pub(crate) incarnation: Option<String>,
+    /// When the process behind the pane started, wall clock ms: the placement a pane this daemon did
+    /// not place (adopted after a daemon restart) is read from (ISS-1689).
+    pub(crate) started_at_ms: Option<i64>,
 }
 
 pub(crate) fn standing_wire(read: &StandingRead) -> &'static str {

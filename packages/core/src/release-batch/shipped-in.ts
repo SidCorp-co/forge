@@ -300,8 +300,8 @@ export async function shipInto(args: {
     const failed = outcome.failed[0];
     if (failed) {
       throw refuseRelease(
-        'RELEASE_SHIPPED_IN_NOT_WAITING',
-        `ISS-${row.issSeq} could not be closed into ${release.version}: ${failed.reason}`,
+        'RELEASE_SHIPPED_IN_CLOSE_REFUSED',
+        `ISS-${row.issSeq} waits for a release, but its close into ${release.version} was refused${failed.code ? ` (${failed.code})` : ''}: ${failed.reason} Nothing was recorded and the issue stays at the gate; settle what the refusal names, then record it again.`,
         '/issueId',
       );
     }

@@ -189,7 +189,7 @@ describe('d-node-lifecycle on the observed layer, and the reconciliation read', 
         observation: obsOf(fullMatch, NOW),
         decisions: [deleteIt(T1)],
         builds: [shipped],
-        criteria: [criterion('BC-1', 'pass'), criterion('BC-2', 'fail')],
+        criteria: [criterion('BC-1', 'pass'), criterion('BC-2', 'pass')],
       }),
     );
     expect(node(h, 'observed:o-extra')).toBeUndefined();
@@ -199,7 +199,52 @@ describe('d-node-lifecycle on the observed layer, and the reconciliation read', 
       cleaning: 0,
       issues: ['ISS-11'],
       version: { version: '0.4.0-dev.31' },
-      criteria: { total: 2, proven: 1 },
+      criteria: { total: 2, proven: 2 },
+    });
+  });
+
+  describe('the close phase (ISS-120 criterion 5, BC-11)', () => {
+    const shipped = build({
+      status: 'closed',
+      closedAt: T2,
+      release: { version: '0.4.0-dev.31', releasedAt: T2 },
+    });
+    const criterion = (code: string, proof: 'pass' | 'fail' | 'short' | null) => ({
+      requirementKey: 'REQ-18',
+      code,
+      sinceRevision: 1,
+      sinceAcceptedAt: T0,
+      targets: [{ kind: 'step' as const, step: 'check' }],
+      proof,
+    });
+    const closing = (over: Partial<HealthFacts>) =>
+      deriveHealth(
+        facts({
+          observation: obsOf(fullMatch, NOW),
+          decisions: [deleteIt(T1)],
+          builds: [shipped],
+          criteria: [criterion('BC-1', 'pass')],
+          ...over,
+        }),
+      );
+
+    it('reads reconciled only with the observation after the release and every traced criterion passing', () => {
+      expect(closing({}).reconciliation.state).toBe('reconciled');
+    });
+
+    it('stays open while a traced criterion is failing, short or never judged, naming how many', () => {
+      for (const proof of ['fail', 'short', null] as const) {
+        const h = closing({ criteria: [criterion('BC-1', 'pass'), criterion('BC-2', proof)] });
+        expect(h.reconciliation.state).toBe('open');
+        expect(h.reconciliation.rule).toContain('1 traced criterion');
+      }
+    });
+
+    it('stays open while the only observation was taken before the version that carried the build', () => {
+      const h = closing({ observation: obsOf(fullMatch, T1) });
+      expect(h.reconciliation.state).toBe('open');
+      expect(h.reconciliation.rule).toContain('0.4.0-dev.31');
+      expect(h.reconciliation.rule).toContain('not re-observed');
     });
   });
 

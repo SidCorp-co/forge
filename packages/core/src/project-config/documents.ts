@@ -1,6 +1,7 @@
 import { monitoringRefusalCode } from '@forge/contracts/monitoring';
 import type { ProjectConfigRefusalCode } from '@forge/contracts/project-config';
 import { releaseCutoffRefusalCode } from '@forge/contracts/release-cutoff';
+import { securityRefusalCode } from '@forge/contracts/security';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
 import type { z } from 'zod';
 import { jsonPointer as pointer } from '../lib/refusal.js';
@@ -85,9 +86,10 @@ function issueRefusals(
   const cutoff = releaseCutoffRefusalCode(issue);
   // ISS-1225: a monitoring binding's rule of a kind outside the closed set
   const kind = monitoringRefusalCode(issue);
+  const check = securityRefusalCode(issue);
   return [
     {
-      code: cutoff ?? kind ?? 'SCHEMA_VIOLATION',
+      code: cutoff ?? kind ?? check ?? 'SCHEMA_VIOLATION',
       path: pointer(issue.path),
       detail: issue.message,
     },
