@@ -34,6 +34,7 @@ import { closeRunSession, openRunSession, preflightRunSession } from './run-sess
 import { refuseDeclarationWithoutSlot } from './run-slots-read.js';
 import { refreshBoxSlotsLater } from './run-slots-work.js';
 import { runVerdict } from './run-verdict.js';
+import { answerSuspectedZombie } from './silent-run-reaper.js';
 
 const DEVICE_OWN = requiresNoPermission(
   'a paired box’s device credential admits it; each read and write is selected by that device, which the service holds to the projects, sessions and requests it serves',
@@ -178,6 +179,19 @@ deviceRunSessionRoutes.post(
     return c.json(closed);
   },
 );
+deviceRunSessionRoutes.post(
+  '/me/run-sessions/:sessionId/still-working',
+  requireDevice(),
+  DEVICE_OWN,
+  zValidator('param', sessionParamsSchema),
+  async (c) => {
+    const { sessionId } = c.req.valid('param');
+    const answered = await answerSuspectedZombie({ deviceId: c.get('device').id, sessionId });
+    if (!answered) throw notFound('open run session');
+    return c.json({ ok: true as const });
+  },
+);
+
 deviceRunSessionRoutes.post(
   '/me/run-sessions/:sessionId/held-worktree',
   requireDevice(),

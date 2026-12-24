@@ -8,6 +8,7 @@ import { env } from '../lib/env.js';
 import { buildInvitationLink, escapeInvitationHtml } from '../lib/invitation.js';
 import { mailInvitation, refuseUnmailable } from '../lib/invitation-mail.js';
 import { logger } from '../lib/logger.js';
+import { PERSONAL_ORG_IMMUTABLE_MEMBERS_TEXT } from '../lib/membership-refusal-texts.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import {
@@ -251,7 +252,7 @@ orgRoutes.post(
 
     await assertMayAddOrgMember(callerId, orgId, role);
     if (await isPersonalOrg(orgId)) {
-      throw refuse('PERSONAL_ORG_IMMUTABLE', 'a personal org cannot have additional members');
+      throw refuse('PERSONAL_ORG_IMMUTABLE', PERSONAL_ORG_IMMUTABLE_MEMBERS_TEXT);
     }
 
     const targetId = await userIdByEmail(email);

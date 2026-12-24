@@ -22,6 +22,8 @@ const refuse = refuser<ScheduleRefusalCode>('SCHEDULE_REFUSED');
  * A script schedule's ops declaration (REQ-87 BC-1), held where it is saved: only on a script
  * schedule of its own project, and every call read-only on the forge-ops target, each refused by name.
  */
+const GATE_KINDS: ReadonlySet<ScheduleKind> = new Set(['prompt', 'daily_review', 'cleanup']);
+
 function assertOps(
   ops: ScriptOpsDeclaration | null | undefined,
   kind: ScheduleKind,
@@ -29,9 +31,9 @@ function assertOps(
   hasScript = kind === 'script',
 ): void {
   if (ops == null) return;
-  if (kind !== 'script' && !(kind === 'prompt' && hasScript))
+  if (kind !== 'script' && !(GATE_KINDS.has(kind) && hasScript))
     throw badRequest(
-      `ops must be omitted when kind is "${kind}"${kind === 'prompt' ? ' and the schedule has no script' : ''}: only a script schedule, or a prompt schedule's gate script, calls its project's forge-ops target`,
+      `ops must be omitted when kind is "${kind}"${GATE_KINDS.has(kind) ? ' and the schedule has no script' : ''}: only a script schedule, or a gate script of a prompt, daily_review or cleanup schedule, calls its project's forge-ops target`,
     );
   if (targetProjectSlug) {
     throw badRequest(
@@ -173,7 +175,10 @@ export async function createSchedule(input: CreateScheduleInput, actorUserId: st
     throw badRequest('prompt is required when kind is "prompt"');
   }
   if (SELF_NAMED_KINDS.has(kind)) {
-    const set = (['prompt', 'script'] as const).filter((f) => input[f] != null);
+    const gated = GATE_KINDS.has(kind);
+    const set = (['prompt', 'script'] as const).filter(
+      (f) => input[f] != null && !(f === 'script' && gated),
+    );
     if (set.length > 0) {
       throw badRequest(`${set.join(', ')} must be omitted when kind is "${kind}"`);
     }
@@ -210,7 +215,7 @@ export async function createSchedule(input: CreateScheduleInput, actorUserId: st
       cron: input.cron,
       prompt: kind === 'script' ? null : (input.prompt ?? null),
       kind,
-      script: kind === 'script' || kind === 'prompt' ? (input.script ?? null) : null,
+      script: kind === 'script' || GATE_KINDS.has(kind) ? (input.script ?? null) : null,
       enabled,
       targetProjectSlug: input.targetProjectSlug ?? null,
       nextRunAt,
@@ -300,7 +305,7 @@ export async function updateSchedule(id: string, patch: UpdateSchedulePatch, act
   }
   if (patch.timeZone !== undefined) updates.timeZone = patch.timeZone;
   if (patch.ops !== undefined) updates.ops = patch.ops;
-  if (effectiveKind !== 'script' && !(effectiveKind === 'prompt' && effectiveScript != null)) {
+  if (effectiveKind !== 'script' && !(GATE_KINDS.has(effectiveKind) && effectiveScript != null)) {
     updates.scriptState = null;
   }
 

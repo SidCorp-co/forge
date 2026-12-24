@@ -10,10 +10,9 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { TOOL as MASTER_POST_TOOL } from './master-post.js';
 import { ASKED_TOOL } from './master-voice-asked.js';
 import { mentionedMemberIn, roomOwnerLabel } from './master-voice-asked-person.js';
-import { isQuestion } from './reply-shape.js';
 import { findRoomDecisions } from './room-decision-search.js';
 
-const SHOWN = 10;
+export const SHOWN = 50;
 const WORDS = 200;
 const clipped = (t: string) => (t.length > WORDS ? `${t.slice(0, WORDS - 1).trimEnd()}…` : t);
 
@@ -22,7 +21,6 @@ export async function answeredInThread(
   thread: string,
   draft: string,
 ): Promise<SupportDraftAnswered[]> {
-  if (!isQuestion(draft)) return [];
   const rows = await db
     .select({
       id: supportActions.externalId,
@@ -71,7 +69,6 @@ export async function decidedAboutDraft(
   actor: { userId: string; projectId: string },
   draft: string,
 ): Promise<SupportDraftDecided[]> {
-  if (!isQuestion(draft)) return [];
   const found = await findRoomDecisions(actor, draft);
   if (!found.ok) return [];
   return found.value.decisions.map(({ item, key, value, by, message }) => ({
@@ -83,6 +80,9 @@ export async function decidedAboutDraft(
   }));
 }
 
+export const NO_THREAD_NOTE =
+  'No `thread` was sent, so no thread was read for an answer a person already gave: send `{ "draft": "…", "rid": "<room>", "thread": "<thread you post into>" }`.';
+
 export function foundNote(
   answered: readonly SupportDraftAnswered[],
   decided: readonly SupportDraftDecided[],
@@ -90,18 +90,20 @@ export function foundNote(
   const parts: string[] = [];
   if (answered.length > 0) {
     parts.push(
-      `This draft asks, and the thread it posts into already holds ${answered.length} message(s) of a person after your first post there (${answered
+      `The thread this draft posts into holds ${answered.length} message(s) of a person after your first post there${
+        answered.length >= SHOWN ? ` (the latest ${SHOWN} are shown)` : ''
+      } (${answered
         .map((a) => `${a.messageId ?? 'no id'} by ${a.by ?? 'a member'} at ${a.at}: "${a.text}"`)
         .join(
           '; ',
-        )}). Where one of them answers it, do not ask again: apply it, and record it with POST /api/projects/:id/support/room-decisions so a fresh pass finds it on the issue.`,
+        )}). Where the draft asks something and one of them answers it, do not ask again: apply it, and record it with POST /api/projects/:id/support/room-decisions so a fresh pass finds it on the issue. A statement that reports or acknowledges needs none of this.`,
     );
   }
   if (decided.length > 0) {
     parts.push(
       `The project already recorded ${decided.length} decision(s) on this subject (${decided
         .map((d) => `${d.item ?? 'a question'} ${d.key} = "${d.value}" by ${d.by}`)
-        .join('; ')}): read them before you ask.`,
+        .join('; ')}): where the draft asks, read them before you ask.`,
     );
   }
   return parts.join(' ');

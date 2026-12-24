@@ -995,14 +995,14 @@
     "by": "ISS-1251"
   },
   "POST /api/schedules": {
-    "hash": "75cb96e6e30f1be3",
-    "on": "2026-12-22",
+    "hash": "65dfc808b339e59e",
+    "on": "2026-12-24",
     "by": "ISS-2047"
   },
   "POST /api/schedules/:id/run": {
-    "hash": "eaf7e312fedcd11a",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "ae0f363b98aa4905",
+    "on": "2026-12-24",
+    "by": "ISS-2047"
   },
   "POST /api/schedules/runs/:fire/record": {
     "hash": "0a208b789120dbb9",

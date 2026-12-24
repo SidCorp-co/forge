@@ -88,17 +88,27 @@ async function sendRequest(endpoint: string, init: RequestInit): Promise<Respons
   }
 }
 
+const ACT_RETRY_MS = 2000;
+
+const isRead = (method: string | undefined): boolean => !method || method === 'GET' || method === 'HEAD';
+
 async function fetchRaw(endpoint: string, options: RequestInit = {}): Promise<Response> {
   const hasBody = options.body !== undefined && options.body !== null;
   const headers = new Headers(options.headers);
   if (hasBody && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  const res = await sendRequest(endpoint, {
-    ...options,
-    credentials: 'include',
-    headers,
-  });
+  const send = () =>
+    sendRequest(endpoint, {
+      ...options,
+      credentials: 'include',
+      headers,
+    });
+  let res = await send();
+  if (res.status === 503 && !isRead(options.method)) {
+    await new Promise((resolve) => setTimeout(resolve, ACT_RETRY_MS));
+    res = await send();
+  }
 
   if (!res.ok) {
     throw await refusalFrom(res);

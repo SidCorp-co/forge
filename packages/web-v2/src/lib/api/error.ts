@@ -36,6 +36,8 @@ const FRIENDLY_CODES: Record<string, string> = {
   UNPARSABLE_MODULE_FLOW: 'A module stores a flow this generator cannot read.',
 };
 
+export const RESTARTING_LINE = 'Forge is restarting, retry in a few seconds';
+
 /** ISS-1160 — a screen offers Retry only where retrying could change the answer.
  *  A 4xx is the same request meeting the same refusal again; only a network
  *  failure or a 5xx is worth resubmitting. */
@@ -107,6 +109,7 @@ function apiErrorSentence(err: unknown): string {
     // A 401 under a code with no sentence above is core's own words for a session it refused
     // ("invalid token", "user not found"); a person is told to sign in, never shown those.
     if (err.status === 401) return FRIENDLY_CODES.UNAUTHENTICATED;
+    if (err.status === 503) return RESTARTING_LINE;
     if (err.message) return err.message;
     return `Request failed (${err.status})`;
   }

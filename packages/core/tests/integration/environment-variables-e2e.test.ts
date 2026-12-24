@@ -206,6 +206,47 @@ describe('a holder of env.manage holds the variables; everyone else reads names 
     expect(JSON.stringify(stored)).not.toContain('debug');
   });
 
+  it('records a reveal and a copy for who, key and environment, in History and in the project Activity, and never with the value (ISS-2135)', async () => {
+    const created = await ok<{ id: string }>(
+      add(world.owner, { key: 'DATABASE_URL', value: STG_DB, environment: 'stg' }),
+    );
+    const revealed = await ok<{ value: string }>(
+      api(world.owner, 'POST', `${base()}/${created.id}/reveal`),
+    );
+    const copied = await ok<{ value: string }>(
+      api(world.owner, 'POST', `${base()}/${created.id}/copy`),
+    );
+    expect(revealed.value).toBe(STG_DB);
+    expect(copied.value).toBe(STG_DB);
+
+    const { events } = await ok<{ events: { act: string; key: string; environment: string }[] }>(
+      api(world.owner, 'GET', `${base()}/events`),
+    );
+    expect(events.filter((e) => e.act === 'copied' || e.act === 'revealed')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ act: 'copied', key: 'DATABASE_URL', environment: 'stg' }),
+        expect.objectContaining({ act: 'revealed', key: 'DATABASE_URL', environment: 'stg' }),
+      ]),
+    );
+
+    const activity = await ok<{ items: { action: string; payload: unknown }[] }>(
+      api(world.owner, 'GET', `/api/projects/${world.projectId}/activity?type=variable`),
+    );
+    expect(activity.items.map((i) => i.action).sort()).toEqual([
+      'variable.copied',
+      'variable.revealed',
+    ]);
+    expect(JSON.stringify(activity)).not.toContain(STG_DB);
+    expect(
+      JSON.stringify(
+        await rows<Record<string, unknown>>(sql`SELECT * FROM project_variable_events`),
+      ),
+    ).not.toContain(STG_DB);
+
+    const refused = await api(world.member, 'POST', `${base()}/${created.id}/copy`);
+    expect(refused.status).toBe(403);
+  });
+
   it('gives a member names and fingerprints, never a value, and refuses its writes and reveals by permission', async () => {
     const created = await ok<{ id: string }>(
       add(world.owner, { key: 'LOG_LEVEL', value: 'debug', type: 'plain' }),

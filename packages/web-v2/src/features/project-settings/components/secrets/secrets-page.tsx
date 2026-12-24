@@ -12,6 +12,7 @@ import { useCopy } from "@/lib/i18n/interface-language";
 import { useSecretSlots } from "../../secret-slots";
 import { SecretForm } from "../secrets-section";
 import { RequestBlock } from "./request-block";
+import { SecretVariables } from "./secret-variables";
 import { SlotGroups } from "./slot-groups";
 
 /** What a link names: a request, or an account of a testing profile (an old Testing link). */
@@ -67,6 +68,7 @@ export function SecretsSettings({ projectId, canWrite, canEdit }: { projectId: s
 					<RequestBlock key={r.id} projectId={projectId} request={r} linked={landed?.request === r.id} canWrite={canWrite} />
 				))}
 			</section>
+			<SecretVariables projectId={projectId} />
 			<section aria-label={t("settings.project.secrets.all")} className="border-t border-line pt-6">
 				<h3 className="fg-h3 mb-4">{t("settings.project.secrets.all")}</h3>
 				<SlotGroups projectId={projectId} groups={read.groups} requested={requested} linked={landed?.slot ?? null} canWrite={canWrite} />

@@ -14,6 +14,7 @@ import {
   readAutomationStanding,
   readFireDetail,
   readScheduleDetail,
+  readScheduleFires,
 } from './read.js';
 
 const scheduleParam = z.object({ id: z.uuid(), scheduleId: z.uuid() });
@@ -26,6 +27,7 @@ const firesQuery = z.strictObject({
     .max(AUTOMATION_FIRES_MAX)
     .default(AUTOMATION_FIRES_DEFAULT),
 });
+const scheduleFiresQuery = firesQuery.extend({ scheduleId: z.uuid() });
 const noQuery = z.strictObject({});
 
 export const automationRoutes = new Hono<{ Variables: AuthVars }>();
@@ -101,6 +103,35 @@ automationRoutes.get(
     if (!detail) throw notFound(`fire ${fireId} is not a fire of a schedule of this project`);
     return c.json(
       await egressForRequest(restActor(c).agency, projectId, 'issue', detail, `fire ${fireId}`),
+    );
+  },
+);
+
+automationRoutes.get(
+  '/:id/automation/fires',
+  zValidator(
+    'param',
+    idParamSchema,
+    invalid(
+      'invalid path: /api/projects/<project uuid>/automation/fires?scheduleId=<schedule uuid>',
+    ),
+  ),
+  reads,
+  zValidator('query', scheduleFiresQuery),
+  async (c) => {
+    const { id: projectId } = c.req.valid('param');
+    const { scheduleId, firesLimit } = c.req.valid('query');
+    const viewer = await viewerOf(projectId, c.get('userId'));
+    const list = await readScheduleFires(projectId, scheduleId, viewer, { firesLimit });
+    if (!list) throw notFound(`schedule ${scheduleId} is not a schedule of this project`);
+    return c.json(
+      await egressForRequest(
+        restActor(c).agency,
+        projectId,
+        'issue',
+        list,
+        `fires of ${scheduleId}`,
+      ),
     );
   },
 );

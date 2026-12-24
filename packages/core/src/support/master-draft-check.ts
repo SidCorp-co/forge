@@ -5,7 +5,12 @@ import type {
   SupportMasterDraftCheckRequest,
 } from '@forge/contracts/support-reply-audit';
 import { draftFacts } from './draft-check.js';
-import { answeredInThread, decidedAboutDraft, foundNote } from './master-draft-answered.js';
+import {
+  answeredInThread,
+  decidedAboutDraft,
+  foundNote,
+  NO_THREAD_NOTE,
+} from './master-draft-answered.js';
 import { type Actor, masterReach } from './master-post.js';
 import { no, type Outcome } from './outcome.js';
 
@@ -28,14 +33,15 @@ export async function masterDraftCheck(
     operations: room?.room.kind === 'operations',
     previous: null,
     now,
-    // a master writes to the team: no product-role reading of codes here
     roles: ['technical'],
     keyPrefixes: [],
   });
   const answered =
     room && input.thread ? await answeredInThread(room.room.rid, input.thread, input.draft) : [];
   const decided = await decidedAboutDraft(actor, input.draft);
-  const found = foundNote(answered, decided);
+  const found = [foundNote(answered, decided), input.thread ? '' : NO_THREAD_NOTE]
+    .filter(Boolean)
+    .join(' ');
   return {
     ok: true,
     value: {

@@ -34,7 +34,7 @@ const POSTS_DOOR =
 const FIXES_DOOR =
   'runs an act a project of a room it voices declares (a login created, say) with POST /api/projects/:id/support/master-fixes { rid, thread, tool, args, asker, message, project? }, and cites the answer that agrees with POST /api/projects/:id/support/master-fixes/agree';
 const DRAFT_DOOR =
-  'reads a draft against the room-reply shape with POST /api/projects/:id/support/master-draft-checks { draft, rid? }';
+  'reads a draft against the room-reply shape with POST /api/projects/:id/support/master-draft-checks { draft, rid?, thread }, `thread` being the thread you post into, so the check can show an answer already given there';
 const NEEDS_DOOR = 'puts a need to the owner with POST /api/projects/:id/support/technical-needs';
 
 export type RoomVoicing = 'converted' | 'relayed' | 'either';

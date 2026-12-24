@@ -57,7 +57,7 @@ import {
 export const refuse = refuser<VariableRefusalCode>('VARIABLE_REFUSED');
 
 /** Where an agent reads a value: inside a run, never at a project route (BC-6). */
-const RUN_DOOR = 'GET /api/jobs/<run id>/variables/<environment>';
+export const RUN_DOOR = 'GET /api/jobs/<run id>/variables/<environment>';
 
 /** Who a write is recorded as: an account, or none where a one-time write URL made it (ISS-1348). */
 export interface Writer {
@@ -194,7 +194,7 @@ export function decrypted(row: { key: string }, enc: Buffer | undefined): string
   }
 }
 
-async function heldValue(row: VariableRow, tx: Tx = db): Promise<string> {
+export async function heldValue(row: VariableRow, tx: Tx = db): Promise<string> {
   const values = await valuesOf(row.projectId, [row.secretName], tx);
   return decrypted(row, values.get(row.secretName));
 }
@@ -340,7 +340,7 @@ export async function createVariable(
   }
 }
 
-async function heldOrRefuse(tx: Tx, projectId: string, id: string): Promise<VariableRow> {
+export async function heldOrRefuse(tx: Tx, projectId: string, id: string): Promise<VariableRow> {
   const row = await variableById(tx, projectId, id, true);
   if (!row) throw refuse('VARIABLE_NOT_FOUND', `this project holds no variable ${id}.`);
   return row;
@@ -448,27 +448,6 @@ export async function removeVariable(
     await noteOnIssue(tx, caller, issueId, 'deleted', held, held.fingerprint);
   });
   return { deleted: id };
-}
-
-/** `POST /api/projects/:id/variables/:variable/reveal`: one value, to a person holding env.manage (BC-1). */
-export async function revealVariable(projectId: string, userId: string, id: string) {
-  const caller = await callerOf(projectId, userId);
-  await requireDeclaredOn(projectId, userId, ENV_MANAGE, 'revealing a variable');
-  if (caller.agency === 'agent') {
-    throw refuse(
-      'VARIABLE_VALUE_AGENT_REFUSED',
-      `an agent credential reads no variable value outside a run, whatever it holds: a run reads the variables of the environment it targets at ${RUN_DOOR}. Nothing was answered.`,
-    );
-  }
-  requireVault();
-  return db.transaction(async (tx) => {
-    const held = await heldOrRefuse(tx, projectId, id);
-    const value = await heldValue(held, tx);
-    await insertEvents(tx, [
-      eventOf(caller, held, 'revealed', { variableId: held.id, newFingerprint: held.fingerprint }),
-    ]);
-    return { id: held.id, key: held.key, environment: held.environment, value };
-  });
 }
 
 /** `GET /api/projects/:id/variables/events`: the audit, newest first, with no value in it (BC-2). */

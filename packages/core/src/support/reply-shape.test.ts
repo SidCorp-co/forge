@@ -17,6 +17,24 @@ describe('a room post keeps the shape the guide room-reply teaches (REQ-112)', (
     expect(replyShapeIn(text).join(' | ')).toMatch(rule);
   });
 
+  it('a statement holding or/either is no choice, a question offering options is (ISS-2045 c1)', () => {
+    expect(replyShapeIn('It can go either way; the export is live or the fix is queued.')).toEqual(
+      [],
+    );
+    expect(replyShapeIn('Xong hoặc gần xong rồi, bản mới đã chạy.')).toEqual([]); // i18n-allow: a Vietnamese statement holding hoặc
+    expect(replyShapeIn('Archive them or keep them? I recommend keep.').join()).toMatch(
+      /choice inside a paragraph/,
+    );
+  });
+
+  it('a numbered status is no option block (ISS-2045 c2)', () => {
+    expect(
+      replyShapeIn(
+        'Landed:\n1. ISS-1 merged, a very long line that runs over fourteen words for sure because status lines may be long\n2. ISS-2 merged',
+      ),
+    ).toEqual([]);
+  });
+
   it('an operations room reads its own, lower bar', () => {
     expect(replyShapeIn('a\nb\nc\nd', 3).join()).toMatch(/runs 4 lines, the bar is 3/);
   });
@@ -47,6 +65,7 @@ describe('every writer to a room is sent to the guide (ISS-2045 criterion 1)', (
   it('the master pass names the guide and the draft door, and the guide keeps what 0778 added beside them', async () => {
     expect(NUDGE).toContain('guides/room-reply.md');
     expect(NUDGE).toContain('master-draft-checks');
+    expect(NUDGE).toContain('"thread":"<thread you post into>"');
     const body = (await getGuide('room-reply'))?.body ?? '';
     expect(body).toContain('master-draft-checks');
     expect(body).toContain('standing');

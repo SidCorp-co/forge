@@ -18,6 +18,7 @@ vi.mock('./issues/index.js', () => ({
   issuesMovedSince: async () => ({ ...moved }),
   staleIssuesOf: async () => stale.items,
 }));
+vi.mock('./lib/web-base-url.js', () => ({ webBaseUrl: () => 'https://forge.test' }));
 vi.mock('./projects/index.js', () => ({
   projectCreatorOf: async () => 'owner-1',
   projectHead: async () => ({ id: 'p', slug: 'shop' }),
@@ -49,12 +50,13 @@ let project = 'p0';
 const item = (
   n: number,
   holder: StaleIssue['holder'] = { kind: 'master', label: 'the project master' },
+  status = 'open',
 ): StaleIssue => ({
   projectId: project,
   issueId: `id-${n}`,
   key: `ISS-${n}`,
   title: `Title ${n}`,
-  status: 'open',
+  status,
   lastActivityAt: '2026-12-20T08:00:00.000Z',
   hours: 30,
   holder,
@@ -97,7 +99,9 @@ describe('the digest carries every line (ISS-2072 c1)', () => {
     expect(bells()).toBe(1);
     const { lines, ask } = firstNotice();
     expect(lines).toHaveLength(8);
-    expect(lines[7]).toBe('ISS-8 Title 8: 30 h since 2026-12-20');
+    expect(lines[7]).toMatch(
+      /^Title 8 \(https:\/\/forge\.test\/projects\/shop\/issues\/id-8\): 30 h since 2026-12-20; owner: the project master; act: /,
+    );
     expect(ask).toMatch(/every line/i);
     expect(ask).toMatch(/4000/);
   });
@@ -114,6 +118,7 @@ describe('the digest carries every line (ISS-2072 c1)', () => {
     expect(lines.at(-1)).toMatch(
       new RegExp(`^and ${209 - items.length} more: .*/projects/shop/issues\\?f=stale$`),
     );
+    expect(lines.at(-1)).not.toMatch(/^and 0 more/);
     expect(lines.join('\n')).not.toContain('/api/');
   });
 
@@ -122,7 +127,77 @@ describe('the digest carries every line (ISS-2072 c1)', () => {
     await pass(T0);
     const facts = [...firstNotice().lines, firstBell().body].join('\n');
     expect(facts).not.toMatch(/slot|queue/i);
-    expect(facts).toContain('held by its run on box-a');
+    expect(facts).toContain('its run on box-a');
+  });
+});
+
+describe('the digest says what to do, in the language of its thread, with no residue (ISS-2139)', () => {
+  const noteOf = () => `${firstNotice().ask}\n${firstNotice().lines.join('\n')}`;
+
+  it('c1: the ask has the agent write in the language of the thread, never assume English', async () => {
+    stale.items = [item(1)];
+    await pass(T0);
+    expect(firstNotice().ask).toMatch(/language of the thread/i);
+    expect(firstNotice().ask).toMatch(/never assume English/i);
+  });
+
+  it('c2: every line names who owes the move and the act', async () => {
+    stale.items = [item(1), item(2, { kind: 'run', label: 'box-a' })];
+    await pass(T0);
+    for (const line of firstNotice().lines) {
+      expect(line).toMatch(/; owner: .+; act: .+/);
+    }
+    expect(firstNotice().lines[1]).toContain('act: confirm the run is alive');
+  });
+
+  it('c3: a needs_info park nobody owes is an act for the master, not a line', async () => {
+    stale.items = [item(1), item(2, { kind: 'master', label: 'the project master' }, 'needs_info')];
+    await pass(T0);
+    const n = firstNotice();
+    expect(n.lines).toHaveLength(1);
+    expect(n.lines.join('\n')).not.toContain('id-2');
+    expect(n.ask).toMatch(/project master's own acts to take now/);
+    expect(n.ask).toContain('Title 2 (https://forge.test/projects/shop/issues/id-2)');
+  });
+
+  it('c4: with no line that needs anyone there is no notice and no bell', async () => {
+    stale.items = [item(1, { kind: 'master', label: 'the project master' }, 'needs_info')];
+    expect(await pass(T0)).toBe(0);
+    expect(handOwnerNotice).not.toHaveBeenCalled();
+    expect(bells()).toBe(0);
+  });
+
+  it('c5: no and-0-more, no empty head, no placeholder reaches the text', async () => {
+    stale.items = [item(1), item(2)];
+    await pass(T0);
+    const text = noteOf();
+    expect(text).not.toMatch(/and 0 more/);
+    expect(text).not.toMatch(/Since the last digest/);
+    expect(text).not.toMatch(/\bundefined\b|\bnull\b|\{\{|\$\{/);
+    expect(firstNotice().lines.every((l) => l.trim().length > 0)).toBe(true);
+  });
+
+  it('c5: a moved-count of zero leaves the head sentence out', async () => {
+    stale.items = [item(1)];
+    await pass(T0);
+    stale.items = [item(1), { ...item(9), lastActivityAt: '2026-12-22T08:00:00.000Z' }];
+    await pass(at(DAY + 1));
+    expect(record.last?.lines.join('\n')).not.toMatch(/Since the last digest/);
+  });
+
+  it('c6: each line links its record and carries no raw issue key', async () => {
+    stale.items = [item(1), item(2)];
+    await pass(T0);
+    for (const line of firstNotice().lines) {
+      expect(line).toMatch(/https:\/\/forge\.test\/projects\/shop\/issues\/id-\d/);
+      expect(line).not.toMatch(/ISS-\d/);
+    }
+  });
+
+  it('c6: the ask never tells the agent to promise a time', async () => {
+    stale.items = [item(1)];
+    await pass(T0);
+    expect(firstNotice().ask).not.toMatch(/promise/i);
   });
 });
 
@@ -155,7 +230,7 @@ describe('at most one digest a day (ISS-2072 c4)', () => {
     stale.items = [item(1), { ...item(9), lastActivityAt: '2026-12-22T08:00:00.000Z' }];
     await pass(at(DAY + 1));
     expect(bells()).toBe(2);
-    expect(record.last?.lines[0]).toContain('ISS-9');
+    expect(record.last?.lines[0]).toContain('/issues/id-9)');
   });
 
   it('a day later posts for a finished wave, with what it closed, dropped, dispatched and parked', async () => {

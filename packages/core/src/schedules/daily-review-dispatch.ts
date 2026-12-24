@@ -10,12 +10,15 @@ import { sentryReadTargets } from '../integrations/sentry/index.js';
 import { deliverDailyReview } from '../masters/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import type { DispatchScheduleInput, RoutedFire } from './dispatch-types.js';
+import { gateBeforeWake } from './script-dispatch.js';
 
 export async function routeScheduleDailyReviewFire(
   input: DispatchScheduleInput,
   fireId: string,
 ): Promise<RoutedFire> {
   const { projectId } = input.schedule;
+  const gate = await gateBeforeWake(input, fireId);
+  if (gate.skip) return gate.skip;
   const [project] = await db
     .select({ slug: projects.slug })
     .from(projects)
@@ -31,6 +34,7 @@ export async function routeScheduleDailyReviewFire(
     projectId,
     slug: project.slug,
     fireId,
+    wakeNote: gate.note,
     at: new Date(),
     // the project's own Forge-Communicate thread the review is posted in (ISS-934), recorded on its
     // own binding or on a sibling's binding of a room the whole organization shares (ISS-1242)

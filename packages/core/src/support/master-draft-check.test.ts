@@ -1,4 +1,3 @@
-// ISS-2045 criterion 1: a project master reads a draft against the room-reply shape; the session's own
 // @direct-test-of packages/core/src/support/master-draft-check.ts
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -47,12 +46,32 @@ describe('a master reads a draft', () => {
     expect(out.ok && out.value.flags).toEqual([]);
   });
 
-  it('red: a choice buried in a paragraph is reported as a finding, and the post is not refused (ISS-2045 c1)', async () => {
+  it('red: a choice ASKED inside a paragraph is reported as a finding, and the post is not refused (ISS-2045 c1)', async () => {
     const out = await masterDraftCheck(actor, {
       draft:
-        'It is blocked. It can go on either by asking the owner for the key or by rebuilding on the old one.',
+        'It is blocked. Should it go on either by asking the owner for the key or by rebuilding on the old one?',
     });
     expect(out.ok && out.value.flags.join(' ')).toMatch(/choice inside a paragraph/);
+  });
+
+  it.each([
+    'It is blocked. It can go on either by asking the owner for the key or by rebuilding on the old one.',
+    'Em kiểm hoặc sửa xong rồi, bản mới đã chạy.', // i18n-allow: a Vietnamese statement holding the word hoặc
+    'Either way the export is live now.',
+  ])(
+    'green: a statement holding "or" or "either" is no choice (ISS-2045 c1): %s',
+    async (draft) => {
+      const out = await masterDraftCheck(actor, { draft });
+      expect(out.ok && out.value.flags.join(' ')).not.toMatch(/choice inside a paragraph/);
+      expect(out.ok && out.value.flags.join(' ')).not.toMatch(/recommending/);
+    },
+  );
+
+  it('green: a numbered status is no option block, so it asks for no recommendation (ISS-2045 c2)', async () => {
+    const out = await masterDraftCheck(actor, {
+      draft: 'Landed:\n1. ISS-1 merged\n2. ISS-2 merged',
+    });
+    expect(out.ok && out.value.flags.join(' ')).not.toMatch(/recommending|option/);
   });
 
   it('red: a block of the lines the guide allows is still held to its recommendation', async () => {
@@ -60,6 +79,16 @@ describe('a master reads a draft', () => {
       draft: 'Which?\n1) A - cheap\n2) B - slow\n3) C - late',
     });
     expect(out.ok && out.value.flags.join(' ')).toMatch(/no line recommending/);
+  });
+
+  it('a draft sent without its thread is told the exact call that reads the thread (ISS-2129 c4)', async () => {
+    const out = await masterDraftCheck(actor, { draft: 'Done: live.' });
+    expect(out.ok && out.value.note).toContain('"thread": "<thread you post into>"');
+  });
+
+  it('a statement that answers is not held to the question block, whatever its length of words (ISS-2129 c4)', async () => {
+    const out = await masterDraftCheck(actor, { draft: 'Mai created it for the customer, done.' });
+    expect(out.ok && out.value.flags).toEqual([]);
   });
 
   it('a room it does not post in is refused by name', async () => {

@@ -21,6 +21,7 @@ import { schedules } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { openForgeReader, runScript } from '../sandbox/index.js';
 import type { DispatchScheduleInput, RoutedFire } from './dispatch-types.js';
+import { recordGateRead } from './fires.js';
 import { schedulesPorts } from './ports.js';
 import { resolveScheduleTargetProject } from './release-batch-dispatch.js';
 import { scheduledAsker } from './scheduled-session.js';
@@ -28,6 +29,7 @@ import { openFiler } from './script-feedback.js';
 import { openOpsCaller, opsRefusals } from './script-ops.js';
 
 const GATE_NO_VERDICT = 'SCHEDULE_GATE_NO_VERDICT';
+const SCRIPT_BLIND = 'SCRIPT_FIRE_BLIND';
 const SCRIPT_WALL_MS = 30_000;
 const SCRIPT_MEMORY_MB = 64;
 const MAX_OUTPUT_CHARS = 16_000;
@@ -69,11 +71,43 @@ export function readScheduleGate(
   return fireScript(input, fireId, true);
 }
 
+const wakeNote = (why: string | null): string =>
+  `You were woken by this schedule's own read, not by the clock alone: ${why ?? 'its script returned wake: true and said nothing more'}. The read is on this fire's record.`;
+
+export async function gateBeforeWake(
+  input: DispatchScheduleInput,
+  fireId: string,
+): Promise<{ skip: RoutedFire } | { skip: null; note: string | null }> {
+  if (!input.schedule.script) return { skip: null, note: null };
+  const read = await readScheduleGate(input, fireId);
+  if (!('wake' in read)) return { skip: read };
+  await recordGateRead(fireId, { output: read.wake.output, ...read.wake.record });
+  return { skip: null, note: wakeNote(read.wake.why) };
+}
+
 export function routeScheduleScriptFire(
   input: DispatchScheduleInput,
   fireId: string,
 ): Promise<RoutedFire> {
   return fireScript(input, fireId, false) as Promise<RoutedFire>;
+}
+
+export function blindOf(calls: readonly ScriptOpsCall[], value: unknown): string | null {
+  const failed = (c: ScriptOpsCall) =>
+    c.outcome !== 'answered' || c.timedOut === true || (c.exitCode ?? 0) !== 0;
+  if (calls.length > 0 && calls.every(failed)) {
+    return `all ${calls.length} ops calls failed (${calls
+      .map((c) => `${c.name}: ${c.outcome === 'answered' ? `exit ${c.exitCode}` : c.outcome}`)
+      .join(', ')
+      .slice(0, 300)}), so the script read nothing`;
+  }
+  if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+    const v = value as { blind?: unknown; why?: unknown };
+    if (v.blind === true) {
+      return `the script reported itself blind${typeof v.why === 'string' && v.why.trim() ? `: ${v.why.trim().slice(0, 300)}` : ''}`;
+    }
+  }
+  return null;
 }
 
 function verdictOf(value: unknown): { wake: boolean; why: string | null } | null {
@@ -174,7 +208,8 @@ async function fireScript(
   }
 
   // a failed firing leaves the state as the last good one did, so a half-run never confirms a breach
-  const stateAfter = outcome.status === 'success' ? outcome.state : null;
+  const blind = outcome.status === 'success' ? blindOf(ops.calls(), outcome.value) : null;
+  const stateAfter = outcome.status === 'success' && !blind ? outcome.state : null;
   if (stateAfter !== null) {
     await db
       .update(schedules)
@@ -215,6 +250,13 @@ async function fireScript(
     return {
       result: { ok: false, reason: 'run-failed', status: 'failed', error },
       settle: { status: 'failed', error, output, ...record },
+    };
+  }
+  if (blind) {
+    const error = `${SCRIPT_BLIND}: ${blind}. The fire ends failed, never success: it counts toward the fail streak, and the script's own read of the world is the thing that is broken`;
+    return {
+      result: { ok: false, reason: 'run-failed', status: 'failed', error },
+      settle: { status: 'failed', error, output, refusal: SCRIPT_BLIND, ...record },
     };
   }
   if (!gate) {

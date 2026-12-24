@@ -25,6 +25,7 @@ import {
   proposeVariable,
   readVariableProposals,
 } from './variables-proposals.js';
+import { copyVariable, revealVariable } from './variables-read.js';
 import { deliverRunVariables } from './variables-run-door.js';
 import {
   changeVariable,
@@ -32,7 +33,6 @@ import {
   readVariableEvents,
   readVariables,
   removeVariable,
-  revealVariable,
 } from './variables-service.js';
 import { deployThroughTarget, syncTargetVariables } from './variables-target-door.js';
 
@@ -177,6 +177,12 @@ variableRoutes.post(
     return c.json(await revealVariable(id, c.get('userId'), variable));
   },
 );
+
+variableRoutes.post('/:id/variables/:variable/copy', variableParam, MANAGE, noQuery, async (c) => {
+  const { id, variable } = c.req.valid('param');
+  c.header('Cache-Control', 'no-store');
+  return c.json(await copyVariable(id, c.get('userId'), variable));
+});
 
 /**
  * The target door (REQ-80 BC-10): an environment's effective variables written into its forge-ops

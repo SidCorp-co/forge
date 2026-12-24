@@ -10,11 +10,12 @@ export const OPTION_WORDS_MAX = 14;
 
 const OPTION_LINE = BLOCK_OPTION_LINE;
 const CHOICE_WORDS =
-  /(?<![\p{L}\p{N}_])(?:either|alternatively|two (?:ways|options)|one way|another way|hoặc|hay là|một là|cách một|cách hai)(?![\p{L}\p{N}_])/iu; // i18n-allow: the Vietnamese words of a choice
-const OR_QUESTION = /[^.?!\n]*(?<![\p{L}\p{N}_])(?:or|hay|hoặc)(?![\p{L}\p{N}_])[^.?!\n]*\?/iu; // i18n-allow: the Vietnamese words of a choice
+  /(?<![\p{L}\p{N}_])(?:either|or|alternatively|two (?:ways|options)|one way|another way|hoặc|hay là|hay|một là|cách một|cách hai)(?![\p{L}\p{N}_])/iu; // i18n-allow: the Vietnamese words of a choice
+const QUESTION_SENTENCE = /[^.?!\n]*\?/gu;
 
 export const choiceInProse = (text: string): boolean =>
-  optionLinesIn(text).length < 2 && (CHOICE_WORDS.test(text) || OR_QUESTION.test(text));
+  optionLinesIn(text).length < 2 &&
+  (text.match(QUESTION_SENTENCE) ?? []).some((q) => CHOICE_WORDS.test(q));
 const TABLE_LINE = /^\s*\|.*\|\s*$/u;
 
 const linesOf = (text: string): string[] => text.split('\n').filter((l) => l.trim().length > 0);
@@ -23,6 +24,10 @@ export const lineCountIn = (text: string): number => linesOf(text).length;
 
 export const optionLinesIn = (text: string): string[] =>
   linesOf(text).filter((l) => OPTION_LINE.test(l));
+
+export const asksIn = (text: string): boolean =>
+  linesOf(text).some((l) => !OPTION_LINE.test(l) && decisionsIn(l) > 0) ||
+  (optionLinesIn(text).length >= 2 && RECOMMENDS.test(text));
 
 const wordsIn = (line: string): number => line.trim().split(/\s+/u).length;
 
@@ -58,9 +63,10 @@ export function shapeFindingsIn(text: string, maxLines: number = REPLY_MAX_LINES
       problem: 'it writes a table as text: render it as an image (support.render) and attach it',
     });
   }
-  const options = optionLinesIn(text);
+  const asked = asksIn(text);
+  const options = asked ? optionLinesIn(text) : [];
   const prose = choiceInProse(text);
-  const asks = options.length >= 2 || decisionsIn(text) > 0 || prose;
+  const asks = asked || prose;
   if (prose) {
     found.push({
       rule: 'ROOM_REPLY_CHOICE_IN_PROSE',
@@ -171,8 +177,7 @@ export interface ReplayMeasure {
   broken: { id: string; problems: string[] }[];
 }
 
-export const isQuestion = (text: string): boolean =>
-  optionLinesIn(text).length >= 2 || decisionsIn(text) > 0;
+export const isQuestion = (text: string): boolean => decisionsIn(text) > 0 || asksIn(text);
 
 export function measureReplay(replies: readonly ReplayReply[]): ReplayMeasure {
   const broken = replies
