@@ -191,7 +191,6 @@ export async function writeSecret(input: {
       valueEnc: encryptSecret(input.value),
     });
     const fingerprint = fingerprintSecret(projectId, input.value);
-    // the secret is one sensitive value of the project's one store: listed, revealed and audited as any (ISS-2143)
     await holdNamedSecret(tx, {
       projectId,
       scope: input.scope,

@@ -381,8 +381,6 @@ describe('BC-4: every read is recorded, and the value leaves only in the read', 
       'GET',
       `/api/projects/${world.projectId}/secrets/test-store/docs-epodsystem-key`,
     );
-    // the secret is a sensitive value of the one store now: the old path redirects, naming the reveal door
-    // and still the acting door (ISS-2143)
     expect(guessed.status).toBe(308);
     expect(JSON.stringify(guessed.body)).toContain('/reveal');
     expect(JSON.stringify(guessed.body)).toContain(

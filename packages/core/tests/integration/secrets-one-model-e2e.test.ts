@@ -1,20 +1,6 @@
-/**
- * A project's secrets and variables are one kind of value (ISS-2143, REQ-146), against real Postgres.
- * A secret stored through the old path (`PUT /secrets/<scope>/<name>`) is a sensitive value of the one
- * store: listed masked with its ref (BC-1), revealed through the door variables have by a project admin
- * with the audit row naming who, when and from where, and refused to a member by name (BC-2), never
- * to an agent credential, which reads at the acting door (BC-3, `acting-secrets-e2e.test.ts` holds that
- * door's refusals: an undeclared secret, a reader the declaration does not name, a person's credential).
- * The testing and acting doors read the same stored value (BC-4), and the old value route answers a 308
- * naming the new door (BC-5). A secret is never injected into an environment, and its change and
- * delete at the variables door are refused by name, since its own door checks its sign-in and profiles.
- * Planted red by dropping `holdNamedSecret` from `writeSecret`: the list shows no row and the reveal
- * finds nothing; by letting `listVariables` take every scope: the injection case finds the secret.
- *
- * @direct-test-of packages/core/src/project-config/variables-read.ts
- * @direct-test-of packages/core/src/project-config/secret-routes.ts
- * @direct-test-of packages/core/src/project-config/secret-write.ts
- */
+// @direct-test-of packages/core/src/project-config/variables-read.ts
+// @direct-test-of packages/core/src/project-config/secret-routes.ts
+// @direct-test-of packages/core/src/project-config/secret-write.ts
 
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -61,9 +47,14 @@ interface Listed {
 }
 
 async function stored(token = w.owner, value = VALUE) {
-  const res = await api(token, 'PUT', `/api/projects/${w.projectId}/secrets/cloudflare/epod-token`, {
-    value,
-  });
+  const res = await api(
+    token,
+    'PUT',
+    `/api/projects/${w.projectId}/secrets/cloudflare/epod-token`,
+    {
+      value,
+    },
+  );
   expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
 }
 
@@ -113,7 +104,9 @@ describe('BC-1: a secret stored through the old path is a masked sensitive value
       expect(JSON.stringify(listed)).not.toContain(VALUE);
     }
     expect(
-      JSON.stringify(await rows<Record<string, unknown>>(sql`SELECT * FROM project_variable_events`)),
+      JSON.stringify(
+        await rows<Record<string, unknown>>(sql`SELECT * FROM project_variable_events`),
+      ),
     ).not.toContain(VALUE);
   });
 
@@ -137,14 +130,18 @@ describe('BC-2: a project admin reveals it, audited; a member is refused by name
       actor_id: string;
       at: Date;
       detail: { from?: string };
-    }>(sql`SELECT act, key, actor_id, at, detail FROM project_variable_events WHERE act = 'revealed'`);
+    }>(
+      sql`SELECT act, key, actor_id, at, detail FROM project_variable_events WHERE act = 'revealed'`,
+    );
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ key: REF, actor_id: w.ownerId });
     expect(events[0]?.detail.from).toEqual(expect.any(String));
     expect(events[0]?.detail.from?.length).toBeGreaterThan(0);
     expect(events[0]?.at).toBeInstanceOf(Date);
     expect(
-      JSON.stringify(await rows<Record<string, unknown>>(sql`SELECT * FROM project_variable_events`)),
+      JSON.stringify(
+        await rows<Record<string, unknown>>(sql`SELECT * FROM project_variable_events`),
+      ),
     ).not.toContain(VALUE);
   });
 
@@ -187,7 +184,11 @@ describe('BC-5: the old routes answer naming the new door', () => {
   it('redirects the old value path (308) to the list, naming the reveal door and no value', async () => {
     await stored();
     const v = await theVariable();
-    const res = await api(w.owner, 'GET', `/api/projects/${w.projectId}/secrets/cloudflare/epod-token`);
+    const res = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${w.projectId}/secrets/cloudflare/epod-token`,
+    );
     expect(res.status).toBe(308);
     expect(res.headers.get('location')).toBe(base());
     expect(res.body).toMatchObject({ code: 'SECRET_MOVED', variable: v.id });
@@ -212,7 +213,11 @@ describe('one row follows the secret through its own door', () => {
     const second = await theVariable();
     expect(second.id).toBe(first.id);
     expect(second.version).toBe(first.version + 1);
-    const del = await api(w.owner, 'DELETE', `/api/projects/${w.projectId}/secrets/cloudflare/epod-token`);
+    const del = await api(
+      w.owner,
+      'DELETE',
+      `/api/projects/${w.projectId}/secrets/cloudflare/epod-token`,
+    );
     expect(del.status, JSON.stringify(del.body)).toBe(200);
     expect(((await api(w.owner, 'GET', base())).body as unknown as Listed).variables).toEqual([]);
   });
@@ -220,7 +225,10 @@ describe('one row follows the secret through its own door', () => {
   it('refuses a change or a delete at the variables door by name, pointing at the secret door', async () => {
     await stored();
     const v = await theVariable();
-    const put = await api(w.owner, 'PUT', `${base()}/${v.id}`, { baseVersion: v.version, value: 'x'.repeat(24) });
+    const put = await api(w.owner, 'PUT', `${base()}/${v.id}`, {
+      baseVersion: v.version,
+      value: 'x'.repeat(24),
+    });
     expect(put.status).toBe(409);
     expect(codeOf(put.body)).toBe('VARIABLE_NAMED_SECRET');
     expect(JSON.stringify(put.body)).toContain('/secrets/cloudflare/epod-token');

@@ -67,7 +67,6 @@ async function issueAt(seq: number, status: 'closed' | 'awaiting_release' | 'in_
     criteria: [{ n: 1, statement: 'Health answers the version and commit' }],
   });
   expect(put.status, JSON.stringify(put.body)).toBeLessThan(300);
-  // the short is judged at the issue's own landing: a commit the project holds (ISS-2144)
   await rows(sql`UPDATE issues SET merged_commit_sha = ${SHA} WHERE id = ${id}`);
   await seedIssueStatus(id, status);
   return id;
@@ -104,7 +103,9 @@ describe('a short reaches an issue as a fail does (ISS-1989)', () => {
 
   it('does not reopen on a short at a commit the project does not hold, nor on one a later pass replaced (ISS-2144 c1)', async () => {
     const strange = await issueAt(5, 'closed');
-    await rows(sql`UPDATE issues SET merged_commit_sha = ${'3b0f13ee87b8000000000000000000000000beef'} WHERE id = ${strange}`);
+    await rows(
+      sql`UPDATE issues SET merged_commit_sha = ${'3b0f13ee87b8000000000000000000000000beef'} WHERE id = ${strange}`,
+    );
     await judge(strange, 'short');
     expect(await statusOf(strange)).toBe('closed');
   });

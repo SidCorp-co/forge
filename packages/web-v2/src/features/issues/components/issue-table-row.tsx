@@ -204,7 +204,6 @@ export function LastWriteCell({ ms, stuck, exact }: { ms: number | null; stuck: 
   const time = useTimeFormat();
   if (ms === null) return <span className="fg-caption">—</span>;
   const label = time.elapsed(ms);
-  // the exact time is the tooltip's, which a focus or a tap opens as a pointer does
   const cell = (
     <button
       type="button"

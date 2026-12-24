@@ -343,7 +343,6 @@ export async function createVariable(
   }
 }
 
-/** A project secret is written and removed at its own door, which tries its sign-in and its testing profiles first. */
 export function refuseNamedSecret(row: VariableRow, act: string): void {
   const ref = namedSecretRefOf(row);
   if (ref === null) return;

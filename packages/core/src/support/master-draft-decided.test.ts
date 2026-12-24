@@ -9,7 +9,9 @@ vi.mock('../db/client.js', () => ({
     select: () => ({
       from: () => ({
         where: () => ({
-          orderBy: () => ({ limit: async () => [{ id: 'i1', n: 2138, title: 'Stale digest queue owner line' }] }),
+          orderBy: () => ({
+            limit: async () => [{ id: 'i1', n: 2138, title: 'Stale digest queue owner line' }],
+          }),
         }),
       }),
     }),
@@ -53,7 +55,9 @@ describe('the draft check reads decisions recorded on issues (ISS-2129 c5)', () 
 
   it('negative: a plain status draft, or an unrelated ask, finds nothing', async () => {
     m.decisions.mockResolvedValue([ruling]);
-    expect(await decidedAboutDraft(actor, 'The stale digest queue owner line shipped.')).toEqual([]);
+    expect(await decidedAboutDraft(actor, 'The stale digest queue owner line shipped.')).toEqual(
+      [],
+    );
     expect(await decidedAboutDraft(actor, 'Should we rotate the staging credential?')).toEqual([]);
   });
 });

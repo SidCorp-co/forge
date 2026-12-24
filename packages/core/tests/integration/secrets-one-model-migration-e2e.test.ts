@@ -1,17 +1,4 @@
-/**
- * Migration 0791, run by drizzle's own migrator over the rows a deploy can find (ISS-2143, REQ-146
- * BC-5): every project secret outside scope `var` becomes a sensitive variable keyed
- * `secret://<scope>/<name>` over the row that already holds its value. Count and one digest over each
- * secret's stored bytes are equal before and after (the migration itself aborts on a difference, and
- * names the count and digest in its notice); the stored bytes are untouched, so the testing and acting
- * doors read what they read before; the fingerprint is the last audited one, or `unrecorded` where no
- * audit row kept one; an environment variable's own value row is left alone.
- * Planted red by deleting the INSERT from the migration: the DO block aborts naming the first secret
- * with no variable; and by inserting with `type = 'plain'`: the same block aborts, the key and type
- * being part of what it counts.
- *
- * @direct-test-of packages/core/drizzle/migrations/0791_a_project_secret_is_a_sensitive_value_in_the_one_variables_store.sql
- */
+// @direct-test-of packages/core/drizzle/migrations/0791_a_project_secret_is_a_sensitive_value_in_the_one_variables_store.sql
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -126,7 +113,6 @@ describe('0791: every project secret becomes a sensitive value with nothing lost
     expect((await held(other)).map((r) => [r.key, r.fingerprint, r.value_md5])).toEqual([
       ['secret://dev/qa', 'fp-other', md5(c)],
     ]);
-    // the bytes the testing and acting doors read are the bytes that were there
     const [bytes] = await m.sql<{ value_enc: Buffer }[]>`
       SELECT value_enc FROM project_secrets WHERE project_id = ${p} AND scope = 'dev' AND name = 'qa'`;
     expect(Buffer.compare(bytes?.value_enc as Buffer, b)).toBe(0);

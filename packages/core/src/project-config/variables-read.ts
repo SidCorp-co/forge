@@ -1,7 +1,3 @@
-// A person's read of one value, shown (`revealed`) or copied unseen (`copied`): audited with who, when and
-// from where, the value never logged (ISS-2135). An environment variable and a project secret held as a
-// sensitive value (ISS-2143, REQ-146) are read at this one door, by a holder of env.manage (the admin role).
-
 import { ENV_MANAGE } from '@forge/contracts/variables';
 import { db } from '../db/client.js';
 import { fingerprintSecret } from '../integrations/index.js';
@@ -38,7 +34,6 @@ async function readValueFor(
   const read = await db.transaction(async (tx) => {
     const held = await heldOrRefuse(tx, projectId, id);
     const value = await heldValue(held, tx);
-    // a secret moved here before any audit kept its digest gets it now, from the value just read
     const fingerprint =
       held.fingerprint === UNRECORDED ? fingerprintSecret(projectId, value) : held.fingerprint;
     if (fingerprint !== held.fingerprint) await healFingerprint(tx, held.id, fingerprint);

@@ -16,8 +16,8 @@ import { type Context, Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { RefusalError } from '../lib/refusal.js';
-import { getClientIp } from '../middleware/rate-limit.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
+import { getClientIp } from '../middleware/rate-limit.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule, requiresOnParam } from '../permissions/index.js';
 import { jobCredential } from './testing-secrets-routes.js';
@@ -167,7 +167,6 @@ variableRoutes.delete(
   },
 );
 
-/** Where a read came from, as the request says it: its address and its client, never its body. */
 const fromOf = (c: Context): string =>
   `${getClientIp(c) ?? 'direct'} ${c.req.header('user-agent')?.split(' ')[0] ?? 'unknown client'}`.slice(
     0,

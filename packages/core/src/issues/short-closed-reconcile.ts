@@ -38,7 +38,6 @@ interface ClosedRow {
 
 type Executor = Pick<Db, 'execute' | 'transaction'>;
 
-/** Every short that is the newest verdict of a live criterion on a closed issue. */
 async function selectNewestShortIds(conn: Executor): Promise<string[]> {
   const rows = (await conn.execute(sql`
     SELECT v.id FROM criterion_verdicts v
@@ -66,8 +65,6 @@ export async function runShortClosedReconcileOnce(
                    WHERE c.issue_id = i.id AND c.retired_at IS NULL AND v.verdict = 'short')
      ORDER BY i.project_id, i.iss_seq
   `)) as unknown as ClosedRow[];
-  // ISS-2144: only a short that is the newest of its criterion at a held commit or release build
-  // stands (`fail-reopen.ts:heldStandingShorts`), so an unset marker never reopens a put-back issue
   const shortIds = await selectNewestShortIds(conn);
   const standing = await heldStandingShorts(shortIds, conn);
   if (closed.length > 0) {

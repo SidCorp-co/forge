@@ -83,7 +83,6 @@ export const issueListFilterFields = {
   /** ISS-1257 — widen `status` to also match an issue a person owes an answer, whatever its status. */
   orWaitingOnPerson: z.stringbool().optional(),
   key: issueKeyFilterSchema.optional(),
-  /** Who filed it, by provenance (a detector key or a system channel), never by title: `auto` or `manual`. Counted in the status buckets too, so a count is its rows. */
   source: z.enum(['auto', 'manual']).optional(),
   label: oneOrMany(z.string().trim().min(1)),
   module: oneOrMany(z.string().trim().min(1)),

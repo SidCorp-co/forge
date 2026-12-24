@@ -32,14 +32,11 @@ const lineOf = (s: StaleIssue, base: string, slug: string) =>
       : ''
   }`;
 
-/**
- * The one line a queue owner is told when the digest's only act is theirs (ISS-2139 c8): the count and the
- * oldest item with its age, never a list. Not sent from here: `handOwnerNotice` reaches the project's own
- * thread or the project owner's DM and has no route to another person's channel.
- */
 export function queueOwnerLine(items: readonly StaleIssue[]): string | null {
   const oldest = [...items].sort((a, b) => b.hours - a.hours)[0];
-  return oldest ? `${items.length} việc chưa ai nhận; cũ nhất — ${clip(oldest.title)}: ${oldest.hours} giờ` : null; // i18n-allow: the owner's language
+  return oldest
+    ? /* i18n-allow: the owner's language */ `${items.length} việc chưa ai nhận; cũ nhất — ${clip(oldest.title)}: ${oldest.hours} giờ`
+    : null;
 }
 
 const crossedAt = (s: StaleIssue) =>

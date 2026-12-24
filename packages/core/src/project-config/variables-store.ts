@@ -23,10 +23,6 @@ export type EventRow = typeof projectVariableEvents.$inferSelect;
 /** The name a value is stored under: one per variable or proposal, never reused. */
 export const valueNameOf = (kind: 'v' | 'p', id: string) => `${kind}-${id.replaceAll('-', '')}`;
 
-/**
- * The variables an environment is given: scope `var` alone. A project secret held as a sensitive value
- * (`listAllValues`) is read by its testing or acting door and never injected into a run or an env file.
- */
 export async function listVariables(projectId: string, tx: Tx = db): Promise<VariableRow[]> {
   return tx
     .select()
@@ -40,7 +36,6 @@ export async function listVariables(projectId: string, tx: Tx = db): Promise<Var
     .orderBy(projectVariables.key, projectVariables.environment);
 }
 
-/** Every value the project holds, plain and sensitive, variables and named secrets alike (ISS-2143). */
 export async function listAllValues(projectId: string, tx: Tx = db): Promise<VariableRow[]> {
   return tx
     .select()
@@ -49,16 +44,11 @@ export async function listAllValues(projectId: string, tx: Tx = db): Promise<Var
     .orderBy(projectVariables.key, projectVariables.environment);
 }
 
-/** The ref (`<scope>/<name>`) of a row that is a named project secret; null for an environment variable. */
 export const namedSecretRefOf = (row: Pick<VariableRow, 'key' | 'secretScope'>): string | null =>
   row.secretScope !== VARIABLE_SECRET_SCOPE && row.key.startsWith(NAMED_SECRET_KEY_PREFIX)
     ? row.key.slice(NAMED_SECRET_KEY_PREFIX.length)
     : null;
 
-/**
- * A named secret just written is held as a sensitive value: its row is created, or its fingerprint
- * and version move with the write. Runs in the write's own transaction, beside the value.
- */
 export async function holdNamedSecret(
   tx: Tx,
   row: {
@@ -84,7 +74,11 @@ export async function holdNamedSecret(
       updatedBy: row.userId,
     })
     .onConflictDoUpdate({
-      target: [projectVariables.projectId, projectVariables.secretScope, projectVariables.secretName],
+      target: [
+        projectVariables.projectId,
+        projectVariables.secretScope,
+        projectVariables.secretName,
+      ],
       set: {
         fingerprint: row.fingerprint,
         version: sql`${projectVariables.version} + 1`,
@@ -94,7 +88,6 @@ export async function holdNamedSecret(
     });
 }
 
-/** The sensitive value that holds a project secret, by its ref; null where the project holds none. */
 export async function namedSecretRow(
   projectId: string,
   scope: string,
@@ -114,7 +107,6 @@ export async function namedSecretRow(
   return row ?? null;
 }
 
-/** A named secret removed leaves no row naming a value that is gone. */
 export async function releaseNamedSecret(
   tx: Tx,
   projectId: string,
@@ -132,10 +124,8 @@ export async function releaseNamedSecret(
     );
 }
 
-/** What the migration records for a secret no audit row ever gave a fingerprint. */
 export const UNRECORDED = 'unrecorded';
 
-/** Settle a fingerprint a migrated secret held as `unrecorded`, once a read has the value to digest. */
 export async function healFingerprint(tx: Tx, id: string, fingerprint: string): Promise<void> {
   await tx
     .update(projectVariables)

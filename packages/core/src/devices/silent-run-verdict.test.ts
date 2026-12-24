@@ -22,7 +22,6 @@ describe('silentRunVerdict (ISS-2136)', () => {
     });
   });
 
-  // criterion 2: freed within 80 min = 45 to suspect + 30 for the answer, with a sweep every 5
   it('ends a suspect no one answered after a further 30 minutes, and not sooner', () => {
     const suspectedAt = at(45 * MIN);
     expect(silentRunVerdict({ now: at(45 * MIN + 29 * MIN), lastSignAt: T0, suspectedAt })).toEqual(
@@ -66,12 +65,8 @@ describe('silentRunVerdict (ISS-2136)', () => {
   });
 });
 
-// criterion 4 (judge A, de6ad78d30): the box beats every held run about every 5 minutes, so a beat
-// counted as a sign kept a zombie unsuspected forever. `latestSign` takes no beat, and the reaper feeds it
-// only turn rows, lease writes, the master's answer and the declaration.
 describe('latestSign: a box beat is no sign of work (ISS-2136)', () => {
   it('a run that only beats for 45 minutes becomes a suspect', () => {
-    // started at T0, no turn, no lease write, no answer; beats every 5 min are not passed in at all
     const sign = latestSign([
       { at: T0, kind: 'declaration' },
       { at: T0, kind: 'start' },
@@ -81,7 +76,11 @@ describe('latestSign: a box beat is no sign of work (ISS-2136)', () => {
     ]);
     expect(sign?.kind).toBe('declaration');
     expect(
-      silentRunVerdict({ now: at(SUSPECT_AFTER_MS), lastSignAt: sign?.at ?? T0, suspectedAt: null }),
+      silentRunVerdict({
+        now: at(SUSPECT_AFTER_MS),
+        lastSignAt: sign?.at ?? T0,
+        suspectedAt: null,
+      }),
     ).toEqual({ act: 'suspect' });
   });
 

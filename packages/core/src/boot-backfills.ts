@@ -85,7 +85,6 @@ export async function runOnceBackfills(): Promise<void> {
         'boot: a closed issue with a standing short was reopened',
       );
   }
-  // ISS-2144 c2: what that reconcile reopened on a short no held commit carries, put back to closed once
   const restore = await runShortClosedRestoreOnce();
   if (restore) {
     for (const r of restore.refusals)

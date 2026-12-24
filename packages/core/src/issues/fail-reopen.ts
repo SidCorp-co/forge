@@ -27,25 +27,16 @@ type Failed = VerdictFailed & { issueId: string; verdictId: string };
 /** The statuses past an issue's build, where a fail sends it back: its work is resolved. */
 const PAST_BUILD: ReadonlySet<string> = new Set(ISSUE_RESOLVED_STATUSES);
 
-/** Where a reopen came from (ISS-2144 c3): its reason leads with it, so a bulk reopen reads apart from a regression. */
 export type ReopenSource =
   | { kind: 'verdict'; id: string }
   | { kind: 'reconcile'; id: string }
   | { kind: 'release_check'; id: string | null };
 
-/** The lead of a reopen's reason: `Reopened by <kind> <id>`. */
 export function reopenSourceLead(s: ReopenSource): string {
   const kind = s.kind === 'release_check' ? 'release check' : s.kind;
   return s.id ? `Reopened by ${kind} ${s.id}` : `Reopened by ${kind}`;
 }
 
-/**
- * Of `verdictIds`, the shorts that may reopen a closed issue (ISS-2144 c1): the NEWEST verdict of a live
- * criterion (a later pass, fail or short replaces it), judged at a commit the project holds (the issue's
- * own landing, or a commit a served-ancestry reading carries or served) or on a release build. A short
- * at a commit nothing of the project holds is no regression evidence. The one rule the live door and
- * the boot reconcile share.
- */
 export async function heldStandingShorts(
   verdictIds: readonly string[],
   conn: Pick<Db, 'execute'> = db,
@@ -120,7 +111,6 @@ export async function reopenOnFail(p: Failed): Promise<void> {
   // a short at `awaiting_release` is the release's to hold, naming it (`release-batch` criteria hold,
   // RELEASE_CRITERIA_UNEARNED); only `closed`, which says the criteria were met, is contradicted (ISS-1989)
   if (p.verdict === 'short' && row.status !== 'closed') return;
-  // a short counts only as the newest verdict of its criterion at a commit the project holds (ISS-2144)
   if (p.verdict === 'short' && !(await heldStandingShorts([p.verdictId])).has(p.verdictId)) {
     logger.info(
       { issueId: row.id, verdictId: p.verdictId },
@@ -193,7 +183,6 @@ async function sendBack(
 export async function reopenOnCheckFail(p: {
   issueId: string;
   what: string;
-  /** The check's own id, where it has one; the reopen's reason names it. */
   checkId?: string | null;
 }): Promise<'reopened' | 'stays' | 'unknown'> {
   const [row] = await db

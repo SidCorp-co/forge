@@ -82,7 +82,6 @@ async function closedWith(
     expect(again.status, JSON.stringify(again.body)).toBe(201);
     await settleOutbox();
   }
-  // the project holds the commit the short names only where the issue landed at it (ISS-2144)
   await rows(sql`UPDATE issues SET merged_commit_sha = ${landedAt} WHERE id = ${id}`);
   await seedIssueStatus(id, 'closed');
   return id;
@@ -103,7 +102,9 @@ describe('closed issues with a standing short (ISS-1989)', () => {
     const said = await rows<{ reason: string | null }>(
       sql`SELECT reason FROM kernel_transitions WHERE entity_id = ${shorted} AND to_status = 'reopen'`,
     );
-    expect(said[0]?.reason).toContain('Reopened by reconcile ISS-1989: criterion 1 stands judged short');
+    expect(said[0]?.reason).toContain(
+      'Reopened by reconcile ISS-1989: criterion 1 stands judged short',
+    );
     // the move reads on the issue's own activity as every move does (`issue.statusChanged`, with its reason)
     await settleOutbox();
     const feed = await rows<{ reason: string | null }>(
@@ -115,14 +116,12 @@ describe('closed issues with a standing short (ISS-1989)', () => {
 
   it('selects only the newest short at a held commit: an old or non-project short is never reopened, marker set or not (ISS-2144 c1)', async () => {
     const heldShort = await closedWith(4, 'short');
-    const offProject = await closedWith(5, 'short', null); // ISS-33's case: judged where the project holds nothing
-    const replaced = await closedWith(6, 'short', SHA, true); // a later pass replaced the short
+    const offProject = await closedWith(5, 'short', null);
+    const replaced = await closedWith(6, 'short', SHA, true);
     const first = await runShortClosedReconcileOnce();
     expect(first?.reopened).toEqual([{ issueId: heldShort, criteria: [1] }]);
     expect(await statusOf(offProject)).toBe('closed');
     expect(await statusOf(replaced)).toBe('closed');
-    // the marker unset (an operator deleted it: DELETE FROM backfill_markers WHERE key = 'short-closed-reconcile'),
-    // an issue put back to closed is still not selected again
     await rows(sql`DELETE FROM backfill_markers WHERE key = 'short-closed-reconcile'`);
     await rows(sql`UPDATE issues SET status = 'closed' WHERE id = ${heldShort}`);
     await rows(sql`UPDATE issues SET merged_commit_sha = NULL WHERE id = ${heldShort}`);

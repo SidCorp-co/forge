@@ -28,20 +28,13 @@ const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`
 /** The `project_secrets` scope a variable's value lives under: one store of secret values (REQ-80). */
 export const VARIABLE_SECRET_SCOPE = 'var';
 
-/**
- * The key of a project secret held as a sensitive value (ISS-2143, REQ-146): its ref, the key its audit
- * rows already carry. A key an environment variable can have never starts with it.
- */
 export const NAMED_SECRET_KEY_PREFIX = 'secret://';
 
 /**
  * A project's environment variable (REQ-80 BC-1, BC-2): a key at a scope (every environment, or one
  * the project document declares), its type and protected flag. Its value is never here: it is the
  * `project_secrets` row `(project_id, 'var', secret_name)`, encrypted by the same vault, and the
- * fingerprint is a keyed digest of it. A project secret outside scope `var` is the same row kind
- * (ISS-2143): type `secret`, no environment, keyed `secret://<scope>/<name>`, its `secret_scope` and
- * `secret_name` the coordinates its value was always stored at, so the testing and acting doors read it
- * as before; it is never injected into an environment (`listVariables` takes scope `var` alone).
+ * fingerprint is a keyed digest of it.
  */
 export const projectVariables = pgTable(
   'project_variables',

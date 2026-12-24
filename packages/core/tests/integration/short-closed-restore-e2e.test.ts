@@ -1,11 +1,4 @@
-/**
- * ISS-2144 c2: the issues the ISS-1989 boot reconcile reopened on a short no held commit carries go
- * back to `closed`, once. Planted (written red-first, not run by the builder): a reconcile reopen on
- * a non-held short, one on a HELD short (stays), one a person commented on after (stays), one a
- * person reopened again (stays), one the machine refuses (marker unset), and a second run.
- *
- * @direct-test-of packages/core/src/issues/short-closed-restore.ts
- */
+// @direct-test-of packages/core/src/issues/short-closed-restore.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -49,7 +42,6 @@ beforeEach(async () => {
   token = await userToken(ownerId);
 });
 
-/** A closed issue with a short at `shortAt`, landed at `landedAt`, reopened by the reconcile as it ran on 2026-12-20. */
 async function reopenedByReconcile(seq: number, shortAt: string, landedAt: string) {
   const { id } = await createTestIssue(projectId, ownerId, seq, {
     status: 'in_progress',
@@ -71,8 +63,9 @@ async function reopenedByReconcile(seq: number, shortAt: string, landedAt: strin
   await settleOutbox();
   await rows(sql`UPDATE issues SET merged_commit_sha = ${landedAt} WHERE id = ${id}`);
   await seedIssueStatus(id, 'closed');
-  // the reconcile as it ran before ISS-2144: its reopen row and reason are what the restore reads
-  await rows(sql`UPDATE issues SET status = 'reopen', reopen_count = reopen_count + 1 WHERE id = ${id}`);
+  await rows(
+    sql`UPDATE issues SET status = 'reopen', reopen_count = reopen_count + 1 WHERE id = ${id}`,
+  );
   await rows(sql`
     INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, reason, actor_type, actor_agency, actor_id, source)
     VALUES ('issue', ${id}, 'closed', 'reopen',
@@ -112,7 +105,9 @@ describe('reconcile reopens put back (ISS-2144 c2)', () => {
   it('leaves an issue a person commented on, or reopened again, at reopen', async () => {
     const commented = await reopenedByReconcile(3, OTHER, SHA);
     const reopenedAgain = await reopenedByReconcile(4, OTHER, SHA);
-    await rows(sql`INSERT INTO comments (issue_id, author_id, body) VALUES (${commented}, ${ownerId}, 'still broken for me')`);
+    await rows(
+      sql`INSERT INTO comments (issue_id, author_id, body) VALUES (${commented}, ${ownerId}, 'still broken for me')`,
+    );
     await rows(sql`
       INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, reason, actor_type, actor_agency, actor_id, source)
       VALUES ('issue', ${reopenedAgain}, 'in_progress', 'reopen', 'a person reopened it', 'user', 'human', ${ownerId}, 'issues')`);
@@ -137,10 +132,11 @@ describe('reconcile reopens put back (ISS-2144 c2)', () => {
     expect(report?.refusals).toHaveLength(1);
     expect(report?.refusals[0]?.issueId).toBe(id);
     expect(await statusOf(id)).toBe('reopen');
-    const marker = await rows(sql`SELECT 1 FROM backfill_markers WHERE key = 'short-closed-restore'`);
+    const marker = await rows(
+      sql`SELECT 1 FROM backfill_markers WHERE key = 'short-closed-restore'`,
+    );
     expect(marker).toHaveLength(0);
   });
 });
 
-// the reconcile import keeps the planted reopen text honest against its source
 void runShortClosedReconcileOnce;

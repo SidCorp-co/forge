@@ -38,9 +38,6 @@ interface IssuesToolbarProps {
   trailing?: ReactNode;
 }
 
-
-// two rows: search · Filter popover · the active filters as removable chips · Reset, then the status chips,
-// each a stored status with the search's own count of it, beside the three presets (REQ-147)
 const PRESETS: readonly StatusPreset[] = ["default", "unfinished", "all"];
 
 function StatusChips({ status }: { status: IssuesToolbarProps["status"] }) {

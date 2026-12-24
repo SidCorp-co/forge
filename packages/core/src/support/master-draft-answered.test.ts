@@ -17,7 +17,9 @@ vi.mock('./master-voice-asked-person.js', () => ({
   mentionedMemberIn: async () => null,
   roomOwnerLabel: async () => 'Owner',
 }));
-vi.mock('../issues/record-events/decision-read.js', () => ({ reasonedDecisionsOn: async () => [] }));
+vi.mock('../issues/record-events/decision-read.js', () => ({
+  reasonedDecisionsOn: async () => [],
+}));
 vi.mock('./room-decision-search.js', () => ({
   findRoomDecisions: async () => ({ ok: true, value: { about: '', decisions: [] } }),
 }));

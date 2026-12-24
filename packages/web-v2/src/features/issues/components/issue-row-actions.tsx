@@ -249,7 +249,6 @@ const msSinceWrite = (row: IssueRow, now: number): number | null => {
   return Number.isNaN(at) ? null : Math.max(0, now - at);
 };
 
-/** The one line under a title that says what a person can act on: an open blocker, else an estimate that has passed. */
 function actionLine(t: Copy, row: IssueRow, eta: EtaWords | null): string | null {
   const blocker = liveDependencies(row.dependencies).incoming.find((e) => e.kind === "blocks" && e.holds);
   if (blocker) return t("issues.row.blockedBy", { key: blocker.fromDisplayId ?? t("issues.deps.anIssue") });
@@ -276,7 +275,6 @@ export function IssueTableLine({
   now: number;
   /** Why core reads this issue stuck and who acts on it, from the one standing read, or null. */
   stuck: string | null;
-  /** The ETA cell's words (`eta-words.ts`); null while the forecast has not answered. */
   eta: EtaWords | null;
 }) {
   const { open, pending } = useOpenIssue(slug, row.id);

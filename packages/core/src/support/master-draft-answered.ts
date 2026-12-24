@@ -1,5 +1,3 @@
-// What a master's draft check reads beside the shape (ISS-2129 criterion 4): the thread the draft posts into
-
 import type {
   SupportDraftAnswered,
   SupportDraftDecided,
@@ -53,7 +51,6 @@ export async function answeredInThread(
   const after = rows.filter(
     (r) => r.kind === 'message_in' && r.actorKind === 'member' && r.at > firstPost.at,
   );
-  // the whole wait window of the people addressed; where none wrote, whoever did
   const roomId = firstPost.roomId;
   const addressed = new Set(
     (
@@ -71,7 +68,6 @@ export async function answeredInThread(
   const theirs = after.filter((r) => addressed.has(r.label?.trim().toLowerCase() ?? ''));
   const pool = theirs.length > 0 ? theirs : after;
   if (pool.length === 0) return [];
-  // the answer that matches what the draft asks comes first; the rest is only the messages around it
   const draftWords = wordsOf(draft);
   const overlap = (r: (typeof pool)[number]) =>
     [...wordsOf(String((r.input as { text?: unknown } | null)?.text ?? ''))].filter((w) =>
@@ -100,10 +96,7 @@ export async function answeredInThread(
 }
 
 /** What an owner ruled on an issue (a reasoned decision record), which the room-decision table never holds. */
-async function decidedOnIssues(
-  projectId: string,
-  draft: string,
-): Promise<SupportDraftDecided[]> {
+async function decidedOnIssues(projectId: string, draft: string): Promise<SupportDraftDecided[]> {
   const words = [...wordsOf(draft)];
   if (words.length === 0) return [];
   const recent = await db
@@ -161,7 +154,9 @@ export function foundNote(
   if (answered.length > 0) {
     parts.push(
       `The thread this draft posts into holds ${answered.length} message(s) of a person after your first post there${
-        answered.length >= SHOWN ? ` (the one that matches the draft first, then the ones around it, ${SHOWN} at most: the latest ${SHOWN} are shown)` : ''
+        answered.length >= SHOWN
+          ? ` (the one that matches the draft first, then the ones around it, ${SHOWN} at most: the latest ${SHOWN} are shown)`
+          : ''
       } (${answered
         .map((a) => `${a.messageId ?? 'no id'} by ${a.by ?? 'a member'} at ${a.at}: "${a.text}"`)
         .join(

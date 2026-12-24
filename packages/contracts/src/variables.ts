@@ -60,7 +60,6 @@ export const VARIABLE_REFUSAL_CODES = [
 	"VARIABLE_KEY_UNKNOWN",
 	/** A run asked for a protected key it is not given (BC-8). */
 	"VARIABLE_PROTECTED_WITHHELD",
-	/** A project secret held as a sensitive value is changed or deleted at its secret door, not here (REQ-146). */
 	"VARIABLE_NAMED_SECRET",
 	/** A stored value does not decrypt under this core's key. */
 	"VARIABLE_VALUE_UNREADABLE",
@@ -165,9 +164,7 @@ export type DecideVariableProposalRequest = z.infer<typeof decideVariableProposa
 export interface VariableView {
 	id: string;
 	key: string;
-	/** `<scope>/<name>` where the value is a project secret (key `secret://<ref>`), the ref a testing profile or an acting declaration names; null for an environment variable (REQ-146). */
 	ref: string | null;
-	/** True for a value masked on every read and shown only through the reveal door (type secret or file) (REQ-146 BC-1). */
 	sensitive: boolean;
 	environment: string | null;
 	type: VariableType;

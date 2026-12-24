@@ -68,15 +68,8 @@ const secretView = (s: { ref: string; scope: string; name: string; updatedAt: Da
   updatedAt: s.updatedAt.toISOString(),
 });
 
-/**
- * Where a project secret is read now (ISS-2143, REQ-146): it is a sensitive value of the project's one
- * store, listed at `GET /variables` and revealed, audited, by a holder of env.manage at
- * `POST /variables/<id>/reveal`. The list and the writes of this file keep answering until clients move,
- * each saying so in a `Link` header and its body.
- */
 const variablesDoor = (id: string) => `/api/projects/${id}/variables`;
-const revealDoor = (id: string, variable: string) =>
-  `POST ${variablesDoor(id)}/${variable}/reveal`;
+const revealDoor = (id: string, variable: string) => `POST ${variablesDoor(id)}/${variable}/reveal`;
 const MOVED_SAYS =
   'a project secret is a sensitive value of the one store project variables live in: it is listed at GET /api/projects/<id>/variables (with its ref) and revealed by a project admin at POST /api/projects/<id>/variables/<variable>/reveal, audited with who, when and from where. This route keeps answering until clients have moved.';
 const successorHeader = (c: Context, id: string) => {
@@ -116,8 +109,6 @@ projectSecretRoutes.get('/:id/secrets', paramOf(idParam), READ, noQuery, async (
   });
 });
 
-// a value asked at a secret's own path is redirected to the one door a person reads it at; where the
-// project holds no such secret, refused naming the door each profile reads it at
 projectSecretRoutes.get(
   '/:id/secrets/:scope/:name',
   paramOf(secretParam),
@@ -130,7 +121,6 @@ projectSecretRoutes.get(
     const asked = `GET /api/projects/${id}/secrets/${scope}/${name}`;
     const held = await namedSecretRow(id, scope, name);
     if (held) {
-      // 308: the same GET, at the list that names the variable; the reveal is a POST, so it is told in the body
       c.header('Location', variablesDoor(id));
       c.header('Cache-Control', 'no-store');
       return c.json(

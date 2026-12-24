@@ -13,18 +13,11 @@ const CHOICE_WORDS =
   /(?<![\p{L}\p{N}_])(?:either|or|alternatively|two (?:ways|options)|one way|another way|hoặc|hay là|hay|một là|cách một|cách hai)(?![\p{L}\p{N}_])/iu; // i18n-allow: the Vietnamese words of a choice
 const SENTENCE = /[^.?!\n]+[.?!]?/gu;
 
-// An ask is known by what it requests of the person waiting, not by a '?' alone (ISS-2045 c1-c3): an
-// imperative to decide, a request for their word, or a question word opening a sentence. A statement that
-// merely holds 'hoặc' or 'either' matches none of these. // i18n-allow: Vietnamese word quoted
+const VI_ASK_WORDS =
+  'anh\\s+(?:chọn|duyệt|quyết|cho\\s+phép|xác\\s+nhận)|chọn\\s+(?:một|giúp|cho)|duyệt\\s+hay|có\\s+cho\\s+phép|em\\s+đề\\s+xuất|cho\\s+em\\s+biết|vui\\s+lòng\\s+(?:chọn|duyệt|cho\\s+biết)'; // i18n-allow: Vietnamese ask words
 const ASK_REQUEST = new RegExp(
   `(?<![\\p{L}\\p{N}_])(?:${[
-    'anh\\s+(?:chọn|duyệt|quyết|cho\\s+phép|xác\\s+nhận)', // i18n-allow: Vietnamese ask words
-    'chọn\\s+(?:một|giúp|cho)', // i18n-allow: Vietnamese ask words
-    'duyệt\\s+hay', // i18n-allow: Vietnamese ask words
-    'có\\s+cho\\s+phép', // i18n-allow: Vietnamese ask words
-    'em\\s+đề\\s+xuất', // i18n-allow: Vietnamese ask words
-    'cho\\s+em\\s+biết', // i18n-allow: Vietnamese ask words
-    'vui\\s+lòng\\s+(?:chọn|duyệt|cho\\s+biết)', // i18n-allow: Vietnamese ask words
+    VI_ASK_WORDS,
     'do\\s+you\\s+want',
     'would\\s+you\\s+like',
     'should\\s+(?:we|i)',
@@ -34,7 +27,7 @@ const ASK_REQUEST = new RegExp(
     'tell\\s+me',
   ].join('|')})(?![\\p{L}\\p{N}_])`,
   'iu',
-); // i18n-allow: the Vietnamese words of a request to decide
+);
 
 export const asksInSentence = (sentence: string): boolean =>
   /\?\s*$/u.test(sentence.trim()) ||

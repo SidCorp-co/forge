@@ -14,7 +14,6 @@ const PRIORITIES: readonly string[] = ISSUE_PRIORITIES;
 /** The params Clear all resets; sort and the host's own keys stay. */
 const FILTER_PARAMS = ["q", "priority", "createdBy", "assignee", "status", "source", "label", "module", "page"];
 
-/** Most recently written first: the page opens on what moved last. */
 export const DEFAULT_SORT: IssueSort = "updatedAt:desc";
 
 const oneOf = <T extends string>(raw: string | null, values: readonly string[], fallback: T): T => (raw && values.includes(raw) ? (raw as T) : fallback);

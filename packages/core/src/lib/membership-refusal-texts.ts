@@ -14,5 +14,4 @@ export const NOT_ORG_MEMBER_TEXT = `this user is not a member of the project's o
 
 export const PERSONAL_ORG_IMMUTABLE_MEMBERS_TEXT = `a personal org cannot take members; ${MOVE_PROJECT.replace('an org they belong to', 'a shared org')}, then add the person there`;
 
-export const MAIL_NOT_CONFIGURED_TEXT =
-  `this instance has no mail transport (SMTP_HOST is unset), so the invitation could never reach its invitee; add the person directly (they must already be in the project's org) or move the project into an org they belong to (${MOVE_ROUTE}); an operator can also set SMTP_HOST, SMTP_PORT, SMTP_USER and SMTP_PASS, or SMTP_DEBUG=1 to log the link instead`;
+export const MAIL_NOT_CONFIGURED_TEXT = `this instance has no mail transport (SMTP_HOST is unset), so the invitation could never reach its invitee; add the person directly (they must already be in the project's org) or move the project into an org they belong to (${MOVE_ROUTE}); an operator can also set SMTP_HOST, SMTP_PORT, SMTP_USER and SMTP_PASS, or SMTP_DEBUG=1 to log the link instead`;

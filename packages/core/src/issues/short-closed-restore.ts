@@ -1,18 +1,3 @@
-// ISS-2144 c2: the boot reconcile of ISS-1989 (`short-closed-reconcile.ts`) reopened closed issues on
-// any short, held or not; the held rule (`fail-reopen.ts:heldStandingShorts`) says most of those shorts
-// were no regression evidence. Once, at boot, each issue still at `reopen` whose LATEST move is that
-// reconcile's reopen, with nobody having touched it since (no comment, no verdict) and no newest fail or
-// held short standing, goes back to `closed`. `served_ancestry` is read here, in the held rule's own SQL:
-// the API cannot read it.
-//
-// The write is the issue machine's own undo act (`transitionIssueStatus(..., { undo: 'reopen' })`, the
-// `reopen → closed` edge of a wrongful reopen: `undo-guard.ts:undoFault`), so the move is a
-// `kernel_transitions` row, an `issue.statusChanged` activity and the machine's undo notice, with the merge
-// mark and release notes kept. Its holder guard passes for a caller holding `project.admin`, so the actor is
-// the project's creator. A row the machine refuses (not that actor's to move, archived, a running release)
-// is refused by name and the marker stays unset, so the next boot names it again; none is skipped silently.
-// A restored issue is no longer at `reopen`, so a second run changes nothing.
-
 import { sql } from 'drizzle-orm';
 import { backfillMarkedIn, markBackfillIn } from '../db/backfill-markers.js';
 import { type Db, db } from '../db/client.js';
@@ -28,19 +13,13 @@ import { postIssueNotice } from './ports.js';
 export const SHORT_CLOSED_RESTORE_KEY = 'short-closed-restore';
 
 export interface ShortClosedRestoreReport {
-  /** Issues at `reopen` when the run began. */
   reopenTotal: number;
   /** Issues at `reopen` the reconcile's reopen was the last word on. */
   candidates: number;
-  /** Put back to `closed`, each with the verdicts found not held and the reopen event it undid. */
   restored: Array<{ issueId: string; reopenEventId: string; notHeld: string[] }>;
-  /** Left at `reopen`, each with why and the verdicts that hold it. */
   stayed: Array<{ issueId: string; reason: string; verdictIds: string[] }>;
-  /** Not moved because the machine refused; the marker stays unset while any is. */
   refusals: Array<{ issueId: string; reason: string }>;
-  /** `reopenTotal` less `restored`: the reopen count after this run. */
   reopenAfter: number;
-  /** The date the run read, YYYY-MM-DD. */
   on: string;
 }
 
@@ -57,7 +36,6 @@ type Executor = Pick<Db, 'execute' | 'transaction'>;
 
 const RECONCILE_LEAD = 'Reopened by reconcile ISS-1989';
 
-/** The issues whose newest move is the reconcile's reopen and that nobody has touched since. */
 async function selectCandidates(conn: Executor): Promise<CandidateRow[]> {
   return (await conn.execute(sql`
     SELECT i.id, i.project_id, i.reopen_count, p.created_by AS admin_id,
@@ -86,7 +64,6 @@ async function selectCandidates(conn: Executor): Promise<CandidateRow[]> {
 
 const dayOf = (d: Date) => d.toISOString().slice(0, 10);
 
-/** Put the reconcile's wrongful reopens back to `closed`, once; null where it already ran to completion. */
 export async function runShortClosedRestoreOnce(
   conn: Executor = db,
   now: Date = new Date(),

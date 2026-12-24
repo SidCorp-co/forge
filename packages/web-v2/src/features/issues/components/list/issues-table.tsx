@@ -85,7 +85,6 @@ export function IssuesTable({
   selection?: TableSelection;
   /** Why each issue is stuck and who acts on it, by issue key, from the one standing read (REQ-48 BC-8, REQ-74 BC-5). */
   stuck: ReadonlyMap<string, StuckReason>;
-  /** The ETA cell's words for an issue key; null while the forecast has not answered. */
   etaOf: (key: string, status: IssueRow["status"]) => EtaWords | null;
 }) {
   const t = useCopy();
@@ -105,7 +104,6 @@ export function IssuesTable({
   const headers = sortTable.getHeaderGroups()[0]?.headers ?? [];
 
   return (
-    // One table runs edge to edge from the sidebar, scrolling sideways inside itself at phone width; one list with no group headings (ISS-49, REQ-147)
     <Table aria-label={t("issues.screen.title")} className="md:min-w-215">
       <THead>
         <TR>
