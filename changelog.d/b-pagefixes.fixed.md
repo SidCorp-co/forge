@@ -1,0 +1,1 @@
+**The Issues table reads on a phone and no longer overruns.** The status leads each row, the Waiting on cell is a short label with its reason on hover, the update time opens on tap in the one date format, and a filter switch shows a loading sign.
