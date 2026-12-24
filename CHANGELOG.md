@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1139] - 2026-12-24
+
+Room incidents are recorded, and a release waits for its gate check
+
+### Fixed
+
+- **Room receivers record incidents, and replies are measured as written.** One incident door is taught everywhere, the draft check counts a question block as one block and flags a choice buried in prose, and Agents shows each channel once.
+- **A release deploy waits for the declared gate check to finish.** It read the check seconds after the push and recorded false pending debt; it now polls up to `validation.gate.timeoutSeconds` (default 900), then refuses or records once (ISS-841).
+
 ## [0.4.0-dev.1137] - 2026-12-24
 
 Judges can check the git credential helper without printing a live password
