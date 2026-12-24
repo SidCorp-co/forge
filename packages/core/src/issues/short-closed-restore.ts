@@ -8,9 +8,10 @@ import { transitionIssueStatus } from './apply-transition.js';
 import { listCriteriaOf } from './criteria/store.js';
 import { heldStandingShorts } from './fail-reopen.js';
 import { postIssueNotice } from './ports.js';
+import { decideRestore, REOPEN_REQUEST_PATTERN } from './short-closed-restore-decide.js';
 
 /** The `backfill_markers` key set once every reconcile-reopened issue is decided. */
-export const SHORT_CLOSED_RESTORE_KEY = 'short-closed-restore';
+export const SHORT_CLOSED_RESTORE_KEY = 'short-closed-restore-2';
 
 export interface ShortClosedRestoreReport {
   reopenTotal: number;
@@ -19,6 +20,9 @@ export interface ShortClosedRestoreReport {
   restored: Array<{ issueId: string; reopenEventId: string; notHeld: string[] }>;
   stayed: Array<{ issueId: string; reason: string; verdictIds: string[] }>;
   refusals: Array<{ issueId: string; reason: string }>;
+  /** Candidates the restore did not decide, with why; capped at `DROPPED_CAP` (the count is `droppedTotal`). */
+  dropped: Array<{ issueId: string; reason: string }>;
+  droppedTotal: number;
   reopenAfter: number;
   on: string;
 }
@@ -30,37 +34,54 @@ interface CandidateRow {
   admin_id: string;
   event_id: string;
   reopened_at: Date | string;
+  merged: boolean;
+  later_reopen_by: string[] | null;
+  reopen_requests: number;
+  passes_after: number;
 }
 
 type Executor = Pick<Db, 'execute' | 'transaction'>;
 
 const RECONCILE_LEAD = 'Reopened by reconcile ISS-1989';
 
+/**
+ * Every issue at `reopen` that the boot reconcile reopened at some point in its history (not only
+ * the newest transition: a later lease sweep or reopen row must not hide it), with the facts
+ * `decideRestore` reads. No fact here is "silence": a comment or verdict existing disqualifies nothing.
+ */
 async function selectCandidates(conn: Executor): Promise<CandidateRow[]> {
   return (await conn.execute(sql`
     SELECT i.id, i.project_id, i.reopen_count, p.created_by AS admin_id,
-           t.id AS event_id, t.created_at AS reopened_at
+           t.id AS event_id, t.created_at AS reopened_at,
+           (i.merged_at IS NOT NULL) AS merged,
+           (SELECT array_agg(DISTINCT k.actor_agency)
+              FROM kernel_transitions k
+             WHERE k.entity = 'issue' AND k.entity_id = i.id AND k.to_status = 'reopen'
+               AND (k.created_at, k.id) > (t.created_at, t.id)
+               AND k.from_status IS DISTINCT FROM 'reopen'
+               AND NOT (k.reason LIKE ${`${RECONCILE_LEAD}%`} OR k.reason LIKE '%ISS-1989 reconcile%' OR k.reason LIKE '%stands judged short (verdict %), beside a release feed that counts it failing%')) AS later_reopen_by,
+           (SELECT count(*)::int FROM comments m
+             WHERE m.issue_id = i.id AND m.created_at >= t.created_at - interval '1 minute'
+               AND m.body ~* ${REOPEN_REQUEST_PATTERN}
+               AND m.body NOT LIKE ${`%${RECONCILE_LEAD}%`}
+               AND m.body NOT LIKE '%stands judged short (verdict %'
+               AND m.body NOT LIKE 'Put back to closed%') AS reopen_requests,
+           (SELECT count(*)::int FROM criterion_verdicts v
+              JOIN issue_criteria c ON c.id = v.criterion_id
+             WHERE c.issue_id = i.id AND v.verdict = 'pass' AND v.created_at > t.created_at) AS passes_after
       FROM issues i
       JOIN projects p ON p.id = i.project_id
-      JOIN LATERAL (SELECT k.id, k.from_status, k.to_status, k.reason, k.created_at
+      JOIN LATERAL (SELECT k.id, k.created_at
                       FROM kernel_transitions k
-                     WHERE k.entity = 'issue' AND k.entity_id = i.id
+                     WHERE k.entity = 'issue' AND k.entity_id = i.id AND k.to_status = 'reopen'
+                       AND (k.reason LIKE ${`${RECONCILE_LEAD}%`} OR k.reason LIKE '%ISS-1989 reconcile%' OR k.reason LIKE '%stands judged short (verdict %), beside a release feed that counts it failing%')
                      ORDER BY k.created_at DESC, k.id DESC LIMIT 1) t ON true
      WHERE i.status = 'reopen'
-       AND t.to_status = 'reopen' AND t.from_status = 'closed'
-       AND (t.reason LIKE ${`${RECONCILE_LEAD}%`}
-            OR t.reason LIKE '%ISS-1989 reconcile%'
-            OR t.reason LIKE '%stands judged short (verdict %), beside a release feed that counts it failing%')
-       AND NOT EXISTS (SELECT 1 FROM comments m
-                        WHERE m.issue_id = i.id AND m.created_at >= t.created_at - interval '1 minute'
-                          AND m.body NOT LIKE ${`%${RECONCILE_LEAD}%`}
-                          AND m.body NOT LIKE '%stands judged short (verdict %')
-       AND NOT EXISTS (SELECT 1 FROM criterion_verdicts v
-                         JOIN issue_criteria c ON c.id = v.criterion_id
-                        WHERE c.issue_id = i.id AND v.created_at > t.created_at)
      ORDER BY i.project_id, i.iss_seq
   `)) as unknown as CandidateRow[];
 }
+
+const DROPPED_CAP = 500;
 
 const dayOf = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -79,6 +100,8 @@ export async function runShortClosedRestoreOnce(
     restored: [],
     stayed: [],
     refusals: [],
+    dropped: [],
+    droppedTotal: 0,
     reopenAfter: 0,
     on: dayOf(now),
   };
@@ -100,10 +123,24 @@ export async function runShortClosedRestoreOnce(
       shorts.map((v: { id: string }) => v.id),
       conn,
     );
-    if (fails.length > 0 || held.size > 0) {
+    const decision = decideRestore({
+      merged: row.merged,
+      standingFails: fails.length,
+      heldShorts: held.size,
+      laterReopenBy: row.later_reopen_by ?? [],
+      reopenRequests: row.reopen_requests,
+      passesAfterReopen: row.passes_after,
+    });
+    if (decision.kind === 'drop') {
+      report.droppedTotal += 1;
+      if (report.dropped.length < DROPPED_CAP)
+        report.dropped.push({ issueId: row.id, reason: decision.reason });
+      continue;
+    }
+    if (decision.kind === 'stay') {
       report.stayed.push({
         issueId: row.id,
-        reason: fails.length > 0 ? 'a newest fail stands' : 'a short stands at a held commit',
+        reason: decision.reason,
         verdictIds: [...fails.map((v: { id: string }) => v.id), ...held],
       });
       continue;
@@ -114,7 +151,7 @@ export async function runShortClosedRestoreOnce(
       notHeld.length > 0
         ? `short verdict ${notHeld.join(', ')}, none newest at a commit or release build the project holds`
         : 'no standing fail or short at all'
-    }, and nobody has touched it since`;
+    }, and no fail, held short, later reopen or reopen request stands`;
     const actor: TransitionActor = { type: 'user', id: row.admin_id, agency: 'agent' };
     try {
       await transitionIssueStatus(

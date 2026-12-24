@@ -98,9 +98,11 @@ export async function runOnceBackfills(): Promise<void> {
         restored: restore.restored.length,
         stayed: restore.stayed.length,
         refused: restore.refusals.length,
+        dropped: restore.droppedTotal,
+        candidates: restore.candidates,
         reopenAfter: restore.reopenAfter,
       },
-      'boot: reconcile reopens decided (full report: backfill_markers short-closed-restore)',
+      'boot: reconcile reopens decided (full report: backfill_markers short-closed-restore-2)',
     );
   }
   // ISS-1847 BC-8: what a machine reported before the typed-shape rule, withheld at rest, once
