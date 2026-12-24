@@ -97,7 +97,7 @@ export interface RoomAskOwed {
     author: string | null;
     messageId: string | null;
     edit: boolean;
-    basis?: 'only' | 'thread' | 'named' | 'clarifier' | 'placed';
+    basis?: 'only' | 'thread' | 'named' | 'clarifier' | 'placed' | 'reconstructed';
     pushed?: PushedRoomContext;
     statusDue?: true;
     /** Set where it waited past 2 hours: core never drops it, and says it is overdue. */

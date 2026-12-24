@@ -1,0 +1,257 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
+
+import { db } from '../../src/db/client.js';
+import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
+import { readThreadAsMaster } from '../../src/support/master-thread-read.js';
+import { ownersOfThread } from '../../src/support/owner-of-thread.js';
+import { routingSignalsOf } from '../../src/support/routing-signals.js';
+import { projectReadsThread } from '../../src/support/shared-thread.js';
+import { type ActionRow, roomsOfProject } from '../../src/support/store.js';
+import { technicalOwesNote } from '../../src/support/technical-owes.js';
+import { api } from '../helpers/api.js';
+import { settleOutbox } from '../helpers/ecosystem-world.js';
+import { addProjectMember, bindTestRunner, createTestProject, rows } from '../helpers/factories.js';
+import { placeMessage } from '../helpers/placed-message.js';
+import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { SupportWorld } from '../helpers/support-world.js';
+
+// @direct-test-of packages/core/src/support/shared-thread.ts
+// @direct-test-of packages/core/src/support/master-thread-read.ts
+// @direct-test-of packages/core/src/support/tree-facts.ts
+// @direct-test-of packages/core/src/support/master-voice-owed.ts
+// @direct-test-of packages/core/src/support/owner-of-thread.ts
+// @direct-test-of packages/core/src/support/technical-owes.ts
+// @direct-test-of packages/core/src/support/routing-signals.ts
+// @direct-test-of packages/core/src/support/thread.ts
+//
+// ISS-2227: a project the receiver placed a message on (as the one that owes it) reads that message, the thread it
+// is in and the decision that placed it, whatever project the room records the thread for; and the project the
+// thread is recorded for still sees the message owed, with who claimed it. ISS-2193: a thread two projects record is
+// both projects': every reader of the thread takes them all.
+
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 180_000 });
+
+const w = new SupportWorld();
+let chat: StandInRocketChat;
+let epod = '';
+let mail = '';
+let epodRoom = '';
+const THREAD_EPOD = 'EPODthread0000001';
+const THREAD_MAIL = 'MAILthread0000001';
+const THREAD_BOTH = 'BOTHthread0000001';
+const MIN = 60_000;
+const now = Date.now();
+let seq = 0;
+
+const slugOf = async (id: string) =>
+  String((await rows<{ slug: string }>(sql`SELECT slug FROM projects WHERE id = ${id}::uuid`))[0]?.slug);
+
+/** One project's Rocket.Chat binding of the shared operations room, as forge binds Forge-Communicate. */
+async function bindOps(projectId: string, rid: string): Promise<string> {
+  const rc = await api(w.owner, 'POST', '/api/integration-connections', {
+    provider: 'rocketchat',
+    displayName: 'Babo',
+    config: {
+      serverUrl: chat.serverUrl,
+      role: { name: 'babo', persona: 'You are Babo. You coordinate Forge and delivery for the team.', grants: ['read'] },
+    },
+    secrets: { authToken: chat.bot.authToken, userId: chat.bot.userId },
+    bindings: [
+      {
+        projectId,
+        role: 'service',
+        target: { provider: 'rocketchat', rids: [rid], operations: { scope: 'forge' } },
+      },
+    ],
+  });
+  expect(rc.status, JSON.stringify(rc.body)).toBe(201);
+  await settleOutbox();
+  const connection = String((rc.body.connection as { id: string }).id);
+  const [b] = await rows<{ id: string }>(
+    sql`SELECT id FROM integration_bindings WHERE connection_id = ${connection}::uuid`,
+  );
+  return String(b?.id);
+}
+
+/** Record the room's per-project threads on a binding, through the binding door. */
+async function record(projectId: string, bindingId: string, threads: Record<string, string>) {
+  const path = `/api/projects/${projectId}/bindings/${bindingId}`;
+  const got = await api(w.owner, 'GET', path);
+  expect(got.status, JSON.stringify(got.body)).toBe(200);
+  const document = got.body.document as { target: { operations?: Record<string, unknown> } };
+  const put = await api(w.owner, 'PUT', path, {
+    baseRevision: got.body.revision,
+    document: {
+      ...document,
+      target: {
+        ...document.target,
+        operations: { ...document.target.operations, scope: 'forge', threads: { [chat.rid3]: threads } },
+      },
+    },
+  });
+  expect(put.status, JSON.stringify(put.body)).toBe(200);
+}
+
+/** A member message in the room, written under `roomId`'s record, placed on `projects` (voiced to them). */
+async function message(o: {
+  roomId: string;
+  projectId: string;
+  thread: string;
+  text: string;
+  voiced: string[];
+  min: number;
+}): Promise<string> {
+  seq += 1;
+  const [row] = await rows<{ id: string }>(sql`
+    INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, delivered_at, created_at)
+    VALUES (${o.roomId}::uuid, ${o.projectId}::uuid, ${o.thread}, 'message_in', 'member', 'u-owner', 'owner',
+            ${JSON.stringify({ text: o.text })}::jsonb,
+            ${JSON.stringify({ voiced: { projects: o.voiced, basis: 'placed' }, receiver: { state: 'placed', attempt: 1 } })}::jsonb,
+            ${`ext-${seq}`}, ${new Date(now - o.min * MIN).toISOString()}::timestamptz, ${new Date(now - o.min * MIN).toISOString()}::timestamptz)
+    RETURNING id`);
+  const id = String(row?.id);
+  await placeMessage(id, o.voiced, { kind: 'wait', state: 'open' });
+  return id;
+}
+
+const ownerCaseOf = async (projectId: string, title: string): Promise<string> => {
+  const res = await api(w.owner, 'POST', `/api/projects/${projectId}/cases`, {
+    title,
+    as: 'master',
+    message: 'This needs the owner’s decision.',
+    seats: [{ role: 'master' }, { role: 'owner' }, { role: 'asker' }],
+    waitOn: { role: 'owner' },
+    options: [{ label: 'Yes' }, { label: 'No' }],
+    recommendation: 'Yes',
+  });
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  return String(res.body.id);
+};
+
+beforeAll(async () => {
+  await w.start();
+  chat = w.chat as StandInRocketChat;
+  // EPOD holds the zone and the token; sidcorp-mail is the project the receiver placed the owner's message on
+  epod = w.projectId;
+  const [org] = await rows<{ org_id: string }>(
+    sql`SELECT org_id FROM projects WHERE id = ${epod}::uuid`,
+  );
+  mail = (await createTestProject(w.ownerId, { orgId: String(org?.org_id), name: 'Sidcorp Mail' }))
+    .id;
+  await addProjectMember(mail, w.ownerId, 'owner');
+  await bindTestRunner(mail, w.box.deviceId);
+  // the shared room is bound once, by EPOD; every other project of the organization follows it
+  const binding = await bindOps(epod, chat.rid3);
+  const threads = {
+    [await slugOf(epod)]: THREAD_EPOD,
+    [await slugOf(mail)]: THREAD_MAIL,
+  };
+  await record(epod, binding, threads);
+  [{ id: epodRoom } = { id: '' }] = await rows<{ id: string }>(
+    sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid3} AND project_id = ${epod}::uuid`,
+  );
+}, 240_000);
+
+afterAll(() => w.stop());
+
+describe("ISS-2227: the access follows the placement (tonight's case)", () => {
+  it('sidcorp-mail, placed on the owner’s message in EPOD’s thread, reads it, and reads the decision that placed it', async () => {
+    const id = await message({
+      roomId: epodRoom,
+      projectId: epod,
+      thread: THREAD_EPOD,
+      text: 'Sửa cái gì cho bên sidemail đi dùng CF token hôm qua tôi cấp',
+      voiced: [mail],
+      min: 10,
+    });
+    // the receiver's decision that placed it: an assumption, with the message as its evidence
+    const [msg] = await rows<{ id: string }>(
+      sql`SELECT cm.id FROM conversation_messages cm JOIN support_actions a ON a.conversation_id = cm.conversation_id AND a.external_id = cm.external_id WHERE a.id = ${id}::uuid`,
+    );
+    const [conv] = await rows<{ conversation_id: string }>(
+      sql`SELECT conversation_id FROM support_actions WHERE id = ${id}::uuid`,
+    );
+    await db.execute(sql`
+      INSERT INTO conversation_decisions (conversation_id, project_id, scope_key, subject, subject_key, statement, decided_by_key, evidence, basis, visibility)
+      VALUES (${conv?.conversation_id}::uuid, ${mail}::uuid, 'project', 'who owes the token fix', 'who-owes', 'sidcorp-mail owes it (assumed)',
+              'receiver', ARRAY[${msg?.id}::uuid], 'assumption', 'group')`);
+
+    const read = await readThreadAsMaster({ userId: w.ownerId, projectId: mail }, { thread: THREAD_EPOD });
+    // red before: SUPPORT_THREAD_UNKNOWN — the thread is EPOD's, and sidcorp-mail has no standing in it
+    expect(read.ok, JSON.stringify(read)).toBe(true);
+    if (!read.ok) return;
+    const post = read.value.posts.find((p) => p.text.includes('CF token'));
+    expect(post?.tree?.projects).toEqual([mail]);
+    expect(post?.tree?.decisions).toEqual([
+      expect.objectContaining({ basis: 'assumption', project: mail }),
+    ]);
+  });
+
+  it('a thread nothing is placed on the caller in stays another project’s, refused by name', async () => {
+    const read = await readThreadAsMaster({ userId: w.ownerId, projectId: epod }, { thread: THREAD_MAIL });
+    expect(read.ok).toBe(false);
+    expect(JSON.stringify(read)).toContain('SUPPORT_THREAD_UNKNOWN');
+  });
+
+  it('the receiver is shown, per candidate project, whether it can read the thread', async () => {
+    const [room] = await roomsOfProject(epod).then((r) => r.filter((x) => x.rid === chat.rid3));
+    expect(room).toBeTruthy();
+    if (!room) return;
+    expect(await projectReadsThread(room, THREAD_EPOD, epod)).toBe(true);
+    // placed on mail by the test above
+    expect(await projectReadsThread(room, THREAD_EPOD, mail)).toBe(true);
+    // the mail thread was never placed on epod, and epod holds no standing there
+    expect(await projectReadsThread(room, THREAD_MAIL, epod)).toBe(false);
+  });
+
+  it('the thread’s own project still sees the message owed, with who claimed it, and a post of its answers it', async () => {
+    const owed = await roomMessagesOwed(epod);
+    const mine = owed.find((m) => m.text.includes('CF token'));
+    // red before: the message was voiced to sidcorp-mail alone, so EPOD's master read nothing owed
+    expect(mine, JSON.stringify(owed)).toBeTruthy();
+    expect(mine?.claimedBy).toEqual(['Sidcorp Mail']);
+    // and sidcorp-mail's own list still carries it, unclaimed by anyone else
+    const theirs = (await roomMessagesOwed(mail)).find((m) => m.text.includes('CF token'));
+    expect(theirs?.claimedBy).toBeUndefined();
+  });
+});
+
+describe('ISS-2193: a thread two projects record is both projects’', () => {
+  it('every reader takes both', async () => {
+    const epodSlug = await slugOf(epod);
+    const mailSlug = await slugOf(mail);
+    // both bindings now record THREAD_BOTH for the two projects (a reducing reader keeps the last one listed)
+    const bindingOf = async (project: string) =>
+      String(
+        (
+          await rows<{ id: string }>(
+            sql`SELECT b.id FROM integration_bindings b WHERE b.project_id = ${project}::uuid AND b.active ORDER BY b.created_at DESC LIMIT 1`,
+          )
+        )[0]?.id,
+      );
+    const both = { [epodSlug]: THREAD_BOTH, [mailSlug]: THREAD_BOTH };
+    await record(epod, await bindingOf(epod), both);
+    const [room] = (await roomsOfProject(epod)).filter((r) => r.rid === chat.rid3);
+    if (!room) throw new Error('no shared room');
+
+    // routing signals: both projects, never one
+    const head = { id: 'm-both', thread: THREAD_BOTH, actorKind: 'member', actorKey: 'u-owner', kind: 'message_in' } as ActionRow;
+    const routing = (await routingSignalsOf(room, [head])).get('m-both');
+    expect(routing).toEqual({ threadProjects: expect.arrayContaining([epodSlug, mailSlug]) });
+
+    // what waits on the owner in either project shows in a turn in the thread
+    const epodCase = await ownerCaseOf(epod, 'EPOD case for the owner');
+    const mailCase = await ownerCaseOf(mail, 'Mail case for the owner');
+    const note = (await technicalOwesNote(room, THREAD_BOTH)) ?? '';
+    expect(note).toContain(epodCase);
+    expect(note).toContain(mailCase);
+
+    // owners of the thread: the project's owner of each; the operations binding names none here, so none is named
+    expect(await ownersOfThread(room, THREAD_BOTH)).toEqual([]);
+  });
+});

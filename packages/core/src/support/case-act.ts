@@ -33,7 +33,7 @@ import { owedBy, ownersCitedMessage, questionUnknown } from './question-task.js'
 import { asRoomAgent } from './reference-acts.js';
 import { isQuestionThread } from './rules.js';
 import { insertAction, type RoomRow } from './store.js';
-import { actingThread, projectsOfRecordedThreads, projectThreadOfRoom } from './thread.js';
+import { actingThread, projectSlugsOfRecordedThreads, projectThreadOfRoom } from './thread.js';
 
 export type CaseActInput =
   | ({ action: 'case_say' } & SupportCaseSayRequest)
@@ -99,7 +99,7 @@ async function threadOfSay(
 
 /**
  * A shared operations room (`scope: forge`) holds one thread per project, recorded on its binding
- * (`thread.ts:projectsOfRecordedThreads`): a case of one project naming another project's thread would
+ * (`thread.ts:projectSlugsOfRecordedThreads`): a case of one project naming another project's thread would
  * post its master's answer in the wrong project's thread (ISS-1981). Refused by name, with the thread
  * the case's own project records. A thread the binding records for no project stays acceptable (a
  * member's question thread), and any other room has no such records.
@@ -110,11 +110,13 @@ async function ownerOfThreadInSharedRoom(
   projectId: string,
 ): Promise<OpsOutcome<string> | null> {
   if (room.kind !== 'operations' || room.scope !== 'forge') return null;
-  const recordedFor = (await projectsOfRecordedThreads(room)).get(thread);
-  if (!recordedFor) return null;
+  const recorded = (await projectSlugsOfRecordedThreads(room)).get(thread);
+  if (!recorded || recorded.length === 0) return null;
   const slugs = await findProjectSlugs([projectId]);
   const own = slugs.get(projectId) ?? projectId;
-  if (recordedFor === own) return null;
+  // a thread two projects record is each one's: the case of either is at home there (ISS-2193)
+  if (recorded.includes(own)) return null;
+  const recordedFor = recorded.join(' and ');
   const ownThread = await projectThreadOfRoom(room, projectId);
   return no(
     'SUPPORT_THREAD_OF_ANOTHER_PROJECT',

@@ -133,6 +133,27 @@ export function postAnswersMessage(
   return post.project !== null && message.projects.includes(post.project);
 }
 
+/**
+ * Whether `post` settles a message the receiver failed (ISS-2190): `postAnswersMessage`'s rule, plus a
+ * master's post that names nothing settling a message when an EARLIER placed message of the thread was
+ * voiced to that post's project (`placedProjects`), the carried wait that master answered. A report
+ * is no post (`answersThread` leaves it out), so the caller passes only posts that answer a thread.
+ * The one definition the receiver's retry reads, over rows it loaded (`receiver-retry.ts`).
+ */
+export function postSettlesFailed(
+  post: PostRead,
+  message: { id: string; createdAt: Date; projects: readonly string[] },
+  placedProjects: ReadonlySet<string>,
+): boolean {
+  if (postAnswersMessage(post, message)) return true;
+  return (
+    post.tool === MASTER_POST &&
+    post.project !== null &&
+    placedProjects.has(post.project) &&
+    answersMessage(post.at, message)
+  );
+}
+
 export const postAnswersOf: SQL = sql`COALESCE(${supportActions.input}->'answers', '[]'::jsonb)`;
 export const postProjectOf: SQL = sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text)`;
 export const answersOfRow = (v: unknown): string[] =>

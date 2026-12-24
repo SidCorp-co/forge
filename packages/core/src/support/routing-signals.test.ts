@@ -14,10 +14,11 @@ vi.mock('./ops-scope.js', () => ({
 }));
 vi.mock('./thread.js', () => ({
   roomAuth: async () => ({ namespace: 'chat.example' }),
-  projectsOfRecordedThreads: async () =>
+  projectSlugsOfRecordedThreads: async () =>
     new Map([
-      ['THREAD-GWORK', 'gwork'],
-      ['THREAD-GONE', 'not-in-scope'],
+      ['THREAD-GWORK', ['gwork']],
+      ['THREAD-GONE', ['not-in-scope']],
+      ['THREAD-BOTH', ['gwork', 'forge']],
     ]),
 }));
 
@@ -52,5 +53,10 @@ describe('an operations room hands a recorded project thread its project (ISS-15
       message('m-3', 'THREAD-GONE'),
     ]);
     expect(got.size).toBe(0);
+  });
+
+  it('hands a thread two projects record both of them, never one (ISS-2193)', async () => {
+    const got = await routingSignalsOf(room, [message('m-4', 'THREAD-BOTH')]);
+    expect(got.get('m-4')).toEqual({ threadProjects: ['gwork', 'forge'] });
   });
 });

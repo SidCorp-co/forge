@@ -20,7 +20,7 @@ import { ASK, type AskedAt } from './owner-ask.js';
 import { ownerSaysInCase } from './owner-ask-case.js';
 import { owedBy, ownersCitedMessage } from './question-task.js';
 import { type RoomRow, roomById } from './store.js';
-import { projectsOfRecordedThreads } from './thread.js';
+import { projectSlugsOfRecordedThreads } from './thread.js';
 
 export type OwnerSettleInput = Pick<SupportAnswerQuestionRequest, 'thread' | 'message'> & {
   ask?: string | undefined;
@@ -39,21 +39,23 @@ export interface OwnerSettled {
 
 const NOTHING = 'Nothing was recorded or settled.';
 
-/** The project whose technical thread `thread` of the operations room `room` is, or the refusal. */
-async function projectOfThread(room: RoomRow, thread: string): Promise<Outcome<string>> {
-  const slug =
-    room.kind === 'operations' ? (await projectsOfRecordedThreads(room)).get(thread) : null;
-  const id = slug
-    ? (await orgSiblingProjects(room.projectId)).find((p) => p.slug === slug)?.id
-    : undefined;
-  if (!id) {
+/**
+ * The projects whose technical thread `thread` of the operations room `room` is, or the refusal. A
+ * thread two projects record (ISS-2193) is both: an ask or a case of either is settled from it.
+ */
+async function projectsOfThread(room: RoomRow, thread: string): Promise<Outcome<string[]>> {
+  const slugs =
+    room.kind === 'operations' ? ((await projectSlugsOfRecordedThreads(room)).get(thread) ?? []) : [];
+  const siblings = slugs.length > 0 ? await orgSiblingProjects(room.projectId) : [];
+  const ids = slugs.flatMap((slug) => siblings.find((p) => p.slug === slug)?.id ?? []);
+  if (ids.length === 0) {
     return no(
       'SUPPORT_ASK_NOT_HERE',
       '/thread',
       `${thread} is no project's technical thread of this room, so nothing waiting on the owner is settled from it. ${NOTHING}`,
     );
   }
-  return { ok: true, value: id };
+  return { ok: true, value: ids };
 }
 
 /**
@@ -80,19 +82,24 @@ export async function settleOwnerWait(
       `cite the id of his own message that answers it. ${NOTHING}`,
     );
   }
-  const project = await projectOfThread(room, input.thread);
-  if (!project.ok) return project;
-  const cited = await ownersCitedMessage(room, await owedBy(room, project.value), input.message);
+  const projects = await projectsOfThread(room, input.thread);
+  if (!projects.ok) return projects;
+  // his message is cited as the owner of whichever project of the thread owes it
+  let cited = await ownersCitedMessage(room, await owedBy(room, projects.value[0] as string), input.message);
+  for (const id of projects.value.slice(1)) {
+    if (cited.ok) break;
+    cited = await ownersCitedMessage(room, await owedBy(room, id), input.message);
+  }
   if (!cited.ok) return cited;
   const { owner, text } = cited.value;
   return input.ask
-    ? settleAsk(room, project.value, { ...input, ask: input.ask }, { key: owner, text })
-    : settleCase(room, project.value, input.case as string, { id: input.message, text }, owner);
+    ? settleAsk(room, projects.value, { ...input, ask: input.ask }, { key: owner, text })
+    : settleCase(room, projects.value, input.case as string, { id: input.message, text }, owner);
 }
 
 async function settleAsk(
   room: RoomRow,
-  projectId: string,
+  projectIds: readonly string[],
   input: OwnerSettleInput & { ask: string },
   said: { key: string; text: string },
 ): Promise<Outcome<OwnerSettled>> {
@@ -109,7 +116,7 @@ async function settleAsk(
       `${input.ask} names no ask put to the owner; use an ask id this thread's note showed. ${NOTHING}`,
     );
   }
-  if (ask.projectId !== projectId) {
+  if (!projectIds.includes(ask.projectId)) {
     return no(
       'SUPPORT_ASK_OTHER_PROJECT',
       '/ask',
@@ -160,7 +167,7 @@ async function settleAsk(
 
 async function settleCase(
   room: RoomRow,
-  projectId: string,
+  projectIds: readonly string[],
   caseId: string,
   message: { id: string; text: string },
   ownerKey: string,
@@ -169,7 +176,7 @@ async function settleCase(
   if (!row) {
     return no('SUPPORT_ASK_UNKNOWN', '/case', `${caseId} names no case. ${NOTHING}`);
   }
-  if (row.projectId !== projectId) {
+  if (!projectIds.includes(row.projectId)) {
     return no(
       'SUPPORT_ASK_OTHER_PROJECT',
       '/case',

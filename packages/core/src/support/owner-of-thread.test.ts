@@ -11,7 +11,7 @@ vi.mock('../integrations/index.js', () => ({
 }));
 vi.mock('./rooms.js', () => ({ heldRoomsOfProject: async () => [] }));
 vi.mock('../projects/index.js', () => ({ orgSiblingProjects: async () => [] }));
-vi.mock('./thread.js', () => ({ projectsOfRecordedThreads: async () => new Map() }));
+vi.mock('./thread.js', () => ({ projectSlugsOfRecordedThreads: async () => new Map() }));
 vi.mock('../permissions/index.js', () => ({ holderNames: async () => [] }));
 
 import { DEFAULT_GRANT, grantsOf, isNamedOwner, supportConfigOf } from './grants.js';

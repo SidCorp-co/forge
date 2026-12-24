@@ -1,10 +1,12 @@
 // A project posts in a shared operations room only in its own recorded thread or one it has standing in (ISS-1242, ISS-1439).
 
+import { sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { no, type Outcome } from './outcome.js';
 import { type RoomRow, threadMembers } from './store.js';
-import { topLevelThreadOf } from './thread.js';
+import { projectThreadOfRoom, topLevelThreadOf } from './thread.js';
 
 export async function recordedFor(room: RoomRow, thread: string): Promise<boolean> {
   const pair = await findBindingWithConnectionById(room.bindingId);
@@ -15,6 +17,38 @@ export async function recordedFor(room: RoomRow, thread: string): Promise<boolea
 export async function standingIn(room: RoomRow, thread: string): Promise<boolean> {
   if ((await threadMembers(room.id, thread)).length === 0) return false;
   return !(await recordedFor(room, thread));
+}
+
+/**
+ * Whether a message of `thread` was placed on `projectId` (ISS-2227): the receiver's placement, kept as
+ * the message's `voiced.projects`, on any record of the chat room. A project placed as the one that
+ * owes a message reads that message, the thread it is in, and what placed it: the access follows the
+ * placement, or the placed master got SUPPORT_THREAD_UNKNOWN on a thread the room recorded for another
+ * project and nobody answered the owner.
+ */
+export async function placedOn(room: RoomRow, thread: string, projectId: string): Promise<boolean> {
+  const found = (await db.execute(sql`
+    SELECT 1 FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
+     WHERE r.rid = ${room.rid} AND a.thread = ${thread} AND a.kind = 'message_in'
+       AND jsonb_exists(COALESCE(a.output->'voiced'->'projects', '[]'::jsonb), ${projectId})
+     LIMIT 1`)) as unknown as unknown[];
+  return found.length > 0;
+}
+
+/**
+ * Whether `projectId`'s master can read `thread` of `room` (what the receiver is shown per candidate
+ * project): any room that is no shared operations room, the project's own recorded thread, a thread a
+ * member wrote in that no project records, or a thread a message of is placed on it (`placedOn`).
+ */
+export async function projectReadsThread(
+  room: RoomRow,
+  thread: string,
+  projectId: string,
+): Promise<boolean> {
+  if (!isSharedOps(room)) return true;
+  if ((await projectThreadOfRoom(room, projectId)) === thread) return true;
+  if (await standingIn(room, thread)) return true;
+  return placedOn(room, thread, projectId);
 }
 
 export async function sharedThreadRefusal(
@@ -49,6 +83,8 @@ export async function sharedReach<T extends { room: RoomRow }>(
 ): Promise<Outcome<T> | null> {
   const shared = followed.filter((f) => isSharedOps(f.room) && (!rid || f.room.rid === rid));
   for (const at of shared) if (await standingIn(at.room, thread)) return { ok: true, value: at };
+  // a message of the thread placed on this project: it owes it, so it reads it (ISS-2227)
+  for (const at of shared) if (await placedOn(at.room, thread, projectId)) return { ok: true, value: at };
   const named = rid ? shared[0] : undefined;
   const elsewhere = named ?? (await firstRecordingElsewhere(shared, thread));
   return elsewhere ? sharedThreadRefusal(projectId, elsewhere.room, thread, nothing) : null;
