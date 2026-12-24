@@ -34,6 +34,7 @@ import {
   type DraftReader,
   environmentFault,
   readSourceDrafts,
+  sourceAdmissionFault,
 } from './storefront-draft.js';
 import { supersededVerdictDetail } from './supersede.js';
 import { unobservedRuntimeFault } from './unobserved-runtime.js';
@@ -124,6 +125,8 @@ async function storefrontColumns(
 ): Promise<VerdictColumns> {
   const document = (await readProjectDocument(projectId))?.document ?? null;
   const environment = identity.environment.trim();
+  const inadmissible = sourceAdmissionFault(criterion, document);
+  if (inadmissible) throw verdictRefused(inadmissible);
   const unknown = environmentFault(criterion, document, environment);
   if (unknown) throw verdictRefused(unknown);
   const parts = storefrontPartsOf(identity);
