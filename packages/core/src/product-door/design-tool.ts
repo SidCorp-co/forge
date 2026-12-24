@@ -53,6 +53,7 @@ import {
   DESIGN_DECISIONS,
   decideDesignAs,
   designReadOf,
+  designWriteAnswerOf,
   ignoredByWrite,
   listProjectTemplatesAs,
   listWorkflowsWithHealthAs,
@@ -230,7 +231,7 @@ async function design_revise(ctx: McpContext, i: Input) {
 
 async function design_propose(ctx: McpContext, i: Input) {
   const { workflowId, revision } = need(i, 'design_propose', 'workflowId', 'revision');
-  return settled(
+  const done = settled(
     await proposeDesign({
       projectId: i.projectId,
       id: workflowId,
@@ -239,7 +240,8 @@ async function design_propose(ctx: McpContext, i: Input) {
       issue: i.issue,
     }),
     'WORKFLOW_REFUSED',
-  ).design;
+  );
+  return designWriteAnswerOf(done.design, 'propose', i.view === 'full' ? 'full' : 'summary');
 }
 
 async function design_decide(ctx: McpContext, i: Input) {
@@ -250,7 +252,7 @@ async function design_decide(ctx: McpContext, i: Input) {
     'revision',
     'decision',
   );
-  return settled(
+  const done = settled(
     await decideDesignAs({
       projectId: i.projectId,
       id: workflowId,
@@ -260,12 +262,13 @@ async function design_decide(ctx: McpContext, i: Input) {
       reason: i.reason ?? null,
     }),
     'WORKFLOW_REFUSED',
-  ).design;
+  );
+  return designWriteAnswerOf(done.design, 'decide', i.view === 'full' ? 'full' : 'summary');
 }
 
 async function design_withdraw(ctx: McpContext, i: Input) {
   const { workflowId } = need(i, 'design_withdraw', 'workflowId');
-  return settled(
+  const done = settled(
     await withdrawDesignAs({
       projectId: i.projectId,
       id: workflowId,
@@ -273,7 +276,8 @@ async function design_withdraw(ctx: McpContext, i: Input) {
       reason: i.reason ?? null,
     }),
     'WORKFLOW_REFUSED',
-  ).design;
+  );
+  return designWriteAnswerOf(done.design, 'withdraw', i.view === 'full' ? 'full' : 'summary');
 }
 
 const suggestionActorOf = (ctx: McpContext) => ({

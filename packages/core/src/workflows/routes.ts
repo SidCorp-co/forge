@@ -28,7 +28,12 @@ import { readWorkflowHealthAs } from './health-read.js';
 import { listWorkflowsWithHealthAs } from './listed.js';
 import { WRITE_OBSERVATION_SHAPE, writeObservationSchema } from './observation-schema.js';
 import { listObservations, observationAs, writeObservation } from './observations.js';
-import { designReadOf, workflowSummaryOf } from './projection.js';
+import {
+  type DesignAct,
+  designReadOf,
+  designWriteAnswerOf,
+  workflowSummaryOf,
+} from './projection.js';
 import { createBodyOf, type IgnoredField, ignoredByWrite, readBackOf } from './read-back.js';
 import { DESIGN, DESIGN_APPROVER, OBSERVATION_WRITE, READ, WRITE } from './route-declarations.js';
 import {
@@ -181,9 +186,22 @@ workflowRoutes.put('/:id/workflows/:workflow', workflowParam, DESIGN, envelope, 
   );
 });
 
-function answerDesign(c: Context, outcome: DesignOutcome) {
+const writeView = zValidator(
+  'query',
+  z.strictObject({ view: z.enum(ANSWER_VIEWS).optional() }),
+  invalid('invalid query: view? (summary | full)'),
+);
+
+/** A design write answers a summary unless `view=full`; propose keeps full by default because the design page shows its answer as the design it reads (`web-v2 useProposeDesign`). */
+function answerDesign(
+  c: Context,
+  outcome: DesignOutcome,
+  act: DesignAct,
+  view: (typeof ANSWER_VIEWS)[number] | undefined,
+) {
   if (!outcome.ok) return refused(c, outcome.refusals, 'WORKFLOW_REFUSED');
-  return c.json(outcome.design);
+  const shown = view ?? (act === 'propose' ? 'full' : 'summary');
+  return c.json(designWriteAnswerOf(outcome.design, act, shown));
 }
 
 workflowRoutes.get(
@@ -245,6 +263,7 @@ workflowRoutes.get(
 workflowRoutes.post(
   '/:id/workflows/:workflow/design/propose',
   workflowParam,
+  writeView,
   DESIGN,
   strictBody(
     z.strictObject({
@@ -259,6 +278,8 @@ workflowRoutes.post(
     return answerDesign(
       c,
       await proposeDesign({ projectId: id, id: workflow, writer: writerOf(c), revision, issue }),
+      'propose',
+      c.req.valid('query').view,
     );
   },
 );
@@ -266,6 +287,7 @@ workflowRoutes.post(
 workflowRoutes.post(
   '/:id/workflows/:workflow/design/decision',
   workflowParam,
+  writeView,
   DESIGN_APPROVER,
   strictBody(
     z.strictObject({
@@ -288,6 +310,8 @@ workflowRoutes.post(
         decision: body.decision,
         reason: body.reason ?? null,
       }),
+      'decide',
+      c.req.valid('query').view,
     );
   },
 );
@@ -295,6 +319,7 @@ workflowRoutes.post(
 workflowRoutes.post(
   '/:id/workflows/:workflow/design/withdraw',
   workflowParam,
+  writeView,
   DESIGN,
   strictBody(
     z.strictObject({ reason: z.string().max(REASON_TEXT_MAX).optional() }),
@@ -311,6 +336,8 @@ workflowRoutes.post(
         writer: writerOf(c),
         reason: reason ?? null,
       }),
+      'withdraw',
+      c.req.valid('query').view,
     );
   },
 );
@@ -366,6 +393,7 @@ workflowRoutes.post(
 workflowRoutes.post(
   '/:id/workflows/:workflow/builds',
   workflowParam,
+  writeView,
   WRITE,
   strictBody(
     z.strictObject({
@@ -388,6 +416,8 @@ workflowRoutes.post(
         steps: body.steps,
         observedSteps: body.observedSteps,
       }),
+      'link_build',
+      c.req.valid('query').view,
     );
   },
 );
