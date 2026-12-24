@@ -21,9 +21,9 @@ const design = {
     { key: "REQ-26", title: "Refunds", status: "agreed", state: "agreed", pinnedRevision: 7 },
   ],
   builds: [
-    { issueId: "i1", displayId: "ISS-1", title: "Old build", status: "closed", builtAgainst: 6 },
-    { issueId: "i2", displayId: "ISS-2", title: "New build", status: "open", builtAgainst: 7 },
-    { issueId: "i3", displayId: "ISS-3", title: "Unapproved link", status: "draft", builtAgainst: null },
+    { issueId: "i1", displayId: "ISS-1", title: "Old build", status: "closed", builtAgainst: 6, stepIds: [], observedStepIds: [] },
+    { issueId: "i2", displayId: "ISS-2", title: "New build", status: "open", builtAgainst: 7, stepIds: [], observedStepIds: [] },
+    { issueId: "i3", displayId: "ISS-3", title: "Unapproved link", status: "draft", builtAgainst: null, stepIds: [], observedStepIds: [] },
   ],
 } as unknown as WorkflowDesign;
 

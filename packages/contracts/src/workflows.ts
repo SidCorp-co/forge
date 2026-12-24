@@ -275,6 +275,10 @@ export interface DesignBuild {
 	/** The revision approved when the issue was linked as this design's build, read off the
 	 *  decisions' own times; null where none was approved then. */
 	builtAgainst: number | null;
+	/** The steps of the design this build names (`workflow_builds.step_ids`); empty where it names none. */
+	stepIds: string[];
+	/** The observed steps it removes or rebuilds (`workflow_builds.observed_step_ids`); empty where none. */
+	observedStepIds: string[];
 }
 
 /** The design's working document as it stands now, at its own revision, proposed or not: a

@@ -1,0 +1,1 @@
+**A design read now serves the nodes each build link names.** `builds[].stepIds` and `observedStepIds` read back what the link carries, and the refusal for an issue that already builds another design names that design by flow instead of pointing at an unlink door that does not exist (ISS-144).
