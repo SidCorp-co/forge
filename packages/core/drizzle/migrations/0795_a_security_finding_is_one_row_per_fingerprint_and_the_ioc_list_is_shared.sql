@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS "security_findings" (
   "last_seen_at" timestamp with time zone DEFAULT now() NOT NULL,
   "acknowledged_by" uuid REFERENCES "users"("id") ON DELETE RESTRICT,
   "acknowledged_at" timestamp with time zone,
-  CONSTRAINT "security_findings_check_chk" CHECK ("check" in ('edge-log', 'ssh-login', 'sso-audit', 'mail-login', 'tailnet')),
+  CONSTRAINT "security_findings_check_chk" CHECK ("check" in ('dependency-audit', 'secret-scan', 'host-diff', 'edge-log', 'db-drift')),
   CONSTRAINT "security_findings_state_chk" CHECK ("state" in ('new', 'acknowledged')),
   CONSTRAINT "security_findings_ack_chk" CHECK (("state" = 'acknowledged') = ("acknowledged_at" is not null and "acknowledged_by" is not null))
 );--> statement-breakpoint

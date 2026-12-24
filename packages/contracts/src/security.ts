@@ -8,11 +8,11 @@ import type { RefusalStatuses } from "./refusal.js";
 
 /** The one registry of checks a `security` block may name; a check is added here and nowhere else. */
 export const SECURITY_CHECKS = [
+	"dependency-audit",
+	"secret-scan",
+	"host-diff",
 	"edge-log",
-	"ssh-login",
-	"sso-audit",
-	"mail-login",
-	"tailnet",
+	"db-drift",
 ] as const;
 export type SecurityCheck = (typeof SECURITY_CHECKS)[number];
 
