@@ -7,6 +7,7 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
+import { retractBacklogBlocks } from '../../src/support/master-voice-backlog.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { createTestProject, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -180,5 +181,34 @@ describe('ISS-2207: migrations 0804 and 0805 restore the stripped voiced blocks 
     expect(listed).toContain(owed);
     expect(listed).not.toContain(byMaster);
     expect(listed).not.toContain(byReply);
+  });
+});
+
+describe("ISS-2193: a member's message answers no one", () => {
+  const owedIds = async () => (await roomMessagesOwed(w.projectId)).map((m) => m.id);
+
+  it('keeps a message owed when only a teammate wrote after it; a master post settles it', async () => {
+    const asked = await stripped({ thread: 'M1', text: 'a teammate wrote next', min: 1 });
+    const settled = await stripped({ thread: 'M2', text: 'a master answered', min: 1 });
+    for (const id of [asked, settled]) {
+      await db.execute(
+        sql`UPDATE support_actions SET output = output || ${JSON.stringify({ voiced: { projects: [w.projectId], backlog: false, basis: 'placed' } })}::jsonb WHERE id = ${id}::uuid`,
+      );
+    }
+    await follow('M1', 5, 'person');
+    await follow('M2', 5, 'person');
+    await follow('M2', 8, 'master');
+    const listed = await owedIds();
+    expect(listed).toContain(asked);
+    expect(listed).not.toContain(settled);
+  });
+
+  it('the boot sweep does not take back a restored row for its age', async () => {
+    const old = await stripped({ thread: 'M6', text: 'restored a day ago', min: -1500 });
+    await db.execute(
+      sql`UPDATE support_actions SET output = output || ${JSON.stringify({ voiced: { projects: [w.projectId], backlog: true, basis: 'reconstructed', note: "restored ISS-2193, a member's message answers no one" } })}::jsonb WHERE id = ${old}::uuid`,
+    );
+    await retractBacklogBlocks();
+    expect((await voicedOf(old))?.retracted).toBeUndefined();
   });
 });

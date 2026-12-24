@@ -18,7 +18,9 @@ export const QUESTION_REST_CARDS = {
       },
       {
         when: 'the owner already ruled on it in his room: an act the room recorded as his linked account’s, or his message quoted',
-        do: 'that is his word: act on it and record a decision citing his message; ask him again only for an irreversible step, real money or a credential',
+        do: 'that is his word: act on it and record a decision citing his message; ask him again only for an irreversible step, real money or a credential; where the same matter is still parked here as an open question, name it on your post in his thread, `settles: { question, option? }` with his message in `answers`, and it settles the question as him, once',
+        watch:
+          'a post naming no message in `answers` is refused `SUPPORT_SETTLES_NEEDS_ANSWERS`, a choice with no `option` `SUPPORT_SETTLES_OPTION_REQUIRED`; a question already answered stays as it is',
       },
       {
         when: 'a choice is yours or your master’s to take under the project’s gate profile',

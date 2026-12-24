@@ -146,6 +146,14 @@ export function postSettlesFailed(
   );
 }
 
+/**
+ * Whether `post` settles a message on a master's owed list (ISS-2193, criteria 2 and 7): `postAnswersMessage`'s rule. A
+ * master's post settles only what it names (`answers`), or, naming nothing, what is owed to its own project; a session
+ * reply or a reply naming it from another thread settles by time. A post about another message settles nothing.
+ * The caller passes only rows that answer a thread.
+ */
+export const postSettlesOwed = postAnswersMessage;
+
 export const postAnswersOf: SQL = sql`COALESCE(${supportActions.input}->'answers', '[]'::jsonb)`;
 export const postProjectOf: SQL = sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text)`;
 export const answersOfRow = (v: unknown): string[] =>

@@ -1,0 +1,1 @@
+**A room read on boot, a placed master can post.** A bound room reads what its group said while core was down and takes each missing message once; a master the owed list placed on a thread posts in it.

@@ -2110,6 +2110,14 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_ASK_NOT_VOICED",
 	/** A master post's `asks` naming no waiting message of its project (ISS-1985). */
 	"SUPPORT_ASKS_UNKNOWN",
+	/** A master post's `settles` the post cannot carry out, each named: no message cited, an unknown or closed question, a choice with no option (ISS-2229). */
+	"SUPPORT_SETTLES_NEEDS_ANSWERS",
+	"SUPPORT_SETTLES_QUESTION_UNKNOWN",
+	"SUPPORT_SETTLES_QUESTION_NOT_OPEN",
+	"SUPPORT_SETTLES_MESSAGE_UNKNOWN",
+	"SUPPORT_SETTLES_OPTION_REQUIRED",
+	"SUPPORT_SETTLES_MESSAGE_EMPTY",
+	"SUPPORT_SETTLES_ROLE_GAP",
 	/** A master post whose words are exactly an ask its project holds open and unanswered (ISS-1985). */
 	"SUPPORT_POST_REPEATS_OPEN_ASK",
 	/** A master's post closing a promise its project's record holds none of, or one made in another thread (ISS-1885). */
@@ -2560,6 +2568,13 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_PROMISE_NOT_VOICED: 409,
 	SUPPORT_ASK_NOT_VOICED: 409,
 	SUPPORT_ASKS_UNKNOWN: 404,
+	SUPPORT_SETTLES_NEEDS_ANSWERS: 400,
+	SUPPORT_SETTLES_QUESTION_UNKNOWN: 404,
+	SUPPORT_SETTLES_QUESTION_NOT_OPEN: 409,
+	SUPPORT_SETTLES_MESSAGE_UNKNOWN: 404,
+	SUPPORT_SETTLES_OPTION_REQUIRED: 400,
+	SUPPORT_SETTLES_MESSAGE_EMPTY: 400,
+	SUPPORT_SETTLES_ROLE_GAP: 409,
 	SUPPORT_POST_REPEATS_OPEN_ASK: 409,
 	SUPPORT_PROMISE_UNKNOWN: 404,
 	SUPPORT_PROMISE_CLOSED: 409,

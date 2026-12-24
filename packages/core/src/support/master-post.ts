@@ -20,9 +20,6 @@
 // A master edits or deletes its own post within a window (ISS-1238, `master-post-edit.ts`).
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
-import { and, eq } from 'drizzle-orm';
-import { db } from '../db/client.js';
-import { supportActions } from '../db/schema-support.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
@@ -46,13 +43,14 @@ import { isVoiced, openVoicedThread, postInVoicedThread } from './master-voice-p
 import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
+import { settledOnto, settleQuestion } from './question-settle.js';
 import { roomHandedQuestion } from './question-task.js';
 import { postClaimRefusal } from './released-claim.js';
 import { reportThreadFor } from './report-thread.js';
 import { boundButUndeclared, declareSupportRooms, heldElsewhere, roomIsBound } from './rooms.js';
 import { isQuestionThread } from './rules.js';
 import { type SessionDoor, screenForThread } from './screen.js';
-import { sharedReach } from './shared-thread.js';
+import { placedConversation, sharedReach } from './shared-thread.js';
 import { insertAction, type RoomRow, roomsOfProject } from './store.js';
 import {
   postInThread,
@@ -61,7 +59,7 @@ import {
   TOP_LEVEL,
   topLevelThreadOf,
 } from './thread.js';
-import { threadConversation } from './thread-conversation.js';
+import { memberWroteIn, threadConversation } from './thread-conversation.js';
 
 /** The tool a master's post is recorded under; its edit and delete read it back (ISS-1238). */
 export const TOOL = 'master_post';
@@ -82,6 +80,8 @@ type Posted = Outcome<{
   promise?: string;
   /** What the post's answer says beside it where core took less than the post asked (ISS-1985). */
   note?: string;
+  /** Where the question the post `settles` stands: answered by it, answered before, or kept for his account (ISS-2229). */
+  settled?: 'answered' | 'already' | 'kept';
   incidents?: string[];
   updated?: true; // a report updated its own earlier post in place (ISS-1417)
   landedIn?: 'project-thread' | 'report-thread'; // where a post bound for a top level went (ISS-1433)
@@ -196,23 +196,6 @@ export async function roomRefusal(
   );
 }
 
-/** Whether a member wrote in the thread: a person asked or answered there, so the words are the agent's to say. */
-async function memberWroteIn(roomId: string, thread: string): Promise<boolean> {
-  const [row] = await db
-    .select({ id: supportActions.id })
-    .from(supportActions)
-    .where(
-      and(
-        eq(supportActions.roomId, roomId),
-        eq(supportActions.thread, thread),
-        eq(supportActions.kind, 'message_in'),
-        eq(supportActions.actorKind, 'member'),
-      ),
-    )
-    .limit(1);
-  return Boolean(row);
-}
-
 /** The room a top-level post names, or the project's one team room; a room the users read takes none. */
 function topLevelRoomOf(rooms: readonly Postable[], rid: string | undefined): Outcome<Postable> {
   const team = rooms.filter((r) => r.team);
@@ -249,10 +232,14 @@ export async function roomOfThread(
   rid: string | undefined,
   thread: string,
   nothing = 'Nothing was posted.',
+  placedFor?: string,
 ): Promise<Outcome<Placed>> {
   const named = rid ? rooms.filter((r) => r.room.rid === rid) : rooms;
   for (const at of named) {
-    const conversationId = await threadConversation(at.room.id, thread);
+    // a thread whose message the receiver placed on the caller is the caller's to post in (ISS-2232)
+    const conversationId =
+      (await threadConversation(at.room.id, thread)) ??
+      (placedFor ? await placedConversation(at.room, thread, placedFor) : null);
     if (conversationId) return { ok: true, value: { at, conversationId } };
   }
   // a parked question's thread is core's note in the room's record, no chat thread (ISS-1977)
@@ -299,7 +286,7 @@ async function postInNamedThread(
   rooms: readonly Postable[],
   input: SupportMasterPostRequest & { thread: string },
 ): Promise<Posted> {
-  const found = await roomOfThread(rooms, input.rid, input.thread);
+  const found = await roomOfThread(rooms, input.rid, input.thread, undefined, actor.projectId);
   if (!found.ok) return found;
   const { at, conversationId } = found.value;
   const room = at.room;
@@ -472,9 +459,14 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
   }
   const resend = await resendRefusal(actor.projectId, input.text);
   if (resend) return no('SUPPORT_POST_REPEATS_OPEN_ASK', '/text', resend);
+  const pre = input.settles
+    ? await settleQuestion(actor.projectId, input.answers, input.settles, false)
+    : null;
+  if (pre && !pre.ok) return pre;
   const posted = await postAsMasterIn(actor, input);
   const note = await askedNote(actor.projectId, input, posted);
-  return note && posted.ok ? { ok: true, value: { ...posted.value, note } } : posted;
+  const withSettled = await settledOnto(actor.projectId, input, posted);
+  return note && withSettled.ok ? { ok: true, value: { ...withSettled.value, note } } : withSettled;
 }
 
 async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Promise<Posted> {
