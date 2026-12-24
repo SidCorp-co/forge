@@ -1,10 +1,4 @@
-// What the toolset says of one inbound message (REQ-144 BC-1), computed from the port's own reads
-// (`readBranch`, `readNodes`) so the answer is the same whichever sink is configured. It reports
-// SIGNALS the tree can check — a secret by its shape, a question by its mark, a follow-up by where
-// the message already sits, a ruling by the standing decision its words cover, a routing hint by the
-// open points its words cover. What the message MEANS beyond that stays the agent's reading
-// (`VISION: kernel-hard-policy-soft`): `kinds` names which signals fired and nothing more, and the
-// message's text is never returned.
+// Signals only, from the port's own reads, so every sink answers alike; the message text is never returned.
 
 import { subjectCovers } from './rules.js';
 import type { TreeCall, TreeOutcome, TreePort } from './port.js';
@@ -16,14 +10,10 @@ export interface MessageAnalysis {
   message: { id: string; seq: number; placed: boolean };
   kinds: AnalysisKind[];
   signals: {
-    /** The names of the secret shapes found, never their values. */
     secrets: string[];
     question: boolean;
-    /** The point the message already sits under, or the open ask waiting on its branch. */
     followUp: { underNode: string | null; answersAsk: string | null } | null;
-    /** Effective decisions whose subject the message's words cover. */
     touchesDecisions: string[];
-    /** For an unplaced message: open points whose wording its words cover, best first. */
     routeTo: { node: string; statement: string }[];
   };
 }

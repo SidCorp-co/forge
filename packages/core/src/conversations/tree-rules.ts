@@ -1,8 +1,4 @@
-// The guards of the channel receiver's tree (ISS-2039, REQ-143), pure and database-free: what makes a
-// statement a copy of the message, a field a pasted message, a person's key, a subject's key, who may
-// replace a decision, and whom a row is visible to. Where a message belongs in the tree is the
-// agent's analysis and none of these chooses it (`VISION: kernel-hard-policy-soft`): they refuse
-// only the input that would lose or leak something. The refusals are `@forge/contracts/conversation-tree`.
+// The pure, database-free guards of the channel receiver's tree (ISS-2039, REQ-143): they refuse only input that would lose or leak, and choose no placement.
 
 import { createHash } from 'node:crypto';
 import {
@@ -42,7 +38,6 @@ export function statementCopiesRefusal(
   };
 }
 
-/** A structured value is an identifier, an amount or a name: one that is the whole message is a pasted message. */
 export function fieldsRefusal(
   fields: TreeFields | undefined,
   message: string,
@@ -63,10 +58,8 @@ export function fieldsRefusal(
   return null;
 }
 
-/** A subject or scope folded to one key, so "Refund  policy" and "refund policy." are one subject. */
 export const keyOf = (text: string): string => fold(text);
 
-/** The key a person is known by across channels: their account where Forge knows it, else the transport's id. */
 export function personKeyOf(person: {
   userId: string | null;
   externalKey: string | null;
@@ -77,7 +70,6 @@ export function personKeyOf(person: {
   return null;
 }
 
-/** A one-to-one room's rows are private to it; a group room's are shared with the project's other group rooms. */
 export const visibilityOfShape = (shape: string): TreeVisibility =>
   shape === 'direct' ? 'private' : 'group';
 
@@ -93,14 +85,10 @@ export function visibleTo(
   return row.projectWide && row.visibility === 'group' && viewer.shape !== 'direct';
 }
 
-/** A hash of a whole request, so a repeat with another body is told from a repeat of the same one. */
 export function fingerprintOf(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
-/**
- * message says: a message that contradicts a decision does not replace it.
- */
 export function mayReplaceDecision(args: {
   standingDecidedByKey: string;
   newDecidedByKey: string;
@@ -109,7 +97,6 @@ export function mayReplaceDecision(args: {
   return args.standingDecidedByKey === args.newDecidedByKey || args.newDeciderIsProjectAdmin;
 }
 
-/** The states a point can end in: only these take an archive marker. */
 // status-tuple: differs — these are the two states a conversation tree point ends in, not ISSUE_TERMINAL_STATUSES (issue statuses)
 export const ENDED_STATES = ['closed', 'dropped'] as const;
 export const isEnded = (state: string): boolean =>
@@ -131,11 +118,6 @@ const tokensOf = (text: string): string[] =>
     .split(' ')
     .filter((t) => t.length >= 3);
 
-/**
- * Whether a case's words cover a decision's subject: at least half of the case's words (three letters
- * or more) are among the decision's subject and kind words. A looser match is the agent's reading,
- * which it makes from the decision's statement and conditions, never a rule fixed here.
- */
 export function subjectCovers(
   decision: { subject: string; kind: string | null },
   caseWords: string,
@@ -148,11 +130,6 @@ export function subjectCovers(
 
 export type PrecedentMatch = 'kind' | 'subject' | 'person';
 
-/**
- * How an effective decision matches a lookup. A lookup naming a kind or a subject finds the decisions
- * of that kind or on that subject, the person only ranking them first; a lookup naming only a person
- * finds what that person decided. Empty means the decision does not bear on the case.
- */
 export function precedentMatchOf(
   decision: { kind: string | null; kindKey: string | null; subject: string; decidedByKey: string },
   query: {
@@ -178,7 +155,6 @@ export function precedentMatchOf(
   return matched;
 }
 
-/** Kind first, then subject, then person: the order a lookup answers in. */
 export const precedentRank = (matched: readonly PrecedentMatch[]): number =>
   (matched.includes('kind') ? 4 : 0) +
   (matched.includes('subject') ? 2 : 0) +

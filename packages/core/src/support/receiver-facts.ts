@@ -11,7 +11,6 @@ import { incidentOwnersOf } from './room-incident-store.js';
 import type { RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
 
-/** The messages of this thread's turn that the binding's or the organization's owner wrote: a ruling of theirs is a decision. */
 export async function ownerMessageIds(
   room: RoomRow,
   messages: readonly StoredConversationMessage[],
@@ -34,9 +33,7 @@ export async function ownerMessageIds(
         room.projectId,
       );
       if (who.linked && owners.has(who.userId)) out.add(m.id);
-    } catch {
-      // a speaker core cannot resolve is no owner; the message is placed like any other
-    }
+    } catch {}
   }
   return out;
 }
@@ -46,7 +43,6 @@ export interface Reply {
   node: string;
 }
 
-/** For each message that replies to a message already placed: the reply's target and the point it sits on, so a follow-up joins its branch. */
 export async function placedRepliesOf(
   conversation: string,
   messages: readonly StoredConversationMessage[],
@@ -85,13 +81,11 @@ export const BACKLOG_SHOWN = 10;
 
 export interface Backlog {
   shown: { id: string; seq: number; at: string }[];
-  /** The unplaced rows read, the cap of one read, and whether older or newer rows may lie beyond it. */
   read: number;
   limit: number;
   capped: boolean;
 }
 
-/** The oldest unplaced messages of the thread other than those placed now, so a backlog nothing reads reaches a turn. */
 export async function unplacedBacklog(
   conversation: string,
   placing: ReadonlySet<string>,
@@ -124,7 +118,6 @@ function backlogText(thread: string, b: Backlog): string {
   return `Earlier messages of this thread nobody has placed (the oldest ${b.shown.length}; ${cap}) — read each with support.tree {"thread":"${thread}","door":"branch","payload":{"message":"<id>"}} and place it, an "ok" included, in this turn:\n${b.shown.map((m) => JSON.stringify({ unplaced: m.id, at: m.at })).join('\n')}`;
 }
 
-/** What one thread's turn carries beside its messages: each message's owner and reply marks, and the lines that teach them. */
 export async function placeFactsOf(
   room: RoomRow,
   t: { conversation: string; thread: string },

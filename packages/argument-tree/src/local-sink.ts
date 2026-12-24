@@ -922,6 +922,8 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
       return ok({
         conversation: v.id,
         messages: rows.map((m) => ({ id: m.id, seq: m.seq, at: m.createdAt ?? '' })),
+        limit: TREE_LIMITS.listMax,
+        capped: rows.length >= TREE_LIMITS.listMax,
       });
     });
 

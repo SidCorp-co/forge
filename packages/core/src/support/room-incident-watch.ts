@@ -1,5 +1,4 @@
-// The live side of a bound room: it refuses and rewrites no post, and reads no meaning (REQ-138). A post is only
-// flagged when an explicit stop stands in its own thread; a complaint alone pauses nothing (ISS-2138).
+// The live side of a bound room: a post is flagged only when an explicit stop stands in its own thread (REQ-138, ISS-2138).
 
 import type { RoomIncidentLine } from '@forge/contracts/room-incidents';
 import { logger } from '../lib/logger.js';
@@ -25,7 +24,6 @@ export function tellSoon(incident: IncidentRow): void {
 }
 
 export interface PostRead {
-  /** The incident whose explicit stop holds the agent in the post's thread. */
   stopped: IncidentRow | null;
   unanswered: RoomIncidentLine[];
 }

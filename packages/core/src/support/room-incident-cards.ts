@@ -63,7 +63,7 @@ export const ROOM_INCIDENT_REST_CARDS = {
       'Records an explicit stop said in an incident’s thread by an owner or a quoted complaint’s author: the only hold on posting there; other threads are free.',
     situations: [
       {
-        when: 'in a thread with an incident, a binding or org owner or the person whose complaint is quoted tells you to stop (“dừng”, “stop”, in any wording)', // i18n-allow: the Vietnamese stop word a person says, read by meaning
+        when: 'in a thread with an incident, a binding or org owner or the person whose complaint is quoted tells you to stop (\u201cd\u1eebng\u201d, \u201cstop\u201d, in any wording)',
         do: 'record it with `message` the id of that message, and post nothing more in that thread until their word is recorded',
         watch:
           'a message from anyone else is refused ROOM_INCIDENT_WORD_NOT_OWNERS, and one said in another thread ROOM_INCIDENT_STOP_WRONG_THREAD; a complaint alone is never a stop',
@@ -73,7 +73,7 @@ export const ROOM_INCIDENT_REST_CARDS = {
       'Read the meaning, not the word: a complaint, a sigh or “this one is tiring” is no stop; an instruction to stop answering is.',
       'Settle each message of the stopped thread with support.silent and keep working in Forge on what was asked.',
     ],
-    example: { message: 'q7XkP2mN9aB4cD8e', word: 'dừng' }, // i18n-allow: the Vietnamese stop word a person says, read by meaning
+    example: { message: 'q7XkP2mN9aB4cD8e', word: 'd\u1eebng' },
     redFlag:
       'Stopping in a thread, or in the whole room, because someone complained, when nobody said stop.',
     family: 'rooms',

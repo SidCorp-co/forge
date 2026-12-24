@@ -1,5 +1,4 @@
-// ISS-2142: the Store-another-secret form must not read as a login form. Chrome filled the person's
-// sign-in email into Name and their saved Forge password into Value.
+// ISS-2142: the Store-another-secret form must not read as a login form, or Chrome fills the person's email and password into it.
 // @direct-test-of packages/web-v2/src/features/project-settings/components/secrets-section.tsx
 // @direct-test-of packages/web-v2/src/lib/no-autofill.ts
 

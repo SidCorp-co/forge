@@ -48,8 +48,7 @@ means beyond that stays the agent's reading.
 `PostgresTreeService` takes core's functions as they are: `placeMessage` (conversations/tree-service.ts),
 `reserveAsk`, `markAskSent`, `settleAsk`, `recordDecision`, `markArchive` (tree-ledgers.ts),
 `readNodes`, `readOpenAsks`, `readEffectiveDecisions`, `readUnplaced`, `readBranch`, `readPrecedents`
-(tree-read.ts) and `channelOf(db, id)` (tree-shared.ts). `conversations/index.ts` exports only some of
-them today; a core file that builds the service object is the follow-up.
+(tree-read.ts) and `channelOf(db, id)` (tree-shared.ts), all under `packages/core/src/conversations/`. A core file that builds the service object is the follow-up.
 
 ## Tests
 
@@ -60,5 +59,5 @@ against the Postgres adapter over an in-memory fake of core's service (`tests/po
 The fake proves the adapter's binding, not core's Drizzle code: **run `runContract` against core's real
 service on a real Postgres** (the conversation-tree integration world) as the integrator or CI step.
 
-`src/rules.ts` is a copy of core's pure `tree-rules.ts`; `tests/rules-parity.test.ts` fails if either
+`src/rules.ts` is a copy of core's pure `packages/core/src/conversations/tree-rules.ts`; `tests/rules-parity.test.ts` fails if either
 changes alone. Core should re-export this file and drop its own.

@@ -11,7 +11,6 @@ export const ROOM_INCIDENT_SIGNALS = [
 ] as const;
 export type RoomIncidentSignal = (typeof ROOM_INCIDENT_SIGNALS)[number];
 
-/** The signal that puts its thread in careful mode: a person complained about the agent. It pauses nothing by itself. */
 export const ROOM_INCIDENT_CAREFUL: RoomIncidentSignal = "complaint";
 
 export const ROOM_INCIDENT_STATES = ["standing", "resumed"] as const;
@@ -32,9 +31,7 @@ export interface RoomIncidentView {
 	bindingId: string;
 	signal: RoomIncidentSignal;
 	state: RoomIncidentState;
-	/** True only while an explicit stop stands in the incident's thread. */
 	pauses: boolean;
-	/** True while the thread is in careful mode: a complaint stands and no word has ended it. */
 	careful: boolean;
 	stop: {
 		by: string | null;

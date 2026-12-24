@@ -50,7 +50,6 @@ export const supportRoomIncidents = pgTable(
     wordBy: uuid('word_by').references(() => users.id, { onDelete: 'set null' }),
     wordMessageId: text('word_message_id'),
     resumedAt: timestamp('resumed_at', { withTimezone: true }),
-    /** An explicit stop said in the incident's thread (ISS-2138): the only thing that holds an agent's posts there. */
     stoppedAt: timestamp('stopped_at', { withTimezone: true }),
     stoppedBy: uuid('stopped_by').references(() => users.id, { onDelete: 'set null' }),
     stopMessageId: text('stop_message_id'),

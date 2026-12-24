@@ -1,9 +1,5 @@
 // @direct-test-of packages/argument-tree/src/postgres-sink.ts
-// The Postgres sink wraps core's service, handed in. Here the service is a FAKE with core's own
-// signatures, backed by the local engine: this proves the adapter binds the conversation and the
-// actor, resolves the viewer, and passes every outcome through, and that the suite passes through
-// it. It does NOT prove core's Drizzle code: the same `runContract` against the real service on a
-// real Postgres is the integrator's and CI's run (README, "Running the contract on Postgres").
+// The fake service proves the adapter's binding, not core's Drizzle code.
 import { expect, it } from 'vitest';
 import { createPostgresSink, type PostgresTreeService, type TreeOutcome, type TreeViewer } from '../src/index.js';
 import { ROOM, runContract } from './contract.js';

@@ -1,11 +1,4 @@
-// The Postgres sink: a thin wrapper over core's existing tree functions, which are handed in (the
-// package never imports core, so an agent outside Forge installs it without Forge's code). Nothing
-// here decides anything: it binds the call's conversation and actor, resolves the viewer the reads
-// need, and passes core's own outcome through. Wiring against core (a follow-up file in core, see
-// README "Wiring the Postgres sink"): `placeMessage` from conversations/tree-service.ts,
-// `reserveAsk`/`markAskSent`/`settleAsk`/`recordDecision`/`markArchive` from tree-ledgers.ts,
-// `readNodes`/`readOpenAsks`/`readEffectiveDecisions`/`readUnplaced`/`readBranch`/`readPrecedents`
-// from tree-read.ts, `channelOf` from tree-shared.ts.
+// A thin wrapper over core's tree functions handed in, because the package never imports core.
 
 import type {
   ArchiveRequest,
@@ -34,7 +27,6 @@ import {
   type TreeViewer,
 } from './port.js';
 
-/** The functions of core's conversations module the sink calls, with core's own signatures. */
 export interface PostgresTreeService {
   channelOf(conversationId: string): Promise<TreeViewer | null>;
   placeMessage(actor: string, conversationId: string, req: PlaceRequest): Promise<TreeOutcome<PlaceView>>;

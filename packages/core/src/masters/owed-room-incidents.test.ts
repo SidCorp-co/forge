@@ -1,8 +1,7 @@
 // @direct-test-of packages/core/src/masters/owed-room-incidents.ts
 // @direct-test-of packages/core/src/masters/owed.ts
 // @direct-test-of packages/core/src/masters/work-lines.ts
-// REQ-138 BC-2 (ISS-2046, ISS-2138): a thread an explicit stop holds is said to its master before the room's waiting
-// messages, on every nudge while it stands, and never counted as work; a complaint alone asks for care in its thread.
+// REQ-138 BC-2 (ISS-2046, ISS-2138): a thread an explicit stop holds is said to its master on every nudge, never counted as work.
 import { describe, expect, it } from 'vitest';
 import { masterWork, type Owed, owedLine } from './owed.js';
 import type { RoomIncidentOwed } from './owed-room-incidents.js';

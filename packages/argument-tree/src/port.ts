@@ -1,7 +1,4 @@
-// The ONE storage port of the argument tree (ISS-2141, REQ-144 BC-5). Every operation is one door of
-// core's conversation tree (`packages/core/src/conversations/tree-{service,ledgers,read}.ts`), with
-// the same request shapes (`@forge/contracts/conversation-tree`), the same views and the same
-// refusal codes. Which store answers is configuration: `createPostgresSink` or `createLocalSink`.
+// Every operation is one door of core's conversation tree, so the sink is configuration and not behaviour.
 
 import type {
   ArchiveRequest,
@@ -24,14 +21,11 @@ import type {
 
 export type TreeOutcome<T> = { ok: true; value: T } | { ok: false; refusals: TreeRefusal[] };
 
-/** Who calls, and for which conversation (a room or thread) the tree is read and written. */
 export interface TreeCall {
   conversation: string;
-  /** The acting principal's id: recorded as who placed, reserved or recorded. */
   actor: string;
 }
 
-/** The room a call is about: the same facts core's `Channel` holds (structurally assignable). */
 export interface TreeViewer {
   id: string;
   shape: string;

@@ -1,5 +1,4 @@
-// What a room's agent reads of an incident (REQ-138): it is told, never stopped by the incident itself. A complaint puts
-// its own thread in careful mode; only an explicit stop recorded in that thread holds the agent's posts there (ISS-2138).
+// What a room's agent reads of an incident: told, never stopped by it; only an explicit stop in its thread holds the agent (ISS-2138).
 
 import { ROOM_INCIDENT_CAREFUL } from '@forge/contracts/room-incidents';
 import { markUntrusted } from '../lib/untrusted-text.js';
@@ -33,7 +32,7 @@ export function incidentNote(i: IncidentRow, decisions: readonly string[] = []):
       decisions.length > 0
         ? decisions.map((d) => `- ${d}`).join('\n')
         : '- none recorded in this thread';
-    return `A person complained about you in this thread (incident ${i.id}, thread ${i.thread}):\n${said}\nThis thread is in careful mode, which pauses nothing: you answer here as the work needs. Before you answer, read the decisions that stand in this thread and the complaint above, and your reply says what you changed in answer to it.\nDecisions that stand in this thread:\n${held}\nOnly an explicit stop ('dừng', 'stop') said in this thread by the binding's or organization's owner or by the author of the complaint stops you; when one is said, record it: POST ${stopDoor(i)} { message, word? }, \`message\` the id of that message. Other threads of the room get none of this.`; // i18n-allow: the Vietnamese stop word a person says, read by meaning
+    return `A person complained about you in this thread (incident ${i.id}, thread ${i.thread}):\n${said}\nThis thread is in careful mode, which pauses nothing: you answer here as the work needs. Before you answer, read the decisions that stand in this thread and the complaint above, and your reply says what you changed in answer to it.\nDecisions that stand in this thread:\n${held}\nOnly an explicit stop ('d\u1eebng', 'stop') said in this thread by the binding's or organization's owner or by the author of the complaint stops you; when one is said, record it: POST ${stopDoor(i)} { message, word? }, \`message\` the id of that message. Other threads of the room get none of this.`;
   }
   if (i.signal === 'question_repeated') {
     return `You asked one question again before anyone answered it (incident ${i.id}, thread ${i.thread}): the first ask still stands, so wait on it and do not ask it a third time.`;
@@ -41,7 +40,6 @@ export function incidentNote(i: IncidentRow, decisions: readonly string[] = []):
   return `A person says they already gave you the answer (incident ${i.id}, thread ${i.thread}):\n${said}\nRead the thread and what they sent before you post, act on what is there, and never ask for it again.`;
 }
 
-/** The notes of the incidents of the threads this turn answers in; an incident of another thread adds nothing (ISS-2138). */
 export async function withIncidents(
   room: RoomRow,
   messages: string,

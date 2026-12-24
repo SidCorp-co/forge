@@ -1,5 +1,4 @@
-// Storing a secret by scope and name, beside the ones the Secrets section lists (ISS-1348): write-only,
-// as core holds it. No value is ever read back; the field empties once the write settles.
+// Storing a secret by scope and name (ISS-1348): write-only, no value is read back, and the field empties once the write settles.
 import { useState } from "react";
 import { Banner, Button, Field, Input } from "@/design";
 import { formatApiError } from "@/lib/api/error";
@@ -8,7 +7,6 @@ import { useCopy } from "@/lib/i18n/interface-language";
 import { noAutofill } from "@/lib/no-autofill";
 import { NAME } from "../secret-refs";
 
-/** Any secret by scope and name, for an account or service not written yet. */
 export function SecretForm({ projectId }: { projectId: string }) {
 	const t = useCopy();
 	const write = useWriteSecret(projectId);

@@ -1,8 +1,4 @@
-// The toolset: the doors an agent calls, over ONE port. A door takes the request core's door takes
-// (`@forge/contracts/conversation-tree` schemas), refuses a body of another shape by name, and passes
-// the port's outcome through unchanged — so choosing the sink changes nowhere an agent can see.
-// `incident` and `answer` of core's `support.tree` belong to a Forge room (its incident ledger and
-// its product questions) and are not doors here.
+// Doors over ONE port: the body is refused by name and the outcome passes through unchanged.
 
 import {
   archiveRequestSchema,
@@ -39,9 +35,7 @@ export type TreeToolDoor = (typeof TREE_TOOL_DOORS)[number];
 
 export interface TreeToolInput {
   door: TreeToolDoor;
-  /** The ask: `sent` and `settle` name it. */
   askId?: string | undefined;
-  /** The point: `archive` names it. */
   node?: string | undefined;
   payload?: unknown;
 }
@@ -60,7 +54,6 @@ const refusedShape = <T>(door: string, body: unknown, schema: z.ZodType<T>):
       ok: false,
       refusals: [
         {
-          // the refusal core's door raises for a body of another shape (`support/tree-act.ts:judged`)
           code: 'SUPPORT_REFUSED' as never,
           path: `/body${issue?.path.length ? `/${issue.path.join('/')}` : ''}`,
           detail: `the ${door} door takes another shape: ${issue?.message ?? 'invalid'}`,

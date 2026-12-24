@@ -447,7 +447,6 @@ export interface UnplacedView {
 	conversation: string;
 	/** Inbound messages no placement has completed, oldest first. */
 	messages: { id: string; seq: number; at: string }[];
-	/** The most rows one read returns; where `capped` is true, older or newer unplaced rows exist beyond it (ISS-2111). */
 	limit: number;
 	capped: boolean;
 }

@@ -1,8 +1,4 @@
-// The port's contract suite (ISS-2141, REQ-144 BC-1..BC-5): ONE parameterised harness. A sink is
-// given as a factory that builds it over a scripted world; every expectation below is a literal, so
-// a sink that answers otherwise fails by name, and every sink that passes answers identically.
-// Ids and times are normalised to their order of first appearance, so a store that mints its own
-// uuids (Postgres) is compared on the same terms as one that is handed them.
+// ONE contract suite for every sink: ids and times are normalised so stores that mint their own agree.
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -67,7 +63,6 @@ export const world = (): World => ({
   ],
 });
 
-/** Ids by order of first appearance, times as `T`: what two stores that differ only in minted ids agree on. */
 export function normalise(value: unknown): unknown {
   const seen = new Map<string, string>();
   const walk = (v: unknown): unknown => {
@@ -108,7 +103,6 @@ export function runContract(name: string, factory: Factory): void {
 
     it('BC-1 analyses a message by what the tree can check, the same on every sink', async () => {
       const { tool, close } = await open();
-      // a ruling Ann made, so message 8's words touch it; message 1 is a question; 4 holds a secret
       must(await tool('place', { message: m(5), acts: [{ act: 'open', kind: 'decision', statement: 'Refunds above five hundred need a second approver', fields: { refund: 500 } }] }));
       const root = (must(await tool('branch', { message: m(5) })) as { path: { id: string }[] }).path[0]?.id;
       must(
@@ -132,7 +126,6 @@ export function runContract(name: string, factory: Factory): void {
       expect(JSON.stringify(secret)).not.toContain('hunter2');
       expect((secret as { signals: { secrets: string[] } }).signals.secrets).toEqual(['labelled-secret']);
       expect(codes(await tool('analyse', { message: UNKNOWN }))).toEqual(['TREE_MESSAGE_UNKNOWN /message']);
-      // an unplaced message whose words cover an open point is routed to it
       must(await tool('place', { message: m(3), acts: [{ act: 'open', kind: 'wait', statement: 'Invoice export checked, ship today' }] }));
       const routed = must(await tool('analyse', { message: m(8) })) as { kinds: string[]; signals: { routeTo: { statement: string }[] } };
       expect(routed.kinds).toContain('routing-hint');
@@ -149,21 +142,17 @@ export function runContract(name: string, factory: Factory): void {
       const nodes = must(await tool('nodes', {})) as unknown[];
       await expect(JSON.stringify(normalise(nodes), null, 2)).toMatchFileSnapshot('./expected/bc2-nodes.json');
       await expect(JSON.stringify(normalise(wait), null, 2)).toMatchFileSnapshot('./expected/bc2-two-act-placement.json');
-      // refusals, each by name
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'open', kind: 'fact', statement: text[7] }] }))).toEqual(['TREE_STATEMENT_COPIES_MESSAGE /acts/0/statement']);
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'attach', node: UNKNOWN, kind: 'fact', statement: 'an unrelated aside' }] }))).toEqual(['TREE_NODE_UNKNOWN /acts/0/node']);
       expect(codes(await tool('place', { message: m(1), acts: [{ act: 'open', kind: 'fact', statement: 'a different reading' }] }))).toEqual(['TREE_PLACEMENT_REVISION_TAKEN /revision']);
       expect(codes(await tool('place', { message: a(1), acts: [{ act: 'open', kind: 'fact', statement: 'an assistant message' }] }))).toEqual(['TREE_MESSAGE_UNKNOWN /message']);
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'reparent', node: root, parent: root }] }))).toEqual(['TREE_PARENT_CYCLE /acts/0/parent']);
-      // the same request again answers what it made and writes nothing
       const again = must(await tool('place', { message: m(1), acts: [{ act: 'open', kind: 'question', statement: 'Whether the refund fix ships today', fields: { issue: 'ISS-1' } }] })) as { already: boolean };
       expect(again.already).toBe(true);
       expect((must(await tool('nodes', {})) as unknown[]).length).toBe(nodes.length);
-      // one act refused: the whole call leaves the tree as it was
       const before = JSON.stringify(normalise(must(await tool('nodes', { state: ['open', 'waiting', 'closed'] }))));
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'open', kind: 'fact', statement: 'a good first act' }, { act: 'close', node: UNKNOWN, state: 'closed' }] }))).toEqual(['TREE_NODE_UNKNOWN /acts/1/node']);
       expect(JSON.stringify(normalise(must(await tool('nodes', { state: ['open', 'waiting', 'closed'] }))))).toBe(before);
-      // a closed point takes no update and no second close
       must(await tool('place', { message: m(7), acts: [{ act: 'close', node: root, state: 'closed' }] }));
       expect(codes(await tool('place', { message: m(8), acts: [{ act: 'update', node: root, statement: 'a late rewording of it' }] }))).toEqual(['TREE_NODE_CLOSED /acts/0/node']);
       close();
@@ -204,7 +193,6 @@ export function runContract(name: string, factory: Factory): void {
       const read = must(await tool('decisions')) as { subject: string; decidedBy: string }[];
       expect(read.map((d) => d.subject)).toEqual(['refund approval limit']);
       expect(codes(await tool('ask', { person: ANN, subject: 'refund approval limit', statement: 'Is the limit still five hundred?' }))).toEqual(['TREE_ASK_DECIDED /subject']);
-      // an ask: reserve, a second is refused naming the first, sent, settled, owed again
       const ask = must(await tool('ask', { person: ANN, subject: 'gift card policy', statement: 'How do gift cards refund?' })) as { id: string; state: string };
       expect(ask.state).toBe('reserved');
       expect(codes(await tool('ask', { person: ANN, subject: 'gift card policy', statement: 'How do gift cards refund, again?' }))).toEqual(['TREE_ASK_OUTSTANDING /person']);
@@ -216,10 +204,8 @@ export function runContract(name: string, factory: Factory): void {
       expect(codes(await tool('settle', { state: 'withdrawn' }, { askId: ask.id }))).toEqual(['TREE_ASK_SETTLED /askId']);
       expect(codes(await tool('settle', { state: 'withdrawn' }, { askId: UNKNOWN }))).toEqual(['TREE_ASK_UNKNOWN /askId']);
       expect((must(await tool('asks')) as unknown[]).length).toBe(0);
-      // precedents read back by kind
       const pre = must(await tool('precedents', { kind: 'Approval rule' })) as { precedents: { subject: string; matchedOn: string[] }[] };
       expect(pre.precedents.map((p) => [p.subject, p.matchedOn])).toEqual([['refund approval limit', ['kind']]]);
-      // a decided point holds against a later message; an ask on a point puts it in waiting and settling frees it
       const root = ((must(await tool('place', { message: m(1), acts: [{ act: 'open', kind: 'question', statement: 'Whether the refund fix ships today' }] })) as { placed: { node: { id: string } }[] }).placed[0]?.node.id) as string;
       const ask2 = must(await tool('ask', { person: ANN, subject: 'ship timing', statement: 'When does it ship?', node: root })) as { id: string };
       expect((must(await tool('nodes', { state: 'waiting' })) as { id: string }[]).length).toBe(1);
@@ -237,7 +223,6 @@ export function runContract(name: string, factory: Factory): void {
       expect(codes(await tool('sent', {}))).toEqual(['SUPPORT_REFUSED /ask']);
       expect(codes(await tool('archive', { marked: true }))).toEqual(['SUPPORT_REFUSED /node']);
       expect(codes(await tool('place', { message: m(1), acts: [{ act: 'open', kind: 'bogus', statement: 'a statement' }] })).join()).toContain('SUPPORT_REFUSED /body/acts/0');
-      // the private room: Ann's note is its own, and the group room never reads it
       const dm: TreeCall = { conversation: DIRECT, actor: 'agent' };
       must(await tools.call(dm, { door: 'place', payload: { message: m(20), acts: [{ act: 'open', kind: 'fact', statement: 'Ann has a note on the export' }] } }));
       expect(((must(await tool('nodes', {})) as unknown[]).length)).toBe(0);

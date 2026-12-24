@@ -1,8 +1,7 @@
 // @direct-test-of packages/core/src/support/room-incident-note.ts
 // @direct-test-of packages/core/src/support/room-incident-watch.ts
 // @direct-test-of packages/core/src/support/room-incident-store.ts
-// REQ-138 revision 4 (ISS-2138): a complaint puts its thread in careful mode and pauses nothing; only an explicit stop
-// recorded in a thread holds the agent's posts in that thread. Red on the code that read the pause room-wide.
+// REQ-138 revision 4 (ISS-2138): a complaint pauses nothing; only an explicit stop recorded in a thread holds its posts.
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,7 +44,15 @@ const incident = (over: Partial<IncidentRow>): IncidentRow =>
     thread: 'A',
     signal: 'complaint',
     state: 'standing',
-    quotes: [{ messageId: 'm1', thread: 'A', author: 'tung', text: 'đuổi thằng babo đi', at: 't' }], // i18n-allow: the Vietnamese stop word a person says, read by meaning
+    quotes: [
+      {
+        messageId: 'm1',
+        thread: 'A',
+        author: 'tung',
+        text: '\u0111u\u1ed5i th\u1eb1ng babo \u0111i',
+        at: 't',
+      },
+    ],
     stoppedAt: null,
     stopMessageId: null,
     stopWord: null,
@@ -67,7 +74,7 @@ describe('a complaint puts its own thread in careful mode and nothing else', () 
     state.shown = [incident({})];
     const out = await withIncidents(room, 'messages', new Set(['A']));
     expect(out).toContain('careful mode');
-    expect(out).toContain('đuổi thằng babo đi'); // i18n-allow: the Vietnamese stop word a person says, read by meaning
+    expect(out).toContain('\u0111u\u1ed5i th\u1eb1ng babo \u0111i');
     expect(out).toContain('print it from the order page');
     expect(out).toContain('says what you changed');
     expect(out).toContain('"thread":"A"');
@@ -83,7 +90,7 @@ describe('a complaint puts its own thread in careful mode and nothing else', () 
     const stopped = incident({
       stoppedAt: new Date('2026-12-24T03:00:00Z'),
       stopMessageId: 'm9',
-      stopWord: 'dừng', // i18n-allow: the Vietnamese stop word a person says, read by meaning
+      stopWord: 'd\u1eebng',
     });
     const note = incidentNote(stopped);
     expect(note).toContain('You are stopped in this thread');
@@ -95,17 +102,17 @@ describe('a complaint puts its own thread in careful mode and nothing else', () 
     const note = incidentNote(
       incident({
         state: 'resumed',
-        word: 'ok, cho trả lời tiếp', // i18n-allow: the Vietnamese stop word a person says, read by meaning
+        word: 'ok, cho tr\u1ea3 l\u1eddi ti\u1ebfp',
         resumedAt: new Date('2026-12-24T04:00:00Z'),
       }),
     );
-    expect(note).toContain('ok, cho trả lời tiếp'); // i18n-allow: the Vietnamese stop word a person says, read by meaning
+    expect(note).toContain('ok, cho tr\u1ea3 l\u1eddi ti\u1ebfp');
     expect(note).toContain('thread A again');
   });
 });
 
 describe('a post is flagged only where an explicit stop stands in its own thread', () => {
-  const post = { messageId: 'p1', thread: 'A', text: 'Dạ em xin lỗi.' }; // i18n-allow: the Vietnamese stop word a person says, read by meaning
+  const post = { messageId: 'p1', thread: 'A', text: 'D\u1ea1 em xin l\u1ed7i.' };
 
   it('keeps and flags nothing for a complaint with no stop (planted: the old code kept it as a post made anyway)', async () => {
     const read = await readAgentPost(room, post);

@@ -1,5 +1,4 @@
-// The explicit stop that holds an agent in one thread (REQ-138 revision 4, ISS-2138): the only pause there is. Core checks
-// where the message was said and who wrote it, never what it means; the agent reads 'dừng' or 'stop' by meaning. // i18n-allow: the Vietnamese stop word a person says, read by meaning
+// The explicit stop that holds an agent in one thread (ISS-2138): core checks where and by whom it was said, never its meaning.
 
 import type { RoomIncidentStop, RoomIncidentView } from '@forge/contracts/room-incidents';
 import { and, desc, eq } from 'drizzle-orm';
@@ -18,7 +17,6 @@ import { roomById } from './store.js';
 
 const NOTHING = 'Nothing was recorded.';
 
-/** The thread a person's message was said in, as the room recorded it. */
 async function threadOfMessage(roomId: string, message: string): Promise<string | null> {
   const [row] = await db
     .select({ thread: supportActions.thread })

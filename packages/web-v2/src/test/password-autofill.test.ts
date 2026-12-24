@@ -1,6 +1,4 @@
-// ISS-2142: a password-type input that carries no autoComplete of "new-password" (or "current-password",
-// on a real sign-in) is read by Chrome as the password of a login, and a text input beside it as the
-// username. Scans the source, so a form added tomorrow is held to it too.
+// ISS-2142: a password input without autoComplete "new-password" reads as a login to Chrome; scans the source so later forms are held too.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -8,7 +6,6 @@ import { describe, expect, it } from "vitest";
 
 const SRC = join(import.meta.dirname, "..");
 
-// The forms that ask for the person's own Forge password: the one place "current-password" is true.
 const SIGN_IN = [
 	"features/auth/login-form.tsx",
 	"features/mcp-auth/components/consent-form.tsx",
@@ -24,7 +21,6 @@ function sources(dir: string): string[] {
 	});
 }
 
-/** Each element that makes an input a password: its source from `<Input` to the closing `/>`. */
 export function passwordInputs(text: string): string[] {
 	const out: string[] = [];
 	const at = /type=(?:"password"|\{[^}]*"password"[^}]*\})/g;
