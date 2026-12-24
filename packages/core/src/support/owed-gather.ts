@@ -10,7 +10,7 @@
 import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
-import { ownerOfThread } from './owner-of-thread.js';
+import { ownersOfThread } from './owner-of-thread.js';
 import type { RoomRow } from './store.js';
 import { answersThread, reportHandedAt } from './thread-answer.js';
 
@@ -60,8 +60,8 @@ export async function gatherOwedOf(room: RoomRow, now: Date = new Date()): Promi
   if (gathered.length === 0) return [];
   const owed: OwedGather[] = [];
   for (const g of gathered) {
-    // an operations room names no owner: a technical thread reads its project's (ownerOfThread)
-    const owner = await ownerOfThread(room, g.thread);
+    // an operations room names no owner: a technical thread reads its projects' (ownersOfThread)
+    const owners = await ownersOfThread(room, g.thread);
     const [message] = await db
       .select()
       .from(supportActions)
@@ -77,7 +77,8 @@ export async function gatherOwedOf(room: RoomRow, now: Date = new Date()): Promi
       .limit(1);
     if (!message) continue;
     const addressed = (message.input as { addressed?: string } | null)?.addressed;
-    if (!(owner !== null && message.actorKey === owner) && addressed !== 'you') continue;
+    if (!(message.actorKey !== null && owners.includes(message.actorKey)) && addressed !== 'you')
+      continue;
     const answersHanded = await db
       .select({ id: supportActions.id })
       .from(supportActions)

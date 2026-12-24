@@ -22,8 +22,12 @@ import { orgSiblingProjects } from '../projects/index.js';
 import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 
-/** How the masters of a message were chosen; carried on the row as `output.voiced.basis`. */
-export type VoicedBasis = 'only' | 'thread' | 'named' | 'clarifier' | 'placed';
+/**
+ * How the masters of a message were chosen; carried on the row as `output.voiced.basis`. `reconstructed` is
+ * a block a migration restored after the sweep stripped it (ISS-2207, migration 0804): its projects are
+ * the ones the sweep woke, the choice itself is lost.
+ */
+export type VoicedBasis = 'only' | 'thread' | 'named' | 'clarifier' | 'placed' | 'reconstructed';
 
 export interface VoicedReach {
   projects: string[];

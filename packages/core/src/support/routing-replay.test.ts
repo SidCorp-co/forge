@@ -33,7 +33,8 @@ vi.mock('./ops-scope.js', () => ({
 const recorded = vi.hoisted(() => ({ threads: new Map<string, string>() }));
 vi.mock('./thread.js', () => ({
   roomAuth: async () => ({ namespace: 'chat.example' }),
-  projectsOfRecordedThreads: async () => recorded.threads,
+  projectSlugsOfRecordedThreads: async () =>
+    new Map([...recorded.threads].map(([thread, slug]) => [thread, [slug]])),
 }));
 
 import { roomMessages } from './prompt.js';

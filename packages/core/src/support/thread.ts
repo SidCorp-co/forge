@@ -211,18 +211,11 @@ export async function projectThreadOfRoom(
 }
 
 /**
- * The project each recorded thread of an operations room is, by thread id: the inverse of the
- * binding's `operations.threads[rid]` (slug to thread). Empty for any other room or an inactive binding.
+ * The projects each recorded thread of an operations room is, by thread id: the inverse of the
+ * binding's `operations.threads[rid]` (slug to thread). A thread two projects record is BOTH
+ * projects' (ISS-2193): every reader takes the whole list, never one of them. Empty for any other
+ * room or an inactive binding.
  */
-export async function projectsOfRecordedThreads(room: RoomRow): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  for (const [thread, slugs] of await projectSlugsOfRecordedThreads(room)) {
-    const last = slugs[slugs.length - 1];
-    if (last) out.set(thread, last);
-  }
-  return out;
-}
-
 export async function projectSlugsOfRecordedThreads(room: RoomRow): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (room.kind !== 'operations') return out;

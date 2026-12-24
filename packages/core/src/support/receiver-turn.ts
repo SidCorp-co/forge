@@ -10,6 +10,7 @@ import { db } from '../db/client.js';
 import { conversationMessages } from '../db/schema-conversations.js';
 import { getGuide } from '../guides/index.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
+import { listSecretNames } from '../project-config/index.js';
 import { deciderOpenNote } from './decider-open-note.js';
 import {
   CHANGES_SECTIONS_MAX_BYTES,
@@ -19,6 +20,7 @@ import {
   sectionCaps,
 } from './receiver-budget.js';
 import { placeFactsOf, WAITS_LINE } from './receiver-facts.js';
+import { projectReadsThread } from './shared-thread.js';
 import type { ActionRow, RoomRow } from './store.js';
 import { projectThreadOfRoom } from './thread.js';
 
@@ -29,7 +31,7 @@ export const INCIDENT_TEACHING =
 
 // whose a message is, taught as it places: delivery follows the placement (ISS-2193)
 export const BELONGING_TEACHING =
-  'In the `receiver` line, a thread that carries `project` is that project’s recorded thread: a message inside it belongs to that project unless it plainly concerns another. When you are unsure, name both projects.';
+  'In the `receiver` line, a thread that carries `project` is that project’s recorded thread: a message inside it belongs to that project unless it plainly concerns another. When you are unsure, name both projects. Each thread of that line also carries `reach` when the channel is about several projects: per project, whether its master can read the thread (`reads`) and the names of the credentials it holds (`credentials`). Choose the project by what the message means and by what the work needs; a project you place a message on reads it, but one that holds none of what the work needs cannot do it: name the project that does too, or instead.';
 
 const TURNS_SHOWN = 30;
 const COLLECT_TURNS_SHOWN = 80;
@@ -180,11 +182,48 @@ async function recordedProjectsOf(
 const recordedOf = (ids: readonly string[] | undefined) =>
   !ids || ids.length === 0 ? {} : ids.length === 1 ? { project: ids[0] } : { projects: ids };
 
+/** What each candidate project can do with a thread: whether its master reads it, and which credentials it holds, by name (ISS-2227). */
+export interface ProjectReach {
+  project: string;
+  reads: boolean;
+  credentials: string[];
+}
+
+const CREDENTIALS_SHOWN = 30;
+
+async function reachOf(
+  room: RoomRow,
+  projects: readonly ChannelProject[],
+  threads: readonly { thread: string }[],
+): Promise<Map<string, ProjectReach[]>> {
+  const out = new Map<string, ProjectReach[]>();
+  if (projects.length < 2) return out;
+  const held = new Map<string, string[]>();
+  for (const p of projects) {
+    const names = await listSecretNames(p.id).catch(() => []);
+    held.set(p.id, [...new Set(names.map((n) => n.name))].slice(0, CREDENTIALS_SHOWN));
+  }
+  for (const t of threads) {
+    out.set(
+      t.thread,
+      await Promise.all(
+        projects.map(async (p) => ({
+          project: p.id,
+          reads: await projectReadsThread(room, t.thread, p.id),
+          credentials: held.get(p.id) ?? [],
+        })),
+      ),
+    );
+  }
+  return out;
+}
+
 const receiverLineOf = (
   room: RoomRow,
   projects: readonly ChannelProject[],
   threads: readonly { thread: string; conversation: string }[],
   projectsOfThreadId: ReadonlyMap<string, readonly string[]>,
+  reach: ReadonlyMap<string, ProjectReach[]> = new Map(),
 ): string =>
   JSON.stringify({
     receiver: {
@@ -196,6 +235,7 @@ const receiverLineOf = (
         thread: t.thread,
         conversation: t.conversation,
         ...recordedOf(projectsOfThreadId.get(t.thread)),
+        ...(reach.has(t.thread) ? { reach: reach.get(t.thread) } : {}),
       })),
     },
   });
@@ -224,7 +264,7 @@ export async function receiverTurnText(
   const parts: string[] = [
     guide ? `${DECISION_HOLDS_LINE}\n\n${guide.body}` : GUIDE_KEPT_LINE,
     ...(plan.since === null ? [] : [CHANGES_ONLY_LINE(plan.since)]),
-    receiverLineOf(room, projects, threads, projectsOfThreadId),
+    receiverLineOf(room, projects, threads, projectsOfThreadId, await reachOf(room, projects, threads)),
     INCIDENT_TEACHING,
     BELONGING_TEACHING,
     WAITS_LINE,

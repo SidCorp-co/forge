@@ -5111,6 +5111,27 @@
       "when": 1852329600000,
       "tag": "0803_a_retracted_backlog_message_no_master_answered_is_owed_again",
       "breakpoints": true
+    },
+    {
+      "idx": 804,
+      "version": "7",
+      "when": 1852416000000,
+      "tag": "0804_the_97_rows_the_backlog_sweep_stripped_that_nobody_answered_are_owed_again",
+      "breakpoints": true
+    },
+    {
+      "idx": 805,
+      "version": "7",
+      "when": 1852502400000,
+      "tag": "0805_the_97_rows_the_backlog_sweep_stripped_that_a_reply_answered_are_restored_retracted",
+      "breakpoints": true
+    },
+    {
+      "idx": 806,
+      "version": "7",
+      "when": 1852588800000,
+      "tag": "0806_the_room_receiver_guide_teaches_choosing_the_project_on_reach_and_credentials",
+      "breakpoints": true
     }
   ]
 }
