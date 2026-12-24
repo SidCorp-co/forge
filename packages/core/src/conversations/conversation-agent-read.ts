@@ -34,7 +34,6 @@ export async function hasInFlightConversationAgentTurn(
   return rows.length > 0;
 }
 
-// the channel's one receiver session whatever its end state: a failed turn is followed by the same session, never a new one
 export async function channelReceiverOf(
   projectId: string,
   conversationId: string,

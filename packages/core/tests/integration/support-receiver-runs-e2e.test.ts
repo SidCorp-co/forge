@@ -150,7 +150,9 @@ describe('Agents shows a room receiver as one row per channel, each turn by its 
           FROM agent_sessions WHERE id = ${live?.id}::uuid RETURNING id`,
     );
     const receivers = (await sessions()).filter((s) => s.receiver);
-    expect(receivers, 'one row for the room however many thread conversations it had').toHaveLength(1);
+    expect(receivers, 'one row for the room however many thread conversations it had').toHaveLength(
+      1,
+    );
     expect(receivers[0]?.id, 'the session that worked last stands for the room').toBe(live?.id);
     expect(receivers[0]?.receiver?.earlier).toBeGreaterThanOrEqual(3);
     expect(receivers[0]?.receiver?.turnLog.length).toBeGreaterThan(0);

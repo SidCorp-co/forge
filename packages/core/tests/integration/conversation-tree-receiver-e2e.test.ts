@@ -259,7 +259,9 @@ describe('a room is answered from its own receiver session (BC-1)', () => {
     const failedAfter = await mk(roomId, 'failed');
     const theirs = await mk(other, 'completed');
     const found = await channelReceiverOf(w.project, roomId);
-    expect(found?.sessionId, 'a failed turn is followed by its own session, not a new one').toBe(failedAfter.id);
+    expect(found?.sessionId, 'a failed turn is followed by its own session, not a new one').toBe(
+      failedAfter.id,
+    );
     expect(found?.claudeSessionId).toBe(failedAfter.claude);
     expect(found?.sessionId).not.toBe(mine.id);
     expect((await channelReceiverOf(w.project, other))?.sessionId).toBe(theirs.id);

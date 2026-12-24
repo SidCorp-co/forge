@@ -20,7 +20,8 @@ export function receiverReadOf(
   now: Date,
 ): { receiverPlacing: { seconds: number; says: string } } | { receiverFailed: string } | null {
   const mark = receiverMarkOf(output);
-  if (mark?.state === 'failed') return { receiverFailed: mark.cause ?? 'the receiver placed nothing' };
+  if (mark?.state === 'failed')
+    return { receiverFailed: mark.cause ?? 'the receiver placed nothing' };
   if (mark && ['queued', 'pending', 'receiving'].includes(mark.state)) {
     const seconds = Math.max(0, Math.round((now.getTime() - createdAt.getTime()) / 1000));
     return { receiverPlacing: { seconds, says: PLACING_SAYS } };

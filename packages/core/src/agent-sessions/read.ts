@@ -365,10 +365,7 @@ export async function listAgentSessionsPage(f: AgentSessionListFilter) {
     estimatedCost: costById.get(r.id) ?? 0,
     lastMessagePreview: previewById.get(r.id) ?? null,
     work: work.get(r.id) ?? [],
-    receiver: receiverViewOf(
-      r.metadata,
-      groups.get(receiverViewOf(r.metadata)?.roomId ?? ''),
-    ),
+    receiver: receiverViewOf(r.metadata, groups.get(receiverViewOf(r.metadata)?.roomId ?? '')),
   }));
   return { items, total: totalRow?.n ?? 0 };
 }

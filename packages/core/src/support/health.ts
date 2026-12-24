@@ -99,7 +99,6 @@ async function unansweredTurnsOf(room: RoomRow, now: Date) {
   return { n: row?.n ?? 0, latest: row?.latest ?? null };
 }
 
-/** The messages the receiver handed on unplaced within the window (its failed marks), counted with the latest cause (ISS-2111 defect 1). */
 async function unplacedByReceiverOf(room: RoomRow, now: Date) {
   const floor = new Date(now.getTime() - UNANSWERED_TURNS_WINDOW_MS);
   const [row] = await db

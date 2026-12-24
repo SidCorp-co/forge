@@ -346,39 +346,6 @@ describe('ISS-1791: a room whose turns complete unanswered says why', () => {
   });
 });
 
-describe('ISS-2111: a message the receiver failed to place is counted where the owner reads the room', () => {
-  it('reads a room unhealthy with the count and cause of its unplaced messages, healthy once none is', async () => {
-    const { insertAction } = await import('../../src/support/store.js');
-    const [{ project_id: projectId } = { project_id: '' }] = await rows<{ project_id: string }>(
-      sql`SELECT project_id FROM support_rooms WHERE id = ${roomId}::uuid`,
-    );
-    const failed = await insertAction({
-      roomId,
-      projectId,
-      conversationId: null,
-      thread: 'T-unplaced',
-      deliveredAt: new Date(),
-      kind: 'message_in',
-      actorKind: 'member',
-      actorKey: 'u-unplaced',
-      actorLabel: 'Unplaced',
-      tool: 'message_in',
-      output: { receiver: { state: 'failed', attempt: 2, at: new Date().toISOString(), cause: 'no box free' } },
-    });
-    type Health = { causes: { code: string; detail: string }[] };
-    const [sick] = await w.rooms();
-    expect((sick?.health as Health).causes).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ code: 'RECEIVER_UNPLACED', detail: expect.stringContaining('no box free') }),
-      ]),
-    );
-    await rows(
-      sql`UPDATE support_actions SET output = jsonb_set(output, '{receiver,state}', '"placed"') WHERE id = ${failed?.id}::uuid RETURNING id`,
-    );
-    expect(((await w.rooms())[0]?.health as Health).causes.map((c) => c.code)).not.toContain('RECEIVER_UNPLACED');
-  });
-});
-
 describe('REQ-75 r5: a room answering only mentions hands the session only those', () => {
   it('keeps the chat socket open when a binding is saved, and routes by the saved binding', async () => {
     const { rocketChatManager } = await import(

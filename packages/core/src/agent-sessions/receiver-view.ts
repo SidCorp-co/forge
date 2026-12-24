@@ -28,7 +28,10 @@ export function receiverViewOf(
   channel: { sessions: number; turns: number } | undefined = undefined,
 ): ReceiverView | null {
   const marker = (metadata as Record<string, unknown> | null)?.[CONVERSATION_AGENT_MARKER] as
-    | { conversationId?: unknown; receiver?: { roomId?: unknown; sent?: { turns?: unknown }; log?: unknown } }
+    | {
+        conversationId?: unknown;
+        receiver?: { roomId?: unknown; sent?: { turns?: unknown }; log?: unknown };
+      }
     | undefined;
   const receiver = marker?.receiver;
   if (!receiver || !isText(marker?.conversationId) || !isText(receiver.roomId)) return null;
