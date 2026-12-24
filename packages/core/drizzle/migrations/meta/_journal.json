@@ -5048,6 +5048,13 @@
       "when": 1851465600000,
       "tag": "0793_a_machine_row_carries_when_its_agent_last_made_its_pass",
       "breakpoints": true
+    },
+    {
+      "idx": 794,
+      "version": "7",
+      "when": 1851552000000,
+      "tag": "0794_the_dispatch_guide_refills_a_freed_builder_slot_in_the_same_turn",
+      "breakpoints": true
     }
   ]
 }
