@@ -1,0 +1,264 @@
+//! A placement whose spawn fails is a named failure, retried with growing waits and a bound
+//! (ISS-2234): `claude --bg` died `Argument list too long (os error 7)` on every sweep for hours,
+//! each time re-placed about three minutes later, and `master status` said only `pane gone`.
+
+use super::*;
+
+/// Failed starts in a row after which none is tried again until this daemon restarts.
+// six: waits of 1, 2, 4, 8 and 16 minutes pass before the sixth attempt, so a transient fault (a
+// service restarting, a full disk being cleared) gets half an hour to heal, and a fault that does
+// not heal stops being retried within the hour instead of at the 43rd attempt
+pub(crate) const SPAWN_ATTEMPTS_MAX: u32 = 6;
+const WAIT_BASE_SECS: i64 = 60;
+const WAIT_CAP_SECS: i64 = 30 * 60;
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) struct SpawnFailure {
+    pub(crate) kind: String,
+    pub(crate) attempts: u32,
+    pub(crate) first_at: i64,
+    pub(crate) last_at: i64,
+    pub(crate) detail: String,
+}
+
+impl SpawnFailure {
+    pub(crate) fn stopped(&self) -> bool {
+        self.attempts >= SPAWN_ATTEMPTS_MAX
+    }
+
+    /// The unix second before which no start is tried; `None` once stopped.
+    pub(crate) fn next_at(&self) -> Option<i64> {
+        (!self.stopped()).then(|| self.last_at + wait_after(self.attempts))
+    }
+
+    pub(crate) fn exit(&self) -> runner_core::pane_exit::Exit {
+        runner_core::pane_exit::Exit::SpawnFailed {
+            error_kind: self.kind.clone(),
+            attempts: self.attempts,
+            first_at: self.first_at,
+            next_at: self.next_at(),
+            stopped: self.stopped(),
+            detail: self.detail.clone(),
+        }
+    }
+}
+
+/// The wait after the `attempts`-th failed start: 1, 2, 4, 8, 16 minutes, capped at 30.
+pub(crate) fn wait_after(attempts: u32) -> i64 {
+    let doublings = attempts.saturating_sub(1).min(16);
+    (WAIT_BASE_SECS << doublings).min(WAIT_CAP_SECS)
+}
+
+/// The io error kind a spawn refusal names (`launch::output` writes `(io error kind: <Kind>)`).
+pub(crate) fn kind_of(detail: &str) -> String {
+    detail
+        .split_once("io error kind: ")
+        .and_then(|(_, rest)| rest.split(|c: char| !c.is_alphanumeric()).next())
+        .filter(|k| !k.is_empty())
+        .unwrap_or("StartRefused")
+        .to_string()
+}
+
+/// What this sweep may do about a start.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Gate {
+    Go,
+    Wait(SpawnFailure),
+    Stopped(SpawnFailure),
+}
+
+impl Masters {
+    pub(crate) fn spawn_gate(&self, project_id: &str, now: i64) -> Gate {
+        let reg = self.0.lock().expect("masters poisoned");
+        match reg.spawn_failed.get(project_id) {
+            None => Gate::Go,
+            Some(f) if f.stopped() => Gate::Stopped(f.clone()),
+            Some(f) if f.next_at().is_some_and(|at| now < at) => Gate::Wait(f.clone()),
+            Some(_) => Gate::Go,
+        }
+    }
+
+    /// Count one failed start; the failure as it stands now.
+    pub(crate) fn note_spawn_failed(
+        &self,
+        project_id: &str,
+        detail: &str,
+        now: i64,
+    ) -> SpawnFailure {
+        let mut reg = self.0.lock().expect("masters poisoned");
+        let kind = kind_of(detail);
+        let entry = reg
+            .spawn_failed
+            .entry(project_id.to_string())
+            .and_modify(|f| {
+                f.attempts += 1;
+                f.last_at = now;
+                f.kind = kind.clone();
+                f.detail = detail.to_string();
+            })
+            .or_insert_with(|| SpawnFailure {
+                kind,
+                attempts: 1,
+                first_at: now,
+                last_at: now,
+                detail: detail.to_string(),
+            });
+        entry.clone()
+    }
+
+    pub(crate) fn clear_spawn_failed(&self, project_id: &str) {
+        let mut reg = self.0.lock().expect("masters poisoned");
+        reg.spawn_failed.remove(project_id);
+    }
+}
+
+/// Record a failed start: kept where `master status` reads it, said at ERROR, and at the bound
+/// said once as an escalation. Returns what the sweep says is why no pane was placed.
+pub(crate) fn failed_start(
+    masters: &Arc<Masters>,
+    project_id: &str,
+    slug: &str,
+    name: &str,
+    detail: &str,
+) -> String {
+    let now = master_limit::now_unix();
+    let f = masters.note_spawn_failed(project_id, detail, now);
+    let dir = runner_platform::config::master_dir(slug).map_err(|e| e.to_string());
+    keep_exit(
+        slug,
+        name,
+        dir,
+        &exit_record_at(name, f.attempts, f.exit(), now),
+    );
+    tracing::error!(
+        "[master] {slug}: START FAILED {} of {SPAWN_ATTEMPTS_MAX} ({}): {detail}",
+        f.attempts,
+        f.kind
+    );
+    if f.stopped() {
+        tracing::error!(
+            "[master] ESCALATION {slug}: {name} could not be started on {} attempts in a row ({}), the first at unix {}; no further start is tried until this runner daemon is restarted. Last: {detail}",
+            f.attempts,
+            f.kind,
+            f.first_at
+        );
+    }
+    format!(
+        "start failed ({}, attempt {}): {detail}",
+        f.kind, f.attempts
+    )
+}
+
+fn exit_record_at(
+    name: &str,
+    attempts: u32,
+    exit: runner_core::pane_exit::Exit,
+    now: i64,
+) -> runner_core::pane_exit::Record {
+    runner_core::pane_exit::Record {
+        pane: name.to_string(),
+        read_gone_at: now,
+        lived_secs: None,
+        in_a_row: attempts,
+        exit,
+    }
+}
+
+/// Why a sweep started nothing while the wait or the bound stands.
+pub(crate) fn withheld_detail(gate: &Gate) -> Option<String> {
+    let f = match gate {
+        Gate::Go => return None,
+        Gate::Wait(f) | Gate::Stopped(f) => f,
+    };
+    Some(format!(
+        "{} failed start(s) in a row, {} ({}): {}",
+        f.attempts,
+        if f.stopped() {
+            "the bound is reached and no start is tried until this runner daemon is restarted"
+                .to_string()
+        } else {
+            format!(
+                "the next attempt is not before unix {}",
+                f.next_at().unwrap_or(0)
+            )
+        },
+        f.kind,
+        f.detail
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const E2BIG: &str = "`claude --bg` could not be run: Argument list too long (os error 7) (io error kind: ArgumentListTooLong)";
+
+    #[test]
+    fn an_always_failing_spawn_is_named_backed_off_and_stops_at_the_bound() {
+        let m = Masters::new();
+        let mut now = 1_000_000;
+        let mut tried = 0;
+        for _ in 0..200 {
+            match m.spawn_gate("p", now) {
+                Gate::Go => {
+                    tried += 1;
+                    let f = m.note_spawn_failed("p", E2BIG, now);
+                    assert_eq!(f.kind, "ArgumentListTooLong");
+                    assert_eq!(f.attempts, tried);
+                }
+                Gate::Wait(f) => assert!(f.next_at().unwrap() > now),
+                Gate::Stopped(f) => {
+                    assert_eq!(f.attempts, SPAWN_ATTEMPTS_MAX);
+                    assert!(f.next_at().is_none());
+                    break;
+                }
+            }
+            now += 180; // core re-places about every 3 minutes
+        }
+        assert_eq!(tried, SPAWN_ATTEMPTS_MAX, "retries were not bounded");
+        // 43 re-placements in 2h9m (the incident) is now 6 spawns
+        assert!(matches!(
+            m.spawn_gate("p", now + 86_400 * 30),
+            Gate::Stopped(_)
+        ));
+        m.clear_spawn_failed("p");
+        assert_eq!(m.spawn_gate("p", now), Gate::Go);
+    }
+
+    #[test]
+    fn the_waits_double_and_cap() {
+        assert_eq!(
+            (1..=7).map(wait_after).collect::<Vec<_>>(),
+            [60, 120, 240, 480, 960, 1800, 1800]
+        );
+        assert_eq!(kind_of(E2BIG), "ArgumentListTooLong");
+        assert_eq!(kind_of("exited 1: nope"), "StartRefused");
+    }
+
+    #[test]
+    fn a_failed_start_is_kept_where_master_status_reads_it() {
+        let dir = std::env::temp_dir().join(format!("forge-spawnfail-{}", uuid::Uuid::new_v4()));
+        let m = Masters::new();
+        let f = m.note_spawn_failed("p", E2BIG, 1_000_000);
+        keep_exit(
+            "sid-growth",
+            "forge-master-sid-growth",
+            Ok(dir.clone()),
+            &exit_record_at("forge-master-sid-growth", f.attempts, f.exit(), 1_000_000),
+        );
+        let found = runner_core::pane_exit::read(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        let line = runner_core::pane_exit::status_line(
+            &found,
+            1_000_060,
+            &runner_platform::subagent_host::ProcHosts::system(),
+        );
+        assert!(
+            line.contains("NOT STARTED")
+                && line.contains("ArgumentListTooLong")
+                && line.contains("1 attempt(s)")
+                && line.contains("forge-master-sid-growth"),
+            "{line}"
+        );
+    }
+}

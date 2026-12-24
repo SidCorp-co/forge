@@ -60,6 +60,18 @@ pub enum Exit {
     Unread { why: String },
     /// Core retired the pane, and the box ended it; `because` is core's reason.
     Retired { because: String },
+    /// The pane never started: the spawn of `claude --bg` failed (ISS-2234, `E2BIG`: 43
+    /// placements in a row, none said why). `error_kind` is the io error kind, `attempts` how many
+    /// starts have failed in a row, `next_at` the unix second before which no start is tried
+    /// (`None` once `stopped`: the bound was reached and no start is tried until a person acts).
+    SpawnFailed {
+        error_kind: String,
+        attempts: u32,
+        first_at: i64,
+        next_at: Option<i64>,
+        stopped: bool,
+        detail: String,
+    },
 }
 
 impl Exit {
@@ -101,6 +113,27 @@ impl std::fmt::Display for Exit {
             Self::Unread { why } => write!(f, "why it exited is not known here: {why}"),
             Self::Retired { because } => {
                 write!(f, "core retired it and this box ended it: {because}")
+            }
+            Self::SpawnFailed {
+                error_kind: kind,
+                attempts,
+                first_at,
+                next_at,
+                stopped,
+                detail,
+            } => {
+                write!(
+                    f,
+                    "its start failed with {kind} on each of {attempts} attempt(s) since unix {first_at}: {detail}. "
+                )?;
+                match (stopped, next_at) {
+                    (true, _) => write!(
+                        f,
+                        "The bound was reached: no start is tried until this runner daemon is restarted (a runner release restarts it)"
+                    ),
+                    (false, Some(at)) => write!(f, "The next attempt is not before unix {at}"),
+                    (false, None) => write!(f, "The next attempt is on the next sweep"),
+                }
             }
         }
     }
@@ -409,6 +442,16 @@ fn ago(secs: i64) -> String {
 /// background-session exit is read against `hosts` now, since who holds the
 /// conversation is a present fact and the record is a past one.
 pub fn status_line(found: &Found, now: i64, hosts: &dyn Hosts) -> String {
+    if let Found::Record(r) = found {
+        if let Exit::SpawnFailed { .. } = &r.exit {
+            return format!(
+                "{} NOT STARTED, last tried {}: {}",
+                r.pane,
+                ago(now - r.read_gone_at),
+                r.exit
+            );
+        }
+    }
     let record = match found {
         Found::None => {
             return "none recorded — this box has not read a pane it placed for this project gone since it began keeping this record".into()

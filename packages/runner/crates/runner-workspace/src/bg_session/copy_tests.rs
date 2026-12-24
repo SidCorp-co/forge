@@ -98,3 +98,79 @@ fn the_copy_is_named_by_the_id_claude_code_printed() {
         None
     );
 }
+
+/// ISS-2234, 2026-12-24: a master that inherited many runs carried its brief on `claude --bg`'s
+/// command line, past `ARG_MAX`, and every placement died `Argument list too long (os error 7)`.
+/// Planted: a brief and a system prompt each larger than `ARG_MAX`. On the argv path the exec
+/// fails E2BIG; carried by file it starts, the files hold the text owner-only and argv holds none.
+#[tokio::test]
+async fn a_brief_larger_than_arg_max_reaches_claude_by_file_not_by_argv() {
+    let arg_max: usize = String::from_utf8(
+        std::process::Command::new("getconf")
+            .arg("ARG_MAX")
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap()
+    .trim()
+    .parse()
+    .unwrap();
+    let huge: String = (0..)
+        .map(|i| format!("- run {i:08x}: inherited, awaiting_release, 3 comments\n"))
+        .scan(0usize, |n, l| {
+            *n += l.len();
+            (*n <= arg_max + 4096).then_some(l)
+        })
+        .collect();
+    assert!(huge.len() > arg_max);
+
+    let fake = FakeClaude::new("e2big", "[]");
+    fake.on_bg(
+        "backgrounded \u{b7} abc12345 \u{b7} forge-master-p\n",
+        Some(LISTED),
+    );
+    let mut l = launch(&fake.dir);
+    l.resume = None;
+    l.prompt = Some(huge.clone());
+    l.append_system_prompt = Some(huge.clone());
+
+    let started = l.start().await;
+    let started = started.unwrap_or_else(|e| panic!("the placement did not start: {e}"));
+    assert_eq!(started.id, "abc12345");
+    let launches = fake.calls("launches");
+    assert!(
+        launches.contains("--append-system-prompt-file"),
+        "{launches}"
+    );
+    assert!(
+        launches.len() < 4096,
+        "argv carried the text: {} bytes",
+        launches.len()
+    );
+    let prompt = fake.dir.join("forge-master-p.prompt.md");
+    assert_eq!(std::fs::read_to_string(&prompt).unwrap(), huge);
+    use std::os::unix::fs::PermissionsExt as _;
+    assert_eq!(
+        std::fs::metadata(&prompt).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+}
+
+/// A start that fails takes its carried files back, and text that was not carried is refused by
+/// name rather than put on the command line.
+#[tokio::test]
+async fn a_start_that_fails_leaves_no_brief_file_and_uncarried_text_is_refused() {
+    let fake = FakeClaude::new("e2big-fail", "[]");
+    fake.on_bg("this is not what claude prints\n", None);
+    let mut l = launch(&fake.dir);
+    l.resume = None;
+    assert!(l.start().await.is_err());
+    assert!(!fake.dir.join("forge-master-p.prompt.md").exists());
+    let e = l.argv_with(&Carried::default()).unwrap_err();
+    assert!(e.starts_with("[BG_LAUNCH_TEXT_NOT_CARRIED]"), "{e}");
+}
+
+const LISTED: &str = r#"[
+  {"pid":4242,"id":"abc12345","cwd":"/p","kind":"background","startedAt":9,"sessionId":"s-1","name":"forge-master-p","status":"busy"}
+]"#;

@@ -134,6 +134,9 @@ pub(crate) async fn place_pane(
 ) -> PaneState {
     let (masters, project_id) = (t.sw.shared.masters, t.runner.project_id.as_str());
     let (resolved, name) = (t.resolved, t.seen.pane_name.as_str());
+    if start_withheld(masters, project_id, &resolved.slug) {
+        return PaneState::Absent;
+    }
     let asked = match &t.seen.servers {
         Some(read) => read.clone(),
         None => project_mcp_servers(t.sw.client, project_id).await,
@@ -166,6 +169,7 @@ pub(crate) async fn place_pane(
     let placed = match start_session(t, carry, &env, mcp_config).await {
         Ok(placed) => placed,
         Err(detail) => {
+            let detail = failed_start(masters, project_id, &resolved.slug, name, &detail);
             unstarted(
                 masters,
                 project_id,
@@ -230,6 +234,21 @@ pub(crate) async fn place_pane(
         Some(_) => PaneState::Resumed,
         None => PaneState::ColdStarted,
     }
+}
+
+/// A start that kept failing waits, then stops at its bound: never one a sweep (ISS-2234).
+fn start_withheld(masters: &Arc<Masters>, project_id: &str, slug: &str) -> bool {
+    let gate = masters.spawn_gate(project_id, master_limit::now_unix());
+    let Some(detail) = withheld_detail(&gate) else {
+        return false;
+    };
+    say_unplaced(
+        masters,
+        project_id,
+        slug,
+        Unplaced::PaneUnstarted { detail },
+    );
+    true
 }
 
 /// Start or wake the master's background session, its brief composed for a
@@ -463,6 +482,7 @@ fn mark_placed(
 ) {
     remember(masters, project_id, session);
     masters.clear_unplaced(project_id);
+    masters.clear_spawn_failed(project_id);
     if let Some(output) = output {
         masters.note_placed(project_id, output);
     }

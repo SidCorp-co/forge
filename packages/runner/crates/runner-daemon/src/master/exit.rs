@@ -148,7 +148,7 @@ fn exit_record(
     }
 }
 
-fn keep_exit(
+pub(super) fn keep_exit(
     slug: &str,
     name: &str,
     dir: Result<std::path::PathBuf, String>,
