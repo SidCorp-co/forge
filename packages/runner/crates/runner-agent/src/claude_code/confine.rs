@@ -323,6 +323,16 @@ pub(crate) async fn room_login_ready_in(
         None => Ok(()),
     };
     sync()?;
+    // Where the box has no login to copy, a copy an older runner left stays as it was: it must
+    // not be what a sandbox starts with.
+    if room.login_carries_refresh_token() {
+        return Err(Error::Other(
+            "[CHAT_ROOM_LOGIN_REFRESH_TOKEN] the room's copy of the box login holds a refresh \
+             token and the box has no login to replace it with; a room starts with the access \
+             token only, since a refresh token it used would log the box out"
+                .into(),
+        ));
+    }
     let deadline = std::time::Instant::now() + wait;
     while room.login_expires_within(window) {
         if std::time::Instant::now() >= deadline {
@@ -337,6 +347,27 @@ pub(crate) async fn room_login_ready_in(
         sync()?;
     }
     Ok(())
+}
+
+/// How often a resident room's login is brought up to the box's while the room lives.
+pub(crate) const LOGIN_KEEP_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Keep a resident room's copy of the box login current for as long as this task runs: the copy
+/// is otherwise brought up only at a turn's start, and a turn longer than the token's remaining
+/// life would reach its expiry in the sandbox, where there is no refresh token to use (ISS-1525).
+/// A failed copy is logged and tried again; it never ends the room.
+pub(crate) async fn keep_room_login(
+    room: runner_workspace::bg_session::room::RoomDirs,
+    host: Option<PathBuf>,
+    every: std::time::Duration,
+) {
+    let Some(host) = host else { return };
+    loop {
+        tokio::time::sleep(every).await;
+        if let Err(e) = room.sync_login(&host) {
+            tracing::warn!("[room login] {e}");
+        }
+    }
 }
 
 /// Claude Code's config directory as the session sees it: `$CLAUDE_CONFIG_DIR`, else `~/.claude`.

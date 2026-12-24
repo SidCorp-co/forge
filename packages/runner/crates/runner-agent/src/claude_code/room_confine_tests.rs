@@ -277,3 +277,63 @@ async fn a_turn_whose_copied_token_is_about_to_lapse_waits_for_the_host_then_is_
         "{copy}"
     );
 }
+
+/// ISS-1525: a resident room whose turn outlasts the copied token's life is kept on the box's
+/// login between turns' starts. The keeper copies a login renamed over on the box without any
+/// turn asking. Red without `keep_room_login`: the room's copy stays on the first login.
+#[tokio::test]
+async fn a_resident_rooms_login_follows_a_host_refresh_with_no_turn_asking() {
+    let p = plant();
+    let dirs = RoomDirs::under(&p.root.join("rooms"), "p");
+    dirs.make(&p.repo).unwrap();
+    let host = p.home.join(".claude/.credentials.json");
+    write(&host, &planted_login("KEPT-ONE"));
+    dirs.sync_login(&host).unwrap();
+    let keeper = tokio::spawn(crate::claude_code::confine::keep_room_login(
+        dirs.clone(),
+        Some(host.clone()),
+        std::time::Duration::from_millis(20),
+    ));
+    let fresh = p.home.join(".claude/.credentials.json.new");
+    write(&fresh, &planted_login("KEPT-TWO"));
+    std::fs::rename(&fresh, &host).unwrap();
+    let mine = dirs.claude.join(".credentials.json");
+    let mut seen = String::new();
+    for _ in 0..100 {
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        seen = std::fs::read_to_string(&mine).unwrap();
+        if seen.contains("KEPT-TWO") {
+            break;
+        }
+    }
+    keeper.abort();
+    assert!(
+        seen.contains("KEPT-TWO"),
+        "the keeper left the old login: {seen}"
+    );
+    assert!(!seen.contains("PLANTED-REFRESH"), "{seen}");
+}
+
+/// ISS-1530: a room copy an older runner left with its refresh token in it is never what a sandbox
+/// starts with, where the box has no login to replace it. Red before the refusal: the turn went on.
+#[tokio::test]
+async fn a_room_copy_left_with_a_refresh_token_and_no_box_login_is_refused_by_name() {
+    let p = plant();
+    let dirs = RoomDirs::under(&p.root.join("rooms"), "p");
+    dirs.make(&p.repo).unwrap();
+    write(
+        &dirs.claude.join(".credentials.json"),
+        &planted_login("LEFT-BY-DEV14"),
+    );
+    let absent = p.home.join(".claude/no-such-login.json");
+    let e = crate::claude_code::confine::room_login_ready_in(
+        &dirs,
+        Some(&absent),
+        std::time::Duration::from_secs(300),
+        std::time::Duration::from_millis(50),
+    )
+    .await
+    .unwrap_err()
+    .to_string();
+    assert!(e.contains("[CHAT_ROOM_LOGIN_REFRESH_TOKEN]"), "{e}");
+}

@@ -132,9 +132,22 @@ impl RoomDirs {
         if std::fs::read(&mine).is_ok_and(|b| b == live) {
             return Ok(false);
         }
-        std::fs::write(&mine, &live).map_err(|e| failed(&mine, e))?;
-        owner_only(&mine, 0o600).map_err(|e| failed(&mine, e))?;
+        // Written beside and renamed over, never truncated in place: the running session reads
+        // the file by path (the whole config dir is bound, so the rename is seen), and a read
+        // between a truncate and a write would see an empty login and fail the turn.
+        let next = self.claude.join(".credentials.json.sync");
+        std::fs::write(&next, &live).map_err(|e| failed(&next, e))?;
+        owner_only(&next, 0o600).map_err(|e| failed(&next, e))?;
+        std::fs::rename(&next, &mine).map_err(|e| failed(&mine, e))?;
         Ok(true)
+    }
+
+    /// Whether the room's copy of the login holds a refresh token anywhere in it: a copy left by
+    /// a runner that copied the box's login whole (dev.14), or one that is not JSON. A room that
+    /// would start with one could rotate the box's token under it (ISS-1530).
+    pub fn login_carries_refresh_token(&self) -> bool {
+        std::fs::read(self.claude.join(".credentials.json"))
+            .is_ok_and(|b| b.windows(12).any(|w| w == b"refreshToken"))
     }
 
     /// Whether the access token in the room's copy expires within `window` of now (or has

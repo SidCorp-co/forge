@@ -61,6 +61,8 @@ pub(crate) struct RoomSession {
     siblings: Vec<PathBuf>,
     repo_path: PathBuf,
     watcher: Option<tokio::task::JoinHandle<()>>,
+    /// Brings the room's copy of the box login current while the room lives, between turns' starts.
+    login_keeper: Option<tokio::task::JoinHandle<()>>,
     /// The room's sandbox process: ended with this entry, and with this daemon.
     _sandbox: Option<tokio::process::Child>,
     /// The confined session's network, for as long as the room lives.
@@ -279,6 +281,7 @@ impl ClaudeCodeRunner {
             ),
         };
         let confinement = spec.confinement.clone().unwrap_or_default();
+        let keep_dirs = opened.host.dirs.clone();
         let mut map = self.rooms.lock().await;
         map.insert(
             id.clone(),
@@ -300,6 +303,11 @@ impl ClaudeCodeRunner {
                 siblings: confinement.siblings,
                 repo_path: spec.repo_path.clone(),
                 watcher: None,
+                login_keeper: Some(tokio::spawn(super::confine::keep_room_login(
+                    keep_dirs,
+                    super::confine::host_login(),
+                    super::confine::LOGIN_KEEP_EVERY,
+                ))),
                 _sandbox: Some(opened.sandbox),
                 _egress: opened.egress,
             },
@@ -584,6 +592,9 @@ async fn wake(
 async fn end_room(id: &str, s: RoomSession, why: &str) {
     if let Some(w) = &s.watcher {
         w.abort();
+    }
+    if let Some(k) = &s.login_keeper {
+        k.abort();
     }
     if s.in_turn {
         let tx = s.turn_tx.lock().await.clone();
@@ -908,6 +919,7 @@ async fn test_turn_from(
             siblings: Vec::new(),
             repo_path: PathBuf::new(),
             watcher: Some(tokio::spawn(watch.run())),
+            login_keeper: None,
             _sandbox: None,
             _egress: None,
         },
