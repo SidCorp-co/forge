@@ -26,7 +26,11 @@ beforeAll(async () => {
   say = requester(app, { owner: await signUserToken(owner) });
   projectId = (await createTestProject(owner)).id;
   for (const [seq, status, auto, title] of SEED) {
-    const { id } = await createTestIssue(projectId, owner, seq, { status, createdAt: AT });
+    const { id } = await createTestIssue(projectId, owner, seq, {
+      status,
+      createdAt: AT,
+      mergedAt: status === 'closed' ? AT : null,
+    });
     if (title) await db.execute(sql`UPDATE issues SET title = ${title} WHERE id = ${id}`);
     if (auto)
       await db.execute(

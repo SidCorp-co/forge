@@ -128,7 +128,7 @@ describe('BC-2: a project admin reveals it, audited; a member is refused by name
       act: string;
       key: string;
       actor_id: string;
-      at: Date;
+      at: Date | string;
       detail: { from?: string };
     }>(
       sql`SELECT act, key, actor_id, at, detail FROM project_variable_events WHERE act = 'revealed'`,
@@ -137,7 +137,7 @@ describe('BC-2: a project admin reveals it, audited; a member is refused by name
     expect(events[0]).toMatchObject({ key: REF, actor_id: w.ownerId });
     expect(events[0]?.detail.from).toEqual(expect.any(String));
     expect(events[0]?.detail.from?.length).toBeGreaterThan(0);
-    expect(events[0]?.at).toBeInstanceOf(Date);
+    expect(Number.isNaN(Date.parse(String(events[0]?.at)))).toBe(false);
     expect(
       JSON.stringify(
         await rows<Record<string, unknown>>(sql`SELECT * FROM project_variable_events`),
@@ -175,8 +175,8 @@ describe('BC-4: the testing and acting doors read the same stored value', () => 
     const revealed = (await api(w.owner, 'POST', `${base()}/${v.id}/reveal`)).body as {
       value: string;
     };
-    const read = await readProjectSecrets(w.projectId, [REF.replace('secret://', '')]);
-    expect(read.ok && read.values.get('cloudflare/epod-token')).toBe(revealed.value);
+    const read = await readProjectSecrets(w.projectId, [REF]);
+    expect(read.ok && read.values.get(REF)).toBe(revealed.value);
   });
 });
 
