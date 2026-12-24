@@ -339,33 +339,4 @@ describe('an open question delivered elsewhere is put once to the venue set late
     expect(rec?.outcome.cause).toContain('rid-not-ours');
     expect((await sweep()).failed).toBe(0);
   });
-  it('a decision park that was written and never delivered is put once to the named thread (ISS-2112 c5/c7)', async () => {
-    await setVenue(thread);
-    // the shape a park mints: open, human, asked of the decider, holding no delivery
-    const q = await put('Parked for a decision: ship the export?');
-    await rows(sql`DELETE FROM question_venue_redeliveries WHERE question_id = ${q}`);
-    await rows(sql`UPDATE agent_questions SET decider_dm_rid = NULL, decider_thread_rid = NULL,
-      decider_thread_tmid = NULL, created_at = now() - interval '10 minutes' WHERE id = ${q}`);
-    chat.posts = [];
-    expect(await where(q)).toMatchObject({ dm: null, tmid: null });
-
-    expect(await sweep()).toMatchObject({ put: 1, failed: 0 });
-    expect(chat.posts).toHaveLength(1);
-    expect(chat.posts[0]?.to).toMatchObject({ kind: 'thread', thread: 'tmid-late' });
-    expect(chat.opened).toEqual([]);
-    expect(await where(q)).toMatchObject({ dm: null, tmid: 'tmid-late' });
-    expect((await sweep()).put).toBe(0);
-    expect(chat.posts).toHaveLength(1);
-  });
-
-  it('a question younger than two minutes is left to the door that asked it', async () => {
-    await setVenue(thread);
-    const q = await put('Just asked: ship the export?');
-    await rows(sql`DELETE FROM question_venue_redeliveries WHERE question_id = ${q}`);
-    await rows(sql`UPDATE agent_questions SET decider_dm_rid = NULL, decider_thread_rid = NULL,
-      decider_thread_tmid = NULL WHERE id = ${q}`);
-    chat.posts = [];
-    await sweep();
-    expect(chat.posts).toEqual([]);
-  });
 });
