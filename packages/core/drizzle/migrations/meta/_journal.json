@@ -5055,6 +5055,13 @@
       "when": 1851552000000,
       "tag": "0794_the_dispatch_guide_refills_a_freed_builder_slot_in_the_same_turn",
       "breakpoints": true
+    },
+    {
+      "idx": 795,
+      "version": "7",
+      "when": 1851638400000,
+      "tag": "0795_a_security_finding_is_one_row_per_fingerprint_and_the_ioc_list_is_shared",
+      "breakpoints": true
     }
   ]
 }

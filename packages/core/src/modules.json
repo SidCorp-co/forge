@@ -985,6 +985,12 @@
       "owns": ["monitoringAgentTokens"],
       "serves": ["feedback-triage#intake"]
     },
+    "security": {
+      "kind": "domain",
+      "context": "operations",
+      "owns": ["securityFindings", "securityIocs"],
+      "serves": ["REQ-149"]
+    },
     "servers": {
       "kind": "domain",
       "context": "operations",

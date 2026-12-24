@@ -57,6 +57,7 @@ import { REPORT_REFUSAL_STATUSES } from "./report-queries.js";
 import { RECORDING_REFUSAL_STATUSES } from "./reproduce.js";
 import { REQUIREMENT_REFUSAL_STATUSES } from "./requirements.js";
 import { ROOM_INCIDENT_REFUSAL_STATUSES } from "./room-incidents.js";
+import { SECURITY_REFUSAL_STATUSES } from "./security.js";
 import { SERVER_REFUSAL_STATUSES } from "./servers.js";
 import { SHARE_REFUSAL_STATUSES } from "./shares.js";
 import { STATE_MACHINE_REFUSAL_STATUSES } from "./state-machine.js";
@@ -113,6 +114,7 @@ const DECLARED: ReadonlyArray<
 	KNOWLEDGE_REFUSAL_STATUSES,
 	MEMORY_REFUSAL_STATUSES,
 	MONITORING_REFUSAL_STATUSES,
+	SECURITY_REFUSAL_STATUSES,
 	PATTERN_REFUSAL_STATUSES,
 	PIPELINE_REFUSAL_STATUSES,
 	PLUGIN_VERSION_REFUSAL_STATUSES,

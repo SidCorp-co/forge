@@ -195,6 +195,7 @@ import { runContextRoutes } from './run-context/routes.js';
 import { projectRunnerRoutes, runnerLoadRoutes, runnerRoutes } from './runners/routes.js';
 import { projectSnapshotRoutes, runStandingRoutes } from './runs/routes.js';
 import { scheduleRoutes } from './schedules/routes.js';
+import { projectSecurityRoutes } from './security/index.js';
 import { projectServerRoutes } from './servers/routes.js';
 import { projectShareRoutes, shareOpenRoutes } from './shares/routes.js';
 import { deviceSkillRoutes, skillCrudRoutes, skillStudioRoutes } from './skills/routes.js';
@@ -335,6 +336,7 @@ function mountProjectDocumentRoutes(app: Hono<{ Variables: RequestIdVars }>): vo
   app.route('/api/projects', automationRoutes);
   app.route('/api/projects', projectMonitoringRoutes);
   app.route('/api/projects', projectServerRoutes);
+  app.route('/api/projects', projectSecurityRoutes);
 }
 
 /** Ecosystems, their channels, contracts and memberships. */
