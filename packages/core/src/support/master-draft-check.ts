@@ -5,7 +5,12 @@ import type {
   SupportMasterDraftCheckRequest,
 } from '@forge/contracts/support-reply-audit';
 import { draftFacts } from './draft-check.js';
-import { answeredInThread, decidedAboutDraft, foundNote, NO_THREAD_NOTE } from './master-draft-answered.js';
+import {
+  answeredInThread,
+  decidedAboutDraft,
+  foundNote,
+  NO_THREAD_NOTE,
+} from './master-draft-answered.js';
 import { type Actor, masterReach } from './master-post.js';
 import { no, type Outcome } from './outcome.js';
 

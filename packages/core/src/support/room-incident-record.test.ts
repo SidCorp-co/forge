@@ -51,7 +51,11 @@ vi.mock('./room-incident-store.js', () => ({
 import { recordIncident } from './room-incident-record.js';
 
 const TRANSCRIPT = '3f0c1a52-1b0e-4d57-9a43-6f0d3f4d9a10';
-const body = (id: string) => ({ rid: 'ROOM', signal: 'answer_already_given' as const, messages: [id] });
+const body = (id: string) => ({
+  rid: 'ROOM',
+  signal: 'answer_already_given' as const,
+  messages: [id],
+});
 
 beforeEach(() => {
   vi.clearAllMocks();

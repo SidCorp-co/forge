@@ -17,7 +17,10 @@ describe('blindOf: a fire that read nothing', () => {
   });
   it('refused, failed and timed-out calls count as failed', () => {
     expect(
-      blindOf([call('a', { outcome: 'refused' }), call('b', { timedOut: true, exitCode: null })], null),
+      blindOf(
+        [call('a', { outcome: 'refused' }), call('b', { timedOut: true, exitCode: null })],
+        null,
+      ),
     ).not.toBeNull();
   });
   it('one answered call keeps the fire sighted', () => {

@@ -239,7 +239,9 @@ describe('a holder of env.manage holds the variables; everyone else reads names 
     // planted: the value is in neither the activity rows nor the audit rows
     expect(JSON.stringify(activity)).not.toContain(STG_DB);
     expect(
-      JSON.stringify(await rows<Record<string, unknown>>(sql`SELECT * FROM project_variable_events`)),
+      JSON.stringify(
+        await rows<Record<string, unknown>>(sql`SELECT * FROM project_variable_events`),
+      ),
     ).not.toContain(STG_DB);
 
     // a member is refused the copy as it is the reveal

@@ -1,1 +1,1 @@
-**The daily stale-issues notice now hands the agent only lines that need someone, each with its owner, its act and a link to its record.** The agent writes in the language of the thread it posts in, a park the project can discharge itself is the master's act and not a line, and with no line to post there is no notice. No `and 0 more`, empty head or raw issue key reaches the thread.
+**The daily stale-issues notice lists only issues that need someone, each with its owner, act and link.** It follows the thread's language, and with no such issue there is no notice.

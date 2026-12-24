@@ -25,15 +25,14 @@ import {
   proposeVariable,
   readVariableProposals,
 } from './variables-proposals.js';
+import { copyVariable, revealVariable } from './variables-read.js';
 import { deliverRunVariables } from './variables-run-door.js';
 import {
   changeVariable,
-  copyVariable,
   createVariable,
   readVariableEvents,
   readVariables,
   removeVariable,
-  revealVariable,
 } from './variables-service.js';
 import { deployThroughTarget, syncTargetVariables } from './variables-target-door.js';
 

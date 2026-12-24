@@ -23,7 +23,6 @@ import {
 } from '../integrations/index.js';
 import { loadProjectAccess, type ProjectAccess } from '../lib/authz.js';
 import { isUniqueViolation } from '../lib/db-errors.js';
-import { logger } from '../lib/logger.js';
 import { RefusalError, refuser } from '../lib/refusal.js';
 import {
   actorFor,
@@ -58,7 +57,7 @@ import {
 export const refuse = refuser<VariableRefusalCode>('VARIABLE_REFUSED');
 
 /** Where an agent reads a value: inside a run, never at a project route (BC-6). */
-const RUN_DOOR = 'GET /api/jobs/<run id>/variables/<environment>';
+export const RUN_DOOR = 'GET /api/jobs/<run id>/variables/<environment>';
 
 /** Who a write is recorded as: an account, or none where a one-time write URL made it (ISS-1348). */
 export interface Writer {
@@ -195,7 +194,7 @@ export function decrypted(row: { key: string }, enc: Buffer | undefined): string
   }
 }
 
-async function heldValue(row: VariableRow, tx: Tx = db): Promise<string> {
+export async function heldValue(row: VariableRow, tx: Tx = db): Promise<string> {
   const values = await valuesOf(row.projectId, [row.secretName], tx);
   return decrypted(row, values.get(row.secretName));
 }
@@ -341,7 +340,7 @@ export async function createVariable(
   }
 }
 
-async function heldOrRefuse(tx: Tx, projectId: string, id: string): Promise<VariableRow> {
+export async function heldOrRefuse(tx: Tx, projectId: string, id: string): Promise<VariableRow> {
   const row = await variableById(tx, projectId, id, true);
   if (!row) throw refuse('VARIABLE_NOT_FOUND', `this project holds no variable ${id}.`);
   return row;
@@ -450,55 +449,6 @@ export async function removeVariable(
   });
   return { deleted: id };
 }
-
-/**
- * One value read by a person holding env.manage, recorded as `revealed` (the screen shows it) or
- * `copied` (the screen sends it to the clipboard unseen). Both write the same audit row (who, when,
- * key, environment) and neither row, nor the log line, ever holds the value (BC-1, BC-2, ISS-2135).
- */
-async function readValueFor(
-  projectId: string,
-  userId: string,
-  id: string,
-  act: 'revealed' | 'copied',
-) {
-  const caller = await callerOf(projectId, userId);
-  await requireDeclaredOn(
-    projectId,
-    userId,
-    ENV_MANAGE,
-    act === 'copied' ? 'copying a variable' : 'revealing a variable',
-  );
-  if (caller.agency === 'agent') {
-    throw refuse(
-      'VARIABLE_VALUE_AGENT_REFUSED',
-      `an agent credential reads no variable value outside a run, whatever it holds: a run reads the variables of the environment it targets at ${RUN_DOOR}. Nothing was answered.`,
-    );
-  }
-  requireVault();
-  const read = await db.transaction(async (tx) => {
-    const held = await heldOrRefuse(tx, projectId, id);
-    const value = await heldValue(held, tx);
-    await insertEvents(tx, [
-      eventOf(caller, held, act, { variableId: held.id, newFingerprint: held.fingerprint }),
-    ]);
-    return { id: held.id, key: held.key, environment: held.environment, value };
-  });
-  // the line names the act, the key and the environment; the value is never a field of it
-  logger.info(
-    { projectId, variableId: read.id, key: read.key, environment: read.environment, act },
-    'variable value read by a person',
-  );
-  return read;
-}
-
-/** `POST /api/projects/:id/variables/:variable/reveal`: one value, to a person holding env.manage (BC-1). */
-export const revealVariable = (projectId: string, userId: string, id: string) =>
-  readValueFor(projectId, userId, id, 'revealed');
-
-/** `POST /api/projects/:id/variables/:variable/copy`: the same value for the clipboard, never shown first (ISS-2135). */
-export const copyVariable = (projectId: string, userId: string, id: string) =>
-  readValueFor(projectId, userId, id, 'copied');
 
 /** `GET /api/projects/:id/variables/events`: the audit, newest first, with no value in it (BC-2). */
 export async function readVariableEvents(

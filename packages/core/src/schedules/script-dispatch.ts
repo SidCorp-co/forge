@@ -107,7 +107,10 @@ export function blindOf(calls: readonly ScriptOpsCall[], value: unknown): string
   const failed = (c: ScriptOpsCall) =>
     c.outcome !== 'answered' || c.timedOut === true || (c.exitCode ?? 0) !== 0;
   if (calls.length > 0 && calls.every(failed)) {
-    return `all ${calls.length} ops calls failed (${calls.map((c) => `${c.name}: ${c.outcome === 'answered' ? `exit ${c.exitCode}` : c.outcome}`).join(', ').slice(0, 300)}), so the script read nothing`;
+    return `all ${calls.length} ops calls failed (${calls
+      .map((c) => `${c.name}: ${c.outcome === 'answered' ? `exit ${c.exitCode}` : c.outcome}`)
+      .join(', ')
+      .slice(0, 300)}), so the script read nothing`;
   }
   if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
     const v = value as { blind?: unknown; why?: unknown };

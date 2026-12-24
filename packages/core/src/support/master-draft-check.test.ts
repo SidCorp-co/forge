@@ -59,11 +59,14 @@ describe('a master reads a draft', () => {
     'It is blocked. It can go on either by asking the owner for the key or by rebuilding on the old one.',
     'Em kiểm hoặc sửa xong rồi, bản mới đã chạy.', // i18n-allow: a Vietnamese statement holding the word hoặc
     'Either way the export is live now.',
-  ])('green: a statement holding "or" or "either" is no choice (ISS-2045 c1): %s', async (draft) => {
-    const out = await masterDraftCheck(actor, { draft });
-    expect(out.ok && out.value.flags.join(' ')).not.toMatch(/choice inside a paragraph/);
-    expect(out.ok && out.value.flags.join(' ')).not.toMatch(/recommending/);
-  });
+  ])(
+    'green: a statement holding "or" or "either" is no choice (ISS-2045 c1): %s',
+    async (draft) => {
+      const out = await masterDraftCheck(actor, { draft });
+      expect(out.ok && out.value.flags.join(' ')).not.toMatch(/choice inside a paragraph/);
+      expect(out.ok && out.value.flags.join(' ')).not.toMatch(/recommending/);
+    },
+  );
 
   it('green: a numbered status is no option block, so it asks for no recommendation (ISS-2045 c2)', async () => {
     const out = await masterDraftCheck(actor, {

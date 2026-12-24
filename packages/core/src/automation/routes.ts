@@ -112,7 +112,9 @@ automationRoutes.get(
   zValidator(
     'param',
     idParamSchema,
-    invalid('invalid path: /api/projects/<project uuid>/automation/fires?scheduleId=<schedule uuid>'),
+    invalid(
+      'invalid path: /api/projects/<project uuid>/automation/fires?scheduleId=<schedule uuid>',
+    ),
   ),
   reads,
   zValidator('query', scheduleFiresQuery),
@@ -123,7 +125,13 @@ automationRoutes.get(
     const list = await readScheduleFires(projectId, scheduleId, viewer, { firesLimit });
     if (!list) throw notFound(`schedule ${scheduleId} is not a schedule of this project`);
     return c.json(
-      await egressForRequest(restActor(c).agency, projectId, 'issue', list, `fires of ${scheduleId}`),
+      await egressForRequest(
+        restActor(c).agency,
+        projectId,
+        'issue',
+        list,
+        `fires of ${scheduleId}`,
+      ),
     );
   },
 );

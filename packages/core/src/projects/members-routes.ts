@@ -213,11 +213,7 @@ memberRoutes.post(
     // safe for someone the org has already vetted.
     const targetOrgRole = await loadOrgRole(access.orgId, targetUserId);
     if (!targetOrgRole) {
-      throw refuse(
-        'NOT_ORG_MEMBER',
-        NOT_ORG_MEMBER_TEXT,
-        '/userId',
-      );
+      throw refuse('NOT_ORG_MEMBER', NOT_ORG_MEMBER_TEXT, '/userId');
     }
 
     const inserted = await addProjectMemberIfAbsent(projectId, targetUserId, role);

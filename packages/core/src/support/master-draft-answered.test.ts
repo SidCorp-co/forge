@@ -25,7 +25,16 @@ vi.mock('./room-decision-search.js', () => ({
 import { answeredInThread, foundNote, SHOWN } from './master-draft-answered.js';
 
 const at = (min: number) => new Date(Date.UTC(2026, 11, 23, 16, 0) + min * 60_000);
-const post = { id: 'p1', roomId: 'r', kind: 'routed', actorKind: 'core', tool: 'master_post', label: null, input: { text: 'ask' }, at: at(0) };
+const post = {
+  id: 'p1',
+  roomId: 'r',
+  kind: 'routed',
+  actorKind: 'core',
+  tool: 'master_post',
+  label: null,
+  input: { text: 'ask' },
+  at: at(0),
+};
 const owner = (id: string, min: number, text: string) => ({
   id,
   roomId: 'r',
@@ -42,7 +51,11 @@ beforeEach(() => vi.clearAllMocks());
 describe('the draft check reads the thread for an answer already given (ISS-2129 c4)', () => {
   it('red first: a re-ask in a plain sentence, no question mark, is shown the owner answer with its message id', async () => {
     m.rows.mockResolvedValue([post, owner('ch3OxIJYbMShHz5FP', 59, 'Mai will create it')]);
-    const out = await answeredInThread('R', 'T', 'I need to know whether to create the account for the customer, tell me when you can.');
+    const out = await answeredInThread(
+      'R',
+      'T',
+      'I need to know whether to create the account for the customer, tell me when you can.',
+    );
     expect(out.map((a) => a.messageId)).toEqual(['ch3OxIJYbMShHz5FP']);
     expect(foundNote(out, [])).toContain('ch3OxIJYbMShHz5FP');
   });
@@ -61,7 +74,12 @@ describe('the draft check reads the thread for an answer already given (ISS-2129
   });
 
   it('boundary: a note on a plain report says it needs none of this, and a list at the cap says it is the latest', () => {
-    const many = Array.from({ length: SHOWN }, (_, i) => ({ messageId: `m${i}`, by: 'Owner', at: 'x', text: 't' }));
+    const many = Array.from({ length: SHOWN }, (_, i) => ({
+      messageId: `m${i}`,
+      by: 'Owner',
+      at: 'x',
+      text: 't',
+    }));
     expect(foundNote(many, [])).toContain(`the latest ${SHOWN} are shown`);
     expect(foundNote(many, [])).toContain('needs none of this');
   });
