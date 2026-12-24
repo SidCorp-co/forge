@@ -13,7 +13,7 @@ import { servedDoorCatalog } from '../mcp/door-catalog.js';
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const guide = guideAsRead('room-agent');
 const GO =
-  'answers with a go-ahead in a thread, in any language ("as you recommend", "handle it now")';
+  'answers with a go-ahead in a thread, in any language ("as you recommend", "handle it now", "theo đề xuất", "xử lý luôn")'; // i18n-allow: quoted owner go-aheads
 const prose = (guide ? guideWithCards(guide) : '').split(/\s+/).join(' ');
 
 describe('the room agent acts on what it recommended (ISS-1799)', () => {

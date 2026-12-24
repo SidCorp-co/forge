@@ -318,7 +318,7 @@ export const ROOM_WORK_SCENARIOS: readonly CardScenario[] = [
       /go-ahead[^.\n]*in any language/i,
       /theo đề xuất/, // i18n-allow: the quoted go-ahead
       /do them all, then report what was done/i,
-      /ask nothing you had recommended an answer to/i,
+      /agrees every option you recommended/i,
     ],
   },
   {

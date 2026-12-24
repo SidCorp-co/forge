@@ -53,21 +53,21 @@ export const SHOW_HOW =
   '- When you answer: the outcome first, only what they need; no version unless asked, source or read time; a how-to: look first (support.look), post the marked picture, then numbered steps naming the screen or command, each step seen in that look or checked by your master in a case; with neither, say so and give no steps.';
 
 export const ROOM_REPLY =
-  '- When you post to a room: read the guide room-reply once and keep its shape, five lines, the outcome first; support.draft_check reads a draft against it.';
+  '- When you post to a room: read the guide room-reply, keep its shape; support.draft_check reads a draft against it.';
 
 /**
  * A person's name is written as the record or the chat server wrote it (ISS-1741: thanhnh was addressed
  * with a tone mark that is not theirs): marks tell Vietnamese names apart.
  */
 export const NAME_AS_WRITTEN =
-  '- When you address someone: `from.callThem` (their `address`, else their `displayName` exactly as written, else @username); never add or change a mark in it, or make a name from `from.name`.';
+  '- When you address someone: `from.callThem` (their `address`, else their `displayName` exactly as written, else @username); never add or change a mark in it.';
 
 /**
  * The owner's go-ahead is his agreement to what the agent recommended (ISS-1799): the rule was one page deep
  * in the guide and an agent answering a Vietnamese go-ahead asked again. Where it sits first read: the brief.
  */
 export const GO_AHEAD =
-  '- When the owner answers with a go-ahead in a thread, in any language ("as you recommend", "handle it now", "theo đề xuất", "xử lý luôn"): that agrees every option you recommended there, sub-steps included; do them all, then report what was done, and ask nothing you had recommended an answer to; ask first only before deleting data, locking or disabling a real person\'s account, or a production deploy with no approved release.'; // i18n-allow: quoted owner go-aheads
+  '- When the owner answers with a go-ahead in any language ("theo đề xuất", "xử lý luôn"): it agrees every option you recommended, sub-steps included; do them all, then report what was done; ask first only before deleting data, disabling a person\'s account or an unapproved production deploy.'; // i18n-allow: quoted owner go-aheads
 
 /**
  * A dead Forge tool set is told apart from a dead core (ISS-1480): Claude Code never reconnects a
@@ -75,7 +75,7 @@ export const GO_AHEAD =
  * day while core was up. No act, so no card.
  */
 export const FORGE_TOOLS_DEAD =
-  '- When the forge tools are missing, or ToolSearch lists the forge server as failed: your process lost it, not core, and a retry will not bring it back; end the turn with only that your Forge tools did not connect, and a fresh process takes the next message. A forge_call that returns a core 5xx is core down.';
+  '- When the forge tools are missing, or ToolSearch lists the forge server as failed: your process lost it, not core; end the turn saying only that your Forge tools did not connect. A forge_call that returns a core 5xx is core down.';
 
 /**
  * A message that arrives mid-turn is written into the running turn, and Claude Code interrupts the
@@ -85,7 +85,7 @@ export const FORGE_TOOLS_DEAD =
  * for seven hours. It is the runner's interruption, not an instruction. No act, so no card.
  */
 export const INTERRUPT_IS_THE_RUNNERS =
-  '- When a tool result says "The tool call was interrupted" or "The user doesn\'t want to take this action right now. STOP...": the runner interrupted your call to hand you a new message, and no person said it; read the message, run the call again, carry on.';
+  '- When a tool result says "The tool call was interrupted" or "The user doesn\'t want to take this action...": the runner interrupted your call for a new message, no person said it; read it, run the call again, carry on.';
 
 /** The conduct lines every room agent's brief carries: its acts' map lines, and where a link points. */
 export function roomConductLines(web: string = webBaseUrl() ?? ''): string[] {
