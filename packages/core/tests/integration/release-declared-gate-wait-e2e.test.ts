@@ -2,6 +2,7 @@
  * ISS-841 c4: the deploy waits for the declared check to finish, on a faked clock.
  *
  * @direct-test-of packages/core/src/release-batch/declared-gate.ts
+ * @direct-test-of packages/core/src/release-batch/gate-check-sentence.ts
  */
 
 import { sql } from 'drizzle-orm';
