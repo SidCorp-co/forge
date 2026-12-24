@@ -7,7 +7,7 @@
 // channel cannot be reached is refused by name in the log, never dropped, and its bell notice stands.
 
 import { createHash } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, gt, like } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projects } from '../db/schema.js';
 import { supportActions } from '../db/schema-support.js';
@@ -68,18 +68,89 @@ async function routeOf(
       );
 }
 
+/** What handing a firing came to: handed now, or why it was not, with the refusal's own code where a route refused. */
+export type NoticeHanding =
+  | { handed: true }
+  | { handed: false; why: 'firedBefore' | 'no-lines' | 'no-project' }
+  | { handed: false; why: 'unrouted'; code: string; detail: string };
+
+/** The tool a firing nobody could be handed is recorded under (ISS-2228). */
+export const OWNER_NOTICE_UNROUTED_TOOL = 'owner_notice';
+
+/**
+ * A firing with no session to take it is a visible failure on the project's first room, once per run of
+ * failures (the next one is recorded only after a firing of this kind was handed), never only a log line.
+ * The sweep that owns the firing hands it again, so the failure is retried.
+ */
+async function recordUnrouted(
+  projectId: string,
+  kind: string,
+  slug: string,
+  refusal: { code: string; detail: string },
+): Promise<void> {
+  const [room] = await roomsOfProject(projectId);
+  if (!room) return;
+  const thread = `owner-notice-unrouted:${kind}`;
+  const [last] = await db
+    .select({ at: supportActions.createdAt })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.projectId, projectId),
+        eq(supportActions.kind, 'refused'),
+        eq(supportActions.tool, OWNER_NOTICE_UNROUTED_TOOL),
+        eq(supportActions.thread, thread),
+      ),
+    )
+    .orderBy(desc(supportActions.createdAt))
+    .limit(1);
+  if (last) {
+    const [handedSince] = await db
+      .select({ id: supportActions.id })
+      .from(supportActions)
+      .where(
+        and(
+          eq(supportActions.projectId, projectId),
+          eq(supportActions.kind, 'message_in'),
+          like(supportActions.thread, `${checkThreadOf(noticeCheckOf(kind, slug), '')}%`),
+          gt(supportActions.createdAt, last.at),
+        ),
+      )
+      .limit(1);
+    if (!handedSince) return;
+  }
+  await insertAction({
+    roomId: room.id,
+    projectId,
+    conversationId: null,
+    thread,
+    kind: 'refused',
+    actorKind: 'core',
+    tool: OWNER_NOTICE_UNROUTED_TOOL,
+    output: { posted: false, notice: kind, code: refusal.code, detail: refusal.detail },
+  });
+}
+
 /** True where the firing was handed now; false where it was handed before, or has nowhere to go. */
 export async function handOwnerNotice(
   notice: OwnerNotice,
   now: Date = new Date(),
 ): Promise<boolean> {
-  if (notice.lines.length === 0) return false;
+  return (await handOwnerNoticeOutcome(notice, now)).handed;
+}
+
+/** `handOwnerNotice`, naming why a firing was not handed: the caller records the real cause. */
+export async function handOwnerNoticeOutcome(
+  notice: OwnerNotice,
+  now: Date = new Date(),
+): Promise<NoticeHanding> {
+  if (notice.lines.length === 0) return { handed: false, why: 'no-lines' };
   const [project] = await db
     .select({ id: projects.id, slug: projects.slug, name: projects.name })
     .from(projects)
     .where(eq(projects.id, notice.projectId))
     .limit(1);
-  if (!project) return false;
+  if (!project) return { handed: false, why: 'no-project' };
   let route = await routeOf(project.id, notice.channel);
   if (!route.ok && notice.channel !== 'owner') {
     const shared = await sharedRoomOf(project.id);
@@ -109,7 +180,11 @@ export async function handOwnerNotice(
         'support: an owner notice is owed until its chat has a session; its bell notice stands and the sweep hands it again',
       );
     }
-    return false;
+    const refusal = route.refusals[0] ?? { code: 'NO_ROUTABLE_SESSION', detail: 'no route' };
+    await recordUnrouted(project.id, notice.kind, project.slug, refusal).catch((err) =>
+      logger.error({ err, projectId: project.id }, 'owner notice: recording the failure failed'),
+    );
+    return { handed: false, why: 'unrouted', code: refusal.code, detail: refusal.detail };
   }
   const check = noticeCheckOf(notice.kind, project.slug);
   const firing = notice.key
@@ -128,7 +203,7 @@ export async function handOwnerNotice(
       ),
     )
     .limit(1);
-  if (seen) return false;
+  if (seen) return { handed: false, why: 'firedBefore' };
   const where =
     route.value.kind === 'thread'
       ? "the project's own thread of this operations room"
@@ -153,9 +228,9 @@ export async function handOwnerNotice(
     },
     externalId: thread,
   });
-  if (!row) return false;
+  if (!row) return { handed: false, why: 'firedBefore' };
   await deliverWaiting(room.id).catch((err) =>
     logger.error({ err, roomId: room.id, thread }, 'owner notice: handing it on failed'),
   );
-  return true;
+  return { handed: true };
 }
