@@ -10,8 +10,16 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { personsOpenQuestions } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
+import { placedAsExchange } from './placed-exchange.js';
 import { NOT_IN_RECEIVER } from './receiver-state.js';
-import { answersMessage, answersThread, closesCarriedNote } from './thread-answer.js';
+import {
+  answersOfRow,
+  answersThread,
+  closesCarriedNote,
+  postAnswersMessage,
+  postAnswersOf,
+  postProjectOf,
+} from './thread-answer.js';
 
 /** A message older than this is no one's wait any more. */
 const STALE_AFTER_MS = 3 * 24 * 60 * 60_000;
@@ -80,10 +88,23 @@ const handedOf = (r: { handedAt: string | null }): Date | undefined =>
   r.handedAt && !Number.isNaN(Date.parse(r.handedAt)) ? new Date(r.handedAt) : undefined;
 
 /** Messages the master of `projectId` was woken for whose thread nothing has answered since, oldest first. */
-export async function roomMessagesOwed(
-  projectId: string,
-  now: Date = new Date(),
-): Promise<(HeardMessage & { sinceMs: number })[]> {
+export const roomMessagesOwed = (projectId: string, now: Date = new Date()) =>
+  owedRead(
+    sql`${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text)`,
+    now,
+  );
+
+/**
+ * Every message owed to some master on one room record, once: a message placed on two projects is one row
+ * here, where a read per project listed it twice (ISS-2207). One read per room, not one per project.
+ */
+export const roomMessagesOwedOn = (roomId: string, now: Date = new Date()) =>
+  owedRead(
+    sql`${supportActions.roomId} = ${roomId}::uuid AND jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
+    now,
+  );
+
+async function owedRead(scope: SQL, now: Date): Promise<(HeardMessage & { sinceMs: number })[]> {
   const rows = await db
     .select({
       id: supportActions.id,
@@ -96,6 +117,7 @@ export async function roomMessagesOwed(
       actorKind: supportActions.actorKind,
       input: supportActions.input,
       basis: sql<VoicedBasis | null>`${supportActions.output}->'voiced'->>'basis'`,
+      projects: sql<unknown>`${supportActions.output}->'voiced'->'projects'`,
       backlog: sql<boolean>`COALESCE((${supportActions.output}->'voiced'->>'backlog')::boolean, false)`,
       handedAt: sql<string | null>`${supportActions.output}->'receiver'->>'at'`,
       createdAt: supportActions.createdAt,
@@ -105,12 +127,15 @@ export async function roomMessagesOwed(
     .where(
       and(
         eq(supportActions.kind, 'message_in'),
-        sql`${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text)`,
+        scope,
         NOT_IN_RECEIVER,
         or(
           and(
             eq(supportActions.actorKind, 'member'),
             gt(supportActions.createdAt, new Date(now.getTime() - STALE_AFTER_MS)),
+            // the receiver placed it as an exchange between people, or a sweep carried it in error: no one's wait (ISS-2207)
+            sql`NOT ${placedAsExchange}`,
+            sql`NOT (${supportActions.output}->'voiced' ? 'retracted')`,
           ),
           and(
             eq(supportActions.actorKind, 'core'),
@@ -137,6 +162,9 @@ export async function roomMessagesOwed(
       rid: supportRooms.rid,
       thread: supportActions.thread,
       at: supportActions.createdAt,
+      tool: supportActions.tool,
+      named: sql<unknown>`${postAnswersOf}`,
+      project: sql<string | null>`${postProjectOf}`,
       // a core note is closed by more than a post (`closesCarriedNote`); a member's message only by one
       post: sql<boolean>`${answersThread}`,
     })
@@ -171,7 +199,16 @@ export async function roomMessagesOwed(
             a.thread === r.thread &&
             a.at > r.createdAt &&
             (core ||
-              (a.post && answersMessage(a.at, { createdAt: r.createdAt, handedAt: handedOf(r) }))),
+              (a.post &&
+                postAnswersMessage(
+                  { at: a.at, tool: a.tool, answers: answersOfRow(a.named), project: a.project },
+                  {
+                    id: r.id,
+                    createdAt: r.createdAt,
+                    handedAt: handedOf(r),
+                    projects: answersOfRow(r.projects),
+                  },
+                ))),
         ),
         sinceMs: Math.max(0, now.getTime() - r.createdAt.getTime()),
       };
@@ -185,7 +222,7 @@ export async function roomMessagesOwed(
     // a core fact is no person's question: it is owed until a post answers it, whoever is in the thread
     const ofRid = rows
       .filter((r) => r.rid === rid && r.actorKind !== 'core')
-      .map((r) => ({ ...r, handedAt: handedOf(r) }));
+      .map((r) => ({ ...r, handedAt: handedOf(r), projects: answersOfRow(r.projects) }));
     for (const id of await personsOpenQuestions(rid, ofRid)) keep.add(id);
   }
   // one fact owed once: copies of it on several records of the room, or recorded twice, are one wait (ISS-1965)

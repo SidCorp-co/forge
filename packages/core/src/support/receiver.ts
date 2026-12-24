@@ -88,6 +88,8 @@ async function handOn(
       as,
     );
     for (const r of taken) {
+      // placed only as an exchange between people: nobody owes it, so no master is woken (ISS-2207)
+      if (facts.get(keyOf(r))?.exchange) continue;
       const placedOn = facts.get(keyOf(r))?.projects ?? [];
       const wake = wakeTargetsOf(placedOn, reach, voicedProjectsOf(r));
       const named = placedOn.some((p: string) => reach.includes(p)) ? wake : [];

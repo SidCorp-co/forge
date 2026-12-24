@@ -5,9 +5,9 @@
 // rows and wakes the masters the same way (`master-voice.ts:wakeMasters`), so the one owed read
 // (`master-voice-owed.ts:roomMessagesOwed`) lists them: no second path.
 //
-// What is carried is a PERSON's open question (`master-voice-person.ts`): not a bot's post or a machine notice,
-// not a message addressed to someone else, and with no later post by anyone in its thread, on any record of
-// the chat room; and the message was not dropped. Rows the first sweep marked that fail the same test are
+// What is carried is a message the receiver placed as a WAIT (`placed-exchange.ts`: not only on facts or closed
+// points) and that is a PERSON's open question (`master-voice-person.ts`): not a bot's post or a machine notice, and
+// with no later post by anyone in its thread, on any record of the chat room; and the message was not dropped. Rows the first sweep marked that fail the same test are
 // taken back (`retractBacklogBlocks`). The look-back is 24 hours (BACKLOG_LOOKBACK_MS); past it
 // a block on an older backlog row is taken back too. Run twice, the second finds every message already carrying
 // its block and adds nothing.
@@ -20,6 +20,7 @@ import { logger } from '../lib/logger.js';
 import { masterVoiceOf, wakeMasters } from './master-voice.js';
 import { personsOpenQuestions } from './master-voice-person.js';
 import { voicedBlockOf } from './master-voice-reach.js';
+import { placedAsExchange } from './placed-exchange.js';
 import { type RoomRow, roomById } from './store.js';
 
 /**
@@ -61,6 +62,8 @@ export async function carryRoomBacklogToMasters(
         sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'voiced')`,
         sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'dropped')`,
         sql`${supportActions.output}->'receiver'->>'state' = 'placed'`,
+        // only what the receiver placed as a wait: an exchange between people is no master's (ISS-2207)
+        sql`NOT ${placedAsExchange}`,
       ),
     )
     .orderBy(asc(supportActions.createdAt));

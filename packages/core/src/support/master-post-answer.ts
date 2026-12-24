@@ -17,11 +17,21 @@ export async function masterPostAnswer(
 ): Promise<Outcome<Omit<MasterPostValue, 'incidents'> & { owed: OwedInRoom[]; note?: string }>> {
   const out = await postAsMaster(actor, input);
   if (!out.ok) return out;
-  const beside = owedAfterPost(await roomMessagesOwed(actor.projectId), out.value, input.asks);
+  const owedNow = await roomMessagesOwed(actor.projectId);
+  const beside = owedAfterPost(owedNow, out.value, input.asks);
   const { incidents, ...value } = out.value;
   const shapeNote = input.asks
     ? await askShapeNote(input.asks, input.text, input.thread)
     : postShapeNote(input.text);
-  const note = [...(incidents ?? []), value.note, beside.note, shapeNote].filter(Boolean).join(' ');
+  // a post settles only the messages it names (ISS-2207): say which stand, where it named none
+  const standing = (input.answers ? [] : owedNow).filter(
+    (m) => !m.core && m.thread === out.value.thread,
+  );
+  const namedNone = standing.length
+    ? `This post named no message it answers, so it settled none; still owed in this thread: ${standing.map((m) => m.id).join(', ')}. Name those it answers in \`answers\`.`
+    : '';
+  const note = [...(incidents ?? []), namedNone, value.note, beside.note, shapeNote]
+    .filter(Boolean)
+    .join(' ');
   return { ok: true, value: { ...value, ...beside, ...(note ? { note } : {}) } };
 }

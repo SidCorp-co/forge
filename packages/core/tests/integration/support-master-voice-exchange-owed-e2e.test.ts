@@ -1,0 +1,320 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
+
+import { db } from '../../src/db/client.js';
+import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
+import { carryRoomBacklogToMasters } from '../../src/support/master-voice-backlog.js';
+import { roomMessagesOwed, roomMessagesOwedOn } from '../../src/support/master-voice-owed.js';
+import { roomById } from '../../src/support/store.js';
+import { rows } from '../helpers/factories.js';
+import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { SupportWorld } from '../helpers/support-world.js';
+
+// @direct-test-of packages/core/src/support/master-voice-person.ts
+// @direct-test-of packages/core/src/support/master-voice-owed.ts
+// @direct-test-of packages/core/src/support/thread-answer.ts
+// @direct-test-of packages/core/src/support/health.ts
+// ISS-2207: a message the receiver placed as an exchange between people (only on facts or closed points) is owed to no master; a wait is; a carried backlog row retracted is hidden.
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
+
+const w = new SupportWorld();
+let chat: StandInRocketChat;
+let roomId = '';
+const MIN = 60_000;
+const T0 = Date.now() - 60 * MIN;
+const at = (min: number) => new Date(T0 + min * MIN);
+const THREAD = '2LXqedA3ctDszKwHY';
+const OWNER = 'u-owner';
+const EPOD = '00000000-0000-4000-8000-0000000000e1';
+let seq = 0;
+
+let conversation = '';
+const EPOD2 = '00000000-0000-4000-8000-0000000000e2';
+
+async function seedConversation() {
+  const [c] = await rows<{ id: string }>(
+    sql`INSERT INTO conversations (adapter, external_id, shape) VALUES ('rocketchat', ${`iss2207-${Date.now()}`}, 'group') RETURNING id`,
+  );
+  conversation = String(c?.id);
+}
+
+/** A placed message whose points are `kinds` (kind:state), the way the receiver's `place` leaves them. */
+async function seedPlaced(o: {
+  text: string;
+  created: Date;
+  projects: string[];
+  points: string[];
+  author?: string;
+  voiced?: Record<string, unknown> | null;
+}) {
+  const n = ++seq;
+  const [m] = await rows<{ id: string }>(
+    sql`INSERT INTO conversation_messages (conversation_id, seq, role, content, external_id, author_key)
+        VALUES (${conversation}::uuid, ${n}, 'user', ${o.text}, ${`ext-${n}`}, ${o.author ?? OWNER}) RETURNING id`,
+  );
+  for (const [ord, p] of o.points.entries()) {
+    const [kind, state] = p.split(':') as [string, string];
+    const [node] = await rows<{ id: string }>(
+      sql`INSERT INTO conversation_nodes (conversation_id, kind, state, statement, visibility, born_message_id)
+          VALUES (${conversation}::uuid, ${kind}, ${state}, ${o.text}, 'group', ${m?.id}::uuid) RETURNING id`,
+    );
+    await db.execute(
+      sql`INSERT INTO conversation_placements (conversation_id, message_id, revision, ord, act, node_id, fingerprint)
+          VALUES (${conversation}::uuid, ${m?.id}::uuid, 1, ${ord}, 'open', ${node?.id}::uuid, 'x')`,
+    );
+  }
+  const voiced = o.voiced === undefined ? { projects: o.projects, basis: 'placed' } : o.voiced;
+  await db.execute(
+    sql`INSERT INTO support_actions (room_id, project_id, conversation_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, delivered_at, created_at)
+        VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${conversation}::uuid, ${THREAD}, 'message_in', 'member', ${o.author ?? OWNER}, 'someone',
+                ${JSON.stringify({ text: o.text })}::jsonb,
+                ${JSON.stringify({ ...(voiced ? { voiced } : {}), receiver: { state: 'placed', attempt: 1, at: new Date(o.created.getTime() + MIN).toISOString() } })}::jsonb,
+                ${`ext-${n}`}, ${sqlTimestamp(o.created)}, ${sqlTimestamp(o.created)})`,
+  );
+  const [row] = await rows<{ id: string }>(
+    sql`SELECT id FROM support_actions WHERE room_id = ${roomId}::uuid AND external_id = ${`ext-${n}`}`,
+  );
+  return String(row?.id);
+}
+
+const masterPost = (when: Date, o: { answers?: string[]; forProject?: string } = {}) =>
+  db.execute(
+    sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+        VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${THREAD}, 'routed', 'session', 'master_post',
+                ${JSON.stringify({ text: 'answered', ...(o.answers ? { answers: o.answers } : {}), ...(o.forProject ? { for: o.forProject } : {}) })}::jsonb,
+                ${sqlTimestamp(when)})`,
+  );
+
+const clear = async () => {
+  await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
+  await db.execute(sql`DELETE FROM conversations WHERE id = ${conversation}::uuid`);
+  await seedConversation();
+};
+const owedTo = async (project: string) => (await roomMessagesOwed(project)).map((m) => m.text);
+
+beforeAll(async () => {
+  await w.start();
+  chat = w.chat as StandInRocketChat;
+  const [home] = await rows<{ slug: string }>(
+    sql`SELECT slug FROM projects WHERE id = ${w.projectId}::uuid`,
+  );
+  await w.bindTarget({
+    rids: [chat.rid],
+    support: { readers: 'users' },
+    masterVoice: { projects: [String(home?.slug)] },
+  });
+  const [r] = await rows<{ id: string }>(
+    sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${w.projectId}::uuid`,
+  );
+  roomId = String(r?.id);
+  await seedConversation();
+}, 120_000);
+
+afterAll(async () => {
+  await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
+  await w.stop();
+});
+
+describe('ISS-2207: an exchange between people the receiver placed is owed to no master', () => {
+  it('lists an owner message placed as an open wait, and not a team message placed only as a fact or on a closed point', async () => {
+    await clear();
+    await seedPlaced({
+      text: 'owner asks',
+      created: at(10),
+      projects: [w.projectId],
+      points: ['wait:open'],
+    });
+    await seedPlaced({
+      text: 'roto to lucy',
+      created: at(11),
+      projects: [w.projectId],
+      points: ['fact:open'],
+      author: 'u-roto',
+    });
+    await seedPlaced({
+      text: 'thanks lucy',
+      created: at(12),
+      projects: [w.projectId],
+      points: ['question:closed'],
+      author: 'u-sal',
+    });
+    await seedPlaced({
+      text: 'dropped aside',
+      created: at(13),
+      projects: [w.projectId],
+      points: ['wait:dropped'],
+      author: 'u-sal',
+    });
+    expect(await owedTo(w.projectId)).toEqual(['owner asks']);
+  });
+
+  it('a message placed on a fact and on an open question is a wait; a wait closed later stops being owed', async () => {
+    await clear();
+    await seedPlaced({
+      text: 'mixed',
+      created: at(10),
+      projects: [w.projectId],
+      points: ['fact:open', 'question:open'],
+    });
+    expect(await owedTo(w.projectId)).toEqual(['mixed']);
+    await db.execute(
+      sql`UPDATE conversation_nodes SET state = 'closed' WHERE conversation_id = ${conversation}::uuid`,
+    );
+    expect(await owedTo(w.projectId)).toEqual([]);
+  });
+
+  it('raises MASTER_WAIT for a wait and none for the same message placed as an exchange', async () => {
+    type Health = { causes: { code: string }[] };
+    const codes = async () =>
+      ((await w.rooms())[0]?.health as Health | undefined)?.causes.map((c) => c.code) ?? [];
+    await clear();
+    await seedPlaced({
+      text: 'team talk',
+      created: at(10),
+      projects: [w.projectId],
+      points: ['fact:open'],
+      author: 'u-roto',
+    });
+    expect(await codes()).not.toContain('MASTER_WAIT');
+    await seedPlaced({
+      text: 'owner asks',
+      created: at(11),
+      projects: [w.projectId],
+      points: ['wait:open'],
+    });
+    expect(await codes()).toContain('MASTER_WAIT');
+  });
+
+  it('counts a message placed on two projects once in the room read, and lists it to each project', async () => {
+    await clear();
+    await seedPlaced({
+      text: 'both',
+      created: at(10),
+      projects: [w.projectId, EPOD],
+      points: ['wait:open'],
+    });
+    expect((await roomMessagesOwedOn(roomId)).map((m) => m.text)).toEqual(['both']);
+    expect(await owedTo(w.projectId)).toEqual(['both']);
+    expect(await owedTo(EPOD)).toEqual(['both']);
+    expect(await owedTo(EPOD2)).toEqual([]);
+  });
+});
+
+describe('ISS-2207: the backlog sweep carries only what the receiver placed as a wait', () => {
+  it('carries a wait and leaves an exchange uncarried', async () => {
+    await clear();
+    const now = new Date();
+    const recent = (min: number) => new Date(now.getTime() - min * MIN);
+    await seedPlaced({
+      text: 'ask',
+      created: recent(30),
+      projects: [],
+      points: ['wait:open'],
+      voiced: null,
+    });
+    await seedPlaced({
+      text: 'chat',
+      created: recent(29),
+      projects: [],
+      points: ['fact:open'],
+      voiced: null,
+      author: 'u-roto',
+    });
+    const room = (await roomById(roomId)) as NonNullable<Awaited<ReturnType<typeof roomById>>>;
+    await carryRoomBacklogToMasters(room, now);
+    const carried = await rows<{ text: string }>(
+      sql`SELECT input->>'text' AS text FROM support_actions WHERE room_id = ${roomId}::uuid AND output ? 'voiced'`,
+    );
+    expect(carried.map((c) => c.text)).toEqual(['ask']);
+  });
+});
+
+describe('ISS-2207: a carried backlog row is retracted, not deleted', () => {
+  it('hides a row carrying voiced.retracted and keeps the row', async () => {
+    await clear();
+    await seedPlaced({
+      text: 'carried in error',
+      created: at(10),
+      projects: [w.projectId],
+      points: ['wait:open'],
+      voiced: { projects: [w.projectId], basis: 'placed', backlog: true },
+    });
+    expect(await owedTo(w.projectId)).toEqual(['carried in error']);
+    await db.execute(
+      sql`UPDATE support_actions SET output = jsonb_set(output, '{voiced,retracted}', '{"issue":"ISS-2207"}'::jsonb) WHERE room_id = ${roomId}::uuid AND output->'voiced'->>'backlog' = 'true'`,
+    );
+    expect(await owedTo(w.projectId)).toEqual([]);
+    const [kept] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM support_actions WHERE room_id = ${roomId}::uuid`,
+    );
+    expect(kept?.n).toBe(1);
+  });
+});
+
+describe('ISS-2207: a master post answers only the message it names, and only by the project it was owed to', () => {
+  it('a later post answering B settles no older message A of the thread (red before: any later post settled all)', async () => {
+    await clear();
+    const a = await seedPlaced({
+      text: 'A older',
+      created: at(10),
+      projects: [w.projectId],
+      points: ['wait:open'],
+    });
+    const b = await seedPlaced({
+      text: 'B newer',
+      created: at(12),
+      projects: [w.projectId],
+      points: ['wait:open'],
+    });
+    await masterPost(at(20), { answers: [b] });
+    expect(await owedTo(w.projectId)).toEqual(['A older']);
+    await masterPost(at(25), { answers: [a] });
+    expect(await owedTo(w.projectId)).toEqual([]);
+  });
+
+  it('a post naming no message settles none', async () => {
+    await clear();
+    await seedPlaced({
+      text: 'A',
+      created: at(10),
+      projects: [w.projectId],
+      points: ['wait:open'],
+    });
+    await masterPost(at(20));
+    expect(await owedTo(w.projectId)).toEqual(['A']);
+  });
+
+  it('another project’s master post settles nothing, even naming the message (red before)', async () => {
+    await clear();
+    const a = await seedPlaced({
+      text: 'A',
+      created: at(10),
+      projects: [w.projectId],
+      points: ['wait:open'],
+    });
+    await masterPost(at(20), { answers: [a], forProject: EPOD });
+    expect(await owedTo(w.projectId)).toEqual(['A']);
+  });
+
+  it('owes an “ok” and a bold dated opening the receiver placed as waits: no text rule drops them', async () => {
+    await clear();
+    await seedPlaced({
+      text: 'ok',
+      created: at(10),
+      projects: [w.projectId],
+      points: ['wait:open'],
+    });
+    await seedPlaced({
+      text: '**Báo cáo 24/12** please check',
+      created: at(11),
+      projects: [w.projectId],
+      points: ['wait:open'],
+    });
+    expect(await owedTo(w.projectId)).toEqual(['ok', '**Báo cáo 24/12** please check']);
+  });
+});

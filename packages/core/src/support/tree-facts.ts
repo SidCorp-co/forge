@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { conversationNodes, conversationPlacements } from '../db/schema-conversation-tree.js';
 import { conversationMessages } from '../db/schema-conversations.js';
+import { isExchange } from './placed-exchange.js';
 
 export interface TreeFact {
   conversation: string;
@@ -9,6 +10,8 @@ export interface TreeFact {
   placed: boolean;
   /** The projects of the points it was placed on, as the receiver named them (ISS-2111). */
   projects: string[];
+  /** Placed only on points that ask nothing of anyone (`placed-exchange.ts`): an exchange between people, owed to no master. */
+  exchange: boolean;
 }
 
 export async function treeFactsOf(
@@ -32,7 +35,12 @@ export async function treeFactsOf(
     );
   const placements = messages.length
     ? await db
-        .select({ id: conversationPlacements.messageId, project: conversationNodes.projectId })
+        .select({
+          id: conversationPlacements.messageId,
+          project: conversationNodes.projectId,
+          kind: conversationNodes.kind,
+          state: conversationNodes.state,
+        })
         .from(conversationPlacements)
         .innerJoin(conversationNodes, eq(conversationNodes.id, conversationPlacements.nodeId))
         .where(
@@ -49,6 +57,7 @@ export async function treeFactsOf(
       conversation: m.conversation,
       message: m.id,
       placed: placed.has(m.id),
+      exchange: isExchange(placements.filter((p) => p.id === m.id)),
       projects: [
         ...new Set(placements.flatMap((p) => (p.id === m.id && p.project ? [p.project] : []))),
       ],

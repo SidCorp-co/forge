@@ -349,6 +349,7 @@ async function postInNamedThread(
       ...forOf(actor, room),
       ...(posted.replaced ? { replaced: posted.replaced } : {}),
       ...(input.report ? { report: input.report } : {}),
+      ...(input.answers ? { answers: input.answers } : {}),
     },
     externalId: posted.messageId,
   });

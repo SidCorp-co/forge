@@ -5097,6 +5097,13 @@
       "when": 1852156800000,
       "tag": "0801_the_room_reply_guide_example_cites_no_issue_key",
       "breakpoints": true
+    },
+    {
+      "idx": 802,
+      "version": "7",
+      "when": 1852243200000,
+      "tag": "0802_a_message_is_owed_only_where_the_receiver_placed_it_as_a_wait_and_the_carried_backlog_is_retracted",
+      "breakpoints": true
     }
   ]
 }
