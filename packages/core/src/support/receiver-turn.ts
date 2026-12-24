@@ -14,8 +14,8 @@ import type { ActionRow, RoomRow } from './store.js';
 
 export const RECEIVER_GUIDE = 'room-receiver';
 
-const INCIDENT_TEACHING =
-  'A message in which a person complains about the room’s agent, in any wording, or says the answer was given already, is recorded by its "message" id: read the card of POST /api/projects/<project>/support/room-incidents.';
+export const INCIDENT_TEACHING =
+  'A person’s complaint about the room’s agent, or “the answer was given already”, is an incident: record it in this turn, support.tree { thread, door: "incident", payload: { signal, messages } } (guide room-receiver, section 8).';
 
 const TURNS_SHOWN = 30;
 const COLLECT_TURNS_SHOWN = 80;

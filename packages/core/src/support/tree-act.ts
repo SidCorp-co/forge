@@ -8,6 +8,7 @@ import {
   treeBranchQuerySchema,
   treePrecedentsQuerySchema,
 } from '@forge/contracts/conversation-tree';
+import { roomIncidentRecordSchema } from '@forge/contracts/room-incidents';
 import type { z } from 'zod';
 import {
   channelOf,
@@ -23,8 +24,12 @@ import {
 import { db } from '../db/client.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { refusalOf } from './refusals.js';
+import { recordIncident } from './room-incident-record.js';
 import type { RoomRow } from './store.js';
 import { withTranscriptIds } from './tree-message-ref.js';
+
+/** The room is the receiver's own: a room incident names its signal and the chat messages it quotes (`room-incidents.ts`). */
+const INCIDENT_REQUEST = roomIncidentRecordSchema.omit({ rid: true });
 
 export type TreeActInput = { action: 'tree' } & SupportTreeRequest;
 
@@ -103,6 +108,19 @@ export async function treeAct(room: RoomRow, input: TreeActInput): Promise<Outco
       const { message, node, archived } = r.value;
       const at = message !== undefined ? { message } : node !== undefined ? { node } : null;
       return at ? answered(await readBranch(channel, at, { archived })) : needsAsk();
+    }
+    case 'incident': {
+      const r = judged(INCIDENT_REQUEST, payload, 'incident');
+      if (!r.ok) return r.out;
+      const out = await recordIncident(room.projectId, { rid: room.rid, ...r.value });
+      return out.ok
+        ? out
+        : {
+            ok: false,
+            refusals: out.refusals.map((x) =>
+              refusalOf('SUPPORT_REFUSED', x.path, `${x.code}: ${x.detail}`),
+            ),
+          };
     }
     case 'precedents': {
       const r = judged(treePrecedentsQuerySchema, payload, 'precedents');

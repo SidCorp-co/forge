@@ -4992,6 +4992,13 @@
       "when": 1850774400000,
       "tag": "0785_the_judging_guide_names_the_credential_probe_and_never_a_hand_get",
       "breakpoints": true
+    },
+    {
+      "idx": 786,
+      "version": "7",
+      "when": 1850860800000,
+      "tag": "0786_the_room_receiver_records_an_incident_through_a_tree_door_and_the_reply_block_is_one_unit",
+      "breakpoints": true
     }
   ]
 }

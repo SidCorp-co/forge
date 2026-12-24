@@ -122,7 +122,7 @@ export const REPLAYED: ReplayReply[] = [
     id: 'ask-3',
     about: 'plain',
     images: [],
-    text: 'The supplier changed the file columns.\nShould I remap them or wait for their fix?\nI recommend remapping: it takes minutes and can be reverted.',
+    text: 'Remap the supplier’s new file columns or wait for their fix?\n1) Remap - minutes, can be reverted\n2) Wait - nothing changes meanwhile\nI recommend 1: it can be reverted.',
   },
 ];
 
@@ -138,6 +138,14 @@ export const PLANTED: Record<string, { text: string; rule: RegExp }> = {
   'an option block with no recommendation': {
     text: 'Which rule should apply?\n1) Flat fee - simple\n2) By weight - fair',
     rule: /option block with no line recommending/,
+  },
+  'a choice buried in a paragraph (two ways, no recommendation)': {
+    text: 'The release is blocked on the key. It can go on either by asking the owner for the key or by rebuilding on the old one, and the first takes a day.',
+    rule: /choice inside a paragraph/,
+  },
+  'a question offering A or B inside prose': {
+    text: 'The supplier changed the columns, so do you want the import remapped now or held until they fix it? I would go with remapping.',
+    rule: /choice inside a paragraph/,
   },
   'a question with no recommendation': {
     text: 'Should I archive the closed campaigns?',

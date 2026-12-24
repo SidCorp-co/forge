@@ -73,7 +73,7 @@ export const SIGNATURES = [
   'file_text { message, n?, thread? }',
   'draft_check { thread, draft }',
   'holds { thread, want } (what Forge holds: accounts, boxes, keys)',
-  "tree { thread, door: place|ask|sent|settle|decision|branch|precedents, askId?, payload } (the room's tree of points, guide channel-tree)",
+  "tree { thread, door: place|ask|sent|settle|decision|branch|precedents|incident, askId?, payload } (the room's tree of points, guide channel-tree)",
   'sheet { thread, link?, spreadsheetId?, tab?, range?, rows? } (a Google Sheet a person linked: its rows, read-only)',
   'data_read { thread, read: site_status|site_orders|system_alerts, site?, state?, limit?, service?, project? }',
   'system { project? }',

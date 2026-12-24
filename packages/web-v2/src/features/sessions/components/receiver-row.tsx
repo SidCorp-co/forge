@@ -1,10 +1,8 @@
-// A room receiver is one row for its channel (ISS-2118): its time is the newest turn's own working time,
-// created to delivered, never the session's lifetime to idle close, and its turns open under the row.
+// A room receiver is one row for its channel (ISS-2118): its time is its newest turn's own working time.
 import { useElapsed } from "@/design";
 import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
 import type { ReceiverView } from "../types";
 
-/** The row's duration: the working turn's elapsed time, else the newest delivered turn's working time. */
 function useReceiverDuration(receiver: ReceiverView): string {
   const time = useTimeFormat();
   const start = receiver.working && receiver.lastTurn ? new Date(receiver.lastTurn.at).getTime() : undefined;
@@ -38,6 +36,8 @@ export function ReceiverTurnList({ receiver }: { receiver: ReceiverView }) {
   const first = receiver.turns - receiver.turnLog.length + 1;
   return (
     <ol className="sticky left-0 flex w-max max-w-80 flex-wrap gap-x-4 gap-y-1 py-1 pl-6 font-mono text-12 text-muted" data-testid="receiver-turns">
+      {receiver.earlier > 0 ? <li data-testid="receiver-earlier">{t("sessions.receiver.earlier", { n: receiver.earlier })}</li> : null}
+      {receiver.turnLog.length === 0 ? <li>{t("sessions.receiver.noLog")}</li> : null}
       {receiver.turnLog.map((turn, i) => (
         <li key={turn.at} title={time.dateTime(turn.at)}>
           {t("sessions.receiver.turn", { n: first + i })} · {turn.workingMs != null ? time.duration(turn.workingMs) : t("sessions.receiver.working")}

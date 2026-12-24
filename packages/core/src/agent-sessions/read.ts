@@ -14,6 +14,7 @@ import {
 } from '../db/schema.js';
 import { sessionWorksIssue } from '../lib/issue-run-group.js';
 import { extractTurnPreview } from './chat-preview.js';
+import { foldedReceiverSql, receiverGroups } from './receiver-group.js';
 import { receiverViewOf } from './receiver-view.js';
 import { conversationTurnListedTo, ownerPrivateChatSql } from './session-access.js';
 import { workOfSessions } from './session-work.js';
@@ -294,6 +295,7 @@ export async function listAgentSessionsPage(f: AgentSessionListFilter) {
   } else {
     conditions.push(sql`(${agentSessions.metadata}->>'archived') IS DISTINCT FROM 'true'`);
   }
+  if (!f.status) conditions.push(sql`NOT ${foldedReceiverSql}`);
   const where = and(...conditions);
 
   const [totalRow] = await db.select({ n: count() }).from(agentSessions).where(where);
@@ -350,12 +352,23 @@ export async function listAgentSessionsPage(f: AgentSessionListFilter) {
   }
 
   const work = await workOfSessions(rows);
+  const channels = [
+    ...new Set(
+      rows
+        .map((r) => receiverViewOf(r.metadata)?.conversationId)
+        .filter((c): c is string => c !== undefined),
+    ),
+  ];
+  const groups = await receiverGroups([...new Set(rows.map((r) => r.projectId))], channels);
   const items = rows.map((r) => ({
     ...r,
     estimatedCost: costById.get(r.id) ?? 0,
     lastMessagePreview: previewById.get(r.id) ?? null,
     work: work.get(r.id) ?? [],
-    receiver: receiverViewOf(r.metadata),
+    receiver: receiverViewOf(
+      r.metadata,
+      groups.get(receiverViewOf(r.metadata)?.conversationId ?? ''),
+    ),
   }));
   return { items, total: totalRow?.n ?? 0 };
 }
