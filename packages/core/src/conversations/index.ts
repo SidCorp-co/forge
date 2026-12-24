@@ -126,6 +126,7 @@ export { linkedSpeakerOf } from './speaker.js';
 export {
   appendMessages,
   appendMessagesIn,
+  appendMessagesInOnce,
   assistantSentExternalIds,
   type ConversationImage,
   type ConversationRow,
