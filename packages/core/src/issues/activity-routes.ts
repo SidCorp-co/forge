@@ -16,7 +16,7 @@ import {
 } from './issue-route-ref.js';
 import { staleIssuesOf } from './stale.js';
 
-const ACTIVITY_TYPES = ['issue', 'comment', 'member'] as const;
+const ACTIVITY_TYPES = ['issue', 'comment', 'member', 'variable'] as const;
 
 const activityQuerySchema = z
   .object({
