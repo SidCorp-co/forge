@@ -28,7 +28,7 @@ import { useCopy } from "@/lib/i18n/interface-language";
 import { refreshVariableEvents, useDeleteVariable, useVariables, variablesApi } from "../variables";
 import { CopyVariable } from "./copy-variable";
 import { VariableForm } from "./variable-form";
-import { TYPE_LABEL } from "./variable-labels";
+import { TYPE_LABEL, variableLabel } from "./variable-labels";
 import { VariableHistory, VariableProposals } from "./variable-proposals";
 
 export function VariablesSettings({ projectId }: { projectId: string }) {
@@ -58,6 +58,7 @@ export function VariablesSettings({ projectId }: { projectId: string }) {
 						{editing !== null && (
 							<VariableForm projectId={projectId} environments={read.environments} editing={editing === "new" ? null : editing} onDone={() => setEditing(null)} />
 						)}
+						{read.variables.length > 0 && <p className="mb-2 text-13 text-muted">{t("settings.project.variables.readers")}</p>}
 						{read.variables.length === 0 ? (
 							<EmptyState message={t("settings.project.variables.none")} mascot={false} />
 						) : (
@@ -118,7 +119,7 @@ function VariableTable({
 					<TR key={v.id} id={`variable-${v.id}`} className="scroll-mt-24" data-testid="variable-row">
 						<TD>
 							<code translate="no" className="font-mono text-fg">
-								{v.key}
+								{variableLabel(v)}
 							</code>
 							{v.protected && (
 								<span className="ml-2">
@@ -133,8 +134,16 @@ function VariableTable({
 						</TD>
 						{canManage && (
 							<TD className="whitespace-nowrap text-right">
-								<IconButton icon="rename" aria-label={t("settings.project.variables.editNamed", { key: v.key })} onClick={() => onEdit(v)} />
-								<IconButton icon="trash" aria-label={t("settings.project.variables.deleteNamed", { key: v.key })} onClick={() => onDelete(v)} />
+								{v.ref !== null ? (
+									<span className="text-13 text-muted" data-testid="secret-door-note">
+										{t("settings.project.variables.viaSecrets")}
+									</span>
+								) : (
+									<>
+										<IconButton icon="rename" aria-label={t("settings.project.variables.editNamed", { key: v.key })} onClick={() => onEdit(v)} />
+										<IconButton icon="trash" aria-label={t("settings.project.variables.deleteNamed", { key: v.key })} onClick={() => onDelete(v)} />
+									</>
+								)}
 							</TD>
 						)}
 					</TR>
@@ -173,7 +182,7 @@ function ValueCell({ projectId, variable, canManage }: { projectId: string; vari
 			<span className="font-mono text-subtle" title={variable.fingerprint}>
 				••••••••
 			</span>
-			{canManage && (
+			{canManage && variable.sensitive && (
 				<Button
 					variant="ghost"
 					loading={busy}
@@ -193,7 +202,7 @@ function ValueCell({ projectId, variable, canManage }: { projectId: string; vari
 					{t("settings.project.variables.reveal")}
 				</Button>
 			)}
-			{canManage && variable.type === "secret" && <CopyVariable projectId={projectId} variableId={variable.id} name={variable.key} />}
+			{canManage && variable.sensitive && <CopyVariable projectId={projectId} variableId={variable.id} name={variableLabel(variable)} />}
 			{error && <span className="text-12 text-danger">{error}</span>}
 		</span>
 	);

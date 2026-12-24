@@ -20,6 +20,7 @@ const P = "11111111-1111-4111-8111-111111111111";
 const SECRET_ID = "22222222-2222-4222-8222-222222222222";
 const PLAIN_ID = "33333333-3333-4333-8333-333333333333";
 const PLANTED = "planted-reveal-value";
+const NAMED_ID = "66666666-6666-4666-8666-666666666666";
 
 const row = (over: Partial<VariableView>): VariableView => ({
 	id: SECRET_ID,
@@ -55,10 +56,11 @@ const proposal: VariableProposalView = {
 	decidedAt: null,
 };
 
-function core(canManage: boolean, proposals: VariableProposalView[] = []): Call[] {
+function core(canManage: boolean, proposals: VariableProposalView[] = [], named = false): Call[] {
 	const variables = [
 		row({}),
-		row({ id: PLAIN_ID, key: "LOG_LEVEL", environment: null, type: "plain", protected: false, value: canManage ? "info" : null }),
+		row({ id: PLAIN_ID, key: "LOG_LEVEL", environment: null, type: "plain", protected: false, sensitive: false, value: canManage ? "info" : null }),
+		...(named ? [row({ id: NAMED_ID, key: "secret:epod/cloudflare", ref: "epod/cloudflare", environment: null, protected: false })] : []),
 	];
 	return fakeCore((c) => {
 		if (c.method === "GET" && c.path === `/projects/${P}/variables`)
@@ -140,5 +142,30 @@ describe("the Variables section", () => {
 		fireEvent.click(reject);
 		await waitFor(() => expect(calls.find((c) => c.path.endsWith("/decision"))).toBeDefined());
 		expect(calls.find((c) => c.path.endsWith("/decision"))?.body).toEqual({ decision: "reject", reason: "not on prod" });
+	});
+
+	it("lists a named secret by its scope and name, masked, with reveal and no edit or delete", async () => {
+		const calls = core(true, [], true);
+		mount();
+		const rows = await screen.findAllByTestId("variable-row");
+		expect(rows).toHaveLength(3);
+		const named = rows[2];
+		expect(within(named).getByText("epod/cloudflare")).toBeInTheDocument();
+		expect(screen.queryByText("secret:epod/cloudflare")).toBeNull();
+		expect(within(named).getByRole("button", { name: "Reveal" })).toBeInTheDocument();
+		expect(within(named).queryByRole("button", { name: /^Edit / })).toBeNull();
+		expect(within(named).queryByRole("button", { name: /^Delete / })).toBeNull();
+		expect(within(named).getByTestId("secret-door-note")).toBeInTheDocument();
+		expect(within(rows[1]).getByRole("button", { name: "Edit LOG_LEVEL" })).toBeInTheDocument();
+		expect(document.body.textContent).not.toContain(PLANTED);
+		expect(calls.filter((c) => c.method !== "GET")).toHaveLength(0);
+	});
+
+	it("offers Reveal only on a sensitive row, and no value to a reader without env.manage", async () => {
+		core(false, [], true);
+		mount();
+		const rows = await screen.findAllByTestId("variable-row");
+		expect(screen.queryByRole("button", { name: "Reveal" })).toBeNull();
+		expect(within(rows[2]).queryByTestId("secret-door-note")).toBeNull();
 	});
 });

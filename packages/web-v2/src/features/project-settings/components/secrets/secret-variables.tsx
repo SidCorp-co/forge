@@ -5,6 +5,7 @@ import { Skeleton } from "@/design";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { useVariables } from "../../variables";
 import { CopyVariable } from "../copy-variable";
+import { variableLabel } from "../variable-labels";
 
 export function SecretVariables({ projectId }: { projectId: string }) {
 	const t = useCopy();
@@ -20,18 +21,18 @@ export function SecretVariables({ projectId }: { projectId: string }) {
 				{secrets.map((v) => (
 					<li key={v.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" data-testid="secret-variable">
 						<code translate="no" className="break-all font-mono text-fg">
-							{v.key}
+							{variableLabel(v)}
 						</code>
 						<span className="text-13 text-muted">{v.environment ?? t("settings.project.variables.allEnvironments")}</span>
 						<span className="ml-auto flex items-center gap-2">
 							<a
 								href={`?tab=variables#variable-${v.id}`}
 								className="min-h-11 inline-flex items-center text-accent-text underline-offset-2 hover:underline"
-								aria-label={t("settings.project.variables.revealNamed", { key: v.key })}
+								aria-label={t("settings.project.variables.revealNamed", { key: variableLabel(v) })}
 							>
 								{t("settings.project.variables.reveal")}
 							</a>
-							{canManage && <CopyVariable projectId={projectId} variableId={v.id} name={v.key} />}
+							{canManage && <CopyVariable projectId={projectId} variableId={v.id} name={variableLabel(v)} />}
 						</span>
 					</li>
 				))}
