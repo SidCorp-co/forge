@@ -88,7 +88,7 @@ export async function tellRoomNotice(
     });
     if (handed) return { posted: true, messageId: null, conversationId: '' };
   } catch (err) {
-    logger.error({ err, roomId: room.id }, "support: the room's notice could not be handed");
+    logger.error({ err, roomId: room.id }, "support: the room's notice facts did not reach the channel agent");
   }
   await releaseLastResort(place);
   return { posted: false, why: 'post-failed' };

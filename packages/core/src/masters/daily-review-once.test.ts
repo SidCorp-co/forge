@@ -1,16 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ISS-1813: the review is one per project per UTC day, whatever fires it
-const state = { delivered: new Set<string>(), sent: [] as string[] };
+const state = { delivered: new Set<string>(), sent: [] as string[], changes: 3 };
 
 vi.mock('../db/client.js', () => {
   return {
     db: {
       // the already-handed lookup finds nothing; the live-masters lookup finds one
-      execute: async (q: { queryChunks?: unknown[] }) =>
-        JSON.stringify(q).includes('session_inbox')
+      execute: async (q: { queryChunks?: unknown[] }) => {
+        const text = JSON.stringify(q);
+        if (text.includes('support_actions')) return [{ n: state.changes }];
+        return text.includes('session_inbox')
           ? []
-          : [{ id: 's-1', silent: false, device_name: null }],
+          : [{ id: 's-1', silent: false, device_name: null }];
+      },
     },
   };
 });
@@ -37,6 +40,14 @@ const base = { projectId: 'p-1', slug: 'x', fireId: 'f', threads: [], sentryTarg
 describe('the daily review intent', () => {
   beforeEach(() => {
     state.sent = [];
+    state.changes = 3;
+  });
+
+  it('hands nothing on a day the project changed nothing, and says so by name (ISS-2139)', async () => {
+    state.changes = 0;
+    const out = await deliverDailyReview({ ...base, at: new Date('2026-12-03T01:00:00Z') });
+    expect(state.sent).toEqual([]);
+    expect(out).toMatchObject({ kind: 'missed', code: 'DAILY_REVIEW_NO_DELTA' });
   });
 
   it('is keyed by project and UTC day, not by fire', async () => {

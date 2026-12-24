@@ -91,7 +91,7 @@ async function handLimit(
   } catch (err) {
     logger.error(
       { err, roomId: room.id },
-      "support: the account's usage-limit facts were not handed",
+      "support: the account's usage-limit facts did not reach the channel agent",
     );
     return { ok: false, why: 'post-failed' };
   }

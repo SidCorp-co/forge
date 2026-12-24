@@ -31,7 +31,7 @@ export const INCIDENT_TEACHING =
 
 // whose a message is, taught as it places: delivery follows the placement (ISS-2193)
 export const BELONGING_TEACHING =
-  'In the `receiver` line, a thread that carries `project` is that project’s recorded thread: a message inside it belongs to that project unless it plainly concerns another. When you are unsure, name both projects. Each thread of that line also carries `reach` when the channel is about several projects: per project, whether its master can read the thread (`reads`) and the names of the credentials it holds (`credentials`). Choose the project by what the message means and by what the work needs; a project you place a message on reads it, but one that holds none of what the work needs cannot do it: name the project that does too, or instead.';
+  'In the `receiver` line, a thread that carries `project` is that project’s recorded thread: a message inside it belongs to that project unless it plainly concerns another. When you are unsure, name both projects. Each thread of that line also carries `reach` when the channel is about several projects: per project, whether it can read the thread (`reads`) and the names of the credentials it holds (`credentials`). Choose the project by what the message means and by what the work needs; a project you place a message on reads it, but one that holds none of what the work needs cannot do it: name the project that does too, or instead.';
 
 const TURNS_SHOWN = 30;
 const COLLECT_TURNS_SHOWN = 80;
