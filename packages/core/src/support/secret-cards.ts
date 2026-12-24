@@ -20,7 +20,7 @@ export const SECRET_ACT_CARDS = {
       },
       {
         when: 'a person sends a key, a password or a token in chat, or offers one for use',
-        do: 'Forge records the message as sent and keeps no copy of the value in the vault, so nothing can act with it yet: hand it on with support.case_say waitOn master, naming the thread and message (never the value) and the name given, asking it to store it at PUT /api/projects/<id>/secrets/room/<name> and declare secret://room/<name> in actingSecrets; it reads it at GET /api/projects/<id>/acting-secrets/room/<name>. Once stored, tell the person once its name, project, who can use it and where it is revoked',
+        do: 'Forge records the message as sent and keeps no copy of the value in the vault, so nothing can act with it yet: open a case with support.case_say, naming the thread and message (never the value) and the name given, and ask for the value to be stored at PUT /api/projects/<id>/secrets/room/<name> and declare secret://room/<name> in actingSecrets; it is read at GET /api/projects/<id>/acting-secrets/room/<name>. Once stored, give the person once its name, project, who can use it and where it is revoked',
         watch:
           'ask nobody to delete the message or to rotate, change or revoke the key: they chose to send it, and the message is theirs; never repeat what it held, in a case or a reply; a write refused TIER_ACT_EXCEEDS names who grants it: say so in the case, never ask for the value again',
       },
@@ -28,7 +28,7 @@ export const SECRET_ACT_CARDS = {
     practice: [
       'Name the slot by kind: variable { environment, key } (null environment: every one), testing { profile, actor | service }, integration { provider }; project where it is another project’s.',
       'Say why in plain words and the shape: value, file, mailbox, signin or { fields }, asking only what the value needs (a field with a default in code is optional: true); the person fills labelled boxes, never JSON.',
-      'A variable the project lacks is asked as a new one; a testing slot or connection it lacks is declared by a project admin (hand it on with support.case_say). Once told it was filled, say so and go on.',
+      'A variable the project lacks is asked as a new one; a testing slot or connection it lacks is declared by a project admin (open a case with support.case_say). Once told it was filled, say so and go on.',
     ],
     example: {
       thread: '86aGqsokzYezYNdvF',
@@ -46,7 +46,7 @@ export const SECRET_ACT_CARDS = {
     family: 'room.message',
     audience: ['bot'],
     scenarios: [
-      'a credential sent in chat: handed to the master to store for use, nothing asked of its sender',
+      'a credential sent in chat: a case asks for it to be stored for use, nothing asked of its sender',
       'a production variable asked for: the link to that field and a one-time write command',
     ],
   },

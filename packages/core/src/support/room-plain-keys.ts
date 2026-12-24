@@ -320,6 +320,7 @@ export const ROOM_PLAIN: ReadonlySet<string> = new Set([
   'standing.who.newRequirement',
   'standing.who.nobody',
   'standing.who.nothing',
+  'standing.who.owner',
   'standing.who.projectAdmin',
   'standing.who.releaseGate',
   'standing.who.revisionProposal',
