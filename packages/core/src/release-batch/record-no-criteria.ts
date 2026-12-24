@@ -7,6 +7,7 @@
 
 import { inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { rowsPerId } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 import { issueDisplayIds, listCriteriaOf, releasedSql } from '../issues/index.js';
 import { refuseRelease } from './refuse.js';
@@ -14,10 +15,17 @@ import { refuseRelease } from './refuse.js';
 /** The issues of `issueIds` that are not closed and hold no live criterion: what a release cannot close. */
 export async function issuesWithoutCriteria(issueIds: readonly string[]): Promise<string[]> {
   if (issueIds.length === 0) return [];
-  const rows = await db
-    .select({ id: issues.id, status: issues.status })
-    .from(issues)
-    .where(inArray(issues.id, [...issueIds]));
+  // every project's draft asks this in one read (ISS-2205: one statement a project broke the flat-by-shape bar)
+  const rows = await rowsPerId(
+    'issuesWithoutCriteria',
+    issueIds,
+    (ids) =>
+      db
+        .select({ id: issues.id, status: issues.status })
+        .from(issues)
+        .where(inArray(issues.id, [...ids])),
+    (r) => r.id,
+  );
   // one already `closed` is carried as it stands, never closed again
   const open = rows.filter((r) => r.status !== 'closed').map((r) => r.id);
   const held = await listCriteriaOf(db, open);
