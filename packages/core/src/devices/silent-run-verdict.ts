@@ -25,7 +25,13 @@ export function silentRunVerdict(args: {
     : { act: 'none' };
 }
 
-export type SignKind = 'start' | 'declaration' | 'turn row' | 'lease write' | 'master answer';
+export type SignKind =
+  | 'start'
+  | 'declaration'
+  | 'turn row'
+  | 'lease write'
+  | 'lease renewal'
+  | 'master answer';
 
 export interface Sign {
   at: Date | null;
@@ -51,6 +57,19 @@ export function signOfRow(row: Record<string, unknown>): { at: Date; kind: SignK
     { at: at(row.started_at), kind: 'start' },
     { at: at(row.last_turn_at), kind: 'turn row' },
     { at: at(row.last_lease_at), kind: 'lease write' },
+    { at: at(row.last_renewal_at), kind: 'lease renewal' },
     { at: at(row.answered_at), kind: 'master answer' },
   ]);
+}
+
+/**
+ * Who the suspect notice goes to: the master that declared the run, and the project's creator only
+ * where the run records none (ISS-2136). `fellBack` makes the notice say so.
+ */
+export function noticeTarget(args: {
+  declaringMasterUserId: string | null;
+  creatorUserId: string | null;
+}): { userId: string | null; fellBack: boolean } {
+  if (args.declaringMasterUserId) return { userId: args.declaringMasterUserId, fellBack: false };
+  return { userId: args.creatorUserId, fellBack: true };
 }
