@@ -13,9 +13,9 @@ import {
   answersThread,
   closesCarriedNote,
   MASTER_POST,
-  postAnswersMessage,
   postAnswersOf,
   postProjectOf,
+  postSettlesOwed,
 } from './thread-answer.js';
 
 /** A message older than this is no one's wait any more. */
@@ -214,14 +214,9 @@ async function owedRead(
         a.thread === r.thread &&
         a.at > r.createdAt &&
         a.post &&
-        postAnswersMessage(
+        postSettlesOwed(
           { at: a.at, tool: a.tool, answers: answersOfRow(a.named), project: a.project },
-          {
-            id: r.id,
-            createdAt: r.createdAt,
-            handedAt: handedOf(r),
-            projects: answersOfRow(r.projects),
-          },
+          { createdAt: r.createdAt, handedAt: handedOf(r) },
         ),
     );
   const answeredByOther = (r: (typeof rows)[number]) => {

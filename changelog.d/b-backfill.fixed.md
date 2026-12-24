@@ -1,0 +1,1 @@
+**A room read on boot, a placed master can post, and any later answer settles.** A bound room now reads what its group said while core was down and takes each missing message once; a master the owed list placed on a thread posts in it; a later answer in a thread settles an older message whoever wrote it.

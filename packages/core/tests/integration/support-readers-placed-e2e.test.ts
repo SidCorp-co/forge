@@ -8,6 +8,7 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { supportActions } from '../../src/db/schema-support.js';
 import { readThreadAsMaster } from '../../src/support/master-thread-read.js';
+import { postAsMaster } from '../../src/support/master-post.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { ownersOfThread } from '../../src/support/owner-of-thread.js';
 import { receiverTurnText } from '../../src/support/receiver-turn.js';
@@ -305,5 +306,41 @@ describe('ISS-2227: the receiver line names, per thread, what each candidate pro
       reads: await projectReadsThread(room, THREAD_MAIL, epod),
       credentials: ['cf-token'],
     });
+  });
+});
+
+describe('ISS-2232: the post follows the placement as the read does', () => {
+  it('a master the thread’s message is placed on posts in it; one it is not placed on is refused by name', async () => {
+    const text = 'Đã xử lý phần token cho sidemail.';
+    const placed = await postAsMaster(
+      { userId: w.ownerId, projectId: mail },
+      { thread: THREAD_EPOD, text, report: 'placed-answer' } as never,
+    );
+    // red before: SUPPORT_THREAD_UNKNOWN — the placed master could read the thread and not post in it
+    expect(JSON.stringify(placed)).not.toContain('SUPPORT_THREAD_UNKNOWN');
+    console.log('PLACED POST', JSON.stringify(placed));
+    const fenced = await postAsMaster(
+      { userId: w.ownerId, projectId: epod },
+      { thread: THREAD_MAIL, text, report: 'placed-answer' } as never,
+    );
+    expect(fenced.ok).toBe(false);
+    expect(JSON.stringify(fenced)).toContain('SUPPORT_THREAD_UNKNOWN');
+  });
+});
+
+describe('ISS-2193 criterion 7: any later answer in the thread settles a message', () => {
+  it('another project’s post settles the owner’s older message; an unanswered one stays owed', async () => {
+    const T = 'SETTLEthread00001';
+    const settled = await message({ roomId: epodRoom, projectId: epod, thread: T, text: 'SETTLED-ASK nói gì đó', voiced: [mail], min: 30 });
+    // a master of ANOTHER project answers the thread later, naming nothing
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+      VALUES (${epodRoom}::uuid, ${epod}::uuid, ${T}, 'routed', 'session', 'master_post',
+              ${JSON.stringify({ text: 'Đã xong', by: w.ownerId, for: epod })}::jsonb, ${new Date(now - 20 * MIN).toISOString()}::timestamptz)`);
+    const open = await message({ roomId: epodRoom, projectId: epod, thread: T, text: 'OPEN-ASK sau câu trả lời', voiced: [mail], min: 5 });
+    const owed = await roomMessagesOwed(mail);
+    // red before: the older message stayed owed to mail, as only mail's own post settled it
+    expect(owed.find((m) => m.id === settled)?.answered ?? true, JSON.stringify(owed)).toBe(true);
+    expect(owed.find((m) => m.id === open)?.answered).toBe(false);
   });
 });
