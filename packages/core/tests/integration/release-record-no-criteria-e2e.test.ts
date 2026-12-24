@@ -9,6 +9,7 @@
  * @direct-test-of packages/core/src/release-batch/record-no-criteria.ts
  * @direct-test-of packages/core/src/release-batch/recorded-landing.ts
  * @direct-test-of packages/core/src/release-batch/release-standing.ts
+ * @direct-test-of packages/core/src/release-batch/release-read.ts
  */
 
 import { sql } from 'drizzle-orm';
@@ -119,7 +120,8 @@ describe('a landing record over an issue with no criteria, no production declare
     expect(refusal?.detail).toContain(`PUT /api/issues/${issue}/criteria`);
     expect(await draftsOf(), 'still the one draft').toHaveLength(1);
   });
-  it('a mixed roster leaves a draft that names the criteria door on every line, never "record the landing" (ISS-1880 c2)', async () => {
+
+  it('a mixed roster leaves no draft around the issue its record could not close: held out, and the record door names the criteria door (ISS-1880 c2)', async () => {
     const good = await landedIssue(5, F4);
     await judgedAll(good, F4);
     const bare = await landedIssue(7, F4, []);
@@ -130,46 +132,11 @@ describe('a landing record over an issue with no criteria, no production declare
     expect(await statusOf(good)).toBe('closed');
     expect(await statusOf(bare)).toBe('awaiting_release');
 
-    const drafts = await draftsOf();
-    expect(drafts, 'the unclosed issue opens the next draft').toHaveLength(1);
-    const draft = drafts[0] as { version: string };
-    const listed = await api(world.token, 'GET', `/api/projects/${world.projectId}/releases`);
-    const shown = JSON.stringify(
-      (listed.body.releases as Array<{ version: string }>).find((r) => r.version === draft.version),
-    );
+    // planted: before the draft read excluded it, the unclosed issue opened a draft the master line carried again
     expect(
-      shown,
-      'the wait names the criteria add, not a record that is now refused',
-    ).not.toContain('record the landing');
-    expect(shown).toContain('add criteria');
-    expect(shown).toContain('ISS-7');
-
-    const standing = `/api/projects/${world.projectId}/releases/${draft.version}/standing`;
-    const live = await api(world.token, 'POST', standing, {
-      decision: 'live',
-      why: 'its work is served',
-      evidence: 'curl /version answered it',
-    });
-    expect(live.status, JSON.stringify(live.body)).toBe(409);
-    const [liveRefusal] = refusalsOf(live.body);
-    expect(liveRefusal?.code).toBe('RELEASE_LIVE_NO_PRODUCTION');
-    expect(liveRefusal?.detail, 'says what is true: an earlier release records it').not.toContain(
-      'still holds work no release records',
-    );
-    expect(liveRefusal?.detail).toContain('already records');
-    expect(liveRefusal?.detail).toContain(`PUT /api/issues/${bare}/criteria`);
-    expect(liveRefusal?.detail).toContain('Way through:');
-    expect(liveRefusal?.detail).toContain('PUT /api/issues/:id/criteria');
-
-    const hold = await api(world.token, 'POST', standing, {
-      decision: 'hold',
-      why: 'waiting',
-      condition: 'criteria are added',
-    });
-    expect(hold.status, JSON.stringify(hold.body)).toBe(409);
-    const [holdRefusal] = refusalsOf(hold.body);
-    expect(holdRefusal?.code).toBe('RELEASE_STANDING_DRAFT');
-    expect(holdRefusal?.detail).toContain(`PUT /api/issues/${bare}/criteria`);
+      await draftsOf(),
+      'no draft forms around an issue an earlier release recorded',
+    ).toHaveLength(0);
 
     // the record door's own way through is the criteria door its sentence names
     const again = await record([bare], F4);
