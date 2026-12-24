@@ -11,7 +11,7 @@ vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation"
 
 const START = new Date("2026-12-24T10:00:00Z").getTime();
 const log = [12_000, 8_000, 17_500, 4_000, 29_000].map((workingMs, i) => ({ at: new Date(START + i * 120_000).toISOString(), workingMs }));
-const receiver = { conversationId: "c1", turns: 5, earlier: 0, working: false, lastTurn: log[4] ?? null, turnLog: log };
+const receiver = { conversationId: "c1", roomId: "r1", turns: 5, earlier: 0, working: false, lastTurn: log[4] ?? null, turnLog: log };
 
 const row = {
   id: "s1",
