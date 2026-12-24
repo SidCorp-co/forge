@@ -87,6 +87,18 @@ export const ANSWERED_BY_OTHER_SHOWN_MS = 6 * 60 * 60_000;
 const handedOf = (r: { handedAt: string | null }): Date | undefined =>
   r.handedAt && !Number.isNaN(Date.parse(r.handedAt)) ? new Date(r.handedAt) : undefined;
 
+const messageOf = (r: {
+  id: string;
+  createdAt: Date;
+  handedAt: string | null;
+  projects: unknown;
+}) => ({
+  id: r.id,
+  createdAt: r.createdAt,
+  handedAt: handedOf(r),
+  projects: answersOfRow(r.projects),
+});
+
 /** Messages the master of `projectId` was woken for whose thread nothing has answered since, oldest first. */
 export const roomMessagesOwed = async (projectId: string, now: Date = new Date()) => {
   // owed to a project is where the receiver PLACED it (the tree), else where the row was voiced (ISS-2193, ISS-2227)
@@ -185,7 +197,6 @@ async function owedRead(
       ),
     )
     .orderBy(asc(supportActions.createdAt));
-  if (rows.length === 0) return [];
   if (forProject) await keepPlacedOn(rows, forProject, ownThreads);
   if (rows.length === 0) return [];
   const claimedBy = claimedByOf(rows, forProject);
@@ -197,7 +208,6 @@ async function owedRead(
       tool: supportActions.tool,
       named: sql<unknown>`${postAnswersOf}`,
       project: sql<string | null>`${postProjectOf}`,
-      // a core note is closed by more than a post (`closesCarriedNote`); a member's message only by one
       post: sql<boolean>`${answersThread}`,
     })
     .from(supportActions)
@@ -219,7 +229,7 @@ async function owedRead(
         a.post &&
         postSettlesOwed(
           { at: a.at, tool: a.tool, answers: answersOfRow(a.named), project: a.project },
-          { createdAt: r.createdAt, handedAt: handedOf(r) },
+          messageOf(r),
         ),
     );
   const answeredByOther = (r: (typeof rows)[number]) => {
@@ -267,12 +277,9 @@ async function owedRead(
       .where(inArray(projects.id, [...projectNames.keys()]));
     for (const n of named) projectNames.set(n.id, n.name);
   }
-  // and only a person's open question: a bot's post, a machine notice and a message with a later post
-  // in its thread, on any record of the chat room, are no master's wait, whoever recorded a block on it
-  // (`master-voice-person.ts`); read here so it holds for rows recorded live as for those a sweep carried
+  // only a person's open question is a wait (`master-voice-person.ts`), read here for live rows as for swept ones
   const keep = new Set<string>();
   for (const rid of new Set(unanswered.map((m) => m.rid))) {
-    // a core fact is no person's question: it is owed until a post answers it, whoever is in the thread
     const ofRid = rows
       .filter((r) => r.rid === rid && r.actorKind !== 'core')
       .map((r) => ({ ...r, handedAt: handedOf(r), projects: answersOfRow(r.projects) }));
@@ -281,7 +288,6 @@ async function owedRead(
     const shown = new Set(unanswered.filter((m) => m.other).map((m) => m.id));
     for (const p of persons) if (shown.has(p.id)) keep.add(p.id);
   }
-  // one fact owed once: copies of it on several records of the room, or recorded twice, are one wait (ISS-1965)
   const seen = new Set<string>();
   return unanswered
     .filter((m) => m.core || keep.has(m.id))

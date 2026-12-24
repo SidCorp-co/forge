@@ -331,34 +331,37 @@ describe('ISS-2232: the post follows the placement as the read does', () => {
   });
 });
 
-describe('ISS-2193 criterion 7: any later answer in the thread settles a message', () => {
-  it('another project’s post settles the owner’s older message; an unanswered one stays owed', async () => {
+describe('ISS-2193 criteria 2 and 7: a post settles what it addresses, and only that', () => {
+  it('a post naming B leaves the older A owed; a post naming A settles it', async () => {
     const T = 'SETTLEthread00001';
-    const settled = await message({
+    const a = await message({
       roomId: epodRoom,
       projectId: epod,
       thread: T,
-      text: 'SETTLED-ASK nói gì đó',
+      text: 'OLDER-A',
       voiced: [mail],
       min: 30,
     });
-    // a master of ANOTHER project answers the thread later, naming nothing
-    await rows(sql`
-      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
-      VALUES (${epodRoom}::uuid, ${epod}::uuid, ${T}, 'routed', 'session', 'master_post',
-              ${JSON.stringify({ text: 'Đã xong', by: w.ownerId, for: epod })}::jsonb, ${new Date(now - 20 * MIN).toISOString()}::timestamptz)`);
-    const open = await message({
+    const b = await message({
       roomId: epodRoom,
       projectId: epod,
       thread: T,
-      text: 'OPEN-ASK sau câu trả lời',
+      text: 'LATER-B',
       voiced: [mail],
-      min: 5,
+      min: 25,
     });
+    const post = (answers: string[], min: number) =>
+      rows(sql`
+        INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+        VALUES (${epodRoom}::uuid, ${epod}::uuid, ${T}, 'routed', 'session', 'master_post',
+                ${JSON.stringify({ text: 'Đã xong', by: w.ownerId, for: mail, answers })}::jsonb, ${new Date(now - min * MIN).toISOString()}::timestamptz)`);
+    await post([b], 20);
     const owed = await roomMessagesOwed(mail);
-    // red before: the older message stayed owed to mail, as only mail's own post settled it
-    expect(owed.find((m) => m.id === settled)?.answered ?? true, JSON.stringify(owed)).toBe(true);
-    expect(owed.find((m) => m.id === open)?.answered).toBe(false);
+    // red before: the later post answering B settled every older message, A included
+    expect(owed.find((m) => m.id === a)?.answered, JSON.stringify(owed)).toBe(false);
+    expect(owed.find((m) => m.id === b)).toBeUndefined();
+    await post([a], 10);
+    expect((await roomMessagesOwed(mail)).find((m) => m.id === a)).toBeUndefined();
   });
 });
 
