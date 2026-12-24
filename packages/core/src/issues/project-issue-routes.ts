@@ -14,7 +14,7 @@ import { contractWaitHoldOf } from './contract-waits.js';
 import { createIssue } from './create-service.js';
 import { hydrateCreatorsForIssues } from './creator.js';
 import { servedCriteriaText } from './criteria/served-text.js';
-import { deliveryHeads, withDeliveryHead } from './delivery-head.js';
+import { deliveryHeads, withDeliveryHead, withDeliveryHeads } from './delivery-head.js';
 import { loadIssueRelations } from './dependency-read.js';
 import { serializeIssue } from './detail-projection.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
@@ -183,15 +183,8 @@ issueProjectRoutes.get(
     const total = listed.total;
 
     const listPrefix = await activeIssuePrefix(projectId);
-    const heads = await deliveryHeads(
-      projectId,
-      rows.map((r) => r.id),
-    );
-    const serialized = rows.map((r) =>
-      serializeRestListRow(
-        { ...r, workState: withDeliveryHead(r.id, r.workState, heads) },
-        listPrefix,
-      ),
+    const serialized = (await withDeliveryHeads(projectId, rows)).map((r) =>
+      serializeRestListRow(r, listPrefix),
     );
     if (serialized.length === 0) {
       return c.json(listResponse(c, serialized, total, q));

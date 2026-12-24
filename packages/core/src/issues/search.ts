@@ -12,6 +12,7 @@ import { zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { hydrateAgentSessionsForIssues } from './agent-sessions-hydrator.js';
 import { hydrateCreatorsForIssues } from './creator.js';
+import { withDeliveryHeads } from './delivery-head.js';
 import { loadIssueDependencyEdgesForIssues } from './dependency-read.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
 import { listModulesForIssues } from './label-service.js';
@@ -64,9 +65,10 @@ searchRoutes.get(
     const { rows, total, buckets } = listed;
 
     const searchPrefix = await activeIssuePrefix(projectId);
-    let serialized: Record<string, unknown>[] = rows.map((r) => ({
-      ...serializeRestListRow(r, searchPrefix),
-    }));
+    // on a change-request project the head is the request's, not a run's capture (REQ-63 BC-6)
+    let serialized: Record<string, unknown>[] = (await withDeliveryHeads(projectId, rows)).map(
+      (r) => ({ ...serializeRestListRow(r, searchPrefix) }),
+    );
 
     if (q.withCost && serialized.length > 0) {
       const costMap = await sumCostByIssue(serialized.map((r) => r.id as string));
