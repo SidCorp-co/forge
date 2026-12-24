@@ -1,0 +1,1 @@
+**Dev core is no longer polled to a standstill by idle clients.** The infra agent waits longer between passes while nothing is waiting and while core answers slowly, and the web app reads attention, activity and runs less often: not at all while the tab is hidden, and no sooner than a few answers' time after a slow one.
