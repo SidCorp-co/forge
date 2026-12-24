@@ -4,8 +4,8 @@
 // that is no MCP action or REST write, and the app threw at boot, so core crash-looped and nothing
 // built the catalog from the real registry before the deploy. This builds it exactly as boot does.
 import { expect, it } from 'vitest';
-import { REST_CARDS } from './rest-cards.js';
 import { servedDoorCatalog } from './door-catalog.js';
+import { REST_CARDS } from './rest-cards.js';
 
 it('the door catalog builds from the real registry and the REST cards, as boot does', () => {
   expect(() => servedDoorCatalog()).not.toThrow();
