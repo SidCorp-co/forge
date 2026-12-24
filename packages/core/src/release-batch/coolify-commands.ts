@@ -205,9 +205,7 @@ export async function runCoolifyDeploy(input: {
     if (await deployReachesProduction(projectId, input.integrationId)) {
       await assertApprovalAllowsAttempt(input.pipelineRunId, projectId);
       // the head moves between a cut and the agent's deploy: the declared gate is read again at the
-      // commit the deploy would put on production (ISS-809). It asks seconds after the release commit
-      // is pushed, so it waits for the check to finish rather than read a run that cannot exist yet
-      // (ISS-841); the cut and the sweep read once and are asked again.
+      // commit the deploy would put on production (ISS-809), waiting for a check seconds old (ISS-841)
       const declared = await resolveReleaseDeclaration(projectId);
       if (declared?.kind === 'gated')
         await assertDeclaredGate(projectId, gateAtProduction(declared), { wait: true });

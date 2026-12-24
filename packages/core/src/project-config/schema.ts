@@ -94,9 +94,7 @@ export function sized<T extends z.ZodType<Record<string, unknown>>>(
     }) as unknown as T;
 }
 
-/** Longest a deploy may wait for the declared gate check to finish (`validation.gate.timeoutSeconds`). */
 export const GATE_WAIT_MAX_SECONDS = 1200;
-/** Waited when the gate declares none: `ci-passed` takes about 6.5 minutes, so 15 covers a slow run. */
 export const GATE_WAIT_DEFAULT_SECONDS = 900;
 const gateWaitSeconds = z.number().int().min(0).max(GATE_WAIT_MAX_SECONDS).optional();
 

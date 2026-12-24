@@ -36,7 +36,6 @@ export {
   readVerifiedJudge,
 } from './gates.js';
 export { announceIntegrationChanged } from './integration-changed.js';
-export { GATE_WAIT_DEFAULT_SECONDS } from './schema.js';
 export { emitJsonSchema } from './json-schema.js';
 export { type JudgingEnvironment, judgingEnvironmentOf } from './judged-environment.js';
 export {
@@ -75,6 +74,7 @@ export {
 } from './release-path.js';
 export {
   type DeploymentTrigger,
+  GATE_WAIT_DEFAULT_SECONDS,
   type ProjectDocument,
   type SiteDeclaration,
   STOREFRONT_PROVIDERS,
