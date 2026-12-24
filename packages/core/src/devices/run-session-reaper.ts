@@ -19,7 +19,7 @@ import { agentSessions } from '../db/schema.js';
 import { sweepEndedIssueLeases } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
 import { closeRunIfOneShotInTx, lockRunForClose } from '../pipeline/index.js';
-import { SESSION_SILENCE_TIMEOUT_S } from './session-silence.js';
+import { deviceKeepsSessionAlive, SESSION_SILENCE_TIMEOUT_S } from './session-silence.js';
 
 interface ReapedRunSession {
   sessionId: string;
@@ -40,9 +40,13 @@ export async function reapDeadRunSessions(): Promise<ReapedRunSession[]> {
   // declaration names, never silence
   const rows = (await db.execute(sql`
     SELECT s.id, s.pipeline_run_id,
+           COALESCE(s.last_heartbeat_at, s.started_at, s.created_at) AS last_beat_at,
+           d.last_seen_at AS device_seen_at,
+           now() AS db_now,
            COALESCE(r.metadata -> ${RUN_ISSUES_METADATA_KEY}, '[]'::jsonb) AS issue_keys
     FROM agent_sessions s
     JOIN pipeline_runs r ON r.id = s.pipeline_run_id
+    LEFT JOIN devices d ON d.id = s.device_id
     WHERE s.kind = ${RUN_SESSION_KIND}
       AND s.status = 'running'
       AND r.metadata -> ${REVIEW_RUN_METADATA_KEY} IS NULL
@@ -55,6 +59,21 @@ export async function reapDeadRunSessions(): Promise<ReapedRunSession[]> {
     const sessionId = String(row.id);
     const runId = String(row.pipeline_run_id);
     const issueKeys = (row.issue_keys ?? []) as string[];
+    // a silent session of a box whose device still heartbeats is a late beat, not a gone box: it stays
+    // running for the runner to confirm its end (ISS-2161)
+    if (
+      deviceKeepsSessionAlive({
+        now: new Date(row.db_now as string | Date),
+        lastBeatAt: new Date(row.last_beat_at as string | Date),
+        deviceSeenAt: row.device_seen_at ? new Date(row.device_seen_at as string | Date) : null,
+      })
+    ) {
+      logger.info(
+        { runSessionId: sessionId, runId },
+        'run-session-reaper: left a silent run session alone, its runner device still heartbeats',
+      );
+      continue;
+    }
     // The run is locked first and closed with the session's flip, in one transaction (ISS-219).
     const flipped = await db.transaction(async (tx) => {
       await lockRunForClose(tx, runId);

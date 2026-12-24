@@ -5,8 +5,8 @@ import { db } from '../db/client.js';
 import { agentSessions, terminalAgentSessionStatuses } from '../db/schema.js';
 import { releaseDeadHolds, releaseHoldsOf } from '../jobs/index.js';
 import { logger } from '../lib/logger.js';
-import { masterSilentSql } from './master-silence.js';
-import { SESSION_SILENCE_TIMEOUT_S } from './session-silence.js';
+import { masterLastBeatSql, masterSilentSql } from './master-silence.js';
+import { deviceKeepsSessionAlive, SESSION_SILENCE_TIMEOUT_S } from './session-silence.js';
 
 const TERMINAL = sql.raw(terminalAgentSessionStatuses.map((s) => `'${s}'`).join(', '));
 
@@ -17,7 +17,10 @@ const TERMINAL = sql.raw(terminalAgentSessionStatuses.map((s) => `'${s}'`).join(
  */
 export async function reapSilentMasters(): Promise<number> {
   const silent = (await db.execute(sql`
-    SELECT s.id, s.device_id, s.project_id
+    SELECT s.id, s.device_id, s.project_id,
+           ${masterLastBeatSql('s')} AS last_beat_at,
+           (SELECT d.last_seen_at FROM devices d WHERE d.id = s.device_id) AS device_seen_at,
+           now() AS db_now
     FROM agent_sessions s
     WHERE s.kind = ${MASTER_SESSION_KIND}
       AND s.status NOT IN (${TERMINAL})
@@ -27,6 +30,16 @@ export async function reapSilentMasters(): Promise<number> {
   let closed = 0;
   for (const row of silent) {
     const sessionId = String(row.id);
+    // its box's device still heartbeats: the beat is late, the box is not gone (ISS-2161)
+    if (
+      deviceKeepsSessionAlive({
+        now: new Date(row.db_now as string | Date),
+        lastBeatAt: new Date(row.last_beat_at as string | Date),
+        deviceSeenAt: row.device_seen_at ? new Date(row.device_seen_at as string | Date) : null,
+      })
+    ) {
+      continue;
+    }
     const flipped = (
       await transitionSessions(db, {
         to: 'failed',

@@ -40,6 +40,7 @@ pub mod recovery;
 pub mod recovery_ports;
 pub mod run_record;
 pub mod serving;
+pub mod session_beat;
 pub mod session_ledger;
 pub mod session_tokens;
 pub mod skill_pull;

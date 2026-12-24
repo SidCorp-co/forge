@@ -107,6 +107,18 @@ impl CoreClient {
         }
     }
 
+    /// The same client with `deadline` as the bound on each request that names none of its own.
+    pub fn bounded(&self, deadline: std::time::Duration) -> Self {
+        let http = reqwest::Client::builder()
+            .timeout(deadline)
+            .build()
+            .expect("a reqwest client with only a timeout set always builds");
+        Self {
+            http,
+            ..self.clone()
+        }
+    }
+
     /// The same client naming `job` on every call, where it names one; a blank one names none.
     pub fn with_job(mut self, job: Option<&str>) -> Self {
         self.job = job
