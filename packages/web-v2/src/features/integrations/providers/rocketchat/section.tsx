@@ -6,6 +6,7 @@
 import { Badge, Button, Field, Input } from "@/design";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy } from "@/lib/i18n/interface-language";
+import { noAutofill } from "@/lib/no-autofill";
 import { useMemo, useState } from "react";
 import { AgentAccessControl } from "../../components/agent-access-control";
 import { useIntegrationsList, useOrgConnectionLocked, useUpdateProviderIntegration } from "../../hooks";
@@ -156,7 +157,7 @@ function RotateFields(p: {
         />
       </Field>
       <Field label={t("integrations.rocket.userId")}>
-        <Input placeholder={t("integrations.rocket.userIdPlaceholder")} value={p.botUserId} onChange={(e) => p.onBotUserId(e.target.value)} />
+        <Input {...noAutofill("rocketchat-bot-user-id")} placeholder={t("integrations.rocket.userIdPlaceholder")} value={p.botUserId} onChange={(e) => p.onBotUserId(e.target.value)} />
       </Field>
     </>
   );

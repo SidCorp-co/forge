@@ -5,6 +5,7 @@ import { VARIABLE_KEY, type VariableType, type VariableView } from "@forge/contr
 import { useState } from "react";
 import { Banner, Button, Checkbox, Field, Input, NativeSelect, Textarea } from "@/design";
 import { formatApiError } from "@/lib/api/error";
+import { noAutofill, newSecret } from "@/lib/no-autofill";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { useCreateVariable, useUpdateVariable } from "../variables";
 import { TYPE_LABEL } from "./variable-labels";
@@ -51,7 +52,7 @@ export function VariableForm({
 			<div className="flex flex-wrap items-start gap-3">
 				<div className="w-64 max-w-full">
 					<Field label={t("settings.project.variables.key")} error={keyError}>
-						<Input value={key} disabled={editing !== null} onChange={(e) => setKey(e.target.value)} placeholder="DATABASE_URL" />
+						<Input {...noAutofill("variable-key")} value={key} disabled={editing !== null} onChange={(e) => setKey(e.target.value)} placeholder="DATABASE_URL" />
 					</Field>
 				</div>
 				<div className="w-48 max-w-full">
@@ -81,7 +82,7 @@ export function VariableForm({
 				{type === "file" ? (
 					<Textarea value={value} onChange={(e) => setValue(e.target.value)} rows={4} />
 				) : (
-					<Input type={type === "secret" ? "password" : "text"} autoComplete={type === "secret" ? "new-password" : "off"} value={value} onChange={(e) => setValue(e.target.value)} />
+					<Input {...(type === "secret" ? newSecret("variable-value") : noAutofill("variable-value"))} value={value} onChange={(e) => setValue(e.target.value)} />
 				)}
 			</Field>
 			<Checkbox checked={isProtected} onChange={setIsProtected} label={t("settings.project.variables.protectedLabel")} />
