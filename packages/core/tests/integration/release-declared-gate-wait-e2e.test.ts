@@ -1,7 +1,5 @@
 /**
- * ISS-841 criterion 4 — the release run's deploy reads the declared gate seconds after the release
- * commit is pushed, before its check can have finished, so it waits for the check, bounded by
- * `validation.gate.timeoutSeconds`. The host is planted and the wait's clock is faked: nothing sleeps.
+ * ISS-841 c4: the deploy waits for the declared check to finish, on a faked clock.
  *
  * @direct-test-of packages/core/src/release-batch/declared-gate.ts
  */
@@ -61,7 +59,6 @@ const coolify = fakeCoolify();
 const fx = releaseWorld(() => ({ projectId, ownerId }));
 const { insertIssue } = fx;
 
-// a commit verdict emits `verdict.recorded`, whose delivery job needs the queue the server boots
 beforeAll(async () => {
   testEnv();
   await startQueue();
@@ -87,7 +84,6 @@ beforeEach(async () => {
   await fx.seedReleaseRunner();
 });
 
-/** Production's probe and the latest deployment Coolify records both answer `commit`. */
 function serve(commit: string): void {
   fx.serve(commit);
   deploys += 1;
@@ -111,7 +107,6 @@ function verdictBlock(criterion: number, verdict: string, at = `runtime: ${SERVI
   ].join('\n');
 }
 
-/** A waiting row whose criterion 1 carries `verdict` and whose criterion 2 passed. */
 async function heldRow(verdict = 'skipped'): Promise<string> {
   const id = await insertIssue('awaiting_release', undefined, true, ['a', 'b']);
   const landing = JSON.stringify({ landing: { head: 'dce6f354c', deployment: SERVING } });
@@ -124,7 +119,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Each `sleep` moves a fake clock on and runs `onPoll`, where a test lets the planted check progress. */
 function fakeGateClock(onPoll: (poll: number) => void = () => undefined): { sleeps: number[] } {
   let offset = 0;
   const sleeps: number[] = [];
@@ -153,7 +147,6 @@ const openDebts = () =>
   rows<{ detail: string }>(sql`
     SELECT detail FROM delivery_debts WHERE project_id = ${projectId} AND cleared_at IS NULL`);
 
-/** A claimed release whose deploy then asks while the planted check is `then`. */
 async function claimedThenAsk(then: Array<Record<string, unknown>>): Promise<string> {
   const id = await heldRow('pass');
   gateHost.checks = [run('success')];
