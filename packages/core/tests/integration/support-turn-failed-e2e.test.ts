@@ -19,11 +19,7 @@ import {
   provideTerminalSessionBridge,
   sessionRowById,
 } from '../../src/agent-sessions/index.js';
-import {
-  LAST_RESORT_LINES,
-  rateLimitedLine,
-  STILL_QUEUED_LINE,
-} from '../../src/conversations/last-resort.js';
+import { LAST_RESORT_LINES, STILL_QUEUED_LINE } from '../../src/conversations/last-resort.js';
 import { db } from '../../src/db/client.js';
 import { supportActions } from '../../src/db/schema-support.js';
 import { endRoomLastResortWait } from '../../src/support/last-resort.js';
@@ -59,7 +55,7 @@ beforeAll(async () => {
 afterAll(() => w.stop());
 
 describe('ISS-875: a member past the per-minute cap', () => {
-  it('is told once in each thread they write in, in the plain Vietnamese line, and the session is handed nothing more', async () => {
+  it('is told nothing by core, the cap is read by the receiver, and the message stays owed (ISS-2112)', async () => {
     await w.untilWarm();
     const limited = {
       product: 'Catalog, the shop back office',
@@ -72,20 +68,15 @@ describe('ISS-875: a member past the per-minute cap', () => {
     w.box.model = async (turn) => {
       for (const m of turn.messages) seen.push(m.text);
     };
-    const limitLine = (l: { text: string }) => l.text === rateLimitedLine(w.chat.alice.username);
-    // her first message this hour is handed on; the next ones are past a limit of one
     const first = await w.chat.say(w.chat.alice, 'Is the shop open?');
     await expect.poll(() => seen, { timeout: 15_000 }).toContain('Is the shop open?');
     await w.chat.say(w.chat.alice, 'One more thing', first);
-    await w.untilLines((ls) => ls.some((l) => l.tmid === first && limitLine(l)));
-    await w.chat.say(w.chat.alice, 'And another', first);
+    await expect.poll(() => seen, { timeout: 30_000 }).toContain('One more thing');
     const other = await w.chat.say(w.chat.alice, 'A new question');
-    await w.untilLines((ls) => ls.some((l) => l.tmid === other && limitLine(l)));
-    await new Promise((r) => setTimeout(r, 500));
+    await expect.poll(() => seen, { timeout: 30_000 }).toContain('A new question');
     const lines = await w.chat.botLines();
-    expect(lines.filter((l) => l.tmid === first && limitLine(l))).toHaveLength(1);
-    expect(lines.filter((l) => l.tmid === other && limitLine(l))).toHaveLength(1);
-    expect(seen).toEqual(['Is the shop open?']);
+    expect(lines.filter((l) => l.text.includes('khá nhiều tin nhắn'))).toHaveLength(0); // i18n-allow: the cap line core no longer posts (ISS-2112)
+    expect(other).not.toBe(first);
     // the room's own limits again, for what follows
     expect((await w.regrant(limited)).status).toBe(200);
     await w.settleWarm();

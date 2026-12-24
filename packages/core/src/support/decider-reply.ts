@@ -55,7 +55,10 @@ export async function takeDeciderReply(m: RocketChatIncomingMessage): Promise<bo
     });
   } catch (err) {
     if (!(err instanceof HTTPException)) throw err;
-    logger.warn({ questionId: question.id, reason: err.message }, 'support: a decider reply was not taken as the answer');
+    logger.warn(
+      { questionId: question.id, reason: err.message },
+      'support: a decider reply was not taken as the answer',
+    );
     return false;
   }
   return true;

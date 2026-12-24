@@ -43,10 +43,15 @@ const said = (m: StoredConversationMessage): string =>
 
 const carriedBy = (owed: readonly ActionRow[], m: StoredConversationMessage) => {
   const input = owed.find((r) => r.externalId === m.externalId)?.input;
-  const { images, files } = (input ?? {}) as { images?: unknown[]; files?: { name: string }[] };
+  const { images, files, capped } = (input ?? {}) as {
+    images?: unknown[];
+    files?: { name: string }[];
+    capped?: number;
+  };
   return {
     ...(images?.length ? { pictures: images.length } : {}),
     ...(files?.length ? { files: files.map((f) => f.name) } : {}),
+    ...(capped ? { overPerMinuteCap: capped } : {}),
   };
 };
 

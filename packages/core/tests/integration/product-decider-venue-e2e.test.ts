@@ -294,7 +294,12 @@ describe('a product question goes where the project says (REQ-136, ISS-2112)', (
   it('ISS-2112 incident: one post answering four open questions is not met with a refusal, and the receiver is shown all four', async () => {
     ok(await setVenue(projectId, thread));
     const asked: string[] = [];
-    for (const topic of ['ISS-145 Mã', 'Beta 317/280/320/518', 'D-661..D-850', 'ISS-118 hai lựa chọn']) {
+    for (const topic of [
+      'ISS-145 Mã',
+      'Beta 317/280/320/518',
+      'D-661..D-850',
+      'ISS-118 hai lựa chọn',
+    ]) {
       asked.push(((await ask(`Four: ${topic}?`)) as Doc).id as string);
     }
     const posted = chat.posts.length;

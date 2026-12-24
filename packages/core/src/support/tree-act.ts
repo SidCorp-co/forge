@@ -25,8 +25,8 @@ import {
 } from '../conversations/index.js';
 import { db } from '../db/client.js';
 import { conversationMessages } from '../db/schema-conversations.js';
-import { answerHandedQuestion } from './question-task.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
+import { answerHandedQuestion } from './question-task.js';
 import { refusalOf } from './refusals.js';
 import { recordIncident } from './room-incident-record.js';
 import type { RoomRow } from './store.js';
