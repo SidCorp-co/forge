@@ -19,7 +19,10 @@ describe('decideRestore (ISS-2144: select by evidence, not silence)', () => {
   });
 
   it('keeps a standing fail at reopen, naming it', () => {
-    expect(decideRestore({ ...base, standingFails: 1 })).toEqual({ kind: 'stay', reason: 'a newest fail stands' });
+    expect(decideRestore({ ...base, standingFails: 1 })).toEqual({
+      kind: 'stay',
+      reason: 'a newest fail stands',
+    });
   });
 
   it('keeps a short at a held commit at reopen, naming it', () => {
