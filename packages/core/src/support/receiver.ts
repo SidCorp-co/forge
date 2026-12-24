@@ -10,6 +10,7 @@ import { supportActions } from '../db/schema-support.js';
 import { forgeReads } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
 import { deliverWaiting, SUPPORT_SESSION_GRANT } from './dispatch.js';
+import { splitOverdue } from './receiver-retry.js';
 import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.js';
 import { candidatesOfChatRoom } from './master-voice-reach.js';
 import { answererIn } from './one-answerer.js';
@@ -285,10 +286,19 @@ export async function receiveOwed(now: Date = new Date()): Promise<void> {
     const room = await roomById(roomId);
     if (!room) continue;
     const ofRoom = late.filter((r) => r.roomId === roomId);
-    await handOn(room, ofRoom, {
-      state: 'failed',
-      cause: `no receiver turn ended within ${RECEIVER_WAIT_MS / 60_000} min`,
-    });
+    const cause = `no receiver turn ended within ${RECEIVER_WAIT_MS / 60_000} min`;
+    // a turn that timed out with its session reaped is tried again once a session is placed (ISS-2190)
+    const { again, spent } = splitOverdue(ofRoom, RECEIVER_TRIES);
+    await handOn(room, spent, { state: 'failed', cause });
+    if (again.length > 0) {
+      await db.transaction((tx) =>
+        moveReceived(
+          tx,
+          again.map((r) => r.id),
+          { state: 'pending', cause },
+        ),
+      );
+    }
   }
   for (const roomId of await pendingRooms()) {
     await receiveChannel(roomId, now).catch((err) =>
