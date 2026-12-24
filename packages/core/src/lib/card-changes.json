@@ -775,14 +775,19 @@
     "by": "ISS-2129"
   },
   "POST /api/projects/:id/support/room-incidents": {
-    "hash": "ac56a69022ffcb98",
-    "on": "2026-12-23",
-    "by": "ISS-2046"
+    "hash": "33e6e6661ea086ae",
+    "on": "2026-12-24",
+    "by": "ISS-2138"
+  },
+  "POST /api/projects/:id/support/room-incidents/:incident/stop": {
+    "hash": "c551013cdaf40942",
+    "on": "2026-12-24",
+    "by": "ISS-2138"
   },
   "POST /api/projects/:id/support/room-incidents/:incident/word": {
-    "hash": "7b53efa91ccfcbe3",
-    "on": "2026-12-23",
-    "by": "ISS-2046"
+    "hash": "9f7e302796bfb0ba",
+    "on": "2026-12-24",
+    "by": "ISS-2138"
   },
   "POST /api/projects/:id/support/technical-needs": {
     "hash": "db29481c29e5e859",

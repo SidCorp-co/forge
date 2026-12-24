@@ -39,7 +39,7 @@ export const ROOM_INCIDENT_REST_CARDS = {
   },
   'POST /api/projects/:id/support/room-incidents/:incident/word': {
     purpose:
-      'Records the word of an owner, or of the author of a quoted complaint, on a room incident: it ends a stop on that incident’s thread and its careful mode, so the agent posts there again.',
+      'Records the word of an owner or of a quoted complaint’s author: it ends a stop and the careful mode on that incident’s thread, so the agent posts there again.',
     situations: [
       {
         when: 'a thread is stopped, or in careful mode after a complaint, and its owner or the person who complained says you may go on there',
@@ -60,7 +60,7 @@ export const ROOM_INCIDENT_REST_CARDS = {
   },
   'POST /api/projects/:id/support/room-incidents/:incident/stop': {
     purpose:
-      'Records an explicit stop said in an incident’s thread by an owner or by the author of a quoted complaint: the only thing that holds you from posting there. Other threads of the room are not affected.',
+      'Records an explicit stop said in an incident’s thread by an owner or a quoted complaint’s author: the only hold on posting there; other threads are free.',
     situations: [
       {
         when: 'in a thread with an incident, a binding or org owner or the person whose complaint is quoted tells you to stop (“dừng”, “stop”, in any wording)', // i18n-allow: the Vietnamese stop word a person says, read by meaning
