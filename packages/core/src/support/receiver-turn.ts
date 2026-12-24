@@ -20,6 +20,7 @@ import {
 } from './receiver-budget.js';
 import { placeFactsOf, WAITS_LINE } from './receiver-facts.js';
 import type { ActionRow, RoomRow } from './store.js';
+import { projectThreadOfRoom } from './thread.js';
 
 export const RECEIVER_GUIDE = 'room-receiver';
 
@@ -31,7 +32,7 @@ export const INCIDENT_TEACHING =
  * and delivery follows the placement it makes.
  */
 export const BELONGING_TEACHING =
-  'A message inside a project’s recorded thread belongs to that project unless it plainly concerns another: place it on that project. When you are unsure, name both projects. What you place is where it is delivered, so a message you place on the wrong project never reaches the right master.';
+  'In the `receiver` line, a thread that carries `project` is that project’s recorded thread: a message inside it belongs to that project unless it plainly concerns another, so place it on that project. When you are unsure, name both projects. What you place is where it is delivered, so a message you place on the wrong project never reaches the right master.';
 
 const TURNS_SHOWN = 30;
 const COLLECT_TURNS_SHOWN = 80;
@@ -166,6 +167,39 @@ async function turnsOf(
   });
 }
 
+/** The project each thread of the room is recorded as, from the binding: the fact the master side reads (`thread.ts:projectThreadOfRoom`). */
+async function recordedProjectsOf(
+  room: RoomRow,
+  projects: readonly ChannelProject[],
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const p of projects) {
+    const thread = await projectThreadOfRoom(room, p.id);
+    if (thread) out.set(thread, p.id);
+  }
+  return out;
+}
+
+const receiverLineOf = (
+  room: RoomRow,
+  projects: readonly ChannelProject[],
+  threads: readonly { thread: string; conversation: string }[],
+  projectOfThreadId: ReadonlyMap<string, string>,
+): string =>
+  JSON.stringify({
+    receiver: {
+      room: room.id,
+      home: room.projectId,
+      projects,
+      rid: room.rid,
+      threads: threads.map((t) => ({
+        thread: t.thread,
+        conversation: t.conversation,
+        ...(projectOfThreadId.has(t.thread) ? { project: projectOfThreadId.get(t.thread) } : {}),
+      })),
+    },
+  });
+
 export async function receiverTurnText(
   room: RoomRow,
   owed: readonly ActionRow[],
@@ -184,20 +218,13 @@ export async function receiverTurnText(
   });
   const words = (m: StoredConversationMessage, thread: string, cap: number) =>
     `${said(m)}\n${markUntrusted(clip(m, thread, cap), { source: 'a room thread' })}`;
+  const projectOfThreadId = await recordedProjectsOf(room, projects);
   const delta = (conversation: string) =>
     plan.since !== null && plan.threads.includes(conversation) ? plan.since : null;
   const parts: string[] = [
     guide ? `${DECISION_HOLDS_LINE}\n\n${guide.body}` : GUIDE_KEPT_LINE,
     ...(plan.since === null ? [] : [CHANGES_ONLY_LINE(plan.since)]),
-    JSON.stringify({
-      receiver: {
-        room: room.id,
-        home: room.projectId,
-        projects,
-        rid: room.rid,
-        threads: threads.map((t) => ({ thread: t.thread, conversation: t.conversation })),
-      },
-    }),
+    receiverLineOf(room, projects, threads, projectOfThreadId),
     INCIDENT_TEACHING,
     BELONGING_TEACHING,
     WAITS_LINE,

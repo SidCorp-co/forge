@@ -3,6 +3,7 @@
 // @direct-test-of packages/core/src/support/master-voice-person.ts
 // @direct-test-of packages/core/src/support/receiver-turn.ts
 import { describe, expect, it } from 'vitest';
+import { MASTER_WAIT_MINUTES, masterWaitOf } from './health.js';
 import { isAcknowledgement } from './master-voice-person.js';
 import { answererAfterPlacement } from './one-answerer-placed.js';
 import { BELONGING_TEACHING } from './receiver-turn.js';
@@ -44,7 +45,28 @@ describe('the person test names no one by seat or mention (ISS-2193 B)', () => {
 
 describe('the receiver is taught whose a thread message is (ISS-2193 E)', () => {
   it('names the belonging rule and to name both when unsure', () => {
-    expect(BELONGING_TEACHING).toMatch(/recorded thread belongs to that project/);
+    expect(BELONGING_TEACHING).toMatch(
+      /belongs to that project unless it plainly concerns another/,
+    );
     expect(BELONGING_TEACHING).toMatch(/name both/);
+  });
+});
+
+describe('a message waiting on its master over ten minutes is a visible wait (ISS-2193 criterion 6)', () => {
+  const min = (n: number) => n * 60_000;
+  it('N is ten minutes', () => expect(MASTER_WAIT_MINUTES).toBe(10));
+  it('counts the unanswered member messages of the room past N, with the oldest', () => {
+    const owed = [
+      { rid: 'r', sinceMs: min(30) },
+      { rid: 'r', sinceMs: min(12) },
+      { rid: 'r', sinceMs: min(3) },
+      { rid: 'other', sinceMs: min(99) },
+      { rid: 'r', sinceMs: min(99), core: true },
+    ];
+    expect(masterWaitOf(owed, 'r')).toEqual({ n: 2, oldestMin: 30 });
+  });
+  it('says nothing when none waits past N (the answered one is no longer on the owed list)', () => {
+    expect(masterWaitOf([{ rid: 'r', sinceMs: min(9) }], 'r')).toBeNull();
+    expect(masterWaitOf([], 'r')).toBeNull();
   });
 });
