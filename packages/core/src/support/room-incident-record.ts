@@ -20,11 +20,6 @@ import { roomsOfProject } from './store.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * The chat id of a message named in any form the room tooling prints: the chat id itself, the transcript id
- * (the `place` id of a conversation message) or a support action's id. An id no stored message owns comes back
- * as given, so the refusal below names what the agent sent.
- */
 export async function chatIdOf(given: string): Promise<string> {
   if (!UUID.test(given)) return given;
   const [m] = await db

@@ -134,7 +134,6 @@ export async function deliverDailyReview(args: {
   projectId: string;
   slug: string;
   fireId: string;
-  /** Why the schedule's own gate script woke this review, where it carries one. */
   wakeNote?: string | null;
   at: Date;
   threads: readonly ProjectThreadRef[];

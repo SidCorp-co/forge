@@ -23,11 +23,6 @@ const clip = (text: string) =>
 const MASTER_ACT =
   'owner: the project master; act: move it now, dispatch it or park it at on_hold with the reason and the date that ends the hold';
 
-/**
- * The act a silent issue owes, from facts core holds. A `needs_info` park nobody owes waits on a
- * read, a credential or a landing the project gets for itself: that is the master's act now, never a
- * line for a thread (ISS-2139 c3). Every other silent issue is a line naming who owes the move.
- */
 const needsPostLine = (s: StaleIssue) => s.status !== 'needs_info';
 
 const lineOf = (s: StaleIssue, base: string, slug: string) =>
@@ -70,7 +65,6 @@ function digestLines(
   return lines;
 }
 
-/** The ask the channel agent follows: facts and the shape of a useful post, never a refusal of one. */
 export const staleAsk = (masterActs: readonly string[]) =>
   `Each issue line is work nothing blocks, silent 24 hours or more, with who owes the move and the act. This is the day's one digest. Write it in the language of the thread it is posted in: read that thread's earlier messages and answer in their language, never assume English. Post ONE message of at most 4000 characters that carries every line (never a sample), each as the issue's title linked to its record with its link, how long it sat, who owes the move and what they do; do not write an issue key (the room screens one out of a post). Put a 'Since the last digest' line first only where there is one, and an 'and K more' line with its link only where the last line says so. Say only what a line states; never give a reason the lines do not hold (no build slot, no queue, no capacity), and name no time for when anything will be done.${
     masterActs.length === 0
@@ -104,7 +98,6 @@ async function tellProject(
   const owedByMaster = all.filter((s) => !needsPostLine(s));
   const last = await lastStaleDigest(projectId);
   if (last && now.getTime() - last.at.getTime() < STALE_DIGEST_WINDOW_MS) {
-    // the day's digest stands; a chat that had no way to take it is handed the same one, once by its key
     await hand(projectId, last.digest, last.lines);
     return 0;
   }

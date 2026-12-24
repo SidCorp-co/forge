@@ -98,7 +98,6 @@ function VariableTable({
 	onDelete: (v: VariableView) => void;
 }) {
 	const t = useCopy();
-	// a link from the Secrets tab names a row (`#variable-<id>`): it is brought into view once drawn
 	useEffect(() => {
 		const id = window.location.hash.slice(1);
 		if (id.startsWith("variable-")) document.getElementById(id)?.scrollIntoView?.({ block: "center" });

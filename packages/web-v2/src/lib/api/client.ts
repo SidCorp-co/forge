@@ -88,7 +88,6 @@ async function sendRequest(endpoint: string, init: RequestInit): Promise<Respons
   }
 }
 
-/** How long a person's act waits before its one retry on a 503. */
 const ACT_RETRY_MS = 2000;
 
 const isRead = (method: string | undefined): boolean => !method || method === 'GET' || method === 'HEAD';
@@ -106,8 +105,6 @@ async function fetchRaw(endpoint: string, options: RequestInit = {}): Promise<Re
       headers,
     });
   let res = await send();
-  // A person's act (anything but a read) that meets a 503 while core restarts is sent once more
-  // after a short wait; a read is retried by its query (ISS-2135).
   if (res.status === 503 && !isRead(options.method)) {
     await new Promise((resolve) => setTimeout(resolve, ACT_RETRY_MS));
     res = await send();

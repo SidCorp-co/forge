@@ -1,4 +1,3 @@
-// ISS-2046 criterion 1: the incident door takes every id the room tooling prints for a message.
 // @direct-test-of packages/core/src/support/room-incident-record.ts
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +8,6 @@ const m = vi.hoisted(() => ({
   keep: vi.fn(),
 }));
 
-// the two id tables the door reads: a conversation message first, a support action second
 vi.mock('../db/client.js', async () => {
   const { conversationMessages } = await import('../db/schema-conversations.js');
   return {

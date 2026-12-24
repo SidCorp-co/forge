@@ -74,12 +74,6 @@ export function readScheduleGate(
 const wakeNote = (why: string | null): string =>
   `You were woken by this schedule's own read, not by the clock alone: ${why ?? 'its script returned wake: true and said nothing more'}. The read is on this fire's record.`;
 
-/**
- * The gate a prompt, daily_review or cleanup schedule may carry: with no script, nothing is read and
- * the kind goes on as it did. With one, `skip` is the fire it ended (no change and no crossed
- * threshold wakes nobody, `skipped: no-change` with the read on its record; a blind or verdictless
- * script is `failed`), and `note` is what the woken run is told about why it was woken.
- */
 export async function gateBeforeWake(
   input: DispatchScheduleInput,
   fireId: string,
@@ -98,11 +92,6 @@ export function routeScheduleScriptFire(
   return fireScript(input, fireId, false) as Promise<RoutedFire>;
 }
 
-/**
- * Why a fire that ran to the end saw nothing (VISION: state-never-lies): every ops call it made
- * failed (refused, not run, timed out, or exited non-zero), or the script returned
- * `{ blind: true, why? }` to say it could not read what it watches. Null where it saw something.
- */
 export function blindOf(calls: readonly ScriptOpsCall[], value: unknown): string | null {
   const failed = (c: ScriptOpsCall) =>
     c.outcome !== 'answered' || c.timedOut === true || (c.exitCode ?? 0) !== 0;
@@ -219,7 +208,6 @@ async function fireScript(
   }
 
   // a failed firing leaves the state as the last good one did, so a half-run never confirms a breach
-  // a blind firing is failed too, so it leaves the state as the last good one did
   const blind = outcome.status === 'success' ? blindOf(ops.calls(), outcome.value) : null;
   const stateAfter = outcome.status === 'success' && !blind ? outcome.state : null;
   if (stateAfter !== null) {

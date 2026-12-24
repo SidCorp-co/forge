@@ -12,7 +12,6 @@ import { ASKED_TOOL } from './master-voice-asked.js';
 import { mentionedMemberIn, roomOwnerLabel } from './master-voice-asked-person.js';
 import { findRoomDecisions } from './room-decision-search.js';
 
-// the cap is a size bound, not a reading of the answer: the addressed person's whole wait window fits it
 export const SHOWN = 50;
 const WORDS = 200;
 const clipped = (t: string) => (t.length > WORDS ? `${t.slice(0, WORDS - 1).trimEnd()}…` : t);

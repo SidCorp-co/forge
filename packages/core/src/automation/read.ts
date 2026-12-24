@@ -146,7 +146,6 @@ export async function readFireDetail(
   };
 }
 
-/** One schedule's newest fires, newest first, each with its status, disposition and record. */
 export async function readScheduleFires(
   projectId: string,
   scheduleId: string,

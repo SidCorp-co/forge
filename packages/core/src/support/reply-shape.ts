@@ -13,7 +13,6 @@ const CHOICE_WORDS =
   /(?<![\p{L}\p{N}_])(?:either|or|alternatively|two (?:ways|options)|one way|another way|hoặc|hay là|hay|một là|cách một|cách hai)(?![\p{L}\p{N}_])/iu; // i18n-allow: the Vietnamese words of a choice
 const QUESTION_SENTENCE = /[^.?!\n]*\?/gu;
 
-/** A choice is a QUESTION that offers its options inside a sentence; a statement that holds "or" or "either" asks nothing. */
 export const choiceInProse = (text: string): boolean =>
   optionLinesIn(text).length < 2 &&
   (text.match(QUESTION_SENTENCE) ?? []).some((q) => CHOICE_WORDS.test(q));
@@ -26,7 +25,6 @@ export const lineCountIn = (text: string): number => linesOf(text).length;
 export const optionLinesIn = (text: string): string[] =>
   linesOf(text).filter((l) => OPTION_LINE.test(l));
 
-/** The text puts a question: a `?` outside its option lines, or an option block that recommends one. A numbered status is neither. */
 export const asksIn = (text: string): boolean =>
   linesOf(text).some((l) => !OPTION_LINE.test(l) && decisionsIn(l) > 0) ||
   (optionLinesIn(text).length >= 2 && RECOMMENDS.test(text));
@@ -66,7 +64,6 @@ export function shapeFindingsIn(text: string, maxLines: number = REPLY_MAX_LINES
     });
   }
   const asked = asksIn(text);
-  // option-shaped lines are options only where the text asks; a numbered status is a status
   const options = asked ? optionLinesIn(text) : [];
   const prose = choiceInProse(text);
   const asks = asked || prose;

@@ -1,20 +1,5 @@
-/**
- * A declared run whose process died stays open: its declaration, issue lease and builder slot hold
- * until someone notices (ISS-2136). The heartbeat reaper (`run-session-reaper.ts`) catches a BOX that
- * went silent; this one catches a RUN that went silent on a box that is still answering. No model runs.
- *
- * What core can see of a declared run, and so what is read here: the session's heartbeat (the lease
- * write the box makes while the run is held), the transcript rows of the session (`agent_session_turns`),
- * the lease row's take (`issue_leases.acquiredAt`), and the master's answer (`zombieAnsweredAt`, written by
- * `answerSuspectedZombie`). The worktree's HEAD commit time and mtime are NOT reported to core: only the
- * box can read them, and `held-worktree` reports a head only for a worktree held after a run ended. That
- * gap is recorded on ISS-2136; the signals above are the ones read.
- *
- * Two steps, both the verdict's (`silent-run-verdict.ts`): mark a suspect and tell its master through
- * the existing wedge notice and master wake; end a suspect the master did not answer for 30 minutes,
- * through `closeRunSession` — the session goes terminal, which frees the slot and the lease, and the
- * issues it carried are handed back as a box close does. Core never touches the worktree.
- */
+// Ends a declared run whose process died on a box that still answers: mark, wake its master, close (ISS-2136).
+// Core reads only the heartbeat, transcript rows and lease take; the worktree is never touched here.
 
 import {
   REVIEW_RUN_METADATA_KEY,
@@ -31,9 +16,7 @@ import { closeRunSession } from './run-session.js';
 import { refreshBoxSlotsLater } from './run-slots-work.js';
 import { SUSPECT_ANSWER_MS, silentRunVerdict } from './silent-run-verdict.js';
 
-/** The mark on a run's metadata while it is a suspect. */
 export const SUSPECTED_ZOMBIE_METADATA_KEY = 'suspectedZombie';
-/** When a master last said the run is still working; a sign like any other, kept for good. */
 export const ZOMBIE_ANSWERED_METADATA_KEY = 'zombieAnsweredAt';
 
 interface SilentRunRow {
@@ -91,7 +74,6 @@ async function readOpenRuns(): Promise<SilentRunRow[]> {
 const minutesAgo = (now: Date, at: Date): number =>
   Math.max(0, Math.round((now.getTime() - at.getTime()) / 60_000));
 
-/** The notice, in the words a person reads on the bell: which run, what it last did, what to do. */
 function noticeOf(run: SilentRunRow, now: Date) {
   const work = run.issueKeys.length > 0 ? run.issueKeys.join(', ') : 'a declared run';
   const quiet = minutesAgo(now, run.lastSignAt);
@@ -126,7 +108,6 @@ async function markSuspect(run: SilentRunRow, now: Date): Promise<boolean> {
     action: notice.nextStep,
     ...notice,
   });
-  // the master owes the answer, so it wakes only here, on a suspect
   await masterFailurePorts().wakeMasters(run.projectId);
   return true;
 }
@@ -152,10 +133,6 @@ async function endSuspect(run: SilentRunRow): Promise<boolean> {
   return true;
 }
 
-/**
- * One pass over every open run declaration. Each run is judged on its own: one that throws is logged
- * and the rest still go, so a bad row never stops the reaper for the others.
- */
 export async function reapSilentRuns(now: Date = new Date()): Promise<SilentRunReapResult> {
   const result: SilentRunReapResult = { suspected: 0, cleared: 0, ended: 0 };
   for (const run of await readOpenRuns()) {
@@ -183,10 +160,6 @@ export async function reapSilentRuns(now: Date = new Date()): Promise<SilentRunR
   return result;
 }
 
-/**
- * The master's answer to a suspect: the run is still working. Written as a sign like any other, so
- * the clock restarts from now. False when the box's own run session is not open.
- */
 export async function answerSuspectedZombie(args: {
   deviceId: string;
   sessionId: string;

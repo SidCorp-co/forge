@@ -179,7 +179,6 @@ deviceRunSessionRoutes.post(
     return c.json(closed);
   },
 );
-/** A master's answer to a suspected zombie notice: the run is still working, so its clock restarts. */
 deviceRunSessionRoutes.post(
   '/me/run-sessions/:sessionId/still-working',
   requireDevice(),

@@ -22,7 +22,6 @@ const refuse = refuser<ScheduleRefusalCode>('SCHEDULE_REFUSED');
  * A script schedule's ops declaration (REQ-87 BC-1), held where it is saved: only on a script
  * schedule of its own project, and every call read-only on the forge-ops target, each refused by name.
  */
-/** The kinds that may carry a gate script: no change and no crossed threshold wakes nobody (ISS-2047). */
 const GATE_KINDS: ReadonlySet<ScheduleKind> = new Set(['prompt', 'daily_review', 'cleanup']);
 
 function assertOps(

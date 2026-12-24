@@ -1,4 +1,3 @@
-// ISS-2045 criterion 1: a project master reads a draft against the room-reply shape; the session's own
 // @direct-test-of packages/core/src/support/master-draft-check.ts
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';

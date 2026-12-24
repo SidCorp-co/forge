@@ -6,7 +6,6 @@ const at = (ms: number) => new Date(T0.getTime() + ms);
 const MIN = 60_000;
 
 describe('silentRunVerdict (ISS-2136)', () => {
-  // criterion 1: a killed declared run (its last sign is its death) is flagged within 50 min
   it('marks a run with no sign for 45 minutes a suspect, and not a minute sooner', () => {
     expect(silentRunVerdict({ now: at(44 * MIN), lastSignAt: T0, suspectedAt: null })).toEqual({
       act: 'none',
@@ -29,7 +28,6 @@ describe('silentRunVerdict (ISS-2136)', () => {
     ).toEqual({ act: 'end' });
   });
 
-  // criterion 3: a quiet but writing run stays unflagged
   it('never flags a run whose last sign is inside the window', () => {
     for (const quiet of [0, 10, 44]) {
       expect(
@@ -51,7 +49,6 @@ describe('silentRunVerdict (ISS-2136)', () => {
 
   it('treats a master answer (a sign at the mark or after) as the clock restarting', () => {
     const suspectedAt = at(45 * MIN);
-    // the answer lands after the mark: clear, then 45 quiet minutes are owed again before a new mark
     expect(silentRunVerdict({ now: at(60 * MIN), lastSignAt: at(50 * MIN), suspectedAt })).toEqual({
       act: 'clear',
     });

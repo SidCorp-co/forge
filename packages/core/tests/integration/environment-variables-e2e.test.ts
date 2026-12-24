@@ -236,7 +236,6 @@ describe('a holder of env.manage holds the variables; everyone else reads names 
       'variable.copied',
       'variable.revealed',
     ]);
-    // planted: the value is in neither the activity rows nor the audit rows
     expect(JSON.stringify(activity)).not.toContain(STG_DB);
     expect(
       JSON.stringify(
@@ -244,7 +243,6 @@ describe('a holder of env.manage holds the variables; everyone else reads names 
       ),
     ).not.toContain(STG_DB);
 
-    // a member is refused the copy as it is the reveal
     const refused = await api(world.member, 'POST', `${base()}/${created.id}/copy`);
     expect(refused.status).toBe(403);
   });

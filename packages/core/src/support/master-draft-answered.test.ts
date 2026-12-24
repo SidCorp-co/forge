@@ -1,5 +1,4 @@
 // ISS-2129 criterion 4: the draft check reads the thread for what the addressed person already answered, whatever
-// the draft's punctuation, and keeps his answer in view however many messages follow it.
 // @direct-test-of packages/core/src/support/master-draft-answered.ts
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';

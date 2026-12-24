@@ -33,7 +33,6 @@ export async function masterDraftCheck(
     operations: room?.room.kind === 'operations',
     previous: null,
     now,
-    // a master writes to the team: no product-role reading of codes here
     roles: ['technical'],
     keyPrefixes: [],
   });

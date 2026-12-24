@@ -82,7 +82,6 @@ const createSchema = z
     ) {
       const what = SELF_NAMED[kind];
       for (const field of ['prompt', 'script'] as const) {
-        // a daily_review may carry a gate script: no change wakes no master (ISS-2047)
         if (kind === 'daily_review' && field === 'script') continue;
         if (data[field] !== undefined && data[field] !== null) {
           ctx.addIssue({

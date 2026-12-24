@@ -19,7 +19,6 @@ const ACTIVITY_ROW_COLUMNS = {
 
 export type ActivityRow = {
   id: string;
-  /** Null on a variable row: a reveal or copy belongs to the project, not to an issue. */
   issueId: string | null;
   action: string;
   actorType: string;
@@ -66,7 +65,6 @@ export async function listIssueActivity(
   return readable(rows as ActivityRow[]);
 }
 
-/** The acts of a variable that read its value: each shows in the project's activity, by key and environment, never by value. */
 const VALUE_READS = ['revealed', 'copied'] as const;
 
 async function listVariableReads(
@@ -97,11 +95,6 @@ async function listVariableReads(
   }));
 }
 
-/**
- * A project's activity over its live issues, newest first, optionally of one action family. A
- * person's reveal or copy of a variable value (`variable.revealed`, `variable.copied`) is in it
- * beside the issues' rows (ISS-2135).
- */
 export async function listProjectActivity(
   projectId: string,
   limit: number,

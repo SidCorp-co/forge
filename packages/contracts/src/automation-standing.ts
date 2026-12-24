@@ -216,7 +216,6 @@ export interface AutomationStandingResponse {
 	proposals: FireProposal[];
 }
 
-/** `GET /api/projects/:id/automation/fires?scheduleId=`: one schedule's newest fires, newest first. */
 export interface ScheduleFiresResponse {
 	scheduleId: string;
 	fires: Array<FireStanding & { output: string | null }>;

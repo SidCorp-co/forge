@@ -32,7 +32,6 @@ export const variablesApi = {
 		apiClient<{ deleted: string }>(`${base(id)}/${variable}?baseVersion=${baseVersion}`, { method: "DELETE" }),
 	reveal: (id: string, variable: string) =>
 		apiClient<{ id: string; key: string; value: string }>(`${base(id)}/${variable}/reveal`, { method: "POST" }),
-	/** The value for the clipboard, read by a server act that audits it; the caller writes it to the clipboard and keeps no copy. */
 	copy: (id: string, variable: string) =>
 		apiClient<{ id: string; key: string; value: string }>(`${base(id)}/${variable}/copy`, { method: "POST" }),
 	events: (id: string) => apiClient<{ events: VariableEventView[] }>(`${base(id)}/events`),
@@ -56,7 +55,6 @@ export const useVariableEvents = (id: string, enabled: boolean) =>
 export const useVariableProposals = (id: string) =>
 	useQuery({ queryKey: keys.proposals(id), queryFn: () => variablesApi.proposals(id) });
 
-/** The History list is read again after a reveal or copy, so the act just taken shows in it. */
 export const refreshVariableEvents = (client: QueryClient, id: string) => client.invalidateQueries({ queryKey: keys.events(id) });
 
 export function useCreateVariable(id: string) {
