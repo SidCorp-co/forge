@@ -19,6 +19,14 @@ export interface ObservationRefusal {
 /** A symbol that is a line number, or a file path carrying one, names a place that moves. */
 const LINE_SYMBOL = /^(L?\d+(-\d+)?|line\s*\d+)$/i;
 const LINE_IN_FILE = /:\d+(:\d+)?$/;
+/** A symbol names something only when a dotted part of it holds a letter, an underscore or a $; "   " and "..." name nothing. */
+const IDENTIFIER_CHAR = /[\p{L}_$]/u;
+
+export const symbolNamesSomething = (symbol: string): boolean =>
+  symbol
+    .split('.')
+    .map((part) => part.trim())
+    .some((part) => IDENTIFIER_CHAR.test(part));
 
 function citationRefusal(
   what: string,
@@ -44,9 +52,11 @@ function citationRefusal(
   }
   if (c.kind === 'storefront') return null;
   if (LINE_IN_FILE.test(c.file)) return uncited(`names a line in its file (${c.file})`);
-  if (!c.symbol) return uncited(`names the file ${c.file} and no symbol in it`);
-  if (LINE_SYMBOL.test(c.symbol.trim()))
-    return uncited(`names line ${c.symbol} in place of a symbol`);
+  const symbol = (c.symbol ?? '').trim();
+  if (!symbolNamesSomething(symbol))
+    return uncited(`names the file ${c.file} and no symbol in it`);
+  if (LINE_SYMBOL.test(symbol))
+    return uncited(`names a line number (${symbol}) in place of a symbol`);
   return null;
 }
 
@@ -140,9 +150,10 @@ export function citedFiles(write: WriteObservation): string[] {
 
 /** Whether `symbol` is named in `text`: every dotted part of it, as a whole word. */
 export function namesSymbol(text: string, symbol: string): boolean {
+  if (!symbolNamesSomething(symbol)) return false;
   return symbol
-    .trim()
     .split('.')
+    .map((part) => part.trim())
     .filter((part) => part.length > 0)
     .every((part) =>
       new RegExp(`(?<![A-Za-z0-9_$])${escapeRegExp(part)}(?![A-Za-z0-9_$])`).test(text),
@@ -159,7 +170,7 @@ export function missingCitationRefusals(
 ): ObservationRefusal[] {
   const out: ObservationRefusal[] = [];
   const check = (what: string, path: string, c: Citation | null) => {
-    if (c?.kind !== 'repo' || !c.symbol) return;
+    if (c?.kind !== 'repo' || c.symbol === undefined) return;
     const text = texts.get(c.file);
     if (text === undefined) return;
     if (typeof text !== 'string') {

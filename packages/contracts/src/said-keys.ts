@@ -1400,6 +1400,7 @@ export const SAID = {
 		vars: { ref: "name" },
 	},
 	"standing.who.baOrOwner": { en: "BA or owner" },
+	"standing.who.owner": { en: "The owner" },
 	"standing.who.currentRevision": { en: "The current revision" },
 	"standing.who.holderOf": {
 		en: "{perm}",
@@ -2337,7 +2338,7 @@ export const SAID = {
 		en: "code outside the design waits: keep, rewrite or delete",
 	},
 	"workflows.rule.rewriteDue": {
-		en: "rewrite due ({rule}); keeping it is a recorded decision",
+		en: "rewrite due ({rule}); keeping it is the owner's recorded decision",
 		vars: { rule: "code" },
 	},
 	"workflows.act.buildToPlan": { en: "build it to the plan" },
@@ -2960,6 +2961,14 @@ export const SAID = {
 	"workflows.reconcile.unreleased": {
 		en: "{keys} is not in a released version yet",
 		vars: { keys: "key" },
+	},
+	"workflows.reconcile.notReobserved": {
+		en: "{v} carried the builds, and the code was observed before it, so it is not re-observed at the deployed commit",
+		vars: { v: "version" },
+	},
+	"workflows.reconcile.unproven": {
+		en: "{n} traced criterion(s) are not proven by a passing verdict",
+		vars: { n: "count" },
 	},
 	"workflows.reconcile.carried": {
 		en: "every marked node is decided and {v} carried its builds",
