@@ -2,7 +2,6 @@
 
 import './error-tracking-init.js';
 import { createServer, type Server as HttpServer } from 'node:http';
-import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import pkg from '../package.json' with { type: 'json' };
@@ -72,7 +71,6 @@ import {
   titleRangeRefusals,
 } from './issues/index.js';
 import { recordSecretResolve, rememberHandedOut, resolvePipelineContext } from './jobs/index.js';
-import { textInForce } from './knowledge/index.js';
 import { provideKnowledgeDomainPorts } from './knowledge-ports.js';
 import { provideLessonDomainPorts } from './lessons-ports.js';
 import { loadProjectAccess, provideProjectOrg, provideVisibleProjects } from './lib/authz.js';
@@ -189,6 +187,7 @@ import {
 } from './suggestions/index.js';
 import { registerSupportRooms } from './support/index.js';
 import { provideSupportPorts } from './support-ports.js';
+import { provideTierPorts, TIER_READS } from './tier-ports.js';
 import { coreTimers } from './timer-registry.js';
 import { servedWebBuild } from './web-host/index.js';
 import { readServing } from './whats-new/index.js';
@@ -266,8 +265,9 @@ provideProjectsPorts({
 provideWrittenLangPorts({
   contentLanguageOf: async (projectId) => (await readContentLanguage(projectId)).contentLanguage,
 });
+provideTierPorts();
 provideProjectConfigPorts({
-  tierPolicyInForce: (projectId) => textInForce(projectId, TIER_POLICY_SLUG),
+  ...TIER_READS,
   projectDocumentNames,
   unaddressableSlug: unaddressableProjectSlug,
   jobOfCredential: resolvePipelineContext,

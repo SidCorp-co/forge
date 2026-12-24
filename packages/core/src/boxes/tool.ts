@@ -58,7 +58,7 @@ export const BOX_CARDS = {
     situations: [
       {
         when: 'you build or judge a criterion a person sees (a page, an app screen, a desktop window)',
-        do: "open a box in its mode with the issue and criterion (a builder at its first UI change, on its worktree's dev server), then drive it with `forge-runner box act <box> -- <command>`, never a private Playwright script",
+        do: "open a box in its mode with the issue and criterion (a builder at its first UI change, on its worktree's dev server), then drive it with `forge-runner box act <box> -- <command>`; where a box is slow, broken or not worth opening, the machine’s own browser is open to you too: attach the screenshots you take there",
         watch:
           'it answers BOX_SLOT_UNAVAILABLE with its place and reason when the device is busy: it starts on its own, read the box until it runs',
       },
@@ -76,7 +76,7 @@ export const BOX_CARDS = {
       url: 'http://localhost:5173',
     },
     redFlag:
-      'A screen proven by a render test or a private Playwright script, where nobody can watch it and no clip reaches the criterion.',
+      'A screen proven by a render test, or looked at in a browser whose screenshots never reached the issue.',
     family: 'issue-work',
     audience: ['master', 'run', 'person'],
     scenarios: ['a screen proven by a private script and a clip cut by hand'],
@@ -98,7 +98,7 @@ export const BOX_CARDS = {
     ],
     practice: [
       'The answer carries `personActed` after a hand-back: read that feed before your next write.',
-      'A slow command answers `pending`; read it later in GET /api/boxes/:id/acts.',
+      'A slow command answers `pending`; read it later in GET /api/boxes/:id/acts. No act is refused for the box’s tier: an undeclared box is development, and such a write is kept with a `warning`.',
       'After each change, screenshot and look: layout, copy, the empty, error and loading states, and phone width (`set viewport 390 844`).',
     ],
     example: { command: ['click', '@e22'] },
@@ -113,7 +113,7 @@ export const BOX_CARDS = {
     situations: [
       {
         when: 'you already drive browsers with Playwright or chrome-devtools-mcp and the screen is one a person should see',
-        do: 'attach to your box and connect the tool to the URL it answers (`chromium.connectOverCDP(url)`, `chrome-devtools-mcp --browserUrl url`), never a private headless browser',
+        do: 'attach to your box and connect the tool to the URL it answers (`chromium.connectOverCDP(url)`, `chrome-devtools-mcp --browserUrl url`); a browser of your own on the machine is allowed too, where nobody needs to watch',
         watch:
           'while a person holds the box your tool’s input and navigation answer BOX_HELD_BY_PERSON and the page does not move; reads still answer',
       },
@@ -124,8 +124,7 @@ export const BOX_CARDS = {
       'Every write your tool makes reaches the box’s feed `via: cdp` by its method name; a refused one reads refused.',
     ],
     example: { boxId: '<box id>', runId: '<your run>' },
-    redFlag:
-      'A private headless Chrome launched for a UI a person should watch, or a refused CDP write retried in a loop while a person holds the box.',
+    redFlag: 'A refused CDP write retried in a loop while a person holds the box.',
     family: 'issue-work',
     audience: ['master', 'run'],
     scenarios: ['a Playwright flow that launched its own headless Chrome nobody could watch'],

@@ -1,3 +1,4 @@
+import type { ActorAgency } from '@forge/contracts/permissions';
 import type {
   TeachingEntry,
   TeachingInForce,
@@ -7,11 +8,14 @@ import type {
   TeachingText,
   TeachingWrite,
 } from '@forge/contracts/teaching';
+import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projects, teachingSnapshots } from '../db/schema.js';
 import { doorCatalog, doorNames } from '../lib/door-catalog.js';
 import { userNames } from '../lib/people.js';
+import { RefusalError } from '../lib/refusal.js';
+import { tierPolicyPort } from './ports.js';
 import {
   effectiveTeaching,
   lockedBelow,
@@ -25,6 +29,11 @@ import { REQUIRED_TEACHING } from './teaching-slugs.js';
 export interface Tier {
   orgId: string | null;
   projectId: string | null;
+}
+
+export interface TeachingWriter {
+  userId: string | null;
+  agency: ActorAgency;
 }
 
 type Row = typeof teachingSnapshots.$inferSelect;
@@ -195,6 +204,36 @@ export async function effectiveTeachingOf(tiers: readonly Tier[]): Promise<Teach
   }));
 }
 
+const tierPolicyIn = (layers: readonly TeachingLayer[]) =>
+  effectiveTeaching(layers).get(TIER_POLICY_SLUG) ?? null;
+
+const TIER_ADMIN = {
+  platform: { permission: 'instance admin', at: '/api/admin' },
+  org: { permission: 'org.admin', at: '/api/orgs/' },
+  project: { permission: 'project.admin', at: '/api/projects/' },
+} as const;
+
+async function requireNoLoosening(
+  by: TeachingWriter,
+  tier: Tier,
+  below: readonly TeachingLayer[],
+  was: TeachingSet,
+  now: TeachingSet,
+  act: string,
+): Promise<void> {
+  if (by.agency !== 'agent') return;
+  const scope = scopeOf(tier);
+  const { permission, at } = TIER_ADMIN[scope];
+  const refusals = await tierPolicyPort('tierPolicyLoosenings')({
+    projectId: tier.projectId,
+    permission,
+    was: tierPolicyIn([...below, { scope, entries: was }]),
+    now: tierPolicyIn([...below, { scope, entries: now }]),
+    way: `${act.replace('{at}', `${at}${tier.projectId ?? tier.orgId ?? ''}`)}. The active policy stays`,
+  });
+  if (refusals.length > 0) throw new RefusalError(refusals, 'TIER_LOOSENING_NEEDS_PERSON');
+}
+
 export async function writeTeaching(
   tiers: readonly Tier[],
   slug: string,
@@ -226,6 +265,14 @@ export async function writeTeaching(
     version: (held.get(slug)?.version ?? 0) + 1,
   });
   validateTeaching([...below, { scope: scopeOf(tier), entries: next }], checks);
+  if (slug === TIER_POLICY_SLUG && tier.projectId) {
+    const unknown = await tierPolicyPort('tierPolicyUnknown')(
+      tier.projectId,
+      held.get(slug) ?? null,
+      next.get(slug) ?? null,
+    );
+    if (unknown.length > 0) throw new RefusalError(unknown, 'TEACHING_REFUSED');
+  }
   const [row] = await db
     .insert(teachingSnapshots)
     .values({
@@ -258,7 +305,7 @@ async function lockTier(tx: Tx, t: Tier): Promise<void> {
 export async function activateTeaching(
   tiers: readonly Tier[],
   snapshotId: string,
-  userId: string | null,
+  by: TeachingWriter,
 ): Promise<TeachingSnapshotView> {
   const tier = tiers[tiers.length - 1] as Tier;
   const below = await layersOf(tiers.slice(0, -1));
@@ -292,13 +339,21 @@ export async function activateTeaching(
       );
     }
     validateTeaching([...below, { scope: scopeOf(tier), entries: setOf(candidate) }], checks);
+    await requireNoLoosening(
+      by,
+      tier,
+      below,
+      setOf(current),
+      setOf(candidate),
+      `Snapshot ${candidate.id} stays a candidate, the proposal they decide: POST {at}/teaching-snapshots/${candidate.id}/activate`,
+    );
     const now = new Date();
     if (current) await flip(tx, current.id, { state: 'superseded' });
     const activeNow = {
       state: 'active' as const,
       previousId: current?.id ?? null,
       activatedAt: now,
-      activatedBy: userId,
+      activatedBy: by.userId,
     };
     await flip(tx, candidate.id, activeNow);
     return { ...candidate, ...activeNow };
@@ -309,10 +364,11 @@ export async function activateTeaching(
 
 export async function rollbackTeaching(
   tiers: readonly Tier[],
-  userId: string | null,
+  by: TeachingWriter,
   reason: string,
 ): Promise<TeachingSnapshotView> {
   const tier = tiers[tiers.length - 1] as Tier;
+  const below = await layersOf(tiers.slice(0, -1));
   const restored = await db.transaction(async (tx) => {
     await lockTier(tx, tier);
     const current = await activeRow(tier, tx);
@@ -329,11 +385,19 @@ export async function rollbackTeaching(
         `this tier has no earlier set to return to: ${current ? 'the active one was the first, and core reads its texts' : 'nothing is active'}. Nothing changed`,
       );
     }
-    const ended = { state: 'rolled_back' as const, endedBy: userId, endedReason: reason };
+    await requireNoLoosening(
+      by,
+      tier,
+      below,
+      setOf(current),
+      setOf(previous),
+      'They make the rollback: POST {at}/teaching-snapshots/rollback',
+    );
+    const ended = { state: 'rolled_back' as const, endedBy: by.userId, endedReason: reason };
     await flip(tx, current.id, ended);
     // a project's or an org's first set returns to the texts of the tiers below it
     if (!previous) return { ...current, ...ended };
-    const activeNow = { state: 'active' as const, activatedAt: new Date(), activatedBy: userId };
+    const activeNow = { state: 'active' as const, activatedAt: new Date(), activatedBy: by.userId };
     await flip(tx, previous.id, activeNow);
     return { ...previous, ...activeNow };
   });

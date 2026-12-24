@@ -44,6 +44,7 @@ export {
   findRecords,
   type KnowledgeFoundRecord,
   provideKnowledgePorts,
+  provideTierPolicyPorts,
 } from './ports.js';
 export {
   type Anchors,

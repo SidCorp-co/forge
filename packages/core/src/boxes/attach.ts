@@ -6,14 +6,19 @@
 // input, so one feed says what reached the box. The act door stays the default.
 
 import type { BoxReport } from '@forge/contracts/box-wire';
-import { BOX_RUNNING_STATES, type BoxAttachAnswer } from '@forge/contracts/boxes';
+import {
+  BOX_RUNNING_STATES,
+  type BoxActWarning,
+  type BoxAttachAnswer,
+} from '@forge/contracts/boxes';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { type BoxRow, boxActs, boxes } from '../db/schema-boxes.js';
+import { boxWriteTier } from '../project-config/index.js';
 import { type BoxActor, refuse, tellChanged } from './access.js';
 import { lockedRow } from './acts.js';
 import { boxRecord } from './read.js';
-import { attachFault } from './rules.js';
+import { attachFault, writeWarning } from './rules.js';
 import { ownedRow } from './service.js';
 
 /** One feed line an attached session owes: `attach` itself, or a CDP method it called. */
@@ -21,6 +26,7 @@ interface CdpLine {
   kind: 'read' | 'write';
   command: string[];
   refused: boolean;
+  warning: BoxActWarning | null;
 }
 
 /** Write `lines` into the box's feed `via: cdp`, in order, as `actor`; the room learns of them. */
@@ -53,6 +59,7 @@ async function feedLines(
         command: l.command,
         state: l.refused ? ('refused' as const) : ('done' as const),
         refusal: l.refused ? 'BOX_HELD_BY_PERSON' : null,
+        warning: l.warning,
         doneAt: now,
       })),
     );
@@ -80,7 +87,7 @@ export async function attachBox(
   if (!cdp) throw new Error('boxes: attachFault passed a box with no endpoint');
   const after = await feedLines(
     boxId,
-    [{ kind: 'read', command: ['attach'], refused: false }],
+    [{ kind: 'read', command: ['attach'], refused: false, warning: null }],
     (r) => ({
       key: `agent:${runId ?? r.runId ?? 'unnamed'}`,
       userId: actor.userId,
@@ -94,10 +101,13 @@ export async function recordCdpActs(
   row: BoxRow,
   report: Extract<BoxReport, { kind: 'cdp' }>,
 ): Promise<void> {
+  const warning =
+    row.projectId === null ? null : writeWarning(await boxWriteTier(row.projectId, row.mode));
   const lines = report.acts.map((a) => ({
     kind: 'write' as const,
     command: a.count > 1 ? [a.method, `×${a.count}`] : [a.method],
     refused: a.refused,
+    warning: a.refused ? null : warning,
   }));
   await feedLines(row.id, lines, (r) => ({ key: `agent:${r.runId ?? 'unnamed'}`, userId: null }));
 }

@@ -17,7 +17,7 @@ export const BOX_SCENARIOS: readonly CardScenario[] = [
     teaches: [
       /open a box in its mode with the issue and criterion/i,
       /a builder at its first UI change/i,
-      /never a private Playwright script/i,
+      /attach the screenshots you take there/i,
     ],
   },
   {
@@ -47,7 +47,7 @@ export const BOX_SCENARIOS: readonly CardScenario[] = [
     situation: 'A run that already has a Playwright flow must show a page a person should watch',
     bad: 'the run launched a private headless Chrome for its flow, so nobody saw it and the hold never bound it',
     good: 'attach to the box and connect the flow to the CDP URL it answers',
-    teaches: [/attach to your box/i, /never a private headless browser/i, /BOX_HELD_BY_PERSON/],
+    teaches: [/attach to your box/i, /where nobody needs to watch/i, /BOX_HELD_BY_PERSON/],
   },
   {
     name: "a criterion's span marked on a box",

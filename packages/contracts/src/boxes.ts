@@ -10,6 +10,7 @@ import { z } from "zod";
 import { TUNNEL_BOX_FPS } from "./preview-tunnel.js";
 import type { RefusalStatuses } from "./refusal.js";
 import { defineMachine } from "./state-machine.js";
+import type { ResourceTier } from "./tiers.js";
 
 /** What a box shows: a web page, an Android emulator, or a Linux desktop app. */
 export const BOX_MODES = ["browser", "android", "desktop"] as const;
@@ -349,6 +350,15 @@ export interface BoxRecord {
 export const BOX_ACT_VIA = ["act", "input", "cdp"] as const;
 export type BoxActVia = (typeof BOX_ACT_VIA)[number];
 
+export const BOX_ACT_WARNING_CODES = ["BOX_TIER_UNDECLARED", "BOX_WRITE_PAST_TIER"] as const;
+export type BoxActWarningCode = (typeof BOX_ACT_WARNING_CODES)[number];
+
+export interface BoxActWarning {
+	code: BoxActWarningCode;
+	tier: ResourceTier;
+	via: string;
+}
+
 /** One act on a box: the agent's command, or the person's input, in the order the box got them. */
 export interface BoxActRecord {
 	id: string;
@@ -371,6 +381,7 @@ export interface BoxActRecord {
 	stderr: string | null;
 	durationMs: number | null;
 	refusal: string | null;
+	warning: BoxActWarning | null;
 	at: string;
 }
 

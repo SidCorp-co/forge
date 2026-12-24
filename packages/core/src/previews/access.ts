@@ -16,7 +16,7 @@ import { type Refusal, RefusalError, refuser } from '../lib/refusal.js';
 import type { KernelActor } from '../lifecycle/index.js';
 import { emitEvent } from '../outbox/index.js';
 import { requireDeclaredHeld } from '../permissions/index.js';
-import { readProjectDocument, readTierFacts } from '../project-config/index.js';
+import { readProjectDocument, readTierFacts, requireAgentTier } from '../project-config/index.js';
 import { type PreviewSite, previewSite } from './domain.js';
 import { previewById, previewView } from './read.js';
 import { type PreviewPlan, previewPlan } from './rules.js';
@@ -116,6 +116,7 @@ export async function planOf(
   projectId: string,
   subject: PreviewRow['subjectKind'] = 'issue',
   throwaway = false,
+  opener?: PreviewActor,
 ): Promise<PreviewPlan> {
   const [held, facts] = await Promise.all([
     readProjectDocument(projectId),
@@ -123,6 +124,18 @@ export async function planOf(
   ]);
   const planned = previewPlan(held?.document ?? null, subject, throwaway, facts.declared);
   if (!planned.ok) throw new RefusalError([planned.refusal], planned.refusal.code);
+  const environment = planned.plan.env.FORGE_ENVIRONMENT;
+  if (opener && environment !== undefined) {
+    await requireAgentTier(
+      projectId,
+      opener.agency,
+      { kind: 'preview', name: environment },
+      'write',
+      'a project admin who is a person',
+      (tier) =>
+        `To open it: a project admin who is a person opens the preview, or sets \`allows.${tier}.write\` to \`allow\` in the tier policy text and activates it.`,
+    );
+  }
   return planned.plan;
 }
 

@@ -72,6 +72,7 @@ type JobCredentialRead =
 
 interface ProjectConfigPorts {
   tierPolicyInForce(projectId: string): Promise<TeachingText | null>;
+  serversHeld(projectId: string): Promise<{ name: string; environment: string }[]>;
   /** Note on an issue, inside the caller's transaction (comments is a context above project-config). */
   noteOnIssue(tx: Tx, note: { issueId: string; authorId: string; body: string }): Promise<void>;
   /** Write the document's slug and name onto the projects row; false when no row exists. */

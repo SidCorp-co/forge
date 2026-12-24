@@ -205,6 +205,7 @@ export async function writeGates(input: GatesWrite): Promise<WriteOutcome<Projec
   return writeProjectDocument({
     projectId: input.projectId,
     userId: input.userId,
+    agency: kind === 'agent' ? 'agent' : 'human',
     baseRevision: input.baseRevision,
     raw: document,
     gates: {
@@ -279,6 +280,7 @@ export async function raiseAfterIncident(input: {
     const outcome = await writeProjectDocument({
       projectId: input.projectId,
       userId: null,
+      agency: null,
       baseRevision: held.revision,
       raw: { ...held.document, gates: next },
       gates: {

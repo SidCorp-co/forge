@@ -15,15 +15,15 @@ vi.mock('./ports.js', () => ({
   }),
 }));
 
-import { requireAgentTier } from './tiers.js';
+import { boxWriteTier, requireAgentTier } from './tiers.js';
 
-const ask = (agency: string, kind: 'secret' | 'box', name: string, act: 'read' | 'configure') =>
-  requireAgentTier('p', agency, { kind, name }, act, 'a person', 'ask one');
+const ask = (agency: string, name: string, act: 'read' | 'configure') =>
+  requireAgentTier('p', agency, { kind: 'secret', name }, act, 'a person', 'ask one');
 
-describe('an agent act on a secret or a box is held at its tier (ISS-2034)', () => {
+describe('an agent act on a secret is held at its tier (ISS-2034)', () => {
   it('refuses an undeclared secret as the strictest tier, naming resource, tier, act and grantor', async () => {
     policy.tiers = undefined;
-    await expect(ask('agent', 'secret', 'probe', 'configure')).rejects.toMatchObject({
+    await expect(ask('agent', 'probe', 'configure')).rejects.toMatchObject({
       fallbackCode: 'TIER_ACT_EXCEEDS',
       refusals: [
         {
@@ -37,29 +37,47 @@ describe('an agent act on a secret or a box is held at its tier (ISS-2034)', () 
 
   it('lets an agent configure a secret declared sandbox, and refuses it in every tier the policy closes', async () => {
     policy.tiers = { declared: { 'secret:probe': 'sandbox' } };
-    await expect(ask('agent', 'secret', 'probe', 'configure')).resolves.toBeUndefined();
+    await expect(ask('agent', 'probe', 'configure')).resolves.toBeUndefined();
     const tiers = ['sandbox', 'development', 'staging', 'production'];
     for (const [i, tier] of tiers.entries()) {
       policy.tiers = {
         declared: { 'secret:probe': tier },
         allows: Object.fromEntries(tiers.slice(i).map((t) => [t, { configure: 'refuse' }])),
       };
-      await expect(ask('agent', 'secret', 'probe', 'configure')).rejects.toMatchObject({
+      await expect(ask('agent', 'probe', 'configure')).rejects.toMatchObject({
         fallbackCode: 'TIER_ACT_EXCEEDS',
       });
     }
   });
 
-  it('a person is never held here, and a box reads its mode as the name', async () => {
+  it('a person is never held here', async () => {
     policy.tiers = undefined;
-    await expect(ask('human', 'secret', 'probe', 'configure')).resolves.toBeUndefined();
-    await expect(ask('agent', 'box', 'browser', 'read')).resolves.toBeUndefined();
-    policy.tiers = {
-      declared: { 'box:browser': 'staging' },
-      allows: { staging: { read: 'refuse' }, production: { read: 'refuse' } },
-    };
-    await expect(ask('agent', 'box', 'browser', 'read')).rejects.toMatchObject({
-      fallbackCode: 'TIER_ACT_EXCEEDS',
+    await expect(ask('human', 'probe', 'configure')).resolves.toBeUndefined();
+  });
+});
+
+describe('the tier of the box an agent writes on, read and never held (ISS-2034)', () => {
+  it('is development where no policy declares the mode, or the policy no longer reads', async () => {
+    policy.tiers = undefined;
+    expect(await boxWriteTier('p', 'browser')).toMatchObject({
+      declared: false,
+      tier: 'development',
+      reach: 'allow',
+    });
+    policy.tiers = { declared: { 'box:browser': 'nowhere' } };
+    expect(await boxWriteTier('p', 'browser')).toMatchObject({
+      declared: false,
+      tier: 'development',
+      via: expect.stringContaining('does not read as a policy'),
+    });
+  });
+
+  it('is the declared tier with what it lets an agent do there', async () => {
+    policy.tiers = { declared: { 'box:browser': 'production' } };
+    expect(await boxWriteTier('p', 'browser')).toMatchObject({
+      declared: true,
+      tier: 'production',
+      reach: 'approval',
     });
   });
 });

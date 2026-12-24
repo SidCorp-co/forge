@@ -113,13 +113,17 @@ export {
 } from './source.js';
 export { seedProjectPolicy } from './store.js';
 export {
+  boxWriteTier,
   readTierFacts,
   requireAgentTier,
+  serverLooseningRefusals,
   type TierDecision,
   tierActExceeds,
   tierActRefusal,
   tierDecisionFrom,
   tierDecisionOf,
+  tierPolicyLooseningRefusals,
+  tierPolicyUnknownRefusals,
 } from './tiers.js';
 export {
   BINDINGS_TOOL_READS,

@@ -55,7 +55,10 @@ function teachingCards(base: string, tier: string, audience: CapabilityCardBody[
           do: 'activate its snapshot id; read the refusal when it was built on a set no longer active and write the text again',
         },
       ],
-      practice: ['Activation is one step: readers see the old set or the new one, never a mix.'],
+      practice: [
+        'Activation is one step: readers see the old set or the new one, never a mix.',
+        'A `tier-policy` that opens an act to an agent is a person’s to activate: yours is refused TIER_LOOSENING_NEEDS_PERSON and stays the proposal, so give its snapshot id to an admin who is a person.',
+      ],
       example: {},
       redFlag: 'Activating a candidate written long ago without reading what replaced its base.',
       family,

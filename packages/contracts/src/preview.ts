@@ -379,7 +379,7 @@ export function previewEnvironmentProblem(
 	named: string,
 	environments: Record<string, { tier: string }>,
 	path: string,
-	tierOf?: (name: string) => string,
+	tierOn?: (name: string) => { tier: string; via: string },
 ): {
 	code: "PREVIEW_SETTINGS_INVALID" | "PREVIEW_PRODUCTION_ENVIRONMENT";
 	detail: string;
@@ -392,10 +392,11 @@ export function previewEnvironmentProblem(
 			detail: `${where} names ${named}, which the project document does not declare; name one of: ${Object.keys(environments).join(", ") || "none is declared"}`,
 		};
 	}
-	if ((tierOf ? tierOf(named) : environment.tier) === "production") {
+	const read = tierOn?.(named);
+	if ((read?.tier ?? environment.tier) === "production") {
 		return {
 			code: "PREVIEW_PRODUCTION_ENVIRONMENT",
-			detail: `${where} names ${named}, whose tier is production: a preview talks to a dev environment or demo data, never production (REQ-39 BC-13, REQ-41 BC-22)`,
+			detail: `${where} names ${named}, whose tier is production${read ? ` (${read.via})` : ""}: a preview talks to a dev environment or demo data, never production (REQ-39 BC-13, REQ-41 BC-22)`,
 		};
 	}
 	return null;

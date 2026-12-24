@@ -1,0 +1,1 @@
+**An agent no longer lifts a production limit by itself (ISS-2034).** Lowering a tier waits for a person, and a preview reads its own declared tier. Forge Box use is never refused for its tier, only recorded.
