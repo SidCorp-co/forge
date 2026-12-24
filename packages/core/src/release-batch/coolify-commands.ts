@@ -25,6 +25,7 @@ import {
 import { refuser } from '../lib/refusal.js';
 import { gateOf, readDeployMap } from '../project-config/index.js';
 import { assertApprovalAllowsAttempt, refuseApprovalRequired } from './approvals.js';
+import { assertHeadIsApproved } from './coolify-approved-head.js';
 import { assertDeclaredGate, gateAtProduction } from './declared-gate.js';
 import type { DeployCaller } from './deploy-once.js';
 import { resolveReleaseDeclaration } from './gate.js';
@@ -204,6 +205,13 @@ export async function runCoolifyDeploy(input: {
     }
     if (await deployReachesProduction(projectId, input.integrationId)) {
       await assertApprovalAllowsAttempt(input.pipelineRunId, projectId);
+      await assertHeadIsApproved({
+        projectId,
+        runId: input.pipelineRunId,
+        bindingIds: input.integrationId
+          ? [input.integrationId]
+          : (await activeCoolifyIntegrations(projectId)).map((r) => r.id),
+      });
       // the head moves between a cut and the agent's deploy: the declared gate is read again at the
       // commit the deploy would put on production (ISS-809), waiting for a check seconds old (ISS-841)
       const declared = await resolveReleaseDeclaration(projectId);
