@@ -8,7 +8,7 @@ import { backupDb, backupParamsOf as backupParamsOfKind } from './backup.mjs';
 import { AgentRefusal, envChangeOf, paramsOf, targetAllowed, unsupported } from './params.mjs';
 import { appContainers } from './coolify-containers.mjs';
 import { containerLogs } from './container-logs.mjs';
-import { tailChars } from './scrub.mjs';
+import { tailMarked } from './scrub.mjs';
 
 const A = { target: ['name', true] };
 
@@ -217,7 +217,7 @@ export const coolifyActions = {
     }
     const extra = ctx.server.shell.dockerHost ? { DOCKER_HOST: ctx.server.shell.dockerHost } : {};
     const r = await ctx.run('docker', ['exec', names[index], ...p.command], { env: childEnv(extra), timeoutMs: 120_000 });
-    const out = tailChars(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
+    const out = tailMarked(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
     return { ok: r.code === 0 && !r.timedOut, result: r.code === 0 ? out : `exec in ${names[index]} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
   },
   events: () => {

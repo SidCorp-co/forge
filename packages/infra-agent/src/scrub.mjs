@@ -31,3 +31,20 @@ export function scrub(text, held = []) {
 export function tailChars(text, max) {
   return text.length <= max ? text : `...${text.slice(text.length - (max - 3))}`;
 }
+
+/**
+ * A command's output cut to its last `max` characters, saying so: the first line names how many
+ * whole lines of how many are shown and how to read the rest, and the marker is inside `max`, so a
+ * later cut of the whole report cannot take it. Output that fits is returned as it is.
+ */
+export function tailMarked(text, max) {
+  if (text.length <= max) return text;
+  const total = text.split('\n').length;
+  const mark = (shown, chars) =>
+    `[cut: last ${shown} of ${total} lines shown (${chars} of ${text.length} characters); the rest is not kept, rerun the command narrower to read it: pipe it through grep, or head -n or tail -n for another part]`;
+  const budget = Math.max(0, max - mark(total, text.length).length - 1);
+  let body = text.slice(text.length - budget);
+  const atLineStart = budget >= text.length || text[text.length - budget - 1] === '\n';
+  if (!atLineStart && body.includes('\n')) body = body.slice(body.indexOf('\n') + 1);
+  return `${mark(body.split('\n').length, body.length)}\n${body}`;
+}

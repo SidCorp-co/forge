@@ -301,6 +301,28 @@ describe('kubernetes: namespace and cluster are the config’s, never a paramete
     expect(core.reports[0].result).toMatch(/^FAILED: the rollout of deployment\/worker did not finish: timed out waiting/);
   });
 
+  it('ISS-2189: a restart reports the restarts of the pods that served before and of the pods serving now, a terminating old pod counting for neither', async () => {
+    const core = fakeCore(cmd({ server: 'catalog-stg', environment: 'stg', action: 'restart', params: { target: 'deployment/worker' } }));
+    const pod = (n, extra = {}) => ({ metadata: extra, status: { containerStatuses: [{ restartCount: n }] } });
+    let restarted = false;
+    const run = async (_f, args) => {
+      if (args.includes('restart')) restarted = true;
+      if (args.includes('pods')) {
+        const items = restarted ? [pod(171, { deletionTimestamp: '2026-12-24T10:00:00Z' }), pod(0), pod(0)] : [pod(100), pod(71)];
+        return { code: 0, stdout: JSON.stringify({ items }), stderr: '' };
+      }
+      if (args.includes('json')) return { code: 0, stdout: deployment, stderr: '' };
+      return { code: 0, stdout: 'ok', stderr: '' };
+    };
+    await createAgent(configOf({ 'catalog-stg': k }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run }).tick();
+    const { result, before, after } = core.reports[0];
+    expect(before).toMatchObject({ restarts: 171, pods: 2 });
+    expect(after).toMatchObject({ restarts: 0, pods: 2 });
+    expect(result).toContain('Restarts of the 2 pods that served before: 171.');
+    expect(result).toContain('Restarts of the 2 pods serving now: 0');
+    expect(result).not.toContain('171 -> 171');
+  });
+
   it('a refused change opens with what failed, never with the success sentence', async () => {
     const core = fakeCore(cmd({ server: 'catalog-stg', environment: 'stg', action: 'deploy', params: { target: 'deployment/worker', image: 'catalog/w:2' } }));
     const log = [];
@@ -432,6 +454,33 @@ describe('kubernetes: namespace and cluster are the config’s, never a paramete
       expect(core.reports[0].result).toMatch(/^AGENT_ROLLBACK_RECORD_UNWRITABLE/);
       expect(log.some((c) => c.args.includes('patch'))).toBe(false);
     });
+  });
+});
+
+describe('ISS-2189: an exec result longer than the shown limit says it was cut', () => {
+  const lines = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1} of the output`).join('\n');
+  const execOf = async (stdout) => {
+    const core = fakeCore(cmd({ action: 'exec', params: { target: 'hub-api', command: ['seq', '1', '300'] } }));
+    const run = async () => ({ code: 0, stdout, stderr: '' });
+    await createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run }).tick();
+    return core.reports[0].result;
+  };
+
+  it('names the lines shown of the lines held and how to read the rest, inside the report limit', async () => {
+    const result = await execOf(lines(300));
+    expect(result.length).toBeLessThanOrEqual(4000);
+    const m = /^\[cut: last (\d+) of 300 lines shown/.exec(result);
+    expect(m).not.toBeNull();
+    const shown = Number(m[1]);
+    expect(shown).toBeLessThan(300);
+    expect(result.split('\n').length - 1).toBe(shown);
+    expect(result).toContain('line 300 of the output');
+    expect(result).toContain('rerun the command narrower');
+  });
+
+  it('leaves output that fits untouched, with no marker', async () => {
+    const result = await execOf(lines(20));
+    expect(result).toBe(lines(20));
   });
 });
 

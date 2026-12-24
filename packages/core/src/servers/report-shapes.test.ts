@@ -440,3 +440,14 @@ describe('the rows of a typed data read are shown whole, a credential in one is 
     );
   });
 });
+
+describe('ISS-2189: the cut marker and the restart sentence an agent writes reach the screen whole', () => {
+  it('keeps the exec cut marker and the restart counts sentence, and withholds nothing of them', () => {
+    const marker =
+      '[cut: last 48 of 300 lines shown (3600 of 9000 characters); the rest is not kept, rerun the command narrower to read it: pipe it through grep, or head -n or tail -n for another part]';
+    expect(withheldText(marker, { kind: 'k8s', action: 'exec', field: 'result' })).toBe(marker);
+    const sentence =
+      'deployment/worker restarted; rollout complete. Restarts of the 2 pods that served before: 171. Restarts of the 2 pods serving now: 0';
+    expect(withheldText(sentence, { kind: 'k8s', action: 'restart', field: 'result' })).toBe(sentence);
+  });
+});

@@ -1,0 +1,1 @@
+**A server restart result now names the restarts of the pods that served before and of the pods serving now, and an exec result cut to its limit says how many lines of how many it shows.** A pod being terminated no longer counts as serving, and the cut marker sits inside the report limit (ISS-2189).
