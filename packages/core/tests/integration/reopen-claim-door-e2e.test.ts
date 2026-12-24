@@ -109,7 +109,9 @@ describe('a criterion fail reopened it and every criterion passes again', () => 
         expect(why.detail, `${to}: never tells the reader to repeat the refused move`).not.toMatch(
           /make the move|repeat the move/,
         );
-        expect(why.detail).toContain(`/api/issues/${issueId}/transition { toStatus: "in_progress" }`);
+        expect(why.detail).toContain(
+          `/api/issues/${issueId}/transition { toStatus: "in_progress" }`,
+        );
       }
     }
   });
