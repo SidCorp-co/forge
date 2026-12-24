@@ -1,7 +1,7 @@
 /**
  * Unblocked work that sat (REQ-130 BC-1): a live issue nothing blocks and no person owes an answer
- * on, with no status move and no comment for 12 hours, is stale on its project, with the hours and
- * who holds it. One read answers the project's stale list, the master's owed line at 12 hours
+ * on, with no status move and no run for 12 hours, is stale on its project, with the hours and
+ * who holds it. A comment is no work. One read answers the project's stale list, the master's owed line at 12 hours
  * (`masters/owed-stale.ts`) and the owner's digest at 24 (`stale-owner-sweep.ts`).
  *
  * Beside the standing's due (`lib/standing-times.ts:withTimes`, working days per act class), not in
@@ -37,7 +37,7 @@ export interface StaleIssue {
   key: string;
   title: string;
   status: string;
-  /** ISO 8601: the later of its last status move and its last comment, else its filing. */
+  /** ISO 8601: the latest of its last status move, its last run and its filing; never a comment. */
   lastActivityAt: string;
   /** Whole hours since `lastActivityAt`. */
   hours: number;
@@ -83,7 +83,10 @@ export async function staleIssuesOf(
           i.created_at,
           COALESCE((SELECT max(k.created_at) FROM kernel_transitions k
                      WHERE k.entity = 'issue' AND k.entity_id = i.id), i.created_at),
-          COALESCE((SELECT max(c.created_at) FROM comments c WHERE c.issue_id = i.id), i.created_at)
+          COALESCE((SELECT max(GREATEST(r.started_at, r.finished_at)) FROM pipeline_runs r
+                     WHERE r.issue_id = i.id), i.created_at),
+          COALESCE((SELECT max(l.acquired_at) FROM issue_leases l
+                     WHERE l.project_id = i.project_id AND l.issue_key = 'ISS-' || i.iss_seq), i.created_at)
         ) AS last_at) a
       JOIN projects p ON p.id = i.project_id AND p.archived_at IS NULL
      WHERE ${projectId === null ? sql`true` : sql`i.project_id = ${projectId}::uuid`}
