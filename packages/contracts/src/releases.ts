@@ -1128,6 +1128,10 @@ const RELEASE_APPROVAL_REFUSAL_CODES = [
 	"RELEASE_APPROVAL_RETURNED",
 	"RELEASE_APPROVAL_REQUIRED",
 	"RELEASE_DEPLOY_HEAD_MOVED",
+	/** The branch a deploy binding builds has no readable head, so no approval can be checked against it (ISS-2208). */
+	"RELEASE_DEPLOY_HEAD_UNKNOWN",
+	/** An approval names a commit that is neither the head of the branch a production binding builds nor ahead of it (ISS-2208). */
+	"RELEASE_APPROVAL_COMMIT_NOT_HEAD",
 	/** An agent's abort of a release run parked on its undecided approval: only the decision or a person ends it (ISS-1253). */
 	"RELEASE_ABORT_AWAITS_APPROVAL",
 	"RELEASE_VERSION_SHAPE",
