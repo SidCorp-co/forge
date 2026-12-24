@@ -17,6 +17,7 @@ import { readProjectDocument } from './service.js';
 
 export {
   bindingOf,
+  deployedPlacesOf,
   type EnvironmentSite,
   environmentsOf,
   type NamedEnvironment,

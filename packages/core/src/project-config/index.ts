@@ -53,6 +53,7 @@ export {
   bindingOf,
   crossesByCherryPick,
   type DeployMap,
+  deployedPlacesOf,
   deploysOnLandOf,
   describeCrossings,
   type EnvironmentSite,
