@@ -7,6 +7,7 @@ import {
   runMarkedRequestHeadBackfillOnce,
   runRescueCapRehomeOnce,
   runShortClosedReconcileOnce,
+  runShortClosedRestoreOnce,
   withdrawDisplacingCloseVerdicts,
 } from './issues/index.js';
 import { logger } from './lib/logger.js';
@@ -83,6 +84,25 @@ export async function runOnceBackfills(): Promise<void> {
         { issueId: r.issueId, criteria: r.criteria },
         'boot: a closed issue with a standing short was reopened',
       );
+  }
+  // ISS-2144 c2: what that reconcile reopened on a short no held commit carries, put back to closed once
+  const restore = await runShortClosedRestoreOnce();
+  if (restore) {
+    for (const r of restore.refusals)
+      logger.error(
+        { issueId: r.issueId, refusal: r.reason },
+        'boot: a reconcile-reopened issue was not put back to closed; the marker stays unset',
+      );
+    logger.info(
+      {
+        reopenTotal: restore.reopenTotal,
+        restored: restore.restored.length,
+        stayed: restore.stayed.length,
+        refused: restore.refusals.length,
+        reopenAfter: restore.reopenAfter,
+      },
+      'boot: reconcile reopens decided (full report: backfill_markers short-closed-restore)',
+    );
   }
   // ISS-1847 BC-8: what a machine reported before the typed-shape rule, withheld at rest, once
   const withheld = await runWithholdStoredReportsOnce();
