@@ -407,7 +407,7 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     integrations/rocketchat/rest-client.ts URLSearchParams.toString in fetchBotMembership
     integrations/rocketchat/rest-client.ts URLSearchParams.toString in rcGet
     integrations/sentry/endpoints.ts URLSearchParams.toString in sentryOrgIssuesUrl
-    integrations/support-api/call.ts URL handed to @types/node:(input.fetchImpl ?? fetch) in callGranted
+    integrations/support-api/call.ts URL handed to @types/node:fetchImpl in callGranted
     sandbox/run.ts URL handed to @types/node:Worker in runScript
     sandbox/run.ts URL.href in workerEntry
     skills/builtin-seed.ts URL handed to @types/node:fileURLToPath in defaultSkillsRoot`,
@@ -532,7 +532,14 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     support/ops-research.ts URL handed to @types/node:request in readPublicPage
     support/ops-research.ts URL.href in readPublicPage
     support/ops-research.ts URL.password in readPublicPage
-    support/ops-research.ts URL.username in readPublicPage`,
+    support/ops-research.ts URL.username in readPublicPage
+    lib/public-egress.ts Headers handed to undici-types:Response in publicFetch
+    lib/public-egress.ts IncomingHttpHeaders handed to lib:entries in publicFetch
+    lib/public-egress.ts IncomingMessage handed to @types/node:toWeb in publicFetch
+    lib/public-egress.ts URL handed to @types/node:send in publicFetch
+    lib/public-egress.ts URL handed to lib:String in publicFetch
+    lib/public-egress.ts URL.password in publicFetch
+    lib/public-egress.ts URL.username in publicFetch`,
   'an object S3 answered core’s own read with, an outbound response, never a request to core (ISS-1364)': lines`
     integrations/storage/s3.ts IncomingMessage.transformToByteArray in S3Storage`,
   'the storefront MCP relay, once its relay ticket verified: the transport headers it passes by name, the agent’s message relayed as sent, and the provider’s answer core passes back': lines`
