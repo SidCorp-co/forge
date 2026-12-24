@@ -51,6 +51,7 @@ const item = (
   n: number,
   holder: StaleIssue['holder'] = { kind: 'master', label: 'the project master' },
   status = 'open',
+  queueOwner: StaleIssue['queueOwner'] = { kind: 'master', label: 'the project master' },
 ): StaleIssue => ({
   projectId: project,
   issueId: `id-${n}`,
@@ -60,6 +61,7 @@ const item = (
   lastActivityAt: '2026-12-20T08:00:00.000Z',
   hours: 30,
   holder,
+  queueOwner,
   stage: 'owner',
 });
 
@@ -100,7 +102,7 @@ describe('the digest carries every line (ISS-2072 c1)', () => {
     const { lines, ask } = firstNotice();
     expect(lines).toHaveLength(8);
     expect(lines[7]).toMatch(
-      /^Title 8 \(https:\/\/forge\.test\/projects\/shop\/issues\/id-8\): 30 h$/,
+      /^Title 8 \(https:\/\/forge\.test\/projects\/shop\/issues\/id-8\): 30 h; held by the project master$/,
     );
     expect(ask).toContain('owner: the project master; act: move it now'); // the master's act is said once, in the ask
     expect(ask).toMatch(/every line/i);
@@ -157,9 +159,9 @@ describe('the digest says what to do, in the language of its thread, with no res
   it('c2: every line names who owes the move and the act', async () => {
     stale.items = [item(1), item(2, { kind: 'run', label: 'box-a' })];
     await pass(T0);
-    for (const line of firstNotice().lines) {
-      expect(line).toMatch(/; owner: .+; act: .+/);
-    }
+    expect(firstNotice().lines[0]).toMatch(/; held by the project master$/);
+    expect(firstNotice().ask).toContain('act: move it now'); // the master's act is said once, in the ask
+    expect(firstNotice().lines[1]).toMatch(/; owner: .+; act: .+/);
     expect(firstNotice().lines[1]).toContain('act: confirm the run is alive');
   });
 
@@ -275,5 +277,51 @@ describe('the queue owner is told one line (ISS-2139 c8)', () => {
     expect(line).toBe('3 việc chưa ai nhận; cũ nhất — Dán ảnh chụp màn hình: 404 giờ'); // i18n-allow: Vietnamese line
     expect(line?.includes('\n')).toBe(false);
     expect(queueOwnerLine([])).toBeNull();
+  });
+});
+
+describe('a queue nobody handed to a master goes to its owner as one line (ISS-2139 c8)', () => {
+  const person = { kind: 'person', label: 'Lucy' } as const;
+  const owned = (n: number, hours = 30) => ({
+    ...item(n, undefined, 'open', person),
+    title: n === 3 ? 'Dán ảnh chụp màn hình' : `Title ${n}`, // i18n-allow: Vietnamese title
+    hours,
+  });
+  const noticeCalls = () => handOwnerNotice.mock.calls.map(([n]) => n as Record<string, unknown>);
+
+  it('red first: an issue held by the master reads held by the project master', async () => {
+    stale.items = [item(1)];
+    await pass(T0);
+    expect(firstNotice().lines[0]).toContain('held by the project master');
+    expect(noticeCalls()[0]?.channel).toBeUndefined();
+  });
+
+  it('posts once, to the owner channel, as one line with the count and the oldest age, no list', async () => {
+    stale.items = [owned(1), owned(2), owned(3, 404)];
+    await pass(T0);
+    expect(handOwnerNotice).toHaveBeenCalledTimes(1);
+    const n = noticeCalls()[0] as { channel: string; lines: string[]; ask: string };
+    expect(n.channel).toBe('owner');
+    expect(n.lines).toEqual(['3 việc chưa ai nhận; cũ nhất — Dán ảnh chụp màn hình: 404 giờ']); // i18n-allow: Vietnamese line
+    expect(n.ask).toMatch(/held by the project's owner/);
+    expect(n.ask).toMatch(/language of the thread/);
+    expect(bells()).toBe(1);
+  });
+
+  it('collapses a repeat in the same window into the one firing', async () => {
+    stale.items = [owned(1), owned(2)];
+    await pass(T0);
+    await pass(at(5));
+    await pass(at(60));
+    expect(firings()).toBe(1);
+    expect(bells()).toBe(1);
+    expect(noticeCalls().every((n) => n.channel === 'owner')).toBe(true);
+  });
+
+  it('a run-held issue in the queue keeps the digest in the technical thread', async () => {
+    stale.items = [owned(1), { ...owned(2), holder: { kind: 'run', label: 'box-a' } }];
+    await pass(T0);
+    expect(noticeCalls()[0]?.channel).toBeUndefined();
+    expect(firstNotice().lines).toHaveLength(2);
   });
 });

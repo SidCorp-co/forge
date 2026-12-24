@@ -346,6 +346,7 @@ export {
   STALE_MASTER_HOURS,
   STALE_OWNER_HOURS,
   type StaleIssue,
+  type StaleQueueOwner,
   staleIssuesOf,
 } from './stale.js';
 export { type StallStart, startStall } from './stalls.js';
