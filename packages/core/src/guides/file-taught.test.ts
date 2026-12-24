@@ -24,7 +24,7 @@ describe('a room agent is taught what to do with an upload it cannot read or att
       '### `support.file_text`',
       '### `support.attach_file`',
       '(support.file_text reads it)',
-      'a message that held a filtered secret is refused for both acts',
+      'name an upload one way only (n, file or picture)',
       'Answering about a file you were handed without reading it with support.file_text',
       'Telling the person their file was received when no act attached it',
     ]) {

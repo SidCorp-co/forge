@@ -1,0 +1,1 @@
+**A room agent attaches a chat upload to an issue or feedback by its chat id, and a picture too.** `attach_file` takes `file` or `picture` beside `n`, names the id in each upload's head, and refuses two selectors by name (ISS-1512).
