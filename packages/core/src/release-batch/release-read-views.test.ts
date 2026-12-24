@@ -260,6 +260,18 @@ describe('what a release says it verified', () => {
     verification,
   });
 
+  it('ISS-2188: a shipped release of a project with no production environment reads released, not deployed', () => {
+    const none = summaryOf(shippedPart(1, null), { ...shared(1), deployable: false });
+    expect(none.state).toBe('shipped');
+    expect(none.deployed).toBe(false);
+    expect(none.stateLabel).toBe('Released, not deployed');
+    const some = summaryOf(shippedPart(1, null), { ...shared(1), deployable: true });
+    expect(some.deployed).toBe(true);
+    expect(some.stateLabel).toBeNull();
+    // a draft of such a project is not released at all: no label
+    expect(summaryOf(part(1, []), { ...shared(1), deployable: false }).stateLabel).toBeNull();
+  });
+
   it('says the deploy check only where no criterion is recorded and the run probed production', () => {
     expect(summaryOf(shippedPart(2, 'probed'), shared(2)).verified).toEqual({
       level: 'deploy_only',

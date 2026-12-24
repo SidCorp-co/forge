@@ -1,0 +1,1 @@
+**A release of a project with no production environment reads "Released, not deployed", never live.** Its page and read carry `deployed: false` and a plain `stateLabel`, a `live` declaration on such a draft is refused `RELEASE_LIVE_NO_PRODUCTION` with the way (declare production, or record the release), and a release attempt no longer settles before it started (ISS-2188).

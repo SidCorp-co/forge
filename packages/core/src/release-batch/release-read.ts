@@ -51,7 +51,7 @@ import { continuationOf, fillCuts, type ReleaseLines, releaseLinesOf } from './r
 import { releaseDecidersOf } from './release-deciders.js';
 import { loadReleaseFacts } from './release-facts.js';
 import { heldViewsOf } from './release-held.js';
-import { deploysFromOf, heldFactsOf } from './release-held-facts.js';
+import { deploysFromOf, heldFactsOf, productionDeclared } from './release-held-facts.js';
 import { readReleaseOwes } from './release-owes.js';
 import {
   detailOf,
@@ -299,6 +299,7 @@ export async function sharedFor(
     promotedBy: held.promotedBy,
     ownerDeploys: releaseThroughChangeRequests(doc?.document),
     production: deploysFrom !== null,
+    deployable: await productionDeclared(projectId),
     headHeldBy: held.headHeldBy,
     current,
     required,

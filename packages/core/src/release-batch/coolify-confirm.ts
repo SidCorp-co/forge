@@ -410,7 +410,8 @@ async function settleDeployAttempt(
   await db
     .update(releaseAttempts)
     .set({
-      settledAt: new Date(),
+      // never before its own start: startedAt is the database's clock, this the app's (ISS-2188)
+      settledAt: sql`greatest(${new Date()}, ${releaseAttempts.startedAt})`,
       verdict: failed.length > 0 ? 'failed' : 'ok',
       verdictReason: reason,
     })
