@@ -110,7 +110,7 @@ describe('closed issues with a standing short (ISS-1989)', () => {
     const feed = await rows<{ reason: string | null }>(
       sql`SELECT payload->>'reason' AS reason FROM activity_log WHERE issue_id = ${shorted} AND action = 'issue.statusChanged' AND payload->>'to' = 'reopen'`,
     );
-    expect(feed[0]?.reason).toContain('ISS-1989 reconcile');
+    expect(feed[0]?.reason).toContain('Reopened by reconcile ISS-1989');
     expect(await runShortClosedReconcileOnce()).toBeNull();
   });
 
@@ -123,7 +123,7 @@ describe('closed issues with a standing short (ISS-1989)', () => {
     expect(await statusOf(offProject)).toBe('closed');
     expect(await statusOf(replaced)).toBe('closed');
     await rows(sql`DELETE FROM backfill_markers WHERE key = 'short-closed-reconcile'`);
-    await rows(sql`UPDATE issues SET status = 'closed' WHERE id = ${heldShort}`);
+    await seedIssueStatus(heldShort, 'closed');
     await rows(sql`UPDATE issues SET merged_commit_sha = NULL WHERE id = ${heldShort}`);
     const second = await runShortClosedReconcileOnce();
     expect(second?.reopened).toEqual([]);
