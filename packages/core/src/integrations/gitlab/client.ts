@@ -89,6 +89,10 @@ export function buildGitLabClient(args: {
   const id = projectPath ? encodeURIComponent(projectPath) : String(projectId);
   const fullName = projectPath ?? `project ${projectId}`;
 
+  // the host's own words may echo the token it was sent: they reach an answer and a log line scrubbed
+  const scrubbed = (text: string | null) =>
+    text === null ? null : scrubLogText(text, [token as string]);
+
   async function send(method: Method, path: string, body?: unknown): Promise<Response> {
     const caller = gitlabCaller();
     const host = gitlabHostOf(args.config);
@@ -130,7 +134,7 @@ export function buildGitLabClient(args: {
         res.status === 401 || res.status === 403
           ? `${credentialRefusedText(host, fullName, res.status)} (${method} ${path})`
           : `${method} ${path} on ${fullName} returned HTTP ${res.status}`,
-        await gitlabMessage(res),
+        scrubbed(await gitlabMessage(res)),
       );
       if (res.status === 429) err.retryAt = holdAfter429(host, token as string, res.headers);
       throw err;

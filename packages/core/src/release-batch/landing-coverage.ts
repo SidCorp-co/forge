@@ -25,6 +25,8 @@ import { ancestrySourceFor } from './ancestry-source.js';
 import { type ChangedBetween, changedBetweenOf } from './carriage.js';
 import type { JudgedBuildDeps } from './judged-build.js';
 import { holdingPair, readHolding, weighOnLanded } from './landed-build.js';
+import { failStandingAt } from './landing-fail-history.js';
+import { olderFailsOf } from './landing-fail-reads.js';
 
 const WHOLE = /^[0-9a-f]{40}$/;
 const short = (sha: string) => sha.slice(0, 12);
@@ -220,10 +222,19 @@ export async function landingCoverage(
       s.criteria.map((c) => place(commit, c, headOf(id), s.judgedOn)),
     );
   }
+  // a fail a later verdict superseded, which this landing does not count, still stands against what shipped
+  const olderFails = await olderFailsOf(issueIds, (id) => standing.get(id)?.judgedOn ?? null);
+  const failsBehind = (id: string, p: Placed): string[] =>
+    'candidate' in p || p.basis === 'none' || p.basis === 'unverified'
+      ? (olderFails.get(id)?.get(p.criterion) ?? [])
+      : [];
   const candidates = [
-    ...new Set(
-      [...placedOf.values()].flat().flatMap((p) => ('candidate' in p ? [p.candidate] : [])),
-    ),
+    ...new Set([
+      ...[...placedOf.values()].flatMap((placed) =>
+        placed.flatMap((p) => ('candidate' in p ? [p.candidate] : [])),
+      ),
+      ...[...placedOf].flatMap(([id, placed]) => placed.flatMap((p) => failsBehind(id, p))),
+    ]),
   ];
   const held = await readHolding(
     projectId,
@@ -237,33 +248,41 @@ export async function landingCoverage(
   );
   const coverage = new Map<string, CriterionCoverage[]>();
   for (const [id, placed] of placedOf) {
+    const standingFail = (p: Placed, said: CriterionCoverage): CriterionCoverage => {
+      if (said.basis !== 'none' && said.basis !== 'unverified') return said;
+      const at = failStandingAt(failsBehind(id, p), commit, (sha) =>
+        held.get(pairKey(holdingPair(sha, commit))) === true ? true : undefined,
+      );
+      return at ? { criterion: p.criterion, basis: 'fail', at, why: null } : said;
+    };
+    const cover = (p: Placed): CriterionCoverage => {
+      if (!('candidate' in p)) return p;
+      const answer = held.get(pairKey(holdingPair(p.candidate, commit)));
+      if (answer === true && p.fail) {
+        return { criterion: p.criterion, basis: 'fail', at: p.candidate, why: null };
+      }
+      if (answer === true) {
+        const read = changed.get(p.candidate);
+        const paths = read?.kind === 'read' ? { paths: read.paths } : {};
+        const carried = carriedToLanding(commit, p.candidate, p.covers, {
+          kind: 'descends',
+          ...paths,
+        });
+        if (carried?.kind === 'carried') {
+          return { criterion: p.criterion, basis: 'earlier', at: p.candidate, why: null };
+        }
+        return { criterion: p.criterion, basis: 'none', at: null, why: carried?.why ?? null };
+      }
+      const was = p.fail ? 'its verdict is `fail`, and ' : '';
+      const why =
+        answer === false
+          ? `${was}it was judged at \`${short(p.candidate)}\`, which \`${short(commit)}\` does not hold`
+          : `${was}it was judged at \`${short(p.candidate)}\`, and whether \`${short(commit)}\` holds it was not read: ${answer?.unread ?? 'it was not asked'}`;
+      return { criterion: p.criterion, basis: 'none', at: null, why };
+    };
     coverage.set(
       id,
-      placed.map((p): CriterionCoverage => {
-        if (!('candidate' in p)) return p;
-        const answer = held.get(pairKey(holdingPair(p.candidate, commit)));
-        if (answer === true && p.fail) {
-          return { criterion: p.criterion, basis: 'fail', at: p.candidate, why: null };
-        }
-        if (answer === true) {
-          const read = changed.get(p.candidate);
-          const paths = read?.kind === 'read' ? { paths: read.paths } : {};
-          const carried = carriedToLanding(commit, p.candidate, p.covers, {
-            kind: 'descends',
-            ...paths,
-          });
-          if (carried?.kind === 'carried') {
-            return { criterion: p.criterion, basis: 'earlier', at: p.candidate, why: null };
-          }
-          return { criterion: p.criterion, basis: 'none', at: null, why: carried?.why ?? null };
-        }
-        const was = p.fail ? 'its verdict is `fail`, and ' : '';
-        const why =
-          answer === false
-            ? `${was}it was judged at \`${short(p.candidate)}\`, which \`${short(commit)}\` does not hold`
-            : `${was}it was judged at \`${short(p.candidate)}\`, and whether \`${short(commit)}\` holds it was not read: ${answer?.unread ?? 'it was not asked'}`;
-        return { criterion: p.criterion, basis: 'none', at: null, why };
-      }),
+      placed.map((p) => standingFail(p, cover(p))),
     );
   }
   const earlier = [

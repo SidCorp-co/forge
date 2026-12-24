@@ -10,6 +10,8 @@ function parseRepoPath(raw: string): { owner: string; repo: string } | null {
   return owner && repo && more.length === 0 ? { owner, repo } : null;
 }
 
+const GIT_PERMISSIONS = { contents: 'write' } as const;
+
 /**
  * A GitHub binding serves git an installation token for its own repository: an hour long, minted per
  * ask, so nothing on the box outlives the binding.
@@ -63,6 +65,9 @@ export const githubGitCredential: MintedGitCredential = {
         ...(c.apiBaseUrl ? { apiBaseUrl: c.apiBaseUrl } : {}),
       },
       [c.repo],
+      // git reads and writes contents and nothing else: checks and change requests are read through
+      // Forge's source routes, so a box never holds a token that reaches those APIs (ISS-708 c2)
+      GIT_PERMISSIONS,
     );
     return {
       username: 'x-access-token',
