@@ -92,10 +92,19 @@ describe('a release deploy after the branch moved past the approval', () => {
     await expect(run()).resolves.toBeUndefined();
   });
 
-  it('leaves an unreadable head, an unapproved run and a change-request release to their own gates', async () => {
+  it('refuses a head that cannot be read by name, never accepting it as approved (ISS-2208)', async () => {
     setup(null, { decision: 'approved', commit: A });
-    head.mockResolvedValue({ commit: null, why: 'down' });
-    await expect(run()).resolves.toBeUndefined();
+    head.mockResolvedValue({
+      commit: null,
+      why: 'no branch is declared for this binding to deploy',
+    });
+    const err = await run().catch((e) => e);
+    expect(refusalCodeOf(err)).toBe('RELEASE_DEPLOY_HEAD_UNKNOWN');
+    expect((err as RefusalError).message).toContain('no branch is declared');
+    expect((err as RefusalError).message).toContain('bind');
+  });
+
+  it('leaves an unapproved run and a change-request release to their own gates', async () => {
     setup(null, { decision: null, commit: A });
     head.mockResolvedValue({ commit: B, why: null });
     await expect(run()).resolves.toBeUndefined();

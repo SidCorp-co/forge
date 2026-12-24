@@ -148,9 +148,104 @@ describe('a failed message answered later', () => {
       rid: chat.rid,
       thread,
       text: 'Here is the answer.',
+      answers: [row?.id],
     });
     expect(said.status, JSON.stringify(said.body)).toBeLessThan(300);
     await receiveOwed();
     expect((await stateOf(thread, 'answered later'))?.state).toBe('placed');
+  });
+});
+
+// the failure a later post does not settle, and the failure that leads to another placement (ISS-2190)
+async function plantFailed(thread: string, text: string, replaced: number): Promise<string> {
+  const [src] = await rows<{ id: string }>(
+    sql`SELECT id FROM support_actions WHERE kind = 'message_in' AND thread = ${thread} ORDER BY created_at LIMIT 1`,
+  );
+  const [made] = await rows<{ id: string }>(sql`
+    INSERT INTO support_actions (room_id, project_id, conversation_id, thread, kind, actor_kind, actor_key, input, output, external_id)
+    SELECT room_id, project_id, conversation_id, thread, kind, actor_kind, actor_key,
+           jsonb_set(input, '{text}', to_jsonb(${text}::text)),
+           ${JSON.stringify({ receiver: { state: 'failed', attempt: 2, at: new Date(Date.now() - 10 * 60_000).toISOString(), replaced } })}::jsonb,
+           ${`planted-${text}`}
+      FROM support_actions WHERE id = ${src?.id}::uuid
+    RETURNING id`);
+  return String(made?.id);
+}
+
+describe('a failed message is settled only by a fact that settles it (ISS-2190)', () => {
+  it('stays failed under a master post that names nothing it owes, and is placed once a post names it', async () => {
+    const thread = await chat.say(chat.bob, 'names only message');
+    await expect
+      .poll(async () => (await stateOf(thread, 'names only'))?.state, { timeout: 20_000 })
+      .toBe('placed');
+    const id = await plantFailed(thread, 'spent failure', 2);
+    // no earlier message of the thread was placed on the poster's project, so only a name can settle it
+    await db.execute(
+      sql`UPDATE support_actions SET output = output - 'voiced' WHERE kind = 'message_in' AND thread = ${thread} AND id <> ${id}::uuid`,
+    );
+    const post = (answers?: string[]) =>
+      api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
+        rid: chat.rid,
+        thread,
+        text: 'A post about something else.',
+        ...(answers ? { answers } : {}),
+      });
+    expect((await post()).status).toBeLessThan(300);
+    await receiveOwed();
+    expect((await stateOf(thread, 'spent failure'))?.state).toBe('failed');
+    expect((await post([id])).status).toBeLessThan(300);
+    await receiveOwed();
+    expect((await stateOf(thread, 'spent failure'))?.state).toBe('placed');
+  });
+});
+
+describe('a failure leads to another placement (ISS-2190)', () => {
+  it('puts a failed, unsettled message back to the receiver, and marks it exhausted after the limit with a visible record', async () => {
+    const thread = await chat.say(chat.bob, 'retry source message');
+    await expect
+      .poll(async () => (await stateOf(thread, 'retry source'))?.state, { timeout: 20_000 })
+      .toBe('placed');
+    const first = await plantFailed(thread, 'back again', 0);
+    await receiveOwed();
+    const [after] = await rows<{ replaced: string | null; attempt: string | null }>(
+      sql`SELECT output->'receiver'->>'replaced' AS replaced, output->'receiver'->>'attempt' AS attempt FROM support_actions WHERE id = ${first}::uuid`,
+    );
+    expect(after?.replaced).toBe('1');
+    const spent = await plantFailed(thread, 'out of tries', 2);
+    await receiveOwed();
+    const [done] = await rows<{ state: string; exhausted: string | null }>(
+      sql`SELECT output->'receiver'->>'state' AS state, output->'receiver'->>'exhausted' AS exhausted FROM support_actions WHERE id = ${spent}::uuid`,
+    );
+    expect(done).toEqual({ state: 'failed', exhausted: 'true' });
+    const [record] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM support_actions WHERE tool = 'receiver_failed' AND output->>'code' = 'RECEIVER_RETRIES_SPENT' AND input::text LIKE ${`%${spent}%`}`,
+    );
+    expect(record?.n).toBe(1);
+  });
+});
+
+describe('a master post names its session (ISS-2190)', () => {
+  it('records the master session of its author and project on the row', async () => {
+    const thread = await chat.say(chat.bob, 'who posted message');
+    await expect
+      .poll(async () => (await stateOf(thread, 'who posted'))?.state, { timeout: 20_000 })
+      .toBe('placed');
+    const run = crypto.randomUUID();
+    await db.execute(sql`
+      INSERT INTO pipeline_runs (id, project_id, kind, status, created_at, started_at, metadata)
+      VALUES (${run}::uuid, ${w.projectId}::uuid, 'system', 'running', now(), now(), '{}'::jsonb)`);
+    const [made] = await rows<{ id: string }>(sql`
+      INSERT INTO agent_sessions (project_id, user_id, pipeline_run_id, kind, status)
+      VALUES (${w.projectId}::uuid, ${w.ownerId}::uuid, ${run}::uuid, 'master', 'running') RETURNING id`);
+    const said = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
+      rid: chat.rid,
+      thread,
+      text: 'Posted by the master.',
+    });
+    expect(said.status, JSON.stringify(said.body)).toBeLessThan(300);
+    const [row] = await rows<{ session_id: string | null }>(
+      sql`SELECT session_id FROM support_actions WHERE tool = 'master_post' AND thread = ${thread} ORDER BY created_at DESC LIMIT 1`,
+    );
+    expect(row?.session_id).toBe(made?.id);
   });
 });

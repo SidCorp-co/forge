@@ -16,6 +16,7 @@ import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { roomById } from '../../src/support/store.js';
 import { roomAuth } from '../../src/support/thread.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { placeMessage } from '../helpers/placed-message.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -63,7 +64,9 @@ async function seed(o: {
         : sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
               VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${o.thread}, 'routed', 'session', 'master_post', ${JSON.stringify({ text: o.text, voice: 'master', ...(o.answers ? { answers: o.answers } : {}) })}::jsonb, ${sqlTimestamp(at)}) RETURNING id`,
   );
-  return String(r?.id);
+  const id = String(r?.id);
+  if (kind === 'message_in' && !o.unplaced) await placeMessage(id, [w.projectId]);
+  return id;
 }
 const voicedOf = async (id: string) =>
   (
@@ -71,6 +74,9 @@ const voicedOf = async (id: string) =>
       sql`SELECT output->'voiced' AS v FROM support_actions WHERE id = ${id}::uuid`,
     )
   )[0]?.v;
+const retractedOf = async (id: string) =>
+  ((await voicedOf(id)) as { retracted?: { reason?: string }; projects?: string[] } | null)
+    ?.retracted?.reason !== undefined;
 const owedTexts = async () => (await roomMessagesOwed(w.projectId)).map((m) => m.text).sort();
 
 beforeAll(async () => {
@@ -180,11 +186,13 @@ describe('the conversion backlog carries a person open question only', () => {
     });
 
     expect(await retractBacklogBlocks()).toBe(4);
-    expect(await voicedOf(botOld)).toBeNull();
-    expect(await voicedOf(answeredOld)).toBeNull();
-    expect(await voicedOf(markedAnswered)).toBeNull();
+    expect(await retractedOf(botOld), 'botOld keeps its block and its reason').toBe(true);
+    expect(await retractedOf(answeredOld), 'answeredOld keeps its block and its reason').toBe(true);
+    expect(await retractedOf(markedAnswered), 'markedAnswered keeps its block and its reason').toBe(
+      true,
+    );
     // a live row of the same kind (a bot's) goes with them: no master waits on it
-    expect(await voicedOf(liveBot)).toBeNull();
+    expect(await retractedOf(liveBot), 'liveBot keeps its block and its reason').toBe(true);
     expect(await voicedOf(markedOpen)).toEqual({ ...block, backlog: true });
     expect(await retractBacklogBlocks()).toBe(0);
   });
@@ -436,7 +444,7 @@ describe('ISS-1885 s8: the old session decisions and the 24-hour window', () => 
       output: { voiced: { projects: [w.projectId], basis: 'only' } },
     });
     await retractBacklogBlocks();
-    expect(await voicedOf(stale)).toBeNull();
+    expect(await retractedOf(stale)).toBe(true);
     expect(await voicedOf(live)).toBeTruthy();
   });
 });

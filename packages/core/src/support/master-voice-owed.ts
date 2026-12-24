@@ -7,8 +7,9 @@
 
 import { and, asc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { projects } from '../db/schema-projects.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
-import { personsOpenQuestions } from './master-voice-person.js';
+import { personsReading } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
 import { placedAsExchange } from './placed-exchange.js';
 import { NOT_IN_RECEIVER } from './receiver-state.js';
@@ -16,6 +17,7 @@ import {
   answersOfRow,
   answersThread,
   closesCarriedNote,
+  MASTER_POST,
   postAnswersMessage,
   postAnswersOf,
   postProjectOf,
@@ -82,7 +84,10 @@ export interface HeardMessage {
   core?: boolean;
   /** Why this master was chosen for it (`master-voice-reach.ts`); absent on a row recorded before the basis was kept. */
   basis?: VoicedBasis;
+  answeredBy?: { project: string; at: string };
 }
+
+export const ANSWERED_BY_OTHER_SHOWN_MS = 6 * 60 * 60_000;
 
 const handedOf = (r: { handedAt: string | null }): Date | undefined =>
   r.handedAt && !Number.isNaN(Date.parse(r.handedAt)) ? new Date(r.handedAt) : undefined;
@@ -92,6 +97,7 @@ export const roomMessagesOwed = (projectId: string, now: Date = new Date()) =>
   owedRead(
     sql`${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text)`,
     now,
+    projectId,
   );
 
 export const roomMessagesOwedOn = (roomId: string, now: Date = new Date()) =>
@@ -100,7 +106,11 @@ export const roomMessagesOwedOn = (roomId: string, now: Date = new Date()) =>
     now,
   );
 
-async function owedRead(scope: SQL, now: Date): Promise<(HeardMessage & { sinceMs: number })[]> {
+async function owedRead(
+  scope: SQL,
+  now: Date,
+  forProject?: string,
+): Promise<(HeardMessage & { sinceMs: number })[]> {
   const rows = await db
     .select({
       id: supportActions.id,
@@ -173,10 +183,40 @@ async function owedRead(scope: SQL, now: Date): Promise<(HeardMessage & { sinceM
         closesCarriedNote,
       ),
     );
+  const settlers = (r: (typeof rows)[number]) =>
+    answers.filter(
+      (a) =>
+        a.rid === r.rid &&
+        a.thread === r.thread &&
+        a.at > r.createdAt &&
+        a.post &&
+        postAnswersMessage(
+          { at: a.at, tool: a.tool, answers: answersOfRow(a.named), project: a.project },
+          {
+            id: r.id,
+            createdAt: r.createdAt,
+            handedAt: handedOf(r),
+            projects: answersOfRow(r.projects),
+          },
+        ),
+    );
+  const answeredByOther = (r: (typeof rows)[number]) => {
+    if (!forProject || r.actorKind === 'core') return null;
+    const settled = settlers(r);
+    if (settled.length === 0) return null;
+    if (settled.some((a) => a.tool !== MASTER_POST || a.project === forProject)) return null;
+    const last = settled.reduce((x, y) => (y.at > x.at ? y : x));
+    return now.getTime() - last.at.getTime() <= ANSWERED_BY_OTHER_SHOWN_MS && last.project
+      ? { project: last.project, at: last.at }
+      : null;
+  };
+  const projectNames = new Map<string, string>();
   const unanswered = rows
     .map((r) => {
       const input = r.input as { text?: unknown; note?: unknown; editOf?: unknown } | null;
       const core = r.actorKind === 'core';
+      const other = answeredByOther(r);
+      if (other) projectNames.set(other.project, other.project);
       return {
         core,
         id: r.id,
@@ -188,27 +228,21 @@ async function owedRead(scope: SQL, now: Date): Promise<(HeardMessage & { sinceM
         edit: typeof input?.editOf === 'string',
         ...(r.basis ? { basis: r.basis } : {}),
         createdAt: r.createdAt,
-        answered: answers.some(
-          (a) =>
-            a.rid === r.rid &&
-            a.thread === r.thread &&
-            a.at > r.createdAt &&
-            (core ||
-              (a.post &&
-                postAnswersMessage(
-                  { at: a.at, tool: a.tool, answers: answersOfRow(a.named), project: a.project },
-                  {
-                    id: r.id,
-                    createdAt: r.createdAt,
-                    handedAt: handedOf(r),
-                    projects: answersOfRow(r.projects),
-                  },
-                ))),
-        ),
+        other,
+        answered: core
+          ? answers.some((a) => a.rid === r.rid && a.thread === r.thread && a.at > r.createdAt)
+          : settlers(r).length > 0,
         sinceMs: Math.max(0, now.getTime() - r.createdAt.getTime()),
       };
     })
-    .filter((m) => !m.answered);
+    .filter((m) => !m.answered || m.other);
+  if (projectNames.size > 0) {
+    const named = await db
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(inArray(projects.id, [...projectNames.keys()]));
+    for (const n of named) projectNames.set(n.id, n.name);
+  }
   // and only a person's open question: a bot's post, a machine notice and a message with a later post
   // in its thread, on any record of the chat room, are no master's wait, whoever recorded a block on it
   // (`master-voice-person.ts`); read here so it holds for rows recorded live as for those a sweep carried
@@ -218,17 +252,33 @@ async function owedRead(scope: SQL, now: Date): Promise<(HeardMessage & { sinceM
     const ofRid = rows
       .filter((r) => r.rid === rid && r.actorKind !== 'core')
       .map((r) => ({ ...r, handedAt: handedOf(r), projects: answersOfRow(r.projects) }));
-    for (const id of await personsOpenQuestions(rid, ofRid)) keep.add(id);
+    const { persons, open } = await personsReading(rid, ofRid);
+    for (const id of open) keep.add(id);
+    const shown = new Set(unanswered.filter((m) => m.other).map((m) => m.id));
+    for (const p of persons) if (shown.has(p.id)) keep.add(p.id);
   }
   // one fact owed once: copies of it on several records of the room, or recorded twice, are one wait (ISS-1965)
   const seen = new Set<string>();
   return unanswered
     .filter((m) => m.core || keep.has(m.id))
+    .filter((m) => m.other || !m.answered)
     .filter((m) => {
       if (!m.core) return true;
       const key = `${m.rid}\u0000${m.thread}\u0000${m.text}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
-    });
+    })
+    .map(({ other, answered: _answered, ...m }) => ({
+      ...m,
+      answered: Boolean(other),
+      ...(other
+        ? {
+            answeredBy: {
+              project: projectNames.get(other.project) ?? other.project,
+              at: other.at.toISOString(),
+            },
+          }
+        : {}),
+    }));
 }

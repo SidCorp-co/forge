@@ -7,6 +7,7 @@ import type { SecretForm, SecretShapeField } from "@forge/contracts/secret-slots
 import { useState } from "react";
 import { Banner, Button, Field, focusOnMount, Input } from "@/design";
 import { formatApiError } from "@/lib/api/error";
+import { noAutofill, newSecret } from "@/lib/no-autofill";
 import { useCopy } from "@/lib/i18n/interface-language";
 
 /**
@@ -66,7 +67,7 @@ export function ValueForm({
 			{form.kind === "value" ? (
 				<div className="max-w-md">
 					<Field label={t("settings.project.secrets.value")}>
-						<Input ref={first} type="password" autoComplete="new-password" value={value} onChange={(e) => setValue(e.target.value)} />
+						<Input ref={first} {...newSecret("secret-value")} value={value} onChange={(e) => setValue(e.target.value)} />
 					</Field>
 				</div>
 			) : form.kind === "file" ? (
@@ -90,9 +91,8 @@ export function ValueForm({
 						<Field key={f.key} label={f.label} hint={f.optional ? t("settings.project.secrets.optional") : undefined}>
 							<Input
 								ref={i === 0 ? first : undefined}
-								type={f.secret ? "password" : "text"}
+								{...(f.secret ? newSecret(`secret-${f.key}`) : noAutofill(`secret-${f.key}`))}
 								inputMode={PORT.test(f.key) ? "numeric" : undefined}
-								autoComplete={f.secret ? "new-password" : "off"}
 								placeholder={f.example}
 								value={fields[f.key] ?? ""}
 								onChange={(e) => setFields({ ...fields, [f.key]: e.target.value })}

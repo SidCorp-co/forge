@@ -15,6 +15,11 @@ describe('the answerer and the voiced project of one message are one fact (ISS-2
     expect(answererAfterPlacement({ by: 'master', project: 'orvio' }, ['epod', 'orvio'])).toEqual({
       by: 'master',
       project: 'epod',
+      projects: ['epod', 'orvio'],
+    });
+    expect(answererAfterPlacement({ by: 'master', project: 'orvio' }, ['epod'])).toEqual({
+      by: 'master',
+      project: 'epod',
     });
   });
   it('a session answerer, or a message placed on nothing, is left alone', () => {

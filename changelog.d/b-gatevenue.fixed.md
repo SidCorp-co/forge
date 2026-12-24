@@ -1,0 +1,1 @@
+**A release cut waits for its gate check.** A running or unreported check is waited for within its declared timeout, a silent one names the seconds waited, and a decision park never delivered goes once to the project's named venue.

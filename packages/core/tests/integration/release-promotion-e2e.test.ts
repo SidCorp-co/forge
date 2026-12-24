@@ -18,6 +18,7 @@ import { db } from '../../src/db/client.js';
 import { admitChangeRequestMerge } from '../../src/release-batch/change-request-merge.js';
 import { api } from '../helpers/api.js';
 import { closeWorld, settleOutbox, startQueue, testEnv } from '../helpers/ecosystem-world.js';
+import { skipGateWaits } from '../helpers/gate-clock.js';
 import { underStrict } from '../helpers/project-controls.js';
 import {
   call,
@@ -37,6 +38,8 @@ import {
   world,
 } from '../helpers/promotion-world.js';
 import { declareGate } from '../helpers/release-world.js';
+
+skipGateWaits();
 
 const planted = vi.hoisted(() => ({
   compares: 0,

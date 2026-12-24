@@ -237,4 +237,31 @@ describe('the release deploy waits for the declared gate check to finish', () =>
     expect(debts).toHaveLength(1);
     expect(debts[0]?.detail).toContain('after waiting 30 seconds');
   });
+  it('a check that never reports names the seconds waited, not the report window (ISS-841 c4)', async () => {
+    await declareGate(projectId, { ...GATE, timeoutSeconds: 30 }, 'yolo');
+    const runId = await claimedThenAsk([]);
+    fakeGateClock();
+
+    await refusalOf(runId);
+
+    const debts = await openDebts();
+    expect(debts).toHaveLength(1);
+    expect(debts[0]?.detail).toContain('after waiting 30 seconds');
+    expect(debts[0]?.detail).not.toContain('waited for up to');
+  });
+
+  it('the cut itself waits for a running check and is cut, with no debt, once it ends green (ISS-841 c4)', async () => {
+    await declareGate(projectId, GATE, 'yolo');
+    const id = await heldRow('pass');
+    gateHost.checks = [running()];
+    const clock = fakeGateClock((poll) => {
+      if (poll === 2) gateHost.checks = [run('success')];
+    });
+
+    const cut = await fx.claim([id]);
+
+    expect(cut.runId).toBeTruthy();
+    expect(clock.sleeps).toEqual([15_000, 15_000]);
+    expect(await openDebts()).toHaveLength(0);
+  });
 });

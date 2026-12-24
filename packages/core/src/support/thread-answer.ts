@@ -123,11 +123,14 @@ export function postAnswersMessage(
 ): boolean {
   if (!answersMessage(post.at, message)) return false;
   if (post.tool !== MASTER_POST) return true;
-  if (!post.answers.includes(message.id)) return false;
-  return (
-    message.projects.length === 0 ||
-    (post.project !== null && message.projects.includes(post.project))
-  );
+  if (post.answers.length > 0) {
+    if (!post.answers.includes(message.id)) return false;
+    return (
+      message.projects.length === 0 ||
+      (post.project !== null && message.projects.includes(post.project))
+    );
+  }
+  return post.project !== null && message.projects.includes(post.project);
 }
 
 export const postAnswersOf: SQL = sql`COALESCE(${supportActions.input}->'answers', '[]'::jsonb)`;

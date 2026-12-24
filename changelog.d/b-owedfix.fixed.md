@@ -1,0 +1,1 @@
+**A master's post settles the right messages.** It settles those it names in `answers`, or its own project's earlier messages in that thread; wrongly retracted messages are owed again, and promises charge the project that made them.

@@ -98,9 +98,11 @@ export async function cutPromotionRelease(
     );
   }
   // the promotion carries the request's head to production: the declared gate is read at that head
-  await assertDeclaredGate(projectId, {
-    request: { number: request.number, headSha: request.headSha },
-  });
+  await assertDeclaredGate(
+    projectId,
+    { request: { number: request.number, headSha: request.headSha } },
+    { wait: true },
+  );
   const step: ReleaseMergeStep = {
     pullRequestId: request.id,
     host: request.host,

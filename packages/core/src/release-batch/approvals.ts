@@ -20,6 +20,7 @@ import { RefusalError } from '../lib/refusal.js';
 import { notFound } from '../middleware/route-errors.js';
 import { emitEvent } from '../outbox/index.js';
 import { approvalRequired, gateOf, readReleasePath } from '../project-config/index.js';
+import { assertApprovalNamesBindingHead } from './approval-binding-head.js';
 import { type Carry, parseCarry } from './approval-carry.js';
 import { approvalChecklistRefusals } from './approval-checklist.js';
 import { evidenceEnvironmentOf } from './approval-evidence.js';
@@ -236,6 +237,7 @@ export async function requestApproval(input: {
     );
   }
   const environment = await evidenceEnvironment(projectId, body.evidence.environment);
+  await assertApprovalNamesBindingHead({ projectId, runId, commit: body.evidence.commit });
   const [row] = await db
     .insert(releaseApprovals)
     .values({

@@ -77,13 +77,20 @@ export async function postInVoicedThread(
     incidents?: string[];
   }>
 > {
-  const unkept = await closesRefusal(room, input.thread, input.closes);
+  const unkept = await closesRefusal(room, input.thread, input.closes, actor.projectId);
   if (unkept) return unkept;
   const slot = input.ask ? await reservedBefore(actor, room, input.thread, input.ask) : null;
   if (slot && !slot.ok) return slot;
   // the owed item is stored before the words go out; a post that fails takes it back (ISS-1885)
   const promise = input.promise
-    ? await recordPromise(room, input.thread, actor.userId, input.promise)
+    ? await recordPromise(
+        room,
+        input.thread,
+        actor.userId,
+        input.promise,
+        new Date(),
+        actor.projectId,
+      )
     : undefined;
   let posted: Awaited<ReturnType<typeof postInThread>>;
   try {

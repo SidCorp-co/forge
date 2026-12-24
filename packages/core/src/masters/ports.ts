@@ -104,6 +104,7 @@ export interface RoomAskOwed {
     overdue?: true;
     core?: true;
     asked?: { at: string; messageId: string | null; sinceMs: number; noAnswer?: true };
+    answeredBy?: { project: string; at: string };
   };
 }
 

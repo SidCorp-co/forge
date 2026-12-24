@@ -130,3 +130,29 @@ describe('silent-run reaper on a real database (ISS-2136)', () => {
     expect(told.map((n) => n.user_id)).toEqual([masterUserId]);
   }, 120_000);
 });
+
+describe('only the run’s own holder keeps it alive (ISS-2136)', () => {
+  it('a renewal by a holder that also holds an issue outside the run is no sign of work', async () => {
+    await issue(3);
+    await issue(4);
+    const run = await declare(3);
+    await db.execute(sql`UPDATE agent_sessions SET created_at = now() - interval '50 minutes',
+      started_at = now() - interval '50 minutes' WHERE id = ${run.sessionId}`);
+    const renewed = JSON.stringify({
+      holder: 'forge-master-box',
+      renewedAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+      minutes: 90,
+    });
+    for (const seq of [3, 4])
+      await db.execute(sql`
+        INSERT INTO issue_work_state (issue_id, lease, lease_device_id)
+        VALUES (${ids[seq]}, ${renewed}::jsonb, ${deviceId})
+        ON CONFLICT (issue_id) DO UPDATE SET lease = EXCLUDED.lease, lease_device_id = EXCLUDED.lease_device_id`);
+    const { reapSilentRuns } = await import('../../src/devices/silent-run-reaper.js');
+    await reapSilentRuns(new Date());
+    const [mark] = (await db.execute(
+      sql`SELECT metadata -> 'suspectedZombie' AS mark FROM pipeline_runs WHERE id = ${run.runId}`,
+    )) as unknown as Array<{ mark: unknown }>;
+    expect(mark?.mark, 'another holder’s renewal read as this run’s work').not.toBeNull();
+  }, 120_000);
+});

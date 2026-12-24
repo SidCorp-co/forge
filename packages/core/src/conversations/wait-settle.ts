@@ -1,19 +1,20 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { conversationNodes } from '../db/schema-conversation-tree.js';
 
 const LIVE = ['open', 'waiting'] as const;
 
-/**
- * Closes the live wait nodes of a project whose statement or fields match `pattern` (a Postgres
- * regex) and whose birth `settles` says the record has answered. Returns the ids it closed. The
- * support module decides what settles a wait; this module owns the node table the close writes.
- */
+export interface WaitSettleResult {
+  closed: string[];
+  keptForFollowUp: string[];
+}
+
+/** A wait with a live follow-up under it stays open: the record's outcome did not answer that follow-up. */
 export async function closeLiveWaitsMatching(
   projectId: string,
   pattern: string,
   settles: (born: Date) => boolean,
-): Promise<string[]> {
+): Promise<WaitSettleResult> {
   const waits = await db
     .select({ id: conversationNodes.id, createdAt: conversationNodes.createdAt })
     .from(conversationNodes)
@@ -25,14 +26,27 @@ export async function closeLiveWaitsMatching(
         sql`(${conversationNodes.statement} ~* ${pattern} OR ${conversationNodes.fields}::text ~* ${pattern})`,
       ),
     );
-  const settled = waits.filter((w) => settles(w.createdAt)).map((w) => w.id);
-  if (settled.length === 0) return [];
-  const now = new Date();
-  await db
-    .update(conversationNodes)
-    .set({ state: 'closed', closedAt: now, lastTouchedAt: now })
+  const answered = waits.filter((w) => settles(w.createdAt)).map((w) => w.id);
+  if (answered.length === 0) return { closed: [], keptForFollowUp: [] };
+  const followed = await db
+    .selectDistinct({ id: conversationNodes.parentId })
+    .from(conversationNodes)
     .where(
-      and(inArray(conversationNodes.id, settled), inArray(conversationNodes.state, [...LIVE])),
+      and(
+        inArray(conversationNodes.parentId, answered),
+        ne(conversationNodes.state, 'closed'),
+        ne(conversationNodes.state, 'dropped'),
+      ),
     );
-  return settled;
+  const kept = new Set(followed.flatMap((f) => (f.id ? [f.id] : [])));
+  const settled = answered.filter((id) => !kept.has(id));
+  const now = new Date();
+  if (settled.length > 0)
+    await db
+      .update(conversationNodes)
+      .set({ state: 'closed', closedAt: now, lastTouchedAt: now })
+      .where(
+        and(inArray(conversationNodes.id, settled), inArray(conversationNodes.state, [...LIVE])),
+      );
+  return { closed: settled, keptForFollowUp: [...kept] };
 }

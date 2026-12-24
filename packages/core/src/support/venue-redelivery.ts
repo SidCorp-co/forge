@@ -1,7 +1,7 @@
-// An open product question is put once to the venue its project names later (ISS-1977 c3).
+// A question written without ever being delivered (ISS-2112) is put once to its project's venue, or the default route.
 
 import type { DecisionVenue } from '@forge/contracts/support-technical';
-import { and, eq, isNotNull, or } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentQuestions } from '../db/schema-questions.js';
 import { logger } from '../lib/logger.js';
@@ -10,6 +10,8 @@ import { decisionVenueOf } from './decision-venue.js';
 import { deliverToDecider } from './product-decider-delivery.js';
 
 const PER_SWEEP = 50;
+const UNDELIVERED_AFTER_MS = 2 * 60 * 1000;
+export const DEFAULT_VENUE_KEY = 'default';
 
 export const venueKeyOf = (venue: DecisionVenue): string =>
   venue.kind === 'dm' ? 'dm' : `thread:${venue.rid}:${venue.tmid}`;
@@ -28,7 +30,7 @@ export interface VenueRedeliveryTally {
   skipped: number;
 }
 
-async function deliveredOpenQuestions() {
+async function openQuestionsToPut() {
   return db
     .select({
       id: agentQuestions.id,
@@ -43,7 +45,18 @@ async function deliveredOpenQuestions() {
       and(
         eq(agentQuestions.status, 'open'),
         isNotNull(agentQuestions.askedOfUserId),
-        or(isNotNull(agentQuestions.deciderDmRid), isNotNull(agentQuestions.deciderThreadRid)),
+        or(
+          isNotNull(agentQuestions.deciderDmRid),
+          isNotNull(agentQuestions.deciderThreadRid),
+          and(
+            eq(agentQuestions.blockerKind, 'human'),
+            isNull(agentQuestions.deciderDmRid),
+            isNull(agentQuestions.deciderThreadRid),
+            sql`${agentQuestions.createdAt} < now() - ${UNDELIVERED_AFTER_MS} * interval '1 millisecond'`,
+            sql`not exists (select 1 from question_venue_redeliveries r where r.question_id = ${agentQuestions.id}
+              and (r.reached = true or r.attempts >= 3))`,
+          ),
+        ),
       ),
     )
     .orderBy(agentQuestions.createdAt)
@@ -53,16 +66,17 @@ async function deliveredOpenQuestions() {
 export async function redeliverToNamedVenues(): Promise<VenueRedeliveryTally> {
   const tally: VenueRedeliveryTally = { put: 0, failed: 0, skipped: 0 };
   const venues = new Map<string, DecisionVenue | null>();
-  for (const q of await deliveredOpenQuestions()) {
+  for (const q of await openQuestionsToPut()) {
     if (!q.askedOf) continue;
     if (!venues.has(q.projectId)) venues.set(q.projectId, await decisionVenueOf(q.projectId));
     const venue = venues.get(q.projectId);
-    if (!venue) continue;
-    if (deliveredTo(venue, q)) {
+    const neverDelivered = q.dmRid === null && q.threadRid === null;
+    if (!venue && !neverDelivered) continue;
+    if (venue && deliveredTo(venue, q)) {
       tally.skipped++;
       continue;
     }
-    const key = venueKeyOf(venue);
+    const key = venue ? venueKeyOf(venue) : DEFAULT_VENUE_KEY;
     if (!(await claimVenueRedelivery(q.id, key))) {
       tally.skipped++;
       continue;

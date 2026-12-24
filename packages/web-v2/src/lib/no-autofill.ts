@@ -9,3 +9,8 @@ export function noAutofill(name: string) {
 		"data-form-type": "other",
 	} as const;
 }
+
+// The password input of that same form: a NEW secret, never a stored login for the browser to fill.
+export function newSecret(name: string) {
+	return { type: "password", name, autoComplete: "new-password" } as const;
+}

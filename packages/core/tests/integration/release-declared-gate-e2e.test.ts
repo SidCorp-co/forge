@@ -17,6 +17,7 @@ import { createReleaseBatch } from '../../src/release-batch/create.js';
 import { sweepAutomaticReleases } from '../../src/release-batch/release-sweep.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { createTestProject, createTestUser, rows, truncateAll } from '../helpers/factories.js';
+import { skipGateWaits } from '../helpers/gate-clock.js';
 import { declareControls } from '../helpers/project-controls.js';
 import {
   declareGate,
@@ -26,6 +27,8 @@ import {
   seedProductionDeployTrigger,
   verdictComment,
 } from '../helpers/release-world.js';
+
+skipGateWaits();
 
 /**
  * The source host as a planted GitHub: it answers only where a test turns it on, so every other
@@ -269,8 +272,8 @@ describe('under strict, a project’s declared validation gate holds where a com
     const err = await refusedCut(id);
 
     expect(err.refusals[0]?.code).toBe('RELEASE_GATE_CHECK_PENDING');
-    expect(err.refusals[0]?.detail).toContain('has not reported');
-    expect(err.refusals[0]?.detail).toContain('30 minutes');
+    expect(err.refusals[0]?.detail).toContain('had not reported');
+    expect(err.refusals[0]?.detail).toContain('after waiting');
   });
 
   it('holds a check that never reports as SILENT, naming the wait and what clears it', async () => {

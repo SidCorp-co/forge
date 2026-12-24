@@ -283,7 +283,7 @@ export async function createReleaseBatch(
   const decl = report.declaration;
   if (decl?.kind !== 'gated') throw blockerRefusal('NO_RELEASE_GATE');
   // the project's declared validation gate, read at the commit this release would put on production
-  await assertDeclaredGate(projectId, gateAtProduction(decl));
+  await assertDeclaredGate(projectId, gateAtProduction(decl), { wait: true });
   await assertHeadNotTagged(projectId, issueIds);
   const { defaultBranch, promotePlanned } = releaseBranches(decl.path);
   const deployPlanned = plan.channels.length > 0;

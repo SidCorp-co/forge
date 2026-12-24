@@ -1,6 +1,6 @@
 import { ISSUE_DISPATCH_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { and, eq } from 'drizzle-orm';
-import { closeLiveWaitsMatching } from '../conversations/index.js';
+import { closeLiveWaitsMatching, type WaitSettleResult } from '../conversations/index.js';
 import { db } from '../db/client.js';
 import { comments } from '../db/schema-comments.js';
 import { issues } from '../db/schema-issues.js';
@@ -33,7 +33,7 @@ export async function settleWaitsNaming(
   projectId: string,
   issueId: string,
   outcome: (issue: { mergedAt: Date | null }) => RecordedOutcome | null,
-): Promise<string[]> {
+): Promise<WaitSettleResult> {
   const [issue] = await db
     .select({
       issSeq: issues.issSeq,
@@ -42,9 +42,10 @@ export async function settleWaitsNaming(
     .from(issues)
     .where(and(eq(issues.id, issueId), eq(issues.projectId, projectId)))
     .limit(1);
-  if (!issue) return [];
+  const none: WaitSettleResult = { closed: [], keptForFollowUp: [] };
+  if (!issue) return none;
   const recorded = outcome(issue);
-  if (!recorded) return [];
+  if (!recorded) return none;
   const pattern = keyPatternOf(issue.issSeq);
   return closeLiveWaitsMatching(projectId, pattern, (born) => settlesWait(born, recorded));
 }
@@ -66,11 +67,16 @@ async function commentAnswers(commentId: string): Promise<{ answers: boolean; at
   return { answers: parent?.intent === 'question', at: c.at };
 }
 
-async function guarded(of: string, run: () => Promise<string[]>): Promise<void> {
+async function guarded(of: string, run: () => Promise<WaitSettleResult>): Promise<void> {
   try {
-    const closed = await run();
+    const { closed, keptForFollowUp } = await run();
     if (closed.length > 0)
       logger.info({ of, closed }, 'receiver-wait-settle: waits settled by the record');
+    if (keptForFollowUp.length > 0)
+      logger.warn(
+        { of, kept: keptForFollowUp },
+        'receiver-wait-settle: the record answered these waits but a follow-up is attached to each and nobody answered it, so they stay open',
+      );
   } catch (err) {
     logger.error({ err, of }, 'receiver-wait-settle: settling failed');
     throw err;
@@ -103,7 +109,7 @@ export function registerWaitSettle(): void {
     handle: (p) =>
       guarded('comment.created', async () => {
         const said = await commentAnswers(p.commentId);
-        if (!said?.answers) return [];
+        if (!said?.answers) return { closed: [], keptForFollowUp: [] };
         return settleWaitsNaming(p.projectId, p.issueId, () => ({ kind: 'answer', at: said.at }));
       }),
   });

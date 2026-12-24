@@ -18,6 +18,16 @@ describe('a message is an exchange only where every point it was placed on asks 
   });
 });
 
+describe('a fact placed before the v6 teaching asks something (ISS-2207)', () => {
+  const before = new Date('2026-12-23T22:20:00Z');
+  const after = new Date('2026-12-25T01:00:00Z');
+  it('is no exchange before it, and is one after; a closed point is one either way', () => {
+    expect(isExchange([{ kind: 'fact', state: 'open', placedAt: before }])).toBe(false);
+    expect(isExchange([{ kind: 'fact', state: 'open', placedAt: after }])).toBe(true);
+    expect(isExchange([{ kind: 'wait', state: 'closed', placedAt: before }])).toBe(true);
+  });
+});
+
 describe('the receiver is taught how to say a message is an exchange (ISS-2207)', () => {
   const body = seededTeaching().get('guide-room-receiver')?.body ?? '';
   it('names the fact point and the closed point, and that delivery follows what it places', () => {

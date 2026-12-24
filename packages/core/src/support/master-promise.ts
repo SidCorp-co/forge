@@ -1,9 +1,8 @@
 // What a master promised a room, kept as data (ISS-1885, REQ-128, roto 2026-12-18): "I will ask you X" in
 // prose was owed to nobody and was asked eleven hours late. A post naming `promise` has core store one owed
 // item of its thread BEFORE the words go out (a `routed` row under the tool `master_promise`, so no new
-// storage), and only a later post the chat server delivered and that names it in `closes` settles it: a
-// question prepared and never sent leaves it open. It reaches the master's pass once its time is out
-// (`masters/owed-room-asks.ts`). Core writes none of the words and refuses nothing about their content.
+// storage), and only a later delivered post naming it in `closes` settles it. It reaches the master's pass
+// once its time is out (`masters/owed-room-asks.ts`). Core writes none of the words.
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
@@ -50,6 +49,10 @@ export const askNotInVoicedThreadRefusal = (
       )
     : null;
 
+// Charged to the master's project (`input.for`), not the record's project it was posted through (ISS-2207).
+const chargedTo = (projectId: string) =>
+  sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text) = ${projectId}`;
+
 /** Whether a delivered post already closed the promise `id`. */
 async function closedBy(id: string): Promise<boolean> {
   const [row] = await db
@@ -71,6 +74,7 @@ export async function closesRefusal(
   room: RoomRow,
   thread: string,
   closes: string | undefined,
+  projectId: string = room.projectId,
 ): Promise<Outcome<never> | null> {
   if (!closes) return null;
   const [row] = await db
@@ -80,7 +84,7 @@ export async function closesRefusal(
       and(
         eq(supportActions.id, closes),
         eq(supportActions.tool, PROMISE_TOOL),
-        eq(supportActions.projectId, room.projectId),
+        chargedTo(projectId),
       ),
     )
     .limit(1);
@@ -108,6 +112,7 @@ export async function recordPromise(
   by: string,
   promise: NonNullable<SupportMasterPostRequest['promise']>,
   now: Date = new Date(),
+  projectId: string = room.projectId,
 ): Promise<string> {
   const dueAt = new Date(now.getTime() + (promise.dueInHours ?? DEFAULT_DUE_HOURS) * 3_600_000);
   const row = await insertAction({
@@ -118,7 +123,13 @@ export async function recordPromise(
     kind: 'routed',
     actorKind: 'session',
     tool: PROMISE_TOOL,
-    input: { what: promise.what, by, voice: 'master', dueAt: dueAt.toISOString() },
+    input: {
+      what: promise.what,
+      by,
+      voice: 'master',
+      dueAt: dueAt.toISOString(),
+      ...(projectId === room.projectId ? {} : { for: projectId }),
+    },
   });
   if (!row) throw new Error(`the promise in thread ${thread} of room ${room.rid} was not recorded`);
   return row.id;
@@ -147,7 +158,7 @@ export async function roomPromisesOwed(
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(
       and(
-        eq(supportActions.projectId, projectId),
+        chargedTo(projectId),
         eq(supportActions.tool, PROMISE_TOOL),
         sql`(${supportActions.input}->>'dueAt')::timestamptz <= ${now.toISOString()}::timestamptz`,
         sql`NOT EXISTS (SELECT 1 FROM support_actions c WHERE c.tool = ${POST_TOOL}

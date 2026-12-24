@@ -12,6 +12,8 @@ export interface ReceiverMark {
   at: string;
   sessionId?: string;
   cause?: string;
+  replaced?: number;
+  exhausted?: boolean;
 }
 
 const STATE = sql`(${supportActions.output}->'receiver'->>'state')`;

@@ -271,6 +271,23 @@ export async function voicedBlockOf(
   return { projects: mine, basis: reach.basis };
 }
 
+export async function placedVoicedBlockOf(
+  room: RoomRow,
+  placedOn: readonly string[],
+): Promise<VoicedReach | null> {
+  const group = await voicedGroupOf(room);
+  if (!group) return null;
+  const ownerOf = (project: string) =>
+    (
+      group.rooms.find((r) => r.room.projectId === project && r.candidates.includes(project)) ??
+      group.rooms.find((r) => r.candidates.includes(project))
+    )?.room.id;
+  const mine = [...new Set(placedOn)].filter(
+    (p) => group.candidates.includes(p) && ownerOf(p) === room.id,
+  );
+  return mine.length > 0 ? { projects: mine, basis: 'placed' } : null;
+}
+
 /**
  * The projects a message of `thread` is owed to, chosen for the whole chat room and not for `room`'s
  * record alone (`voicedBlockOf` narrows it to the record that carries it): where `room`'s record is not the

@@ -5,12 +5,8 @@
 // rows and wakes the masters the same way (`master-voice.ts:wakeMasters`), so the one owed read
 // (`master-voice-owed.ts:roomMessagesOwed`) lists them: no second path.
 //
-// What is carried is a message the receiver placed as a WAIT (`placed-exchange.ts`: not only on facts or closed
-// points) and that is a PERSON's open question (`master-voice-person.ts`): not a bot's post or a machine notice, and
-// with no later post by anyone in its thread, on any record of the chat room; and the message was not dropped. Rows the first sweep marked that fail the same test are
-// taken back (`retractBacklogBlocks`). The look-back is 24 hours (BACKLOG_LOOKBACK_MS); past it
-// a block on an older backlog row is taken back too. Run twice, the second finds every message already carrying
-// its block and adds nothing.
+// Carried: a PERSON's message the receiver placed as a WAIT on a project (`tree-facts.ts`), that no master of
+// that project has answered since in its thread, and that was not dropped. Idempotent.
 
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -19,9 +15,10 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { masterVoiceOf, wakeMasters } from './master-voice.js';
 import { personsOpenQuestions } from './master-voice-person.js';
-import { voicedBlockOf } from './master-voice-reach.js';
+import { placedVoicedBlockOf } from './master-voice-reach.js';
 import { placedAsExchange } from './placed-exchange.js';
 import { type RoomRow, roomById } from './store.js';
+import { treeFactsOf } from './tree-facts.js';
 
 /**
  * How far back an unanswered message is carried. Held at 24 hours because a boot backlog handed masters a
@@ -30,7 +27,7 @@ import { type RoomRow, roomById } from './store.js';
  */
 export const BACKLOG_LOOKBACK_MS = 24 * 60 * 60_000;
 
-/** Makes each unanswered member message of a voiced room that the receiver placed owed to its masters; returns the message rows it carried. */
+/** Carries each placed, unanswered member message of a voiced room to its project's master (ISS-2207: a sweep that cannot decide by the facts carries nothing); returns the rows carried. */
 export async function carryRoomBacklogToMasters(
   room: Pick<RoomRow, 'id' | 'bindingId' | 'projectId'>,
   now: Date = new Date(),
@@ -48,8 +45,9 @@ export async function carryRoomBacklogToMasters(
       thread: supportActions.thread,
       actorKey: supportActions.actorKey,
       externalId: supportActions.externalId,
+      conversationId: supportActions.conversationId,
       input: supportActions.input,
-      text: sql<string>`${supportActions.input}->>'text'`,
+      handedAt: sql<string | null>`${supportActions.output}->'receiver'->>'at'`,
       createdAt: supportActions.createdAt,
     })
     .from(supportActions)
@@ -67,22 +65,42 @@ export async function carryRoomBacklogToMasters(
     )
     .orderBy(asc(supportActions.createdAt));
   if (heard.length === 0) return [];
-  // a person's message with nothing posted after it, on any record of the chat room (`master-voice-person.ts`)
-  const open = await personsOpenQuestions(rid, heard);
-  const owed = heard.filter((m) => open.has(m.id));
-  if (owed.length === 0) return [];
-  // each message gets the block the live path would have written on this record (`master-voice-reach.ts`)
   const record = await roomById(room.id);
   if (!record) return [];
-  const reached = new Map<string, NonNullable<Awaited<ReturnType<typeof voicedBlockOf>>>>();
-  for (const m of owed) {
-    const block = await voicedBlockOf(record, {
-      thread: m.thread,
-      text: m.text ?? '',
-      before: m.createdAt,
-    });
+  const facts = await treeFactsOf(
+    heard.flatMap((m) =>
+      m.conversationId && m.externalId
+        ? [{ conversation: m.conversationId, external: m.externalId }]
+        : [],
+    ),
+  );
+  const reached = new Map<string, NonNullable<Awaited<ReturnType<typeof placedVoicedBlockOf>>>>();
+  for (const m of heard) {
+    const placedOn =
+      m.conversationId && m.externalId
+        ? (facts.get(`${m.conversationId}|${m.externalId}`)?.projects ?? [])
+        : [];
+    const block = await placedVoicedBlockOf(record, placedOn);
     if (block) reached.set(m.id, block);
   }
+  const undecided = heard.length - reached.size;
+  if (undecided > 0)
+    logger.info(
+      { roomId: room.id, undecided },
+      'master voice: backlog messages whose placement names no project of this record were left uncarried',
+    );
+  const decided = heard
+    .filter((m) => reached.has(m.id))
+    .map((m) => ({
+      ...m,
+      handedAt:
+        m.handedAt && !Number.isNaN(Date.parse(m.handedAt)) ? new Date(m.handedAt) : undefined,
+      projects: reached.get(m.id)?.projects ?? [],
+    }));
+  if (decided.length === 0) return [];
+  const open = await personsOpenQuestions(rid, decided);
+  const owed = decided.filter((m) => open.has(m.id));
+  if (owed.length === 0) return [];
   return db.transaction(async (tx) => {
     const carriedIds: string[] = [];
     for (const m of owed) {
@@ -176,6 +194,7 @@ export async function retractBacklogBlocks(now: Date = new Date()): Promise<numb
           eq(supportActions.kind, 'message_in'),
           eq(supportActions.actorKind, 'member'),
           sql`${supportActions.output} ? 'voiced'`,
+          sql`NOT (${supportActions.output}->'voiced' ? 'retracted')`,
           sql`jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
         ),
       );
@@ -190,7 +209,14 @@ export async function retractBacklogBlocks(now: Date = new Date()): Promise<numb
     if (failing.length === 0) continue;
     const done = await db
       .update(supportActions)
-      .set({ output: sql`${supportActions.output} - 'voiced'` })
+      .set({
+        output: sql`jsonb_set(${supportActions.output}, '{voiced,retracted}', ${JSON.stringify({
+          issue: 'ISS-2207',
+          reason:
+            'not a person’s open question: a bot’s post, a machine notice, a message kept as context or one the room agent settled',
+          at: now.toISOString(),
+        })}::jsonb)`,
+      })
       .where(inArray(supportActions.id, failing))
       .returning({ id: supportActions.id });
     cleared += done.length;
