@@ -51,6 +51,7 @@ export const OUTBOX_CONSUMERS = {
 		"late-promise",
 		"lessons-applied",
 		"master-wake",
+		"park-answer",
 		"ws-broadcast",
 	],
 	"comment.updated": ["activity-feed", "ws-broadcast"],

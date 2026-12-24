@@ -156,6 +156,12 @@ interface PipelinePorts {
   personOwesAnAnswer: (executor: Tx, issueId: string) => Promise<boolean>;
   /** What an answered question's last round says the issue still waits on (ISS-257). */
   answeredHoldOf: (questionId: string) => Promise<AnswerHold | null>;
+  answerParkFromComment: (p: {
+    projectId: string;
+    issueId: string;
+    commentId: string;
+    authored: 'human' | 'agent';
+  }) => Promise<string[]>;
   /** Record on the answered round what the answer did to its issue (ISS-258). */
   recordAnswerResume: (questionId: string, resume: AnswerResume, executor?: Tx) => Promise<void>;
   refreshModuleKnowledgeForIssue: (input: {
@@ -223,6 +229,7 @@ export const postIssueNoticeOnce = port('postIssueNoticeOnce');
 export const holdsOpenHumanQuestion = port('holdsOpenHumanQuestion');
 export const personOwesAnAnswer = port('personOwesAnAnswer');
 export const answeredHoldOf = port('answeredHoldOf');
+export const answerParkFromComment = port('answerParkFromComment');
 export const recordAnswerResume = port('recordAnswerResume');
 export const refreshModuleKnowledgeForIssue = port('refreshModuleKnowledgeForIssue');
 
