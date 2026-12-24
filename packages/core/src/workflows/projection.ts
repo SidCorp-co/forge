@@ -1,4 +1,4 @@
-import { pickFields } from '@forge/contracts/projection';
+import { type ANSWER_VIEWS, pickFields } from '@forge/contracts/projection';
 import type { WorkflowHealthSummary } from '@forge/contracts/workflow-health';
 import {
   DESIGN_HEAD_FIELDS,
@@ -162,4 +162,27 @@ export function designReadOf(
   if (view === 'summary') return designSummaryOf(design);
   if (view === 'steps') return designStepsOf(design, range);
   return design;
+}
+
+export type DesignAct = 'propose' | 'decide' | 'withdraw' | 'link_build';
+
+/**
+ * What a design write answers: the act, the design's head, its revisions without their documents
+ * (each with the change it made and who decided it) and the builds it changed, or the whole design
+ * with `view=full`. A write answered the documents of every revision, 30k-170k characters, so a
+ * master read the answer through jq to confirm a link (ISS-87).
+ */
+export function designWriteAnswerOf(
+  design: DesignView,
+  act: DesignAct,
+  view: (typeof ANSWER_VIEWS)[number],
+) {
+  if (view === 'full') return design;
+  return {
+    act,
+    ...designSummaryOf(design),
+    // said where the agent reads it: a revision's document is one more read, never this answer's weight
+    documents: 'not carried; read one with design_get view=steps revision=<n>, or send view=full to this write',
+    ...(design.designIssue ? { designIssue: design.designIssue } : {}),
+  };
 }

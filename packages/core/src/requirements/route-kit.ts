@@ -16,6 +16,7 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requireDeclaredOn, requiresOnParam } from '../permissions/index.js';
 import { draftPictureRefusals, landingIn, NEW_REQUIREMENT } from './draft-picture.js';
+import { type LinkAct, requirementLinkAnswerOf } from './projection.js';
 import { type RequirementActor, rowIn } from './read.js';
 import { criterionSchema, specSchema } from './schemas.js';
 import type { RequirementOutcome } from './write-tx.js';
@@ -114,6 +115,20 @@ export function actorOf(c: Context<RequirementEnv>): RequirementActor {
 export function answer(c: Context, outcome: RequirementOutcome) {
   if (!outcome.ok) return refused(c, outcome.refusals, 'REQUIREMENT_REFUSED');
   return c.json(outcome.requirement, outcome.created ? 201 : 200);
+}
+
+/** A link write's answer: the act and what it changed, the whole requirement only with `view=full` (ISS-87). */
+export function answerLink(
+  c: Context,
+  outcome: RequirementOutcome,
+  act: LinkAct,
+  view: (typeof ANSWER_VIEWS)[number] | undefined,
+) {
+  if (!outcome.ok) return refused(c, outcome.refusals, 'REQUIREMENT_REFUSED');
+  return c.json(
+    view === 'full' ? outcome.requirement : requirementLinkAnswerOf(outcome.requirement, act),
+    outcome.created ? 201 : 200,
+  );
 }
 
 /**
