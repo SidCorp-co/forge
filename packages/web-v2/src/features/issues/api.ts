@@ -76,7 +76,7 @@ export const issuesApi = {
     if (opts.module) params.set("module", opts.module);
     // the status filter is the stored statuses and nothing else; the buckets are counted under every other filter, check drafts included
     for (const s of opts.status ?? []) params.append("status", s);
-    if (opts.hideChecks) params.set("hideChecks", "true");
+    if (opts.source) params.set("source", opts.source);
     return apiClientList<IssueRow, { buckets?: IssueBuckets }>(
       `/projects/${projectId}/issues/search?${params}`,
     );

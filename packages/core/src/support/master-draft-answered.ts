@@ -91,7 +91,7 @@ export async function answeredInThread(
     .filter(({ i }) => i !== best)
     .sort((a, b) => Math.abs(a.i - best) - Math.abs(b.i - best) || b.i - a.i)
     .slice(0, SHOWN - 1);
-  return [{ r: pool[best], i: best }, ...around].map(({ r }) => ({
+  return [{ r: pool[best] as (typeof pool)[number], i: best }, ...around].map(({ r }) => ({
     messageId: r.id,
     by: r.label?.trim() || null,
     at: r.at.toISOString(),

@@ -249,8 +249,8 @@ export type IssueSort =
  *  supported them; the UI just never exposed a control). */
 export interface IssueSearchOpts {
   q?: string;
-  /** Leaves the automatic check drafts out of the rows and the status counts. */
-  hideChecks?: boolean;
+  /** Provenance: `auto` is what a detector filed, `manual` what a person did. */
+  source?: "auto" | "manual";
   priority?: IssuePriority;
   /** Member userId, or the literal "agent" (ISS-756). */
   createdBy?: string;

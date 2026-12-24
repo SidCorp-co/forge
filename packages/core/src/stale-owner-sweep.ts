@@ -77,7 +77,7 @@ function digestLines(
     shown += 1;
   }
   if (left.length > 0) {
-    const oldest = [...left].sort((a, b) => b.hours - a.hours)[0];
+    const oldest = [...left].sort((a, b) => b.hours - a.hours)[0] as StaleIssue;
     lines.push(
       `and ${left.length} more, oldest ${clip(oldest.title)}: ${oldest.hours} h; the lines without an owner are the project master's: ${link}`,
     );

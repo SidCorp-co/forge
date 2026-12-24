@@ -10,7 +10,7 @@ import { Component, type ReactNode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { TopBarSlotProvider } from "@/design";
 import { FeedbackScreen } from "@/features/feedback/components/feedback-screen";
-import { IssuesBoard } from "@/features/issues/components/issues-board";
+import { IssuesScreen } from "@/features/issues/components/issues-screen";
 import { issueQueryKey } from "@/features/issues/derive";
 import { issueKeys } from "@/features/issues/queries";
 import type { CommentNode, IssueDetail } from "@/features/issues/types";
@@ -90,7 +90,7 @@ const issueQueries: [QueryKey, unknown][] = [
 ];
 
 const PAGES = [
-  { name: "issues", peek: first.key, draw: () => <Seeded data={issueQueries}><IssuesBoard scope={{ projectId: P, slug: "hop" }} mode="attention" /></Seeded> },
+  { name: "issues", peek: first.key, draw: () => <Seeded data={issueQueries}><IssuesScreen scope={{ projectId: P, slug: "hop" }} /></Seeded> },
   { name: "requirements", peek: "REQ-1", draw: () => <Seeded data={reqQueries()}><RequirementsScreen projectId={REQ_PROJECT} slug="hop" /></Seeded> },
   { name: "feedback", peek: FB_ITEM.key, draw: () => <Seeded data={FEEDBACK_SEED}><FeedbackScreen projectId={FB_PROJECT} slug="hop" /></Seeded> },
 ] as const;

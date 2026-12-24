@@ -68,7 +68,7 @@ async function stored(token = w.owner, value = VALUE) {
 }
 
 async function theVariable() {
-  const listed = (await api(w.owner, 'GET', base())).body as Listed;
+  const listed = (await api(w.owner, 'GET', base())).body as unknown as Listed;
   const v = listed.variables.find((x) => x.ref === 'cloudflare/epod-token');
   if (!v) throw new Error('the secret is not listed as a value');
   return v;
@@ -100,7 +100,7 @@ describe('BC-1: a secret stored through the old path is a masked sensitive value
   it('is listed with its ref and a mask, to an admin and to a member, and no value is in an audit row', async () => {
     await stored();
     for (const token of [w.owner, w.member]) {
-      const listed = (await api(token, 'GET', base())).body as Listed;
+      const listed = (await api(token, 'GET', base())).body as unknown as Listed;
       expect(listed.variables).toEqual([
         expect.objectContaining({
           key: REF,
@@ -214,7 +214,7 @@ describe('one row follows the secret through its own door', () => {
     expect(second.version).toBe(first.version + 1);
     const del = await api(w.owner, 'DELETE', `/api/projects/${w.projectId}/secrets/cloudflare/epod-token`);
     expect(del.status, JSON.stringify(del.body)).toBe(200);
-    expect(((await api(w.owner, 'GET', base())).body as Listed).variables).toEqual([]);
+    expect(((await api(w.owner, 'GET', base())).body as unknown as Listed).variables).toEqual([]);
   });
 
   it('refuses a change or a delete at the variables door by name, pointing at the secret door', async () => {

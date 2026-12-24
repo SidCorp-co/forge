@@ -24,6 +24,8 @@ const PLANTED = "planted-reveal-value";
 const row = (over: Partial<VariableView>): VariableView => ({
 	id: SECRET_ID,
 	key: "DATABASE_URL",
+	ref: null,
+	sensitive: true,
 	environment: "production",
 	type: "secret",
 	protected: true,

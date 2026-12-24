@@ -27,26 +27,6 @@ const SEED: [number, string, boolean, string?][] = [
   [8, 'draft', false, 'Add a check: typed by a person'],
 ];
 
-beforeAll, describe, expect, it } from 'vitest';
-import { db } from '../../src/db/client.js';
-import { closeWorld, type Doc, ok, requester, testEnv } from '../helpers/ecosystem-world.js';
-import { createTestIssue, createTestProject, createTestUser } from '../helpers/factories.js';
-
-let say: ReturnType<typeof requester>;
-let projectId = '';
-const AT = new Date(Date.UTC(2026, 11, 20, 10, 0, 0));
-const SEED: [number, string, string?][] = [
-  [1, 'closed'],
-  [2, 'closed'],
-  [3, 'dropped'],
-  [4, 'open'],
-  [5, 'draft'],
-  [6, 'draft', 'Add a check: when revising a rule, replace the old wording'],
-  [7, 'draft', 'Add a check: another automatic one'],
-  // a check title past draft is a person's work now, never hidden
-  [8, 'open', 'Add a check: taken up'],
-];
-
 beforeAll(async () => {
   testEnv();
   const { app } = await import('../../src/index.js');
