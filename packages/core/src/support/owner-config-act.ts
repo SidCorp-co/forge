@@ -110,6 +110,7 @@ export const CONFIG_GROUP_WORDS: Record<string, string> = {
   agentDeny: 'which acts the room agents are kept from',
   actingSecrets: 'which secrets the project\u2019s runs act with',
   productionRead: 'which secret and role read production',
+  security: 'which security checks the project runs',
   execution: 'which plugin version and which connectors the project\u2019s work runs with',
 };
 

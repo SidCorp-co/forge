@@ -337,6 +337,8 @@ const inputSchema = z.strictObject({
   ...SECRET_LINK_TOOL_FIELDS,
   emoji: supportReactRequestSchema.shape.emoji.optional(),
   attachTo: supportAttachFileRequestSchema.shape.attachTo.optional(),
+  file: supportAttachFileRequestSchema.shape.file, // an upload by the chat server's id, in place of `n` (ISS-1512)
+  picture: supportAttachFileRequestSchema.shape.picture, // an upload's picture place, in place of `n` (ISS-1512)
   // what keeps a project's work moving (ISS-1516): the act it makes and the held job it puts back
   do: supportKeepMovingRequestSchema.shape.do.optional(),
   job: supportKeepMovingRequestSchema.shape.job,
