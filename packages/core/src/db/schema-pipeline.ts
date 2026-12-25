@@ -61,6 +61,10 @@ export const pipelineRuns = pgTable(
     projectStartedAtIdx: index('pipeline_runs_started_at_idx').on(t.projectId, t.startedAt),
     startedAtIdx: index('pipeline_runs_started_at_only_idx').on(t.startedAt),
     // a project's newest write over its runs: the health read asks it without reading every run (ISS-2304, migration 0809)
+    /** The runs that carry a run group, which the newest-run-of-an-issue read weighs (ISS-2304, migration 0809). */
+    runGroupIdx: index('pipeline_runs_run_group_idx')
+      .on(t.projectId)
+      .where(sql`${t.metadata} ? 'runGroup'`),
     projectUpdatedAtIdx: index('pipeline_runs_project_updated_idx').on(t.projectId, t.updatedAt),
     // a project's release runs, its landing records and the release a build is (ISS-1070, migration 0624)
     releaseRunsIdx: index('pipeline_runs_release_runs_idx')
