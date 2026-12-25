@@ -61,21 +61,17 @@ jobs:
               exit 1
               ;;
           esac
+      # ISS-2140: Coolify's compose build pack stops the one core container before the new one is
+      # healthy, so every push is a short outage. This step reads it: /api/health every second until
+      # the commit is served, a DEPLOY_GAP warning naming the longest non-200 run. It closes nothing:
+      # the stop order is the Coolify application's setting (see the issue's proposal).
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/deploy-gap-probe.mjs
+          sparse-checkout-cone-mode: false
       - name: Wait until forge-dev serves this commit
         shell: bash
-        run: |
-          deadline=$(( $(date +%s) + SERVE_WAIT_MINUTES * 60 ))
-          served=''
-          while [ "$(date +%s)" -lt "$deadline" ]; do
-            served=$(curl -fsS -A 'curl/8.5.0' "$VERSION_URL" | jq -r '.sourceCommit // empty' || true)
-            if [ "$served" = "$GITHUB_SHA" ]; then
-              echo "forge-dev serves $GITHUB_SHA ($(curl -fsS -A 'curl/8.5.0' "$VERSION_URL"))"
-              exit 0
-            fi
-            sleep 20
-          done
-          echo "::error::forge-dev still serves ${served:-nothing readable} after $SERVE_WAIT_MINUTES minutes, not $GITHUB_SHA. Read the deployment in Coolify (app $COOLIFY_APP)."
-          exit 1
+        run: node scripts/deploy-gap-probe.mjs "${VERSION_URL%/version}/health" "$VERSION_URL" "$GITHUB_SHA" "$SERVE_WAIT_MINUTES"
 
   # The whole suite on dev, at most once a day. GitHub runs a schedule only on the default branch
   # (`main`), whose CI has no `nightly-fanout` yet, so no scheduled run reaches dev. The first push
