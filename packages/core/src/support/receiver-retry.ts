@@ -4,7 +4,9 @@ import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
-import { type ActionRow, insertAction } from './store.js';
+import { wakeMasters } from './master-voice.js';
+import { candidatesOfChatRoom } from './master-voice-reach.js';
+import { type ActionRow, insertAction, roomById } from './store.js';
 import {
   answersOfRow,
   answersThread,
@@ -140,11 +142,25 @@ export async function settleFailedHandled(now: Date, windowMs: number): Promise<
     failed.map((r) => ({ conversation: String(r.conversationId), external: String(r.externalId) })),
   );
   const placed = failed.filter((r) => facts.get(`${r.conversationId}|${r.externalId}`)?.placed);
-  for (const r of placed)
-    await db
-      .update(supportActions)
-      .set({ output: settled })
-      .where(and(eq(supportActions.id, r.id), FAILED));
+  for (const r of placed) {
+    // a placement that arrives after the row was handed on unplaced wakes the master it names, once: the
+    // hand-on woke only the projects the row was voiced for, and the settle is the one moment the placement is known (ISS-2043)
+    const named = facts.get(`${r.conversationId}|${r.externalId}`)?.projects ?? [];
+    const room = named.length > 0 ? await roomById(r.roomId) : undefined;
+    const offered = room ? (await candidatesOfChatRoom(room)).map((c) => c.id) : [];
+    const woken = answersOfRow(
+      (r.output as { voiced?: { projects?: unknown } } | null)?.voiced?.projects,
+    );
+    const wake = [...new Set(named)].filter((p) => offered.includes(p) && !woken.includes(p));
+    await db.transaction(async (tx) => {
+      const [moved] = await tx
+        .update(supportActions)
+        .set({ output: settled })
+        .where(and(eq(supportActions.id, r.id), FAILED))
+        .returning({ id: supportActions.id });
+      if (moved && wake.length > 0) await wakeMasters(tx, wake, r.id);
+    });
+  }
   return answered.length + placed.length;
 }
 

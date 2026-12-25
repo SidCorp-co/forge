@@ -7,6 +7,7 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
+import { receiveOwed } from '../../src/support/receiver.js';
 import { addProjectMember, createTestProject, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { placeEach, type ReceiverTurn, type TreeCall } from '../helpers/support-receiver-turn.js';
@@ -125,6 +126,47 @@ describe('the receiver decides the project of each point', () => {
       sql`SELECT n.project_id FROM conversation_nodes n JOIN conversation_messages m ON m.id = n.born_message_id WHERE m.external_id = ${id}`,
     );
     expect(node?.project_id).toBe(B);
+  });
+});
+
+describe('a message placed after it was handed on unplaced still wakes the master it was placed on (ISS-2043)', () => {
+  it('wakes B’s master once when the late placement settles the failed row, never A’s', async () => {
+    let row = '';
+    w.box.receiverModel = async (turn, tree) => {
+      const m = turn.place[0];
+      ok(
+        await tree(
+          'place',
+          {
+            message: m?.id,
+            acts: [
+              {
+                act: 'open',
+                kind: 'wait',
+                statement: 'The owner asks B’s master for the invoice export; it owes an answer',
+                project: B,
+              },
+            ],
+          },
+          undefined,
+          m?.thread,
+        ),
+      );
+      // the wait ran out first: the row was handed on unplaced, and the placement arrived after
+      await db.execute(
+        sql`UPDATE support_actions SET output = jsonb_set(output, '{receiver,state}', '"failed"') WHERE kind = 'message_in' AND id = ${row}::uuid`,
+      );
+    };
+    const id = await chat.say(chat.bob, 'the invoice export is missing, please look');
+    row = await rowOf(id);
+    await expect.poll(() => placedState(id), { timeout: 20_000 }).toBe('failed');
+    expect(await wakes(row, B)).toBe(0);
+    await receiveOwed();
+    expect(await placedState(id)).toBe('placed');
+    expect(await wakes(row, B)).toBe(1);
+    expect(await wakes(row, A)).toBe(0);
+    await receiveOwed();
+    expect(await wakes(row, B)).toBe(1);
   });
 });
 
