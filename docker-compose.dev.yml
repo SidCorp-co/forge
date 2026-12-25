@@ -38,10 +38,14 @@ services:
       # routes serve it as /install.sh, /install/latest.json, /install/bin/*.
       # Persisted so a redeploy doesn't re-download on every restart.
       - runner_dist:/data/runner-dist
+    # cm:why a hard memory cap and a 6144 MB heap live here so they survive deploys (ISS-2303); a heap-snapshot flag is deliberately absent, a near-limit snapshot ballooned the process to ~26 GB
+    init: true
+    mem_limit: 8g
     env_file:
       - .env
     environment:
       NODE_ENV: ${NODE_ENV:-production}
+      NODE_OPTIONS: --max-old-space-size=6144
       PORT: "8080"
       # cm:why no :? guard here: Coolify interpolates this file at build time with build-time variables only, so a required runtime variable fails every build; an unset DATABASE_URL is refused at start by core/src/lib/env.ts
       DATABASE_URL: ${DATABASE_URL}

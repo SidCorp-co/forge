@@ -134,6 +134,8 @@ services:
       # routes serve it as /install.sh, /install/latest.json, /install/bin/*.
       # Persisted so a redeploy doesn't re-download on every restart.
       - runner_dist:/data/runner-dist
+    # cm:why node is PID 1 here; without an init, orphaned git/timeout grandchildren of the bundled CLI are never reaped and stay zombies (ISS-2303)
+    init: true
     env_file:
       - .env
     environment:
