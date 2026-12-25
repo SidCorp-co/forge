@@ -391,6 +391,7 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     integrations/github/octokit.ts URL handed to @types/node:inner in boundedFetch
     integrations/google/auth.ts URLSearchParams handed to @types/node:doFetch in googleAccessToken
     integrations/github/published-releases/fetch-release.ts URL.href in isMain
+    promise-hook-probe.ts URL.href in module code
     integrations/identity/github.ts URL.href in githubProvider
     integrations/identity/oidc.ts URL handed to openid-client:discovery in configFor
     integrations/identity/oidc.ts URL.href in start

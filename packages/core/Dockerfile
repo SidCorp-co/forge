@@ -4,7 +4,10 @@
 #   docker build -f packages/core/Dockerfile .
 # Compose wires this via `context: .` + `dockerfile: packages/core/Dockerfile`.
 
-FROM node:22-alpine AS base
+# Node 24: its AsyncLocalStorage keeps its context in AsyncContextFrame and installs no promise hook,
+# where Node 22's tagged every promise core made (ISS-2301). The runtime stage takes the same Node and
+# proves it as it is built (`dist/promise-hook-probe.js`).
+FROM node:24-alpine AS base
 RUN corepack enable && corepack prepare pnpm@9 --activate
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -54,7 +57,7 @@ RUN apk add --no-cache patch \
     && grep -q "socket === null" /prod/core/node_modules/postgres/src/connection.js
 
 # ----- Runtime stage: minimal node + the deployed app -----
-FROM node:22-alpine AS runtime
+FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 # Core holds no git client and no deploy key: both live on the runner (repo_cred.rs), and nothing
@@ -67,6 +70,9 @@ COPY --from=build /repo/CHANGELOG.md ./CHANGELOG.md
 COPY --from=build /oasdiff/oasdiff /usr/local/bin/oasdiff
 COPY --from=build /repo/packages/web-v2/dist ./web
 ENV WEB_DIST_DIR=/app/web
+# A runtime whose Node tags every promise with an async id once an AsyncLocalStorage runs is refused
+# here by name (RUNTIME_PROMISE_HOOK), in the image's own Node, before it ships (ISS-2301).
+RUN node dist/promise-hook-probe.js
 # NOTE: the repo `docs/` tree is INTERNAL engineering documentation and is
 # deliberately NOT shipped here or served to users. End-user product docs live
 # in packages/web-v2/content/help and are bundled into the web build above.
