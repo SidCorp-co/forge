@@ -403,7 +403,6 @@ describe("ISS-707: a script's ops call takes its credential from a project secre
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     const id = String(made.body.id);
     const before = opsReads().length;
-    // its one call failed, so the fire read nothing and ends failed (SCRIPT_FIRE_BLIND, ISS-2047)
     const blind = await api(owner, 'POST', `/api/schedules/${id}/run`);
     expect([blind.status, (blind.body as { code?: string }).code], JSON.stringify(blind.body)).toEqual([422, 'SCHEDULE_RUN_FAILED']);
     expect(JSON.stringify(blind.body)).toContain('SCRIPT_FIRE_BLIND');

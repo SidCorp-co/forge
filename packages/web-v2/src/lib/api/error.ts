@@ -109,7 +109,6 @@ function apiErrorSentence(err: unknown): string {
     // A 401 under a code with no sentence above is core's own words for a session it refused
     // ("invalid token", "user not found"); a person is told to sign in, never shown those.
     if (err.status === 401) return FRIENDLY_CODES.UNAUTHENTICATED;
-    // Only a 503 from a core not serving (no body, or its drain) is a restart; a named 503 refusal keeps its words.
     if (err.status === 503 && (!err.code || err.code === 'CORE_DRAINING')) return RESTARTING_LINE;
     if (err.message) return err.message;
     return `Request failed (${err.status})`;

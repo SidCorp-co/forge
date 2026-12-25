@@ -127,7 +127,6 @@ describe('a landing on a project that asks no release approval', () => {
         rule: 'the release has ended',
       },
     });
-    // it declares no production environment, so nothing reads as served there (ISS-2188)
     expect((body.production as { serving: unknown }).serving).toBeNull();
   });
 

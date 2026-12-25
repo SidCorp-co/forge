@@ -28,7 +28,7 @@ const PLACEMENT = [
   'devices/pool.ts', // the pool a box reads its claimable jobs from
   'jobs/queued-gates.ts', // why a queued or held job waits for a box
   'lib/device-pool.ts', // the box a chat turn, a session or a preview is placed on
-  'devices/release-waits.ts', // the release a box keeps its next freed slot for
+  'devices/release-waits.ts',
   'masters/owed-read.ts', // the box a resident master would be placed on
   'masters/service.ts', // the verdict that places a resident master
   'runners/capability-claim.ts', // the claim a box makes of one job

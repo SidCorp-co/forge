@@ -37,7 +37,6 @@ describe("password inputs", () => {
 		passwordInputs(readFileSync(file, "utf8")).map((el) => ({ file: relative(SRC, file), el })),
 	);
 
-	// An input spreading lib/no-autofill.ts:newSecret carries new-password by construction, so the scan counts it as held.
 	const viaHelper = sources(join(SRC, "features")).reduce(
 		(n, file) => n + (readFileSync(file, "utf8").match(/\bnewSecret\(/g)?.length ?? 0),
 		0,
