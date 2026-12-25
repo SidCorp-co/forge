@@ -1,5 +1,8 @@
 use super::*;
 
+/// How long a standing reason for no pane goes unsaid before it is said again.
+pub(crate) const UNPLACED_REPEAT: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
 #[derive(Default)]
 pub struct Masters(pub(crate) Arc<Mutex<Registry>>);
 
@@ -14,6 +17,8 @@ pub(crate) struct Registry {
     pub(crate) served: Served,
     /// Why each project's master pane was not placed on the last sweep.
     pub(crate) unplaced: HashMap<String, Unplaced>,
+    /// When each project's standing reason was last said, so one that stands is said again (ISS-2259).
+    pub(crate) unplaced_said: HashMap<String, Instant>,
     /// Each project's run of failed starts of `claude --bg` (ISS-2234).
     pub(crate) spawn_failed: HashMap<String, SpawnFailure>,
     /// The last thing this box said about each project's pane, so a project
@@ -498,10 +503,24 @@ impl Masters {
     }
 
     pub(crate) fn note_unplaced(&self, project_id: &str, why: Unplaced) -> bool {
+        self.note_unplaced_at(project_id, why, Instant::now())
+    }
+
+    /// True where the reason changed, or where the same one was last said `UNPLACED_REPEAT` ago:
+    /// a reason that stands for hours is said again, never only once (ISS-2259).
+    pub(crate) fn note_unplaced_at(&self, project_id: &str, why: Unplaced, now: Instant) -> bool {
         let mut reg = self.0.lock().expect("masters poisoned");
         let changed = reg.unplaced.get(project_id) != Some(&why);
         reg.unplaced.insert(project_id.to_string(), why);
-        changed
+        let due = changed
+            || reg
+                .unplaced_said
+                .get(project_id)
+                .is_none_or(|at| now.saturating_duration_since(*at) >= UNPLACED_REPEAT);
+        if due {
+            reg.unplaced_said.insert(project_id.to_string(), now);
+        }
+        due
     }
 
     pub(crate) fn note_placed(&self, project_id: &str, output: Option<(std::path::PathBuf, u64)>) {
@@ -617,6 +636,7 @@ impl Masters {
     pub(crate) fn clear_unplaced(&self, project_id: &str) {
         let mut reg = self.0.lock().expect("masters poisoned");
         reg.unplaced.remove(project_id);
+        reg.unplaced_said.remove(project_id);
     }
 
     pub fn why_unplaced(&self, project_id: &str) -> String {
@@ -679,5 +699,31 @@ mod draining_tests {
         assert_eq!(masters.draining("q", "s1"), None);
         assert!(masters.note_draining("p", "s1", None));
         assert_eq!(masters.draining("p", "s1"), None);
+    }
+}
+
+#[cfg(test)]
+mod unplaced_repeat_tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn a_standing_reason_is_said_again_every_fifteen_minutes() {
+        let masters = Masters::new();
+        let t0 = Instant::now();
+        let why = || Unplaced::NoRepoPath;
+        assert!(masters.note_unplaced_at("p", why(), t0), "first sighting is news");
+        assert!(!masters.note_unplaced_at("p", why(), t0 + Duration::from_secs(14 * 60)));
+        assert!(
+            masters.note_unplaced_at("p", why(), t0 + Duration::from_secs(15 * 60)),
+            "the same reason stood 15 minutes and was never said again"
+        );
+        assert!(!masters.note_unplaced_at("p", why(), t0 + Duration::from_secs(20 * 60)));
+        assert!(masters.note_unplaced_at("p", why(), t0 + Duration::from_secs(30 * 60)));
+        assert!(masters.note_unplaced_at(
+            "p",
+            Unplaced::SkillMissing { detail: "x".into() },
+            t0 + Duration::from_secs(31 * 60)
+        ));
     }
 }
