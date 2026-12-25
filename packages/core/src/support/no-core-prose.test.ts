@@ -8,6 +8,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '..');
+// A sentence literal: a capital, five or more words, closed by . : ? ! (English or Vietnamese)
+const SENTENCE = /(['"`])[A-ZÀ-Ỵ][^'"`\n]*(?: [^'"`\n]*){4,}[.:?!]\1/u; // i18n-allow: the Vietnamese capitals a sentence opens with
+// Sentences core once posted to a room, named so a return reads red by its own words (ISS-2111 c16).
+const RETIRED = [
+  'A product question needs your decision',
+  'product questions wait on you in this thread',
+];
 const POSTERS = /\b(postInThread|postTo|postTechnical|postTopLevel|postForTopLevel)\(/;
 
 function sources(dir: string): string[] {
@@ -57,5 +64,22 @@ describe('no non-master caller of a room-posting door passes a core-written lite
       const text = readFileSync(join(SRC, file), 'utf8');
       expect(text, `${file} lost its fact hand-over`).toMatch(/handOwnerNotice|support\.technical/);
     }
+  });
+
+  it('no retired room sentence is back, and no poster holds a sentence literal of its own', () => {
+    for (const f of sources(SRC)) {
+      const text = readFileSync(f, 'utf8');
+      for (const r of RETIRED) expect(text, `${f} says "${r}" in a room again`).not.toContain(r);
+    }
+    const hits = callers
+      .filter((rel) => rel !== 'support/thread.ts')
+      .flatMap((rel) =>
+        readFileSync(join(SRC, rel), 'utf8')
+          .split('\n')
+          .map((l, i) => ({ l, at: `${rel}:${i + 1}` }))
+          .filter(({ l }) => !/^\s*(\/\/|\*|\/\*)/.test(l) && SENTENCE.test(l))
+          .map(({ l, at }) => `${at}: ${l.trim().slice(0, 100)}`),
+      );
+    expect(hits, `a core-written room sentence in a poster:\n${hits.join('\n')}`).toEqual([]);
   });
 });

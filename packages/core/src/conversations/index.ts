@@ -51,7 +51,6 @@ export {
   LAST_RESORT_LINES,
   type LastResortKind,
   type LastResortPlace,
-  rateLimitedLine,
   releaseLastResort,
   STILL_QUEUED_LINE,
 } from './last-resort.js';

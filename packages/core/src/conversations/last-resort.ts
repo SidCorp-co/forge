@@ -22,16 +22,6 @@ export const LAST_RESORT_LINES: Readonly<Record<Exclude<LastResortKind, 'rate_li
   };
 
 /**
- * The `rate_limited` line, about the one account that wrote past the room's cap (ISS-1601): it names
- * that account, so a thread where several people write never reads it as aimed at another, and says
- * the span the cap counts over, a minute. `who` is the name the account writes under in the room.
- */
-export function rateLimitedLine(who: string | null): string {
-  const name = who?.trim() ? who.trim() : 'bạn'; // i18n-allow: core's last-resort chat line, Vietnamese by owner ruling (ISS-875)
-  return `Chào ${name}, bạn đã gửi khá nhiều tin nhắn trong một phút qua. Bạn vui lòng đợi một lát nhé, các tin nhắn của bạn vẫn được ghi lại.`; // i18n-allow: core's last-resort chat line, Vietnamese by owner ruling (ISS-875, ISS-1601)
-}
-
-/**
  * The `turn_failed` line a support thread was told before ISS-1531, kept so a master reading an old
  * thread (`master-thread-read.ts`) still names it as core's. A support room is no longer told it:
  * a failed turn goes to the project's technical channel (`support/last-resort.ts`).
