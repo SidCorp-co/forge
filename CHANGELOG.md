@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1149] - 2026-12-25
+
+Masters keep their place under a large backlog, and requirement re-pinning is recorded
+
+### Fixed
+
+- **A master's owed read no longer hangs core.** It is bounded, stops when its caller drops, and a replayed room message keeps its own time and is not owed once the bot answered it (ISS-2207).
+- **A project with hundreds of owed items no longer times out the box and loses its master.** The master verdict answers from a kept reading of what the project owes, composed in the background.
+- **A master is no longer handed old answered room messages, and its owed read stops rescanning every promise thread.** The boot backfill skips a message the bot already answered in its thread, and promise owners are read once per room.
+
 ## [0.4.0-dev.1148] - 2026-12-25
 
 Stalled masters raise one alert, and a master's owed messages settle only when answered
