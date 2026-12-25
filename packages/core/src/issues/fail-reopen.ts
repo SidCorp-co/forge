@@ -20,22 +20,13 @@ import type { TransitionActor } from './actor-agency.js';
 import { transitionIssueStatus } from './apply-transition.js';
 import { failedWhat, staysNote } from './fail-wording.js';
 import { postIssueNotice } from './ports.js';
+import { type ReopenSource, reopenSourceLead } from './reopen-source.js';
 import { startStall } from './stalls.js';
 
 type Failed = VerdictFailed & { issueId: string; verdictId: string };
 
 /** The statuses past an issue's build, where a fail sends it back: its work is resolved. */
 const PAST_BUILD: ReadonlySet<string> = new Set(ISSUE_RESOLVED_STATUSES);
-
-export type ReopenSource =
-  | { kind: 'verdict'; id: string }
-  | { kind: 'reconcile'; id: string }
-  | { kind: 'release_check'; id: string | null };
-
-export function reopenSourceLead(s: ReopenSource): string {
-  const kind = s.kind === 'release_check' ? 'release check' : s.kind;
-  return s.id ? `Reopened by ${kind} ${s.id}` : `Reopened by ${kind}`;
-}
 
 export async function heldStandingShorts(
   verdictIds: readonly string[],

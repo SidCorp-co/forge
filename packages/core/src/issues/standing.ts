@@ -97,6 +97,8 @@ export interface IssueStandingInput {
   answered?: Pick<ParkAnsweredView, 'hold' | 'resume'> | null;
   /** The move that parked it at `on_hold`: its reason, and whether a run (not a person) made it. */
   park?: { reason: string | null; byAgent: boolean } | null;
+  /** At `reopen`: who sent it back, as the reopen move named it ("reconcile ISS-1989", "verdict 1a2b3c4d"); absent for any other reopen. */
+  reopenedBy?: string | null;
   /** A design revision drawn under it that its approver returned and nobody has redrawn. */
   designReturned?: { flow: string; title: string; revision: number } | null;
   /** Live `blocks` edges into this issue (expired edges are left out by the reader). */
@@ -360,7 +362,7 @@ function runningTurn(input: IssueStandingInput): Turn {
 
 /** Nothing holds it and no person owes a move: stuck in progress with no holder, else queued for the
  *  master, which `withTimes` reads stuck where no master serves or the take falls overdue. */
-function idleTurn(status: IssueStatus): Turn {
+function idleTurn(status: IssueStatus, reopenedBy: string | null = null): Turn {
   if (status === 'in_progress') {
     return {
       group: 'stuck',
@@ -379,7 +381,9 @@ function idleTurn(status: IssueStatus): Turn {
         'master',
         MASTER,
         say('issues.standing.act.rerun'),
-        say('issues.rule.reopen'),
+        reopenedBy
+          ? say('issues.rule.reopenBy', { source: reopenedBy })
+          : say('issues.rule.reopen'),
       ),
     };
   }
@@ -445,7 +449,7 @@ function turnOf(input: IssueStandingInput, edgeGroups: EdgeGroups): Turn {
   }
   const withheld = withheldOf(input);
   if (withheld) return withheldTurn(withheld, input.admins);
-  return idleTurn(input.status);
+  return idleTurn(input.status, input.reopenedBy ?? null);
 }
 
 const withheldOf = (input: IssueStandingInput): IssueWithheld | null =>

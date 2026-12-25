@@ -744,6 +744,10 @@ export const SAID = {
 	"issues.rule.reopen": {
 		en: "sent back with a reason; a master takes it again",
 	},
+	"issues.rule.reopenBy": {
+		en: "sent back by {source}; a master takes it again",
+		vars: { source: "name" },
+	},
 	"issues.rule.runAsked": {
 		en: "a run asked a question only a person can answer",
 	},
