@@ -260,3 +260,32 @@ describe('ISS-2207 c5: a promise made before the owner field was recorded is cha
     );
   });
 });
+
+describe('ISS-2207 c4 (H5YtqRJb): a thread two projects record is owed to both when a message in it is placed on one', () => {
+  it('lists the message for the project it was placed on and for the other one that records the thread', async () => {
+    const THREAD_BOTH = 'BOTHthread0000001';
+    const [b] = await rows<{ id: string }>(
+      sql`SELECT id FROM integration_bindings WHERE project_id = ${epod}::uuid AND active ORDER BY created_at DESC LIMIT 1`,
+    );
+    await record(epod, String(b?.id), {
+      [await slugOf(epod)]: THREAD_BOTH,
+      [await slugOf(mail)]: THREAD_BOTH,
+    });
+    const id = await message({
+      roomId: epodRoom,
+      projectId: epod,
+      thread: THREAD_BOTH,
+      text: 'SHARED-THREAD placed on epod',
+      voiced: [epod],
+      min: 6,
+    });
+    expect(
+      (await roomMessagesOwed(epod)).find((m) => m.id === id),
+      'the placed project',
+    ).toBeTruthy();
+    expect(
+      (await roomMessagesOwed(mail)).find((m) => m.id === id),
+      'the other project of the thread',
+    ).toBeTruthy();
+  });
+});
