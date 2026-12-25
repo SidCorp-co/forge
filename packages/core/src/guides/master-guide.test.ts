@@ -462,3 +462,18 @@ describe('the master reads the case and newest decision before raising an owner-
     }
   });
 });
+
+describe('ISS-2288 c46 (ISS-2236): the master is taught when to settle without a post and when to post', () => {
+  it('teaches the settle door for a message already answered in its thread, the post for one still owed words, and the promise door', () => {
+    for (const taught of [
+      'Settle what was already answered, without a post:',
+      '`POST projects/<projectId>/support/master-settles { rid, thread, messages, answer, reason }`',
+      'naming that answering message and why; nothing goes to the room',
+      'where a person can reopen it',
+      'Post instead when the message still needs words from you: nobody answered it',
+      '`POST projects/<projectId>/support/master-promises/<id> { to?, reason }`',
+    ]) {
+      expect(MASTER, taught).toContain(flat(taught));
+    }
+  });
+});

@@ -1,15 +1,16 @@
 // What a master promised a room, kept as data (ISS-1885): a post naming `promise` stores one owed item of its thread
 // before the words go out, and only a later delivered post naming it in `closes` settles it.
 
-import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
-import { and, asc, eq, isNotNull, or, sql } from 'drizzle-orm';
+import type {
+  SupportMasterPostRequest,
+  SupportMasterPromiseMoveRequest,
+} from '@forge/contracts/support-channel';
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { no, type Outcome } from './outcome.js';
-import { insertAction, type RoomRow, roomById } from './store.js';
-import { projectOfThread } from './technical-channel.js';
-import { projectSlugsOfRecordedThreads } from './thread.js';
+import { insertAction, type RoomRow } from './store.js';
 
 /** The tool an owed promise is recorded under. */
 export const PROMISE_TOOL = 'master_promise';
@@ -52,8 +53,14 @@ export const askNotInVoicedThreadRefusal = (
 const chargedTo = (projectId: string) =>
   sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text) = ${projectId}`;
 
-/** Whether a delivered post already closed the promise `id`. */
+/** Whether a delivered post already closed the promise `id`, or its master released it (`releasePromise`). */
 async function closedBy(id: string): Promise<boolean> {
+  const [released] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .where(and(eq(supportActions.id, id), sql`${supportActions.output}->'released' IS NOT NULL`))
+    .limit(1);
+  if (released) return true;
   const [row] = await db
     .select({ id: supportActions.id })
     .from(supportActions)
@@ -68,17 +75,15 @@ async function closedBy(id: string): Promise<boolean> {
   return Boolean(row);
 }
 
-async function promiseOwnerOf(row: {
-  roomId: string;
-  thread: string | null;
-  projectId: string;
-  input: unknown;
-}): Promise<string> {
+/**
+ * The project a promise is charged to: the master whose voice made it (`input.for`, written on every promise since
+ * ISS-2207, and back onto the older ones from the post that made them by migration 0810), else the project it was
+ * recorded under. Never the project the thread maps to: a master may promise in another project's thread (ISS-2288 c27).
+ */
+export const promiseOwnerOf = (row: { projectId: string; input: unknown }): string => {
   const charged = (row.input as { for?: unknown } | null)?.for;
-  if (typeof charged === 'string') return charged;
-  const room = await roomById(row.roomId);
-  return room ? projectOfThread(room, row.thread ?? '') : row.projectId;
-}
+  return typeof charged === 'string' ? charged : row.projectId;
+};
 
 /** The refusal for a `closes` that names no open promise of this thread of this project, else null. */
 export async function closesRefusal(
@@ -102,7 +107,7 @@ export async function closesRefusal(
     !row ||
     row.roomId !== room.id ||
     row.thread !== thread ||
-    (await promiseOwnerOf(row)) !== projectId
+    promiseOwnerOf(row) !== projectId
   ) {
     return no(
       'SUPPORT_PROMISE_UNKNOWN',
@@ -143,7 +148,7 @@ export async function recordPromise(
       by,
       voice: 'master',
       dueAt: dueAt.toISOString(),
-      ...(projectId === room.projectId ? {} : { for: projectId }),
+      for: projectId,
     },
   });
   if (!row) throw new Error(`the promise in thread ${thread} of room ${room.rid} was not recorded`);
@@ -157,35 +162,6 @@ export async function forgetPromise(id: string): Promise<void> {
     .where(and(eq(supportActions.id, id), eq(supportActions.tool, PROMISE_TOOL)));
 }
 
-/**
- * The rows charged to `projectId`: a row naming its project is its own; one naming none is its thread's project in a
- * shared room. The room and its binding are read once per room, never once per thread, so the cost of a master's owed
- * read does not grow with every old open promise (the window-15 per-thread sibling scan did).
- */
-async function ownedBy<R extends { roomId: string; thread: string | null; charged: boolean }>(
-  projectId: string,
-  rows: readonly R[],
-): Promise<R[]> {
-  const uncharged = rows.filter((r) => !r.charged);
-  if (uncharged.length === 0) return [...rows];
-  const sibling = (await orgSiblingProjects(projectId)).find((p) => p.id === projectId);
-  const rooms = new Map<string, { home: string; threads: Map<string, string[]> } | null>();
-  for (const id of new Set(uncharged.map((r) => r.roomId))) {
-    const room = await roomById(id);
-    rooms.set(
-      id,
-      room ? { home: room.projectId, threads: await projectSlugsOfRecordedThreads(room) } : null,
-    );
-  }
-  return rows.filter((r) => {
-    if (r.charged) return true;
-    const room = rooms.get(r.roomId);
-    if (!room || !sibling) return false;
-    const slugs = room.threads.get(r.thread ?? '');
-    return slugs?.length ? slugs.includes(sibling.slug) : room.home === projectId;
-  });
-}
-
 export async function roomPromisesOwed(
   projectId: string,
   now: Date = new Date(),
@@ -193,32 +169,24 @@ export async function roomPromisesOwed(
   const rows = await db
     .select({
       id: supportActions.id,
-      roomId: supportActions.roomId,
       rid: supportRooms.rid,
       thread: supportActions.thread,
       input: supportActions.input,
-      charged: sql<boolean>`${supportActions.input}->>'for' IS NOT NULL`,
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(
       and(
-        or(
-          chargedTo(projectId),
-          and(
-            sql`${supportActions.input}->>'for' IS NULL`,
-            sql`${supportRooms.kind} = 'operations' AND ${supportRooms.scope} = 'forge'`,
-          ),
-        ),
+        chargedTo(projectId),
         eq(supportActions.tool, PROMISE_TOOL),
+        sql`${supportActions.output}->'released' IS NULL`,
         sql`(${supportActions.input}->>'dueAt')::timestamptz <= ${now.toISOString()}::timestamptz`,
         sql`NOT EXISTS (SELECT 1 FROM support_actions c WHERE c.tool = ${POST_TOOL}
               AND c.external_id IS NOT NULL AND c.input->>'closes' = ${supportActions.id}::text)`,
       ),
     )
     .orderBy(asc(sql`${supportActions.input}->>'dueAt'`));
-  const mine = await ownedBy(projectId, rows);
-  return mine.map((r) => {
+  return rows.map((r) => {
     const input = r.input as { what?: unknown; dueAt?: unknown };
     return {
       id: r.id,
@@ -228,4 +196,94 @@ export async function roomPromisesOwed(
       sinceMs: Math.max(0, now.getTime() - new Date(String(input.dueAt)).getTime()),
     };
   });
+}
+
+/** What a moved or released promise now reads (ISS-2288 c26). */
+export interface PromiseMoved {
+  promise: string;
+  /** The project it is charged to now; null once released. */
+  chargedTo: { id: string; slug: string } | null;
+  released: boolean;
+}
+
+/**
+ * The master a promise is charged to hands it to the project whose it is (`to`), or releases it: nothing is posted,
+ * and the move is kept on the promise (`output.moves`, `output.released`) with who, when and why. A promise of
+ * another project's, one already kept or released, and a `to` that is no project of the organisation are refused
+ * by name, nothing written.
+ */
+export async function movePromise(
+  actor: { userId: string; projectId: string },
+  promiseId: string,
+  input: SupportMasterPromiseMoveRequest,
+  now: Date = new Date(),
+): Promise<Outcome<PromiseMoved>> {
+  const [row] = await db
+    .select({
+      id: supportActions.id,
+      projectId: supportActions.projectId,
+      input: supportActions.input,
+    })
+    .from(supportActions)
+    .where(and(eq(supportActions.id, promiseId), eq(supportActions.tool, PROMISE_TOOL)))
+    .limit(1);
+  if (!row) {
+    return no(
+      'SUPPORT_PROMISE_UNKNOWN',
+      '/promise',
+      `${promiseId} is no promise a master post recorded: name the id your owed line lists. Nothing was changed.`,
+    );
+  }
+  const siblings = await orgSiblingProjects(actor.projectId);
+  const owner = promiseOwnerOf(row);
+  if (owner !== actor.projectId) {
+    const slug = siblings.find((p) => p.id === owner)?.slug ?? owner;
+    return no(
+      'SUPPORT_PROMISE_NOT_YOURS',
+      '/promise',
+      `promise ${promiseId} is charged to project ${slug}, not yours: only its master moves or releases it. Nothing was changed.`,
+    );
+  }
+  if (await closedBy(promiseId)) {
+    return no(
+      'SUPPORT_PROMISE_CLOSED',
+      '/promise',
+      `promise ${promiseId} was already kept by a delivered post or released. Nothing was changed.`,
+    );
+  }
+  const move = { by: actor.userId, from: owner, at: now.toISOString(), reason: input.reason };
+  if (input.to === undefined) {
+    await db
+      .update(supportActions)
+      .set({
+        output: sql`COALESCE(${supportActions.output}, '{}'::jsonb) || jsonb_build_object('released', ${JSON.stringify(move)}::jsonb)`,
+      })
+      .where(eq(supportActions.id, promiseId));
+    return { ok: true, value: { promise: promiseId, chargedTo: null, released: true } };
+  }
+  const to = siblings.find((p) => p.id === input.to || p.slug === input.to);
+  if (!to || to.id === owner) {
+    return no(
+      'SUPPORT_PROMISE_TARGET_UNKNOWN',
+      '/to',
+      to
+        ? `promise ${promiseId} is already charged to ${to.slug}. Nothing was changed.`
+        : `${input.to} is no project of your organisation: name one by slug (${siblings
+            .map((p) => p.slug)
+            .slice(0, 20)
+            .join(', ')}), or leave \`to\` out to release the promise. Nothing was changed.`,
+    );
+  }
+  await db
+    .update(supportActions)
+    .set({
+      input: sql`${supportActions.input} || jsonb_build_object('for', ${to.id}::text)`,
+      output: sql`jsonb_set(COALESCE(${supportActions.output}, '{}'::jsonb), '{moves}',
+        COALESCE(${supportActions.output}->'moves', '[]'::jsonb) || jsonb_build_array(${JSON.stringify({ ...move, to: to.id })}::jsonb))`,
+    })
+    .where(eq(supportActions.id, promiseId));
+  return {
+    ok: true,
+    value: { promise: promiseId, chargedTo: { id: to.id, slug: to.slug }, released: false },
+  };
 }

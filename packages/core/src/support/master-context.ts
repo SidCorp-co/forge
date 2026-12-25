@@ -38,6 +38,7 @@ import {
 } from './master-context-thread.js';
 import { mountMasterDraftRoutes } from './master-draft-route.js';
 import { mountMasterFixRoutes } from './master-fix-route.js';
+import { mountMasterLedgerRoutes } from './master-ledger-routes.js';
 import {
   isShared,
   masterReach,
@@ -382,6 +383,7 @@ export function mountMasterReadRoutes(routes: Hono<{ Variables: AuthVars }>): vo
   mountCarryRoute(routes);
   mountMasterRecordRoutes(routes);
   mountMasterFixRoutes(routes);
+  mountMasterLedgerRoutes(routes);
   mountMasterDraftRoutes(routes);
   mountRoomDecisionRoutes(routes);
   routes.get(

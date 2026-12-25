@@ -28,6 +28,7 @@ import {
 import { scrubUnlessVoiced } from './master-voice.js';
 import { type Answerer, answererIn } from './one-answerer.js';
 import type { Outcome } from './outcome.js';
+import { placedProjectsOf } from './placed-owner.js';
 import { sharedReach } from './shared-thread.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { type TreeFact, treeFactsOf } from './tree-facts.js';
@@ -74,7 +75,10 @@ export const TREE_DOOR =
   'a member post with `tree` is placed with POST /api/conversations/<tree.conversation>/tree/place naming tree.message (guide channel-tree); placed: false means the tree holds no placement of it yet';
 
 type Row = {
+  id: string;
   roomProject: string;
+  /** The projects the receiver placed a member's message on (`placed-owner.ts`), where it placed it. */
+  placedOn?: string[] | undefined;
   kind: string;
   tool: string | null;
   actorKind: string;
@@ -93,6 +97,21 @@ const textOf = (v: unknown): string | null => {
   return typeof t === 'string' ? t : null;
 };
 
+/**
+ * Who a member's message is claimed by: the receiver's placement where it placed it (ISS-2193 c4: the placement, the
+ * owed project and the answerer are one fact), else the answerer the record holds for an older, unplaced row.
+ */
+function claimOf(row: Row): Answerer | null {
+  const stored = answererIn(row.output);
+  const [first, ...rest] = row.placedOn ?? [];
+  if (!first) return stored;
+  return {
+    by: stored?.by ?? 'master',
+    project: first,
+    ...(rest.length ? { projects: [first, ...rest] } : {}),
+  };
+}
+
 /** What one record says was posted in the thread, or null where it posted nothing there. */
 type RawPost = Omit<ThreadPost, 'project' | 'tree'> & {
   projectId?: string;
@@ -105,7 +124,7 @@ function postOf(row: Row): RawPost | null {
   if (row.kind === 'message_in' && row.actorKind === 'member') {
     const text = textOf(row.input);
     const images = imagesOfInput(row.input);
-    const claim = answererIn(row.output);
+    const claim = claimOf(row);
     const omitted = (row.input as { imagesOmitted?: unknown } | null)?.imagesOmitted;
     return text === null
       ? null
@@ -159,6 +178,7 @@ export async function threadPosts(
   const projectOf = new Map(rooms.map((r) => [r.id, r.projectId]));
   const records = await db
     .select({
+      id: supportActions.id,
       roomId: supportActions.roomId,
       kind: supportActions.kind,
       tool: supportActions.tool,
@@ -187,8 +207,15 @@ export async function threadPosts(
   // binding recorded, or a bot post a later one replaced in place (`one-voice.ts`)
   const byMessage = new Map<string, number>();
   const posts: RawPost[] = [];
+  const placed = await placedProjectsOf(
+    records.filter((r) => r.kind === 'message_in' && r.actorKind === 'member'),
+  );
   for (const r of records.reverse()) {
-    const post = postOf({ ...r, roomProject: projectOf.get(r.roomId) ?? room.projectId });
+    const post = postOf({
+      ...r,
+      roomProject: projectOf.get(r.roomId) ?? room.projectId,
+      ...(placed.get(r.id) ? { placedOn: placed.get(r.id) } : {}),
+    });
     if (!post) continue;
     const held = r.externalId ? byMessage.get(r.externalId) : undefined;
     if (held !== undefined) {

@@ -51,17 +51,15 @@ vi.mock('./technical-channel.js', () => ({
   },
 }));
 
-describe('a master’s owed read of promises (window-15 memory leak)', () => {
+describe('a master’s owed read of promises (window-15 memory leak; ISS-2288 c27)', () => {
   beforeEach(() => {
     for (const k of Object.keys(calls)) (calls as Record<string, number>)[k] = 0;
   });
 
-  it('reads each room once, not each thread, and keeps only the project’s own thread', async () => {
+  it('reads no room, binding or thread map: the voice a promise records charges it, in the one query', async () => {
     const { roomPromisesOwed } = await import('./master-promise.js');
     const owed = await roomPromisesOwed('mine');
-    expect(owed.map((p) => p.id)).toEqual(['p0']);
-    expect(calls.roomById).toBe(1);
-    expect(calls.slugs).toBe(1);
-    expect(calls.projectOfThread).toBe(0);
+    expect(owed).toHaveLength(THREADS);
+    expect(calls).toEqual({ roomById: 0, siblings: 0, slugs: 0, projectOfThread: 0 });
   });
 });

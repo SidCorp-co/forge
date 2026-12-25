@@ -2,9 +2,10 @@
 // (ISS-1885, REQ-128 BC-14; ISS-2193, ISS-2207). Who a message is owed to is the receiver's placement
 // (`placed-exchange.ts`, `master-voice-owed.ts`); this reads only facts the record holds: the chat server's
 // own bot flag on the account (or an account that posted a flagged message), a message kept as the thread's
-// context, and, where the room answers only mentions, whether the live path heard it. It reads no text and drops
-// no one by seat, author or addressee: an "ok", a bold dated opening or a message addressed to others is owed
-// where the receiver placed it as a wait. A message is open until a later row of ITS thread settles it
+// context, and, where the room answers only mentions, whether the message mentioned the room's bot (ISS-2288 c103:
+// there a message to others or to nobody is the room's talk). It reads no text and, in a room answering every
+// message, drops no one by seat, author or addressee: an "ok", a bold dated opening or a message addressed to others
+// is owed where the receiver placed it as a wait. A message is open until a later row of ITS thread settles it
 // (`thread-answer.ts:postSettlesOwed`): a later answer of ITS thread that is to it (the room agent's reply; a master's
 // post that is no report, a stated silence), settles it by time (ISS-2193). A row of another thread settles nothing.
 
@@ -72,10 +73,21 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
   return (await personsReading(rid, rows)).open;
 }
 
-/** The person's messages among `rows`, and which of them nothing has settled. */
+/**
+ * Whether a message of a room whose binding answers only mentions is a wait (ISS-2288 c103): only one that mentions
+ * the room's bot, the master's voice (`inbound.ts:addressedOf` recorded `you`). A message addressed to someone else
+ * (`others`: an @jarvis question) or to nobody is the room's talk, never owed, overdue or briefed.
+ */
+const heardByMention = (addressed: unknown): boolean => addressed === 'you';
+
+/**
+ * The person's messages among `rows`, and which of them nothing has settled. `forProject` reads which room answers by
+ * mention only through that project's own record of the room where it holds one, else the record the row sits on.
+ */
 export async function personsReading(
   rid: string,
   rows: HeardRow[],
+  forProject?: string,
 ): Promise<{ persons: HeardRow[]; open: Set<string> }> {
   const none = { persons: [] as HeardRow[], open: new Set<string>() };
   if (rows.length === 0) return none;
@@ -98,15 +110,16 @@ export async function personsReading(
     );
   const bots = new Set([...outside, ...flagged].flatMap((b) => (b.key ? [b.key] : [])));
   const records = await roomsOnRid(rid);
-  // a room whose binding answers only mentions owes a message only where the live path heard it
+  // a room whose binding answers only mentions owes a message only where it mentions the room's bot (c103)
   const mentionsOnly = new Map<string, boolean>();
   for (const rec of records)
     mentionsOnly.set(rec.id, answersOfConfig({ rid }, await supportConfigOf(rec)) === 'mentions');
+  const own = forProject ? records.find((rec) => rec.projectId === forProject) : undefined;
   const persons = rows.filter((r) => {
     const i = inputOf(r);
     if (i.bot === true) return false; // the chat server's own flag on the account, a recorded fact
     if (i.context === true) return false; // kept as the thread's context, handed to no turn
-    if (mentionsOnly.get(r.roomId) && i.addressed === undefined) return false;
+    if (mentionsOnly.get(own?.id ?? r.roomId) && !heardByMention(i.addressed)) return false;
     if (r.actorKey && bots.has(r.actorKey)) return false;
     return true;
   });

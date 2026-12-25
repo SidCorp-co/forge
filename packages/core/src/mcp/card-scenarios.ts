@@ -29,6 +29,7 @@ import { ROOM_SCENARIOS } from './scenarios-room.js';
 import { ROOM_ACT_SCENARIOS } from './scenarios-room-acts.js';
 import { GO_AHEAD_SCENARIOS } from './scenarios-room-go-ahead.js';
 import { ROOM_INCIDENT_SCENARIOS } from './scenarios-room-incidents.js';
+import { ROOM_LEDGER_SCENARIOS } from './scenarios-room-ledger.js';
 import { ROOM_WORK_SCENARIOS } from './scenarios-room-work.js';
 import { SETUP_SCENARIOS } from './scenarios-setup.js';
 import { SUPPORT_SCENARIOS } from './scenarios-support.js';
@@ -40,6 +41,7 @@ export const CARD_SCENARIOS: readonly CardScenario[] = [
   ...GO_AHEAD_SCENARIOS,
   ...OWNER_ASK_SCENARIOS,
   ...ROOM_INCIDENT_SCENARIOS,
+  ...ROOM_LEDGER_SCENARIOS,
   ...DELIVERY_SCENARIOS,
   ...PRODUCT_SCENARIOS,
   ...REQUIREMENT_SCENARIOS,

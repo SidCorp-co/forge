@@ -1,0 +1,1 @@
+**A master settles answered room messages and hands on promises without posting.** It names the answering message and why, a person can reopen the settle, and every message owed to the master is listed oldest first.

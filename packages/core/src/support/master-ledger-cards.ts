@@ -1,0 +1,72 @@
+// The capability cards of the doors a master keeps its room ledger with, posting nothing (ISS-2288,
+// `master-ledger-routes.ts`): written from ISS-2121 (a promise charged to the wrong project, no way to move it) and
+// ISS-2236 / FB-1355 (51 owed messages already answered, only a post could settle them).
+
+import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
+
+export const MASTER_LEDGER_REST_CARDS = {
+  'POST /api/projects/:id/support/master-promises/:promise': {
+    purpose:
+      'Hands a promise your owed line lists to the project whose it is, or releases it, posting nothing in the room.',
+    situations: [
+      {
+        when: 'your owed line lists a promise another project’s master made or must keep (its thread, its matter)',
+        do: 'move it with `to` (that project’s slug) and a `reason`: it leaves your line and comes due on that master’s',
+        watch:
+          'only the project a promise is charged to moves it: another’s is refused SUPPORT_PROMISE_NOT_YOURS naming whose it is, a `to` outside your organisation SUPPORT_PROMISE_TARGET_UNKNOWN, one already kept or released SUPPORT_PROMISE_CLOSED',
+      },
+      {
+        when: 'nobody owes it any more (the person withdrew the ask, or it was done and said in the thread without naming the promise)',
+        do: 'release it: leave `to` out and say why in `reason`; the release is kept on the promise with who and when',
+      },
+    ],
+    practice: [
+      'Keep a promise you can do: post its result naming it in `closes`. Move or release only what is not yours to keep, or no longer owed.',
+    ],
+    example: {
+      to: 'gwork',
+      reason: 'the apply:true check is the gwork contract, made in its thread',
+    },
+    redFlag:
+      'Carrying a promise for another project’s matter pass after pass, or posting in a room only to clear one.',
+    family: 'rooms',
+    audience: ['master'],
+    scenarios: [
+      'a promise made for gwork’s thread charged to the forge master, which could not move it (ISS-2121)',
+    ],
+  },
+  'POST /api/projects/:id/support/master-settles': {
+    purpose:
+      'Settles owed messages of your project in one thread that were already answered there, naming the answering message and why, with no post.',
+    situations: [
+      {
+        when: 'a message your owed line lists was already answered later in its thread (another agent of the room, a person, your own earlier post that did not name it)',
+        do: 'settle it: `rid`, `thread`, `messages` (the owed ids), `answer` (the chat message id of the post that answered them) and `reason`; the answer lists what it settled and what is still owed in the thread',
+        watch:
+          'a message not owed to your project in that thread (another project’s, one placed on no project, one already settled) is refused SUPPORT_MASTER_SETTLE_NOT_OWED, an `answer` the thread’s record does not hold SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN, and nothing is settled',
+      },
+      {
+        when: 'a message still needs words from you (nobody answered it, or the answer left something of yours open)',
+        do: 'post the answer with master-posts naming it in `answers`; a settle is never a way to skip one',
+      },
+    ],
+    practice: [
+      'Read the thread first (`GET …/master-posts/threads/:thread`): settle only what a message in it answered, and name that message.',
+      'The settle shows on the thread’s record (`GET …/master-settles?rid=&thread=`) with who settled it and why; a person who disagrees reopens it and the message is owed to you again.',
+    ],
+    example: {
+      rid: 'GENERAL',
+      thread: 'q7XkP2mN9aB4cD8e',
+      messages: ['5b0e8c2a-1f4d-4a7e-9c3b-6d2e8f1a0b4c'],
+      answer: 'Zr4TfP9mQe2LkW7sX',
+      reason: 'roto answered it in the thread at 10:42 with the release check',
+    },
+    redFlag:
+      'Posting in a users’ room only to clear messages someone already answered, or settling a message nobody answered.',
+    family: 'rooms',
+    audience: ['master'],
+    scenarios: [
+      '51 owed messages in #sidchat-ai already answered, settled only by posting (FB-1355)',
+    ],
+  },
+} satisfies Record<string, CapabilityCardBody>;

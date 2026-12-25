@@ -2128,6 +2128,16 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_PROMISE_UNKNOWN",
 	/** A master's post closing a promise a delivered post already closed (ISS-1885). */
 	"SUPPORT_PROMISE_CLOSED",
+	/** A promise moved or released by a master it is not charged to (ISS-2288 c26). */
+	"SUPPORT_PROMISE_NOT_YOURS",
+	/** A promise moved to no project of the organisation, or to the one it is already charged to (ISS-2288 c26). */
+	"SUPPORT_PROMISE_TARGET_UNKNOWN",
+	/** A settle naming a message that is not owed to the caller's project in that thread (ISS-2288 c43, c44). */
+	"SUPPORT_MASTER_SETTLE_NOT_OWED",
+	/** A settle naming as its answer a message the thread's record does not hold (ISS-2288 c43). */
+	"SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN",
+	/** A reopen naming no settle of the project, or one already reopened (ISS-2288 c45). */
+	"SUPPORT_MASTER_SETTLE_UNKNOWN",
 	/** A room decision recorded for a key the item already holds another value for, without naming what it supersedes and what changed (ISS-1885). */
 	"SUPPORT_DECISION_KEY_HELD",
 	/** A room decision naming a question that is no question of its project (ISS-1985). */
@@ -2583,6 +2593,11 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_POST_REPEATS_OPEN_ASK: 409,
 	SUPPORT_PROMISE_UNKNOWN: 404,
 	SUPPORT_PROMISE_CLOSED: 409,
+	SUPPORT_PROMISE_NOT_YOURS: 403,
+	SUPPORT_PROMISE_TARGET_UNKNOWN: 404,
+	SUPPORT_MASTER_SETTLE_NOT_OWED: 409,
+	SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN: 404,
+	SUPPORT_MASTER_SETTLE_UNKNOWN: 404,
 	SUPPORT_DECISION_KEY_HELD: 409,
 	SUPPORT_DECISION_QUESTION_HAS_ITEM: 400,
 	SUPPORT_DECISION_QUESTION_UNKNOWN: 404,

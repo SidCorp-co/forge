@@ -12,7 +12,7 @@ import { type IncidentRow, shownIncidents } from './room-incident-store.js';
 import type { PostRead } from './room-incident-watch.js';
 import { type RoomRow, roomById } from './store.js';
 import { projectOfThread } from './technical-channel.js';
-import { MASTER_POST } from './thread-answer.js';
+import { answersThread } from './thread-answer.js';
 import { SUPPORT_MEMBER_SOURCE } from './thread-context.js';
 
 const QUOTE_MAX = 400;
@@ -68,7 +68,7 @@ function lastComplaintAt(i: IncidentRow): Date {
 }
 
 /**
- * Whether `projectId`'s master already answered a complaint in its thread (ISS-2248): a post of that project, delivered
+ * Whether `projectId`'s master already answered a complaint in its thread (ISS-2248): an answer of that project, delivered
  * by the chat server, made in the incident's thread after the complaint's last line. Its pass is then not told CARE
  * there again; a stop is never ended by a post, only by the word (ISS-2138).
  */
@@ -81,8 +81,8 @@ async function answeredByMaster(i: IncidentRow, projectId: string): Promise<bool
       and(
         eq(supportRooms.rid, i.rid),
         eq(supportActions.thread, i.thread),
-        eq(supportActions.kind, 'routed'),
-        eq(supportActions.tool, MASTER_POST),
+        // the one definition of an answer (a report answers no one), delivered by the chat server (ISS-1647)
+        answersThread,
         isNotNull(supportActions.externalId),
         sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text) = ${projectId}`,
         gt(supportActions.createdAt, lastComplaintAt(i)),

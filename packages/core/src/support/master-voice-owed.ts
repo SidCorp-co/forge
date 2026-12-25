@@ -12,10 +12,10 @@ import {
   answersOfRow,
   answersThread,
   closesCarriedNote,
-  MASTER_POST,
   postAnswersOf,
   postProjectOf,
   postSettlesOwed,
+  settlesNamedOnly,
 } from './thread-answer.js';
 
 /** SQL: the retract mark migration 0802 wrote on a row the 13:08Z startup sweep carried in error (no `at`, no `answeredBy`). */
@@ -257,7 +257,7 @@ async function owedRead(
     if (!forProject || r.actorKind === 'core') return null;
     const settled = settlers(r);
     if (settled.length === 0) return null;
-    if (settled.some((a) => a.tool !== MASTER_POST || a.project === forProject)) return null;
+    if (settled.some((a) => !settlesNamedOnly(a.tool) || a.project === forProject)) return null;
     const last = settled.reduce((x, y) => (y.at > x.at ? y : x));
     return now.getTime() - last.at.getTime() <= ANSWERED_BY_OTHER_SHOWN_MS && last.project
       ? { project: last.project, at: last.at }
@@ -305,7 +305,7 @@ async function owedRead(
     const ofRid = rows
       .filter((r) => r.rid === rid && r.actorKind !== 'core')
       .map((r) => ({ ...r, handedAt: handedOf(r), projects: answersOfRow(r.projects) }));
-    const { persons, open } = await personsReading(rid, ofRid);
+    const { persons, open } = await personsReading(rid, ofRid, forProject);
     for (const id of open) keep.add(id);
     const shown = new Set(unanswered.filter((m) => m.other).map((m) => m.id));
     for (const p of persons) if (shown.has(p.id)) keep.add(p.id);

@@ -8,9 +8,7 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { casesOwedPorts } from '../../src/execution-ports-cases.js';
 import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
-import { closesRefusal, roomPromisesOwed } from '../../src/support/master-promise.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
-import { roomById } from '../../src/support/store.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { addProjectMember, bindTestRunner, createTestProject, rows } from '../helpers/factories.js';
@@ -20,10 +18,9 @@ import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-owed.ts
 // @direct-test-of packages/core/src/support/thread-answer.ts
-// @direct-test-of packages/core/src/support/master-promise.ts
 // @direct-test-of packages/core/src/execution-ports-cases.ts
 // @direct-test-of packages/core/src/masters/owed-room-asks.ts
-// ISS-2193 c1/c7, ISS-2227 c3, ISS-2207 c5: what the live judge of 2026-12-25 (run 84987f15) failed, planted as it was seen.
+// ISS-2193 c1/c7, ISS-2227 c3: what the live judge of 2026-12-25 (run 84987f15) failed, planted as it was seen.
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 180_000 });
 
@@ -238,24 +235,6 @@ describe('ISS-2227 c3 (95eb8814): the master shown a message placed on another p
     const line = roomAsksLine(asks);
     // red before: the claimer was dropped and the line said the receiver placed it on this project's point
     expect(line).toContain('Sidcorp Mail also claimed it');
-  });
-});
-
-describe('ISS-2207 c5: a promise made before the owner field was recorded is charged to the project whose thread it was made in', () => {
-  it('is owed by the thread’s project, not by the project that holds the room', async () => {
-    const [p] = await rows<{ id: string }>(sql`
-      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
-      VALUES (${epodRoom}::uuid, ${epod}::uuid, ${THREAD_MAIL}, 'routed', 'session', 'master_promise',
-              ${JSON.stringify({ what: 'legacy promise made in mail’s thread', by: w.ownerId, voice: 'master', dueAt: new Date(now - 3_600_000).toISOString() })}::jsonb, ${new Date(now - 5 * 3_600_000).toISOString()}::timestamptz)
-      RETURNING id`);
-    expect((await roomPromisesOwed(epod)).map((x) => x.id)).not.toContain(String(p?.id));
-    expect((await roomPromisesOwed(mail)).map((x) => x.id)).toContain(String(p?.id));
-    const room = await roomById(epodRoom);
-    if (!room) throw new Error('no room');
-    expect(await closesRefusal(room, THREAD_MAIL, String(p?.id), mail)).toBeNull();
-    expect(JSON.stringify(await closesRefusal(room, THREAD_MAIL, String(p?.id), epod))).toContain(
-      'SUPPORT_PROMISE_UNKNOWN',
-    );
   });
 });
 

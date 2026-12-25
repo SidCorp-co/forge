@@ -16,6 +16,9 @@ const HAND_ROLLED = [
   /supportActions\.tool,\s*ANSWERED_ELSEWHERE\s*\)/,
   /supportActions\.tool,\s*'master_post'\s*\)/,
   /supportActions\.tool,\s*'answered_elsewhere'\s*\)/,
+  // a master's settle with no post (ISS-2288 c43) answers what it names, read through the same definition
+  /supportActions\.tool,\s*MASTER_SETTLE\s*\)/,
+  /supportActions\.tool,\s*'master_settle'\s*\)/,
 ];
 
 /** Files that read a master post or the elsewhere record for a purpose that is not "answered", and why. */
@@ -24,6 +27,8 @@ const NOT_AN_ANSWER_READER: Record<string, string> = {
   'late-promise.ts':
     'reads what a post said for a later day it promised (ISS-2042), whatever that post answers',
   'master-context-thread.ts': 'lists the thread lines a master reads as context, answered or not',
+  'master-settle.ts':
+    'writes a settle, lists a thread’s settles with who and why, and reopens one; what a settle answers is read in thread-answer.ts',
   'master-voice-reach.ts':
     'reads whose project a thread is by what the master posts name; it excludes reports itself',
   'reply-coordination.ts': 'counts master posts into rooms users read (a bar), not answers',
@@ -63,8 +68,9 @@ describe('one definition of an answered request (ISS-1647)', () => {
       'room-day.ts':
         "and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, 'master_post'))",
       'dropped.ts': 'eq(supportActions.tool, ANSWERED_ELSEWHERE)',
+      'incident.ts': 'eq(supportActions.tool, MASTER_SETTLE)',
       'ok.ts': 'answersThread',
     };
-    expect(handRolledAnswerReaders(planted)).toEqual(['dropped.ts', 'room-day.ts']);
+    expect(handRolledAnswerReaders(planted)).toEqual(['dropped.ts', 'incident.ts', 'room-day.ts']);
   });
 });

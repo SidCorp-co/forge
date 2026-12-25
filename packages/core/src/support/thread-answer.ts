@@ -12,19 +12,36 @@ export const MASTER_POST = 'master_post';
 
 export const ANSWERED_ELSEWHERE = 'answered_elsewhere';
 
+/**
+ * A master's settle with no post (ISS-2288 c43, `master-settle.ts`): it names the messages it settles in `answers`,
+ * as a master's post does, and the message of the thread that answered them. A person's reopen (`output.reopened`)
+ * takes it back, and the messages are owed again.
+ */
+export const MASTER_SETTLE = 'master_settle';
+
+/** Whether a row is a master's act that settles only the messages it names: a post or a settle. */
+export const settlesNamedOnly = (tool: string | null): boolean =>
+  tool === MASTER_POST || tool === MASTER_SETTLE;
+
 /** A record that is no report: a report (a release check) answers no one's request (ISS-1417). */
 const notAReport = isNull(sql`${supportActions.input}->>'report'`);
 
 /**
  * A `support_actions` row that answers its thread: the room agent's reply, a master's post that is
- * no report (one voice per thread, ISS-1243), or the record of a reply in another thread naming
- * this thread's request (ISS-1314). Rendered over the unaliased `support_actions` table.
+ * no report (one voice per thread, ISS-1243), the record of a reply in another thread naming
+ * this thread's request (ISS-1314), or a master's settle no person reopened (ISS-2288 c43). Rendered over the
+ * unaliased `support_actions` table.
  */
 export const answersThread: SQL =
   or(
     and(eq(supportActions.kind, 'reply'), eq(supportActions.actorKind, 'session')),
     and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, MASTER_POST), notAReport),
     and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, ANSWERED_ELSEWHERE)),
+    and(
+      eq(supportActions.kind, 'routed'),
+      eq(supportActions.tool, MASTER_SETTLE),
+      sql`${supportActions.output}->'reopened' IS NULL`,
+    ),
   ) ?? sql`false`;
 
 export const closesCarriedNote: SQL =
@@ -109,7 +126,7 @@ export function postAnswersMessage(
   },
 ): boolean {
   if (!answersMessage(post.at, message)) return false;
-  if (post.tool !== MASTER_POST) return true;
+  if (!settlesNamedOnly(post.tool)) return true;
   if (post.answers.length > 0) {
     if (!post.answers.includes(message.id)) return false;
     return (
@@ -157,7 +174,7 @@ export function postSettlesOwed(
   },
 ): boolean {
   if (!answersMessage(post.at, message)) return false;
-  if (post.tool !== MASTER_POST) return true;
+  if (!settlesNamedOnly(post.tool)) return true;
   return post.answers.includes(message.id);
 }
 
