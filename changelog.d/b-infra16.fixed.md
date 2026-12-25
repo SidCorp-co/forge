@@ -1,1 +1,1 @@
-**What changed for the reader.** The infra agent now finds a Coolify application's container by its `coolify.name` label as well as by the uuid in its name, so an application with a custom container name accepts exec and logs; the socket proxy admits such a container only by an exact name the machine declares in `shell.containerNames`.
+**A Coolify app with a custom container name now accepts exec and logs.** The infra agent finds it by its `coolify.name` label, and the socket proxy admits it only by an exact name the machine declares in `shell.containerNames`.
