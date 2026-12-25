@@ -1,8 +1,6 @@
 import { cpus } from 'node:os';
 import { defineConfig } from 'vitest/config';
 
-// One throwaway Postgres per run (tests/helpers/global-setup.ts) and one database per file cloned
-// from its migrated template (tests/helpers/file-database.ts), so files run in parallel safely.
 function workers(): number {
   const override = process.env.VITEST_MAX_WORKERS;
   if (override !== undefined && override !== '') {
@@ -25,8 +23,6 @@ export default defineConfig({
     env: { SUPPORT_CASE_SETTLE_SECONDS: '0' },
     fsModuleCache: true,
     globalSetup: ['./tests/helpers/global-setup.ts'],
-    // The guard fails a test that lists the repository root without declaring it (ISS-1314); the
-    // outbox guard, a transaction that reports one fact with two outbox events (ISS-1181).
     setupFiles: [
       '../../scripts/lib/whole-tree-guard.mjs',
       './tests/helpers/file-database.ts',
@@ -36,9 +32,6 @@ export default defineConfig({
     hookTimeout: 60_000,
     testTimeout: 30_000,
     pool: 'forks',
-    // graphql-js refuses a schema built by another copy of itself: vite resolves core's own
-    // `graphql` import to index.mjs while node hands an external graphql-inspector index.js, so the
-    // differ runs inside vite too and both read the one copy, as they do under node in production
     server: { deps: { inline: ['@graphql-inspector/core'] } },
     fileParallelism: true,
     maxWorkers: workers(),

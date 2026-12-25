@@ -1,6 +1,4 @@
-// Whose a placed message is, read from the receiver's own placement (ISS-2193, ISS-2227): the points it was placed on
-// carry the project that owes it, and that is the owed read's truth. `output.voiced.projects` is only what a message was
-// voiced to on arrival; a placement made after it (or on a project the room did not voice) is no less the receiver's.
+// A placed message is owed to the projects the receiver placed it on (ISS-2193, ISS-2227), not only those it was voiced to.
 
 import { type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -12,14 +10,11 @@ const OPEN_PLACEMENT = sql`FROM conversation_placements cp
  WHERE cm.conversation_id = ${supportActions.conversationId}
    AND cm.external_id = ${supportActions.externalId}`;
 
-/** SQL over the unaliased `support_actions`: the message was placed on an open point of `projectId`. */
 export const placedTreeOn = (projectId: string): SQL =>
   sql`EXISTS (SELECT 1 ${OPEN_PLACEMENT} AND cn.project_id = ${projectId}::uuid)`;
 
-/** SQL over the unaliased `support_actions`: the message was placed on an open point that names a project. */
 export const placedTreeAny: SQL = sql`EXISTS (SELECT 1 ${OPEN_PLACEMENT} AND cn.project_id IS NOT NULL)`;
 
-/** The projects each message (by row id) was placed on, open points only; a message placed on none is absent. */
 export async function placedProjectsOf(
   messages: readonly { id: string }[],
 ): Promise<Map<string, string[]>> {
@@ -39,11 +34,6 @@ export async function placedProjectsOf(
   return out;
 }
 
-/**
- * Narrows `rows` (the owed read's, in place) to what is owed to `forProject` by the receiver's placement: a message placed on
- * other projects is owed to them, not to one it was only voiced to, unless it sits in one of `ownThreads` (it stays owed
- * there beside the claimer); the rows' projects become the placement's.
- */
 export async function keepPlacedOn(
   rows: { id: string; rid: string; thread: string; actorKind: string; projects: unknown }[],
   forProject: string,

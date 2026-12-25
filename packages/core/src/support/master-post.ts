@@ -2,7 +2,6 @@
 // room, a channel agent's group or an operations room, in a named thread, or in the report thread of
 // a room the team reads (ISS-1224, `report-thread.ts`), as that room's bot. Core writes none of the words (agent-is-the-voice): it
 // picks the room, screens the text for the room's readers, posts it and records who posted.
-//
 // The door is core's, not a chat plugin's on the master's box: one post, made with the bot credential
 // core already holds for the room, screened by the room's rules and recorded as the master's in the
 // room's own record, which the channel agent and the daily review read. A plugin posting straight to

@@ -105,7 +105,6 @@ describe('a stale-issue notice in a room its master voices (ISS-1855 REQ-130 BC-
     const [row] = await rows<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM support_actions WHERE kind = 'check_posted' AND thread LIKE 'check:stale-issues-%'`);
     expect(row?.n).toBe(1);
-    // the first was answered late in its day: the next day's prompt is still its own day's
     await db.execute(sql`UPDATE support_actions SET created_at = created_at - interval '25 hours'
       WHERE kind = 'message_in' AND thread LIKE 'check:stale-issues-%'`);
     const next = `${first?.thread.slice(0, first.thread.lastIndexOf(':') + 1)}fedcba543210`;

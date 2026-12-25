@@ -12,7 +12,7 @@ describe("publicHttpUrlRefusal", () => {
 			"http://chat.example.org:3000/base",
 			"https://8.8.8.8",
 			"https://[2606:4700:4700::1111]/x",
-			"https://172.32.0.1", // just outside 172.16.0.0/12
+			"https://172.32.0.1",
 			"https://100.128.0.1", // just outside 100.64.0.0/10
 		]) {
 			expect(publicHttpUrlRefusal(ok), ok).toBeNull();

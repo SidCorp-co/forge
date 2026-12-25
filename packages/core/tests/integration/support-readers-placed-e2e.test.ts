@@ -31,11 +31,6 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/technical-owes.ts
 // @direct-test-of packages/core/src/support/routing-signals.ts
 // @direct-test-of packages/core/src/support/thread.ts
-//
-// ISS-2227: a project the receiver placed a message on (as the one that owes it) reads that message, the thread it
-// is in and the decision that placed it, whatever project the room records the thread for; and the project the
-// thread is recorded for still sees the message owed, with who claimed it. ISS-2193: a thread two projects record is
-// both projects': every reader of the thread takes them all.
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 180_000 });
 

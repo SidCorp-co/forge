@@ -114,8 +114,6 @@ describe('the digest carries every line (ISS-2072 c1)', () => {
     await pass(T0);
     const { lines } = firstNotice();
     const items = lines.slice(0, -1);
-    // a line names who holds it (ISS-2139), so the 3400-character budget holds fewer than 35 of them: the budget is
-    // what is asserted, filled to within one line, never a count of lines
     const longest = Math.max(...items.map((l) => l.length));
     expect(items.length).toBeGreaterThanOrEqual(25);
     expect(lines.join('\n').length).toBeLessThanOrEqual(3700);

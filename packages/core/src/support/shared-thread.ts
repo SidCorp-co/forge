@@ -26,11 +26,6 @@ export async function placedOn(room: RoomRow, thread: string, projectId: string)
   return found.length > 0;
 }
 
-/**
- * The conversation a message of `thread` placed on `projectId` is recorded in (ISS-2232): the placed
- * message lives under the record of the room's other project, so a post's own-record thread lookup
- * finds none and the placed master was refused SUPPORT_THREAD_UNKNOWN. Placement and post agree.
- */
 export async function placedConversation(
   room: RoomRow,
   thread: string,

@@ -9,10 +9,8 @@ import { env } from '../lib/env.js';
 import { logger } from '../lib/logger.js';
 import type { RateLimitRule } from '../lib/rate-limits.js';
 
-/** How long a limited request waits for the store's connection before it is refused, not forever. */
 const STORE_CONNECT_WAIT_MS = 5_000;
 
-/** The store's options: its pool is its share of the process's connection budget (ISS-1020). */
 export function storePoolOptions(): pg.PoolConfig {
   return {
     connectionString: env.DATABASE_URL,
@@ -33,10 +31,6 @@ function storePool(): pg.Pool {
   return pool;
 }
 
-/**
- * Ends the store's pool, for core's shutdown: a draining container gives its connections back to
- * the server the new one shares. The limiters built over it go with it.
- */
 export async function closeRateLimitStore(): Promise<void> {
   const ending = pool;
   pool = undefined;

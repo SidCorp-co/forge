@@ -1,7 +1,4 @@
-// @direct-test-of ../../../contracts/src/public-url.ts
-// ISS-2237: a connection's address is a place core calls with the connection's credential, so a
-// loopback, private, link-local, metadata or single-label (container-network) address is refused
-// where it is written, on every connection a signed-in person can create.
+// @direct-test-of packages/contracts/src/public-url.ts
 
 import { monitoringConnectionConfigSchema } from '@forge/contracts/monitoring';
 import { supportApiConnectionConfigSchema } from '@forge/contracts/support';

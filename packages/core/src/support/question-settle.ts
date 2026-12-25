@@ -1,8 +1,4 @@
-// A post that names the open Forge question a person's message answers (ISS-2229): the question asked in Forge and the
-// same matter asked in chat are one ask, and the person's word in chat settles it. The master names the question
-// (`settles`) beside the message(s) it answers (`answers`); core records the answer as the person who wrote it, from
-// their own message, and the question closes with that message on the record. Idempotent: a question already answered is
-// left as it stands. Core words nothing to the person, and it chooses nothing: the master names question and option.
+// A person's chat word settles the open Forge question the master names in `settles` (ISS-2229).
 
 import { and, eq, inArray } from 'drizzle-orm';
 import { resolveSpeaker } from '../assistant/index.js';
@@ -22,11 +18,6 @@ interface Settles {
   option?: string | undefined;
 }
 
-/**
- * Settle the named question by the cited message of a person (`write: false` only checks what the call could refuse). `{ settled }` is where the question now stands: `answered`
- * (by this call), `already` (answered earlier, nothing written) or `kept` (the person's chat account is no Forge account
- * yet; the answer is kept and recorded once it is). A refusal names what to fix, and nothing was written.
- */
 export async function settleQuestion(
   projectId: string,
   answers: readonly string[] | undefined,

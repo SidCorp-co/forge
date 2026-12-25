@@ -1,6 +1,3 @@
-// The typed values an order may carry, and the one refusal shape the allowlist uses (ISS-1889).
-// See order-shapes.ts for the design; this file is the closed registry of value types.
-
 import { isServerSecretReference } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
 import { screenText } from './screen-text.js';

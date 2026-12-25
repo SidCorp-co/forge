@@ -14,8 +14,6 @@ import { openRefreshToken } from './service.js';
 
 export const loginRoutes = new Hono();
 
-// The bucket per address is keyed by a header a client can write, so each account also holds its
-// own, spent whoever asks: the password of one address is guessed a bounded number of times (ISS-2237).
 const ACCOUNT_ATTEMPTS = { max: 20, windowMs: 15 * 60_000 } as const;
 
 loginRoutes.use(

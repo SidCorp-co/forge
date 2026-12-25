@@ -1,11 +1,4 @@
-// What a bound room's group said while core was down (ISS-2231): the live inbound path takes a message
-// when the chat server pushes it, so one written while core was stopped never arrived, and nothing read
-// it later: a person's instruction was lost silently. On boot, each bound room reads its group's history
-// since the last message Forge saw there and stores what is missing through the same inbound path
-// (`inbound.ts:handleSupportMessage`, idempotent on the external message id), so placement runs as for a
-// live one. A room it cannot read is recorded as a refused `message_unhandled` row with the code
-// `ROOM_BACKFILL_UNREADABLE` (the row the project's master is already told of) and read again on the next
-// sweep; a backfill that finds nothing records that it read and found nothing. Core words nothing to a person.
+// Reads each bound room's group history missed while core was down (ISS-2231) and stores it through the inbound path.
 
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -23,7 +16,6 @@ import { roomIsBound } from './rooms.js';
 import { insertAction, type RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
 
-/** How far back a room with no recorded message reads, and the furthest any backfill reaches: a week. */
 export const BACKFILL_WINDOW_MS = 7 * 24 * 60 * 60_000;
 /** At most this many messages of one room are read in one backfill; reaching it is recorded as `truncated`. */
 export const BACKFILL_COUNT = 200;
@@ -32,21 +24,14 @@ export const BACKFILL_TOOL = 'room_backfill';
 export const BACKFILL_UNREADABLE = 'ROOM_BACKFILL_UNREADABLE';
 const BACKFILL_THREAD = 'room_backfill';
 
-/** Rooms read this process: a boot reads each once; a room not read yet (or unreadable) is tried again. */
 const done = new Set<string>();
-/** Rooms whose last try failed, so a failing room records its failure once and not at every sweep. */
 const failing = new Set<string>();
 
-/** Forget what this process backfilled (a test boots core again). */
 export function resetBackfillForTest(): void {
   done.clear();
   failing.clear();
 }
 
-/**
- * The newest message Forge saw in group `rid`, in any project's room: the chat server's own timestamp
- * where the record holds it (a message recorded late carries its real time), else when it was recorded.
- */
 export async function lastSeenOn(rid: string): Promise<Date | null> {
   const rows = await db
     .select({ at: supportActions.createdAt, input: supportActions.input })
@@ -91,10 +76,6 @@ async function recordFailure(room: RoomRow, since: Date, detail: string): Promis
   });
 }
 
-/**
- * Read one bound room's group since its last seen message and take what is missing. The count taken
- * comes back; null where the room could not be read (recorded, tried again).
- */
 export async function backfillRoom(room: RoomRow, now = new Date()): Promise<number | null> {
   const floor = new Date(now.getTime() - BACKFILL_WINDOW_MS);
   const last = await lastSeenOn(room.rid);
@@ -143,7 +124,6 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
       shape,
     });
   }
-  // what the backfill did, said even where it found nothing
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,

@@ -1,12 +1,3 @@
-/**
- * The masters a box stopped placing after its bound (ISS-2234 criterion 5). A box's `claude --bg`
- * start that keeps failing is retried with growing waits and then stopped; the runner
- * (`master/spawn_failed.rs`) names each stopped project on every heartbeat as `masterPlacements`,
- * and core opens a `placement_stopped` master failure for it, which is told to the owner and
- * cleared as a dead pane's is. The list is the box's whole picture: a project it no longer names
- * has been placed, and its failure ends; a beat with no `masterPlacements` changes nothing.
- */
-
 import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -16,7 +7,6 @@ import { logger } from '../lib/logger.js';
 import { utf16String } from '../lib/utf16-string.js';
 import { clearMasterFailures, openMasterFailure } from './master-failures.js';
 
-/** The box's own bounds: `runner-proto/src/master_placement.rs` `WIRE_MAX` and `DETAIL_UNITS`. */
 export const PLACEMENT_WIRE_MAX = 50;
 export const PLACEMENT_DETAIL_UNITS = 600;
 
@@ -45,7 +35,6 @@ const placementReportSchema = z
 
 export type PlacementReport = z.infer<typeof placementReportSchema>;
 
-/** Read the report, or say by name where it is wrong. */
 export function parsePlacementReport(
   sent: unknown,
 ): { report: PlacementReport } | { refusal: string } {
@@ -56,7 +45,6 @@ export function parsePlacementReport(
   return { refusal: `${at}: ${first?.message ?? 'not a placement report core can read'}` };
 }
 
-/** What the failure row and the owner's notice say of one stopped placement. */
 export function placementDetail(s: PlacementReport['stopped'][number]): string {
   return `${s.name} (${s.slug}) could not be started on ${s.attempts} attempts in a row (${s.errorKind}), the last at ${new Date(s.at * 1000).toISOString()}: ${s.detail}`;
 }
@@ -69,12 +57,6 @@ const refused = (deviceId: string, reason: string) => {
   return { ack: { masterPlacements: { accepted: false, reason } } };
 };
 
-/**
- * Liveness is the heartbeat's kernel job and this report rides along, so a report core cannot read
- * is refused by name in the response and acted on not at all, never a bad request that would take
- * the box offline with it — the rule `heartbeatGate` holds for the gate. A project the box is not
- * bound to is refused the same way: one box cannot open a failure on another's project.
- */
 export async function heartbeatMasterPlacements(
   sent: unknown,
   deviceId: string,

@@ -110,9 +110,6 @@ import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/namesp
 
 // @direct-test-of packages/core/src/support/question-settle.ts
 // @direct-test-of packages/core/src/support/master-post.ts
-//
-// ISS-2229: the owner answered in chat what was also parked as a Forge question; a master's post naming the question
-// and the owner's message settles it, as the owner, once.
 
 const OPTIONS = [
   { id: 'ship', label: 'Ship it' },

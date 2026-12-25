@@ -165,7 +165,6 @@ describe('a revision that leaves business questions open', () => {
       reason: 'ok',
     });
     expect(res.status, JSON.stringify(res.body)).toBe(422);
-    // the blocking question is the only gap, named on its question
     expect(refusalsOf(res.body).map((r) => `${r.code} ${r.path}`)).toEqual([
       'CHECKLIST_INCOMPLETE /answers/questions',
     ]);

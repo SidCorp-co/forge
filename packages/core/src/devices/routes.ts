@@ -36,7 +36,6 @@ const unauth = () =>
 const heartbeatBodySchema = z
   .object({
     agentVersion: z.string().max(80).optional(),
-    // The commit the running binary was built from. A box that does not send one
     // is not a published build, and is reported as such rather than as current.
     agentCommit: z.string().max(80).optional(),
     capabilities: z.record(z.string(), z.unknown()).optional(),

@@ -1,4 +1,4 @@
-// @direct-test-of ./rate-limit.ts
+// @direct-test-of packages/core/src/middleware/rate-limit.ts
 // ISS-2237: the address a rate limit and an audit line record is the one the edge vouches for, never
 // the left-most X-Forwarded-For hop, which is whatever the client wrote.
 import type { Context } from 'hono';

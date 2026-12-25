@@ -28,7 +28,6 @@ import { code } from '../helpers/support-channel.js';
 // @direct-test-of packages/core/src/support/tool.ts
 // @direct-test-of packages/core/src/support/login-failed.ts
 // @direct-test-of packages/core/src/support/master-technical-tell.ts
-//
 // ISS-1271 (owner 2026-11-17: Forge-Communicate is SidCorp's default technical channel): a project
 // whose document names no technical channel raises in its own thread of the operations room its
 // organization shares, opened on its first need as the room's bot and recorded on that room's
@@ -158,7 +157,6 @@ describe("ISS-1271: the organization's shared operations room is the default tec
     expect(w.threadLines(ops, String(header?.id)).map((l) => l.text)).toEqual([
       'I need the mailbox share grant for bob',
     ]);
-    // nothing in the owner's direct messages, nothing in the asker's thread
     expect(w.stand.linesIn(DM).length).toBe(dmBefore);
     expect(w.threadLines(w.stand.rid, thread)).toEqual([]);
   });

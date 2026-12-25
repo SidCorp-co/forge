@@ -375,7 +375,6 @@ describe('forge_issues', () => {
     expect((got.progress as Json).says).toEqual(expect.any(String));
   });
 
-  // ISS-861 (owner, 2026-11-01): create files by the create every door takes, refused by no form
   it('files an issue at draft as the caller, and a viewer is refused project.write by name', async () => {
     const before = await issueCount();
     const filed = ok(

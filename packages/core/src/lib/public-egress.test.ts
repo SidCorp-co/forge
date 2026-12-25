@@ -1,5 +1,3 @@
-// ISS-2237: a call core makes on an address a person typed resolves the name, refuses any answer that
-// is not public, and connects to the address it checked, so a public name that points inside the
 // deployment's network (or is made to, between the check and the dial) reaches nothing.
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';

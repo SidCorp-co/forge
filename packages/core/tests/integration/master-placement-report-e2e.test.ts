@@ -1,16 +1,6 @@
-/**
- * ISS-2234 criterion 5: a box that stopped placing a master after its bound says so on its heartbeat
- * (`masterPlacements.stopped`), and core opens a `placement_stopped` master failure for it, tells the
- * owner once as it tells a dead pane, and clears it when a later beat no longer names the project. A
- * report core cannot read is refused by name in the beat's answer, and opens nothing.
- *
- * Planted: a box bound to the world's project reporting a stop after six `ArgumentListTooLong`
- * starts; the same box naming a project it is not bound to; a malformed entry.
- *
- * @direct-test-of packages/core/src/devices/placement-report.ts
- * @direct-test-of packages/core/src/devices/master-failures.ts
- * @direct-test-of packages/core/src/devices/routes.ts
- */
+// @direct-test-of packages/core/src/devices/placement-report.ts
+// @direct-test-of packages/core/src/devices/master-failures.ts
+// @direct-test-of packages/core/src/devices/routes.ts
 
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -76,7 +66,6 @@ describe('ISS-2234: a stop-after-bound on the heartbeat is a master failure of i
     expect(row?.detail).toContain('6');
     expect(row?.cleared_at).toBeNull();
 
-    // the same report again changes nothing: one row, told once
     await beat({ masterPlacements: { stopped: [stopped(world.projectId)] } });
     expect(await failures(world.projectId)).toHaveLength(1);
     expect(await tellStandingMasterFailures(new Date())).toBe(1);

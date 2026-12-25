@@ -1,5 +1,3 @@
-// The one door a support session's tool reaches a product API through (REQ-75 BC-12, BC-13,
-// BC-17). The declaration a project writes is policy; this is the kernel: a tool that is not
 // declared, a diagnose tool asked to write, an argument the tool does not declare or that fails its
 // pattern, a URL on a host the project did not grant, and a redirect are each refused by name, and
 // nothing is sent. The credential is added here and nowhere else, and the answer handed back is

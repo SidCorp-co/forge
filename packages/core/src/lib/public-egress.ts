@@ -1,16 +1,9 @@
-// A call core makes on an address a person typed (ISS-2237): a connection's server, a product API.
-// The name is resolved here, every answer must be public (no loopback, private, link-local,
-// carrier-grade NAT, multicast or reserved range, the cloud metadata address included), and the
-// socket is opened to the address that was checked, so a second lookup cannot swap it. A redirect
-// is handed back as the answer, never followed: its target is a new address nobody checked.
-
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import { Readable } from 'node:stream';
 
-/** Every range a public page is never served from. */
 const NOT_PUBLIC = (() => {
   const list = new BlockList();
   for (const [net, bits] of [
@@ -47,7 +40,6 @@ const NOT_PUBLIC = (() => {
 })();
 
 export function isPublicAddress(address: string): boolean {
-  // an IPv4 address written as IPv6 is judged as the IPv4 address it is; a hex-written one is refused
   const mapped = /^::ffff:(.+)$/i.exec(address);
   if (mapped) return isIP(mapped[1] ?? '') === 4 && isPublicAddress(mapped[1] ?? '');
   const family = isIP(address);
@@ -55,7 +47,6 @@ export function isPublicAddress(address: string): boolean {
   return !NOT_PUBLIC.check(address, family === 4 ? 'ipv4' : 'ipv6');
 }
 
-/** A call refused before any byte left: what was wrong with the address, by name. */
 export class PublicEgressRefused extends Error {
   readonly code = 'PUBLIC_EGRESS_REFUSED';
   constructor(detail: string) {
@@ -74,19 +65,12 @@ export interface PublicFetchInit {
   headers?: Record<string, string>;
   body?: string | Uint8Array;
   signal?: AbortSignal;
-  /** A test's own resolver; the default asks the system's. */
   resolve?: (host: string) => Promise<Resolved[]>;
-  /** A test's own judge of an address; the default is {@link isPublicAddress}. */
   isPublic?: (address: string) => boolean;
 }
 
 const NO_BODY_STATUS = new Set([101, 204, 205, 304]);
 
-/**
- * `fetch` for an address a person typed: the name resolved and every answer held public, the
- * socket opened to the address checked, the redirect (a 3xx) handed back unfollowed. A refusal is
- * a {@link PublicEgressRefused} thrown before any byte is sent.
- */
 export async function publicFetch(
   input: string | URL,
   init: PublicFetchInit = {},

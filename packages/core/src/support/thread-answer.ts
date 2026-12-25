@@ -8,13 +8,8 @@ import { and, desc, eq, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 
-/** The tool a master's post is recorded under (`master-post.ts:TOOL`). */
 export const MASTER_POST = 'master_post';
 
-/**
- * The record, in a request's own thread, that a reply posted in another thread of the room answered
- * it (ISS-1314): the thread's result, though nothing was posted there.
- */
 export const ANSWERED_ELSEWHERE = 'answered_elsewhere';
 
 /** A record that is no report: a report (a release check) answers no one's request (ISS-1417). */

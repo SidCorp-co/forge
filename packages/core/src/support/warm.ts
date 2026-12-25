@@ -31,7 +31,6 @@ import { roomById } from './store.js';
 export const WARM_UP_LINE =
   'No member message is waiting. Do not call any tool; reply with the single word: ready.';
 
-/** How long a room whose warm-up did not reach a box waits before the sweep tries again. */
 const WARM_RETRY_MS = 60_000;
 const lastTried = new Map<string, number>();
 /** Rooms whose grant change found the session busy: the sweep tells it once the turn has ended. */

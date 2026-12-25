@@ -1,8 +1,4 @@
-// A bound Rocket.Chat group's channel record (REQ-75 r6 BC-30..BC-41): who is in it and what each
-// one is asked for, the rules its people gave, the questions it keeps asking, and where each kind of
-// need goes. It lives in Forge, keyed by the project and the group, and every bot session bound to
-// that group reads the same record (BC-41). The session writes what it inferred; a person's
-// correction confirms it, and the bot never writes over that (BC-33).
+// A bound Rocket.Chat group's channel record (REQ-75 r6): its members, rules, recurring questions and routes, one record per group (BC-41).
 
 import { z } from "zod";
 import { reserveAskRequestSchema } from "./conversation-tree.js";
@@ -75,9 +71,7 @@ export type ChannelMemberState = (typeof CHANNEL_MEMBER_STATES)[number];
 export const CHANNEL_ROUTES = ["forge", "technical", "product"] as const;
 export type ChannelRoute = (typeof CHANNEL_ROUTES)[number];
 
-/** How many threads a question is asked in before it is a common issue (BC-36). */
 export const SUPPORT_COMMON_ISSUE_MIN_THREADS = 2;
-/** At most one top-level announcement per channel in this window (BC-39). */
 export const SUPPORT_ANNOUNCE_EVERY_MS = 60 * 60_000;
 
 /**

@@ -3,7 +3,6 @@
 // the project's knowledge and published OpenAPI, runs the checks the project grants, proposes the
 // fixes it grants and runs one only after the person who asked confirms in chat, and records what
 // needs code as Feedback whose result it posts in the same thread once it is live (r6 BC-15).
-//
 // Two integrations carry the configuration, both policy (VISION kernel-hard-policy-soft): a
 // `rocketchat` binding with a `support` block names the one group and its limits; a `support-api`
 // connection holds the product API's base URL, the hosts it grants and the scoped credential, and

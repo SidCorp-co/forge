@@ -1,28 +1,20 @@
-// Where core may call because a person typed the address (ISS-2237): a connection's server, a
-// product API, a health URL. Core holds the connection's credential and sits inside the deployment's
-// network, so an address on that network (loopback, a private range, link-local and the cloud
-// metadata address, a container-network service name such as `postgres`) is refused where it is
-// written, by name. A host name is judged by its text: a public name that resolves to a private
-// address is the dial's check (`isPublicAddress` in core's lib/public-egress.ts), not this one's.
-
 import type { z } from "zod";
 
-/** `[start, prefix bits]` of every IPv4 range a public service is never served from. */
 const NOT_PUBLIC_V4: ReadonlyArray<readonly [number, number]> = [
-	[0x00000000, 8], // 0.0.0.0/8
-	[0x0a000000, 8], // 10.0.0.0/8
-	[0x64400000, 10], // 100.64.0.0/10 carrier-grade NAT
-	[0x7f000000, 8], // 127.0.0.0/8
+	[0x00000000, 8],
+	[0x0a000000, 8],
+	[0x64400000, 10],
+	[0x7f000000, 8],
 	[0xa9fe0000, 16], // 169.254.0.0/16 link-local and metadata
-	[0xac100000, 12], // 172.16.0.0/12
-	[0xc0000000, 24], // 192.0.0.0/24
-	[0xc0000200, 24], // 192.0.2.0/24
-	[0xc0a80000, 16], // 192.168.0.0/16
-	[0xc6120000, 15], // 198.18.0.0/15
-	[0xc6336400, 24], // 198.51.100.0/24
-	[0xcb007100, 24], // 203.0.113.0/24
+	[0xac100000, 12],
+	[0xc0000000, 24],
+	[0xc0000200, 24],
+	[0xc0a80000, 16],
+	[0xc6120000, 15],
+	[0xc6336400, 24],
+	[0xcb007100, 24],
 	[0xe0000000, 4], // 224.0.0.0/4 multicast
-	[0xf0000000, 4], // 240.0.0.0/4 reserved
+	[0xf0000000, 4],
 ];
 
 function v4Number(host: string): number | null {
@@ -46,7 +38,6 @@ function publicV4(n: number): boolean {
 	});
 }
 
-/** The eight 16-bit groups of an IPv6 literal, or null when it is not one. */
 function v6Groups(host: string): number[] | null {
 	if (!/^[0-9a-f:.]+$/i.test(host) || !host.includes(":")) return null;
 	let text = host;
@@ -78,18 +69,15 @@ function v6Groups(host: string): number[] | null {
 
 function publicV6(g: number[]): boolean {
 	const [a, b] = [g[0] as number, g[1] as number];
-	// an IPv4 address written as IPv6 is judged as the IPv4 address it is
 	if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
 		return publicV4((((g[6] as number) << 16) | (g[7] as number)) >>> 0);
 	}
-	// only global unicast (2000::/3) is public, less documentation, Teredo and 6to4
 	if ((a & 0xe000) !== 0x2000) return false;
 	if (a === 0x2001 && (b === 0x0db8 || b === 0x0000)) return false;
 	if (a === 0x2002) return false;
 	return true;
 }
 
-/** Host names that name a place on the deployment's own network, by their last label. */
 const LOCAL_SUFFIXES = [
 	"localhost",
 	"local",
@@ -103,10 +91,6 @@ const LOCAL_SUFFIXES = [
 	"private",
 ];
 
-/**
- * Why `host` (a host name or an IP literal, no port) is not a public one, or null where it may be.
- * An IPv6 literal is given without its brackets.
- */
 export function publicHostRefusal(host: string): string | null {
 	const name = host.toLowerCase().replace(/\.$/, "");
 	if (name === "") return "names no host";
@@ -131,10 +115,6 @@ export function publicHostRefusal(host: string): string | null {
 	return null;
 }
 
-/**
- * Why `raw` is not an address core may call on a person's word, or null where it is: an http(s) URL
- * with no credentials in it, naming a public host.
- */
 export function publicHttpUrlRefusal(raw: string): string | null {
 	let url: URL;
 	try {
@@ -151,14 +131,12 @@ export function publicHttpUrlRefusal(raw: string): string | null {
 	return publicHostRefusal(url.hostname.replace(/^\[|\]$/g, ""));
 }
 
-/** `host` or `host:port`, as a connection names a server without a scheme. */
 export function publicHostPortRefusal(value: string): string | null {
 	const m = /^(\[[^\]]+\]|[^:]+)(?::(\d{1,5}))?$/.exec(value.trim());
 	if (!m) return `${value} is not a host or host:port`;
 	return publicHostRefusal((m[1] as string).replace(/^\[|\]$/g, ""));
 }
 
-/** Adds the refusal of `check(value)` to `ctx`, as the issue a schema reports. */
 export function refusePrivate(
 	check: (value: string) => string | null,
 ): (value: string, ctx: z.core.$RefinementCtx<string>) => void {
@@ -173,7 +151,5 @@ export function refusePrivate(
 	};
 }
 
-/** The superRefine of a URL a person types that core will call. */
 export const refusePrivateUrl = refusePrivate(publicHttpUrlRefusal);
-/** The superRefine of a `host[:port]` a person types that core will call. */
 export const refusePrivateHostPort = refusePrivate(publicHostPortRefusal);

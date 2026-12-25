@@ -1,5 +1,4 @@
-// @direct-test-of ./login.ts
-// ISS-2237: the sign-in bucket per address is keyed by a header a client can write, so it alone
+// @direct-test-of packages/core/src/auth/login.ts
 // leaves an account's password open to unbounded guessing; each account also has its own bucket.
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

@@ -15,10 +15,6 @@ import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/backfill.ts
 // @direct-test-of packages/core/src/support/warm.ts
-//
-// ISS-2231: a message a person wrote in a bound room while core was down never arrived on the stream and
-// nothing read it later. On boot the receiver reads each bound room's history since the last message it saw
-// and takes what is missing through the live inbound path, once per external message id.
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
@@ -72,11 +68,9 @@ describe('a bound room is read for what its group said while core was down (ISS-
     // before: the stream never carried it and nothing read the history, so the record holds none
     expect(await copies(asked)).toBe(0);
     resetBackfillForTest();
-    await warmColdRooms(); // the boot sweep runs it
-    // after: present, once
+    await warmColdRooms();
     expect(await copies(asked)).toBe(1);
     expect((await operations()).at(-1)?.input.missed).toBe(1);
-    // a second boot reads the same history and takes nothing twice, and records that it found nothing
     resetBackfillForTest();
     await backfillBoundRooms();
     expect(await copies(asked)).toBe(1);

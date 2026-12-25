@@ -26,11 +26,8 @@ import { warmSupportRoom } from './warm.js';
 
 export interface OwnerNotice {
   projectId: string;
-  /** The kind of notice, a slug: `stale-issues`, `idle-master`, `late-promise`. */
   kind: string;
-  /** What this firing is about, in facts: one line per item. Core's lines carry keys and numbers only. */
   lines: readonly string[];
-  /** What the agent is asked to do with them, one paragraph. */
   ask: string;
   key?: string;
   channel?: 'technical' | 'owner';
@@ -77,11 +74,6 @@ export type NoticeHanding =
 /** The tool a firing nobody could be handed is recorded under (ISS-2228). */
 export const OWNER_NOTICE_UNROUTED_TOOL = 'owner_notice';
 
-/**
- * A firing with no session to take it is a visible failure on the project's first room, once per run of
- * failures (the next one is recorded only after a firing of this kind was handed), never only a log line.
- * The sweep that owns the firing hands it again, so the failure is retried.
- */
 async function recordUnrouted(
   projectId: string,
   kind: string,

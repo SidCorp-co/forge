@@ -1,10 +1,3 @@
-// The git relay (REQ-73 BC-5): a box reaches a relayed source host's repository through Forge, never
-// with the connection's credential. A checkout's origin is a Forge URL (`gitRelayUrlFor`), the box's
-// credential helper is handed a relay ticket for it (an HS256 JWT core minted for ONE device and ONE
-// binding, under its own issuer so it verifies as nothing else), and core adds the host's credential
-// to each relayed request. A ticket lasts an hour; whether its device may still reach the repository
-// is decided again on every request, so a binding switched off stops git at once.
-
 import { jwtVerify, SignJWT } from 'jose';
 import { env } from '../../lib/env.js';
 import { REPOSITORY_PATH_SHAPES, repositoryPathOf } from '../../lib/repository-path.js';
