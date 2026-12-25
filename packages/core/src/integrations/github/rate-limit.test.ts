@@ -4,7 +4,12 @@
 
 import { generateKeyPairSync } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildRepoClient, forgetGitHubReads } from './client.js';
+import {
+  buildRepoClient,
+  COMPARE_CACHE_MAX_BYTES,
+  compareCacheBytes,
+  forgetGitHubReads,
+} from './client.js';
 import { GitHubRateLimited, rateLimitedUntil } from './octokit.js';
 
 const { privateKey } = generateKeyPairSync('rsa', {
@@ -50,6 +55,46 @@ const compare = (base: string, head: string, page = 1) =>
 afterEach(() => {
   vi.unstubAllGlobals();
   forgetGitHubReads();
+});
+
+describe('the compare cache is held by bytes and keeps only what its readers take', () => {
+  it('PLANT: 200 compares of 100 KB patches each stay under the byte cap, and a hit has no patch', async () => {
+    const patch = 'x'.repeat(100_000);
+    stubGitHub(() =>
+      Response.json({
+        status: 'ahead',
+        ahead_by: 1,
+        base_commit: { sha: BASE, node_id: 'n'.repeat(50) },
+        files: [{ filename: 'a.ts', status: 'added', patch, raw_url: 'u', blob_url: 'b' }],
+        commits: [
+          { sha: HEAD, parents: [{ sha: BASE, url: 'u' }], commit: { message: 'm', tree: {} } },
+        ],
+      }),
+    );
+    const c = client();
+    for (let i = 0; i < 200; i += 1) {
+      const head = i.toString(16).padStart(40, '0');
+      await c.get(compare(BASE, head));
+    }
+    expect(compareCacheBytes()).toBeLessThan(COMPARE_CACHE_MAX_BYTES);
+    const hit = await c.get<{ files: Array<Record<string, unknown>> }>(
+      compare(BASE, '0'.repeat(40)),
+    );
+    expect(JSON.stringify(hit)).not.toContain('xxxx');
+    expect(hit.files[0]).toMatchObject({ filename: 'a.ts', status: 'added' });
+  });
+
+  it('keeps no one answer larger than the cap, and still returns it', async () => {
+    stubGitHub(() =>
+      Response.json({
+        status: 'ahead',
+        files: [{ filename: 'a'.repeat(COMPARE_CACHE_MAX_BYTES) }],
+      }),
+    );
+    const got = await client().get<{ status: string }>(compare(BASE, HEAD));
+    expect(got.status).toBe('ahead');
+    expect(compareCacheBytes()).toBe(0);
+  });
 });
 
 describe('a compare between two commits is asked once', () => {

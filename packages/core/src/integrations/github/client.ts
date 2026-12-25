@@ -10,9 +10,14 @@ import type { GitHubConfig, GitHubSecrets, HeadersLike } from './types.js';
 
 const READ_TIMEOUT_MS = 6000;
 
-/** Compare answers kept for the process, oldest out first: one between two commits never changes. */
+/**
+ * Compare answers kept for the process, oldest out first: one between two commits never changes.
+ * Held by size as well as count, since a compare names every file's patch and a page of commits.
+ */
 const COMPARE_CACHE_LIMIT = 1000;
-const compares = new Map<string, unknown>();
+export const COMPARE_CACHE_MAX_BYTES = 8 * 1024 * 1024;
+let compareBytes = 0;
+const compares = new Map<string, { data: unknown; bytes: number }>();
 /** GETs on their way to GitHub, so a second identical read joins the first instead of calling. */
 const inFlight = new Map<string, Promise<unknown>>();
 
@@ -26,13 +31,64 @@ export function immutableCompare(path: string): boolean {
   return SHA.test(base ?? '') && SHA.test(head ?? '');
 }
 
-function keepCompare(key: string, data: unknown): void {
-  compares.delete(key);
-  compares.set(key, data);
-  if (compares.size > COMPARE_CACHE_LIMIT) {
-    const oldest = compares.keys().next().value;
-    if (oldest !== undefined) compares.delete(oldest);
+const record = (v: unknown): Record<string, unknown> =>
+  v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+
+/**
+ * A compare answer cut to the fields its readers take (`compare-pages.ts:CompareFile`,
+ * `compare-commits.ts`, `projection-refresh.ts`, `source-host.ts`): never a file's patch or the
+ * blob, raw and contents URLs GitHub sends beside it. A body that is not an object is kept as is.
+ */
+export function compareFieldsOf(data: unknown): unknown {
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) return data;
+  const d = record(data);
+  const out: Record<string, unknown> = {};
+  for (const k of ['status', 'ahead_by', 'behind_by', 'total_commits']) {
+    if (k in d) out[k] = d[k];
   }
+  if ('base_commit' in d) out.base_commit = { sha: record(d.base_commit).sha };
+  if (Array.isArray(d.files)) {
+    out.files = d.files.map((f) => {
+      const { filename, previous_filename, status } = record(f);
+      return { filename, previous_filename, status };
+    });
+  }
+  if (Array.isArray(d.commits)) {
+    out.commits = d.commits.map((c) => {
+      const { sha, parents, commit } = record(c);
+      return {
+        sha,
+        parents: Array.isArray(parents) ? parents.map((p) => ({ sha: record(p).sha })) : parents,
+        commit: { message: record(commit).message },
+      };
+    });
+  }
+  return out;
+}
+
+function forgetCompare(key: string): void {
+  const held = compares.get(key);
+  if (!held) return;
+  compareBytes -= held.bytes;
+  compares.delete(key);
+}
+
+function keepCompare(key: string, data: unknown): void {
+  forgetCompare(key);
+  const bytes = JSON.stringify(data)?.length ?? 0;
+  if (bytes > COMPARE_CACHE_MAX_BYTES) return;
+  compares.set(key, { data, bytes });
+  compareBytes += bytes;
+  while (compares.size > COMPARE_CACHE_LIMIT || compareBytes > COMPARE_CACHE_MAX_BYTES) {
+    const oldest = compares.keys().next().value;
+    if (oldest === undefined) break;
+    forgetCompare(oldest);
+  }
+}
+
+/** Test seam: bytes the compare cache holds. */
+export function compareCacheBytes(): number {
+  return compareBytes;
 }
 
 /**
@@ -42,12 +98,15 @@ function keepCompare(key: string, data: unknown): void {
  */
 async function readOnce<T>(key: string, path: string, call: () => Promise<T>): Promise<T> {
   const immutable = immutableCompare(path);
-  if (immutable && compares.has(key)) return compares.get(key) as T;
+  const held = immutable ? compares.get(key) : undefined;
+  if (held) return held.data as T;
   const pending = inFlight.get(key);
   if (pending) return pending as Promise<T>;
   const read = call().then((data) => {
-    if (immutable) keepCompare(key, data);
-    return data;
+    if (!immutable) return data;
+    const fields = compareFieldsOf(data) as T;
+    keepCompare(key, fields);
+    return fields;
   });
   inFlight.set(key, read);
   try {
@@ -60,6 +119,7 @@ async function readOnce<T>(key: string, path: string, call: () => Promise<T>): P
 /** Test seam: the process's compare cache and in-flight reads, forgotten. */
 export function forgetGitHubReads(): void {
   compares.clear();
+  compareBytes = 0;
   inFlight.clear();
 }
 const PUBLISH_TIMEOUT_MS = 8000;
