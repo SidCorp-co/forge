@@ -21,6 +21,7 @@ import {
   mentionedMemberIn,
   roomOwnerLabel,
 } from './master-voice-asked-person.js';
+import { ofResolvedCase, ofSettledQuestion } from './master-voice-owed.js';
 import { ASK_BLOCK, askShapeIn, isQuestion, postShapeNote } from './reply-shape.js';
 import { insertAction } from './store.js';
 import { sharedThreadOf } from './technical-channel.js';
@@ -224,14 +225,21 @@ export async function askedOf(
   return out;
 }
 
+/**
+ * Whether an ask is answered on the record: the person wrote in either thread after it, a decision was recorded
+ * from a message of its room, or the record the ask is about (`of`) is settled, as the owed read reads it: its
+ * Forge question answered, void or expired or past its round, or its case resolved (ISS-2288 c30, from ISS-2129).
+ */
 export async function answeredSince(m: {
   projectId: string;
   rid: string;
   thread: string;
   at: Date;
+  of?: string | null;
   postedThread?: string | null;
   postedRid?: string | null;
 }): Promise<boolean> {
+  if (m.of && (await recordSettled(m.of))) return true;
   if (await repliedSince(m.rid, m.thread, m.at)) return true;
   if (m.postedThread && (await repliedSince(m.postedRid ?? m.rid, m.postedThread, m.at)))
     return true;
@@ -247,6 +255,19 @@ export async function answeredSince(m: {
     )
     .limit(1);
   return Boolean(decided);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Whether the row an ask is about is settled on its own record: a Forge question it hands, or a case it belongs to. */
+async function recordSettled(of: string): Promise<boolean> {
+  if (!UUID.test(of)) return false;
+  const [row] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .where(and(eq(supportActions.id, of), or(ofSettledQuestion, ofResolvedCase)))
+    .limit(1);
+  return Boolean(row);
 }
 
 /** Whether a member wrote in the thread, on any record of its chat room, after `at`: the person's answer on the record. */
@@ -346,6 +367,7 @@ export async function escalateUnansweredAsks(now: Date = new Date()): Promise<st
     .select({
       id: supportActions.id,
       projectId: supportActions.projectId,
+      of: sql<string | null>`${supportActions.input}->>'of'`,
       rid: supportRooms.rid,
       thread: supportActions.thread,
       text: sql<string | null>`${supportActions.input}->>'text'`,

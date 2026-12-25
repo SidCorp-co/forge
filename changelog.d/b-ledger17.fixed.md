@@ -1,1 +1,2 @@
 **A complaint a master already answered is not briefed again.** Once that master's delivered post in the thread follows the complaint, its passes stop naming the thread as CARE; a stop still holds until the word.
+**An ask about a question already answered on its record is not raised.** A master's ask whose waiting record is a Forge question now answered, void or expired, or a case now resolved, is cleared from the asked list and never put to the owner as unanswered.

@@ -12,6 +12,7 @@ import {
   askedOf,
   escalateUnansweredAsks,
 } from '../../src/support/master-voice-asked.js';
+import { openAsksOutsideOwed } from '../../src/support/master-voice-asked-open.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { api } from '../helpers/api.js';
 import { createTestIssue, rows } from '../helpers/factories.js';
@@ -109,6 +110,60 @@ describe('criterion 1 and 3: a post that asks nothing is no ask owed', () => {
     );
     expect(digest?.note).toContain('khách cần hàng vào ngày nào');
     expect(digest?.note).toContain('asked of bob');
+  });
+});
+
+describe('ISS-2288 c30: an ask whose own record is answered is cleared', () => {
+  // placed before criterion 2: a room decision recorded there would clear every older ask of this room
+  /** A core note handing a Forge question round to a thread, the ask the master put about it 41 h ago, and its question record. */
+  async function askOnQuestion(status: 'open' | 'answered', tag: string, askedAgo: number) {
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} ORDER BY (project_id = ${w.projectId}::uuid) DESC LIMIT 1`,
+    );
+    if (!room) throw new Error(`no room record for ${chat.rid}`);
+    const steps = [
+      {
+        round: 1,
+        prompt: 'which way?',
+        askedAt: new Date().toISOString(),
+        answerShape: 'free_text',
+        needed: 'x',
+      },
+    ];
+    const [q] = await rows<{ id: string }>(
+      sql`INSERT INTO agent_questions (id, project_id, status, blocker_kind, steps, about)
+          VALUES (gen_random_uuid(), ${w.projectId}::uuid, ${status}, 'human', ${JSON.stringify(steps)}::jsonb, '{}'::jsonb)
+          RETURNING id`,
+    );
+    const thread = `question-${tag}`;
+    const [note] = await rows<{ id: string }>(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, output, external_id, created_at)
+          VALUES (${room.id}::uuid, ${w.projectId}::uuid, ${thread}, 'message_in', 'core',
+                  ${JSON.stringify({ note: `hand-off ${tag}`, forgeQuestion: q?.id, round: 1 })}::jsonb,
+                  ${JSON.stringify({ voiced: { projects: [w.projectId] } })}::jsonb,
+                  ${`note:${tag}`}, ${ago(askedAgo + 3_600_000)})
+          RETURNING id`,
+    );
+    const [mark] = await rows<{ id: string }>(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, output, created_at)
+          VALUES (${room.id}::uuid, ${w.projectId}::uuid, ${thread}, 'routed', 'core', 'asked_waiting',
+                  ${JSON.stringify({ of: note?.id, text: `which way for ${tag}?`, to: 'bob' })}::jsonb,
+                  '{"messageId":null}'::jsonb, ${ago(askedAgo)})
+          RETURNING id`,
+    );
+    return { of: String(note?.id), mark: String(mark?.id) };
+  }
+
+  it('an ask 41 h old whose question record is answered raises no line; one still open does', async () => {
+    await waiting('Có ai xem giúp câu hỏi này không ạ?');
+    // the control is asked after every decision earlier tests recorded in this room, so only its open record speaks
+    const open = await askOnQuestion('open', 'c30-open', 0);
+    const done = await askOnQuestion('answered', 'c30-answered', 41 * 3_600_000);
+    const listed = (await openAsksOutsideOwed(w.projectId, [])).map((a) => a.id);
+    expect(listed, 'the open question is still asked and waiting').toContain(open.of);
+    // red before: only a member's later message or a room decision ended an ask; the answered record did not
+    expect(listed, 'its question record is answered').not.toContain(done.of);
+    expect(await escalateUnansweredAsks()).not.toContain(done.mark);
   });
 });
 
