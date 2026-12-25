@@ -1,9 +1,12 @@
 // The refusals a master's post answers with, each naming the route that serves the need instead
 // (ISS-872, ISS-1568): split from `master-post.ts`, which places the post.
 
+import { findBindingWithConnectionById } from '../integrations/index.js';
 import type { Postable } from './master-post.js';
 import { no, type Outcome } from './outcome.js';
+import { heldElsewhere } from './rooms.js';
 import { isQuestionThread, questionIdOfThread } from './rules.js';
+import type { RoomRow } from './store.js';
 
 export const ridsOf = (ps: readonly Postable[]) => ps.map((p) => p.room.rid).join(', ');
 
@@ -84,4 +87,21 @@ export function questionWayOn(thread: string): string {
   const id = questionIdOfThread(thread);
   const at = id ? `POST /api/questions/${id}/answer` : 'POST /api/questions/<id>/answer';
   return ` A question thread is a parked question's note, not a chat thread: answer the question itself with ${at} { round, optionId | text, note } (round is the round standing; "note" says why you answer it, which an agent's answer of a question asked of a person requires, QUESTION_AGENT_REASON_REQUIRED; the id is the one in the thread's name; GET /api/questions?projectId=<id>&status=open lists the open ones).`;
+}
+
+const WHERE_BOUND = 'Project settings → Integrations → Rocket.Chat';
+
+/** Why a room the project held once takes no post now. */
+export async function whyUnbound(room: RoomRow): Promise<string> {
+  const pair = await findBindingWithConnectionById(room.bindingId);
+  const why = !pair
+    ? 'the binding that named it is gone'
+    : !pair.binding.active
+      ? `its binding ${room.bindingId} is switched off`
+      : !pair.connection.active
+        ? `its Rocket.Chat connection ${pair.connection.id} is switched off`
+        : `its binding ${room.bindingId} no longer names it`;
+  return (await heldElsewhere(room.rid, room))
+    ? `${why}, and another project's binding answers that group now, so a post there is that project's master's`
+    : `${why}; a project admin switches the binding on, or names the room in it again, in ${WHERE_BOUND}`;
 }

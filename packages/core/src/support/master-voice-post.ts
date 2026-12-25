@@ -8,17 +8,17 @@ import type { SupportMasterPostRequest } from '@forge/contracts/support-channel'
 import { markAskSent, reserveAsk, settleAsk } from '../conversations/index.js';
 import { FIXED_REPLY_CONSTANT } from '../integrations/rocketchat/index.js';
 import {
-  askNotInVoicedThreadRefusal,
-  closesRefusal,
-  forgetPromise,
-  recordPromise,
-} from './master-promise.js';
-import {
   checkPostImages,
   type PostedImage,
   postImagesAfter,
   stagePostImages,
 } from './master-post-images.js';
+import {
+  askNotInVoicedThreadRefusal,
+  closesRefusal,
+  forgetPromise,
+  recordPromise,
+} from './master-promise.js';
 import { masterVoiceOf } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
 import { refusalOf } from './refusals.js';

@@ -33,9 +33,9 @@ import { supersedeMergeOnReopen } from './merge-record.js';
 import {
   type AwaitedDesignRef,
   mintParkQuestion,
-  putParkToDecider,
   needsNotApplicable,
   type ParkQuestion,
+  putParkToDecider,
 } from './park-question.js';
 import { repointPark, repointsPark } from './park-repoint.js';
 import {

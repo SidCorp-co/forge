@@ -31,6 +31,7 @@ import type { KernelActor } from '../lifecycle/index.js';
 import type { Actor } from './activity.js';
 import type { TransitionActor } from './actor-agency.js';
 import type { IssueCriteriaWeighing } from './criteria-weighing.js';
+import type { ParkDelivery, ParkDeliveryArgs } from './park-delivery.js';
 
 /** The project document as the issue kernel reads it. */
 export interface IssueProjectDocument {
@@ -111,11 +112,6 @@ export interface AnsweredQuestion {
 
 type MergeCheckOf = { issueId: string; projectId: string; report: MergeCheckReport };
 
-/** Where a park's question reached its decider, or why it reached none (the questions module's `DeciderDelivery`). */
-export type ParkDelivery =
-  | { reached: true; via: 'room' | 'dm'; where: string; venue: 'named' | 'default' }
-  | { reached: false; cause: string; restoredBy: string };
-
 interface IssuePorts {
   projectCreatorOf: (projectId: string) => Promise<string | null>;
   settleOpenQuestions: (
@@ -173,12 +169,7 @@ interface IssuePorts {
   holdsOpenHumanQuestion: (issueId: SQLWrapper) => SQL;
   namedAnswererOf: (issueId: SQLWrapper) => SQL;
   personOwesAnAnswer: (executor: Tx, issueId: string) => Promise<boolean>;
-  /** Put a committed question to the project's product decider where its `decisionVenue` says (ISS-2112); a route that is missing is the result, never a throw. */
-  deliverParkQuestion: (args: {
-    projectId: string;
-    questionId: string;
-    deciderId: string;
-  }) => Promise<ParkDelivery>;
+  deliverParkQuestion: (args: ParkDeliveryArgs) => Promise<ParkDelivery>;
   askParkQuestion: (
     executor: Tx,
     input: {

@@ -16,11 +16,11 @@ import { actorAgency, type TransitionActor } from './actor-agency.js';
 import type { DrizzleTx } from './dependency-executor.js';
 import { landedSql } from './host-landing.js';
 import { activeIssuePrefix, heldIssuePrefixes } from './issue-prefix-read.js';
+import type { ParkDelivery } from './park-delivery.js';
 import { issuesNamedBy, type ParkBlockerKind, parkOwedBy, seqOfNamed } from './park-owed.js';
 import {
   askParkQuestion,
   deliverParkQuestion,
-  type ParkDelivery,
   pendingDesignOfPark,
   personOwesAnAnswer,
   readProjectDocument,

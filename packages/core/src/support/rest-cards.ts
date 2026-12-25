@@ -138,7 +138,8 @@ export const SUPPORT_REST_CARDS = {
       decision: 'approve',
     },
     // ISS-2199: a declared decider's go in a master-voiced room reached no door and production waited three days
-    redFlag: 'Asking the orchestrator to approve a release on a decider’s go said in a room you voice.',
+    redFlag:
+      'Asking the orchestrator to approve a release on a decider’s go said in a room you voice.',
     family: 'rooms',
     audience: ['master'],
     scenarios: ['a decider’s go said in a room its master voices, recorded by no door: ISS-2199'],
