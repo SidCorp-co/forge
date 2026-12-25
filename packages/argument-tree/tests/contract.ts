@@ -1,5 +1,6 @@
 // ONE contract suite for every sink: ids and times are normalised so stores that mint their own agree.
 
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   createToolset,
@@ -20,6 +21,7 @@ export const ANN = id(4, 1); // a person with an account
 export const m = (n: number) => id(1, n);
 export const a = (n: number) => id(5, n); // an assistant reply
 const UNKNOWN = id(9, 9);
+const expected = (file: string) => fileURLToPath(new URL(`./expected/${file}`, import.meta.url));
 
 export interface World {
   rooms: LocalRoom[];
@@ -38,6 +40,19 @@ const text: Record<number, string> = {
   8: 'Ship the invoice export checked today',
   9: 'What is the refund approval limit?',
 };
+
+// what a message plainly means, in English and Vietnamese, and the kinds a reader must give it
+export const MEANING: readonly [number, string, string[]][] = [
+  [30, 'I decided: refunds above 500 need a second approval', ['ruling']],
+  [31, 'Tôi quyết định: hoàn tiền trên 500 phải có người duyệt lần hai', ['ruling']],
+  [32, 'tell me who approves refunds', ['question']],
+  [33, 'cho tôi hỏi ai duyệt hoàn tiền', ['question']],
+  [34, 'tài khoản staging, mật khẩu là kho12345', ['secret']],
+  [35, 'Also, the gift cards need the same check', ['follow-up']],
+  [36, 'Please route this to the billing team', ['routing-hint']],
+  [37, 'Chuyển cho bộ phận kế toán xử lý giúp', ['routing-hint']],
+  [38, 'The weather is nice today', []],
+];
 
 export const world = (): World => ({
   rooms: [
@@ -58,6 +73,7 @@ export const world = (): World => ({
       ...(n === 5 || n === 2 ? { authorUserId: ANN, authorLabel: 'Ann' } : {}),
       ...(n === 6 ? { authorKey: 'rc-bob', authorLabel: 'Bob' } : {}),
     })),
+    ...MEANING.map(([n, content]) => ({ id: m(n), conversation: ROOM, seq: n - 10, role: 'user' as const, content })),
     { id: a(1), conversation: ROOM, seq: 10, role: 'assistant' as const, content: 'Is the export checked?' },
     { id: m(20), conversation: DIRECT, seq: 1, role: 'user' as const, content: 'private note about the export', authorUserId: ANN },
   ],
@@ -133,6 +149,17 @@ export function runContract(name: string, factory: Factory): void {
       close();
     });
 
+    it('BC-1 says what a message is by its meaning, in English and in Vietnamese, the same on every sink', async () => {
+      const { tool, close } = await open();
+      for (const [n, content, kinds] of MEANING) {
+        const got = must(await tool('analyse', { message: m(n) })) as { kinds: string[] };
+        expect({ content, kinds: got.kinds }).toEqual({ content, kinds });
+      }
+      const secret = must(await tool('analyse', { message: m(34) }));
+      expect(JSON.stringify(secret)).not.toContain('kho12345');
+      close();
+    });
+
     it('BC-2 places by meaning: roots, details, waits, and refusals by name', async () => {
       const { tool, close } = await open();
       const first = must(await tool('place', { message: m(1), acts: [{ act: 'open', kind: 'question', statement: 'Whether the refund fix ships today', fields: { issue: 'ISS-1' } }] })) as { placed: { node: { id: string } }[] };
@@ -140,8 +167,8 @@ export function runContract(name: string, factory: Factory): void {
       must(await tool('place', { message: m(2), acts: [{ act: 'attach', node: root, kind: 'proposal', statement: 'Ship once the invoice export is checked' }] }));
       const wait = must(await tool('place', { message: m(3), acts: [{ act: 'open', kind: 'wait', statement: 'Legal owes the refund policy wording' }, { act: 'reparent', node: root, parent: null }] }));
       const nodes = must(await tool('nodes', {})) as unknown[];
-      await expect(JSON.stringify(normalise(nodes), null, 2)).toMatchFileSnapshot('./expected/bc2-nodes.json');
-      await expect(JSON.stringify(normalise(wait), null, 2)).toMatchFileSnapshot('./expected/bc2-two-act-placement.json');
+      await expect(JSON.stringify(normalise(nodes), null, 2)).toMatchFileSnapshot(expected('bc2-nodes.json'));
+      await expect(JSON.stringify(normalise(wait), null, 2)).toMatchFileSnapshot(expected('bc2-two-act-placement.json'));
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'open', kind: 'fact', statement: text[7] }] }))).toEqual(['TREE_STATEMENT_COPIES_MESSAGE /acts/0/statement']);
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'attach', node: UNKNOWN, kind: 'fact', statement: 'an unrelated aside' }] }))).toEqual(['TREE_NODE_UNKNOWN /acts/0/node']);
       expect(codes(await tool('place', { message: m(1), acts: [{ act: 'open', kind: 'fact', statement: 'a different reading' }] }))).toEqual(['TREE_PLACEMENT_REVISION_TAKEN /revision']);
@@ -169,14 +196,14 @@ export function runContract(name: string, factory: Factory): void {
       expect(branch.path).toHaveLength(2);
       expect(branch.openAsks).toHaveLength(1);
       expect(branch.decisions).toHaveLength(1);
-      await expect(JSON.stringify(normalise(branch), null, 2)).toMatchFileSnapshot('./expected/bc3-context.json');
+      await expect(JSON.stringify(normalise(branch), null, 2)).toMatchFileSnapshot(expected('bc3-context.json'));
       const unplaced = must(await tool('branch', { message: m(7) })) as { path: unknown[]; message: { placed: boolean } };
       expect(unplaced.message.placed).toBe(false);
       expect(unplaced.path).toEqual([]);
       expect(codes(await tool('branch', { message: UNKNOWN }))).toEqual(['TREE_MESSAGE_UNKNOWN /message']);
       expect(codes(await tool('branch', { node: UNKNOWN }))).toEqual(['TREE_NODE_UNKNOWN /node']);
       expect(codes(await tool('branch', {}))).toEqual(['SUPPORT_REFUSED /body']);
-      expect((must(await tool('unplaced', {})) as { messages: { id: string }[] }).messages.map((x) => x.id)).toEqual([m(3), m(4), m(5), m(6), m(7), m(8), m(9)]);
+      expect((must(await tool('unplaced', {})) as { messages: { id: string }[] }).messages.map((x) => x.id)).toEqual([m(3), m(4), m(5), m(6), m(7), m(8), m(9), ...MEANING.map(([n]) => m(n))]);
       close();
     });
 
@@ -184,7 +211,7 @@ export function runContract(name: string, factory: Factory): void {
       const { tool, close } = await open();
       const dec = must(await tool('decision', { decidedBy: ANN, subject: 'refund approval limit', kind: 'approval rule', statement: 'Refunds above five hundred need a second approver', evidence: [m(5)] })) as { id: string; already: boolean };
       expect(dec.already).toBe(false);
-      await expect(JSON.stringify(normalise(dec), null, 2)).toMatchFileSnapshot('./expected/bc4-decision.json');
+      await expect(JSON.stringify(normalise(dec), null, 2)).toMatchFileSnapshot(expected('bc4-decision.json'));
       expect((must(await tool('decision', { decidedBy: ANN, subject: 'refund approval limit', kind: 'approval rule', statement: 'Refunds above five hundred need a second approver', evidence: [m(5)] })) as { already: boolean }).already).toBe(true);
       expect(codes(await tool('decision', { decidedBy: ANN, subject: 'refund approval limit', statement: 'Refunds above a thousand need a second approver', evidence: [m(5)] }))).toEqual(['TREE_DECISION_REPLACES_MISSING /replaces']);
       expect(codes(await tool('decision', { decidedBy: 'rc-bob', subject: 'refund approval limit', statement: 'Refunds need no second approver at all', evidence: [m(6)], replaces: dec.id }))).toEqual(['TREE_DECISION_NOT_YOURS /decidedBy']);
@@ -214,6 +241,7 @@ export function runContract(name: string, factory: Factory): void {
       expect((must(await tool('nodes', { state: 'waiting' })) as unknown[]).length).toBe(0);
       must(await tool('decision', { decidedBy: ANN, subject: 'ship timing', statement: 'It ships after the export check', evidence: [m(2)], node: root }));
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'close', node: root, state: 'closed' }] }))).toEqual(['TREE_DECISION_HOLDS /acts/0/node']);
+      expect(codes(await tool('decision', { decidedBy: `user:${ANN}`, subject: 'printed key rule', statement: 'A decision may name its person by the printed key', evidence: [m(2)] }))).toEqual(['ok']);
       close();
     });
 

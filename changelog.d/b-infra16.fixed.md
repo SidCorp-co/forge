@@ -1,0 +1,1 @@
+**A Coolify app with a custom container name now accepts exec and logs.** The infra agent finds it by its `coolify.name` label, and the socket proxy admits it only by an exact name the machine declares in `shell.containerNames`.

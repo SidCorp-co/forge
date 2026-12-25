@@ -21,8 +21,8 @@ export interface ShippedRelease {
 export interface ShippedReleaseRun extends ShippedRelease {
   issueIds: string[];
   cutAt: Date;
-  /** The run's own record, already read with the row: what the tag the release holds is read from (`head-already-tagged.ts`, ISS-1645). */
-  metadata?: unknown;
+  /** The two keys of the run's record the tag the release holds is read from (`head-already-tagged.ts`, ISS-1645); never the whole document (ISS-2299). */
+  tagRecord?: { tag?: unknown; tagOwed?: unknown };
 }
 
 /**
@@ -59,9 +59,9 @@ export async function shippedReleaseRuns(
             runId: r.runId,
             version: r.version,
             commit: r.commit.toLowerCase(),
-            issueIds: issueIdsOf((r.metadata ?? {}) as Record<string, unknown>),
+            issueIds: issueIdsOf((r.roster ?? {}) as Record<string, unknown>),
             cutAt: r.cutAt,
-            metadata: r.metadata,
+            tagRecord: r.tagRecord ?? {},
           },
         ]
       : [],
@@ -76,7 +76,11 @@ function shippedRows(scope: SQL) {
       projectId: pipelineRuns.projectId,
       version: pipelineRuns.releaseVersion,
       commit: sql<string | null>`${pipelineRuns.metadata} -> 'finish' ->> 'commit'`,
-      metadata: pipelineRuns.metadata,
+      roster: pipelineRuns.releaseRoster,
+      tagRecord: sql<{
+        tag?: unknown;
+        tagOwed?: unknown;
+      } | null>`jsonb_strip_nulls(jsonb_build_object('tag', ${pipelineRuns.metadata} -> 'tag', 'tagOwed', ${pipelineRuns.metadata} -> 'tagOwed'))`,
       cutAt: pipelineRuns.createdAt,
     })
     .from(pipelineRuns)

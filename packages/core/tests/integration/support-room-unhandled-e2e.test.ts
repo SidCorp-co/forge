@@ -6,7 +6,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { readMasterWork } from '../../src/masters/owed.js';
+import { readMasterWork } from '../../src/masters/owed-compose.js';
 import { addProjectMember, createTestUser, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';

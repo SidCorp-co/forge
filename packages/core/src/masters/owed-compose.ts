@@ -18,37 +18,24 @@ import type { OwedWait } from './verdict.js';
 import { addedSince, workLines } from './work-lines.js';
 import { workLinesAt } from './work-lines-seen.js';
 
-/** The work, beside every act of it a release or an item waits on the master for (ISS-1278). */
 export type MasterRead = {
   work: MasterWork;
   waits: OwedWait[];
-  /** How many lines of work are new since the nudge the box echoed; null where that nudge's work is not known (ISS-1632). */
   added: number | null;
-  /** The lines the digest was composed over: what `work-lines-seen.ts:rememberWorkLines` keeps, which only a verdict records. */
   lines: readonly string[];
   listed: ReadonlySet<string>;
 };
 
-/**
- * Everything a project's master on `deviceId` is owed this sweep: the issues it could open a wave
- * over, and the channel, threads, requirements, feedback (a triage, or an agent reporter's confirm), returned
- * designs, release notes, the release holds whose act is its own, the reviews an independent
- * judge owes that owe it a turn, and the live verdicts its latest shipped release owes.
- * A read that fails fails the verdict, which the box says and acts on nothing: none is skipped.
- * It composes and writes nothing; the verdict records the digest it composed (`service.ts:judgeMaster`).
- */
 export async function readMasterWork(
   deviceId: string,
   projectId: string,
   lastDigest: string | null = null,
-  /** A nudge that began no pass, or a master held by its account's limit, was never told the work: it gets the whole of it, never a delta. */
   whole = false,
   signal?: AbortSignal,
 ): Promise<MasterRead> {
   return workOf(await composeOwed(deviceId, projectId, signal), projectId, lastDigest, whole);
 }
 
-/** What every owed read of a project composes before it is shown against a digest: the slow half, which the verdict keeps (`owed-cache.ts`). */
 export type OwedComposed = {
   admissibleNow: Admissible[];
   owedNow: Owed;
@@ -57,14 +44,12 @@ export type OwedComposed = {
   waits: OwedWait[];
 };
 
-/** The reads of everything a master is owed: no digest, no delta, nothing recorded. */
 export async function composeOwed(
   deviceId: string,
   projectId: string,
   signal?: AbortSignal,
 ): Promise<OwedComposed> {
   const ports = mastersPorts();
-  // read first: the admissible read applies its holds before its limit (ISS-1890)
   const standingsRead = ports.masterStandingsOwed(projectId);
   const [
     admissible,
@@ -131,7 +116,6 @@ export async function composeOwed(
   const lastPass = await lastFinishedPassStart(projectId);
   const answers = lastPass ? await ports.answersSince(projectId, lastPass) : [];
   const mode = await ports.masterMode(projectId);
-  // the lists that name an item's own act: a standing act on an item one of them names is named there
   const naming = { requests, carriers, triages, confirms, revisions, intakeFailures, designs };
   const standingDue = standingActsDue(standings.acts, admittedOnly, {
     ...naming,
@@ -190,7 +174,6 @@ export async function composeOwed(
   return { admissibleNow, owedNow, mode, slots, waits };
 }
 
-/** The composed reads shown against the digest the box echoed: the cheap half. */
 export async function workOf(
   c: OwedComposed,
   projectId: string,

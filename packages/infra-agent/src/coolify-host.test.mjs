@@ -14,6 +14,8 @@ const machine = (over = {}) => ({
   shell: { dockerHost: 'unix:///var/run/docker.sock' }, ...over,
 });
 
+const execOf = (calls) => calls.run.find((c) => c[1][0] === 'exec');
+
 function ctxOf({ server = machine(), params, ps = '', code = 0 } = {}) {
   const calls = { fetch: [], run: [] };
   return {
@@ -77,13 +79,32 @@ describe('shell is docker exec into the declared application’s own containers'
     `admin-ui-20261216T161342`,
   ].map((l) => `${l}\t`).join('\n');
 
+  it('finds a container with a custom name by its coolify.name label, and only when the label is exactly the uuid', async () => {
+    const byLabel = (rows) => {
+      const { ctx, calls } = ctxOf({ params: { target: MINE, command: ['id'] } });
+      ctx.run = async (file, args, opts) => {
+        calls.run.push([file, args, opts?.env?.DOCKER_HOST]);
+        if (args[0] !== 'ps') return { code: 0, stdout: 'uid=0', stderr: '' };
+        return { code: 0, stdout: args[2] === `label=coolify.name=${MINE}` ? rows : '', stderr: '' };
+      };
+      return { ctx, calls };
+    };
+    const mine = byLabel(`gwork-anhome-stg-bot\t\t${MINE}\n`);
+    await coolifyActions.exec(mine.ctx);
+    expect(execOf(mine.calls)[1]).toEqual(['exec', 'gwork-anhome-stg-bot', 'id']);
+    const other = byLabel(`gwork-anhome-stg-bot\t\t${OTHER}\ngwork-anhome-stg-bot\t\t${MINE}x\n`);
+    await expect(coolifyActions.exec(other.ctx)).rejects.toThrow(/AGENT_NO_OWNED_POD/);
+    const substring = ctxOf({ params: { target: MINE, command: ['id'] }, ps: `${MINE}x-1\t\t\nsidecar-${MINE}\t\t\n` });
+    await expect(coolifyActions.exec(substring.ctx)).rejects.toThrow(/AGENT_NO_OWNED_POD/);
+  });
+
   it('finds the real Coolify v4 container names, and picks a compose service by its label, not by index alone', async () => {
     const plain = ctxOf({ params: { target: MINE, command: ['id'] }, ps: `${NOT_MINE}\n${REAL}\n` });
     await coolifyActions.exec(plain.ctx);
-    expect(plain.calls.run[1][1][1]).toBe(`admin-ui-${MINE}-20261216T161342`);
+    expect(execOf(plain.calls)[1][1]).toBe(`admin-ui-${MINE}-20261216T161342`);
     const agent = ctxOf({ params: { target: MINE, command: ['id'], composeService: 'agent' }, ps: `${REAL}\n` });
     await coolifyActions.exec(agent.ctx);
-    expect(agent.calls.run[1][1][1]).toBe(`agent-${MINE}-20261216T161343`);
+    expect(execOf(agent.calls)[1][1]).toBe(`agent-${MINE}-20261216T161343`);
     expect(agent.calls.run[0][1]).toContain('label=coolify.type=application');
     const none = ctxOf({ params: { target: MINE, command: ['id'], composeService: 'db' }, ps: `${REAL}\n` });
     await expect(coolifyActions.exec(none.ctx)).rejects.toThrow(/AGENT_NO_OWNED_POD.*compose service db/);
@@ -98,7 +119,7 @@ describe('shell is docker exec into the declared application’s own containers'
     const { ctx, calls } = ctxOf({ params: { target: MINE, command: ['id'] }, ps: PS });
     const r = await coolifyActions.exec(ctx);
     expect(r.ok).toBe(true);
-    expect(calls.run[1]).toEqual(['docker', ['exec', `${MINE}-173000000001`, 'id'], 'unix:///var/run/docker.sock']);
+    expect(execOf(calls)).toEqual(['docker', ['exec', `${MINE}-173000000001`, 'id'], 'unix:///var/run/docker.sock']);
     expect(calls.run[0][1].slice(0, 3)).toEqual(['ps', '--filter', `name=${MINE}`]);
   });
 

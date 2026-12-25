@@ -23,7 +23,7 @@
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { readMasterWork } from '../../src/masters/owed.js';
+import { readMasterWork } from '../../src/masters/owed-compose.js';
 import { unnamedReleases } from '../../src/release-batch/index.js';
 import { backgroundNamingsSettled, nameReleaseIfOwed } from '../../src/release-page/index.js';
 import { cutWaitingRelease } from '../../src/schedules/index.js';

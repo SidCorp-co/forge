@@ -1,0 +1,1 @@
+**Standings, issue lists, Needs you, Activity, health and run standing read far less.** An issue's decisions, a project's newest run write and its grouped runs come from indexes, not from every activity row and run.

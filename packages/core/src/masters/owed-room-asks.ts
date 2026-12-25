@@ -51,10 +51,6 @@ function promisesLine(all: readonly RoomAskOwed[]): string {
 /** How many waiting messages one owed line names; the rest are counted, oldest first, and read from the context door. */
 export const HEARD_LISTED_MAX = 10;
 
-/**
- * The first HEARD_LISTED_MAX of a list named and the rest counted, so a backlog of hundreds is no giant line (ISS-2207):
- * the count is said, and the rest are named by the pass that follows once these are answered.
- */
 function cappedNames<T extends RoomAskOwed>(all: readonly T[], name: (one: T) => string): string[] {
   const named = all.slice(0, HEARD_LISTED_MAX).map(name);
   const rest = all.slice(HEARD_LISTED_MAX);
@@ -66,13 +62,8 @@ function cappedNames<T extends RoomAskOwed>(all: readonly T[], name: (one: T) =>
     : named;
 }
 
-/** How many threads of the rest are named, each with its count and its oldest age; the others are counted. */
 export const GROUPS_LISTED_MAX = 8;
 
-/**
- * What a backlog past the named ones holds, grouped by thread and aged (ISS-2207 c9): 333 owed read as a
- * few threads with a count and the oldest wait each, the biggest first, so the pass sees where the weight is.
- */
 export function groupsOf(rest: readonly RoomAskOwed[]): string {
   const by = new Map<string, { rid: string; thread: string; n: number; oldest: number }>();
   for (const r of rest) {

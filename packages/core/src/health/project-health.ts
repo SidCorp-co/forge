@@ -2,7 +2,8 @@ import { PARK_STATUSES } from '@forge/contracts/issue-machine';
 import { LIVE_PIPELINE_RUN_STATUSES } from '@forge/contracts/run-machine';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { issues, pipelineRuns, projectMembers, projects, runners, users } from '../db/schema.js';
+import { uuidArray } from '../db/raw-sql.js';
+import { issues, projectMembers, projects, runners, users } from '../db/schema.js';
 import { createLimiter } from '../lib/bounded-concurrency.js';
 import { firstShipped } from '../pipeline/index.js';
 import { RUN_SCOPE_SQL } from '../runs/index.js';
@@ -154,15 +155,15 @@ const readIssueActivityRows = (projectIds: string[]) =>
     .where(inArray(issues.projectId, projectIds))
     .groupBy(issues.projectId);
 
-const readRunActivityRows = (projectIds: string[]) =>
-  db
-    .select({
-      projectId: pipelineRuns.projectId,
-      lastAt: sql<string | null>`max(${pipelineRuns.updatedAt})`,
-    })
-    .from(pipelineRuns)
-    .where(inArray(pipelineRuns.projectId, projectIds))
-    .groupBy(pipelineRuns.projectId);
+const readRunActivityRows = async (projectIds: string[]) => [
+  ...((await db.execute(sql`
+      SELECT p.id AS "projectId",
+             (SELECT max(r.updated_at) FROM pipeline_runs r WHERE r.project_id = p.id) AS "lastAt"
+        FROM unnest(${uuidArray(projectIds)}) AS p(id)`)) as Iterable<{
+    projectId: string;
+    lastAt: string | null;
+  }>),
+];
 
 /**
  * Run the ten reads concurrently under the module bound.

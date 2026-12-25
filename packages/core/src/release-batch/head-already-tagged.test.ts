@@ -31,7 +31,7 @@ const cutAt = new Date('2026-12-01T00:00:00Z');
 beforeEach(() => {
   rows.mockReset();
   recordShippedIn.mockReset();
-  shipped.mockResolvedValue([{ version: '0.66.0', cutAt, commit: 'abc1234def', metadata: {} }]);
+  shipped.mockResolvedValue([{ version: '0.66.0', cutAt, commit: 'abc1234def', tagRecord: {} }]);
 });
 
 describe('a roster whose issues already shipped in the tagged release', () => {

@@ -45,6 +45,23 @@ describe('planTranscriptWrite: the turn rows are the transcript, so every entry 
     expect(first.insert.map((t) => t.turnIndex)).toEqual([0, 1]);
   });
 
+  it('counts no UPDATE for turns that match, whatever order jsonb returned their keys in', () => {
+    // jsonb stores object keys by length then bytes; a derive builds them in insertion order
+    const stored = Array.from({ length: 50 }, (_, i) => ({
+      id: `t${i}`,
+      type: 'assistant',
+      content: { z: 1, ab: { y: 2, x: [{ q: 1, pp: 2 }] } },
+    }));
+    const derived = stored.map((e) => ({
+      content: { ab: { x: [{ pp: 2, q: 1 }], y: 2 }, z: 1 },
+      type: e.type,
+      id: e.id,
+    }));
+    expect(planTranscriptWrite(stored, derived).update).toHaveLength(0);
+    const changed = derived.map((e, i) => (i === 7 ? { ...e, type: 'user' } : e));
+    expect(planTranscriptWrite(stored, changed).update.map((t) => t.turnIndex)).toEqual([7]);
+  });
+
   it('refuses by name an entry no turn role represents, instead of leaving a hole', () => {
     expect(() => planTranscriptWrite([], [user('a'), { type: 'todos' }, assistant('b')])).toThrow(
       /messages\[1\].*todos/,

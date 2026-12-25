@@ -252,6 +252,8 @@ async function eventsOf(run: RunStanding): Promise<{ events: RunEvent[]; hasMore
  * one, read once a project, where each issue weighed every run of its project (ISS-1070 r8: 162
  * thousand buffers for 88 issues).
  */
+const RUN_GROUP_KEY_SQL = sql.raw(`'${RUN_GROUP_METADATA_KEY}'`);
+
 function latestRunOfEach(
   issueIds: readonly string[],
 ): Promise<Map<string, { project_id: string; run_id: string }>> {
@@ -264,7 +266,7 @@ function latestRunOfEach(
         grouped AS MATERIALIZED (
           SELECT r.id, r.project_id, r.started_at, r.metadata FROM pipeline_runs r
            WHERE r.project_id IN (SELECT DISTINCT project_id FROM asked)
-             AND r.metadata ? ${RUN_GROUP_METADATA_KEY} AND ${RUN_SCOPE_SQL})
+             AND r.metadata ? ${RUN_GROUP_KEY_SQL} AND ${RUN_SCOPE_SQL})
         SELECT DISTINCT ON (x.issue_id) x.issue_id, x.project_id, x.run_id FROM (
           SELECT a.id AS issue_id, a.project_id, r.id AS run_id, r.started_at
             FROM asked a JOIN pipeline_runs r ON r.issue_id = a.id AND r.project_id = a.project_id

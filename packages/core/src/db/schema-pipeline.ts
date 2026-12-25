@@ -60,6 +60,10 @@ export const pipelineRuns = pgTable(
     issueIdx: index('pipeline_runs_issue_idx').on(t.issueId),
     projectStartedAtIdx: index('pipeline_runs_started_at_idx').on(t.projectId, t.startedAt),
     startedAtIdx: index('pipeline_runs_started_at_only_idx').on(t.startedAt),
+    runGroupIdx: index('pipeline_runs_run_group_idx')
+      .on(t.projectId)
+      .where(sql`${t.metadata} ? 'runGroup'`),
+    projectUpdatedAtIdx: index('pipeline_runs_project_updated_idx').on(t.projectId, t.updatedAt),
     // a project's release runs, its landing records and the release a build is (ISS-1070, migration 0624)
     releaseRunsIdx: index('pipeline_runs_release_runs_idx')
       .on(t.projectId, t.startedAt)

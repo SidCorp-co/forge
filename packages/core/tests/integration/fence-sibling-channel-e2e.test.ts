@@ -151,7 +151,7 @@ describe('an API master hands its sibling the UI part through the channel (ISS-1
       event: 'master.wake',
       data: { projectId: w.project.plugin, source: 'channel' },
     });
-    const { readMasterWork } = await import('../../src/masters/owed.js');
+    const { readMasterWork } = await import('../../src/masters/owed-compose.js');
     const read = await readMasterWork(pluginBox, w.project.plugin);
     expect(read.work.owedLine).toContain(`The ecosystem channel owes 1 reply (${number})`);
   });

@@ -52,6 +52,7 @@ import { runnerAdmission } from './pool-admission.js';
 import { devicesPorts } from './ports.js';
 import { withinPrepareBound } from './prepare-bound.js';
 import { refuseDevice } from './refusals.js';
+import { refuseWhileReleaseWaits } from './release-waits.js';
 
 type JobRow = typeof jobs.$inferSelect;
 
@@ -178,6 +179,8 @@ async function prepareWithin(
     db.select().from(jobs).where(eq(jobs.id, args.jobId)).limit(1),
   );
   if (!job) throw refusePool('POOL_NOT_FOUND', `no job ${args.jobId}`);
+
+  await timedStep('release waits', () => refuseWhileReleaseWaits(job, args.deviceId));
 
   await timedStep('master session', () =>
     assertMasterSessionHeld({

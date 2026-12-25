@@ -183,7 +183,7 @@ beforeAll(async () => {
     deviceId,
   });
   say = requester(app, { owner: await signUserToken(ownerId), master: pat.plaintext });
-  const { readMasterWork } = await import('../../src/masters/owed.js');
+  const { readMasterWork } = await import('../../src/masters/owed-compose.js');
   nudge = async () => (await readMasterWork(deviceId, projectId)).work.nudge;
 }, 120_000);
 

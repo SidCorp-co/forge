@@ -13,7 +13,7 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readMasterWork } from '../../src/masters/owed.js';
+import { readMasterWork } from '../../src/masters/owed-compose.js';
 import { api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
