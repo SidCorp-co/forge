@@ -56,6 +56,8 @@ export async function handleSupportMessage(input: {
   route: Route;
   m: RocketChatIncomingMessage;
   shape: RoomShape;
+  /** A replayed message keeps the time its chat server gave it, never the time of the replay (the owed read ages by it). */
+  writtenAt?: Date;
 }): Promise<void> {
   const { route } = input;
   // an edit is taken only by a room its project's master voices, one record per version of the message
@@ -143,6 +145,7 @@ async function takeIntoRoom(
     connectionId: string;
     ac: Pick<ActiveConnection, 'botUserId'>;
     m: RocketChatIncomingMessage;
+    writtenAt?: Date;
   },
   config: SupportRoomConfig,
 ): Promise<void> {
@@ -173,6 +176,7 @@ async function takeIntoRoom(
     maxChars: limits.messageMaxChars,
     addressed,
     voiced,
+    ...(input.writtenAt ? { writtenAt: input.writtenAt } : {}),
     ...(capped ? { capped: limits.messagesPerUserPerMinute } : {}),
   });
   if (!fresh) return;
@@ -198,6 +202,7 @@ async function recordInbound(
     voiced?: VoicedReach | undefined;
     elsewhere?: true;
     capped?: number;
+    writtenAt?: Date;
   },
 ): Promise<boolean> {
   const text = asked.maxChars ? clipMessage(m.text, asked.maxChars) : m.text;
@@ -250,6 +255,7 @@ async function recordInbound(
           ...recordedFilesOf(m.files),
         },
         externalId,
+        ...(asked.writtenAt ? { createdAt: asked.writtenAt } : {}),
         // a voiced room's message is no session's turn: the masters woken for it read their wait from this,
         // and whoever answers is handed the message only once the thread's receiver is done with it
         output: {

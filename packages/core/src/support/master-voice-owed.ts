@@ -105,7 +105,11 @@ const messageOf = (r: {
 });
 
 /** Messages the master of `projectId` was woken for whose thread nothing has answered since, oldest first. */
-export const roomMessagesOwed = async (projectId: string, now: Date = new Date()) => {
+export const roomMessagesOwed = async (
+  projectId: string,
+  now: Date = new Date(),
+  signal?: AbortSignal,
+) => {
   // owed to a project is where the receiver PLACED it (the tree), else where the row was voiced (ISS-2193, ISS-2227)
   const placedOnIt = sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text) OR ${placedTreeOn(projectId)})`;
   // a message of the project's own recorded thread stays owed here when the receiver placed it on another project alone (ISS-2227);
@@ -118,7 +122,14 @@ export const roomMessagesOwed = async (projectId: string, now: Date = new Date()
     own.length === 0
       ? sql`false`
       : sql`(${sql.join(own, sql` OR `)}) AND (jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0 OR ${placedTreeAny})`;
-  return owedRead(sql`(${placedOnIt} OR (${claimedElsewhere}))`, now, projectId, ownThreads);
+  signal?.throwIfAborted();
+  return owedRead(
+    sql`(${placedOnIt} OR (${claimedElsewhere}))`,
+    now,
+    projectId,
+    ownThreads,
+    signal,
+  );
 };
 
 export const roomMessagesOwedOn = (roomId: string, now: Date = new Date()) =>
@@ -151,6 +162,7 @@ async function owedRead(
   now: Date,
   forProject?: string,
   ownThreads: readonly { rid: string; thread: string }[] = [],
+  signal?: AbortSignal,
 ): Promise<(HeardMessage & { sinceMs: number })[]> {
   const rows = await db
     .select({
@@ -205,6 +217,7 @@ async function owedRead(
       ),
     )
     .orderBy(asc(supportActions.createdAt));
+  signal?.throwIfAborted();
   if (forProject) await keepPlacedOn(rows, forProject, ownThreads);
   if (rows.length === 0) return [];
   const claimedBy = claimedByOf(rows, forProject);
@@ -288,6 +301,7 @@ async function owedRead(
   // only a person's open question is a wait (`master-voice-person.ts`), read here for live rows as for swept ones
   const keep = new Set<string>();
   for (const rid of new Set(unanswered.map((m) => m.rid))) {
+    signal?.throwIfAborted();
     const ofRid = rows
       .filter((r) => r.rid === rid && r.actorKind !== 'core')
       .map((r) => ({ ...r, handedAt: handedOf(r), projects: answersOfRow(r.projects) }));

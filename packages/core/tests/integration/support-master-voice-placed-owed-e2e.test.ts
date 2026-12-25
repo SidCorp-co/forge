@@ -114,6 +114,39 @@ describe('ISS-2193: the owed read follows the receiver’s placement', () => {
   });
 });
 
+describe('ISS-2207 c6: a replayed message keeps its own age, and a bot answer the replay found settles it', () => {
+  const DAY = 24 * 60 * MIN;
+  const backfillAnswer = (when: Date) =>
+    db.execute(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+          VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${THREAD}, 'routed', 'core', 'answered_elsewhere', ${JSON.stringify({ backfill: true, post: 'b1' })}::jsonb, ${sqlTimestamp(when)})`,
+    );
+  it('does not list a two-day-old message the bot answered later in its thread, and lists the unanswered one', async () => {
+    await clear();
+    const old = new Date(Date.now() - 2 * DAY);
+    await seedPlaced({
+      text: 'answered long ago',
+      created: old,
+      handed: old,
+      projects: [w.projectId],
+    });
+    await backfillAnswer(new Date(old.getTime() + 5 * MIN));
+    await seedPlaced({
+      text: 'other thread still waiting',
+      created: new Date(Date.now() - DAY),
+      handed: new Date(Date.now() - DAY),
+      projects: [w.projectId],
+    });
+    expect(await owedTo(w.projectId)).toEqual(['other thread still waiting']);
+  });
+  it('does not list a five-day-old message: it is stamped with its own time, past the three days a wait lasts', async () => {
+    await clear();
+    const old = new Date(Date.now() - 5 * DAY);
+    await seedPlaced({ text: 'five days', created: old, handed: old, projects: [w.projectId] });
+    expect(await owedTo(w.projectId)).toEqual([]);
+  });
+});
+
 describe('ISS-2193: a message waiting on its master past ten minutes is on the room’s health', () => {
   type Health = { causes: { code: string }[] };
   const codes = async () =>

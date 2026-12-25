@@ -70,7 +70,14 @@ masterStandingRoutes.get(
   zValidator('query', noQuery),
   async (c) => {
     const { id: projectId } = c.req.valid('param');
-    return c.json(await readMasterOwedNow(projectId));
+    // the read is the heaviest the door has: it stops between its round trips once the caller has dropped (ISS-2207)
+    const gone = c.req.raw.signal;
+    try {
+      return c.json(await readMasterOwedNow(projectId, gone));
+    } catch (err) {
+      if (gone.aborted) return new Response(null, { status: 499 });
+      throw err;
+    }
   },
 );
 

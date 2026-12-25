@@ -14,7 +14,8 @@ export function roomAsksLine(owed: readonly RoomAskOwed[] | undefined): string {
   const voiced = heardLine(heard) + promisesLine((owed ?? []).filter((a) => a.promise));
   if (asks.length === 0) return voiced;
   const minutes = (ms: number) => Math.max(1, Math.round(ms / 60_000));
-  const named = asks.map(
+  const named = cappedNames(
+    asks,
     (a) =>
       `${a.id} in thread ${a.thread} of room ${a.rid}, ${minutes(a.sinceMs)} min: "${a.question}"`,
   );
@@ -39,7 +40,8 @@ function basisNote(
 function promisesLine(all: readonly RoomAskOwed[]): string {
   if (all.length === 0) return '';
   const hours = (ms: number) => Math.max(1, Math.round(ms / 3_600_000));
-  const named = all.map(
+  const named = cappedNames(
+    all,
     (p) =>
       `${p.id} in thread ${p.thread} of room ${p.rid}, ${hours(p.sinceMs)} h past its time: "${p.question}"`,
   );
@@ -48,6 +50,18 @@ function promisesLine(all: readonly RoomAskOwed[]): string {
 
 /** How many waiting messages one owed line names; the rest are counted, oldest first, and read from the context door. */
 export const HEARD_LISTED_MAX = 10;
+
+/**
+ * The first HEARD_LISTED_MAX of a list named and the rest counted, so a backlog of hundreds is no giant line (ISS-2207):
+ * the count is said, and the rest are named by the pass that follows once these are answered.
+ */
+function cappedNames<T>(all: readonly T[], name: (one: T) => string): string[] {
+  const named = all.slice(0, HEARD_LISTED_MAX).map(name);
+  const more = all.length - named.length;
+  return more > 0
+    ? [...named, `and ${more} more, named by the next pass once these are answered`]
+    : named;
+}
 
 function attachmentsOf(rid: string, thread: string, p: PushedRoomContext['posts'][number]): string {
   const omitted = p.imagesOmitted
@@ -110,7 +124,7 @@ function heardLine(everything: readonly RoomAskOwed[]): string {
 
 function answeredLine(all: readonly RoomAskOwed[]): string {
   if (all.length === 0) return '';
-  const named = all.map((a) => {
+  const named = cappedNames(all, (a) => {
     const by = a.heard?.answeredBy as { project: string; at: string };
     return `${a.id} in thread ${a.thread} of room ${a.rid}: ANSWERED by ${by.project} at ${by.at}`;
   });

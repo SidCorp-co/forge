@@ -6,6 +6,9 @@ const state = {
   inserted: [] as Record<string, unknown>[],
   asked: [] as { oldest: string; latest?: string }[],
   handled: [] as string[],
+  recorded: new Set<string>(),
+  knownIds: new Set<string>(),
+  writtenAt: new Map<string, Date | undefined>(),
   serve: null as null | ((o: { oldest: string; latest?: string }) => unknown[]),
 };
 vi.mock('../db/client.js', () => ({
@@ -37,10 +40,17 @@ vi.mock('./store.js', () => ({
   insertAction: async (a: Record<string, unknown>) => void state.inserted.push(a),
 }));
 vi.mock('./inbound.js', () => ({
-  handleSupportMessage: async (i: { m: { id: string } }) => void state.handled.push(i.m.id),
+  handleSupportMessage: async (i: { m: { id: string }; writtenAt?: Date }) => {
+    state.handled.push(i.m.id);
+    state.writtenAt.set(i.m.id, i.writtenAt);
+  },
   UNHANDLED_TOOL: 'message_unhandled',
 }));
-vi.mock('./replay-store.js', () => ({ recordedMessageIdsOn: async () => new Set() }));
+vi.mock('./replay-store.js', () => ({
+  recordedMessageIdsOn: async () => state.recorded,
+  recordedInRoom: async (_r: string, ids: string[]) =>
+    new Set(ids.filter((i) => state.knownIds.has(i))),
+}));
 vi.mock('./rooms.js', () => ({ roomIsBound: async () => true }));
 vi.mock('../lib/logger.js', () => ({ logger: { error() {}, info() {}, warn() {} } }));
 
@@ -51,6 +61,9 @@ beforeEach(() => {
   state.inserted.length = 0;
   state.asked.length = 0;
   state.handled.length = 0;
+  state.writtenAt.clear();
+  state.recorded = new Set();
+  state.knownIds = new Set();
   state.serve = null;
   resetBackfillForTest();
 });
@@ -97,6 +110,35 @@ describe('backfillRoom', () => {
       new Date(now.getTime() - 7 * 24 * 60 * 60_000).toISOString(),
     );
     expect(state.asked[1]?.latest).toBe(all[3]?.ts);
+  });
+  it('hands each replayed message on with the time its chat server gave it, not the replay time (ISS-2207 c6)', async () => {
+    const now = new Date('2026-12-25T08:10:00Z');
+    const ts = new Date(now.getTime() - 5 * 86_400_000).toISOString();
+    state.history = [{ id: 'old', ts, userId: 'u1', isBot: false }];
+    expect(await backfillRoom(room, now)).toBe(1);
+    expect(state.writtenAt.get('old')?.toISOString()).toBe(ts);
+  });
+  it('settles a message Forge already holds that an unrecorded bot post answered in its thread, once, at the post time (ISS-2207 c6)', async () => {
+    const now = new Date('2026-12-25T08:10:00Z');
+    const day = (d: number, min = 0) =>
+      new Date(now.getTime() - d * 86_400_000 + min * 60_000).toISOString();
+    state.history = [
+      { id: 'held', ts: day(2), tmid: 't1', userId: 'u1', isBot: false },
+      { id: 'bot-late', ts: day(2, 5), tmid: 't1', userId: 'bot', isBot: true },
+      { id: 'held-unanswered', ts: day(1), tmid: 't2', userId: 'u1', isBot: false },
+    ];
+    state.recorded = new Set(['held', 'held-unanswered']);
+    expect(await backfillRoom(room, now)).toBe(0);
+    const answered = state.inserted.filter((a) => a.tool === 'answered_elsewhere');
+    expect(answered).toHaveLength(1);
+    expect(answered[0]).toMatchObject({ thread: 't1', kind: 'routed', actorKind: 'core' });
+    expect(new Date(String(answered[0]?.createdAt)).toISOString()).toBe(day(2, 5));
+    // read again: the settle row is held, none is written twice
+    state.inserted.length = 0;
+    state.knownIds = new Set(['backfill-answered:bot-late']);
+    resetBackfillForTest();
+    await backfillRoom(room, now);
+    expect(state.inserted.filter((a) => a.tool === 'answered_elsewhere')).toHaveLength(0);
   });
   it('does not hand on a five-day-old message the bot already answered in its thread, but does hand on an unanswered one (window-15 owed growth)', async () => {
     const now = new Date('2026-12-25T08:10:00Z');

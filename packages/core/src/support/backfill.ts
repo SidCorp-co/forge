@@ -10,10 +10,12 @@ import {
 } from '../integrations/rocketchat/index.js';
 import { logger } from '../lib/logger.js';
 import { handleSupportMessage, UNHANDLED_TOOL } from './inbound.js';
-import { recordedMessageIdsOn } from './replay-store.js';
+import { recordedInRoom, recordedMessageIdsOn } from './replay-store.js';
 import { roomIsBound } from './rooms.js';
+import { threadOf } from './rules.js';
 import { insertAction, type RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
+import { ANSWERED_ELSEWHERE } from './thread-answer.js';
 
 export const BACKFILL_WINDOW_MS = 7 * 24 * 60 * 60_000;
 /** One read of the history asks for this many messages. */
@@ -51,6 +53,60 @@ async function recordFailure(room: RoomRow, since: Date, detail: string): Promis
     output: { code: BACKFILL_UNREADABLE, detail },
   });
 }
+
+const writtenAt = (ts: string | undefined): Date | undefined => {
+  const at = ts ? new Date(ts) : undefined;
+  return at && !Number.isNaN(at.getTime()) ? at : undefined;
+};
+
+type Replayed = { id: string; ts?: string | undefined; tmid?: string | undefined };
+
+/**
+ * A message Forge already holds that the bot answered in its thread, in a post Forge never recorded (core was down),
+ * is not owed: the answer is recorded once per thread, stamped with the bot post's own time, so the owed read
+ * settles it by the same rule as any answer (ISS-2207 c6). A post Forge recorded settles by what it names, never here.
+ */
+async function recordAnsweredHeld(
+  room: RoomRow,
+  held: readonly Replayed[],
+  bots: readonly Replayed[],
+): Promise<void> {
+  if (held.length === 0 || bots.length === 0) return;
+  const known = await recordedInRoom(
+    room.id,
+    bots.map((b) => b.id),
+  );
+  const latest = new Map<string, Replayed>();
+  for (const b of bots) {
+    if (!b.tmid || !b.ts || known.has(b.id)) continue;
+    if (b.ts > (latest.get(b.tmid)?.ts ?? '')) latest.set(b.tmid, b);
+  }
+  const todo = [...latest.entries()].filter(([thread, b]) =>
+    held.some((m) => threadOf(m) === thread && (m.ts ?? '') < (b.ts ?? '')),
+  );
+  if (todo.length === 0) return;
+  const done = await recordedInRoom(
+    room.id,
+    todo.map(([, b]) => `${ANSWERED_BY_BOT_KEY}${b.id}`),
+  );
+  for (const [thread, b] of todo) {
+    if (done.has(`${ANSWERED_BY_BOT_KEY}${b.id}`)) continue;
+    await insertAction({
+      roomId: room.id,
+      projectId: room.projectId,
+      conversationId: null,
+      thread,
+      kind: 'routed',
+      actorKind: 'core',
+      tool: ANSWERED_ELSEWHERE,
+      input: { backfill: true, post: b.id },
+      externalId: `${ANSWERED_BY_BOT_KEY}${b.id}`,
+      createdAt: new Date(b.ts as string),
+    });
+  }
+}
+
+const ANSWERED_BY_BOT_KEY = 'backfill-answered:';
 
 export async function backfillRoom(room: RoomRow, now = new Date()): Promise<number | null> {
   const since = new Date(now.getTime() - BACKFILL_WINDOW_MS);
@@ -102,6 +158,11 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
   const answered = (m: { id: string; ts?: string | undefined; tmid?: string | undefined }) =>
     (botSaid.get(m.tmid ?? m.id) ?? '') > (m.ts ?? '');
   const missed = person.filter((m) => !recorded.has(m.id) && !answered(m));
+  await recordAnsweredHeld(
+    room,
+    person.filter((m) => recorded.has(m.id)),
+    read.filter((m) => m.isBot || m.userId === auth.userId),
+  );
   const routed = (await buildRoutes(room.connectionId)).get(room.rid);
   const route = routed
     ? [routed, ...routed.shared].find((r) => r.bindingId === room.bindingId)
@@ -119,6 +180,7 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
       route,
       m: { ...m, isEdited: false },
       shape,
+      ...(writtenAt(m.ts) ? { writtenAt: writtenAt(m.ts) as Date } : {}),
     });
   }
   await insertAction({
