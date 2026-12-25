@@ -18,6 +18,12 @@ type ArgType =
   | 'k8sres'
   | 'selector'
   | 'since'
+  | 'token'
+  | 'hex'
+  | 'counts'
+  | 'feedgroup'
+  | 'uuid'
+  | 'text'
   | `enum:${string}`;
 type FlagSpec = 'switch' | ArgType;
 
@@ -58,6 +64,20 @@ const ARG_TEST = (type: ArgType, v: string): boolean => {
       );
     case 'since':
       return /^[1-9][0-9]{0,3}[smhd]$/.test(v);
+    case 'token':
+      return /^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/.test(v);
+    case 'hex':
+      return /^(?:sha256:)?[a-f0-9]{8,128}$/.test(v);
+    case 'counts':
+      return /^(?:[A-Za-z][A-Za-z0-9_.-]{0,40}[=:])?[0-9]{1,9}(?:,(?:[A-Za-z][A-Za-z0-9_.-]{0,40}[=:])?[0-9]{1,9}){0,19}$/.test(
+        v,
+      );
+    case 'feedgroup':
+      return /^feed:[A-Za-z0-9_.-]{1,100}$/.test(v);
+    case 'uuid':
+      return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+    case 'text':
+      return /^[\p{L}\p{N}][\p{L}\p{N} _.,@()'-]{0,119}$/u.test(v);
     default:
       return false;
   }
@@ -73,6 +93,12 @@ const ARG_LEGAL: Record<string, string> = {
   k8sres: 'a resource kind or kind/name',
   selector: 'key=value labels joined by commas',
   since: 'a number and one of s, m, h, d',
+  token: 'a plain token of letters, digits, . _ -',
+  hex: 'a hex digest, optionally sha256:-prefixed',
+  counts: 'whole numbers or name=number pairs joined by commas',
+  feedgroup: 'a feed: group id',
+  uuid: 'a uuid',
+  text: 'short plain text without shell characters',
 };
 const argLegal = (t: ArgType) =>
   t.startsWith('enum:') ? `one of ${t.slice(5).split('|').join(', ')}` : ARG_LEGAL[t];
@@ -93,6 +119,8 @@ const QUEUE_WORK_FLAGS: Record<string, FlagSpec> = {
   '--stop-when-empty': 'switch',
   '--force': 'switch',
 };
+
+const GWORK_BOT = '/usr/local/bin/gwork-inventory-bot';
 
 /**
  * The clients an argv may name, with the flags each may carry. SEEDED from the orders approved in
@@ -135,6 +163,32 @@ export const CLIENT_ROWS: readonly ClientRow[] = [
       '--version': 'switch',
     },
   },
+  {
+    words: ['node', 'dist/scripts/phone-canonical-dry-run.js'],
+    flags: { '--recount': 'switch', '--out': 'path', '--tenant': 'token', '--country': 'token' },
+  },
+  {
+    words: ['node', 'dist/scripts/phone-canonical-apply.js'],
+    flags: {
+      '--confirm': 'switch',
+      '--digest': 'hex',
+      '--undo-file': 'path',
+      '--undo': 'switch',
+      '--approved-counts': 'counts',
+      '--tenant': 'token',
+      '--country': 'token',
+    },
+  },
+  { words: [GWORK_BOT, 'version'], flags: {} },
+  {
+    words: [GWORK_BOT, 'allowlist-add'],
+    flags: { '--group': 'feedgroup', '--name': 'text', '--by': 'text' },
+  },
+  {
+    words: [GWORK_BOT, 'group-link'],
+    flags: { '--group': 'feedgroup', '--building': 'uuid', '--by': 'text' },
+  },
+  { words: [GWORK_BOT, 'reprocess-no-name'], flags: { '--dry-run': 'switch' } },
   { words: ['tail'], flags: { '-n': 'int' }, args: ['path'] },
   {
     words: ['ls'],
@@ -191,10 +245,10 @@ function clientsListed(): string {
 /** The problem with an argv, as a phrase that names the field and what is legal and never the value; null when it is clean. */
 function argvProblem(argv: readonly string[]): string | null {
   const head = argv[0] as string;
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$/.test(head)) {
+  const rows = CLIENT_ROWS.filter((r) => r.words[0] === head);
+  if (rows.length === 0 && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$/.test(head)) {
     return 'its first word is not a bare client name (a path, a shell word or an assignment is no client)';
   }
-  const rows = CLIENT_ROWS.filter((r) => r.words[0] === head);
   if (rows.length === 0) return `its client is not listed (listed: ${clientsListed()})`;
   const row = rows
     .filter((r) => r.words.every((w, i) => argv[i] === w))

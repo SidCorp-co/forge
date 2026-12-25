@@ -312,6 +312,50 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
     expect(k8s('set_command', c12)).toBeNull();
   });
 
+  const DRY = ['node', 'dist/scripts/phone-canonical-dry-run.js'];
+  const APPLY = ['node', 'dist/scripts/phone-canonical-apply.js'];
+  const BOT = '/usr/local/bin/gwork-inventory-bot';
+  const UUID = '0b8f3c1e-5d2a-4c6e-9a47-1f2e3d4c5b6a';
+
+  it('refuses by name a malformed value, an unknown option, an extra positional and an injection on the phone and gwork rows', () => {
+    const bad: string[][] = [
+      [...DRY, '--out', 'relative.json'],
+      [...DRY, '--out', '/tmp/../etc/x'],
+      [...DRY, '--tenant', 'a;b'],
+      [...DRY, '--country', '$(x)'],
+      [...DRY, '--tenant', '`x`'],
+      [...DRY, '--tenant', 'a\nb'],
+      [...DRY, '--bogus'],
+      [...DRY, 'extra'],
+      [...APPLY, '--digest', 'zz'],
+      [...APPLY, '--digest', 'abcdef12; rm -x'],
+      [...APPLY, '--approved-counts', 'a=b'],
+      [...APPLY, '--confirm=yes'],
+      [...APPLY, '--force'],
+      [...APPLY, 'extra'],
+      [BOT, 'allowlist-add', '--group', 'plain', '--name', 'n', '--by', 'u'],
+      [BOT, 'allowlist-add', '--group', 'feed:a', '--name', 'x; rm -x', '--by', 'u'],
+      [BOT, 'allowlist-add', '--group', 'feed:a', '--name', '$(x)', '--by', 'u'],
+      [BOT, 'allowlist-add', '--group', 'feed:a', '--name', '`x`', '--by', 'u'],
+      [BOT, 'allowlist-add', '--group', 'feed:a', '--name', 'a\nb', '--by', 'u'],
+      [BOT, 'allowlist-add', '--group', 'feed:a', '--name', 'n', '--by', 'u', '--x'],
+      [BOT, 'group-link', '--group', 'feed:a', '--building', 'not-a-uuid', '--by', 'u'],
+      [BOT, 'group-link', '--group', 'feed:a', '--building', UUID, '--by', 'u', 'extra'],
+      [BOT, 'version', 'extra'],
+      [BOT, 'reprocess-no-name', '--dry-run=1'],
+      [BOT, 'delete-all'],
+      ['/usr/local/bin/other', 'version'],
+    ];
+    for (const argv of bad) {
+      for (const run of [cmd, exec]) {
+        const r = run(argv);
+        expect(r?.code, argv.join(' ')).toBe('SERVER_COMMAND_PARAM_SHAPE');
+      }
+    }
+    expect(exec([BOT, 'delete-all'])?.detail).toContain('subcommand is not listed');
+    expect(exec([...DRY, '--tenant', 'a;b'])?.detail).toContain('--tenant');
+  });
+
   // one passing argv per seeded client row, so a row deleted from CLIENT_ROWS goes red here
   const SEEDED: Record<string, string[]> = {
     'php artisan queue:work': ['php', 'artisan', 'queue:work', '--queue=emails', '--tries=3'],
@@ -322,6 +366,12 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
     'php artisan migrate:status': ['php', 'artisan', 'migrate:status'],
     'php artisan migrate': ['php', 'artisan', 'migrate', '--force'],
     node: ['node', 'dist/worker.js', '--queue=emails', '--concurrency=4'],
+    'node dist/scripts/phone-canonical-dry-run.js': [...DRY, '--recount', '--out', '/tmp/o.json', '--tenant', 'sid-growth', '--country=VN'],
+    'node dist/scripts/phone-canonical-apply.js': [...APPLY, '--confirm', '--digest', 'sha256:' + 'a'.repeat(64), '--undo-file=/tmp/u.json', '--undo', '--approved-counts', 'total=120,changed=7', '--tenant', 'sid-growth', '--country', 'VN'],
+    [`${BOT} version`]: [BOT, 'version'],
+    [`${BOT} allowlist-add`]: [BOT, 'allowlist-add', '--group', 'feed:abc_12', '--name', 'Nguy\u1ec5n Van A (kho 2)', '--by', 'tung'],
+    [`${BOT} group-link`]: [BOT, 'group-link', '--group=feed:abc_12', '--building', UUID, '--by', 'tung'],
+    [`${BOT} reprocess-no-name`]: [BOT, 'reprocess-no-name', '--dry-run'],
     'redis-cli': ['redis-cli', '-h', 'redis', 'ping'],
     psql: ['psql', '-p5432', '-h', 'db', '-U', 'app', '-d', 'hub'],
     tail: ['tail', '-n', '200', '/var/log/mysql/error.log'],
