@@ -3,7 +3,7 @@
  * box's `POST /me/master-session/verdict` is the only other place this line is composed, and it records
  * state on the master as it answers, so a judge (which may write nothing to prove a criterion) could
  * not see what a master owes: an owner's message a room left without a turn (ISS-1417) among it. This
- * read is the same composer (`owed.ts:readMasterWork`), for the box the verdict would be asked by, and
+ * read is the same composer (`owed-compose.ts:readMasterWork`), for the box the verdict would be asked by, and
  * writes nothing: it records no digest either (`service.ts:judgeMaster` does).
  */
 
@@ -15,7 +15,7 @@ import { readWithheldIssues } from '../devices/index.js';
 import { refuser } from '../lib/refusal.js';
 import { runnerTakesUndeclaredWorkSql } from '../runners/index.js';
 import { liveMaster } from './live-master.js';
-import { readMasterWork } from './owed.js';
+import { readMasterWork } from './owed-compose.js';
 
 export const MASTER_OWED_NO_BOX = 'MASTER_OWED_NO_BOX' as const;
 const refuseOwedRead = refuser<DeviceRefusalCode>(MASTER_OWED_NO_BOX);
