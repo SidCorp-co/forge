@@ -21,7 +21,7 @@ const refuse = (what) => {
 
 const escapeName = (s) => s.replace(/[.]/g, '[.]');
 
-/** The container-name pattern of one target of a machine; a Coolify application matches its uuid-and-stamp names only. */
+/** The container-name pattern of one target of a machine; a Coolify application matches its uuid-and-stamp names only; the proxy sees no labels, so a custom-named container is allowed only by the exact name its machine declares in shell.containerNames. */
 function namePatternOf(kind, target) {
   if (kind === 'coolify') {
     if (!UUID.test(target)) refuse(`${target} is not a Coolify application uuid`);
@@ -40,6 +40,7 @@ export function proxyRulesOf(project) {
     if (server.kind === 'k8s') continue;
     if (server.kind === 'coolify' && !server.shell) continue;
     for (const t of server.targets) names.push(...namePatternOf(server.kind, t));
+    for (const n of server.kind === 'coolify' ? server.shell.containerNames ?? [] : []) names.push(...namePatternOf('docker', n));
   }
   if (names.length === 0) refuse('the project declares no container target, so there is nothing to allow');
   const own = `(?:${[...new Set(names)].join('|')})`;

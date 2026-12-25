@@ -135,8 +135,11 @@ function serverOf(where, name, raw) {
     if (!/^[A-Z_][A-Z0-9_]*$/.test(raw.tokenEnv)) fail(`${where}.tokenEnv`, 'must be the NAME of an environment variable (upper-case letters, digits, underscore), never the token itself');
     if (raw.shell !== undefined) {
       const sh = raw.shell;
-      if (!isObject(sh) || Object.keys(sh).some((k) => k !== 'dockerHost') || (sh.dockerHost !== undefined && !(typeof sh.dockerHost === 'string' && /^(unix|tcp|ssh):\/\//.test(sh.dockerHost)))) {
-        fail(`${where}.shell`, 'a Coolify host that opens shells is { } or { "dockerHost": "unix:///var/run/docker.sock" }');
+      if (!isObject(sh) || Object.keys(sh).some((k) => k !== 'dockerHost' && k !== 'containerNames') || (sh.dockerHost !== undefined && !(typeof sh.dockerHost === 'string' && /^(unix|tcp|ssh):\/\//.test(sh.dockerHost)))) {
+        fail(`${where}.shell`, 'a Coolify host that opens shells is { } or { "dockerHost": "unix:///var/run/docker.sock", "containerNames": ["<custom container name>"] }');
+      }
+      if (sh.containerNames !== undefined && !(Array.isArray(sh.containerNames) && sh.containerNames.every((n) => typeof n === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(n)))) {
+        fail(`${where}.shell.containerNames`, 'lists exact container names (letters, digits, dot, dash, underscore) of applications whose container name is custom and carries the uuid only in its coolify.name label');
       }
       if (!raw.targets.every((t) => /^[A-Za-z0-9]{8,40}$/.test(t))) fail(`${where}.targets`, 'a Coolify host lists application uuids (letters and digits); a container name or a path is not one');
     }

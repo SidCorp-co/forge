@@ -56,6 +56,25 @@ describe('the socket proxy allows what the agent sends, on the project\'s own co
   });
 });
 
+describe('a Coolify application with a custom container name is allowed by the exact name its machine declares', () => {
+  const custom = (names) => {
+    const c = cfg();
+    c.projects[0].servers.sso.shell = { containerNames: names };
+    return (m, p) => proxyAllows(renderProxyEnv(c.projects[0]), m, p);
+  };
+  it('lets the declared name through and nothing that merely contains it', () => {
+    const a = custom(['gwork-anhome-stg-bot']);
+    expect(a('POST', '/containers/gwork-anhome-stg-bot/exec')).toBe(true);
+    expect(a('GET', '/containers/gwork-anhome-stg-bot/logs')).toBe(true);
+    for (const n of ['gwork-anhome-stg-bot-2', 'xgwork-anhome-stg-bot', 'gwork-anhome-stg-bo']) expect(a('POST', `/containers/${n}/exec`)).toBe(false);
+    expect(allows('POST', '/containers/gwork-anhome-stg-bot/exec')).toBe(false);
+  });
+  it('a name that is not exact is refused by the config, by name', () => {
+    const raw = { coreUrl: 'https://core.test', dockerHost: SOCK, projects: [{ id: PROJECT, tokenEnv: 'FORGE_INFRA_TOKEN_CATALOG', servers: { sso: { kind: 'coolify', environment: 'prod', targets: [APP], url: 'https://c.test', tokenEnv: 'COOLIFY_TOKEN_SSO', shell: { containerNames: ['bad/name'] } } } }] };
+    expect(() => parseConfig(raw)).toThrow(/shell\.containerNames/);
+  });
+});
+
 describe('the socket proxy refuses everything else (REQ-132 BC-2)', () => {
   it('refuses an exec on a container that is not one of the project\'s targets', () => {
     for (const name of ['coolify-proxy', 'coolify', 'other-api', 'catalog-api-evil', 'xcatalog-api', `${APP}x`, `evil-${APP}`]) {
