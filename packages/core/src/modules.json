@@ -381,7 +381,8 @@
         "deviceRunLedger",
         "devices",
         "machineHolds",
-        "masterFailures"
+        "masterFailures",
+        "masterOutages"
       ],
       "serves": [
         "issue-delivery#box",
