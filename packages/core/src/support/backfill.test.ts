@@ -98,4 +98,19 @@ describe('backfillRoom', () => {
     );
     expect(state.asked[1]?.latest).toBe(all[3]?.ts);
   });
+  it('does not hand on a five-day-old message the bot already answered in its thread, but does hand on an unanswered one (window-15 owed growth)', async () => {
+    const now = new Date('2026-12-25T08:10:00Z');
+    const day = (d: number, min = 0) =>
+      new Date(now.getTime() - d * 86_400_000 + min * 60_000).toISOString();
+    state.history = [
+      { id: 'old-top', ts: day(5), userId: 'u1', isBot: false },
+      { id: 'old-in-thread', ts: day(5, 1), tmid: 't1', userId: 'u1', isBot: false },
+      { id: 'bot-reply', ts: day(5, 2), tmid: 't1', userId: 'bot', isBot: true },
+      { id: 'top-answered', ts: day(4), userId: 'u1', isBot: false },
+      { id: 'bot-to-top', ts: day(4, 1), tmid: 'top-answered', userId: 'bot', isBot: true },
+      { id: 'lost-unanswered', ts: day(3), tmid: 't2', userId: 'u1', isBot: false },
+    ];
+    expect(await backfillRoom(room, now)).toBe(2);
+    expect(state.handled.sort()).toEqual(['lost-unanswered', 'old-top']);
+  });
 });
