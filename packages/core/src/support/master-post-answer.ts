@@ -32,10 +32,12 @@ export async function masterPostAnswer(
   const settled = owedBefore.filter((m) => !standingIds.has(m.id));
   const standing = owedNow.filter((m) => !m.core && m.thread === out.value.thread);
   const settledNote = settled.length
-    ? `This post settled ${settled.map((m) => m.id).join(', ')}${input.answers ? ' (named in `answers`)' : " (your project's messages in this thread before it; name `answers` to settle only some)"}.`
-    : '';
+    ? `This post settled ${settled.map((m) => m.id).join(', ')} (named in \`answers\`).`
+    : input.answers
+      ? ''
+      : 'This post named no message in `answers`, so it settled none: name the ids it answers to settle them.';
   const standingNote = standing.length
-    ? `Still owed in this thread: ${standing.map((m) => m.id).join(', ')}${input.answers ? ' (this post named others in `answers`)' : ' (it arrived after this post)'}.`
+    ? `Still owed in this thread: ${standing.map((m) => m.id).join(', ')}${input.answers ? ' (this post named others in `answers`)' : ' (this post named none)'}.`
     : '';
   const note = [...(incidents ?? []), settledNote, standingNote, value.note, beside.note, shapeNote]
     .filter(Boolean)

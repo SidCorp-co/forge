@@ -5,11 +5,12 @@
 // once its time is out (`masters/owed-room-asks.ts`). Core writes none of the words.
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { no, type Outcome } from './outcome.js';
-import { insertAction, type RoomRow } from './store.js';
+import { insertAction, type RoomRow, roomById } from './store.js';
+import { projectOfThread } from './technical-channel.js';
 
 /** The tool an owed promise is recorded under. */
 export const PROMISE_TOOL = 'master_promise';
@@ -69,6 +70,22 @@ async function closedBy(id: string): Promise<boolean> {
   return Boolean(row);
 }
 
+/**
+ * The project a promise is charged to: the master that made it (`input.for`); for one recorded before that field,
+ * the project whose thread it was made in (`technical-channel.ts:projectOfThread`), else the room's project.
+ */
+async function promiseOwnerOf(row: {
+  roomId: string;
+  thread: string | null;
+  projectId: string;
+  input: unknown;
+}): Promise<string> {
+  const charged = (row.input as { for?: unknown } | null)?.for;
+  if (typeof charged === 'string') return charged;
+  const room = await roomById(row.roomId);
+  return room ? projectOfThread(room, row.thread ?? '') : row.projectId;
+}
+
 /** The refusal for a `closes` that names no open promise of this thread of this project, else null. */
 export async function closesRefusal(
   room: RoomRow,
@@ -78,17 +95,22 @@ export async function closesRefusal(
 ): Promise<Outcome<never> | null> {
   if (!closes) return null;
   const [row] = await db
-    .select({ roomId: supportActions.roomId, thread: supportActions.thread })
+    .select({
+      roomId: supportActions.roomId,
+      thread: supportActions.thread,
+      projectId: supportActions.projectId,
+      input: supportActions.input,
+    })
     .from(supportActions)
-    .where(
-      and(
-        eq(supportActions.id, closes),
-        eq(supportActions.tool, PROMISE_TOOL),
-        chargedTo(projectId),
-      ),
-    )
+    .where(and(eq(supportActions.id, closes), eq(supportActions.tool, PROMISE_TOOL)))
     .limit(1);
-  if (!row || row.roomId !== room.id || row.thread !== thread) {
+  // a promise recorded before the owner field is closable by the master whose thread it was made in (ISS-2207 c5)
+  if (
+    !row ||
+    row.roomId !== room.id ||
+    row.thread !== thread ||
+    (await promiseOwnerOf(row)) !== projectId
+  ) {
     return no(
       'SUPPORT_PROMISE_UNKNOWN',
       '/closes',
@@ -142,7 +164,13 @@ export async function forgetPromise(id: string): Promise<void> {
     .where(and(eq(supportActions.id, id), eq(supportActions.tool, PROMISE_TOOL)));
 }
 
-/** The promises of `projectId`'s master whose time is out and that no delivered post has closed, oldest first. */
+/**
+ * The promises of `projectId`'s master whose time is out and that no delivered post has closed, oldest first. A
+ * promise records the project of the master that made it (`input.for`); one recorded before that field carries none
+ * and was filed under the project that holds the room, so its owner is read from the thread it was made in: the
+ * project whose recorded thread it is in a shared operations room (`technical-channel.ts:projectOfThread`), else the
+ * room's project (ISS-2207 criterion 5).
+ */
 export async function roomPromisesOwed(
   projectId: string,
   now: Date = new Date(),
@@ -150,15 +178,23 @@ export async function roomPromisesOwed(
   const rows = await db
     .select({
       id: supportActions.id,
+      roomId: supportActions.roomId,
       rid: supportRooms.rid,
       thread: supportActions.thread,
       input: supportActions.input,
+      charged: sql<boolean>`${supportActions.input}->>'for' IS NOT NULL`,
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(
       and(
-        chargedTo(projectId),
+        or(
+          chargedTo(projectId),
+          and(
+            sql`${supportActions.input}->>'for' IS NULL`,
+            sql`${supportRooms.kind} = 'operations' AND ${supportRooms.scope} = 'forge'`,
+          ),
+        ),
         eq(supportActions.tool, PROMISE_TOOL),
         sql`(${supportActions.input}->>'dueAt')::timestamptz <= ${now.toISOString()}::timestamptz`,
         sql`NOT EXISTS (SELECT 1 FROM support_actions c WHERE c.tool = ${POST_TOOL}
@@ -166,7 +202,21 @@ export async function roomPromisesOwed(
       ),
     )
     .orderBy(asc(sql`${supportActions.input}->>'dueAt'`));
-  return rows.map((r) => {
+  const owners = new Map<string, string>();
+  const mine: typeof rows = [];
+  for (const r of rows) {
+    if (r.charged) {
+      mine.push(r);
+      continue;
+    }
+    const at = `${r.roomId}\u0000${r.thread ?? ''}`;
+    if (!owners.has(at)) {
+      const room = await roomById(r.roomId);
+      owners.set(at, room ? await projectOfThread(room, r.thread ?? '') : '');
+    }
+    if (owners.get(at) === projectId) mine.push(r);
+  }
+  return mine.map((r) => {
     const input = r.input as { what?: unknown; dueAt?: unknown };
     return {
       id: r.id,
