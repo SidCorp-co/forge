@@ -139,6 +139,13 @@ export interface MasterFailurePorts {
     summary: string;
     nextStep: string;
   }): Promise<void>;
+  /** Hand the project's bound channel the facts of an outage, once per `key`; its agent words them (ISS-2259). */
+  tellChannel(notice: {
+    projectId: string;
+    key: string;
+    lines: readonly string[];
+    ask: string;
+  }): Promise<unknown>;
   /** The failure `entityId` named ended: its notice reads resolved. */
   untellOwner(entityId: string): Promise<unknown>;
 }

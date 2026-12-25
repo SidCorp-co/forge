@@ -1,0 +1,169 @@
+// @direct-test-of packages/core/src/devices/master-outage.ts
+// @direct-test-of packages/core/src/devices/placement-report.ts
+
+import { sql } from 'drizzle-orm';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mintPat } from '../../src/credentials/pat.js';
+import { provideMasterFailurePorts, sweepMasterOutages } from '../../src/devices/index.js';
+import { api } from '../helpers/api.js';
+import { bindTestRunner, createTestDevice, rows } from '../helpers/factories.js';
+import { seedLandedWorld, world } from '../helpers/landed-world.js';
+
+const work = vi.hoisted(() => ({ claimable: false }));
+vi.mock('../../src/devices/admissible.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/devices/admissible.js')>()),
+  readAdmissibleForProjects: async (ids: readonly string[]) => ({
+    items: [],
+    refused: [],
+    totals: new Map(ids.map((id) => [id, work.claimable ? 1 : 0])),
+  }),
+}));
+
+const told = { operator: [] as string[], channel: [] as string[], resolved: [] as string[] };
+const MIN = 60_000;
+
+beforeEach(() => {
+  work.claimable = false;
+  told.operator = [];
+  told.channel = [];
+  told.resolved = [];
+  provideMasterFailurePorts({
+    wakeMasters: async () => undefined,
+    tellOwner: async (n) => {
+      told.operator.push(`${n.title} | ${n.summary}`);
+    },
+    tellChannel: async (n) => {
+      told.channel.push(n.key);
+    },
+    untellOwner: async (id) => {
+      told.resolved.push(id);
+    },
+  });
+});
+
+async function boxToken(): Promise<string> {
+  const deviceId = await createTestDevice(world.ownerId);
+  await bindTestRunner(world.projectId, deviceId);
+  return (
+    await mintPat({
+      permissions: ['*'],
+      userId: world.ownerId,
+      name: `box-${deviceId.slice(0, 8)}`,
+      deviceId,
+      projectIds: [world.projectId],
+    })
+  ).plaintext;
+}
+
+const failing = (over: Record<string, unknown> = {}) => ({
+  projectId: world.projectId,
+  slug: 'sid-growth',
+  name: 'forge-master-sid-growth',
+  attempts: 2,
+  errorKind: 'ArgumentListTooLong',
+  firstAt: Math.floor((Date.now() - 17 * MIN) / 1000),
+  at: Math.floor(Date.now() / 1000),
+  detail: 'claude --bg: Argument list too long (os error 7)',
+  ...over,
+});
+
+const beat = (token: string, failingList: unknown[]) =>
+  api(token, 'POST', '/api/devices/heartbeat', {
+    masterPlacements: { stopped: [], failing: failingList },
+  });
+
+const liveMaster = async (status: string, updatedAt: Date) => {
+  await rows(sql`
+    INSERT INTO pipeline_runs (id, project_id, kind, status, created_at, metadata)
+    VALUES ('00000000-0000-4000-8000-0000000000a1', ${world.projectId}, 'system', 'running', now(), '{}'::jsonb)
+    ON CONFLICT DO NOTHING`);
+  await rows(sql`
+    INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status, created_at, updated_at)
+    VALUES (${world.projectId}, '00000000-0000-4000-8000-0000000000a1', 'master', ${status},
+            ${updatedAt.toISOString()}, ${updatedAt.toISOString()})`);
+};
+
+const outages = () =>
+  rows<{ recovered_at: string | null }>(
+    sql`SELECT recovered_at FROM master_outages WHERE project_id = ${world.projectId}::uuid`,
+  );
+
+describe('ISS-2259: one alert per outage of a project master', () => {
+  it('c1: a placement failing 16 minutes alerts the operator and the channel once, naming the last error', async () => {
+    await seedLandedWorld();
+    const token = await boxToken();
+    expect(
+      (await beat(token, [failing({ firstAt: Math.floor((Date.now() - 15 * MIN) / 1000) })]))
+        .status,
+    ).toBe(200);
+    expect(told.operator).toEqual([]);
+    await beat(token, [failing()]);
+    await beat(token, [failing({ attempts: 3 })]);
+    expect(told.operator).toHaveLength(1);
+    expect(told.operator[0]).toContain('Argument list too long');
+    expect(told.channel).toHaveLength(1);
+    expect(await outages()).toHaveLength(1);
+  });
+
+  it('c4: two failures with work raise none, the third raises exactly one', async () => {
+    await seedLandedWorld();
+    const token = await boxToken();
+    work.claimable = true;
+    const recent = Math.floor((Date.now() - 3 * MIN) / 1000);
+    await beat(token, [failing({ attempts: 2, firstAt: recent })]);
+    expect(told.operator).toEqual([]);
+    await beat(token, [failing({ attempts: 3, firstAt: recent })]);
+    await beat(token, [failing({ attempts: 3, firstAt: recent })]);
+    expect(told.operator).toHaveLength(1);
+    expect(told.channel).toHaveLength(1);
+  });
+
+  it('c2: claimable work and no live master for 15 minutes alerts once with no box report', async () => {
+    await seedLandedWorld();
+    await boxToken();
+    work.claimable = true;
+    const now = new Date();
+    await liveMaster('failed', new Date(now.getTime() - 14 * MIN));
+    expect((await sweepMasterOutages(now)).raised).toBe(0);
+    const later = new Date(now.getTime() + 2 * MIN);
+    expect((await sweepMasterOutages(later)).raised).toBe(1);
+    expect((await sweepMasterOutages(new Date(later.getTime() + MIN))).raised).toBe(0);
+    expect(told.operator).toHaveLength(1);
+    expect(told.channel).toHaveLength(1);
+  });
+
+  it('c6: a master gone 61 minutes with no placement attempts and no work alerts exactly once; 59 does not', async () => {
+    await seedLandedWorld();
+    await boxToken();
+    const now = new Date();
+    await liveMaster('cancelled_stale', new Date(now.getTime() - 59 * MIN));
+    expect((await sweepMasterOutages(now)).raised).toBe(0);
+    expect((await sweepMasterOutages(new Date(now.getTime() + 2 * MIN))).raised).toBe(1);
+    expect((await sweepMasterOutages(new Date(now.getTime() + 3 * MIN))).raised).toBe(0);
+    expect(told.operator).toHaveLength(1);
+  });
+
+  it("c6: an idle retirement with no work is nobody's outage", async () => {
+    await seedLandedWorld();
+    await boxToken();
+    const now = new Date();
+    await liveMaster('completed', new Date(now.getTime() - 300 * MIN));
+    expect((await sweepMasterOutages(now)).raised).toBe(0);
+  });
+
+  it('c3: when the master is placed again exactly one recovery line follows', async () => {
+    await seedLandedWorld();
+    await boxToken();
+    const now = new Date();
+    await liveMaster('failed', new Date(now.getTime() - 90 * MIN));
+    await sweepMasterOutages(now);
+    expect(told.channel).toHaveLength(1);
+    await liveMaster('running', now);
+    expect((await sweepMasterOutages(new Date(now.getTime() + MIN))).recovered).toBe(1);
+    expect((await sweepMasterOutages(new Date(now.getTime() + 2 * MIN))).recovered).toBe(0);
+    expect(told.channel).toHaveLength(2);
+    expect(told.channel[1]).toMatch(/^master-outage-recovered:/);
+    expect(told.resolved).toHaveLength(1);
+    expect((await outages())[0]?.recovered_at).not.toBeNull();
+  });
+});

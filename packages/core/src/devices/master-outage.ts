@@ -1,0 +1,278 @@
+// One alert per outage of a project's master (ISS-2259). A client learned of a 13-hour outage by
+// asking: a master that could not be placed raised nothing until the box's own bound (31 minutes),
+// and a master that simply was not there raised nothing at all. Every trigger below ends in
+// `raiseMasterOutage`, which holds the dedupe: one open row per project, so a second trigger or a
+// second heartbeat in the same outage adds nothing, and the one recovery line follows when the
+// master is placed again. Core states facts; the room's agent words them for the client.
+
+import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
+import { sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { terminalAgentSessionStatuses } from '../db/schema.js';
+import { logger } from '../lib/logger.js';
+import { readAdmissibleForProjects } from './admissible.js';
+import { masterFailurePorts } from './ports.js';
+
+const TERMINAL = sql.raw(terminalAgentSessionStatuses.map((s) => `'${s}'`).join(', '));
+const rowsOf = <T>(r: unknown) => [...(r as Iterable<T>)];
+
+/** Minutes a placement may keep failing, on the box's heartbeat, before it is an outage. */
+export const OUTAGE_FAILING_MINUTES = 16;
+/** Minutes with claimable work and no live master before it is an outage (no box report needed). */
+export const OUTAGE_NO_MASTER_WITH_WORK_MINUTES = 15;
+/** Consecutive failed starts, with claimable work, that are an outage whatever the clock says. */
+export const OUTAGE_FAILURES_WITH_WORK = 3;
+/** Minutes without a live master that are an outage for any reason. */
+export const OUTAGE_GONE_MINUTES = 60;
+
+export type OutageTrigger =
+  | 'placement_failing'
+  | 'failures_with_work'
+  | 'no_master_with_work'
+  | 'master_gone'
+  | 'placement_stopped';
+
+/** What a heartbeat's failing placement owes: nothing yet, or the alert and why. */
+export function placementTriggerOf(a: {
+  attempts: number;
+  failingMinutes: number;
+  claimable: boolean;
+}): OutageTrigger | null {
+  if (a.failingMinutes >= OUTAGE_FAILING_MINUTES) return 'placement_failing';
+  if (a.claimable && a.attempts >= OUTAGE_FAILURES_WITH_WORK) return 'failures_with_work';
+  return null;
+}
+
+/**
+ * What a project with no live master owes after `goneMinutes`. A master that ended `completed` with
+ * no work waiting is an idle retirement: deliberate, and nobody is waiting on it.
+ */
+export function absenceTriggerOf(a: {
+  goneMinutes: number;
+  claimable: boolean;
+  lastStatus: string;
+}): OutageTrigger | null {
+  if (a.claimable && a.goneMinutes >= OUTAGE_NO_MASTER_WITH_WORK_MINUTES)
+    return 'no_master_with_work';
+  const retired = a.lastStatus === 'completed' && !a.claimable;
+  if (!retired && a.goneMinutes >= OUTAGE_GONE_MINUTES) return 'master_gone';
+  return null;
+}
+
+export const outageEntityId = (id: string) => `master-outage:${id}`;
+
+const REASON: Record<OutageTrigger, string> = {
+  placement_failing: 'its placement has been failing past the minutes a start may take',
+  failures_with_work: 'its placement failed three times in a row while work waits',
+  no_master_with_work: 'work waits and no master has been live for 15 minutes',
+  master_gone: 'it has been off for over an hour',
+  placement_stopped: 'the box stopped trying to place it after repeated failed starts',
+};
+
+export interface OutageWords {
+  title: string;
+  summary: string;
+  nextStep: string;
+}
+
+async function projectNameOf(projectId: string): Promise<string> {
+  const [p] = rowsOf<{ name: string }>(
+    await db.execute(sql`SELECT name FROM projects WHERE id = ${projectId}`),
+  );
+  return p?.name ?? 'a project';
+}
+
+/**
+ * Open the outage of `projectId`, or find the one standing; tell the operator and the project's
+ * channel only for the one that opens. Returns true where this call told.
+ */
+export async function raiseMasterOutage(args: {
+  projectId: string;
+  trigger: OutageTrigger;
+  /** The last placement error, or what is known of why the master is off. */
+  detail: string;
+  /** The operator notice's entity; the recovery resolves it. */
+  entityId?: string;
+  words?: OutageWords;
+  now?: Date;
+}): Promise<boolean> {
+  const now = (args.now ?? new Date()).toISOString();
+  const [row] = rowsOf<{ id: string; alerted_at: string | null; entity_id: string }>(
+    await db.execute(sql`
+      INSERT INTO master_outages (project_id, trigger, detail, entity_id, opened_at)
+      VALUES (${args.projectId}, ${args.trigger}, ${args.detail}, ${args.entityId ?? ''}, ${now}::timestamptz)
+      ON CONFLICT (project_id) WHERE recovered_at IS NULL
+      DO UPDATE SET detail = EXCLUDED.detail
+      RETURNING id, alerted_at, entity_id`),
+  );
+  if (!row) throw new Error('raiseMasterOutage: the upsert returned no row');
+  if (row.alerted_at) return false;
+  // claim the telling first, so two heartbeats racing tell once; a telling that fails gives it back
+  const [claimed] = rowsOf<{ id: string }>(
+    await db.execute(sql`
+      UPDATE master_outages
+         SET alerted_at = ${now}::timestamptz,
+             entity_id = CASE WHEN entity_id = '' THEN ${outageEntityId(row.id)} ELSE entity_id END
+       WHERE id = ${row.id} AND alerted_at IS NULL RETURNING id`),
+  );
+  if (!claimed) return false;
+  try {
+    const project = await projectNameOf(args.projectId);
+    const entityId = args.entityId || outageEntityId(row.id);
+    const words = args.words ?? {
+      title: `The master of ${project} is off`,
+      summary: `The master of ${project} is not serving: ${REASON[args.trigger]}. Last placement error: ${args.detail}`,
+      nextStep: `Read the error named above and fix it on the project's box; the master is placed again on the next sweep, and one line follows when it is.`,
+    };
+    const ports = masterFailurePorts();
+    await ports.tellOwner({
+      projectId: args.projectId,
+      entityId,
+      reason: `${args.trigger}:${args.detail}`,
+      ...words,
+    });
+    await ports.tellChannel({
+      projectId: args.projectId,
+      key: `master-outage:${row.id}`,
+      lines: [
+        `The master of ${project} is off: ${REASON[args.trigger]}.`,
+        `Last placement error: ${args.detail}`,
+        `Off since ${now}.`,
+      ],
+      ask: "The project's master is not serving, so its work waits. Tell the person in one line, in their language and your own words, that work is paused and the team is on it; name no error, id, box or tool, and promise no time.",
+    });
+    return true;
+  } catch (err) {
+    await db.execute(sql`UPDATE master_outages SET alerted_at = NULL WHERE id = ${row.id}`);
+    throw err;
+  }
+}
+
+async function claimableOf(projectId: string): Promise<boolean> {
+  const { totals } = await readAdmissibleForProjects([projectId], 1);
+  return (totals.get(projectId) ?? 0) > 0;
+}
+
+/** A heartbeat names a placement still failing: alert when it has failed long enough, or often enough with work waiting. */
+export async function judgeFailingPlacement(args: {
+  projectId: string;
+  attempts: number;
+  firstAt: Date;
+  detail: string;
+  entityId?: string;
+  words?: OutageWords;
+  now: Date;
+}): Promise<boolean> {
+  const failingMinutes = (args.now.getTime() - args.firstAt.getTime()) / 60_000;
+  const early = placementTriggerOf({ attempts: args.attempts, failingMinutes, claimable: false });
+  const trigger =
+    early ??
+    placementTriggerOf({
+      attempts: args.attempts,
+      failingMinutes,
+      claimable: await claimableOf(args.projectId),
+    });
+  if (!trigger) return false;
+  return raiseMasterOutage({
+    projectId: args.projectId,
+    trigger,
+    detail: args.detail,
+    ...(args.entityId ? { entityId: args.entityId } : {}),
+    ...(args.words ? { words: args.words } : {}),
+    now: args.now,
+  });
+}
+
+/**
+ * The timed half: a project with no live master past its bound raises the alert with no box report
+ * needed, and an outage whose master is placed again gets its one recovery line. Stood-down and
+ * archived projects, and projects no box is bound to, are nobody's outage.
+ */
+export async function sweepMasterOutages(
+  now: Date = new Date(),
+): Promise<{ raised: number; recovered: number }> {
+  const out = { raised: 0, recovered: 0 };
+  const gone = rowsOf<{
+    project_id: string;
+    last_at: string | Date;
+    last_status: string;
+    last_detail: string | null;
+  }>(
+    await db.execute(sql`
+      SELECT pr.id::text AS project_id, max(s.updated_at) AS last_at,
+             (array_agg(s.status ORDER BY s.updated_at DESC))[1] AS last_status,
+             (array_agg(COALESCE(s.failure_detail, s.failure_reason) ORDER BY s.updated_at DESC))[1] AS last_detail
+        FROM projects pr
+        JOIN agent_sessions s ON s.project_id = pr.id AND s.kind = ${MASTER_SESSION_KIND}
+       WHERE pr.archived_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM agent_sessions l WHERE l.project_id = pr.id
+                          AND l.kind = ${MASTER_SESSION_KIND} AND l.status NOT IN (${TERMINAL}))
+         AND NOT EXISTS (SELECT 1 FROM master_stand_downs d WHERE d.project_id = pr.id)
+         AND EXISTS (SELECT 1 FROM runners r WHERE r.project_id = pr.id AND r.type = 'claude-code')
+       GROUP BY pr.id
+      HAVING max(s.updated_at) <= ${new Date(now.getTime() - OUTAGE_NO_MASTER_WITH_WORK_MINUTES * 60_000).toISOString()}::timestamptz`),
+  );
+  for (const g of gone) {
+    try {
+      const goneMinutes = (now.getTime() - new Date(g.last_at).getTime()) / 60_000;
+      const trigger = absenceTriggerOf({
+        goneMinutes,
+        claimable: await claimableOf(g.project_id),
+        lastStatus: g.last_status,
+      });
+      if (!trigger) continue;
+      const told = await raiseMasterOutage({
+        projectId: g.project_id,
+        trigger,
+        detail: `no placement attempt reached core; the last master ended ${g.last_status}${g.last_detail ? ` (${g.last_detail})` : ''}`,
+        now,
+      });
+      if (told) out.raised += 1;
+    } catch (err) {
+      logger.error({ err, projectId: g.project_id }, 'master-outage: judging a project failed');
+    }
+  }
+  out.recovered = await recoverMasterOutages(now);
+  return out;
+}
+
+/** The master serves again where a live master session stands and no placement failure does. */
+export async function recoverMasterOutages(now: Date = new Date()): Promise<number> {
+  const healthy = rowsOf<{ id: string; project_id: string; entity_id: string }>(
+    await db.execute(sql`
+      SELECT o.id, o.project_id::text AS project_id, o.entity_id FROM master_outages o
+       WHERE o.recovered_at IS NULL AND o.alerted_at IS NOT NULL
+         AND EXISTS (SELECT 1 FROM agent_sessions l WHERE l.project_id = o.project_id
+                      AND l.kind = ${MASTER_SESSION_KIND} AND l.status NOT IN (${TERMINAL}))
+         AND NOT EXISTS (SELECT 1 FROM master_failures f WHERE f.project_id = o.project_id
+                          AND f.cleared_at IS NULL
+                          AND f.kind IN ('placement_failing', 'placement_stopped', 'pane_dead'))`),
+  );
+  let recovered = 0;
+  for (const o of healthy) {
+    const [claimed] = rowsOf<{ id: string }>(
+      await db.execute(sql`
+        UPDATE master_outages SET recovered_at = ${now.toISOString()}::timestamptz
+         WHERE id = ${o.id} AND recovered_at IS NULL RETURNING id`),
+    );
+    if (!claimed) continue;
+    try {
+      const ports = masterFailurePorts();
+      await ports.untellOwner(o.entity_id);
+      const project = await projectNameOf(o.project_id);
+      await ports.tellChannel({
+        projectId: o.project_id,
+        key: `master-outage-recovered:${o.id}`,
+        lines: [`The master of ${project} is placed again and serving.`],
+        ask: "The project's master is serving again. Tell the person in one line, in their language and your own words, that work has resumed; name no error, id, box or tool.",
+      });
+      await db.execute(
+        sql`UPDATE master_outages SET recovery_told_at = ${now.toISOString()}::timestamptz WHERE id = ${o.id}`,
+      );
+      recovered += 1;
+    } catch (err) {
+      logger.error({ err, outageId: o.id }, 'master-outage: the recovery line failed');
+    }
+  }
+  return recovered;
+}

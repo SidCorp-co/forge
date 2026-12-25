@@ -68,6 +68,31 @@ export const masterFailures = pgTable(
   }),
 );
 
+// One alert per outage of a project's master (ISS-2259): the row is the dedupe record, open from
+// the first alert until the master is placed again, so a second trigger or heartbeat in the same
+// outage adds none. `entity_id` is the operator notice the recovery resolves.
+export const masterOutages = pgTable(
+  'master_outages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    trigger: text('trigger').notNull(),
+    detail: text('detail').notNull(),
+    entityId: text('entity_id').notNull(),
+    openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
+    alertedAt: timestamp('alerted_at', { withTimezone: true }),
+    recoveredAt: timestamp('recovered_at', { withTimezone: true }),
+    recoveryToldAt: timestamp('recovery_told_at', { withTimezone: true }),
+  },
+  (t) => ({
+    oneOpenUq: uniqueIndex('master_outages_one_open_uq')
+      .on(t.projectId)
+      .where(sql`recovered_at IS NULL`),
+  }),
+);
+
 // What a closed pass used, beside the pass because a closed pass is final (master_pass_guard).
 export const masterPassCosts = pgTable(
   'master_pass_costs',

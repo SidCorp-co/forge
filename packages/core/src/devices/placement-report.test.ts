@@ -18,8 +18,24 @@ const entry = {
 
 describe('the box names the masters it stopped placing on its heartbeat', () => {
   it('reads a whole picture, an empty list included', () => {
-    expect(parsePlacementReport({ stopped: [entry] })).toEqual({ report: { stopped: [entry] } });
-    expect(parsePlacementReport({ stopped: [] })).toEqual({ report: { stopped: [] } });
+    expect(parsePlacementReport({ stopped: [entry] })).toEqual({
+      report: { stopped: [entry], failing: [] },
+    });
+    expect(parsePlacementReport({ stopped: [] })).toEqual({ report: { stopped: [], failing: [] } });
+  });
+
+  it('reads the masters it still retries, with when their failures began', () => {
+    const failing = [{ ...entry, attempts: 2, firstAt: 1_799_999_000 }];
+    expect(parsePlacementReport({ stopped: [], failing })).toEqual({
+      report: { stopped: [], failing },
+    });
+  });
+
+  it('refuses a project named both stopped and failing', () => {
+    const read = parsePlacementReport({ stopped: [entry], failing: [entry] });
+    expect((read as { refusal: string }).refusal.startsWith('masterPlacements.failing:')).toBe(
+      true,
+    );
   });
 
   it.each([
