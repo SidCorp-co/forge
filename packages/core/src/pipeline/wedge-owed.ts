@@ -7,7 +7,7 @@ import { db } from '../db/client.js';
 import { activeIssuePrefix, issueWorkInFlightSql } from '../issues/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { holdsOpenHumanQuestion } from './ports.js';
-import { landedWorkStands } from './wedge-landed.js';
+import { landedMarksOf, markRecorded, toldAmong } from './wedge-landed.js';
 import { readWedgeLease, wedgeLeaseHoldsTheIssue, wedgeLeftUnheldMarker } from './wedge-lease.js';
 
 /**
@@ -51,22 +51,23 @@ export async function wedgedWorkOwed(projectId: string): Promise<WedgedWorkOwed[
   if (rows.length === 0) return [];
   const now = new Date();
   const prefix = await activeIssuePrefix(projectId);
+  const free = rows.filter((row) => !wedgeLeaseHoldsTheIssue(readWedgeLease(row.lease, now)));
+  // every notice in one read; only a told row is asked whether its work landed
+  const told = await toldAmong(
+    free.map((row) => ({ issueId: row.id, marker: wedgeLeftUnheldMarker(new Date(row.since)) })),
+  );
+  const marks = await landedMarksOf(
+    db,
+    free.filter((row) => told.has(row.id)).map((row) => row.id),
+  );
   const owed: WedgedWorkOwed[] = [];
-  for (const row of rows) {
-    if (wedgeLeaseHoldsTheIssue(readWedgeLease(row.lease, now))) continue;
-    if (await landedWorkStands(db, row.id)) continue;
-    const since = new Date(row.since);
-    const [told] = (await db.execute(sql`
-      SELECT 1 FROM comments c
-       WHERE c.issue_id = ${row.id}::uuid
-         AND strpos(c.body, ${wedgeLeftUnheldMarker(since)}) > 0
-       LIMIT 1
-    `)) as unknown as unknown[];
-    if (!told) continue;
+  for (const row of free) {
+    if (!told.has(row.id)) continue;
+    if (marks.has(row.id) && (await markRecorded(db, row.id))) continue;
     owed.push({
       issueId: row.id,
       key: formatIssueRef(prefix, row.iss_seq),
-      since: since.toISOString(),
+      since: new Date(row.since).toISOString(),
     });
   }
   return owed;

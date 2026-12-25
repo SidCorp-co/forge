@@ -9,6 +9,7 @@
 
 import type { DeviceRefusalCode } from '@forge/contracts/devices';
 import type { MasterOwedRead } from '@forge/contracts/master-standing';
+import type { MasterWork } from '@forge/contracts/master-verdict';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { readWithheldIssues } from '../devices/index.js';
@@ -21,6 +22,9 @@ export const MASTER_OWED_NO_BOX = 'MASTER_OWED_NO_BOX' as const;
 const refuseOwedRead = refuser<DeviceRefusalCode>(MASTER_OWED_NO_BOX);
 
 type Box = { id: string; name: string | null };
+
+/** The work without its nudge, which repeats the owed line whole behind a pass's opening (ISS-2304: 110 KB twice). */
+const withoutNudge = ({ nudge: _, ...work }: MasterWork): Omit<MasterWork, 'nudge'> => work;
 
 /** The project's runner box its runner row last saw: the box a master would be placed on. */
 async function runnerBox(projectId: string): Promise<Box | null> {
@@ -69,7 +73,7 @@ export async function readMasterOwedNow(
     projectId,
     device: box,
     sessionId: master?.id ?? null,
-    work,
+    work: withoutNudge(work),
     waits,
     withheld: left.withheld,
     refused: left.refused,

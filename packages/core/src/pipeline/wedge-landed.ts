@@ -4,6 +4,7 @@
 
 import { sql } from 'drizzle-orm';
 import { type Db, db, type Tx } from '../db/client.js';
+import { uuidArray } from '../db/raw-sql.js';
 import {
   activeIssuePrefix,
   issueWorkInFlightSql,
@@ -32,23 +33,60 @@ export async function landedWorkStands(
   executor: Db | Tx,
   issueId: string,
 ): Promise<LandedWork | null> {
-  const [row] = (await executor.execute(sql`
-    SELECT i.merged_at, i.merged_commit_sha, i.merged_landing
+  const marked = (await landedMarksOf(executor, [issueId])).get(issueId);
+  return marked && (await markRecorded(executor, issueId)) ? marked : null;
+}
+
+/**
+ * Each of `issueIds`' mark where it is this round's, in one read; an issue with none is absent. Its
+ * record guard ({@link markRecorded}) is asked apart, only of the rows that would be listed.
+ */
+export async function landedMarksOf(
+  executor: Db | Tx,
+  issueIds: readonly string[],
+): Promise<Map<string, LandedWork>> {
+  if (issueIds.length === 0) return new Map();
+  const rows = (await executor.execute(sql`
+    SELECT i.id, i.merged_at, i.merged_commit_sha, i.merged_landing
       FROM issues i
-     WHERE i.id = ${issueId}::uuid
+     WHERE i.id = ANY(${uuidArray(issueIds)})
        AND ${mergeSinceLastReopenSql(sql`i`)}
   `)) as unknown as Array<{
+    id: string;
     merged_at: Date | string;
     merged_commit_sha: string | null;
     merged_landing: string | null;
   }>;
-  if (!row) return null;
-  if (await mergeNotRecorded(executor, { issueId, to: 'awaiting_release' })) return null;
-  return {
-    mergedAt: new Date(row.merged_at),
-    commit: nonEmpty(row.merged_commit_sha),
-    landing: nonEmpty(row.merged_landing),
-  };
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        mergedAt: new Date(row.merged_at),
+        commit: nonEmpty(row.merged_commit_sha),
+        landing: nonEmpty(row.merged_landing),
+      },
+    ]),
+  );
+}
+
+/** Whether the move to `awaiting_release` would take the issue's mark (`issues/merged-at.ts:mergeNotRecorded`). */
+export async function markRecorded(executor: Db | Tx, issueId: string): Promise<boolean> {
+  return (await mergeNotRecorded(executor, { issueId, to: 'awaiting_release' })) === null;
+}
+
+/** Which of `notices`' issues hold a comment carrying that issue's own marker, in one read. */
+export async function toldAmong(
+  notices: ReadonlyArray<{ issueId: string; marker: string }>,
+): Promise<Set<string>> {
+  if (notices.length === 0) return new Set();
+  const rows = (await db.execute(sql`
+    SELECT n.issue_id
+      FROM unnest(${uuidArray(notices.map((n) => n.issueId))},
+                  ${sql.param(notices.map((n) => n.marker))}::text[]) AS n(issue_id, marker)
+     WHERE EXISTS (SELECT 1 FROM comments c
+                    WHERE c.issue_id = n.issue_id AND strpos(c.body, n.marker) > 0)
+  `)) as unknown as Array<{ issue_id: string }>;
+  return new Set(rows.map((r) => r.issue_id));
 }
 
 function nonEmpty(value: string | null): string | null {
@@ -105,34 +143,33 @@ export async function landedWorkOwed(projectId: string): Promise<LandedWorkOwed[
     decided.some(
       (d) => d.issueId === issueId && d.at >= landedAt && (d.until === null || d.until > now),
     );
+  const free = rows.filter((row) => !wedgeLeaseHoldsTheIssue(readWedgeLease(row.lease, now)));
+  const marks = await landedMarksOf(
+    db,
+    free.map((r) => r.id),
+  );
+  // every notice in one read, so a row pays its own record guard only where it would be listed
+  const told = await toldAmong(
+    free.flatMap((row) => {
+      const landed = marks.get(row.id);
+      return row.status === 'in_progress' && landed
+        ? [{ issueId: row.id, marker: wedgeLeftLandedMarker(landed) }]
+        : [];
+    }),
+  );
   const owed: LandedWorkOwed[] = [];
-  for (const row of rows) {
-    if (wedgeLeaseHoldsTheIssue(readWedgeLease(row.lease, now))) continue;
-    const landed = await landedWorkStands(db, row.id);
+  for (const row of free) {
+    const landed = marks.get(row.id);
     if (!landed) continue;
-    if (row.status === 'open') {
-      owed.push({
-        issueId: row.id,
-        key: formatIssueRef(prefix, row.iss_seq),
-        commit: landed.commit,
-        mergedAt: landed.mergedAt.toISOString(),
-        status: 'open',
-      });
+    if (row.status === 'in_progress' && (!told.has(row.id) || heldSince(row.id, landed.mergedAt)))
       continue;
-    }
-    const [told] = (await db.execute(sql`
-      SELECT 1 FROM comments c
-       WHERE c.issue_id = ${row.id}::uuid
-         AND strpos(c.body, ${wedgeLeftLandedMarker(landed)}) > 0
-       LIMIT 1
-    `)) as unknown as unknown[];
-    if (!told || heldSince(row.id, landed.mergedAt)) continue;
+    if (!(await markRecorded(db, row.id))) continue;
     owed.push({
       issueId: row.id,
       key: formatIssueRef(prefix, row.iss_seq),
       commit: landed.commit,
       mergedAt: landed.mergedAt.toISOString(),
-      status: 'in_progress',
+      status: row.status,
     });
   }
   return owed;

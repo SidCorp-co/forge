@@ -508,7 +508,8 @@ export interface MasterOwedRead {
 	device: { id: string; name: string | null };
 	/** The live master session on the project, null where none is live. */
 	sessionId: string | null;
-	work: MasterWork;
+	/** The work as a verdict reads it, its owed line once: the nudge a box types is that line behind a pass's opening, so it is not sent again (ISS-2304). */
+	work: Omit<MasterWork, "nudge">;
 	/** Each act a release or an item waits on the master for, named by what it stands on. */
 	waits: { on: string; act: string }[];
 	/** Every open issue the line leaves out, each with the gate that withholds it: an empty `work.admissible` is never unexplained (ISS-1888). A decision of the master is no gate: an issue it holds is on the line with its hold (ISS-1893). */

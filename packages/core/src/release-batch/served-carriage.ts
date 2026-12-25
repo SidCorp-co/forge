@@ -68,10 +68,30 @@ export async function servedCarriagesOf(
       shas.filter((sha) => sha !== head).map((sha) => ({ issue, head, sha })),
     );
   });
+  // every pair's kept answer in one read: a read of one project sends each ask as it comes
+  const kept = deps.heldAncestry
+    ? await deps.heldAncestry(
+        projectId,
+        [...new Set(asked.map((a) => a.head))],
+        [...new Set(asked.map((a) => a.sha))],
+      )
+    : undefined;
+  const heldAncestry = kept
+    ? async (_: string, judged: readonly string[], served: readonly string[]) =>
+        new Map(
+          judged.flatMap((j) =>
+            served.flatMap((s) => {
+              const held = kept.get(carriageKey(j, s));
+              return held ? [[carriageKey(j, s), held] as const] : [];
+            }),
+          ),
+        )
+    : undefined;
   const answers = await Promise.all(
     asked.map(({ issue, head, sha }) =>
       servedOver(judgedIssueOf(projectId, issue), head, sha, releases, 'production', {
         ...deps,
+        ...(heldAncestry ? { heldAncestry } : {}),
         // an issue with no number reads its id as its key, which no commit subject names
         keyOf: async () => (issue.key === issue.id ? null : issue.key),
       }),
