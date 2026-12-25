@@ -117,11 +117,21 @@ impl Masters {
     /// The placements this box stopped trying after the bound, as the heartbeat names them to
     /// core (ISS-2234 criterion 5); empty once a placement succeeded (`clear_spawn_failed`).
     pub fn stopped_placements(&self) -> Vec<runner_proto::master_placement::Stopped> {
+        self.placements(true)
+    }
+
+    /// The placements with a failed start that are still retried: named to core on the beat so
+    /// an outage is read while it runs, not only after the bound (ISS-2259).
+    pub fn failing_placements(&self) -> Vec<runner_proto::master_placement::Stopped> {
+        self.placements(false)
+    }
+
+    fn placements(&self, stopped: bool) -> Vec<runner_proto::master_placement::Stopped> {
         let reg = self.0.lock().expect("masters poisoned");
         let mut out: Vec<_> = reg
             .spawn_failed
             .iter()
-            .filter(|(_, f)| f.stopped())
+            .filter(|(_, f)| f.stopped() == stopped)
             .map(|(project_id, f)| {
                 runner_proto::master_placement::Stopped {
                     project_id: project_id.clone(),
@@ -129,14 +139,15 @@ impl Masters {
                     name: f.name.clone(),
                     attempts: f.attempts,
                     error_kind: f.kind.clone(),
+                    first_at: f.first_at,
                     at: f.last_at,
                     detail: f.detail.clone(),
                 }
                 .clipped()
             })
-            .take(runner_proto::master_placement::WIRE_MAX)
             .collect();
         out.sort_by(|a, b| a.project_id.cmp(&b.project_id));
+        out.truncate(runner_proto::master_placement::WIRE_MAX);
         out
     }
 
@@ -274,6 +285,10 @@ mod tests {
                 m.stopped_placements().is_empty(),
                 "attempt {n} is still retried"
             );
+            // a failing placement is named on the beat from its first failed start (ISS-2259)
+            let failing = m.failing_placements();
+            assert_eq!(failing.len(), 1, "attempt {n} is named while retried");
+            assert_eq!((failing[0].attempts, failing[0].first_at), (n, 1_001));
         }
         m.note_spawn_failed("p", "sid-growth", "forge-master-sid-growth", E2BIG, 2_000);
         assert_eq!(
@@ -284,16 +299,24 @@ mod tests {
                 name: "forge-master-sid-growth".into(),
                 attempts: SPAWN_ATTEMPTS_MAX,
                 error_kind: "ArgumentListTooLong".into(),
+                first_at: 1_001,
                 at: 2_000,
                 detail: E2BIG.into(),
             }]
         );
+        assert!(
+            m.failing_placements().is_empty(),
+            "stopped is in one list only"
+        );
         // the beat names it while it stands, says one empty list after the last is gone, then nothing
         let named = crate::actors::placements_report(&m, false).expect("a stopped one is named");
-        assert_eq!(named.len(), 1);
+        assert_eq!(named.stopped.len(), 1);
         m.clear_spawn_failed("p");
         assert!(m.stopped_placements().is_empty());
-        assert_eq!(crate::actors::placements_report(&m, true), Some(Vec::new()));
+        assert_eq!(
+            crate::actors::placements_report(&m, true),
+            Some(runner_proto::master_placement::Report::default())
+        );
         assert_eq!(crate::actors::placements_report(&m, false), None);
     }
 

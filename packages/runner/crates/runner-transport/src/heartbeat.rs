@@ -105,7 +105,7 @@ pub struct Conditions {
     /// The masters this box stopped placing after the bound (ISS-2234). `None` sends no
     /// `masterPlacements` key, which core reads as "changes nothing"; a list, even an empty one,
     /// is the box's whole picture, and the empty one is what clears a failure core holds.
-    pub master_placements: Option<Vec<runner_proto::master_placement::Stopped>>,
+    pub master_placements: Option<runner_proto::master_placement::Report>,
 }
 
 /// What core answered a beat with.
@@ -226,8 +226,9 @@ pub(crate) fn heartbeat_body(
     if let Some(boxes) = &conditions.boxes {
         body["box"] = boxes.clone();
     }
-    if let Some(stopped) = &conditions.master_placements {
-        body["masterPlacements"] = serde_json::json!({ "stopped": stopped });
+    if let Some(report) = &conditions.master_placements {
+        body["masterPlacements"] =
+            serde_json::json!({ "stopped": report.stopped, "failing": report.failing });
     }
     body
 }
@@ -284,12 +285,14 @@ mod tests {
 
     #[test]
     fn a_master_stopped_after_the_bound_rides_on_the_beat_and_an_empty_list_clears_it() {
-        let stopped = runner_proto::master_placement::Stopped {
+        use runner_proto::master_placement::Stopped;
+        let stopped = Stopped {
             project_id: "7f1d0f0e-0000-4000-8000-000000000001".into(),
             slug: "sid-growth".into(),
             name: "forge-master-sid-growth".into(),
             attempts: 6,
             error_kind: "ArgumentListTooLong".into(),
+            first_at: 999_000,
             at: 1_000_000,
             detail: "`claude --bg` could not be run".into(),
         };
@@ -297,7 +300,13 @@ mod tests {
             "1.0.0",
             None,
             &Conditions {
-                master_placements: Some(vec![stopped]),
+                master_placements: Some(runner_proto::master_placement::Report {
+                    stopped: vec![stopped.clone()],
+                    failing: vec![Stopped {
+                        attempts: 2,
+                        ..stopped
+                    }],
+                }),
                 ..Conditions::default()
             },
         );
@@ -309,6 +318,16 @@ mod tests {
                 "name": "forge-master-sid-growth",
                 "attempts": 6,
                 "errorKind": "ArgumentListTooLong",
+                "firstAt": 999_000,
+                "at": 1_000_000,
+                "detail": "`claude --bg` could not be run",
+            }], "failing": [{
+                "projectId": "7f1d0f0e-0000-4000-8000-000000000001",
+                "slug": "sid-growth",
+                "name": "forge-master-sid-growth",
+                "attempts": 2,
+                "errorKind": "ArgumentListTooLong",
+                "firstAt": 999_000,
                 "at": 1_000_000,
                 "detail": "`claude --bg` could not be run",
             }] }),
@@ -318,13 +337,13 @@ mod tests {
             "1.0.0",
             None,
             &Conditions {
-                master_placements: Some(Vec::new()),
+                master_placements: Some(Default::default()),
                 ..Conditions::default()
             },
         );
         assert_eq!(
             clear["masterPlacements"],
-            serde_json::json!({ "stopped": [] })
+            serde_json::json!({ "stopped": [], "failing": [] })
         );
         let quiet = heartbeat_body("1.0.0", None, &Conditions::default());
         assert!(quiet.get("masterPlacements").is_none(), "{quiet}");

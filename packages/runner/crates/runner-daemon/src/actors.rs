@@ -379,9 +379,12 @@ async fn heartbeat(
 pub(crate) fn placements_report(
     masters: &crate::master::Masters,
     may_hold_stopped: bool,
-) -> Option<Vec<runner_proto::master_placement::Stopped>> {
-    let stopped = masters.stopped_placements();
-    (!stopped.is_empty() || may_hold_stopped).then_some(stopped)
+) -> Option<runner_proto::master_placement::Report> {
+    let report = runner_proto::master_placement::Report {
+        stopped: masters.stopped_placements(),
+        failing: masters.failing_placements(),
+    };
+    (!report.is_empty() || may_hold_stopped).then_some(report)
 }
 
 /// One beat: what core refused is said, and the revisions it named are
