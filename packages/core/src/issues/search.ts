@@ -75,7 +75,6 @@ searchRoutes.get(
     const ids = page.map((r) => r.id as string);
     const none = Promise.resolve(null);
     const some = ids.length > 0;
-    // each hydration reads the page's ids alone, so they are asked at once, not one after another (ISS-2304)
     const [costMap, failMap, healthMap, moduleMap, depMap, creatorMap, sessionMap] =
       await Promise.all([
         q.withCost && some ? sumCostByIssue(ids) : none,

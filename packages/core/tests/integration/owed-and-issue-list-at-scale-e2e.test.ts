@@ -1,8 +1,3 @@
-// ISS-2304: the issue list with a status filter and a master's owed read, at forge-dev's size.
-// On forge-dev (2026-12-25) the owed read sent 3,419 statements over 11.6 s for forge, and the board's
-// issue list 52 statements with 1.6 to 5 s under the page's other reads. This seeds one project the
-// shape of forge and holds each read to a ceiling of statements, so a read that asks once per row
-// goes red here. Set OWED_SCALE_OUT to a file to keep each read's repeated statement shapes.
 // @direct-test-of packages/core/src/masters/owed-compose.ts
 // @direct-test-of packages/core/src/masters/owed-read.ts
 // @direct-test-of packages/core/src/pipeline/wedge-landed.ts
@@ -33,7 +28,6 @@ async function measured(path: string) {
   const sent: string[] = [];
   const unsafe = client.unsafe;
   client.unsafe = (...args: unknown[]) => {
-    // a statement the request sends, as its Server-Timing counts it
     if (currentQueryTiming()) sent.push(String(args[0]));
     return unsafe(...args);
   };
@@ -117,14 +111,11 @@ describe('the board list and the owed read at forge-dev size', () => {
     await measured(path);
     const m = await measured(path);
     expect(m.status, m.text.slice(0, 600)).toBe(200);
-    // on 5be745edb this seed sent 315: a landed and a wedged check once per in_progress issue (x40
-    // each), and a kept carriage once per verdict commit and release head (x42)
     expect(
       m.most?.[1] ?? 0,
       `a shape sent ${m.most?.[1]} times: ${m.most?.[0]}`,
     ).toBeLessThanOrEqual(SHAPE_REPEATS_MAX);
     expect(m.statements).toBeLessThanOrEqual(OWED_STATEMENTS);
-    // the owed line once: the nudge repeats it whole and is not sent (ISS-2304)
     const body = JSON.parse(m.text) as { work: Record<string, unknown> };
     expect(body.work).not.toHaveProperty('nudge');
     expect(body.work.owedLine).toEqual(expect.any(String));

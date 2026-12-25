@@ -37,10 +37,6 @@ export async function landedWorkStands(
   return marked && (await markRecorded(executor, issueId)) ? marked : null;
 }
 
-/**
- * Each of `issueIds`' mark where it is this round's, in one read; an issue with none is absent. Its
- * record guard ({@link markRecorded}) is asked apart, only of the rows that would be listed.
- */
 export async function landedMarksOf(
   executor: Db | Tx,
   issueIds: readonly string[],
@@ -69,12 +65,10 @@ export async function landedMarksOf(
   );
 }
 
-/** Whether the move to `awaiting_release` would take the issue's mark (`issues/merged-at.ts:mergeNotRecorded`). */
 export async function markRecorded(executor: Db | Tx, issueId: string): Promise<boolean> {
   return (await mergeNotRecorded(executor, { issueId, to: 'awaiting_release' })) === null;
 }
 
-/** Which of `notices`' issues hold a comment carrying that issue's own marker, in one read. */
 export async function toldAmong(
   notices: ReadonlyArray<{ issueId: string; marker: string }>,
 ): Promise<Set<string>> {
@@ -148,7 +142,6 @@ export async function landedWorkOwed(projectId: string): Promise<LandedWorkOwed[
     db,
     free.map((r) => r.id),
   );
-  // every notice in one read, so a row pays its own record guard only where it would be listed
   const told = await toldAmong(
     free.flatMap((row) => {
       const landed = marks.get(row.id);

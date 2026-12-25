@@ -52,7 +52,6 @@ export async function wedgedWorkOwed(projectId: string): Promise<WedgedWorkOwed[
   const now = new Date();
   const prefix = await activeIssuePrefix(projectId);
   const free = rows.filter((row) => !wedgeLeaseHoldsTheIssue(readWedgeLease(row.lease, now)));
-  // every notice in one read; only a told row is asked whether its work landed
   const told = await toldAmong(
     free.map((row) => ({ issueId: row.id, marker: wedgeLeftUnheldMarker(new Date(row.since)) })),
   );

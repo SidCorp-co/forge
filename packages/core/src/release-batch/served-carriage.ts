@@ -68,7 +68,6 @@ export async function servedCarriagesOf(
       shas.filter((sha) => sha !== head).map((sha) => ({ issue, head, sha })),
     );
   });
-  // every pair's kept answer in one read: a read of one project sends each ask as it comes
   const kept = deps.heldAncestry
     ? await deps.heldAncestry(
         projectId,
