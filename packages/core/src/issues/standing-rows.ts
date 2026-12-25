@@ -112,10 +112,10 @@ const newestDecisionSql = (
   SELECT jsonb_build_object('id', a.id, 'at', a.created_at, 'actorType', a.actor_type,
                             'actorId', a.actor_id, 'fields', a.payload -> 'fields')
     FROM activity_log a
-   WHERE a.issue_id = ${issue}.id AND a.action = ${recordAction('decision')}
+   WHERE a.issue_id = ${issue}.id AND a.action LIKE 'record.%' AND a.action = ${recordAction('decision')}
      AND jsonb_path_exists(a.payload, '$.fields[*] ? (@.key == "why" && @.value like_regex "[^[:space:]]")')
      AND NOT EXISTS (SELECT 1 FROM activity_log w
-                      WHERE w.issue_id = a.issue_id AND w.action = ${WITHDRAWAL_ACTION}
+                      WHERE w.issue_id = a.issue_id AND w.action LIKE 'record.%' AND w.action = ${WITHDRAWAL_ACTION}
                         AND w.payload ->> ${WITHDRAWS_KEY} = a.id::text)
    ORDER BY a.created_at DESC, a.id DESC LIMIT 1) END`;
 
