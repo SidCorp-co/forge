@@ -1,4 +1,5 @@
 import { REASON_PARAGRAPH_MAX } from '@forge/contracts/comments';
+import { refusePrivateHostPort } from '@forge/contracts/public-url';
 import { z } from 'zod';
 import { RELEASE_CHANNEL_KEYS, releaseChannelFields } from '../index.js';
 
@@ -14,7 +15,7 @@ export const SENTRY_TARGET_OLD_SHAPE =
   'a top-level `organizationSlug` or `projectSlug` is the Sentry config shape ISS-526 retired; name each Sentry project as an entry of `targets`, as { label, organizationSlug, projectSlug }.';
 
 export const sentryConfigBase = z.object({
-  host: z.string().min(1).max(255),
+  host: z.string().min(1).max(255).superRefine(refusePrivateHostPort),
   targets: z.array(sentryTargetSchema).max(50).optional(),
   organizationSlug: z.never({ error: SENTRY_TARGET_OLD_SHAPE }).optional(),
   projectSlug: z.never({ error: SENTRY_TARGET_OLD_SHAPE }).optional(),

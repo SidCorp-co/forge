@@ -690,9 +690,9 @@
     "by": "ISS-2038"
   },
   "POST /api/projects/:id/servers/commands": {
-    "hash": "f93200b03f28983b",
-    "on": "2026-12-19",
-    "by": "ISS-1943"
+    "hash": "6249251cc2ed4f73",
+    "on": "2026-12-24",
+    "by": "ISS-2075"
   },
   "POST /api/projects/:id/servers/data-reads": {
     "hash": "236f15329b109d13",
@@ -995,9 +995,9 @@
     "by": "ISS-1388"
   },
   "POST /api/questions": {
-    "hash": "aa2afdea3bd9f08a",
+    "hash": "6ba8c2ebb4c965a6",
     "on": "2026-12-24",
-    "by": "ISS-2228"
+    "by": "ISS-2229"
   },
   "POST /api/questions/:id/product-decider": {
     "hash": "ff8ed74c6ed9dc61",

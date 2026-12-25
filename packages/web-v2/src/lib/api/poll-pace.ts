@@ -19,7 +19,7 @@ const last = new Map<string, Last>();
 export function pollGapMs(hash: string, baseMs: number): number {
 	const l = last.get(hash);
 	if (!l) return baseMs;
-	const stretched = Math.max(baseMs, POLL_ANSWER_FACTOR * l.ms) * 2 ** Math.min(l.failed, 3);
+	const stretched = Math.max(baseMs, POLL_ANSWER_FACTOR * l.ms) * 2 ** Math.min(l.failed, 4);
 	return Math.min(POLL_MAX_MS, stretched);
 }
 
@@ -29,8 +29,8 @@ export function notePollAnswer(hash: string, ms: number, failed: boolean): void 
 	last.set(hash, { ms, failed: failed ? (before?.failed ?? 0) + 1 : 0 });
 }
 
-/** A read's options with the pace: `queryFn` timed, `refetchInterval` backing off, never in the background. */
-export function pacedPoll<T>(queryKey: readonly unknown[], baseMs: number, fn: () => Promise<T>) {
+/** A read's options with the pace (`baseMs` may be a function of the last answer, `false` for no poll): `queryFn` timed, `refetchInterval` backing off, never in the background. */
+export function pacedPoll<T>(queryKey: readonly unknown[], baseMs: number | ((data: T | undefined) => number | false), fn: () => Promise<T>) {
 	const hash = JSON.stringify(queryKey);
 	return {
 		queryFn: async (): Promise<T> => {
@@ -44,7 +44,10 @@ export function pacedPoll<T>(queryKey: readonly unknown[], baseMs: number, fn: (
 				throw e;
 			}
 		},
-		refetchInterval: () => pollGapMs(hash, baseMs),
+		refetchInterval: (q?: { state: { data: T | undefined } }) => {
+			const base = typeof baseMs === "function" ? baseMs(q?.state.data) : baseMs;
+			return base === false ? (false as const) : pollGapMs(hash, base);
+		},
 		refetchIntervalInBackground: false as const,
 	};
 }

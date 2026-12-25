@@ -1,8 +1,4 @@
-// A bound Rocket.Chat group's channel record (REQ-75 r6 BC-30..BC-41): who is in it and what each
-// one is asked for, the rules its people gave, the questions it keeps asking, and where each kind of
-// need goes. It lives in Forge, keyed by the project and the group, and every bot session bound to
-// that group reads the same record (BC-41). The session writes what it inferred; a person's
-// correction confirms it, and the bot never writes over that (BC-33).
+// A bound Rocket.Chat group's channel record (REQ-75 r6): its members, rules, recurring questions and routes, one record per group (BC-41).
 
 import { z } from "zod";
 import { reserveAskRequestSchema } from "./conversation-tree.js";
@@ -75,9 +71,7 @@ export type ChannelMemberState = (typeof CHANNEL_MEMBER_STATES)[number];
 export const CHANNEL_ROUTES = ["forge", "technical", "product"] as const;
 export type ChannelRoute = (typeof CHANNEL_ROUTES)[number];
 
-/** How many threads a question is asked in before it is a common issue (BC-36). */
 export const SUPPORT_COMMON_ISSUE_MIN_THREADS = 2;
-/** At most one top-level announcement per channel in this window (BC-39). */
 export const SUPPORT_ANNOUNCE_EVERY_MS = 60 * 60_000;
 
 /**
@@ -696,6 +690,20 @@ export const supportMasterPostRequestSchema = z.strictObject({
 	 */
 	asks: z.uuid().optional(),
 	answers: z.array(z.uuid()).min(1).max(50).optional(),
+	/**
+	 * The open Forge question of this project the person's message in `answers` answers (ISS-2229): the question is
+	 * settled by that message, recorded as the person who wrote it, once and idempotently; a question already
+	 * answered is left as it stands. A choice names the `option` the words pick.
+	 */
+	settles: z
+		.strictObject({
+			question: z.uuid(),
+			option: z.string().trim().min(1).max(200).optional(),
+		})
+		.optional()
+		.describe(
+			"an open Forge question of your project the person's message named in `answers` answers: it is settled by that message, as them, once (a question already answered stays as it is); for a choice, `option` is the id of the option their words pick",
+		),
 	ask: reserveAskRequestSchema.optional(),
 });
 export type SupportMasterPostRequest = z.infer<

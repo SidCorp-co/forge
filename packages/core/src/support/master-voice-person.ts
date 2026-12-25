@@ -5,9 +5,8 @@
 // context, and, where the room answers only mentions, whether the live path heard it. It reads no text and drops
 // no one by seat, author or addressee: an "ok", a bold dated opening or a message addressed to others is owed
 // where the receiver placed it as a wait. A message is open until a later row of ITS thread settles it
-// (`thread-answer.ts:postAnswersMessage`): a master's post by a project the message was placed on, naming it in
-// `answers` or, naming none, any post of that project in the same thread after it; the room agent's reply or a
-// stated silence settle by time. A post by another project, or in another thread, settles nothing.
+// (`thread-answer.ts:postSettlesOwed`): a later answer of ITS thread that is to it (the room agent's reply; a master's
+// post that is no report, a stated silence), settles it by time (ISS-2193). A row of another thread settles nothing.
 
 import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -17,9 +16,9 @@ import { answersOfConfig, supportConfigOf } from './grants.js';
 import { roomsOnRid } from './store.js';
 import {
   answersOfRow,
-  postAnswersMessage,
   postAnswersOf,
   postProjectOf,
+  postSettlesOwed,
   settlesThread,
 } from './thread-answer.js';
 
@@ -153,7 +152,7 @@ export async function personsReading(
           !later.some(
             (l) =>
               l.thread === p.thread &&
-              postAnswersMessage(
+              postSettlesOwed(
                 { at: l.at, tool: l.tool, answers: answersOfRow(l.named), project: l.project },
                 {
                   id: p.id,

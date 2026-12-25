@@ -42,6 +42,14 @@ describe('a stale-issue notice in a room its master voices (ISS-1855 REQ-130 BC-
     await db.execute(
       sql`UPDATE issues SET created_at = now() - interval '30 hours' WHERE id = ${rw.state.issueId}::uuid`,
     );
+    // the project's master is live: a project with none has its queue owned by its person, whose digest is one line in a direct message (ISS-2139 c8)
+    await db.execute(sql`
+      WITH run AS (
+        INSERT INTO pipeline_runs (project_id, kind, status, started_at, metadata)
+        VALUES (${w.projectId}::uuid, 'system', 'running', now(), '{}'::jsonb) RETURNING id
+      )
+      INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status)
+      SELECT ${w.projectId}::uuid, run.id, 'master', 'running' FROM run`);
     expect(await tellStaleIssues()).toBe(1);
     const [notice] = await rows<{ thread: string }>(sql`
       SELECT thread FROM support_actions WHERE input -> 'ownerNotice' ->> 'kind' = 'stale-issues'
@@ -97,7 +105,6 @@ describe('a stale-issue notice in a room its master voices (ISS-1855 REQ-130 BC-
     const [row] = await rows<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM support_actions WHERE kind = 'check_posted' AND thread LIKE 'check:stale-issues-%'`);
     expect(row?.n).toBe(1);
-    // the first was answered late in its day: the next day's prompt is still its own day's
     await db.execute(sql`UPDATE support_actions SET created_at = created_at - interval '25 hours'
       WHERE kind = 'message_in' AND thread LIKE 'check:stale-issues-%'`);
     const next = `${first?.thread.slice(0, first.thread.lastIndexOf(':') + 1)}fedcba543210`;

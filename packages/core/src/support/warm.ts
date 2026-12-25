@@ -10,6 +10,7 @@ import { forgeReads } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
 import { RefusalError } from '../lib/refusal.js';
 import { deviceProjectIds } from '../runners/index.js';
+import { backfillBoundRooms } from './backfill.js';
 import { briefStale } from './brief-told.js';
 import { hasReady, roomsOfProjects, roomsToWarm } from './delivery.js';
 import { deliverWaiting, handTurn } from './dispatch.js';
@@ -30,7 +31,6 @@ import { roomById } from './store.js';
 export const WARM_UP_LINE =
   'No member message is waiting. Do not call any tool; reply with the single word: ready.';
 
-/** How long a room whose warm-up did not reach a box waits before the sweep tries again. */
 const WARM_RETRY_MS = 60_000;
 const lastTried = new Map<string, number>();
 /** Rooms whose grant change found the session busy: the sweep tells it once the turn has ended. */
@@ -163,6 +163,10 @@ export async function warmColdRooms(): Promise<void> {
   }
   // a room placed since the last sweep is handed what its group said while nothing answered it
   await replayPlacedRooms();
+  // what a bound room's group said while core was down is read once per boot, a failed read again (ISS-2231)
+  await backfillBoundRooms().catch((err) =>
+    logger.error({ err }, 'support: backfilling the bound rooms failed'),
+  );
   const now = Date.now();
   for (const { id: roomId, sessionId } of await roomsToWarm()) {
     const why: WarmReason = retellOwed.has(roomId) ? 'bindings' : 'sweep';

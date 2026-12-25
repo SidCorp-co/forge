@@ -8,13 +8,8 @@ import { and, desc, eq, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 
-/** The tool a master's post is recorded under (`master-post.ts:TOOL`). */
 export const MASTER_POST = 'master_post';
 
-/**
- * The record, in a request's own thread, that a reply posted in another thread of the room answered
- * it (ISS-1314): the thread's result, though nothing was posted there.
- */
 export const ANSWERED_ELSEWHERE = 'answered_elsewhere';
 
 /** A record that is no report: a report (a release check) answers no one's request (ISS-1417). */
@@ -145,6 +140,14 @@ export function postSettlesFailed(
     answersMessage(post.at, message)
   );
 }
+
+/**
+ * Whether `post` settles a message on a master's owed list (ISS-2193, criteria 2 and 7): `postAnswersMessage`'s rule. A
+ * master's post settles only what it names (`answers`), or, naming nothing, what is owed to its own project; a session
+ * reply or a reply naming it from another thread settles by time. A post about another message settles nothing.
+ * The caller passes only rows that answer a thread.
+ */
+export const postSettlesOwed = postAnswersMessage;
 
 export const postAnswersOf: SQL = sql`COALESCE(${supportActions.input}->'answers', '[]'::jsonb)`;
 export const postProjectOf: SQL = sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text)`;

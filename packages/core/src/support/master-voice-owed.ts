@@ -4,18 +4,18 @@ import { projects } from '../db/schema-projects.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { personsReading } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
+import { ownThreadsOf } from './own-threads.js';
 import { placedAsExchange } from './placed-exchange.js';
+import { keepPlacedOn, placedTreeAny, placedTreeOn } from './placed-owner.js';
 import { NOT_IN_RECEIVER } from './receiver-state.js';
-import { heldRoomsOfProject } from './rooms.js';
-import { projectThreadOfRoom } from './thread.js';
 import {
   answersOfRow,
   answersThread,
   closesCarriedNote,
   MASTER_POST,
-  postAnswersMessage,
   postAnswersOf,
   postProjectOf,
+  postSettlesOwed,
 } from './thread-answer.js';
 
 /** A message older than this is no one's wait any more. */
@@ -87,21 +87,33 @@ export const ANSWERED_BY_OTHER_SHOWN_MS = 6 * 60 * 60_000;
 const handedOf = (r: { handedAt: string | null }): Date | undefined =>
   r.handedAt && !Number.isNaN(Date.parse(r.handedAt)) ? new Date(r.handedAt) : undefined;
 
+const messageOf = (r: {
+  id: string;
+  createdAt: Date;
+  handedAt: string | null;
+  projects: unknown;
+}) => ({
+  id: r.id,
+  createdAt: r.createdAt,
+  handedAt: handedOf(r),
+  projects: answersOfRow(r.projects),
+});
+
 /** Messages the master of `projectId` was woken for whose thread nothing has answered since, oldest first. */
 export const roomMessagesOwed = async (projectId: string, now: Date = new Date()) => {
-  const placedOnIt = sql`${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text)`;
-  // a message of the project's own recorded thread stays owed here when the receiver placed it on another project alone (ISS-2227)
-  const own: SQL[] = [];
-  for (const room of await heldRoomsOfProject(projectId)) {
-    const thread = await projectThreadOfRoom(room, projectId);
-    if (thread)
-      own.push(sql`(${supportRooms.rid} = ${room.rid} AND ${supportActions.thread} = ${thread})`);
-  }
+  // owed to a project is where the receiver PLACED it (the tree), else where the row was voiced (ISS-2193, ISS-2227)
+  const placedOnIt = sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text) OR ${placedTreeOn(projectId)})`;
+  // a message of the project's own recorded thread stays owed here when the receiver placed it on another project alone (ISS-2227);
+  // the thread's rooms include a shared room another project holds
+  const ownThreads = await ownThreadsOf(projectId);
+  const own = ownThreads.map(
+    (t) => sql`(${supportRooms.rid} = ${t.rid} AND ${supportActions.thread} = ${t.thread})`,
+  );
   const claimedElsewhere =
     own.length === 0
       ? sql`false`
-      : sql`(${sql.join(own, sql` OR `)}) AND jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`;
-  return owedRead(sql`(${placedOnIt} OR (${claimedElsewhere}))`, now, projectId);
+      : sql`(${sql.join(own, sql` OR `)}) AND (jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0 OR ${placedTreeAny})`;
+  return owedRead(sql`(${placedOnIt} OR (${claimedElsewhere}))`, now, projectId, ownThreads);
 };
 
 export const roomMessagesOwedOn = (roomId: string, now: Date = new Date()) =>
@@ -133,6 +145,7 @@ async function owedRead(
   scope: SQL,
   now: Date,
   forProject?: string,
+  ownThreads: readonly { rid: string; thread: string }[] = [],
 ): Promise<(HeardMessage & { sinceMs: number })[]> {
   const rows = await db
     .select({
@@ -184,6 +197,7 @@ async function owedRead(
       ),
     )
     .orderBy(asc(supportActions.createdAt));
+  if (forProject) await keepPlacedOn(rows, forProject, ownThreads);
   if (rows.length === 0) return [];
   const claimedBy = claimedByOf(rows, forProject);
   const answers = await db
@@ -194,7 +208,6 @@ async function owedRead(
       tool: supportActions.tool,
       named: sql<unknown>`${postAnswersOf}`,
       project: sql<string | null>`${postProjectOf}`,
-      // a core note is closed by more than a post (`closesCarriedNote`); a member's message only by one
       post: sql<boolean>`${answersThread}`,
     })
     .from(supportActions)
@@ -214,14 +227,9 @@ async function owedRead(
         a.thread === r.thread &&
         a.at > r.createdAt &&
         a.post &&
-        postAnswersMessage(
+        postSettlesOwed(
           { at: a.at, tool: a.tool, answers: answersOfRow(a.named), project: a.project },
-          {
-            id: r.id,
-            createdAt: r.createdAt,
-            handedAt: handedOf(r),
-            projects: answersOfRow(r.projects),
-          },
+          messageOf(r),
         ),
     );
   const answeredByOther = (r: (typeof rows)[number]) => {
@@ -269,12 +277,9 @@ async function owedRead(
       .where(inArray(projects.id, [...projectNames.keys()]));
     for (const n of named) projectNames.set(n.id, n.name);
   }
-  // and only a person's open question: a bot's post, a machine notice and a message with a later post
-  // in its thread, on any record of the chat room, are no master's wait, whoever recorded a block on it
-  // (`master-voice-person.ts`); read here so it holds for rows recorded live as for those a sweep carried
+  // only a person's open question is a wait (`master-voice-person.ts`), read here for live rows as for swept ones
   const keep = new Set<string>();
   for (const rid of new Set(unanswered.map((m) => m.rid))) {
-    // a core fact is no person's question: it is owed until a post answers it, whoever is in the thread
     const ofRid = rows
       .filter((r) => r.rid === rid && r.actorKind !== 'core')
       .map((r) => ({ ...r, handedAt: handedOf(r), projects: answersOfRow(r.projects) }));
@@ -283,7 +288,6 @@ async function owedRead(
     const shown = new Set(unanswered.filter((m) => m.other).map((m) => m.id));
     for (const p of persons) if (shown.has(p.id)) keep.add(p.id);
   }
-  // one fact owed once: copies of it on several records of the room, or recorded twice, are one wait (ISS-1965)
   const seen = new Set<string>();
   return unanswered
     .filter((m) => m.core || keep.has(m.id))

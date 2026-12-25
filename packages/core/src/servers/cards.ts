@@ -37,7 +37,7 @@ export const SERVERS_REST_CARDS = {
       },
     ],
     practice: [
-      'Each action takes only its typed fields, no free text; a refusal (SERVER_COMMAND_PARAM_SHAPE) names the kind, action, field and legal shapes. set_env values are typed (number, boolean, enum, URL, path, hostname, image, secret://name); set_command and exec take a listed client and flags.',
+      'Each action takes only its typed fields, no free text; a refusal (SERVER_COMMAND_PARAM_SHAPE) names the kind, action, field and legal shapes. set_env values are typed (number, boolean, enum, URL, path, host, IP list, image, secret://name); set_command and exec take a listed client, flags.',
       'A name the machine does not hold is refused by the agent AGENT_ENV_NOT_HELD; values are never listed back.',
       'The history row keeps names before and after.',
     ],

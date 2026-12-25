@@ -3,7 +3,6 @@
 // the project's knowledge and published OpenAPI, runs the checks the project grants, proposes the
 // fixes it grants and runs one only after the person who asked confirms in chat, and records what
 // needs code as Feedback whose result it posts in the same thread once it is live (r6 BC-15).
-//
 // Two integrations carry the configuration, both policy (VISION kernel-hard-policy-soft): a
 // `rocketchat` binding with a `support` block names the one group and its limits; a `support-api`
 // connection holds the product API's base URL, the hosts it grants and the scoped credential, and
@@ -11,6 +10,7 @@
 
 import { z } from "zod";
 import { ISSUE_STATUSES } from "./issue-machine.js";
+import { refusePrivateHostPort, refusePrivateUrl } from "./public-url.js";
 import {
 	REASON_LINE_MAX,
 	REASON_PARAGRAPH_MAX,
@@ -637,9 +637,13 @@ export const supportApiConnectionConfigSchema = z.strictObject({
 	baseUrl: z
 		.url()
 		.max(500)
-		.regex(/^https?:\/\//, "an http(s) URL"),
+		.regex(/^https?:\/\//, "an http(s) URL")
+		.superRefine(refusePrivateUrl),
 	/** Hosts granted beside the base URL's own. Nothing else is ever called. */
-	hosts: z.array(supportHostSchema).max(20).optional(),
+	hosts: z
+		.array(supportHostSchema.superRefine(refusePrivateHostPort))
+		.max(20)
+		.optional(),
 });
 export type SupportApiConnectionConfig = z.infer<
 	typeof supportApiConnectionConfigSchema
@@ -2110,6 +2114,14 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_ASK_NOT_VOICED",
 	/** A master post's `asks` naming no waiting message of its project (ISS-1985). */
 	"SUPPORT_ASKS_UNKNOWN",
+	/** A master post's `settles` the post cannot carry out, each named: no message cited, an unknown or closed question, a choice with no option (ISS-2229). */
+	"SUPPORT_SETTLES_NEEDS_ANSWERS",
+	"SUPPORT_SETTLES_QUESTION_UNKNOWN",
+	"SUPPORT_SETTLES_QUESTION_NOT_OPEN",
+	"SUPPORT_SETTLES_MESSAGE_UNKNOWN",
+	"SUPPORT_SETTLES_OPTION_REQUIRED",
+	"SUPPORT_SETTLES_MESSAGE_EMPTY",
+	"SUPPORT_SETTLES_ROLE_GAP",
 	/** A master post whose words are exactly an ask its project holds open and unanswered (ISS-1985). */
 	"SUPPORT_POST_REPEATS_OPEN_ASK",
 	/** A master's post closing a promise its project's record holds none of, or one made in another thread (ISS-1885). */
@@ -2560,6 +2572,13 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_PROMISE_NOT_VOICED: 409,
 	SUPPORT_ASK_NOT_VOICED: 409,
 	SUPPORT_ASKS_UNKNOWN: 404,
+	SUPPORT_SETTLES_NEEDS_ANSWERS: 400,
+	SUPPORT_SETTLES_QUESTION_UNKNOWN: 404,
+	SUPPORT_SETTLES_QUESTION_NOT_OPEN: 409,
+	SUPPORT_SETTLES_MESSAGE_UNKNOWN: 404,
+	SUPPORT_SETTLES_OPTION_REQUIRED: 400,
+	SUPPORT_SETTLES_MESSAGE_EMPTY: 400,
+	SUPPORT_SETTLES_ROLE_GAP: 409,
 	SUPPORT_POST_REPEATS_OPEN_ASK: 409,
 	SUPPORT_PROMISE_UNKNOWN: 404,
 	SUPPORT_PROMISE_CLOSED: 409,

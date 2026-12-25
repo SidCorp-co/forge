@@ -281,3 +281,33 @@ describe('planSupportCall: each tool on its own binding (ISS-1011)', () => {
     expect('refusal' in out && out.refusal.detail).toContain('machines_moc, machines_sidcorp');
   });
 });
+
+describe('callGranted: the address core dials is public (ISS-2237)', () => {
+  it('does not reach a host the connection names that is inside the network, though it is granted', async () => {
+    const { createServer } = await import('node:http');
+    const seen: string[] = [];
+    const server = createServer((req, res) => {
+      seen.push(req.url ?? '');
+      res.end('{"secret":true}');
+    });
+    await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const inside: SupportApiConnectionConfig = { baseUrl: `http://127.0.0.1:${port}/v1` };
+      const out = planCall({
+        config: inside,
+        tools,
+        name: 'order_status',
+        kind: 'diagnose',
+        args: { orderId: '1234' },
+      });
+      if (!('plan' in out)) throw new Error('planned');
+      const got = await callGranted({ plan: out.plan, config: inside, headers, maxBytes: 1000 });
+      expect('result' in got && got.result.status).toBe(0);
+      expect(JSON.stringify(got)).toContain('not a public address');
+      expect(seen).toEqual([]);
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+  });
+});

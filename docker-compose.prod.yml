@@ -71,6 +71,12 @@ services:
       # external DBA / analytics access. Hardening MUST be in place:
       # firewall/UFW IP-whitelist, strong POSTGRES_PASSWORD, pg_hba.conf
       # reviewed (default image allows password auth from any host).
+      # Where the guard lives (srv04, read 2026-12-25): the DOCKER-USER chain
+      # admits 5532 only from 10/8, 172.16/12, loopback, the egress of the
+      # box and the office IP, then DROPs the rest (ufw does not cover docker
+      # ports). Residual: every container on srv04's private networks reaches
+      # it, so the password is the only barrier there; limiting the forge
+      # roles to known sources in pg_hba.conf is an infra change (ISS-2237).
       - "0.0.0.0:5532:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data

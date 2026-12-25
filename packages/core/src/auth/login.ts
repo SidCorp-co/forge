@@ -4,7 +4,7 @@ import { assertNotAgent } from '../credentials/agent-account.js';
 import { setAuthCookie, setRefreshCookie } from '../credentials/cookie.js';
 import { signUserToken } from '../credentials/jwt.js';
 import { RULES } from '../lib/rate-limits.js';
-import { rateLimit } from '../middleware/rate-limit.js';
+import { consumeRateLimit, rateLimit } from '../middleware/rate-limit.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requiresPublic } from '../permissions/index.js';
 import { getDummyPasswordHash, verifyPassword } from './password.js';
@@ -13,6 +13,8 @@ import { loginSchema } from './request-schemas.js';
 import { openRefreshToken } from './service.js';
 
 export const loginRoutes = new Hono();
+
+const ACCOUNT_ATTEMPTS = { max: 20, windowMs: 15 * 60_000 } as const;
 
 loginRoutes.use(
   '/local',
@@ -27,6 +29,20 @@ loginRoutes.post(
   zValidator('json', loginSchema, invalid('Invalid login input')),
   async (c) => {
     const { email, password } = c.req.valid('json');
+
+    const spent = await consumeRateLimit(
+      `authLocalAccount:${email}`,
+      ACCOUNT_ATTEMPTS.max,
+      ACCOUNT_ATTEMPTS.windowMs,
+    );
+    if (!spent.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil(spent.resetMs / 1000));
+      c.header('Retry-After', String(retryAfterSeconds));
+      throw new HTTPException(429, {
+        message: 'rate limit exceeded',
+        cause: { code: 'RATE_LIMITED', details: { retryAfterSeconds } },
+      });
+    }
 
     const invalidCredentials = () =>
       new HTTPException(401, {

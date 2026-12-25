@@ -52,6 +52,8 @@ mod cutover;
 use cutover::*;
 mod exit;
 use exit::*;
+mod spawn_failed;
+use spawn_failed::*;
 mod facts;
 use facts::*;
 mod obey;

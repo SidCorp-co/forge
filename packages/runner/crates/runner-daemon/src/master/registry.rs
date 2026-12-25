@@ -14,6 +14,8 @@ pub(crate) struct Registry {
     pub(crate) served: Served,
     /// Why each project's master pane was not placed on the last sweep.
     pub(crate) unplaced: HashMap<String, Unplaced>,
+    /// Each project's run of failed starts of `claude --bg` (ISS-2234).
+    pub(crate) spawn_failed: HashMap<String, SpawnFailure>,
     /// The last thing this box said about each project's pane, so a project
     /// stuck in one state is reported on the sweep that finds it and not on all
     /// forty-five after it.

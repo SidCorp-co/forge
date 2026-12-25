@@ -118,6 +118,7 @@ describe('a set_env value is typed, anything else is an unknown shape (criterion
     url: 'https://sso.sidcorp.co/oauth/token',
     path: '/run/secrets/db',
     hostname: 'db.internal',
+    'ip-list': '185.100.87.0/24,47.77.203.255',
     image:
       'registry.sidcorp.co/hub/api:1.2.3@sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
     digest: 'sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',

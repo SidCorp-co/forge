@@ -369,9 +369,17 @@ impl Host {
 
     /// Start `l` in the room, and read back the session it became.
     pub async fn start(&self, l: &BgLaunch) -> Result<Started, String> {
-        let said = self.claude(&l.argv(), &l.cwd).await?;
-        let started = self.answered(&said, &l.name, l.resume.is_some()).await?;
-        self.listed(started).await
+        let carried = l.carry()?;
+        let started = async {
+            let said = self.claude(&l.argv_with(&carried)?, &l.cwd).await?;
+            let started = self.answered(&said, &l.name, l.resume.is_some()).await?;
+            self.listed(started).await
+        }
+        .await;
+        if started.is_err() {
+            carried.remove();
+        }
+        started
     }
 
     /// Continue the stopped session `session_id` with its saved options, in a sandbox new to it.

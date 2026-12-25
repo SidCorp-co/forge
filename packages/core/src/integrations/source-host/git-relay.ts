@@ -1,13 +1,6 @@
-// The git relay (REQ-73 BC-5): a box reaches a relayed source host's repository through Forge, never
-// with the connection's credential. A checkout's origin is a Forge URL (`gitRelayUrlFor`), the box's
-// credential helper is handed a relay ticket for it (an HS256 JWT core minted for ONE device and ONE
-// binding, under its own issuer so it verifies as nothing else), and core adds the host's credential
-// to each relayed request. A ticket lasts an hour; whether its device may still reach the repository
-// is decided again on every request, so a binding switched off stops git at once.
-
 import { jwtVerify, SignJWT } from 'jose';
 import { env } from '../../lib/env.js';
-import { repositoryPathOf } from '../../lib/repository-path.js';
+import { REPOSITORY_PATH_SHAPES, repositoryPathOf } from '../../lib/repository-path.js';
 import { resolveApiBaseUrl } from '../index.js';
 
 const ALG = 'HS256';
@@ -71,15 +64,37 @@ export function gitRelayUrlFor(host: string, repositoryPath: string): string | n
  * relay prefix. Null for any other ask, which is a host git reaches directly.
  */
 export function relayedAskOf(host: string, path: string): { host: string; path: string } | null {
+  const under = underRelayPrefix(host, path);
+  if (!under) return null;
+  const repo = repositoryPathOf(under.rest.join('/'));
+  return under.upstreamHost && repo ? { host: under.upstreamHost, path: repo } : null;
+}
+
+/** The part of a path under core's own relay prefix (upstream host, then the repository's segments), or null where the ask is not under it. */
+function underRelayPrefix(
+  host: string,
+  path: string,
+): { upstreamHost: string | undefined; rest: string[] } | null {
   const base = relayBase();
   if (!base || new URL(base).host.toLowerCase() !== host.toLowerCase()) return null;
   const basePath = new URL(base).pathname.replace(/^\/+/, '').replace(/\/+$/, '');
   const prefix = [basePath, GIT_RELAY_PREFIX].filter(Boolean).join('/');
   const trimmed = path.trim().replace(/^\/+/, '').replace(/\/+$/, '');
-  if (!trimmed.startsWith(`${prefix}/`)) return null;
-  const [upstreamHost, ...rest] = trimmed.slice(prefix.length + 1).split('/');
-  const repo = repositoryPathOf(rest.join('/'));
-  return upstreamHost && repo ? { host: upstreamHost, path: repo } : null;
+  if (trimmed !== prefix && !trimmed.startsWith(`${prefix}/`)) return null;
+  const [upstreamHost, ...rest] = trimmed.slice(prefix.length).replace(/^\/+/, '').split('/');
+  return { upstreamHost: upstreamHost || undefined, rest };
+}
+
+/**
+ * Why a path under core's relay prefix names no repository (the part after the upstream host is not a
+ * namespace plus a repository), or null where it is not under the prefix or is well formed. Without
+ * it such an ask reads as a direct one and is answered "no binding", which blames the wrong thing.
+ */
+export function relayedAskShapeRefusal(host: string, path: string): string | null {
+  const under = underRelayPrefix(host, path);
+  if (!under || relayedAskOf(host, path)) return null;
+  const named = under.upstreamHost ?? '<host>';
+  return `"${path}" is under Forge's git relay but names no repository on ${named}: after ${GIT_RELAY_PREFIX}/${named}/ the path must be ${REPOSITORY_PATH_SHAPES}`;
 }
 
 /** git's smart-HTTP requests, the only ones the relay passes: discovery, fetch and push. */

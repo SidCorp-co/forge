@@ -1,5 +1,3 @@
-// The one door a support session's tool reaches a product API through (REQ-75 BC-12, BC-13,
-// BC-17). The declaration a project writes is policy; this is the kernel: a tool that is not
 // declared, a diagnose tool asked to write, an argument the tool does not declare or that fails its
 // pattern, a URL on a host the project did not grant, and a redirect are each refused by name, and
 // nothing is sent. The credential is added here and nowhere else, and the answer handed back is
@@ -12,6 +10,7 @@ import type {
   SupportToolKind,
 } from '@forge/contracts/support';
 import { scrubLogText, scrubSecretsDeep } from '@forge/observability';
+import { publicFetch } from '../../lib/public-egress.js';
 import type { SupportApi, SupportApis } from './binding.js';
 
 export interface SupportCallRefusal {
@@ -207,18 +206,29 @@ export async function callGranted(input: {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CALL_TIMEOUT_MS);
   try {
-    const res = await (input.fetchImpl ?? fetch)(plan.url, {
-      method: plan.method,
-      headers: {
-        ...input.marks,
-        ...input.headers,
-        Accept: 'application/json, text/plain;q=0.8',
-        ...(plan.body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      ...(plan.body ? { body: JSON.stringify(plan.body) } : {}),
-      redirect: 'manual',
-      signal: controller.signal,
-    });
+    const sentHeaders = {
+      ...input.marks,
+      ...input.headers,
+      Accept: 'application/json, text/plain;q=0.8',
+      ...(plan.body ? { 'Content-Type': 'application/json' } : {}),
+    };
+    const sentBody = plan.body ? JSON.stringify(plan.body) : undefined;
+    // a granted host is a name a person typed: it is resolved here, held public, and dialled at the
+    // address checked (ISS-2237); a test hands its own fetch
+    const res = input.fetchImpl
+      ? await input.fetchImpl(plan.url, {
+          method: plan.method,
+          headers: sentHeaders,
+          ...(sentBody === undefined ? {} : { body: sentBody }),
+          redirect: 'manual',
+          signal: controller.signal,
+        })
+      : await publicFetch(plan.url, {
+          method: plan.method,
+          headers: sentHeaders,
+          ...(sentBody === undefined ? {} : { body: sentBody }),
+          signal: controller.signal,
+        });
     if (res.status >= 300 && res.status < 400) {
       const to = res.headers.get('location');
       return refuse(

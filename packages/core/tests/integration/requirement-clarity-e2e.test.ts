@@ -165,7 +165,6 @@ describe('a revision that leaves business questions open', () => {
       reason: 'ok',
     });
     expect(res.status, JSON.stringify(res.body)).toBe(422);
-    // the blocking question is the only gap, named on its question
     expect(refusalsOf(res.body).map((r) => `${r.code} ${r.path}`)).toEqual([
       'CHECKLIST_INCOMPLETE /answers/questions',
     ]);
@@ -325,8 +324,11 @@ describe('a person links an existing issue to a requirement', () => {
     const linked = await ok(
       api(owner, 'POST', at(`/requirements/${req}/issues`), { issue: issue.displayId }),
     );
-    expect((linked.issues as Body[]).map((i) => i.displayId)).toContain(issue.displayId);
-    const facts = ((linked.standing as Body).facts as Body).issuesTotal as number;
+    expect((linked.issues as Body[]).map((i) => i.key)).toContain(issue.displayId);
+    // the link answers the act and the head; the document, with its standing, is the read (ISS-87)
+    expect(linked.standing).toBeUndefined();
+    const after = await read(req);
+    const facts = ((after.standing as Body).facts as Body).issuesTotal as number;
     expect(facts).toBe((((before.standing as Body).facts as Body).issuesTotal as number) + 1);
 
     const draft = await draftWith({ goal: 'not agreed yet' });
