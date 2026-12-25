@@ -1,12 +1,17 @@
 // A version names a RELEASE, not an attempt: re-cuts of a roster wear it again until it ships, unless something outside Forge already carries it (tag, commit, artifact, notice).
 
-import { type SQL, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
-import { perProjectRead } from '../db/read-memo.js';
 import { lockXact } from '../lib/advisory-lock.js';
-import { stampReleaseVersion, writeRunMetadata } from '../pipeline/index.js';
+import {
+  isReleaseRun,
+  type ReleaseReadRun,
+  releaseReadRuns,
+  releaseReadRunsWhere,
+  stampReleaseVersion,
+  writeRunMetadata,
+} from '../pipeline/index.js';
 import { approvalRequired, readProjectDocument, readReleasePath } from '../project-config/index.js';
-import { RELEASE_RECORD_SOURCE } from './claim-conflicts.js';
 import { blockerRefusal, refuseRelease } from './refuse.js';
 import {
   compareReleaseVersions,
@@ -59,81 +64,38 @@ export async function readLineageRuns(
   projectId: string,
   except: string | null = null,
 ): Promise<LineageRun[]> {
-  if (executor === db && except === null) {
-    return perProjectRead(
-      'release-lineage-runs',
-      projectId,
-      (ids) =>
-        lineageRows(
-          db,
-          sql`r.project_id IN (${sql.join(
-            ids.map((id) => sql`${id}::uuid`),
-            sql`, `,
-          )})`,
-        ),
-      (r) => r.projectId,
-      (rows) => rows.map(({ projectId: _, ...r }) => r),
-    );
-  }
-  const rows = await lineageRows(
-    executor,
-    sql`r.project_id = ${projectId} AND (${except}::uuid IS NULL OR r.id <> ${except}::uuid)`,
-  );
-  return rows.map(({ projectId: _, ...r }) => r);
+  // a read takes the release runs every release read shares, once a request (ISS-2299)
+  const runs =
+    executor === db && except === null
+      ? await releaseReadRuns(projectId)
+      : await releaseReadRunsWhere(
+          executor,
+          sql`r.project_id = ${projectId} AND (${except}::uuid IS NULL OR r.id <> ${except}::uuid)`,
+        );
+  return runs.filter(isReleaseRun).map(lineageRunOf);
 }
 
 export async function readLineageRun(
   executor: Pick<Tx, 'execute'>,
   runId: string,
 ): Promise<LineageRun | null> {
-  const [row] = await lineageRows(executor, sql`r.id = ${runId}`);
-  if (!row) return null;
-  const { projectId: _, ...run } = row;
-  return run;
+  const [run] = (await releaseReadRunsWhere(executor, sql`r.id = ${runId}`)).filter(isReleaseRun);
+  return run ? lineageRunOf(run) : null;
 }
 
-async function lineageRows(
-  executor: Pick<Tx, 'execute'>,
-  where: SQL,
-): Promise<(LineageRun & { projectId: string })[]> {
-  const rows = await executor.execute<{
-    id: string;
-    project_id: string;
-    release_version: string;
-    status: string;
-    started_at: Date | string;
-    finished_at: Date | string | null;
-    release_released_at: Date | string | null;
-    metadata: Record<string, unknown> | null;
-    reached_box: boolean;
-    has_job: boolean;
-  }>(sql`
-    SELECT r.id, r.project_id, r.release_version, r.status, r.started_at, r.finished_at, r.release_released_at, r.metadata,
-           EXISTS (SELECT 1 FROM jobs j WHERE j.pipeline_run_id = r.id
-                     AND (j.dispatched_at IS NOT NULL OR j.held_by IS NOT NULL)) AS reached_box,
-           EXISTS (SELECT 1 FROM jobs j WHERE j.pipeline_run_id = r.id) AS has_job
-    FROM pipeline_runs r
-    WHERE ${where}
-      AND r.release_version IS NOT NULL
-      AND r.metadata ->> 'source' IN ('release-batch', ${RELEASE_RECORD_SOURCE})
-    ORDER BY r.project_id, r.started_at, r.id
-  `);
-  return rows.map((r) => {
-    const metadata = r.metadata ?? {};
-    return {
-      id: r.id,
-      projectId: r.project_id,
-      version: r.release_version,
-      startedAt: new Date(r.started_at),
-      status: r.status,
-      releasedAt: r.release_released_at === null ? null : new Date(r.release_released_at),
-      endedAt: r.finished_at === null ? null : new Date(r.finished_at),
-      roster: idsIn(metadata.issueIds),
-      reachedBox: r.reached_box,
-      hasJob: r.has_job,
-      metadata,
-    };
-  });
+function lineageRunOf(r: ReleaseReadRun): LineageRun {
+  return {
+    id: r.id,
+    version: r.version,
+    startedAt: r.startedAt,
+    status: r.status,
+    releasedAt: r.releasedAt,
+    endedAt: r.endedAt,
+    roster: idsIn(r.metadata.issueIds),
+    reachedBox: r.reachedBox,
+    hasJob: r.hasJob,
+    metadata: r.metadata,
+  };
 }
 
 export async function readLineage(projectId: string) {
@@ -166,41 +128,26 @@ export interface StampedRelease {
   metadata: Record<string, unknown>;
 }
 
-export function readStampedReleases(projectId: string): Promise<StampedRelease[]> {
-  return perProjectRead(
-    'stampedReleases',
-    projectId,
-    (ids) =>
-      db
-        .execute<{
-          id: string;
-          project_id: string;
-          release_version: string;
-          release_released_at: Date | string;
-          started_at: Date | string;
-          metadata: Record<string, unknown> | null;
-        }>(sql`
-        SELECT r.id, r.project_id, r.release_version, r.release_released_at, r.started_at, r.metadata
-        FROM pipeline_runs r
-        WHERE r.project_id IN (${sql.join(
-          ids.map((id) => sql`${id}::uuid`),
-          sql`, `,
-        )})
-          AND r.release_version IS NOT NULL
-          AND r.release_released_at IS NOT NULL
-        ORDER BY r.project_id, r.release_released_at ASC, r.id ASC
-      `)
-        .then((rows) => [...rows]),
-    (r) => r.project_id,
-    (rows) =>
-      rows.map((r) => ({
-        runId: r.id,
-        version: r.release_version,
-        at: new Date(r.release_released_at),
-        openedAt: new Date(r.started_at),
-        metadata: r.metadata ?? {},
-      })),
-  );
+/** The project's releases stamped shipped, in the order they were stamped. */
+export async function readStampedReleases(projectId: string): Promise<StampedRelease[]> {
+  return (await releaseReadRuns(projectId))
+    .flatMap((r) =>
+      r.releasedAt === null
+        ? []
+        : [
+            {
+              runId: r.id,
+              version: r.version,
+              at: r.releasedAt,
+              openedAt: r.startedAt,
+              metadata: r.metadata,
+            },
+          ],
+    )
+    .sort(
+      (a, b) =>
+        a.at.getTime() - b.at.getTime() || (a.runId < b.runId ? -1 : a.runId > b.runId ? 1 : 0),
+    );
 }
 
 // highest version by release order, never the one stamped last: a backfill of an older version written after a newer one would otherwise displace it.

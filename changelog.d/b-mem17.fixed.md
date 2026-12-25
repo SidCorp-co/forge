@@ -1,0 +1,1 @@
+**A release list read no longer pulls every release run's whole metadata.** The lineage, the stamped releases and the version list share one read a request, carrying only the metadata keys release readers use.

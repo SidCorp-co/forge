@@ -8,6 +8,7 @@ import { rowsOf } from '../db/raw-sql.js';
 import { idOfParts, memoizedPerId, partsOf, rowsPerId, rowsPerProject } from '../db/read-memo.js';
 import { pipelineRuns } from '../db/schema.js';
 import { releaseRunsHoldingSql } from '../issues/index.js';
+import { isReleaseRun, releaseReadRuns } from './release-read-runs.js';
 
 export interface ReleaseRunRow {
   id: string;
@@ -49,7 +50,9 @@ const runColumns = (placing: boolean) => ({
 
 /**
  * One release-batch run per version, the one wearing it; every version, or just `version`. With
- * `placing`, each run's metadata holds only the keys its place reads (`PLACING_KEYS`).
+ * `placing`, each run's metadata holds only the keys its place reads (`PLACING_KEYS`); every version
+ * without it, only the keys a release reader reads (`release-read-runs.ts:RELEASE_READ_KEYS`), from the
+ * release runs every release read shares once a request (ISS-2299). One version reads its run whole.
  */
 export async function releaseRunsByVersion(
   projectId: string,
@@ -58,6 +61,18 @@ export async function releaseRunsByVersion(
 ): Promise<ReleaseRunRow[]> {
   // every project's asks before the quiet point are one read (ISS-1070 r6)
   const placing = opts.placing === true;
+  if (!version && !placing) {
+    return wornPerVersion(
+      (await releaseReadRuns(projectId)).filter(isReleaseRun).map((r) => ({
+        id: r.id,
+        status: r.status,
+        version: r.version,
+        metadata: r.metadata,
+        startedAt: r.startedAt,
+        releasedAt: r.releasedAt,
+      })),
+    );
+  }
   const read = (where: SQL) =>
     db
       .select({ ...runColumns(placing), projectId: pipelineRuns.projectId })
@@ -94,13 +109,19 @@ export async function releaseRunsByVersion(
         (ids) => read(inArray(pipelineRuns.projectId, [...ids])),
         (r) => r.projectId,
       );
-  const byVersion = new Map<string, ReleaseRunRow>();
-  for (const { projectId: _project, ...r } of rows) {
-    const row = {
+  return wornPerVersion(
+    rows.map(({ projectId: _project, ...r }) => ({
       ...r,
       version: r.version as string,
       metadata: (r.metadata ?? {}) as Record<string, unknown>,
-    };
+    })),
+  );
+}
+
+/** Of each version's runs, the one wearing it (`wearsOver`). */
+function wornPerVersion(rows: readonly ReleaseRunRow[]): ReleaseRunRow[] {
+  const byVersion = new Map<string, ReleaseRunRow>();
+  for (const row of rows) {
     const held = byVersion.get(row.version);
     if (!held || wearsOver(row, held)) byVersion.set(row.version, row);
   }

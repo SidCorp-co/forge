@@ -55,6 +55,14 @@ export { liveRunsOfProject, stopProjectRuns } from './project-stop.js';
 export { pipelineRunProjectId, stepDurationsForProject } from './read.js';
 export { runReconcilerOnce } from './reconciler.js';
 export { verifyRecovery } from './recovery-verifier.js';
+export {
+  isReleaseRun,
+  RELEASE_READ_KEYS,
+  type ReleaseReadRun,
+  releaseReadMetadata,
+  releaseReadRuns,
+  releaseReadRunsWhere,
+} from './release-read-runs.js';
 export { refuseCancellingRelease } from './release-run-cancel.js';
 export {
   type ReleaseRunRow,

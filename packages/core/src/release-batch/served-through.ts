@@ -8,13 +8,49 @@
 // read from the host.
 
 import type { ReleaseFacts } from './release-facts.js';
-import { compareReleaseVersions, parseReleaseVersion } from './version.js';
+import { compareReleaseVersions, parseReleaseVersion, type ReleaseVersion } from './version.js';
 
 /** The part of a release read this turn needs: its version, its stamp and the issues it carries. */
 export interface LandedPart {
   version: string;
   releasedAt: Date | null;
   issueIds: readonly string[];
+}
+
+interface IndexedRelease {
+  version: string;
+  parsed: ReleaseVersion;
+  at: number;
+}
+
+interface ReleaseIndex {
+  releases: IndexedRelease[];
+  /** Each issue a release names, lower-cased, to the releases naming it. */
+  namedBy: Map<string, IndexedRelease[]>;
+}
+
+// one index per production read: a list read asks this of every landed release, and parsing and
+// sorting every release again for each was the list's largest allocation (ISS-2299)
+const indexes = new WeakMap<object, ReleaseIndex>();
+
+function indexOf(releases: NonNullable<ReleaseFacts['production']>['releases']): ReleaseIndex {
+  const held = indexes.get(releases);
+  if (held) return held;
+  const index: ReleaseIndex = { releases: [], namedBy: new Map() };
+  for (const r of releases) {
+    const parsed = parseReleaseVersion(r.version);
+    if (!parsed) continue;
+    const entry = { version: r.version, parsed, at: r.at.getTime() };
+    index.releases.push(entry);
+    for (const id of r.issueIds) {
+      const key = id.toLowerCase();
+      const named = index.namedBy.get(key);
+      if (named) named.push(entry);
+      else index.namedBy.set(key, [entry]);
+    }
+  }
+  indexes.set(releases, index);
+  return index;
 }
 
 /**
@@ -30,24 +66,25 @@ export function laterCarrierOf(
   const own = parseReleaseVersion(p.version);
   if (!read || !p.releasedAt || !own || p.issueIds.length === 0) return null;
   const at = p.releasedAt.getTime();
-  const later = read.releases
-    .flatMap((r) => {
-      const v = parseReleaseVersion(r.version);
-      return v && r.at.getTime() > at && compareReleaseVersions(v, own) > 0 ? [{ r, v }] : [];
-    })
-    .sort((a, b) => compareReleaseVersions(a.v, b.v));
-  if (later.length === 0) return null;
+  const index = indexOf(read.releases);
+  const isLater = (r: IndexedRelease) => r.at > at && compareReleaseVersions(r.parsed, own) > 0;
+  let highest: IndexedRelease | null = null;
+  let latestAt = Number.NEGATIVE_INFINITY;
+  for (const r of index.releases) {
+    if (!isLater(r)) continue;
+    if (!highest || compareReleaseVersions(r.parsed, highest.parsed) >= 0) highest = r;
+    latestAt = Math.max(latestAt, r.at);
+  }
+  if (!highest) return null;
   const covered = p.issueIds.every((id) => {
-    if (later.some(({ r }) => r.issueIds.some((i) => i.toLowerCase() === id.toLowerCase()))) {
-      return true;
-    }
+    if (index.namedBy.get(id.toLowerCase())?.some(isLater)) return true;
     const merged = facts.issues.get(id)?.merged;
     return (
       read.deploysFrom !== null &&
       merged?.at != null &&
       merged.target === read.deploysFrom &&
-      later.some(({ r }) => r.at.getTime() >= (merged.at as Date).getTime())
+      latestAt >= merged.at.getTime()
     );
   });
-  return covered ? (later[later.length - 1]?.r.version ?? null) : null;
+  return covered ? highest.version : null;
 }
