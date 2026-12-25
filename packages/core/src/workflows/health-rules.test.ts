@@ -153,7 +153,7 @@ describe('d-provenance', () => {
     expect(legacy?.target).toEqual({ kind: 'step', step: 'legacy', layer: 'observed' });
     expect(legacy?.waitingOn.kind).toBe('person');
     // below the threshold it waits on a holder of the approve permission; only a keep past it is the owner's
-    expect(legacy?.waitingOn.who).toEqual(
+    expect(legacy?.waitingOn.says.who).toEqual(
       say('standing.who.holderOf', { perm: 'workflow-designs.approve' }),
     );
     expect(node(h, 'observed:legacy')?.proposedDecision).toBe('delete');
@@ -179,7 +179,7 @@ describe('d-provenance', () => {
     expect(check?.rewriteRule).toBe('rewrite.divergence');
     expect(wrong?.waitingOn.kind).toBe('person');
     // a keep past the threshold is handed to the owner, not to any holder of the approve permission (BC-8)
-    expect(wrong?.waitingOn.who).toEqual(say('standing.who.owner'));
+    expect(wrong?.waitingOn.says.who).toEqual(say('standing.who.owner'));
   });
 
   it('does not count an undecided Wrong node below the threshold in needs you', () => {

@@ -28,6 +28,7 @@ const PLACEMENT = [
   'devices/pool.ts', // the pool a box reads its claimable jobs from
   'jobs/queued-gates.ts', // why a queued or held job waits for a box
   'lib/device-pool.ts', // the box a chat turn, a session or a preview is placed on
+  'devices/release-waits.ts', // the release a box keeps its next freed slot for
   'masters/owed-read.ts', // the box a resident master would be placed on
   'masters/service.ts', // the verdict that places a resident master
   'runners/capability-claim.ts', // the claim a box makes of one job
@@ -45,8 +46,10 @@ const PLACES_NOTHING: Record<string, string> = {
   'devices/device-project.ts': 'whether a device is bound to a project',
   'devices/machine-hold.ts': 'the boxes of a project, for the holds that stand on them',
   'devices/master-limit.ts': 'the limit state of a master on its box',
+  'devices/master-outage.ts': 'whether a project with no master has a box bound, for its outage alert',
   'devices/me-runners.ts': "the runners a device's own credential lists",
   'devices/orientation-revision.ts': 'the orientation a checkout is served',
+  'devices/placement-report.ts': 'the projects a box is bound to, checking its master placement report',
   'devices/plugin-conflicts.ts': 'the plugin pins boxes share',
   'devices/pool-admission.ts': 'whether a device is admitted to a project, before the pool read',
   'devices/read.ts': 'the device and runner lists screens read',
