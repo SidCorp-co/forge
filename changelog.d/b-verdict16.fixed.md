@@ -1,1 +1,1 @@
-The master verdict answers from a kept reading of what a project owes, composed in the background, so a project with hundreds of owed items no longer times out the box and loses its master.
+**A project with hundreds of owed items no longer times out the box and loses its master.** The master verdict answers from a kept reading of what the project owes, composed in the background.
