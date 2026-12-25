@@ -218,7 +218,9 @@ export class StandInRocketChat implements ChatServer {
         const latest = url.searchParams.get('latest');
         const count = Number(url.searchParams.get('count') ?? '50');
         const messages = this.history
-          .filter((m) => m.rid === rid && String(m.ts) > oldest && (!latest || String(m.ts) < latest))
+          .filter(
+            (m) => m.rid === rid && String(m.ts) > oldest && (!latest || String(m.ts) < latest),
+          )
           .sort((a, b) => String(b.ts).localeCompare(String(a.ts)))
           .slice(0, count);
         return json(200, { success: true, messages });

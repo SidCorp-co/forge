@@ -4,10 +4,10 @@
 
 import { casesOwedMaster } from './cases/index.js';
 import { idleStretchOf } from './idle-master-sweep.js';
-import { questionsOwedToPerson } from './questions/index.js';
 import { parksAnsweredByComment, staleIssuesOf, unaskedPersonWaitsOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts, RoomAskOwed } from './masters/index.js';
+import { questionsOwedToPerson } from './questions/index.js';
 import {
   askedOf,
   OVERDUE_AFTER_MS,
