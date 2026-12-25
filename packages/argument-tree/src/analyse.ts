@@ -16,7 +16,6 @@ export interface MessageAnalysis {
     followUp: { underNode: string | null; answersAsk: string | null } | null;
     touchesDecisions: string[];
     routeTo: { node: string; statement: string }[];
-    /** The cue each reading fired on, by name; the words are never returned. */
     cues: { question: string | null; ruling: string | null; followUp: string | null; routing: string | null };
   };
 }

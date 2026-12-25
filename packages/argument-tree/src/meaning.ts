@@ -1,6 +1,4 @@
-// What a message says, read from the words alone (English and Vietnamese), so every sink answers alike:
-// the cues are pure functions of the text and of nothing a store holds. The value of a secret and the
-// text are never returned, only the name of the cue that fired.
+// Cues are pure functions of the text (English and Vietnamese); only the cue's name is returned, never the text.
 
 const L = String.raw`(?<![\p{L}\p{N}_])`;
 const R = String.raw`(?![\p{L}\p{N}_])`;
@@ -52,7 +50,6 @@ export interface Cues {
   routing: string | null;
 }
 
-/** The cue each kind of meaning fired on, or null; a question is never also read as a ruling by its words. */
 export function cuesOf(text: string): Cues {
   const question = text.includes('?') ? 'question-mark' : firstCue(QUESTION_CUES, text);
   return {

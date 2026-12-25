@@ -6,7 +6,7 @@
  * that runs the package's contract suite over it.
  */
 import { db } from '../db/client.js';
-import { markArchive, reserveAsk, recordDecision, markAskSent, settleAsk } from './tree-ledgers.js';
+import { markArchive, markAskSent, recordDecision, reserveAsk, settleAsk } from './tree-ledgers.js';
 import {
   channelOf,
   readBranch,

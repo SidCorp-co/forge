@@ -105,7 +105,6 @@ const storedFingerprint = sql<string>`${transcriptFingerprint} || ':' || md5(coa
 
 const notUserCancelled = sql`not (${agentSessions.status} = 'failed' and ${agentSessions.failureReason} is not distinct from 'user_cancelled')`;
 
-/** What a trusted checkpoint hands the fold; the stored messages are read only once a fold needs them. */
 interface Resumed {
   lastSeq: number;
   claudeSessionId: string | null;
@@ -201,8 +200,6 @@ async function deriveOnce(
   const resumed = resumeFrom(st?.checkpoint ?? null, existing.fingerprint, log);
   const rows = await readCarrierRows(carrier, agentSessionId, resumed?.lastSeq ?? 0);
 
-  // the checkpoint's watermark is the last derive: no event past it and no finalisation to
-  // record means the stored transcript already is what a derive would write
   if (resumed && rows.length === 0 && !finalizedAt) return 'nothing-to-write';
 
   // read after the fingerprint: a write landing between the two loses the compare-and-swap

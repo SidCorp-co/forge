@@ -241,7 +241,6 @@ export function runContract(name: string, factory: Factory): void {
       expect((must(await tool('nodes', { state: 'waiting' })) as unknown[]).length).toBe(0);
       must(await tool('decision', { decidedBy: ANN, subject: 'ship timing', statement: 'It ships after the export check', evidence: [m(2)], node: root }));
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'close', node: root, state: 'closed' }] }))).toEqual(['TREE_DECISION_HOLDS /acts/0/node']);
-      // a person named by the key the decisions read prints is the same person on every sink
       expect(codes(await tool('decision', { decidedBy: `user:${ANN}`, subject: 'printed key rule', statement: 'A decision may name its person by the printed key', evidence: [m(2)] }))).toEqual(['ok']);
       close();
     });

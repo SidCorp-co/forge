@@ -10,10 +10,7 @@ import type { GitHubConfig, GitHubSecrets, HeadersLike } from './types.js';
 
 const READ_TIMEOUT_MS = 6000;
 
-/**
- * Compare answers kept for the process, oldest out first: one between two commits never changes.
- * Held by size as well as count, since a compare names every file's patch and a page of commits.
- */
+/** Compare answers kept for the process, oldest out first, held by count and size. */
 const COMPARE_CACHE_LIMIT = 1000;
 export const COMPARE_CACHE_MAX_BYTES = 8 * 1024 * 1024;
 let compareBytes = 0;
@@ -34,11 +31,7 @@ export function immutableCompare(path: string): boolean {
 const record = (v: unknown): Record<string, unknown> =>
   v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {};
 
-/**
- * A compare answer cut to the fields its readers take (`compare-pages.ts:CompareFile`,
- * `compare-commits.ts`, `projection-refresh.ts`, `source-host.ts`): never a file's patch or the
- * blob, raw and contents URLs GitHub sends beside it. A body that is not an object is kept as is.
- */
+/** A compare answer cut to the fields its readers take (`compare-pages.ts:CompareFile`), never a file's patch. */
 export function compareFieldsOf(data: unknown): unknown {
   if (data === null || typeof data !== 'object' || Array.isArray(data)) return data;
   const d = record(data);
@@ -86,7 +79,6 @@ function keepCompare(key: string, data: unknown): void {
   }
 }
 
-/** Test seam: bytes the compare cache holds. */
 export function compareCacheBytes(): number {
   return compareBytes;
 }
@@ -343,7 +335,6 @@ export function buildRepoClient(args: {
   };
 }
 
-/** GitHub's own words for a refusal, where it sent any. */
 function bodyText(data: unknown): string | null {
   if (data === undefined || data === null || data === '') return null;
   const text = typeof data === 'string' ? data : JSON.stringify(data);

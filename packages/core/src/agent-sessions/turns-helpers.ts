@@ -95,11 +95,7 @@ export function planTranscriptWrite(
   return plan;
 }
 
-/**
- * Structural equality that ignores object key order: the stored side came back through jsonb,
- * which reorders keys by length then bytes, so comparing serialized text called every
- * multi-key turn changed and rewrote it. Entries are JSON-round-trippable (they live in jsonb).
- */
+/** Structural equality ignoring key order: jsonb reorders keys, so serialized text called every multi-key turn changed. */
 function entriesEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   try {

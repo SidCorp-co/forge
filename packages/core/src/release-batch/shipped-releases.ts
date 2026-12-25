@@ -76,7 +76,6 @@ function shippedRows(scope: SQL) {
       projectId: pipelineRuns.projectId,
       version: pipelineRuns.releaseVersion,
       commit: sql<string | null>`${pipelineRuns.metadata} -> 'finish' ->> 'commit'`,
-      // the roster lists the table keeps beside the document and the two tag keys: never the whole metadata (ISS-2299)
       roster: pipelineRuns.releaseRoster,
       tagRecord: sql<{ tag?: unknown; tagOwed?: unknown } | null>`jsonb_strip_nulls(jsonb_build_object('tag', ${pipelineRuns.metadata} -> 'tag', 'tagOwed', ${pipelineRuns.metadata} -> 'tagOwed'))`,
       cutAt: pipelineRuns.createdAt,
