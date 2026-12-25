@@ -6,11 +6,73 @@ use std::process::{Output, Stdio};
 
 use tokio::process::Command;
 
+/// How long a read of git may take before it and everything it started are killed.
+pub const GIT_READ_WITHIN: std::time::Duration = std::time::Duration::from_secs(120);
+
 pub async fn git(dir: &Path, args: &[&str]) -> Option<Output> {
-    non_interactive(Command::new("git").args(args).current_dir(dir))
-        .output()
-        .await
-        .ok()
+    output_bounded(
+        non_interactive(Command::new("git").args(args).current_dir(dir)),
+        GIT_READ_WITHIN,
+    )
+    .await
+    .ok()
+}
+
+static PROCESS_GROUPS_KILLED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many process groups [`output_bounded`] killed for outrunning their bound since this
+/// process started: a credential helper that never exits is one of them (ISS-2257).
+pub fn process_groups_killed() -> u64 {
+    PROCESS_GROUPS_KILLED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Run `cmd` for `within` at most, answering its output. The child leads a process group of its
+/// own, and a child that outruns the bound is killed WITH its group and reaped: `kill_on_drop`
+/// alone ends git and leaves the credential helper git started (`forge-runner git-credential`,
+/// `glab`) running for days, every one of them standing in the runner's service cgroup (ISS-2257).
+/// The kill is counted and said.
+pub async fn output_bounded(
+    cmd: &mut Command,
+    within: std::time::Duration,
+) -> std::io::Result<Output> {
+    #[cfg(unix)]
+    cmd.process_group(0);
+    cmd.stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let child = cmd.spawn()?;
+    let pid = child.id();
+    match tokio::time::timeout(within, child.wait_with_output()).await {
+        Ok(out) => {
+            // a helper the finished child left behind is not left to outlive it
+            #[cfg(unix)]
+            if let Some(pid) = pid {
+                kill_group(pid);
+            }
+            out
+        }
+        Err(_) => {
+            #[cfg(unix)]
+            if let Some(pid) = pid {
+                kill_group(pid);
+            }
+            let n = PROCESS_GROUPS_KILLED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            tracing::warn!(
+                "[git] a child outran its {within:?} bound and was killed with its group (pid {pid:?}); {n} killed since start"
+            );
+            Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                format!("did not end within {within:?}"),
+            ))
+        }
+    }
+}
+
+#[cfg(unix)]
+fn kill_group(pid: u32) {
+    use nix::sys::signal::{killpg, Signal};
+    // ESRCH: the group is already gone, which is what was asked
+    let _ = killpg(nix::unistd::Pid::from_raw(pid as i32), Signal::SIGKILL);
 }
 
 /// Make `cmd`, a git child, one that can never wait on a person: stdin closed,
@@ -67,6 +129,42 @@ pub fn strip_userinfo(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::strip_userinfo;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_helper_that_never_exits_is_killed_with_its_group_and_counted() {
+        let dir = std::env::temp_dir().join(format!("forge-credkill-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pidfile = dir.join("helper.pid");
+        let before = super::process_groups_killed();
+        // `git` stands in as sh: it starts a helper that outlives it, and waits on it for ever
+        let mut cmd = tokio::process::Command::new("sh");
+        cmd.arg("-c")
+            .arg(format!("sleep 300 & echo $! > {}; wait", pidfile.display()));
+        let err = super::output_bounded(&mut cmd, std::time::Duration::from_millis(600))
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
+        assert_eq!(super::process_groups_killed(), before + 1);
+        let helper: i32 = std::fs::read_to_string(&pidfile)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        let mut gone = false;
+        for _ in 0..50 {
+            // a killed child is a zombie until its parent reaps it: the group's init does
+            gone = !std::path::Path::new(&format!("/proc/{helper}/cmdline")).exists()
+                || std::fs::read_to_string(format!("/proc/{helper}/stat"))
+                    .map_or(true, |s| s.contains(") Z "));
+            if gone {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(gone, "the helper {helper} outlived its caller's bound");
+    }
 
     #[test]
     fn userinfo_is_removed_from_every_url_and_nothing_else() {
