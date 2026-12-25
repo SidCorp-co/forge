@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1151] - 2026-12-25
+
+Faster master reads and issue lists, with outage backfill, security checks and steadier runners
+
+### Fixed
+
+- **A master's owed read answers sooner and sends half the bytes.** It reads landed, wedged and carried work in one statement each, sends the owed line once, lists the steward's first 12 asks, and names each part on `Server-Timing`.
+
 ## [0.4.0-dev.1150] - 2026-12-25
 
 Lighter reads, steadier memory, and releases that no longer wait behind other work

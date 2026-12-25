@@ -1,1 +1,0 @@
-**A master's owed read answers sooner and sends half the bytes.** It reads landed, wedged and carried work in one statement each, sends the owed line once, lists the steward's first 12 asks, and names each part on `Server-Timing`.
