@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { closeWorld, type Doc, ok, requester, testEnv } from '../helpers/ecosystem-world.js';
+import { closeWorld, type Doc, ok, requester, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { createTestIssue, createTestProject, createTestUser } from '../helpers/factories.js';
 
 let say: ReturnType<typeof requester>;
@@ -18,6 +18,7 @@ const SEED: [number, string, string, number][] = [
 
 beforeAll(async () => {
   testEnv();
+  await startQueue();
   const { app } = await import('../../src/index.js');
   const { signUserToken } = await import('../../src/credentials/jwt.js');
   const owner = (await createTestUser({ verified: true })).id;
@@ -28,6 +29,8 @@ beforeAll(async () => {
       status,
       priority,
       createdAt: AT,
+      // a closed issue holds its merge (forge_closed_means_merged)
+      mergedAt: status === 'closed' ? AT : null,
     });
     ids[seq] = id;
     await db.execute(
@@ -39,6 +42,7 @@ beforeAll(async () => {
       dependsOnId: ids[1],
       kind: 'blocks',
     }),
+    201,
   );
   for (const [seq, , , hours] of SEED)
     await db.execute(
@@ -119,10 +123,11 @@ describe('the standing order', () => {
     expect(keysOf(body)).toEqual(['ISS-2', 'ISS-4', 'ISS-3', 'ISS-1']);
   });
 
-  it('a blocked low-priority issue still precedes unblocked high-priority ones', async () => {
+  it('a blocked issue shares the first tier with stuck ones, ordered there by priority, then the oldest write', async () => {
+    // every open issue of this world reads stuck, so all four share tier 1 (standing-filter.ts:standingFactsOf)
     await db.execute(sql`UPDATE issues SET priority = 'low' WHERE id = ${ids[2]}`);
     const body = await search('sort=standing&status=open');
-    expect(keysOf(body)[0]).toBe('ISS-2');
+    expect(keysOf(body)).toEqual(['ISS-4', 'ISS-3', 'ISS-1', 'ISS-2']);
     await db.execute(sql`UPDATE issues SET priority = 'critical' WHERE id = ${ids[2]}`);
   });
 

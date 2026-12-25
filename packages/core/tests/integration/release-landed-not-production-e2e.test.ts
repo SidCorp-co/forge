@@ -127,7 +127,8 @@ describe('a landing on a project that asks no release approval', () => {
         rule: 'the release has ended',
       },
     });
-    expect((body.production as { serving: unknown }).serving).toBe('0.1.0');
+    // it declares no production environment, so nothing reads as served there (ISS-2188)
+    expect((body.production as { serving: unknown }).serving).toBeNull();
   });
 
   // adminhub-fe ISS-50 (runs 8337a338, 8ab74c9f): the record read "owe no verdict" over 3 passes at its commit

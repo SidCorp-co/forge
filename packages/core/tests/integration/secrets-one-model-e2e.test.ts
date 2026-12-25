@@ -248,7 +248,7 @@ describe('one row follows the secret through its own door', () => {
     });
     expect(stale.status).toBe(409);
     expect(codeOf(stale.body)).toBe('VARIABLE_STALE');
-    const read = await readProjectSecrets(w.projectId, ['cloudflare/epod-token']);
-    expect(read.ok && read.values.get('cloudflare/epod-token')).toBe(`${VALUE}-changed`);
+    const read = await readProjectSecrets(w.projectId, ['secret://cloudflare/epod-token']);
+    expect(read.ok && read.values.get('secret://cloudflare/epod-token')).toBe(`${VALUE}-changed`);
   });
 });

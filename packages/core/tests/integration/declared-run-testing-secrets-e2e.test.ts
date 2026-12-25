@@ -300,7 +300,6 @@ describe('a judge looking for a testing secret is pointed at the one door by eve
       ['/testing-profiles/stg/credentials', TEMPLATE],
       ['/testing-profiles/stg/resolve', TEMPLATE],
       ['/testing-profiles/stg/secrets', TEMPLATE],
-      ['/secrets/test/stg-admin', BY_REF],
     ] as const) {
       const res = byPath.get(path);
       expect([res?.status, codeOf(res?.body)], path).toEqual([
@@ -309,6 +308,10 @@ describe('a judge looking for a testing secret is pointed at the one door by eve
       ]);
       expect(JSON.stringify(res?.body), path).toContain(door);
     }
+    // a held secret's old value path moved to the variables door (ISS-2143), still naming the run's door
+    const moved = byPath.get('/secrets/test/stg-admin');
+    expect([moved?.status, codeOf(moved?.body)]).toEqual([308, 'SECRET_MOVED']);
+    expect((moved?.body as { valueAt?: string[] }).valueAt).toContain(`GET ${BY_REF}`);
     expect(codeOf(byPath.get('/test-credentials')?.body)).toBe('TESTING_SECRET_READ_ELSEWHERE');
     const list = byPath.get('/secrets')?.body as {
       secrets: Array<{ ref: string; valueAt: string[] }>;

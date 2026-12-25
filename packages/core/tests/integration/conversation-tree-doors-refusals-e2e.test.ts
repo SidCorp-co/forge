@@ -80,6 +80,6 @@ describe('ISS-2137', () => {
     const miss = await call(w.ownerTok, 'GET', `${room(w.groupA, '/message')}?externalId=nope`);
     expect([miss.status, code(miss)]).toEqual([404, 'TREE_MESSAGE_UNKNOWN']);
     const bare = await call(w.ownerTok, 'GET', room(w.groupA, '/message'));
-    expect(bare.status).toBe(422);
+    expect([bare.status, code(bare)]).toEqual([400, 'BAD_REQUEST']);
   });
 });
