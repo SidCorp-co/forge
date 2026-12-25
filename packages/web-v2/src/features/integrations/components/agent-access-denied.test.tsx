@@ -14,7 +14,7 @@ describe("the agent access switch for someone who may not change it", () => {
     const { container } = render(<AgentAccessChoice value="all" onChange={() => {}} pathKind="direct-mcp" canEdit={false} disabledReason="integrations.access.deniedDirect" />);
     expect(screen.getByRole("switch")).toHaveAttribute("aria-disabled", "true");
     expect(container.textContent, "the page explains who may change the switch").not.toMatch(/owner|admin/i);
-    expect(container.querySelector("[title]")).toHaveAttribute("title", "Owner or admin only.");
+    expect(container.querySelector("[title]")).toHaveAttribute("title", "Needs admin");
   });
 });
 

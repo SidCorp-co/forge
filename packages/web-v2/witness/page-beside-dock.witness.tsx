@@ -1,5 +1,5 @@
 // The page beside the Ask Agent panel (REQ-31 BC-3, BC-4; ISS-494), witnessed on the four busiest
-// pages — issue detail, a requirement, the issues board and a run — at a phone, laptops and wide
+// pages — issue detail, a requirement, the issues table and a run — at a phone, laptops and wide
 // windows, with the panel at Large and at Half. Every stage reads the layout as drawn, never the code
 // under witness:
 // - beside: where the window holds the page's 480px minimum beside the panel at the width it is
@@ -70,7 +70,7 @@ const named = (screens: ChromeScreen[], prefix: string): ChromeScreen => {
 const PAGES = [
   { name: "issue", path: PAGE_PATHS[0], screen: named(ISSUE_SCREENS, "Issue detail") },
   { name: "requirement", path: PAGE_PATHS[1], screen: named(REQUIREMENT_SCREENS, "Requirement detail · Overview") },
-  { name: "board", path: PAGE_PATHS[2], screen: named(ISSUE_SCREENS, "Issues board · attention") },
+  { name: "issues", path: PAGE_PATHS[2], screen: named(ISSUE_SCREENS, "Issues table") },
   { name: "run", path: PAGE_PATHS[3], screen: named(AGENT_SCREENS, "Run page · attempts") },
   { name: "crowded", path: PAGE_PATHS[4], screen: { name: "crowded", render: () => <CrowdedPage /> } },
 ] as const;
@@ -295,7 +295,7 @@ async function settle(page: number, size: "large" | "half") {
     at.dock?.show();
   }
   at.dock?.setSize(size);
-  // the screens draw their seeded reads on the next frames; a run page's tab and a board's columns settle last
+  // the screens draw their seeded reads on the next frames; a run page’s tab and the issues table settle last
   await pause(400);
 }
 

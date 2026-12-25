@@ -2,7 +2,7 @@
 // The page beside the Ask Agent panel, at Large and at Half, reflows with no sideways scroll, nothing
 // cut off at its edge, and its back control where a click on it lands (REQ-69 BC-9, REQ-31 BC-3;
 // ISS-1154, after a judge found the requirement page's acts drawn over its back control at 86ba777).
-// jsdom lays nothing out, so the issue, requirement, board and run pages and a page whose bar carries
+// jsdom lays nothing out, so the issue, requirement, issues and run pages and a page whose bar carries
 // more acts than the bar holds in one row are drawn in headless Chrome by witness/page-beside-dock.witness.tsx
 // at 390 to 2560 px; it answers one sentence per wrong, and this fails naming them.
 //
