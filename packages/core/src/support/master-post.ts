@@ -292,6 +292,8 @@ async function postInNamedThread(
   if (isQuestionThread(input.thread)) return questionThreadRefusal(input.thread);
   // a room its project's master voices: the master answers in the thread, trusted with what it posts (ISS-1885)
   if (await isVoiced(room)) return postInVoicedThread(actor, room, input);
+  // every other room is spoken in by its agent, which posts a master's file (ISS-1568, ISS-2180)
+  if (input.attachments?.length) return noFileRefusal();
   const unvoiced = promiseNotVoicedRefusal(input) ?? askNotInVoicedThreadRefusal(input);
   if (unvoiced) return unvoiced;
   if (!at.team) return usersThreadRefusal(room.rid, input.thread);
@@ -470,7 +472,8 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
 
 async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Promise<Posted> {
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
-  if (input.attachments?.length) return noFileRefusal();
+  // only a room its master voices takes the master's file itself (ISS-2180); any other refuses it below
+  const files = input.attachments?.length ? noFileRefusal() : null;
   // a room whose binding names this project in agent.projects takes its master's posts too (ISS-1230)
   const { rooms, own, followed } = await masterReach(actor.projectId, input.rid);
   if (input.rid && !rooms.some((r) => r.room.rid === input.rid)) {
@@ -488,7 +491,7 @@ async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Pr
           recording.room,
           input as typeof input & { thread: string },
         );
-      return postAtTop(actor, recording, input.text, input.thread, input.report, input);
+      return files ?? postAtTop(actor, recording, input.text, input.thread, input.report, input);
     }
     // another project's shared operations room takes this project's posts in its own thread alone,
     // or in one it has standing in (ISS-1439); the reads apply the same rule (`sharedReach`)
@@ -510,6 +513,7 @@ async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Pr
   const opening = input.rid ? rooms.find((r) => r.room.rid === input.rid) : undefined;
   if (opening && (await isVoiced(opening.room)))
     return openVoicedThread(actor, opening.room, input);
+  if (files) return files;
   // naming no room, a post goes to the project's own; a followed room takes one it names
   const chosen = topLevelRoomOf(input.rid ? rooms : own, input.rid);
   if (!chosen.ok) return chosen;

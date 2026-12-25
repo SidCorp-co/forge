@@ -287,6 +287,16 @@ export const ROOM_WORK_SCENARIOS: readonly CardScenario[] = [
     teaches: [/record it once/i, /chat username/i],
   },
   {
+    name: 'a decider’s go said in a room its master voices, recorded by no door: ISS-2199',
+    card: 'POST /api/projects/:id/support/master-release-decisions',
+    source:
+      'FB-1316 (sidpeak master, 2026-12-24): a declared decider said go on 0.80.0 and 0.81.0 in a voiced room, production stayed on 0.79.0 for three days',
+    situation: 'A declared decider says go on a release in a room the master voices',
+    bad: 'the master had no room session to record it and asked the orchestrator to approve on the decider’s go',
+    good: 'record it with the voiced room, the decider’s own message and the whole version; the release moves as for a session’s record',
+    teaches: [/record it at once/i, /whole `version`/i],
+  },
+  {
     name: 'what a room told a master kept in a memory no later turn read: BC-10',
     card: 'POST /api/projects/:id/support/master-notes',
     source:

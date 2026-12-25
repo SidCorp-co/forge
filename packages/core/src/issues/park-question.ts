@@ -19,6 +19,8 @@ import { activeIssuePrefix, heldIssuePrefixes } from './issue-prefix-read.js';
 import { issuesNamedBy, type ParkBlockerKind, parkOwedBy, seqOfNamed } from './park-owed.js';
 import {
   askParkQuestion,
+  deliverParkQuestion,
+  type ParkDelivery,
   pendingDesignOfPark,
   personOwesAnAnswer,
   readProjectDocument,
@@ -36,7 +38,16 @@ export interface AwaitedDesignRef {
 
 /** The question a park minted, as the stall it starts names it (REQ-67 BC-6), and who owes it and
  *  why, as the transition's answer says (ISS-1292). */
-export type ParkQuestion = { id: string; text: string; owedBy: ParkBlockerKind; because: string };
+export type ParkQuestion = {
+  id: string;
+  text: string;
+  owedBy: ParkBlockerKind;
+  because: string;
+  /** The project's product decider it is owed to: put to them where the project's `decisionVenue` says once the move commits (ISS-2112). */
+  deliverTo?: string;
+  /** Where it reached them, or why it reached none: set by {@link putParkToDecider}. */
+  delivery?: ParkDelivery;
+};
 
 /** A design revision's question is its approver's, whom the design's own standing names. */
 const DESIGN_OWED = {
@@ -103,6 +114,8 @@ export async function mintParkQuestion(
     return null;
   const prompt = input.options.transitionReason?.trim() || input.options.reason?.trim() || '';
   const owed = await parkOwedOf(input, tx, needs);
+  const decider = (await readProjectDocument(input.issue.projectId))?.document.productDecider
+    ?.userId;
   const ask = (
     awaited: Pick<Parameters<typeof askParkQuestion>[1], 'awaitsDesign' | 'awaitsMerge'>,
   ) =>
@@ -123,6 +136,9 @@ export async function mintParkQuestion(
     id: q.id,
     text: q.steps[0]?.prompt ?? prompt,
     ...(designs.length > 0 ? DESIGN_OWED : { owedBy: owed.blockerKind, because: owed.because }),
+    ...(designs.length === 0 && !awaitsMerge && owed.askedOfUserId && owed.askedOfUserId === decider
+      ? { deliverTo: decider }
+      : {}),
   });
   if (designs.length === 0) {
     return first(await ask(awaitsMerge ? { awaitsMerge: { issueId: awaitsMerge.issueId } } : {}));
@@ -133,6 +149,36 @@ export async function mintParkQuestion(
     minted ??= first(q);
   }
   return minted;
+}
+
+/**
+ * Put a park's question to the product decider it is owed to, where the project's `decisionVenue` says:
+ * the one delivery a park's question had none of (ISS-2112), run after the move commits, as the questions
+ * door runs it for a question asked with `product: true`. The question's own words go, once; where no
+ * route reaches them the answer says why, and the move stands either way.
+ */
+export async function putParkToDecider(
+  question: ParkQuestion,
+  projectId: string,
+): Promise<ParkQuestion> {
+  if (!question.deliverTo) return question;
+  try {
+    const delivery = await deliverParkQuestion({
+      projectId,
+      questionId: question.id,
+      deciderId: question.deliverTo,
+    });
+    return { ...question, delivery };
+  } catch (err) {
+    return {
+      ...question,
+      delivery: {
+        reached: false,
+        cause: `the delivery failed: ${err instanceof Error ? err.message : String(err)}`,
+        restoredBy: 'a project admin, once the chat server answers',
+      },
+    };
+  }
 }
 
 /** Who owes the question this park mints, by what it waits on (`park-owed.ts:parkOwedBy`, ISS-1127). */

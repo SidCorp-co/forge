@@ -334,6 +334,7 @@ export function provideWorkPorts(): void {
     holdsOpenHumanQuestion,
     namedAnswererOf,
     personOwesAnAnswer,
+    deliverParkQuestion: deliverToDecider,
     askParkQuestion,
     pendingDesignOfPark,
     answerMergeQuestions,

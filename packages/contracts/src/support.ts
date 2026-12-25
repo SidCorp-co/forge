@@ -2362,6 +2362,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_RELEASE_DECISION_NOT_PERMITTED",
 	/** A release decision naming no one whole version (ISS-1206). */
 	"SUPPORT_RELEASE_VERSION_AMBIGUOUS",
+	/** A master's release decision in a room no master voices: that room's own session records it (ISS-2199). */
+	"SUPPORT_RELEASE_DECISION_ROOM_NOT_VOICED",
 	/** An unmapped speaker's decision the project declares them for no act at all (REQ-90 BC-15, ISS-1432). */
 	"SUPPORT_DECIDER_NOT_DECLARED",
 	/** A declared speaker's decision of an act their declaration does not cover (REQ-90 BC-15). */
@@ -2705,6 +2707,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_RELEASE_DECISION_NOT_HIS_MESSAGE: 403,
 	SUPPORT_RELEASE_DECISION_NOT_PERMITTED: 403,
 	SUPPORT_RELEASE_VERSION_AMBIGUOUS: 400,
+	SUPPORT_RELEASE_DECISION_ROOM_NOT_VOICED: 409,
 	SUPPORT_DECIDER_NOT_DECLARED: 403,
 	SUPPORT_DECIDER_ACT_NOT_DECLARED: 403,
 	SUPPORT_DECIDER_OUTSIDE_PROJECT_ROOM: 403,

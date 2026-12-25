@@ -15,7 +15,7 @@ export function noFileRefusal(): Outcome<never> {
   return no(
     'SUPPORT_MASTER_POST_FILE',
     '/attachments',
-    "a master carries no file into a room itself: name the Forge uploads in `attachments` of master-tells (`POST /api/projects/:id/support/master-tells { thread, facts, attachments }`), and the room's agent posts them in the thread. Nothing was posted.",
+    "this room is spoken in by its agent, so a master carries no file into it itself: name the Forge uploads in `attachments` of master-tells (`POST /api/projects/:id/support/master-tells { thread, facts, attachments }`), and the room's agent posts them in the thread. In a room its master voices (its binding carries `masterVoice`) there is no agent and master-tells is closed: master-posts takes `attachments` itself, naming a `rid` of such a room. Nothing was posted.",
   );
 }
 

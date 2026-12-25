@@ -191,11 +191,12 @@ async function decide(
  * Record a person's release decision from his own message (ISS-1206): decided as him, as a decider
  * declared by chat identity (REQ-90 BC-15), kept as the unlinked owner's (ISS-1313), or refused by
  * name with nothing decided. Either way the act is on the
- * room's record beside his message.
+ * room's record beside his message, by the room's session or, in a voiced room, by its master.
  */
 export async function decideReleaseFromMessage(
   room: RoomRow,
   input: SupportReleaseDecisionRequest,
+  master?: { userId: string },
 ): Promise<OpsOutcome<unknown>> {
   let out: OpsOutcome<unknown>;
   try {
@@ -210,9 +211,11 @@ export async function decideReleaseFromMessage(
     conversationId: null,
     thread: input.thread,
     kind: out.ok ? 'operation' : 'refused',
-    actorKind: 'session',
+    // a voiced room has no session: its master records the act, and the row says so (ISS-2199)
+    actorKind: master ? 'core' : 'session',
+    ...(master ? { actorLabel: 'master' } : {}),
     tool: 'release_decision',
-    input,
+    input: master ? { ...input, by: master.userId, voice: 'master' } : input,
     output: out.ok ? out.value : { refusals: out.refusals },
   });
   return out;

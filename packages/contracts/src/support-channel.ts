@@ -364,6 +364,23 @@ export type SupportReleaseDecisionRequest = z.infer<
 >;
 
 /**
+ * The same decision as the master of a room it voices records it (ISS-2199): that room has no session
+ * to make the act, so the master names the room and cites the decider's own message in it.
+ */
+export const supportMasterReleaseDecisionRequestSchema =
+	supportReleaseDecisionRequestSchema.extend({
+		rid: z
+			.string()
+			.trim()
+			.min(1)
+			.max(200)
+			.describe("the room it voices that holds the decider's message"),
+	});
+export type SupportMasterReleaseDecisionRequest = z.infer<
+	typeof supportMasterReleaseDecisionRequestSchema
+>;
+
+/**
  * The Forge acts the owner asks for in chat that his room's agent makes as him (ISS-1243 item 24):
  * each the act an item's page offers (`item-acts.ts`), the merge mark, a document write, an
  * ecosystem membership act, a decision his Needs you owes that no item page offers (ISS-1299), or
@@ -637,8 +654,8 @@ export type SupportMasterPostAttachment = z.infer<
 export const supportMasterPostRequestSchema = z.strictObject({
 	text: z.string().trim().min(3).max(4000),
 	/**
-	 * Refused `SUPPORT_MASTER_POST_FILE` since ISS-1568: a master carries no file into a room. Its
-	 * uploads are named in `attachments` of master-tells, and the room's agent posts them.
+	 * Posted after the text in a room the master voices (ISS-2180). Into a room an agent speaks in it is
+	 * refused `SUPPORT_MASTER_POST_FILE` (ISS-1568): its uploads are named in master-tells instead.
 	 */
 	attachments: z
 		.array(supportMasterPostAttachmentSchema)

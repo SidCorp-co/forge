@@ -3,6 +3,7 @@
 
 import { chatUsernameSchema } from '@forge/contracts/support';
 import {
+  supportMasterReleaseDecisionRequestSchema,
   channelAddressSchema,
   channelAskForSchema,
   channelRolesSchema,
@@ -14,6 +15,7 @@ import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
+import { decideReleaseAsMaster } from './master-release-decision.js';
 import { noteAsMaster, recordMemberAsMaster } from './master-record.js';
 
 const RID = z
@@ -68,6 +70,23 @@ export function mountMasterRecordRoutes(routes: Hono<{ Variables: AuthVars }>): 
     ),
     async (c) => {
       const out = await noteAsMaster(
+        { userId: c.get('userId'), projectId: c.req.valid('param').id },
+        c.req.valid('json'),
+      );
+      if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
+      return c.json(out.value, 201);
+    },
+  );
+  routes.post(
+    '/:id/support/master-release-decisions',
+    param,
+    requiresOnParam('project.write', 'id'),
+    strictBody(
+      supportMasterReleaseDecisionRequestSchema,
+      '{ rid: the voiced room, thread, message: the decider\'s own message, project, version, decision: approve | return, reason? }',
+    ),
+    async (c) => {
+      const out = await decideReleaseAsMaster(
         { userId: c.get('userId'), projectId: c.req.valid('param').id },
         c.req.valid('json'),
       );

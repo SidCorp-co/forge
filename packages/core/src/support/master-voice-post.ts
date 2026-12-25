@@ -13,6 +13,12 @@ import {
   forgetPromise,
   recordPromise,
 } from './master-promise.js';
+import {
+  checkPostImages,
+  type PostedImage,
+  postImagesAfter,
+  stagePostImages,
+} from './master-post-images.js';
 import { masterVoiceOf } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
 import { refusalOf } from './refusals.js';
@@ -62,10 +68,24 @@ async function reservedBefore(
   return { ok: true, value: { conversationId: conversation.id, askId: reserved.value.id } };
 }
 
+/** A post's files checked and staged on the chat server, unposted: the room's one voice carries them itself (ISS-2180). */
+async function stagedFiles(
+  actor: { userId: string; projectId: string },
+  room: RoomRow,
+  attachments: SupportMasterPostRequest['attachments'],
+) {
+  const checked = await checkPostImages(actor.userId, actor.projectId, attachments);
+  if (!checked.ok) return checked;
+  return stagePostImages(room, checked.value);
+}
+
 export async function postInVoicedThread(
   actor: { userId: string; projectId: string },
   room: RoomRow,
-  input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes' | 'ask' | 'answers'> & {
+  input: Pick<
+    SupportMasterPostRequest,
+    'text' | 'promise' | 'closes' | 'ask' | 'answers' | 'attachments'
+  > & {
     thread: string;
   },
 ): Promise<
@@ -75,8 +95,12 @@ export async function postInVoicedThread(
     thread: string;
     promise?: string;
     incidents?: string[];
+    attachments?: PostedImage[];
   }>
 > {
+  // the files are checked and staged before the words go out: a refusal leaves the room untouched
+  const files = await stagedFiles(actor, room, input.attachments);
+  if (!files.ok) return files;
   const unkept = await closesRefusal(room, input.thread, input.closes, actor.projectId);
   if (unkept) return unkept;
   const slot = input.ask ? await reservedBefore(actor, room, input.thread, input.ask) : null;
@@ -102,6 +126,7 @@ export async function postInVoicedThread(
     throw err;
   }
   if (slot?.ok) await markAskSent(slot.value.conversationId, slot.value.askId, {});
+  const shown = await postImagesAfter(room, files.value, input.thread, posted.messageId);
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -118,16 +143,19 @@ export async function postInVoicedThread(
       ...(input.answers ? { answers: input.answers } : {}),
       ...(promise ? { promise } : {}),
       ...(slot?.ok ? { ask: slot.value.askId } : {}),
+      ...(shown.posted.length > 0 ? { attachments: shown.posted } : {}),
       ...(room.projectId === actor.projectId ? {} : { for: actor.projectId }),
     },
     externalId: posted.messageId,
   });
+  if (shown.failure) return shown.failure;
   return {
     ok: true,
     value: {
       rid: room.rid,
       messageId: posted.messageId,
       thread: input.thread,
+      ...(shown.posted.length > 0 ? { attachments: shown.posted } : {}),
       ...(promise ? { promise } : {}),
       ...(slot?.ok ? { ask: slot.value.askId } : {}),
       ...(await incidentsOf(room, posted.messageId, input.thread, input.text)),
@@ -144,9 +172,15 @@ export async function postInVoicedThread(
 export async function openVoicedThread(
   actor: { userId: string; projectId: string },
   room: RoomRow,
-  input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes' | 'ask'>,
+  input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes' | 'ask' | 'attachments'>,
 ): Promise<
-  Outcome<{ rid: string; messageId: string | null; thread: string; incidents?: string[] }>
+  Outcome<{
+    rid: string;
+    messageId: string | null;
+    thread: string;
+    incidents?: string[];
+    attachments?: PostedImage[];
+  }>
 > {
   const noSlot = askNotInVoicedThreadRefusal(input);
   if (noSlot) return noSlot;
@@ -158,6 +192,8 @@ export async function openVoicedThread(
       'a post opening a thread has no thread yet to hold a promise: open it, then make or keep the promise in a post naming its `thread`. Nothing was posted.',
     );
   }
+  const files = await stagedFiles(actor, room, input.attachments);
+  if (!files.ok) return files;
   const posted = await postTopLevel({
     room,
     text: input.text,
@@ -171,6 +207,7 @@ export async function openVoicedThread(
       `the chat server returned no message id for the post in ${room.rid}, so no thread was opened. Nothing is recorded.`,
     );
   }
+  const shown = await postImagesAfter(room, files.value, posted.messageId, posted.messageId);
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -184,16 +221,19 @@ export async function openVoicedThread(
       by: actor.userId,
       voice: 'master',
       opens: true,
+      ...(shown.posted.length > 0 ? { attachments: shown.posted } : {}),
       ...(room.projectId === actor.projectId ? {} : { for: actor.projectId }),
     },
     externalId: posted.messageId,
   });
+  if (shown.failure) return shown.failure;
   return {
     ok: true,
     value: {
       rid: room.rid,
       messageId: posted.messageId,
       thread: posted.messageId,
+      ...(shown.posted.length > 0 ? { attachments: shown.posted } : {}),
       ...(await incidentsOf(room, posted.messageId, posted.messageId, input.text)),
     },
   };

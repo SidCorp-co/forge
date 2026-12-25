@@ -111,6 +111,11 @@ export interface AnsweredQuestion {
 
 type MergeCheckOf = { issueId: string; projectId: string; report: MergeCheckReport };
 
+/** Where a park's question reached its decider, or why it reached none (the questions module's `DeciderDelivery`). */
+export type ParkDelivery =
+  | { reached: true; via: 'room' | 'dm'; where: string; venue: 'named' | 'default' }
+  | { reached: false; cause: string; restoredBy: string };
+
 interface IssuePorts {
   projectCreatorOf: (projectId: string) => Promise<string | null>;
   settleOpenQuestions: (
@@ -168,6 +173,12 @@ interface IssuePorts {
   holdsOpenHumanQuestion: (issueId: SQLWrapper) => SQL;
   namedAnswererOf: (issueId: SQLWrapper) => SQL;
   personOwesAnAnswer: (executor: Tx, issueId: string) => Promise<boolean>;
+  /** Put a committed question to the project's product decider where its `decisionVenue` says (ISS-2112); a route that is missing is the result, never a throw. */
+  deliverParkQuestion: (args: {
+    projectId: string;
+    questionId: string;
+    deciderId: string;
+  }) => Promise<ParkDelivery>;
   askParkQuestion: (
     executor: Tx,
     input: {
@@ -437,6 +448,7 @@ export const openParkWaitsOn = port('openParkWaitsOn');
 export const holdsOpenHumanQuestion = port('holdsOpenHumanQuestion');
 export const namedAnswererOf = port('namedAnswererOf');
 export const personOwesAnAnswer = port('personOwesAnAnswer');
+export const deliverParkQuestion = port('deliverParkQuestion');
 export const askParkQuestion = port('askParkQuestion');
 export const pendingDesignOfPark = port('pendingDesignOfPark');
 export const answerMergeQuestions = port('answerMergeQuestions');

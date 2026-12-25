@@ -33,6 +33,7 @@ import { supersedeMergeOnReopen } from './merge-record.js';
 import {
   type AwaitedDesignRef,
   mintParkQuestion,
+  putParkToDecider,
   needsNotApplicable,
   type ParkQuestion,
 } from './park-question.js';
@@ -148,7 +149,19 @@ async function moveIssue(
   if (fromStatus === toStatus) {
     // naming what a park waits on, or the kind of wait it is, at the park replaces it: no status moves
     if (repointsPark(fromStatus, options)) {
-      return repointPark({ issue, actor, options, step: work?.step ?? null, leftStatus });
+      const repointed = await repointPark({
+        issue,
+        actor,
+        options,
+        step: work?.step ?? null,
+        leftStatus,
+      });
+      return repointed.parkQuestion
+        ? {
+            ...repointed,
+            parkQuestion: await putParkToDecider(repointed.parkQuestion, issue.projectId),
+          }
+        : repointed;
     }
     throw transitionRefused('NO_OP', `issue already in status ${toStatus}`, {
       status: fromStatus,
@@ -434,7 +447,10 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
     row: { ...row, status: row.status as IssueStatus },
     unblockedDependents,
     movedOut,
-    parkQuestion: parked.question,
+    // the park's question owed to the product decider reaches them where the project names, now that it is committed (ISS-2112)
+    parkQuestion: parked.question
+      ? await putParkToDecider(parked.question, issue.projectId)
+      : parked.question,
   };
 }
 
