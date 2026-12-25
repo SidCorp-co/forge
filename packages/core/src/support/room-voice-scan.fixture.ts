@@ -17,7 +17,7 @@ const IMPORTS_THE_RULE = /from '(?:\.\.\/support|\.)\/room-voice\.js'/;
 
 /** A name or a code is not a sentence: an act (`support.record`), a door (`master-posts`), an error code. */
 const NAMES =
-  /forge-ops|support\.[a-z_]+|master-(?:posts?|asks?|tells?|draft-checks)\w*|forge_\w+|[A-Z][A-Z0-9]+_[A-Z0-9_]+/g;
+  /forge-ops|support\.[a-z_]+|master-(?:posts?|asks?|tells?|draft-checks|promises|settles|owed)\w*|forge_\w+|[A-Z][A-Z0-9]+_[A-Z0-9_]+/g;
 
 export interface Allowed {
   /** The file (relative to `src/`) the entry covers, or any file where absent. */

@@ -231,7 +231,7 @@ export async function movePromise(
     return no(
       'SUPPORT_PROMISE_UNKNOWN',
       '/promise',
-      `${promiseId} is no promise a master post recorded: name the id your owed line lists. Nothing was changed.`,
+      `${promiseId} is no promise a post recorded: name the id your owed line lists. Nothing was changed.`,
     );
   }
   const siblings = await orgSiblingProjects(actor.projectId);
@@ -241,7 +241,7 @@ export async function movePromise(
     return no(
       'SUPPORT_PROMISE_NOT_YOURS',
       '/promise',
-      `promise ${promiseId} is charged to project ${slug}, not yours: only its master moves or releases it. Nothing was changed.`,
+      `promise ${promiseId} is charged to project ${slug}, not yours: only the project it is charged to moves or releases it. Nothing was changed.`,
     );
   }
   if (await closedBy(promiseId)) {

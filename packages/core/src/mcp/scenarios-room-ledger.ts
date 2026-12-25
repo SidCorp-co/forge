@@ -5,7 +5,7 @@ import type { CardScenario } from '../lessons/index.js';
 
 export const ROOM_LEDGER_SCENARIOS: readonly CardScenario[] = [
   {
-    name: 'a promise made for gwork’s thread charged to the forge master, which could not move it (ISS-2121)',
+    name: 'a promise made for gwork’s thread charged to forge, which could not move it (ISS-2121)',
     card: 'POST /api/projects/:id/support/master-promises/:promise',
     source:
       'ISS-2121, roto 2026-12-23: promise 0cb34d2d (the apply:true check) surfaced due in the forge pass, made for gwork’s thread',

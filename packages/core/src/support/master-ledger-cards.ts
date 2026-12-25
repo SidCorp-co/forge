@@ -10,8 +10,8 @@ export const MASTER_LEDGER_REST_CARDS = {
       'Hands a promise your owed line lists to the project whose it is, or releases it, posting nothing in the room.',
     situations: [
       {
-        when: 'your owed line lists a promise another project’s master made or must keep (its thread, its matter)',
-        do: 'move it with `to` (that project’s slug) and a `reason`: it leaves your line and comes due on that master’s',
+        when: 'your owed line lists a promise another project made or must keep (its thread, its matter)',
+        do: 'move it with `to` (that project’s slug) and a `reason`: it leaves your line and comes due on that project’s',
         watch:
           'only the project a promise is charged to moves it: another’s is refused SUPPORT_PROMISE_NOT_YOURS naming whose it is, a `to` outside your organisation SUPPORT_PROMISE_TARGET_UNKNOWN, one already kept or released SUPPORT_PROMISE_CLOSED',
       },
@@ -32,7 +32,7 @@ export const MASTER_LEDGER_REST_CARDS = {
     family: 'rooms',
     audience: ['master'],
     scenarios: [
-      'a promise made for gwork’s thread charged to the forge master, which could not move it (ISS-2121)',
+      'a promise made for gwork’s thread charged to forge, which could not move it (ISS-2121)',
     ],
   },
   'POST /api/projects/:id/support/master-settles': {

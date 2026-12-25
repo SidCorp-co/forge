@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { reserveAskRequestSchema } from "./conversation-tree.js";
-import { REASON_NOTE_MAX } from "./reason-text.js";
+import { REASON_LINE_MAX, REASON_NOTE_MAX } from "./reason-text.js";
 import {
 	chatUsernameSchema,
 	masterVoiceSchema,
@@ -738,7 +738,7 @@ export type SupportMasterPostEditRequest = z.infer<
  */
 export const supportMasterPromiseMoveRequestSchema = z.strictObject({
 	to: z.string().trim().min(1).max(100).optional(),
-	reason: z.string().trim().min(3).max(500),
+	reason: z.string().trim().min(3).max(REASON_LINE_MAX),
 });
 export type SupportMasterPromiseMoveRequest = z.infer<
 	typeof supportMasterPromiseMoveRequestSchema
@@ -759,7 +759,7 @@ export const supportMasterSettleRequestSchema = z.strictObject({
 		.min(1)
 		.max(100)
 		.regex(/^[A-Za-z0-9_-]+$/),
-	reason: z.string().trim().min(3).max(500),
+	reason: z.string().trim().min(3).max(REASON_LINE_MAX),
 });
 export type SupportMasterSettleRequest = z.infer<
 	typeof supportMasterSettleRequestSchema
@@ -767,7 +767,7 @@ export type SupportMasterSettleRequest = z.infer<
 
 /** `POST /api/projects/:id/support/master-settles/:settle/reopen` (ISS-2288 c45): a person reopens a settle. */
 export const supportMasterSettleReopenRequestSchema = z.strictObject({
-	reason: z.string().trim().min(3).max(500),
+	reason: z.string().trim().min(3).max(REASON_LINE_MAX),
 });
 export type SupportMasterSettleReopenRequest = z.infer<
 	typeof supportMasterSettleReopenRequestSchema
