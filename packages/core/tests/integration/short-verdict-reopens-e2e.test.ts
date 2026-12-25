@@ -106,7 +106,17 @@ describe('a short reaches an issue as a fail does (ISS-1989)', () => {
     await rows(
       sql`UPDATE issues SET merged_commit_sha = ${'3b0f13ee87b8000000000000000000000000beef'} WHERE id = ${strange}`,
     );
-    await judge(strange, 'short');
+    // since ISS-981 the verdict door refuses evidence from a revision the landing does not hold, so the short is never recorded
+    const res = await api(token, 'POST', `/api/issues/${strange}/verdicts`, {
+      criterion: 1,
+      verdict: 'short',
+      reason: 'the commit half is partly there',
+      identity: { kind: 'commit', sha: SHA },
+      evidence: ['healthz.txt'],
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(JSON.stringify(res.body)).toContain('VERDICT_COMMIT_UNPLACED');
+    await settleOutbox();
     expect(await statusOf(strange)).toBe('closed');
   });
 
