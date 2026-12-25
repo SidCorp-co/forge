@@ -145,6 +145,8 @@ export interface NewAction {
   externalId?: string | null;
   proposalId?: string | null;
   feedbackId?: string | null;
+  /** The time the row is stamped with where it is not now: a replayed message keeps the time its chat server gave it. */
+  createdAt?: Date;
   /** A `message_in` that is not for the session (one past the limit) is taken at once. */
   deliveredAt?: Date | null;
 }

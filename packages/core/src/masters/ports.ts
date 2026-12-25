@@ -328,7 +328,7 @@ export interface MastersPorts {
   intakeFailuresOwed(projectId: string): Promise<{ key: string; code: string }[]>;
   unhandledRoomMessagesOwed?(projectId: string): Promise<UnhandledRoomMessages[]>;
   casesOwed?(projectId: string): Promise<CaseOwed[]>;
-  roomAsksOwed?(projectId: string): Promise<RoomAskOwed[]>;
+  roomAsksOwed?(projectId: string, signal?: AbortSignal): Promise<RoomAskOwed[]>;
   parkAnswersOwed?(projectId: string): Promise<ParkAnswerOwed[]>;
   staleWorkOwed?(projectId: string): Promise<StaleWorkOwed[]>;
   unaskedWaitsOwed?(projectId: string): Promise<UnaskedWaitOwed[]>;

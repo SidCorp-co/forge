@@ -22,6 +22,32 @@ describe('the owed line of messages heard in a voiced room', () => {
     expect(line.length).toBeLessThan(10_000);
   });
 
+  it('bounds the asks, the due promises and the answered-by-another lists the same way, naming the count and how to read the rest (ISS-2207 c6)', () => {
+    const many = (n: number, extra: Partial<RoomAskOwed>): RoomAskOwed[] =>
+      Array.from({ length: n }, (_, i) => ({
+        id: `x${i}`,
+        rid: 'r1',
+        thread: `t${i}`,
+        question: `question ${i}`,
+        sinceMs: (i + 1) * 3_600_000,
+        ...extra,
+      }));
+    const asks = roomAsksLine(many(300, {}));
+    expect(asks).toContain('300 facts directly');
+    expect(asks).not.toContain('x299 in thread');
+    expect(asks).toContain(`and ${300 - HEARD_LISTED_MAX} more`);
+    const promises = roomAsksLine(many(300, { promise: true }));
+    expect(promises).toContain('you promised 300 things');
+    expect(promises).not.toContain('x299 in thread');
+    expect(promises).toContain(`and ${300 - HEARD_LISTED_MAX} more`);
+    const answered = roomAsksLine(
+      many(300, { heard: { author: 'a', messageId: 'm', edit: false, answeredBy: { project: 'P', at: 'T' } } }),
+    );
+    expect(answered).not.toContain('x299 in thread');
+    expect(answered).toContain(`and ${300 - HEARD_LISTED_MAX} more`);
+    for (const line of [asks, promises, answered]) expect(line.length).toBeLessThan(10_000);
+  });
+
   it('teaches the draft check with its thread, the call a pass opens on (ISS-2129 c4)', () => {
     expect(roomAsksLine(heard(2))).toContain(
       'master-draft-checks -X POST -d \'{"draft":"…","rid":"<room>","thread":"<thread>"}\'',

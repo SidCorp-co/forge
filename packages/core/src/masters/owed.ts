@@ -378,6 +378,8 @@ export async function readMasterWork(
   lastDigest: string | null = null,
   /** A nudge that began no pass, or a master held by its account's limit, was never told the work: it gets the whole of it, never a delta. */
   whole = false,
+  /** The caller's own: a read nobody waits for any more stops between its round trips (ISS-2207). */
+  signal?: AbortSignal,
 ): Promise<MasterRead> {
   const ports = mastersPorts();
   // read first: the admissible read applies its holds before its limit (ISS-1890)
@@ -429,6 +431,7 @@ export async function readMasterWork(
     standingsRead,
     runSlotsOf(deviceId, projectId),
   ]);
+  signal?.throwIfAborted();
   const held = new Set(await ports.breakdownsHeldBySteward(projectId));
   const carriers = await ports.draftCarriersWaiting(projectId);
   const intakeFailures = await ports.intakeFailuresOwed(projectId);
@@ -486,7 +489,7 @@ export async function readMasterWork(
     intakeFailures,
     unhandledRoomMessages,
     cases: (await ports.casesOwed?.(projectId)) ?? [],
-    roomAsks: (await ports.roomAsksOwed?.(projectId)) ?? [],
+    roomAsks: (await ports.roomAsksOwed?.(projectId, signal)) ?? [],
     idle: await idleOwed(projectId, admissibleNow),
     roomIncidents: await readRoomIncidents(projectId),
     staleWork: (await ports.staleWorkOwed?.(projectId)) ?? [],

@@ -41,8 +41,12 @@ async function runnerBox(projectId: string): Promise<Box | null> {
  * master would be placed on, since the admissible line and the run slots are read per box. A project
  * with no box at all is refused by name: no master can be shown anything there.
  */
-export async function readMasterOwedNow(projectId: string): Promise<MasterOwedRead> {
+export async function readMasterOwedNow(
+  projectId: string,
+  signal?: AbortSignal,
+): Promise<MasterOwedRead> {
   const master = await liveMaster(projectId);
+  signal?.throwIfAborted();
   const box: Box | null = master?.device_id
     ? { id: master.device_id, name: master.device_name }
     : await runnerBox(projectId);
@@ -52,7 +56,9 @@ export async function readMasterOwedNow(projectId: string): Promise<MasterOwedRe
       `project ${projectId} has no live master and no runner box, so no master is shown an owed line here; bind a box to the project (\`forge-runner bind\`) and read again`,
     );
   }
-  const { work, waits, listed } = await readMasterWork(box.id, projectId);
+  signal?.throwIfAborted();
+  const { work, waits, listed } = await readMasterWork(box.id, projectId, null, false, signal);
+  signal?.throwIfAborted();
   const left = await readWithheldIssues({
     deviceId: box.id,
     projectId,
