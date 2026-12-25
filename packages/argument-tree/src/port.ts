@@ -32,6 +32,7 @@ export interface TreeViewer {
   adapter: string;
   visibility: TreeVisibility;
   scope: string[];
+  placed?: string | null;
   siblings: string[];
 }
 

@@ -38,17 +38,19 @@ conversation tables on the Postgres sink and the host's own on the local one.
 Forge room and are not doors here; message ids are transcript ids (a chat id is resolved by the
 room-bound door in core only).
 
-`analyse` reports signals the tree can check — `secret` (by shape; the value is never returned),
-`question`, `follow-up` (already under a point, or an open ask waits on its branch), `ruling` (its words
-cover a standing decision's subject), `routing-hint` (its words cover open points). What a message
-means beyond that stays the agent's reading.
+`analyse` reads a message by its words, English and Vietnamese, and names the kinds it means: `secret`
+(by shape or a label such as `password:` or `mật khẩu là`; the value is never returned), `ruling` (it states
+a decision, or covers a standing decision's subject), `question` (a question mark or an asking word),
+`follow-up` (it continues an earlier point, or sits under one), `routing-hint` (it names who or where it
+goes, or its words cover open points). The cue each fired on is in `signals.cues`. The cues are lexical
+(`src/meaning.ts`) and a pure function of the text, so every sink answers alike; a meaning the words do not
+carry stays the agent's reading.
 
-## Wiring the Postgres sink (a follow-up in core)
+## Wiring the Postgres sink
 
-`PostgresTreeService` takes core's functions as they are: `placeMessage` (conversations/tree-service.ts),
-`reserveAsk`, `markAskSent`, `settleAsk`, `recordDecision`, `markArchive` (tree-ledgers.ts),
-`readNodes`, `readOpenAsks`, `readEffectiveDecisions`, `readUnplaced`, `readBranch`, `readPrecedents`
-(tree-read.ts) and `channelOf(db, id)` (tree-shared.ts), all under `packages/core/src/conversations/`. A core file that builds the service object is the follow-up.
+`PostgresTreeService` takes core's functions as they are. Core gathers them in
+`packages/core/src/conversations/argument-tree-service.ts` (`argumentTreeService`), so
+`createPostgresSink(argumentTreeService)` is the whole configuration.
 
 ## Tests
 
@@ -56,8 +58,8 @@ means beyond that stays the agent's reading.
 literal or a shared file in `tests/expected/` (ids normalised to order of first appearance), so a sink
 that answers differently fails by name. It runs against the local sink (`tests/local-sink.test.ts`) and
 against the Postgres adapter over an in-memory fake of core's service (`tests/postgres-sink.test.ts`).
-The fake proves the adapter's binding, not core's Drizzle code: **run `runContract` against core's real
-service on a real Postgres** (the conversation-tree integration world) as the integrator or CI step.
+The fake proves the adapter's binding only; core's real functions run the same suite on a throwaway
+Postgres in `packages/core/tests/integration/argument-tree-postgres-sink.test.ts`.
 
 `src/rules.ts` is a copy of core's pure `packages/core/src/conversations/tree-rules.ts`; `tests/rules-parity.test.ts` fails if either
 changes alone. Core should re-export this file and drop its own.

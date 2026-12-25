@@ -71,6 +71,37 @@ export function personKeyOf(person: {
   return null;
 }
 
+export function namesPerson(
+  p: { participantId: string; userId: string | null; externalKey: string | null; key: string },
+  named: string,
+): boolean {
+  return (
+    p.participantId === named || p.userId === named || p.externalKey === named || p.key === named
+  );
+}
+
+const PROJECT_LIST_CAP = 5;
+
+export function projectRefusalDetail(
+  scope: readonly string[],
+  named: string | undefined,
+  placed: string | null | undefined,
+): string {
+  const suggest =
+    placed && scope.includes(placed)
+      ? `; this room's thread is placed under ${placed}: name \`project: ${placed}\``
+      : '';
+  const shown = scope.slice(0, PROJECT_LIST_CAP).join(', ');
+  const rest =
+    scope.length > PROJECT_LIST_CAP ? ` and ${scope.length - PROJECT_LIST_CAP} more` : '';
+  const listed = suggest ? '' : `; it is about ${shown}${rest}`;
+  const count =
+    scope.length === 0 ? 'no project' : `${scope.length} project${scope.length === 1 ? '' : 's'}`;
+  return named
+    ? `project ${named} is not one this room is about (${count})${suggest}${listed}: \`project\` is a project id of the room`
+    : `this room is about ${count} and the row names none${suggest}${listed}: \`project\` is a project id of the room`;
+}
+
 export const visibilityOfShape = (shape: string): TreeVisibility =>
   shape === 'direct' ? 'private' : 'group';
 

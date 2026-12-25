@@ -1,5 +1,6 @@
 // Signals only, from the port's own reads, so every sink answers alike; the message text is never returned.
 
+import { cuesOf, labelledSecret } from './meaning.js';
 import { subjectCovers } from './rules.js';
 import type { TreeCall, TreeOutcome, TreePort } from './port.js';
 
@@ -15,6 +16,8 @@ export interface MessageAnalysis {
     followUp: { underNode: string | null; answersAsk: string | null } | null;
     touchesDecisions: string[];
     routeTo: { node: string; statement: string }[];
+    /** The cue each reading fired on, by name; the words are never returned. */
+    cues: { question: string | null; ruling: string | null; followUp: string | null; routing: string | null };
   };
 }
 
@@ -25,11 +28,11 @@ const SECRET_SHAPES: readonly [string, RegExp][] = [
   ['aws-access-key', /\bAKIA[0-9A-Z]{16}\b/],
   ['github-token', /\bgh[pousr]_[A-Za-z0-9]{30,}\b/],
   ['api-key', /\bsk-[A-Za-z0-9_-]{20,}/],
-  ['labelled-secret', /\b(?:password|passwd|secret|api[_ -]?key|token)\s*[:=]\s*\S{6,}/i],
 ];
 
 export function secretShapesIn(text: string): string[] {
-  return SECRET_SHAPES.filter(([, re]) => re.test(text)).map(([name]) => name);
+  const named = SECRET_SHAPES.filter(([, re]) => re.test(text)).map(([name]) => name);
+  return labelledSecret(text) ? [...named, 'labelled-secret'] : named;
 }
 
 export async function analyseMessage(
@@ -42,11 +45,12 @@ export async function analyseMessage(
   const m = branch.value.message;
   if (!m) throw new Error('argument-tree: a branch read by message answered no message');
   const secrets = secretShapesIn(m.content);
-  const question = m.content.includes('?');
+  const cues = cuesOf(m.content);
+  const question = cues.question !== null;
   const path = branch.value.path;
   const answersAsk = branch.value.openAsks.find((a) => a.node !== null && path.some((p) => p.id === a.node));
   const followUp =
-    m.placed && (path.length > 1 || answersAsk)
+    (m.placed && (path.length > 1 || answersAsk)) || cues.followUp
       ? { underNode: path.length > 1 ? (path[path.length - 2]?.id ?? null) : null, answersAsk: answersAsk?.id ?? null }
       : null;
   const touchesDecisions = branch.value.decisions
@@ -63,17 +67,17 @@ export async function analyseMessage(
   }
   const fired: Record<AnalysisKind, boolean> = {
     secret: secrets.length > 0,
-    ruling: touchesDecisions.length > 0,
+    ruling: touchesDecisions.length > 0 || cues.ruling !== null,
     'follow-up': followUp !== null,
     question,
-    'routing-hint': routeTo.length > 0,
+    'routing-hint': routeTo.length > 0 || cues.routing !== null,
   };
   return {
     ok: true,
     value: {
       message: { id: m.id, seq: m.seq, placed: m.placed },
       kinds: ANALYSIS_KINDS.filter((k) => fired[k]),
-      signals: { secrets, question, followUp, touchesDecisions, routeTo },
+      signals: { secrets, question, followUp, touchesDecisions, routeTo, cues },
     },
   };
 }

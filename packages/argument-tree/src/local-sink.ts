@@ -50,7 +50,9 @@ import {
   isEnded,
   keyOf,
   mayReplaceDecision,
+  namesPerson,
   personKeyOf,
+  projectRefusalDetail,
   type PrecedentMatch,
   precedentMatchOf,
   precedentRank,
@@ -67,6 +69,8 @@ export interface LocalRoom {
   adapter: string;
   /** The projects the room is about. */
   scope: string[];
+  /** For a room about several projects, the one its thread is placed under (core: the latest window). */
+  placed?: string | null;
   /** Other threads of the same chat room, whose points `place` and `branch` may name. */
   siblings?: string[];
 }
@@ -215,6 +219,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
       adapter: room.adapter,
       visibility: visibilityOfShape(room.shape),
       scope: [...room.scope].sort(),
+      placed: room.scope.length === 1 ? (room.scope[0] ?? null) : (room.placed ?? null),
       siblings: [...(room.siblings ?? [])].sort(),
     };
   }
@@ -315,16 +320,14 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
   }
   function resolvePerson(viewer: TreeViewer, named: string, path: string): { person: RoomPerson } | { refusal: TreeRefusal } {
     const people = peopleOf(viewer);
-    const found = people.find((p) => p.participantId === named || p.userId === named || p.externalKey === named);
+    const found = people.find((p) => namesPerson(p, named));
     if (found) return { person: found };
-    const held = people
-      .map((p) => `${p.label ?? 'unnamed'} (${p.userId ?? p.externalKey ?? p.participantId})`)
-      .join(', ');
+    const held = people.map((p) => `${p.label ?? 'unnamed'} (${p.key})`).join(', ');
     return {
       refusal: {
         code: 'TREE_PERSON_UNKNOWN',
         path,
-        detail: `${named} is no live person of this room: name one by participant id, user id or external key; the room holds ${held || 'no people it records'}`,
+        detail: `${named} is no live person of this room: name one by participant id, user id, external key or the printed key (\`user:<id>\`, \`ext:<adapter>:<id>\`) the decisions read shows; the room holds ${held || 'no people it records'}`,
       },
     };
   }
@@ -335,7 +338,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
         refusal: {
           code: 'TREE_PROJECT_INVALID',
           path,
-          detail: `project ${named} is not one this room is about; its scope is ${viewer.scope.join(', ') || 'empty'}`,
+          detail: projectRefusalDetail(viewer.scope, named, viewer.placed),
         },
       };
     }
@@ -345,7 +348,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
       refusal: {
         code: 'TREE_PROJECT_INVALID',
         path,
-        detail: `this room is about ${viewer.scope.length === 0 ? 'no project' : `${viewer.scope.length} projects (${viewer.scope.join(', ')})`}: name the project the row is for`,
+        detail: projectRefusalDetail(viewer.scope, undefined, viewer.placed),
       },
     };
   }
@@ -992,7 +995,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
         return refuse(
           'TREE_PROJECT_INVALID',
           '/project',
-          `project ${q.project} is not one this room is about; its scope is ${v.scope.join(', ') || 'empty'}`,
+          projectRefusalDetail(v.scope, q.project, v.placed),
         );
       }
       const scope = q.project ? [q.project] : v.scope;
