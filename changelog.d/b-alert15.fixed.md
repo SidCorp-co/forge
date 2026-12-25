@@ -1,1 +1,0 @@
-**A project whose master is off now raises one alert.** Placement failing 16 minutes, three failures with work waiting, or no live master for 15 minutes with work: the operator and bound channel are told once, plus one recovery line.

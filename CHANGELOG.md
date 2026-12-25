@@ -9,6 +9,21 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1148] - 2026-12-25
+
+Stalled masters raise one alert, and a master's owed messages settle only when answered
+
+### Fixed
+
+- **A runner whose master cannot start now says why.** Each placement try ends in a logged success or named failure, the beat names failing masters, a unit restart keeps master sessions, and stuck git helpers are killed.
+- **A project whose master is off now raises one alert.** Placement failing 16 minutes, three failures with work waiting, or no live master for 15 minutes with work: the operator and bound channel are told once, plus one recovery line.
+- **A forge-dev deploy's outage is read by name:** the deploy workflow samples /api/health every second and warns DEPLOY_GAP with the longest non-200 run, until the stop-order fix lands in Coolify (ISS-2140).
+- **A master's owed list follows what a post names.** A post settles only the messages it names; placed rows stay listed; claimers are shown; old promises follow their thread; boot reads the whole week; open questions reach the line.
+- **A reopened issue now names who sent it back.** Its row reads "sent back by reconcile ISS-1989" or "verdict 1a2b3c4d", so a bulk reconcile reopen is told from a regression at a glance (ISS-2144).
+- **A key held as a variable is no longer called missing.** The capability check now reads secret-typed Variables entries beside the secrets store, naming each with its environment and run door.
+- **A master can show pictures and record a release go in a room it voices.** A park for a product decision now reaches the decider in the project's named venue.
+- **A late placement wakes its master.** A message placed on a project after it was handed on unplaced now wakes that project's master; a room agent called by name in another project's thread must answer and hand it on.
+
 ## [0.4.0-dev.1147] - 2026-12-25
 
 Room messages reach the right project, failed masters say why, and private-address connections are refused

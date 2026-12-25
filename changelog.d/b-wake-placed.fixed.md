@@ -1,1 +1,0 @@
-**A late placement wakes its master.** A message placed on a project after it was handed on unplaced now wakes that project's master; a room agent called by name in another project's thread must answer and hand it on.
