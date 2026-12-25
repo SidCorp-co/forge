@@ -20,6 +20,7 @@ const HELD: Holdings = {
   accounts: [{ profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'] }],
   strayTestSecrets: ['growth-admin'],
   secrets: ['ci/registry-token'],
+  variables: [],
   environments: [
     { name: 'live', tier: 'production', url: 'https://growth.example.test', testing: 'live' },
   ],
@@ -30,6 +31,7 @@ const NONE: Holdings = {
   accounts: [],
   strayTestSecrets: [],
   secrets: [],
+  variables: [],
   environments: [],
   boxes: [],
 };
@@ -146,5 +148,30 @@ describe('the capability check (ISS-1693)', () => {
     expect(a.held.map((h) => h.name)).toContain('intake-key:epod');
     expect(a.held[0]?.door).toContain('feedback/server-keys');
     expect(a.say).toContain('do not tell anyone it is missing');
+  });
+
+  it('reads a key held only as a secret-typed variable as held, naming it and the run door, never the owner to supply (ISS-2177)', () => {
+    const only: Holdings = {
+      ...NONE,
+      variables: [{ key: 'CABYCTL_KEY', environment: 'production' }],
+    };
+    const a = answerOf(PROJECT, 'the mail management API key', only, 'master');
+    expect(a.heldNone).toEqual([]);
+    expect(a.held.map((h) => h.name)).toEqual(['variable://CABYCTL_KEY@production']);
+    expect(a.held[0]?.door).toContain(`/api/jobs/self/variables/production?project=${PROJECT}`);
+    expect(a.held[0]?.door).toContain('/api/jobs/<run>/variables/production');
+    expect(a.say).toContain('CABYCTL_KEY');
+    expect(a.say).toContain('before you ask anyone');
+    expect(a.say).not.toContain("owner's to supply");
+    const named = answerOf(PROJECT, 'the cabyctl key', only, 'master');
+    expect(named.say).toContain('do not tell anyone it is missing');
+    const room = answerOf(PROJECT, 'the mail management API key', only, 'room');
+    expect(room.held[0]?.door).toContain('support.ask_master');
+  });
+
+  it('still says it is the owner to supply where the project holds neither a secret nor a variable (ISS-2177)', () => {
+    const a = answerOf(PROJECT, 'the mail management API key', NONE, 'master');
+    expect(a.heldNone).toEqual(['key']);
+    expect(a.say).toContain("owner's to supply");
   });
 });

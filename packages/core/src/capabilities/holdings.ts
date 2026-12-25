@@ -9,6 +9,7 @@ import {
   environmentsOf,
   listSecretNames,
   listTestingProfiles,
+  listVariables,
   readProjectDocument,
 } from '../project-config/index.js';
 import { capabilityPorts } from './ports.js';
@@ -39,6 +40,13 @@ export interface HeldBoxMode {
   online: number;
 }
 
+/** A secret-typed Variables entry (ISS-2177): its name and the environment it is set for, never its value. */
+export interface HeldVariable {
+  key: string;
+  /** The environment it is set for; null where it is set for every environment. */
+  environment: string | null;
+}
+
 /** A report-scope intake key the project minted that still admits a report: named, never its secret. */
 export interface HeldIntakeKey {
   product: string;
@@ -53,6 +61,8 @@ export interface Holdings {
   strayTestSecrets: string[];
   /** Every other stored secret, by `scope/name`: held, never readable here. */
   secrets: string[];
+  /** Secret-typed Variables entries of every environment: held beside the secrets store, read at a run door. */
+  variables: HeldVariable[];
   environments: HeldEnvironment[];
   boxes: HeldBoxMode[];
 }
@@ -62,17 +72,19 @@ export const NO_HOLDINGS: Holdings = {
   accounts: [],
   strayTestSecrets: [],
   secrets: [],
+  variables: [],
   environments: [],
   boxes: [],
 };
 
 export async function readHoldings(projectId: string): Promise<Holdings> {
-  const [document, profiles, stored, devices, intakeKeys] = await Promise.all([
+  const [document, profiles, stored, devices, intakeKeys, variableRows] = await Promise.all([
     readProjectDocument(projectId),
     listTestingProfiles(projectId),
     listSecretNames(projectId),
     projectBoxDevices(projectId),
     capabilityPorts().liveIntakeKeysOf(projectId),
+    listVariables(projectId),
   ]);
   const environments = document ? environmentsOf(document.document) : [];
   const accounts: HeldAccount[] = profiles.flatMap((p) =>
@@ -103,6 +115,9 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
     accounts,
     strayTestSecrets,
     secrets,
+    variables: variableRows
+      .filter((v) => v.type === 'secret')
+      .map((v) => ({ key: v.key, environment: v.environment })),
     environments: environments.map((e) => ({
       name: e.name,
       tier: e.declaration.tier,

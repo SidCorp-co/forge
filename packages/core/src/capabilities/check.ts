@@ -110,6 +110,17 @@ export function heldOf(
         : 'a room never holds a value: support.ask_master for what it needs done with it',
     });
   }
+  for (const v of holdings.variables) {
+    const env = v.environment ?? '<environment>';
+    held.push({
+      kind: 'key',
+      name: `variable://${v.key}${v.environment ? `@${v.environment}` : ''}`,
+      what: `a secret-typed Variables entry ${v.key}, set for ${v.environment ?? 'every environment'}: held, its value is handed to a run or a master on that environment, never listed here`,
+      door: master
+        ? `GET /api/jobs/self/variables/${env}?project=${projectId} (a master reads it as itself; a protected variable stays withheld until its work has landed or a person's ruling opens it), or GET /api/jobs/<run>/variables/${env} from a declared run`
+        : 'a room never holds a value: support.ask_master for what it needs done with it',
+    });
+  }
   for (const e of holdings.environments) {
     held.push({
       kind: 'environment',
@@ -228,12 +239,15 @@ export function answerOf(
   // found by kind only, never as "it is held, do not ask" (ISS-1693, judge: "an API key for Sentry")
   const things = namedThingsOf(want);
   const unnamed = keyNotHeldByName(want, held, asked);
+  const variablesHeld = held.filter((h) => h.name.startsWith('variable://')).map((h) => h.name);
   const say =
-    unnamed.length > 0 && unnamed.length === things.length
-      ? `Forge holds ${held.length} ${asked.join('/')} item${held.length === 1 ? '' : 's'} for this project, but none is named for ${things.join(' ')}: nothing found matching it by name. Read each door's name before you decide; if none is it, say it is not held and the owner's to supply.`
-      : held.length === 0
-        ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project: that is the one case where it is missing, and the owner's to supply; say so in one line.`
-        : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}`;
+    unnamed.length > 0 && unnamed.length === things.length && variablesHeld.length > 0
+      ? `Forge holds ${held.length} ${asked.join('/')} item${held.length === 1 ? '' : 's'} for this project, and none is named for ${things.join(' ')}; the project does hold secret-typed variables (${variablesHeld.join(', ')}). Read those through the door named on each before you ask anyone: the one you want may be among them under another name.`
+      : unnamed.length > 0 && unnamed.length === things.length
+        ? `Forge holds ${held.length} ${asked.join('/')} item${held.length === 1 ? '' : 's'} for this project, but none is named for ${things.join(' ')}: nothing found matching it by name. Read each door's name before you decide; if none is it, say it is not held and the owner's to supply.`
+        : held.length === 0
+          ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project: that is the one case where it is missing, and the owner's to supply; say so in one line.`
+          : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}`;
   const missingGrants = missingGrantsOf(want, holdings, projectId);
   const missing = missingGrants[0];
   return {
