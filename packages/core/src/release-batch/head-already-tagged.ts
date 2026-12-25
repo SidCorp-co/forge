@@ -131,7 +131,7 @@ export async function headHeldBy(
   const previous = shipped.at(-1);
   if (!previous) return null;
   // the shipped read already carries the run's record: no statement of its own per project (ISS-1645)
-  const tag = releaseTagOf(previous.metadata);
+  const tag = releaseTagOf(previous.tagRecord);
   const tagged = tag && (tag.state === 'tagged' || tag.state === 'owed') ? tag : null;
   const on = tagged?.on ?? tagged?.commit ?? null;
   // ISS-1808: where the release itself promotes landing into production, the production branch sits on
