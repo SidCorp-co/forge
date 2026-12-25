@@ -1,1 +1,1 @@
-**A master's room ledger owes only what is still owed.** A promise is charged to the master that made it, a mention-only room owes only tagged messages, and an answered ask or complaint stops coming back.
+**A master's room ledger owes only what is still owed.** A promise is charged to its maker, a mention-only room owes only tagged messages, answered asks stop returning, and day-old messages found after a restart get one summary post.

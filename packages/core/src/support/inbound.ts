@@ -57,6 +57,8 @@ export async function handleSupportMessage(input: {
   m: RocketChatIncomingMessage;
   shape: RoomShape;
   writtenAt?: Date;
+  /** Replayed past a day with nobody answering: kept as the thread's context, no one's turn (ISS-2207 c7). */
+  late?: true;
 }): Promise<void> {
   const { route } = input;
   // an edit is taken only by a room its project's master voices, one record per version of the message
@@ -145,6 +147,7 @@ async function takeIntoRoom(
     ac: Pick<ActiveConnection, 'botUserId'>;
     m: RocketChatIncomingMessage;
     writtenAt?: Date;
+    late?: true;
   },
   config: SupportRoomConfig,
 ): Promise<void> {
@@ -171,10 +174,10 @@ async function takeIntoRoom(
   const voiced =
     block && m.isBot ? { ...block, projects: [], notYours: true as const } : (block ?? undefined);
   const fresh = await recordInbound(room, conversation.id, thread, m, author, {
-    deliver: true,
+    deliver: !input.late,
     maxChars: limits.messageMaxChars,
     addressed,
-    voiced,
+    voiced: input.late ? undefined : voiced,
     ...(input.writtenAt ? { writtenAt: input.writtenAt } : {}),
     ...(capped ? { capped: limits.messagesPerUserPerMinute } : {}),
   });

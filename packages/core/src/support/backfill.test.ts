@@ -6,6 +6,8 @@ const state = {
   inserted: [] as Record<string, unknown>[],
   asked: [] as { oldest: string; latest?: string }[],
   handled: [] as string[],
+  late: new Set<string>(),
+  cased: [] as Record<string, unknown>[],
   recorded: new Set<string>(),
   knownIds: new Set<string>(),
   writtenAt: new Map<string, Date | undefined>(),
@@ -40,9 +42,10 @@ vi.mock('./store.js', () => ({
   insertAction: async (a: Record<string, unknown>) => void state.inserted.push(a),
 }));
 vi.mock('./inbound.js', () => ({
-  handleSupportMessage: async (i: { m: { id: string }; writtenAt?: Date }) => {
+  handleSupportMessage: async (i: { m: { id: string }; writtenAt?: Date; late?: true }) => {
     state.handled.push(i.m.id);
     state.writtenAt.set(i.m.id, i.writtenAt);
+    if (i.late) state.late.add(i.m.id);
   },
   UNHANDLED_TOOL: 'message_unhandled',
 }));
@@ -52,6 +55,9 @@ vi.mock('./replay-store.js', () => ({
     new Set(ids.filter((i) => state.knownIds.has(i))),
 }));
 vi.mock('./rooms.js', () => ({ roomIsBound: async () => true }));
+vi.mock('./case-events.js', () => ({
+  recordCaseEvent: async (a: Record<string, unknown>) => void state.cased.push(a),
+}));
 vi.mock('../lib/logger.js', () => ({ logger: { error() {}, info() {}, warn() {} } }));
 
 const { backfillRoom, resetBackfillForTest, BACKFILL_UNREADABLE } = await import('./backfill.js');
@@ -62,6 +68,8 @@ beforeEach(() => {
   state.asked.length = 0;
   state.handled.length = 0;
   state.writtenAt.clear();
+  state.late.clear();
+  state.cased.length = 0;
   state.recorded = new Set();
   state.knownIds = new Set();
   state.serve = null;
@@ -154,5 +162,46 @@ describe('backfillRoom', () => {
     ];
     expect(await backfillRoom(room, now)).toBe(2);
     expect(state.handled.sort()).toEqual(['lost-unanswered', 'old-top']);
+  });
+});
+
+describe('a message older than a day the restart found is gathered, never answered as new (ISS-2207 c7)', () => {
+  const now = new Date('2026-12-25T08:10:00Z');
+  const ago = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
+  it('a five-day-old unanswered message yields one gathering for the room and no turn of its own', async () => {
+    state.history = [
+      { id: 'five-days', ts: ago(120), userId: 'u1', isBot: false },
+      { id: 'two-days', ts: ago(48), tmid: 't9', userId: 'u2', isBot: false },
+      { id: 'an-hour', ts: ago(1), tmid: 't8', userId: 'u1', isBot: false },
+    ];
+    expect(await backfillRoom(room, now)).toBe(3);
+    // each is recorded, the old two as context no turn answers, the fresh one as before
+    expect(state.handled.sort()).toEqual(['an-hour', 'five-days', 'two-days']);
+    expect([...state.late].sort()).toEqual(['five-days', 'two-days']);
+    // one fact for the room's agent, naming both, asking for one post: no reply one by one
+    expect(state.cased).toHaveLength(1);
+    const note = state.cased[0] as {
+      thread: string;
+      input: { note: string; tell: string; late: string[] };
+    };
+    expect(note.input.tell).toBe('core');
+    expect(note.input.late.sort()).toEqual(['five-days', 'two-days']);
+    expect(note.thread).toBe('t9');
+    expect(note.input.note).toMatch(/ONE post/);
+  });
+  it('an old message a newer one followed in its thread is context to it, and gathers nothing', async () => {
+    state.history = [
+      { id: 'old', ts: ago(30), tmid: 't1', userId: 'u1', isBot: false },
+      { id: 'new', ts: ago(2), tmid: 't1', userId: 'u1', isBot: false },
+    ];
+    expect(await backfillRoom(room, now)).toBe(2);
+    expect([...state.late]).toEqual(['old']);
+    expect(state.cased).toHaveLength(0);
+  });
+  it('a message within the day is taken as new, and gathers nothing', async () => {
+    state.history = [{ id: 'today', ts: ago(23), userId: 'u1', isBot: false }];
+    expect(await backfillRoom(room, now)).toBe(1);
+    expect(state.late.size).toBe(0);
+    expect(state.cased).toHaveLength(0);
   });
 });

@@ -9,6 +9,7 @@ import {
   resolveRoomShape,
 } from '../integrations/rocketchat/index.js';
 import { logger } from '../lib/logger.js';
+import { recordCaseEvent } from './case-events.js';
 import { handleSupportMessage, UNHANDLED_TOOL } from './inbound.js';
 import { recordedInRoom, recordedMessageIdsOn } from './replay-store.js';
 import { roomIsBound } from './rooms.js';
@@ -18,6 +19,13 @@ import { roomAuth } from './thread.js';
 import { ANSWERED_ELSEWHERE } from './thread-answer.js';
 
 export const BACKFILL_WINDOW_MS = 7 * 24 * 60 * 60_000;
+/**
+ * A replayed message written longer ago than this is not answered as new (ISS-2207 c7): 21 replies went to
+ * 5-day-old messages on 12-25. It is kept as its thread's context; those no newer message followed are
+ * gathered into one fact for the room's agent, which answers them, if at all, in one post.
+ */
+export const LATE_AFTER_MS = 24 * 60 * 60_000;
+export const LATE_GATHERED_TOOL = 'room_backfill_late';
 /** One read of the history asks for this many messages. */
 export const BACKFILL_COUNT = 200;
 export const BACKFILL_PAGES = 10;
@@ -103,6 +111,37 @@ async function recordAnsweredHeld(
 
 const ANSWERED_BY_BOT_KEY = 'backfill-answered:';
 
+type Late = Replayed & { username?: string | undefined };
+
+/** The fact the room's agent reads for the late messages no newer one followed: never words posted as they are. */
+export function lateGatheredNote(late: readonly Late[]): string {
+  const lines = late.map(
+    (m) =>
+      `- thread ${threadOf(m)}, message ${m.id}, by ${m.username ?? 'a member'} at ${m.ts ?? 'an unknown time'}`,
+  );
+  return [
+    `Facts for this room. While Forge was down, ${late.length} message(s) were written here more than a day ago and nobody answered them since:`,
+    ...lines,
+    'They are past answering one by one, and none of them is a turn of its own. Read their threads; where something is still worth saying, say it in ONE post in this thread that sums them up (who asked what, what is known now, what still needs them), in your own words and the language they write. Never reply in each thread. Where nothing is worth saying, post nothing.',
+  ].join('\n');
+}
+
+/** One fact for the room's agent, in the newest late message's thread, naming every late message it gathers. */
+async function gatherLate(room: RoomRow, late: readonly Late[]): Promise<void> {
+  const newest = [...late].sort((a, b) => (b.ts ?? '').localeCompare(a.ts ?? ''))[0];
+  if (!newest) return;
+  await recordCaseEvent({
+    roomId: room.id,
+    projectId: room.projectId,
+    conversationId: null,
+    thread: threadOf(newest),
+    kind: 'message_in',
+    actorKind: 'core',
+    tool: LATE_GATHERED_TOOL,
+    input: { note: lateGatheredNote(late), tell: 'core', late: late.map((m) => m.id) },
+  });
+}
+
 export async function backfillRoom(room: RoomRow, now = new Date()): Promise<number | null> {
   const since = new Date(now.getTime() - BACKFILL_WINDOW_MS);
   let read: NonNullable<Awaited<ReturnType<typeof fetchRoomMessagesSince>>> | null = [];
@@ -167,6 +206,8 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
     await recordFailure(room, since, 'the room is bound to no route this connection serves now');
     return null;
   }
+  const lateBefore = new Date(now.getTime() - LATE_AFTER_MS).toISOString();
+  const isLate = (m: Replayed) => Boolean(m.ts && m.ts < lateBefore);
   for (const m of missed) {
     if (!route || !shape) break;
     await handleSupportMessage({
@@ -176,8 +217,14 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
       m: { ...m, isEdited: false },
       shape,
       ...(writtenAt(m.ts) ? { writtenAt: writtenAt(m.ts) as Date } : {}),
+      ...(isLate(m) ? { late: true as const } : {}),
     });
   }
+  // a late message a newer one of its thread followed is that one's context; the rest are gathered once
+  const followed = (m: Replayed) =>
+    person.some((o) => threadOf(o) === threadOf(m) && (o.ts ?? '') > (m.ts ?? ''));
+  const lastWords = missed.filter((m) => isLate(m) && !followed(m));
+  if (route && shape && lastWords.length > 0) await gatherLate(room, lastWords);
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
