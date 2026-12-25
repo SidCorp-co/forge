@@ -72,6 +72,14 @@ fn systemd_exec_word(text: &str) -> String {
     out
 }
 
+/// `KillMode=process`: stopping or restarting the unit ends the runner alone. Under the default
+/// (`control-group`) every master's `claude --bg` daemon and session standing in the unit's cgroup
+/// was killed with it, so a plain restart ended every master's conversation (ISS-2256, roto's
+/// dev.65 restart; the Dec 22 OOM took them the same way). New daemons start in a scope of their
+/// own (ISS-2194); this covers the ones a runner that predates it, or a box with no user systemd,
+/// started inside the unit. The cost: a child that outlives the runner is no longer ended with
+/// it, so what the runner spawns is bounded and reaped by the runner itself (ISS-2257).
+///
 /// The unit body for a runner at `exe`, separate from writing it so the one
 /// thing that has to be right about it can be read back.
 #[cfg(target_os = "linux")]
@@ -86,6 +94,7 @@ fn systemd_unit(exe: &str) -> String {
          ExecStart={} start\n\
          Restart=always\n\
          RestartSec=5\n\
+         KillMode=process\n\
          Environment=RUST_LOG=info\n\n\
          [Install]\n\
          WantedBy=default.target\n",
@@ -340,4 +349,23 @@ fn enable_linger() -> anyhow::Result<()> {
         anyhow::bail!("loginctl enable-linger failed");
     }
     Ok(())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod unit_tests {
+    use super::systemd_unit;
+
+    #[test]
+    fn the_unit_a_runner_installs_leaves_master_sessions_alive_across_a_restart() {
+        let unit = systemd_unit("/home/dev/.local/bin/forge-runner");
+        let service = unit
+            .split("[Service]")
+            .nth(1)
+            .and_then(|s| s.split("[Install]").next());
+        let service = service.expect("a [Service] section");
+        assert!(
+            service.lines().any(|l| l.trim() == "KillMode=process"),
+            "the unit ends every master's session with the runner on a restart:\n{unit}"
+        );
+    }
 }
