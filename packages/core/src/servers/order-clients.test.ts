@@ -53,4 +53,35 @@ describe('the phone and gwork client rows', () => {
     expect(exec([BOT, 'delete-all'])?.detail).toContain('subcommand is not listed');
     expect(exec([...DRY, '--tenant', 'a;b'])?.detail).toContain('--tenant');
   });
+
+  const JOINED = ['node', 'dist/scripts/phone-joined-count.js'];
+
+  it('lists phone-joined-count with no option, --tenant <slug> and -h alone', () => {
+    for (const argv of [
+      JOINED,
+      [...JOINED, '--tenant', 'sid-growth'],
+      [...JOINED, '--tenant=a1'],
+      [...JOINED, '-h'],
+    ]) {
+      for (const run of [cmd, exec]) expect(run(argv), argv.join(' ')).toBeNull();
+    }
+  });
+
+  it('refuses by name any other flag and an invalid slug on phone-joined-count', () => {
+    const bad: string[][] = [
+      [...JOINED, '--bogus'],
+      [...JOINED, '--country', 'VN'],
+      [...JOINED, '--tenant', 'Sid'],
+      [...JOINED, '--tenant', 'a_b'],
+      [...JOINED, '--tenant', 'a'.repeat(65)],
+      [...JOINED, '--tenant', 'a;b'],
+      [...JOINED, '--tenant', '$(x)'],
+    ];
+    for (const argv of bad) {
+      for (const run of [cmd, exec]) {
+        expect(run(argv)?.code, argv.join(' ')).toBe('SERVER_COMMAND_PARAM_SHAPE');
+      }
+    }
+    expect(exec([...JOINED, '--tenant', 'Sid'])?.detail).toContain('--tenant');
+  });
 });

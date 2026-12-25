@@ -19,6 +19,7 @@ type ArgType =
   | 'selector'
   | 'since'
   | 'token'
+  | 'slug'
   | 'hex'
   | 'counts'
   | 'feedgroup'
@@ -64,6 +65,8 @@ const ARG_TEST = (type: ArgType, v: string): boolean => {
       );
     case 'since':
       return /^[1-9][0-9]{0,3}[smhd]$/.test(v);
+    case 'slug':
+      return /^[a-z0-9-]{1,64}$/.test(v);
     case 'token':
       return /^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/.test(v);
     case 'hex':
@@ -94,6 +97,7 @@ const ARG_LEGAL: Record<string, string> = {
   selector: 'key=value labels joined by commas',
   since: 'a number and one of s, m, h, d',
   token: 'a plain token of letters, digits, . _ -',
+  slug: 'a slug of lowercase letters, digits and -, at most 64',
   hex: 'a hex digest, optionally sha256:-prefixed',
   counts: 'whole numbers or name=number pairs joined by commas',
   feedgroup: 'a feed: group id',
@@ -178,6 +182,10 @@ export const CLIENT_ROWS: readonly ClientRow[] = [
       '--tenant': 'token',
       '--country': 'token',
     },
+  },
+  {
+    words: ['node', 'dist/scripts/phone-joined-count.js'],
+    flags: { '--tenant': 'slug', '-h': 'switch' },
   },
   { words: [GWORK_BOT, 'version'], flags: {} },
   {

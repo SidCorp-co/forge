@@ -317,8 +317,7 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
   const BOT = '/usr/local/bin/gwork-inventory-bot';
   const UUID = '0b8f3c1e-5d2a-4c6e-9a47-1f2e3d4c5b6a';
 
-  // one passing argv per seeded client row, so a row deleted from CLIENT_ROWS goes red here
-  // biome-ignore format: one argv per row reads as a table
+  // biome-ignore format: one passing argv per seeded client row, a table
   const SEEDED: Record<string, string[]> = {
     'php artisan queue:work': ['php', 'artisan', 'queue:work', '--queue=emails', '--tries=3'],
     'php artisan queue:restart': ['php', 'artisan', 'queue:restart'],
@@ -330,6 +329,7 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
     node: ['node', 'dist/worker.js', '--queue=emails', '--concurrency=4'],
     'node dist/scripts/phone-canonical-dry-run.js': [...DRY, '--recount', '--out', '/tmp/o.json', '--tenant', 'sid-growth', '--country=VN'],
     'node dist/scripts/phone-canonical-apply.js': [...APPLY, '--confirm', '--digest', `sha256:${'a'.repeat(64)}`, '--undo-file=/tmp/u.json', '--undo', '--approved-counts', 'total=120,changed=7', '--tenant', 'sid-growth', '--country', 'VN'],
+    'node dist/scripts/phone-joined-count.js': ['node', 'dist/scripts/phone-joined-count.js', '--tenant', 'sid-growth'],
     [`${BOT} version`]: [BOT, 'version'],
     [`${BOT} allowlist-add`]: [BOT, 'allowlist-add', '--group', 'feed:abc_12', '--name', 'Nguy\u1ec5n Van A (kho 2)', '--by', 'tung'],
     [`${BOT} group-link`]: [BOT, 'group-link', '--group=feed:abc_12', '--building', UUID, '--by', 'tung'],
