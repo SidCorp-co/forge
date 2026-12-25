@@ -85,6 +85,19 @@ export interface PushedRoomContext {
   decisions: { item: string; key: string; value: string; by: string; at: string }[];
 }
 
+export interface PersonQuestionOwed {
+  id: string;
+  on: string | null;
+  facts: {
+    ageHours: number;
+    duplicateOf: string | null;
+    owedBy: 'person' | 'master_or_peer' | 'machine';
+    namedDecider: boolean;
+    onIssue: boolean;
+    heardSince: number | null;
+  };
+}
+
 export interface RoomAskOwed {
   id: string;
   rid: string;
@@ -105,6 +118,8 @@ export interface RoomAskOwed {
     core?: true;
     asked?: { at: string; messageId: string | null; sinceMs: number; noAnswer?: true };
     answeredBy?: { project: string; at: string };
+    /** The projects the receiver placed it on where that is not this master's: they claimed it, and it sits in this project's own thread (ISS-2227). */
+    claimedBy?: string[];
   };
 }
 
@@ -292,6 +307,8 @@ export interface MastersPorts {
   contentLanguageOf(projectId: string): Promise<string>;
   stewardAsks(projectId: string): Promise<StewardAsk[]>;
   questionsOwed(projectId: string): Promise<{ id: string; on: string | null }[]>;
+  /** Open questions a person owes, with their facts (ISS-2228); absent on a port that reads none. */
+  personQuestionsOwed?(projectId: string): Promise<PersonQuestionOwed[]>;
   landedWorkOwed(projectId: string): Promise<
     {
       issueId: string;
