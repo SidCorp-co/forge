@@ -92,7 +92,16 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
     room.rid,
     person.map((m) => m.id),
   );
-  const missed = person.filter((m) => !recorded.has(m.id));
+  // a message the bot already answered in its thread is handled history, never owed again: the week is read on every boot
+  const botSaid = new Map<string, string>();
+  for (const m of read) {
+    if (!(m.isBot || m.userId === auth.userId) || !m.ts) continue;
+    const thread = m.tmid ?? '';
+    if (thread && m.ts > (botSaid.get(thread) ?? '')) botSaid.set(thread, m.ts);
+  }
+  const answered = (m: { id: string; ts?: string | undefined; tmid?: string | undefined }) =>
+    (botSaid.get(m.tmid ?? m.id) ?? '') > (m.ts ?? '');
+  const missed = person.filter((m) => !recorded.has(m.id) && !answered(m));
   const routed = (await buildRoutes(room.connectionId)).get(room.rid);
   const route = routed
     ? [routed, ...routed.shared].find((r) => r.bindingId === room.bindingId)

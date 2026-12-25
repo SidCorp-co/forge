@@ -1,0 +1,1 @@
+**A master is no longer handed old answered room messages, and its owed read stops rescanning every promise thread.** The boot backfill skips a message the bot already answered in its thread, and promise owners are read once per room.

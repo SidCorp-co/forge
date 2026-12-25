@@ -5,9 +5,11 @@ import type { SupportMasterPostRequest } from '@forge/contracts/support-channel'
 import { and, asc, eq, isNotNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { orgSiblingProjects } from '../projects/read.js';
 import { no, type Outcome } from './outcome.js';
 import { insertAction, type RoomRow, roomById } from './store.js';
 import { projectOfThread } from './technical-channel.js';
+import { projectSlugsOfRecordedThreads } from './thread.js';
 
 /** The tool an owed promise is recorded under. */
 export const PROMISE_TOOL = 'master_promise';
@@ -156,6 +158,35 @@ export async function forgetPromise(id: string): Promise<void> {
     .where(and(eq(supportActions.id, id), eq(supportActions.tool, PROMISE_TOOL)));
 }
 
+/**
+ * The rows charged to `projectId`: a row naming its project is its own; one naming none is its thread's project in a
+ * shared room. The room and its binding are read once per room, never once per thread, so the cost of a master's owed
+ * read does not grow with every old open promise (the window-15 per-thread sibling scan did).
+ */
+async function ownedBy<R extends { roomId: string; thread: string | null; charged: boolean }>(
+  projectId: string,
+  rows: readonly R[],
+): Promise<R[]> {
+  const uncharged = rows.filter((r) => !r.charged);
+  if (uncharged.length === 0) return [...rows];
+  const sibling = (await orgSiblingProjects(projectId)).find((p) => p.id === projectId);
+  const rooms = new Map<string, { home: string; threads: Map<string, string[]> } | null>();
+  for (const id of new Set(uncharged.map((r) => r.roomId))) {
+    const room = await roomById(id);
+    rooms.set(
+      id,
+      room ? { home: room.projectId, threads: await projectSlugsOfRecordedThreads(room) } : null,
+    );
+  }
+  return rows.filter((r) => {
+    if (r.charged) return true;
+    const room = rooms.get(r.roomId);
+    if (!room || !sibling) return false;
+    const slugs = room.threads.get(r.thread ?? '');
+    return slugs?.length ? slugs.includes(sibling.slug) : room.home === projectId;
+  });
+}
+
 export async function roomPromisesOwed(
   projectId: string,
   now: Date = new Date(),
@@ -187,20 +218,7 @@ export async function roomPromisesOwed(
       ),
     )
     .orderBy(asc(sql`${supportActions.input}->>'dueAt'`));
-  const owners = new Map<string, string>();
-  const mine: typeof rows = [];
-  for (const r of rows) {
-    if (r.charged) {
-      mine.push(r);
-      continue;
-    }
-    const at = `${r.roomId}\u0000${r.thread ?? ''}`;
-    if (!owners.has(at)) {
-      const room = await roomById(r.roomId);
-      owners.set(at, room ? await projectOfThread(room, r.thread ?? '') : '');
-    }
-    if (owners.get(at) === projectId) mine.push(r);
-  }
+  const mine = await ownedBy(projectId, rows);
   return mine.map((r) => {
     const input = r.input as { what?: unknown; dueAt?: unknown };
     return {
