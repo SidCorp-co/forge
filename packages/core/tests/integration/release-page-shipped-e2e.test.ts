@@ -15,12 +15,13 @@ import {
   releasePageMarkdown,
 } from '@forge/contracts/release-page-export';
 import { sql } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { register } from '../../src/integrations/llm/registry.js';
 import type { ChatMessage, ChatStreamEvent } from '../../src/integrations/llm/types.js';
 import { backgroundRefreshesSettled } from '../../src/release-page/index.js';
 import { api, patToken, userToken } from '../helpers/api.js';
+import { plantSource } from '../helpers/cleanup-source.js';
 import {
   addProjectMember,
   createTestProject,
@@ -30,6 +31,12 @@ import {
 import { plantLiveBuild } from '../helpers/live-build.js';
 import { BUILD, releasePageWorld } from '../helpers/release-page-world.js';
 import { declareProductionDocument, releaseWorld } from '../helpers/release-world.js';
+
+// the branch production deploys from reads at the commit the approval names, on a planted host
+// that answers no other read, so the world keeps no source host for anything else (ISS-2208)
+vi.mock('../../src/integrations/source-host/index.js', async (original) =>
+  (await import('../helpers/cleanup-source.js')).mockedSourceHost(await original()),
+);
 
 // the gateway model, faked at the provider seam behind the same `completeOnce` a chat turn uses
 const asked: ChatMessage[][] = [];
@@ -82,6 +89,7 @@ beforeEach(async () => {
     probes: 'none',
     others: { beta: { tier: 'staging', deployment: { mode: 'external' } } },
   });
+  plantSource(projectId, { main: [BUILD] });
 });
 
 function call(who: keyof typeof tokens, method: 'GET' | 'POST', path: string, body?: unknown) {

@@ -1,6 +1,7 @@
 /**
- * The source host a cleanup report's base is checked against (ISS-912), planted per project: which
- * commits exist and which branches hold them. A suite mocks the resolver onto it:
+ * The source host a cleanup report's base (ISS-912) and a release approval's deploy head (ISS-2208)
+ * are checked against, planted per project: which commits exist and which branches hold them. A
+ * suite mocks the resolver onto it:
  *
  *   vi.mock('../../src/integrations/source-host/index.js', async (original) =>
  *     (await import('../helpers/cleanup-source.js')).mockedSourceHost(await original()));

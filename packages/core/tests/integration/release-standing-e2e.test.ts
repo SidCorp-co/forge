@@ -12,10 +12,11 @@
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { releaseActsOwed } from '../../src/release-batch/master-owed-acts.js';
 import { api, patToken, userToken } from '../helpers/api.js';
+import { plantSource } from '../helpers/cleanup-source.js';
 import {
   addProjectMember,
   createTestProject,
@@ -23,6 +24,12 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 import { declareProductionDocument } from '../helpers/release-world.js';
+
+// the branch production deploys from reads at the commit the approval names, on a planted host
+// that answers no other read, so the world keeps no source host for anything else (ISS-2208)
+vi.mock('../../src/integrations/source-host/index.js', async (original) =>
+  (await import('../helpers/cleanup-source.js')).mockedSourceHost(await original()),
+);
 
 let projectId = '';
 let ownerId = '';
@@ -45,6 +52,7 @@ beforeEach(async () => {
     bindingId: randomUUID(),
     probes: 'source',
   });
+  plantSource(projectId, { main: [SHA] });
 });
 
 /** A release recorded landing on release/stg (production deploys from main): landed, nothing deployed it. */

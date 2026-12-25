@@ -12,12 +12,13 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { addVerdict, replaceCriteria } from '../../src/issues/criteria/service.js';
 import { userNames } from '../../src/lib/people.js';
 import { backgroundRefreshesSettled } from '../../src/release-page/index.js';
 import { api, patToken, userToken } from '../helpers/api.js';
+import { plantSource } from '../helpers/cleanup-source.js';
 import {
   addProjectMember,
   createTestProject,
@@ -30,6 +31,12 @@ import { plantLiveBuild } from '../helpers/live-build.js';
 import { declareControls } from '../helpers/project-controls.js';
 import { declareProductionDocument, releaseWorld } from '../helpers/release-world.js';
 import { ROLE_WHO } from '../helpers/role-who.js';
+
+// the branch production deploys from reads at the commit the approval names, on a planted host
+// that answers no other read, so the world keeps no source host for anything else (ISS-2208)
+vi.mock('../../src/integrations/source-host/index.js', async (original) =>
+  (await import('../helpers/cleanup-source.js')).mockedSourceHost(await original()),
+);
 
 const BETA_SHA = 'e7af41887a0e90ed541bb0dbfb34d4f9cb4f8510';
 
@@ -71,6 +78,7 @@ beforeEach(async () => {
     probes: 'source',
     others: { beta: { tier: 'staging', deployment: { mode: 'external' } } },
   });
+  plantSource(projectId, { main: [BETA_SHA] });
 });
 
 const call = (who: keyof typeof tokens, method: 'GET' | 'POST', path: string, body?: unknown) =>
