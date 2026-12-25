@@ -1,1 +1,0 @@
-**A release job waiting for a slot is no longer starved by other prepares.** A non-release prepare on that box is refused RELEASE_WAITS_ON_THIS_BOX naming it, so the next freed slot goes to the release (FB-1427).

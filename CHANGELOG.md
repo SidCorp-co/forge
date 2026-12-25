@@ -9,6 +9,26 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1150] - 2026-12-25
+
+Lighter reads, steadier memory, and releases that no longer wait behind other work
+
+### Added
+
+- **The servers door now runs the phone-canonical scripts and the gwork inventory bot.** Both, and the read-only phone-joined-count script, are listed commands with typed options (ISS-2280).
+
+### Fixed
+
+- **The GitHub compare cache no longer holds file patches.** It keeps only the fields its readers use and is capped at 8 MB by size, so compare answers stop piling up in core's heap.
+- **Transcript derive stops churning rows.** It no longer rewrites turns that already match, and rereads nothing when no event arrived since its last derive (ISS-2300).
+- **A shipped release read no longer pulls every run's whole metadata.** It selects the roster lists and tag keys its readers use.
+- **Core's memory is capped in the dev compose file.** The old-space heap cap is 6144 MB with an 8 GB container limit, and both core services run under an init process that reaps orphaned git children.
+- **A Coolify app with a custom container name now accepts exec and logs.** The infra agent finds it by its `coolify.name` label, and the socket proxy admits it only by an exact name the machine declares in `shell.containerNames`.
+- **A release job waiting for a slot is no longer starved by other prepares.** A non-release prepare on that box is refused RELEASE_WAITS_ON_THIS_BOX naming it, so the next freed slot goes to the release (FB-1427).
+- **Core no longer carries the rate-limit room sentence.** The receiver guard names every retired canned room line and refuses a sentence literal in any room poster.
+- **Standings, issue lists, Needs you, Activity, health and run standing read far less.** An issue's decisions, a project's newest run write and its grouped runs come from indexes, not from every activity row and run.
+- **The argument-tree toolset reads a message by its English or Vietnamese words.** Its Postgres sink is wired to core and held to the same contract suite as the local store.
+
 ## [0.4.0-dev.1149] - 2026-12-25
 
 Masters keep their place under a large backlog, and requirement re-pinning is recorded
