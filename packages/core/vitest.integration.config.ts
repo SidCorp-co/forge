@@ -28,6 +28,7 @@ export default defineConfig({
       './tests/helpers/file-database.ts',
       './tests/helpers/outbox-fact-guard.ts',
       './tests/helpers/loopback-stands.ts',
+      './tests/helpers/owed-read-fresh.ts',
     ],
     hookTimeout: 60_000,
     testTimeout: 30_000,
