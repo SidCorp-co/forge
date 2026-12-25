@@ -2,6 +2,7 @@ import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentSessionTurns } from '../db/schema.js';
 import { supportActions } from '../db/schema-support.js';
+import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
 import { loginFailedIn } from './login-failure-text.js';
 import { handOwnerNoticeOutcome, type NoticeHanding } from './owner-notice.js';
@@ -85,28 +86,38 @@ export async function raiseLoginFailure(room: RoomRow, sessionId: string): Promi
           ...('detail' in handing ? { detail: handing.detail } : {}),
         };
   const output = failure ? { raised: false, ...failure } : { raised: true };
-  // a failure is recorded once per run of failures; the next turn's end tries the raise again
-  if (failure && (await failedAlready(room.id, sessionId, since, failure.code))) return;
-  await insertAction({
-    roomId: room.id,
-    projectId: room.projectId,
-    conversationId: null,
-    thread: TOP_LEVEL,
-    kind: 'operation',
-    actorKind: 'core',
-    tool: LOGIN_FAILED_TOOL,
-    input: { sessionId, channel: channel.ok ? channel.value.kind : null },
-    output,
+  // a failure is recorded once per run of failures; the next turn's end tries the raise again.
+  // The check and the insert hold one lock: two turn ends racing each read "none yet" otherwise.
+  await db.transaction(async (tx) => {
+    if (failure) {
+      await lockXact(tx, 'supportRoom', `login-failed:${room.id}:${sessionId}`);
+      if (await failedAlready(tx, room.id, sessionId, since, failure.code)) return;
+    }
+    await insertAction(
+      {
+        roomId: room.id,
+        projectId: room.projectId,
+        conversationId: null,
+        thread: TOP_LEVEL,
+        kind: 'operation',
+        actorKind: 'core',
+        tool: LOGIN_FAILED_TOOL,
+        input: { sessionId, channel: channel.ok ? channel.value.kind : null },
+        output,
+      },
+      tx,
+    );
   });
 }
 
 async function failedAlready(
+  exec: Pick<typeof db, 'select'>,
   roomId: string,
   sessionId: string,
   since: Date,
   code: string,
 ): Promise<boolean> {
-  const [row] = await db
+  const [row] = await exec
     .select({ id: supportActions.id })
     .from(supportActions)
     .where(
