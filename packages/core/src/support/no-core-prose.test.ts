@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '..');
-const SENTENCE = /(['"`])[A-ZÀ-Ỵ][^'"`\n]*(?: [^'"`\n]*){4,}[.:?!]\1/u; // i18n-allow: the Vietnamese capitals a sentence opens with
+const SENTENCE = /(['"`])[A-ZÀ-Ỵ][^'"`\n ]*(?: [^'"`\n ]+){4,}[.:?!]\1/u; // i18n-allow: the Vietnamese capitals a sentence opens with
 const RETIRED = [
   'A product question needs your decision',
   'product questions wait on you in this thread',
