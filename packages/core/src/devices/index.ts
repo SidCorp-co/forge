@@ -21,6 +21,13 @@ export {
   tellMasterFailure,
   tellStandingMasterFailures,
 } from './master-failures.js';
+export {
+  absenceTriggerOf,
+  placementTriggerOf,
+  raiseMasterOutage,
+  recoverMasterOutages,
+  sweepMasterOutages,
+} from './master-outage.js';
 export { reapDeadMasterHolds, reapSilentMasters } from './master-reaper.js';
 export {
   ensureMasterSession,

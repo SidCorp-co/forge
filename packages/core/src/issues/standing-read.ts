@@ -40,6 +40,7 @@ import {
 } from './ports.js';
 import { projectOwnerOf } from './project-people.js';
 import { reasonedOf } from './record-events/decision-read.js';
+import { reopenSourceOf } from './reopen-source.js';
 import { classifyLease } from './session-claim.js';
 import { deriveIssueStanding, type IssueStandingInput, type StandingEdge } from './standing.js';
 import { issueBlockerOf } from './standing-blocker.js';
@@ -198,6 +199,7 @@ function standingInputOf(r: IssueRowRaw, f: Facts): IssueStandingInput {
           byAgent: r.park_entry.agency === 'agent' || r.park_entry.actorType !== 'user',
         }
       : null,
+    reopenedBy: reopenSourceOf(r.reopen_reason ?? null),
     designReturned: r.design_returned,
     blockedBy: f.edges.filter((e) => e.toId === r.id).map((e) => edgeEnd(e, 'from', f.key)),
     blocks: f.edges.filter((e) => e.fromId === r.id).map((e) => edgeEnd(e, 'to', f.key)),

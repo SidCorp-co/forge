@@ -2,7 +2,7 @@
 // that have stood, close the empty runs a stand-down left, say the one token line of each
 // finished day, and tell the owner each issue that sat a day (REQ-130). Each part is isolated, so one that throws never starves the others.
 
-import { tellStandingMasterFailures } from './devices/index.js';
+import { sweepMasterOutages, tellStandingMasterFailures } from './devices/index.js';
 import { sweepIdleMasters } from './idle-master-sweep.js';
 import { logger } from './lib/logger.js';
 import { tellTokenDays } from './master-token-days.js';
@@ -26,6 +26,8 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
   idleOwnersTold: number;
   slotRefillWoken: number;
   agentRunsAdjusted: number;
+  outagesRaised: number;
+  outagesRecovered: number;
 }> {
   const part = async <T>(name: string, run: () => Promise<T>, none: T): Promise<T> => {
     try {
@@ -46,7 +48,13 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
     ended: 0,
     restored: 0,
   });
+  const outages = await part('master-outages', () => sweepMasterOutages(now), {
+    raised: 0,
+    recovered: 0,
+  });
   return {
+    outagesRaised: outages.raised,
+    outagesRecovered: outages.recovered,
     agentRunsAdjusted:
       agentRuns.flagged + agentRuns.stretched + agentRuns.ended + agentRuns.restored,
     slotRefillWoken: refill.woken,
@@ -88,7 +96,9 @@ export const masterHealthTimer: Timer = {
         out.idleWoken +
         out.slotRefillWoken +
         out.idleOwnersTold +
-        out.agentRunsAdjusted >
+        out.agentRunsAdjusted +
+        out.outagesRaised +
+        out.outagesRecovered >
       0
     )
       logger.info(out, 'master-health: sweep');

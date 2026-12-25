@@ -139,6 +139,12 @@ export interface MasterFailurePorts {
     summary: string;
     nextStep: string;
   }): Promise<void>;
+  tellChannel(notice: {
+    projectId: string;
+    key: string;
+    lines: readonly string[];
+    ask: string;
+  }): Promise<unknown>;
   /** The failure `entityId` named ended: its notice reads resolved. */
   untellOwner(entityId: string): Promise<unknown>;
 }

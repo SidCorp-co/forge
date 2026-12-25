@@ -21,19 +21,26 @@ interface Candidate {
   id: string;
   createdAt: Date;
   words: string;
+  /** The chat thread the question was put to the person in (`rid` and `tmid`), where it was: one matter asked twice there is one ask. */
+  thread?: string | null;
 }
 
 export function duplicatesOf(candidates: readonly Candidate[]): Map<string, string> {
   const firstByWords = new Map<string, Candidate>();
+  const firstByThread = new Map<string, Candidate>();
   const dup = new Map<string, string>();
   const ordered = [...candidates].sort(
     (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
   );
   for (const c of ordered) {
-    if (!c.words) continue;
-    const first = firstByWords.get(c.words);
+    const first =
+      (c.words ? firstByWords.get(c.words) : undefined) ??
+      (c.thread ? firstByThread.get(c.thread) : undefined);
     if (first) dup.set(c.id, first.id);
-    else firstByWords.set(c.words, c);
+    else {
+      if (c.words) firstByWords.set(c.words, c);
+      if (c.thread) firstByThread.set(c.thread, c);
+    }
   }
   return dup;
 }
@@ -54,6 +61,7 @@ export async function questionFactsOf(
       askedOf: agentQuestions.askedOfUserId,
       issueId: agentQuestions.issueId,
       tmid: agentQuestions.deciderThreadTmid,
+      rid: agentQuestions.deciderThreadRid,
       step: sql<QuestionStep | null>`${agentQuestions.steps} -> -1`,
     })
     .from(agentQuestions)
@@ -63,6 +71,7 @@ export async function questionFactsOf(
       id: q.id,
       createdAt: q.createdAt,
       words: foldedWords(q.step ?? undefined),
+      thread: q.tmid ? `${q.rid ?? ''}\u0000${q.tmid}` : null,
     })),
   );
   const wanted = new Set(ids);
@@ -96,7 +105,6 @@ export async function questionFactsOf(
   return out;
 }
 
-/** Each row with `facts`: null on a question that is not open. */
 export async function withFacts<T extends { id: string; projectId: string; status: string }>(
   rows: T[],
 ): Promise<Array<T & { facts: QuestionFacts | null }>> {

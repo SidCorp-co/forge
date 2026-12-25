@@ -20,9 +20,26 @@ pub struct Stopped {
     pub attempts: u32,
     /// The io error kind of the last refused start (`ArgumentListTooLong`, `StartRefused`, ...).
     pub error_kind: String,
+    /// Unix second of the first failed start of this outage.
+    pub first_at: i64,
     /// Unix second of the last failed start.
     pub at: i64,
     pub detail: String,
+}
+
+/// What a beat says of this box's masters that could not be started: `stopped` past the bound,
+/// `failing` with at least one failed start and still retried. A project is in at most one list
+/// (ISS-2259: core alerts on an outage it can read before the bound, not only after it).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
+pub struct Report {
+    pub stopped: Vec<Stopped>,
+    pub failing: Vec<Stopped>,
+}
+
+impl Report {
+    pub fn is_empty(&self) -> bool {
+        self.stopped.is_empty() && self.failing.is_empty()
+    }
 }
 
 impl Stopped {

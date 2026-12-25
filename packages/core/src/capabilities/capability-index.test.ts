@@ -26,6 +26,7 @@ const HELD: Holdings = {
   accounts: [{ profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'] }],
   strayTestSecrets: ['growth-admin'],
   secrets: [],
+  variables: [],
   environments: [
     { name: 'live', tier: 'production', url: 'https://growth.example.test', testing: 'live' },
   ],
@@ -137,6 +138,7 @@ describe('the capability index (ISS-1693)', () => {
   // passed at 4590-4969 and threw 5007/5047 on these.
   const HEAVY: Holdings = {
     intakeKeys: [],
+    variables: [],
     accounts: Array.from({ length: 12 }, (_, i) => ({
       profile: `profile-${i % 4}`,
       actor: `tester-account-${i}`,
@@ -190,6 +192,7 @@ describe('the capability index (ISS-1693)', () => {
         accounts: [],
         strayTestSecrets: [],
         secrets: [],
+        variables: [],
         environments: [],
         boxes: [],
       },

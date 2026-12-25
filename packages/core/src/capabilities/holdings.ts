@@ -9,6 +9,7 @@ import {
   environmentsOf,
   listSecretNames,
   listTestingProfiles,
+  listVariables,
   readProjectDocument,
 } from '../project-config/index.js';
 import { capabilityPorts } from './ports.js';
@@ -39,6 +40,11 @@ export interface HeldBoxMode {
   online: number;
 }
 
+export interface HeldVariable {
+  key: string;
+  environment: string | null;
+}
+
 /** A report-scope intake key the project minted that still admits a report: named, never its secret. */
 export interface HeldIntakeKey {
   product: string;
@@ -53,6 +59,7 @@ export interface Holdings {
   strayTestSecrets: string[];
   /** Every other stored secret, by `scope/name`: held, never readable here. */
   secrets: string[];
+  variables: HeldVariable[];
   environments: HeldEnvironment[];
   boxes: HeldBoxMode[];
 }
@@ -62,17 +69,19 @@ export const NO_HOLDINGS: Holdings = {
   accounts: [],
   strayTestSecrets: [],
   secrets: [],
+  variables: [],
   environments: [],
   boxes: [],
 };
 
 export async function readHoldings(projectId: string): Promise<Holdings> {
-  const [document, profiles, stored, devices, intakeKeys] = await Promise.all([
+  const [document, profiles, stored, devices, intakeKeys, variableRows] = await Promise.all([
     readProjectDocument(projectId),
     listTestingProfiles(projectId),
     listSecretNames(projectId),
     projectBoxDevices(projectId),
     capabilityPorts().liveIntakeKeysOf(projectId),
+    listVariables(projectId),
   ]);
   const environments = document ? environmentsOf(document.document) : [];
   const accounts: HeldAccount[] = profiles.flatMap((p) =>
@@ -103,6 +112,9 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
     accounts,
     strayTestSecrets,
     secrets,
+    variables: variableRows
+      .filter((v) => v.type === 'secret')
+      .map((v) => ({ key: v.key, environment: v.environment })),
     environments: environments.map((e) => ({
       name: e.name,
       tier: e.declaration.tier,

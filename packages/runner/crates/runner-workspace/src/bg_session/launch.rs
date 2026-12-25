@@ -218,25 +218,65 @@ pub struct Started {
 }
 
 impl Started {
-    /// This session with its full id, read from the roster once it is listed.
-    async fn listed(mut self) -> Result<Self, String> {
-        let deadline = std::time::Instant::now() + LISTED_WITHIN;
-        loop {
-            if let Ok(all) = roster::list_all().await {
-                if let Some(s) = all.iter().find(|s| s.id.as_deref() == Some(&self.id)) {
-                    self.session_id = s.session_id.clone();
-                    return Ok(self);
+    /// This session with its full id, read from the roster once it is listed AND a process runs
+    /// it: a session `claude --bg` named that the roster lists with no process ended at once, and
+    /// a start that stopped there looked placed while nothing ran (ISS-2259).
+    async fn listed(self) -> Result<Self, String> {
+        await_live(self, LISTED_WITHIN, Duration::from_millis(500), || {
+            roster::list_all()
+        })
+        .await
+    }
+}
+
+/// Poll `read` until the roster lists `started` with a live process, or `within` passes: the
+/// failure names whether the session never appeared or appeared and ended, with the roster's
+/// own state for it, so a placement never ends without a cause (ISS-2259).
+async fn await_live<F, Fut>(
+    mut started: Started,
+    within: Duration,
+    step: Duration,
+    mut read: F,
+) -> Result<Started, String>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Result<Vec<roster::BgSession>, roster::RosterError>>,
+{
+    let deadline = std::time::Instant::now() + within;
+    let mut seen_ended: Option<String> = None;
+    let mut unread: Option<String> = None;
+    loop {
+        match read().await {
+            Ok(all) => {
+                if let Some(s) = all.iter().find(|s| s.id.as_deref() == Some(&started.id)) {
+                    if s.is_live() {
+                        started.session_id = s.session_id.clone();
+                        return Ok(started);
+                    }
+                    seen_ended = Some(format!(
+                        "state {}, status {}",
+                        s.state.as_deref().unwrap_or("unknown"),
+                        s.status.as_deref().unwrap_or("unknown")
+                    ));
                 }
             }
-            if std::time::Instant::now() >= deadline {
-                return Err(format!(
-                    "[BG_SESSION_UNLISTED] `claude --bg` said it started {}, and `claude agents` \
-                     did not list it within {LISTED_WITHIN:?}",
-                    self.id
-                ));
-            }
-            tokio::time::sleep(Duration::from_millis(500)).await;
+            Err(e) => unread = Some(e.to_string()),
         }
+        if std::time::Instant::now() >= deadline {
+            let why = match (seen_ended, unread) {
+                (Some(ended), _) => format!(
+                    "the session {} was listed with no process running it ({ended}): it ended as it started",
+                    started.id
+                ),
+                (None, Some(e)) => format!(
+                    "no session appeared in {}s: the roster could not be read: {e}",
+                    within.as_secs()
+                ),
+                (None, None) => format!("no session appeared in {}s", within.as_secs()),
+            };
+            return Err(format!("[BG_SESSION_UNLISTED] placement failed: {why}"));
+        }
+        tokio::time::sleep(step).await;
     }
 }
 
@@ -588,6 +628,67 @@ pub fn write_settings(path: &Path, doc: &serde_json::Value) -> Result<(), String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn bg(id: &str, pid: Option<u32>) -> roster::BgSession {
+        roster::BgSession {
+            id: Some(id.into()),
+            session_id: format!("full-{id}"),
+            cwd: None,
+            kind: Some("background".into()),
+            name: None,
+            pid,
+            status: Some("idle".into()),
+            state: Some("done".into()),
+            waiting_for: None,
+            started_at: None,
+        }
+    }
+
+    fn started(id: &str) -> Started {
+        Started {
+            id: id.into(),
+            session_id: String::new(),
+            said: String::new(),
+        }
+    }
+
+    const TICK: Duration = Duration::from_millis(5);
+
+    #[tokio::test]
+    async fn a_session_listed_with_no_process_is_a_placement_failure_naming_it() {
+        let err = await_live(started("ab12"), Duration::from_millis(30), TICK, || async {
+            Ok(vec![bg("ab12", None)])
+        })
+        .await
+        .unwrap_err();
+        assert!(err.contains("placement failed:"), "{err}");
+        assert!(err.contains("no process running it"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn a_session_that_never_appears_says_no_session_appeared_in_the_bound() {
+        let err = await_live(started("ab12"), Duration::from_millis(30), TICK, || async {
+            Ok(vec![])
+        })
+        .await
+        .unwrap_err();
+        assert!(
+            err.contains("placement failed: no session appeared in 0s"),
+            "{err}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_session_that_gets_its_process_late_is_placed() {
+        let n = std::sync::atomic::AtomicU32::new(0);
+        let got = await_live(started("ab12"), Duration::from_secs(2), TICK, || {
+            let live = n.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= 2;
+            async move { Ok(vec![bg("ab12", live.then_some(77))]) }
+        })
+        .await
+        .unwrap();
+        assert_eq!(got.session_id, "full-ab12");
+    }
 
     #[test]
     fn a_claude_command_starts_with_the_systemd_run_scope_wrapper_where_there_is_one() {

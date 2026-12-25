@@ -80,6 +80,7 @@ export interface IssueRowRaw {
   owes_answer: boolean;
   asked_of: string | null;
   holds_dependents: boolean;
+  reopen_reason: string | null;
   park_entry: { reason: string | null; agency: string; actorType: string } | null;
   /** The issue's newest reasoned decision, as `activity_log` carries it (ISS-1751); null for none or a closed issue. */
   newest_decision: {
@@ -160,6 +161,10 @@ async function rowsWhere<R = IssueRowRaw>(
                  FROM kernel_transitions kt
                 WHERE kt.entity = 'issue' AND kt.entity_id = i.id AND kt.to_status = 'on_hold'
                 ORDER BY kt.created_at DESC LIMIT 1) END AS park_entry,
+             CASE WHEN i.status = 'reopen' THEN (
+               SELECT kt.reason FROM kernel_transitions kt
+                WHERE kt.entity = 'issue' AND kt.entity_id = i.id AND kt.to_status = 'reopen'
+                ORDER BY kt.created_at DESC, kt.id DESC LIMIT 1) END AS reopen_reason,
              CASE WHEN i.status = 'needs_info' THEN ${answeredSinceSql(
                sql`i.id`,
                parkSinceSql(sql`i.id`),

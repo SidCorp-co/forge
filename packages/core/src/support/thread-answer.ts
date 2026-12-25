@@ -142,12 +142,24 @@ export function postSettlesFailed(
 }
 
 /**
- * Whether `post` settles a message on a master's owed list (ISS-2193, criteria 2 and 7): `postAnswersMessage`'s rule. A
- * master's post settles only what it names (`answers`), or, naming nothing, what is owed to its own project; a session
- * reply or a reply naming it from another thread settles by time. A post about another message settles nothing.
- * The caller passes only rows that answer a thread.
+ * Whether `post` settles a message on a master's owed list (ISS-2193, criteria 2 and 7; decision 2026-12-24): a
+ * master's post settles ONLY what it names (`answers`), whichever project's master wrote it; a post naming nothing
+ * settles nothing, however recent, and a post about another message settles nothing. A session reply or a reply
+ * naming it from another thread settles by time. The caller passes only rows that answer a thread.
  */
-export const postSettlesOwed = postAnswersMessage;
+export function postSettlesOwed(
+  post: PostRead,
+  message: {
+    id: string;
+    createdAt: Date;
+    handedAt?: Date | undefined;
+    projects?: readonly string[];
+  },
+): boolean {
+  if (!answersMessage(post.at, message)) return false;
+  if (post.tool !== MASTER_POST) return true;
+  return post.answers.includes(message.id);
+}
 
 export const postAnswersOf: SQL = sql`COALESCE(${supportActions.input}->'answers', '[]'::jsonb)`;
 export const postProjectOf: SQL = sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text)`;

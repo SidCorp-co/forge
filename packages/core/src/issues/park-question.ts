@@ -16,9 +16,11 @@ import { actorAgency, type TransitionActor } from './actor-agency.js';
 import type { DrizzleTx } from './dependency-executor.js';
 import { landedSql } from './host-landing.js';
 import { activeIssuePrefix, heldIssuePrefixes } from './issue-prefix-read.js';
+import type { ParkDelivery } from './park-delivery.js';
 import { issuesNamedBy, type ParkBlockerKind, parkOwedBy, seqOfNamed } from './park-owed.js';
 import {
   askParkQuestion,
+  deliverParkQuestion,
   pendingDesignOfPark,
   personOwesAnAnswer,
   readProjectDocument,
@@ -36,7 +38,14 @@ export interface AwaitedDesignRef {
 
 /** The question a park minted, as the stall it starts names it (REQ-67 BC-6), and who owes it and
  *  why, as the transition's answer says (ISS-1292). */
-export type ParkQuestion = { id: string; text: string; owedBy: ParkBlockerKind; because: string };
+export type ParkQuestion = {
+  id: string;
+  text: string;
+  owedBy: ParkBlockerKind;
+  because: string;
+  deliverTo?: string;
+  delivery?: ParkDelivery;
+};
 
 /** A design revision's question is its approver's, whom the design's own standing names. */
 const DESIGN_OWED = {
@@ -103,6 +112,8 @@ export async function mintParkQuestion(
     return null;
   const prompt = input.options.transitionReason?.trim() || input.options.reason?.trim() || '';
   const owed = await parkOwedOf(input, tx, needs);
+  const decider = (await readProjectDocument(input.issue.projectId))?.document.productDecider
+    ?.userId;
   const ask = (
     awaited: Pick<Parameters<typeof askParkQuestion>[1], 'awaitsDesign' | 'awaitsMerge'>,
   ) =>
@@ -123,6 +134,9 @@ export async function mintParkQuestion(
     id: q.id,
     text: q.steps[0]?.prompt ?? prompt,
     ...(designs.length > 0 ? DESIGN_OWED : { owedBy: owed.blockerKind, because: owed.because }),
+    ...(designs.length === 0 && !awaitsMerge && owed.askedOfUserId && owed.askedOfUserId === decider
+      ? { deliverTo: decider }
+      : {}),
   });
   if (designs.length === 0) {
     return first(await ask(awaitsMerge ? { awaitsMerge: { issueId: awaitsMerge.issueId } } : {}));
@@ -133,6 +147,30 @@ export async function mintParkQuestion(
     minted ??= first(q);
   }
   return minted;
+}
+
+export async function putParkToDecider(
+  question: ParkQuestion,
+  projectId: string,
+): Promise<ParkQuestion> {
+  if (!question.deliverTo) return question;
+  try {
+    const delivery = await deliverParkQuestion({
+      projectId,
+      questionId: question.id,
+      deciderId: question.deliverTo,
+    });
+    return { ...question, delivery };
+  } catch (err) {
+    return {
+      ...question,
+      delivery: {
+        reached: false,
+        cause: `the delivery failed: ${err instanceof Error ? err.message : String(err)}`,
+        restoredBy: 'a project admin, once the chat server answers',
+      },
+    };
+  }
 }
 
 /** Who owes the question this park mints, by what it waits on (`park-owed.ts:parkOwedBy`, ISS-1127). */
@@ -171,11 +209,7 @@ async function parkOwedOf(input: MintParkQuestionInput, tx: DrizzleTx, needs: st
   });
 }
 
-/**
- * The member a park names as who owes its question, or undefined where it names none. An account
- * that is no member of the project is refused by name: nobody there could be asked, so the park would
- * wait on a person who never sees it (ISS-1863).
- */
+/** The member a park names as who owes its question; a non-member is refused by name, since nobody there could be asked (ISS-1863). */
 async function askedOfMember(
   input: MintParkQuestionInput,
   tx: DrizzleTx,

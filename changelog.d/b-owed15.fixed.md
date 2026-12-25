@@ -1,0 +1,1 @@
+**A master's owed list follows what a post names.** A post settles only the messages it names; placed rows stay listed; claimers are shown; old promises follow their thread; boot reads the whole week; open questions reach the line.

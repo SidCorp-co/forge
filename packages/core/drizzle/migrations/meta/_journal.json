@@ -5139,6 +5139,13 @@
       "when": 1852675200000,
       "tag": "0807_a_placement_stopped_after_its_bound_is_a_master_failure_of_its_own_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 808,
+      "version": "7",
+      "when": 1852761600000,
+      "tag": "0808_one_alert_per_master_outage_and_a_placement_failing_kind",
+      "breakpoints": true
     }
   ]
 }

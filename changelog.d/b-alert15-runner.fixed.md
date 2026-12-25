@@ -1,0 +1,1 @@
+**A runner whose master cannot start now says why.** Each placement try ends in a logged success or named failure, the beat names failing masters, a unit restart keeps master sessions, and stuck git helpers are killed.

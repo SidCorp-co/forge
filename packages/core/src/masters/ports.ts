@@ -85,6 +85,19 @@ export interface PushedRoomContext {
   decisions: { item: string; key: string; value: string; by: string; at: string }[];
 }
 
+export interface PersonQuestionOwed {
+  id: string;
+  on: string | null;
+  facts: {
+    ageHours: number;
+    duplicateOf: string | null;
+    owedBy: 'person' | 'master_or_peer' | 'machine';
+    namedDecider: boolean;
+    onIssue: boolean;
+    heardSince: number | null;
+  };
+}
+
 export interface RoomAskOwed {
   id: string;
   rid: string;
@@ -105,6 +118,7 @@ export interface RoomAskOwed {
     core?: true;
     asked?: { at: string; messageId: string | null; sinceMs: number; noAnswer?: true };
     answeredBy?: { project: string; at: string };
+    claimedBy?: string[];
   };
 }
 
@@ -248,8 +262,6 @@ export interface WaitingRequest {
   key: string;
 }
 
-// Handed in by the process entry at boot (ADR 0008: a domain imports only its own context or one before it); read only inside a call.
-
 export interface StewardAsk {
   actId: string;
   ask: string;
@@ -292,6 +304,8 @@ export interface MastersPorts {
   contentLanguageOf(projectId: string): Promise<string>;
   stewardAsks(projectId: string): Promise<StewardAsk[]>;
   questionsOwed(projectId: string): Promise<{ id: string; on: string | null }[]>;
+  /** Open questions a person owes, with their facts (ISS-2228); absent on a port that reads none. */
+  personQuestionsOwed?(projectId: string): Promise<PersonQuestionOwed[]>;
   landedWorkOwed(projectId: string): Promise<
     {
       issueId: string;

@@ -83,6 +83,26 @@ describe('the capability check answers what Forge holds, and counts the asks tha
     expect(JSON.stringify(res.body)).not.toContain('Corr3ct-H0rse');
   });
 
+  it('reads a key held only as a secret-typed variable as held: names it and its environment, never its value (ISS-2177)', async () => {
+    const token = await userToken(world.ownerId);
+    const add = await api(token, 'POST', `/api/projects/${world.projectId}/variables`, {
+      key: 'CABYCTL_KEY',
+      environment: 'stg',
+      type: 'secret',
+      protected: false,
+      value: 'Corr3ct-V4riable-Value',
+    });
+    expect(add.status, JSON.stringify(add.body)).toBeLessThan(300);
+    const res = await check(world.projectId, { want: 'the mail management API key' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const c = (res.body as { check: Check }).check;
+    expect(c.heldNone).toEqual([]);
+    expect(c.held.map((h) => h.name)).toEqual(['variable://CABYCTL_KEY@stg']);
+    expect(c.held[0]?.door).toContain('/api/jobs/self/variables/stg');
+    expect(c.say).not.toContain("owner's to supply");
+    expect(JSON.stringify(res.body)).not.toContain('Corr3ct-V4riable');
+  });
+
   it('counts each ask for what was held per project, day and kind, readable, and none for a project holding nothing', async () => {
     await check(world.projectId, { want: 'a browser and a login' });
     await check(world.projectId, { want: 'a browser', kind: 'browser' });

@@ -37,6 +37,8 @@ const DRAFT_DOOR =
   'reads a draft against the room-reply shape with POST /api/projects/:id/support/master-draft-checks { draft, rid?, thread }, `thread` being the thread you post into, so the check can show, for a draft that asks, the answer already given there and the decision already recorded on an issue';
 const READS_DOOR =
   "reads a thread of a room it reaches with GET /api/projects/:id/support/master-posts/threads/:thread?rid=<room> (the thread's recent posts) and GET /api/projects/:id/support/context?rid=<room>&thread=<thread> (its first message, what it quotes and its files), each taking the room and the thread";
+const RELEASE_DOOR =
+  "records a declared decider's go or hold on a release, said in a room it voices, with POST /api/projects/:id/support/master-release-decisions { rid, thread, message, project, version, decision }";
 const NEEDS_DOOR = 'puts a need to the owner with POST /api/projects/:id/support/technical-needs';
 
 export type RoomVoicing = 'converted' | 'relayed' | 'either';
@@ -49,7 +51,7 @@ export const masterDoors = (voicing: RoomVoicing): string => {
       : voicing === 'relayed'
         ? `, ${TELLS_DOOR}`
         : `, ${TELLS_DOOR} in a room still relayed, and in a room its binding converted ${POSTS_DOOR}`;
-  const fixes = voicing === 'relayed' ? '' : ` ${FIXES_DOOR},`;
+  const fixes = voicing === 'relayed' ? '' : ` ${FIXES_DOOR}, ${RELEASE_DOOR},`;
   return `${ANSWER_DOOR}${room},${fixes} ${READS_DOOR}, ${DRAFT_DOOR}, and ${NEEDS_DOOR}.`;
 };
 

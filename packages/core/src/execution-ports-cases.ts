@@ -7,6 +7,7 @@ import { idleStretchOf } from './idle-master-sweep.js';
 import { parksAnsweredByComment, staleIssuesOf, unaskedPersonWaitsOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts, RoomAskOwed } from './masters/index.js';
+import { questionsOwedToPerson } from './questions/index.js';
 import {
   askedOf,
   OVERDUE_AFTER_MS,
@@ -47,6 +48,7 @@ async function heardWithContext(projectId: string) {
         // asked and waiting on the person is neither: nothing is owed to the thread, and the master is not sent back to the person (ISS-1985)
         ...(asked ? { asked } : {}),
         ...(m.answeredBy ? { answeredBy: m.answeredBy } : {}),
+        ...(m.claimedBy?.length ? { claimedBy: m.claimedBy } : {}),
         ...(!asked && !m.answeredBy && m.sinceMs >= STATUS_DUE_AFTER_MS
           ? { statusDue: true as const }
           : {}),
@@ -82,6 +84,7 @@ export const casesOwedPorts: Pick<
   | 'parkAnswersOwed'
   | 'idleStretch'
   | 'unaskedWaitsOwed'
+  | 'personQuestionsOwed'
 > = {
   casesOwed: (projectId) => casesOwedMaster(projectId),
   roomAsksOwed: async (projectId) => [
@@ -108,6 +111,7 @@ export const casesOwedPorts: Pick<
       lastActivityAt: s.lastActivityAt,
       holder: s.holder.label,
     })),
+  personQuestionsOwed: (projectId) => questionsOwedToPerson(projectId),
   unaskedWaitsOwed: async (projectId) =>
     (await unaskedPersonWaitsOf(projectId)).map((u) => ({
       issueId: u.issueId,

@@ -31,6 +31,7 @@ import type { KernelActor } from '../lifecycle/index.js';
 import type { Actor } from './activity.js';
 import type { TransitionActor } from './actor-agency.js';
 import type { IssueCriteriaWeighing } from './criteria-weighing.js';
+import type { ParkDelivery, ParkDeliveryArgs } from './park-delivery.js';
 
 /** The project document as the issue kernel reads it. */
 export interface IssueProjectDocument {
@@ -168,6 +169,7 @@ interface IssuePorts {
   holdsOpenHumanQuestion: (issueId: SQLWrapper) => SQL;
   namedAnswererOf: (issueId: SQLWrapper) => SQL;
   personOwesAnAnswer: (executor: Tx, issueId: string) => Promise<boolean>;
+  deliverParkQuestion: (args: ParkDeliveryArgs) => Promise<ParkDelivery>;
   askParkQuestion: (
     executor: Tx,
     input: {
@@ -437,6 +439,7 @@ export const openParkWaitsOn = port('openParkWaitsOn');
 export const holdsOpenHumanQuestion = port('holdsOpenHumanQuestion');
 export const namedAnswererOf = port('namedAnswererOf');
 export const personOwesAnAnswer = port('personOwesAnAnswer');
+export const deliverParkQuestion = port('deliverParkQuestion');
 export const askParkQuestion = port('askParkQuestion');
 export const pendingDesignOfPark = port('pendingDesignOfPark');
 export const answerMergeQuestions = port('answerMergeQuestions');

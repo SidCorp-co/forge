@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
+import { raiseMasterOutage } from './master-outage.js';
 import { masterFailurePorts } from './ports.js';
 
 const TERMINAL = sql.raw(terminalAgentSessionStatuses.map((s) => `'${s}'`).join(', '));
@@ -155,6 +156,11 @@ const WORDS: Record<
     summary: `${box} stopped trying to start the master of ${project} after repeated failed starts, so nothing is driving its work. ${detail}`,
     nextStep: `Read the error named above, fix it on ${box}, then restart the runner daemon there: it tries no further start until it is restarted. \`forge-runner master status\` shows the same record.`,
   }),
+  placement_failing: ({ project, box, detail }) => ({
+    title: `The master of ${project} cannot be started`,
+    summary: `${box} is failing to start the master of ${project}. ${detail}`,
+    nextStep: `Read the error named above and fix it on ${box}; the box keeps trying with growing waits.`,
+  }),
 };
 
 /**
@@ -181,6 +187,16 @@ export async function tellMasterFailure(failure: MasterFailureRow): Promise<bool
       box: who?.box ?? 'its box',
       detail: failure.detail,
     });
+    if (failure.kind === 'placement_stopped') {
+      await raiseMasterOutage({
+        projectId: failure.projectId,
+        trigger: 'placement_stopped',
+        detail: failure.detail,
+        entityId: failureEntityId(failure.id),
+        words,
+      });
+      return true;
+    }
     await masterFailurePorts().tellOwner({
       projectId: failure.projectId,
       entityId: failureEntityId(failure.id),

@@ -19,7 +19,6 @@
 // A master edits or deletes its own post within a window (ISS-1238, `master-post-edit.ts`).
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
-import { findBindingWithConnectionById } from '../integrations/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { teamOnlyRoom } from './grants.js';
@@ -32,6 +31,7 @@ import {
   ridsOf,
   usersRoomRefusal,
   usersThreadRefusal,
+  whyUnbound,
 } from './master-post-refusals.js';
 import { rootOf } from './master-post-root.js';
 import { askNotInVoicedThreadRefusal, promiseNotVoicedRefusal } from './master-promise.js';
@@ -46,7 +46,7 @@ import { settledOnto, settleQuestion } from './question-settle.js';
 import { roomHandedQuestion } from './question-task.js';
 import { postClaimRefusal } from './released-claim.js';
 import { reportThreadFor } from './report-thread.js';
-import { boundButUndeclared, declareSupportRooms, heldElsewhere, roomIsBound } from './rooms.js';
+import { boundButUndeclared, declareSupportRooms, roomIsBound } from './rooms.js';
 import { isQuestionThread } from './rules.js';
 import { type SessionDoor, screenForThread } from './screen.js';
 import { placedConversation, sharedReach } from './shared-thread.js';
@@ -156,22 +156,6 @@ export async function sharedRoomsOf(projectId: string): Promise<RoomRow[]> {
 }
 
 const doorOf = (p: Postable): SessionDoor => (p.team ? 'operations-reply' : 'support-reply');
-const WHERE_BOUND = 'Project settings → Integrations → Rocket.Chat';
-
-/** Why a room the project held once takes no post now. */
-async function whyUnbound(room: RoomRow): Promise<string> {
-  const pair = await findBindingWithConnectionById(room.bindingId);
-  const why = !pair
-    ? 'the binding that named it is gone'
-    : !pair.binding.active
-      ? `its binding ${room.bindingId} is switched off`
-      : !pair.connection.active
-        ? `its Rocket.Chat connection ${pair.connection.id} is switched off`
-        : `its binding ${room.bindingId} no longer names it`;
-  return (await heldElsewhere(room.rid, room))
-    ? `${why}, and another project's binding answers that group now, so a post there is that project's master's`
-    : `${why}; a project admin switches the binding on, or names the room in it again, in ${WHERE_BOUND}`;
-}
 
 /** The refusal for a named room no binding of the project answers now: one it never bound, or one switched off. */
 export async function roomRefusal(
@@ -292,6 +276,7 @@ async function postInNamedThread(
   if (isQuestionThread(input.thread)) return questionThreadRefusal(input.thread);
   // a room its project's master voices: the master answers in the thread, trusted with what it posts (ISS-1885)
   if (await isVoiced(room)) return postInVoicedThread(actor, room, input);
+  if (input.attachments?.length) return noFileRefusal();
   const unvoiced = promiseNotVoicedRefusal(input) ?? askNotInVoicedThreadRefusal(input);
   if (unvoiced) return unvoiced;
   if (!at.team) return usersThreadRefusal(room.rid, input.thread);
@@ -470,7 +455,12 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
 
 async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Promise<Posted> {
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
-  if (input.attachments?.length) return noFileRefusal();
+  const files = input.attachments?.length ? noFileRefusal() : null;
+  // a room named that is no voiced room of this project refuses the file before any room is looked for (ISS-1568)
+  if (files && input.rid) {
+    const named = (await roomsOfProject(actor.projectId)).find((r) => r.rid === input.rid);
+    if (!named || !(await isVoiced(named))) return files;
+  }
   // a room whose binding names this project in agent.projects takes its master's posts too (ISS-1230)
   const { rooms, own, followed } = await masterReach(actor.projectId, input.rid);
   if (input.rid && !rooms.some((r) => r.room.rid === input.rid)) {
@@ -488,7 +478,7 @@ async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Pr
           recording.room,
           input as typeof input & { thread: string },
         );
-      return postAtTop(actor, recording, input.text, input.thread, input.report, input);
+      return files ?? postAtTop(actor, recording, input.text, input.thread, input.report, input);
     }
     // another project's shared operations room takes this project's posts in its own thread alone,
     // or in one it has standing in (ISS-1439); the reads apply the same rule (`sharedReach`)
@@ -510,6 +500,7 @@ async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Pr
   const opening = input.rid ? rooms.find((r) => r.room.rid === input.rid) : undefined;
   if (opening && (await isVoiced(opening.room)))
     return openVoicedThread(actor, opening.room, input);
+  if (files) return files;
   // naming no room, a post goes to the project's own; a followed room takes one it names
   const chosen = topLevelRoomOf(input.rid ? rooms : own, input.rid);
   if (!chosen.ok) return chosen;

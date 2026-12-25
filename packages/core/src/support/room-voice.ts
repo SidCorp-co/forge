@@ -104,6 +104,7 @@ export const ROOM_SAID: Partial<Record<SaidKey, string>> = {
   'issues.rule.personPaused': 'a person paused it; it resumes when they say',
   'issues.rule.releaseRunning': 'a release in progress holds it',
   'issues.rule.reopen': 'sent back with a reason; it is taken up again',
+  'issues.rule.reopenBy': 'sent back with a reason; it is taken up again',
   'issues.rule.withheld': 'held back: nothing is started on it until that is cleared',
   'issues.standing.act.markMerged': 'record the merged change on the issue',
   'issues.standing.act.moveOnRefused': 'move it on once what stopped it is cleared',

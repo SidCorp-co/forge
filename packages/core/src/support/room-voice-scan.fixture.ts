@@ -55,6 +55,13 @@ export const ALLOWED: readonly Allowed[] = [
       "a refusal or next step read by the master at the master-fixes door (ISS-2091): it names the master's own door for a declared act, no sentence a room reader reads",
   },
   {
+    file: 'support/access.ts',
+    phrase:
+      "records a declared decider's go or hold on a release, said in a room it voices, with POST /api/projects/:id/support/master-release-decisions { rid, thread, message, project, version, decision }",
+    reason:
+      "a refusal or next step read by the master at a room act it cannot make (ISS-2199): it names the master's own door for a release decision, no sentence a room reader reads",
+  },
+  {
     file: 'support/master-fix.ts',
     phrase:
       "is not a room this project's master voices (its binding carries no `masterVoice`), so no declared act runs from it. A room with its own session proposes with propose_fix; a master runs an act only in a room it voices.",

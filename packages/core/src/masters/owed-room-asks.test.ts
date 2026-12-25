@@ -149,3 +149,29 @@ describe('the tree and the attachments in the pushed text (ISS-2041, ISS-2081)',
     expect(line).toContain('2 more attachments not shown: no door fetches');
   });
 });
+
+describe('what the owed line teaches about settling and claiming (judge 14, ISS-2193 c7, ISS-2227 c3)', () => {
+  it('says a post with no `answers` settles none', () => {
+    const line = roomAsksLine(heard(1));
+    expect(line).toContain('with no `answers` it settles none');
+    expect(line).not.toContain('posted before it');
+  });
+
+  it('says who else claimed a message placed on another project in this one’s thread, and not that it was placed on this one', () => {
+    const [one] = heard(1);
+    const line = roomAsksLine([
+      {
+        ...(one as RoomAskOwed),
+        heard: {
+          author: 'owner',
+          messageId: 'x',
+          edit: false,
+          basis: 'placed',
+          claimedBy: ['forge'],
+        },
+      },
+    ]);
+    expect(line).toContain('forge also claimed it');
+    expect(line).not.toContain("placed it on your project's point");
+  });
+});

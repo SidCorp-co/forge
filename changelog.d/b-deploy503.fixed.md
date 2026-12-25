@@ -1,0 +1,1 @@
+**A forge-dev deploy's outage is read by name:** the deploy workflow samples /api/health every second and warns DEPLOY_GAP with the longest non-200 run, until the stop-order fix lands in Coolify (ISS-2140).

@@ -48,7 +48,7 @@ export const SUPPORT_REST_CARDS = {
     practice: [
       'Read the thread first (`GET …/master-posts/threads/:thread`): post nothing the room agent or another master already said. `claimedBy` on a message names the project that took it; one answer per message is your own discipline, so leave it to that project unless it hands it over.',
       'A report goes in the room’s report thread: name the room’s `reportThread` from the rooms read as `thread`, never an asker’s thread.',
-      'Show a person only what opens in the chat: a marked screenshot or a rendered diagram as a picture, never a path, a file:// or a localhost link on this box. This door carries no file (SUPPORT_MASTER_POST_FILE): say in one line what you could not show.',
+      'Show a person only what opens in the chat: a marked screenshot or a rendered diagram as a picture, never a path, a file:// or a localhost link on this box. In a room you voice, `attachments` posts the picture after your text; elsewhere a file goes through master-tells.',
     ],
     example: {
       text: 'The reorder fix is live in 1.31.1: a reorder right after checkout now shows this order.',
@@ -116,6 +116,32 @@ export const SUPPORT_REST_CARDS = {
     family: 'rooms',
     audience: ['master'],
     scenarios: ['a role a member was told to hold, asked of them again: BC-10'],
+  },
+  'POST /api/projects/:id/support/master-release-decisions': {
+    purpose:
+      'Records a declared decider’s go or hold on a release said in a room you voice, citing their own message; the release moves as a session’s record moves it.',
+    situations: [
+      {
+        when: 'a decider the project declares says go, approved or hold on a release in a room you voice, and no room session is there to record it',
+        do: 'record it at once: `rid` of the room, `thread` and `message` of their own message, `project`, the whole `version` and `decision` (`approve` or `return`); your reply then reports what the answer says moved',
+        watch:
+          'a message not a member’s own in that room is refused SUPPORT_RELEASE_DECISION_NOT_HIS_MESSAGE, an undeclared speaker SUPPORT_DECIDER_NOT_DECLARED, a room you do not voice SUPPORT_RELEASE_DECISION_ROOM_NOT_VOICED; nothing is recorded then',
+      },
+    ],
+    practice: ['The record names you as recorder and quotes their message as its source.'],
+    example: {
+      rid: 'GENERAL',
+      thread: 'a1b2c3',
+      message: 'd4e5f6',
+      project: 'forge',
+      version: '0.80.0',
+      decision: 'approve',
+    },
+    redFlag:
+      'Asking the orchestrator to approve a release on a decider’s go said in a room you voice.',
+    family: 'rooms',
+    audience: ['master'],
+    scenarios: ['a decider’s go said in a room its master voices, recorded by no door: ISS-2199'],
   },
   'POST /api/projects/:id/support/master-notes': {
     purpose:
@@ -293,13 +319,13 @@ export const SUPPORT_REST_CARDS = {
         when: 'a room should hear an answer, or a release you watched go live is to be told in the project’s thread',
         do: 'hand its page’s `card` to the room’s bot: the lines as facts, `attachments: card.attachments`',
         watch:
-          'the cover and shots are the judges’ marks; pick no file of your own; master-posts takes no `attachments`: SUPPORT_MASTER_POST_FILE',
+          'the cover and shots are the judges’ marks; pick no file of your own; in a room you voice master-tells is closed (SUPPORT_RELAY_CLOSED): post the shots with master-posts `attachments`',
       },
       {
         when: 'a person should get a file, images or a PDF that a Forge upload already holds, in their thread',
-        do: 'name each upload in `attachments` (`{ target: issue | comment | session, attachmentId }`, at most four) beside the facts: the room’s agent posts them in the thread and says what they show',
+        do: 'name each upload in `attachments` (`{ target: issue | comment | session, attachmentId }`, at most four) beside the facts: the room’s agent posts them in the thread and says what they show; in a room you voice there is no agent, so put them in master-posts instead',
         watch:
-          'master-posts carries no file: it is refused SUPPORT_MASTER_POST_FILE; attach the file to the issue first',
+          'master-posts takes the same `attachments` in a room you voice, posted after your text; in any other room it is refused SUPPORT_MASTER_POST_FILE; attach the file to the issue first',
       },
       {
         when: 'the thread is refused SUPPORT_THREAD_UNKNOWN: the chat server holds no such thread in that room',

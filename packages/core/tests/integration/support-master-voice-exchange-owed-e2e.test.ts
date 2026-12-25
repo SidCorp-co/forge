@@ -256,7 +256,7 @@ describe('ISS-2207: a carried backlog row is retracted, not deleted', () => {
     });
     expect(await owedTo(w.projectId)).toEqual(['carried in error']);
     await db.execute(
-      sql`UPDATE support_actions SET output = jsonb_set(output, '{voiced,retracted}', '{"issue":"ISS-2207"}'::jsonb) WHERE room_id = ${roomId}::uuid AND output->'voiced'->>'backlog' = 'true'`,
+      sql`UPDATE support_actions SET output = jsonb_set(output, '{voiced,retracted}', '{"issue":"ISS-2207","at":"2026-12-24T13:08:00Z"}'::jsonb) WHERE room_id = ${roomId}::uuid AND output->'voiced'->>'backlog' = 'true'`,
     );
     expect(await owedTo(w.projectId)).toEqual([]);
     const [kept] = await rows<{ n: number }>(
@@ -287,7 +287,7 @@ describe('ISS-2207: a master post answers only the message it names, and only by
     expect(await owedTo(w.projectId)).toEqual([]);
   });
 
-  it('a post naming no message settles the messages of its own thread placed on its project before it, and nothing else (red before: it settled none)', async () => {
+  it('a post naming no message settles none, whichever project or thread it stands in (decision 2026-12-24, judge 14)', async () => {
     await clear();
     await seedPlaced({
       text: 'A',
@@ -315,7 +315,7 @@ describe('ISS-2207: a master post answers only the message it names, and only by
       points: ['wait:open'],
     });
     await masterPost(at(20));
-    expect(await owedTo(w.projectId)).toEqual(['other thread', 'later']);
+    expect(await owedTo(w.projectId)).toEqual(['A', 'other thread', 'later']);
     expect(await owedTo(EPOD)).toEqual(['for epod']);
   });
 
@@ -349,8 +349,8 @@ describe('ISS-2207: a master post answers only the message it names, and only by
   });
 });
 
-describe('ISS-2193 c1: an owner message the forge master answered in its thread without naming it is not owed (message 3c497009)', () => {
-  it('a plain same-thread post by the master settles the owner message placed on its project', async () => {
+describe('ISS-2193 c1/c7: an owner message stays owed until a post names it, whatever the master posted in its thread (message 3c497009)', () => {
+  it('a plain same-thread post by the master that names nothing leaves the owner message owed; naming it settles it', async () => {
     await clear();
     await seedPlaced({
       text: 'owner asks',
@@ -360,6 +360,9 @@ describe('ISS-2193 c1: an owner message the forge master answered in its thread 
     });
     expect(await owedTo(w.projectId)).toEqual(['owner asks']);
     await masterPost(at(15));
+    expect(await owedTo(w.projectId)).toEqual(['owner asks']);
+    const [owner] = await roomMessagesOwed(w.projectId);
+    await masterPost(at(16), { answers: [String(owner?.id)] });
     expect(await owedTo(w.projectId)).toEqual([]);
   });
 });
@@ -392,8 +395,9 @@ describe('ISS-2207: the boot sweep carries only what is genuinely owed (the 460 
     const ago = (min: number) => new Date(now.getTime() - min * MIN);
     const placed = { points: ['wait:open'] };
     // 450 messages placed on this project, all followed by a master post of this project in their thread
-    for (let i = 0; i < 450; i += 1)
-      await seedPlaced({
+    const byThread = new Map<string, string[]>();
+    for (let i = 0; i < 450; i += 1) {
+      const id = await seedPlaced({
         text: `old ${i}`,
         created: ago(900 - i),
         projects: [w.projectId],
@@ -401,10 +405,12 @@ describe('ISS-2207: the boot sweep carries only what is genuinely owed (the 460 
         voiced: null,
         thread: `T${i % 30}`,
       });
+      byThread.set(`T${i % 30}`, [...(byThread.get(`T${i % 30}`) ?? []), id]);
+    }
     for (let t = 0; t < 30; t += 1)
       await db.execute(
         sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
-            VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${`T${t}`}, 'routed', 'session', 'master_post', '{"text":"done"}'::jsonb, ${sqlTimestamp(ago(60))})`,
+            VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${`T${t}`}, 'routed', 'session', 'master_post', ${JSON.stringify({ text: 'done', answers: byThread.get(`T${t}`) })}::jsonb, ${sqlTimestamp(ago(60))})`,
       );
     // the genuinely owed: unanswered, placed on this project, in a thread no master posted in
     for (const text of ['owed 1', 'owed 2'])

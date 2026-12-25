@@ -145,6 +145,7 @@ export const ROOM_ACT_CARDS = {
     ],
     practice: [
       'Every message you are handed ends in a reply or a silence; a turn that does neither is handed again.',
+      'A message that calls you by name is never silent because its thread is another project’s: answer in one line whose it is, and hand it to that project in a case, support.case_say with its `project` (ISS-2043).',
     ],
     example: { thread: THREAD, message: MESSAGE, reason: 'thanks for the fix; nothing asked' },
     // ISS-1243: in the shared sid-email room, sid-desk posted a turn-failed line for a mail request

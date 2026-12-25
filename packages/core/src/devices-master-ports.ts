@@ -3,6 +3,7 @@
 
 import { provideMasterFailurePorts } from './devices/index.js';
 import { emitPipelineWedge, resolvePipelineWedge } from './pipeline/index.js';
+import { handOwnerNotice } from './support/index.js';
 import { wakeMastersForProject } from './ws/index.js';
 
 const ports = {
@@ -27,6 +28,12 @@ const ports = {
       summary: notice.summary,
       nextStep: notice.nextStep,
     }),
+  tellChannel: (notice: {
+    projectId: string;
+    key: string;
+    lines: readonly string[];
+    ask: string;
+  }) => handOwnerNotice({ ...notice, kind: 'master-outage' }),
   untellOwner: resolvePipelineWedge,
 };
 

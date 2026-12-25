@@ -79,9 +79,9 @@ describe('a secret kept from a room is usable at the acting door after 0780', ()
       sql`SELECT scope FROM project_secrets WHERE project_id = ${world.projectId}::uuid AND name = ${NAME}`,
     );
     expect(held).toEqual([{ scope: 'room' }]);
-    // and 0791 holds it as the one sensitive variable of its new ref, none left under the old one
+    // and 0791 holds it as the one sensitive variable of its new ref, none left under the old one (the world's own test secret is another name)
     const variables = await rows<{ key: string }>(
-      sql`SELECT key FROM project_variables WHERE project_id = ${world.projectId}::uuid AND type = 'secret'`,
+      sql`SELECT key FROM project_variables WHERE project_id = ${world.projectId}::uuid AND type = 'secret' AND key LIKE ${`secret://%/${NAME}`}`,
     );
     expect(variables).toEqual([{ key: `secret://room/${NAME}` }]);
   });

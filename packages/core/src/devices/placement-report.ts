@@ -6,6 +6,7 @@ import { runners, terminalAgentSessionStatuses } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { utf16String } from '../lib/utf16-string.js';
 import { clearMasterFailures, openMasterFailure } from './master-failures.js';
+import { judgeFailingPlacement } from './master-outage.js';
 
 export const PLACEMENT_WIRE_MAX = 50;
 export const PLACEMENT_DETAIL_UNITS = 600;
@@ -17,21 +18,37 @@ const stoppedSchema = z
     name: z.string().trim().min(1).max(200),
     attempts: z.number().int().min(1).max(1_000_000),
     errorKind: z.string().trim().min(1).max(80),
+    /** Unix second of the first failed start of this outage; an older box does not say. */
+    firstAt: z.number().int().min(0).optional(),
     at: z.number().int().min(0),
     detail: utf16String(PLACEMENT_DETAIL_UNITS),
   })
   .strict();
+
+const distinctProjects = (list: { projectId: string }[]) =>
+  new Set(list.map((s) => s.projectId)).size === list.length;
 
 const placementReportSchema = z
   .object({
     stopped: z
       .array(stoppedSchema)
       .max(PLACEMENT_WIRE_MAX)
-      .refine((list) => new Set(list.map((s) => s.projectId)).size === list.length, {
-        error: 'names a project twice',
-      }),
+      .refine(distinctProjects, { error: 'names a project twice' }),
+    /** Masters with failed starts that the box still retries (ISS-2259); absent from an older box. */
+    failing: z
+      .array(stoppedSchema)
+      .max(PLACEMENT_WIRE_MAX)
+      .refine(distinctProjects, { error: 'names a project twice' })
+      .default([]),
   })
-  .strict();
+  .strict()
+  .refine(
+    (r) => {
+      const stopped = new Set(r.stopped.map((s) => s.projectId));
+      return r.failing.every((f) => !stopped.has(f.projectId));
+    },
+    { error: 'names a project in both stopped and failing', path: ['failing'] },
+  );
 
 export type PlacementReport = z.infer<typeof placementReportSchema>;
 
@@ -74,12 +91,14 @@ export async function heartbeatMasterPlacements(
         .where(and(eq(runners.deviceId, deviceId), eq(runners.type, 'claude-code')))
     ).map((r) => r.projectId),
   );
-  const unbound = read.report.stopped.findIndex((s) => !bound.has(s.projectId));
-  if (unbound >= 0) {
-    return refused(
-      deviceId,
-      `masterPlacements.stopped.${unbound}.projectId: this box is not bound to that project`,
-    );
+  for (const list of ['stopped', 'failing'] as const) {
+    const unbound = read.report[list].findIndex((s) => !bound.has(s.projectId));
+    if (unbound >= 0) {
+      return refused(
+        deviceId,
+        `masterPlacements.${list}.${unbound}.projectId: this box is not bound to that project`,
+      );
+    }
   }
 
   const named = new Set(read.report.stopped.map((s) => s.projectId));
@@ -100,20 +119,42 @@ export async function heartbeatMasterPlacements(
       now,
     });
   }
-  const standing = [
-    ...((await db.execute(sql`
-      SELECT project_id FROM master_failures
-       WHERE device_id = ${deviceId} AND kind = 'placement_stopped' AND cleared_at IS NULL`)) as Iterable<{
-      project_id: string;
-    }>),
-  ];
-  for (const f of standing) {
-    if (!named.has(f.project_id)) {
-      await clearMasterFailures({
-        projectId: f.project_id,
-        deviceId,
-        kind: 'placement_stopped',
-      });
+  for (const f of read.report.failing) {
+    const firstAt = new Date((f.firstAt ?? f.at) * 1000);
+    await openMasterFailure({
+      projectId: f.projectId,
+      deviceId,
+      sessionId: null,
+      kind: 'placement_failing',
+      detail: placementDetail(f),
+      // born told: the outage alert below is the one telling
+      told: true,
+      now: firstAt,
+    });
+    await judgeFailingPlacement({
+      projectId: f.projectId,
+      attempts: f.attempts,
+      firstAt,
+      detail: placementDetail(f),
+      now,
+    });
+  }
+  const namedFailing = new Set(read.report.failing.map((f) => f.projectId));
+  for (const [kind, names] of [
+    ['placement_stopped', named],
+    ['placement_failing', namedFailing],
+  ] as const) {
+    const standing = [
+      ...((await db.execute(sql`
+        SELECT project_id FROM master_failures
+         WHERE device_id = ${deviceId} AND kind = ${kind} AND cleared_at IS NULL`)) as Iterable<{
+        project_id: string;
+      }>),
+    ];
+    for (const f of standing) {
+      if (!names.has(f.project_id)) {
+        await clearMasterFailures({ projectId: f.project_id, deviceId, kind });
+      }
     }
   }
   return { ack: { masterPlacements: { accepted: true } } };

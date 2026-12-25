@@ -7,6 +7,7 @@ export const MASTER_FAILURE_KINDS = [
 	"mcp_disconnected",
 	"login_expired",
 	"placement_stopped",
+	"placement_failing",
 ] as const;
 export type MasterFailureKind = (typeof MASTER_FAILURE_KINDS)[number];
 

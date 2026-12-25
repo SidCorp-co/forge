@@ -76,4 +76,27 @@ describe('a bound room is read for what its group said while core was down (ISS-
     expect(await copies(asked)).toBe(1);
     expect((await operations()).at(-1)?.input.missed).toBe(0);
   });
+  it('finds a lost message that older than the newest one already held (vwyQ2EJAauyYNiAW7, ISS-2231 c3)', async () => {
+    const newer = chat.wroteWhileAway(
+      chat.rid,
+      OWNER,
+      'Tin nhắn mới hơn đã có',
+      new Date(Date.now() - 20 * 60_000),
+    );
+    resetBackfillForTest();
+    await backfillBoundRooms();
+    expect(await copies(newer)).toBe(1);
+    const lost = chat.wroteWhileAway(
+      chat.rid,
+      OWNER,
+      'Tin nhắn bị mất lúc core tắt',
+      new Date(Date.now() - 30 * 60_000),
+    );
+    expect(await copies(lost)).toBe(0);
+    resetBackfillForTest();
+    await backfillBoundRooms();
+    expect(await copies(lost)).toBe(1);
+    expect(await copies(newer)).toBe(1);
+    await w.settleMoving();
+  });
 });

@@ -215,9 +215,12 @@ export class StandInRocketChat implements ChatServer {
         this.historyReads += 1;
         const rid = url.searchParams.get('roomId') ?? '';
         const oldest = url.searchParams.get('oldest') ?? '';
+        const latest = url.searchParams.get('latest');
         const count = Number(url.searchParams.get('count') ?? '50');
         const messages = this.history
-          .filter((m) => m.rid === rid && String(m.ts) > oldest)
+          .filter(
+            (m) => m.rid === rid && String(m.ts) > oldest && (!latest || String(m.ts) < latest),
+          )
           .sort((a, b) => String(b.ts).localeCompare(String(a.ts)))
           .slice(0, count);
         return json(200, { success: true, messages });

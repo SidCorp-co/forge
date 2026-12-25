@@ -1,8 +1,7 @@
 // Reads each bound room's group history missed while core was down (ISS-2231) and stores it through the inbound path.
 
-import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { supportActions, supportRooms } from '../db/schema-support.js';
+import { supportRooms } from '../db/schema-support.js';
 import {
   buildRoutes,
   decideSkip,
@@ -17,8 +16,9 @@ import { insertAction, type RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
 
 export const BACKFILL_WINDOW_MS = 7 * 24 * 60 * 60_000;
-/** At most this many messages of one room are read in one backfill; reaching it is recorded as `truncated`. */
+/** One read of the history asks for this many messages. */
 export const BACKFILL_COUNT = 200;
+export const BACKFILL_PAGES = 10;
 
 export const BACKFILL_TOOL = 'room_backfill';
 export const BACKFILL_UNREADABLE = 'ROOM_BACKFILL_UNREADABLE';
@@ -30,30 +30,6 @@ const failing = new Set<string>();
 export function resetBackfillForTest(): void {
   done.clear();
   failing.clear();
-}
-
-export async function lastSeenOn(rid: string): Promise<Date | null> {
-  const rows = await db
-    .select({ at: supportActions.createdAt, input: supportActions.input })
-    .from(supportActions)
-    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
-    .where(
-      and(
-        eq(supportRooms.rid, rid),
-        eq(supportActions.kind, 'message_in'),
-        eq(supportActions.actorKind, 'member'),
-      ),
-    )
-    .orderBy(desc(supportActions.createdAt))
-    .limit(200);
-  let newest: Date | null = null;
-  for (const r of rows) {
-    const said = (r.input as { ts?: unknown } | null)?.ts;
-    const parsed = typeof said === 'string' ? new Date(said) : null;
-    const at = parsed && !Number.isNaN(parsed.getTime()) ? parsed : r.at;
-    if (!newest || at > newest) newest = at;
-  }
-  return newest;
 }
 
 async function recordFailure(room: RoomRow, since: Date, detail: string): Promise<void> {
@@ -77,17 +53,29 @@ async function recordFailure(room: RoomRow, since: Date, detail: string): Promis
 }
 
 export async function backfillRoom(room: RoomRow, now = new Date()): Promise<number | null> {
-  const floor = new Date(now.getTime() - BACKFILL_WINDOW_MS);
-  const last = await lastSeenOn(room.rid);
-  const since = last && last > floor ? last : floor;
-  let read: Awaited<ReturnType<typeof fetchRoomMessagesSince>>;
+  const since = new Date(now.getTime() - BACKFILL_WINDOW_MS);
+  let read: NonNullable<Awaited<ReturnType<typeof fetchRoomMessagesSince>>> | null = [];
+  let truncated = false;
   let auth: Awaited<ReturnType<typeof roomAuth>>['auth'];
   try {
     auth = (await roomAuth(room)).auth;
-    read = await fetchRoomMessagesSince(auth, room.rid, {
-      count: BACKFILL_COUNT,
-      oldest: since.toISOString(),
-    });
+    let latest: string | undefined;
+    for (let page = 0; page < BACKFILL_PAGES; page += 1) {
+      const got = await fetchRoomMessagesSince(auth, room.rid, {
+        count: BACKFILL_COUNT,
+        oldest: since.toISOString(),
+        ...(latest ? { latest } : {}),
+      });
+      if (!got) {
+        read = null;
+        break;
+      }
+      read.push(...got);
+      const oldestOfPage = got[0]?.ts;
+      if (got.length < BACKFILL_COUNT || !oldestOfPage || oldestOfPage === latest) break;
+      latest = oldestOfPage;
+      if (page === BACKFILL_PAGES - 1) truncated = true;
+    }
   } catch (err) {
     await recordFailure(room, since, err instanceof Error ? err.message : String(err));
     return null;
@@ -136,7 +124,7 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
       since: since.toISOString(),
       read: read.length,
       missed: missed.length,
-      ...(read.length >= BACKFILL_COUNT ? { truncated: true } : {}),
+      ...(truncated ? { truncated: true } : {}),
     },
   });
   logger.info(
@@ -148,7 +136,6 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
   return missed.length;
 }
 
-/** Every bound room not yet read this process reads its group's history (boot, then each sweep for a room that failed). */
 export async function backfillBoundRooms(): Promise<void> {
   const rooms = await db.select().from(supportRooms).orderBy(supportRooms.createdAt);
   for (const room of rooms) {
