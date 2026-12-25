@@ -86,7 +86,6 @@ describe('a bound room is read for what its group said while core was down (ISS-
     resetBackfillForTest();
     await backfillBoundRooms();
     expect(await copies(newer)).toBe(1);
-    // the lost one was written BEFORE it, while core was down; the group went on talking after
     const lost = chat.wroteWhileAway(
       chat.rid,
       OWNER,
@@ -96,7 +95,6 @@ describe('a bound room is read for what its group said while core was down (ISS-
     expect(await copies(lost)).toBe(0);
     resetBackfillForTest();
     await backfillBoundRooms();
-    // red before: the read began after the newest message held and never looked back at the gap
     expect(await copies(lost)).toBe(1);
     expect(await copies(newer)).toBe(1);
     await w.settleMoving();

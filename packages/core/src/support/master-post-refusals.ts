@@ -91,7 +91,6 @@ export function questionWayOn(thread: string): string {
 
 const WHERE_BOUND = 'Project settings → Integrations → Rocket.Chat';
 
-/** Why a room the project held once takes no post now. */
 export async function whyUnbound(room: RoomRow): Promise<string> {
   const pair = await findBindingWithConnectionById(room.bindingId);
   const why = !pair

@@ -61,7 +61,6 @@ const input = (
   ...over,
 });
 
-// ISS-2144 c3: a reconcile's bulk reopen and a verdict's read differently on the row.
 describe('a reopened issue names who sent it back', () => {
   const VERDICT = '1a2b3c4d-1111-4222-8333-444455556666';
   const reconcile = reopenSourceOf(

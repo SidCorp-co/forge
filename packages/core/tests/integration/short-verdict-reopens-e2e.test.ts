@@ -106,7 +106,6 @@ describe('a short reaches an issue as a fail does (ISS-1989)', () => {
     await rows(
       sql`UPDATE issues SET merged_commit_sha = ${'3b0f13ee87b8000000000000000000000000beef'} WHERE id = ${strange}`,
     );
-    // since ISS-981 the verdict door refuses evidence from a revision the landing does not hold, so the short is never recorded
     const res = await api(token, 'POST', `/api/issues/${strange}/verdicts`, {
       criterion: 1,
       verdict: 'short',

@@ -97,7 +97,6 @@ export interface IssueStandingInput {
   answered?: Pick<ParkAnsweredView, 'hold' | 'resume'> | null;
   /** The move that parked it at `on_hold`: its reason, and whether a run (not a person) made it. */
   park?: { reason: string | null; byAgent: boolean } | null;
-  /** At `reopen`: who sent it back, as the reopen move named it ("reconcile ISS-1989", "verdict 1a2b3c4d"); absent for any other reopen. */
   reopenedBy?: string | null;
   /** A design revision drawn under it that its approver returned and nobody has redrawn. */
   designReturned?: { flow: string; title: string; revision: number } | null;

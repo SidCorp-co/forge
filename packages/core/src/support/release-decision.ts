@@ -211,7 +211,6 @@ export async function decideReleaseFromMessage(
     conversationId: null,
     thread: input.thread,
     kind: out.ok ? 'operation' : 'refused',
-    // a voiced room has no session: its master records the act, and the row says so (ISS-2199)
     actorKind: master ? 'core' : 'session',
     ...(master ? { actorLabel: 'master' } : {}),
     tool: 'release_decision',

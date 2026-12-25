@@ -1,9 +1,4 @@
-// One alert per outage of a project's master (ISS-2259). A client learned of a 13-hour outage by
-// asking: a master that could not be placed raised nothing until the box's own bound (31 minutes),
-// and a master that simply was not there raised nothing at all. Every trigger below ends in
-// `raiseMasterOutage`, which holds the dedupe: one open row per project, so a second trigger or a
-// second heartbeat in the same outage adds nothing, and the one recovery line follows when the
-// master is placed again. Core states facts; the room's agent words them for the client.
+// One alert per outage of a project's master (ISS-2259); `raiseMasterOutage` holds the dedupe, one open row per project.
 
 import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import { sql } from 'drizzle-orm';
@@ -16,13 +11,9 @@ import { masterFailurePorts } from './ports.js';
 const TERMINAL = sql.raw(terminalAgentSessionStatuses.map((s) => `'${s}'`).join(', '));
 const rowsOf = <T>(r: unknown) => [...(r as Iterable<T>)];
 
-/** Minutes a placement may keep failing, on the box's heartbeat, before it is an outage. */
 export const OUTAGE_FAILING_MINUTES = 16;
-/** Minutes with claimable work and no live master before it is an outage (no box report needed). */
 export const OUTAGE_NO_MASTER_WITH_WORK_MINUTES = 15;
-/** Consecutive failed starts, with claimable work, that are an outage whatever the clock says. */
 export const OUTAGE_FAILURES_WITH_WORK = 3;
-/** Minutes without a live master that are an outage for any reason. */
 export const OUTAGE_GONE_MINUTES = 60;
 
 export type OutageTrigger =
@@ -32,7 +23,6 @@ export type OutageTrigger =
   | 'master_gone'
   | 'placement_stopped';
 
-/** What a heartbeat's failing placement owes: nothing yet, or the alert and why. */
 export function placementTriggerOf(a: {
   attempts: number;
   failingMinutes: number;
@@ -43,10 +33,6 @@ export function placementTriggerOf(a: {
   return null;
 }
 
-/**
- * What a project with no live master owes after `goneMinutes`. A master that ended `completed` with
- * no work waiting is an idle retirement: deliberate, and nobody is waiting on it.
- */
 export function absenceTriggerOf(a: {
   goneMinutes: number;
   claimable: boolean;
@@ -82,16 +68,10 @@ async function projectNameOf(projectId: string): Promise<string> {
   return p?.name ?? 'a project';
 }
 
-/**
- * Open the outage of `projectId`, or find the one standing; tell the operator and the project's
- * channel only for the one that opens. Returns true where this call told.
- */
 export async function raiseMasterOutage(args: {
   projectId: string;
   trigger: OutageTrigger;
-  /** The last placement error, or what is known of why the master is off. */
   detail: string;
-  /** The operator notice's entity; the recovery resolves it. */
   entityId?: string;
   words?: OutageWords;
   now?: Date;
@@ -153,7 +133,6 @@ async function claimableOf(projectId: string): Promise<boolean> {
   return (totals.get(projectId) ?? 0) > 0;
 }
 
-/** A heartbeat names a placement still failing: alert when it has failed long enough, or often enough with work waiting. */
 export async function judgeFailingPlacement(args: {
   projectId: string;
   attempts: number;
@@ -183,11 +162,6 @@ export async function judgeFailingPlacement(args: {
   });
 }
 
-/**
- * The timed half: a project with no live master past its bound raises the alert with no box report
- * needed, and an outage whose master is placed again gets its one recovery line. Stood-down and
- * archived projects, and projects no box is bound to, are nobody's outage.
- */
 export async function sweepMasterOutages(
   now: Date = new Date(),
 ): Promise<{ raised: number; recovered: number }> {
@@ -236,7 +210,6 @@ export async function sweepMasterOutages(
   return out;
 }
 
-/** The master serves again where a live master session stands and no placement failure does. */
 export async function recoverMasterOutages(now: Date = new Date()): Promise<number> {
   const healthy = rowsOf<{ id: string; project_id: string; entity_id: string }>(
     await db.execute(sql`

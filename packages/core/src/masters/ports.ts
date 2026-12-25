@@ -118,7 +118,6 @@ export interface RoomAskOwed {
     core?: true;
     asked?: { at: string; messageId: string | null; sinceMs: number; noAnswer?: true };
     answeredBy?: { project: string; at: string };
-    /** The projects the receiver placed it on where that is not this master's: they claimed it, and it sits in this project's own thread (ISS-2227). */
     claimedBy?: string[];
   };
 }
@@ -262,8 +261,6 @@ export interface WaitingRequest {
   kind: 'issue' | 'requirement';
   key: string;
 }
-
-// Handed in by the process entry at boot (ADR 0008: a domain imports only its own context or one before it); read only inside a call.
 
 export interface StewardAsk {
   actId: string;

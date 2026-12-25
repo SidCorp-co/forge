@@ -1,15 +1,6 @@
 #!/usr/bin/env node
-// ISS-2140: forge-dev's compose app is stopped before its replacement is healthy, so web and API
-// answer 503/502 for the gap. The workflow cannot close that gap (Coolify's stop order is an
-// application setting), but it can read it: this samples /api/health every second while it waits
-// for the pushed commit, and names the longest run of non-200 answers instead of leaving the
-// outage to be found by a person.
-//
-//   node scripts/deploy-gap-probe.mjs <healthUrl> <versionUrl> <sha> <waitMinutes> [--strict]
-//
-// Exit 1 when the commit is never served, or (with --strict) when any sample was not 200.
+// ISS-2140: samples /api/health while waiting for the pushed commit and names the longest non-200 run.
 
-/** Longest run of non-200 samples: `{ samples, failed, longest, firstFailAt }` (seconds are sample indexes). */
 export function gapOf(samples) {
   let longest = 0;
   let run = 0;
@@ -28,7 +19,6 @@ export function gapOf(samples) {
   return { samples: samples.length, failed, longest, firstFailAt };
 }
 
-/** The line that names an outage, or null when every sample was 200. */
 export function gapMessage(gap, healthUrl) {
   if (gap.failed === 0) return null;
   return `DEPLOY_GAP: ${healthUrl} did not answer 200 in ${gap.failed} of ${gap.samples} one-second samples, the longest run ${gap.longest} s (first at sample ${gap.firstFailAt}): the old container stopped before the new one read healthy (ISS-2140)`;

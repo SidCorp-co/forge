@@ -139,7 +139,6 @@ export interface MasterFailurePorts {
     summary: string;
     nextStep: string;
   }): Promise<void>;
-  /** Hand the project's bound channel the facts of an outage, once per `key`; its agent words them (ISS-2259). */
   tellChannel(notice: {
     projectId: string;
     key: string;

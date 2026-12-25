@@ -1,8 +1,5 @@
-// What a master promised a room, kept as data (ISS-1885, REQ-128, roto 2026-12-18): "I will ask you X" in
-// prose was owed to nobody and was asked eleven hours late. A post naming `promise` has core store one owed
-// item of its thread BEFORE the words go out (a `routed` row under the tool `master_promise`, so no new
-// storage), and only a later delivered post naming it in `closes` settles it. It reaches the master's pass
-// once its time is out (`masters/owed-room-asks.ts`). Core writes none of the words.
+// What a master promised a room, kept as data (ISS-1885): a post naming `promise` stores one owed item of its thread
+// before the words go out, and only a later delivered post naming it in `closes` settles it.
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
 import { and, asc, eq, isNotNull, or, sql } from 'drizzle-orm';
@@ -70,10 +67,6 @@ async function closedBy(id: string): Promise<boolean> {
   return Boolean(row);
 }
 
-/**
- * The project a promise is charged to: the master that made it (`input.for`); for one recorded before that field,
- * the project whose thread it was made in (`technical-channel.ts:projectOfThread`), else the room's project.
- */
 async function promiseOwnerOf(row: {
   roomId: string;
   thread: string | null;
@@ -104,7 +97,6 @@ export async function closesRefusal(
     .from(supportActions)
     .where(and(eq(supportActions.id, closes), eq(supportActions.tool, PROMISE_TOOL)))
     .limit(1);
-  // a promise recorded before the owner field is closable by the master whose thread it was made in (ISS-2207 c5)
   if (
     !row ||
     row.roomId !== room.id ||
@@ -164,13 +156,6 @@ export async function forgetPromise(id: string): Promise<void> {
     .where(and(eq(supportActions.id, id), eq(supportActions.tool, PROMISE_TOOL)));
 }
 
-/**
- * The promises of `projectId`'s master whose time is out and that no delivered post has closed, oldest first. A
- * promise records the project of the master that made it (`input.for`); one recorded before that field carries none
- * and was filed under the project that holds the room, so its owner is read from the thread it was made in: the
- * project whose recorded thread it is in a shared operations room (`technical-channel.ts:projectOfThread`), else the
- * room's project (ISS-2207 criterion 5).
- */
 export async function roomPromisesOwed(
   projectId: string,
   now: Date = new Date(),

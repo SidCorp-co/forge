@@ -105,7 +105,6 @@ export async function questionFactsOf(
   return out;
 }
 
-/** Each row with `facts`: null on a question that is not open. */
 export async function withFacts<T extends { id: string; projectId: string; status: string }>(
   rows: T[],
 ): Promise<Array<T & { facts: QuestionFacts | null }>> {

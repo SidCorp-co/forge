@@ -18,7 +18,6 @@ import { roomAuth } from './thread.js';
 export const BACKFILL_WINDOW_MS = 7 * 24 * 60 * 60_000;
 /** One read of the history asks for this many messages. */
 export const BACKFILL_COUNT = 200;
-/** At most this many reads (newest page first) of one room in one backfill; reaching it is recorded as `truncated`. */
 export const BACKFILL_PAGES = 10;
 
 export const BACKFILL_TOOL = 'room_backfill';
@@ -54,9 +53,6 @@ async function recordFailure(room: RoomRow, since: Date, detail: string): Promis
 }
 
 export async function backfillRoom(room: RoomRow, now = new Date()): Promise<number | null> {
-  // From the start of the window, never from the newest message held: a message that arrived live after the
-  // gap (or before this read ran) would put that newest message past the lost one, and the gap would never be
-  // looked at (ISS-2231 criterion 3). The store is idempotent on the message id, so a wider read adds nothing twice.
   const since = new Date(now.getTime() - BACKFILL_WINDOW_MS);
   let read: NonNullable<Awaited<ReturnType<typeof fetchRoomMessagesSince>>> | null = [];
   let truncated = false;
@@ -140,7 +136,6 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
   return missed.length;
 }
 
-/** Every bound room not yet read this process reads its group's history (boot, then each sweep for a room that failed). */
 export async function backfillBoundRooms(): Promise<void> {
   const rooms = await db.select().from(supportRooms).orderBy(supportRooms.createdAt);
   for (const room of rooms) {

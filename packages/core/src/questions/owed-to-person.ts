@@ -3,19 +3,12 @@ import { db } from '../db/client.js';
 import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
 import { type QuestionFacts, questionFactsOf } from './open-facts.js';
 
-/** An open question a person owes, with the facts the master reads to tell a live wait from a stale or repeated one. */
 export interface PersonOwedQuestion {
   readonly id: string;
   readonly on: string | null;
   readonly facts: QuestionFacts;
 }
 
-/**
- * Every open question of `projectId` blocked on a person (`human`), oldest first, with its facts (ISS-2228
- * criteria 1 and 2). Core posts none of them: the master reads the facts and asks the owner itself, or answers or
- * voids what is already answered, repeated or no owner's decision. Before, only the questions owed to agents
- * reached a master's line, so a person's open question stood on no one's.
- */
 export async function questionsOwedToPerson(projectId: string): Promise<PersonOwedQuestion[]> {
   const rows = await db
     .select({

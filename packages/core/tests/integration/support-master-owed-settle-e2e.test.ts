@@ -156,7 +156,6 @@ describe('ISS-2207: migration 0803 restores only the rows 0802 retracted that no
     expect((await isRetracted(elsewhere))?.retracted).toBe(true);
     expect((await isRetracted(other))?.retracted).toBe(true);
     // `answered` carries 0802's mark and a post that names nothing follows it, which settles nothing (judge 14): owed again.
-    // `other` was retracted by another issue and stays off
     expect((await owedTo(w.projectId)).sort()).toEqual(['answered', 'unanswered']);
   });
 });
@@ -193,7 +192,6 @@ describe('FB-836: the master-posts answer itself shows the owed item gone, and s
     expect(await owedTo(w.projectId)).toEqual(['B']);
     const plain = await post({ text: 'Mục B cũng xong rồi.' });
     expect(plain.status, JSON.stringify(plain.body)).toBe(201);
-    // a post naming nothing settles nothing: B stays owed, and the answer says so
     expect((plain.body as { owed: { id: string }[] }).owed.map((o) => o.id)).toEqual([b]);
     expect((plain.body as { note?: string }).note).toContain('settled none');
     expect(await owedTo(w.projectId)).toEqual(['B']);

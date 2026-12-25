@@ -363,10 +363,7 @@ export type SupportReleaseDecisionRequest = z.infer<
 	typeof supportReleaseDecisionRequestSchema
 >;
 
-/**
- * The same decision as the master of a room it voices records it (ISS-2199): that room has no session
- * to make the act, so the master names the room and cites the decider's own message in it.
- */
+/** The same decision as the master of a room it voices records it, citing the decider's message (ISS-2199). */
 export const supportMasterReleaseDecisionRequestSchema =
 	supportReleaseDecisionRequestSchema.extend({
 		rid: z
@@ -653,10 +650,6 @@ export type SupportMasterPostAttachment = z.infer<
 
 export const supportMasterPostRequestSchema = z.strictObject({
 	text: z.string().trim().min(3).max(4000),
-	/**
-	 * Posted after the text in a room the master voices (ISS-2180). Into a room an agent speaks in it is
-	 * refused `SUPPORT_MASTER_POST_FILE` (ISS-1568): its uploads are named in master-tells instead.
-	 */
 	attachments: z
 		.array(supportMasterPostAttachmentSchema)
 		.min(1)

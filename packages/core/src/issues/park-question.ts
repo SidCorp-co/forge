@@ -43,9 +43,7 @@ export type ParkQuestion = {
   text: string;
   owedBy: ParkBlockerKind;
   because: string;
-  /** The project's product decider it is owed to: put to them where the project's `decisionVenue` says once the move commits (ISS-2112). */
   deliverTo?: string;
-  /** Where it reached them, or why it reached none: set by {@link putParkToDecider}. */
   delivery?: ParkDelivery;
 };
 
@@ -151,12 +149,6 @@ export async function mintParkQuestion(
   return minted;
 }
 
-/**
- * Put a park's question to the product decider it is owed to, where the project's `decisionVenue` says:
- * the one delivery a park's question had none of (ISS-2112), run after the move commits, as the questions
- * door runs it for a question asked with `product: true`. The question's own words go, once; where no
- * route reaches them the answer says why, and the move stands either way.
- */
 export async function putParkToDecider(
   question: ParkQuestion,
   projectId: string,
@@ -217,11 +209,7 @@ async function parkOwedOf(input: MintParkQuestionInput, tx: DrizzleTx, needs: st
   });
 }
 
-/**
- * The member a park names as who owes its question, or undefined where it names none. An account
- * that is no member of the project is refused by name: nobody there could be asked, so the park would
- * wait on a person who never sees it (ISS-1863).
- */
+/** The member a park names as who owes its question; a non-member is refused by name, since nobody there could be asked (ISS-1863). */
 async function askedOfMember(
   input: MintParkQuestionInput,
   tx: DrizzleTx,

@@ -79,7 +79,6 @@ describe('backfillRoom', () => {
   it('reads from the start of the window and back through full pages, so a gap with newer messages after it is found (ISS-2231 c3)', async () => {
     const now = new Date('2026-12-25T03:00:00Z');
     const at = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
-    // 203 messages in the window: the lost one (m0) is the OLDEST, 202 newer ones sit after it
     const all = Array.from({ length: 203 }, (_, i) => ({
       id: `m${i}`,
       ts: at(5000 - i),
@@ -92,7 +91,6 @@ describe('backfillRoom', () => {
         .slice(0, 200)
         .sort((a, b) => a.ts.localeCompare(b.ts));
     expect(await backfillRoom(room, now)).toBe(203);
-    // red before: it asked for the newest message held onward and never looked back at m0
     expect(state.handled).toContain('m0');
     expect(state.handled).toHaveLength(203);
     expect(state.asked[0]?.oldest).toBe(

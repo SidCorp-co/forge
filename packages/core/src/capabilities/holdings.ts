@@ -40,10 +40,8 @@ export interface HeldBoxMode {
   online: number;
 }
 
-/** A secret-typed Variables entry (ISS-2177): its name and the environment it is set for, never its value. */
 export interface HeldVariable {
   key: string;
-  /** The environment it is set for; null where it is set for every environment. */
   environment: string | null;
 }
 
@@ -61,7 +59,6 @@ export interface Holdings {
   strayTestSecrets: string[];
   /** Every other stored secret, by `scope/name`: held, never readable here. */
   secrets: string[];
-  /** Secret-typed Variables entries of every environment: held beside the secrets store, read at a run door. */
   variables: HeldVariable[];
   environments: HeldEnvironment[];
   boxes: HeldBoxMode[];

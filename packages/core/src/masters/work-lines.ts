@@ -12,7 +12,6 @@ type ItemOf<T> = T extends readonly (infer I)[] ? I : never;
 type OwedKeys = {
   [K in keyof Owed]?: (item: ItemOf<NonNullable<Owed[K]>>) => string | string[];
 };
-/** The owed lists said on the line and never counted: none of them wakes a pass by itself (ISS-2228). */
 export const SAID_NOT_COUNTED: ReadonlySet<string> = new Set([
   'contentLanguage',
   'liveChecksWaiting',

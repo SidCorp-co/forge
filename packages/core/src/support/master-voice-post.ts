@@ -68,7 +68,6 @@ async function reservedBefore(
   return { ok: true, value: { conversationId: conversation.id, askId: reserved.value.id } };
 }
 
-/** A post's files checked and staged on the chat server, unposted: the room's one voice carries them itself (ISS-2180). */
 async function stagedFiles(
   actor: { userId: string; projectId: string },
   room: RoomRow,
@@ -98,7 +97,6 @@ export async function postInVoicedThread(
     attachments?: PostedImage[];
   }>
 > {
-  // the files are checked and staged before the words go out: a refusal leaves the room untouched
   const files = await stagedFiles(actor, room, input.attachments);
   if (!files.ok) return files;
   const unkept = await closesRefusal(room, input.thread, input.closes, actor.projectId);

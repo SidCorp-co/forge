@@ -68,9 +68,6 @@ export const masterFailures = pgTable(
   }),
 );
 
-// One alert per outage of a project's master (ISS-2259): the row is the dedupe record, open from
-// the first alert until the master is placed again, so a second trigger or heartbeat in the same
-// outage adds none. `entity_id` is the operator notice the recovery resolves.
 export const masterOutages = pgTable(
   'master_outages',
   {

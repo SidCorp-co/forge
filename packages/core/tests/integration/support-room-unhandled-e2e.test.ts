@@ -50,8 +50,6 @@ describe('ISS-1046: a member message the room cannot take is never lost silently
       { thread: first, code: 'HANDLE_HAS_NO_NAME', message: first },
       { thread: second, code: 'HANDLE_HAS_NO_NAME', message: second },
     ]);
-    // the person is told nothing; the technical channel's agent is handed one notice for both messages
-    // (ISS-1531, ISS-2228): a `message_in` fact whose ownerNotice is a room-notice, and core posts no line of it
     const notices = () =>
       rows<{ lines: string[] }>(sql`
         SELECT input -> 'ownerNotice' -> 'lines' AS lines FROM support_actions

@@ -248,10 +248,8 @@ describe('ISS-2207 c5: a promise made before the owner field was recorded is cha
       VALUES (${epodRoom}::uuid, ${epod}::uuid, ${THREAD_MAIL}, 'routed', 'session', 'master_promise',
               ${JSON.stringify({ what: 'legacy promise made in mail’s thread', by: w.ownerId, voice: 'master', dueAt: new Date(now - 3_600_000).toISOString() })}::jsonb, ${new Date(now - 5 * 3_600_000).toISOString()}::timestamptz)
       RETURNING id`);
-    // red before: it was filed under the room's project, so the master of that project owed it
     expect((await roomPromisesOwed(epod)).map((x) => x.id)).not.toContain(String(p?.id));
     expect((await roomPromisesOwed(mail)).map((x) => x.id)).toContain(String(p?.id));
-    // and its author's closing post is accepted, the room's project's is refused (55cb470f: SUPPORT_PROMISE_UNKNOWN before)
     const room = await roomById(epodRoom);
     if (!room) throw new Error('no room');
     expect(await closesRefusal(room, THREAD_MAIL, String(p?.id), mail)).toBeNull();

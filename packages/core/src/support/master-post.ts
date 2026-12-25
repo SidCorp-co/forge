@@ -276,7 +276,6 @@ async function postInNamedThread(
   if (isQuestionThread(input.thread)) return questionThreadRefusal(input.thread);
   // a room its project's master voices: the master answers in the thread, trusted with what it posts (ISS-1885)
   if (await isVoiced(room)) return postInVoicedThread(actor, room, input);
-  // every other room is spoken in by its agent, which posts a master's file (ISS-1568, ISS-2180)
   if (input.attachments?.length) return noFileRefusal();
   const unvoiced = promiseNotVoicedRefusal(input) ?? askNotInVoicedThreadRefusal(input);
   if (unvoiced) return unvoiced;
@@ -456,7 +455,6 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
 
 async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Promise<Posted> {
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
-  // only a room its master voices takes the master's file itself (ISS-2180); any other refuses it below
   const files = input.attachments?.length ? noFileRefusal() : null;
   // a room named that is no voiced room of this project refuses the file before any room is looked for (ISS-1568)
   if (files && input.rid) {

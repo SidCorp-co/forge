@@ -21,12 +21,6 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-record-route.ts
 // @direct-test-of packages/core/src/support/access.ts
 //
-// ISS-2199: a declared decider's go said in a room its master voices reached no door (release_decision
-// is a room session's act and a voiced room has none), so production waited three days. The master
-// records it with `master-release-decisions`, citing the decider's own message; a speaker the project
-// does not declare is refused by name and nothing is recorded; the audit row names the master.
-// ISS-2180: master-tells is closed in a voiced room while master-posts refused every file, so no door
-// showed a picture there. master-posts now posts the upload after its text, in a thread or opening one.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
@@ -122,7 +116,6 @@ describe("ISS-2199: a declared decider's go in a room the master voices is recor
       decision: 'approve',
     });
     expect(refusalCodes(out.body)).toContain('SUPPORT_NOT_THE_ROOM_SESSION');
-    // the refusal names the master's door
     expect(JSON.stringify(out.body)).toContain('master-release-decisions');
   });
 
@@ -141,7 +134,6 @@ describe("ISS-2199: a declared decider's go in a room the master voices is recor
     expect(row).toMatchObject({ decision: 'approved', decided_by_chat_name: '@bob' });
     expect(row?.reason).toContain(message);
     expect(row?.reason).toContain('Ok cho lên 0.80.0 nhé');
-    // the audit row: the master as recorder, the decider's message as the source
     const [audit] = await rows<{
       actor_kind: string;
       actor_label: string | null;

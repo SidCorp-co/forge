@@ -80,7 +80,6 @@ export interface IssueRowRaw {
   owes_answer: boolean;
   asked_of: string | null;
   holds_dependents: boolean;
-  /** At `reopen`: the reason of the move that sent it back (`fail-reopen.ts:reopenSourceLead` leads it). */
   reopen_reason: string | null;
   park_entry: { reason: string | null; agency: string; actorType: string } | null;
   /** The issue's newest reasoned decision, as `activity_log` carries it (ISS-1751); null for none or a closed issue. */

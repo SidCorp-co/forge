@@ -188,7 +188,6 @@ export async function tellMasterFailure(failure: MasterFailureRow): Promise<bool
       detail: failure.detail,
     });
     if (failure.kind === 'placement_stopped') {
-      // one alert per outage: a placement that failed long enough was told already (ISS-2259)
       await raiseMasterOutage({
         projectId: failure.projectId,
         trigger: 'placement_stopped',
