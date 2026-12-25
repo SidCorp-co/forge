@@ -152,9 +152,14 @@ export async function fetchRoomHistory(
 export async function fetchRawRoomHistory(
   auth: RocketChatRestAuth,
   rid: string,
-  opts: { count: number; oldest: string },
+  opts: { count: number; oldest: string; latest?: string },
 ): Promise<unknown[] | null> {
-  const params = { roomId: rid, count: String(opts.count), oldest: opts.oldest };
+  const params: Record<string, string> = {
+    roomId: rid,
+    count: String(opts.count),
+    oldest: opts.oldest,
+    ...(opts.latest ? { latest: opts.latest } : {}),
+  };
   const key = `${HISTORY_ENDPOINTS[0]} ${rid}`;
   const cached = endpointByRoom.get(key);
   const order = cached

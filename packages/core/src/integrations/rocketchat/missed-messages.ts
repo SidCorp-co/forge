@@ -11,7 +11,7 @@ import { fetchRawRoomHistory, type RocketChatRestAuth } from './rest-client.js';
 export async function fetchRoomMessagesSince(
   auth: RocketChatRestAuth,
   rid: string,
-  opts: { count: number; oldest: string },
+  opts: { count: number; oldest: string; latest?: string },
 ): Promise<RocketChatIncomingMessage[] | null> {
   const raw = await fetchRawRoomHistory(auth, rid, opts);
   if (!raw) return null;
