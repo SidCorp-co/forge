@@ -1,1 +1,0 @@
-**The web app backs off when core fails to answer.** A live read (activity, attention, runs) whose answers fail now waits twice as long after each failure, up to two minutes, and resets after one good answer.

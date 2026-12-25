@@ -9,6 +9,29 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1147] - 2026-12-25
+
+Room messages reach the right project, failed masters say why, and private-address connections are refused
+
+### Fixed
+
+- **A room read on boot, a placed master can post.** A bound room reads what its group said while core was down and takes each missing message once; a master the owed list placed on a thread posts in it.
+- **A set_env order now carries an IPv4 or CIDR list.** IP_DENYLIST=185.100.87.0/24,47.77.203.255 is accepted; a bad octet, a prefix above 32 or an empty element is refused by name.
+- **A GitLab address through the Forge git proxy with no namespace is now refused by shape.** `gitlab.com/repo.git` behind the proxy names the valid shapes instead of asking to bind the repository.
+- **Owed follows the placement.** A message is owed to the project the receiver placed it on,; a post settles only the message it names; a master post can name the Forge question a chat reply answers.
+- **A restored row keeps its place.** The boot sweep no longer takes back a row a migration restored owed for its age; a teammate's later message still answers no ask placed on a master.
+- **Core writes no owner-facing prose.** Venue sweep gone, a product question posts only its asker's words, room notices are facts for the agent, open questions carry facts, a placement settles its answer, a no-change day hands no daily review.
+- **The web app backs off when core fails to answer.** A live read (activity, attention, runs) whose answers fail now waits twice as long after each failure, up to two minutes, and resets after one good answer.
+- **A project a message is placed on can now read it.** A thread two projects record belongs to both, the 97 stripped rows are restored, and the receiver's retry shares one settle rule.
+- **A master the runner stopped placing now reaches core as a failure of its own.** After the bound of failed starts, the heartbeat names it and core opens a `placement_stopped` failure, cleared when a later beat drops it.
+- **A master placed with many inherited runs now starts, and a failed start says why.** The brief goes to `claude --bg` by file, not argv; failed starts are named, backed off and stopped.
+- **A room's login failure is recorded once when two turn ends race.** The check and the record hold one lock, for a raise as for a refusal, so no duplicate row lands in the operations room's log.
+- **A failed raise names its cause.** A login failure or room notice no session can take is recorded with the refusal's own code, once per run of failures and retried. Five base reds were stale tests.
+
+### Security
+
+- **A connection to a private, loopback or metadata address is refused when written, and sign-in is limited per account as well as per address.** The client address is read from Cloudflare's header, not a forwarded-for chain a client writes.
+
 ## [0.4.0-dev.1146] - 2026-12-24
 
 Partial runner releases, clearer sharing refusals, and argument tree rules any agent can run

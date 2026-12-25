@@ -1,1 +1,0 @@
-**A master the runner stopped placing now reaches core as a failure of its own.** After the bound of failed starts, the heartbeat names it and core opens a `placement_stopped` failure, cleared when a later beat drops it.
