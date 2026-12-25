@@ -1,10 +1,4 @@
-// ISS-2304: the newest run of each issue (`GET runs/standing`, Needs you, standings) weighs the runs
-// that carry a run group through a CTE reading `r.metadata ? 'runGroup'` over every run of the
-// project and their wide metadata: 12.9 to 23.9 thousand buffers for 44 thousand planted runs, none
-// of them carrying a group. The statement now says the key itself, so the partial index of runs that
-// carry one (`pipeline_runs_run_group_idx`, migration 0809) answers it. This plants a project with
-// many runs, none grouped but one, and holds the statement to the buffers its plan touches and its
-// answer to the run that carries the group.
+// ISS-2304: the newest run of each issue is held to the buffers its plan touches.
 // @direct-test-of packages/core/src/runs/read.ts
 
 import { sql } from 'drizzle-orm';

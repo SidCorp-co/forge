@@ -56,7 +56,6 @@ export async function handleSupportMessage(input: {
   route: Route;
   m: RocketChatIncomingMessage;
   shape: RoomShape;
-  /** A replayed message keeps the time its chat server gave it, never the time of the replay (the owed read ages by it). */
   writtenAt?: Date;
 }): Promise<void> {
   const { route } = input;

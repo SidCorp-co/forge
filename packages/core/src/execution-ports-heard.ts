@@ -1,6 +1,4 @@
-// The messages heard in a room a master voices, as its owed read lists them (`masters/owed-room-asks.ts`); split out of
-// `execution-ports-cases.ts`. The read is bounded: the owed line names only HEARD_LISTED_MAX of them, so only those are
-// given their thread context, and it stops between round trips once the caller that asked for it is gone.
+// The messages heard in a room a master voices, as its owed read lists them (`masters/owed-room-asks.ts`).
 
 import type { RoomAskOwed } from './masters/index.js';
 import { HEARD_LISTED_MAX } from './masters/owed-room-asks.js';
@@ -14,13 +12,11 @@ import {
   STATUS_DUE_AFTER_MS,
 } from './support/index.js';
 
-/** Each message heard in a voiced room, with the thread context pushed once per thread of the newest listed (ISS-1885, ISS-2207). */
 export async function heardWithContext(projectId: string, signal?: AbortSignal) {
   const pushed = new Map<string, ReturnType<typeof pushedContextOf>>();
   const out: RoomAskOwed[] = [];
   const owed = await roomMessagesOwed(projectId, new Date(), signal);
   signal?.throwIfAborted();
-  // the owed line names the newest of the waiting ones and counts the rest: only those are given their thread's context
   const listed = new Set(
     owed
       .filter((m) => !m.answeredBy)
@@ -30,7 +26,6 @@ export async function heardWithContext(projectId: string, signal?: AbortSignal) 
   );
   const askedOfOwed = await askedOf(owed.filter((m) => !m.answeredBy));
   signal?.throwIfAborted();
-  // the wait past the status mark is a fact on the record, read by the room's latency bars
   await recordStatusDue(owed.filter((m) => !askedOfOwed.has(m.id) && !m.answeredBy));
   for (const m of owed) {
     signal?.throwIfAborted();
@@ -52,7 +47,6 @@ export async function heardWithContext(projectId: string, signal?: AbortSignal) 
         edit: m.edit,
         ...(m.basis ? { basis: m.basis } : {}),
         ...(pushedHere ? { pushed: pushedHere } : {}),
-        // asked and waiting on the person is neither: nothing is owed to the thread, and the master is not sent back to the person (ISS-1985)
         ...(asked ? { asked } : {}),
         ...(m.answeredBy ? { answeredBy: m.answeredBy } : {}),
         ...(m.claimedBy?.length ? { claimedBy: m.claimedBy } : {}),

@@ -155,7 +155,6 @@ const readIssueActivityRows = (projectIds: string[]) =>
     .where(inArray(issues.projectId, projectIds))
     .groupBy(issues.projectId);
 
-/** Each project's newest run write, one index entry deep a project (`pipeline_runs_project_updated_idx`), never every run it holds. */
 const readRunActivityRows = async (projectIds: string[]) =>
   [
     ...((await db.execute(sql`

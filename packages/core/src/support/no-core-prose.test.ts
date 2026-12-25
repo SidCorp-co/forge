@@ -1,4 +1,3 @@
-// Core writes no owner-facing prose (ISS-2228): a core notice is facts handed to the agent that words it.
 // @direct-test-of packages/core/src/support/last-resort.ts
 // @direct-test-of packages/core/src/support/login-failed.ts
 // @direct-test-of packages/core/src/support/account-limit.ts
@@ -8,9 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '..');
-// A sentence literal: a capital, five or more words, closed by . : ? ! (English or Vietnamese)
 const SENTENCE = /(['"`])[A-ZÀ-Ỵ][^'"`\n]*(?: [^'"`\n]*){4,}[.:?!]\1/u; // i18n-allow: the Vietnamese capitals a sentence opens with
-// Sentences core once posted to a room, named so a return reads red by its own words (ISS-2111 c16).
 const RETIRED = [
   'A product question needs your decision',
   'product questions wait on you in this thread',

@@ -1,9 +1,4 @@
-// ISS-2304: `GET /api/projects/health` took each project's newest run write with
-// `max(updated_at) ... GROUP BY project_id` over `pipeline_runs`, which read every run the project
-// holds with its metadata: 11,063 buffers (46 ms) for the 44 thousand runs a planted project holds,
-// on a page that waits for it (4.7 s on forge-dev). This plants a project with many runs and holds
-// the statement that answers the newest run write to the buffers its plan touches, and its answer
-// to the newest `updated_at` the project's runs hold.
+// ISS-2304: the newest run write of a project is held to the buffers its plan touches.
 // @direct-test-of packages/core/src/health/project-health.ts
 
 import { sql } from 'drizzle-orm';
@@ -13,7 +8,6 @@ import { closeWorld, testEnv } from '../helpers/ecosystem-world.js';
 import { createTestProject, createTestUser } from '../helpers/factories.js';
 
 const RUNS = 20_000;
-/** One index entry deep, a project: a few buffers; read whole, one for every few runs. */
 const BUFFERS_CEILING = 100;
 
 let projectId: string;

@@ -49,7 +49,6 @@ export const askNotInVoicedThreadRefusal = (
       )
     : null;
 
-// Charged to the master's project (`input.for`), not the record's project it was posted through (ISS-2207).
 const chargedTo = (projectId: string) =>
   sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text) = ${projectId}`;
 

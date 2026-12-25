@@ -1,12 +1,4 @@
-// ISS-2304: every read that derives an issue's standing (the open list, standings, Needs you,
-// Activity, the forecast) sends one statement for its rows, and that statement looked for each
-// issue's newest reasoned decision with `a.action = 'record.decision'`. The partial index that
-// holds record events (`activity_log_record_issue_idx`, `WHERE action LIKE 'record.%'`) is chosen
-// only where the statement says `LIKE 'record.%'` itself, so the planner read every activity row
-// of every issue and filtered them: at 300 rows of history an issue, 400 open issues touched
-// 128,131 buffers (278 ms) and, with the same read repeated by each route, the page waited on it.
-// This plants issues with a long history and holds the rows statement to the buffers its plan
-// touches: the history an issue holds must not be what a read of its row pays for.
+// ISS-2304: the standing rows statement is held to the buffers its plan touches.
 // @direct-test-of packages/core/src/issues/standing-rows.ts
 
 import { sql } from 'drizzle-orm';
@@ -17,7 +9,6 @@ import { createTestIssue, createTestProject, createTestUser } from '../helpers/f
 
 const ISSUES = 40;
 const HISTORY = 400;
-/** With the index chosen the statement touches about a dozen buffers an issue; read whole, 400 a row. */
 const BUFFERS_CEILING = 3000;
 
 let projectId: string;
@@ -28,7 +19,6 @@ beforeAll(async () => {
   projectId = (await createTestProject(owner)).id;
   for (let seq = 1; seq <= ISSUES; seq++)
     await createTestIssue(projectId, owner, seq, { status: 'open', createdAt: new Date() });
-  // history accumulates across issues over time, so one issue's rows lie on many pages, as on forge-dev
   await db.execute(sql`
     INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload, created_at)
     SELECT i.id, 'user', ${owner}, 'human', 'issue.statusChanged',
@@ -46,7 +36,6 @@ type Unsafe = (
   params?: unknown[],
 ) => PromiseLike<unknown> & { handle: () => unknown };
 
-/** The statements `read` sends, each with its text and bound values. */
 async function sentBy(
   read: () => Promise<unknown>,
 ): Promise<{ text: string; params: unknown[] }[]> {

@@ -61,11 +61,6 @@ const writtenAt = (ts: string | undefined): Date | undefined => {
 
 type Replayed = { id: string; ts?: string | undefined; tmid?: string | undefined };
 
-/**
- * A message Forge already holds that the bot answered in its thread, in a post Forge never recorded (core was down),
- * is not owed: the answer is recorded once per thread, stamped with the bot post's own time, so the owed read
- * settles it by the same rule as any answer (ISS-2207 c6). A post Forge recorded settles by what it names, never here.
- */
 async function recordAnsweredHeld(
   room: RoomRow,
   held: readonly Replayed[],

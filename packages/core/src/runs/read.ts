@@ -252,11 +252,6 @@ async function eventsOf(run: RunStanding): Promise<{ events: RunEvent[]; hasMore
  * one, read once a project, where each issue weighed every run of its project (ISS-1070 r8: 162
  * thousand buffers for 88 issues).
  */
-/**
- * The key a run group is kept under, written into the statement as a literal: a partial index is
- * chosen only where the statement itself says the predicate it holds, never through a bound value
- * (`pipeline_runs_run_group_idx`, migration 0809).
- */
 const RUN_GROUP_KEY_SQL = sql.raw(`'${RUN_GROUP_METADATA_KEY}'`);
 
 function latestRunOfEach(
