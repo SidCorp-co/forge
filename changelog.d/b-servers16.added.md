@@ -1,1 +1,1 @@
-**The servers door now runs the phone-canonical scripts and the gwork inventory bot.** `node dist/scripts/phone-canonical-dry-run.js`, `phone-canonical-apply.js` and `/usr/local/bin/gwork-inventory-bot` (version, allowlist-add, group-link, reprocess-no-name) are listed commands with typed options (ISS-2280).
+**The servers door now runs the phone-canonical scripts and the gwork inventory bot.** Both are listed commands with typed options (ISS-2280).
