@@ -7,14 +7,11 @@ import {
   RELEASE_NOTE_TITLE_WORDS_MAX,
 } from '@forge/contracts/release-notes';
 import type { ReleaseEndedRunHold } from '@forge/contracts/releases';
-import { readAdmissibleIssues, readOwedComments } from '../devices/index.js';
+import type { readAdmissibleIssues } from '../devices/index.js';
 import { type GuideSlug, guideCall } from '../guides/index.js';
 import { agrees } from '../lib/plural.js';
-import { admissibleLine, type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
-import { withHandover } from './carried.js';
+import { admissibleLine, type RunSlotsNow, slotsFull } from './admissible-line.js';
 import { contentLanguageLine } from './content-language-line.js';
-import { lastFinishedPassStart } from './last-pass.js';
-import { actionableOwed } from './owed-actionable.js';
 import { type AnswerOwed, answersLine } from './owed-answers.js';
 import { casesLine } from './owed-cases.js';
 import { confirmsLine } from './owed-confirms.js';
@@ -25,59 +22,47 @@ import {
   requestsLine,
   unhandledRoomLine,
 } from './owed-drafts.js';
-import { holdOffOf, lineOf } from './owed-held.js';
-import { idleLine, idleOwed } from './owed-idle.js';
-import { liveChecksLine, readLiveChecks } from './owed-live-checks.js';
+import { idleLine } from './owed-idle.js';
+import { liveChecksLine } from './owed-live-checks.js';
 import { landedWorkLine, mergesLine } from './owed-merges.js';
 import { parkAnswersLine } from './owed-parks.js';
-import {
-  recordingsLine,
-  releaseHoldsLine,
-  releasesLine,
-  releasesTheMasterNames,
-} from './owed-release-gate.js';
+import { recordingsLine, releaseHoldsLine, releasesLine } from './owed-release-gate.js';
 import { reviewsLine } from './owed-reviews.js';
 import { roomAsksLine } from './owed-room-asks.js';
-import {
-  type RoomIncidentOwed,
-  readRoomIncidents,
-  roomIncidentsLine,
-} from './owed-room-incidents.js';
+import { type RoomIncidentOwed, roomIncidentsLine } from './owed-room-incidents.js';
 import { ruleFindingsLine } from './owed-rules.js';
 import { personQuestionsLine, staleWorkLine, unaskedWaitLine } from './owed-stale.js';
-import { standingActsDue, standingActsLine } from './owed-standings.js';
+import { standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
-import { type TriageOwed, triagesLine, triagesTheMasterTakes } from './owed-triages.js';
+import { type TriageOwed, triagesLine } from './owed-triages.js';
 import { wedgedWorkLine } from './owed-wedge.js';
 import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
-import {
-  type AgentConfirmOwed,
-  type CaseOwed,
-  type DesignApprovalOwed,
-  type FilingOwed,
-  type FilingRecordOwed,
-  type IdleOwed,
-  type IssueHold,
-  type LiveCheckOwed,
-  type LiveCheckWaiting,
-  type MarkOwed,
-  mastersPorts,
-  type ParkAnswerOwed,
-  type PersonQuestionOwed,
-  type ReleaseActOwed,
-  type ReleaseHoldOwed,
-  type ReleaseMergeOwed,
-  type ReviewOwed,
-  type RoomAskOwed,
-  type RuleFindingOwed,
-  type StaleWorkOwed,
-  type StandingActOwed,
-  type StewardAsk,
-  type UnaskedWaitOwed,
-  type UnhandledRoomMessages,
-  type WaitingRequest,
+import type {
+  AgentConfirmOwed,
+  CaseOwed,
+  DesignApprovalOwed,
+  FilingOwed,
+  FilingRecordOwed,
+  IdleOwed,
+  IssueHold,
+  LiveCheckOwed,
+  LiveCheckWaiting,
+  MarkOwed,
+  ParkAnswerOwed,
+  PersonQuestionOwed,
+  ReleaseActOwed,
+  ReleaseHoldOwed,
+  ReleaseMergeOwed,
+  ReviewOwed,
+  RoomAskOwed,
+  RuleFindingOwed,
+  StaleWorkOwed,
+  StandingActOwed,
+  StewardAsk,
+  UnaskedWaitOwed,
+  UnhandledRoomMessages,
+  WaitingRequest,
 } from './ports.js';
-import type { OwedWait } from './verdict.js';
 import {
   addedSince,
   issueLine,
@@ -87,18 +72,6 @@ import {
   SLOT_WAIT_LINE,
   workLines,
 } from './work-lines.js';
-import { workLinesAt } from './work-lines-seen.js';
-
-/** The work, beside every act of it a release or an item waits on the master for (ISS-1278). */
-type MasterRead = {
-  work: MasterWork;
-  waits: OwedWait[];
-  /** How many lines of work are new since the nudge the box echoed; null where that nudge's work is not known (ISS-1632). */
-  added: number | null;
-  /** The lines the digest was composed over: what `work-lines-seen.ts:rememberWorkLines` keeps, which only a verdict records. */
-  lines: readonly string[];
-  listed: ReadonlySet<string>;
-};
 
 export type Admissible = Awaited<ReturnType<typeof readAdmissibleIssues>>['items'][number] & {
   /** The last pass ended with this critical or high issue admissible, dispatched nothing and recorded no decision on it (ISS-1706). */
@@ -362,159 +335,4 @@ function deltaNudge(
       ? admissibleLine(direct ? admissible : newIssues, slots)
       : '';
   return `Pass. New since your last pass (the method you hold stands, ${method('dispatch')}):${issues}${owedLine({ ...onlyAdded(owed, added), roomIncidents: owed.roomIncidents ?? [] })}`;
-}
-
-/**
- * Everything a project's master on `deviceId` is owed this sweep: the issues it could open a wave
- * over, and the channel, threads, requirements, feedback (a triage, or an agent reporter's confirm), returned
- * designs, release notes, the release holds whose act is its own, the reviews an independent
- * judge owes that owe it a turn, and the live verdicts its latest shipped release owes.
- * A read that fails fails the verdict, which the box says and acts on nothing: none is skipped.
- * It composes and writes nothing; the verdict records the digest it composed (`service.ts:judgeMaster`).
- */
-export async function readMasterWork(
-  deviceId: string,
-  projectId: string,
-  lastDigest: string | null = null,
-  /** A nudge that began no pass, or a master held by its account's limit, was never told the work: it gets the whole of it, never a delta. */
-  whole = false,
-  signal?: AbortSignal,
-): Promise<MasterRead> {
-  const ports = mastersPorts();
-  // read first: the admissible read applies its holds before its limit (ISS-1890)
-  const standingsRead = ports.masterStandingsOwed(projectId);
-  const [
-    admissible,
-    comments,
-    channel,
-    breakdowns,
-    revisions,
-    triages,
-    confirms,
-    designs,
-    designApprovals,
-    releaseNotes,
-    unnamedReleases,
-    contentLanguage,
-    stewardAsks,
-    questions,
-    releaseMerges,
-    releaseApprovals,
-    landedWork,
-    wedgedWork,
-    merges,
-    releaseActs,
-    standings,
-    slots,
-  ] = await Promise.all([
-    standingsRead.then((s) => readAdmissibleIssues({ deviceId, projectId, holdOff: holdOffOf(s) })),
-    readOwedComments(projectId),
-    ports.channelOwed(projectId),
-    ports.breakdownsOwed(projectId),
-    ports.revisionsOwed(projectId),
-    triagesTheMasterTakes(projectId),
-    ports.confirmsOwed(projectId),
-    ports.designsOwed(projectId),
-    ports.designApprovalsOwed(projectId),
-    ports.releaseNotesOwed(projectId),
-    releasesTheMasterNames(projectId),
-    ports.contentLanguageOf(projectId),
-    ports.stewardAsks(projectId),
-    ports.questionsOwed(projectId),
-    ports.releaseMergesOwed(projectId),
-    ports.releaseApprovalsOwed(projectId),
-    ports.landedWorkOwed(projectId),
-    ports.wedgedWorkOwed(projectId),
-    ports.mergesOwed(projectId),
-    ports.releaseActsOwed(projectId),
-    standingsRead,
-    runSlotsOf(deviceId, projectId),
-  ]);
-  const held = new Set(await ports.breakdownsHeldBySteward(projectId));
-  const carriers = await ports.draftCarriersWaiting(projectId);
-  const intakeFailures = await ports.intakeFailuresOwed(projectId);
-  const unhandledRoomMessages = (await ports.unhandledRoomMessagesOwed?.(projectId)) ?? [];
-  const reviews = await ports.reviewsOwed(projectId);
-  const liveChecks = await readLiveChecks(projectId);
-  const releaseHolds = await ports.releaseHoldsOwed(projectId);
-  const endedRunHolds = await ports.endedRunHolds(projectId);
-  const carried = new Set(carriers.map((c) => c.key));
-  const admittedOnly = (await ports.masterGate(projectId)).mode === 'enforce';
-  const requests = (admittedOnly ? [] : await ports.requestsWaiting(projectId)).filter(
-    (r) => r.kind !== 'issue' || !carried.has(r.key),
-  );
-  const breakdownsDue = breakdowns.filter((b) => !held.has(b.key));
-  const warnedNotes = await ports.releaseNotesWarned(projectId, contentLanguage);
-  const lastPass = await lastFinishedPassStart(projectId);
-  const answers = lastPass ? await ports.answersSince(projectId, lastPass) : [];
-  const mode = await ports.masterMode(projectId);
-  // the lists that name an item's own act: a standing act on an item one of them names is named there
-  const naming = { requests, carriers, triages, confirms, revisions, intakeFailures, designs };
-  const standingDue = standingActsDue(standings.acts, admittedOnly, {
-    ...naming,
-    ...{ designApprovals, breakdownsDue, releaseNotes, warnedNotes, marks: merges.marks },
-    ...{ landedWork, wedgedWork, releaseHolds, reviews },
-  });
-  const before = lastDigest === null || whole ? null : await workLinesAt(projectId, lastDigest);
-  const { admissibleNow } = await lineOf(projectId, admissible.items, admissible.held, standings);
-  const owedNow: Owed = actionableOwed({
-    designs,
-    designApprovals,
-    revisions,
-    breakdowns: breakdownsDue,
-    triages,
-    confirms,
-    comments: comments.items,
-    documents: channel.documents,
-    builderRuns: channel.builderRuns,
-    releaseNotes,
-    warnedNotes,
-    unnamedReleases,
-    releaseMerges,
-    releaseApprovals,
-    releaseActs,
-    standingActs: standingDue,
-    answers,
-    stewardAsks,
-    questions,
-    landedWork,
-    wedgedWork,
-    marks: merges.marks,
-    filings: merges.filings,
-    recordings: merges.recordings,
-    requests,
-    carriers,
-    intakeFailures,
-    unhandledRoomMessages,
-    cases: (await ports.casesOwed?.(projectId)) ?? [],
-    roomAsks: (await ports.roomAsksOwed?.(projectId, signal)) ?? [],
-    idle: await idleOwed(projectId, admissibleNow),
-    roomIncidents: await readRoomIncidents(projectId),
-    staleWork: (await ports.staleWorkOwed?.(projectId)) ?? [],
-    unaskedWaits: (await ports.unaskedWaitsOwed?.(projectId)) ?? [],
-    personQuestions: (await ports.personQuestionsOwed?.(projectId)) ?? [],
-    parkAnswers: (await ports.parkAnswersOwed?.(projectId)) ?? [],
-    ruleFindings: (await ports.ruleFindingsOwed?.(projectId)) ?? [],
-    reviews,
-    ...liveChecks,
-    releaseHolds,
-    endedRunHolds,
-    contentLanguage,
-  });
-  const built = masterWork(admissibleNow, owedNow, mode, slots, before);
-  const work = await withHandover(built, projectId, before);
-  const slotWait = mode === 'direct' && admissibleNow.some((a) => !a.hold) && slotsFull(slots);
-  const lines = workLines(admissibleNow, owedNow, slotWait);
-  const added = before === null ? null : addedSince(before, lines).size;
-  const waits = [
-    ...releaseActs.map((r) => ({ on: r.version, act: r.act })),
-    ...standingDue.map((a) => ({ on: a.subject.key, act: a.act })),
-  ];
-  return {
-    work,
-    waits,
-    added,
-    lines,
-    listed: new Set(admissibleNow.map((a) => a.issueId)),
-  };
 }

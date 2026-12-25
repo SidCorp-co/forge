@@ -44,7 +44,7 @@ import { lockXact } from '../lib/advisory-lock.js';
 import { isExclusive } from '../runners/index.js';
 import { noteMasterHealth } from './health.js';
 import { limitNudge } from './limit-nudge.js';
-import { readMasterWork } from './owed.js';
+import { PENDING_DIGEST, readMasterWorkForVerdict } from './owed-cache.js';
 import { passEnd } from './pass-end.js';
 import { openPassOf, PASS_COLUMNS, readClosedPass, readOpenPass, storedOutdated } from './read.js';
 import {
@@ -380,7 +380,7 @@ export async function judgeMaster(args: {
   // one reading of the project for the whole verdict: the releases the acts and the live checks are
   // read from, and every other fact two owed reads share, are each one statement under the memo
   const { work, waits, added, lines } = await withReadMemo(() =>
-    readMasterWork(
+    readMasterWorkForVerdict(
       args.deviceId,
       args.projectId,
       args.facts.nudge.last?.digest ?? null,
@@ -388,7 +388,10 @@ export async function judgeMaster(args: {
     ),
   );
   // only a verdict records what it composed, and how long ago the digest was first composed is its retry age (ISS-1632)
-  const heldSeconds = await rememberWorkLines(args.projectId, work.digest, lines);
+  const heldSeconds =
+    work.digest === PENDING_DIGEST
+      ? 0
+      : await rememberWorkLines(args.projectId, work.digest, lines);
   // a nudge queued behind a capped pane is read when the cap lifts: it names where to read what is owed, not the work as of now (ISS-1688)
   const toType = limitHeld(args.facts.limit)
     ? { ...work, nudge: limitNudge(args.projectId) }

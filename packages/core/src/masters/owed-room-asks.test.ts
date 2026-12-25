@@ -50,6 +50,24 @@ describe('the owed line of messages heard in a voiced room', () => {
     for (const line of [asks, promises, answered]) expect(line.length).toBeLessThan(10_000);
   });
 
+  it('reads 333 owed as groups by thread and age, each with its count (ISS-2207 c9)', () => {
+    const threads = ['ta', 'tb', 'tc'];
+    const owed: RoomAskOwed[] = Array.from({ length: 333 }, (_, i) => ({
+      id: `m${i}`,
+      rid: 'r1',
+      thread: threads[i % 3] as string,
+      question: `question ${i}`,
+      sinceMs: (i + 1) * 60_000,
+      heard: { author: 'bob', messageId: `x${i}`, edit: false },
+    }));
+    const line = roomAsksLine(owed);
+    const rest = 333 - HEARD_LISTED_MAX;
+    expect(line).toContain(`and ${rest} older ones, by thread and age: 3 threads:`);
+    expect(line).toMatch(/thread ta of room r1: 10\d, oldest \d+ h/);
+    expect(line).toMatch(/thread tb of room r1: 10\d, oldest/);
+    expect(line).toMatch(/thread tc of room r1: 10\d, oldest/);
+  });
+
   it('teaches the draft check with its thread, the call a pass opens on (ISS-2129 c4)', () => {
     expect(roomAsksLine(heard(2))).toContain(
       'master-draft-checks -X POST -d \'{"draft":"…","rid":"<room>","thread":"<thread>"}\'',
