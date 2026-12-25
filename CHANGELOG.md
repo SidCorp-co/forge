@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1152] - 2026-12-25
+
+Masters owe only the room messages and promises that are still open
+
+### Added
+
+- **A master settles answered room messages and hands on promises without posting.** It names the answering message and why, a person can reopen the settle, and every message owed to the master is listed oldest first.
+
+### Fixed
+
+- **A master's room ledger owes only what is still owed.** A promise is charged to its maker, a mention-only room owes only tagged messages, answered asks stop returning, and day-old messages found after a restart get one summary post.
+
 ## [0.4.0-dev.1151] - 2026-12-25
 
 Faster master reads and issue lists, with outage backfill, security checks and steadier runners
