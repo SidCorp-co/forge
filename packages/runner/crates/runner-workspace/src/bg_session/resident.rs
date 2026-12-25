@@ -134,9 +134,54 @@ pub async fn deliver(name: &str, text: &str, priority: Priority) -> Delivery {
         }
     };
     match peer::send(&s.session_id, text, priority).await {
-        Ok(r) => Delivery::Delivered(r),
+        Ok(r) => {
+            forget_unconfirmed(name);
+            Delivery::Delivered(r)
+        }
+        Err(Refused::Unconfirmed(said)) => {
+            Delivery::Refused(Refused::Unconfirmed(unconfirmed_said(name, &said, &s)))
+        }
         Err(e) => Delivery::Refused(e),
     }
+}
+
+/// Why a live session takes no message yet, from what the roster says of it: the cause a bare
+/// "no line naming it" never gave (ISS-2258).
+pub fn unconfirmed_cause(s: &BgSession) -> String {
+    match (s.waiting(), s.status.as_deref()) {
+        (Some(w), _) => format!(
+            "it waits on {w}, and a session blocked on a person takes no message until that is answered"
+        ),
+        (None, Some("busy")) => "it is busy mid-turn, and a message sent `next` is taken when that turn ends".into(),
+        (None, Some("idle")) => "it is idle yet wrote no line naming the message: its transcript is not where this box reads it, or its peer socket took the frame and dropped it".into(),
+        (None, other) => format!(
+            "its roster status is {}, which this box reads as neither taking nor refusing a message",
+            other.unwrap_or("not given")
+        ),
+    }
+}
+
+static UNCONFIRMED_SAID: std::sync::Mutex<Vec<(String, String)>> =
+    std::sync::Mutex::new(Vec::new());
+
+fn forget_unconfirmed(name: &str) {
+    UNCONFIRMED_SAID
+        .lock()
+        .expect("unconfirmed poisoned")
+        .retain(|(n, _)| n != name);
+}
+
+/// The unconfirmed refusal for `name`, naming its cause in full the first time it stands and
+/// as one short line each time after, until a delivery to it is confirmed.
+fn unconfirmed_said(name: &str, said: &str, s: &BgSession) -> String {
+    let cause = unconfirmed_cause(s);
+    let mut held = UNCONFIRMED_SAID.lock().expect("unconfirmed poisoned");
+    if held.iter().any(|(n, c)| n == name && *c == cause) {
+        return format!("{name} is still unconfirmed for the cause named before: {cause}");
+    }
+    held.retain(|(n, _)| n != name);
+    held.push((name.to_string(), cause.clone()));
+    format!("{said}; cause: {cause}")
 }
 
 /// [`deliver`] to a conversation just woken: its live record may take a moment to be written.
@@ -335,5 +380,49 @@ mod tier_tests {
         assert_eq!(model_for_tier(Some("small")), Some("haiku"));
         assert_eq!(model_for_tier(Some("large")), None);
         assert_eq!(model_for_tier(None), None);
+    }
+}
+
+#[cfg(test)]
+mod unconfirmed_tests {
+    use super::*;
+
+    fn session(status: &str, waiting_for: Option<&str>) -> BgSession {
+        BgSession {
+            id: Some("ab".into()),
+            session_id: "s".into(),
+            cwd: None,
+            kind: Some("background".into()),
+            name: None,
+            pid: Some(1),
+            status: Some(status.into()),
+            state: None,
+            waiting_for: waiting_for.map(Into::into),
+            started_at: None,
+        }
+    }
+
+    #[test]
+    fn an_unconfirmed_nudge_names_its_cause_in_full_once_then_in_one_line() {
+        let busy = session("busy", None);
+        let first = unconfirmed_said("m-a", "message x stood 15s with no line", &busy);
+        assert!(first.contains("busy mid-turn"), "{first}");
+        assert!(first.starts_with("message x stood 15s"), "{first}");
+        let again = unconfirmed_said("m-a", "message y stood 15s with no line", &busy);
+        assert!(
+            again.contains("still unconfirmed for the cause named before"),
+            "{again}"
+        );
+        assert!(!again.contains("stood 15s"), "{again}");
+        // another cause is a new thing to say, in full
+        let waiting = session("waiting", Some("permission prompt"));
+        let other = unconfirmed_said("m-a", "message z stood 15s with no line", &waiting);
+        assert!(
+            other.contains("permission prompt") && other.contains("stood 15s"),
+            "{other}"
+        );
+        // a confirmed delivery resets: the next one says it in full again
+        forget_unconfirmed("m-a");
+        assert!(unconfirmed_said("m-a", "m", &busy).contains("cause: it is busy"));
     }
 }
