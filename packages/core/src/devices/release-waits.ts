@@ -1,9 +1,4 @@
 // A release job waiting on a box keeps the box's next freed slot (FB-1427).
-//
-// The box's runner hands each freed slot to the first project in core's served order that has work,
-// so a release of a project served last starved behind other projects' stewards while its box sat at
-// `max_job_panes`. Core cannot order the runner's sweep, but it can refuse what is prepared ahead of
-// the release: a non-release prepare on a box where a release_batch job waits is refused by name.
 
 import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import { sql } from 'drizzle-orm';
@@ -19,11 +14,6 @@ export interface WaitingRelease {
   projectId: string;
 }
 
-/**
- * The release_batch job a freed slot on `deviceId` is owed to: queued, unheld, past its retry
- * cooldown, of a project whose admitted runner on this box has a checkout and a live master here to
- * take it, and one this box's labels and capabilities admit. Oldest first.
- */
 export async function releaseWaitingOnBox(deviceId: string): Promise<WaitingRelease | null> {
   const terminal = sql.join(
     terminalAgentSessionStatuses.map((s) => sql`${s}`),
@@ -56,10 +46,6 @@ export async function releaseWaitingOnBox(deviceId: string): Promise<WaitingRele
   return null;
 }
 
-/**
- * Refuses `RELEASE_WAITS_ON_THIS_BOX`, naming the waiting job, when `job` is not a release and one
- * waits on this box. `findWaiting` is the read above, injected so the rule is testable alone.
- */
 export async function refuseWhileReleaseWaits(
   job: { id: string; type: string; projectId: string | null },
   deviceId: string,

@@ -1,7 +1,7 @@
 // The messages heard in a room a master voices, as its owed read lists them (`masters/owed-room-asks.ts`).
 
 import type { RoomAskOwed } from './masters/index.js';
-import { HEARD_LISTED_MAX } from './masters/owed-room-asks.js';
+import { HEARD_LISTED_MAX } from './masters/index.js';
 import {
   askedOf,
   OVERDUE_AFTER_MS,

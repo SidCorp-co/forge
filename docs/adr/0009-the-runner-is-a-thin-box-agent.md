@@ -127,7 +127,7 @@ saw and judges none of it:
 - **What a master is owed**: core reads the admissible issues, the channel, the issue threads, the
   requirements, the feedback and the returned designs itself, and answers them beside the verdict
   with the nudge line, the first pass's brief and the digest the box echoes as its last nudge
-  (`packages/core/src/masters/owed.ts:readMasterWork`).
+  (`packages/core/src/masters/owed-compose.ts:readMasterWork`).
 - **Whether a master sits behind its account limit**, **whether the account's limit is held at core**,
   **whether a pane is outdated** and **whether a run it holds is over**: the box reports the newest
   refusal in the pane's conversation with what its hooks say, the newest decisive record it read, the

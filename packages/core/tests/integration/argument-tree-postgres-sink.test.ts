@@ -41,7 +41,7 @@ async function seed(w: World): Promise<void> {
     await db.execute(sql`DELETE FROM conversations WHERE id = ${r.id}`);
     await db.insert(conversations).values({
       id: r.id,
-      adapter: r.adapter,
+      adapter: r.adapter as 'rocketchat',
       externalId: `rc-${r.id}`,
       shape: r.shape as 'group',
     });

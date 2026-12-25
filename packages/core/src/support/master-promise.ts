@@ -5,7 +5,7 @@ import type { SupportMasterPostRequest } from '@forge/contracts/support-channel'
 import { and, asc, eq, isNotNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
-import { orgSiblingProjects } from '../projects/read.js';
+import { orgSiblingProjects } from '../projects/index.js';
 import { no, type Outcome } from './outcome.js';
 import { insertAction, type RoomRow, roomById } from './store.js';
 import { projectOfThread } from './technical-channel.js';

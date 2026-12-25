@@ -27,7 +27,6 @@ export const POOL_CLAIM_REFUSAL_CODES = [
 	"POOL_STEWARD_CANNOT_ACT",
 	/** A prepare that did not finish within core's bound, under the box's wait; the detail names each step's time (ISS-1650). */
 	"POOL_PREPARE_OVER_BOUND",
-	/** A non-release prepare on a box where a release_batch job waits for a free slot: the next freed slot is the release's (FB-1427). */
 	"RELEASE_WAITS_ON_THIS_BOX",
 ] as const;
 
