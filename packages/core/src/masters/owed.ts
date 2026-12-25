@@ -82,6 +82,7 @@ import {
   addedSince,
   issueLine,
   onlyAdded,
+  SAID_NOT_COUNTED,
   SLOT_FREED,
   SLOT_WAIT_LINE,
   workLines,
@@ -174,7 +175,6 @@ export interface Owed {
   /** Unblocked issues silent past 12 hours (REQ-130 BC-2). */
   staleWork?: StaleWorkOwed[];
   unaskedWaits?: UnaskedWaitOwed[];
-  /** Open questions a person owes, with their facts: the master asks the owner or settles them (ISS-2228); core posts none. */
   personQuestions?: PersonQuestionOwed[];
   /** Parks whose question has a comment since they began (REQ-130 BC-3). */
   parkAnswers?: ParkAnswerOwed[];
@@ -279,13 +279,10 @@ export function owedLine(owed: Owed): string {
 }
 
 function count(owed: Owed): number {
-  const {
-    contentLanguage: _language,
-    liveChecksWaiting: _waiting,
-    roomIncidents: _incidents,
-    ...lists
-  } = owed;
-  return Object.values(lists).reduce((n, items) => n + items.length, 0);
+  return Object.entries(owed).reduce(
+    (n, [key, items]) => (SAID_NOT_COUNTED.has(key) ? n : n + (items as unknown[]).length),
+    0,
+  );
 }
 
 /** The work's digest, equality only; `slotWait` moves it as the rows wait or a slot frees (ISS-1297). */

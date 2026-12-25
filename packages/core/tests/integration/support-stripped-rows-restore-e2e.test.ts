@@ -65,6 +65,7 @@ const follow = async (
   min: number,
   kind: 'master' | 'report' | 'reply' | 'elsewhere' | 'person',
   project = w.projectId,
+  answers?: string[],
 ): Promise<string> => {
   const [row] =
     kind === 'person'
@@ -77,7 +78,7 @@ const follow = async (
           VALUES (${roomId}::uuid, ${project}::uuid, ${thread},
                   ${kind === 'reply' ? 'reply' : 'routed'}, 'session',
                   ${kind === 'elsewhere' ? 'answered_elsewhere' : kind === 'reply' ? null : 'master_post'},
-                  ${JSON.stringify(kind === 'report' ? { report: 'daily' } : { text: 'x' })}::jsonb, ${at(min)}::timestamptz)
+                  ${JSON.stringify(kind === 'report' ? { report: 'daily' } : { text: 'x', ...(answers ? { answers } : {}) })}::jsonb, ${at(min)}::timestamptz)
           RETURNING id`);
   return String(row?.id);
 };
@@ -187,7 +188,7 @@ describe('ISS-2207: migrations 0804 and 0805 restore the stripped voiced blocks 
 describe("ISS-2193: a member's message answers no one", () => {
   const owedIds = async () => (await roomMessagesOwed(w.projectId)).map((m) => m.id);
 
-  it('keeps a message owed when only a teammate wrote after it; a master post settles it', async () => {
+  it('keeps a message owed when only a teammate wrote after it; a master post naming it settles it', async () => {
     const asked = await stripped({ thread: 'M1', text: 'a teammate wrote next', min: 1 });
     const settled = await stripped({ thread: 'M2', text: 'a master answered', min: 1 });
     for (const id of [asked, settled]) {
@@ -197,7 +198,7 @@ describe("ISS-2193: a member's message answers no one", () => {
     }
     await follow('M1', 5, 'person');
     await follow('M2', 5, 'person');
-    await follow('M2', 8, 'master');
+    await follow('M2', 8, 'master', w.projectId, [settled]);
     const listed = await owedIds();
     expect(listed).toContain(asked);
     expect(listed).not.toContain(settled);
