@@ -105,9 +105,12 @@ const storedFingerprint = sql<string>`${transcriptFingerprint} || ':' || md5(coa
 
 const notUserCancelled = sql`not (${agentSessions.status} = 'failed' and ${agentSessions.failureReason} is not distinct from 'user_cancelled')`;
 
+/** What a trusted checkpoint hands the fold; the stored messages are read only once a fold needs them. */
 interface Resumed {
   lastSeq: number;
-  state: DeriveState;
+  claudeSessionId: string | null;
+  startedAt: Map<string, number>;
+  makeId: () => string;
 }
 
 /**
@@ -119,7 +122,6 @@ interface Resumed {
 function resumeFrom(
   cp: Checkpoint | null,
   fingerprint: string,
-  prevMessages: AgentMessage[],
   ctx: Record<string, unknown>,
 ): Resumed | null {
   if (!cp) {
@@ -135,12 +137,9 @@ function resumeFrom(
   }
   return {
     lastSeq: cp.lastSeq,
-    state: {
-      messages: prevMessages.slice(),
-      claudeSessionId: cp.claudeSessionId,
-      startedAt: cp.startedAt,
-      makeId: cp.makeId,
-    },
+    claudeSessionId: cp.claudeSessionId,
+    startedAt: cp.startedAt,
+    makeId: cp.makeId,
   };
 }
 
@@ -199,11 +198,15 @@ async function deriveOnce(
     return 'nothing-to-write';
   }
 
+  const resumed = resumeFrom(st?.checkpoint ?? null, existing.fingerprint, log);
+  const rows = await readCarrierRows(carrier, agentSessionId, resumed?.lastSeq ?? 0);
+
+  // the checkpoint's watermark is the last derive: no event past it and no finalisation to
+  // record means the stored transcript already is what a derive would write
+  if (resumed && rows.length === 0 && !finalizedAt) return 'nothing-to-write';
+
   // read after the fingerprint: a write landing between the two loses the compare-and-swap
   const prevMessages = (await readTranscript(agentSessionId)) as unknown as AgentMessage[];
-  const resumed = resumeFrom(st?.checkpoint ?? null, existing.fingerprint, prevMessages, log);
-
-  const rows = await readCarrierRows(carrier, agentSessionId, resumed?.lastSeq ?? 0);
 
   if (!resumed && rows.length === 0 && prevMessages.length > 0) {
     logger.warn(
@@ -213,7 +216,14 @@ async function deriveOnce(
     return 'nothing-to-write';
   }
 
-  const state = resumed?.state ?? createDeriveState();
+  const state: DeriveState = resumed
+    ? {
+        messages: prevMessages.slice(),
+        claudeSessionId: resumed.claudeSessionId,
+        startedAt: resumed.startedAt,
+        makeId: resumed.makeId,
+      }
+    : createDeriveState();
   applyCarrierRows(state, rows);
   const { messages, claudeSessionId } = state;
   if (messages.length === 0 && !claudeSessionId) return 'nothing-to-write';

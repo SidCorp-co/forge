@@ -95,14 +95,30 @@ export function planTranscriptWrite(
   return plan;
 }
 
-/** Stable structural equality via JSON; entries are JSON-round-trippable (they live in jsonb). */
+/**
+ * Structural equality that ignores object key order: the stored side came back through jsonb,
+ * which reorders keys by length then bytes, so comparing serialized text called every
+ * multi-key turn changed and rewrote it. Entries are JSON-round-trippable (they live in jsonb).
+ */
 function entriesEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   try {
-    return JSON.stringify(a) === JSON.stringify(b);
+    return canonicalJson(a) === canonicalJson(b);
   } catch {
     return false;
   }
+}
+
+function canonicalJson(v: unknown): string {
+  return JSON.stringify(v, (_k, val: unknown) => {
+    if (!val || typeof val !== 'object' || Array.isArray(val)) return val;
+    const o = val as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.keys(o)
+        .sort()
+        .map((k) => [k, o[k]]),
+    );
+  });
 }
 
 /** A session's transcript, oldest first. */
