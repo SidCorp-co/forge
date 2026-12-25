@@ -77,7 +77,10 @@ function shippedRows(scope: SQL) {
       version: pipelineRuns.releaseVersion,
       commit: sql<string | null>`${pipelineRuns.metadata} -> 'finish' ->> 'commit'`,
       roster: pipelineRuns.releaseRoster,
-      tagRecord: sql<{ tag?: unknown; tagOwed?: unknown } | null>`jsonb_strip_nulls(jsonb_build_object('tag', ${pipelineRuns.metadata} -> 'tag', 'tagOwed', ${pipelineRuns.metadata} -> 'tagOwed'))`,
+      tagRecord: sql<{
+        tag?: unknown;
+        tagOwed?: unknown;
+      } | null>`jsonb_strip_nulls(jsonb_build_object('tag', ${pipelineRuns.metadata} -> 'tag', 'tagOwed', ${pipelineRuns.metadata} -> 'tagOwed'))`,
       cutAt: pipelineRuns.createdAt,
     })
     .from(pipelineRuns)

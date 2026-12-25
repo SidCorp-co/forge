@@ -1,4 +1,3 @@
-// @direct-test-of ./master-promise.ts
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const THREADS = 600;

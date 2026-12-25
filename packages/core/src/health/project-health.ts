@@ -155,16 +155,15 @@ const readIssueActivityRows = (projectIds: string[]) =>
     .where(inArray(issues.projectId, projectIds))
     .groupBy(issues.projectId);
 
-const readRunActivityRows = async (projectIds: string[]) =>
-  [
-    ...((await db.execute(sql`
+const readRunActivityRows = async (projectIds: string[]) => [
+  ...((await db.execute(sql`
       SELECT p.id AS "projectId",
              (SELECT max(r.updated_at) FROM pipeline_runs r WHERE r.project_id = p.id) AS "lastAt"
         FROM unnest(${uuidArray(projectIds)}) AS p(id)`)) as Iterable<{
-      projectId: string;
-      lastAt: string | null;
-    }>),
-  ];
+    projectId: string;
+    lastAt: string | null;
+  }>),
+];
 
 /**
  * Run the ten reads concurrently under the module bound.

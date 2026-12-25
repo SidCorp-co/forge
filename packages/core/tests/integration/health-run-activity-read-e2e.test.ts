@@ -50,7 +50,10 @@ describe("a project's newest run write, as the health read asks it", () => {
       db as unknown as {
         $client: { unsafe: (t: string, p?: unknown[]) => Promise<{ 'QUERY PLAN': unknown }[]> };
       }
-    ).$client.unsafe(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${asks[0]?.text}`, asks[0]?.params)) as {
+    ).$client.unsafe(
+      `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${asks[0]?.text}`,
+      asks[0]?.params,
+    )) as {
       'QUERY PLAN': unknown;
     }[];
     const [top] = (row?.['QUERY PLAN'] ?? []) as { Plan: Record<string, number> }[];

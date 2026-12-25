@@ -14,10 +14,7 @@ describe("core's last-resort lines", () => {
     expect(Object.keys(LAST_RESORT_LINES).sort()).toEqual(['offline', 'turn_failed']);
   });
 
-  const lines = [
-    ...Object.entries(LAST_RESORT_LINES),
-    ['still_queued', STILL_QUEUED_LINE],
-  ];
+  const lines = [...Object.entries(LAST_RESORT_LINES), ['still_queued', STILL_QUEUED_LINE]];
 
   it.each(lines)('%s is plain Vietnamese', (_kind, line) => {
     expect(confidentLanguageOf(line)).toBe('vi');

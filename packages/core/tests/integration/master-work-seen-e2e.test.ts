@@ -34,7 +34,7 @@ beforeEach(async () => {
 
 describe('the work a master last saw survives a restart (ISS-1632)', () => {
   it('a fresh process still sends a delta naming only what is new', async () => {
-    const first = await (await import('../../src/masters/owed.js')).readMasterWork(
+    const first = await (await import('../../src/masters/owed-compose.js')).readMasterWork(
       deviceId,
       projectId,
     );
@@ -51,7 +51,7 @@ describe('the work a master last saw survives a restart (ISS-1632)', () => {
 
     vi.resetModules();
     await import('../../src/index.js');
-    const fresh = await import('../../src/masters/owed.js');
+    const fresh = await import('../../src/masters/owed-compose.js');
     const next = await fresh.readMasterWork(deviceId, projectId, first.work.digest);
     expect(next.added).toBe(1);
     expect(next.work.nudge).toContain('the method you hold stands');
@@ -63,7 +63,7 @@ describe('the work a master last saw survives a restart (ISS-1632)', () => {
   });
 
   it('a digest core never composed is an unknown delta: the whole standing text', async () => {
-    const read = await (await import('../../src/masters/owed.js')).readMasterWork(
+    const read = await (await import('../../src/masters/owed-compose.js')).readMasterWork(
       deviceId,
       projectId,
       'never-composed',

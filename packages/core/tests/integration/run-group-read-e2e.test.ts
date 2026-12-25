@@ -17,7 +17,8 @@ beforeAll(async () => {
   testEnv();
   const owner = (await createTestUser({ verified: true })).id;
   projectId = (await createTestProject(owner)).id;
-  issueId = (await createTestIssue(projectId, owner, 1, { status: 'open', createdAt: new Date() })).id;
+  issueId = (await createTestIssue(projectId, owner, 1, { status: 'open', createdAt: new Date() }))
+    .id;
   await db.execute(sql`
     INSERT INTO pipeline_runs (project_id, kind, status, started_at, finished_at, metadata)
     SELECT ${projectId}, 'system', 'completed', now() - make_interval(mins => g), now() - make_interval(mins => g),
@@ -56,7 +57,10 @@ describe('the newest run of an issue, as the standing asks it', () => {
       db as unknown as {
         $client: { unsafe: (t: string, p?: unknown[]) => Promise<{ 'QUERY PLAN': unknown }[]> };
       }
-    ).$client.unsafe(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${asks[0]?.text}`, asks[0]?.params)) as {
+    ).$client.unsafe(
+      `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${asks[0]?.text}`,
+      asks[0]?.params,
+    )) as {
       'QUERY PLAN': unknown;
     }[];
     const [top] = (row?.['QUERY PLAN'] ?? []) as { Plan: Record<string, number> }[];

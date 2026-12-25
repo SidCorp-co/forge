@@ -95,7 +95,7 @@ describe('the idle-master sweep (REQ-130 BC-6)', () => {
   });
 
   it("names the top issue in the master's own nudge from the hour, once a stretch, on an unchanged board", async () => {
-    const { readMasterWork } = await import('../../src/masters/owed.js');
+    const { readMasterWork } = await import('../../src/masters/owed-compose.js');
     const { rememberWorkLines } = await import('../../src/masters/work-lines-seen.js');
     const { deviceId } = await pairTestBox(projectId, { pairedBy: ownerId, actsAs: null });
     const idleFor = (minutes: number) =>
@@ -165,7 +165,7 @@ describe('the idle-master sweep (REQ-130 BC-6)', () => {
     await db.execute(sql`INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status, started_at, created_at)
       VALUES (${p}, ${run}, 'master', 'running', now() - interval '61 minutes', now() - interval '61 minutes')`);
     const { deviceId } = await pairTestBox(p, { pairedBy: ownerId, actsAs: null });
-    const { readMasterWork } = await import('../../src/masters/owed.js');
+    const { readMasterWork } = await import('../../src/masters/owed-compose.js');
     const idleSentence = async () =>
       (await readMasterWork(deviceId, p)).work.nudge.match(
         /No run of this project has been in flight.*?At 2 hours the owner is told\./,

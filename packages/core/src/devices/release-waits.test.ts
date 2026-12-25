@@ -9,7 +9,12 @@ describe('refuseWhileReleaseWaits', () => {
   it("refuses another project's steward by name, naming the waiting release job", async () => {
     const err = await refuseWhileReleaseWaits(steward, 'dev-1', async () => waiting).then(
       () => null,
-      (e: unknown) => e as { code?: string; message?: string; refusals?: Array<{ code: string; detail: string }> },
+      (e: unknown) =>
+        e as {
+          code?: string;
+          message?: string;
+          refusals?: Array<{ code: string; detail: string }>;
+        },
     );
     expect(err).not.toBeNull();
     const text = JSON.stringify(err, Object.getOwnPropertyNames(err));
@@ -19,11 +24,17 @@ describe('refuseWhileReleaseWaits', () => {
 
   it("still takes the release's own prepare", async () => {
     await expect(
-      refuseWhileReleaseWaits({ id: 'job-release-A', type: 'release_batch', projectId: 'proj-A' }, 'dev-1', async () => waiting),
+      refuseWhileReleaseWaits(
+        { id: 'job-release-A', type: 'release_batch', projectId: 'proj-A' },
+        'dev-1',
+        async () => waiting,
+      ),
     ).resolves.toBeUndefined();
   });
 
   it('takes a steward where no release waits', async () => {
-    await expect(refuseWhileReleaseWaits(steward, 'dev-1', async () => null)).resolves.toBeUndefined();
+    await expect(
+      refuseWhileReleaseWaits(steward, 'dev-1', async () => null),
+    ).resolves.toBeUndefined();
   });
 });

@@ -39,24 +39,20 @@ afterAll(closeWorld);
 async function seed(w: World): Promise<void> {
   for (const r of w.rooms) {
     await db.execute(sql`DELETE FROM conversations WHERE id = ${r.id}`);
-    await db
-      .insert(conversations)
-      .values({
-        id: r.id,
-        adapter: r.adapter,
-        externalId: `rc-${r.id}`,
-        shape: r.shape as 'group',
-      });
+    await db.insert(conversations).values({
+      id: r.id,
+      adapter: r.adapter,
+      externalId: `rc-${r.id}`,
+      shape: r.shape as 'group',
+    });
     for (const project of r.scope) {
-      await db
-        .insert(conversationParticipants)
-        .values({
-          conversationId: r.id,
-          kind: 'handle',
-          userId: agentId,
-          projectId: project,
-          label: 'agent',
-        });
+      await db.insert(conversationParticipants).values({
+        conversationId: r.id,
+        kind: 'handle',
+        userId: agentId,
+        projectId: project,
+        label: 'agent',
+      });
     }
   }
   for (const p of w.people) {
