@@ -47,13 +47,8 @@ export function isPublicAddress(address: string): boolean {
   return !NOT_PUBLIC.check(address, family === 4 ? 'ipv4' : 'ipv6');
 }
 
-export class PublicEgressRefused extends Error {
-  readonly code = 'PUBLIC_EGRESS_REFUSED';
-  constructor(detail: string) {
-    super(detail);
-    this.name = 'PublicEgressRefused';
-  }
-}
+const refused = (detail: string): Error =>
+  Object.assign(new Error(detail), { name: 'PublicEgressRefused', code: 'PUBLIC_EGRESS_REFUSED' });
 
 export interface Resolved {
   address: string;
@@ -80,24 +75,22 @@ export async function publicFetch(
   try {
     url = new URL(input);
   } catch {
-    throw new PublicEgressRefused(`${String(input)} is not a URL`);
+    throw refused(`${String(input)} is not a URL`);
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    throw new PublicEgressRefused(
-      `${url.protocol} is not http(s); only an http(s) address is called`,
-    );
+    throw refused(`${url.protocol} is not http(s); only an http(s) address is called`);
   }
   if (url.username || url.password) {
-    throw new PublicEgressRefused('a URL carrying credentials is not called');
+    throw refused('a URL carrying credentials is not called');
   }
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const answers: Resolved[] = isIP(host)
     ? [{ address: host, family: isIP(host) }]
     : await (init.resolve ?? ((h) => dnsLookup(h, { all: true })))(host).catch(() => []);
-  if (answers.length === 0) throw new PublicEgressRefused(`${host} does not resolve`);
+  if (answers.length === 0) throw refused(`${host} does not resolve`);
   const inside = answers.find((a) => !isPublic(a.address));
   if (inside) {
-    throw new PublicEgressRefused(
+    throw refused(
       `${host} resolves to ${inside.address}, which is not a public address; only a public address is called`,
     );
   }

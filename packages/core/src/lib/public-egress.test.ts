@@ -2,7 +2,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isPublicAddress, PublicEgressRefused, publicFetch } from './public-egress.js';
+import { isPublicAddress, publicFetch } from './public-egress.js';
 
 let server: Server | undefined;
 afterEach(async () => {
@@ -42,9 +42,9 @@ describe('isPublicAddress', () => {
 describe('publicFetch', () => {
   it('refuses a literal inside address before any socket is opened', async () => {
     const { port, seen } = await listen((_q, r) => r.end('secret'));
-    await expect(publicFetch(`http://127.0.0.1:${port}/`)).rejects.toBeInstanceOf(
-      PublicEgressRefused,
-    );
+    await expect(publicFetch(`http://127.0.0.1:${port}/`)).rejects.toMatchObject({
+      code: 'PUBLIC_EGRESS_REFUSED',
+    });
     expect(seen).toEqual([]);
   });
 
@@ -62,9 +62,9 @@ describe('publicFetch', () => {
       { address: '93.184.216.34', family: 4 },
       { address: '10.0.0.7', family: 4 },
     ];
-    await expect(publicFetch('http://mixed.example.test/', { resolve })).rejects.toBeInstanceOf(
-      PublicEgressRefused,
-    );
+    await expect(publicFetch('http://mixed.example.test/', { resolve })).rejects.toMatchObject({
+      code: 'PUBLIC_EGRESS_REFUSED',
+    });
   });
 
   it('refuses a name that does not resolve', async () => {
@@ -74,10 +74,12 @@ describe('publicFetch', () => {
   });
 
   it('refuses a scheme other than http(s) and a URL carrying credentials', async () => {
-    await expect(publicFetch('file:///etc/passwd')).rejects.toBeInstanceOf(PublicEgressRefused);
-    await expect(publicFetch('http://u:p@example.com/')).rejects.toBeInstanceOf(
-      PublicEgressRefused,
-    );
+    await expect(publicFetch('file:///etc/passwd')).rejects.toMatchObject({
+      code: 'PUBLIC_EGRESS_REFUSED',
+    });
+    await expect(publicFetch('http://u:p@example.com/')).rejects.toMatchObject({
+      code: 'PUBLIC_EGRESS_REFUSED',
+    });
   });
 
   it('connects to the address it checked, with the name as Host, and asks the resolver once', async () => {
