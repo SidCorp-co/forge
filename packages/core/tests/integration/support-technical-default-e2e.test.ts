@@ -225,6 +225,15 @@ describe("ISS-1623: no path raising in the technical channel picks the owner's d
     return { room, sessionId: room.sessionId };
   }
 
+  it('login-failed: two turn ends racing on a raise leave one raised row (ISS-2206)', async () => {
+    const { room, sessionId } = await loginFailedRoom();
+    await Promise.all([raiseLoginFailure(room, sessionId), raiseLoginFailure(room, sessionId)]);
+    const [{ n } = { n: 0 }] = await rows<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM support_actions
+       WHERE room_id = ${room.id}::uuid AND tool = 'login_failed' AND output ->> 'raised' = 'true'`);
+    expect(n).toBe(1);
+  });
+
   for (const [path, refused] of [
     [DM_NAMED, 'SUPPORT_TECHNICAL_CHANNEL_DM_REFUSED'],
     [NO_THREAD, 'SUPPORT_TECHNICAL_CHANNEL_UNNAMED'],

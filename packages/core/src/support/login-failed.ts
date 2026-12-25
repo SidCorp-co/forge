@@ -41,20 +41,7 @@ export const LOGIN_EXPIRED_DETAIL =
 export async function raiseLoginFailure(room: RoomRow, sessionId: string): Promise<void> {
   if (!(await lastTurnFailedLogin(sessionId))) return;
   const since = new Date(Date.now() - RAISE_AGAIN_AFTER_MS);
-  const [held] = await db
-    .select({ id: supportActions.id })
-    .from(supportActions)
-    .where(
-      and(
-        eq(supportActions.roomId, room.id),
-        eq(supportActions.tool, LOGIN_FAILED_TOOL),
-        gt(supportActions.createdAt, since),
-        sql`${supportActions.input} ->> 'sessionId' = ${sessionId}`,
-        sql`${supportActions.output} ->> 'raised' = 'true'`,
-      ),
-    )
-    .limit(1);
-  if (held) return;
+  if (await recordedAlready(db, room.id, sessionId, since, { raised: true })) return;
   // facts for the channel agent, who writes the line in its readers' language (ISS-2228)
   const handing = await handOwnerNoticeOutcome({
     projectId: room.projectId,
@@ -86,13 +73,20 @@ export async function raiseLoginFailure(room: RoomRow, sessionId: string): Promi
           ...('detail' in handing ? { detail: handing.detail } : {}),
         };
   const output = failure ? { raised: false, ...failure } : { raised: true };
-  // a failure is recorded once per run of failures; the next turn's end tries the raise again.
+  // a raise or a failure is recorded once per run; the next turn's end tries the raise again after a failure.
   // The check and the insert hold one lock: two turn ends racing each read "none yet" otherwise.
   await db.transaction(async (tx) => {
-    if (failure) {
-      await lockXact(tx, 'supportRoom', `login-failed:${room.id}:${sessionId}`);
-      if (await failedAlready(tx, room.id, sessionId, since, failure.code)) return;
-    }
+    await lockXact(tx, 'supportRoom', `login-failed:${room.id}:${sessionId}`);
+    if (
+      await recordedAlready(
+        tx,
+        room.id,
+        sessionId,
+        since,
+        failure ? { code: failure.code } : { raised: true },
+      )
+    )
+      return;
     await insertAction(
       {
         roomId: room.id,
@@ -110,12 +104,12 @@ export async function raiseLoginFailure(room: RoomRow, sessionId: string): Promi
   });
 }
 
-async function failedAlready(
+async function recordedAlready(
   exec: Pick<typeof db, 'select'>,
   roomId: string,
   sessionId: string,
   since: Date,
-  code: string,
+  recorded: { raised: true } | { code: string },
 ): Promise<boolean> {
   const [row] = await exec
     .select({ id: supportActions.id })
@@ -126,7 +120,9 @@ async function failedAlready(
         eq(supportActions.tool, LOGIN_FAILED_TOOL),
         gt(supportActions.createdAt, since),
         sql`${supportActions.input} ->> 'sessionId' = ${sessionId}`,
-        sql`${supportActions.output} ->> 'code' = ${code}`,
+        'raised' in recorded
+          ? sql`${supportActions.output} ->> 'raised' = 'true'`
+          : sql`${supportActions.output} ->> 'code' = ${recorded.code}`,
       ),
     )
     .limit(1);
