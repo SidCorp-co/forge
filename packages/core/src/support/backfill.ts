@@ -19,14 +19,9 @@ import { roomAuth } from './thread.js';
 import { ANSWERED_ELSEWHERE } from './thread-answer.js';
 
 export const BACKFILL_WINDOW_MS = 7 * 24 * 60 * 60_000;
-/**
- * A replayed message written longer ago than this is not answered as new (ISS-2207 c7): 21 replies went to
- * 5-day-old messages on 12-25. It is kept as its thread's context; those no newer message followed are
- * gathered into one fact for the room's agent, which answers them, if at all, in one post.
- */
+// past this a replayed message is context, never a turn: 21 replies went to 5-day-old messages on 12-25 (ISS-2207 c7)
 export const LATE_AFTER_MS = 24 * 60 * 60_000;
 export const LATE_GATHERED_TOOL = 'room_backfill_late';
-/** One read of the history asks for this many messages. */
 export const BACKFILL_COUNT = 200;
 export const BACKFILL_PAGES = 10;
 
@@ -113,7 +108,6 @@ const ANSWERED_BY_BOT_KEY = 'backfill-answered:';
 
 type Late = Replayed & { username?: string | undefined };
 
-/** The fact the room's agent reads for the late messages no newer one followed: never words posted as they are. */
 export function lateGatheredNote(late: readonly Late[]): string {
   const lines = late.map(
     (m) =>
@@ -126,8 +120,7 @@ export function lateGatheredNote(late: readonly Late[]): string {
   ].join('\n');
 }
 
-/** One fact for the room's agent, in the newest late message's thread, naming every late message it gathers. */
-async function gatherLate(room: RoomRow, late: readonly Late[]): Promise<void> {
+async function gatherLateIntoOneNote(room: RoomRow, late: readonly Late[]): Promise<void> {
   const newest = [...late].sort((a, b) => (b.ts ?? '').localeCompare(a.ts ?? ''))[0];
   if (!newest) return;
   await recordCaseEvent({
@@ -224,7 +217,7 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
   const followed = (m: Replayed) =>
     person.some((o) => threadOf(o) === threadOf(m) && (o.ts ?? '') > (m.ts ?? ''));
   const lastWords = missed.filter((m) => isLate(m) && !followed(m));
-  if (route && shape && lastWords.length > 0) await gatherLate(room, lastWords);
+  if (route && shape && lastWords.length > 0) await gatherLateIntoOneNote(room, lastWords);
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,

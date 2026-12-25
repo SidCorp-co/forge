@@ -57,7 +57,6 @@ export async function handleSupportMessage(input: {
   m: RocketChatIncomingMessage;
   shape: RoomShape;
   writtenAt?: Date;
-  /** Replayed past a day with nobody answering: kept as the thread's context, no one's turn (ISS-2207 c7). */
   late?: true;
 }): Promise<void> {
   const { route } = input;

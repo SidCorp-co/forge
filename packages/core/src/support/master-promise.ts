@@ -75,11 +75,7 @@ async function closedBy(id: string): Promise<boolean> {
   return Boolean(row);
 }
 
-/**
- * The project a promise is charged to: the master whose voice made it (`input.for`, written on every promise since
- * ISS-2207, and back onto the older ones from the post that made them by migration 0810), else the project it was
- * recorded under. Never the project the thread maps to: a master may promise in another project's thread (ISS-2288 c27).
- */
+// never the thread's project: a master may promise in another project's thread (ISS-2288 c27)
 export const promiseOwnerOf = (row: { projectId: string; input: unknown }): string => {
   const charged = (row.input as { for?: unknown } | null)?.for;
   return typeof charged === 'string' ? charged : row.projectId;
@@ -198,20 +194,13 @@ export async function roomPromisesOwed(
   });
 }
 
-/** What a moved or released promise now reads (ISS-2288 c26). */
 export interface PromiseMoved {
   promise: string;
-  /** The project it is charged to now; null once released. */
   chargedTo: { id: string; slug: string } | null;
   released: boolean;
 }
 
-/**
- * The master a promise is charged to hands it to the project whose it is (`to`), or releases it: nothing is posted,
- * and the move is kept on the promise (`output.moves`, `output.released`) with who, when and why. A promise of
- * another project's, one already kept or released, and a `to` that is no project of the organisation are refused
- * by name, nothing written.
- */
+/** Nothing is posted: the move is kept on the promise (`output.moves`, `output.released`) with who, when and why. */
 export async function movePromise(
   actor: { userId: string; projectId: string },
   promiseId: string,

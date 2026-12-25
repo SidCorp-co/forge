@@ -16,7 +16,6 @@ const HAND_ROLLED = [
   /supportActions\.tool,\s*ANSWERED_ELSEWHERE\s*\)/,
   /supportActions\.tool,\s*'master_post'\s*\)/,
   /supportActions\.tool,\s*'answered_elsewhere'\s*\)/,
-  // a master's settle with no post (ISS-2288 c43) answers what it names, read through the same definition
   /supportActions\.tool,\s*MASTER_SETTLE\s*\)/,
   /supportActions\.tool,\s*'master_settle'\s*\)/,
 ];

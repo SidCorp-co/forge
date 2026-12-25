@@ -115,7 +115,6 @@ describe('criterion 1 and 3: a post that asks nothing is no ask owed', () => {
 
 describe('ISS-2288 c30: an ask whose own record is answered is cleared', () => {
   // placed before criterion 2: a room decision recorded there would clear every older ask of this room
-  /** A core note handing a Forge question round to a thread, the ask the master put about it 41 h ago, and its question record. */
   async function askOnQuestion(status: 'open' | 'answered', tag: string, askedAgo: number) {
     const [room] = await rows<{ id: string }>(
       sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} ORDER BY (project_id = ${w.projectId}::uuid) DESC LIMIT 1`,
@@ -156,7 +155,6 @@ describe('ISS-2288 c30: an ask whose own record is answered is cleared', () => {
 
   it('an ask 41 h old whose question record is answered raises no line; one still open does', async () => {
     await waiting('Có ai xem giúp câu hỏi này không ạ?');
-    // the control is asked after every decision earlier tests recorded in this room, so only its open record speaks
     const open = await askOnQuestion('open', 'c30-open', 0);
     const done = await askOnQuestion('answered', 'c30-answered', 41 * 3_600_000);
     const listed = (await openAsksOutsideOwed(w.projectId, [])).map((a) => a.id);

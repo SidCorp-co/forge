@@ -731,11 +731,6 @@ export type SupportMasterPostEditRequest = z.infer<
 	typeof supportMasterPostEditRequestSchema
 >;
 
-/**
- * `POST /api/projects/:id/support/master-promises/:promise` (ISS-2288 c26): the master a promise is charged to
- * hands it to the project whose it is (`to`, a project of the same organisation by slug or id), or releases it
- * (no `to`): nothing is posted, the move is kept on the promise with who, when and why.
- */
 export const supportMasterPromiseMoveRequestSchema = z.strictObject({
 	to: z.string().trim().min(1).max(100).optional(),
 	reason: z.string().trim().min(3).max(REASON_LINE_MAX),
@@ -744,11 +739,6 @@ export type SupportMasterPromiseMoveRequest = z.infer<
 	typeof supportMasterPromiseMoveRequestSchema
 >;
 
-/**
- * `POST /api/projects/:id/support/master-settles` (ISS-2288 c43, from ISS-2236): a master settles owed messages
- * of its own project in one thread with no post, naming why and the message in that thread that answered them
- * (`answer`, its chat message id: any author's, the master's own earlier post included). Nothing is posted.
- */
 export const supportMasterSettleRequestSchema = z.strictObject({
 	rid: z.string().trim().min(1).max(200),
 	thread: supportThreadIdSchema,
@@ -765,7 +755,6 @@ export type SupportMasterSettleRequest = z.infer<
 	typeof supportMasterSettleRequestSchema
 >;
 
-/** `POST /api/projects/:id/support/master-settles/:settle/reopen` (ISS-2288 c45): a person reopens a settle. */
 export const supportMasterSettleReopenRequestSchema = z.strictObject({
 	reason: z.string().trim().min(3).max(REASON_LINE_MAX),
 });

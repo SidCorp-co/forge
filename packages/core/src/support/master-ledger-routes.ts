@@ -1,6 +1,4 @@
-// The doors a master keeps its room ledger with, posting nothing (ISS-2288): it moves or releases a promise charged
-// to it (`master-promise.ts:movePromise`), settles owed messages already answered in their thread
-// (`master-settle.ts`), and the thread's settles are read and reopened by a person.
+// The doors a master keeps its room ledger with, posting nothing (ISS-2288): promise moves, settles and reopens.
 
 import {
   supportMasterPromiseMoveRequestSchema,
@@ -14,7 +12,12 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { movePromise } from './master-promise.js';
-import { owedListOf, reopenSettle, settleOwed, settlesOf } from './master-settle.js';
+import {
+  owedListOf,
+  reopenSettle,
+  settleOwed,
+  settlesOfThreadNewestFirst,
+} from './master-settle.js';
 
 const CHAT_ID = z
   .string()
@@ -93,7 +96,9 @@ export function mountMasterLedgerRoutes(routes: Hono<{ Variables: AuthVars }>): 
     ),
     async (c) => {
       const { rid, thread } = c.req.valid('query');
-      return c.json({ settles: await settlesOf(c.req.valid('param').id, rid, thread) });
+      return c.json({
+        settles: await settlesOfThreadNewestFirst(c.req.valid('param').id, rid, thread),
+      });
     },
   );
   routes.post(

@@ -145,7 +145,6 @@ const MIGRATION = new URL(
   '../../drizzle/migrations/0810_a_promise_is_charged_to_the_voice_that_made_it_and_a_master_settles_what_was_answered_without_a_post.sql',
   import.meta.url,
 );
-/** The backfill statement of 0810, run as the deploy runs it. */
 async function backfill(): Promise<void> {
   const statement = readFileSync(MIGRATION, 'utf8')
     .split('--> statement-breakpoint')

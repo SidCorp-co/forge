@@ -61,18 +61,16 @@ export async function withIncidents(
   return notes.length === 0 ? messages : `${messages}\n\n${notes.join('\n\n')}`;
 }
 
-/** When the complaint last spoke: the incident's newest quoted line, else when it was recorded. */
 function lastComplaintAt(i: IncidentRow): Date {
   const quoted = i.quotes.map((q) => Date.parse(q.at)).filter((t) => !Number.isNaN(t));
   return new Date(Math.max(i.createdAt.getTime(), ...quoted));
 }
 
-/**
- * Whether `projectId`'s master already answered a complaint in its thread (ISS-2248): an answer of that project, delivered
- * by the chat server, made in the incident's thread after the complaint's last line. Its pass is then not told CARE
- * there again; a stop is never ended by a post, only by the word (ISS-2138).
- */
-async function answeredByMaster(i: IncidentRow, projectId: string): Promise<boolean> {
+// drops CARE only (ISS-2248); a stop is ended by the word alone, never by a post (ISS-2138)
+async function deliveredMasterAnswerSinceComplaint(
+  i: IncidentRow,
+  projectId: string,
+): Promise<boolean> {
   const [row] = await db
     .select({ id: supportActions.id })
     .from(supportActions)
@@ -81,7 +79,6 @@ async function answeredByMaster(i: IncidentRow, projectId: string): Promise<bool
       and(
         eq(supportRooms.rid, i.rid),
         eq(supportActions.thread, i.thread),
-        // the one definition of an answer (a report answers no one), delivered by the chat server (ISS-1647)
         answersThread,
         isNotNull(supportActions.externalId),
         sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text) = ${projectId}`,
@@ -103,7 +100,7 @@ export async function incidentsOwedTo(projectId: string): Promise<RoomIncidentOw
       if ((await projectOfThread(room, i.thread)) !== projectId) continue;
     }
     const careful = i.state === 'standing' && !i.stoppedAt && i.signal === ROOM_INCIDENT_CAREFUL;
-    if (careful && (await answeredByMaster(i, projectId))) continue;
+    if (careful && (await deliveredMasterAnswerSinceComplaint(i, projectId))) continue;
     out.push({
       id: i.id,
       rid: i.rid,

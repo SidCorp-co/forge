@@ -1,9 +1,5 @@
-// A master settles owed messages with no post (ISS-2288 c43-c45, from ISS-2236): a message of its own project's
-// owed list in one thread, already answered there (by anyone: another agent of the room, a person, the master's own
-// earlier post), is settled by a record naming the messages, the message that answered them and why. Nothing goes
-// to the room. The settle is one row of the thread (tool `master_settle`), read by every reader of "answered"
-// through `thread-answer.ts`; it is listed on the thread with who settled it and why, and a person reopens it, after
-// which the messages are owed again. Which to settle and when is the master's judgement, taught in its guide.
+// A master settles owed messages already answered in their thread with no post (ISS-2288 c43-c45, from ISS-2236);
+// which to settle is the master's judgement, taught in its guide, and a person may reopen a settle.
 
 import type {
   SupportMasterSettleReopenRequest,
@@ -20,14 +16,11 @@ import { MASTER_SETTLE } from './thread-answer.js';
 type Actor = { userId: string; projectId: string };
 const NOTHING = 'Nothing was settled and nothing was posted.';
 
-/** A settle as the thread's record shows it. */
 export interface MasterSettleRead {
   id: string;
   rid: string;
   thread: string;
-  /** The owed messages it settled. */
   messages: string[];
-  /** The chat message of the thread that answered them. */
   answer: string;
   reason: string;
   by: string;
@@ -35,8 +28,11 @@ export interface MasterSettleRead {
   reopened: { by: string; at: string; reason: string } | null;
 }
 
-/** The record rows of `rid` holding chat message `answer` in `thread` (its own first message included). */
-async function answerHeld(rid: string, thread: string, answer: string): Promise<boolean> {
+async function chatMessageHeldInThread(
+  rid: string,
+  thread: string,
+  answer: string,
+): Promise<boolean> {
   const [row] = await db
     .select({ id: supportActions.id })
     .from(supportActions)
@@ -52,7 +48,6 @@ async function answerHeld(rid: string, thread: string, answer: string): Promise<
   return Boolean(row);
 }
 
-/** Settles the named owed messages of the caller's project in one thread, posting nothing. */
 export async function settleOwed(
   actor: Actor,
   input: SupportMasterSettleRequest,
@@ -70,7 +65,7 @@ export async function settleOwed(
       `${notOwed.join(', ')} ${notOwed.length === 1 ? 'is' : 'are'} not owed to your project in thread ${input.thread} of room ${input.rid}: another project's message, one the receiver placed on no project, one already settled, or one of another thread. Settle only ids your owed line lists for this thread${owed.length ? ` (owed here now: ${owed.map((m) => m.id).join(', ')})` : ' (none is owed here now)'}. ${NOTHING}`,
     );
   }
-  if (!(await answerHeld(input.rid, input.thread, input.answer))) {
+  if (!(await chatMessageHeldInThread(input.rid, input.thread, input.answer))) {
     return no(
       'SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN',
       '/answer',
@@ -120,8 +115,7 @@ const ofProject = (projectId: string) =>
 type Input = { answers?: unknown; answer?: unknown; reason?: unknown; by?: unknown };
 type Reopened = { by: string; at: string; reason: string };
 
-/** The settles of `projectId` in one thread, newest first: what the thread's record shows of them. */
-export async function settlesOf(
+export async function settlesOfThreadNewestFirst(
   projectId: string,
   rid: string,
   thread: string,
@@ -163,7 +157,6 @@ export async function settlesOf(
   });
 }
 
-/** A person takes a settle back: its messages are owed again, and the reopen is kept on it with who and why. */
 export async function reopenSettle(
   actor: Actor,
   settleId: string,
@@ -204,15 +197,12 @@ export async function reopenSettle(
   };
 }
 
-/** One owed message as the owed door lists it. */
 export interface OwedListed {
   id: string;
   rid: string;
   thread: string;
-  /** The chat message id. */
   message: string | null;
   author: string | null;
-  /** Its first words. */
   text: string;
   at: string;
   core: boolean;
@@ -220,10 +210,7 @@ export interface OwedListed {
   claimedBy?: string[];
 }
 
-/**
- * Every message owed to `projectId`'s master, oldest first, optionally of one room or one thread (ISS-2193 c1): the
- * pass line names only the newest, and this is where every older one is read, each with its id to answer or settle.
- */
+// the pass line names only the newest owed messages; this lists every one, oldest first (ISS-2193 c1)
 export async function owedListOf(
   projectId: string,
   where: { rid?: string | undefined; thread?: string | undefined },

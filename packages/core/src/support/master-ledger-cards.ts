@@ -1,6 +1,4 @@
-// The capability cards of the doors a master keeps its room ledger with, posting nothing (ISS-2288,
-// `master-ledger-routes.ts`): written from ISS-2121 (a promise charged to the wrong project, no way to move it) and
-// ISS-2236 / FB-1355 (51 owed messages already answered, only a post could settle them).
+// Cards of the room-ledger doors in `master-ledger-routes.ts` (ISS-2288, from ISS-2121 and ISS-2236 / FB-1355).
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 

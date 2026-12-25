@@ -148,7 +148,6 @@ describe('ISS-2288 c103: in a room its binding answers by mention only, an untag
       sql`SELECT b.id, b.config FROM integration_bindings b JOIN support_rooms r ON r.binding_id = b.id WHERE r.id = ${epodRoom}::uuid`,
     );
     const T = 'MENTIONSthread001';
-    // the owner's ruling 13:42Z: in #sid-catalog the master answers only when tagged
     await db.execute(sql`UPDATE integration_bindings
       SET config = config || jsonb_build_object('masterVoice', jsonb_build_object('projects', '[]'::jsonb, 'rooms', jsonb_build_object(${chat.rid3}::text, '{"answers":"mentions"}'::jsonb)))
       WHERE id = ${String(binding?.id)}::uuid`);
@@ -209,7 +208,6 @@ const masterPost = (o: { thread: string; by: string; min: number; answers?: stri
 describe('ISS-2193 c5: the 12-24 thread, planted: each cause leaves the owner’s message owed to the project it was placed on', () => {
   it('an owner message voiced to another project, his addressed:others reply, and a master post answering another message', async () => {
     const T = 'ISS2193c5thread01';
-    // voiced to epod (the recorded basis), placed on mail by the receiver: placement decides (c4)
     const owner = await message({
       roomId: epodRoom,
       projectId: epod,
@@ -262,7 +260,6 @@ describe('ISS-2193 c4: the thread door names the project the receiver placed a m
     const room = await roomById(epodRoom);
     if (!room) throw new Error('no room');
     const post = (await threadPosts(room, T)).find((p) => p.text === 'row of 12-24');
-    // red before: the door read the stored answerer (epod) while the owed read followed the placement (mail)
     expect(post?.claimedBy).toBe(await slugOf(mail));
   });
 });
@@ -286,7 +283,6 @@ describe('ISS-2193 c1: every message owed to a master is shown to it, past the t
     const asks = (await casesOwedPorts.roomAsksOwed?.(mail)) ?? [];
     const line = roomAsksLine(asks);
     expect(line, 'the oldest is past the ten the line names').not.toContain(ids[0]);
-    // red before: the line sent the master to the context door, which lists no owed message
     expect(line).toContain('/support/master-owed?rid=<room>&thread=<thread>');
     const door = await api(
       w.owner,

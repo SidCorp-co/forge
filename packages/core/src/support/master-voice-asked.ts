@@ -225,11 +225,6 @@ export async function askedOf(
   return out;
 }
 
-/**
- * Whether an ask is answered on the record: the person wrote in either thread after it, a decision was recorded
- * from a message of its room, or the record the ask is about (`of`) is settled, as the owed read reads it: its
- * Forge question answered, void or expired or past its round, or its case resolved (ISS-2288 c30, from ISS-2129).
- */
 export async function answeredSince(m: {
   projectId: string;
   rid: string;
@@ -239,7 +234,7 @@ export async function answeredSince(m: {
   postedThread?: string | null;
   postedRid?: string | null;
 }): Promise<boolean> {
-  if (m.of && (await recordSettled(m.of))) return true;
+  if (m.of && (await questionOrCaseSettled(m.of))) return true;
   if (await repliedSince(m.rid, m.thread, m.at)) return true;
   if (m.postedThread && (await repliedSince(m.postedRid ?? m.rid, m.postedThread, m.at)))
     return true;
@@ -259,8 +254,7 @@ export async function answeredSince(m: {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Whether the row an ask is about is settled on its own record: a Forge question it hands, or a case it belongs to. */
-async function recordSettled(of: string): Promise<boolean> {
+async function questionOrCaseSettled(of: string): Promise<boolean> {
   if (!UUID.test(of)) return false;
   const [row] = await db
     .select({ id: supportActions.id })

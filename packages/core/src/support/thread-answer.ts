@@ -12,14 +12,8 @@ export const MASTER_POST = 'master_post';
 
 export const ANSWERED_ELSEWHERE = 'answered_elsewhere';
 
-/**
- * A master's settle with no post (ISS-2288 c43, `master-settle.ts`): it names the messages it settles in `answers`,
- * as a master's post does, and the message of the thread that answered them. A person's reopen (`output.reopened`)
- * takes it back, and the messages are owed again.
- */
 export const MASTER_SETTLE = 'master_settle';
 
-/** Whether a row is a master's act that settles only the messages it names: a post or a settle. */
 export const settlesNamedOnly = (tool: string | null): boolean =>
   tool === MASTER_POST || tool === MASTER_SETTLE;
 
@@ -28,9 +22,8 @@ const notAReport = isNull(sql`${supportActions.input}->>'report'`);
 
 /**
  * A `support_actions` row that answers its thread: the room agent's reply, a master's post that is
- * no report (one voice per thread, ISS-1243), the record of a reply in another thread naming
- * this thread's request (ISS-1314), or a master's settle no person reopened (ISS-2288 c43). Rendered over the
- * unaliased `support_actions` table.
+ * no report (one voice per thread, ISS-1243), a reply elsewhere naming this thread's request (ISS-1314),
+ * or a master's settle no person reopened (ISS-2288 c43). Rendered over the unaliased `support_actions` table.
  */
 export const answersThread: SQL =
   or(

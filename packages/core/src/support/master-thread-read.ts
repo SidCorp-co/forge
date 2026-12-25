@@ -77,7 +77,6 @@ export const TREE_DOOR =
 type Row = {
   id: string;
   roomProject: string;
-  /** The projects the receiver placed a member's message on (`placed-owner.ts`), where it placed it. */
   placedOn?: string[] | undefined;
   kind: string;
   tool: string | null;
@@ -97,10 +96,6 @@ const textOf = (v: unknown): string | null => {
   return typeof t === 'string' ? t : null;
 };
 
-/**
- * Who a member's message is claimed by: the receiver's placement where it placed it (ISS-2193 c4: the placement, the
- * owed project and the answerer are one fact), else the answerer the record holds for an older, unplaced row.
- */
 function claimOf(row: Row): Answerer | null {
   const stored = answererIn(row.output);
   const [first, ...rest] = row.placedOn ?? [];
