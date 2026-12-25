@@ -104,7 +104,9 @@ beforeAll(async () => {
     },
   });
   expect(put.status, JSON.stringify(put.body)).toBeLessThan(300);
-  issueId = (await createTestIssue(w.projectId, w.ownerId, 7001, { status: 'open', createdAt: new Date() })).id;
+  issueId = (
+    await createTestIssue(w.projectId, w.ownerId, 7001, { status: 'open', createdAt: new Date() })
+  ).id;
 }, 120_000);
 
 afterAll(() => w.stop());

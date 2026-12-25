@@ -123,7 +123,7 @@ export const SUPPORT_REST_CARDS = {
     situations: [
       {
         when: 'a decider the project declares says go, approved or hold on a release in a room you voice, and no room session is there to record it',
-        do: 'record it at once: `rid` of the room, `thread` and `message` of their own message, `project`, the whole `version` and `decision` (`approve` or `return`); then tell them what the answer says moved',
+        do: 'record it at once: `rid` of the room, `thread` and `message` of their own message, `project`, the whole `version` and `decision` (`approve` or `return`); your reply then reports what the answer says moved',
         watch:
           'a message not a member’s own in that room is refused SUPPORT_RELEASE_DECISION_NOT_HIS_MESSAGE, an undeclared speaker SUPPORT_DECIDER_NOT_DECLARED, a room you do not voice SUPPORT_RELEASE_DECISION_ROOM_NOT_VOICED; nothing is recorded then',
       },

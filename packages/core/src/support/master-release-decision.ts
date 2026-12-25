@@ -29,7 +29,7 @@ export async function decideReleaseAsMaster(
     return no(
       'SUPPORT_RELEASE_DECISION_ROOM_NOT_VOICED',
       '/rid',
-      `${input.rid} is no room its project's master voices: its own session records a release decision there (support.release_decision), and the master has no act of its own in it. Nothing was decided`,
+      `${input.rid} is no room whose binding carries \`masterVoice\`: its own session records a release decision there (support.release_decision), and this door records none. Nothing was decided`,
     );
   }
   // the master may decide only a release of a project whose room this is, and one it can write to

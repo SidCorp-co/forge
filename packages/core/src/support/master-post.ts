@@ -474,6 +474,11 @@ async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Pr
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
   // only a room its master voices takes the master's file itself (ISS-2180); any other refuses it below
   const files = input.attachments?.length ? noFileRefusal() : null;
+  // a room named that is no voiced room of this project refuses the file before any room is looked for (ISS-1568)
+  if (files && input.rid) {
+    const named = (await roomsOfProject(actor.projectId)).find((r) => r.rid === input.rid);
+    if (!named || !(await isVoiced(named))) return files;
+  }
   // a room whose binding names this project in agent.projects takes its master's posts too (ISS-1230)
   const { rooms, own, followed } = await masterReach(actor.projectId, input.rid);
   if (input.rid && !rooms.some((r) => r.room.rid === input.rid)) {

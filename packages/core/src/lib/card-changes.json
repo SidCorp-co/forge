@@ -765,14 +765,19 @@
     "by": "ISS-2038"
   },
   "POST /api/projects/:id/support/master-posts": {
-    "hash": "c13452a38f384d60",
-    "on": "2026-12-23",
-    "by": "ISS-2039"
+    "hash": "310866f0c3bf7a25",
+    "on": "2026-12-25",
+    "by": "ISS-2199"
+  },
+  "POST /api/projects/:id/support/master-release-decisions": {
+    "hash": "b5c9b059db078900",
+    "on": "2026-12-25",
+    "by": "ISS-2199"
   },
   "POST /api/projects/:id/support/master-tells": {
-    "hash": "df2c30295b61abf8",
-    "on": "2026-12-09",
-    "by": "ISS-1717"
+    "hash": "4fbf8a1d67b9d19e",
+    "on": "2026-12-25",
+    "by": "ISS-2199"
   },
   "POST /api/projects/:id/support/owner-asks": {
     "hash": "931174af3f0c819b",
