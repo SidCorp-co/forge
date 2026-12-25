@@ -9,12 +9,12 @@
  * third reader ISS-1006 exists to remove.
  */
 
-import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { logger } from '../../lib/logger.js';
+import { runInOwnGroup } from '../../lib/process-group.js';
 import { chatWithheld, placeBody, stoppedMessage } from './forge-cli-argv.js';
 
 const TIMEOUT_MS = 180_000;
@@ -42,24 +42,25 @@ export interface ForgeCliResult {
   readonly code: number;
 }
 
-function run(bin: string, argv: readonly string[], cwd: string, env: NodeJS.ProcessEnv) {
-  return new Promise<ForgeCliResult>((resolve) => {
-    execFile(
-      bin,
-      [...argv],
-      { cwd, env, timeout: TIMEOUT_MS, maxBuffer: OUTPUT_CAP * 4 },
-      (err, stdout, stderr) => {
-        const e = err as { code?: number | string; killed?: boolean; signal?: string } | null;
-        const killed = e?.killed === true || typeof e?.signal === 'string';
-        const said = String(stderr).slice(0, OUTPUT_CAP);
-        resolve({
-          stdout: String(stdout).slice(0, OUTPUT_CAP),
-          stderr: killed ? `${said}${said ? '\n' : ''}${stoppedMessage(TIMEOUT_MS / 1000)}` : said,
-          code: typeof e?.code === 'number' ? e.code : e ? 1 : 0,
-        });
-      },
-    );
+async function run(
+  bin: string,
+  argv: readonly string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): Promise<ForgeCliResult> {
+  // in a group of its own, reaped whole: a git the CLI started never outlives it (ISS-2303)
+  const out = await runInOwnGroup(bin, argv, {
+    cwd,
+    env,
+    timeoutMs: TIMEOUT_MS,
+    maxBuffer: OUTPUT_CAP * 4,
   });
+  const said = (out.error ?? out.stderr).slice(0, OUTPUT_CAP);
+  return {
+    stdout: out.stdout.slice(0, OUTPUT_CAP),
+    stderr: out.timedOut ? `${said}${said ? '\n' : ''}${stoppedMessage(TIMEOUT_MS / 1000)}` : said,
+    code: out.code ?? 1,
+  };
 }
 
 /**
