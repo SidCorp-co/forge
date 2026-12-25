@@ -271,8 +271,8 @@ export const GUIDES: readonly GuideMeta[] = [
   {
     slug: 'room-reply',
     index: {
-      gives: 'the shape of a room post: outcome, ask block, picture, and the draft check',
-      when: 'you post or ask in a room, as a room agent or a master',
+      gives: "a room post's shape: outcome, ask, picture",
+      when: 'you post or ask in a room',
     },
   },
   {
