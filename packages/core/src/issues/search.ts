@@ -69,98 +69,56 @@ searchRoutes.get(
     const { rows, total, buckets } = listed;
 
     const searchPrefix = await activeIssuePrefix(projectId);
-    let serialized: Record<string, unknown>[] = (await withDeliveryHeads(projectId, rows)).map(
-      (r) => ({ ...serializeRestListRow(r, searchPrefix) }),
-    );
-
-    if (q.withCost && serialized.length > 0) {
-      const costMap = await sumCostByIssue(serialized.map((r) => r.id as string));
-      serialized = serialized.map((r) => ({
+    const page: Record<string, unknown>[] = (await withDeliveryHeads(projectId, rows)).map((r) => ({
+      ...serializeRestListRow(r, searchPrefix),
+    }));
+    const ids = page.map((r) => r.id as string);
+    const none = Promise.resolve(null);
+    const some = ids.length > 0;
+    // each hydration reads the page's ids alone, so they are asked at once, not one after another (ISS-2304)
+    const [costMap, failMap, healthMap, moduleMap, depMap, creatorMap, sessionMap] =
+      await Promise.all([
+        q.withCost && some ? sumCostByIssue(ids) : none,
+        q.withFailureInfo && some ? latestFailedJobByIssue(ids) : none,
+        q.withPipelineHealth && some ? safeHydratePipelineHealthForIssues(projectId, ids) : none,
+        q.withModules && some ? listModulesForIssues(ids) : none,
+        q.withDependencies && some ? loadIssueDependencyEdgesForIssues(ids, projectId) : none,
+        some
+          ? hydrateCreatorsForIssues(
+              page.map((r) => ({
+                id: r.id as string,
+                createdById: r.createdById as string,
+                createdByDeviceId: r.createdByDeviceId as string | null,
+              })),
+            )
+          : none,
+        q.withAgentSessions && some ? hydrateAgentSessionsForIssues(projectId, ids) : none,
+      ]);
+    const serialized = page.map((r) => {
+      const id = r.id as string;
+      const bucket = sessionMap?.get(id);
+      return {
         ...r,
-        estimatedCost: costMap.get(r.id as string) ?? 0,
-      }));
-    }
-
-    if (q.withFailureInfo && serialized.length > 0) {
-      const failMap = await latestFailedJobByIssue(serialized.map((r) => r.id as string));
-      serialized = serialized.map((r) => ({
-        ...r,
-        failureInfo: failMap.get(r.id as string) ?? null,
-      }));
-    }
-
-    if (q.withPipelineHealth && serialized.length > 0) {
-      const healthMap = await safeHydratePipelineHealthForIssues(
-        projectId,
-        serialized.map((r) => r.id as string),
-      );
-      serialized = serialized.map((r) => ({
-        ...r,
+        ...(costMap ? { estimatedCost: costMap.get(id) ?? 0 } : {}),
+        ...(failMap ? { failureInfo: failMap.get(id) ?? null } : {}),
         // ISS-1273 — `safeHydratePipelineHealthForIssues` answers an EMPTY map when the loader
         // throws, so this arm is reachable. `{ stage }` alone is the shape the issue was filed
         // against: the status column the caller already had, served back as computed health.
-        pipelineHealth:
-          healthMap.get(r.id as string) ?? pipelineHealthUnderived(r.status as IssueStatus),
-      }));
-    }
-
-    if (q.withModules && serialized.length > 0) {
-      const moduleMap = await listModulesForIssues(serialized.map((r) => r.id as string));
-      serialized = serialized.map((r) => ({
-        ...r,
-        modules: moduleMap.get(r.id as string) ?? [],
-      }));
-    }
-
-    if (q.withDependencies && serialized.length > 0) {
-      const depMap = await loadIssueDependencyEdgesForIssues(
-        serialized.map((r) => r.id as string),
-        projectId,
-      );
-      serialized = serialized.map((r) => ({
-        ...r,
-        dependencies: depMap.get(r.id as string) ?? { outgoing: [], incoming: [] },
-      }));
-    }
-
-    if (serialized.length > 0) {
-      const creatorMap = await hydrateCreatorsForIssues(
-        serialized.map((r) => ({
-          id: r.id as string,
-          createdById: r.createdById as string,
-          createdByDeviceId: r.createdByDeviceId as string | null,
-        })),
-      );
-      serialized = serialized.map((r) => ({
-        ...r,
-        ...creatorMap.get(r.id as string),
-      }));
-    }
+        ...(healthMap
+          ? {
+              pipelineHealth: healthMap.get(id) ?? pipelineHealthUnderived(r.status as IssueStatus),
+            }
+          : {}),
+        ...(moduleMap ? { modules: moduleMap.get(id) ?? [] } : {}),
+        ...(depMap ? { dependencies: depMap.get(id) ?? { outgoing: [], incoming: [] } } : {}),
+        ...creatorMap?.get(id),
+        ...(sessionMap
+          ? { agentSessions: bucket?.agentSessions ?? [], agentStatus: bucket?.agentStatus ?? null }
+          : {}),
+      };
+    });
 
     const withBuckets = <T>(env: T) => (buckets ? { ...env, buckets } : env);
-
-    if (!q.withAgentSessions || serialized.length === 0) {
-      return c.json(withBuckets(listResponse(c, serialized, total, q)));
-    }
-
-    const ids = serialized.map((r) => r.id as string);
-    const map = await hydrateAgentSessionsForIssues(projectId, ids);
-    return c.json(
-      withBuckets(
-        listResponse(
-          c,
-          serialized.map((r) => {
-            const bucket = map.get(r.id as string);
-            return {
-              ...r,
-              agentSessions: bucket?.agentSessions ?? [],
-              agentStatus: bucket?.agentStatus ?? null,
-            };
-          }),
-          total,
-          q,
-        ),
-      ),
-    );
+    return c.json(withBuckets(listResponse(c, serialized, total, q)));
   },
 );
