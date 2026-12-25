@@ -319,7 +319,6 @@ function provideWorkDevelopmentPorts(): void {
 
 export function provideWorkPorts(): void {
   provideWorkPipelinePorts();
-
   provideReleasedLineReads(releasedLineReads);
   provideCommitPlacement({ commitPlacedOnLanding });
   provideWorkEtaPort();
