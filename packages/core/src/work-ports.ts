@@ -306,6 +306,7 @@ function provideIssueSidePorts(): void {
 
 /** What Needs you and the Delivery overview read from later contexts (`development/ports.ts`). */
 function provideWorkDevelopmentPorts(): void {
+  provideWorkEtaPort();
   provideDevelopmentPorts({
     designHealthOf: projectHealthAs,
     designRepinsOf: repinGroupsAs,
@@ -321,7 +322,6 @@ export function provideWorkPorts(): void {
   provideWorkPipelinePorts();
   provideReleasedLineReads(releasedLineReads);
   provideCommitPlacement({ commitPlacedOnLanding });
-  provideWorkEtaPort();
   provideIssuePorts({
     projectCreatorOf,
     keepCorrection: recordCorrection,
