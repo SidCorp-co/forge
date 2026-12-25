@@ -124,7 +124,12 @@ describe('ISS-2207 c6: a replayed message keeps its own age, and a bot answer th
   it('does not list a two-day-old message the bot answered later in its thread, and lists the unanswered one', async () => {
     await clear();
     const old = new Date(Date.now() - 2 * DAY);
-    await seedPlaced({ text: 'answered long ago', created: old, handed: old, projects: [w.projectId] });
+    await seedPlaced({
+      text: 'answered long ago',
+      created: old,
+      handed: old,
+      projects: [w.projectId],
+    });
     await backfillAnswer(new Date(old.getTime() + 5 * MIN));
     await seedPlaced({
       text: 'other thread still waiting',

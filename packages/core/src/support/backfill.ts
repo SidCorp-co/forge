@@ -14,8 +14,8 @@ import { recordedInRoom, recordedMessageIdsOn } from './replay-store.js';
 import { roomIsBound } from './rooms.js';
 import { threadOf } from './rules.js';
 import { insertAction, type RoomRow } from './store.js';
-import { ANSWERED_ELSEWHERE } from './thread-answer.js';
 import { roomAuth } from './thread.js';
+import { ANSWERED_ELSEWHERE } from './thread-answer.js';
 
 export const BACKFILL_WINDOW_MS = 7 * 24 * 60 * 60_000;
 /** One read of the history asks for this many messages. */

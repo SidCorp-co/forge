@@ -132,7 +132,7 @@ describe('backfillRoom', () => {
     const answered = state.inserted.filter((a) => a.tool === 'answered_elsewhere');
     expect(answered).toHaveLength(1);
     expect(answered[0]).toMatchObject({ thread: 't1', kind: 'routed', actorKind: 'core' });
-    expect((answered[0]?.createdAt as Date).toISOString()).toBe(day(2, 5));
+    expect(new Date(String(answered[0]?.createdAt)).toISOString()).toBe(day(2, 5));
     // read again: the settle row is held, none is written twice
     state.inserted.length = 0;
     state.knownIds = new Set(['backfill-answered:bot-late']);

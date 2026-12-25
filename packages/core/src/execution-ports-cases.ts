@@ -3,10 +3,10 @@
 // is given what `support`, `cases` and `knowledge` hold; split out of `execution-ports.ts` to hold its length.
 
 import { casesOwedMaster } from './cases/index.js';
+import { heardWithContext } from './execution-ports-heard.js';
 import { idleStretchOf } from './idle-master-sweep.js';
 import { parksAnsweredByComment, staleIssuesOf, unaskedPersonWaitsOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
-import { heardWithContext } from './execution-ports-heard.js';
 import type { MastersPorts } from './masters/index.js';
 import { questionsOwedToPerson } from './questions/index.js';
 import { roomPromisesOwed, ruleFindingsOwed } from './support/index.js';

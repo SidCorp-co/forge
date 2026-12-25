@@ -41,7 +41,9 @@ describe('the owed line of messages heard in a voiced room', () => {
     expect(promises).not.toContain('x299 in thread');
     expect(promises).toContain(`and ${300 - HEARD_LISTED_MAX} more`);
     const answered = roomAsksLine(
-      many(300, { heard: { author: 'a', messageId: 'm', edit: false, answeredBy: { project: 'P', at: 'T' } } }),
+      many(300, {
+        heard: { author: 'a', messageId: 'm', edit: false, answeredBy: { project: 'P', at: 'T' } },
+      }),
     );
     expect(answered).not.toContain('x299 in thread');
     expect(answered).toContain(`and ${300 - HEARD_LISTED_MAX} more`);

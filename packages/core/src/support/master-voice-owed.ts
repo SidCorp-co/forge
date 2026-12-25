@@ -123,7 +123,13 @@ export const roomMessagesOwed = async (
       ? sql`false`
       : sql`(${sql.join(own, sql` OR `)}) AND (jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0 OR ${placedTreeAny})`;
   signal?.throwIfAborted();
-  return owedRead(sql`(${placedOnIt} OR (${claimedElsewhere}))`, now, projectId, ownThreads, signal);
+  return owedRead(
+    sql`(${placedOnIt} OR (${claimedElsewhere}))`,
+    now,
+    projectId,
+    ownThreads,
+    signal,
+  );
 };
 
 export const roomMessagesOwedOn = (roomId: string, now: Date = new Date()) =>
@@ -214,7 +220,6 @@ async function owedRead(
   signal?.throwIfAborted();
   if (forProject) await keepPlacedOn(rows, forProject, ownThreads);
   if (rows.length === 0) return [];
-  signal?.throwIfAborted();
   const claimedBy = claimedByOf(rows, forProject);
   const answers = await db
     .select({
