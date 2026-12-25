@@ -1,6 +1,9 @@
 // What a room's agent reads of an incident: told, never stopped by it; only an explicit stop in its thread holds the agent (ISS-2138).
 
 import { ROOM_INCIDENT_CAREFUL } from '@forge/contracts/room-incidents';
+import { and, eq, gt, isNotNull, sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { supportActions, supportRooms } from '../db/schema-support.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import type { RoomIncidentOwed } from '../masters/index.js';
 import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
@@ -9,6 +12,7 @@ import { type IncidentRow, shownIncidents } from './room-incident-store.js';
 import type { PostRead } from './room-incident-watch.js';
 import { type RoomRow, roomById } from './store.js';
 import { projectOfThread } from './technical-channel.js';
+import { MASTER_POST } from './thread-answer.js';
 import { SUPPORT_MEMBER_SOURCE } from './thread-context.js';
 
 const QUOTE_MAX = 400;
@@ -57,6 +61,37 @@ export async function withIncidents(
   return notes.length === 0 ? messages : `${messages}\n\n${notes.join('\n\n')}`;
 }
 
+/** When the complaint last spoke: the incident's newest quoted line, else when it was recorded. */
+function lastComplaintAt(i: IncidentRow): Date {
+  const quoted = i.quotes.map((q) => Date.parse(q.at)).filter((t) => !Number.isNaN(t));
+  return new Date(Math.max(i.createdAt.getTime(), ...quoted));
+}
+
+/**
+ * Whether `projectId`'s master already answered a complaint in its thread (ISS-2248): a post of that project, delivered
+ * by the chat server, made in the incident's thread after the complaint's last line. Its pass is then not told CARE
+ * there again; a stop is never ended by a post, only by the word (ISS-2138).
+ */
+async function answeredByMaster(i: IncidentRow, projectId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+    .where(
+      and(
+        eq(supportRooms.rid, i.rid),
+        eq(supportActions.thread, i.thread),
+        eq(supportActions.kind, 'routed'),
+        eq(supportActions.tool, MASTER_POST),
+        isNotNull(supportActions.externalId),
+        sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text) = ${projectId}`,
+        gt(supportActions.createdAt, lastComplaintAt(i)),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
 export async function incidentsOwedTo(projectId: string): Promise<RoomIncidentOwed[]> {
   const out: RoomIncidentOwed[] = [];
   for (const i of await shownIncidents()) {
@@ -67,6 +102,8 @@ export async function incidentsOwedTo(projectId: string): Promise<RoomIncidentOw
     if (room.kind === 'operations' && room.scope === 'forge') {
       if ((await projectOfThread(room, i.thread)) !== projectId) continue;
     }
+    const careful = i.state === 'standing' && !i.stoppedAt && i.signal === ROOM_INCIDENT_CAREFUL;
+    if (careful && (await answeredByMaster(i, projectId))) continue;
     out.push({
       id: i.id,
       rid: i.rid,

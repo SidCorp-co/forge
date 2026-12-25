@@ -268,6 +268,34 @@ describe('a complaint about the agent (REQ-138 revision 4, ISS-2138): careful mo
   });
 });
 
+describe('ISS-2288 c47 (ISS-2248): a complaint the thread’s own master already answered is not briefed as CARE again', () => {
+  it('drops CARE once a delivered post of this master follows the complaint; another project’s post or an undelivered one leaves it', async () => {
+    const thread = await chat.say(chat.bob, 'Trả lời kiểu này mệt quá');
+    await recorded(thread);
+    expect((await record('complaint', [thread])).status).toBe(201);
+    await raised(thread);
+    const care = `CARE IN THREAD ${thread} OF ROOM ${chat.rid}`;
+    expect(await line()).toContain(care);
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${w.projectId}::uuid`,
+    );
+    const later = new Date(Date.now() + 1_000).toISOString();
+    // an undelivered post of this master, and a delivered post of another project's master, answer nothing here
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, external_id, created_at)
+      VALUES (${room?.id}::uuid, ${w.projectId}::uuid, ${thread}, 'routed', 'session', 'master_post',
+              ${JSON.stringify({ text: 'not delivered', voice: 'master' })}::jsonb, NULL, ${later}::timestamptz),
+             (${room?.id}::uuid, ${w.projectId}::uuid, ${thread}, 'routed', 'session', 'master_post',
+              ${JSON.stringify({ text: 'another project', voice: 'master', for: '00000000-0000-4000-8000-000000000047' })}::jsonb,
+              'ext-c47-other', ${later}::timestamptz)`);
+    expect(await line()).toContain(care);
+    const answered = await post(thread, 'Dạ em xin lỗi, em đã đổi cách trả lời.');
+    expect(answered.status, JSON.stringify(answered.body)).toBe(201);
+    // red before: the master's every pass was told CARE in that thread though its post already answered it
+    expect(await line()).not.toContain(care);
+  });
+});
+
 describe('a question asked again', () => {
   const FIRST = 'Anh chọn giúp em cách tính phí vận chuyển: theo cân nặng hay theo khoảng cách?';
   const AGAIN = 'Em hỏi thêm: cách tính phí vận chuyển theo cân nặng hay theo khoảng cách ạ?';

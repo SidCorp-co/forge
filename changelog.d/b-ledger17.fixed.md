@@ -1,0 +1,1 @@
+**A complaint a master already answered is not briefed again.** Once that master's delivered post in the thread follows the complaint, its passes stop naming the thread as CARE; a stop still holds until the word.
