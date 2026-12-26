@@ -46,6 +46,7 @@ import { type AwaitedMerge, awaitedMergeFault, neededForMerge } from './merge-wa
 import { openTwinOf } from './open-twin.js';
 import { resolveAskOrigin } from './origin.js';
 import { owedBlockerOf } from './owed.js';
+import { refuseProductLanguage, refuseProductShape } from './product-shape.js';
 import { screenRound } from './screen.js';
 import { startQuestionStall } from './stall-start.js';
 import { refuseUnanswerableAsk } from './unanswerable-ask.js';
@@ -260,6 +261,10 @@ async function refuseFinishedWork(executor: QuestionExecutor, issueId: string | 
 export async function insertAskedQuestion(executor: QuestionExecutor, input: AskInput) {
   checkAnswer(input.answer, input.askedByRun === true && input.blockerKind === 'human');
   refuseUnanswerableAsk(input);
+  if (input.product) {
+    refuseProductShape(input.prompt, input.answer);
+    await refuseProductLanguage(input.projectId, input.prompt);
+  }
   await checkIssueBelongsToProject(executor, input.issueId, input.projectId);
   await refuseFinishedWork(executor, input.issueId);
   refuseAboutOnWait(input);

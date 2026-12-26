@@ -383,3 +383,61 @@ describe('a product question reaches the decider by room, else DM, else a report
     expect(chat.opened).toEqual([]);
   });
 });
+
+describe('a product question asks, offers options and is in its room’s language (ISS-2111 c17)', () => {
+  async function setLanguage(language: string | null): Promise<void> {
+    const held = ok(await say('owner', 'GET', `/api/projects/${projectId}/config`)) as {
+      revision: number;
+      document: Doc;
+    };
+    const { contentLanguage: _gone, ...rest } = held.document;
+    ok(
+      await say('owner', 'PUT', `/api/projects/${projectId}/config`, {
+        baseRevision: held.revision,
+        document: language ? { ...rest, contentLanguage: language } : rest,
+      }),
+    );
+  }
+  const refusedAs = async (body: Doc, code: string) => {
+    const res = await say('master', 'POST', '/api/questions', askBody({ product: true, ...body }));
+    expect(res.status, JSON.stringify(res.json)).toBe(422);
+    expect(JSON.stringify(res.json)).toContain(code);
+  };
+  afterAll(() => setLanguage(null));
+
+  it('refuses a statement put as a product question, by name', async () => {
+    await refusedAs(
+      { prompt: 'Criteria 1-3 met on the export, live now.' },
+      'QUESTION_PRODUCT_NOT_A_QUESTION',
+    );
+  });
+
+  it('refuses a product question with no options, by name', async () => {
+    await refusedAs(
+      { prompt: 'Which purge key should the export use?', options: [] },
+      'QUESTION_OPTIONS_REQUIRED',
+    );
+  });
+
+  it('refuses an English product question in a Vietnamese room, and asks the Vietnamese one', async () => {
+    await setLanguage('vi');
+    await refusedAs(
+      { prompt: 'Should the export carry the draft rows?' },
+      'QUESTION_LANGUAGE_NOT_ROOMS',
+    );
+    const asked = ok(
+      await say(
+        'master',
+        'POST',
+        '/api/questions',
+        askBody({ product: true, prompt: `Bản xuất có kèm dòng nháp không? ${randomUUID()}` }), // i18n-allow: a planted Vietnamese question
+      ),
+      201,
+    ) as Doc;
+    ok(
+      await say('master', 'POST', `/api/questions/${asked.id as string}/void`, {
+        reason: 'planted',
+      }),
+    );
+  });
+});

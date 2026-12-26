@@ -84,6 +84,10 @@ export const QUESTION_REFUSAL_CODES = [
 	"QUESTION_OPTION_TEXT_REQUIRED",
 	/** Text sent with an option that takes none; the refusal names the options that do (ISS-826). */
 	"QUESTION_OPTION_TAKES_NO_TEXT",
+	/** A product question that asks nothing (no question mark) or offers no options to choose from (ISS-2111 c17). */
+	"QUESTION_PRODUCT_NOT_A_QUESTION",
+	/** A product question written in another language than its room's (`report-thread.ts:projectLanguageOf`, ISS-2111 c17). */
+	"QUESTION_LANGUAGE_NOT_ROOMS",
 ] as const;
 export type QuestionRefusalCode = (typeof QUESTION_REFUSAL_CODES)[number];
 
@@ -248,7 +252,10 @@ export const questionSubjectSchema = z.discriminatedUnion("kind", [
 		key: z.string().regex(/^REQ-\d+$/),
 		title: z.string().max(500),
 	}),
-	z.strictObject({ kind: z.literal("contract"), key: z.string().min(1).max(200) }),
+	z.strictObject({
+		kind: z.literal("contract"),
+		key: z.string().min(1).max(200),
+	}),
 	z.strictObject({
 		kind: z.literal("feedback"),
 		key: z.string().regex(/^FB-\d+$/),
