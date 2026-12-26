@@ -1,20 +1,72 @@
 // What the master's post door answers (ISS-1985): the post's own answer, with the room's owed items and, where the
-// post named none, the plain note `master-voice-asked.ts:owedAfterPost` composes. Core refuses nothing here.
+// post named none, the plain note `master-voice-asked.ts:owedAfterPost` composes.
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
+import { ChatPostRefused } from '../integrations/rocketchat/index.js';
+import { reportFailure } from '../lib/error-tracking.js';
 import { type Actor, postAsMaster } from './master-post.js';
 import { askShapeNote, type OwedInRoom, owedAfterPost } from './master-voice-asked.js';
 import { roomMessagesOwed } from './master-voice-owed.js';
-import type { Outcome } from './outcome.js';
+import { no, type Outcome } from './outcome.js';
 import { postShapeNote } from './reply-shape.js';
+import { keepingSent, type SentPost } from './sent-posts.js';
 
 type MasterPostValue = Extract<Awaited<ReturnType<typeof postAsMaster>>, { ok: true }>['value'];
 
-/** The post's answer beside the owed items of the room it went in. */
+type MasterPostAnswer = Outcome<
+  Omit<MasterPostValue, 'incidents'> & { owed: OwedInRoom[]; note?: string }
+>;
+
+/**
+ * The post's answer, never a bare failure (ISS-2313): a chat server that did not take the post is refused by name
+ * with nothing posted, and a step failing after the chat took it answers the post with what was not done.
+ */
 export async function masterPostAnswer(
   actor: Actor,
   input: SupportMasterPostRequest,
-): Promise<Outcome<Omit<MasterPostValue, 'incidents'> & { owed: OwedInRoom[]; note?: string }>> {
+): Promise<MasterPostAnswer> {
+  const sent: SentPost[] = [];
+  try {
+    return await keepingSent(sent, () => answerOf(actor, input));
+  } catch (err) {
+    const first = sent[0];
+    if (first) return failedAfterSend(actor, first, err);
+    if (err instanceof ChatPostRefused) return chatRefused(input.rid, err);
+    throw err;
+  }
+}
+
+function chatRefused(rid: string | undefined, err: ChatPostRefused): MasterPostAnswer {
+  const why =
+    err.status === 401 || err.status === 403
+      ? `refused the bot's credential (${err.status}): its account may be deactivated or its token revoked, and a Rocket.Chat admin must restore the bot`
+      : `did not take the post (${err.message})`;
+  return no(
+    'SUPPORT_CHAT_REFUSED_POST',
+    '',
+    `the chat server${rid ? ` of room ${rid}` : ''} ${why}. Nothing was posted, so the same post sent again once the chat takes it posts once.`,
+  );
+}
+
+function failedAfterSend(actor: Actor, first: SentPost, err: unknown): MasterPostAnswer {
+  reportFailure(err, {
+    tags: { door: 'support.master-posts', after: 'chat-send' },
+    extra: { projectId: actor.projectId, rid: first.rid, messageId: first.messageId },
+  });
+  const where = `${first.messageId ? `message ${first.messageId}` : 'a message'} in ${first.rid}${first.thread ? `, thread ${first.thread}` : ''}`;
+  return {
+    ok: true,
+    value: {
+      rid: first.rid,
+      messageId: first.messageId,
+      ...(first.thread ? { thread: first.thread } : {}),
+      owed: [],
+      note: `The text was posted (${where}), then a step after the send failed and was reported, so the post may not be recorded and settled nothing: do not post it again; name what it answered in \`answers\` on your next post.`,
+    },
+  };
+}
+
+async function answerOf(actor: Actor, input: SupportMasterPostRequest): Promise<MasterPostAnswer> {
   const owedBefore = (await roomMessagesOwed(actor.projectId)).filter(
     (m) => !m.core && !m.answeredBy,
   );

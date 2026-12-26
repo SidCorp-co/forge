@@ -378,6 +378,17 @@ export async function fetchThreadMessages(
   return Array.isArray(raw) ? mapMessages(raw, auth.serverUrl) : null;
 }
 
+/** The chat server answered a post and did not take it: nothing was posted (ISS-2313). */
+export class ChatPostRefused extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ChatPostRefused';
+  }
+}
+
 export async function postRoomMessage(
   auth: RocketChatRestAuth,
   roomId: string,
@@ -391,10 +402,12 @@ export async function postRoomMessage(
     ...(tmid ? { tmid } : {}),
     ...(attachments?.length ? { attachments } : {}),
   });
-  if (!res.ok) throw new Error(`chat.postMessage failed with status ${res.status}`);
+  if (!res.ok)
+    throw new ChatPostRefused(res.status, `chat.postMessage failed with status ${res.status}`);
   if (res.body === undefined) throw new Error('chat.postMessage answered a body that is not JSON');
   if (res.body?.success === false) {
-    throw new Error(
+    throw new ChatPostRefused(
+      res.status,
       `chat.postMessage rejected: ${(res.body.error as string | undefined) ?? 'unknown error'}`,
     );
   }

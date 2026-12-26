@@ -181,7 +181,7 @@ export async function roomHealth(
   } else if (membership.state === 'rejected') {
     add(
       'BOT_REJECTED',
-      `the chat server refused the bot's credential (${membership.status}); rotate the bot token on its Rocket.Chat connection`,
+      `the chat server refused the bot's credential (${membership.status}): its account may be deactivated or its token revoked; a Rocket.Chat admin restores the bot account`,
     );
   } else {
     add(

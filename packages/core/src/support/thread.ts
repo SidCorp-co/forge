@@ -31,6 +31,7 @@ import { findProjectSlugs } from '../projects/index.js';
 import { no, type Outcome } from './outcome.js';
 import { ownerSecretsOf } from './owner-credential.js';
 import { supportVenueId } from './rules.js';
+import { noteSent } from './sent-posts.js';
 import type { RoomRow } from './store.js';
 import { threadConversation } from './thread-conversation.js';
 
@@ -148,6 +149,7 @@ export async function postInThread(input: {
     text,
     input.proof ?? FIXED_REPLY_CONSTANT,
   );
+  noteSent({ rid: input.room.rid, thread: input.thread, messageId });
   const written = await appendMessages({
     conversationId: conversation.id,
     messages: [
@@ -301,6 +303,7 @@ export async function postTopLevel(input: {
     input.text,
     input.proof,
   );
+  noteSent({ rid: input.room.rid, thread: null, messageId });
   const written = await appendMessages({
     conversationId: conversation.id,
     messages: [
