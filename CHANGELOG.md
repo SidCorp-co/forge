@@ -9,6 +9,21 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1153] - 2026-12-26
+
+Core uses less memory on Node 24, and room incidents reach the right master
+
+### Changed
+
+- **Core's image runs on Node 24.** Its AsyncLocalStorage installs no promise hook, and the image build refuses a Node that tags every promise (`RUNTIME_PROMISE_HOOK`).
+
+### Fixed
+
+- **A release list read no longer pulls every release run's whole metadata.** The lineage, the stamped releases and the version list share one read a request, carrying only the metadata keys release readers use.
+- **A master reading another project's thread of the shared room is told whose it is; a missing thread is said to be missing.** Masters' passes and guide send an access they lack to its seat first.
+- **A master the box stopped retrying now says so in its one notice.** The owner's notice of the outage is reworded in place: the box gave up after repeated failed starts and tries again only after its runner restarts.
+- **A child process core runs is reaped with everything it started.** The assistant's `forge` CLI runs in its own process group, killed and waited on whole before the call returns, so no `git` it left becomes a zombie.
+
 ## [0.4.0-dev.1152] - 2026-12-25
 
 Masters owe only the room messages and promises that are still open
