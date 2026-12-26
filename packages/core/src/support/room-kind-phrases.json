@@ -1,0 +1,4 @@
+{
+  "guess": ["có\\s+lẽ", "chắc\\s+(?:là|do|tại)", "hình\\s+như"],
+  "correction": ["(?<![\\p{L}])sai(?![\\p{L}])", "không\\s+phải", "nhầm", "đính\\s+chính", "thực\\s+ra"]
+}

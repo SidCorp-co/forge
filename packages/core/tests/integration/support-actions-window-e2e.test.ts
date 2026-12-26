@@ -6,6 +6,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { openConversation } from '../../src/conversations/store.js';
 import { db } from '../../src/db/client.js';
 import { api } from '../helpers/api.js';
 import { SupportWorld } from '../helpers/support-world.js';
@@ -13,6 +14,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/actions-route.ts
 // @direct-test-of packages/core/src/support/read.ts
 // @direct-test-of packages/core/src/support/store.ts
+// @direct-test-of packages/core/src/support/room-kind-read.ts
 
 const w = new SupportWorld();
 let roomId = '';
@@ -59,5 +61,57 @@ describe("ISS-1215: a room's actions read reaches the newest actions and a windo
     const backwards = await api(w.owner, 'GET', `${path}?since=${at(260)}&until=${at(250)}`);
     expect(backwards.status).toBe(400);
     expect(JSON.stringify(backwards.body)).toContain('`until` must come after `since`');
+  });
+});
+
+describe('ISS-1717 c29: one read compares room sessions with old Babo per room', () => {
+  const t = (s: number) => new Date(Date.parse('2030-02-01T08:00:00Z') + s * 1000).toISOString();
+  async function say(conversationId: string, seq: number, role: string, s: number, door?: string) {
+    const proof = door ? JSON.stringify({ door, messageId: `m${seq}` }) : null;
+    await db.execute(sql`
+      INSERT INTO conversation_messages (conversation_id, seq, role, content, author_key, delivery_proof, created_at)
+      VALUES (${conversationId}::uuid, ${seq}, ${role}, 'the export is empty', 'MEM', ${proof}::jsonb, ${t(s)}::timestamptz)`);
+  }
+
+  it('reads each room and kind from the recorded messages of the project, by the door and the handle', async () => {
+    const venue = (externalId: string) => ({
+      adapter: 'rocketchat' as const,
+      externalId,
+      shape: 'group' as const,
+      projectId: w.projectId,
+    });
+    const session = await openConversation(venue('chat.example RIDS thr1'));
+    const babo = await openConversation(venue('chat.example RIDB thr2'));
+    await say(session.id, 1, 'user', 0);
+    await say(session.id, 2, 'assistant', 90, 'support-reply');
+    await say(babo.id, 1, 'user', 0);
+    await say(babo.id, 2, 'assistant', 300, 'chat-sync');
+    await say(babo.id, 3, 'assistant', 400, 'code-authored');
+    const [other] = await db.execute<{ id: string }>(sql`
+      INSERT INTO conversations (adapter, external_id, shape) VALUES ('rocketchat', 'chat.example RIDX thr3', 'group') RETURNING id`);
+    await say(String(other?.id), 1, 'user', 0);
+    await say(String(other?.id), 2, 'assistant', 10, 'support-reply');
+
+    const path = `/api/projects/${w.projectId}/support/room-kinds?since=${t(-60)}&until=${t(3600)}`;
+    const read = await api(w.owner, 'GET', path);
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    const rooms = (
+      read.body as {
+        rooms: { room: string; kind: string; replies: number; medianReplySeconds: number }[];
+      }
+    ).rooms;
+    expect(rooms.map((r) => [r.room, r.kind, r.replies, r.medianReplySeconds])).toEqual([
+      ['RIDB', 'old_babo', 1, 300],
+      ['RIDS', 'room_session', 1, 90],
+    ]);
+    expect(
+      (read.body as { definitions: Record<string, string> }).definitions.ownerCorrection,
+    ).toContain('grants.owner');
+    const backwards = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${w.projectId}/support/room-kinds?since=${t(60)}&until=${t(0)}`,
+    );
+    expect(backwards.status).toBe(400);
   });
 });

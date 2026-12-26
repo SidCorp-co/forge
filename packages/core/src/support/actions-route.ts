@@ -9,6 +9,7 @@ import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { projectHoldsRoom, supportActionsOf } from './read.js';
 import { readRoomDay } from './room-day.js';
+import { readRoomKindMetrics } from './room-kind-read.js';
 import { roomById } from './store.js';
 
 const roomParam = zValidator(
@@ -31,6 +32,7 @@ const actionsWindow = z
   });
 
 export function mountActionsRoute(routes: Hono<{ Variables: AuthVars }>): void {
+  mountRoomKindRoute(routes);
   routes.get(
     '/:id/support/rooms/:roomId/actions',
     roomParam,
@@ -100,3 +102,29 @@ export function mountActionsRoute(routes: Hono<{ Variables: AuthVars }>): void {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+function mountRoomKindRoute(routes: Hono<{ Variables: AuthVars }>): void {
+  routes.get(
+    '/:id/support/room-kinds',
+    zValidator(
+      'param',
+      z.object({ id: z.uuid() }),
+      invalid('invalid path: the project id is a uuid'),
+    ),
+    requiresOnParam('project.read', 'id'),
+    zValidator(
+      'query',
+      actionsWindow,
+      invalid('invalid query: { since?: ISO timestamp with offset, until?: one after since }'),
+    ),
+    async (c) => {
+      const q = c.req.valid('query');
+      return c.json(
+        await readRoomKindMetrics(c.req.valid('param').id, {
+          ...(q.since ? { since: new Date(q.since) } : {}),
+          ...(q.until ? { until: new Date(q.until) } : {}),
+        }),
+      );
+    },
+  );
+}
