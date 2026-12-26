@@ -26,6 +26,7 @@ import { closeWorld, settleOutbox, startQueue, testEnv } from '../helpers/ecosys
 import { createTestDevice, seedIssueStatus } from '../helpers/factories.js';
 import {
   BRANCH,
+  hostMerged,
   issue,
   issueRow,
   mergeRequest,
@@ -332,6 +333,23 @@ describe('a later landing of a marked issue moves its mark forward (ISS-2178)', 
     const history = await rows<{ payload: { from: { mergedCommitSha: string } } }>(sql`
       SELECT payload FROM activity_log WHERE issue_id = ${id} AND action = 'issue.mergeForwarded'`);
     expect(history.map((h) => h.payload.from.mergedCommitSha)).toEqual([FIRST]);
+  });
+
+  it('moves an observed merge forward to a descending landing after a reopen, never back to the old merge (ISS-1855)', async () => {
+    await world_();
+    const id = await markedAtFirst(1855);
+    await mergeRequest(4855, 'fix/iss1855-first', FIRST, 'Delivers ISS-1855.');
+    await hostMerged(4855, 'fix/iss1855-first', FIRST);
+    await rows(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, actor_id, source, created_at)
+      VALUES ('issue', ${id}, 'awaiting_release', 'reopen', 'user', 'agent', ${world.ownerId}, 'test', now() + interval '1 second')`);
+    contains.set(LATER, new Set([FIRST]));
+
+    const res = await mark(box, id, LATER);
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await issueRow(id))?.merged_commit_sha).toBe(LATER);
+    expect(String(res.body.detail)).toContain(`moved the mark forward from ${FIRST}`);
   });
 
   it('refuses by name a landing that does not descend from the mark, and changes nothing', async () => {

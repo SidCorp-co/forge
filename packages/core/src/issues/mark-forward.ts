@@ -44,6 +44,12 @@ export async function laterLandingOf(
   return { held, named, placement };
 }
 
+export const holdsTheMark = (later: LaterLanding | null): boolean =>
+  later !== null &&
+  'placed' in later.placement &&
+  later.placement.placed &&
+  later.placement.how === 'holds';
+
 export interface Forwarded {
   from: string;
   to: string;

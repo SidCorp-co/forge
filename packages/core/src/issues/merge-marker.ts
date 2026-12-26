@@ -28,7 +28,7 @@ import {
   wholeCommitRefusal,
 } from './landing-evidence.js';
 import { type AmendedAsserted, markDetailOf } from './mark-detail.js';
-import { type Forwarded, forwardStamp, laterLandingOf } from './mark-forward.js';
+import { type Forwarded, forwardStamp, holdsTheMark, laterLandingOf } from './mark-forward.js';
 import { refuseUncheckedMerge, resolveRecordedCommit, withCarriers } from './mark-preconditions.js';
 import { callerRunOf, type MarkSaid, type MarkSaidBy, saidOf } from './mark-said.js';
 import { markTrailLabel, NOT_STAMPED, recordMarkTrail, unmarkTrailOf } from './mark-trail.js';
@@ -481,11 +481,15 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
       readFrom: null,
     };
     if (preflight) {
-      const cleared = await supersedeStaleRoundMerge(tx, {
-        issueId: args.issue.id,
-        actor: args.actor.hookActor,
-        commit: args.commit,
-      });
+      // a landing that holds the mark moves it forward, even one the issue was reopened after:
+      // superseding first would let the observed merge be stamped again (ISS-1855)
+      const cleared =
+        !holdsTheMark(later) &&
+        (await supersedeStaleRoundMerge(tx, {
+          issueId: args.issue.id,
+          actor: args.actor.hookActor,
+          commit: args.commit,
+        }));
       const forward = !cleared && later ? await forwardStamp(tx, args, preflight, later) : null;
       stamp = forward ?? (await stampMark(tx, args, preflight, observed));
     } else await clearMark(tx, args.issue.id);

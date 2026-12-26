@@ -1,0 +1,1 @@
+**A later landing moves a reopened issue's mark forward.** Marking an issue at a later commit that holds its earlier merge now moves the mark to that commit even when the issue was reopened since, instead of recording the later commit only as a claim and keeping the old merge, which made the next release draft ask for a false shipped-in record.
