@@ -1,0 +1,1 @@
+**Asking whether Forge holds a thing it does not hold answers "not held", however it is worded.** "SENTRY_AUTH_TOKEN" or a bare "Sentry" no longer answer held when nothing held carries that name; a held Sentry secret still answers held.
