@@ -220,10 +220,6 @@ export function keyNotHeldByName(
   return unnamed.length === things.length ? unnamed : [];
 }
 
-/**
- * The cross-project lookup a key or account not held here is checked against before it is called
- * missing (ISS-2092 c16): a credential one project lacks is often held by another the agent can read.
- */
 export function lookupLine(
   projectId: string,
   asked: readonly CapabilityKind[],

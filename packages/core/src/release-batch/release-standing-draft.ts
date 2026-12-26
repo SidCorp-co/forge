@@ -25,17 +25,11 @@ type RosterNote = NonNullable<ReleaseStandingResult['recorded']>['notes'][number
 
 const UNMET = new Set(['fail', 'short']);
 
-/**
- * Each roster issue's criteria by their newest verdict (a close's left out, as a release reads them):
- * one failing or short, and one never judged, named before the write (ISS-2204 c2). A skipped
- * newest verdict is a watch and holds nothing, so it is not named.
- */
 async function criteriaNotes(
   issueIds: readonly string[],
   key: (id: string) => string,
 ): Promise<RosterNote[]> {
   if (issueIds.length === 0) return [];
-  // one already `closed` is carried as it stands, never closed again, so it owes no note
   const open = (
     await db
       .select({ id: issues.id })
@@ -70,7 +64,6 @@ async function criteriaNotes(
   });
 }
 
-/** What each roster issue carries that a live declaration closes over: its recorded release hold, its criteria unmet or never judged, and a lack of criteria. Read before the write. */
 async function rosterNotes(issueIds: readonly string[]): Promise<RosterNote[]> {
   const [holds, bare, keys] = await Promise.all([
     releaseHoldsOf(issueIds),

@@ -94,7 +94,6 @@ variableRoutes.get('/:id/variables/events', projectParam, READ, noQuery, async (
   c.json(await readVariableEvents(c.req.valid('param').id, c.get('userId'))),
 );
 
-// where a name is stored across every project the caller reads (ISS-2092 c16): names, never a value
 variableRoutes.get(
   '/:id/variables/stored-where',
   projectParam,

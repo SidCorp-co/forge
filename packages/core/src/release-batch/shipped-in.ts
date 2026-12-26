@@ -36,7 +36,6 @@ import { issueIdsOf } from './versions.js';
 
 export const SHIPPED_IN_NONE = 'issue.shippedInNone';
 
-/** A release an owed shipped-in record may name: one Forge cut, or one its agent recorded, whose commit is optional (ISS-2179). */
 export interface OwedRelease {
   runId: string;
   version: string;
@@ -50,12 +49,6 @@ export type ShippedInOwed = ReadonlyMap<
   { releases: readonly OwedRelease[]; commit: MarkedCommit | null }
 >;
 
-/**
- * Every release the page reads shipped, with the issues each carries: the ones Forge cut
- * (`shippedReleaseRuns`), and the ones written through release-records (`shippedVersions`), which the
- * batch read never held, so an issue landed before a hand-recorded release and marked after it was
- * cut into the next draft instead of being held (ISS-2179 c2).
- */
 async function owedReleases(projectId: string): Promise<OwedRelease[]> {
   const [batch, shipped] = await Promise.all([
     shippedReleaseRuns(projectId),
@@ -64,7 +57,6 @@ async function owedReleases(projectId: string): Promise<OwedRelease[]> {
   const cut = new Set(batch.map((r) => r.runId));
   const recorded = shipped.filter((v) => !cut.has(v.runId));
   if (recorded.length === 0) return batch;
-  // every project's asks before a read's quiet point are one statement (`db/read-memo.ts`)
   const rosterOf = await memoizedPerId(
     'owedReleaseRosters',
     recorded.map((r) => r.runId),
@@ -193,7 +185,6 @@ interface NamedRelease {
 
 function checkClause(releases: readonly NamedRelease[], commit: MarkedCommit | null): string {
   const named = releases
-    // a release written through release-records may name no commit (ISS-2179): say so, so its tag is read
     .map((r) =>
       r.commit
         ? `${r.version} at \`${r.commit}\``

@@ -117,8 +117,6 @@ export const CARDS = {
       'A value is read where its project grants it (each hit’s listAt), never here.',
     ],
     example: { projectId: '<project uuid>', query: 'HP HOME admin password' },
-    // anhome, 2026-12-25 (ISS-2092 c16): one project's variables searched, "missing" concluded, and
-    // the owner asked again for a credential another project held
     redFlag:
       'Saying a credential is missing after reading one project’s variables: on 2026-12-25 the HP HOME admin credential stood in another project.',
     family: 'setup',

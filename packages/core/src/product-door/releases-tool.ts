@@ -217,7 +217,6 @@ export function stateProgress(
       'The release run is working on it now. No ETA: the forecast does not time a release run.',
     awaiting_approval: `Not running: ${waits ?? 'it waits on an approver.'} No date while it waits.`,
     returned: `Not running: the approver returned it. ${waits ?? ''} No date while it waits.`,
-    // ISS-2188: a project declaring no production serves no release, so "shipped" alone read as running
     shipped:
       r.deployed === false
         ? `Released${r.releasedAt ? ` on ${r.releasedAt.slice(0, 10)}` : ''}, not deployed: this project declares no production environment, so nothing serves it. Nothing runs on it.`
@@ -267,7 +266,6 @@ async function list(ctx: McpContext, i: Input) {
     releases: rows.slice(0, limit).map((r) => ({
       version: r.version,
       state: r.state,
-      // not deployed: no production serves it, so it is no project's current release (ISS-2188)
       current: r.deployed && r.current,
       deployed: r.deployed,
       stateLabel: r.stateLabel,

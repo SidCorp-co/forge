@@ -11,7 +11,6 @@ const state = {
 vi.mock('../db/client.js', () => ({
   db: {
     execute: async (q: { queryChunks: unknown[] }) => {
-      // the placement test is a nested fragment: its project is read from inside it
       const flat = (x: { queryChunks: unknown[] }): unknown[] =>
         x.queryChunks.flatMap((c) =>
           c && typeof c === 'object' && 'queryChunks' in c ? flat(c as typeof x) : [c],

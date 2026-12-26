@@ -1,16 +1,4 @@
-/**
- * ISS-2092 criterion 16, against real Postgres: where a variable, secret or testing credential is
- * stored, looked up across every project the caller can read. HPHOME_PROD_ADMIN_PASSWORD planted in
- * project A is found by a lookup made from project B, over REST and over the MCP verb
- * `config.stored_where`; project C, which the caller cannot read, holds the same name and is never
- * searched or named; a token fenced to B searches B alone and says so; no value, and no fingerprint,
- * ever appears in an answer.
- *
- * @direct-test-of packages/core/src/project-config/stored-where.ts
- * @direct-test-of packages/core/src/project-config/variables-routes.ts
- * @direct-test-of packages/core/src/project-config/tool.ts
- */
-
+// ISS-2092 c16: a credential planted in A is found from B over REST and MCP, names only, never a project B cannot read.
 import { randomBytes } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -90,7 +78,6 @@ async function mcpLookup(token: string, args: Body) {
   return { raw, body: JSON.parse(text ?? '{}') as Answer };
 }
 
-/** No value, no fingerprint and nothing of project C in an answer, whatever its shape. */
 function leaksNothing(raw: string) {
   expect(raw).not.toContain(VALUE_A);
   expect(raw).not.toContain(VALUE_C);
@@ -124,7 +111,6 @@ describe('where is X stored, across the projects the caller reads (ISS-2092 c16)
     expect(answer.searched).toEqual({ projects: 2, fenced: false });
     expect(answer.says).toContain('not the project you asked from');
     leaksNothing(JSON.stringify(res.body));
-    // the one-project list an agent searched first names the lookup before it says missing
     const listed = await api(w.session, 'GET', `/api/projects/${w.b}/variables`);
     expect((listed.body as { says: string }).says).toContain(
       `/api/projects/${w.b}/variables/stored-where?q=`,

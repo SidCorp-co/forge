@@ -1,10 +1,4 @@
-// Where a variable, secret or credential is stored, across every project the caller can read
-// (ISS-2092 criterion 16; owner ruling 2026-12-25 16:02Z): an agent that searched one project's
-// variables concluded "missing" while the credential stood in another project (HP HOME admin, anhome,
-// 2026-12-25). This reads names, refs and the descriptions a testing profile gives its credentials,
-// over the projects the caller's grants already reach (its token's fence included), and answers names
-// and projects only: no value is read here, so none can be answered.
-
+// ISS-2092: where a variable, secret or testing credential is stored across the projects the caller reads, names only.
 import { secretRefOf } from '@forge/contracts/project-config';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -15,25 +9,19 @@ import { listAllValues } from './variables-store.js';
 
 export type StoredKind = 'variable' | 'secret' | 'testing-actor' | 'testing-service';
 
-/** One thing stored in one project, as a lookup sees it: its name and where, never its value. */
 export interface StoredItem {
   kind: StoredKind;
   name: string;
-  /** The reference a document names it by (`secret://<scope>/<name>`, a variable's key). */
   ref: string;
   environment: string | null;
-  /** What it is for, as its project wrote it: a testing actor's role, a service's access. */
   description: string | null;
 }
 
 export interface StoredHit extends StoredItem {
   project: { id: string; slug: string; name: string };
-  /** The project the lookup was made from. */
   here: boolean;
-  /** The words of the query this item carries; `whole` where it carries every one. */
   matched: string[];
   whole: boolean;
-  /** Where its project lists it; its value is read there by whoever that project grants it to. */
   listAt: string;
 }
 
@@ -49,14 +37,12 @@ export interface StoredWhereAnswer {
 
 const FOUND_MAX = 50;
 
-/** Words that name no stored thing: filler around the name an agent asks for. */
 const FILLER = new Set(
   'a an the of for in on at to is are be and or where which what who whose stored kept held our my its it this that some any we i need find look up lookup credential credentials'.split(
     ' ',
   ),
 );
 
-/** The words a query asks for: lower-case runs of letters and digits, filler dropped, each once. */
 export function termsOf(query: string): string[] {
   const words = query
     .toLowerCase()
@@ -65,20 +51,16 @@ export function termsOf(query: string): string[] {
   return [...new Set(words)];
 }
 
-/** An item's text as a term is looked for in it: letters and digits only, so HP HOME finds HPHOME. */
 const flat = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-/** The terms an item carries in its name, ref or description. */
 export function matchedTerms(terms: readonly string[], item: StoredItem): string[] {
   const hay = flat(`${item.name} ${item.ref} ${item.description ?? ''}`);
   return terms.filter((t) => hay.includes(t));
 }
 
-/** An item is a hit where it carries at least half the terms; one term is a hit alone. */
 const enough = (terms: readonly string[], matched: readonly string[]) =>
   matched.length > 0 && matched.length >= Math.ceil(terms.length / 2);
 
-/** What one project stores, by name: its variables, its secrets and its testing profiles' credentials. */
 export async function storedIn(projectId: string): Promise<StoredItem[]> {
   const [variables, secrets, profiles] = await Promise.all([
     listAllValues(projectId),
@@ -131,7 +113,6 @@ function profileItems(profile: string, document: ProfileDocument): StoredItem[] 
   ];
 }
 
-/** The projects `reader` can read, by its grants and its token's fence: what the lookup may search. */
 export async function readableProjects(reader: ProjectReader) {
   return db
     .selectDistinct({ id: projects.id, slug: projects.slug, name: projects.name })
@@ -158,7 +139,6 @@ const rank = (a: StoredHit, b: StoredHit) =>
   a.project.slug.localeCompare(b.project.slug) ||
   a.name.localeCompare(b.name);
 
-/** The lookup: every readable project's stored names, the hits ranked, at most FOUND_MAX answered. */
 export async function storedWhere(
   reader: ProjectReader,
   from: string,

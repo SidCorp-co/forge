@@ -22,12 +22,6 @@ function recordedVersion(sent: string | undefined): string {
   return givenVersionOrRefuse(sent);
 }
 
-/**
- * A release that carries no issue yet (ISS-2204 c5): epod's 1.171.0 shipped, tag and deploy standing,
- * while ISS-481 was recorded under 1.170.0, and a roster correction moves an issue only between two
- * releases. Written only as a performed release, under the version it shipped; a landing records what
- * it landed and a promotion what it promoted, so neither is written empty.
- */
 async function recordEmptyRelease(
   sent: Parameters<typeof recordRelease>[0],
   kind: string | null,

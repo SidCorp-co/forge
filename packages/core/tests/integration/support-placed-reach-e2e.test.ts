@@ -1,3 +1,4 @@
+// ISS-2227 c1: the placed project reads and posts in the thread of a message placed on it.
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -19,7 +20,6 @@ import { placeMessage } from '../helpers/placed-message.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
-// ISS-2227 c1: the access follows the placement after a second placement, and through the tree doors.
 // @direct-test-of packages/core/src/support/shared-thread.ts
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 180_000 });
@@ -137,7 +137,6 @@ describe('ISS-2227 c1: a second placement opens the thread to the project it nam
       { thread: THREAD_EPOD2 },
     );
     expect(JSON.stringify(before)).toContain('SUPPORT_THREAD_UNKNOWN');
-    // the receiver places it again, on mail: a point of mail's, revision 2 of the same message
     await db.execute(sql`
       WITH m AS (SELECT cm.id, cm.conversation_id FROM conversation_messages cm JOIN support_actions a
                    ON a.conversation_id = cm.conversation_id AND a.external_id = cm.external_id WHERE a.id = ${id}::uuid),
@@ -149,7 +148,6 @@ describe('ISS-2227 c1: a second placement opens the thread to the project it nam
       (await roomMessagesOwed(mail)).find((m) => m.id === id),
       'owed to mail',
     ).toBeTruthy();
-    // red before: SUPPORT_THREAD_UNKNOWN, the read followed the projects first voiced alone
     const read = await readThreadAsMaster(
       { userId: w.ownerId, projectId: mail },
       { thread: THREAD_EPOD2 },
@@ -185,7 +183,6 @@ describe('ISS-2227 c1: the tree doors answer the placed project by its own crede
     const [{ conversation_id: conv = '' } = { conversation_id: '' }] = await rows<{
       conversation_id: string;
     }>(sql`SELECT conversation_id FROM support_actions WHERE id = ${id}::uuid`);
-    // one conversation for both, about both projects, as the receiver widens a thread's
     await db.execute(
       sql`UPDATE support_actions SET conversation_id = ${conv}::uuid WHERE id = ${other}::uuid`,
     );
@@ -208,7 +205,6 @@ describe('ISS-2227 c1: the tree doors answer the placed project by its own crede
       )[0] ?? { id: '', external_id: '' };
     const placedMsg = await msgOf(id);
     const otherMsg = await msgOf(other);
-    // the receiver's decision, made on the thread's project, citing the message it placed on mail
     await db.execute(sql`
       INSERT INTO conversation_decisions (conversation_id, project_id, scope_key, subject, subject_key, statement, decided_by_key, evidence, basis, visibility)
       VALUES (${conv}::uuid, ${epod}::uuid, 'project', 'who owes the mail fix', 'who-owes-mail', 'mail owes the fix (assumed)',
@@ -224,7 +220,6 @@ describe('ISS-2227 c1: the tree doors answer the placed project by its own crede
     ).plaintext;
     const base = `/api/conversations/${conv}/tree`;
 
-    // red before: each answered 404 project not found, the room's every project being checked
     const got = await api(mailToken, 'GET', `${base}/message?externalId=${placedMsg.external_id}`);
     expect(got.status, JSON.stringify(got.body)).toBe(200);
     expect((got.body.messages as { id: string }[]).map((m) => m.id)).toEqual([placedMsg.id]);
@@ -247,7 +242,6 @@ describe('ISS-2227 c1: the tree doors answer the placed project by its own crede
     });
     expect(place.status, JSON.stringify(place.body)).toBe(201);
 
-    // bounded: another message of the room, its points, and a point of another project stay refused
     const outside = await api(
       mailToken,
       'GET',

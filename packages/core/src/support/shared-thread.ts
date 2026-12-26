@@ -27,8 +27,6 @@ export async function standingIn(room: RoomRow, thread: string): Promise<boolean
   return !(await recordedFor(room, thread));
 }
 
-// placed on the project: voiced to it at the first placement, or on an open point of it by any later one,
-// as the owed list reads it (`placed-owner.ts:placedTreeOn`), so a second placement reaches the read too (ISS-2227 c1)
 const placedOnProject = (projectId: string) => sql`(
   jsonb_exists(COALESCE(a.output->'voiced'->'projects', '[]'::jsonb), ${projectId})
   OR EXISTS (SELECT 1 FROM conversation_placements cp

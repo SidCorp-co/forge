@@ -134,7 +134,6 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		way: "give each issue the sentence names its criteria (PUT /api/issues/:id/criteria with { criteria: [{ statement }] }), judge them on the running build, then repeat the record",
 		opens: `${HOLDER} adds its criteria`,
 	},
-	// a release with no issue is written only to move a misplaced issue onto it (ISS-2204 c5)
 	RELEASE_RECORD_EMPTY: {
 		way: "name the issues the record carries in `issueIds`; a release that carries none yet is written only where production is declared and with its `version`, and an issue is then moved onto it with POST /api/projects/:id/releases/:version/roster-corrections and `from`",
 		opens: "the project's release master",
@@ -187,8 +186,6 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		way: "land the change first (POST /api/issues/:id/merge-pull-request), then send the commit the merge made",
 		opens: "the project's release master",
 	},
-	// The release-tag door's own values (ISS-1986 c2): the way is to correct the value and send the same
-	// call again; the cut the door default names refuses a project deployed outside Forge.
 	RELEASE_TAG_VERSION_WORN: {
 		way: "correct `version` to the version this deploy ships, one no release of the project wears yet (GET /api/projects/:id/releases lists them), and send POST /api/projects/:id/release-tags again; a release already on record keeps the tag it has",
 		opens: "the master that deploys",

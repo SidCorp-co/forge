@@ -157,8 +157,6 @@ describe('a draft whose every issue an earlier release already records, no produ
     const res = await record([issue], F4, { version: '0.5.0' });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(await statusOf(issue)).toBe('closed');
-    // FlexCore's shape: release 0.5.0 holds it, yet it waits again unclaimed, so a draft forms around
-    // work an earlier release already records: the case the pre-fix `allRecordedEarlier` accepted
     await seedIssueStatus(issue, 'awaiting_release');
     await db.execute(sql`UPDATE issues SET release_batch_run_id = NULL WHERE id = ${issue}`);
     const drafts = await draftsOf();

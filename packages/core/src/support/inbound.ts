@@ -57,7 +57,6 @@ export async function handleSupportMessage(input: {
   m: RocketChatIncomingMessage;
   shape: RoomShape;
   writtenAt?: Date;
-  /** Kept as the thread's context, handed to no turn: a replayed message past a day, or one the bot already answered. */
   context?: true;
 }): Promise<void> {
   const { route } = input;

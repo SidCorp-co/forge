@@ -188,11 +188,9 @@ describe('the capability check (ISS-1693)', () => {
     const room = answerOf(PROJECT, 'the HP HOME admin password key', NONE, 'room');
     expect(room.say).toContain('support.ask_master to look it up across the projects');
     expect(room.say).not.toContain('stored-where');
-    // held by kind, the one named may still stand elsewhere: 2026-12-25, an admin password asked for
     const held = answerOf(PROJECT, 'the HP HOME admin password', HELD, 'master');
     expect(held.say).toContain('do not tell anyone it is missing');
     expect(held.say).toContain(`If none of them is the one you named, look across every project`);
-    // a browser is no stored credential
     expect(answerOf(PROJECT, 'a browser', NONE, 'master').say).not.toContain('stored-where');
     expect(answerOf(PROJECT, 'a browser', HELD, 'master').say).not.toContain('stored-where');
   });

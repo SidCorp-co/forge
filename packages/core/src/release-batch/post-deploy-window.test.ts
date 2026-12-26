@@ -1,6 +1,4 @@
-// ISS-1682 c3: a ship that breaks health or smoke in its first minutes is a break that files a hotfix,
-// never an unread reading. Rehearsed 2026-12-25: production answering 503 eleven minutes after the
-// ship, and production serving another build than the one shipped, were each written down as unread.
+// ISS-1682 c3: a 5xx or a served build without the shipped commit is a break.
 import { describe, expect, it } from 'vitest';
 import { healthOf, smokeOf, weighPostDeploy } from './post-deploy-window.js';
 

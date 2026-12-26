@@ -167,7 +167,6 @@ describe('backfillRoom', () => {
       'old-top',
       'top-answered',
     ]);
-    // the answered two are context no turn takes, and the gathering names only the unanswered
     expect(state.late.has('old-in-thread') && state.late.has('top-answered')).toBe(true);
     expect((state.cased[0] as { input: { late: string[] } }).input.late.sort()).toEqual([
       'lost-unanswered',

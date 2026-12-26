@@ -65,7 +65,6 @@ const tag = (body: Record<string, unknown>) =>
   api(world.token, 'POST', `/api/projects/${world.projectId}/release-tags`, body);
 const codes = (body: unknown) => refusalsOf(body).map((r) => r.code);
 
-/** A refused value's way through says to correct it and send again, never to cut (ISS-1986 c2). */
 function expectCorrectAndResend(body: unknown, names: string): void {
   const way = refusalsOf(body)
     .map((r) => r.detail ?? '')
@@ -120,7 +119,6 @@ describe('the release tag door of a project deployed outside Forge (ISS-1986)', 
     const named = await tag({ version: 'next', commit: LANDED });
     expect(codes(named.body)).toContain('RELEASE_VERSION_SHAPE');
     expect(host.tags.size).toBe(0);
-    // ISS-1986 c2: the way is to correct the value and send again, never the cut this project cannot use
     expectCorrectAndResend(short.body, '`commit`');
     expectCorrectAndResend(named.body, '`version`');
   });

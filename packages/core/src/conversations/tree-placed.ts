@@ -1,7 +1,4 @@
-// A room about several projects is read by a caller reaching them all; a project a message of it was placed
-// on reads that message, its branch and the decisions on it, and places it on, by its own credential alone
-// (ISS-2227 c1). The rest of the room stays its projects': this reach widens nothing beyond the placed messages.
-
+// ISS-2227: a project a message was placed on reads that message, its branch and its decisions, and places it on, by its own credential.
 import { and, eq, inArray, isNotNull, notInArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { conversationNodes, conversationPlacements } from '../db/schema-conversation-tree.js';
@@ -9,17 +6,15 @@ import { forbidden } from '../middleware/route-errors.js';
 import { actorFor, can, type ProjectPermission, projectResource } from '../permissions/index.js';
 import { readableConversation, writableConversation } from './access.js';
 import { type ConversationRow, getConversation } from './store.js';
+import { ENDED_STATES } from './tree-rules.js';
 
 export interface PlacedReach {
-  /** The placed projects the caller holds the permission on. */
   projects: string[];
-  /** The transcript ids of the room's messages placed on an open point of one of them. */
   messages: string[];
 }
 
 export interface RoomReach {
   row: ConversationRow;
-  /** Null where the caller reaches the whole room; else what its placed projects reach. */
   placed: PlacedReach | null;
 }
 
@@ -37,7 +32,7 @@ async function placedReachOf(
       and(
         eq(conversationPlacements.conversationId, row.id),
         isNotNull(conversationNodes.projectId),
-        notInArray(conversationNodes.state, ['closed', 'dropped']),
+        notInArray(conversationNodes.state, [...ENDED_STATES]),
       ),
     );
   const projects: string[] = [];
@@ -73,25 +68,21 @@ async function reachOf(
   }
 }
 
-/** The room, read whole by a caller reaching its every project, or as far as its placed projects reach. */
 export const readableOrPlaced = (
   id: string,
   userId: string | null | undefined,
   onBehalfOf?: string | null,
 ) => reachOf(id, userId, onBehalfOf, 'project.read');
 
-/** The same for a write: a placed project's writer places its own messages on, and nothing else. */
 export const writableOrPlaced = (id: string, userId: string, onBehalfOf?: string | null) =>
   reachOf(id, userId, onBehalfOf, 'project.write');
 
-/** Refused by name: what a placed project reaches in this room, and that the message or point named is not of it. */
 export function outsidePlacement(id: string, placed: PlacedReach, what: string): never {
   throw forbidden(
     `conversation ${id} is about projects this credential does not reach; it reaches only the messages placed on project ${placed.projects.join(', ')} (${placed.messages.length} here), with their branches and the decisions citing them, and ${what} is not one of them. Read the room's other messages with a credential of the projects it is about.`,
   );
 }
 
-/** Whether a point of the room is one of the placed projects'. */
 export async function nodeOfPlaced(
   conversationId: string,
   node: string,

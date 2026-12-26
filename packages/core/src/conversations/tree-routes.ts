@@ -99,7 +99,6 @@ function answer<T>(c: Context, outcome: TreeOutcome<T>, created = false) {
 async function viewerOf(id: string, placed: PlacedReach | null = null) {
   const channel = await channelOf(db, id);
   if (!channel) throw new Error('conversations: a room checked readable vanished');
-  // a placed project reads as the room's only project: the rest of the room is not its (ISS-2227)
   return placed ? { ...channel, scope: placed.projects } : channel;
 }
 
@@ -139,7 +138,6 @@ conversationTreeRoutes.post(
     const { placed } = await writableOrPlaced(id, userId, c.get('onBehalfOf'));
     if (placed && !placed.messages.includes(body.message))
       outsidePlacement(id, placed, `message ${body.message}`);
-    // it opens points on any project of the room, and touches no point but its placed projects'
     for (const act of placed ? body.acts : []) {
       const touched = [
         'node' in act ? act.node : null,

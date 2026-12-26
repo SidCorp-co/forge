@@ -1,9 +1,6 @@
 // The two answers a ship owes in its first minutes (ISS-1638, owner 2026-12-06, REQ-122 BC-12): after
 // a release's deploy has had about ten minutes, health answers, the smoke (the served build is the one
 // shipped) passes, and Sentry holds no error first seen since the deploy. A break in any of them opens
-// an urgent hotfix at once (`deploy-break-hotfix.ts`); nothing is undone. Production answering a server
-// error, or serving a build that does not hold the shipped one, is a break (ISS-1682 c3). A reading that
-// cannot be taken is `unread` and said on the run, never a pass and never a break: state never lies.
 // Each release is weighed once; its answer is kept on the run (`metadata.postDeploy`).
 
 import { and, gt, isNotNull, lte, sql } from 'drizzle-orm';
@@ -47,14 +44,8 @@ export function weighPostDeploy(readings: Record<'health' | 'smoke' | 'errors', 
   return { broke, unread, clear: broke.length === 0 && unread.length === 0 };
 }
 
-/** A probe production answered with a server error: the application is up enough to answer and is failing. */
 const SERVER_ERROR = /answered HTTP 5\d\d/;
 
-/**
- * Health from production's probe (ISS-1682 c3): an answer is ok, a server error (HTTP 5xx) is a
- * break, since production answered and is failing; a probe that did not answer or is not declared
- * is unread, as Forge may simply not reach it. Pure.
- */
 export function healthOf(served: { ok: true } | { ok: false; why: string }): WindowReading {
   if (served.ok) return { state: 'ok' };
   return SERVER_ERROR.test(served.why)
@@ -62,11 +53,6 @@ export function healthOf(served: { ok: true } | { ok: false; why: string }): Win
     : { state: 'unread', detail: `production's probe answered nothing: ${served.why}` };
 }
 
-/**
- * Smoke: production serves the shipped build, or one that descends from it (ISS-1682 c3). A served
- * build that does not hold the shipped commit is a break: what shipped is not what runs. Where the
- * source host cannot say whether it descends, it is unread.
- */
 export function smokeOf(
   shipped: string,
   served: string,

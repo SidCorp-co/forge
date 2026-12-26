@@ -1295,7 +1295,6 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_LIVE_NO_PRODUCTION",
 	/** A record whose every issue is open and holds no criteria: it would close none and cut a version for nothing. */
 	"RELEASE_RECORD_NO_CRITERIA",
-	/** A record naming no issue where no release can be written empty: a landing, a promotion, or no version (ISS-2204). */
 	"RELEASE_RECORD_EMPTY",
 	/** A hold on a release that waits on nobody: shipped, failed, aborted or settled. */
 	"RELEASE_HOLD_NOTHING_OWED",

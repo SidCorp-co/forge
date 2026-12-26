@@ -128,7 +128,6 @@ export async function readOpenAsks(viewer: Channel): Promise<TreeAskView[]> {
   return rows.map(askView);
 }
 
-/** `cited`: transcript ids whose decisions are read whatever project they were made on (a placed reader's, ISS-2227). */
 export async function readEffectiveDecisions(
   viewer: Channel,
   cited: readonly string[] = [],

@@ -175,7 +175,6 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
     room.rid,
     person.map((m) => m.id),
   );
-  // a message the bot already answered in its thread is kept as handled history, never owed again: the week is read on every boot
   const botSaid = new Map<string, string>();
   for (const m of read) {
     if (!(m.isBot || m.userId === auth.userId) || !m.ts) continue;
@@ -208,7 +207,6 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
       ...(isLate(m) || answered(m) ? { context: true as const } : {}),
     });
   }
-  // what the bot answered, held before or stored just now, is settled at the answer's time (ISS-2231 c1)
   await recordAnsweredHeld(
     room,
     person.filter((m) => recorded.has(m.id) || (route && shape && answered(m))),
