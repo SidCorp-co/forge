@@ -2,7 +2,10 @@
 // ISS-114 moved the rule out of alert A5): admin alert A5 and the automation read model both read a
 // schedule's streak here and judge it with `streakFails`, so an admin and a member see one answer
 
-import { SCHEDULE_RUN_STREAK_SKIP_REASONS } from '@forge/contracts/schedules';
+import {
+  SCHEDULE_RUN_STREAK_CLEARING_SKIP_REASONS,
+  SCHEDULE_RUN_STREAK_SKIP_REASONS,
+} from '@forge/contracts/schedules';
 import { type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { rowsPerProject } from '../db/read-memo.js';
@@ -12,7 +15,7 @@ const SCHEDULE_ACTIVE_WINDOW_HOURS = 24 * 8;
 
 export interface ScheduleStreak {
   scheduleId: string;
-  /** Trailing failed fires; a skip counts only for a reason in SCHEDULE_RUN_STREAK_SKIP_REASONS. */
+  /** Trailing failed fires; a skip counts for a reason in SCHEDULE_RUN_STREAK_SKIP_REASONS, and clears for one in SCHEDULE_RUN_STREAK_CLEARING_SKIP_REASONS (ISS-2094). */
   streak: number;
   /** The newest fire the streak counted, success or failure. */
   lastCountedAt: Date;
@@ -30,6 +33,11 @@ type StreakRow = {
 
 const STREAK_SKIP_REASONS_SQL = sql.join(
   SCHEDULE_RUN_STREAK_SKIP_REASONS.map((r) => sql`${r}`),
+  sql`, `,
+);
+
+const CLEARING_SKIP_REASONS_SQL = sql.join(
+  SCHEDULE_RUN_STREAK_CLEARING_SKIP_REASONS.map((r) => sql`${r}`),
   sql`, `,
 );
 
@@ -75,11 +83,15 @@ async function streakRows(scope: SQL, minStreak: number): Promise<StreakRow[]> {
   return [
     ...(await db.execute<StreakRow>(sql`
     WITH counted AS (
-      SELECT schedule_id, project_id, status = 'success' AS succeeded, created_at,
+      SELECT schedule_id, project_id,
+             (status = 'success'
+              OR (status = 'skipped' AND reason IN (${CLEARING_SKIP_REASONS_SQL}))) AS succeeded,
+             created_at,
              row_number() OVER (PARTITION BY schedule_id ORDER BY created_at DESC, id DESC) AS rn
       FROM schedule_runs
       WHERE (status IN ('success', 'failed')
-             OR (status = 'skipped' AND reason IN (${STREAK_SKIP_REASONS_SQL})))
+             OR (status = 'skipped'
+                 AND reason IN (${STREAK_SKIP_REASONS_SQL}, ${CLEARING_SKIP_REASONS_SQL})))
         ${scope}
     ),
     heads AS (

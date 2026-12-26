@@ -74,6 +74,11 @@ export const SCHEDULE_RUN_STREAK_SKIP_REASONS = [
 	"project-not-found",
 ] as const satisfies readonly ScheduleRunSkipReason[];
 
+/** A skip whose fire ran its work to the end and found nothing: it clears a failing streak like a success. */
+export const SCHEDULE_RUN_STREAK_CLEARING_SKIP_REASONS = [
+	"nothing-to-do",
+] as const satisfies readonly ScheduleRunSkipReason[];
+
 export const SCHEDULE_GATE_REFUSALS = ["SCHEDULE_GATE_NO_VERDICT"] as const;
 
 export const SCHEDULE_NO_ACTION_LIMIT = 3;
