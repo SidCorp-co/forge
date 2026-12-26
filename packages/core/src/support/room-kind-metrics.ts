@@ -37,7 +37,7 @@ const correction = new RegExp(CORRECTION_PATTERN, 'iu');
 export const ROOM_KIND_DEFINITIONS = {
   source:
     'conversation_messages of rocketchat conversations; the room is the second word of conversations.external_id ("<server> <rid> <thread>"), the place is the conversation (one thread, or the room top level)',
-  kind: 'delivery_proof.door: support-reply or operations-reply is a room session; chat-sync, escalation-synthesis or agent-chat-completion is old Babo; any other assistant row (code-authored, a master post, no door) is no reply of either kind, but still ends the wait it answered',
+  kind: 'delivery_proof.door: support-reply or operations-reply is a room session; chat-sync, escalation-synthesis or agent-chat-completion is old Babo; any other assistant row (code-authored or no door) is no reply of either kind, but still ends the wait it answered',
   project:
     "a conversation belongs to a project while it holds a live handle of that project (conversations/scope.ts:derivedScope): every conversation is opened with its project's handle (store.ts:openConversationIn) and a room session's thread widens to its room's project (thread.ts:threadConversationOf), so one rule scopes both kinds; on 2026-12-27 all 235 of forge's conversations carried one",
   waiting:
