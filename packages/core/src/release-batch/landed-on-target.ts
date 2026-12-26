@@ -8,6 +8,8 @@
 import { releaseThroughChangeRequests } from '@forge/contracts/releases';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { uuidArray } from '../db/raw-sql.js';
+import { memoizedInProject } from '../db/read-memo.js';
 import { resolveSourceHost } from '../integrations/source-host/index.js';
 import { readLandingBranches, readProjectDocument } from '../project-config/index.js';
 
@@ -40,20 +42,10 @@ export async function landedOnTargetOf(
   if (!releaseThroughChangeRequests((await readProjectDocument(projectId))?.document)) return out;
   const { defaultBranch: branch } = await readLandingBranches(projectId);
   if (!branch) return out;
-  const rows = (await db.execute(sql`
-    SELECT i.id::text AS id, i.merged_commit_sha AS merged, i.merged_target AS target,
-           i.merged_paths ->> 'commit' AS marked
-      FROM issues i
-     WHERE i.project_id = ${projectId}::uuid AND i.merged_at IS NOT NULL
-       AND i.id IN (${sql.join(
-         ids.map((id) => sql`${id}::uuid`),
-         sql`, `,
-       )})`)) as unknown as Array<{
-    id: string;
-    merged: string | null;
-    target: string | null;
-    marked: string | null;
-  }>;
+  // each release and requirement of the project asks it: an issue's landing is read once a request
+  const rows = [
+    ...(await memoizedInProject('landedOnTarget', projectId, ids, landedRowsOf)).values(),
+  ];
   const toRead: Array<{ id: string; commit: string }> = [];
   for (const r of rows) {
     // a merge into another branch (release/production) is no landing on the target (ISS-702 K93)
@@ -74,6 +66,26 @@ export async function landedOnTargetOf(
     if (await host.branchContains(branch, commit)) out.set(id, { branch, commit, from: 'branch' });
   }
   return out;
+}
+
+interface LandedRow {
+  id: string;
+  merged: string | null;
+  target: string | null;
+  marked: string | null;
+}
+
+async function landedRowsOf(
+  projectId: string,
+  ids: readonly string[],
+): Promise<Map<string, LandedRow>> {
+  const rows = (await db.execute(sql`
+    SELECT i.id::text AS id, i.merged_commit_sha AS merged, i.merged_target AS target,
+           i.merged_paths ->> 'commit' AS marked
+      FROM issues i
+     WHERE i.project_id = ${projectId}::uuid AND i.merged_at IS NOT NULL
+       AND i.id = ANY(${uuidArray(ids)})`)) as unknown as LandedRow[];
+  return new Map(rows.map((r) => [r.id, r]));
 }
 
 /** "already on `dev` at `f55026ebac52`": how every reader names such an issue. */

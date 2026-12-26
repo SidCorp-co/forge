@@ -13,7 +13,7 @@ import { feedbackShippedPrefix } from '@forge/contracts/notifications';
 import { type Said, say, sayEn } from '@forge/contracts/said';
 import { and, desc, eq, inArray, like, ne, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { memoizedPerId, onePerProject, rowsPerId } from '../db/read-memo.js';
+import { memoizedPerId, onePerProject, rowsPerProject } from '../db/read-memo.js';
 import {
   issues,
   notificationDeliveryMembers,
@@ -21,7 +21,7 @@ import {
   pipelineRuns,
   users,
 } from '../db/schema.js';
-import { feedbackMessages, feedbackRouteIssues } from '../db/schema-feedback.js';
+import { feedback, feedbackMessages, feedbackRouteIssues } from '../db/schema-feedback.js';
 import { pipelineOutbox } from '../db/schema-outbox.js';
 import { personLabel } from '../lib/people.js';
 import { holderNames } from '../permissions/index.js';
@@ -47,12 +47,14 @@ export interface ShipNoticeItem {
  * (`pipeline/release-runs.ts:shippedReleasesOf`), else the latest moment one was merged (a carrier
  * closed by hand has no release).
  */
-async function shippedOf(feedbackIds: readonly string[]): Promise<Map<string, Shipped>> {
-  // an item's carriers are its own: every project's asks are one read (ISS-1070 r6)
-  const carriers = await rowsPerId('shipCarriers', feedbackIds, carriersOf, (c) => c.feedbackId);
+async function shippedOf(
+  projectId: string,
+  feedbackIds: readonly string[],
+): Promise<Map<string, Shipped>> {
+  const carriers = await ofItems('shipCarriers', projectId, feedbackIds, carriersIn);
   const byProject = new Map<string, string[]>();
   for (const c of carriers)
-    byProject.set(c.projectId, [...(byProject.get(c.projectId) ?? []), c.issueId]);
+    byProject.set(c.issueProjectId, [...(byProject.get(c.issueProjectId) ?? []), c.issueId]);
   const releases = new Map<string, ShippedRelease>();
   const read = await Promise.all(
     [...byProject].map(([projectId, ids]) => shippedReleasesOf(projectId, ids)),
@@ -70,20 +72,44 @@ async function shippedOf(feedbackIds: readonly string[]): Promise<Map<string, Sh
   return out;
 }
 
-const carriersOf = (feedbackIds: readonly string[]) =>
+/** The items of these projects routed to issues that may read shipped (`standing.ts:phaseOf`). */
+const shippedItemsSql = (projectIds: readonly string[]) =>
+  and(
+    inArray(feedback.projectId, [...projectIds]),
+    eq(feedback.route, 'issue'),
+    inArray(feedback.status, ['triaged', 'verified']),
+  );
+
+const carriersIn = (projectIds: readonly string[]) =>
   db
     .select({
+      projectId: feedback.projectId,
       feedbackId: feedbackRouteIssues.feedbackId,
       issueId: issues.id,
-      projectId: issues.projectId,
+      issueProjectId: issues.projectId,
       mergedAt: issues.mergedAt,
       closedAt: issues.updatedAt,
     })
-    .from(feedbackRouteIssues)
+    .from(feedback)
+    .innerJoin(feedbackRouteIssues, eq(feedbackRouteIssues.feedbackId, feedback.id))
     .innerJoin(issues, eq(issues.id, feedbackRouteIssues.issueId))
-    .where(
-      and(inArray(feedbackRouteIssues.feedbackId, [...feedbackIds]), ne(issues.status, 'dropped')),
-    );
+    .where(and(shippedItemsSql(projectIds), ne(issues.status, 'dropped')));
+
+/**
+ * Of a ship notice's rows of every project the request reads, those of `feedbackIds`: one statement
+ * whichever project's list asks first, where a read once a wave of feedback ids was sent five to
+ * eight times a read of a person's projects on forge-dev (ISS-2304).
+ */
+async function ofItems<R extends { projectId: string; feedbackId: string }>(
+  key: string,
+  projectId: string,
+  feedbackIds: readonly string[],
+  read: (projectIds: readonly string[]) => PromiseLike<R[]>,
+): Promise<R[]> {
+  const asked = new Set(feedbackIds);
+  const rows = await rowsPerProject(key, projectId, read, (r) => r.projectId);
+  return rows.filter((r) => asked.has(r.feedbackId));
+}
 
 /**
  * When this project's releases began telling reporters: the first `release.shipped` it put on the
@@ -170,21 +196,24 @@ interface SentMessage {
 }
 
 /** Every message to reporters on these items, newest first: a bell's or, with no recipient, a relay. */
-async function reporterMessagesOf(feedbackIds: readonly string[]): Promise<SentMessage[]> {
-  // an item's messages are its own: every project's asks are one read (ISS-1070 r6), newest first
-  const rows = (
-    await rowsPerId('reporterMessages', feedbackIds, messageRowsOf, (r) => r.feedbackId)
-  ).sort((a, b) => b.at.getTime() - a.at.getTime());
-  return rows.map(({ displayName, email, ...r }) => ({
+async function reporterMessagesOf(
+  projectId: string,
+  feedbackIds: readonly string[],
+): Promise<SentMessage[]> {
+  const rows = (await ofItems('reporterMessages', projectId, feedbackIds, messageRowsIn)).sort(
+    (a, b) => b.at.getTime() - a.at.getTime(),
+  );
+  return rows.map(({ displayName, email, projectId: _p, ...r }) => ({
     ...r,
     byName: email === null ? null : personLabel({ displayName, email }),
     relayed: r.recipients.length === 0,
   }));
 }
 
-const messageRowsOf = (feedbackIds: readonly string[]) =>
+const messageRowsIn = (projectIds: readonly string[]) =>
   db
     .select({
+      projectId: feedback.projectId,
       feedbackId: feedbackMessages.feedbackId,
       at: feedbackMessages.createdAt,
       by: feedbackMessages.sentBy,
@@ -193,14 +222,10 @@ const messageRowsOf = (feedbackIds: readonly string[]) =>
       displayName: users.displayName,
       email: users.email,
     })
-    .from(feedbackMessages)
+    .from(feedback)
+    .innerJoin(feedbackMessages, eq(feedbackMessages.feedbackId, feedback.id))
     .leftJoin(users, eq(users.id, feedbackMessages.sentBy))
-    .where(
-      and(
-        inArray(feedbackMessages.feedbackId, [...feedbackIds]),
-        ne(feedbackMessages.audience, 'internal'),
-      ),
-    )
+    .where(and(shippedItemsSql(projectIds), ne(feedbackMessages.audience, 'internal')))
     .orderBy(desc(feedbackMessages.createdAt));
 
 function untoldReason(notice: SentNotice | undefined, shipped: Shipped, began: Date | null): Said {
@@ -246,9 +271,9 @@ export async function shipNoticesOf(
   if (shippedItems.length === 0) return out;
   const ids = shippedItems.map((i) => i.id);
   const [shipped, notices, messages, began] = await Promise.all([
-    shippedOf(ids),
+    shippedOf(projectId, ids),
     noticesOf(ids),
-    reporterMessagesOf(ids),
+    reporterMessagesOf(projectId, ids),
     noticesBeganIn(projectId),
   ]);
   const names = new Map(

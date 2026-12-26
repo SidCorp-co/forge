@@ -75,6 +75,8 @@ interface Kind {
   basedDesigns?: boolean;
   /** Proposed design changes on workflows, waiting on a person. */
   designChanges?: boolean;
+  /** Issues at the release gate that landed before releases cut since, each marked after them. */
+  landedWaiting?: boolean;
 }
 
 /** forge-dev's mix, forge first. */
@@ -90,6 +92,7 @@ export const LIVE_MIX: readonly Kind[] = [
     stewardFires: true,
     basedDesigns: true,
     designChanges: true,
+    landedWaiting: true,
   },
   {
     scale: SMALL,
@@ -97,6 +100,7 @@ export const LIVE_MIX: readonly Kind[] = [
     storefront: true,
     stewardFires: true,
     askedAboutRequirement: true,
+    landedWaiting: true,
   },
   {
     scale: SMALL,
@@ -106,8 +110,8 @@ export const LIVE_MIX: readonly Kind[] = [
     stewardFires: true,
     basedDesigns: true,
   },
-  { scale: { ...SMALL, batches: 3 }, changeRequests: true },
-  { scale: TINY, deploys: 'offline' },
+  { scale: { ...SMALL, batches: 3 }, changeRequests: true, landedWaiting: true },
+  { scale: TINY, deploys: 'offline', landedWaiting: true },
   { scale: null },
   { scale: { ...SMALL, live: false, states: false }, outsideGit: true },
   {
@@ -119,6 +123,7 @@ export const LIVE_MIX: readonly Kind[] = [
     stewardFires: true,
     askedAboutRequirement: true,
     designChanges: true,
+    landedWaiting: true,
   },
   {
     scale: MID,
@@ -129,11 +134,11 @@ export const LIVE_MIX: readonly Kind[] = [
     askedAboutRequirement: true,
     basedDesigns: true,
   },
-  { scale: { ...SMALL, batches: 2 } },
+  { scale: { ...SMALL, batches: 2 }, landedWaiting: true, toldShipped: true },
   { scale: TINY, deploys: 'coolify', onLand: true },
   { scale: null, deploys: 'offline' },
-  { scale: SMALL, deploys: 'coolify', onLand: true, linkedFeedback: true },
-  { scale: MID },
+  { scale: SMALL, deploys: 'coolify', onLand: true, linkedFeedback: true, landedWaiting: true },
+  { scale: MID, landedWaiting: true, toldShipped: true },
 ];
 
 /**
@@ -176,6 +181,7 @@ export async function seedLiveMix(input: {
     if (kind.askedAboutRequirement) await askAboutRequirement(id);
     if (kind.basedDesigns) await baseDesigns(id);
     if (kind.designChanges) await proposeDesignChanges(id);
+    if (kind.landedWaiting) await landWaiting(id, ownerId);
     ids.push(id);
   }
   await peopleAsLive(ids);
@@ -288,4 +294,35 @@ async function landOutsideGit(projectId: string, ownerId: string): Promise<void>
     UPDATE issues SET merged_commit_sha = NULL,
            merged_artifacts = jsonb_build_array(jsonb_build_object('surface', 'config', 'ref', 'setting ' || iss_seq, 'change', 'changed'))
      WHERE project_id = ${projectId} AND merged_at IS NOT NULL`);
+}
+
+/**
+ * Every issue at the release gate landed two hours ago, before the project's newest releases were
+ * cut, and was marked a minute ago: half at a commit Forge observed, half at a commit the marker
+ * claimed, as forge-dev's projects hold their landed work between releases (ISS-2304). Each project
+ * holding such issues sent its mark reads once a project.
+ */
+async function landWaiting(projectId: string, ownerId: string): Promise<void> {
+  await db.execute(sql`
+    UPDATE issues SET merged_at = now() - interval '2 hours',
+           merged_commit_sha = CASE WHEN iss_seq % 2 = 0 THEN rpad(md5('landed' || iss_seq), 40, '0') END
+     WHERE project_id = ${projectId} AND status = 'awaiting_release'`);
+  await db.execute(sql`
+    INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload, created_at)
+    SELECT i.id, 'user', ${ownerId}, 'agent', 'issue.mergeMarked',
+           jsonb_build_object('target', 'dev', 'commit', rpad(md5('claimed' || i.iss_seq), 40, '0'), 'stamped', true),
+           now() - interval '1 minute'
+      FROM issues i WHERE i.project_id = ${projectId} AND i.status = 'awaiting_release'`);
+  // the newest items routed to issues are carried by the landed ones
+  await db.execute(sql`
+    WITH landed AS (
+      SELECT id, row_number() OVER (ORDER BY iss_seq DESC) AS n FROM issues
+       WHERE project_id = ${projectId} AND status = 'awaiting_release'
+    ), routed AS (
+      SELECT f.id, row_number() OVER (ORDER BY f.fb_seq DESC) AS n FROM feedback f
+       WHERE f.project_id = ${projectId} AND f.route = 'issue' AND f.status = 'triaged'
+    )
+    UPDATE feedback_route_issues fri SET issue_id = l.id
+      FROM routed r JOIN landed l ON l.n = r.n
+     WHERE fri.feedback_id = r.id AND r.n <= 3`);
 }

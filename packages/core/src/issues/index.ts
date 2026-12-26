@@ -197,8 +197,10 @@ export { leftClosedAfterSql } from './left-closed.js';
 export { listIssues, ownedIssuesIn } from './list-service.js';
 export { NOT_HELD_ROUTE } from './mark-said.js';
 export {
+  CLAIMABLE_COMMIT,
   currentMarkClaims,
   currentMarkTimes,
+  currentTrailRecordSql,
   MARK_RECORD,
   type MarkedCommit,
   markedCommitsOf,

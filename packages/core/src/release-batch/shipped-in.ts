@@ -1,21 +1,22 @@
 // A version closes the issue into the release holding its landing; `none` says no shipped release holds it, so the next release takes it.
 // Only what Forge's rows contradict is refused: a release that never shipped, or one cut before the issue landed.
 
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { postIssueNotice } from '../comments/index.js';
 import { db } from '../db/client.js';
-import { memoizedPerId } from '../db/read-memo.js';
-import { activityLog, type IssueStatus, issues, pipelineRuns } from '../db/schema.js';
+import { rowsOf, uuidArray } from '../db/raw-sql.js';
+import { memoizedPerId, rowsPerProject } from '../db/read-memo.js';
+import { type IssueStatus, issues, pipelineRuns } from '../db/schema.js';
 import { resolveSourceHost } from '../integrations/source-host/index.js';
 import {
   accountActor,
+  CLAIMABLE_COMMIT,
   claimIssuesForRelease,
-  currentMarkTimes,
+  currentTrailRecordSql,
   filingAnsweredBy,
   heldByEndedRelease,
   issueDisplayIds,
   type MarkedCommit,
-  markedCommitsOf,
   recordActivityTx,
   returnTakenClaims,
   type TransitionActor,
@@ -88,31 +89,58 @@ interface CutRelease {
   issueIds: readonly string[];
 }
 
-interface WaitingRow {
+interface LandedRow {
   id: string;
-  projectId: string;
-  landedAt: Date | null;
-  waiting: boolean;
+  project_id: string;
+  landed_at: Date | string;
+  observed: string | null;
+  mark_at: Date | string | null;
+  marked: boolean | null;
+  claim: string | null;
+  none_at: Date | string | null;
 }
 
-async function waitingRowsOf(
-  projectId: string,
-  issueIds: readonly string[],
-): Promise<{ id: string; landedAt: Date | null }[]> {
-  const ids = [...new Set(issueIds.map((id) => id.toLowerCase()))];
-  const held = await memoizedPerId('shippedInWaiting', ids, async (some) => {
-    const rows: WaitingRow[] = await db
-      .select({
-        id: issues.id,
-        projectId: issues.projectId,
-        landedAt: issues.mergedAt,
-        waiting: sql<boolean>`(${waitingForReleaseSql(sql`${issues}`)} AND ${isNull(issues.releaseBatchRunId)})`,
-      })
-      .from(issues)
-      .where(inArray(issues.id, [...some]));
-    return new Map(rows.map((r) => [r.id.toLowerCase(), r]));
-  });
-  return [...held.values()].filter((r) => r.projectId === projectId && r.waiting === true);
+interface Landed {
+  id: string;
+  landedAt: Date;
+  markedAt: Date | null;
+  noneAt: Date | null;
+  commit: MarkedCommit | null;
+}
+
+/**
+ * Every landed issue of these projects waiting for a release, each with its current mark's time, its
+ * last `none` record and the commit its mark names (`issues/mark-trail.ts:markedCommitsOf`), in one
+ * statement: read once an issue they were sent once a release in play on forge-dev (ISS-2304).
+ */
+const landedWaitingRead = async (projectIds: readonly string[]): Promise<LandedRow[]> =>
+  rowsOf<LandedRow>(
+    await db.execute(sql`
+      SELECT i.id::text AS id, i.project_id::text AS project_id, i.merged_at AS landed_at,
+             lower(nullif(i.merged_commit_sha, '')) AS observed,
+             m.at AS mark_at, m.marked, m.claim,
+             (SELECT max(a.created_at) FROM activity_log a
+               WHERE a.issue_id = i.id AND a.action = ${SHIPPED_IN_NONE}) AS none_at
+        FROM issues i
+        LEFT JOIN ${currentTrailRecordSql(sql`i`)} m ON true
+       WHERE i.project_id = ANY(${uuidArray(projectIds)}) AND i.merged_at IS NOT NULL
+         AND ${waitingForReleaseSql(sql`i`)} AND i.release_batch_run_id IS NULL
+       ORDER BY i.merged_at, i.id`),
+  );
+
+function landedOf(r: LandedRow): Landed {
+  const claim = r.marked ? (r.claim?.toLowerCase() ?? null) : null;
+  return {
+    id: r.id.toLowerCase(),
+    landedAt: new Date(r.landed_at),
+    markedAt: r.marked && r.mark_at ? new Date(r.mark_at) : null,
+    noneAt: r.none_at ? new Date(r.none_at) : null,
+    commit: r.observed
+      ? { sha: r.observed, provenance: 'observed' }
+      : claim && CLAIMABLE_COMMIT.test(claim)
+        ? { sha: claim, provenance: 'asserted' }
+        : null,
+  };
 }
 
 export async function heldBy<R extends CutRelease>(
@@ -123,41 +151,22 @@ export async function heldBy<R extends CutRelease>(
 ): Promise<Map<string, { releases: readonly R[]; commit: MarkedCommit | null }>> {
   const out = new Map<string, { releases: readonly R[]; commit: MarkedCommit | null }>();
   if (issueIds.length === 0 || releases.length === 0) return out;
-  const rows = await waitingRowsOf(projectId, issueIds);
-  const landed = rows.flatMap((r) => (r.landedAt ? [{ id: r.id, landedAt: r.landedAt }] : []));
-  if (landed.length === 0) return out;
-  const ids = landed.map((r) => r.id);
-  const [marked, none, commits] = await Promise.all([
-    currentMarkTimes(ids),
-    noneRecordedAt(ids),
-    markedCommitsOf(ids),
-  ]);
-  for (const row of landed) {
-    const markedAt = marked.get(row.id);
-    if (!markedAt) continue;
-    const settled = none.get(row.id);
-    if (settled && settled >= markedAt) continue;
+  const asked = new Set(issueIds.map((id) => id.toLowerCase()));
+  // every project's landed issues in one read, whichever release of whichever project asks first
+  const rows = await rowsPerProject('shippedInLanded', projectId, landedWaitingRead, (r) => r.project_id);
+  for (const row of rows.map(landedOf)) {
+    if (!asked.has(row.id) || !row.markedAt) continue;
+    const markedAt = row.markedAt;
+    if (row.noneAt && row.noneAt >= markedAt) continue;
     const holding = releases.filter(
       (r) =>
         r.cutAt >= row.landedAt &&
         (!opts.markedAfterCut || r.cutAt < markedAt) &&
         !r.issueIds.includes(row.id),
     );
-    if (holding.length > 0)
-      out.set(row.id, { releases: holding, commit: commits.get(row.id) ?? null });
+    if (holding.length > 0) out.set(row.id, { releases: holding, commit: row.commit });
   }
   return out;
-}
-
-async function noneRecordedAt(issueIds: readonly string[]): Promise<Map<string, Date>> {
-  const rows = await db
-    .select({ issueId: activityLog.issueId, at: sql<Date>`max(${activityLog.createdAt})` })
-    .from(activityLog)
-    .where(
-      and(inArray(activityLog.issueId, [...issueIds]), eq(activityLog.action, SHIPPED_IN_NONE)),
-    )
-    .groupBy(activityLog.issueId);
-  return new Map(rows.map((r) => [r.issueId, new Date(r.at)]));
 }
 
 export async function shippedInBlocker(
