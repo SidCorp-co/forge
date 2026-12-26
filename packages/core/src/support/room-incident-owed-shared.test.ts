@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   threads: { A: 'p1', B: 'p2' } as Record<string, string>,
+  reads: { room: 0, voice: 0, masters: 0, thread: 0 },
 }));
 
 const row = (id: string, thread: string) => ({
@@ -22,19 +23,31 @@ const row = (id: string, thread: string) => ({
 });
 
 vi.mock('./room-incident-store.js', () => ({
-  shownIncidents: async () => [row('i-a', 'A'), row('i-b', 'B'), row('i-c', 'C')],
+  shownIncidents: async () => [row('i-a', 'A'), row('i-b', 'B'), row('i-c', 'C'), row('i-a2', 'A')],
 }));
 vi.mock('./room-incident-careful.js', () => ({ threadDecisionLines: async () => [] }));
 vi.mock('./room-incident-watch.js', () => ({}));
 vi.mock('./store.js', () => ({
-  roomById: async () => ({ id: 'room-1', projectId: 'p1', kind: 'operations', scope: 'forge' }),
+  roomById: async () => {
+    state.reads.room += 1;
+    return { id: 'room-1', projectId: 'p1', kind: 'operations', scope: 'forge' };
+  },
 }));
 vi.mock('./master-voice.js', () => ({
-  masterVoiceOf: async () => ({ projects: ['p2'] }),
-  mastersOfVoicedRoom: async () => ['p1', 'p2'],
+  masterVoiceOf: async () => {
+    state.reads.voice += 1;
+    return { projects: ['p2'] };
+  },
+  mastersOfVoicedRoom: async () => {
+    state.reads.masters += 1;
+    return ['p1', 'p2'];
+  },
 }));
 vi.mock('./technical-channel.js', () => ({
-  projectOfThread: async (_room: unknown, thread: string) => state.threads[thread] ?? 'p1',
+  projectOfThread: async (_room: unknown, thread: string) => {
+    state.reads.thread += 1;
+    return state.threads[thread] ?? 'p1';
+  },
 }));
 
 const { incidentsOwedTo } = await import('./room-incident-note.js');
@@ -45,6 +58,12 @@ describe('recorded words in a shared operations room', () => {
   });
 
   it('gives the home project its own thread and the unrecorded ones, never another project’s', async () => {
-    expect((await incidentsOwedTo('p1')).map((i) => i.thread)).toEqual(['A', 'C']);
+    expect((await incidentsOwedTo('p1')).map((i) => i.thread)).toEqual(['A', 'C', 'A']);
+  });
+
+  it('reads each room once and each thread once, however many incidents they hold', async () => {
+    state.reads = { room: 0, voice: 0, masters: 0, thread: 0 };
+    await incidentsOwedTo('p2');
+    expect(state.reads).toEqual({ room: 1, voice: 1, masters: 1, thread: 3 });
   });
 });

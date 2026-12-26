@@ -89,31 +89,64 @@ async function deliveredMasterAnswerSinceComplaint(
   return Boolean(row);
 }
 
-export async function incidentsOwedTo(projectId: string): Promise<RoomIncidentOwed[]> {
-  const out: RoomIncidentOwed[] = [];
-  for (const i of await shownIncidents()) {
-    const room = await roomById(i.roomId);
-    const voice = room ? await masterVoiceOf(room) : null;
-    if (!room || !voice) continue;
-    if (!(await mastersOfVoicedRoom(room, voice)).includes(projectId)) continue;
-    if (room.kind === 'operations' && room.scope === 'forge') {
-      if ((await projectOfThread(room, i.thread)) !== projectId) continue;
+/** What one room says of an incident in it, read once per room and once per thread, never once per incident. */
+interface RoomReading {
+  room: RoomRow;
+  voiced: boolean;
+  projectOf: (thread: string) => Promise<string>;
+}
+
+async function roomReading(roomId: string, projectId: string): Promise<RoomReading | null> {
+  const room = await roomById(roomId);
+  const voice = room ? await masterVoiceOf(room) : null;
+  if (!room || !voice) return null;
+  const voiced = (await mastersOfVoicedRoom(room, voice)).includes(projectId);
+  const threads = new Map<string, Promise<string>>();
+  const projectOf = (thread: string) => {
+    let held = threads.get(thread);
+    if (!held) {
+      held = projectOfThread(room, thread);
+      threads.set(thread, held);
     }
-    const careful = i.state === 'standing' && !i.stoppedAt && i.signal === ROOM_INCIDENT_CAREFUL;
-    if (careful && (await deliveredMasterAnswerSinceComplaint(i, projectId))) continue;
-    out.push({
-      id: i.id,
-      rid: i.rid,
-      thread: i.thread,
-      signal: i.signal,
-      quote: quoteLine(i),
-      at: (i.resumedAt ?? i.createdAt).toISOString(),
-      wordDoor: wordDoor(i),
-      word: i.state === 'resumed' ? i.word : null,
-      stopped: i.state === 'standing' && i.stoppedAt !== null,
-    });
+    return held;
+  };
+  return { room, voiced, projectOf };
+}
+
+export async function incidentsOwedTo(projectId: string): Promise<RoomIncidentOwed[]> {
+  const shown = await shownIncidents();
+  const rooms = new Map<string, Promise<RoomReading | null>>();
+  for (const i of shown) {
+    if (!rooms.has(i.roomId)) rooms.set(i.roomId, roomReading(i.roomId, projectId));
   }
-  return out;
+  const owed = await Promise.all(shown.map((i) => owedOf(i, projectId, rooms.get(i.roomId))));
+  return owed.filter((o): o is RoomIncidentOwed => o !== null);
+}
+
+async function owedOf(
+  i: IncidentRow,
+  projectId: string,
+  reading: Promise<RoomReading | null> | undefined,
+): Promise<RoomIncidentOwed | null> {
+  const read = await reading;
+  if (!read?.voiced) return null;
+  const { room } = read;
+  if (room.kind === 'operations' && room.scope === 'forge') {
+    if ((await read.projectOf(i.thread)) !== projectId) return null;
+  }
+  const careful = i.state === 'standing' && !i.stoppedAt && i.signal === ROOM_INCIDENT_CAREFUL;
+  if (careful && (await deliveredMasterAnswerSinceComplaint(i, projectId))) return null;
+  return {
+    id: i.id,
+    rid: i.rid,
+    thread: i.thread,
+    signal: i.signal,
+    quote: quoteLine(i),
+    at: (i.resumedAt ?? i.createdAt).toISOString(),
+    wordDoor: wordDoor(i),
+    word: i.state === 'resumed' ? i.word : null,
+    stopped: i.state === 'standing' && i.stoppedAt !== null,
+  };
 }
 
 export function postReadFacts(read: PostRead, room: Pick<RoomRow, 'projectId'>): string[] {
