@@ -1,7 +1,11 @@
 import { contentLanguageName, releaseNoteAttention } from '@forge/contracts/content-language';
 import { releaseNoteUnwritten, sentencesIn } from '@forge/contracts/release-notes';
 import type { ReleaseRangeUnchecked } from '@forge/contracts/release-page';
-import type { ReleaseEndedRunHold, ReleaseVersionCarrier } from '@forge/contracts/releases';
+import type {
+  ReleaseEndedRunHold,
+  ReleasePendingApproval,
+  ReleaseVersionCarrier,
+} from '@forge/contracts/releases';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { rowsOf, uuidArray } from '../db/raw-sql.js';
@@ -19,6 +23,7 @@ import { nextRunFor } from '../schedules/index.js';
 import { releaseRunnerLabelOf, resolveReleaseChannels } from './channel.js';
 import { readEndedRunHolds } from './ended-claims.js';
 import { RELEASE_GATE_STATUS, resolveReleaseGate } from './gate.js';
+import { pendingApprovalOfRun } from './pending-approval.js';
 import { releaseBranches } from './plan.js';
 import { uncheckedOf } from './range-outside.js';
 import { endedAccount, type ReleaseRunEnded } from './run-ended.js';
@@ -242,6 +247,7 @@ interface ReleaseBatchContext {
   deployPlanned: boolean;
   promotePlanned: boolean;
   releaseRunner: ReleaseRunnerAccount | null;
+  pendingApproval: ReleasePendingApproval | null;
   carried: { carriers: ReleaseVersionCarrier[]; by: string | null; at: string | null } | null;
   // a failed or aborted unshipped run whose box took its job and left unsaid what left it: the next cut of its roster is refused `RELEASE_VERSION_UNDECIDED` until `POST …/carried` says it
   carriedOwed: boolean;
@@ -352,6 +358,7 @@ export async function loadReleaseBatchContext(runId: string): Promise<ReleaseBat
     deployPlanned,
     promotePlanned,
     releaseRunner: await releaseRunnerAccount(runId, meta),
+    pendingApproval: await pendingApprovalOfRun(run.projectId, runId),
     // an ended, unshipped run: what the version rule reads off it before the next cut
     ...(await carriedAccount(
       runId,

@@ -366,7 +366,8 @@ export async function decideApprovalOfVersionBy(input: {
   const { projectId, version } = input;
   const run = await runCutAs(projectId, version);
   // a project declaring no production cuts no run: its draft is what a listed approver decides (ISS-869)
-  if (!run && (await draftNotApprovableWhy(projectId)) === null)
+  const notDraft = run ? null : await draftNotApprovableWhy(projectId);
+  if (!run && notDraft === null)
     return decideDraftApprovalBy({
       projectId,
       version,
@@ -376,7 +377,7 @@ export async function decideApprovalOfVersionBy(input: {
   if (!run) {
     throw refuseRelease(
       'RELEASE_VERSION_UNKNOWN',
-      `${version} is not cut in this project, and only a cut release waits on an approval`,
+      `${version} is not cut in this project, and only a cut release waits on an approval: ${notDraft}`,
       '/version',
     );
   }

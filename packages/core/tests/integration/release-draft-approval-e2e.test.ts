@@ -194,7 +194,7 @@ describe('ISS-869: a release with no production is decided as a draft by its lis
     expect((await draft()).draftApproval).toMatchObject({ decision: 'returned' });
   });
 
-  it('refuses a draft decision where the project declares production, naming the run’s approval', async () => {
+  it('refuses a draft decision where the project declares production, never naming the ask door (FB-1537)', async () => {
     await seedProjectDocument(world.projectId, world.ownerId, {
       environments: { live: { tier: 'production', deployment: { mode: 'external' } } },
     });
@@ -202,9 +202,9 @@ describe('ISS-869: a release with no production is decided as a draft by its lis
     const { version, can } = await draft();
     expect(can.decide).toBe(false);
     const res = await decide(world.token, version, { decision: 'approve' });
-    expect(res.status).toBe(422);
-    expect(res.body.code).toBe('RELEASE_DRAFT_NOT_APPROVABLE');
-    expect(JSON.stringify(res.body)).toContain('release-batches/<runId>/approvals');
+    expect(res.body.code).toBe('RELEASE_VERSION_UNKNOWN');
+    expect(JSON.stringify(res.body)).toContain('pendingApproval.decide');
+    expect(JSON.stringify(res.body)).not.toMatch(/release-batches\/[^/\s`]+\/approvals(?!\/)/);
   });
 
   // ISS-1019: catalog-fe's 0.13.0 offered "Approve release" while its gate stood at NO_RELEASE_GATE,

@@ -14,12 +14,12 @@ import { withdrawApproval } from './approval-withdraw.js';
 import {
   approvalRequestSchema,
   decideApproval,
+  decideApprovalOfVersion,
   parseDecision,
   requestApproval,
 } from './approvals.js';
 import { releaseViewerOf, requireReleaseActAs } from './cut-as.js';
 import { SETTLES_BY_MASTER_ACT } from './declarations.js';
-import { decideDraftApproval } from './draft-approval.js';
 import { harmBlocks, irreversibleHarmIn } from './irreversible-harm.js';
 import { nameReleaseAs } from './naming.js';
 import { findReleaseBatchRun } from './queries.js';
@@ -158,9 +158,8 @@ releaseVersionRoutes.put(
   },
 );
 
-// A drafted release decided by a listed approver, keyed on its version, on a project that declares no
-// production and so cuts no run to ask approval on (ISS-869): `{ decision, reason? }`, as a run's,
-// but with no carry, since a draft is judged by no checklist (ISS-914).
+// A release decided by a listed approver, keyed on its version: a cut run's one pending request
+// (FB-1537), or the draft of a project that cuts no run (ISS-869), whose decision carries nothing.
 releaseVersionRoutes.post(
   '/:projectId/releases/:version/approval',
   versionParam,
@@ -170,7 +169,8 @@ releaseVersionRoutes.post(
     const { projectId, version } = c.req.valid('param');
     const userId = c.get('userId');
     const decision = parseDecision(c.req.valid('json'));
-    return c.json(await decideDraftApproval({ projectId, version, userId, decision }), 201);
+    const decided = await decideApprovalOfVersion({ projectId, version, userId, decision });
+    return c.json(decided, 'runId' in decided ? 200 : 201);
   },
 );
 

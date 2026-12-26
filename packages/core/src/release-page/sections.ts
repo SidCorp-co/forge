@@ -76,6 +76,7 @@ export function headerOf(detail: ReleaseDetail): ReleasePageHeader {
     verified: detail.verified,
     approval: approvalOf(detail),
     approvers: detail.approvers,
+    pendingApproval: detail.pendingApproval,
     shippedFailing: detail.shippedFailing,
     recordedNotCut: recordedNotCut(detail),
   };

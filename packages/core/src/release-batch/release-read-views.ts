@@ -36,6 +36,7 @@ import {
 import type { RecordedVerification } from './channel.js';
 import { type CriterionReading, criterionReadingsAt } from './criterion-reading.js';
 import { gapOf, releaseChangesOf, surfacesOf } from './landing-surfaces.js';
+import { pendingApprovalOf } from './pending-approval.js';
 import type { IssueFact, ReleaseFacts } from './release-facts.js';
 import { noteSections } from './release-notes-view.js';
 import { releaseOwesOf } from './release-owes.js';
@@ -470,6 +471,7 @@ export function detailOf(
     gates: p.gates,
     approval: latest ? strip(latest) : null,
     approvals: p.approvals.map(strip),
+    pendingApproval: pendingApprovalOf(s.projectId, p.approvals),
     approvers: s.approvers,
     approvalRequired: s.required,
     unapproved: p.unapproved,

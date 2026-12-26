@@ -28,6 +28,7 @@ import type { Carry } from './approval-carry.js';
 import { settledValue } from './blocker-kit.js';
 import { draftedVersion } from './draft-version.js';
 import { runCutAs } from './naming.js';
+import { pendingApprovalOfRun } from './pending-approval.js';
 import { waitingIssueIds } from './queries.js';
 import { refuseRelease } from './refuse.js';
 
@@ -94,7 +95,7 @@ export async function draftNotApprovableWhy(projectId: string): Promise<string |
     return `the project document cannot be read as a release path (${read.reason}), so nothing says whether production is declared`;
   }
   if (read.path.production !== null) {
-    return `this project declares production (${read.path.production.name}), so a release is cut as a run and its approval asked on it: POST /api/projects/${projectId}/release-batches/<runId>/approvals, decided by an approver`;
+    return `this project declares production (${read.path.production.name}), so a release is cut as a run and its master asks its approval on that run; once asked, an approver decides it here by its version, or at the decision path the release read names as \`pendingApproval.decide\``;
   }
   // a draft decision here would hide the cut its run's own approval decides, and nothing reads it (ISS-1019)
   if (releaseThroughChangeRequests(read.path.document)) {
@@ -128,10 +129,14 @@ export async function draftDecisionRefusal(
   ]);
   const notApprovable = settledValue(why);
   if (notApprovable) return { code: 'RELEASE_DRAFT_NOT_APPROVABLE', why: notApprovable };
-  if (settledValue(cut)) {
+  const run = settledValue(cut);
+  if (run) {
+    const pending = await pendingApprovalOfRun(projectId, run.id);
     return {
       code: 'RELEASE_DRAFT_NOT_APPROVABLE',
-      why: `${version} is cut as a run, not a draft: its approval is asked on the run and decided there`,
+      why: pending
+        ? `${version} is cut as a run, not a draft: decide its pending approval ${pending.approvalId} at ${pending.decide}`
+        : `${version} is cut as a run, not a draft, and its master has not asked its approval yet: once asked, an approver decides it here by its version`,
     };
   }
   const draft = settledValue(drafted);

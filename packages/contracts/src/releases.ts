@@ -811,6 +811,12 @@ export interface ReleaseApprovalView {
 	carried: ReleaseCarriedCriterion[];
 }
 
+/** The request waiting on a decision and the approver's door for it, never the asker's (FB-1537). */
+export interface ReleasePendingApproval {
+	approvalId: string;
+	decide: string;
+}
+
 /** One criterion an approval carried unproven (ISS-914): the issue, its criterion, why it was not proven, the approver's why. */
 export interface ReleaseCarriedCriterion {
 	issue: string;
@@ -984,6 +990,7 @@ export interface ReleaseDetail extends ReleaseSummary {
 	gates: ReleaseGateView[];
 	approval: ReleaseApprovalView | null;
 	approvals: ReleaseApprovalView[];
+	pendingApproval: ReleasePendingApproval | null;
 	approvers: ReleasePerson[];
 	approvalRequired: boolean;
 	/**

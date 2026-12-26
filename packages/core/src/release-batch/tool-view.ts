@@ -37,6 +37,7 @@ export function releaseToolView(r: ReleaseDetail) {
     deployed: r.deployed,
     stateLabel: r.stateLabel,
     releasedAt: r.releasedAt,
+    pendingApproval: r.pendingApproval,
     continuedAs: r.continuedAs,
     attempt: attempts.find((a) => a.version === r.version) ?? null,
     attempts,
