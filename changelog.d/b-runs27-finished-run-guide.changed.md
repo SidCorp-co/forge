@@ -1,0 +1,1 @@
+**The issue-status guides say what a run's end does to its issue.** Closed as finished, it stays in progress for its master to land, draft included; a run that died returns it to where it was taken from.
