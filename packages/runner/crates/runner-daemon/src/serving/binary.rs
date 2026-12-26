@@ -3,15 +3,12 @@
 
 use super::*;
 
-/// What this command is: the file it runs from, and the build compiled into it.
 pub struct OwnBinary<'a> {
     pub exe: &'a Path,
     pub version: &'a str,
     pub commit: &'a str,
 }
 
-/// The refusal owed where the daemon recorded for `dir` is alive and runs another file than this
-/// command, naming both and their builds; `None` where they are the same file or it cannot be told.
 pub fn foreign_binary(
     dir: &Path,
     record: &Record,
@@ -45,7 +42,6 @@ pub fn foreign_binary(
     ))
 }
 
-/// [`foreign_binary`] for the configuration this command resolves, read off this box.
 pub fn foreign_binary_here() -> Option<String> {
     let dir = runner_platform::config::config_dir()?;
     let record = read(&dir).ok()??;
