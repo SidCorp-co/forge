@@ -1191,7 +1191,6 @@
     "packages/core/src/integrations/prometheus/adapter.ts": 25,
     "packages/core/src/integrations/prometheus/client.ts": 37,
     "packages/core/src/integrations/prometheus/readiness.ts": 7,
-    "packages/core/src/integrations/prometheus/render.test.ts": 2,
     "packages/core/src/integrations/prometheus/render.ts": 17,
     "packages/core/src/integrations/prometheus/store.ts": 10,
     "packages/core/src/integrations/provider-schemas.ts": 31,
