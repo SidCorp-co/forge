@@ -2,14 +2,25 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
+import type { Postable } from './master-post.js';
+import { rootOf } from './master-post-root.js';
 import { no, type Outcome } from './outcome.js';
 import { type RoomRow, threadMembers } from './store.js';
 import { projectThreadOfRoom, topLevelThreadOf } from './thread.js';
+import { threadConversation } from './thread-conversation.js';
 
-export async function recordedFor(room: RoomRow, thread: string): Promise<boolean> {
+/** The projects (by slug) whose own thread of the shared room the binding records as `thread`. */
+export async function recordersOf(room: RoomRow, thread: string): Promise<string[]> {
   const pair = await findBindingWithConnectionById(room.bindingId);
   const config = pair?.binding.config as RocketChatBindingConfig | null;
-  return Object.values(config?.operations?.threads?.[room.rid] ?? {}).includes(thread);
+  const threads = config?.operations?.threads?.[room.rid] ?? {};
+  return Object.entries(threads)
+    .filter(([, t]) => t === thread)
+    .map(([slug]) => slug);
+}
+
+export async function recordedFor(room: RoomRow, thread: string): Promise<boolean> {
+  return (await recordersOf(room, thread)).length > 0;
 }
 
 export async function standingIn(room: RoomRow, thread: string): Promise<boolean> {
@@ -51,24 +62,75 @@ export async function projectReadsThread(
   return placedOn(room, thread, projectId);
 }
 
+/** Where a project with no recorded thread of the shared room gets one: a project admin records it. */
+function recordAdvice(room: RoomRow): string {
+  return `a project admin records this project's own as \`document.target.operations.threads["${room.rid}"]["<project slug>"]\` on binding ${room.bindingId}`;
+}
+
+/**
+ * A thread of a shared operations room the binding records as another project's own: refused by
+ * name, saying whose it is and naming the caller's own thread there, or that the room records none
+ * for the caller and how one is recorded (ISS-2149 c3).
+ */
 export async function sharedThreadRefusal(
   projectId: string,
   room: RoomRow,
   thread: string,
   nothing = 'Nothing was posted.',
 ): Promise<Outcome<never>> {
+  const whose = (await recordersOf(room, thread)).join(' and ') || 'another project';
   const own = await topLevelThreadOf(room, projectId, true);
+  const shared = `${room.rid} is an operations room every project of the organization shares, one thread per project`;
   if (!own.ok) {
     return no(
       'SUPPORT_THREAD_UNKNOWN',
       '/thread',
-      `${room.rid} is an operations room every project of the organization shares, one thread per project: its binding records no thread for this project, and no member wrote in thread ${thread}, so this project has no standing there. Name a thread a member wrote in as \`thread\`, or a project admin records this project's own as \`document.target.operations.threads["${room.rid}"]["<project slug>"]\` on binding ${room.bindingId}. Nothing was posted.`,
+      `thread ${thread} of ${room.rid} is another project's (${whose}'s): ${shared}, and its binding records no thread for this project. Name a thread a member wrote in that no project records as \`thread\`, or ${recordAdvice(room)}. ${nothing}`,
     );
   }
   return no(
     'SUPPORT_THREAD_UNKNOWN',
     '/thread',
-    `thread ${thread} of ${room.rid} is another project's: ${room.rid} is an operations room every project of the organization shares, one thread per project, and this project's own there is ${own.value}. Name it as \`thread\`, name none, or name a thread a member wrote in. ${nothing}`,
+    `thread ${thread} of ${room.rid} is another project's (${whose}'s): ${shared}, and this project's own there is ${own.value}. Name it as \`thread\`, name none, or name a thread a member wrote in. ${nothing}`,
+  );
+}
+
+/**
+ * A thread of a named shared operations room no project records and no member wrote in: looked up
+ * first, so one that does not exist is said not to, and one that does is refused for having no
+ * standing there (ISS-2149 c3).
+ */
+async function unrecordedThreadRefusal(
+  projectId: string,
+  at: { room: RoomRow },
+  thread: string,
+  nothing: string,
+): Promise<Outcome<never>> {
+  const { room } = at;
+  const own = await topLevelThreadOf(room, projectId, true);
+  const ownSays = own.ok
+    ? `this project's own there is ${own.value}: name it as \`thread\`, or name none`
+    : `its binding records no thread for this project: ${recordAdvice(room)}`;
+  const recorded = await threadConversation(room.id, thread);
+  const root = recorded ? null : await rootOf([at as Postable], thread);
+  if (root?.kind === 'reply') {
+    return no(
+      'SUPPORT_THREAD_UNKNOWN',
+      '/thread',
+      `${thread} is a reply in thread ${root.tmid} of ${room.rid}, not a thread's first message: name ${root.tmid} as \`thread\`. ${nothing}`,
+    );
+  }
+  if (root?.kind === 'unknown') {
+    return no(
+      'SUPPORT_THREAD_UNKNOWN',
+      '/thread',
+      `neither this project's record nor the chat server holds a thread ${thread} in ${room.rid}; ${ownSays}. ${nothing}`,
+    );
+  }
+  return no(
+    'SUPPORT_THREAD_UNKNOWN',
+    '/thread',
+    `thread ${thread} of ${room.rid} is no project's recorded thread and no member wrote in it, so this project has no standing there: ${room.rid} is an operations room every project of the organization shares, one thread per project, and ${ownSays}. ${nothing}`,
   );
 }
 
@@ -86,9 +148,10 @@ export async function sharedReach<T extends { room: RoomRow }>(
   // a message of the thread placed on this project: it owes it, so it reads it (ISS-2227)
   for (const at of shared)
     if (await placedOn(at.room, thread, projectId)) return { ok: true, value: at };
+  const elsewhere = await firstRecordingElsewhere(shared, thread);
+  if (elsewhere) return sharedThreadRefusal(projectId, elsewhere.room, thread, nothing);
   const named = rid ? shared[0] : undefined;
-  const elsewhere = named ?? (await firstRecordingElsewhere(shared, thread));
-  return elsewhere ? sharedThreadRefusal(projectId, elsewhere.room, thread, nothing) : null;
+  return named ? unrecordedThreadRefusal(projectId, named, thread, nothing) : null;
 }
 
 async function firstRecordingElsewhere<T extends { room: RoomRow }>(

@@ -20,6 +20,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/integrations/rocketchat/support-binding.ts
 // @direct-test-of packages/contracts/src/support-operations.ts
 // @direct-test-of packages/core/src/support/thread.ts
+// @direct-test-of packages/core/src/support/shared-thread.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/binding.ts
 // @direct-test-of packages/core/src/schedules/daily-review-dispatch.ts
 //
@@ -340,14 +341,45 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
       expect(chat.linesIn(chat.rid).length).toBe(before);
     });
 
-    it('refuses a thread it has no standing in, naming how to get one, and posts nothing', async () => {
+    it('refuses a thread that does not exist there as unknown, naming how to get its own, and posts nothing', async () => {
       const before = chat.linesIn(chat.rid).length;
       const res = await postAs({ text: REVIEW, rid: chat.rid, thread: FOREIGN_THREAD });
       const refusal = refusalOf(res);
       expect(refusal?.code, JSON.stringify(res.body)).toBe('SUPPORT_THREAD_UNKNOWN');
-      expect(refusal?.detail).toContain('no standing');
+      // ISS-2149 c3: looked up, so it is said not to exist, never to be another project's
+      expect(refusal?.detail).toContain("neither this project's record nor the chat server holds");
+      expect(refusal?.detail).not.toContain("another project's");
       expect(refusal?.detail).toContain(`document.target.operations.threads["${chat.rid}"]`);
       expect(chat.linesIn(chat.rid).length).toBe(before);
+    });
+
+    // ISS-2149 c3 (judged short on dev.1152): a master with no recorded thread there reading another
+    // project's was told no member wrote in it, ending "Nothing was posted"; a thread that does not
+    // exist, its room named, was called another project's
+    it("tells its reads that the home project's thread is that project's, and an unknown one unknown", async () => {
+      const base = `/api/projects/${siblingId}/support`;
+      for (const path of [
+        `${base}/master-posts/threads/${THREAD}?rid=${chat.rid}`,
+        `${base}/master-posts/threads/${THREAD}`,
+        `${base}/context?rid=${chat.rid}&thread=${THREAD}`,
+      ]) {
+        const res = await api(w.owner, 'GET', path);
+        const refusal = refusalOf(res);
+        expect(refusal?.code, `${path} ${JSON.stringify(res.body)}`).toBe('SUPPORT_THREAD_UNKNOWN');
+        expect(refusal?.detail).toContain(`thread ${THREAD} of ${chat.rid} is another project's (${slug}'s)`);
+        expect(refusal?.detail).toContain('records no thread for this project');
+        expect(refusal?.detail).toContain('Nothing was read.');
+        expect(refusal?.detail).not.toContain('no member wrote');
+      }
+      for (const path of [
+        `${base}/master-posts/threads/${FOREIGN_THREAD}?rid=${chat.rid}`,
+        `${base}/context?rid=${chat.rid}&thread=${FOREIGN_THREAD}`,
+      ]) {
+        const refusal = refusalOf(await api(w.owner, 'GET', path));
+        expect(refusal?.code, path).toBe('SUPPORT_THREAD_UNKNOWN');
+        expect(refusal?.detail).toContain("neither this project's record nor the chat server holds");
+        expect(refusal?.detail).not.toContain("another project's");
+      }
     });
 
     it('refuses naming no thread, and the advice it gives is the call that now posts', async () => {
