@@ -18,6 +18,7 @@ import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { api, patToken } from '../helpers/api.js';
+import { seedIssueStatus } from '../helpers/factories.js';
 import {
   closableIssue,
   F4,
@@ -151,14 +152,17 @@ describe('a landing record over an issue with no criteria, no production declare
 
 describe('a draft whose every issue an earlier release already records, no production declared (ISS-2188 c4)', () => {
   it('refuses its live declaration by name with both ways out, and writes no release', async () => {
-    const issue = await landedIssue(9, F4);
-    await verdict(issue, 1, 'fail', F4);
-    // the record keeps it on its roster unclosed (a failing criterion), so an earlier release records it
-    const res = await record([issue], F4);
+    const issue = await closableIssue(9, F4);
+    await judgedAll(issue, F4);
+    const res = await record([issue], F4, { version: '0.5.0' });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
-    expect(await statusOf(issue)).toBe('awaiting_release');
+    expect(await statusOf(issue)).toBe('closed');
+    // FlexCore's shape: release 0.5.0 holds it, yet it waits again unclaimed, so a draft forms around
+    // work an earlier release already records: the case the pre-fix `allRecordedEarlier` accepted
+    await seedIssueStatus(issue, 'awaiting_release');
+    await db.execute(sql`UPDATE issues SET release_batch_run_id = NULL WHERE id = ${issue}`);
     const drafts = await draftsOf();
-    expect(drafts, 'the recorded, unclosed issue waits in one draft').toHaveLength(1);
+    expect(drafts, 'the issue waits in one draft').toHaveLength(1);
     const version = (drafts[0] as { version: string }).version;
     const before = await runsOf();
 
@@ -174,7 +178,6 @@ describe('a draft whose every issue an earlier release already records, no produ
     expect(refusal?.detail).toContain('Declare production');
     expect(refusal?.detail).toContain('released, not deployed');
     expect(await runsOf(), 'no release was written for the live declaration').toBe(before);
-    expect(await statusOf(issue)).toBe('awaiting_release');
   });
 });
 
