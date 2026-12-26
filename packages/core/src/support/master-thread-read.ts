@@ -8,7 +8,6 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { LAST_RESORT_LINES, STILL_QUEUED_LINE } from '../conversations/index.js';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { forgeReads } from '../integrations/index.js';
@@ -38,10 +37,10 @@ const POSTS_SHOWN = 20;
 /** How many of the thread's records are read to find them: each member line is one per binding. */
 const RECORDS_READ = 120;
 
-/** Core's own lines in a support thread, by the tool their record names (`last-resort.ts`). */
+/** What a retired line core once posted in a support thread said, by the tool its record names; core posts none now (ISS-2111 c16). */
 const CORE_LINES: Readonly<Record<string, string>> = {
-  offline: LAST_RESORT_LINES.offline,
-  turn_failed: STILL_QUEUED_LINE,
+  offline: "[core's retired notice: the assistant was offline and the message was kept]",
+  turn_failed: "[core's retired notice: the assistant hit a problem and the message was kept]",
 };
 
 /** One post of the thread as a master reads it. */

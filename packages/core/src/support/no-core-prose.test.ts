@@ -11,6 +11,12 @@ const SENTENCE = /(['"`])[A-ZÀ-Ỵ][^'"`\n ]*(?: [^'"`\n ]+){4,}[.:?!]\1/u; // 
 const RETIRED = [
   'A product question needs your decision',
   'product questions wait on you in this thread',
+  'Trợ lý hiện chưa hoạt động. Tin nhắn', // i18n-allow: the retired offline line (ISS-2111 c16)
+  'Trợ lý gặp sự cố nên chưa trả lời', // i18n-allow: the retired turn-failed line (ISS-2111 c16)
+  'Trợ lý đang gặp sự cố nên chưa trả lời', // i18n-allow: the retired still-queued line (ISS-2111 c16)
+  'chưa đối chiếu được số liệu dự án', // i18n-allow: the retired escalation fallback (ISS-2111 c16)
+  'LAST_RESORT_LINES',
+  'ESCALATION_FALLBACK_REPLY',
 ];
 const POSTERS = /\b(postInThread|postTo|postTechnical|postTopLevel|postForTopLevel)\(/;
 

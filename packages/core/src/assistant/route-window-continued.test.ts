@@ -8,6 +8,8 @@ import type { TurnOutcome } from './turn-request.js';
 const writes: { windowId: string; continued: Record<string, unknown> }[] = [];
 const closes: { decision: string; detail: Record<string, unknown> }[] = [];
 const routed: { current: unknown } = { current: null };
+const owed: string[] = [];
+const asking: { current: boolean; throws: boolean } = { current: false, throws: false };
 
 vi.mock('../conversations/index.js', () => ({
   claimOf: (w: { claimedAt: Date | null; claimedBy: string | null }) =>
@@ -20,11 +22,26 @@ vi.mock('../conversations/index.js', () => ({
     writes.push(args);
     return true;
   },
-  newRequestTrack: () => ({}),
-  statusAfterThrow: async () => null,
+  newRequestTrack: () => ({ anchor: null, venue: null, outcomeKnown: false }),
+  oweWindowAgain: async (w: { id: string }) => {
+    owed.push(w.id);
+    return true;
+  },
   windowDeliveryKey: (id: string) => `window:${id}`,
 }));
-vi.mock('./window-decision.js', () => ({ decide: async () => routed.current }));
+vi.mock('./window-decision.js', () => ({
+  decide: async (
+    _a: unknown,
+    _k: unknown,
+    _c: unknown,
+    _cut: unknown,
+    track: { anchor: unknown },
+  ) => {
+    if (asking.current) track.anchor = { messageId: 'a-1' };
+    if (asking.throws) throw new Error('the box went away');
+    return routed.current;
+  },
+}));
 
 const { routeWindow } = await import('./route-window.js');
 const { routedOutcome } = await import('./window-outcome.js');
@@ -57,6 +74,9 @@ function continuedTurn(rest: Promise<TurnOutcome>, until: Date): TurnOutcome {
 beforeEach(() => {
   writes.length = 0;
   closes.length = 0;
+  owed.length = 0;
+  asking.current = false;
+  asking.throws = false;
 });
 
 describe('a window closed on a partial reply', () => {
@@ -108,5 +128,44 @@ describe('a window closed on a partial reply', () => {
     const result = await routeWindow({ window: { ...window }, inputs: () => ({}) as never });
     expect(result.continued).toBeUndefined();
     expect(closes[0]?.detail.continuing).toBeUndefined();
+  });
+});
+
+describe('ISS-2111 c16: a turn that could not answer a person leaves the window owed, with no line of core’s', () => {
+  it('owes the window again when the turn of someone asking was unreachable', async () => {
+    asking.current = true;
+    routed.current = { decision: 'unreachable', detail: {} };
+    await routeWindow({ window: { ...window }, inputs: () => ({}) as never });
+    expect(closes[0]?.decision).toBe('unreachable');
+    expect(owed).toEqual(['w-1']);
+  });
+
+  it('owes it again when the route threw after it knew who asked', async () => {
+    asking.current = true;
+    asking.throws = true;
+    const result = await routeWindow({ window: { ...window }, inputs: () => ({}) as never });
+    expect(result.decision).toBe('unreachable');
+    expect(owed).toEqual(['w-1']);
+  });
+
+  it('owes nothing where nobody asked, or the turn answered', async () => {
+    routed.current = { decision: 'unreachable', detail: {} };
+    await routeWindow({ window: { ...window }, inputs: () => ({}) as never });
+    asking.current = true;
+    routed.current = routedOutcome({ kind: 'delivered', messageId: 'm-1' });
+    await routeWindow({ window: { ...window }, inputs: () => ({}) as never });
+    expect(owed).toEqual([]);
+  });
+
+  it('owes the window again when the rest of a continued turn failed', async () => {
+    const rest = Promise.resolve<TurnOutcome>({
+      kind: 'failed',
+      code: 'X',
+      reason: 'broke',
+    } as never);
+    routed.current = routedOutcome(continuedTurn(rest, new Date(Date.now() + 60_000)));
+    const result = await routeWindow({ window: { ...window }, inputs: () => ({}) as never });
+    await result.continued;
+    expect(owed).toEqual(['w-1']);
   });
 });

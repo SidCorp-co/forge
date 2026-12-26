@@ -11,7 +11,6 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { LAST_RESORT_LINES } from '../../src/conversations/last-resort.js';
 import { db } from '../../src/db/client.js';
 import { OFFLINE_GRACE_MS } from '../../src/support/last-resort.js';
 import { api } from '../helpers/api.js';
@@ -44,10 +43,10 @@ async function boxIs(status: 'online' | 'offline'): Promise<void> {
 }
 
 /** The offline lines the room's thread was told: none since ISS-1531, the technical channel is told instead. */
+// the offline line core once posted; no path posts it now (ISS-2111 c16)
+const RETIRED_OFFLINE = 'Trợ lý hiện chưa hoạt động'; // i18n-allow: the retired Vietnamese line a thread must never show
 const offlineLinesIn = async (thread: string) =>
-  (await w.chat.botLines()).filter(
-    (l) => l.tmid === thread && l.text === LAST_RESORT_LINES.offline,
-  );
+  (await w.chat.botLines()).filter((l) => l.tmid === thread && l.text.startsWith(RETIRED_OFFLINE));
 
 const notices = async () =>
   (

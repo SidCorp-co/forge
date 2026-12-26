@@ -1,12 +1,11 @@
 // A reply in a question's thread, read by the room's agent (ISS-857). A registered thread is
-// consumed here and never falls through to the conversation handler, so every reply is either read
-// by the agent, which answers it in its own words — recording the answer it gives, or asking back —
-// or met with a last resort where no agent can speak: the speaker is linked to nobody, or the
-// agent's turn failed, which tells the thread core's one turn-failed line (ISS-875). A turn that
-// wrote nothing, or whose answer the reply check held, is the agent's silence, and nothing goes out.
+// consumed here and never falls through to the conversation handler, so every reply is read by the
+// agent, which answers it in its own words — recording the answer it gives, or asking back — or
+// refused where the speaker is linked to nobody. A reading turn that broke is tried once more, and
+// one that wrote nothing is the agent's silence: core posts no line of its own (ISS-2111 c16).
 
 import { and, eq } from 'drizzle-orm';
-import { claimLastResort, releaseLastResort, replyLanguageOf } from '../../conversations/index.js';
+import { replyLanguageOf } from '../../conversations/index.js';
 import { db } from '../../db/client.js';
 import { agentQuestions } from '../../db/schema-questions.js';
 import { rocketchatQuestionDeliveries } from '../../db/schema-rocketchat.js';
@@ -23,9 +22,10 @@ import {
 import { issueDisplayIds } from '../../issues/index.js';
 import { logger } from '../../lib/logger.js';
 import { resolveSpeaker } from '../identity/speaker-link.js';
-import { rocketChatVenueId } from './port.js';
 import { type AnswerTool, answerQuestionTool } from './question-answer-tool.js';
 import { agentReadsReply, type Spoken } from './question-voice.js';
+
+export const READ_TRIES = 2;
 
 /** Was this round actually put to somebody, or is it a round nobody has been shown? */
 async function roundWasDelivered(questionId: string, round: number): Promise<boolean> {
@@ -80,25 +80,6 @@ async function post(
 }
 
 /**
- * Tell the thread its reply could not be read, in core's one last-resort line for it, where it was
- * told none yet; a post that fails gives the claim back.
- */
-async function tellTurnFailed(
-  transport: ReplyTransport,
-  namespace: string | null,
-  m: RocketChatIncomingMessage,
-): Promise<void> {
-  if (!namespace) return;
-  const place = {
-    adapter: 'rocketchat',
-    venue: rocketChatVenueId(namespace, m.rid, m.tmid ?? m.id),
-  };
-  const line = await claimLastResort(place, 'turn_failed');
-  if (!line) return;
-  if (!(await post(transport, line, FIXED_REPLY_CONSTANT))) await releaseLastResort(place);
-}
-
-/**
  * Hand the reply to the room's agent with the round it answers. Always consumes the message.
  */
 export async function handleQuestionThreadReply(args: ReplyArgs): Promise<void> {
@@ -146,26 +127,29 @@ export async function handleQuestionThreadReply(args: ReplyArgs): Promise<void> 
     ? ((await issueDisplayIds([question.issueId])).get(question.issueId) ?? null)
     : null;
   const language = replyLanguageOf(m.text);
-  let spoken: Spoken;
-  try {
-    spoken = await agentReadsReply({
-      projectId: question.projectId,
-      botName: args.botName,
-      round: {
-        issueKey,
-        step: current,
-        parkDeadlineAt: question.parkDeadlineAt ?? null,
-        askedBy: question.origin?.kind === 'conversation' ? question.origin.askedByLabel : null,
-      },
-      reply: { id: m.id, text: m.text, author: m.username ?? null },
-      userId: resolution?.linked ? resolution.userId : undefined,
-      replyLanguage: language,
-      tools: tool?.toolset ?? null,
-      closed,
-    });
-  } catch (err) {
-    logger.error({ ...at, err }, 'chat-room.question-inbound: the reading turn threw');
-    spoken = { kind: 'error', reason: err instanceof Error ? err.message : String(err) };
+  // a reading turn that broke is owed one more; where that breaks too, core says nothing in its place (ISS-2111 c16)
+  let spoken: Spoken = { kind: 'error', reason: 'the reading turn did not run' };
+  for (let tries = 0; tries < READ_TRIES && spoken.kind === 'error'; tries++) {
+    try {
+      spoken = await agentReadsReply({
+        projectId: question.projectId,
+        botName: args.botName,
+        round: {
+          issueKey,
+          step: current,
+          parkDeadlineAt: question.parkDeadlineAt ?? null,
+          askedBy: question.origin?.kind === 'conversation' ? question.origin.askedByLabel : null,
+        },
+        reply: { id: m.id, text: m.text, author: m.username ?? null },
+        userId: resolution?.linked ? resolution.userId : undefined,
+        replyLanguage: language,
+        tools: tool?.toolset ?? null,
+        closed,
+      });
+    } catch (err) {
+      logger.error({ ...at, err, tries }, 'chat-room.question-inbound: the reading turn threw');
+      spoken = { kind: 'error', reason: err instanceof Error ? err.message : String(err) };
+    }
   }
   if (spoken.kind !== 'spoken') {
     logger.warn(
@@ -176,12 +160,11 @@ export async function handleQuestionThreadReply(args: ReplyArgs): Promise<void> 
         recorded: tool?.recorded() ?? false,
       },
       spoken.kind === 'error'
-        ? 'chat-room.question-inbound: the room agent could not speak; core tells the thread once'
+        ? 'chat-room.question-inbound: the room agent could not speak after its tries; nothing goes out'
         : 'chat-room.question-inbound: the room agent said nothing; nothing goes out',
     );
   }
   if (spoken.kind === 'spoken') await post(args.transport, spoken.message.text, spoken.message);
-  else if (spoken.kind === 'error') await tellTurnFailed(args.transport, namespace, m);
 }
 
 /** What the connection hands over with a thread reply: the socket it arrived on. */

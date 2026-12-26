@@ -17,9 +17,9 @@ import {
   claimOf,
   closeWindow,
   newRequestTrack,
+  oweWindowAgain,
   type StoredConversationMessage,
   settleContinuedWindow,
-  statusAfterThrow,
   windowDeliveryKey,
 } from '../conversations/index.js';
 import type { TurnAuthority } from '../credentials/turn-credential.js';
@@ -150,6 +150,7 @@ export async function routeWindow(args: RouteWindowArgs): Promise<RoutedWindow> 
       detail: closeDetail(window, cut.current, result.detail),
       claim,
     });
+    if (result.decision === 'unreachable' && track.anchor) await oweWindowAgain(window);
     if (!result.continuation) return result;
     return { ...result, continued: recordContinuation(window, claim, result.continuation) };
   } catch (err) {
@@ -157,16 +158,15 @@ export async function routeWindow(args: RouteWindowArgs): Promise<RoutedWindow> 
       { err, windowId: window.id, conversationId: window.conversationId },
       'conversations: routing a window failed',
     );
-    const status = await statusAfterThrow(window, key, claim, track);
     await closeWindow({
       windowId: window.id,
       decision: 'unreachable',
       detail: closeDetail(window, cut.current, {
         error: err instanceof Error ? err.message : String(err),
-        ...(status ? { status } : {}),
       }),
       claim,
     });
+    if (track.anchor && !track.outcomeKnown) await oweWindowAgain(window);
     return { decision: 'unreachable' };
   }
 }
@@ -197,6 +197,7 @@ async function recordContinuation(
             unsettledAt: continuation.until.toISOString(),
           }
         : continuedOf(settled);
+    if (settled !== UNSETTLED && settled.kind === 'failed') await oweWindowAgain(window);
     if (!(await settleContinuedWindow({ windowId: window.id, claim, continued }))) {
       logger.warn(
         { ...where, continued },

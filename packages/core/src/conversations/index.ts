@@ -48,11 +48,9 @@ export {
 } from './keyed-messages.js';
 export {
   claimLastResort,
-  LAST_RESORT_LINES,
   type LastResortKind,
   type LastResortPlace,
   releaseLastResort,
-  STILL_QUEUED_LINE,
 } from './last-resort.js';
 export {
   addableHandles,
@@ -107,8 +105,6 @@ export {
   explicitAnchor,
   newRequestTrack,
   type RequestTrack,
-  statusAfterThrow,
-  withTerminalStatus,
 } from './request-status.js';
 export { roomLanguageOf } from './room-language.js';
 export {
@@ -170,6 +166,7 @@ export {
   settleContinuedWindow,
   splitWindowTail,
 } from './window-claim.js';
+export { OWED_TRIES, oweWindowAgain } from './window-owed.js';
 export {
   type ClaimedWindow,
   type ConversationWindowRow,

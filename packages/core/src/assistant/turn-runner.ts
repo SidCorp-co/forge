@@ -8,13 +8,9 @@
  */
 
 import {
-  claimLastResort,
-  codeAuthored,
   conversationTransport,
   openConversation,
   recordDeliveredReply,
-  releaseLastResort,
-  threadVenueOf,
 } from '../conversations/index.js';
 import type { TurnAuthority, TurnCredential } from '../credentials/turn-credential.js';
 import { reportFailure } from '../lib/error-tracking.js';
@@ -350,8 +346,7 @@ async function continueQuietly(
 
 /**
  * The rest of a turn that worked past its window, delivered into the same thread as its own message:
- * the agent's answer, core's one turn-failed line where it failed and the thread was told none yet,
- * or nothing where it chose to say nothing.
+ * the agent's answer, or nothing where it failed or chose to say nothing.
  */
 async function continueInThread(
   req: ConversationTurnRequest,
@@ -372,7 +367,7 @@ async function continueInThread(
       return { kind: rest.ended ?? 'diverted', reason: rest.reason };
     }
     if (!rest.send) {
-      await tellTurnFailed(req, transport, conversationId, entry);
+      // the window's route owes the messages one more turn (`window-owed.ts`); core says nothing here
       return { kind: 'failed', code: rest.code, reason: rest.reason, cause: rest.cause };
     }
     const message = rest.message;
@@ -416,36 +411,6 @@ async function continueInThread(
     stop.signal.removeEventListener('abort', onStop);
     stop.release();
     await entry?.close();
-  }
-}
-
-/**
- * Tell the thread a continued turn failed in, in core's one last-resort line for it, where it was
- * told none yet; a delivery that throws gives the claim back.
- */
-async function tellTurnFailed(
-  req: ConversationTurnRequest,
-  transport: Transport,
-  conversationId: string,
-  entry: ContinuedEntry | null,
-): Promise<void> {
-  const place = { adapter: req.venue.adapter, venue: threadVenueOf(transport, req.venue, null) };
-  const line = await claimLastResort(place, 'turn_failed');
-  if (!line) return;
-  try {
-    const message = codeAuthored(line);
-    entry?.onSettled?.({ text: line, screenReplaced: false });
-    const receipt = await transport.deliver(req.venue, message);
-    await recordDeliveredReply({
-      conversationId,
-      projectId: req.venue.projectId,
-      text: receipt.deliveredText ?? line,
-      receipt,
-      ...(req.deliveryKey ? { deliveryKey: req.deliveryKey } : {}),
-    });
-  } catch (err) {
-    await releaseLastResort(place);
-    throw err;
   }
 }
 

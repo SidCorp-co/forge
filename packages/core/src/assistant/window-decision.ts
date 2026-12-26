@@ -28,7 +28,6 @@ import {
   splitWindowTail,
   type WindowClaim,
   windowAddressesAHandle,
-  withTerminalStatus,
 } from '../conversations/index.js';
 import type { TurnAuthority } from '../credentials/turn-credential.js';
 import {
@@ -425,10 +424,6 @@ async function takeTurn(
   } finally {
     await working?.settle();
   }
-  return withTerminalStatus(routedOutcome(outcome), {
-    window,
-    deliveryKey,
-    claim,
-    track,
-  });
+  track.outcomeKnown = true;
+  return routedOutcome(outcome);
 }

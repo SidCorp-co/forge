@@ -91,7 +91,6 @@ vi.mock('../conversations/index.js', async () => {
     personCount: async () => 3,
     showWorking: working.showWorking,
     reserveDelivery: async () => undefined,
-    withTerminalStatus: async (routed: unknown) => routed,
   };
 });
 vi.mock('../onboarding/index.js', () => ({

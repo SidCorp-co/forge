@@ -19,14 +19,12 @@ import { runWidgetTurn, type WidgetTurnLine } from '../assistant/index.js';
 import {
   type ClaimedWindow,
   claimDueWindows,
-  claimLastResort,
   claimOf,
   closeWindow,
-  codeAuthored,
   languageOfTag,
+  oweWindowAgain,
   readMessages,
   recordDeliveredReply,
-  releaseLastResort,
   replyLanguageOf,
   reserveDelivery,
   type ScreenedMessage,
@@ -138,8 +136,10 @@ export async function routeWidgetWindow(
       message = null;
     }
     if (!message && failure) {
-      // the visitor typed and is waiting, and the agent could not speak: core's one line for it
-      return close('unreachable', { ...(await tellTurnFailed(session, window, claim)), failure });
+      // the visitor is waiting and the agent could not speak: the window is owed one more turn, never a line of core's
+      const decided = await close('unreachable', { failure });
+      await oweWindowAgain(window);
+      return decided;
     }
     if (!message || message.text.trim() === '') {
       return close('nothing-to-say', { reason: 'the turn wrote nothing', failure });
@@ -173,30 +173,6 @@ async function deliver(
     deliveryKey,
   });
   return { deliveryKey, messageId: receipt.messageId };
-}
-
-/**
- * Tell the visitor their turn failed, in core's one last-resort line for the conversation, where it
- * was told none yet (ISS-875); a delivery that does not go out gives the claim back.
- */
-async function tellTurnFailed(
-  session: SessionRow,
-  window: ClaimedWindow,
-  claim: NonNullable<ReturnType<typeof claimOf>>,
-): Promise<Record<string, unknown>> {
-  const place = { adapter: 'widget', venue: widgetVenueOf(session).externalId };
-  const line = await claimLastResort(place, 'turn_failed');
-  if (!line)
-    return { told: false, reason: 'the conversation was told its one last-resort line already' };
-  try {
-    const out = await deliver(session, window, claim, codeAuthored(line));
-    // the claim moved on before the line went out: the thread was told nothing
-    if ('superseded' in out) await releaseLastResort(place);
-    return { told: !('superseded' in out), ...out };
-  } catch (err) {
-    await releaseLastResort(place);
-    throw err;
-  }
 }
 
 /** How many stranded windows one drain tick takes. */
