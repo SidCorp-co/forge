@@ -13,6 +13,7 @@ import { sweepBoxes } from './boxes/index.js';
 import { wakeDueFollowUps } from './cases/index.js';
 import { runHeartbeatTick } from './conversations/index.js';
 import { sweepAgedDecisions } from './development/index.js';
+import { devicePresenceTimer } from './device-presence-sweep.js';
 import {
   reapAbandonedDeclarations,
   reapDeadMasterHolds,
@@ -396,6 +397,7 @@ export function coreTimers(): Timer[] {
       cron: '*/2 * * * *',
       run: logged('device-status-detector: sweep complete', runDeviceStaleSweep),
     },
+    devicePresenceTimer,
     {
       kind: 'cluster',
       name: 'device-offline-prune',
