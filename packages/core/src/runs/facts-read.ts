@@ -1,6 +1,5 @@
-// the rows a page of runs is derived from, one statement per table (design agent-run-standing rev 1,
-// ISS-108): pipeline_runs, jobs, agent_sessions and the run ledger; questions and the kernel's own
-// transitions; and the six small tables a run holds a few rows in, in one statement together
+// the rows a page of runs is derived from (design agent-run-standing rev 1, ISS-108), one statement per
+// table, but the six small tables a run holds a few rows in, read in one together (ISS-2304)
 
 import {
   MASTER_SESSION_KIND,
@@ -224,15 +223,8 @@ function runRows(projectIds: string[], ids: string[]) {
   ]);
 }
 
-/** One table's rows as a JSON array, read inside {@link smallTables}' one statement. */
 const listed = (rows: SQL) => sql`coalesce((SELECT json_agg(x) FROM (${rows}) x), '[]'::json)`;
 
-/**
- * The few rows a run holds in each of six small tables, in one statement where each was its own
- * (ISS-2304 c4): fleet keys, deploy locks and their refusals, open approvals, the latest release
- * attempt and the open phase. Every column a run's facts read off them is a date or text, so a row
- * read back from JSON reads as it did.
- */
 async function smallTables(projectIds: string[], ids: string[]) {
   const [row] = await q(sql`
     SELECT ${listed(sql`
