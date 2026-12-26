@@ -31,6 +31,9 @@ import { logger } from '../lib/logger.js';
 import { devicesPorts } from './ports.js';
 import { BOX_RUN_ID_METADATA_KEY } from './run-session.js';
 
+const FILES_TOUCHED_TAKEN = 10_000;
+const FILES_TOUCHED_KEPT = 500;
+
 /**
  * The box's half, exactly as `daemon/checkpoint.rs` puts it on the wire.
  */
@@ -40,7 +43,7 @@ export const runCheckpointSchema = z
     branch: z.string().max(400).nullish(),
     head: z.string().max(64).nullish(),
     base: z.string().max(64).nullish(),
-    filesTouched: z.array(z.string().max(400)).max(500).optional(),
+    filesTouched: z.array(z.string().max(400)).max(FILES_TOUCHED_TAKEN).optional(),
     commitsAhead: z.number().int().nonnegative().nullish(),
     commitsUnpushed: z.number().int().nonnegative().nullish(),
     workingTreeDirty: z.boolean().nullish(),
@@ -82,8 +85,15 @@ function reconstructionBlock(cp: RunCheckpoint): string {
   row('working tree dirty', cp.workingTreeDirty);
   row('ended by', cp.endedBy);
   row('ended reason', cp.endedReason);
-  const files = cp.filesTouched ?? [];
-  lines.push('', `Files touched (${files.length}):`);
+  const all = cp.filesTouched ?? [];
+  const files = all.slice(0, FILES_TOUCHED_KEPT);
+  const leftOut = all.length - files.length;
+  lines.push(
+    '',
+    leftOut > 0
+      ? `Files touched (${all.length}; ${files.length} kept, ${leftOut} left out):`
+      : `Files touched (${files.length}):`,
+  );
   lines.push(files.length === 0 ? '- _none_' : files.map((f) => `- \`${f}\``).join('\n'));
   const unread = cp.unread ?? [];
   if (unread.length > 0) {

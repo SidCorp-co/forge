@@ -83,7 +83,7 @@ beforeAll(async () => {
   projectId = (await createTestProject(ownerId)).id;
   deviceId = await createTestDevice(ownerId);
   await bindTestRunner(projectId, deviceId);
-  for (const seq of [1, 2, 3, 4]) await issue(seq, ownerId);
+  for (const seq of [1, 2, 3, 4, 5]) await issue(seq, ownerId);
   const box = (
     await mintPat({
       permissions: ['*'],
@@ -167,5 +167,26 @@ describe('closing a run gives back the claims its id held', () => {
       200,
     );
     expect((await leaseOf(4))?.holder).toBe('iss-4-33333333');
+  });
+
+  it('ISS-2094 c4: a close carrying 600 touched files ends the run and keeps 500 on the record', async () => {
+    const session = await openRun(5);
+    const filesTouched = Array.from({ length: 600 }, (_, i) => `src/f${i}.ts`);
+    const r = await close(session, {
+      outcome: 'ended',
+      checkpoint: { source: 'reconstructed_from_box', filesTouched },
+    });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    const [row] = (await db.execute(
+      sql`SELECT status FROM agent_sessions WHERE id = ${session}`,
+    )) as unknown as Array<{ status: string }>;
+    expect(row?.status).not.toBe('running');
+    const [note] = (await db.execute(
+      sql`SELECT body FROM comments WHERE issue_id = ${ids[5]} AND body LIKE '%run-evidence:%'`,
+    )) as unknown as Array<{ body: string }>;
+    expect(note?.body).toContain('Files touched (600; 500 kept, 100 left out):');
+    expect(note?.body).toContain('`src/f499.ts`');
+    expect(note?.body).not.toContain('`src/f500.ts`');
+    await close(await openRun(5), { outcome: 'ended' });
   });
 });
