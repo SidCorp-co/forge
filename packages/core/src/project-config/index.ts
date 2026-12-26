@@ -113,6 +113,7 @@ export {
   withDeclaredSource,
 } from './source.js';
 export { seedProjectPolicy } from './store.js';
+export { isTestProject, TEST_PROJECT_ROOM, testProjectRoomRefusal } from './test-project.js';
 export {
   boxWriteTier,
   readTierFacts,
@@ -133,7 +134,6 @@ export {
   forgeConfigTool,
 } from './tool.js';
 export { type UnboundBinding, unbindForArchive } from './unbind-for-archive.js';
-export { isTestProject, TEST_PROJECT_ROOM, testProjectRoomRefusal } from './test-project.js';
 export { readVariableForApp, type VariableForApp } from './variable-for-app.js';
 export { variableHeld, writeVariableByGrant } from './variables-grant.js';
 export { protectedReaders, RULING_ON_PAGE, RULING_ROOM_ACT } from './variables-rules.js';
