@@ -4,6 +4,7 @@ import {
   type MonitoringConfig,
   monitoringConfigFaults,
   monitoringConfigSchema,
+  monitoringRefusalCode,
 } from '@forge/contracts/monitoring';
 import { describe, expect, it } from 'vitest';
 import { renderRuleGroup } from './render.js';
@@ -86,5 +87,50 @@ describe('probe_slower_than', () => {
     expect(monitoringConfigFaults(config)).toMatchObject([
       { code: 'MONITORING_RULE_TARGET_UNKNOWN', path: '/rules/0/target' },
     ]);
+  });
+});
+
+describe('host memory and CPU pressure (FB-1535)', () => {
+  const rule = (kind: string, threshold: number) => ({
+    name: kind.replaceAll('_', '-'),
+    kind,
+    target: 'agent',
+    threshold,
+    for: '5m',
+    severity: 'high',
+  });
+
+  it.each([
+    [
+      'memory_available_below',
+      'node_memory_MemAvailable_bytes{forge_project="acme"} / node_memory_MemTotal_bytes{forge_project="acme"} < 0.1',
+    ],
+    [
+      'cpu_pressure_above',
+      'rate(node_pressure_cpu_waiting_seconds_total{forge_project="acme"}[5m]) > 0.1',
+    ],
+  ])('%s renders PromQL scoped to the project', (kind, expr) => {
+    const config = parse({ agent: { enabled: true }, rules: [rule(kind, 0.1)] });
+    expect(monitoringConfigFaults(config)).toEqual([]);
+    expect(renderRuleGroup('acme', config)?.rules[0]?.expr).toBe(expr);
+  });
+
+  it.each(['memory_available_below', 'cpu_pressure_above'])(
+    '%s refuses a threshold outside 0..1',
+    (kind) => {
+      const faults = monitoringConfigFaults(
+        parse({ agent: { enabled: true }, rules: [rule(kind, 1.5)] }),
+      );
+      expect(faults[0]).toMatchObject({ code: 'SCHEMA_VIOLATION', path: '/rules/0/threshold' });
+    },
+  );
+
+  it('an unknown kind is still refused MONITORING_RULE_KIND_UNKNOWN', () => {
+    const parsed = monitoringConfigSchema.safeParse({ rules: [rule('memory_used_above', 0.9)] });
+    expect(parsed.success).toBe(false);
+    const issue = parsed.error?.issues[0];
+    expect(issue && monitoringRefusalCode({ ...issue, path: ['target', ...issue.path] })).toBe(
+      'MONITORING_RULE_KIND_UNKNOWN',
+    );
   });
 });

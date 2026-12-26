@@ -5167,6 +5167,13 @@
       "when": 1853020800000,
       "tag": "0811_the_master_guide_main_page_says_an_access_goes_to_its_seat_before_a_person",
       "breakpoints": true
+    },
+    {
+      "idx": 812,
+      "version": "7",
+      "when": 1853107200000,
+      "tag": "0812_the_monitoring_guide_names_the_host_memory_and_cpu_pressure_rule_kinds",
+      "breakpoints": true
     }
   ]
 }

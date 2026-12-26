@@ -50,6 +50,10 @@ export function ruleExpression(slug: string, rule: MonitoringRule): string {
     }
     case 'disk_free_below':
       return `node_filesystem_avail_bytes${sel([VIRTUAL_FS])} / node_filesystem_size_bytes${sel([VIRTUAL_FS])} < ${t}`;
+    case 'memory_available_below':
+      return `node_memory_MemAvailable_bytes${sel()} / node_memory_MemTotal_bytes${sel()} < ${t}`;
+    case 'cpu_pressure_above':
+      return `rate(node_pressure_cpu_waiting_seconds_total${sel()}[${RATE_WINDOW}]) > ${t}`;
     case 'series_above':
       return `${m}${sel()} > ${t}`;
   }

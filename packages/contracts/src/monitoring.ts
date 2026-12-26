@@ -22,6 +22,8 @@ export const MONITORING_RULE_KINDS = [
 	"latency_quantile_above",
 	"error_ratio_above",
 	"disk_free_below",
+	"memory_available_below",
+	"cpu_pressure_above",
 	"series_above",
 ] as const;
 export type MonitoringRuleKind = (typeof MONITORING_RULE_KINDS)[number];
@@ -152,6 +154,12 @@ const KIND_NEEDS: Record<
 	latency_quantile_above: { metric: true, quantile: true, threshold: "any" },
 	error_ratio_above: { metric: true, quantile: false, threshold: "ratio" },
 	disk_free_below: { metric: false, quantile: false, threshold: "ratio" },
+	memory_available_below: {
+		metric: false,
+		quantile: false,
+		threshold: "ratio",
+	},
+	cpu_pressure_above: { metric: false, quantile: false, threshold: "ratio" },
 	series_above: { metric: true, quantile: false, threshold: "any" },
 };
 
@@ -164,6 +172,8 @@ const KIND_TARGETS: Record<MonitoringRuleKind, "scrape" | "probe" | "series"> =
 		latency_quantile_above: "series",
 		error_ratio_above: "series",
 		disk_free_below: "series",
+		memory_available_below: "series",
+		cpu_pressure_above: "series",
 		series_above: "series",
 	};
 

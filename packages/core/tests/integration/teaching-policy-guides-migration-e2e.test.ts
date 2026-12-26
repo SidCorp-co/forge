@@ -3,6 +3,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0774_the_dispatch_guide_asks_a_plain_words_name_of_every_run_declared.sql
 // @direct-test-of packages/core/drizzle/migrations/0775_a_room_message_goes_through_the_threads_receiver_before_it_is_answered.sql
 // @direct-test-of packages/core/drizzle/migrations/0787_a_box_write_is_recorded_with_its_tier_and_the_guides_teach_the_tier.sql
+// @direct-test-of packages/core/drizzle/migrations/0812_the_monitoring_guide_names_the_host_memory_and_cpu_pressure_rule_kinds.sql
 
 import { randomUUID } from 'node:crypto';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
@@ -20,6 +21,7 @@ const NAMED = '0774_the_dispatch_guide_asks_a_plain_words_name_of_every_run_decl
 const RECEIVER = '0775_a_room_message_goes_through_the_threads_receiver_before_it_is_answered';
 const TAUGHT_BY_0775 = 'guide-room-receiver';
 const TIER_RULE = '0787_a_box_write_is_recorded_with_its_tier_and_the_guides_teach_the_tier';
+const HOST_KINDS = '0812_the_monitoring_guide_names_the_host_memory_and_cpu_pressure_rule_kinds';
 const TIERS = { allows: { staging: { configure: true } } };
 
 type Entry = { slug: string; title: string; body: string; version: number; summary?: string };
@@ -230,5 +232,31 @@ describe('0787: the guides teach the tier, and that a box is development', () =>
     const after = await platform();
     expect(after[boxes]).toEqual(theirs);
     expect(after[script]?.body).toContain('the tier decides a write');
+  });
+});
+
+describe('0812: the monitoring guide names the host memory and CPU pressure rule kinds', () => {
+  standingBefore(HOST_KINDS);
+  const guide = 'guide-monitoring';
+
+  it('adds both kinds to the list while it reads as seeded, and changes no other text', async () => {
+    const before = await platform();
+    expect(before[guide]?.body).not.toContain('memory_available_below');
+    await m.migrate();
+    const after = await platform();
+    expect(after[guide]?.body).toContain(
+      '`disk_free_below` (node_exporter, 0..1), `memory_available_below`',
+    );
+    expect(after[guide]?.body).toContain('`cpu_pressure_above`');
+    expect(after[guide]?.version).toBe((before[guide]?.version ?? 0) + 1);
+    expect({ ...after, [guide]: null }).toEqual({ ...before, [guide]: null });
+  });
+
+  it('leaves a guide an administrator has since written as theirs', async () => {
+    const before = await platform();
+    const theirs = { ...(before[guide] as Entry), body: 'ours', version: 9 };
+    await setPlatform({ ...before, [guide]: theirs });
+    await m.migrate();
+    expect((await platform())[guide]).toEqual(theirs);
   });
 });
