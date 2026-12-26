@@ -17,7 +17,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
-import { createTestIssue, createTestProject, createTestUser } from '../helpers/factories.js';
+import {
+  createTestDevice,
+  createTestIssue,
+  createTestProject,
+  createTestUser,
+} from '../helpers/factories.js';
 
 let projectId = '';
 let ownerId = '';
@@ -442,5 +447,61 @@ describe('a decision that waits on a person until its revisit date (ISS-1863, FB
     expect(listed).toContain(statedMaster);
     // no party stated and no word of the closed list: still read as the master's, as before
     expect(listed).toContain(words);
+  });
+});
+
+describe("a parked issue's own master notes (FB-1547, FB-1489)", () => {
+  it('counts no note its master wrote in a pass, and one comment by a person after them', async () => {
+    const { parksAnsweredByComment } = await import('../../src/issues/park-answer-landed.js');
+    const device = await createTestDevice(ownerId);
+    const run = randomUUID();
+    await db.execute(sql`INSERT INTO pipeline_runs (id, project_id, kind, status, metadata)
+      VALUES (${run}, ${projectId}, 'system', 'running', '{}'::jsonb)`);
+    const [session] = (await db.execute(sql`
+      INSERT INTO agent_sessions (project_id, device_id, pipeline_run_id, kind, status, started_at)
+      VALUES (${projectId}, ${device}, ${run}, 'master', 'completed', ${hoursAgo(4).toISOString()})
+      RETURNING id::text AS id`)) as unknown as { id: string }[];
+    const parked = async (seq: number, open: boolean) => {
+      const issue = await createTestIssue(projectId, ownerId, seq, {
+        status: 'needs_info',
+        createdAt: hoursAgo(8),
+        waitingKind: 'needs_answer',
+      });
+      const steps = open
+        ? '[]'
+        : JSON.stringify([{ answeredAt: hoursAgo(5).toISOString(), hold: { reason: 'a vendor' } }]);
+      await db.execute(sql`
+        INSERT INTO agent_questions (id, project_id, issue_id, status, blocker_kind, steps)
+        VALUES (${randomUUID()}, ${projectId}, ${issue.id}, ${open ? 'open' : 'answered'}, 'human', ${steps}::jsonb)`);
+      await db.execute(sql`
+        INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
+        VALUES ('issue', ${issue.id}, 'in_progress', 'needs_info', 'user', 'agent', 'test', ${hoursAgo(6).toISOString()})`);
+      for (let h = 4; h > 1.5; h -= 0.5) {
+        const at = hoursAgo(h);
+        await db.execute(sql`INSERT INTO master_passes (project_id, master_session_id, verb, started_at, ended_at)
+          VALUES (${projectId}, ${session?.id}, 'triage', ${at.toISOString()}, ${new Date(at.getTime() + 600_000).toISOString()})`);
+        await db.execute(sql`INSERT INTO comments (issue_id, author_id, author_device_id, body, created_at)
+          VALUES (${issue.id}, ${ownerId}, ${device}, 'condition not met', ${new Date(at.getTime() + 60_000).toISOString()})`);
+      }
+      return issue;
+    };
+    const kept = await parked(80, false);
+    const asked = await parked(81, true);
+    const named = async () =>
+      (await parksAnsweredByComment(projectId)).filter((p) => ['ISS-80', 'ISS-81'].includes(p.key));
+    expect(await named()).toEqual([]);
+
+    await db.execute(sql`INSERT INTO comments (issue_id, author_id, body, created_at)
+      VALUES (${kept.id}, ${ownerId}, 'the vendor shipped', ${hoursAgo(1).toISOString()}),
+             (${asked.id}, ${ownerId}, 'the owner ruled: yes', ${hoursAgo(1).toISOString()})`);
+    const after = await named();
+    expect(after.map((p) => [p.key, p.comments]).sort()).toEqual([
+      ['ISS-80', 1],
+      ['ISS-81', 1],
+    ]);
+    // the same device outside any pass is another agent relaying a ruling: it is named
+    await db.execute(sql`INSERT INTO comments (issue_id, author_id, author_device_id, body, created_at)
+      VALUES (${kept.id}, ${ownerId}, ${device}, 'relayed: the owner says go', ${hoursAgo(0.5).toISOString()})`);
+    expect((await named()).find((p) => p.key === 'ISS-80')?.comments).toBe(2);
   });
 });
