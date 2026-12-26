@@ -507,14 +507,15 @@ export async function replaceClosedLanding(
   return wrote.mergedAt;
 }
 
-/**
- * A later landing moves an observed mark forward (ISS-2178, `mark-forward.ts:forwardMark`): the
- * named commit replaces the held one only while the held one still stands and the issue is open.
- * Returns the written row, or null when the mark moved under the read.
- */
 export async function writeMarkForward(
   tx: Tx,
-  args: { issueId: string; held: string; named: string; mergedAt: Date | null; target: string | null },
+  args: {
+    issueId: string;
+    held: string;
+    named: string;
+    mergedAt: Date | null;
+    target: string | null;
+  },
 ) {
   const [wrote] = await tx
     .update(issues)

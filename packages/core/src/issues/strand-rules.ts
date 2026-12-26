@@ -208,9 +208,8 @@ export function heldReleaseWait(
 // open or approved row is the master's to move on to `awaiting_release`, and so is a `reopen` whose
 // merge is recorded since that reopen, the fix round having landed (issue-delivery `rule-wedge`,
 // ISS-1104). A reopen whose mark predates it is a fix round the master runs again, read by the rules
-// below as any other reopen. The sweep's reason and the board's standing (`issues/standing.ts`)
-// both read it here.
-// status-tuple: differs — the statuses a recorded landing waits in, not those a lease moves (`leased-builds.ts:LEASE_MOVES`); equal today by coincidence, and either can change alone
+// below as any other reopen. The sweep's reason and the board's standing (`issues/standing.ts`) read it.
+// status-tuple: differs — the statuses a landing waits in, not those a lease moves (LEASE_MOVES)
 const LANDED_WAITS: readonly string[] = ['open', 'approved', 'in_progress', 'reopen'];
 
 export function landedWait(
