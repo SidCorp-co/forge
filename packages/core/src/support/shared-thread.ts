@@ -27,11 +27,21 @@ export async function standingIn(room: RoomRow, thread: string): Promise<boolean
   return !(await recordedFor(room, thread));
 }
 
+// placed on the project: voiced to it at the first placement, or on an open point of it by any later one,
+// as the owed list reads it (`placed-owner.ts:placedTreeOn`), so a second placement reaches the read too (ISS-2227 c1)
+const placedOnProject = (projectId: string) => sql`(
+  jsonb_exists(COALESCE(a.output->'voiced'->'projects', '[]'::jsonb), ${projectId})
+  OR EXISTS (SELECT 1 FROM conversation_placements cp
+     JOIN conversation_messages cm ON cm.id = cp.message_id AND cm.role = 'user'
+     JOIN conversation_nodes cn ON cn.id = cp.node_id AND cn.state NOT IN ('closed', 'dropped')
+    WHERE cm.conversation_id = a.conversation_id AND cm.external_id = a.external_id
+      AND cn.project_id = ${projectId}::uuid))`;
+
 export async function placedOn(room: RoomRow, thread: string, projectId: string): Promise<boolean> {
   const found = (await db.execute(sql`
     SELECT 1 FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
      WHERE r.rid = ${room.rid} AND a.thread = ${thread} AND a.kind = 'message_in'
-       AND jsonb_exists(COALESCE(a.output->'voiced'->'projects', '[]'::jsonb), ${projectId})
+       AND ${placedOnProject(projectId)}
      LIMIT 1`)) as unknown as unknown[];
   return found.length > 0;
 }
@@ -45,7 +55,7 @@ export async function placedConversation(
     SELECT a.conversation_id FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
      WHERE r.rid = ${room.rid} AND a.thread = ${thread} AND a.kind = 'message_in'
        AND a.conversation_id IS NOT NULL
-       AND jsonb_exists(COALESCE(a.output->'voiced'->'projects', '[]'::jsonb), ${projectId})
+       AND ${placedOnProject(projectId)}
      ORDER BY a.created_at ASC LIMIT 1`)) as unknown as { conversation_id: string }[];
   return found[0]?.conversation_id ?? null;
 }

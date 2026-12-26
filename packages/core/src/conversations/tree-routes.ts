@@ -38,6 +38,13 @@ import { requireDeclared, requiresByRule, requiresOnResolved } from '../permissi
 import { readableConversation, writableConversation } from './access.js';
 import { markArchive, markAskSent, recordDecision, reserveAsk, settleAsk } from './tree-ledgers.js';
 import {
+  nodeOfPlaced,
+  outsidePlacement,
+  type PlacedReach,
+  readableOrPlaced,
+  writableOrPlaced,
+} from './tree-placed.js';
+import {
   readBranch,
   readEffectiveDecisions,
   readNodes,
@@ -50,6 +57,14 @@ import { readTreeShadow } from './tree-shadow.js';
 import { channelOf, messagesByExternalId, refuse, type TreeOutcome } from './tree-shared.js';
 
 const FALLBACK = TREE_REFUSAL_CODES[0];
+const READ_PLACED = requiresByRule(
+  'conversations/tree-placed.ts:readableOrPlaced',
+  'a reader of the room, or a reader of a project a message of it is placed on, for that message alone',
+);
+const WRITE_PLACED = requiresByRule(
+  'conversations/tree-placed.ts:writableOrPlaced',
+  "a writer in the room, or a writer of a project a message of it is placed on, placing that message and touching only its project's points",
+);
 const READ = requiresByRule(
   'conversations/access.ts:readableConversation',
   'a reader of the room: a role reaching its derived scope, and a one-to-one room only its people',
@@ -81,10 +96,11 @@ function answer<T>(c: Context, outcome: TreeOutcome<T>, created = false) {
 }
 
 /** The room as its reader sees it: scope and shape, for the visibility every read starts from. */
-async function viewerOf(id: string) {
+async function viewerOf(id: string, placed: PlacedReach | null = null) {
   const channel = await channelOf(db, id);
   if (!channel) throw new Error('conversations: a room checked readable vanished');
-  return channel;
+  // a placed project reads as the room's only project: the rest of the room is not its (ISS-2227)
+  return placed ? { ...channel, scope: placed.projects } : channel;
 }
 
 /** Mounted at `/api/conversations`: each path declares its own gate, never `use('*')`. */
@@ -114,13 +130,26 @@ conversationTreeRoutes.get(
 conversationTreeRoutes.post(
   '/:id/tree/place',
   roomParam,
-  WRITE,
+  WRITE_PLACED,
   strictBody(placeRequestSchema, PLACE_SHAPE),
   async (c) => {
     const { id } = c.req.valid('param');
     const userId = c.get('userId');
-    await writableConversation(id, userId, c.get('onBehalfOf'));
-    const outcome = await placeMessage(userId, id, c.req.valid('json'));
+    const body = c.req.valid('json');
+    const { placed } = await writableOrPlaced(id, userId, c.get('onBehalfOf'));
+    if (placed && !placed.messages.includes(body.message))
+      outsidePlacement(id, placed, `message ${body.message}`);
+    // it opens points on any project of the room, and touches no point but its placed projects'
+    for (const act of placed ? body.acts : []) {
+      const touched = [
+        'node' in act ? act.node : null,
+        act.act === 'reparent' ? act.parent : null,
+      ].filter((n): n is string => typeof n === 'string');
+      for (const node of touched)
+        if (placed && !(await nodeOfPlaced(id, node, placed)))
+          outsidePlacement(id, placed, `point ${node}`);
+    }
+    const outcome = await placeMessage(userId, id, body);
     return answer(c, outcome, outcome.ok && !outcome.value.already);
   },
 );
@@ -142,16 +171,26 @@ conversationTreeRoutes.get(
 conversationTreeRoutes.get(
   '/:id/tree/branch',
   roomParam,
-  READ,
+  READ_PLACED,
   zValidator('query', treeBranchQuerySchema, invalid(`invalid query: ${TREE_BRANCH_SHAPE}`)),
   async (c) => {
     const { id } = c.req.valid('param');
-    await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
+    const { placed } = await readableOrPlaced(id, c.get('userId'), c.get('onBehalfOf'));
     const { message, node, archived } = c.req.valid('query');
     const by = message !== undefined ? { message } : node !== undefined ? { node } : null;
     if (!by)
       throw new Error('conversations: a branch read passed its query without message or node');
-    return answer(c, await readBranch(await viewerOf(id), by, { archived }));
+    if (placed && message !== undefined && !placed.messages.includes(message))
+      outsidePlacement(id, placed, `message ${message}`);
+    if (placed && node !== undefined && !(await nodeOfPlaced(id, node, placed)))
+      outsidePlacement(id, placed, `point ${node}`);
+    return answer(
+      c,
+      await readBranch(await viewerOf(id, placed), by, {
+        archived,
+        ...(placed ? { cited: placed.messages } : {}),
+      }),
+    );
   },
 );
 
@@ -186,13 +225,16 @@ conversationTreeRoutes.post(
 conversationTreeRoutes.get(
   '/:id/tree/message',
   roomParam,
-  READ,
+  READ_PLACED,
   zValidator('query', treeMessageQuerySchema, invalid(`invalid query: ${TREE_MESSAGE_SHAPE}`)),
   async (c) => {
     const { id } = c.req.valid('param');
-    await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
+    const { placed } = await readableOrPlaced(id, c.get('userId'), c.get('onBehalfOf'));
     const { externalId } = c.req.valid('query');
-    const messages = await messagesByExternalId(db, id, externalId);
+    const all = await messagesByExternalId(db, id, externalId);
+    const messages = placed ? all.filter((m) => placed.messages.includes(m.id)) : all;
+    if (placed && all.length > 0 && messages.length === 0)
+      outsidePlacement(id, placed, `the message ${externalId}`);
     if (messages.length === 0) {
       return answer(
         c,
@@ -256,10 +298,12 @@ conversationTreeRoutes.post(
   },
 );
 
-conversationTreeRoutes.get('/:id/tree/decisions', roomParam, READ, noQuery, async (c) => {
+conversationTreeRoutes.get('/:id/tree/decisions', roomParam, READ_PLACED, noQuery, async (c) => {
   const { id } = c.req.valid('param');
-  await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
-  return c.json({ decisions: await readEffectiveDecisions(await viewerOf(id)) });
+  const { placed } = await readableOrPlaced(id, c.get('userId'), c.get('onBehalfOf'));
+  return c.json({
+    decisions: await readEffectiveDecisions(await viewerOf(id, placed), placed?.messages),
+  });
 });
 
 conversationTreeRoutes.post(
