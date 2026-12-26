@@ -51,6 +51,7 @@ const WRITERS: Record<(typeof BUILDER_INPUT_TABLES)[number]['table'], readonly s
     'issues/criteria/tie.ts',
     'issues/draft-release-notes.ts',
     'issues/field-writes.ts',
+    'issues/mark-forward.ts',
     'issues/merge-paths.ts',
     'issues/merge-record.ts',
     'issues/merged-head-backfill.ts',
