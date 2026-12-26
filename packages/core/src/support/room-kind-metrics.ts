@@ -7,12 +7,16 @@ import { isCoreThread } from './rules.js';
 
 export type ReplyKind = 'room_session' | 'old_babo';
 
+/** The door a read names a transcript-door reply recorded with no door of its own (`room-kind-read.ts`). */
+export const DELIVERED_REPLY = 'delivered-reply';
+
 export const KIND_OF_DOOR: Readonly<Record<string, ReplyKind>> = {
   'support-reply': 'room_session',
   'operations-reply': 'room_session',
   'chat-sync': 'old_babo',
   'escalation-synthesis': 'old_babo',
   'agent-chat-completion': 'old_babo',
+  [DELIVERED_REPLY]: 'old_babo',
 };
 
 export const WRONG_PLACE_MINUTES = 15;
@@ -37,16 +41,16 @@ const correction = new RegExp(CORRECTION_PATTERN, 'iu');
 export const ROOM_KIND_DEFINITIONS = {
   source:
     'conversation_messages of rocketchat conversations; the room is the second word of conversations.external_id ("<server> <rid> <thread>"), the place is the conversation (one thread, or the room top level)',
-  kind: 'delivery_proof.door: support-reply or operations-reply is a room session; chat-sync, escalation-synthesis or agent-chat-completion is old Babo; any other assistant row (code-authored or no door) is no reply of either kind, but still ends the wait it answered',
+  kind: 'delivery_proof.door: support-reply or operations-reply is a room session (support/thread.ts:postInThread); chat-sync, escalation-synthesis or agent-chat-completion is old Babo (conversations/transcript.ts:recordDeliveredReply, which wrote no door before 2026-12-27: a row it wrote, a delivery_proof with no door, reads delivered-reply and counts as old Babo); any other assistant row (code-authored, or no delivery_proof) is no reply of either kind, but still ends the wait it answered',
   project:
-    "a conversation belongs to a project while it holds a live handle of that project (conversations/scope.ts:derivedScope): every conversation is opened with its project's handle (store.ts:openConversationIn) and a room session's thread widens to its room's project (thread.ts:threadConversationOf), so one rule scopes both kinds; on 2026-12-27 all 235 of forge's conversations carried one",
+    "a conversation belongs to a project while it holds a live handle of that project (conversations/scope.ts:derivedScope): every conversation is opened with its project's handle (store.ts:openConversationIn) and a room session's thread widens to its room's project (thread.ts:threadConversationOf), so one rule scopes both kinds; on 2026-12-27 all 235 of forge's conversations carried one. A conversation carrying live handles of several projects (a thread of a room several projects bind, widened to each) belongs only to those whose points the receiver placed in it (conversation_nodes.project_id), so a shared room is not read whole under every project binding it",
   waiting:
     "a person message waits on an answer unless it @-names somebody who writes in the room as a person (another agent such as roto, or a person): Forge's own agents post as assistant rows, so a message naming them still waits (owner ruling 2026-12-09: a message addressed to another named agent or person is never owed)",
   replyTime:
-    'seconds from the earliest waiting person message of the place to the reply of that kind that ends the wait; median and p90 per room and kind',
+    'seconds from the earliest waiting person message of the place to the reply of that kind that ends the wait; median and p90 per room and kind, null where no reply of that kind ended a wait',
   wrongPlace: `a reply posted in a place where nobody waits, while another place of the same room holds a person message waiting for at most ${WRONG_PLACE_MINUTES} minutes: the answer went where it was not asked; a thread core opened for its own note (rules.ts:isCoreThread) never counts`,
   guessCorrected:
-    'a reply carrying a guess (GUESS_PATTERN: the reply audit\'s unchecked hedges, room-kind-phrases.json guess, "probably", "I think") followed later in the same place by a correction (CORRECTION_PATTERN), from a person or the agent itself',
+    'a reply carrying a guess (GUESS_PATTERN: the reply audit\'s unchecked hedges, room-kind-phrases.json guess, "probably", "I think") whose next message in the same place, a person\'s or the agent\'s own, carries a correction (CORRECTION_PATTERN); a later message does not reach back to it, so a long thread\'s every "sai" or "actually" does not correct every guess before it',
   ownerCorrection:
     "a message of the room's named owner (the binding's grants.owner chat account, support/owner-of-thread.ts:ownerForProject, matched on conversation_messages.author_key) carrying a correction (CORRECTION_PATTERN), written after a reply in the same place: counted to the kind of the last reply there; a room no binding of the project names an owner for counts none and reads owner null",
 } as const;
@@ -69,8 +73,8 @@ export interface RoomKindMetrics {
   owner: string | null;
   replies: number;
   timedReplies: number;
-  medianReplySeconds: number;
-  p90ReplySeconds: number;
+  medianReplySeconds: number | null;
+  p90ReplySeconds: number | null;
   wrongPlaceReplies: number;
   guesses: number;
   guessesCorrected: number;
@@ -116,8 +120,8 @@ export function roomKindMetricsOf(
         owner,
         replies: t.replies,
         timedReplies: t.seconds.length,
-        medianReplySeconds: median(t.seconds),
-        p90ReplySeconds: percentile(t.seconds, 0.9),
+        medianReplySeconds: t.seconds.length > 0 ? median(t.seconds) : null,
+        p90ReplySeconds: t.seconds.length > 0 ? percentile(t.seconds, 0.9) : null,
         wrongPlaceReplies: t.wrongPlace,
         guesses: t.guesses,
         guessesCorrected: t.guessesCorrected,
@@ -159,6 +163,7 @@ function tallyRoom(rows: readonly RecordedMessage[], owner: string | null) {
     if (m.role === 'user') {
       const corrects = correction.test(m.text);
       if (corrects) corrected(p);
+      p.openGuesses = [];
       if (corrects && owner && m.authorKey === owner && p.lastKind) {
         tally(p.lastKind).ownerCorrections += 1;
       }
@@ -175,6 +180,7 @@ function tallyRoom(rows: readonly RecordedMessage[], owner: string | null) {
         t.seconds.push(Math.round((m.at.getTime() - p.waitingSince.getTime()) / 1000));
       else if (!isCoreThread(m.thread) && waitingElsewhere(places, m)) t.wrongPlace += 1;
       if (correction.test(m.text)) corrected(p);
+      p.openGuesses = [];
       if (guess.test(m.text)) {
         t.guesses += 1;
         p.openGuesses.push(kind);

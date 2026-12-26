@@ -8,6 +8,7 @@ import {
   type ConversationWindowRow,
   codeAuthored,
   conversationTransport,
+  doorOf,
   recordDeliveredReply,
   reserveDelivery,
   type ScreenedMessage,
@@ -69,6 +70,7 @@ export async function refuseAuthority(
       projectId: window.projectId,
       text: message.text,
       receipt,
+      door: doorOf(message),
       deliveryKey,
       decision: 'authority-refused',
     });

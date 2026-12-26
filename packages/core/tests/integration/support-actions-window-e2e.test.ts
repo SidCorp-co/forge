@@ -6,15 +6,19 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { widenConversationScope } from '../../src/conversations/channel-scope.js';
 import { openConversation } from '../../src/conversations/store.js';
+import { recordDeliveredReply } from '../../src/conversations/transcript.js';
 import { db } from '../../src/db/client.js';
 import { api } from '../helpers/api.js';
+import { createTestProject } from '../helpers/factories.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/actions-route.ts
 // @direct-test-of packages/core/src/support/read.ts
 // @direct-test-of packages/core/src/support/store.ts
 // @direct-test-of packages/core/src/support/room-kind-read.ts
+// @direct-test-of packages/core/src/conversations/transcript.ts
 
 const w = new SupportWorld();
 let roomId = '';
@@ -113,5 +117,62 @@ describe('ISS-1717 c29: one read compares room sessions with old Babo per room',
       `/api/projects/${w.projectId}/support/room-kinds?since=${t(60)}&until=${t(0)}`,
     );
     expect(backwards.status).toBe(400);
+  });
+
+  // the 19:28Z verdict of 26/12: Forge-Communicate read identically under six projects binding it, and
+  // no old Babo row anywhere, since the transcript door kept no door on the replies it recorded
+  it("reads a thread several projects' handles share only under the project the receiver placed it on, and a doorless transcript reply as old Babo", async () => {
+    const other = (await createTestProject(w.ownerId, { name: 'Other desk' })).id;
+    const venue = (externalId: string) => ({
+      adapter: 'rocketchat' as const,
+      externalId,
+      shape: 'group' as const,
+      projectId: w.projectId,
+    });
+    const theirs = await openConversation(venue('chat.example RIDSH thr4'));
+    const ours = await openConversation(venue('chat.example RIDSH thr5'));
+    for (const c of [theirs, ours]) await widenConversationScope(c.id, [other]);
+    await say(theirs.id, 1, 'user', 0);
+    await say(theirs.id, 2, 'assistant', 20, 'support-reply');
+    await say(ours.id, 1, 'user', 0);
+    await say(ours.id, 2, 'assistant', 50, 'support-reply');
+    for (const [c, project] of [
+      [theirs.id, other],
+      [ours.id, w.projectId],
+    ] as const) {
+      await db.execute(sql`
+        INSERT INTO conversation_nodes (conversation_id, kind, state, statement, visibility, born_message_id, project_id)
+        SELECT ${c}::uuid, 'wait', 'open', 'the export is empty', 'group', m.id, ${project}::uuid
+          FROM conversation_messages m WHERE m.conversation_id = ${c}::uuid AND m.seq = 1`);
+    }
+    const transcribed = await openConversation(venue('chat.example RIDT thr6'));
+    await say(transcribed.id, 1, 'user', 0);
+    await db.execute(sql`
+      INSERT INTO conversation_messages (conversation_id, seq, role, content, delivery_proof, created_at)
+      VALUES (${transcribed.id}::uuid, 2, 'assistant', 'Done.', ${JSON.stringify({ messageId: 'rc-1', deliveryKey: 'k1' })}::jsonb, ${t(70)}::timestamptz)`);
+    await recordDeliveredReply({
+      conversationId: transcribed.id,
+      projectId: w.projectId,
+      text: 'Done again.',
+      receipt: { messageId: 'rc-2' },
+      door: 'chat-sync',
+    });
+    const [kept] = await db.execute<{ door: string | null }>(sql`
+      SELECT delivery_proof->>'door' AS door FROM conversation_messages WHERE external_id = 'rc-2'`);
+    expect(kept?.door).toBe('chat-sync');
+
+    const read = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${w.projectId}/support/room-kinds?since=${t(-60)}&until=${t(3600)}`,
+    );
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    const rooms = (
+      read.body as { rooms: { room: string; kind: string; medianReplySeconds: number | null }[] }
+    ).rooms.filter((r) => r.room === 'RIDSH' || r.room === 'RIDT');
+    expect(rooms.map((r) => [r.room, r.kind, r.medianReplySeconds])).toEqual([
+      ['RIDSH', 'room_session', 50],
+      ['RIDT', 'old_babo', 70],
+    ]);
   });
 });

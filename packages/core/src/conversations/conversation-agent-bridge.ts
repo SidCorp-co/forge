@@ -40,7 +40,7 @@ import { agentTurnOfSession } from './conversation-agent-stage.js';
 import { declinedTurn } from './decline.js';
 import { codeAuthored, conversationTransport, type ScreenedMessage, screened } from './ports.js';
 import { endRoomReceiverTurn } from './room-receiver.js';
-import { recordDeliveredReply, recordSilence } from './transcript.js';
+import { doorOf, recordDeliveredReply, recordSilence } from './transcript.js';
 import { unplacedRefusal, windowPlacement } from './tree-completion.js';
 import { oweHandedWindow } from './window-owed.js';
 
@@ -416,6 +416,7 @@ async function deliverConversationAgentReplyOnce(session: SessionRow): Promise<v
       projectId: meta.venue.projectId,
       text: message.text,
       receipt,
+      door: doorOf(message),
       deliveryKey: meta.deliveryKey,
       decision: 'handed-off',
       isTheDelivery: meta.venue.adapter === 'web',

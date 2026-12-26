@@ -9,6 +9,7 @@
 
 import {
   conversationTransport,
+  doorOf,
   openConversation,
   recordDeliveredReply,
 } from '../conversations/index.js';
@@ -388,6 +389,7 @@ async function continueInThread(
       projectId: req.venue.projectId,
       text: receipt.deliveredText ?? message.text,
       receipt,
+      door: doorOf(message),
       ...(req.deliveryKey ? { deliveryKey: req.deliveryKey } : {}),
       askedBy: req.authority.userId,
       awaitsReplyFrom: awaitsReplyFrom(req, rest.awaitsReply === true),
@@ -469,6 +471,7 @@ async function deliverReply(
       projectId: req.venue.projectId,
       text: receipt.deliveredText ?? reply.message.text,
       receipt,
+      door: doorOf(reply.message),
       deliveryKey: req.deliveryKey,
       awaitsReplyFrom: awaitsReplyFrom(req, reply.awaitsReply === true),
       askedBy: req.authority.userId,

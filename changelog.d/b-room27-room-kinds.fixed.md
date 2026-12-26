@@ -1,0 +1,1 @@
+**The room-kind read can compare room sessions with old Babo.** Old Babo's replies now carry their door and older ones count by how they were recorded, a room several projects share reads only the threads placed on the project, a guess is corrected only by the next message, and no reply time reads null.

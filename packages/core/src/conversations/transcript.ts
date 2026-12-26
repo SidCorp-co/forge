@@ -9,7 +9,7 @@ import type { ConversationAdapter } from '../db/schema-conversations.js';
 import type { ContentBlock } from '../lib/agent-stream-parser.js';
 import { logger } from '../lib/logger.js';
 import { handleForProject } from './participants.js';
-import type { DeliveryReceipt } from './ports.js';
+import type { DeliveryReceipt, ScreenedMessage } from './ports.js';
 import { appendMessage, findConversation } from './store.js';
 
 interface DeliveredReply {
@@ -26,6 +26,11 @@ interface DeliveredReply {
    */
   blocks?: readonly ContentBlock[] | null | undefined;
   receipt: DeliveryReceipt;
+  /**
+   * The door the text was screened at (`doorOf`), kept on the row so a read can tell which voice
+   * replied (`support/room-kind-metrics.ts:KIND_OF_DOOR`).
+   */
+  door?: string | undefined;
   /**
    * The stable key this delivery answers, where the caller has one.
    */
@@ -52,6 +57,9 @@ interface DeliveredReply {
   isTheDelivery?: boolean | undefined;
 }
 
+/** The door a delivered message was screened at, or `code-authored` for a line this codebase wrote. */
+export const doorOf = (message: ScreenedMessage): string => message.proof?.door ?? 'code-authored';
+
 /**
  * Append what the venue was shown, as the assistant's own row.
  */
@@ -68,6 +76,7 @@ export async function recordDeliveredReply(reply: DeliveredReply): Promise<void>
       externalId: reply.receipt.messageId,
       deliveryProof: {
         ...reply.receipt,
+        ...(reply.door ? { door: reply.door } : {}),
         ...(reply.deliveryKey ? { deliveryKey: reply.deliveryKey } : {}),
         ...(reply.deliveryKey && reply.decision ? { decision: reply.decision } : {}),
         ...(reply.askedBy ? { askedBy: reply.askedBy } : {}),
