@@ -3,6 +3,7 @@
 // @direct-test-of packages/core/src/ecosystem/builder-supersede.ts
 // @direct-test-of packages/core/src/ecosystem/link-routes.ts
 // @direct-test-of packages/core/src/ecosystem/link-service.ts
+// @direct-test-of packages/core/src/masters/owed-compose.ts
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -125,6 +126,13 @@ describe('a push opens a builder run only on the branch the project builds from 
       sha: COMMIT(3),
       head: { ref: 'refs/heads/dev', via: 'source-host' },
     });
+    const { composeOwed } = await import('../../src/masters/owed-compose.js');
+    const { createTestDevice } = await import('../helpers/factories.js');
+    const owed = await composeOwed(await createTestDevice(w.user.platform), w.project.forge);
+    expect(owed.owedNow.builderRuns.map((r) => r.id)).toContain(open?.document.id);
+    expect(owed.waits.map((x) => x.on), 'ISS-2094 c8: driver_gone counts the run, its waits name nothing').toContain(
+      open?.document.id,
+    );
   });
 
   it('refuses by name a push naming no branch, or to a project declaring no build branch', async () => {

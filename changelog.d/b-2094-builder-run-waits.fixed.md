@@ -1,0 +1,1 @@
+**A stalled master's alarm names the builder run it waits on.** An open ecosystem builder run counted as work owed to the master but was named nowhere in what the alarm listed, so the alarm showed nothing to act on. It now names the run.

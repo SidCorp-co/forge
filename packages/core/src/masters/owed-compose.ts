@@ -208,11 +208,23 @@ export async function composeOwed(
     endedRunHolds: p.endedRunHolds,
     contentLanguage: p.contentLanguage,
   });
-  const waits = [
-    ...p.releaseActs.map((r) => ({ on: r.version, act: r.act })),
-    ...standingDue.map((a) => ({ on: a.subject.key, act: a.act })),
-  ];
+  const waits = waitsOf(p.releaseActs, standingDue, p.channel.builderRuns);
   return { admissibleNow, owedNow, mode: p.mode, slots: p.slots, waits };
+}
+
+export const BUILDER_RUN_ACT = 'work the ecosystem builder run, which names no issue';
+
+/** Every owed act a stall counts that names no issue is named here, so owed and waits agree (ISS-2094 c8). */
+export function waitsOf(
+  releaseActs: readonly { version: string; act: string }[],
+  standingDue: readonly { subject: { key: string }; act: string }[],
+  builderRuns: readonly { id: string }[],
+): OwedWait[] {
+  return [
+    ...releaseActs.map((r) => ({ on: r.version, act: r.act })),
+    ...standingDue.map((a) => ({ on: a.subject.key, act: a.act })),
+    ...builderRuns.map((r) => ({ on: r.id, act: BUILDER_RUN_ACT })),
+  ];
 }
 
 export async function workOf(
