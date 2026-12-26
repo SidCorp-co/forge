@@ -109,6 +109,8 @@ Grouped data reads as a hierarchy, and stays flat (owner ruling, 2026-11-05):
   - 6–8: borders;
   - 9–10: solid;
   - 11–12: text.
+  - Steps 11 and 12 read at WCAG AA or better on steps 1–3, and white on step 9, in both themes: the values were solved for that, not picked.
+- **Old names:** `paper`, `ink`, `flame`, `cobalt`, `amber`, `green`, `red` and `slate` each map onto a scale step, so an old use follows the theme. New code reads the semantic layer.
 - **Layers:** two, and only two. `bg-shell` is the base: a graphite under the shell's frame, its sidebar and the phone's nav drawer, nothing else, dark in both themes. `bg-app` is the content every page paints: the main pane, its rail, a docked panel. `bg-surface` is a bar or a control on that content, in the same tone, so the content stays flat. They are told apart by tone and a hairline, never by a frame or a shadow. Whatever sits on the base carries `data-layer="shell"`, which points the semantic aliases at the base's own `--shell-*` palette, so the same `text-muted` or `bg-hover` reads light on graphite. The neutrals are crisp grey, never a warm tint, and orange is the accent only.
 - **Semantic:** reach for these first. They are `bg-shell`, `bg-app`, `bg-surface`, `bg-sunken`, `bg-hover`, `border-line-divider` (between rows, items and sections), `border-line-region` (between rail, content and peek), `border-line-subtle`, `border-line`, `border-line-strong`, `text-fg`, `text-muted`, `text-subtle`, `text-link`, `bg-accent`, `text-accent-text`, and `status-{ok,warn,danger,info,muted}-{bg,line,solid,fg}`.
 - **Type:** `text-12` `text-13` `text-14` `text-16` `text-20` `text-24`, each with its line height.

@@ -1,5 +1,4 @@
-/* driver.js themed with Forge's tokens: flat, a hairline border, the type scale, both themes through
-   the semantic variables. Applied through `popoverClass: "forge-tour"` (features/tours/run-tour.ts). */
+/* driver.js themed with Forge's tokens, applied as popoverClass "forge-tour" (features/tours/run-tour.ts). */
 .driver-popover.forge-tour {
   background: var(--bg-surface);
   color: var(--fg-default);

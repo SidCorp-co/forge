@@ -1,32 +1,4 @@
-/* ============================================================
-   FORGE TOKENS v2 — the one source (FB-36, 2026-10-10)
-
-   Layer 1 — SCALES. OKLCH 12-step scales in the Radix Colors manner, one set for light and one for
-   dark, each step with a fixed role:
-     1–2 the two background layers (base and content) · 3–5 component background, hover, active ·
-     6–8 borders (subtle, default, strong) · 9–10 solid fill and its hover · 11–12 text (low, high).
-   Text on step 9 is white (step 12 on warn, an amber that is a light solid). Steps 11 and 12 read
-   at WCAG AA or better on steps 1–3, and white on step 9 too, in both themes; the values were
-   solved for that, not picked.
-   The neutrals are a crisp, nearly achromatic grey (hue 264): never a warm tint, which read as
-   cream and washed out the page. Orange is the accent and nothing else.
-   Layer 2 — SEMANTIC aliases (bg, surface, line, fg, accent, status-*). Components read these.
-   Two layers, told apart by tone and a hairline, never by a frame or a shadow:
-     --bg-shell  the base: the shell's frame and its sidebar, a graphite in both themes, darker than
-                 the content in dark too;
-     --bg-app    the content every page paints: the main pane, its rail, a docked panel;
-     --bg-surface a bar or control on the content (top bar, input, popover): the same tone, so the
-                 content layer stays flat. Overlays separate by --shadow-overlay.
-   The base is dark in both themes, so the content stands on it as the page; on a grey base the
-   sidebar's text read washed out beside the content's. The --shell-* tokens are the base's own
-   palette. [data-layer="shell"] is a scope like [data-theme]: it takes the dark scales, its neutrals
-   become the base's steps, and the aliases and old names re-resolve on it, so everything drawn on
-   the sidebar (its rows, controls, chips and counts) reads light on graphite at AA.
-   Layer 3 — the old names (paper, ink, flame, cobalt, amber, green, red, slate), each mapped onto
-   a scale step so every existing use follows the theme; new code reads layer 2.
-   Type, radius, shadow, density and motion are tokens here too; app/globals.css maps them into
-   Tailwind v4 `@theme`.
-   ============================================================ */
+/* Forge tokens, the one source: scales, semantic aliases and the old names; src/design/README.md says each role. */
 
 :root,
 [data-theme="light"] {
@@ -60,7 +32,6 @@
   --bg-surface:    var(--neutral-1);
   --shadow-color:  oklch(0.255 0.012 264 / 0.14);
 
-  /* the base: graphite, with its own controls, lines, text and accent tint */
   --bg-shell:           oklch(0.255 0.01 264);
   --shell-control:      oklch(0.29 0.01 264);
   --shell-hover:        oklch(0.32 0.012 264);
@@ -73,8 +44,6 @@
   --shell-line-strong:  oklch(0.44 0.01 264);
 }
 
-/* The dark scales: the dark theme's, and the shell layer's in either theme, since the base is dark in
-   both. The layer's neutrals are then its own graphite steps (the [data-layer="shell"] rule below). */
 [data-theme="dark"],
 [data-layer="shell"] {
   color-scheme: dark;
@@ -109,7 +78,6 @@
   --bg-surface:    var(--neutral-2);
   --shadow-color:  oklch(0 0 0 / 0.5);
 
-  /* the base: a graphite below the content */
   --bg-shell:           oklch(0.12 0.005 264);
   --shell-control:      oklch(0.17 0.006 264);
   --shell-hover:        oklch(0.2 0.008 264);
@@ -122,15 +90,12 @@
   --shell-line-strong:  oklch(0.34 0.008 264);
 }
 
-/* also on every [data-theme] element, so a nested theme scope (/dev/design) re-resolves the aliases,
-   and on the shell layer, so every alias and old name built from a scale step reads the base's scales */
+/* Also on each [data-theme] and the shell layer, so a nested scope re-resolves every alias from its scales. */
 :root,
 [data-theme],
 [data-layer="shell"] {
-  /* ===== TYPE ===== */
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  /* the scale: 12 / 13 / 14 / 16 / 20 / 24, each with its fixed line-height */
   --type-12: 12px;  --type-12-lh: 16px;
   --type-13: 13px;  --type-13-lh: 18px;
   --type-14: 14px;  --type-14-lh: 20px;
@@ -138,14 +103,12 @@
   --type-20: 20px;  --type-20-lh: 28px;
   --type-24: 24px;  --type-24-lh: 32px;
 
-  /* ===== SEMANTIC: surfaces, lines, text ===== */
   --bg-sunken:     var(--neutral-3);
   --bg-hover:      var(--neutral-3);
   --bg-active:     var(--neutral-4);
 
   --border-subtle: var(--neutral-6);
   --border-default:var(--neutral-7);
-  /* ISS-956: lines between rows and items, and between regions, sit lighter than a field's border */
   --border-divider:var(--neutral-4);
   --border-region: var(--neutral-5);
   --border-strong: var(--neutral-8);
@@ -167,7 +130,6 @@
   --focus-ring:    var(--info-9);
   --sel-bg:        var(--info-3);
 
-  /* status: bg (3) · border (7) · solid (9) · text (11) */
   --status-ok-bg:     var(--ok-3);     --status-ok-line:     var(--ok-7);     --status-ok-solid:     var(--ok-9);     --status-ok-fg:     var(--ok-11);
   --status-warn-bg:   var(--warn-3);   --status-warn-line:   var(--warn-7);   --status-warn-solid:   var(--warn-9);   --status-warn-fg:   var(--warn-11);
   --status-danger-bg: var(--danger-3); --status-danger-line: var(--danger-7); --status-danger-solid: var(--danger-9); --status-danger-fg: var(--danger-11);
@@ -175,17 +137,14 @@
   --status-muted-bg:  var(--muted-3);  --status-muted-line:  var(--muted-7);  --status-muted-solid:  var(--muted-9);  --status-muted-fg:  var(--muted-11);
   --on-warn:          oklch(0.22 0.04 72);
 
-  /* What an agent or the assistant says or proposes (ISS-63): never a status. */
   --ai-fg:         var(--ai-11);
   --ai-bg:         var(--ai-3);
   --ai-bar:        var(--ai-9);
 
-  /* Scrims are the page's own darkest ink at an alpha; --scrim-media sinks a photograph. */
   --scrim:         color-mix(in oklch, var(--neutral-12) 25%, transparent);
   --scrim-strong:  color-mix(in oklch, var(--neutral-12) 40%, transparent);
   --scrim-media:   oklch(0.12 0.005 264 / 0.82);
 
-  /* The base's text and tints: the same in both themes, since the base is graphite in both. */
   --shell-fg:           oklch(0.96 0.003 264);
   --shell-fg-muted:     oklch(0.87 0.006 264);
   --shell-fg-subtle:    oklch(0.74 0.01 264);
@@ -193,7 +152,6 @@
   --shell-accent-text:  oklch(0.82 0.12 50);
   --shell-chip:         oklch(0.34 0.05 262);
   --shell-chip-fg:      oklch(0.88 0.06 262);
-  /* status text on the base: each hue's step 11, lifted to 4.6:1 or more on its hover and active row */
   --shell-ok-11:        oklch(0.725 0.098 152);
   --shell-warn-11:      oklch(0.74 0.112 72);
   --shell-danger-11:    oklch(0.75 0.133 26);
@@ -201,7 +159,6 @@
   --shell-muted-11:     oklch(0.735 0.03 250);
   --shell-ai-11:        oklch(0.74 0.105 292);
 
-  /* ===== LAYER 3: the old names, each on a scale step ===== */
   --paper-0:   var(--neutral-1);
   --paper-50:  var(--neutral-2);
   --paper-100: var(--neutral-3);
@@ -235,7 +192,6 @@
   --red-50:    var(--danger-3);--red-500:   var(--danger-9); --red-600:   var(--danger-11);
   --slate-50:  var(--muted-3); --slate-500: var(--muted-9);  --slate-600: var(--muted-11);
 
-  /* ===== SHADCN BRIDGE ===== */
   --background:           var(--bg-app);
   --foreground:           var(--fg-default);
   --card:                 var(--bg-surface);
@@ -260,7 +216,6 @@
   --chart-4:              var(--warn-9);
   --chart-5:              var(--ai-9);
 
-  /* ===== PIPELINE STAGE ACCENTS (7-step hero motif) ===== */
   --stage-triage:  #8A6BD1;
   --stage-clarify: #2D5BD6;
   --stage-plan:    #1F8FB0;
@@ -269,13 +224,9 @@
   --stage-test:    #1F9D6B;
   --stage-release: #5A616E;
 
-  /* ISS-509 — the pipeline "active" bead / progress fill. Its OWN token (cobalt,
-     = the `active` tone) so it stops sharing the flame `--accent` with primary
-     buttons and the "In progress" distribution bar. */
+  /* ISS-509: its own token, so the active bead stops sharing --accent with primary buttons. */
   --pipeline-active: var(--cobalt-500);
 
-  /* ===== WORKFLOW TEMPLATE HUES — the colour tokens a diagram template's node types and edge
-     kinds name (`@forge/contracts/workflow-templates` TEMPLATE_COLOURS). Raw, then semantic. ===== */
   --hue-orange-700: #C2410C;  --hue-orange-300: #FB923C;
   --hue-slate-600:  #4B5B73;  --hue-slate-300:  #A3B1C6;
   --hue-teal-700:   #0F766E;  --hue-teal-300:   #5EEAD4;
@@ -305,7 +256,6 @@
   --wf-hit: var(--amber-500);
 
 
-  /* ===== RADII — surfaces are square; controls 4–6px; overlays 8px ===== */
   --r-surface: 0px;
   --r-xs: 4px;
   --r-sm: 6px;
@@ -314,7 +264,6 @@
   --r-xl: 8px;
   --r-pill: 999px;
 
-  /* ===== SHADOWS — overlays only (dialog, popover, menu, peek, toast) ===== */
   --shadow-xs: none;
   --shadow-sm: none;
   --shadow-overlay: 0 1px 2px var(--shadow-color), 0 8px 24px var(--shadow-color);
@@ -323,33 +272,24 @@
   --shadow-focus: 0 0 0 3px color-mix(in oklch, var(--info-9) 35%, transparent);
   --shadow-focus-accent: 0 0 0 3px color-mix(in oklch, var(--accent-9) 35%, transparent);
 
-  /* ===== DENSITY — rows 36px, 44px on touch; a 4px spacing scale ===== */
   --row-h: 36px;
   --row-h-touch: 44px;
   --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
   --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px;
   --sp-12: 48px; --sp-16: 64px;
 
-  /* ===== MOTION — 120–200ms; reduced motion turns it off (globals.css) ===== */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-fast: 120ms;
   --dur-base: 160ms;
   --dur-slow: 200ms;
 
-  /* ===== BRAND MARKS — a sign-in provider's mark in the colours its owner publishes, the same in
-     both themes; read only by features/auth/components/provider-mark.tsx ===== */
   --mark-google-red: #EA4335;
   --mark-google-blue: #4285F4;
   --mark-google-yellow: #FBBC05;
   --mark-google-green: #34A853;
 }
 
-/* The base layer: its neutral scale is the base's own graphite steps, so every alias and old name the
-   rule above derives from a neutral (fg, borders, hover, ink, paper, fg-disabled) reads on graphite.
-   Mapped here only where a scale role does not give the base's tone: a control one step up from the
-   base, the muted text, the accent tint and chips, and each status hue's text step, which the dark
-   scales draw too dark on it. Every status alias and old name built from a step 11 follows. */
 [data-layer="shell"] {
   --neutral-1: var(--bg-shell);  --neutral-2: var(--shell-control);  --neutral-3: var(--shell-hover);  --neutral-4: var(--shell-active);
    --neutral-5: var(--shell-fill);  --neutral-6: var(--shell-line-subtle);  --neutral-7: var(--shell-line);  --neutral-8: var(--shell-line-strong);
@@ -373,7 +313,6 @@
   :root, [data-theme] { --row-h: var(--row-h-touch); }
 }
 
-/* The workflow canvas's hues in dark: the canvas reads only --wf-*. */
 [data-theme="dark"] {
   --wf-orange: var(--hue-orange-300);
   --wf-slate: var(--hue-slate-300);
@@ -391,9 +330,6 @@
   --wf-edge: var(--ink-500);
 }
 
-/* ============================================================
-   BASE TYPE STYLES
-   ============================================================ */
 .fg-display { font-family: var(--font-sans); font-weight: 700; font-size: var(--type-24); line-height: var(--type-24-lh); letter-spacing: -0.018em; color: var(--fg-default); }
 .fg-h1 { font-family: var(--font-sans); font-weight: 650; font-size: var(--type-24); line-height: var(--type-24-lh); letter-spacing: -0.016em; color: var(--fg-default); }
 .fg-h2 { font-family: var(--font-sans); font-weight: 650; font-size: var(--type-20); line-height: var(--type-20-lh); letter-spacing: -0.012em; color: var(--fg-default); }
@@ -406,19 +342,7 @@
 .fg-mono { font-family: var(--font-mono); font-weight: 500; font-size: var(--type-13); line-height: var(--type-13-lh); letter-spacing: -0.01em; color: var(--fg-default); }
 .fg-code { font-family: var(--font-mono); font-weight: 500; font-size: var(--type-12); background: var(--bg-sunken); border: 1px solid var(--border-subtle); border-radius: var(--r-xs); padding: 1px 6px; color: var(--ink-700); }
 
-/* The stale mark on the issues list's Waiting column, declared HERE and not as
-   Tailwind utilities on the element. Every rule above is UNLAYERED and Tailwind
-   v4 wraps its utilities in `@layer utilities`, so an unlayered `.fg-*` beats
-   `font-semibold` and `text-[color:var(--amber-600)]` spelled on the same span
-   regardless of specificity — the reason `@layer base` exists in globals.css.
-   ISS-1033 shipped the stale row wearing exactly those two utilities and they
-   were swallowed: measured on beta at d0389485c, a row that had not moved in 2d
-   computed to rgb(118,125,138) at weight 500, pixel-identical to a row that
-   moved 2h ago. This rule sits after `.fg-caption`, same specificity, so source
-   order decides and the mark survives. */
+/* Unlayered and after .fg-caption, so source order beats Tailwind's layered utilities (ISS-1033). */
 .fg-caption-stale { font-weight: 600; color: var(--amber-600); }
 
-/* Failed or refused text, unlayered and after the type styles for the same reason as the stale
-   mark above: 11 of its uses sit on an `fg-caption` or `fg-body-sm` line, whose colour would
-   otherwise win. It was a class with no rule until ISS-474, so every use rendered as plain text. */
 .text-danger { color: var(--fg-danger); }
