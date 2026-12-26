@@ -19,6 +19,7 @@ import {
   forgetPromise,
   recordPromise,
 } from './master-promise.js';
+import { matterKey } from './master-post-matter.js';
 import { masterVoiceOf } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
 import { refusalOf } from './refusals.js';
@@ -83,7 +84,7 @@ export async function postInVoicedThread(
   room: RoomRow,
   input: Pick<
     SupportMasterPostRequest,
-    'text' | 'promise' | 'closes' | 'ask' | 'answers' | 'attachments'
+    'text' | 'promise' | 'closes' | 'ask' | 'answers' | 'attachments' | 'matter'
   > & {
     thread: string;
   },
@@ -139,6 +140,7 @@ export async function postInVoicedThread(
       voice: 'master',
       ...(input.closes ? { closes: input.closes } : {}),
       ...(input.answers ? { answers: input.answers } : {}),
+      ...(input.matter ? { matter: matterKey(input.matter) } : {}),
       ...(promise ? { promise } : {}),
       ...(slot?.ok ? { ask: slot.value.askId } : {}),
       ...(shown.posted.length > 0 ? { attachments: shown.posted } : {}),
@@ -170,7 +172,10 @@ export async function postInVoicedThread(
 export async function openVoicedThread(
   actor: { userId: string; projectId: string },
   room: RoomRow,
-  input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes' | 'ask' | 'attachments'>,
+  input: Pick<
+    SupportMasterPostRequest,
+    'text' | 'promise' | 'closes' | 'ask' | 'attachments' | 'matter'
+  >,
 ): Promise<
   Outcome<{
     rid: string;
@@ -219,6 +224,7 @@ export async function openVoicedThread(
       by: actor.userId,
       voice: 'master',
       opens: true,
+      ...(input.matter ? { matter: matterKey(input.matter) } : {}),
       ...(shown.posted.length > 0 ? { attachments: shown.posted } : {}),
       ...(room.projectId === actor.projectId ? {} : { for: actor.projectId }),
     },

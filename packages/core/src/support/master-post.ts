@@ -34,6 +34,7 @@ import {
   whyUnbound,
 } from './master-post-refusals.js';
 import { rootOf } from './master-post-root.js';
+import { matterKey, matterToldRefusal } from './master-post-matter.js';
 import { askNotInVoicedThreadRefusal, promiseNotVoicedRefusal } from './master-promise.js';
 import { reportRefusal } from './master-report.js';
 import { masterVoiceOf } from './master-voice.js';
@@ -322,6 +323,7 @@ async function postInNamedThread(
       ...(posted.replaced ? { replaced: posted.replaced } : {}),
       ...(input.report ? { report: input.report } : {}),
       ...(input.answers ? { answers: input.answers } : {}),
+      ...(input.matter ? { matter: matterKey(input.matter) } : {}),
     },
     externalId: posted.messageId,
   });
@@ -349,7 +351,7 @@ async function postAtTop(
   given: string,
   thread: string | null,
   report: string | undefined,
-  promised: Pick<SupportMasterPostRequest, 'promise' | 'closes' | 'ask'> = {},
+  promised: Pick<SupportMasterPostRequest, 'promise' | 'closes' | 'ask' | 'matter'> = {},
 ): Promise<Posted> {
   const room = at.room;
   const unvoiced = promiseNotVoicedRefusal(promised) ?? askNotInVoicedThreadRefusal(promised);
@@ -388,6 +390,7 @@ async function postAtTop(
       by: actor.userId,
       ...forOf(actor, room),
       report,
+      ...(promised.matter ? { matter: matterKey(promised.matter) } : {}),
     },
     externalId: posted.messageId,
   });
@@ -444,6 +447,8 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
   }
   const resend = await resendRefusal(actor.projectId, input.text);
   if (resend) return no('SUPPORT_POST_REPEATS_OPEN_ASK', '/text', resend);
+  const told = await matterToldRefusal(actor.projectId, input);
+  if (told) return told;
   const pre = input.settles
     ? await settleQuestion(actor.projectId, input.answers, input.settles, false)
     : null;

@@ -676,6 +676,15 @@ export const supportMasterPostRequestSchema = z.strictObject({
 	 * within the edit window, and otherwise posts a new message.
 	 */
 	report: z.string().trim().min(1).max(100).optional(),
+	matter: z
+		.string()
+		.trim()
+		.min(3)
+		.max(100)
+		.optional()
+		.describe(
+			"the matter this post tells, in a few words ('proxy approval'): a thread, or the room for a post opening one, is told one matter once; a second post naming it is refused naming the earlier post, whose new version edits that post or names it in `followsUp`",
+		),
 	/**
 	 * What this post promises the room (ISS-1885): "I will ask you X", "I will send Y". Core stores it as
 	 * an owed item of the thread before the post goes out, so a master that stops right after posting

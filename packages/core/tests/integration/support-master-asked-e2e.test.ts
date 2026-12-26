@@ -24,6 +24,8 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-voice-asked.ts
 // @direct-test-of packages/core/src/support/master-voice-owed.ts
 // @direct-test-of packages/core/src/support/master-post.ts
+// @direct-test-of packages/core/src/support/master-post-matter.ts
+// @direct-test-of packages/core/src/support/master-draft-check.ts
 // @direct-test-of packages/core/src/masters/owed-room-asks.ts
 //
 // ISS-1985 criterion 4: a master asks the person in a thread other than the waiting message's own (a room's
@@ -400,5 +402,48 @@ describe('an unanswered ask raised to the owner', () => {
       sql`SELECT output->'raised' AS raised FROM support_actions WHERE id = ${id}::uuid`,
     );
     expect(after?.raised?.to).toBe('none');
+  });
+});
+
+describe('ISS-2111 c18: a thread is told one matter once', () => {
+  it('refuses a second telling naming the earlier post, shows the told matter before posting, and takes its edit or another matter', async () => {
+    const first = await post({
+      rid: chat.rid,
+      text: block('Proxy bản 1: anh duyệt cho em chạy proxy mới không ạ?'),
+      matter: 'Proxy approval',
+    });
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    const told = String((first.body as { messageId: string }).messageId);
+    const checked = await api(
+      w.owner,
+      'POST',
+      `/api/projects/${w.projectId}/support/master-draft-checks`,
+      { rid: chat.rid, thread: told, draft: 'Proxy bản 2: anh duyệt lại giúp em nhé?' },
+    );
+    expect(checked.status, JSON.stringify(checked.body)).toBe(200);
+    expect(String((checked.body as { note: string }).note)).toContain(`"proxy approval" (post ${told}`);
+    for (const again of [
+      { rid: chat.rid, thread: told, text: 'Proxy bản 2: anh duyệt lại giúp em nhé?' },
+      { rid: chat.rid, text: 'Proxy bản 2, luồng mới: anh duyệt giúp em?' },
+    ]) {
+      const out = await post({ ...again, matter: '  proxy   APPROVAL ' });
+      expect(out.status, JSON.stringify(out.body)).toBe(422);
+      expect(refusalCodes(out.body)).toContain('SUPPORT_POST_MATTER_TOLD');
+      expect(JSON.stringify(out.body)).toContain(`master-posts/${told}`);
+    }
+    const edited = await api(
+      w.owner,
+      'PATCH',
+      `/api/projects/${w.projectId}/support/master-posts/${told}`,
+      { text: block('Proxy bản 2: anh duyệt cho em chạy proxy mới không ạ?') },
+    );
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    const other = await post({
+      rid: chat.rid,
+      thread: told,
+      text: 'Proxy đã chạy xong bản 2 ạ.',
+      matter: 'proxy rollout',
+    });
+    expect(other.status, JSON.stringify(other.body)).toBe(201);
   });
 });

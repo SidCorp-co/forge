@@ -50,7 +50,6 @@ export async function takeDeciderReply(m: RocketChatIncomingMessage): Promise<bo
   return takeAnswer(direct, [...namespaces], m);
 }
 
-/** The one open question of `open` whose decider wrote `m`, answered with its words; false where none or several are theirs. */
 async function takeAnswer(
   open: readonly ThreadQuestion[],
   namespaces: readonly string[],

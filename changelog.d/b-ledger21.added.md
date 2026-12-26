@@ -1,0 +1,1 @@
+**A room thread is told one matter once.** A master post naming its `matter` is refused where that matter was told there, naming the earlier post to edit; the draft check lists the matters a thread was told.
