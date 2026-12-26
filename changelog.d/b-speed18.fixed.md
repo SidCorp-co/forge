@@ -1,0 +1,1 @@
+**A master's owed read answers sooner and stops when its caller leaves.** Its parts run side by side, the standings are built once, only releases still in play are weighed, and a dropped read sends no further statement.

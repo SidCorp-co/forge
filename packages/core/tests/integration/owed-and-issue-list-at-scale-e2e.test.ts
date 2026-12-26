@@ -4,6 +4,13 @@
 // @direct-test-of packages/core/src/pipeline/wedge-owed.ts
 // @direct-test-of packages/core/src/release-batch/served-carriage.ts
 // @direct-test-of packages/core/src/issues/search.ts
+// @direct-test-of packages/core/src/issues/standing-read.ts
+// @direct-test-of packages/core/src/requirements/owed-breakdowns.ts
+// @direct-test-of packages/core/src/requirements/list-rows.ts
+// @direct-test-of packages/core/src/release-batch/master-owed-acts.ts
+// @direct-test-of packages/core/src/standing/read.ts
+// @direct-test-of packages/core/src/steward/asks.ts
+// @direct-test-of packages/core/src/db/query-timing.ts
 
 import { appendFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
@@ -61,6 +68,7 @@ async function measured(path: string) {
     return {
       status: res.status,
       statements: sent.length,
+      timing,
       text,
       most: repeated[0] ?? null,
     };
@@ -95,8 +103,8 @@ beforeAll(async () => {
 
 afterAll(closeWorld);
 
-/** What the reads sent on this seed after ISS-2304, with a tenth's headroom. */
-const OWED_STATEMENTS = 215;
+/** What the reads sent on this seed after ISS-2304's second round (176; 195 before it), with a tenth's headroom. */
+const OWED_STATEMENTS = 194;
 const LIST_STATEMENTS = 54;
 
 const LIST =
@@ -119,6 +127,49 @@ describe('the board list and the owed read at forge-dev size', () => {
     const body = JSON.parse(m.text) as { work: Record<string, unknown> };
     expect(body.work).not.toHaveProperty('nudge');
     expect(body.work.owedLine).toEqual(expect.any(String));
+  }, 600_000);
+
+  it('builds the requirement standings once: the breakdowns part reads them from the standings part', async () => {
+    const m = await measured(`/api/projects/${projectId}/masters/owed`);
+    expect(m.status, m.text.slice(0, 600)).toBe(200);
+    // the part as Server-Timing names it, `owed-breakdowns;dur=…;desc="N queries"`
+    const sent = Number(/owed-breakdowns;dur=[\d.]+;desc="(\d+) quer/.exec(m.timing)?.[1] ?? NaN);
+    expect(sent, m.timing).toBe(0);
+  }, 600_000);
+
+  it('sends no further statement once its caller drops it, whichever part asks', async () => {
+    const client = (db as unknown as { $client: { unsafe: Unsafe } }).$client;
+    const unsafe = client.unsafe;
+    const gone = new AbortController();
+    let sent = 0;
+    let refused = 0;
+    client.unsafe = (...args: unknown[]) => {
+      if (!currentQueryTiming()) return unsafe(...args);
+      try {
+        const q = unsafe(...args);
+        sent += 1;
+        // the caller leaves once the read is under way, its parts all asked
+        if (sent === 20) gone.abort();
+        return q;
+      } catch (err) {
+        refused += 1;
+        throw err;
+      }
+    };
+    try {
+      const res = await app.request(`/api/projects/${projectId}/masters/owed`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: gone.signal,
+      });
+      expect(res.status).toBe(499);
+      // what a part still had in hand settles; nothing more is sent after it
+      await new Promise((r) => setTimeout(r, 2_000));
+    } finally {
+      client.unsafe = unsafe;
+    }
+    expect(refused).toBeGreaterThan(0);
+    // the whole read sends some 176 statements on this seed
+    expect(sent).toBeLessThan(60);
   }, 600_000);
 
   it('reads the board list sorted by standing under a status filter in a bounded number of statements', async () => {
