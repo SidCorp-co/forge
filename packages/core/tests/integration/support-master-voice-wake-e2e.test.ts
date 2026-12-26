@@ -13,8 +13,8 @@ import { carryDroppedNotesToMasters } from '../../src/support/master-voice-notes
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { recordStatusDue } from '../../src/support/master-voice-status.js';
 import { roomById } from '../../src/support/store.js';
-import { warmRoomsOfDevice } from '../../src/support/warm.js';
 import { roomAuth } from '../../src/support/thread.js';
+import { warmRoomsOfDevice } from '../../src/support/warm.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';

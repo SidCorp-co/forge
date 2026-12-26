@@ -15,7 +15,6 @@ import { ROTATE_AFTER_TURNS, rotationDue } from '../../src/support/room-session.
 import { roomById } from '../../src/support/store.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
-
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
 const w = new SupportWorld();

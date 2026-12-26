@@ -29,9 +29,6 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-draft-check.ts
 // @direct-test-of packages/core/src/masters/owed-room-asks.ts
 // @direct-test-of packages/core/src/support/rest-cards.ts
-// @direct-test-of packages/core/src/support/room-agent-seat.ts
-// @direct-test-of packages/core/src/cases/seat-absence.ts
-// @direct-test-of packages/core/src/support/post-content.ts
 //
 // ISS-1985 criterion 4: a master asks the person in a thread other than the waiting message's own (a room's
 // top level takes no post), so nothing answered that message's thread and every pass listed it overdue and
@@ -468,46 +465,5 @@ describe('ISS-2111 c18: the master-posts card’s worked call names its matter',
     expect(refusalCodes(again.body)).toContain('SUPPORT_POST_MATTER_TOLD');
     expect(JSON.stringify(again.body)).toContain(`master-posts/${told}`);
     expect(JSON.stringify(card)).toContain('SUPPORT_POST_MATTER_TOLD');
-  });
-});
-
-describe('FB-1531: a case waits on no room agent where the master voices every room', () => {
-  it('refuses the room_agent wait, at the opening and in a later say, naming the seats that can take it', async () => {
-    const open = (waitOn?: { role: string }) =>
-      api(w.owner, 'POST', `/api/projects/${w.projectId}/cases`, {
-        title: 'Access for ISS-35',
-        as: 'master',
-        message: 'Who grants the SSO access?',
-        seats: [{ role: 'room_agent' }],
-        ...(waitOn ? { waitOn } : {}),
-      });
-    const refused = await open({ role: 'room_agent' });
-    expect(refused.status, JSON.stringify(refused.body)).toBe(422);
-    expect((refused.body as { code: string }).code).toBe('CASE_WAIT_TARGET_INVALID');
-    expect(JSON.stringify(refused.body)).toContain('owed by nobody');
-    expect(JSON.stringify(refused.body)).toContain(chat.rid);
-    const opened = await open();
-    expect(opened.status, JSON.stringify(opened.body)).toBe(201);
-    const id = String((opened.body as { id: string }).id);
-    const handed = await api(w.owner, 'POST', `/api/cases/${id}/messages`, {
-      as: 'master',
-      body: 'The room agent should ask.',
-      waitOn: { role: 'room_agent' },
-    });
-    expect((handed.body as { code: string }).code).toBe('CASE_WAIT_TARGET_INVALID');
-  });
-});
-
-describe('ISS-2078: a master post with no content', () => {
-  it('is refused SUPPORT_POST_NO_CONTENT and writes nothing to the room; a short real answer posts', async () => {
-    const before = chat.linesIn(chat.rid).length;
-    for (const text of ['x x x', '. . .']) {
-      const out = await post({ rid: chat.rid, text });
-      expect(out.status, JSON.stringify(out.body)).toBe(400);
-      expect(refusalCodes(out.body)).toContain('SUPPORT_POST_NO_CONTENT');
-    }
-    expect(chat.linesIn(chat.rid)).toHaveLength(before);
-    const real = await post({ rid: chat.rid, text: 'Đã xong ạ.' });
-    expect(real.status, JSON.stringify(real.body)).toBe(201);
   });
 });

@@ -22,7 +22,6 @@ import { emitEvent } from '../outbox/index.js';
 import { type CaseActor, caseReader, holdsSeat, permissionOfRole } from './access.js';
 import { isKeepMovingTitle } from './keep-moving-title.js';
 import { caseRowOf, caseView, projectsOfCase, seatOfRow, seatsOf } from './read.js';
-import { seatAbsence } from './seat-absence.js';
 import {
   type CaseFacts,
   cannotSayRefusal,
@@ -36,6 +35,7 @@ import {
   seatOf,
   seatTakenRefusal,
 } from './rules.js';
+import { seatAbsence } from './seat-absence.js';
 
 export type CaseOutcome = { ok: true; value: CaseView } | { ok: false; refusals: CaseRefusal[] };
 
