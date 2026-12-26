@@ -1,0 +1,1 @@
+**A master posts a picture from its checkout in a room it voices.** Master-posts takes a png, jpg, webp or gif its CLI read, and refuses by name a path out of the checkout, a file that is no picture or one over the cap.

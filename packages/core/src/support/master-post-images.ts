@@ -7,13 +7,18 @@
 // thread (or the text's top level), with the bot credential core holds and under the upload's own file
 // name, or the display name the master passes beside the upload id (ISS-1568, owner, 2026-12-04).
 
+import { createHash } from 'node:crypto';
 import {
   ROOM_DOCUMENT_CAPS,
   ROOM_DOCUMENT_MIMES,
   ROOM_IMAGE_CAPS,
   ROOM_IMAGE_MIMES,
 } from '@forge/contracts/support';
-import type { SupportMasterPostAttachment } from '@forge/contracts/support-channel';
+import type {
+  SupportMasterPostAttachment,
+  SupportMasterPostCheckoutFile,
+  SupportMasterPostItem,
+} from '@forge/contracts/support-channel';
 import {
   postStagedMedia,
   roomUploadLimit,
@@ -27,10 +32,13 @@ import { type Refusal, refusalOf } from './refusals.js';
 import type { RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
 
-/** One image checked for a post: what the record names, and the bytes the chat server is sent. */
+type Target = SupportMasterPostItem['target'];
+
+/** One image checked for a post: what the record names (a checkout file's id is `sha256:<hex>`), and its bytes. */
 export interface PostImage {
-  target: SupportMasterPostAttachment['target'];
+  target: Target;
   attachmentId: string;
+  path?: string;
   name: string;
   mime: string;
   size: number;
@@ -39,8 +47,9 @@ export interface PostImage {
 
 /** What a post's record names of an image: the upload and where it went, never its bytes. */
 export interface PostedImage {
-  target: SupportMasterPostAttachment['target'];
+  target: Target;
   attachmentId: string;
+  path?: string;
   name: string;
   mime: string;
   size: number;
@@ -71,6 +80,77 @@ const POST_FILES: Record<PostMime, { cap: number; kind: string; stem: string; ex
 const fileOf = (mime: string) =>
   Object.hasOwn(POST_FILES, mime) ? POST_FILES[mime as PostMime] : null;
 const VALID = `an issue, comment or session upload of this project: a picture (${ROOM_IMAGE_MIMES.join(', ')}) of at most ${ROOM_IMAGE_CAPS.bytes} bytes, or a PDF or zip (${ROOM_DOCUMENT_MIMES.join(', ')}) of at most ${ROOM_DOCUMENT_CAPS.bytes} bytes`;
+
+const namedOf = (item: { target: Target; attachmentId?: string; path?: string }) =>
+  item.target === 'checkout'
+    ? `checkout file ${item.path}`
+    : `${item.target} upload ${item.attachmentId}`;
+
+const PICTURE_EXTS: Record<string, PostMime> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+};
+
+function pictureMimeOf(bytes: Buffer): PostMime | null {
+  if (bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) return 'image/png';
+  if (bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'))) return 'image/jpeg';
+  const head = bytes.subarray(0, 6).toString('latin1');
+  if (head === 'GIF87a' || head === 'GIF89a') return 'image/gif';
+  const riff = bytes.subarray(0, 4).toString('latin1') === 'RIFF';
+  if (riff && bytes.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
+  return null;
+}
+
+const CHECKOUT_VALID = `a path relative to the project checkout, with no \`..\` segment, naming a picture (png, jpg, webp or gif) of at most ${ROOM_IMAGE_CAPS.bytes} bytes`;
+
+function outsideCheckout(path: string): string | null {
+  if (/^([/\\~]|[A-Za-z]:)/.test(path)) return 'is absolute';
+  if ([...path].some((ch) => ch === '\\' || ch.charCodeAt(0) < 0x20))
+    return 'holds a backslash or a control character';
+  if (path.split('/').some((seg) => seg === '..')) return 'climbs out through `..`';
+  return null;
+}
+
+function checkCheckoutFile(item: SupportMasterPostCheckoutFile, at: string): PostImage | Refusal {
+  const named = namedOf(item);
+  const out = outsideCheckout(item.path);
+  if (out) {
+    return refusalOf(
+      'SUPPORT_POST_FILE_OUTSIDE_CHECKOUT',
+      at,
+      `${named} ${out}, and a master posts only a file inside its checkout; name ${CHECKOUT_VALID}`,
+    );
+  }
+  const bytes = Buffer.from(item.contentBase64, 'base64');
+  const ext = item.path.split('.').pop()?.toLowerCase() ?? '';
+  const mime = pictureMimeOf(bytes);
+  if (!Object.hasOwn(PICTURE_EXTS, ext) || mime === null || PICTURE_EXTS[ext] !== mime) {
+    return refusalOf(
+      'SUPPORT_POST_IMAGE_NOT_AN_IMAGE',
+      at,
+      `${named} is ${mime ? `${mime} named .${ext}` : 'no png, jpg, webp or gif by its own bytes'}; name ${CHECKOUT_VALID}`,
+    );
+  }
+  if (bytes.byteLength > ROOM_IMAGE_CAPS.bytes) {
+    return refusalOf(
+      'SUPPORT_POST_IMAGE_TOO_LARGE',
+      at,
+      `${named} is ${bytes.byteLength} bytes, over the ${ROOM_IMAGE_CAPS.bytes} a room's picture holds; name ${CHECKOUT_VALID}`,
+    );
+  }
+  return {
+    target: 'checkout',
+    attachmentId: `sha256:${createHash('sha256').update(bytes).digest('hex')}`,
+    path: item.path,
+    name: item.name ?? item.path.split('/').pop() ?? item.path,
+    mime,
+    size: bytes.byteLength,
+    bytes,
+  };
+}
 
 /** One item checked: the image, or why it cannot go into a room. */
 async function checkOne(
@@ -135,11 +215,15 @@ async function checkOne(
 export async function checkPostImages(
   userId: string | null,
   projectId: string,
-  items: readonly SupportMasterPostAttachment[] | undefined,
+  items: readonly SupportMasterPostItem[] | undefined,
 ): Promise<Outcome<PostImage[]>> {
   if (!items?.length) return { ok: true, value: [] };
   const checked = await Promise.all(
-    items.map((item, i) => checkOne(userId, projectId, item, `/attachments/${i}`)),
+    items.map((item, i) =>
+      item.target === 'checkout'
+        ? checkCheckoutFile(item, `/attachments/${i}`)
+        : checkOne(userId, projectId, item, `/attachments/${i}`),
+    ),
   );
   const refusals = checked.filter((c): c is Refusal => 'code' in c);
   if (refusals.length > 0) {
@@ -176,7 +260,7 @@ export async function stagePostImages(
         return no(
           'SUPPORT_POST_IMAGE_TOO_LARGE',
           `/attachments/${i}`,
-          `${image.target} upload ${image.attachmentId} is ${image.size} bytes and the chat server's own upload limit is ${limit} bytes; name a smaller file. Nothing was posted.`,
+          `${namedOf(image)} is ${image.size} bytes and the chat server's own upload limit is ${limit} bytes; name a smaller file. Nothing was posted.`,
         );
       }
     }
@@ -193,7 +277,7 @@ export async function stagePostImages(
     if (!staged.ok) {
       return unposted(
         `/attachments/${i}`,
-        `the chat server took no upload of ${image.target} upload ${image.attachmentId} into ${room.rid}: ${staged.why}. Nothing was posted.`,
+        `the chat server took no upload of ${namedOf(image)} into ${room.rid}: ${staged.why}. Nothing was posted.`,
       );
     }
     fileIds.push(staged.fileId);
@@ -224,7 +308,7 @@ export async function postImagesAfter(
         posted,
         failure: unposted(
           `/attachments/${i}`,
-          `the text was posted as message ${textMessageId ?? '(no id)'} in ${room.rid}, but the chat server would not post ${image.target} upload ${image.attachmentId} after it: ${out.why}. Images posted: ${went}.`,
+          `the text was posted as message ${textMessageId ?? '(no id)'} in ${room.rid}, but the chat server would not post ${namedOf(image)} after it: ${out.why}. Images posted: ${went}.`,
         ),
       };
     }

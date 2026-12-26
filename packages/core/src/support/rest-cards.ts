@@ -53,6 +53,12 @@ export const SUPPORT_REST_CARDS = {
         watch:
           'a second post naming a told matter is refused SUPPORT_POST_MATTER_TOLD naming the earlier post; a post naming no `matter` is never checked, so a re-ask without it posts again (an approval was asked six times)',
       },
+      {
+        when: 'a picture you made lies in your checkout (a screenshot, a rendered diagram) and a room you voice should see it',
+        do: 'name it in `attachments` as `{ "target": "checkout", "path": "<relative to the checkout root>", "contentBase64": "<the file read after resolving symlinks>" }`; it posts after your text like an upload, and the answer’s `attachments` names its path',
+        watch:
+          'only png, jpg, webp or gif by their own bytes, at most 4000000 bytes: anything else is refused SUPPORT_POST_IMAGE_NOT_AN_IMAGE or SUPPORT_POST_IMAGE_TOO_LARGE, an absolute path or one with `..` SUPPORT_POST_FILE_OUTSIDE_CHECKOUT, and nothing is posted; never send a file a symlink leads out of the checkout to',
+      },
     ],
     practice: [
       'Read the thread first (`GET …/master-posts/threads/:thread`): post nothing the room agent or another master already said. `claimedBy` on a message names the project that took it; one answer per message is your own discipline, so leave it to that project unless it hands it over.',

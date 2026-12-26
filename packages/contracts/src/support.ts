@@ -2322,8 +2322,9 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_POST_IMAGE_TOO_LARGE",
 	/** A master's post names an upload whose file is gone from storage (ISS-1024). */
 	"SUPPORT_POST_IMAGE_FILE_MISSING",
-	/** The chat server took no image of a master's post (ISS-1024). */
+	/** The chat server took no image of a master's post (ISS-1024); next, a checkout file's path out of it (ISS-1717). */
 	"SUPPORT_POST_IMAGE_UNPOSTED",
+	"SUPPORT_POST_FILE_OUTSIDE_CHECKOUT",
 	/** An edit or delete naming no room message a master posted through master-posts (ISS-1238), or no reply of the room agent's own (ISS-1535). */
 	"SUPPORT_POST_UNKNOWN",
 	/** An edit or delete of a room message that is not this master's own master-post (ISS-1238). */
@@ -2707,6 +2708,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_POST_IMAGE_TOO_LARGE: 400,
 	SUPPORT_POST_IMAGE_FILE_MISSING: 404,
 	SUPPORT_POST_IMAGE_UNPOSTED: 503,
+	SUPPORT_POST_FILE_OUTSIDE_CHECKOUT: 400,
 	SUPPORT_POST_UNKNOWN: 404,
 	SUPPORT_POST_NOT_YOURS: 403,
 	SUPPORT_POST_EDIT_WINDOW_PASSED: 409,

@@ -648,10 +648,32 @@ export type SupportMasterPostAttachment = z.infer<
 	typeof supportMasterPostAttachmentSchema
 >;
 
+/** A picture from the master's checkout (ISS-1717 c23), read by its CLI after resolving symlinks; `path` is relative. */
+export const supportMasterPostCheckoutFileSchema = z.strictObject({
+	target: z.literal("checkout"),
+	path: z.string().trim().min(1).max(500),
+	contentBase64: z
+		.string()
+		.max(Math.ceil((ROOM_IMAGE_CAPS.bytes * 2) / 3) * 4)
+		.regex(/^[A-Za-z0-9+/]*={0,2}$/, "standard base64, no line breaks"),
+	name: supportMasterPostAttachmentSchema.shape.name,
+});
+export type SupportMasterPostCheckoutFile = z.infer<
+	typeof supportMasterPostCheckoutFileSchema
+>;
+export type SupportMasterPostItem =
+	| SupportMasterPostAttachment
+	| SupportMasterPostCheckoutFile;
+
 export const supportMasterPostRequestSchema = z.strictObject({
 	text: z.string().trim().min(3).max(4000),
 	attachments: z
-		.array(supportMasterPostAttachmentSchema)
+		.array(
+			z.discriminatedUnion("target", [
+				supportMasterPostAttachmentSchema,
+				supportMasterPostCheckoutFileSchema,
+			]),
+		)
 		.min(1)
 		.max(ROOM_IMAGE_CAPS.perMessage)
 		.optional(),

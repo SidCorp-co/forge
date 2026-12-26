@@ -20,6 +20,8 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-post-refusals.ts
 // @direct-test-of packages/core/src/support/master-record-route.ts
 // @direct-test-of packages/core/src/support/access.ts
+// @direct-test-of packages/core/src/support/master-post-images.ts
+// @direct-test-of packages/contracts/src/support-channel.ts
 //
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
@@ -225,5 +227,86 @@ describe('ISS-2180: a master posts a picture in a room it voices', () => {
     });
     expect(refusalCodes(res.body)).toEqual(['SUPPORT_POST_IMAGE_NOT_AN_IMAGE']);
     expect(chat.linesIn(chat.rid).length).toBe(before);
+  });
+});
+
+// ISS-1717 c23: a picture from the master's checkout, read and sent by its CLI, posts like an upload;
+// a path out of the checkout, a file that is no picture by its bytes, or one over the cap posts nothing.
+describe('ISS-1717 c23: a master posts a picture from its checkout in a room it voices', () => {
+  const b64 = (b: Buffer) => b.toString('base64');
+  const JPEG = Buffer.from('ffd8ffe000104a464946', 'hex');
+  const GIF = Buffer.from('GIF89a\x01\x00\x01\x00', 'latin1');
+  const WEBP = Buffer.concat([Buffer.from('RIFF\x10\x00\x00\x00WEBPVP8 ', 'latin1')]);
+  const file = (path: string, bytes: Buffer) => ({
+    target: 'checkout',
+    path,
+    contentBase64: b64(bytes),
+  });
+
+  it('posts png, jpg, webp and gif files after its text, recording each path', async () => {
+    const thread = await said(chat.bob, 'Cho mình xem các ảnh của bản dựng.');
+    const res = await door('master-posts', {
+      rid: chat.rid,
+      thread,
+      text: 'Các ảnh đây.',
+      attachments: [
+        file('docs/shots/home.png', PNG),
+        file('docs/shots/menu.jpg', JPEG),
+        file('docs/shots/cart.webp', WEBP),
+        file('anim.gif', GIF),
+      ],
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const posted = (res.body as { attachments: { path: string; mime: string }[] }).attachments;
+    expect(posted.map((a) => [a.path, a.mime])).toEqual([
+      ['docs/shots/home.png', 'image/png'],
+      ['docs/shots/menu.jpg', 'image/jpeg'],
+      ['docs/shots/cart.webp', 'image/webp'],
+      ['anim.gif', 'image/gif'],
+    ]);
+    expect(chat.linesIn(chat.rid).filter((l) => l.tmid === thread && l.file)).toHaveLength(4);
+  });
+
+  it.each([
+    ['an absolute path', file('/etc/shot.png', PNG), 'SUPPORT_POST_FILE_OUTSIDE_CHECKOUT'],
+    ['a traversal', file('../other-repo/shot.png', PNG), 'SUPPORT_POST_FILE_OUTSIDE_CHECKOUT'],
+    ['a nested traversal', file('docs/../../shot.png', PNG), 'SUPPORT_POST_FILE_OUTSIDE_CHECKOUT'],
+    ['a home path', file('~/shot.png', PNG), 'SUPPORT_POST_FILE_OUTSIDE_CHECKOUT'],
+    ['a text file', file('notes.txt', Buffer.from('hello')), 'SUPPORT_POST_IMAGE_NOT_AN_IMAGE'],
+    [
+      'text named as a picture',
+      file('fake.png', Buffer.from('not a png')),
+      'SUPPORT_POST_IMAGE_NOT_AN_IMAGE',
+    ],
+    ['a jpeg named .png', file('wrong.png', JPEG), 'SUPPORT_POST_IMAGE_NOT_AN_IMAGE'],
+    [
+      'an oversize picture',
+      file('big.png', Buffer.concat([PNG, Buffer.alloc(4_000_001 - PNG.length)])),
+      'SUPPORT_POST_IMAGE_TOO_LARGE',
+    ],
+  ])('refuses %s by name and posts nothing', async (_what, item, code) => {
+    const thread = await said(chat.bob, `Gửi mình ảnh ${randomUUID().slice(0, 6)}.`);
+    const lines = chat.linesIn(chat.rid).length;
+    const staged = chat.media.size;
+    const res = await door('master-posts', {
+      rid: chat.rid,
+      thread,
+      text: 'Ảnh đây.',
+      attachments: [file('ok.png', PNG), item],
+    });
+    expect(refusalCodes(res.body), JSON.stringify(res.body).slice(0, 400)).toEqual([code]);
+    expect(JSON.stringify(res.body)).toContain(`checkout file ${item.path}`);
+    expect(chat.linesIn(chat.rid).length, 'no text, no picture').toBe(lines);
+    expect(chat.media.size, 'nothing uploaded to the chat server').toBe(staged);
+  });
+
+  it('refuses a checkout file in a room it does not voice, as any file', async () => {
+    const res = await door('master-posts', {
+      rid: chat.rid2,
+      text: 'Ảnh đây.',
+      report: 'release 0.1.0',
+      attachments: [file('ok.png', PNG)],
+    });
+    expect(refusalCodes(res.body)).toEqual(['SUPPORT_MASTER_POST_FILE']);
   });
 });
