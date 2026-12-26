@@ -18,7 +18,8 @@ vi.mock('../../index.js', () => ({
 }));
 
 const { maybeResetBreaker } = await import('./circuit-breaker.js');
-const { updateConnection } = await vi.importActual<typeof import('../../store.js')>('../../store.js');
+const { updateConnection } =
+  await vi.importActual<typeof import('../../store.js')>('../../store.js');
 
 const tripped = new Date('2026-12-20T10:00:00Z');
 

@@ -135,7 +135,10 @@ describe('where is X stored, across the projects the caller reads (ISS-2092 c16)
       value: VALUE_A,
     });
     expect(put.status, JSON.stringify(put.body)).toBeLessThan(300);
-    const { raw, body } = await mcpLookup(await pat(null), { projectId: w.b, query: 'hphome admin' });
+    const { raw, body } = await mcpLookup(await pat(null), {
+      projectId: w.b,
+      query: 'hphome admin',
+    });
     expect(raw).not.toContain('[Filtered]');
     const secret = body.found?.find((h) => h.kind === 'secret');
     expect([secret?.name, secret?.ref], raw).toEqual([

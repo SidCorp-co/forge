@@ -474,7 +474,12 @@ describe('a JSON log line is read field by field (ISS-2095 c21, FB-1512)', () =>
     );
     expect(shown).not.toContain(V);
     const read = JSON.parse(shown);
-    expect(read).toMatchObject({ level: 'warn', caller: epod.caller, msg: epod.msg, url: epod.url });
+    expect(read).toMatchObject({
+      level: 'warn',
+      caller: epod.caller,
+      msg: epod.msg,
+      url: epod.url,
+    });
     expect(read.ctx.env.CLOUDFLARE_API_TOKEN).toContain('[withheld');
     expect(read.note).toContain('[withheld');
   });
