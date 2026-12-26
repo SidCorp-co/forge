@@ -206,24 +206,29 @@ pub fn resolve_in(sessions: &Path, session_id: &str) -> Result<Record, Refused> 
     }))
 }
 
-/// The session's transcript: under the directory its working directory names, else wherever one
-/// by its id is.
-pub fn transcript_of(claude_dir: &Path, rec: &Record) -> Option<PathBuf> {
+/// Every transcript file the session may write: the one under the directory its working directory
+/// names first, then every other by its id. Claude Code can keep one session id under two project
+/// folders (where it started and where it moved, ISS-2094), so a receipt is looked for in each.
+pub fn transcripts_of(claude_dir: &Path, rec: &Record) -> Vec<PathBuf> {
     let projects = claude_dir.join("projects");
     let file = format!("{}.jsonl", rec.session_id);
-    if let Some(cwd) = &rec.cwd {
-        let p = projects
-            .join(runner_core::claude_paths::project_dir_name(cwd))
-            .join(&file);
-        if p.is_file() {
-            return Some(p);
+    let mut found: Vec<PathBuf> = rec
+        .cwd
+        .iter()
+        .map(|cwd| {
+            projects
+                .join(runner_core::claude_paths::project_dir_name(cwd))
+                .join(&file)
+        })
+        .filter(|p| p.is_file())
+        .collect();
+    for dir in std::fs::read_dir(&projects).into_iter().flatten().flatten() {
+        let p = dir.path().join(&file);
+        if p.is_file() && !found.contains(&p) {
+            found.push(p);
         }
     }
-    std::fs::read_dir(&projects)
-        .ok()?
-        .flatten()
-        .map(|d| d.path().join(&file))
-        .find(|p| p.is_file())
+    found
 }
 
 /// What the transcript `text` (read from where the send started) says of `msg_id`.
@@ -327,11 +332,13 @@ async fn send_bounded(
     let wait = take_turn(session_id, body)?;
     tokio::time::sleep(wait).await;
     let rec = resolve_in(&claude_dir.join("sessions"), session_id)?;
-    let transcript = transcript_of(claude_dir, &rec);
-    let from = transcript
-        .as_deref()
-        .and_then(|p| std::fs::metadata(p).ok())
-        .map_or(0, |m| m.len());
+    let from: Vec<(PathBuf, u64)> = transcripts_of(claude_dir, &rec)
+        .into_iter()
+        .map(|p| {
+            let len = std::fs::metadata(&p).map_or(0, |m| m.len());
+            (p, len)
+        })
+        .collect();
     let msg_id = uuid::Uuid::new_v4().to_string();
     let frame = serde_json::json!({
         "msgV": MSG_V,
@@ -344,29 +351,26 @@ async fn send_bounded(
     write(claude_dir, &rec, &frame).await?;
     let at = Sending {
         rec: &rec,
-        from,
+        from: &from,
         msg_id: &msg_id,
         started,
         within,
     };
-    at.wait_receipt(claude_dir, transcript).await
+    at.wait_receipt(claude_dir).await
 }
 
-/// One write's place in the session's transcript, waited on for its receipt.
+/// One write's place in each of the session's transcripts, waited on for its receipt.
 struct Sending<'a> {
     rec: &'a Record,
-    from: u64,
+    /// Each transcript known at the write, and its length then; one that appears later is read whole.
+    from: &'a [(PathBuf, u64)],
     msg_id: &'a str,
     started: Instant,
     within: Duration,
 }
 
 impl Sending<'_> {
-    async fn wait_receipt(
-        &self,
-        claude_dir: &Path,
-        mut transcript: Option<PathBuf>,
-    ) -> Result<Receipt, Refused> {
+    async fn wait_receipt(&self, claude_dir: &Path) -> Result<Receipt, Refused> {
         let Self {
             rec,
             from,
@@ -375,10 +379,12 @@ impl Sending<'_> {
             within,
         } = *self;
         loop {
-            if transcript.is_none() {
-                transcript = transcript_of(claude_dir, rec);
-            }
-            if let Some(text) = transcript.as_deref().and_then(|p| read_from(p, from)) {
+            let transcripts = transcripts_of(claude_dir, rec);
+            for path in &transcripts {
+                let at = from.iter().find(|(p, _)| p == path).map_or(0, |(_, n)| *n);
+                let Some(text) = read_from(path, at) else {
+                    continue;
+                };
                 match seen_in(&text, msg_id) {
                     Seen::Taken => {
                         return Ok(Receipt {
@@ -397,16 +403,21 @@ impl Sending<'_> {
                 }
             }
             if started.elapsed() >= within {
+                let searched = if transcripts.is_empty() {
+                    "a transcript the box could not find".to_string()
+                } else {
+                    transcripts
+                        .iter()
+                        .map(|p| p.display().to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
                 return Err(Refused::Unconfirmed(format!(
-                "message {msg_id} to session {} (pid {}) stood {}s with no line in {} naming it",
-                rec.session_id,
-                rec.pid,
-                within.as_secs(),
-                transcript.map_or_else(
-                    || "a transcript the box could not find".to_string(),
-                    |p| p.display().to_string()
-                )
-            )));
+                    "message {msg_id} to session {} (pid {}) stood {}s with no line in {searched} naming it",
+                    rec.session_id,
+                    rec.pid,
+                    within.as_secs(),
+                )));
             }
             tokio::time::sleep(Duration::from_millis(200)).await;
         }

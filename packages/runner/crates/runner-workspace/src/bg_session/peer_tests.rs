@@ -58,6 +58,18 @@ pub(in crate::bg_session) mod fake {
     }
 
     pub async fn session(dir: &Path, sid: &str, pid: u32, silent: bool) -> PathBuf {
+        session_in(dir, sid, pid, silent, None).await
+    }
+
+    /// [`session`], writing what it takes under the project folder `writes_under` where one is
+    /// named, while its working directory's folder keeps a transcript by the same id.
+    pub async fn session_in(
+        dir: &Path,
+        sid: &str,
+        pid: u32,
+        silent: bool,
+        writes_under: Option<&str>,
+    ) -> PathBuf {
         let sessions = dir.join("sessions");
         std::fs::create_dir_all(&sessions).unwrap();
         let cwd = dir.join(format!("cwd-{sid}"));
@@ -67,6 +79,16 @@ pub(in crate::bg_session) mod fake {
         std::fs::create_dir_all(&projects).unwrap();
         let transcript = projects.join(format!("{sid}.jsonl"));
         std::fs::write(&transcript, "{\"type\":\"summary\"}\n").unwrap();
+        let transcript = match writes_under {
+            Some(folder) => {
+                let elsewhere = dir.join("projects").join(folder);
+                std::fs::create_dir_all(&elsewhere).unwrap();
+                let moved = elsewhere.join(format!("{sid}.jsonl"));
+                std::fs::write(&moved, "{\"type\":\"summary\"}\n").unwrap();
+                moved
+            }
+            None => transcript,
+        };
         let socket = dir.join(format!("{sid}.sock"));
         let token = format!("tok-{sid}");
         let record = serde_json::json!({
@@ -178,6 +200,29 @@ async fn a_message_is_delivered_on_its_receipt() {
         text.contains(&r.msg_id) && text.contains("hello one"),
         "{text}"
     );
+}
+
+/// ISS-2094 criterion 5: a session that moved into a worktree writes its receipt under another
+/// project folder while its start folder keeps a transcript by the same id; the message is
+/// delivered, and one that never arrives names every transcript searched.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_receipt_under_another_project_folder_is_a_delivery() {
+    let dir = std::env::temp_dir().join(format!("bg-peer-moved-{}", uuid::Uuid::new_v4()));
+    let moved = fake::session_in(&dir, "moved", std::process::id(), false, Some("-worktree")).await;
+    let got = send_in(&dir, "moved", "hello worktree", Priority::Next).await;
+    let text = std::fs::read_to_string(&moved).unwrap();
+    let quiet = fake::session_in(&dir, "mute", std::process::id(), true, Some("-worktree")).await;
+    let e = send_bounded(&dir, "mute", "hi", Priority::Next, Duration::from_millis(800))
+        .await
+        .unwrap_err();
+    std::fs::remove_dir_all(&dir).ok();
+    let r = got.unwrap();
+    assert!(text.contains(&r.msg_id), "{text}");
+    let said = e.to_string();
+    assert!(said.starts_with("[PEER_DELIVERY_UNCONFIRMED]"), "{said}");
+    assert!(said.contains(&quiet.display().to_string()), "{said}");
+    assert!(said.contains("cwd-mute"), "{said}");
 }
 
 #[test]
