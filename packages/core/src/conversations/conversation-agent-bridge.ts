@@ -208,7 +208,6 @@ async function stampFailure(sessionId: string, failure: string): Promise<void> {
   await setSessionMarkerField(sessionId, CONVERSATION_AGENT_MARKER, 'failure', failure);
 }
 
-/** Where a held reply can be read, by the venue it was asked in. */
 const HELD_REPLY_IS = {
   'web-agent-completion':
     'Use "Show the held reply" on this turn to read it as the session wrote it.',
@@ -466,10 +465,6 @@ async function settleSilently(
     );
 }
 
-/**
- * A chat room's person reads no sentence of core's (ISS-2111 c16): a turn that failed or whose reply was
- * held posts nothing there, and its window is owed one more turn. The held reply stays on the marker.
- */
 async function settleUnanswered(
   session: SessionRow,
   meta: ConversationAgentMeta,

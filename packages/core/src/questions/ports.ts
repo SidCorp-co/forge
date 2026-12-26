@@ -69,7 +69,6 @@ interface QuestionPorts {
     questionId: string;
     deciderId: string;
   }) => Promise<DeciderDelivery>;
-  /** The language people write in the room a product question would be put to; null for a direct message or a room nobody wrote in. */
   deciderRoomLanguage: (projectId: string) => Promise<{ language: 'vi' | 'en'; room: string } | null>;
   /**
    * Carry a steward decision out as the answerer, recording the answer (`answerIn`) in the act's own

@@ -13,7 +13,6 @@ type Owed = Pick<
   'id' | 'conversationId' | 'projectId' | 'adapter' | 'firstSeq' | 'lastSeq' | 'origin'
 >;
 
-/** Opens the window again over the same messages where fewer than {@link OWED_TRIES} turns failed them; true where it did. */
 export async function oweWindowAgain(window: Owed): Promise<boolean> {
   if (window.origin !== 'inbound') return false;
   const [failed] = await db
@@ -44,10 +43,6 @@ export async function oweWindowAgain(window: Owed): Promise<boolean> {
   return true;
 }
 
-/**
- * A runner turn handed its window off and then could not answer it: the window is recorded unreachable
- * with why, so {@link OWED_TRIES} counts it, and owed again. False where the window is gone or not owed.
- */
 export async function oweHandedWindow(windowId: string, failure: string): Promise<boolean> {
   const [row] = await db
     .update(conversationWindows)

@@ -32,7 +32,6 @@ export function refuseProductShape(prompt: string, answer: AskAnswer): void {
   }
 }
 
-/** The language of the room the question is put to: what its people write, else the project's declared content language. */
 async function askedRoomLanguage(projectId: string): Promise<{ vi: boolean; from: string } | null> {
   const room = await deciderRoomLanguage(projectId);
   if (room) return { vi: room.language === 'vi', from: `its people write in it, room ${room.room}` };
