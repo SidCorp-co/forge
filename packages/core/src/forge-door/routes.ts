@@ -75,7 +75,11 @@ const submitBodyAnswer: typeof invalidSubmit = (r, c) => {
       ...issues.flatMap((i) => {
         if (i.code === 'unrecognized_keys') {
           const others = i.keys.filter((k) => k !== 'target');
-          return others.map((k) => ({ code: 'BAD_REQUEST', path: jsonPointer([k]), detail: `Unrecognized key: "${k}"` }));
+          return others.map((k) => ({
+            code: 'BAD_REQUEST',
+            path: jsonPointer([k]),
+            detail: `Unrecognized key: "${k}"`,
+          }));
         }
         if (i.path[0] === 'whereSeen') return [];
         return [{ code: 'BAD_REQUEST', path: jsonPointer(i.path), detail: i.message }];

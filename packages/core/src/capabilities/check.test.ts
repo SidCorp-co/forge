@@ -197,7 +197,10 @@ describe('the capability check (ISS-1693)', () => {
 });
 
 describe('an ask to read a secret value names who may reveal it (ISS-2289 c43, ISS-2266)', () => {
-  const epod: Holdings = { ...NONE, variables: [{ key: 'SENTRY_AUTH_TOKEN', environment: 'production' }] };
+  const epod: Holdings = {
+    ...NONE,
+    variables: [{ key: 'SENTRY_AUTH_TOKEN', environment: 'production' }],
+  };
 
   it('names a person with env.manage, the audited reveal door, and that an agent credential may not', () => {
     const a = answerOf(PROJECT, 'read the value of the Sentry secret', epod, 'master');

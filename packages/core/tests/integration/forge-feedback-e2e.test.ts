@@ -317,7 +317,9 @@ describe('filing feedback about Forge (BC-1 to BC-5, BC-7)', () => {
     expect((res.body.feedback as Body).key).not.toBe(key);
     expect(await counted('feedback')).toBe(2);
   });
+});
 
+describe('filing feedback about Forge through each door (BC-1, BC-7)', () => {
   it('files over MCP with its one target field, and refuses a submit with none (forge_feedback)', async () => {
     const filed = await callTool(tokens.agentPat, 'forge_feedback', {
       action: 'submit',

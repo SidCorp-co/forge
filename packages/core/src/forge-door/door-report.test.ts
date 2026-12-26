@@ -16,7 +16,10 @@ describe('a door report names a REST door by its map name (ISS-2222)', () => {
   });
 
   it('an MCP action keeps its own id, and a name no door holds is refused by name', () => {
-    expect(reportedDoor('feedback.submit')).toMatchObject({ ok: true, door: { id: 'feedback.submit' } });
+    expect(reportedDoor('feedback.submit')).toMatchObject({
+      ok: true,
+      door: { id: 'feedback.submit' },
+    });
     expect(reportedDoor('integration.no_such_door')).toMatchObject({
       code: 'DOOR_REPORT_UNKNOWN_DOOR',
     });

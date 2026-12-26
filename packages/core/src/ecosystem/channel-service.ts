@@ -2,7 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { isPlainObject as isRecord } from '@forge/contracts/document-patch';
 import { db, type Tx } from '../db/client.js';
 import { emitEvent } from '../outbox/index.js';
-import { type ChannelOutcome, lockedSender, notIn, notWithdrawn, refuse, served, settle } from './channel-act.js';
+import {
+  type ChannelOutcome,
+  lockedSender,
+  notIn,
+  notWithdrawn,
+  refuse,
+  served,
+  settle,
+} from './channel-act.js';
 import type { Writer } from './channel-author.js';
 import { checked, parsedOrRefused } from './channel-checks.js';
 import { askGate } from './channel-gate-ask.js';
