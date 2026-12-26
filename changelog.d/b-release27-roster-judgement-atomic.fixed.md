@@ -1,1 +1,1 @@
-**A refused roster judgement writes nothing.** A release's roster judgement records all its verdicts at once or none of them: when one is refused, the verdicts before it are not kept, and the refusal names which verdict of the call it was, so the judge sends the call again whole.
+**A refused roster judgement writes nothing.** A release's roster judgement keeps all its verdicts or none: when one is refused, none is kept, and the refusal names which verdict it was, so the judge resends the whole call.
