@@ -5,14 +5,12 @@ const L = '(?:^|[^a-zà-ỹ0-9])'; // i18n-allow: the Vietnamese letters a word 
 const R = '(?:$|[^a-zà-ỹ0-9])'; // i18n-allow: the Vietnamese letters a word boundary stands for
 const CAPACITY_WORDS = [
   `${L}builders?${R}`,
-  `${L}một\\s+việc\\s+một\\s+lúc${R}`, // i18n-allow: the Vietnamese phrasing being counted
-  `${L}giới\\s+hạn\\s+(?:builder|xây|số\\s+builder)`, // i18n-allow: the Vietnamese phrasing being counted
+  `${L}(?:một\\s+việc\\s+một\\s+lúc|cấu\\s+hình\\s+(?:của\\s+)?(?:phòng|nhóm|kênh|bot))${R}`, // i18n-allow: the Vietnamese phrasing being counted
+  `${L}giới\\s+hạn\\s+(?:builder|xây|số\\s+builder|tin\\s+nhắn|token|mô\\s+hình)`, // i18n-allow: the Vietnamese phrasing being counted
   `${L}(?:build|builder|delivery)\\s+(?:limit|capacity|slots?|concurrency)${R}`,
   `${L}(?:ai|llm|token|usage|model|claude)\\s+(?:quota|budget|limit)${R}`,
   `${L}(?:rate|message)\\s+limits?${R}`,
   `${L}(?:room|channel|group|bot)\\s+(?:config(?:uration)?|settings?)${R}`,
-  `${L}cấu\\s+hình\\s+(?:của\\s+)?(?:phòng|nhóm|kênh|bot)${R}`, // i18n-allow: the Vietnamese phrasing being counted
-  `${L}giới\\s+hạn\\s+(?:tin\\s+nhắn|token|mô\\s+hình)${R}`, // i18n-allow: the Vietnamese phrasing being counted
 ];
 export const CAPACITY_PATTERN = CAPACITY_WORDS.join('|');
 export const PROCESS_WORDS_PATTERN = [

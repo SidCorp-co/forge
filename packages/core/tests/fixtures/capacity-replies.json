@@ -1,0 +1,13 @@
+{
+  "refused": [
+    "The AI quota for this project is used up.",
+    "We hit the rate limit, so it waits.",
+    "The room configuration only lets one ask a minute.",
+    "Em đã đổi cấu hình nhóm này rồi ạ.",
+    "Giới hạn tin nhắn của phòng là 30 mỗi phút."
+  ],
+  "passed": [
+    "Cấu hình sản phẩm đã lưu, anh tải lại trang nhé.",
+    "Your notification settings are saved."
+  ]
+}

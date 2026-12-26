@@ -1,22 +1,15 @@
-// The words of our process in a users' room (ISS-1561 6a, owner 2026-12-04): see the pattern. // i18n-allow: names the Vietnamese words policed
-// verdict, master, landing, a branch, commit, a session. A person in a users' room reads what
-// changed for them, never how the work was recorded, so a reply holding one is refused by name and the
-// agent writes it again in plain words. Only a room session's `reply` into a room the product's users
-// read is read; the technical thread and a team room are not. The same words are counted by the daily
-// rule (`reply-patterns.ts:PROCESS_WORDS_PATTERN`, read inside `ledger_text`): one source for both.
+// A users' room reads what changed for them, never our process, capacity or configuration (ISS-1561, ISS-1717 c11).
 
 import { readersOf } from './grants.js';
 import { no, type Outcome } from './outcome.js';
 import { CAPACITY_PATTERN, PROCESS_WORDS_PATTERN } from './reply-patterns.js';
 import { insertAction, type RoomRow } from './store.js';
 
-/** The first process word a text holds, as it was written, or null. */
 export function processWordIn(text: string): string | null {
   const found = new RegExp(PROCESS_WORDS_PATTERN, 'i').exec(text);
   return found ? found[0].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').trim() : null;
 }
 
-/** Null where the post may go; otherwise the refusal, recorded on the thread with nothing posted. */
 export async function processWordRefusal(
   room: RoomRow,
   conversationId: string | null,

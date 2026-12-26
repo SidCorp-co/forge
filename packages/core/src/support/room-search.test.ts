@@ -1,9 +1,5 @@
-/**
- * ISS-1717 c24 (ISS-1607): a room agent reads and searches its own project's bound rooms and cases;
- * another project's group or records, and the operations room, are refused by name.
- *
- * @direct-test-of packages/core/src/support/room-search.ts
- */
+// ISS-1717 c24 (ISS-1607): a room reads its own project's rooms and cases; another project is refused.
+// @direct-test-of packages/core/src/support/room-search.ts
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomRow } from './store.js';

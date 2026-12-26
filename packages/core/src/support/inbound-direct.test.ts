@@ -1,10 +1,5 @@
-/**
- * ISS-1717 c21 (ISS-1623): the owner's direct message with the bot is never a room. A message in a
- * direct room reaches no room agent: no room is opened for it, nothing is recorded, no receiver or
- * session is handed it, even where a binding names that room.
- *
- * @direct-test-of packages/core/src/support/inbound.ts
- */
+// ISS-1717 c21 (ISS-1623): a message in the owner's direct room with the bot reaches no room agent.
+// @direct-test-of packages/core/src/support/inbound.ts
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -83,7 +78,6 @@ describe("ISS-1623: a message in the owner's direct room reaches no room agent",
         m: ownerDm,
         shape: 'direct',
       });
-      // the planted red: a direct room taken as a group opens a room and hands the message on
       expect(reached.calls).toEqual([]);
     });
   }

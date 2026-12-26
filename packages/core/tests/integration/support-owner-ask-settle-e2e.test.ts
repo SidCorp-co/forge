@@ -18,11 +18,7 @@ import { AgentWorld, OWNER_ID } from '../helpers/support-agent-world.js';
 
 // @direct-test-of packages/core/src/support/owner-settle.ts
 // @direct-test-of packages/core/src/support/master-tell.ts
-//
-// ISS-1717 c6 (ISS-1644, ISS-1686): an owner ask recorded before ask_owner retired (ISS-2027) is still
-// settled by its id from his project's technical thread, citing his message, and his answer starts a
-// turn in the asker's thread; a master tells a result by the ask id alone; an unknown or another
-// project's id is refused by name and tells nothing.
+// ISS-1717 c6: an owner ask recorded before ask_owner retired (ISS-2027) still settles by its id.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
@@ -31,7 +27,6 @@ const BABO = {
   persona: 'You are Babo. You coordinate Forge and delivery for the team.',
   grants: ['read'],
 };
-// a 1x1 PNG, as the owner's screenshot
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
