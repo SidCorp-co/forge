@@ -249,6 +249,8 @@ export interface ScreenedTurnArgs {
    * it drew, and the stage is told whose words went out, which decides the blocks released with them.
    */
   stage?: TurnBlockStage;
+  /** The reply goes to a chat room, which hears no sentence of core's: a held part goes out without the notice. */
+  chatRoom?: boolean;
   log?: Record<string, unknown>;
 }
 
@@ -277,8 +279,8 @@ export type ScreenedTurn =
  * An issue link written as a hash route is pointed at the path the web serves before anything is
  * judged. A refused answer is rewritten within the door's budget, and the rewrite is held to the
  * same screen and to the answer it rewrites. Where no rewrite passes, the first answer goes out as
- * the part the check passed, each refused clause cut and a notice naming what was left out, with the
- * blocks its reads drew (REQ-41 BC-3). Where nothing passes, or the model wrote nothing, nothing goes
+ * the part the check passed, each refused clause cut and, outside a chat room, a notice naming what
+ * was left out, with the blocks its reads drew (REQ-41 BC-3). Where nothing passes, or the model wrote nothing, nothing goes
  * out: core never stands in for an answer the agent could give (ISS-875).
  */
 export async function screenedTurnReply(args: ScreenedTurnArgs): Promise<ScreenedTurn> {
@@ -377,7 +379,8 @@ export async function screenedTurnReply(args: ScreenedTurnArgs): Promise<Screene
  * A held reply as the part the check passed (REQ-41 BC-3): the clauses left once each refused one is
  * cut, the blocks the first answer's reads drew, and the one notice naming what was left out. With
  * neither text nor a block it is null, and the reply is withheld. A check that could not run cuts
- * nothing: that failure is Forge's, and the reply is withheld whole.
+ * nothing: that failure is Forge's, and the reply is withheld whole. A chat room hears no sentence of
+ * core's (ISS-2111 c16): it is sent the checked text alone, and with none, nothing.
  */
 async function partialReply(
   args: ScreenedTurnArgs,
@@ -393,13 +396,17 @@ async function partialReply(
     return part.shown ? screened(part.shown, args.door, await screen(part.shown)) : null;
   }
   const blocks = args.stage?.of(0).length ?? 0;
-  if (!part.shown && blocks === 0) return null;
+  if (!part.shown && (blocks === 0 || args.chatRoom)) return null;
   const held: HeldPart = heldPartSchema.parse({
     verdict: 'partial',
     shown: part.shown,
     blocks,
     held: part.held,
   });
+  if (args.chatRoom) {
+    const admitted = screened(part.shown, args.door, await screen(part.shown));
+    return admitted ? { ...admitted, held } : null;
+  }
   const notice = heldPartNotice(held.held);
   if (!part.shown) return { ...codeAuthored(notice), held };
   const text = `${part.shown}\n\n${notice}`;

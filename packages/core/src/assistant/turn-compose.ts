@@ -313,6 +313,7 @@ async function screenReply(
     offeredTools,
     setPhase: ctx.setPhase,
     stage: ctx.stage,
+    chatRoom: req.venue.adapter !== 'web',
     ...(req.log ? { log: req.log } : {}),
     retry: async (instruction) => {
       const { again, asks, run } = retry(instruction);

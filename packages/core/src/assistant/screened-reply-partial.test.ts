@@ -66,7 +66,7 @@ const block = (): StagedBlock => ({
   askerUserId: 'u-1',
 });
 
-async function screen(first: string, opts: { blocks?: number } = {}) {
+async function screen(first: string, opts: { blocks?: number; chatRoom?: boolean } = {}) {
   const stage = new TurnBlockStage();
   for (let i = 0; i < (opts.blocks ?? 0); i += 1) await stage.stage.hold(block());
   const message = await screenedTurnReply({
@@ -82,6 +82,7 @@ async function screen(first: string, opts: { blocks?: number } = {}) {
     toolResults: () => [STATUS],
     namedResults: () => [{ name: 'forge_project_status', text: STATUS }],
     stage,
+    ...(opts.chatRoom ? { chatRoom: true } : {}),
   });
   return { message, kept: stage.kept() };
 }
@@ -116,6 +117,23 @@ describe('a reply the check holds shows the part it could check (REQ-41 BC-3)', 
 
   it('is withheld, with nothing said in its place, only where no clause and no block is left', async () => {
     const { message, kept } = await screen(UNBACKED);
+    expect(message).toBeNull();
+    expect(kept).toHaveLength(0);
+  });
+});
+
+// ISS-2111 c16 (judge 2026-12-26): the notice is core's English sentence, and it reached a chat room
+// on the receiver's reply path. A room is sent the checked part alone, and with none, nothing.
+describe("a chat room hears no sentence of core's under a held reply (ISS-2111 c16)", () => {
+  it('sends the checked clause alone, without the notice', async () => {
+    const { message } = await screen(`${CHECKED} ${UNBACKED}`, { chatRoom: true });
+    expect(message?.text).toBe(CHECKED);
+    expect(message?.held).toMatchObject({ verdict: 'partial', shown: CHECKED });
+    expect(message?.proof).not.toBeNull();
+  });
+
+  it('sends nothing where no clause is left, even with a block drawn', async () => {
+    const { message, kept } = await screen(UNBACKED, { blocks: 1, chatRoom: true });
     expect(message).toBeNull();
     expect(kept).toHaveLength(0);
   });

@@ -18,7 +18,7 @@ const RETIRED = [
   'LAST_RESORT_LINES',
   'ESCALATION_FALLBACK_REPLY',
 ];
-const POSTERS = /\b(postInThread|postTo|postTechnical|postTopLevel|postForTopLevel)\(/;
+const POSTERS = /\b(postInThread|postTo|postTechnical|postTopLevel|postForTopLevel)\(|\.deliver\(/;
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -42,6 +42,28 @@ const REVIEWED: Record<string, string> = {
   'support/product-decider-delivery.ts': "the asker's own question words, no heading of core's",
   'support/project-thread.ts': 'a structural thread opener: the project name, no sentence',
   'support/report-thread.ts': 'a structural thread opener for reports',
+  'assistant/turn-runner.ts':
+    "the room agent's screened reply; a held part reaches a room without core's notice",
+  'conversations/conversation-agent-bridge.ts':
+    "the agent session's screened reply; a failed or held turn posts nothing in a room (settleUnanswered)",
+  'assistant/authority-refusal.ts': 'a refusal naming what the person may not do',
+  'widget/turn.ts': "a client site's widget visitor, never a chat room",
+};
+
+/** Sentence literals a poster may hold, each by why it is no room prose: a refusal, or a web-only line. */
+const EXEMPT_LITERALS: Record<string, string> = {
+  'assistant/authority-refusal.ts:I cannot answer in this room': 'a refusal by name',
+  'conversations/conversation-agent-bridge.ts:The reply is kept on the Agent session':
+    'the held notice, web venues alone: a room goes to settleUnanswered',
+};
+const exempt = (rel: string, line: string) =>
+  Object.keys(EXEMPT_LITERALS).some(
+    (k) => k.startsWith(`${rel}:`) && line.includes(k.slice(rel.length + 1)),
+  );
+
+/** Sentences core composes for a reader, each reaching only a venue that is not a chat room (ISS-2111 c16). */
+const CORE_SENTENCES: Record<string, { builder: string; guard: RegExp }> = {
+  'assistant/screened-reply.ts': { builder: 'heldPartNotice(', guard: /if \(args\.chatRoom\)/ },
 };
 
 const HAND_FACTS = [
@@ -59,6 +81,23 @@ describe('no non-master caller of a room-posting door passes a core-written lite
   it('every caller is reviewed: a new one names why its text is not core prose, or hands facts', () => {
     const unreviewed = callers.filter((f) => !(f in REVIEWED));
     expect(unreviewed, `unreviewed room posters: ${unreviewed.join(', ')}`).toEqual([]);
+  });
+
+  it('a sentence core composes reaches no chat room: its one caller guards the room, and the room path sets it', () => {
+    const builders = sources(SRC).filter((f) => /\bheldPartNotice\(/.test(readFileSync(f, 'utf8')));
+    expect(builders.map((f) => f.slice(SRC.length + 1))).toEqual(Object.keys(CORE_SENTENCES));
+    for (const [rel, { builder, guard }] of Object.entries(CORE_SENTENCES)) {
+      const text = readFileSync(join(SRC, rel), 'utf8');
+      const at = text.indexOf(builder, text.indexOf('async function partialReply'));
+      expect(
+        guard.test(text.slice(0, at)),
+        `${rel} composes ${builder} with no room guard before it`,
+      ).toBe(true);
+    }
+    const compose = readFileSync(join(SRC, 'assistant/turn-compose.ts'), 'utf8');
+    expect(compose, 'the room reply path does not tell the screen it answers a chat room').toMatch(
+      /chatRoom: req\.venue\.adapter !== 'web'/,
+    );
   });
 
   it('the notices core used to write are facts handed to the agent, never a post', () => {
@@ -80,7 +119,7 @@ describe('no non-master caller of a room-posting door passes a core-written lite
         readFileSync(join(SRC, rel), 'utf8')
           .split('\n')
           .map((l, i) => ({ l, at: `${rel}:${i + 1}` }))
-          .filter(({ l }) => !/^\s*(\/\/|\*|\/\*)/.test(l) && SENTENCE.test(l))
+          .filter(({ l }) => !/^\s*(\/\/|\*|\/\*)/.test(l) && SENTENCE.test(l) && !exempt(rel, l))
           .map(({ l, at }) => `${at}: ${l.trim().slice(0, 100)}`),
       );
     expect(hits, `a core-written room sentence in a poster:\n${hits.join('\n')}`).toEqual([]);
