@@ -10,6 +10,9 @@ import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { recordPromise, roomPromisesOwed } from '../../src/support/master-promise.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
+import { knownThread } from '../../src/support/outcome.js';
+import { reactAct } from '../../src/support/react-act.js';
+import { requestSlips } from '../../src/support/request-slips.js';
 import { roomById } from '../../src/support/store.js';
 import { api } from '../helpers/api.js';
 import { createTestProject, rows } from '../helpers/factories.js';
@@ -22,6 +25,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-promise.ts
 // @direct-test-of packages/core/src/support/placed-exchange.ts
 // @direct-test-of packages/core/src/support/thread-answer.ts
+// @direct-test-of packages/core/src/support/request-slips.ts
 // @direct-test-of packages/core/drizzle/migrations/0803_a_retracted_backlog_message_no_master_answered_is_owed_again.sql
 // ISS-2207 / FB-836: what a master post settles and shows, whose promise it is, a fact placed before the v6 teaching,
 // and which rows migration 0803 restores.
@@ -237,6 +241,74 @@ describe('ISS-2288 c11: a request stays owed until its outcome is posted', () =>
     const outcome = await post({ text: 'Báo cáo tháng đây ạ.', answers: [asked], closes: promise });
     expect(outcome.status, JSON.stringify(outcome.body)).toBe(201);
     expect(await owedTo(w.projectId)).toEqual([]);
+  });
+});
+
+describe('ISS-2288 c9: a request gets a reaction within 10 minutes, then exactly one result in its thread', () => {
+  it('goes red on a late or missing reaction, on no result past a status line, and on two results', async () => {
+    await clear();
+    const room = (await roomById(roomId)) as NonNullable<Awaited<ReturnType<typeof roomById>>>;
+    const thread = await chat.say(chat.bob, 'Anh cần đổi ca tuần sau.');
+    await expect.poll(() => knownThread(room, thread), { timeout: 20_000 }).toBeTruthy();
+    const request = (min: number, text: string) =>
+      seedPlaced({
+        text,
+        created: new Date(Date.now() - min * MIN),
+        projects: [w.projectId],
+        points: ['wait:open'],
+        thread,
+      });
+    const externalOf = async (id: string) =>
+      String(
+        (
+          await rows<{ e: string }>(
+            sql`SELECT external_id AS e FROM support_actions WHERE id = ${id}::uuid`,
+          )
+        )[0]?.e,
+      );
+    const react = async (id: string, afterMin: number) => {
+      const message = await externalOf(id);
+      const out = await reactAct(room, { action: 'react', thread, message, emoji: 'eyes' });
+      expect(out.ok, JSON.stringify(out)).toBe(true);
+      await rows(
+        sql`UPDATE support_actions SET created_at = (SELECT created_at FROM support_actions WHERE id = ${id}::uuid) + make_interval(mins => ${afterMin})
+            WHERE tool = 'react' AND external_id = ${message}`,
+      );
+    };
+    const post = (body: Record<string, unknown>) =>
+      api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
+        thread,
+        rid: chat.rid,
+        ...body,
+      });
+    const slipsOf = async () =>
+      Object.fromEntries((await requestSlips([roomId])).map((r) => [r.id, r.slips]));
+
+    const unacknowledged = await request(30, 'no reaction');
+    const statusOnly = await request(29, 'status only');
+    await react(statusOnly, 2);
+    await post({
+      text: 'Em đang đổi ca, xong em báo.',
+      answers: [statusOnly],
+      promise: { what: 'change the shift' },
+    });
+    const twice = await request(28, 'two results');
+    await react(twice, 2);
+    await post({ text: 'Đã đổi ca.', answers: [twice] });
+    await post({ text: 'Ca mới là ca chiều.', answers: [twice] });
+    const kept = await request(27, 'kept');
+    await react(kept, 2);
+    await post({ text: 'Đã đổi sang ca sáng.', answers: [kept] });
+    const late = await request(26, 'late reaction');
+    await react(late, 15);
+    await post({ text: 'Đã đổi ca cho anh.', answers: [late] });
+
+    expect(await slipsOf()).toEqual({
+      [unacknowledged]: ['no-reaction-in-10-min', 'no-result-yet'],
+      [statusOnly]: ['no-result-yet'],
+      [twice]: ['more-than-one-result'],
+      [late]: ['no-reaction-in-10-min'],
+    });
   });
 });
 
