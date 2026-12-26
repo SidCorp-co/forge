@@ -21,6 +21,8 @@ let recordFails = false;
 const recordedAsDelivery: unknown[] = [];
 const silences: string[] = [];
 let placement: unknown = { found: true, checked: 1, unplaced: [] };
+const owed: { windowId: string; failure: string }[] = [];
+const roomPosts: string[] = [];
 
 vi.mock('../agent-sessions/index.js', async () => {
   const { messageRoleToTurnRole } = await import('../agent-sessions/turns-helpers.js');
@@ -81,6 +83,13 @@ vi.mock('./transcript.js', () => ({
   },
 }));
 
+vi.mock('./window-owed.js', () => ({
+  oweHandedWindow: async (windowId: string, failure: string) => {
+    owed.push({ windowId, failure });
+    return true;
+  },
+}));
+
 const { registerConversationAgentBridge } = await import('./conversation-agent-bridge.js');
 const { registerConversationTransport } = await import('./ports.js');
 
@@ -90,6 +99,14 @@ registerConversationTransport({
     delivered.push(message.text);
     released.push([...(opts?.blocks ?? [])]);
     return { messageId: 'm-1' };
+  },
+  fetchHistory: async () => [],
+});
+registerConversationTransport({
+  adapter: 'rocketchat',
+  deliver: async (_venue, message) => {
+    roomPosts.push(message.text);
+    return { messageId: 'rc-1' };
   },
   fetchHistory: async () => [],
 });
@@ -147,6 +164,61 @@ beforeEach(() => {
   recordedAsDelivery.length = 0;
   silences.length = 0;
   placement = { found: true, checked: 1, unplaced: [] };
+  owed.length = 0;
+  roomPosts.length = 0;
+});
+
+/** The same session, asked in a Rocket.Chat room through the chat door. */
+function inRoom(s: ReturnType<typeof session>) {
+  const meta = s.metadata.conversationAgent;
+  return {
+    ...s,
+    metadata: {
+      ...s.metadata,
+      conversationAgent: {
+        ...meta,
+        door: 'agent-chat-completion',
+        venue: { adapter: 'rocketchat', externalId: 'chat.test G1 t1', shape: 'group', projectId: 'p-1' },
+      },
+    },
+  };
+}
+
+// ISS-2111 c16: a chat room's person reads no sentence of core's. The failed-turn line and the
+// held-reply notice reached Rocket.Chat rooms at dev.1157; a turn that could not answer now posts
+// nothing there and owes its window one more turn, and a held reply stays on the marker.
+describe('a room turn that could not answer posts no sentence of core', () => {
+  it.each([
+    ['crashed', () => session('failed', 'agent_killed')],
+    ['left no reply', () => session('completed')],
+    ['ended unnamed', () => session('failed', 'provider_overloaded')],
+  ])('a turn that %s posts nothing in the room and owes its window again', async (_why, make) => {
+    transcript = [];
+    await deliver?.(inRoom(make()));
+    expect(roomPosts).toEqual([]);
+    expect(recorded).toEqual([]);
+    expect(owed).toHaveLength(1);
+    expect(owed[0]?.windowId).toBe('w-1');
+    expect(stamped('failure')).toEqual([owed[0]?.failure]);
+    expect(stamped('deliveredAt')).toHaveLength(1);
+  });
+
+  it('a held reply posts no notice in the room, stays on the marker, and owes its window again', async () => {
+    transcript = said('Mình sẽ kiểm tra lại độ rộng panel và báo lại bạn sau.'); // i18n-allow: an empty promise the screen holds
+    await deliver?.(inRoom(session('completed')));
+    expect(roomPosts).toEqual([]);
+    const [held] = stamped('held') as Array<{ refusals: Array<{ rule: string }> }>;
+    expect(held?.refusals.map((r) => r.rule)).toEqual(['no-empty-promise']);
+    expect(owed[0]?.failure).toContain('(no-empty-promise)');
+    expect(stamped('failure')).toEqual([]);
+  });
+
+  it('a passing reply still goes to the room as written', async () => {
+    transcript = said(HELD);
+    await deliver?.(inRoom(session('completed')));
+    expect(roomPosts).toEqual([HELD]);
+    expect(owed).toEqual([]);
+  });
 });
 
 // A web room shows only its transcript, so the row is the delivery: a write that fails is a reply

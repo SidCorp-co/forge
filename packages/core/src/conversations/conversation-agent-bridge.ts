@@ -42,6 +42,7 @@ import { codeAuthored, conversationTransport, type ScreenedMessage, screened } f
 import { endRoomReceiverTurn } from './room-receiver.js';
 import { recordDeliveredReply, recordSilence } from './transcript.js';
 import { unplacedRefusal, windowPlacement } from './tree-completion.js';
+import { oweHandedWindow } from './window-owed.js';
 
 type SessionRow = typeof agentSessions.$inferSelect;
 
@@ -393,6 +394,10 @@ async function deliverConversationAgentReplyOnce(session: SessionRow): Promise<v
     await settleSilently(session, meta, staged, transport);
     return;
   }
+  if (outcome.kind !== 'answered' && meta.venue.adapter !== 'web') {
+    await settleUnanswered(session, meta, staged, transport, outcome);
+    return;
+  }
   const { message } = outcome;
   if (outcome.kind === 'held') {
     await setSessionMarkerField(session.id, CONVERSATION_AGENT_MARKER, 'held', outcome.held);
@@ -457,6 +462,43 @@ async function settleSilently(
       logger.warn(
         { err, sessionId: session.id, conversationId: meta.conversationId },
         'conversation-agent-bridge: declined, but the settled event was not published',
+      ),
+    );
+}
+
+/**
+ * A chat room's person reads no sentence of core's (ISS-2111 c16): a turn that failed or whose reply was
+ * held posts nothing there, and its window is owed one more turn. The held reply stays on the marker.
+ */
+async function settleUnanswered(
+  session: SessionRow,
+  meta: ConversationAgentMeta,
+  staged: readonly StagedBlock[],
+  transport: NonNullable<ReturnType<typeof conversationTransport>>,
+  outcome: Extract<Outcome, { kind: 'failed' | 'held' }>,
+): Promise<void> {
+  const failure =
+    outcome.kind === 'failed'
+      ? outcome.failure
+      : `the reply check held the reply: ${heldBecause(outcome.held.refusals)}`;
+  if (outcome.kind === 'held') {
+    await setSessionMarkerField(session.id, CONVERSATION_AGENT_MARKER, 'held', outcome.held);
+  } else {
+    await stampDropped(session, meta, staged, `no reply went out: ${failure}`);
+  }
+  const owed = await oweHandedWindow(meta.windowId, failure);
+  await stampDelivered(session.id);
+  if (outcome.kind === 'failed') await stampFailure(session.id, failure);
+  logger.warn(
+    { sessionId: session.id, conversationId: meta.conversationId, owed, failure },
+    'conversation-agent-bridge: no reply went to the room; core posts nothing in its place',
+  );
+  await transport
+    .notifySettled?.(meta.venue)
+    .catch((err: unknown) =>
+      logger.warn(
+        { err, sessionId: session.id, conversationId: meta.conversationId },
+        'conversation-agent-bridge: unanswered, but the settled event was not published',
       ),
     );
 }

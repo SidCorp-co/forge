@@ -43,3 +43,16 @@ export async function oweWindowAgain(window: Owed): Promise<boolean> {
   });
   return true;
 }
+
+/**
+ * A runner turn handed its window off and then could not answer it: the window is recorded unreachable
+ * with why, so {@link OWED_TRIES} counts it, and owed again. False where the window is gone or not owed.
+ */
+export async function oweHandedWindow(windowId: string, failure: string): Promise<boolean> {
+  const [row] = await db
+    .update(conversationWindows)
+    .set({ decision: 'unreachable', decisionDetail: { failure } })
+    .where(eq(conversationWindows.id, windowId))
+    .returning();
+  return row ? oweWindowAgain(row) : false;
+}
