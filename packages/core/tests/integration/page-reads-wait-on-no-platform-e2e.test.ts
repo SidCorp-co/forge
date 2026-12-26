@@ -1,7 +1,5 @@
-// ISS-2304 r6: the standings and the owed read serve the deploy state and the probe as last observed,
-// with when, refreshed in the background; no page request waits on an outbound call. Live on
-// 5d240420d8 each waited 234-444 ms on Coolify and the probe. Here both answer after SLOW_MS: a request
-// that waits on either sends an outbound call inside its own Server-Timing and takes longer than it.
+// ISS-2304 r6: standings and the owed read wait on no platform; on 5d240420d8 each waited 234-444 ms.
+// Coolify and the probe answer after SLOW_MS: a request waiting on either counts an outbound call.
 // @direct-test-of packages/core/src/db/observed-reads.ts
 // @direct-test-of packages/core/src/release-batch/serving-reading.ts
 // @direct-test-of packages/core/src/standing/routes.ts
@@ -30,7 +28,6 @@ let asked = 0;
 
 type Observed = { what: string; observedAt: string | null };
 
-/** One GET: its status, body, outbound calls by its own Server-Timing, and wall time. */
 async function read(path: string) {
   const started = performance.now();
   const res = await app.request(path, { headers: { Authorization: `Bearer ${token}` } });
@@ -116,7 +113,10 @@ describe('a page read waits on no platform', () => {
       expect(r.ms, path).toBeLessThan(SLOW_MS);
       const shown = r.body.observed as Observed[];
       expect(shown.map((o) => o.what)).toContain('live: deploy state and probe');
-      expect(shown.filter((o) => o.observedAt !== null), path).toEqual([]);
+      expect(
+        shown.filter((o) => o.observedAt !== null),
+        path,
+      ).toEqual([]);
     }
   }, 60_000);
 
@@ -129,7 +129,8 @@ describe('a page read waits on no platform', () => {
       expect(r.ms, path).toBeLessThan(SLOW_MS);
       const shown = r.body.observed as Observed[];
       expect(shown.map((o) => o.what)).toContain('live: deploy state and probe');
-      for (const o of shown) expect(Date.parse(o.observedAt ?? ''), o.what).toBeLessThan(Date.now());
+      for (const o of shown)
+        expect(Date.parse(o.observedAt ?? ''), o.what).toBeLessThan(Date.now());
     }
   }, 60_000);
 });
