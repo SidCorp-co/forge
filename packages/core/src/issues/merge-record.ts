@@ -506,3 +506,39 @@ export async function replaceClosedLanding(
   await emitEvent(executor, 'issue.updated', { ...args, fields, via: 'correction', after });
   return wrote.mergedAt;
 }
+
+/**
+ * A later landing moves an observed mark forward (ISS-2178, `mark-forward.ts:forwardMark`): the
+ * named commit replaces the held one only while the held one still stands and the issue is open.
+ * Returns the written row, or null when the mark moved under the read.
+ */
+export async function writeMarkForward(
+  tx: Tx,
+  args: { issueId: string; held: string; named: string; mergedAt: Date | null; target: string | null },
+) {
+  const [wrote] = await tx
+    .update(issues)
+    .set({
+      mergedCommitSha: args.named,
+      mergedAt: args.mergedAt ? sqlTimestamp(args.mergedAt) : sql`now()`,
+      mergedHead: null,
+      mergedPaths: null,
+      ...(args.target ? { mergedTarget: args.target } : {}),
+      updatedAt: sql`now()`,
+    })
+    .where(
+      and(
+        eq(issues.id, args.issueId),
+        ne(issues.status, 'closed'),
+        sql`lower(${issues.mergedCommitSha}) = ${args.held}`,
+      ),
+    )
+    .returning({
+      mergedAt: issues.mergedAt,
+      mergedCommitSha: issues.mergedCommitSha,
+      mergedLanding: issues.mergedLanding,
+      mergedArtifacts: issues.mergedArtifacts,
+      mergedTarget: issues.mergedTarget,
+    });
+  return wrote ?? null;
+}

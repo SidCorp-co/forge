@@ -5,10 +5,9 @@
 import type { MergeRefusalCode } from '@forge/contracts/issues';
 import type { FileChange } from '@forge/contracts/landing-artifacts';
 import type { OutboxActor } from '@forge/contracts/outbox-events';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import { issues } from '../db/schema.js';
-import { sqlTimestamp } from '../db/sql-timestamp.js';
 import { refuser } from '../lib/refusal.js';
 import { emitEvent } from '../outbox/index.js';
 import { insertActivityRow } from './activity-log.js';
@@ -21,7 +20,7 @@ import {
   wholeCommitRefusal,
 } from './landing-evidence.js';
 import { recordStampPaths } from './mark-writes.js';
-import type { MergeRecord } from './merge-record.js';
+import { type MergeRecord, writeMarkForward } from './merge-record.js';
 
 const refuse = refuser<MergeRefusalCode>('MERGE_MARK_REFUSED');
 
@@ -95,30 +94,13 @@ async function writeForward(
     .where(eq(issues.id, issueId))
     .for('update')
     .limit(1);
-  const [wrote] = await tx
-    .update(issues)
-    .set({
-      mergedCommitSha: later.named,
-      mergedAt: args.mergedAt ? sqlTimestamp(args.mergedAt) : sql`now()`,
-      mergedHead: null,
-      mergedPaths: null,
-      ...(args.target ? { mergedTarget: args.target } : {}),
-      updatedAt: sql`now()`,
-    })
-    .where(
-      and(
-        eq(issues.id, issueId),
-        ne(issues.status, 'closed'),
-        sql`lower(${issues.mergedCommitSha}) = ${later.held}`,
-      ),
-    )
-    .returning({
-      mergedAt: issues.mergedAt,
-      mergedCommitSha: issues.mergedCommitSha,
-      mergedLanding: issues.mergedLanding,
-      mergedArtifacts: issues.mergedArtifacts,
-      mergedTarget: issues.mergedTarget,
-    });
+  const wrote = await writeMarkForward(tx, {
+    issueId,
+    held: later.held,
+    named: later.named,
+    mergedAt: args.mergedAt,
+    target: args.target,
+  });
   if (!prior || !wrote) {
     throw refuse(
       'MARK_ALREADY_STANDS',
