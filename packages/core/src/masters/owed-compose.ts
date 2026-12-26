@@ -4,7 +4,7 @@ import { withQueryLeg } from '../db/query-timing.js';
 import { readAdmissibleIssues, readOwedComments } from '../devices/index.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { withHandover } from './carried.js';
-import { waitsOnEvent, watchedStandings } from './hold-watch.js';
+import { heldQuiet, watchedStandings } from './hold-watch.js';
 import { lastFinishedPassStart } from './last-pass.js';
 import { type Admissible, masterWork, type Owed } from './owed.js';
 import { actionableOwed } from './owed-actionable.js';
@@ -242,7 +242,7 @@ export async function workOf(
   const work = await withHandover(built, projectId, before);
   const slotWait = mode === 'direct' && admissibleNow.some((a) => !a.hold) && slotsFull(slots);
   const lines = workLines(admissibleNow, owedNow, slotWait);
-  const waitingLines = new Set(admissibleNow.filter(waitsOnEvent).map(issueLine));
+  const waitingLines = new Set(admissibleNow.filter(heldQuiet).map(issueLine));
   const added =
     before === null
       ? null

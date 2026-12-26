@@ -1,0 +1,1 @@
+**A board held to a date stops nudging its master once a pass has read the holds.** No idle nudge, placement or owner notice until a hold's date passes; held issues stay listed, and rewriting a hold wakes nobody.
