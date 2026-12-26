@@ -1,4 +1,4 @@
-// Scanner for the comment budget (REQ-140 BC-5): reads JavaScript, TypeScript or Rust once and says per line whether it is
+// Scanner for the comment budget (REQ-140 BC-5): reads JavaScript, TypeScript, Rust or SQL once and says per line whether it is
 // blank, code, a comment or a directive. Numerator: non-blank lines with prose comment text. Denominator: non-blank lines.
 // Directives (suppressions, test-selection declarations, shebang, licence header) are not comments. See scripts/README.md.
 
@@ -20,15 +20,15 @@ const REGEX_KEYWORDS = new Set([
 ]);
 
 const DIRECTIVE =
-  /^(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?\b|@ts-(?:expect-error|ignore|nocheck|check)\b|biome-ignore\b|prettier-ignore\b|istanbul ignore\b|c8 ignore\b|v8 ignore\b|@vitest-environment\b|@jsxImportSource\b|@jsx\b|@direct-test-of\b|@direct-test-when\b|@gate-input\b|@vite-ignore\b|webpackChunkName\b|[@#]__PURE__\b|<reference\s|#region\b|#endregion\b)/;
+  /^(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?\b|@ts-(?:expect-error|ignore|nocheck|check)\b|biome-ignore\b|prettier-ignore\b|istanbul ignore\b|c8 ignore\b|v8 ignore\b|@vitest-environment\b|@jsxImportSource\b|@jsx\b|@direct-test-of\b|@direct-test-when\b|@gate-input\b|@vite-ignore\b|webpackChunkName\b|[@#]__PURE__\b|<reference\s|#region\b|#endregion\b|>\s*statement-breakpoint\b)/;
 
 const LICENCE = /\b(?:copyright|spdx-license-identifier|@license|@preserve|licensed under)\b/i;
 
 const GENERATED_HEAD =
-  /^\s*(?:\/\/|\/\*+|\*)\s*(?:@generated\b|auto-?generated\b|code generated\b|do not edit\b)/i;
+  /^\s*(?:\/\/|\/\*+|\*|--)\s*(?:@generated\b|auto-?generated\b|code generated\b|do not edit\b)/i;
 
 export function isGenerated(path, text) {
-  if (/\.generated\.(?:[cm]?[jt]sx?|rs)$/.test(path)) return true;
+  if (/\.generated\.(?:[cm]?[jt]sx?|rs|sql)$/.test(path)) return true;
   return text.split('\n', 3).some((l) => GENERATED_HEAD.test(l));
 }
 
@@ -42,10 +42,14 @@ function bodyOf(segment) {
 
 const isIdentChar = (c) => c !== undefined && /[A-Za-z0-9_$]/.test(c);
 
-export const languageOf = (path) => (path.endsWith('.rs') ? 'rust' : 'js');
+export const languageOf = (path) => {
+  if (path.endsWith('.rs')) return 'rust';
+  return path.endsWith('.sql') ? 'sql' : 'js';
+};
 
 export function classifyLines(text, lang = 'js') {
   if (lang === 'rust') return kindsOf(text, scanRust(text));
+  if (lang === 'sql') return kindsOf(text, scanSql(text));
   return kindsOf(text, scanJs(text));
 }
 
@@ -357,6 +361,114 @@ function scanRust(text) {
       const word = text.slice(i, j);
       const raw = /^[bc]?r$/.test(word) ? /^(#*)"/.exec(text.slice(j, j + 260)) : null;
       i = raw ? quotedUntil(j + raw[0].length, `"${raw[1]}`, false) : j;
+      continue;
+    }
+    i += 1;
+  }
+  return { code, directive, groups };
+}
+
+const sqlBodyOf = (segment) =>
+  segment
+    .replace(/^\s*(?:--|\/\*+)?/, '')
+    .replace(/\*+\/\s*$/, '')
+    .replace(/^\s*\*+(?!\/)/, '')
+    .trim();
+
+function scanSql(text) {
+  const lines = text.split('\n');
+  const code = new Array(lines.length).fill(false);
+  const directive = new Array(lines.length).fill(false);
+  const groups = [];
+  const n = text.length;
+  let i = 0;
+  let line = 0;
+  let seenCode = false;
+
+  const startGroup = (kind) => {
+    const g = { kind, lines: [], sawCodeBefore: seenCode };
+    groups.push(g);
+    return g;
+  };
+  const quotedUntil = (from, close, escapes) => {
+    let j = from;
+    while (j < n) {
+      if (escapes && text[j] === '\\') {
+        if (text[j + 1] === '\n') {
+          line += 1;
+          code[line] = true;
+        }
+        j += 2;
+        continue;
+      }
+      if (text[j] === close) return j + 1;
+      if (text[j] === '\n') {
+        line += 1;
+        code[line] = true;
+      }
+      j += 1;
+    }
+    return n;
+  };
+
+  while (i < n) {
+    const c = text[i];
+    const next = text[i + 1];
+    if (c === '\n') {
+      line += 1;
+      i += 1;
+      continue;
+    }
+    if (c === ' ' || c === '\t' || c === '\r') {
+      i += 1;
+      continue;
+    }
+    if (c === '-' && next === '-') {
+      const e = text.indexOf('\n', i);
+      const end = e === -1 ? n : e;
+      const last = groups[groups.length - 1];
+      const joins =
+        last?.kind === 'line' &&
+        last.lines.at(-1)?.line === line - 1 &&
+        !code[line] &&
+        !code[line - 1];
+      const g = joins ? last : startGroup('line');
+      g.lines.push({ line, body: sqlBodyOf(text.slice(i, end)) });
+      i = end;
+      continue;
+    }
+    if (c === '/' && next === '*') {
+      const g = startGroup('block');
+      let depth = 1;
+      let j = i + 2;
+      let segFrom = i;
+      while (j < n && depth > 0) {
+        if (text[j] === '/' && text[j + 1] === '*') {
+          depth += 1;
+          j += 2;
+        } else if (text[j] === '*' && text[j + 1] === '/') {
+          depth -= 1;
+          j += 2;
+        } else if (text[j] === '\n') {
+          g.lines.push({ line, body: sqlBodyOf(text.slice(segFrom, j)) });
+          line += 1;
+          segFrom = j + 1;
+          j += 1;
+        } else j += 1;
+      }
+      g.lines.push({ line, body: sqlBodyOf(text.slice(segFrom, j)) });
+      i = j;
+      continue;
+    }
+    code[line] = true;
+    seenCode = true;
+    if (c === "'") {
+      const escapes = (text[i - 1] === 'E' || text[i - 1] === 'e') && !isIdentChar(text[i - 2]);
+      i = quotedUntil(i + 1, "'", escapes);
+      continue;
+    }
+    if (c === '"') {
+      i = quotedUntil(i + 1, '"', false);
       continue;
     }
     i += 1;
