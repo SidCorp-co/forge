@@ -177,3 +177,16 @@ export const postPromisedOf: SQL = sql`(${supportActions.input} ? 'promise')`;
 export const postProjectOf: SQL = sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text)`;
 export const answersOfRow = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+export const postReadOf = (r: {
+  at: Date;
+  tool: string | null;
+  named: unknown;
+  project: string | null;
+  promised?: boolean;
+}): PostRead => ({
+  at: r.at,
+  tool: r.tool,
+  answers: answersOfRow(r.named),
+  project: r.project,
+  promised: Boolean(r.promised),
+});

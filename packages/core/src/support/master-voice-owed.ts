@@ -15,6 +15,7 @@ import {
   postAnswersOf,
   postProjectOf,
   postPromisedOf,
+  postReadOf,
   postSettlesOwed,
   settlesNamedOnly,
 } from './thread-answer.js';
@@ -250,16 +251,7 @@ async function owedRead(
         a.thread === r.thread &&
         a.at > r.createdAt &&
         a.post &&
-        postSettlesOwed(
-          {
-            at: a.at,
-            tool: a.tool,
-            answers: answersOfRow(a.named),
-            project: a.project,
-            promised: a.promised,
-          },
-          messageOf(r),
-        ),
+        postSettlesOwed(postReadOf(a), messageOf(r)),
     );
   const answeredByOther = (r: (typeof rows)[number]) => {
     if (!forProject || r.actorKind === 'core') return null;

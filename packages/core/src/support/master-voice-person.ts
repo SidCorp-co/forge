@@ -16,10 +16,10 @@ import { supportChannelSwitches } from '../db/schema-support-switches.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { roomsOnRid } from './store.js';
 import {
-  answersOfRow,
   postAnswersOf,
   postProjectOf,
   postPromisedOf,
+  postReadOf,
   postSettlesOwed,
   settlesThread,
 } from './thread-answer.js';
@@ -167,21 +167,12 @@ export async function personsReading(
           !later.some(
             (l) =>
               l.thread === p.thread &&
-              postSettlesOwed(
-                {
-                  at: l.at,
-                  tool: l.tool,
-                  answers: answersOfRow(l.named),
-                  project: l.project,
-                  promised: l.promised,
-                },
-                {
-                  id: p.id,
-                  createdAt: p.createdAt,
-                  handedAt: p.handedAt,
-                  projects: p.projects ?? [],
-                },
-              ),
+              postSettlesOwed(postReadOf(l), {
+                id: p.id,
+                createdAt: p.createdAt,
+                handedAt: p.handedAt,
+                projects: p.projects ?? [],
+              }),
           ),
       )
       .map((p) => p.id),

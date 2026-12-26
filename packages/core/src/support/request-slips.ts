@@ -1,9 +1,15 @@
-import { and, eq, gt, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
-import { REACT_TOOL } from './react-act.js';
 import { STATUS_DUE_AFTER_MS } from './master-voice-status.js';
-import { answersOfRow, MASTER_POST, postAnswersOf } from './thread-answer.js';
+import { REACT_TOOL } from './react-act.js';
+import {
+  answersOfRow,
+  answersThread,
+  MASTER_POST,
+  postAnswersOf,
+  postPromisedOf,
+} from './thread-answer.js';
 
 export type RequestSlip = 'no-reaction-in-10-min' | 'no-result-yet' | 'more-than-one-result';
 
@@ -20,7 +26,7 @@ export interface RequestSlipRow {
 const DEFAULT_WINDOW_MS = 3 * 24 * 60 * 60_000;
 
 // A voiced request that broke "a reaction within 10 minutes, then one result" (ISS-2288 c9, owner 2026-12-04); a
-// result is a delivered master post naming it in `answers`, no report and no `promise` (a status line is none).
+// result is a delivered master post (answersThread: no report) naming it in `answers` with no `promise`.
 export async function requestSlips(
   roomIds: readonly string[],
   now: Date = new Date(),
@@ -62,22 +68,26 @@ export async function requestSlips(
           ),
         )
     : [];
-  const posts = await db
-    .select({ id: supportActions.id, named: sql<unknown>`${postAnswersOf}` })
+  const answers = await db
+    .select({
+      id: supportActions.id,
+      tool: supportActions.tool,
+      named: sql<unknown>`${postAnswersOf}`,
+      promised: sql<boolean>`${postPromisedOf}`,
+    })
     .from(supportActions)
     .where(
       and(
         inArray(supportActions.roomId, [...roomIds]),
-        eq(supportActions.tool, MASTER_POST),
+        answersThread,
         isNotNull(supportActions.externalId),
-        isNull(sql`${supportActions.input}->'report'`),
-        sql`NOT (${supportActions.input} ? 'promise')`,
         sql`${postAnswersOf} ?| ARRAY[${sql.join(
           asked.map((a) => sql`${a.id}`),
           sql`, `,
         )}]::text[]`,
       ),
     );
+  const posts = answers.filter((p) => p.tool === MASTER_POST && !p.promised);
   return asked
     .map((a) => {
       const due = a.createdAt.getTime() + STATUS_DUE_AFTER_MS;
