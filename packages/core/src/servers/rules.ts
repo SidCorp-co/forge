@@ -380,12 +380,17 @@ export const AGENT_HELD_MS = CLAIM_LEASE_MS;
 export const agentHeld = (seenAt: string | null, since: string, now: Date): boolean =>
   new Date(seenAt ?? since).getTime() > now.getTime() - AGENT_HELD_MS;
 
-export function noInfraAgentRefusal(server: {
-  name: string;
-  projectSlug: string;
-  holder: { name: string } | null;
-  agentSeenAt: string | null;
-}): Refusal {
+export function noInfraAgentFault(
+  server: {
+    name: string;
+    projectSlug: string;
+    holder: { name: string } | null;
+    agentSeenAt: string | null;
+    createdAt: string;
+  },
+  now: Date,
+): Refusal | null {
+  if (agentHeld(server.agentSeenAt, server.createdAt, now)) return null;
   const last = server.agentSeenAt
     ? `its agent's last pass was at ${server.agentSeenAt}`
     : 'no agent has ever passed on it';

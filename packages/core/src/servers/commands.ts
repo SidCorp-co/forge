@@ -32,14 +32,13 @@ import { maskedByOrderRules, maskedObject } from './masking.js';
 import { orderParamsFault } from './order-shapes.js';
 import { withheldFailure, withheldObject, withheldText } from './report-shapes.js';
 import {
-  agentHeld,
   claimCutoff,
   commandUnknownRefusal,
   deployVersionRefusal,
   grantEndedRefusal,
   grantStateOf,
   LEASE_COMMAND_RESULT,
-  noInfraAgentRefusal,
+  noInfraAgentFault,
   notReadyRefusal,
   notRunningRefusal,
   notWaitingRefusal,
@@ -247,9 +246,6 @@ export async function orderCommand(
   const found = await resolveServer(projectId, request.server, request.service);
   if (!found.ok) return found;
   const { server, service } = found;
-  if (!agentHeld(server.agentSeenAt, server.createdAt, now)) {
-    return { ok: false, refusals: [noInfraAgentRefusal(server)] };
-  }
   const facts = await readTierFacts(projectId);
   const tier = tierOfResource(
     { kind: 'server', name: server.name, serverEnvironment: server.environment },
@@ -283,6 +279,7 @@ export async function orderCommand(
   const versionFault = deployVersionRefusal(server.kind, request.action, params);
   if (versionFault) return { ok: false, refusals: [versionFault] };
   const fault =
+    noInfraAgentFault(server, now) ??
     paramsSizeFault(params, 'params') ??
     dataReadFault(request.action, params) ??
     orderParamsFault(server.kind, request.action, params);
