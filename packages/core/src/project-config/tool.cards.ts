@@ -115,6 +115,7 @@ export const CARDS = {
     practice: [
       'Each word is looked for in names, refs and descriptions, so HP HOME finds HPHOME_PROD_ADMIN_PASSWORD; try another name before concluding.',
       'A value is read where its project grants it (each hit’s listAt), never here.',
+      'Each ref comes split as scheme and path ({ scheme: secret, path: dev/qa }); a testing profile writes them joined by ://.',
     ],
     example: { projectId: '<project uuid>', query: 'HP HOME admin password' },
     redFlag:

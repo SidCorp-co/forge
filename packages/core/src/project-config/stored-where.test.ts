@@ -8,7 +8,7 @@ import { matchedTerms, type StoredItem, termsOf } from './stored-where.js';
 const item = (name: string, description: string | null = null): StoredItem => ({
   kind: 'variable',
   name,
-  ref: name,
+  ref: { scheme: 'var', path: name },
   environment: null,
   description,
 });

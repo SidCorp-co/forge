@@ -23,6 +23,7 @@ type Body = Record<string, unknown>;
 interface Hit {
   kind: string;
   name: string;
+  ref: { scheme: string; path: string };
   project: { id: string; slug: string };
   here: boolean;
   whole: boolean;
@@ -126,6 +127,21 @@ describe('where is X stored, across the projects the caller reads (ISS-2092 c16)
       body.found?.map((h) => [h.project.id, h.name]),
       raw,
     ).toEqual([[w.a, NAME]]);
+    leaksNothing(raw);
+  });
+
+  it('names a project secret over MCP by its scope and name, its ref split so no scrubber reads it as a credential', async () => {
+    const put = await api(w.session, 'PUT', `/api/projects/${w.a}/secrets/hphome/admin-password`, {
+      value: VALUE_A,
+    });
+    expect(put.status, JSON.stringify(put.body)).toBeLessThan(300);
+    const { raw, body } = await mcpLookup(await pat(null), { projectId: w.b, query: 'hphome admin' });
+    expect(raw).not.toContain('[Filtered]');
+    const secret = body.found?.find((h) => h.kind === 'secret');
+    expect([secret?.name, secret?.ref], raw).toEqual([
+      'hphome/admin-password',
+      { scheme: 'secret', path: 'hphome/admin-password' },
+    ]);
     leaksNothing(raw);
   });
 

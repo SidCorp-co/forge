@@ -1,18 +1,23 @@
 // ISS-2092: where a variable, secret or testing credential is stored across the projects the caller reads, names only.
-import { secretRefOf } from '@forge/contracts/project-config';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { organizationMembers, projectMembers, projects } from '../db/schema.js';
 import { type ProjectReader, visibleProjectsWhere } from '../lib/authz.js';
 import { listSecretNames, listTestingProfiles } from './service.js';
-import { listAllValues } from './variables-store.js';
+import { listAllValues, namedSecretRefOf } from './variables-store.js';
 
 export type StoredKind = 'variable' | 'secret' | 'testing-actor' | 'testing-service';
+
+/** A `scheme://path` ref, given split: the secret scrubber reads a whole `secret:` ref as a credential. */
+export interface StoredRef {
+  scheme: string;
+  path: string;
+}
 
 export interface StoredItem {
   kind: StoredKind;
   name: string;
-  ref: string;
+  ref: StoredRef;
   environment: string | null;
   description: string | null;
 }
@@ -54,7 +59,7 @@ export function termsOf(query: string): string[] {
 const flat = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export function matchedTerms(terms: readonly string[], item: StoredItem): string[] {
-  const hay = flat(`${item.name} ${item.ref} ${item.description ?? ''}`);
+  const hay = flat(`${item.name} ${item.ref.path} ${item.description ?? ''}`);
   return terms.filter((t) => hay.includes(t));
 }
 
@@ -67,18 +72,19 @@ export async function storedIn(projectId: string): Promise<StoredItem[]> {
     listSecretNames(projectId),
     listTestingProfiles(projectId),
   ]);
-  const items: StoredItem[] = variables.map((v) => ({
-    kind: v.key.startsWith('secret://') ? 'secret' : 'variable',
-    name: v.key,
-    ref: v.key.startsWith('secret://')
-      ? v.key
-      : `${v.key}${v.environment ? `@${v.environment}` : ''}`,
-    environment: v.environment,
-    description: `${v.type} variable${v.protected ? ', protected' : ''}`,
-  }));
-  const named = new Set(items.map((i) => i.ref));
+  const items: StoredItem[] = variables.map((v) => {
+    const secret = namedSecretRefOf(v);
+    return {
+      kind: secret ? 'secret' : 'variable',
+      name: secret ?? v.key,
+      ref: secret ? { scheme: 'secret', path: secret } : { scheme: 'var', path: v.key },
+      environment: v.environment,
+      description: `${v.type} variable${v.protected ? ', protected' : ''}`,
+    };
+  });
+  const named = new Set(items.filter((i) => i.kind === 'secret').map((i) => i.name));
   for (const s of secrets) {
-    if (!named.has(s.ref)) items.push(secretItem(s.scope, s.name));
+    if (!named.has(`${s.scope}/${s.name}`)) items.push(secretItem(s.scope, s.name));
   }
   for (const p of profiles) items.push(...profileItems(p.profileId, p.document));
   return items;
@@ -87,10 +93,15 @@ export async function storedIn(projectId: string): Promise<StoredItem[]> {
 const secretItem = (scope: string, name: string): StoredItem => ({
   kind: 'secret',
   name: `${scope}/${name}`,
-  ref: secretRefOf(scope, name),
+  ref: { scheme: 'secret', path: `${scope}/${name}` },
   environment: null,
   description: null,
 });
+
+function refOf(uri: string): StoredRef {
+  const m = /^([a-z][a-z0-9+.-]*):\/\/(.+)$/.exec(uri);
+  return m?.[1] && m[2] ? { scheme: m[1], path: m[2] } : { scheme: 'var', path: uri };
+}
 
 type ProfileDocument = Awaited<ReturnType<typeof listTestingProfiles>>[number]['document'];
 
@@ -99,14 +110,14 @@ function profileItems(profile: string, document: ProfileDocument): StoredItem[] 
     ...Object.entries(document.actors).map(([actor, a]) => ({
       kind: 'testing-actor' as const,
       name: `${profile}/${actor}`,
-      ref: a.credential,
+      ref: refOf(a.credential),
       environment: null,
       description: `testing profile ${profile} actor, role ${a.role}`,
     })),
     ...Object.entries(document.services).map(([service, s]) => ({
       kind: 'testing-service' as const,
       name: `${profile}/${service}`,
-      ref: s.credential,
+      ref: refOf(s.credential),
       environment: null,
       description: `testing profile ${profile} service, ${s.access}`,
     })),
