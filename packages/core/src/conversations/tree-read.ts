@@ -128,15 +128,34 @@ export async function readOpenAsks(viewer: Channel): Promise<TreeAskView[]> {
   return rows.map(askView);
 }
 
-export async function readEffectiveDecisions(viewer: Channel): Promise<TreeDecisionView[]> {
+/** `cited`: transcript ids whose decisions are read whatever project they were made on (a placed reader's, ISS-2227). */
+export async function readEffectiveDecisions(
+  viewer: Channel,
+  cited: readonly string[] = [],
+): Promise<TreeDecisionView[]> {
+  const citing =
+    cited.length === 0
+      ? undefined
+      : and(
+          eq(conversationDecisions.conversationId, viewer.id),
+          sql`${conversationDecisions.evidence} && ARRAY[${sql.join(
+            cited.map((m) => sql`${m}::uuid`),
+            sql`, `,
+          )}]::uuid[]`,
+        );
   const rows = await db
     .select()
     .from(conversationDecisions)
     .where(
       and(
         eq(conversationDecisions.state, 'effective'),
-        inProjects(conversationDecisions.projectId, viewer.scope),
-        visibleIn(viewer, conversationDecisions, projectWideDecision),
+        or(
+          and(
+            inProjects(conversationDecisions.projectId, viewer.scope),
+            visibleIn(viewer, conversationDecisions, projectWideDecision),
+          ),
+          citing,
+        ),
       ),
     )
     .orderBy(asc(conversationDecisions.createdAt))
@@ -178,7 +197,7 @@ export async function readUnplaced(viewer: Channel): Promise<UnplacedView> {
 export async function readBranch(
   viewer: Channel,
   by: { message: string } | { node: string },
-  opts: { archived?: 'include' | undefined } = {},
+  opts: { archived?: 'include' | undefined; cited?: readonly string[] } = {},
 ): Promise<TreeOutcome<TreeBranchView>> {
   let message: { id: string; seq: number; content: string } | null = null;
   let nodeId: string | null = null;
@@ -240,7 +259,7 @@ export async function readBranch(
   }
   const [asks, decisions] = await Promise.all([
     readOpenAsks(viewer),
-    readEffectiveDecisions(viewer),
+    readEffectiveDecisions(viewer, opts.cited),
   ]);
   const view = (m: typeof message) => (m ? { ...m, placed: nodeId !== null } : null);
   if (!nodeId) {
