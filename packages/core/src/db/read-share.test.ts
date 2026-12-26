@@ -15,7 +15,11 @@ function gate<T>() {
 
 function counted<T>(g: { p: Promise<T> }) {
   const reads = { n: 0 };
-  return { reads, read: () => (reads.n++, g.p) };
+  const read = () => {
+    reads.n++;
+    return g.p;
+  };
+  return { reads, read };
 }
 
 const asRequest = <T>(fn: () => Promise<T>) => withReadMemo(fn);

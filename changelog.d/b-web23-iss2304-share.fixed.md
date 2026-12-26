@@ -1,1 +1,1 @@
-**A page reads its Needs you once.** A project's Needs you page and the shell's attention count, asked at once, share the one read in flight instead of each deriving the project's Needs you whole; a write between them still reads afresh.
+**A page reads its Needs you once.** A project's Needs you page and the shell's attention count, asked at once, share one read in flight instead of each deriving it whole; a write between them reads afresh.

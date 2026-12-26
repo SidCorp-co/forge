@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -205,13 +206,16 @@ describe('the context handed to a voiced master with a message', () => {
     const client = (db as unknown as { $client: { unsafe: (...a: unknown[]) => unknown } }).$client;
     const unsafe = client.unsafe;
     const sent: string[] = [];
+    const measuring = new AsyncLocalStorage<true>();
     client.unsafe = (...args: unknown[]) => {
-      sent.push(String(args[0]));
+      if (measuring.getStore()) sent.push(String(args[0]));
       return unsafe(...args);
     };
     try {
-      await withReadMemo(() =>
-        Promise.all(threads.map((t) => pushedContextOf(w.projectId, chat.rid, t))),
+      await measuring.run(true, () =>
+        withReadMemo(() =>
+          Promise.all(threads.map((t) => pushedContextOf(w.projectId, chat.rid, t))),
+        ),
       );
     } finally {
       client.unsafe = unsafe;
