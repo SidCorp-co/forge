@@ -121,7 +121,11 @@ const base = {
 
 describe('the progress block: is work running, and when is it done', () => {
   it('says a line whose latest date is ahead runs longer than similar work, never past that date (FB-1453)', () => {
-    const late = { reason: 'p85_passed' as const, since: '2026-10-16T08:00:00.000Z', byMinutes: 60 };
+    const late = {
+      reason: 'p85_passed' as const,
+      since: '2026-10-16T08:00:00.000Z',
+      byMinutes: 60,
+    };
     const says = progressOf({ ...base, delivery: delivery({ landing: { ...range, late } }) }).says;
     expect(says).toContain('It is running longer than similar work, by about 1 h.');
     expect(says).not.toMatch(/It is late|past its latest|running late/);

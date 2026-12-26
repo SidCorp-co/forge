@@ -227,8 +227,11 @@ agentSessionRoutes.get(
 
     // a channel agent's pane its owner attaches to, as its box named it (ISS-946)
     const paneAttach = c.get('principal') === 'device' ? null : await roomAttachFor(row);
-    // a receiver's turn log, so its page times the running turn and not the session (ISS-2111)
-    return c.json({ ...(await withTranscript(row)), paneAttach, receiver: receiverViewOf(row.metadata) });
+    return c.json({
+      ...(await withTranscript(row)),
+      paneAttach,
+      receiver: receiverViewOf(row.metadata),
+    });
   },
 );
 

@@ -147,7 +147,6 @@ export function webHost(
     if (!isPageRequest(c, rel)) {
       if (NAMES_A_FILE.test(rel) || !build.manifest.routes.some((r) => matchesRoute(r, rel)))
         return next();
-      // a page path asked without text/html: the 404 names the rule, so a probe never reads it as the web down (ISS-2269)
       await next();
       if (c.res.status !== 404) return;
       const accept = c.req.header('accept') ?? 'none';
