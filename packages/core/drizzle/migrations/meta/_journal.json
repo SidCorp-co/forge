@@ -5160,6 +5160,13 @@
       "when": 1852934400000,
       "tag": "0810_a_promise_is_charged_to_the_voice_that_made_it_and_a_master_settles_what_was_answered_without_a_post",
       "breakpoints": true
+    },
+    {
+      "idx": 811,
+      "version": "7",
+      "when": 1853020800000,
+      "tag": "0811_the_master_guide_main_page_says_an_access_goes_to_its_seat_before_a_person",
+      "breakpoints": true
     }
   ]
 }
