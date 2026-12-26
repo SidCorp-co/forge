@@ -7,7 +7,7 @@
 // and one binding's rooms convert together.
 
 import type { MasterVoiceConfig } from '@forge/contracts/support';
-import { findBindingWithConnectionById } from '../integrations/index.js';
+import { heldBindingWithConnection } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { emitEvent } from '../outbox/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
@@ -25,7 +25,7 @@ export function masterVoiceTermsOf(config: unknown): MasterVoiceConfig | null {
 export async function masterVoiceOf(
   room: Pick<RoomRow, 'bindingId'>,
 ): Promise<MasterVoiceConfig | null> {
-  const pair = await findBindingWithConnectionById(room.bindingId);
+  const pair = await heldBindingWithConnection(room.bindingId);
   if (!pair?.binding.active) return null;
   return masterVoiceTermsOf(pair.binding.config);
 }

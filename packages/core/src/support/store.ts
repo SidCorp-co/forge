@@ -8,6 +8,7 @@ import type {
 } from '@forge/contracts/support';
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
+import { memoizedRead } from '../db/read-memo.js';
 import {
   supportActions,
   supportFeedbackLinks,
@@ -83,11 +84,13 @@ export async function releaseSession(tx: Exec, sessionId: string): Promise<void>
 
 /** Every room on group `rid`, of any project and binding, oldest first. */
 export async function roomsOnRid(rid: string): Promise<RoomRow[]> {
-  return db
-    .select()
-    .from(supportRooms)
-    .where(eq(supportRooms.rid, rid))
-    .orderBy(asc(supportRooms.createdAt));
+  return memoizedRead(`roomsOnRid:${rid}`, () =>
+    db
+      .select()
+      .from(supportRooms)
+      .where(eq(supportRooms.rid, rid))
+      .orderBy(asc(supportRooms.createdAt)),
+  );
 }
 
 export async function roomsOfProject(projectId: string): Promise<RoomRow[]> {

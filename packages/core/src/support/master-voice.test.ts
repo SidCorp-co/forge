@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 const m = vi.hoisted(() => ({ binding: vi.fn(), siblings: vi.fn() }));
-vi.mock('../integrations/index.js', () => ({ findBindingWithConnectionById: m.binding }));
+vi.mock('../integrations/index.js', () => ({ heldBindingWithConnection: m.binding }));
 vi.mock('../db/client.js', () => ({ db: {} }));
 vi.mock('../projects/index.js', () => ({ orgSiblingProjects: m.siblings }));
 vi.mock('./thread.js', () => ({ scrubbedForRoom: vi.fn() }));

@@ -15,6 +15,7 @@
 
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { memoizedRead } from '../db/read-memo.js';
 import { issues } from '../db/schema-issues.js';
 import { projects } from '../db/schema-projects.js';
 import { supportActions } from '../db/schema-support.js';
@@ -81,7 +82,15 @@ export async function projectOfKey(
 }
 
 /** Every project a chat room's records reach: the projects of its records and every project its voiced bindings name. */
-export async function candidatesOfChatRoom(
+export function candidatesOfChatRoom(
+  room: Pick<RoomRow, 'rid' | 'projectId'>,
+): Promise<KeyCandidate[]> {
+  return memoizedRead(`candidatesOfChatRoom:${room.rid}:${room.projectId}`, () =>
+    readCandidatesOfChatRoom(room),
+  );
+}
+
+async function readCandidatesOfChatRoom(
   room: Pick<RoomRow, 'rid' | 'projectId'>,
 ): Promise<KeyCandidate[]> {
   const ids = new Set<string>([room.projectId]);

@@ -6,6 +6,7 @@ import { feedbackKey } from '@forge/contracts/feedback';
 import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { devItemsOfBetaKeys } from '../beta-port/index.js';
 import { db } from '../db/client.js';
+import { memoizedRead } from '../db/read-memo.js';
 import { feedback, feedbackAttachments, feedbackRouteIssues } from '../db/schema-feedback.js';
 import { issueAttachments, issues } from '../db/schema-issues.js';
 import { projects } from '../db/schema-projects.js';
@@ -243,11 +244,13 @@ async function namedIn(
   rooms: readonly RoomRow[],
   thread: string,
 ): Promise<{ fb: number[]; iss: number[]; betaFeedback: string[]; betaIssues: string[] }> {
-  const [project] = await db
-    .select({ prefix: projects.issuePrefix, slug: projects.slug })
-    .from(projects)
-    .where(eq(projects.id, projectId))
-    .limit(1);
+  const [project] = await memoizedRead(`projectPrefixSlug:${projectId}`, () =>
+    db
+      .select({ prefix: projects.issuePrefix, slug: projects.slug })
+      .from(projects)
+      .where(eq(projects.id, projectId))
+      .limit(1),
+  );
   const lines = await db
     .select({ text: sql<string>`${supportActions.input}->>'text'` })
     .from(supportActions)

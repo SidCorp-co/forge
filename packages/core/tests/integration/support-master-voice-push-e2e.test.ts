@@ -5,6 +5,8 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { db } from '../../src/db/client.js';
+import { withReadMemo } from '../../src/db/read-memo.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { ROCKETCHAT_IMAGE_CAPS } from '../../src/integrations/rocketchat/index.js';
 import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
@@ -16,6 +18,8 @@ import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-push.ts
 // @direct-test-of packages/core/src/masters/owed-room-asks.ts
+// @direct-test-of packages/core/src/support/master-voice.ts
+// @direct-test-of packages/core/src/support/store.ts
 //
 // ISS-1885 (REQ-128, roto 2026-12-18): a voiced master is handed the thread's context with each message, never
 // left to pull it. The SidCRM case of 10:40Z (a file attached to the linked feedback after the member's
@@ -191,5 +195,34 @@ describe('the context handed to a voiced master with a message', () => {
       `/api/projects/${w.projectId}/support/master-posts/threads/${second}/images?rid=${chat.rid}&message=${posted.id}&n=1`,
     );
     expect(JSON.stringify(wrong.body)).toContain('SUPPORT_MESSAGE_UNKNOWN');
+  });
+
+  it('reads the room and its binding once for every thread one owed read hands context for (ISS-2304)', async () => {
+    const threads = ['tShared0', 'tShared1', 'tShared2', 'tShared3'];
+    for (const [t, thread] of threads.entries())
+      for (let i = 0; i < 3; i++)
+        await seed({ thread, text: `shared ${t}.${i}`, at: ago((50 - t * 5 - i) * MIN) });
+    const client = (db as unknown as { $client: { unsafe: (...a: unknown[]) => unknown } }).$client;
+    const unsafe = client.unsafe;
+    const sent: string[] = [];
+    client.unsafe = (...args: unknown[]) => {
+      sent.push(String(args[0]));
+      return unsafe(...args);
+    };
+    try {
+      await withReadMemo(() =>
+        Promise.all(threads.map((t) => pushedContextOf(w.projectId, chat.rid, t))),
+      );
+    } finally {
+      client.unsafe = unsafe;
+    }
+    const count = (re: RegExp) => sent.filter((t) => re.test(t)).length;
+    const rooms = count(/from "support_rooms" where "support_rooms"."rid" =/);
+    const bindings = count(/from "integration_bindings" inner join "integration_connections"/);
+    expect({ rooms, bindings }, `${sent.length} statements for ${threads.length} threads`).toEqual({
+      rooms: 1,
+      bindings: 1,
+    });
+    expect(sent.length).toBeLessThanOrEqual(5 + 4 * threads.length);
   });
 });
