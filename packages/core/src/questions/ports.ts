@@ -69,6 +69,8 @@ interface QuestionPorts {
     questionId: string;
     deciderId: string;
   }) => Promise<DeciderDelivery>;
+  /** The language people write in the room a product question would be put to; null for a direct message or a room nobody wrote in. */
+  deciderRoomLanguage: (projectId: string) => Promise<{ language: 'vi' | 'en'; room: string } | null>;
   /**
    * Carry a steward decision out as the answerer, recording the answer (`answerIn`) in the act's own
    * transaction, so the answer and the act it names commit together or not at all.
@@ -133,6 +135,7 @@ export const carryStewardDecision = <R>(
   answerIn: (tx: Tx) => Promise<R>,
 ): Promise<R> => slot.get().carryStewardDecision(answer, answerIn);
 export const deliverToDecider = port('deliverToDecider');
+export const deciderRoomLanguage = port('deciderRoomLanguage');
 export const decideChannelGate = port('decideChannelGate');
 export const doorOfRequest = port('doorOfRequest');
 export const doorOfToken = port('doorOfToken');

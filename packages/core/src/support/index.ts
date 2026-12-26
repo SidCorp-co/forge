@@ -81,6 +81,7 @@ export { roomWriterUserId } from './ops-asker.js';
 export { STALE_DIGEST_WINDOW_MS } from './owner-notice-window.js';
 export { debtLine, type ProductDebt } from './product-debt.js';
 export { readProductDebt } from './product-debt-read.js';
+export { deciderRoomLanguage } from './decider-room-language.js';
 export { deliverToDecider } from './product-decider-delivery.js';
 export { judgeSelfAudit, keepSelfAudit } from './reply-audit/self-audit.js';
 export { replyMetricsLineOf } from './reply-metrics.js';

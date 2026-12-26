@@ -3,6 +3,7 @@
 import type { QuestionRefusalCode } from '@forge/contracts/questions';
 import { refuser } from '../lib/refusal.js';
 import { readContentLanguage } from '../project-config/index.js';
+import { deciderRoomLanguage } from './ports.js';
 import type { AskAnswer } from './write.js';
 
 const refuseQuestion = refuser<QuestionRefusalCode>('QUESTION_REFUSED');
@@ -31,16 +32,26 @@ export function refuseProductShape(prompt: string, answer: AskAnswer): void {
   }
 }
 
-export async function refuseProductLanguage(projectId: string, prompt: string): Promise<void> {
+/** The language of the room the question is put to: what its people write, else the project's declared content language. */
+async function askedRoomLanguage(projectId: string): Promise<{ vi: boolean; from: string } | null> {
+  const room = await deciderRoomLanguage(projectId);
+  if (room) return { vi: room.language === 'vi', from: `its people write in it, room ${room.room}` };
   const setting = await readContentLanguage(projectId);
-  if (setting.source !== 'document' || !setting.contentLanguage.toLowerCase().startsWith('vi')) {
-    return;
-  }
+  if (setting.source !== 'document') return null;
+  return {
+    vi: setting.contentLanguage.toLowerCase().startsWith('vi'),
+    from: `the project's contentLanguage "${setting.contentLanguage}"`,
+  };
+}
+
+export async function refuseProductLanguage(projectId: string, prompt: string): Promise<void> {
+  const room = await askedRoomLanguage(projectId);
+  if (!room?.vi) return;
   const words = prompt.match(WORD)?.length ?? 0;
   if (words < 3 || readsVietnamese(prompt)) return;
   throw refuseQuestion(
     'QUESTION_LANGUAGE_NOT_ROOMS',
-    `this product question is put to the decider in a room whose language is Vietnamese (the project's contentLanguage "${setting.contentLanguage}"), and its prompt is written in another language: write the prompt and each option in Vietnamese, then ask again`,
+    `this product question is put to the decider in a room whose language is Vietnamese (${room.from}), and its prompt is written in another language: write the prompt and each option in Vietnamese, then ask again`,
     '/prompt',
   );
 }
