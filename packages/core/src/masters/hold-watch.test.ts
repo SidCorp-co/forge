@@ -171,7 +171,8 @@ describe('versionsNamed and the idle line', () => {
   });
 
   it('owes no idle nudge when every row waits on an open release, and names a takeable one otherwise', async () => {
-    const held = rows.map((r) => ({ ...r, hold: { ...onRelease, watch: release(true) } }));
+    const watch = [{ what: 'release 0.28.0', state: 'running', open: true }];
+    const held = rows.map((r) => ({ ...r, hold: { ...onRelease, watch } }));
     expect(held.every(waitsOnEvent)).toBe(true);
     expect(await idleOwed('p', held)).toEqual([]);
     const owed = await idleOwed('p', [...held, row(38)]);
