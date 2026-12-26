@@ -7,7 +7,7 @@ import type { Said } from '@forge/contracts/said';
 import { owedActOfSaid } from '@forge/contracts/who-owes';
 import { innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { waitingIssueIds } from './queries.js';
-import { listReleases } from './release-list-read.js';
+import { listReleasesInPlay } from './release-list-read.js';
 import { readReleaseOwes } from './release-owes.js';
 
 /** The rule a release's standing names where a decision of the master holds its wait (`release-view.ts:turnOf`). */
@@ -39,10 +39,12 @@ export async function masterTakesReleaseAct(projectId: string, act: Said): Promi
  * Every release whose standing waits on the project's master, with the act it names. Placement and
  * retirement count each as owed work (`masters/verdict.ts:workWaits`), so no act the release page
  * gives the master — opening a promotion change request (ISS-1278), answering a return, a gate's act
- * on its issues — reads `nothing_owed` beside it.
+ * on its issues — reads `nothing_owed` beside it. Only releases still in play are weighed: one shipped,
+ * failed or aborted waits on nobody (`release-view.ts:turnOf`), and weighing the hundreds a project
+ * shipped was most of the owed read's time (ISS-2304).
  */
 export async function releaseActsOwed(projectId: string): Promise<ReleaseActOwed[]> {
-  const { releases } = await listReleases(projectId, null);
+  const { releases } = await listReleasesInPlay(projectId, null);
   return releases.flatMap((r) => {
     const w = r.waitingOn;
     // a wait the master recorded why it keeps, by a date to come or a condition, is not owed again (ISS-1318)

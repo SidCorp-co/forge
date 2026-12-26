@@ -85,6 +85,17 @@ function leaseOf(raw: unknown, now: Date): IssueLeaseView | null {
   };
 }
 
+function groupedBy<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const row of rows) {
+    const k = keyOf(row);
+    const held = out.get(k);
+    if (held) held.push(row);
+    else out.set(k, [row]);
+  }
+  return out;
+}
+
 const latest = (...times: (string | null)[]) =>
   new Date(
     Math.max(...times.filter((t): t is string => t !== null).map((t) => new Date(t).getTime())),
@@ -92,8 +103,11 @@ const latest = (...times: (string | null)[]) =>
 
 type Facts = {
   key: (seq: number) => string;
-  edges: BlockingEdge[];
-  criteria: Awaited<ReturnType<typeof criteriaOf>>;
+  /** Each issue's live `blocks` edges, as the blocker (`from`) and as the dependent (`to`). */
+  edgesFrom: ReadonlyMap<string, BlockingEdge[]>;
+  edgesTo: ReadonlyMap<string, BlockingEdge[]>;
+  /** Each issue's criteria rows, grouped once: a scan of every row per issue cost the standings read a quarter of its time on a project of a thousand issues (ISS-2304). */
+  criteria: ReadonlyMap<string, Awaited<ReturnType<typeof criteriaOf>>>;
   requirements: Awaited<ReturnType<typeof requirementsOf>>;
   changedTraced: Map<string, { code: string; revision: number }[]>;
   modules: Awaited<ReturnType<typeof modulesOf>>;
@@ -129,7 +143,7 @@ function edgeEnd(e: BlockingEdge, side: 'from' | 'to', key: Facts['key']): Stand
 function requirementRef(
   r: IssueRowRaw,
   req: RequirementRaw | undefined,
-  mine: Facts['criteria'],
+  mine: Awaited<ReturnType<typeof criteriaOf>>,
   changed: readonly { code: string; revision: number }[],
 ): IssueStandingInput['requirement'] {
   if (!req) return null;
@@ -164,7 +178,7 @@ function decisionOf(r: IssueRowRaw): NonNullable<IssueStandingInput['decision']>
 }
 
 function standingInputOf(r: IssueRowRaw, f: Facts): IssueStandingInput {
-  const mine = f.criteria.filter((c) => c.issue_id === r.id);
+  const mine = f.criteria.get(r.id) ?? [];
   const ownerId = ownerIdOf({
     assignee: r.assignee_id,
     creator: r.created_by_id,
@@ -201,8 +215,8 @@ function standingInputOf(r: IssueRowRaw, f: Facts): IssueStandingInput {
       : null,
     reopenedBy: reopenSourceOf(r.reopen_reason ?? null),
     designReturned: r.design_returned,
-    blockedBy: f.edges.filter((e) => e.toId === r.id).map((e) => edgeEnd(e, 'from', f.key)),
-    blocks: f.edges.filter((e) => e.fromId === r.id).map((e) => edgeEnd(e, 'to', f.key)),
+    blockedBy: (f.edgesTo.get(r.id) ?? []).map((e) => edgeEnd(e, 'from', f.key)),
+    blocks: (f.edgesFrom.get(r.id) ?? []).map((e) => edgeEnd(e, 'to', f.key)),
     criteria: {
       total: mine.length,
       met: mine.filter((c) => c.stands && c.counts && verdictEarns(c.verdict)).length,
@@ -245,7 +259,7 @@ function standingInputOf(r: IssueRowRaw, f: Facts): IssueStandingInput {
 }
 
 /** When the earliest storefront draft the tally's `met` rests on was read, where it rests on one. */
-function draftsReadAt(mine: Facts['criteria']): { draftsReadAt?: string } {
+function draftsReadAt(mine: Awaited<ReturnType<typeof criteriaOf>>): { draftsReadAt?: string } {
   const at = mine.flatMap((c) => (c.drafts_read_at ? [c.drafts_read_at] : [])).sort()[0];
   return at ? { draftsReadAt: at } : {};
 }
@@ -329,8 +343,9 @@ async function standingRows(
   const key = (seq: number) => formatIssueRef(prefix, seq);
   const facts: Facts = {
     key,
-    edges,
-    criteria,
+    edgesFrom: groupedBy(edges, (e) => e.fromId),
+    edgesTo: groupedBy(edges, (e) => e.toId),
+    criteria: groupedBy(criteria, (c) => c.issue_id),
     requirements,
     changedTraced,
     modules,
