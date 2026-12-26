@@ -193,6 +193,24 @@ describe('the page', () => {
     expect((await get('/pair', { accept: '*/*' })).status).toBe(200);
   });
 
+  it('keeps that 404 behind other middleware and core not-found handler, as production mounts it (ISS-2291 c30)', async () => {
+    const app = new Hono();
+    app.use('*', async (_c, next) => next());
+    app.use(
+      '*',
+      webHost(loadWebBuild(buildDir()), (request) => Promise.resolve(app.fetch(request))),
+    );
+    app.notFound((c) => c.text(`Not Found: ${c.req.method} ${c.req.path}`, 404));
+    const res = await app.fetch(
+      new Request('http://forge.test/projects/hop', { headers: { accept: '*/*' } }),
+    );
+    expect(res.status).toBe(404);
+    expect(res.headers.get('content-type')).toContain('application/problem+json');
+    expect(((await res.json()) as { detail: string }).detail).toContain(
+      'this request sent Accept: */*',
+    );
+  });
+
   it('keeps a share link out of every cache, referrer and index', async () => {
     const res = await core().get('/s/tok_abc123');
     expect(res.status).toBe(200);
