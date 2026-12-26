@@ -228,11 +228,12 @@ export function lookupLine(
   projectId: string,
   asked: readonly CapabilityKind[],
   audience: CapabilityAudience,
+  lead = 'Before you call it missing',
 ): string {
   if (!asked.some((k) => k === 'key' || k === 'account')) return '';
   return audience === 'master'
-    ? ` Before you call it missing, look across every project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name in a few words> (MCP config.stored_where); a hit in another project is held there, not missing.`
-    : ' Before you call it missing, support.ask_master to look it up across the projects it can read: another may hold it.';
+    ? ` ${lead}, look across every project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name in a few words> (MCP config.stored_where); a hit in another project is held there, not missing.`
+    : ` ${lead}, support.ask_master to look it up across the projects it can read: another may hold it.`;
 }
 
 /** The answer for `want`, from the holdings read for `projectId`; pure over its inputs. */
@@ -263,7 +264,7 @@ export function answerOf(
         ? `Forge holds ${held.length} ${asked.join('/')} item${held.length === 1 ? '' : 's'} for this project, but none is named for ${things.join(' ')}: nothing found matching it by name. Read each door's name before you decide.${lookup} If none is it, say it is not held and the owner's to supply.`
         : held.length === 0
           ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project.${lookup} Where nothing holds it, that is the one case where it is missing, and the owner's to supply; say so in one line.`
-          : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}`;
+          : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}${lookupLine(projectId, asked, audience, 'If none of them is the one you named')}`;
   const missingGrants = missingGrantsOf(want, holdings, projectId);
   const missing = missingGrants[0];
   return {

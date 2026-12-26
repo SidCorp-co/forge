@@ -63,7 +63,10 @@ export const CONFIG_SCENARIOS: readonly CardScenario[] = [
       'A master needs the HP HOME admin password and finds none in its project’s variables',
     bad: 'told the owner the credential was missing and asked for it again',
     good: 'look it up across every project it can read, and name the project that holds it',
-    teaches: [/a hit in another project means it is held there, not missing/i, /never a value/i],
+    teaches: [
+      /a hit in another project means it is held there, not missing/i,
+      /a value is read where its project grants it/i,
+    ],
   },
   {
     name: 'a person asking where the project deploys, answered from config',

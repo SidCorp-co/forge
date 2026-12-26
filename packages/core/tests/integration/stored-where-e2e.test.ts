@@ -124,6 +124,11 @@ describe('where is X stored, across the projects the caller reads (ISS-2092 c16)
     expect(answer.searched).toEqual({ projects: 2, fenced: false });
     expect(answer.says).toContain('not the project you asked from');
     leaksNothing(JSON.stringify(res.body));
+    // the one-project list an agent searched first names the lookup before it says missing
+    const listed = await api(w.session, 'GET', `/api/projects/${w.b}/variables`);
+    expect((listed.body as { says: string }).says).toContain(
+      `/api/projects/${w.b}/variables/stored-where?q=`,
+    );
   });
 
   it('answers the same over the MCP verb config.stored_where', async () => {
