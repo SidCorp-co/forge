@@ -85,7 +85,6 @@ export class StandInRocketChat implements ChatServer {
   mediaRefused = false;
   /** Whether `chat.postMessage` refuses a line outside any thread, as a read-only group does (ISS-1224). */
   topLevelRefused = false;
-  /** The status `chat.postMessage` answers every line with instead of posting it, as a server refusing a revoked bot token does (ISS-2313). */
   postRefusedWith: number | null = null;
   /** Every line the bot removed with `chat.delete` (ISS-1238), as it stood when removed. */
   readonly deletedLines: BotLine[] = [];

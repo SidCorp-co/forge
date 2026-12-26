@@ -1,6 +1,3 @@
-// What the master's post door answers (ISS-1985): the post's own answer, with the room's owed items and, where the
-// post named none, the plain note `master-voice-asked.ts:owedAfterPost` composes.
-
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
 import { ChatPostRefused } from '../integrations/rocketchat/index.js';
 import { reportFailure } from '../lib/error-tracking.js';
@@ -17,10 +14,7 @@ type MasterPostAnswer = Outcome<
   Omit<MasterPostValue, 'incidents'> & { owed: OwedInRoom[]; note?: string }
 >;
 
-/**
- * The post's answer, never a bare failure (ISS-2313): a chat server that did not take the post is refused by name
- * with nothing posted, and a step failing after the chat took it answers the post with what was not done.
- */
+/** The post's answer (ISS-1985), never a bare failure once the chat took its words (ISS-2313). */
 export async function masterPostAnswer(
   actor: Actor,
   input: SupportMasterPostRequest,
@@ -72,14 +66,12 @@ async function answerOf(actor: Actor, input: SupportMasterPostRequest): Promise<
   );
   const out = await postAsMaster(actor, input);
   if (!out.ok) return out;
-  // the post's own record is stored before this read, so what it settled is already gone from it (FB-836)
   const owedNow = (await roomMessagesOwed(actor.projectId)).filter((m) => !m.answeredBy);
   const beside = owedAfterPost(owedNow, out.value, input.asks);
   const { incidents, ...value } = out.value;
   const shapeNote = input.asks
     ? await askShapeNote(input.asks, input.text, input.thread)
     : postShapeNote(input.text);
-  // say which messages the post settled and which stand in its thread (ISS-2207): `answers` names exactly its own
   const standingIds = new Set(owedNow.map((m) => m.id));
   const settled = owedBefore.filter((m) => !standingIds.has(m.id));
   const standing = owedNow.filter((m) => !m.core && m.thread === out.value.thread);

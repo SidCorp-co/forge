@@ -2171,7 +2171,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	/** An owner ask whose due time is not after now (ISS-1855). */
 	"SUPPORT_OWNER_ASK_DUE_PAST",
 	"SUPPORT_MASTER_POST_ALREADY_TOLD",
-	/** A master's post the chat server answered without taking, its bot credential refused or the post rejected (ISS-2313). */
 	"SUPPORT_CHAT_REFUSED_POST",
 	/** A master's post into a room its project held once, whose binding is switched off or no longer names it (ISS-943). */
 	"SUPPORT_ROOM_SWITCHED_OFF",

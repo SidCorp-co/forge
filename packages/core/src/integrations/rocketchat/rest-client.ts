@@ -378,7 +378,6 @@ export async function fetchThreadMessages(
   return Array.isArray(raw) ? mapMessages(raw, auth.serverUrl) : null;
 }
 
-/** The chat server answered a post and did not take it: nothing was posted (ISS-2313). */
 export class ChatPostRefused extends Error {
   constructor(
     readonly status: number,

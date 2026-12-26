@@ -15,8 +15,7 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/sent-posts.ts
 // @direct-test-of packages/core/src/support/thread.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/rest-client.ts
-// ISS-2313: a master's post the chat server refuses (a revoked bot token, 401) is refused by name with nothing
-// posted, and a step failing after the chat took the post answers it as posted, never a bare 500.
+// ISS-2313: a post the chat refuses is refused by name, and one it took answers as posted when a later step fails.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
@@ -72,12 +71,21 @@ describe('a master post the chat server does not take', () => {
     chat.postRefusedWith = 401;
     const out = await post({ rid: chat.rid, thread, answers: [answered], text: 'Dạ, em giữ lại.' });
     expect(out.status, JSON.stringify(out.body)).toBe(503);
-    expect(refusalCodes(out.body as Record<string, unknown>)).toEqual(['SUPPORT_CHAT_REFUSED_POST']);
-    expect(JSON.stringify(out.body)).toMatch(/deactivated or its token revoked.*restore the bot.*Nothing was posted/);
+    expect(refusalCodes(out.body as Record<string, unknown>)).toEqual([
+      'SUPPORT_CHAT_REFUSED_POST',
+    ]);
+    expect(JSON.stringify(out.body)).toMatch(
+      /deactivated or its token revoked.*restore the bot.*Nothing was posted/,
+    );
     expect(linesIn(thread)).toEqual([]);
     expect(await masterPosts(thread)).toEqual([]);
     chat.postRefusedWith = null;
-    const again = await post({ rid: chat.rid, thread, answers: [answered], text: 'Dạ, em giữ lại.' });
+    const again = await post({
+      rid: chat.rid,
+      thread,
+      answers: [answered],
+      text: 'Dạ, em giữ lại.',
+    });
     expect(again.status, JSON.stringify(again.body)).toBe(201);
     expect(linesIn(thread)).toHaveLength(1);
   });
@@ -93,7 +101,12 @@ describe('a master post the chat server does not take', () => {
     await db.execute(
       sql`CREATE TRIGGER iss2313_after_send BEFORE INSERT ON support_actions FOR EACH ROW EXECUTE FUNCTION iss2313_after_send()`,
     );
-    const out = await post({ rid: chat.rid, thread, answers: [answered], text: 'Dạ chưa, em báo ngay khi xong.' });
+    const out = await post({
+      rid: chat.rid,
+      thread,
+      answers: [answered],
+      text: 'Dạ chưa, em báo ngay khi xong.',
+    });
     expect(out.status, JSON.stringify(out.body)).toBe(201);
     const body = out.body as { messageId: string; thread: string; note: string };
     const [line] = linesIn(thread);
