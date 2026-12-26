@@ -218,7 +218,7 @@ describe("the agent's read of a recorded release, no production declared (ISS-21
       current: false,
       stateLabel: 'Released, not deployed',
     });
-    expect((row?.progress as { says: string }).says).toContain('not deployed');
+    expect((row?.progress as { says: string } | undefined)?.says).toContain('not deployed');
 
     const got = await releases({ action: 'get', version: '0.5.0' });
     expect(got).toMatchObject({ deployed: false, stateLabel: 'Released, not deployed' });

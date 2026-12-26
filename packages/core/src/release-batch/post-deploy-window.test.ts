@@ -14,9 +14,9 @@ describe('health, read from production’s probe', () => {
       why: "its production's source probe answered no one commit: GET https://prod.example.test/version answered HTTP 503",
     });
     expect(health.state).toBe('broke');
-    expect(weighPostDeploy({ health, smoke: { state: 'ok' }, errors: { state: 'ok' } }).broke).toEqual(
-      [expect.stringContaining('HTTP 503')],
-    );
+    expect(
+      weighPostDeploy({ health, smoke: { state: 'ok' }, errors: { state: 'ok' } }).broke,
+    ).toEqual([expect.stringContaining('HTTP 503')]);
   });
 
   it('keeps a probe that did not answer, or none declared, unread: Forge may not reach it', () => {

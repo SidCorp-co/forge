@@ -76,10 +76,9 @@ async function owedReleases(projectId: string): Promise<OwedRelease[]> {
   const rosterOf = new Map(
     rosters.map((r) => [r.id, issueIdsOf((r.roster ?? {}) as Record<string, unknown>)]),
   );
-  return [
-    ...batch,
-    ...recorded.map((v) => ({ ...v, issueIds: rosterOf.get(v.runId) ?? [] })),
-  ].sort((a, b) => a.cutAt.getTime() - b.cutAt.getTime());
+  return [...batch, ...recorded.map((v) => ({ ...v, issueIds: rosterOf.get(v.runId) ?? [] }))].sort(
+    (a, b) => a.cutAt.getTime() - b.cutAt.getTime(),
+  );
 }
 
 export async function shippedInOwed(

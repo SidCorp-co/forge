@@ -146,14 +146,15 @@ describe('an issue recorded on the wrong release is moved to the one that carrie
 
   it('epod 1.170.0 / ISS-481 with no 1.171.0 at all: the approver writes 1.171.0 empty, then moves the issue onto it (ISS-2204 c5)', async () => {
     const { issue } = await recorded(1, '1.170.0');
-    expect(JSON.stringify(await ok(api(token, 'GET', `/api/projects/${projectId}/releases`)))).not.toContain(
-      '"1.171.0"',
-    );
+    expect(
+      JSON.stringify(await ok(api(token, 'GET', `/api/projects/${projectId}/releases`))),
+    ).not.toContain('"1.171.0"');
 
     const written = await api(token, 'POST', `/api/projects/${projectId}/release-records`, {
       issueIds: [],
       version: '1.171.0',
-      account: 'epod-deploy shipped tag v1.171.0 to production; it carried ISS-481, recorded under 1.170.0',
+      account:
+        'epod-deploy shipped tag v1.171.0 to production; it carried ISS-481, recorded under 1.170.0',
     });
     expect(written.status, JSON.stringify(written.body)).toBe(201);
     expect(written.body).toMatchObject({ version: '1.171.0', closed: [], failed: [] });
@@ -262,8 +263,9 @@ describe('a draft declared live says what it does and what it closed (ISS-2204)'
     const res = await live(version);
 
     expect(res.status, JSON.stringify(res.body)).toBe(201);
-    const notes = (res.body.recorded as { notes: Array<{ issueId: string; kind: string; says: string }> })
-      .notes;
+    const notes = (
+      res.body.recorded as { notes: Array<{ issueId: string; kind: string; says: string }> }
+    ).notes;
     expect(notes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

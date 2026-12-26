@@ -99,7 +99,10 @@ export const defaultPostDeployReaders: PostDeployReaders = {
     if (served.value.toLowerCase().startsWith(f.commit.toLowerCase().slice(0, 7)))
       return { state: 'ok' };
     const carries = await servedCarries(f.projectId, f.commit, served.value).catch(
-      (err: unknown) => ({ ok: false as const, why: err instanceof Error ? err.message : String(err) }),
+      (err: unknown) => ({
+        ok: false as const,
+        why: err instanceof Error ? err.message : String(err),
+      }),
     );
     return smokeOf(f.commit, served.value, carries);
   },
