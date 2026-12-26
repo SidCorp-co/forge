@@ -14,6 +14,7 @@ vi.mock('../db/client.js', () => ({
     }),
   },
 }));
+vi.mock('./screen.js', () => ({ keyPrefixesFor: async () => ['ISS', 'FB', 'REQ'] }));
 vi.mock('./room-decision-search.js', () => ({
   findRoomDecisions: async () => ({ ok: true, value: { about: '', decisions: [] } }),
 }));
@@ -27,6 +28,28 @@ const team = { room: { rid: 'OPS', kind: 'operations' } };
 beforeEach(() => {
   vi.resetAllMocks();
   m.reach.mockResolvedValue({ rooms: [team], own: [team], followed: [] });
+});
+
+describe('a draft to a person names no internal code, writes Vietnam time and one voice (ISS-2111 c19)', () => {
+  it.each([
+    ['Đã sửa ISS-2111, em báo lại sau.', /issue key "ISS-2111"/], // i18n-allow: a planted draft
+    ['Bản a001cb2fc đã chạy.', /commit sha "a001cb2fc"/], // i18n-allow: a planted draft
+    ['Xem 63f1e342-556c-45c5-b4dc-afb950533d37 nhé.', /run or record id/], // i18n-allow: a planted draft
+    ['Chị xem tin awJYu3uZRCCJ4XFiz giúp em.', /a message id to a person: "awJYu3uZRCCJ4XFiz"/], // i18n-allow: a planted draft
+    ['Em deploy lúc 04:09Z rồi.', /a time in UTC: "04:09Z"/], // i18n-allow: a planted draft
+    ['Tôi đã deploy xong.', /another voice: "Tôi"/], // i18n-allow: a planted draft
+    ['Babo đã trả lời chị rồi.', /another voice: "Babo"/], // i18n-allow: a planted draft
+  ])('red: %s is flagged by name', async (draft, flag) => {
+    const out = await masterDraftCheck(actor, { draft });
+    expect(out.ok && out.value.flags.join(' ')).toMatch(flag);
+  });
+
+  it('green: the same news in plain words, Vietnam time and em has no flag', async () => {
+    const out = await masterDraftCheck(actor, {
+      draft: 'Em đã sửa xong lỗi xuất file, bản mới chạy từ 11:09 giờ VN.', // i18n-allow: a planted draft
+    });
+    expect(out.ok && out.value.flags).toEqual([]);
+  });
 });
 
 describe('a master reads a draft', () => {

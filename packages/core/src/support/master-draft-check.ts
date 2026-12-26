@@ -5,6 +5,7 @@ import type {
   SupportMasterDraftCheckRequest,
 } from '@forge/contracts/support-reply-audit';
 import { draftFacts } from './draft-check.js';
+import { personWordsIn } from './draft-person-words.js';
 import {
   answeredInThread,
   decidedAboutDraft,
@@ -18,6 +19,7 @@ import {
 } from './master-draft-notice.js';
 import { type Actor, masterReach } from './master-post.js';
 import { no, type Outcome } from './outcome.js';
+import { keyPrefixesFor } from './screen.js';
 
 export async function masterDraftCheck(
   actor: Actor,
@@ -33,14 +35,15 @@ export async function masterDraftCheck(
     );
   }
   const room = rooms.find((r) => r.room.rid === input.rid) ?? rooms[0];
-  const facts = draftFacts({
+  const shape = draftFacts({
     text: input.draft,
     operations: room?.room.kind === 'operations',
     previous: null,
     now,
-    roles: ['technical'],
-    keyPrefixes: [],
+    roles: [],
+    keyPrefixes: await keyPrefixesFor(actor.projectId),
   });
+  const facts = { ...shape, flags: [...shape.flags, ...personWordsIn(input.draft)] };
   const answered =
     room && input.thread ? await answeredInThread(room.room.rid, input.thread, input.draft) : [];
   const decided = await decidedAboutDraft(actor, input.draft);
