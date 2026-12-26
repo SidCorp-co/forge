@@ -456,7 +456,7 @@ describe('ISS-1639: tokens are recorded per pass, project and day; a costly pass
     const b = await box();
     const sessionId = await declare(b, world.projectId);
     await aPass(b, sessionId, { record: { worked: true, refusal: null, tokens: BIG } });
-    const idleProject = await createTestProject(world.ownerId, { name: 'no master here' });
+    const idleProject = (await createTestProject(world.ownerId)).id;
     const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60_000);
     const week = new Date(weekEndOf(nextWeek).getTime() - 7 * 24 * 60 * 60_000)
       .toISOString()
