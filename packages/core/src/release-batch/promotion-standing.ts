@@ -18,11 +18,13 @@ export type Across = PromotionDeclaration['promotion'];
 /**
  * A promotion request merged into `to` that no release run has taken: one a finished release pinned
  * is spent, so nothing asks to promote it again (ISS-762, catalog-api 0.3.0: !1023 was already on
- * release/production and the release still asked to promote its commit).
+ * release/production and the release still asked to promote its commit). Only this project's runs
+ * are read: a promotion run is opened on the project whose request it pins (ISS-2304).
  */
-const unreleased = sql`not exists (
+const unreleased = (projectId: string) => sql`not exists (
   select 1 from ${pipelineRuns}
-   where ${pipelineRuns.metadata} -> 'promotion' ->> 'pullRequestId' = ${repoPullRequests.id}::text
+   where ${pipelineRuns.projectId} = ${projectId}
+     and ${pipelineRuns.metadata} -> 'promotion' ->> 'pullRequestId' = ${repoPullRequests.id}::text
      and ${pipelineRuns.status} in ('completed', 'failed'))`;
 
 /**
@@ -30,13 +32,14 @@ const unreleased = sql`not exists (
  * after its merge, whether or not that release's record pinned it (ISS-1001, adminhub-fe: !2070
  * merged 2026-10-31 and shipped in 0.55.0 that day, whose record named no request, and the draft 0.56.0
  * still showed it as its own). A landing recorded on another branch puts nothing in production.
+ * Read as the newest such release, once a statement, never a scan once a request (ISS-2304).
  */
-const shippedSince = (projectId: string, to: string) => sql`exists (
-  select 1 from ${pipelineRuns}
+const shippedSince = (projectId: string, to: string) => sql`coalesce(${repoPullRequests.mergedAt} <= (
+  select max(${pipelineRuns.releaseReleasedAt}) from ${pipelineRuns}
    where ${pipelineRuns.projectId} = ${projectId}
-     and ${pipelineRuns.releaseReleasedAt} >= ${repoPullRequests.mergedAt}
+     and ${pipelineRuns.releaseReleasedAt} is not null
      and not (coalesce(${pipelineRuns.metadata} ->> 'verification', '') = 'landed'
-              and coalesce(${pipelineRuns.metadata} ->> 'branch', '') <> ${to}))`;
+              and coalesce(${pipelineRuns.metadata} ->> 'branch', '') <> ${to})), false)`;
 
 /**
  * A request that carries the promotion's source into production: one from the source branch itself,
@@ -81,7 +84,7 @@ export async function requestsAcross(projectId: string, across: Across) {
           eq(repoPullRequests.state, 'open'),
           and(
             eq(repoPullRequests.state, 'merged'),
-            unreleased,
+            unreleased(projectId),
             not(shippedSince(projectId, across.to)),
           ),
         ),
