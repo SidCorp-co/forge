@@ -1,4 +1,5 @@
 import type { VersionStatus } from '@forge/contracts/releases';
+import { LIVE_PIPELINE_RUN_STATUSES, type PipelineRunStatus } from '@forge/contracts/run-machine';
 import { asc, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { rowsPerId } from '../db/read-memo.js';
@@ -130,7 +131,9 @@ export async function releasesNamed(projectId: string, versions: readonly string
     versions.map(async (version) => {
       const [run] = await releaseRunsByVersion(projectId, version, { placing: true });
       if (!run) return [];
-      const open = run.releasedAt === null && ['running', 'paused'].includes(run.status);
+      const open =
+        run.releasedAt === null &&
+        LIVE_PIPELINE_RUN_STATUSES.includes(run.status as PipelineRunStatus);
       return [{ version, state: run.releasedAt ? 'released' : run.status, open }];
     }),
   );
