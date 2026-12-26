@@ -5195,6 +5195,13 @@
       "when": 1853366400000,
       "tag": "0815_a_designs_criteria_find_the_issue_criteria_proving_them_through_an_index",
       "breakpoints": true
+    },
+    {
+      "idx": 816,
+      "version": "7",
+      "when": 1853452800000,
+      "tag": "0816_the_issue_status_guides_say_a_run_closed_as_finished_keeps_its_issue_in_progress",
+      "breakpoints": true
     }
   ]
 }
