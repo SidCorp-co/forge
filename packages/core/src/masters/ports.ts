@@ -13,11 +13,20 @@ export interface IssueHold {
   until: string | null;
   condition: string | null;
   by: string | null;
-  watch?: ReleaseWatched[];
+  watch?: EventWatched[];
 }
 
 export interface ReleaseWatched {
   version: string;
+  state: string;
+  open: boolean;
+}
+
+export type HeldEventKind = 'question' | 'case' | 'variable';
+export type HeldEvents = Record<HeldEventKind, string[]>;
+
+export interface EventWatched {
+  what: string;
   state: string;
   open: boolean;
 }
@@ -323,6 +332,7 @@ export interface MastersPorts {
   }>;
   releaseApprovalsOwed(projectId: string): Promise<{ runId: string; version: string | null }[]>;
   releasesNamed?(projectId: string, versions: readonly string[]): Promise<ReleaseWatched[]>;
+  eventsNamed?(projectId: string, named: HeldEvents, now: Date): Promise<EventWatched[]>;
   answersSince(
     projectId: string,
     after: Date,

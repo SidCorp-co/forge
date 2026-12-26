@@ -7,7 +7,7 @@ import { heardWithContext } from './execution-ports-heard.js';
 import { idleStretchOf } from './idle-master-sweep.js';
 import { parksAnsweredByComment, staleIssuesOf, unaskedPersonWaitsOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
-import type { MastersPorts } from './masters/index.js';
+import { heldEventsOf, type MastersPorts } from './masters/index.js';
 import { questionsOwedToPerson } from './questions/index.js';
 import {
   ownerWaitsPastADay,
@@ -28,7 +28,9 @@ export const casesOwedPorts: Pick<
   | 'idleStretch'
   | 'unaskedWaitsOwed'
   | 'personQuestionsOwed'
+  | 'eventsNamed'
 > = {
+  eventsNamed: (projectId, named, now) => heldEventsOf(projectId, named, now),
   casesOwed: (projectId) => casesOwedMaster(projectId),
   roomAsksOwed: async (projectId, signal) => [
     // a promise the master made in a room thread, past its time and not yet kept by a delivered post (ISS-1885)

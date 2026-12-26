@@ -4,7 +4,7 @@ import { withQueryLeg } from '../db/query-timing.js';
 import { readAdmissibleIssues, readOwedComments } from '../devices/index.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { withHandover } from './carried.js';
-import { versionsHeldOn, waitsOnEvent, watchHolds } from './hold-watch.js';
+import { eventsHeldOn, versionsHeldOn, waitsOnEvent, watchHolds } from './hold-watch.js';
 import { lastFinishedPassStart } from './last-pass.js';
 import { type Admissible, masterWork, type Owed } from './owed.js';
 import { actionableOwed } from './owed-actionable.js';
@@ -70,8 +70,13 @@ export async function composeOwed(
   const standingsRead = part('standings', async () => {
     const standings = await ports.masterStandingsOwed(projectId);
     const versions = versionsHeldOn(standings.holds);
-    if (versions.length === 0) return standings;
-    return watchHolds(standings, (await ports.releasesNamed?.(projectId, versions)) ?? []);
+    const events = eventsHeldOn(standings.holds);
+    if (versions.length === 0 && !events) return standings;
+    const [releases, happened] = await Promise.all([
+      versions.length > 0 ? ports.releasesNamed?.(projectId, versions) : [],
+      events ? ports.eventsNamed?.(projectId, events, new Date()) : [],
+    ]);
+    return watchHolds(standings, releases ?? [], happened ?? []);
   });
   const contentLanguageRead = part('content-language', () => ports.contentLanguageOf(projectId));
   const carriersRead = part('carriers', () => ports.draftCarriersWaiting(projectId));

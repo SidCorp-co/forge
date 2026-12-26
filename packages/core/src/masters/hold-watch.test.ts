@@ -7,12 +7,12 @@ vi.mock('./ports.js', () => ({ mastersPorts: () => ({ idleStretch: async () => s
 const stretch = { idleSince: '2026-12-26T11:00:00Z', minutes: 75 };
 
 import type { MasterFacts } from '@forge/contracts/master-verdict';
-import { versionsNamed, waitsOnEvent, watchHolds } from './hold-watch.js';
+import { eventsNamed, versionsNamed, waitsOnEvent, watchHolds } from './hold-watch.js';
 import type { Admissible, Owed } from './owed.js';
 import { judgedWorkOf, workOf } from './owed-compose.js';
 import { withHolds } from './owed-held.js';
 import { idleOwed } from './owed-idle.js';
-import type { IssueHold, ReleaseWatched } from './ports.js';
+import type { EventWatched, IssueHold, ReleaseWatched } from './ports.js';
 import { judged, masterVerdict } from './verdict.js';
 import { workLines } from './work-lines.js';
 
@@ -68,8 +68,9 @@ async function sweep(
   releases: ReleaseWatched[],
   pane: 'alive' | 'absent',
   idle: unknown = null,
+  events: EventWatched[] = [],
 ) {
-  const watched = watchHolds(standings(hold), releases);
+  const watched = watchHolds(standings(hold), releases, events);
   const line = withHolds(
     rows.filter((r) => !watched.heldIssues.has(r.issueId)),
     rows.filter((r) => watched.heldIssues.has(r.issueId)),
@@ -175,5 +176,47 @@ describe('versionsNamed and the idle line', () => {
     expect(await idleOwed('p', held)).toEqual([]);
     const owed = await idleOwed('p', [...held, row(38)]);
     expect(owed[0]?.top.key).toBe('ISS-38');
+  });
+});
+
+describe('FB-1543: a hold names the question, case or variable it waits on, and wakes on the first to happen', () => {
+  const waitsOn = {
+    ...onRelease,
+    condition:
+      'question 583e9932 answered, or variable SID_SSO_CLIENT_ID set, or case cc104a54 due',
+  };
+  const pending: EventWatched[] = [
+    { what: 'question 583e9932', state: 'open', open: true },
+    { what: 'variable SID_SSO_CLIENT_ID', state: 'not set', open: true },
+    { what: 'case cc104a54', state: 'due 2026-12-27 03:00Z', open: true },
+  ];
+  beforeEach(() => {
+    seen.before = workLines(rows, owedNone, false);
+  });
+
+  it('reads each event a condition names', () => {
+    expect(eventsNamed(waitsOn.condition)).toEqual({
+      question: ['583e9932'],
+      case: ['cc104a54'],
+      variable: ['SID_SSO_CLIENT_ID'],
+    });
+    expect(eventsNamed('the owner answers')).toEqual({ question: [], case: [], variable: [] });
+  });
+
+  it('while none has happened the master is neither placed nor nudged, and the line says what it waits on', async () => {
+    const absent = await sweep(waitsOn, [], 'absent', null, pending);
+    expect(absent.verdict).toMatchObject({ act: 'withhold', reason: 'nothing_owed' });
+    const { read, verdict } = await sweep(waitsOn, [], 'alive', null, pending);
+    expect(verdict).toMatchObject({ act: 'keep', nudge: false });
+    expect(read.work.nudge).toContain('waits on question 583e9932 (open)');
+    expect(read.work.nudge).toContain('`variable <KEY> set`');
+  });
+
+  it('one of them happening lapses the hold and places the master with the rows', async () => {
+    const answered = pending.map((e, i) =>
+      i === 0 ? { ...e, state: 'answered', open: false } : e,
+    );
+    const { verdict } = await sweep(waitsOn, [], 'absent', null, answered);
+    expect(verdict).toMatchObject({ act: 'place' });
   });
 });

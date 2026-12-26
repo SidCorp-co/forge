@@ -73,7 +73,7 @@ const holdWords = (a: AdmissibleNamed): string => {
 };
 
 const WATCHED =
-  'A hold whose condition names a release of this project by its version (such as `0.28.0 shipped or aborted`) waits on that release: you are not woken for it until the release ships, lands, fails or is aborted, and its row then reads as an ordinary one above.';
+  'A hold whose condition names what it waits on in a form Forge reads waits on that, and you are not woken for it before: a release of this project by its version (`0.28.0 shipped or aborted`) until it ships, lands, fails or is aborted; `question <id> answered`; `case <id> due`, its follow-up time; `variable <KEY> set` on this project. Name several with `or`: the first to happen lapses the hold, and its row then reads as an ordinary one above.';
 
 /** How many held rows a line spells out; the rest are counted, each still on the line. */
 const HELD_NAMED = 20;
