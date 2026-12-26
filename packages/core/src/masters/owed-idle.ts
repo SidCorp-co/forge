@@ -1,4 +1,5 @@
 import { guideCall } from '../guides/index.js';
+import { waitsOnEvent } from './hold-watch.js';
 import type { Admissible } from './owed.js';
 import { holdEnds } from './owed-held.js';
 import { type IdleOwed, type IssueHold, mastersPorts } from './ports.js';
@@ -12,7 +13,8 @@ export async function idleOwed(
   projectId: string,
   admissible: readonly Admissible[],
 ): Promise<IdleOwed[]> {
-  const top = admissible.find((a) => !a.hold) ?? admissible[0];
+  const takeable = admissible.filter((a) => !waitsOnEvent(a));
+  const top = takeable.find((a) => !a.hold) ?? takeable[0];
   const stretch = top ? await mastersPorts().idleStretch?.(projectId) : null;
   if (!top || !stretch) return [];
   const { issueId, issueKey, title, hold } = top;

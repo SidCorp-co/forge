@@ -4,6 +4,7 @@ import { withQueryLeg } from '../db/query-timing.js';
 import { readAdmissibleIssues, readOwedComments } from '../devices/index.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { withHandover } from './carried.js';
+import { versionsHeldOn, waitsOnEvent, watchHolds } from './hold-watch.js';
 import { lastFinishedPassStart } from './last-pass.js';
 import { type Admissible, masterWork, type Owed } from './owed.js';
 import { actionableOwed } from './owed-actionable.js';
@@ -16,7 +17,7 @@ import { standingActsDue } from './owed-standings.js';
 import { triagesTheMasterTakes } from './owed-triages.js';
 import { mastersPorts } from './ports.js';
 import type { OwedWait } from './verdict.js';
-import { addedSince, workLines } from './work-lines.js';
+import { addedSince, issueLine, workLines } from './work-lines.js';
 import { workLinesAt } from './work-lines-seen.js';
 
 export type MasterRead = {
@@ -25,6 +26,7 @@ export type MasterRead = {
   added: number | null;
   lines: readonly string[];
   listed: ReadonlySet<string>;
+  waiting: number;
 };
 
 export async function readMasterWork(
@@ -65,7 +67,12 @@ export async function composeOwed(
   signal?: AbortSignal,
 ): Promise<OwedComposed> {
   const ports = mastersPorts();
-  const standingsRead = part('standings', () => ports.masterStandingsOwed(projectId));
+  const standingsRead = part('standings', async () => {
+    const standings = await ports.masterStandingsOwed(projectId);
+    const versions = versionsHeldOn(standings.holds);
+    if (versions.length === 0) return standings;
+    return watchHolds(standings, (await ports.releasesNamed?.(projectId, versions)) ?? []);
+  });
   const contentLanguageRead = part('content-language', () => ports.contentLanguageOf(projectId));
   const carriersRead = part('carriers', () => ports.draftCarriersWaiting(projectId));
   const admittedOnlyRead = part(
@@ -220,12 +227,22 @@ export async function workOf(
   const work = await withHandover(built, projectId, before);
   const slotWait = mode === 'direct' && admissibleNow.some((a) => !a.hold) && slotsFull(slots);
   const lines = workLines(admissibleNow, owedNow, slotWait);
-  const added = before === null ? null : addedSince(before, lines).size;
+  const waitingLines = new Set(admissibleNow.filter(waitsOnEvent).map(issueLine));
+  const added =
+    before === null
+      ? null
+      : [...addedSince(before, lines)].filter((l) => !waitingLines.has(l)).length;
   return {
     work,
     waits,
     added,
     lines,
     listed: new Set(admissibleNow.map((a) => a.issueId)),
+    waiting: waitingLines.size,
   };
+}
+
+export function judgedWorkOf(read: MasterRead) {
+  const { work, waits, added, waiting } = read;
+  return { ...work, admissible: work.admissible - waiting, waits, added };
 }

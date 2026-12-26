@@ -11,6 +11,7 @@
 import { db } from '../db/client.js';
 import { readSubagentSlots, runsInUse, URGENT_PRIORITIES } from '../devices/index.js';
 import { agrees } from '../lib/plural.js';
+import { watchWords } from './hold-watch.js';
 import { holdEnds } from './owed-held.js';
 import type { IssueHold } from './ports.js';
 
@@ -65,10 +66,14 @@ const holdWords = (a: AdmissibleNamed): string => {
     h.decision ? `decision "${h.decision}"` : 'no decision text',
     h.why ? `why "${h.why}"` : null,
     holdEnds(h),
+    watchWords(h),
     h.by ? `by ${h.by}` : null,
   ].filter(Boolean);
   return `${a.issueKey ?? a.issueId} ${a.issueId}${a.priority ? ` (${a.priority})` : ''}: ${said.join(', ')}`;
 };
+
+const WATCHED =
+  'A hold that waits on an event Forge sees is not re-read on a timer: give it an `until` date, or a condition naming a release of this project by its version (such as `0.28.0 shipped or aborted`), and you are woken when the date passes or that release ships, lands, fails or is aborted; its row then reads as an ordinary one above.';
 
 /** How many held rows a line spells out; the rest are counted, each still on the line. */
 const HELD_NAMED = 20;
@@ -79,7 +84,7 @@ function heldLine(held: readonly AdmissibleNamed[]): string {
   const named = held.slice(0, HELD_NAMED).map(holdWords);
   const more =
     held.length > HELD_NAMED ? `, and ${held.length - HELD_NAMED} more held the same way` : '';
-  return ` ${held.length} open issue${agrees(held.length, ' is', 's are')} held by your own decision and stay${agrees(held.length, 's', '')} on your line (${named.join('; ')}${more}). Read each hold now: carry on if its reason stands, supersede it with a new decision if the reason has gone, park the issue with the person it waits on, or drop it, and record which on the issue (\`forge-runner api issues/<id>/events -X POST\`). A hold that has passed its date reads as an ordinary row above.`;
+  return ` ${held.length} open issue${agrees(held.length, ' is', 's are')} held by your own decision and stay${agrees(held.length, 's', '')} on your line (${named.join('; ')}${more}). Read each hold now: carry on if its reason stands, supersede it with a new decision if the reason has gone, park the issue with the person it waits on, or drop it, and record which on the issue (\`forge-runner api issues/<id>/events -X POST\`). ${WATCHED}`;
 }
 
 /** A critical or high issue the last pass ended over without a run or a decision is named, so the next pass takes it or says why not. */
@@ -108,5 +113,5 @@ function admissibleRows(admissible: readonly AdmissibleNamed[], slots: RunSlotsN
   const named = admissible
     .slice(0, NAMED)
     .map((a) => `${a.issueKey ?? a.issueId} ${a.issueId}${a.priority ? ` (${a.priority})` : ''}`);
-  return ` ${n} admissible issue${agrees(n, ' is', 's are')} open for you to build, in the order to take ${them}: ${named.join('; ')}${more}. Take ${them} top-down into the batch, or record on the issue why you pass ${agrees(n, 'it', 'one')} over (a decision with a date to come or a condition marks it held, and it stays listed with that hold).`;
+  return ` ${n} admissible issue${agrees(n, ' is', 's are')} open for you to build, in the order to take ${them}: ${named.join('; ')}${more}. Take ${them} top-down into the batch, or record on the issue why you pass ${agrees(n, 'it', 'one')} over (a decision with a date to come or a condition marks it held, and it stays listed with that hold). ${WATCHED}`;
 }

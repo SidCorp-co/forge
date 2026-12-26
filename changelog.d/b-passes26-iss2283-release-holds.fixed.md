@@ -1,0 +1,1 @@
+**A master waiting on a release is no longer woken on a timer.** When every open issue is held until a named release ships or is aborted, or until a date, Forge leaves the master alone and wakes it once that release settles or the date comes.

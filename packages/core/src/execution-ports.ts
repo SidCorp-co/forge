@@ -122,6 +122,7 @@ import {
   releaseActsOwed,
   releaseApprovalsOwed,
   releaseMergesOwed,
+  releasesNamed,
   shippedReleaseRuns,
   unnamedReleases,
   warnedReleaseNotes,
@@ -454,6 +455,7 @@ export function provideExecutionPorts(): void {
     releaseNamer: releaseNamerOf,
     releaseMergesOwed,
     releaseApprovalsOwed,
+    releasesNamed,
     releaseActsOwed,
     masterStandingsOwed,
     answersSince: async (projectId, after) =>

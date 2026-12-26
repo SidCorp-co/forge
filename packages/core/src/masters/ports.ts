@@ -13,6 +13,13 @@ export interface IssueHold {
   until: string | null;
   condition: string | null;
   by: string | null;
+  watch?: ReleaseWatched[];
+}
+
+export interface ReleaseWatched {
+  version: string;
+  state: string;
+  open: boolean;
 }
 
 export interface UnhandledRoomMessages {
@@ -297,6 +304,7 @@ export interface MastersPorts {
     holds: ReadonlyMap<string, IssueHold>;
   }>;
   releaseApprovalsOwed(projectId: string): Promise<{ runId: string; version: string | null }[]>;
+  releasesNamed?(projectId: string, versions: readonly string[]): Promise<ReleaseWatched[]>;
   answersSince(
     projectId: string,
     after: Date,

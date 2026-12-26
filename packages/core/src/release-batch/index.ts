@@ -137,4 +137,4 @@ export { recoverUnstartedReleaseBatches } from './unstarted-recovery.js';
 export { type CommitPlacement, commitPlacedOnLanding } from './verdict-commit-placement.js';
 export { deploymentConfirms } from './verify.js';
 export { parseReleaseVersion } from './version.js';
-export { issueIdsOf } from './versions.js';
+export { issueIdsOf, releasesNamed } from './versions.js';

@@ -65,6 +65,7 @@ export function pendingWork(projectId: string): MasterRead {
     added: null,
     lines: [],
     listed: new Set(),
+    waiting: 0,
   };
 }
 

@@ -45,6 +45,7 @@ import { isExclusive } from '../runners/index.js';
 import { noteMasterHealth } from './health.js';
 import { limitNudge } from './limit-nudge.js';
 import { PENDING_DIGEST, readMasterWorkForVerdict } from './owed-cache.js';
+import { judgedWorkOf } from './owed-compose.js';
 import { passEnd } from './pass-end.js';
 import { openPassOf, PASS_COLUMNS, readClosedPass, readOpenPass, storedOutdated } from './read.js';
 import {
@@ -379,7 +380,7 @@ export async function judgeMaster(args: {
   const passOpen = master ? (await readOpenPass(db, master.id)) !== null : false;
   // one reading of the project for the whole verdict: the releases the acts and the live checks are
   // read from, and every other fact two owed reads share, are each one statement under the memo
-  const { work, waits, added, lines } = await withReadMemo(() =>
+  const read = await withReadMemo(() =>
     readMasterWorkForVerdict(
       args.deviceId,
       args.projectId,
@@ -387,6 +388,8 @@ export async function judgeMaster(args: {
       args.facts.nudge.since === 'no_turn' || limitHeld(args.facts.limit),
     ),
   );
+  const { work, lines } = read;
+
   // only a verdict records what it composed, and how long ago the digest was first composed is its retry age (ISS-1632)
   const heldSeconds =
     work.digest === PENDING_DIGEST
@@ -396,7 +399,7 @@ export async function judgeMaster(args: {
   const toType = limitHeld(args.facts.limit)
     ? { ...work, nudge: limitNudge(args.projectId) }
     : work;
-  const facts = judged(args.facts, { ...work, waits, added, heldSeconds });
+  const facts = judged(args.facts, { ...judgedWorkOf(read), heldSeconds });
   const judgedVerdict = masterVerdict(facts, {
     runnerStatus: runner.status,
     exclusive: isExclusive(runner.capabilities),

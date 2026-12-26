@@ -124,3 +124,15 @@ export function versionStatus(
   if (run.metadata.abort) return 'aborted';
   return 'failed';
 }
+
+export async function releasesNamed(projectId: string, versions: readonly string[]) {
+  const runs = await Promise.all(
+    versions.map(async (version) => {
+      const [run] = await releaseRunsByVersion(projectId, version, { placing: true });
+      if (!run) return [];
+      const open = run.releasedAt === null && ['running', 'paused'].includes(run.status);
+      return [{ version, state: run.releasedAt ? 'released' : run.status, open }];
+    }),
+  );
+  return runs.flat();
+}
