@@ -33,9 +33,8 @@ export interface RequestSlipRow {
 
 const DEFAULT_WINDOW_MS = 3 * 24 * 60 * 60_000;
 
-// A request the owed reader holds or held that broke "a reaction within 10 minutes, then one result" (ISS-2288 c9,
-// owner 2026-12-04): settled as the owed reader settles it, a result a delivered master post among those settlers,
-// and a settle within 10 minutes heard as a reaction.
+// ISS-2288 c9 (owner 2026-12-04): a request the owed reader holds or held, settled as it settles; a settle within
+// 10 minutes is heard as the reaction, and a result is a delivered master post among those settlers.
 export function requestSlips(
   roomIds: readonly string[],
   now: Date = new Date(),

@@ -5,11 +5,7 @@ import type { Admissible } from './owed.js';
 import { holdEnds } from './owed-held.js';
 import { type IdleOwed, type IssueHold, mastersPorts } from './ports.js';
 
-/**
- * The idle stretch owed a nudge, naming the first issue no decision of the master holds. A hold keeps
- * its issue off the name while another can be taken; where the master holds every one, the first is
- * named with its hold, since a board held whole with no run in flight is the fault itself (REQ-130 BC-6).
- */
+// REQ-130 BC-6: the nudge names the first row no hold keeps; a row waiting on an event is skipped by the nudge and the sweep alike (ISS-2283).
 export async function idleOwed(
   projectId: string,
   admissible: readonly Admissible[],
@@ -26,10 +22,6 @@ function idleTopOf(admissible: readonly Admissible[]): Admissible | undefined {
   return takeable.find((a) => !a.hold) ?? takeable[0];
 }
 
-/**
- * The issue the idle sweep wakes a box and tells an owner for, per project: the nudge's own choice, so a board whose
- * every row waits on a release, question, case or variable a hold names is skipped (ISS-2283).
- */
 export async function idleTopsOf(projectIds: readonly string[]): Promise<Map<string, Admissible>> {
   const ports = mastersPorts();
   const standings = new Map(
@@ -52,13 +44,11 @@ export async function idleTopsOf(projectIds: readonly string[]): Promise<Map<str
   return tops;
 }
 
-/** Every issue held by the master's own decision: the hold is quoted, so one whose reason has gone is seen. */
 function heldWhole(key: string, hold: IssueHold): string {
   const said = [hold.decision, hold.why].filter(Boolean).join('; ');
   return ` Every one of them is held by your own decision, ${key} ${holdEnds(hold)}${said ? ` ("${said}")` : ''}. Read now whether that reason still stands: a hold that waited on a run, a slot or a pass ended when it did, so supersede it with a new decision and take the issue; one that waits on another issue is its \`blocks\` edge, and one that waits on a person is a park naming that person.`;
 }
 
-/** An hour with no run beside work it may take (REQ-130 BC-6): the master is nudged with the first issue named. */
 export function idleLine(idle: readonly IdleOwed[] | undefined): string {
   const [stretch] = idle ?? [];
   if (!stretch) return '';

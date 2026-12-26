@@ -73,7 +73,6 @@ export function watchHolds<S extends Held>(
   }
   return { ...standings, heldIssues, holds };
 }
-/** The master's standings with each hold that waits on a release or an event it names watched (FB-1536, FB-1543). */
 export async function watchedStandings(
   ports: Pick<MastersPorts, 'masterStandingsOwed' | 'releasesNamed' | 'eventsNamed'>,
   projectId: string,
