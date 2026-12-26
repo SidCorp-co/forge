@@ -84,6 +84,7 @@ export const CONFIG_REFUSAL_CODES = [
 	...JUDGED_ON_REFUSAL_CODES,
 	/** `release.cutoff` names a trigger that is none, or one declared wrongly (REQ-71 BC-13). */
 	...RELEASE_CUTOFF_REFUSAL_CODES,
+	"TEST_PROJECT_ROOM",
 ] as const;
 
 export type ConfigRefusalCode = (typeof CONFIG_REFUSAL_CODES)[number];
@@ -181,7 +182,6 @@ export const PROJECT_CONFIG_REFUSAL_CODES = [
 	"BINDING_TARGET_UNSUPPORTED",
 	"BINDING_NOT_REPRESENTABLE",
 	"BINDING_LABEL_UNSUPPORTED",
-	"TEST_PROJECT_ROOM",
 	/** `rollback` is written on the project document or a binding; a broken deploy is repaired forward (ISS-1682). */
 	"ROLLBACK_RETIRED",
 	"AGENT_ACCESS_UNSUPPORTED",

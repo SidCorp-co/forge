@@ -18,6 +18,7 @@ import {
 import type { PolicyDocument } from './policy-schema.js';
 import { MAX_PERFORMED_CROSSINGS, releaseLandingOf } from './promotion-path.js';
 import type { BindingRole, ProjectDocument } from './schema.js';
+import { checkTestProjectBound } from './test-project-bound.js';
 
 export interface ConfigRefusal {
   code: ConfigRefusalCode;
@@ -388,6 +389,7 @@ export function checkProjectConfig(
   out.push(...checkEnvironments(doc, ctx));
   out.push(...checkPreviewEnvironment(doc, ctx));
   out.push(...checkJudgedOn(doc));
+  out.push(...checkTestProjectBound(doc.testProject, ctx.bindings));
   out.push(...checkGitlessBindings(doc, ctx));
   out.push(...checkWorkflowTemplates(doc, ctx));
   out.push(...checkContentLanguage(doc));

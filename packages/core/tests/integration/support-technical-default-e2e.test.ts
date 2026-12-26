@@ -25,6 +25,7 @@ import { code } from '../helpers/support-channel.js';
 // @direct-test-of packages/core/src/support/project-thread.ts
 // @direct-test-of packages/core/src/project-config/test-project.ts
 // @direct-test-of packages/core/src/project-config/bind-effects.ts
+// @direct-test-of packages/core/src/project-config/test-project-bound.ts
 // @direct-test-of packages/core/src/project-config/binding-amend.ts
 // @direct-test-of packages/core/src/support/thread.ts
 // @direct-test-of packages/core/src/support/owner-ask.ts
@@ -455,6 +456,23 @@ describe('ISS-2111 c19: a test project is never bound to a room people read', ()
       sql`SELECT count(*)::int AS n FROM integration_bindings WHERE project_id = ${scratch}::uuid`,
     );
     expect(n?.n).toBe(0);
+  });
+
+  it('refuses declaring a project bound to a chat room a test project, and takes the same write without it', async () => {
+    const write = async (projectId: string, testProject: boolean) => {
+      const read = await api(w.owner, 'GET', `/api/projects/${projectId}/config`);
+      const held = read.body as { revision: number; document: Record<string, unknown> };
+      return api(w.owner, 'PUT', `/api/projects/${projectId}/config`, {
+        baseRevision: held.revision,
+        document: { ...held.document, testProject },
+      });
+    };
+    const bound = await write(w.projectId, true);
+    expect(bound.status, JSON.stringify(bound.body)).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(bound.body)).toContain('TEST_PROJECT_ROOM');
+    expect(JSON.stringify(bound.body)).toContain('/testProject');
+    const free = await write(w.projectId, false);
+    expect(free.status, JSON.stringify(free.body)).toBe(200);
   });
 
   it('still opens the real project its thread there', async () => {
