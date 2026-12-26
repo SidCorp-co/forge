@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/drizzle/migrations/0817_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept.sql
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_GUIDE, ISSUE_FLOW_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { DIRECT_ORDER } from '../masters/pass-order.js';
@@ -154,5 +155,22 @@ describe('the step that closes work teaches the self-audit where it is taken', (
     expect(dispatch).toContain("{ as: 'master', output: { kind: 'issue', ref }, failed, missed }");
     expect(dispatch).toContain('hand the lease back, and audit the issue as `master` (Fold)');
     expect(DIRECT_ORDER).toContain('then audit each issue you landed once, as master');
+  });
+});
+
+// ISS-2246 (ISS-2285 c11, c12): the issue-flow guide told a run to land its own work and a direct-mode
+// brief said nothing of who lands, so a builder pushed to main past its master.
+describe('a run under a direct-mode master stops at a committed branch; the master lands', () => {
+  it('the issue-flow main page says so where every run reads it, once', () => {
+    const line =
+      'A run a direct-mode master declared stops before 6: it commits on its branch, pushes nothing, and reports its head sha and each criterion; the master lands, marks and moves.';
+    expect(prose.split(line)).toHaveLength(2);
+  });
+
+  it('the direct-mode brief carries the one line saying the master lands and the builder does not push', () => {
+    const direct = DISPATCH_GUIDE.body.split(/\s+/).join(' ');
+    expect(direct).toContain(
+      'the standing rules and one line: the master lands, and the builder commits on its branch and pushes nothing.',
+    );
   });
 });
