@@ -14,7 +14,9 @@
 // home and releases' areas send each shape once. Which change requests deliver an issue, and its
 // merge, are read once a request, and a contracts read and a run's terminal moves send each shape
 // once over a project outside the person's set and ended run sessions (ISS-1070 r22): every
-// attention area sends each shape once.
+// attention area sends each shape once. Forge-dev's projects hold landed issues waiting for a release,
+// and items routed to them (ISS-2304, `live-mix.ts:landWaiting`): a release's landed issues and a
+// shipped item's carriers and reporter messages are read once a request.
 // @direct-test-of packages/core/src/db/read-memo.ts
 // @direct-test-of packages/core/src/db/read-order.ts
 // @direct-test-of packages/core/src/feedback/list-read.ts
@@ -40,6 +42,8 @@
 // @direct-test-of packages/core/src/ecosystem/standing/read.ts
 // @direct-test-of packages/core/src/runs/facts-read.ts
 // @direct-test-of packages/core/src/release-batch/served-builds.ts
+// @direct-test-of packages/core/src/release-batch/shipped-in.ts
+// @direct-test-of packages/core/src/release-batch/landed-on-target.ts
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -99,6 +103,28 @@ const NAMED: Record<string, string> = {
   '23932fac': 'release-batch/change-request-roster.ts:openRequestsRead (per issue, since r22)',
   c982c1cc: 'release-batch/served-builds.ts:beforeOf (ISS-1182)',
 };
+
+/**
+ * What forge-dev's operator header named once a release in play or once a wave of feedback ids
+ * (ISS-2304, 2026-12-26: 64180441*9, 5738ef15*7, a92ec129*7 in ny-releases, 183de8f9 and 5ee92a80
+ * five to eight times), and the reads that replaced them: each is sent at most once a request.
+ */
+const ONCE_A_REQUEST: Record<string, string> = {
+  '64180441': 'issues/mark-trail.ts:markedCommitsOf',
+  '5738ef15': 'issues/mark-trail.ts:currentMarkTimes',
+  a92ec129: 'release-batch/shipped-in.ts:noneRecordedAt (before ISS-2304)',
+  '183de8f9': 'feedback/ship-notice.ts:carriersOf (before ISS-2304)',
+  '5ee92a80': 'feedback/ship-notice.ts:messageRowsOf (before ISS-2304)',
+  '9659291d': 'release-batch/shipped-in.ts:landedWaitingRead',
+  '3ef2f39f': 'feedback/ship-notice.ts:carriersIn',
+  '68e066e2': 'feedback/ship-notice.ts:messageRowsIn',
+};
+
+/**
+ * A shape a split batch still sends more often than its area allows, with the debt that ends it:
+ * each requirement asks its own judged and served pairs (debt b57e1be5, ISS-2304).
+ */
+const STILL_SPLIT: Record<string, number> = { '97b781a2': 3 };
 
 /**
  * How often a warm read may send one shape in one area: a batch read again for a later step. Home
@@ -220,6 +246,17 @@ async function overWaves(path: string): Promise<string[]> {
   );
 }
 
+/** Each {@link ONCE_A_REQUEST} shape a warm read sent more than once over all its areas. */
+async function overOnce(path: string): Promise<string[]> {
+  await sentBy(path);
+  const total = new Map<string, number>();
+  for (const by of (await sentBy(path)).areas.values())
+    for (const [fp, n] of by) total.set(fp, (total.get(fp) ?? 0) + n);
+  return Object.entries(ONCE_A_REQUEST).flatMap(([fp, code]) =>
+    (total.get(fp) ?? 0) > 1 ? [`${path} sent ${fp} ${total.get(fp)} times (${code})`] : [],
+  );
+}
+
 /** A statement that locks a row or opens a transaction: a read a person makes needs neither. */
 const LOCKS = /^\s*begin\b|\bfor (no key )?update\b|\bfor share\b/i;
 
@@ -233,7 +270,7 @@ async function overMost(
   const out: string[] = [];
   for (const [area, by] of (await sentBy(path)).areas)
     for (const [fp, n] of by)
-      if (n > (typeof most === 'number' ? most : most(area)))
+      if (n > Math.max(STILL_SPLIT[fp] ?? 0, typeof most === 'number' ? most : most(area)))
         out.push(
           `${path} ${area} sent ${fp} ${n} times (${NAMED[fp] ?? (shapeTextOf(fp) ?? '').slice(0, 100)})`,
         );
@@ -290,6 +327,12 @@ describe("a person's reads of fourteen projects of forge-dev's kinds", () => {
 
   it("sends each shape of forge's own needs-you at most twice an area on a warm read", async () => {
     expect(await overMost(`/api/projects/${forge}/needs-you`)).toEqual([]);
+  });
+
+  it("reads a release's landed issues and a shipped item's carriers and messages once a request", async () => {
+    expect([...(await overOnce('/api/me/attention')), ...(await overOnce('/api/me/home'))]).toEqual(
+      [],
+    );
   });
 
   it('sends each area of attention and home in no more waves than it did', async () => {

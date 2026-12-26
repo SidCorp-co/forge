@@ -1,0 +1,1 @@
+**A person's attention and home pages read landed work once, whatever their project count.** The release gate's landed issues, and the work and messages behind a shipped feedback item, are now read once for every project a page shows, where they were read again for each release and each batch of items.
