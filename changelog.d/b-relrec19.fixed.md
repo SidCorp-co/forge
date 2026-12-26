@@ -1,1 +1,0 @@
-**Release reads and doors agree on what shipped.** Agents read a no-production release as not deployed, a hand-recorded release holds late issues, live declarations name unmet criteria, and a 5xx or foreign build after a ship files a hotfix.

@@ -1,1 +1,0 @@
-**A release that carries no issue yet can be recorded.** Write it with its version, then move a misplaced issue onto it through roster corrections; release-tag refusals say to correct the value and resend.

@@ -9,6 +9,20 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1155] - 2026-12-26
+
+Release records tell the truth, missed room messages are kept, and stored credentials are found
+
+### Added
+
+- **Agents can look up where a credential is stored across every project they can read.** It answers names and projects, never a value, so a credential held in another project is no longer called missing.
+- **A release that carries no issue yet can be recorded.** Write it with its version, then move a misplaced issue onto it through roster corrections; release-tag refusals say to correct the value and resend.
+
+### Fixed
+
+- **A message missed while Forge was down is kept even when the bot posted after it, and a placed project reads its message.** It is stored as answered; a later placement opens the thread and the message's tree.
+- **Release reads and doors agree on what shipped.** Agents read a no-production release as not deployed, a hand-recorded release holds late issues, live declarations name unmet criteria, and a 5xx or foreign build after a ship files a hotfix.
+
 ## [0.4.0-dev.1153] - 2026-12-26
 
 Core uses less memory on Node 24, and room incidents reach the right master
