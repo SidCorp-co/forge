@@ -323,6 +323,77 @@ describe('ISS-2288 c9: a request gets a reaction within 10 minutes, then exactly
   });
 });
 
+describe('ISS-2288 c9: a slip names only what is or was owed to this master', () => {
+  it("leaves out a core notice, a retracted placement, a bot's reply, talk between others, a quick answer and a settle", async () => {
+    await clear();
+    const thread = 'XQHEiGjSv8HTytmpY';
+    const ago = (min: number) => new Date(Date.now() - min * MIN);
+    const asked = (min: number, text: string, o: Partial<Parameters<typeof seedPlaced>[0]> = {}) =>
+      seedPlaced({
+        text,
+        created: ago(min),
+        projects: [w.projectId],
+        points: ['wait:open'],
+        thread,
+        ...o,
+      });
+    const routed = (min: number, tool: string, input: Record<string, unknown>) =>
+      db.execute(
+        sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+            VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${thread}, 'routed', 'session', ${tool}, ${JSON.stringify(input)}::jsonb, ${sqlTimestamp(ago(min))})`,
+      );
+    await db.execute(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, output, created_at)
+          VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'check:owner-evening-forge', 'message_in', 'core',
+                  ${JSON.stringify({ note: 'Owner notice for forge.', check: 'owner-evening-forge' })}::jsonb,
+                  ${JSON.stringify({ voiced: { projects: [w.projectId], basis: 'named' } })}::jsonb, ${sqlTimestamp(ago(50))}) `,
+    );
+    await db.execute(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, created_at)
+          VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'check:owner-evening-forge', 'check_result', 'session', '{}'::jsonb, ${sqlTimestamp(ago(45))})`,
+    );
+    await asked(48, 'Ủa gom được nữa không?', {
+      voiced: {
+        projects: [w.projectId],
+        basis: 'placed',
+        retracted: {
+          at: ago(20).toISOString(),
+          issue: 'ISS-2207',
+          reason: 'not a person’s open question',
+        },
+      },
+    });
+    await db.execute(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, input, created_at)
+          VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'BczvXgWfKFx8abiPZ', 'message_in', 'member', 'u-roto',
+                  ${JSON.stringify({ text: 'Lịch đề xuất tuần sau', bot: true })}::jsonb, ${sqlTimestamp(ago(55))})`,
+    );
+    await asked(47, 'Dạ roto đây. Máy khởi động lại lúc 02:00.', {
+      author: 'u-roto',
+    });
+    await asked(46, 'Alo @roto', { points: ['fact:open'] });
+    const quick = await asked(44, 'Sao rồi, checkin đi');
+    await masterPost(ago(38), { answers: [quick], thread });
+    const settled = await asked(42, 'Tình hình issue trên forge dev');
+    await db.execute(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, external_id, created_at)
+          VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${thread}, 'operation', 'session', 'react',
+                  (SELECT external_id FROM support_actions WHERE id = ${settled}::uuid), ${sqlTimestamp(ago(40))})`,
+    );
+    await routed(20, 'master_settle', { answers: [settled], for: w.projectId });
+    const real = await asked(40, 'Gom đi cà cho làm luôn đi chứ nhỉ');
+
+    expect(Object.fromEntries((await requestSlips([roomId])).map((r) => [r.id, r.slips]))).toEqual({
+      [real]: ['no-reaction-in-10-min', 'no-result-yet'],
+    });
+    const owed = (await casesOwedPorts.requestSlipsOwed?.(w.projectId)) ?? [];
+    expect(Object.fromEntries(owed.map((r) => [r.id, r.slips]))).toEqual({
+      [real]: ['no-reaction-in-10-min'],
+    });
+    expect((await roomMessagesOwed(w.projectId)).map((m) => m.id)).toEqual([real]);
+  });
+});
+
 describe('ISS-2207 c5: a promise is charged to the project of the master that made it, not to the record it went through', () => {
   it('is owed by the making project’s master and by no other', async () => {
     await clear();

@@ -1,15 +1,21 @@
 import { and, eq, gt, inArray, isNotNull, lt, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { stillVoiced } from './master-voice-owed.js';
+import { type HeardRow, personsReading } from './master-voice-person.js';
 import { OVERDUE_AFTER_MS, STATUS_DUE_AFTER_MS } from './master-voice-status.js';
-import { placedTreeOn } from './placed-owner.js';
+import { placedAsExchange } from './placed-exchange.js';
+import { keepPlacedOn, placedTreeOn } from './placed-owner.js';
 import { REACT_TOOL } from './react-act.js';
 import {
   answersOfRow,
   answersThread,
   MASTER_POST,
   postAnswersOf,
+  postProjectOf,
   postPromisedOf,
+  postReadOf,
+  postSettlesOwed,
 } from './thread-answer.js';
 
 export type RequestSlip = 'no-reaction-in-10-min' | 'no-result-yet' | 'more-than-one-result';
@@ -27,8 +33,9 @@ export interface RequestSlipRow {
 
 const DEFAULT_WINDOW_MS = 3 * 24 * 60 * 60_000;
 
-// A voiced request that broke "a reaction within 10 minutes, then one result" (ISS-2288 c9, owner 2026-12-04); a
-// result is a delivered master post (answersThread: no report) naming it in `answers` with no `promise`.
+// A request the owed reader holds or held that broke "a reaction within 10 minutes, then one result" (ISS-2288 c9,
+// owner 2026-12-04): settled as the owed reader settles it, a result a delivered master post among those settlers,
+// and a settle within 10 minutes heard as a reaction.
 export function requestSlips(
   roomIds: readonly string[],
   now: Date = new Date(),
@@ -45,7 +52,7 @@ export async function projectRequestSlips(
   now: Date = new Date(),
 ): Promise<RequestSlipRow[]> {
   const placedOnIt = sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text) OR ${placedTreeOn(projectId)})`;
-  const slips = await slipsWhere(placedOnIt, now, SLIPS_LISTED_WINDOW_MS);
+  const slips = await slipsWhere(placedOnIt, now, SLIPS_LISTED_WINDOW_MS, projectId);
   return slips
     .map((r) => ({
       ...r,
@@ -56,14 +63,28 @@ export async function projectRequestSlips(
     .filter((r) => r.slips.length > 0);
 }
 
-async function slipsWhere(scope: SQL, now: Date, windowMs: number): Promise<RequestSlipRow[]> {
-  const asked = await db
+type Asked = HeardRow & {
+  rid: string;
+  actorKind: string;
+  handed: string | null;
+  createdAt: Date;
+  projects: string[];
+};
+
+/** The voiced member messages the owed reader would hold, answered or not (`master-voice-owed.ts:owedRead`). */
+async function owedOnce(scope: SQL, now: Date, windowMs: number, forProject?: string) {
+  const rows = await db
     .select({
       id: supportActions.id,
       roomId: supportActions.roomId,
       rid: supportRooms.rid,
       thread: supportActions.thread,
-      messageId: supportActions.externalId,
+      actorKey: supportActions.actorKey,
+      actorKind: supportActions.actorKind,
+      externalId: supportActions.externalId,
+      input: supportActions.input,
+      voiced: sql<unknown>`${supportActions.output}->'voiced'->'projects'`,
+      handed: sql<string | null>`${supportActions.output}->'receiver'->>'at'`,
       createdAt: supportActions.createdAt,
     })
     .from(supportActions)
@@ -74,22 +95,47 @@ async function slipsWhere(scope: SQL, now: Date, windowMs: number): Promise<Requ
         eq(supportActions.kind, 'message_in'),
         eq(supportActions.actorKind, 'member'),
         isNotNull(sql`${supportActions.output}->'voiced'`),
-        sql`COALESCE(${supportActions.input}->>'bot', 'false') <> 'true'`,
-        sql`COALESCE(${supportActions.input}->>'context', 'false') <> 'true'`,
+        sql`NOT ${placedAsExchange}`,
+        stillVoiced(forProject),
         lt(supportActions.createdAt, new Date(now.getTime() - STATUS_DUE_AFTER_MS)),
         gt(supportActions.createdAt, new Date(now.getTime() - windowMs)),
       ),
     );
+  const asked: Asked[] = rows.map(({ voiced, ...r }) => {
+    const handedAt =
+      r.handed && !Number.isNaN(Date.parse(r.handed)) ? new Date(r.handed) : undefined;
+    return { ...r, handedAt, projects: answersOfRow(voiced) };
+  });
+  if (forProject) await keepPlacedOn(asked, forProject, []);
+  const persons = new Set<string>();
+  for (const rid of new Set(asked.map((a) => a.rid))) {
+    const read = await personsReading(
+      rid,
+      asked.filter((a) => a.rid === rid),
+      forProject,
+    );
+    for (const p of read.persons) persons.add(p.id);
+  }
+  return asked.filter((a) => persons.has(a.id));
+}
+
+async function slipsWhere(
+  scope: SQL,
+  now: Date,
+  windowMs: number,
+  forProject?: string,
+): Promise<RequestSlipRow[]> {
+  const asked = await owedOnce(scope, now, windowMs, forProject);
   if (asked.length === 0) return [];
   const roomIds = [...new Set(asked.map((a) => a.roomId))];
-  const messageIds = asked.flatMap((a) => (a.messageId ? [a.messageId] : []));
+  const messageIds = asked.flatMap((a) => (a.externalId ? [a.externalId] : []));
   const reactions = messageIds.length
     ? await db
         .select({ messageId: supportActions.externalId, at: supportActions.createdAt })
         .from(supportActions)
         .where(
           and(
-            inArray(supportActions.roomId, [...roomIds]),
+            inArray(supportActions.roomId, roomIds),
             eq(supportActions.kind, 'operation'),
             eq(supportActions.tool, REACT_TOOL),
             inArray(supportActions.externalId, messageIds),
@@ -99,38 +145,54 @@ async function slipsWhere(scope: SQL, now: Date, windowMs: number): Promise<Requ
   const answers = await db
     .select({
       id: supportActions.id,
+      rid: supportRooms.rid,
+      thread: supportActions.thread,
+      at: supportActions.createdAt,
       tool: supportActions.tool,
+      delivered: sql<boolean>`${supportActions.externalId} IS NOT NULL`,
       named: sql<unknown>`${postAnswersOf}`,
+      project: sql<string | null>`${postProjectOf}`,
       promised: sql<boolean>`${postPromisedOf}`,
     })
     .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(
       and(
-        inArray(supportActions.roomId, [...roomIds]),
+        inArray(supportRooms.rid, [...new Set(asked.map((a) => a.rid))]),
+        gt(
+          supportActions.createdAt,
+          new Date(Math.min(...asked.map((a) => a.createdAt.getTime()))),
+        ),
         answersThread,
-        isNotNull(supportActions.externalId),
-        sql`${postAnswersOf} ?| ARRAY[${sql.join(
-          asked.map((a) => sql`${a.id}`),
-          sql`, `,
-        )}]::text[]`,
       ),
     );
-  const posts = answers.filter((p) => p.tool === MASTER_POST && !p.promised);
   return asked
     .map((a) => {
       const due = a.createdAt.getTime() + STATUS_DUE_AFTER_MS;
       const reactedAt =
         reactions
-          .filter((r) => r.messageId === a.messageId)
+          .filter((r) => r.messageId === a.externalId)
           .map((r) => r.at)
           .sort((x, y) => x.getTime() - y.getTime())[0] ?? null;
-      const results = posts.filter((p) => answersOfRow(p.named).includes(a.id)).map((p) => p.id);
+      const settled = answers.filter(
+        (p) => p.rid === a.rid && p.thread === a.thread && postSettlesOwed(postReadOf(p), a),
+      );
+      const results = settled.filter((p) => p.tool === MASTER_POST && p.delivered).map((p) => p.id);
+      const heard = [reactedAt, ...settled.map((p) => p.at)].some((t) => t && t.getTime() <= due);
       const slips: RequestSlip[] = [];
-      if (!reactedAt || reactedAt.getTime() > due) slips.push('no-reaction-in-10-min');
-      if (results.length === 0) slips.push('no-result-yet');
+      if (!heard) slips.push('no-reaction-in-10-min');
+      if (settled.length === 0) slips.push('no-result-yet');
       if (results.length > 1) slips.push('more-than-one-result');
-      const { roomId: _room, ...row } = a;
-      return { ...row, reactedAt, results, slips };
+      return {
+        id: a.id,
+        rid: a.rid,
+        thread: a.thread,
+        messageId: a.externalId,
+        createdAt: a.createdAt,
+        reactedAt,
+        results,
+        slips,
+      };
     })
     .filter((r) => r.slips.length > 0);
 }

@@ -25,6 +25,9 @@ const CARRIED_IN_ERROR: SQL = sql`(${supportActions.output}->'voiced'->'retracte
   AND NOT (${supportActions.output}->'voiced'->'retracted' ? 'at')
   AND NOT (${supportActions.output}->'voiced'->'retracted' ? 'answeredBy'))`;
 
+export const stillVoiced = (forProject?: string): SQL =>
+  sql`(NOT (${supportActions.output}->'voiced' ? 'retracted') OR (${CARRIED_IN_ERROR} AND ${forProject ? placedTreeOn(forProject) : placedTreeAny}))`;
+
 /** A message older than this is no one's wait any more. */
 const STALE_AFTER_MS = 3 * 24 * 60 * 60_000;
 
@@ -198,7 +201,7 @@ async function owedRead(
             // a retract mark that 0802 wrote ("carried in error by the 13:08Z sweep": no `at`, no `answeredBy`) says the
             // sweep carried it, not that the receiver's placement is gone: a row still placed on this project stays owed
             // (ISS-2193, judge 14). A runtime sweep's mark (`at`) and a row a reply answered (`answeredBy`) stay retracted.
-            sql`(NOT (${supportActions.output}->'voiced' ? 'retracted') OR (${CARRIED_IN_ERROR} AND ${forProject ? placedTreeOn(forProject) : placedTreeAny}))`,
+            stillVoiced(forProject),
           ),
           and(
             eq(supportActions.actorKind, 'core'),
