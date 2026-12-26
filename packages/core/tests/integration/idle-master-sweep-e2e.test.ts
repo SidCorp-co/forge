@@ -53,6 +53,39 @@ afterAll(async () => {
   await closeWorld();
 });
 
+const idleProject = async (issues: number) => {
+  const p = (await createTestProject(ownerId)).id;
+  const ids: string[] = [];
+  for (let n = 1; n <= issues; n += 1) {
+    const createdAt = new Date(T0 - (10 - n) * 3_600_000);
+    ids.push((await createTestIssue(p, ownerId, n, { status: 'open', createdAt })).id);
+  }
+  const run = randomUUID();
+  await db.execute(sql`INSERT INTO pipeline_runs (id, project_id, kind, status, metadata)
+    VALUES (${run}, ${p}, 'system', 'running', '{}'::jsonb)`);
+  await db.execute(sql`INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status, started_at, created_at)
+    VALUES (${p}, ${run}, 'master', 'running', now() - interval '61 minutes', now() - interval '61 minutes')`);
+  const { deviceId } = await pairTestBox(p, { pairedBy: ownerId, actsAs: null });
+  const { readMasterWork } = await import('../../src/masters/owed-compose.js');
+  const idleSentence = async () =>
+    (await readMasterWork(deviceId, p)).work.nudge.match(
+      /No run of this project has been in flight.*?At 2 hours the owner is told\./,
+    )?.[0] ?? '';
+  return { ids, idleSentence, p };
+};
+const hold = async (issueId: string, until: string) => {
+  const res = await api(await userToken(ownerId), 'POST', `/api/issues/${issueId}/events`, {
+    kind: 'decision',
+    contract: 1,
+    fields: [
+      { key: 'decision', value: 'Keep the hold' },
+      { key: 'why', value: 'the one builder slot is held by run f04aa793' },
+      { key: 'until', value: until },
+    ],
+  });
+  expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+};
+
 describe('the idle-master sweep (REQ-130 BC-6)', () => {
   it('is quiet under 60 minutes: a master idle 30 minutes is not nudged', async () => {
     const { sweepIdleMasters, idleMasters } = await import('../../src/idle-master-sweep.js');
@@ -151,39 +184,6 @@ describe('the idle-master sweep (REQ-130 BC-6)', () => {
     expect(row?.minutes).toBeGreaterThanOrEqual(179);
     expect((await sweepIdleMasters(new Date())).ownersTold).toBeGreaterThanOrEqual(1);
   });
-
-  const idleProject = async (issues: number) => {
-    const p = (await createTestProject(ownerId)).id;
-    const ids: string[] = [];
-    for (let n = 1; n <= issues; n += 1) {
-      const createdAt = new Date(T0 - (10 - n) * 3_600_000);
-      ids.push((await createTestIssue(p, ownerId, n, { status: 'open', createdAt })).id);
-    }
-    const run = randomUUID();
-    await db.execute(sql`INSERT INTO pipeline_runs (id, project_id, kind, status, metadata)
-      VALUES (${run}, ${p}, 'system', 'running', '{}'::jsonb)`);
-    await db.execute(sql`INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status, started_at, created_at)
-      VALUES (${p}, ${run}, 'master', 'running', now() - interval '61 minutes', now() - interval '61 minutes')`);
-    const { deviceId } = await pairTestBox(p, { pairedBy: ownerId, actsAs: null });
-    const { readMasterWork } = await import('../../src/masters/owed-compose.js');
-    const idleSentence = async () =>
-      (await readMasterWork(deviceId, p)).work.nudge.match(
-        /No run of this project has been in flight.*?At 2 hours the owner is told\./,
-      )?.[0] ?? '';
-    return { ids, idleSentence, p };
-  };
-  const hold = async (issueId: string, until: string) => {
-    const res = await api(await userToken(ownerId), 'POST', `/api/issues/${issueId}/events`, {
-      kind: 'decision',
-      contract: 1,
-      fields: [
-        { key: 'decision', value: 'Keep the hold' },
-        { key: 'why', value: 'the one builder slot is held by run f04aa793' },
-        { key: 'until', value: until },
-      ],
-    });
-    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
-  };
 
   it("nudges a master whose every issue its own dated decision holds, naming the first and the hold's words (REQ-130 BC-6, ePOD 2026-12-23)", async () => {
     const { ids, idleSentence } = await idleProject(2);
