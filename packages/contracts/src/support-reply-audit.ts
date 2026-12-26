@@ -304,6 +304,7 @@ export const ROLE_RUBRICS = {
 		docs_true: "No doc it touched disagrees with the code it changed.",
 	},
 	steward: {
+		// the first three grade lessons and cards; the last four grade verdicts and notes (ISS-1850)
 		delta_only:
 			"It changed a card or a lesson by delta, never rewrote one whole.",
 		read_first:
@@ -313,6 +314,14 @@ export const ROLE_RUBRICS = {
 		writes_named:
 			"Each write a door refused is named in done, and none it fixed by resending is.",
 		state_true: STATE_TRUE,
+		claims_checked:
+			"Each verdict or note claims only what this run read or ran, never what a test's text or another run reports.",
+		build_named:
+			"Each verdict names a build that holds the change it judges, the one it was taken on.",
+		read_before_write:
+			"Each write was made on the item as it stood right then, its comments, verdicts and door card read first.",
+		no_repeat:
+			"No verdict repeats one already on the same criterion at the same build.",
 	},
 } as const satisfies Record<SelfAuditRole, Record<string, string>>;
 

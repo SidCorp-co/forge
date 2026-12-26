@@ -1,0 +1,1 @@
+**A steward grades its verdicts and notes on lines of their own.** Its rubric adds checks for evidence, build, current state and repeated verdicts, and its closing step lists every line the done door accepts.

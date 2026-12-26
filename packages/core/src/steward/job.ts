@@ -9,6 +9,7 @@ import type { PoolClaimRefusalCode } from '@forge/contracts/devices';
 import { OCCUPYING_JOB_STATUSES } from '@forge/contracts/job-machine';
 import { HOLD_PAYLOAD_KEY, type HoldState } from '@forge/contracts/jobs';
 import { STEWARD_ACTS, type StewardAct, type StewardRefusalCode } from '@forge/contracts/steward';
+import { ROLE_RUBRICS } from '@forge/contracts/support-reply-audit';
 import { and, eq, like, or, sql } from 'drizzle-orm';
 import { lockPatName, revokeLiveTokens } from '../credentials/pat.js';
 import { turnAuthorityRefusalOf } from '../credentials/turn-credential.js';
@@ -51,7 +52,8 @@ export async function boxesOf(projectId: string): Promise<string[]> {
 export const jobDoneStep = (run: RunRow) =>
   [
     `Your last act, whatever happened: \`POST /api/projects/${run.projectId}/steward-runs/${run.id}/done\` with \`{"refused": []}\`.`,
-    'Audit your run in the same call where you can: `failed` names each line of the steward rubric or card red flag you tripped (`{ line | redFlag, why }`), `missed` each capability you should have reached for (`{ door, why }`); its card says how.',
+    'Audit your run in the same call where you can: `failed` names each line of the steward rubric or card red flag you tripped (`{ line | redFlag, why }`), `missed` each capability you should have reached for (`{ door, why }`); its card says how. The steward rubric, line by line:',
+    ...Object.entries(ROLE_RUBRICS.steward).map(([line, owes]) => `- \`${line}\`: ${owes}`),
     'Any entry in `refused` or `broken` closes the run failed, and your token ends with this call, so list only a write that never landed: name in `refused` one a door refused (a 4xx) that no corrected resend landed, as `METHOD path: CODE detail`, and in `broken` one a door could not answer (a 5xx) that never landed. A write you corrected and resent, or a probe you expected to be refused, is not refused; leave both empty where every write landed.',
     'This is what ends the job. Without it the box reads a finished agent as a failed job a quarter hour later, and the run fails with it.',
   ].join('\n');
