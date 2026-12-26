@@ -52,7 +52,8 @@ export async function masterDraftCheck(
     room && input.thread
       ? noticeLinesMissing(input.draft, await noticeLinesOfThread(room.room.rid, input.thread))
       : [];
-  const told = room && input.thread ? await toldNote(actor.projectId, room.room.rid, input.thread) : '';
+  const told =
+    room && input.thread ? await toldNote(actor.projectId, room.room.rid, input.thread) : '';
   const found = [
     told,
     foundNote(answered, decided),

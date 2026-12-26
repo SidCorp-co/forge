@@ -13,13 +13,13 @@ import {
   postImagesAfter,
   stagePostImages,
 } from './master-post-images.js';
+import { matterKey } from './master-post-matter.js';
 import {
   askNotInVoicedThreadRefusal,
   closesRefusal,
   forgetPromise,
   recordPromise,
 } from './master-promise.js';
-import { matterKey } from './master-post-matter.js';
 import { masterVoiceOf } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
 import { refusalOf } from './refusals.js';

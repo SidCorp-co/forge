@@ -421,13 +421,15 @@ describe('ISS-2111 c18: a thread is told one matter once', () => {
       { rid: chat.rid, thread: told, draft: 'Proxy bản 2: anh duyệt lại giúp em nhé?' },
     );
     expect(checked.status, JSON.stringify(checked.body)).toBe(200);
-    expect(String((checked.body as { note: string }).note)).toContain(`"proxy approval" (post ${told}`);
+    expect(String((checked.body as { note: string }).note)).toContain(
+      `"proxy approval" (post ${told}`,
+    );
     for (const again of [
       { rid: chat.rid, thread: told, text: 'Proxy bản 2: anh duyệt lại giúp em nhé?' },
       { rid: chat.rid, text: 'Proxy bản 2, luồng mới: anh duyệt giúp em?' },
     ]) {
       const out = await post({ ...again, matter: '  proxy   APPROVAL ' });
-      expect(out.status, JSON.stringify(out.body)).toBe(422);
+      expect(out.status, JSON.stringify(out.body)).toBe(409);
       expect(refusalCodes(out.body)).toContain('SUPPORT_POST_MATTER_TOLD');
       expect(JSON.stringify(out.body)).toContain(`master-posts/${told}`);
     }

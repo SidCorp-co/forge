@@ -22,6 +22,7 @@ import type { SupportMasterPostRequest } from '@forge/contracts/support-channel'
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { teamOnlyRoom } from './grants.js';
+import { matterKey, matterToldRefusal } from './master-post-matter.js';
 import {
   memberThreadRefusal,
   noFileRefusal,
@@ -34,7 +35,6 @@ import {
   whyUnbound,
 } from './master-post-refusals.js';
 import { rootOf } from './master-post-root.js';
-import { matterKey, matterToldRefusal } from './master-post-matter.js';
 import { askNotInVoicedThreadRefusal, promiseNotVoicedRefusal } from './master-promise.js';
 import { reportRefusal } from './master-report.js';
 import { masterVoiceOf } from './master-voice.js';
