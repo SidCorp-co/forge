@@ -77,26 +77,36 @@ export function leaseWriteTakes(prior: unknown, next: unknown, now: Date): boole
   return !leaseIsUnexpired(prior, now) || leaseHolderOf(prior) !== leaseHolderOf(next);
 }
 
+const NO_LEASE: LeaseReading = {
+  verdict: 'none',
+  holder: null,
+  session: null,
+  expiresAt: null,
+  fanout: 0,
+  stopped: false,
+  silentMs: null,
+  toleranceMs: null,
+  detail: '',
+};
+
+const releasedInPlace = (lease: unknown): boolean => {
+  const released = (lease as Record<string, unknown> | null)?.released;
+  return (
+    leaseHolderOf(lease) === null &&
+    typeof released === 'string' &&
+    !Number.isNaN(Date.parse(released))
+  );
+};
+
 /** `fanout` separates `live` from `shared`; `shared` is an observation and claims no liveness. */
 export function classifyLease(args: { lease: unknown; now: Date; fanout: number }): LeaseReading {
   const { lease, now, fanout } = args;
   const holder = leaseHolderOf(lease);
 
-  if (lease === null || lease === undefined) {
-    return {
-      verdict: 'none',
-      holder: null,
-      session: null,
-      expiresAt: null,
-      fanout: 0,
-      stopped: false,
-      silentMs: null,
-      toleranceMs: null,
-      detail: '',
-    };
-  }
+  if (lease === null || lease === undefined) return NO_LEASE;
 
   const read = readLeaseFields(lease);
+  if (!read.ok && releasedInPlace(lease)) return { ...NO_LEASE, detail: 'released by a run close' };
   if (!read.ok) return malformed({ holder, fanout, detail: read.detail });
 
   const rest = {

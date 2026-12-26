@@ -1,0 +1,1 @@
+**A run's close leaves its issue free, not stranded.** Closing a run used to empty the holder of its issue's claim in place, which Forge then read as a malformed lease and a stranded issue. The close now clears the claim and keeps what it said beside the issue, and a claim emptied that way before reads as free.

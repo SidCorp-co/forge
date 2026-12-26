@@ -105,3 +105,17 @@ describe('pipelineHealth.worker names the session', () => {
     expect(worker.lane === 'none' && worker.detail).toContain(`${HOLDER} session pane-b`);
   });
 });
+
+describe('a claim a run close emptied in place before ISS-2094 c3', () => {
+  it('reads free, and a holder-less lease with no release stamp stays malformed', () => {
+    const emptied = lease({ holder: '', released: '2026-12-10T10:00:00Z', releasedBy: 'run-close' });
+    expect(classifyLease({ lease: emptied, now, fanout: 1 }).verdict).toBe('none');
+    expect(classifyLease({ lease: lease({ holder: '' }), now, fanout: 1 }).verdict).toBe(
+      'malformed',
+    );
+    expect(
+      classifyLease({ lease: lease({ holder: '', released: 'not a time' }), now, fanout: 1 })
+        .verdict,
+    ).toBe('malformed');
+  });
+});

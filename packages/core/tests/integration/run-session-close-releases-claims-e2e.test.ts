@@ -112,16 +112,25 @@ describe('closing a run gives back the claims its id held', () => {
     await claim(1, 'iss-1-5c7c8139');
     const r = await close(session, { outcome: 'ended', claimHolders: ['iss-1-5c7c8139'] });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
-    const lease = await leaseOf(1);
-    expect(lease?.holder, 'the closed run still holds its claim').toBe('');
-    expect(lease?.releasedBy).toBe('run-close');
-    expect(typeof lease?.released).toBe('string');
+    expect(await leaseOf(1), 'ISS-2094 c3: the closed run left a lease, read malformed').toBeNull();
+    const { classifyLease } = await import('../../src/issues/index.js');
+    expect(classifyLease({ lease: await leaseOf(1), now: new Date(), fanout: 1 }).verdict).toBe(
+      'none',
+    );
+    const [row] = (await db.execute(
+      sql`SELECT session_context -> 'leaseLeft' AS left FROM issues WHERE id = ${ids[1]}`,
+    )) as unknown as Array<{ left: Doc | null }>;
+    expect(row?.left).toMatchObject({ releasedBy: 'run-close', minutes: 90 });
+    expect(row?.left && 'holder' in row.left, 'the remnant still names a holder').toBe(false);
+    expect(typeof row?.left?.released).toBe('string');
     expect((r.json as Doc).claimsReleased).toEqual(['ISS-1']);
 
     // The next run's claim is a write that takes the lease, and nothing holds the issue against it.
     const next = await openRun(1);
+    const read = await say('GET', `/api/issues/${ids[1]}`);
     const taken = await say('PATCH', `/api/issues/${ids[1]}`, {
       sessionContext: {
+        ...((read.json as Doc).sessionContext as Doc),
         lease: {
           holder: 'iss-1-0a1b2c3d',
           agent: 'claude',

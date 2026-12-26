@@ -8,9 +8,9 @@
 // ISS-32, 2026-10-29). The box reads the id off the tree before it gives the tree back and names it
 // on the close; the close releases what that id holds.
 //
-// contract -> github.com/SidCorp-co/forge-plugin:plugin/src/flow/lease.mjs — a release is the
-// holder taken off and `released` stamped, which that file reads as no lease and a take reaches.
-// `releasedBy` says which release it was, so a reader never takes it for a reclaim or a crash.
+// contract -> github.com/SidCorp-co/forge-plugin:plugin/src/flow/lease.mjs — a release leaves the
+// lease null and its remnant, holder off and `released` stamped, under `leaseLeft` (plugin ISS-99):
+// a holder emptied in place read as a malformed lease, a stranded issue after its run (ISS-2094 c3).
 
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
@@ -36,25 +36,35 @@ export async function releaseClosedRunClaims(
   const holders = [...new Set(args.holders.map((h) => h.trim()).filter((h) => h.length > 0))];
   if (holders.length === 0) return [];
   const stamp = {
-    holder: '',
     released: args.at.toISOString(),
     releasedBy: RELEASED_BY_RUN_CLOSE,
     ...(args.runId ? { releasedRun: args.runId } : {}),
   };
   const rows = (await tx.execute(sql`
-    UPDATE issue_work_state w
-       SET lease = w.lease || ${JSON.stringify(stamp)}::jsonb,
-           updated_at = now()
-      FROM issues i
-     WHERE w.issue_id = i.id
-       AND i.project_id = ${args.projectId}
-       AND jsonb_typeof(w.lease) = 'object'
-       AND w.lease_holder IN (${sql.join(
-         holders.map((h) => sql`${h}`),
-         sql`, `,
-       )})
-       AND (w.lease_device_id IS NULL OR w.lease_device_id = ${args.deviceId})
-    RETURNING 'ISS-' || i.iss_seq AS key
+    WITH held AS (
+      SELECT w.issue_id, w.lease, 'ISS-' || i.iss_seq AS key
+        FROM issue_work_state w JOIN issues i ON i.id = w.issue_id
+       WHERE i.project_id = ${args.projectId}
+         AND jsonb_typeof(w.lease) = 'object'
+         AND w.lease_holder IN (${sql.join(
+           holders.map((h) => sql`${h}`),
+           sql`, `,
+         )})
+         AND (w.lease_device_id IS NULL OR w.lease_device_id = ${args.deviceId})
+       FOR UPDATE OF w
+    ), freed AS (
+      UPDATE issue_work_state w
+         SET lease = NULL, lease_device_id = NULL, lease_token_id = NULL, updated_at = now()
+        FROM held h WHERE w.issue_id = h.issue_id
+      RETURNING w.issue_id
+    ), remnant AS (
+      UPDATE issues i
+         SET session_context = jsonb_set(coalesce(i.session_context, '{}'::jsonb), '{leaseLeft}',
+               (h.lease - 'holder') || ${JSON.stringify(stamp)}::jsonb, true)
+        FROM held h WHERE i.id = h.issue_id
+      RETURNING i.id
+    )
+    SELECT key FROM held
   `)) as unknown as Array<{ key: string }>;
   return rows.map((r) => r.key).sort();
 }
