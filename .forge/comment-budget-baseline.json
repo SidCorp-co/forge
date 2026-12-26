@@ -3680,7 +3680,6 @@
     "packages/core/tests/integration/preview-streams-e2e.test.ts": 9,
     "packages/core/tests/integration/preview-subjects-e2e.test.ts": 6,
     "packages/core/tests/integration/product-debt-e2e.test.ts": 7,
-    "packages/core/tests/integration/product-decider-e2e.test.ts": 8,
     "packages/core/tests/integration/production-gap-e2e.test.ts": 3,
     "packages/core/tests/integration/progress-matches-list-e2e.test.ts": 12,
     "packages/core/tests/integration/project-home-e2e.test.ts": 5,

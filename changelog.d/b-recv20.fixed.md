@@ -1,0 +1,1 @@
+**Room posts read plainer.** A product question that asks nothing, or is English in a Vietnamese room, is refused by name; master drafts flag codes, message ids, UTC times and another voice; the receiver count reads sessions in use.

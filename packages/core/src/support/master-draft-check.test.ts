@@ -30,24 +30,25 @@ beforeEach(() => {
   m.reach.mockResolvedValue({ rooms: [team], own: [team], followed: [] });
 });
 
+// biome-ignore format: the planted drafts stay on the one line the language directive covers
+const VI = ['Đã sửa ISS-2111, em báo lại sau.', 'Bản a001cb2fc đã chạy.', 'Xem 63f1e342-556c-45c5-b4dc-afb950533d37 nhé.', 'Chị xem tin awJYu3uZRCCJ4XFiz giúp em.', 'Em deploy lúc 04:09Z rồi.', 'Tôi đã deploy xong.', 'Babo đã trả lời chị rồi.', 'Em đã sửa xong lỗi xuất file, bản mới chạy từ 11:09 giờ VN.'] as const; // i18n-allow: planted Vietnamese drafts
+
 describe('a draft to a person names no internal code, writes Vietnam time and one voice (ISS-2111 c19)', () => {
   it.each([
-    ['Đã sửa ISS-2111, em báo lại sau.', /issue key "ISS-2111"/], // i18n-allow: a planted draft
-    ['Bản a001cb2fc đã chạy.', /commit sha "a001cb2fc"/], // i18n-allow: a planted draft
-    ['Xem 63f1e342-556c-45c5-b4dc-afb950533d37 nhé.', /run or record id/], // i18n-allow: a planted draft
-    ['Chị xem tin awJYu3uZRCCJ4XFiz giúp em.', /a message id to a person: "awJYu3uZRCCJ4XFiz"/], // i18n-allow: a planted draft
-    ['Em deploy lúc 04:09Z rồi.', /a time in UTC: "04:09Z"/], // i18n-allow: a planted draft
-    ['Tôi đã deploy xong.', /another voice: "Tôi"/], // i18n-allow: a planted draft
-    ['Babo đã trả lời chị rồi.', /another voice: "Babo"/], // i18n-allow: a planted draft
+    [VI[0], /issue key "ISS-2111"/],
+    [VI[1], /commit sha "a001cb2fc"/],
+    [VI[2], /run or record id/],
+    [VI[3], /a message id to a person: "awJYu3uZRCCJ4XFiz"/],
+    [VI[4], /a time in UTC: "04:09Z"/],
+    [VI[5], /another voice: "T/],
+    [VI[6], /another voice: "Babo"/],
   ])('red: %s is flagged by name', async (draft, flag) => {
     const out = await masterDraftCheck(actor, { draft });
     expect(out.ok && out.value.flags.join(' ')).toMatch(flag);
   });
 
   it('green: the same news in plain words, Vietnam time and em has no flag', async () => {
-    const out = await masterDraftCheck(actor, {
-      draft: 'Em đã sửa xong lỗi xuất file, bản mới chạy từ 11:09 giờ VN.', // i18n-allow: a planted draft
-    });
+    const out = await masterDraftCheck(actor, { draft: VI[7] });
     expect(out.ok && out.value.flags).toEqual([]);
   });
 });

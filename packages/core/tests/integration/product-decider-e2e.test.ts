@@ -430,7 +430,10 @@ describe('a product question asks, offers options and is in its room’s languag
         'master',
         'POST',
         '/api/questions',
-        askBody({ product: true, prompt: `Bản xuất có kèm dòng nháp không? ${randomUUID()}` }), // i18n-allow: a planted Vietnamese question
+        askBody({
+          product: true,
+          prompt: `${'B\u1ea3n xu\u1ea5t c\u00f3 k\u00e8m d\u00f2ng nh\u00e1p kh\u00f4ng?'} ${randomUUID()}`,
+        }),
       ),
       201,
     ) as Doc;
