@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1161] - 2026-12-26
+
+The comment budget now covers style sheets and shell scripts too
+
+### Changed
+
+- **The comment budget reads style sheets and shell scripts.** A `.css`, `.sh` or `.bash` file, or a hook with a sh or bash shebang, over 2% comment lines is refused by name; CI workflows and Dockerfiles stay out as configuration.
+
 ## [0.4.0-dev.1160] - 2026-12-26
 
 Projects name a product decider, and rooms route messages by meaning

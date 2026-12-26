@@ -1,1 +1,0 @@
-**The comment budget reads style sheets and shell scripts.** A `.css`, `.sh` or `.bash` file, or a hook with a sh or bash shebang, over 2% comment lines is refused by name; CI workflows and Dockerfiles stay out as configuration.
