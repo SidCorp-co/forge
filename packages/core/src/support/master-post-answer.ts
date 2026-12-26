@@ -33,9 +33,11 @@ export async function masterPostAnswer(
   const standing = owedNow.filter((m) => !m.core && m.thread === out.value.thread);
   const settledNote = settled.length
     ? `This post settled ${settled.map((m) => m.id).join(', ')} (named in \`answers\`).`
-    : input.answers
-      ? ''
-      : 'This post named no message in `answers`, so it settled none: name the ids it answers to settle them.';
+    : input.answers && input.promise
+      ? 'This post makes a promise, a status whose result is still to come, so the messages it names stay owed until the post with that result names them in `answers`.'
+      : input.answers
+        ? ''
+        : 'This post named no message in `answers`, so it settled none: name the ids it answers to settle them.';
   const standingNote = standing.length
     ? `Still owed in this thread: ${standing.map((m) => m.id).join(', ')}${input.answers ? ' (this post named others in `answers`)' : ' (this post named none)'}.`
     : '';

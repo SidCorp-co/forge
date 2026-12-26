@@ -19,6 +19,7 @@ import {
   answersOfRow,
   postAnswersOf,
   postProjectOf,
+  postPromisedOf,
   postSettlesOwed,
   settlesThread,
 } from './thread-answer.js';
@@ -133,6 +134,7 @@ export async function personsReading(
       tool: supportActions.tool,
       named: sql<unknown>`${postAnswersOf}`,
       project: sql<string | null>`${postProjectOf}`,
+      promised: sql<boolean>`${postPromisedOf}`,
     })
     .from(supportActions)
     .where(
@@ -166,7 +168,13 @@ export async function personsReading(
             (l) =>
               l.thread === p.thread &&
               postSettlesOwed(
-                { at: l.at, tool: l.tool, answers: answersOfRow(l.named), project: l.project },
+                {
+                  at: l.at,
+                  tool: l.tool,
+                  answers: answersOfRow(l.named),
+                  project: l.project,
+                  promised: l.promised,
+                },
                 {
                   id: p.id,
                   createdAt: p.createdAt,

@@ -14,6 +14,7 @@ import {
   closesCarriedNote,
   postAnswersOf,
   postProjectOf,
+  postPromisedOf,
   postSettlesOwed,
   settlesNamedOnly,
 } from './thread-answer.js';
@@ -229,6 +230,7 @@ async function owedRead(
       tool: supportActions.tool,
       named: sql<unknown>`${postAnswersOf}`,
       project: sql<string | null>`${postProjectOf}`,
+      promised: sql<boolean>`${postPromisedOf}`,
       post: sql<boolean>`${answersThread}`,
     })
     .from(supportActions)
@@ -249,7 +251,13 @@ async function owedRead(
         a.at > r.createdAt &&
         a.post &&
         postSettlesOwed(
-          { at: a.at, tool: a.tool, answers: answersOfRow(a.named), project: a.project },
+          {
+            at: a.at,
+            tool: a.tool,
+            answers: answersOfRow(a.named),
+            project: a.project,
+            promised: a.promised,
+          },
           messageOf(r),
         ),
     );

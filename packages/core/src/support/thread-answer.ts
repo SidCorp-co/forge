@@ -107,6 +107,7 @@ export interface PostRead {
   tool: string | null;
   answers: readonly string[];
   project: string | null;
+  promised?: boolean;
 }
 
 export function postAnswersMessage(
@@ -152,10 +153,10 @@ export function postSettlesFailed(
 }
 
 /**
- * Whether `post` settles a message on a master's owed list (ISS-2193, criteria 2 and 7; decision 2026-12-24): a
- * master's post settles ONLY what it names (`answers`), whichever project's master wrote it; a post naming nothing
- * settles nothing, however recent, and a post about another message settles nothing. A session reply or a reply
- * naming it from another thread settles by time. The caller passes only rows that answer a thread.
+ * Whether `post` settles a message on a master's owed list (ISS-2193 c2, c7): a master's post settles ONLY what it
+ * names (`answers`), whichever project's master wrote it, unless it makes a `promise`, a status whose result is to
+ * come (ISS-2288 c11). A session reply or a reply naming it from another thread settles by time. The caller passes
+ * only rows that answer a thread.
  */
 export function postSettlesOwed(
   post: PostRead,
@@ -168,10 +169,11 @@ export function postSettlesOwed(
 ): boolean {
   if (!answersMessage(post.at, message)) return false;
   if (!settlesNamedOnly(post.tool)) return true;
-  return post.answers.includes(message.id);
+  return !post.promised && post.answers.includes(message.id);
 }
 
 export const postAnswersOf: SQL = sql`COALESCE(${supportActions.input}->'answers', '[]'::jsonb)`;
+export const postPromisedOf: SQL = sql`(${supportActions.input} ? 'promise')`;
 export const postProjectOf: SQL = sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text)`;
 export const answersOfRow = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];

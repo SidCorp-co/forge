@@ -21,6 +21,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-post-answer.ts
 // @direct-test-of packages/core/src/support/master-promise.ts
 // @direct-test-of packages/core/src/support/placed-exchange.ts
+// @direct-test-of packages/core/src/support/thread-answer.ts
 // @direct-test-of packages/core/drizzle/migrations/0803_a_retracted_backlog_message_no_master_answered_is_owed_again.sql
 // ISS-2207 / FB-836: what a master post settles and shows, whose promise it is, a fact placed before the v6 teaching,
 // and which rows migration 0803 restores.
@@ -197,6 +198,44 @@ describe('FB-836: the master-posts answer itself shows the owed item gone, and s
     expect(await owedTo(w.projectId)).toEqual(['B']);
     const named2 = await post({ text: 'Mục B xong.', answers: [b] });
     expect(named2.status, JSON.stringify(named2.body)).toBe(201);
+    expect(await owedTo(w.projectId)).toEqual([]);
+  });
+});
+
+describe('ISS-2288 c11: a request stays owed until its outcome is posted', () => {
+  it('a reaction and a status post making a promise leave it owed; the outcome naming it settles it', async () => {
+    await clear();
+    const thread = await chat.say(chat.bob, 'Em xuất giúp anh báo cáo tháng này nhé.');
+    const asked = await seedPlaced({
+      text: 'the request',
+      created: at(10),
+      projects: [w.projectId],
+      points: ['wait:open'],
+      thread,
+    });
+    await db.execute(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, external_id, output, created_at)
+          VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${thread}, 'operation', 'session', 'react', 'ext-react',
+                  ${JSON.stringify({ emoji: 'eyes' })}::jsonb, ${sqlTimestamp(at(11))})`,
+    );
+    expect(await owedTo(w.projectId), 'a reaction settled the request').toEqual(['the request']);
+    const post = (body: Record<string, unknown>) =>
+      api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
+        thread,
+        rid: chat.rid,
+        ...body,
+      });
+    const status = await post({
+      text: 'Em đang xuất báo cáo, xong em gửi anh.',
+      answers: [asked],
+      promise: { what: 'send the monthly report' },
+    });
+    expect(status.status, JSON.stringify(status.body)).toBe(201);
+    expect(await owedTo(w.projectId), 'a status post settled the request').toEqual(['the request']);
+    expect((status.body as { note?: string }).note).toContain('stay owed');
+    const promise = (status.body as { promise?: string }).promise;
+    const outcome = await post({ text: 'Báo cáo tháng đây ạ.', answers: [asked], closes: promise });
+    expect(outcome.status, JSON.stringify(outcome.body)).toBe(201);
     expect(await owedTo(w.projectId)).toEqual([]);
   });
 });
