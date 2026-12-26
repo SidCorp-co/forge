@@ -14,6 +14,7 @@ import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.
 import { candidatesOfChatRoom } from './master-voice-reach.js';
 import { answererIn } from './one-answerer.js';
 import { answererAfterPlacement } from './one-answerer-placed.js';
+import { offerUnplacedBacklog } from './receiver-backlog.js';
 import {
   notStartedBoundMs,
   replaceFailed,
@@ -43,6 +44,8 @@ const UNPLACED_WINDOW_MS = 2 * 60 * 60_000;
 export const RECEIVER_FAILED_TOOL = 'receiver_failed';
 
 const keyOf = (r: ActionRow) => `${r.conversationId}|${r.externalId}`;
+const fromBacklog = (r: ActionRow) =>
+  Boolean((r.output as { receiver?: { backlogTries?: number } } | null)?.receiver?.backlogTries);
 
 async function factsOf(rows: readonly ActionRow[]) {
   return treeFactsOf(
@@ -96,7 +99,7 @@ async function handOn(
     );
     for (const r of taken) {
       // placed only as an exchange between people: nobody owes it, so no master is woken (ISS-2207)
-      if (facts.get(keyOf(r))?.exchange) continue;
+      if (facts.get(keyOf(r))?.exchange || fromBacklog(r)) continue;
       const placedOn = facts.get(keyOf(r))?.projects ?? [];
       const wake = wakeTargetsOf(placedOn, reach, voicedProjectsOf(r));
       const named = placedOn.some((p: string) => reach.includes(p)) ? wake : [];
@@ -295,6 +298,9 @@ export async function receiveOwed(now: Date = new Date()): Promise<void> {
   );
   await replaceFailed(now, UNPLACED_WINDOW_MS, RECEIVER_WAIT_MS).catch((err) =>
     logger.error({ err }, 'support: failed messages were not put back to the receiver'),
+  );
+  await offerUnplacedBacklog(now, UNPLACED_WINDOW_MS, RECEIVER_WAIT_MS).catch((err) =>
+    logger.error({ err }, "support: a quiet thread's unplaced messages were not offered again"),
   );
   const late = await receiverOverdue(new Date(now.getTime() - RECEIVER_WAIT_MS));
   for (const roomId of new Set(late.map((r) => r.roomId))) {

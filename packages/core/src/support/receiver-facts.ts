@@ -7,6 +7,7 @@ import { channelOf, readUnplaced, type StoredConversationMessage } from '../conv
 import { db } from '../db/client.js';
 import { conversationPlacements } from '../db/schema-conversation-tree.js';
 import { conversationMessages } from '../db/schema-conversations.js';
+import { markedOutOfBacklog } from './receiver-backlog.js';
 import { incidentOwnersOf } from './room-incident-store.js';
 import type { RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
@@ -92,8 +93,11 @@ export async function unplacedBacklog(
 ): Promise<Backlog> {
   const channel = await channelOf(db, conversation);
   if (!channel) return { shown: [], read: 0, limit: 0, capped: false };
-  const view = await readUnplaced(channel);
-  const rest = view.messages.filter((m) => !placing.has(m.id));
+  const [view, marked] = await Promise.all([
+    readUnplaced(channel),
+    markedOutOfBacklog(conversation),
+  ]);
+  const rest = view.messages.filter((m) => !placing.has(m.id) && !marked.has(m.id));
   return {
     shown: rest.slice(0, BACKLOG_SHOWN),
     read: view.messages.length,

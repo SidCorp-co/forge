@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   speakers: new Map<string, string>(),
   placed: [] as { external: string; node: string }[],
   unplaced: { conversation: 'c1', messages: [] as unknown[], limit: 100, capped: false },
+  marked: new Set<string>(),
 }));
 
 const rowsChain = (): unknown => {
@@ -21,6 +22,7 @@ const rowsChain = (): unknown => {
 
 vi.mock('../db/client.js', () => ({ db: rowsChain() }));
 vi.mock('./room-incident-store.js', () => ({ incidentOwnersOf: async () => h.owners }));
+vi.mock('./receiver-backlog.js', () => ({ markedOutOfBacklog: async () => h.marked }));
 vi.mock('./thread.js', () => ({ roomAuth: async () => ({ namespace: 'ns' }) }));
 vi.mock('../assistant/index.js', () => ({
   resolveSpeaker: async (s: { externalId: string }) => {
@@ -53,6 +55,7 @@ beforeEach(() => {
   h.speakers = new Map([['rc-owner', 'user-owner']]);
   h.placed = [];
   h.unplaced = { conversation: 'c1', messages: [], limit: 100, capped: false };
+  h.marked = new Set();
 });
 
 describe('a ruling by the room’s owner reaches the turn as one to record (criterion 11)', () => {
@@ -127,6 +130,13 @@ describe('the unplaced backlog reaches the turn with its cap declared (criterion
       Array.from({ length: BACKLOG_SHOWN }, (_, i) => `u${i + 1}`),
     );
     expect(b.capped).toBe(false);
+  });
+
+  it('leaves out a message marked out of the backlog after its tries', async () => {
+    h.unplaced = { conversation: 'c1', messages: rows(3), limit: 100, capped: false };
+    h.marked = new Set(['u1']);
+    const b = await unplacedBacklog('c1', new Set());
+    expect(b.shown.map((m) => m.id)).toEqual(['u0', 'u2']);
   });
 
   it('declares the cap where the read hit it, in the turn’s own words', async () => {

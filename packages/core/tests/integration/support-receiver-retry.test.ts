@@ -8,6 +8,7 @@ vi.hoisted(() => {
 import { CONVERSATION_AGENT_MARKER } from '../../src/conversations/conversation-agent-meta.js';
 import { db } from '../../src/db/client.js';
 import { RECEIVER_TRIES, RECEIVER_WAIT_MS, receiveOwed } from '../../src/support/receiver.js';
+import { BACKLOG_TRIES } from '../../src/support/receiver-backlog.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -16,6 +17,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/receiver.ts
 // @direct-test-of packages/core/src/support/receiver-retry.ts
+// @direct-test-of packages/core/src/support/receiver-backlog.ts
 // @direct-test-of packages/core/src/conversations/conversation-agent-read.ts
 //
 // ISS-2190: a message whose receiver did not start is retried when a box frees and given up only after the
@@ -247,5 +249,65 @@ describe('a master post names its session (ISS-2190)', () => {
       sql`SELECT session_id FROM support_actions WHERE tool = 'master_post' AND thread = ${thread} ORDER BY created_at DESC LIMIT 1`,
     );
     expect(row?.session_id).toBe(made?.id);
+  });
+});
+
+describe('ISS-2111 c14: a quiet thread’s unplaced messages reach a receiver turn until placed or marked', () => {
+  const markOf = async (id: string) =>
+    (
+      await rows<{ state: string | null; tries: string | null; backlog: string | null }>(
+        sql`SELECT output->'receiver'->>'state' AS state, output->'receiver'->>'backlogTries' AS tries,
+                   output->'receiver'->>'backlog' AS backlog
+              FROM support_actions WHERE id = ${id}::uuid`,
+      )
+    )[0];
+  const settledOf = async (id: string) =>
+    expect
+      .poll(async () => (await markOf(id))?.state ?? '', { timeout: 20_000 })
+      .not.toMatch(/^(queued|pending|receiving)$/);
+
+  async function leftUnplaced(text: string): Promise<string> {
+    w.box.receiverModel = async () => {};
+    const thread = await chat.say(chat.bob, text);
+    await expect
+      .poll(async () => (await stateOf(thread, text))?.id, { timeout: 20_000 })
+      .toBeTruthy();
+    const row = await stateOf(thread, text);
+    await settledOf(String(row?.id));
+    await db.execute(sql`
+      UPDATE support_actions SET created_at = now() - interval '3 hours',
+             output = jsonb_set(output, '{receiver,at}', to_jsonb(${new Date(Date.now() - 3_600_000).toISOString()}::text))
+       WHERE id = ${row?.id}::uuid`);
+    return String(row?.id);
+  }
+
+  it('offers an old unplaced message of a quiet thread again, and it is placed', async () => {
+    const id = await leftUnplaced('quiet backlog message');
+    w.box.receiverModel = placeEach;
+    await receiveOwed();
+    await expect.poll(async () => (await markOf(id))?.state, { timeout: 20_000 }).toBe('placed');
+    const [placed] = await rows<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM conversation_placements p
+        JOIN conversation_messages cm ON cm.id = p.message_id
+        JOIN support_actions m ON m.conversation_id = cm.conversation_id AND m.external_id = cm.external_id
+       WHERE m.id = ${id}::uuid`);
+    expect(placed?.n).toBeGreaterThan(0);
+  });
+
+  it('marks it out of the backlog with a record after its tries, and offers it no more', async () => {
+    const id = await leftUnplaced('never placed backlog message');
+    for (let k = 1; k <= BACKLOG_TRIES; k++) {
+      await receiveOwed(owedAt(k * (WAIT_MIN + 1)));
+      await settledOf(id);
+      expect((await markOf(id))?.tries).toBe(String(k));
+    }
+    await receiveOwed(owedAt((BACKLOG_TRIES + 1) * (WAIT_MIN + 1)));
+    expect((await markOf(id))?.backlog).toBe('marked');
+    const [record] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM support_actions WHERE tool = 'receiver_backlog' AND output->>'code' = 'RECEIVER_BACKLOG_MARKED' AND input::text LIKE ${`%${id}%`}`,
+    );
+    expect(record?.n).toBe(1);
+    await receiveOwed(owedAt((BACKLOG_TRIES + 2) * (WAIT_MIN + 1)));
+    expect((await markOf(id))?.tries).toBe(String(BACKLOG_TRIES));
   });
 });
