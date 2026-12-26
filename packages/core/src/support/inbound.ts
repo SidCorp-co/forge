@@ -6,6 +6,11 @@
 // ("ok", "confirm …") is an ordinary message: the session cites it to `agree` (ISS-845).
 
 import type { SupportRoomConfig } from '@forge/contracts/support';
+import {
+  type OperationsRoomConfig,
+  operationsCovers,
+  scopeOfOperationsRoom,
+} from '@forge/contracts/support-operations';
 import { pushProjectNow } from '../agent-sessions/index.js';
 import { appendMessagesInOnce } from '../conversations/index.js';
 import { db } from '../db/client.js';
@@ -78,8 +83,11 @@ export async function handleSupportMessage(input: {
     bindingId: route.bindingId,
     connectionId: input.connectionId,
     rid: input.m.rid,
-    room: route.operations
-      ? { kind: 'operations', scope: route.operations.scope }
+    room: operationsCovers(route.operations, input.m.rid)
+      ? {
+          kind: 'operations',
+          scope: scopeOfOperationsRoom(route.operations as OperationsRoomConfig, input.m.rid),
+        }
       : { kind: 'support', support: config },
   });
   const m = input.m;

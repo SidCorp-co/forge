@@ -17,7 +17,7 @@ import { projectCreatorOf } from '../projects/index.js';
 import { deliverWaiting } from './dispatch.js';
 import { no } from './outcome.js';
 import { noticeCheckOf } from './owner-notice-window.js';
-import { sharedRoomOf } from './project-thread.js';
+import { workingRoomOf } from './project-thread.js';
 import { titleWords } from './room-read-words.js';
 import { checkThreadOf } from './rules.js';
 import { insertAction, roomsOfProject } from './store.js';
@@ -145,7 +145,7 @@ export async function handOwnerNoticeOutcome(
   if (!project) return { handed: false, why: 'no-project' };
   let route = await routeOf(project.id, notice.channel);
   if (!route.ok && notice.channel !== 'owner') {
-    const shared = await sharedRoomOf(project.id);
+    const shared = await workingRoomOf(project.id);
     if (shared && !shared.sessionId) {
       await warmSupportRoom(shared.id, 'bindings').catch((err) =>
         logger.error(

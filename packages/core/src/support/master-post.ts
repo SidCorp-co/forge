@@ -36,7 +36,7 @@ import {
 import { rootOf } from './master-post-root.js';
 import { askNotInVoicedThreadRefusal, promiseNotVoicedRefusal } from './master-promise.js';
 import { reportRefusal } from './master-report.js';
-import { masterVoiceOf } from './master-voice.js';
+import { homeOnly, masterVoiceOf } from './master-voice.js';
 import { askedNote, asksRefusal, resendRefusal } from './master-voice-asked.js';
 import { isVoiced, openVoicedThread, postInVoicedThread } from './master-voice-post.js';
 import { placedAs, postInOneVoice } from './one-voice.js';
@@ -138,8 +138,8 @@ async function followedRoomsOf(projectId: string): Promise<Postable[]> {
       const follows =
         isShared(room) ||
         (await agentProjectSlugs(room)).includes(self.slug) ||
-        // a room whose binding gives this project's master the voice is its to post in (ISS-1885)
-        ((await masterVoiceOf(room))?.projects ?? []).includes(self.slug);
+        // a room whose binding gives this project's master the voice is its to post in (ISS-1885), unless kept to its home
+        (!homeOnly(room) && ((await masterVoiceOf(room))?.projects ?? []).includes(self.slug));
       if (!follows) continue;
       if (await roomIsBound(room)) out.push({ room, team: await teamOnlyRoom(room) });
     }

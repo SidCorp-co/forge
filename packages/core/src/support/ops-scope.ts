@@ -12,6 +12,7 @@ import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.j
 import { listIssues } from '../issues/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { readersOf } from './grants.js';
+import { homeOnly } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
 import type { RoomRow } from './store.js';
 
@@ -28,8 +29,11 @@ interface Reach {
   unknown: string[];
 }
 
-/** The sibling slugs a voiced binding names in `masterVoice.projects`, as it holds them now. */
-export async function agentProjectSlugs(room: Pick<RoomRow, 'bindingId'>) {
+/** The sibling slugs a voiced binding names in `masterVoice.projects`, as it holds them now; none in a room kept to its home. */
+export async function agentProjectSlugs(
+  room: Pick<RoomRow, 'bindingId'> & Partial<Pick<RoomRow, 'kind' | 'scope'>>,
+) {
+  if (homeOnly(room)) return [];
   const pair = await findBindingWithConnectionById(room.bindingId);
   return (
     ((pair?.binding.config ?? null) as RocketChatBindingConfig | null)?.masterVoice?.projects ?? []

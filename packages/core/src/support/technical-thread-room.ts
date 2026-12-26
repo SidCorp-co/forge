@@ -9,7 +9,7 @@
 
 import { orgSiblingProjects } from '../projects/index.js';
 import { memberMessage } from './channel-store.js';
-import { sharedRoomOf } from './project-thread.js';
+import { workingRoomOf } from './project-thread.js';
 import { type RoomRow, roomsOfProject } from './store.js';
 import { projectThreadOfRoom } from './thread.js';
 import { threadConversation } from './thread-conversation.js';
@@ -19,7 +19,7 @@ import { threadConversation } from './thread-conversation.js';
 export async function technicalThreadOf(
   room: RoomRow,
 ): Promise<{ shared: RoomRow; thread: string } | null> {
-  const shared = await sharedRoomOf(room.projectId);
+  const shared = await workingRoomOf(room.projectId);
   if (!shared || shared.id === room.id) return null;
   const thread = await projectThreadOfRoom(shared, room.projectId);
   return thread ? { shared, thread } : null;

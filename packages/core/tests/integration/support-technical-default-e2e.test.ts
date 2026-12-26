@@ -9,8 +9,12 @@ import { db } from '../../src/db/client.js';
 import { raiseLoginFailure } from '../../src/support/login-failed.js';
 import { tellTechnicalNeed } from '../../src/support/master-technical-tell.js';
 import { handOwnerNotice } from '../../src/support/owner-notice.js';
+import { masterReach } from '../../src/support/master-post.js';
+import { mastersOfVoicedRoom } from '../../src/support/master-voice.js';
+import { workingRoomOf } from '../../src/support/project-thread.js';
+import { declareSupportRooms } from '../../src/support/rooms.js';
 import { roomsOfProject } from '../../src/support/store.js';
-import { postTechnical } from '../../src/support/technical-channel.js';
+import { postTechnical, technicalChannelOf } from '../../src/support/technical-channel.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { addProjectMember, createTestProject, rows } from '../helpers/factories.js';
@@ -28,6 +32,10 @@ import { code } from '../helpers/support-channel.js';
 // @direct-test-of packages/core/src/support/tool.ts
 // @direct-test-of packages/core/src/support/login-failed.ts
 // @direct-test-of packages/core/src/support/master-technical-tell.ts
+// @direct-test-of packages/core/src/support/master-voice.ts
+// @direct-test-of packages/core/src/support/master-post.ts
+// @direct-test-of packages/core/src/support/rooms.ts
+// @direct-test-of packages/core/src/integrations/rocketchat/support-binding.ts
 // ISS-1271 (owner 2026-11-17: Forge-Communicate is SidCorp's default technical channel): a project
 // whose document names no technical channel raises in its own thread of the operations room its
 // organization shares, opened on its first need as the room's bot and recorded on that room's
@@ -50,7 +58,7 @@ const w = new AgentWorld();
 let ops = '';
 let opsBinding = '';
 let slug = '';
-let _siblingId = '';
+let siblingId = '';
 // a 1x1 PNG, as the owner's screenshot
 const _PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -68,7 +76,7 @@ beforeAll(async () => {
   );
   const sibling = await createTestProject(w.ownerId, { orgId: String(home?.org_id) });
   await addProjectMember(sibling.id, w.ownerId, 'owner');
-  _siblingId = sibling.id;
+  siblingId = sibling.id;
   const rc = await api(w.owner, 'POST', '/api/integration-connections', {
     provider: 'rocketchat',
     displayName: 'Babo',
@@ -291,4 +299,96 @@ describe("ISS-1623: no path raising in the technical channel picks the owner's d
       expect(w.stand.linesIn(DM).length).toBe(dmBefore);
     });
   }
+});
+
+describe("ISS-2288: a project's working room, and a room kept to its home", () => {
+  const work = () => w.stand.rid4;
+  const name = async (channel: unknown, project = w.projectId) => {
+    const set = await rows<{ project_id: string }>(
+      sql`UPDATE project_config_documents SET document = jsonb_set(document, '{technicalChannel}', ${JSON.stringify(channel)}::jsonb), revision = revision + 1 WHERE project_id = ${project} RETURNING project_id`,
+    );
+    expect(set, `project ${project} holds a document to name its working room in`).toHaveLength(1);
+  };
+  const unname = (project = w.projectId) =>
+    db.execute(
+      sql`UPDATE project_config_documents SET document = document - 'technicalChannel', revision = revision + 1 WHERE project_id = ${project}`,
+    );
+
+  beforeAll(async () => {
+    await db.execute(sql`UPDATE integration_bindings SET config = jsonb_set(jsonb_set(config,
+      '{rids}', ${JSON.stringify([work(), ops, w.stand.rid2])}::jsonb),
+      '{operations}', config->'operations' || ${JSON.stringify({ rids: [work(), ops], rooms: { [work()]: { scope: 'project' } } })}::jsonb)
+      || ${JSON.stringify({ masterVoice: { projects: [slug] } })}::jsonb
+      WHERE id = ${opsBinding}::uuid`);
+    await db.execute(sql`UPDATE support_rooms SET created_at = created_at + interval '1 hour' WHERE rid = ${ops}`);
+    await declareSupportRooms(siblingId);
+    await db.execute(sql`INSERT INTO project_config_documents (project_id, revision, document, updated_by)
+      SELECT ${siblingId}::uuid, 1, document - 'technicalChannel', updated_by FROM project_config_documents
+       WHERE project_id = ${w.projectId}::uuid ON CONFLICT (project_id) DO NOTHING`);
+  });
+
+  it("keeps a room the binding scopes to its home out of every other project's reach", async () => {
+    const rooms = await roomsOfProject(siblingId);
+    const kept = rooms.find((r) => r.rid === work());
+    const shared = rooms.find((r) => r.rid === ops);
+    expect([kept?.scope, shared?.scope]).toEqual(['project', 'forge']);
+    expect(rooms.find((r) => r.rid === w.stand.rid2)?.kind).toBe('support');
+    expect([kept?.kind, shared?.kind]).toEqual(['operations', 'operations']);
+    if (!kept || !shared) return;
+    const terms = { projects: [slug] };
+    expect(await mastersOfVoicedRoom(kept, terms)).toEqual([siblingId]);
+    expect(new Set(await mastersOfVoicedRoom(shared, terms))).toEqual(new Set([siblingId, w.projectId]));
+    const postable = (await masterReach(w.projectId, undefined)).rooms.map((p) => p.room.rid);
+    expect(postable).toContain(ops);
+    expect(postable).not.toContain(work());
+    expect((await workingRoomOf(w.projectId))?.rid).toBe(ops);
+  });
+
+  it('posts a need in the working room the project names, in its own thread there', async () => {
+    await name({ kind: 'thread', rid: work() });
+    try {
+      const room = (await roomsOfProject(w.projectId)).find((r) => r.rid === w.stand.rid);
+      if (!room) throw new Error('the agent room was not declared');
+      expect((await workingRoomOf(w.projectId))?.rid).toBe(work());
+      const opsBefore = w.stand.linesIn(ops).length;
+      const out = await postTechnical(room, `${w.projectName} reports: the backup is late`, '/need');
+      expect(out.ok, JSON.stringify(out)).toBe(true);
+      if (!out.ok) return;
+      expect(out.value.rid).toBe(work());
+      expect(w.threadLines(work(), String(out.value.thread)).map((l) => l.text)).toEqual([
+        `${w.projectName} reports: the backup is late`,
+      ]);
+      expect(w.stand.linesIn(ops).length).toBe(opsBefore);
+    } finally {
+      await unname();
+    }
+  });
+
+  it("follows each project's own named working room, the binding's home as much as another project", async () => {
+    await name({ kind: 'thread', rid: work() });
+    await name({ kind: 'thread', rid: ops }, siblingId);
+    try {
+      expect((await workingRoomOf(w.projectId))?.rid).toBe(work());
+      expect((await workingRoomOf(siblingId))?.rid).toBe(ops);
+      await name({ kind: 'thread', rid: work() }, siblingId);
+      expect((await workingRoomOf(siblingId))?.rid).toBe(work());
+    } finally {
+      await unname();
+      await unname(siblingId);
+    }
+  });
+
+  it('refuses by name a working room no binding holds, never sending to the shared room instead', async () => {
+    await name({ kind: 'thread', rid: 'GRPnobody' });
+    try {
+      expect(await workingRoomOf(w.projectId)).toBeNull();
+      const out = await technicalChannelOf(w.projectId);
+      expect(out.ok).toBe(false);
+      if (out.ok) return;
+      expect(out.refusals[0]?.code).toBe('SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE');
+      expect(out.refusals[0]?.detail).toContain('GRPnobody');
+    } finally {
+      await unname();
+    }
+  });
 });

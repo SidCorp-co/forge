@@ -739,9 +739,15 @@ export type SupportMasterPromiseMoveRequest = z.infer<
 	typeof supportMasterPromiseMoveRequestSchema
 >;
 
+/** A thread a master's ledger door takes: a chat thread, or a check notice core recorded (FB-1503). */
+export const masterLedgerThreadSchema = z.union([
+	supportThreadIdSchema,
+	supportCheckThreadSchema,
+]);
+
 export const supportMasterSettleRequestSchema = z.strictObject({
 	rid: z.string().trim().min(1).max(200),
-	thread: supportThreadIdSchema,
+	thread: masterLedgerThreadSchema,
 	messages: z.array(z.uuid()).min(1).max(100),
 	answer: z
 		.string()

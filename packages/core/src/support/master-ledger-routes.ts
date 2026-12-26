@@ -1,6 +1,7 @@
 // The doors a master keeps its room ledger with, posting nothing (ISS-2288): promise moves, settles and reopens.
 
 import {
+  masterLedgerThreadSchema,
   supportMasterPromiseMoveRequestSchema,
   supportMasterSettleReopenRequestSchema,
   supportMasterSettleRequestSchema,
@@ -73,9 +74,9 @@ export function mountMasterLedgerRoutes(routes: Hono<{ Variables: AuthVars }>): 
     requiresOnParam('project.write', 'id'),
     zValidator(
       'query',
-      z.strictObject({ rid: CHAT_ID.optional(), thread: CHAT_ID.optional() }),
+      z.strictObject({ rid: CHAT_ID.optional(), thread: masterLedgerThreadSchema.optional() }),
       invalid(
-        'invalid query: { rid?: the room, thread?: the chat message id that opens the thread }',
+        'invalid query: { rid?: the room, thread?: the chat message id that opens the thread, or a check notice\'s check:<name>:<firing> as the list names it }',
       ),
     ),
     async (c) => {
@@ -89,9 +90,9 @@ export function mountMasterLedgerRoutes(routes: Hono<{ Variables: AuthVars }>): 
     requiresOnParam('project.read', 'id'),
     zValidator(
       'query',
-      z.strictObject({ rid: CHAT_ID, thread: CHAT_ID }),
+      z.strictObject({ rid: CHAT_ID, thread: masterLedgerThreadSchema }),
       invalid(
-        'invalid query: { rid: the room, thread: the chat message id that opens the thread }',
+        'invalid query: { rid: the room, thread: the chat message id that opens the thread, or a check notice\'s check:<name>:<firing> }',
       ),
     ),
     async (c) => {

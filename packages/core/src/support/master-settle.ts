@@ -9,6 +9,7 @@ import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { roomMessagesOwed } from './master-voice-owed.js';
+import { isCheckThread } from './rules.js';
 import { no, type Outcome } from './outcome.js';
 import { insertAction } from './store.js';
 import { MASTER_SETTLE } from './thread-answer.js';
@@ -28,11 +29,13 @@ export interface MasterSettleRead {
   reopened: { by: string; at: string; reason: string } | null;
 }
 
+/** Whether the room holds `answer` in `thread`; for a check notice, in any thread of the room, since the notice was told where the project posts (FB-1503). */
 async function chatMessageHeldInThread(
   rid: string,
   thread: string,
   answer: string,
 ): Promise<boolean> {
+  const anyThread = isCheckThread(thread);
   const [row] = await db
     .select({ id: supportActions.id })
     .from(supportActions)
@@ -41,7 +44,7 @@ async function chatMessageHeldInThread(
       and(
         eq(supportRooms.rid, rid),
         eq(supportActions.externalId, answer),
-        or(eq(supportActions.thread, thread), sql`${answer} = ${thread}`),
+        anyThread ? undefined : or(eq(supportActions.thread, thread), sql`${answer} = ${thread}`),
       ),
     )
     .limit(1);
@@ -69,7 +72,7 @@ export async function settleOwed(
     return no(
       'SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN',
       '/answer',
-      `the record holds no message ${input.answer} in thread ${input.thread} of room ${input.rid}: name the chat message id of the post in that thread that answered them (the thread reader lists each line's id). ${NOTHING}`,
+      `the record holds no message ${input.answer} ${isCheckThread(input.thread) ? 'in any thread' : `in thread ${input.thread}`} of room ${input.rid}: name the chat message id of the post that ${isCheckThread(input.thread) ? 'told the check notice, in whichever thread of the room it is (your post\'s reply names it as `messageId`)' : "answered them, in that thread (the thread reader lists each line's id: GET /api/projects/:id/support/master-posts/threads/<thread>?rid=<room>)"}. ${NOTHING}`,
     );
   }
   const [first] = await db

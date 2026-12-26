@@ -69,6 +69,15 @@ export type OperationsScope = (typeof OPERATIONS_SCOPES)[number];
  */
 export const operationsRoomConfigSchema = z.strictObject({
 	scope: z.enum(OPERATIONS_SCOPES),
+	rids: z
+		.array(z.string().min(1).max(200))
+		.min(1)
+		.max(20)
+		.refine((r) => new Set(r).size === r.length, "a room is named once")
+		.optional()
+		.describe(
+			"the binding's rooms this block makes operations rooms; absent, every one. A room it does not name stays a support room",
+		),
 	/**
 	 * The room's owner (ISS-1951), in the shape `grants.owner` takes on a support or agent block: the
 	 * chat server's user id for his account, never a name. Every owner check reads it, so his word in
@@ -87,8 +96,31 @@ export const operationsRoomConfigSchema = z.strictObject({
 			z.record(z.string().trim().min(1).max(100), supportThreadIdSchema),
 		)
 		.optional(),
+	rooms: z
+		.record(
+			z.string().min(1).max(200),
+			z.strictObject({ scope: z.enum(OPERATIONS_SCOPES) }),
+		)
+		.optional()
+		.describe(
+			"one room's own scope over the block's, by rid: `project` keeps it to its home project alone, so no other project's master posts or is woken there",
+		),
 });
 export type OperationsRoomConfig = z.infer<typeof operationsRoomConfigSchema>;
+
+export function operationsCovers(
+	operations: Pick<OperationsRoomConfig, "rids"> | null | undefined,
+	rid: string,
+): boolean {
+	return Boolean(operations) && (!operations?.rids || operations.rids.includes(rid));
+}
+
+export function scopeOfOperationsRoom(
+	operations: Pick<OperationsRoomConfig, "scope" | "rooms">,
+	rid: string,
+): OperationsScope {
+	return operations.rooms?.[rid]?.scope ?? operations.scope;
+}
 
 /**
  * A room answered for a product's users (`support`), for the team under a role (`operations`), or

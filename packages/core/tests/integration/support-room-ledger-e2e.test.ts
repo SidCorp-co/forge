@@ -21,6 +21,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-settle.ts
 // @direct-test-of packages/core/src/support/master-ledger-routes.ts
 // @direct-test-of packages/core/src/support/thread-answer.ts
+// @direct-test-of packages/core/src/support/master-ledger-cards.ts
 // @direct-test-of packages/core/drizzle/migrations/0810_a_promise_is_charged_to_the_voice_that_made_it_and_a_master_settles_what_was_answered_without_a_post.sql
 // ISS-2288 c26, c27 (ISS-2207 c5), c43, c45: a promise is charged to the voice that made it and a master can hand it on
 // or release it; a master settles owed messages already answered in their thread with no post, a person reopens it.
@@ -398,5 +399,63 @@ describe('ISS-2288 c43, c45 (ISS-2236): a master settles owed messages already a
     });
     expect(settled.status, JSON.stringify(settled.body)).toBe(201);
     expect((await roomMessagesOwed(mail)).map((m) => m.id)).not.toContain(id);
+  });
+});
+
+describe('ISS-2288 c115 (FB-1503): a check notice the master already told is cleared through the settle door', () => {
+  const CHECK = 'check:stale-issues-mail:0123456789ab';
+  async function notice(): Promise<string> {
+    const [row] = await rows<{ id: string }>(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, output, external_id, created_at)
+      VALUES (${epodRoom}::uuid, ${epod}::uuid, ${CHECK}, 'message_in', 'core',
+              ${JSON.stringify({ note: 'Owner notice for Sidcorp Mail: 3 issues stale.', check: 'stale-issues-mail' })}::jsonb,
+              ${JSON.stringify({ voiced: { projects: [mail], basis: 'only' } })}::jsonb,
+              ${CHECK}, ${new Date(now - 30 * MIN).toISOString()}::timestamptz)
+      RETURNING id`);
+    return String(row?.id);
+  }
+
+  it('settles it against the post in the project’s own thread, lists it by its thread, and refuses another project', async () => {
+    const id = await notice();
+    seq += 1;
+    const told = `told-${seq}`;
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, external_id, created_at)
+      VALUES (${epodRoom}::uuid, ${epod}::uuid, ${THREAD_MAIL}, 'routed', 'session', 'master_post',
+              ${JSON.stringify({ text: '3 issue đang đứng, em xử lý trong hôm nay', by: w.ownerId, for: mail })}::jsonb, ${told},
+              ${new Date(now - 20 * MIN).toISOString()}::timestamptz)`);
+    const listed = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${mail}/support/master-owed?rid=${chat.rid3}&thread=${encodeURIComponent(CHECK)}`,
+    );
+    expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+    expect((listed.body.owed as { id: string }[]).map((m) => m.id)).toEqual([id]);
+
+    const lines = chat.lines.length;
+    const body = { rid: chat.rid3, thread: CHECK, messages: [id], answer: told, reason: 'told in our thread at 10:10' };
+    const other = await api(w.owner, 'POST', `/api/projects/${epod}/support/master-settles`, body);
+    expect(JSON.stringify(other.body)).toContain('SUPPORT_MASTER_SETTLE_NOT_OWED');
+    const settled = await api(w.owner, 'POST', `/api/projects/${mail}/support/master-settles`, body);
+    expect(settled.status, JSON.stringify(settled.body)).toBe(201);
+    expect((await roomMessagesOwed(mail)).map((m) => m.id)).not.toContain(id);
+    expect(chat.lines.length, 'nothing was posted again').toBe(lines);
+    const shown = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${mail}/support/master-settles?rid=${chat.rid3}&thread=${encodeURIComponent(CHECK)}`,
+    );
+    expect((shown.body.settles as { answer: string }[]).map((x) => x.answer)).toEqual([told]);
+  });
+
+  it('the post door refuses a check notice by naming the settle door, with a call that works', async () => {
+    const out = await api(w.owner, 'POST', `/api/projects/${mail}/support/master-posts`, {
+      rid: chat.rid3,
+      thread: CHECK,
+      text: 'đã báo',
+    });
+    expect(out.status).toBe(400);
+    expect(JSON.stringify(out.body)).toContain('support/master-settles');
+    expect(JSON.stringify(out.body)).toContain(CHECK);
   });
 });

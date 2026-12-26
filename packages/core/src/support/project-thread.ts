@@ -11,11 +11,11 @@ import { db } from '../db/client.js';
 import { FIXED_REPLY_CONSTANT } from '../integrations/rocketchat/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
-import { amendBindingConfig, isRecord } from '../project-config/index.js';
+import { amendBindingConfig, isRecord, readProjectDocument } from '../project-config/index.js';
 import { findProjectSlugs, orgSiblingProjects, projectName } from '../projects/index.js';
 import { roomLanguage } from './report-thread.js';
 import { roomIsBound } from './rooms.js';
-import { insertAction, type RoomRow, roomsOfProject } from './store.js';
+import { insertAction, type RoomRow, roomsOfProject, roomsOnRid } from './store.js';
 import { postForTopLevel, projectThreadOfRoom } from './thread.js';
 
 /** The tool the opening line's record names. */
@@ -39,6 +39,22 @@ export async function sharedRoomOf(projectId: string): Promise<RoomRow | null> {
     }
   }
   return null;
+}
+
+export async function namedWorkingRoom(projectId: string): Promise<RoomRow | null | undefined> {
+  const named = (await readProjectDocument(projectId))?.document.technicalChannel;
+  if (named?.kind !== 'thread' || !named.rid) return undefined;
+  const org = new Set((await orgSiblingProjects(projectId)).map((p) => p.id));
+  for (const room of await roomsOnRid(named.rid)) {
+    if (room.kind !== 'operations' || !org.has(room.projectId)) continue;
+    if (await roomIsBound(room)) return room;
+  }
+  return null;
+}
+
+export async function workingRoomOf(projectId: string): Promise<RoomRow | null> {
+  const named = await namedWorkingRoom(projectId);
+  return named === undefined ? sharedRoomOf(projectId) : named;
 }
 
 /** `config` with `operations.threads[rid][slug]` set to `thread`; null where it already holds one. */

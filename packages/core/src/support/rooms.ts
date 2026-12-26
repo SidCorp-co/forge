@@ -6,7 +6,11 @@
 // room's first message, so a room is never answered without one.
 
 import type { SupportRoomConfig } from '@forge/contracts/support';
-import type { OperationsScope } from '@forge/contracts/support-operations';
+import {
+  type OperationsScope,
+  operationsCovers,
+  scopeOfOperationsRoom,
+} from '@forge/contracts/support-operations';
 import {
   closeResidentOnBox,
   createChatSessionRow,
@@ -75,16 +79,12 @@ export async function projectsWithUndeclaredRooms(): Promise<string[]> {
   for (const { binding } of await listActiveBindingsForProvider('rocketchat')) {
     if (projects.has(binding.projectId)) continue;
     const config = binding.config as RocketChatBindingConfig | null;
-    const rids = config?.rids ?? [];
-    // the kind declareSupportRooms gives each room, in its order: operations, then support
-    const kind = config?.operations
-      ? 'operations'
-      : config?.support && rids.length === 1
-        ? 'support'
-        : null;
-    if (!kind) continue;
-    const scope = kind === 'operations' ? (config?.operations?.scope ?? null) : null;
-    for (const rid of rids) {
+    for (const rid of config?.rids ?? []) {
+      // the kind declareSupportRooms gives the room
+      const declared = declaredRoomOf(config, rid);
+      if (!declared) continue;
+      const { kind } = declared;
+      const scope = declared.kind === 'operations' ? declared.scope : null;
       const held = await roomOfBinding(binding.id, rid);
       // held as the binding declares it: nothing to do; held under another kind: re-declared
       if (held && held.kind === kind && held.scope === scope) continue;
@@ -144,6 +144,21 @@ export interface SupportBinding {
   room:
     | { kind: 'support'; support: SupportRoomConfig }
     | { kind: 'operations'; scope: OperationsScope };
+}
+
+export function declaredRoomOf(
+  config: RocketChatBindingConfig | null,
+  rid: string,
+): SupportBinding['room'] | null {
+  if (config?.operations) {
+    return operationsCovers(config.operations, rid)
+      ? { kind: 'operations', scope: scopeOfOperationsRoom(config.operations, rid) }
+      : { kind: 'support', support: config.support ?? {} };
+  }
+  if (config?.support && (config.rids?.length ?? 0) === 1) {
+    return { kind: 'support', support: config.support };
+  }
+  return null;
 }
 
 const ROOM_NAMES = {
@@ -331,13 +346,15 @@ export async function declareSupportRooms(projectId: string): Promise<RoomRow[]>
     const config = binding.config as RocketChatBindingConfig | null;
     if (config?.operations) {
       for (const rid of config.rids ?? []) {
+        const room = declaredRoomOf(config, rid);
+        if (!room) continue;
         rooms.push(
           await ensureSupportRoom({
             projectId,
             bindingId: binding.id,
             connectionId: binding.connectionId,
             rid,
-            room: { kind: 'operations', scope: config.operations.scope },
+            room,
           }),
         );
       }

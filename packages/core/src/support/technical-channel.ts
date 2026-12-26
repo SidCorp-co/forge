@@ -23,7 +23,12 @@ import { findProjectSlugs, orgSiblingProjects, projectName } from '../projects/i
 import { grantsOf, supportConfigOf } from './grants.js';
 import { no, type Outcome, threadUnknown } from './outcome.js';
 import { ownerUsername } from './owner-consent.js';
-import { projectThreadFor, sharedRoomOf } from './project-thread.js';
+import {
+  namedWorkingRoom,
+  projectThreadFor,
+  sharedRoomOf,
+  workingRoomOf,
+} from './project-thread.js';
 import { screenForThread } from './screen.js';
 import { insertAction, type RoomRow } from './store.js';
 import { heldRaise, readTechnicalTurn, type TechnicalTurn } from './technical-turn.js';
@@ -40,7 +45,7 @@ export const TECHNICAL = 'technical';
 
 /** Where the project document names the channel, said the same way by every refusal. */
 const KEY =
-  'the project document\'s `technicalChannel` ({ kind: "thread" } for its own thread of the shared operations room, or { kind: "dm", user } for a direct message where the organization binds none)';
+  'the project document\'s `technicalChannel` ({ kind: "thread", rid? } for its own thread of its working room, the shared operations room where it names no rid, or { kind: "dm", user } for a direct message where the organization binds none)';
 
 export async function technicalChannelOf(
   projectId: string,
@@ -53,6 +58,13 @@ export async function technicalChannelOf(
       'SUPPORT_TECHNICAL_CHANNEL_DM_REFUSED',
       path,
       `this project names a direct message as its technical channel, and its organization shares the operations room ${shared.rid}, whose project thread is the channel; a direct message is never the channel beside it. Remove ${KEY} or name { kind: "thread" }. Nothing was raised.`,
+    );
+  }
+  if (named?.kind === 'thread' && named.rid && !(await namedWorkingRoom(projectId))) {
+    return no(
+      'SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE',
+      path,
+      `this project names ${named.rid} as its working room, and no operations room of its organization binds ${named.rid} now; bind it, or change the rid in ${KEY}. Nothing was raised, and nothing goes to another room instead.`,
     );
   }
   if (named) return { ok: true, value: named };
@@ -72,7 +84,7 @@ export async function technicalChannelOf(
 export async function configuredChannelOf(projectId: string): Promise<TechnicalChannel | null> {
   const named = (await readProjectDocument(projectId))?.document.technicalChannel;
   if (named) return named;
-  return (await sharedRoomOf(projectId)) ? { kind: 'thread' } : null;
+  return (await workingRoomOf(projectId)) ? { kind: 'thread' } : null;
 }
 
 /**
@@ -97,7 +109,7 @@ export async function sharedThreadOf(
   projectId: string,
   path: string,
 ): Promise<Outcome<Destination>> {
-  const shared = await sharedRoomOf(projectId);
+  const shared = await workingRoomOf(projectId);
   if (!shared) {
     return no(
       'SUPPORT_TECHNICAL_CHANNEL_UNNAMED',

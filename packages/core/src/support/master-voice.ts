@@ -29,11 +29,15 @@ export async function masterVoiceOf(
   return masterVoiceTermsOf(pair.binding.config);
 }
 
-/** The ids of the projects whose masters a message of this room wakes: the room's home and every slug the block names. */
+export const homeOnly = (room: Partial<Pick<RoomRow, 'kind' | 'scope'>>) =>
+  room.kind === 'operations' && room.scope === 'project';
+
+/** The ids of the projects whose masters a message of this room wakes: the room's home and every slug the block names, the home alone in a room kept to it. */
 export async function mastersOfVoicedRoom(
-  room: Pick<RoomRow, 'projectId'>,
+  room: Pick<RoomRow, 'projectId'> & Partial<Pick<RoomRow, 'kind' | 'scope'>>,
   terms: MasterVoiceConfig,
 ): Promise<string[]> {
+  if (homeOnly(room)) return [room.projectId];
   const siblings = await orgSiblingProjects(room.projectId);
   if (!siblings.some((p) => p.id === room.projectId)) {
     throw new Error(

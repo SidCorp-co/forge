@@ -17,7 +17,7 @@ import { findBindingWithConnectionById } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { resolveSessionRepoPathForDevice } from '../lib/device-pool.js';
 import { logger } from '../lib/logger.js';
-import { ensureSupportRoom, letGoOfEndedSession, roomIsBound } from './rooms.js';
+import { declaredRoomOf, ensureSupportRoom, letGoOfEndedSession, roomIsBound } from './rooms.js';
 import { type RoomRow, roomById } from './store.js';
 
 export type SessionRow = typeof agentSessions.$inferSelect;
@@ -35,14 +35,7 @@ export async function roomWithSession(roomId: string): Promise<RoomRow | null> {
   if (!room || room.sessionId || !(await roomIsBound(room))) return room;
   const pair = await findBindingWithConnectionById(room.bindingId);
   const config = (pair?.binding.config ?? null) as RocketChatBindingConfig | null;
-  const declared =
-    room.kind === 'operations'
-      ? config?.operations
-        ? ({ kind: 'operations', scope: config.operations.scope } as const)
-        : null
-      : config?.support
-        ? ({ kind: 'support', support: config.support } as const)
-        : null;
+  const declared = declaredRoomOf(config, room.rid);
   if (!declared) return room;
   return ensureSupportRoom({
     projectId: room.projectId,

@@ -107,25 +107,46 @@ function readersMissingRefusals(
 }
 
 /**
- * Each project's thread in an operations room (ISS-934) is kept per room the binding names: a thread
- * of a room it does not name would take posts nowhere.
+ * Each project's thread in an operations room (ISS-934), and each room's own scope, is kept per room
+ * the binding names: a thread of a room it does not name would take posts nowhere.
  */
 function projectThreadRefusals(
   config: Record<string, unknown>,
   answered: readonly unknown[],
 ): BindingTargetRefusal[] {
-  const threads = (config.operations as { threads?: Record<string, unknown> } | null)?.threads;
-  return Object.keys(threads ?? {}).flatMap((rid) =>
+  const operations = config.operations as {
+    threads?: Record<string, unknown>;
+    rooms?: Record<string, unknown>;
+    rids?: string[];
+  } | null;
+  const unknown = (key: 'threads' | 'rooms', what: string) =>
+    Object.keys(operations?.[key] ?? {}).flatMap((rid) =>
+      answered.includes(rid)
+        ? []
+        : [
+            {
+              code: 'SUPPORT_ROOM_OVERRIDE_UNKNOWN' as const,
+              path: `/operations/${key}/${rid}`,
+              detail: `group ${rid} is no room this binding names, so ${what}; name one of ${answered.join(', ') || 'the rooms in `rids`'}`,
+            },
+          ],
+    );
+  const covered = (operations?.rids ?? []).flatMap((rid, i) =>
     answered.includes(rid)
       ? []
       : [
           {
             code: 'SUPPORT_ROOM_OVERRIDE_UNKNOWN' as const,
-            path: `/operations/threads/${rid}`,
-            detail: `group ${rid} is no room this binding names, so a project's thread there would take no post; name one of ${answered.join(', ') || 'the rooms in `rids`'}`,
+            path: `/operations/rids/${i}`,
+            detail: `group ${rid} is no room this binding names in \`rids\`, so it cannot be one of its operations rooms; name one of ${answered.join(', ') || 'the rooms in `rids`'}`,
           },
         ],
   );
+  return [
+    ...covered,
+    ...unknown('threads', "a project's thread there would take no post"),
+    ...unknown('rooms', 'a scope for it would scope nothing'),
+  ];
 }
 
 /**

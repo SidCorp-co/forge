@@ -7,7 +7,7 @@ import type { OwnerRoundPort } from '../assistant/index.js';
 import { db } from '../db/client.js';
 import { integrationBindings } from '../db/schema.js';
 import { grantsOf, supportConfigOf } from './grants.js';
-import { projectThreadFor, sharedRoomOf } from './project-thread.js';
+import { projectThreadFor, workingRoomOf } from './project-thread.js';
 import { roomsOfProject } from './store.js';
 
 async function askedByOwner(projectId: string, askedByKey: string): Promise<boolean> {
@@ -18,7 +18,7 @@ async function askedByOwner(projectId: string, askedByKey: string): Promise<bool
 }
 
 async function threadOf(projectId: string): ReturnType<OwnerRoundPort['threadOf']> {
-  const shared = await sharedRoomOf(projectId);
+  const shared = await workingRoomOf(projectId);
   if (!shared) {
     return {
       ok: false,

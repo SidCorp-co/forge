@@ -1,3 +1,4 @@
+import { scopeOfOperationsRoom } from '@forge/contracts/support-operations';
 import type { BindingWithConnection } from '../index.js';
 import { findBindingWithConnectionById, listActiveBindingsForProjectProvider } from '../index.js';
 import type { RocketChatBindingConfig } from './types.js';
@@ -52,8 +53,9 @@ export async function projectThreadsOf(
   for (const home of homes) {
     for (const { binding } of await listActiveBindingsForProjectProvider(home, 'rocketchat')) {
       const config = binding.config as RocketChatBindingConfig | null;
-      if (home !== projectId && config?.operations?.scope !== 'forge') continue;
+      const ops = config?.operations;
       for (const rid of config?.rids ?? []) {
+        if (home !== projectId && (!ops || scopeOfOperationsRoom(ops, rid) !== 'forge')) continue;
         const thread = config?.operations?.threads?.[rid]?.[slug];
         if (thread) out.push({ bindingId: binding.id, rid, thread });
       }

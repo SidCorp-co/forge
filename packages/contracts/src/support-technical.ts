@@ -17,7 +17,18 @@ import { chatUserIdSchema, supportThreadIdSchema } from "./support.js";
  * organization binds such a room, and none where it binds none: nothing falls back to a direct message.
  */
 export const technicalChannelSchema = z.discriminatedUnion("kind", [
-	z.strictObject({ kind: z.literal("thread") }),
+	z.strictObject({
+		kind: z.literal("thread"),
+		rid: z
+			.string()
+			.trim()
+			.min(1)
+			.max(200)
+			.optional()
+			.describe(
+				"the project's working room: an operations room of its organization, where every notice core writes for the project goes; absent, the shared operations room",
+			),
+	}),
 	z.strictObject({
 		kind: z.literal("dm"),
 		user: chatUserIdSchema.optional(),

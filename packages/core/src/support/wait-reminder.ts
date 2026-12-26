@@ -24,7 +24,7 @@ import { readProjectDocument } from '../project-config/index.js';
 import { deliverWaiting } from './dispatch.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { no, type Outcome } from './outcome.js';
-import { sharedRoomOf } from './project-thread.js';
+import { workingRoomOf } from './project-thread.js';
 import { type Refusal, refusalOf } from './refusals.js';
 import { titleWords } from './room-read-words.js';
 import { READ_BEFORE_ASKING } from './room-voice.js';
@@ -84,7 +84,7 @@ export async function reminderRouteOf(projectId: string): Promise<Outcome<Remind
   const channel = await technicalChannelOf(projectId, PATH);
   if (!channel.ok) return channel;
   if (channel.value.kind === 'thread') {
-    const shared = await sharedRoomOf(projectId);
+    const shared = await workingRoomOf(projectId);
     if (!shared) {
       return no(
         'SUPPORT_TECHNICAL_CHANNEL_UNNAMED',
