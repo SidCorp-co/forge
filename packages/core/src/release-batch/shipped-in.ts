@@ -64,17 +64,19 @@ async function owedReleases(projectId: string): Promise<OwedRelease[]> {
   const cut = new Set(batch.map((r) => r.runId));
   const recorded = shipped.filter((v) => !cut.has(v.runId));
   if (recorded.length === 0) return batch;
-  const rosters = await db
-    .select({ id: pipelineRuns.id, roster: pipelineRuns.releaseRoster })
-    .from(pipelineRuns)
-    .where(
-      inArray(
-        pipelineRuns.id,
-        recorded.map((r) => r.runId),
-      ),
-    );
-  const rosterOf = new Map(
-    rosters.map((r) => [r.id, issueIdsOf((r.roster ?? {}) as Record<string, unknown>)]),
+  // every project's asks before a read's quiet point are one statement (`db/read-memo.ts`)
+  const rosterOf = await memoizedPerId(
+    'owedReleaseRosters',
+    recorded.map((r) => r.runId),
+    async (ids) => {
+      const rows = await db
+        .select({ id: pipelineRuns.id, roster: pipelineRuns.releaseRoster })
+        .from(pipelineRuns)
+        .where(inArray(pipelineRuns.id, [...ids]));
+      return new Map(
+        rows.map((r) => [r.id, issueIdsOf((r.roster ?? {}) as Record<string, unknown>)]),
+      );
+    },
   );
   return [...batch, ...recorded.map((v) => ({ ...v, issueIds: rosterOf.get(v.runId) ?? [] }))].sort(
     (a, b) => a.cutAt.getTime() - b.cutAt.getTime(),
