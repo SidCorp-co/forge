@@ -90,7 +90,7 @@ export type ModuleStoredRelationKind =
 export const CODE_ANCHOR_PATTERN =
 	/^[A-Za-z0-9_.@-]+(\/[A-Za-z0-9_.@-]+)*\.[A-Za-z][A-Za-z0-9]{0,9}:[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/;
 export const CODE_ANCHOR_SHAPE =
-	"`<path>/<file>.<ext>:<symbol>`, any file extension, e.g. `packages/core/src/devices/run-slots.ts:slotsFor` or `app/Models/PaygateAccount.php:PaygateAccount`";
+	"`<path>/<file>.<ext>:<symbol>`: path segments of letters, digits, `_`, `.`, `@` or `-` joined by `/`; a file with an extension of any language (a letter, then up to 9 letters or digits); a colon; a symbol that is an identifier, dotted for a member. E.g. `packages/core/src/devices/run-slots.ts:slotsFor` or `app/Models/PaygateAccount.php:PaygateAccount`";
 
 /** A requirement or one of its behaviours: `REQ-12` or `REQ-12 BC-3`. */
 export const REQUIREMENT_REF_PATTERN = /^REQ-[1-9]\d*( BC-[1-9]\d*)?$/;

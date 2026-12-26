@@ -39,12 +39,10 @@ describe('a code anchor names a file of any language (ISS-2286 c73)', () => {
     expect(codeOf(() => codeAnchorOf(anchor))).toBe('MODULE_MAP_ANCHOR_SHAPE');
   });
 
-  it('the refusal says any extension is taken', () => {
-    try {
-      codeAnchorOf('nope');
-    } catch (e) {
-      expect((e as Error).message).toContain('any file extension');
-    }
+  it('the refusal states every limit the check applies', () => {
+    expect(() => codeAnchorOf('nope')).toThrow(/an extension of any language/);
+    for (const limit of ['letters, digits, `_`, `.`, `@` or `-`', 'a colon', 'dotted for a member'])
+      expect(() => codeAnchorOf('nope')).toThrow(limit);
   });
 });
 
