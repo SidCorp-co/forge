@@ -11,7 +11,12 @@ const state = {
 vi.mock('../db/client.js', () => ({
   db: {
     execute: async (q: { queryChunks: unknown[] }) => {
-      const [, thread, project] = q.queryChunks.filter((c) => typeof c === 'string');
+      // the placement test is a nested fragment: its project is read from inside it
+      const flat = (x: { queryChunks: unknown[] }): unknown[] =>
+        x.queryChunks.flatMap((c) =>
+          c && typeof c === 'object' && 'queryChunks' in c ? flat(c as typeof x) : [c],
+        );
+      const [, thread, project] = flat(q).filter((c) => typeof c === 'string');
       return state.placedOn.has(`${thread}|${project}`) ? [{}] : [];
     },
   },
