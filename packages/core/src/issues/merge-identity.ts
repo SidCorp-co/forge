@@ -23,6 +23,7 @@ import { and, eq, inArray, notInArray } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import { repoPullRequestIssues, repoPullRequests } from '../db/schema-repo-projection.js';
+import { LEGACY_ISSUE_PREFIX } from '../lib/issue-ref.js';
 import { logger } from '../lib/logger.js';
 import { insertActivityRow } from './activity-log.js';
 import { betaKeysOfIssue } from './beta-provenance-port.js';
@@ -233,9 +234,7 @@ export function mergeIdentityOf(args: {
 }
 
 const lookedFor = (prefixes: readonly string[]): string =>
-  prefixes.length === 0
-    ? 'no prefix the project holds'
-    : prefixes.map((p) => `${p}-<n>`).join(', ');
+  [...new Set([...prefixes, LEGACY_ISSUE_PREFIX].map((p) => `${p.toUpperCase()}-<n>`))].join(', ');
 
 /**
  * Record on the issue that a merge was refused as its stamp, in the caller's transaction: the
