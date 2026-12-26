@@ -134,6 +134,8 @@ describe('a mark naming a commit the repository vouches for is observed', () => 
     expect(detail).toContain('this mark is a CLAIM Forge did not observe');
     expect(detail).toContain('COMMIT_NOT_THIS_ISSUE');
     expect(detail).toContain('it declares ISS-55');
+    // ISS-2048 c2: the refusal names the prefixes it read for and the number it expected
+    expect(detail).toContain('it was read for ISS-<n> numbered 562');
   });
 
   // ISS-1340 (FB-750): ISS-1339 marked at forge-plugin's c49b46a stood with no word of the route, and
@@ -303,10 +305,13 @@ describe('a later observed commit amends an asserted mark in place (ISS-1445)', 
 // ISS-2178: a multi-batch issue's later landing answered already_merged (or MARK_ALREADY_STANDS) and
 // the first commit stood, so the later landing stayed a claim and its request read as naming no issue
 describe('a later landing of a marked issue moves its mark forward (ISS-2178)', () => {
-  const FIRST = '7a11c0de'.repeat(5);
-  const LATER = '8b22d1ef'.repeat(5);
+  // each case its own pair: an ancestry answer is kept once read (`served-ancestry.ts:keepHolding`)
+  let FIRST = '';
+  let LATER = '';
 
   async function markedAtFirst(seq: number): Promise<string> {
+    FIRST = `${seq}7a11c0de`.padEnd(40, 'a');
+    LATER = `${seq}8b22d1ef`.padEnd(40, 'b');
     const id = await issue(seq, 'in_progress');
     messages.set(FIRST, `fix(core): the first batch (ISS-${seq})`);
     expect((await mark(box, id, FIRST)).status).toBe(200);

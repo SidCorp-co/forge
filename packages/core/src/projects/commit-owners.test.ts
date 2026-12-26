@@ -23,3 +23,20 @@ describe('declaredIssueSeqs: a key carries the bare numbers `/` joins to it', ()
     expect(declared('fix(ui): the chart, see ISS-46/47')).toEqual([]);
   });
 });
+
+// ISS-2048 (sid-growth FB-1230): feat(ISS-105), feat(ISS-115) and feat(ISS-118) were refused
+// COMMIT_NOT_THIS_ISSUE: the `type(scope):` lead was stripped whole, the key in its scope with it
+describe('declaredIssueSeqs: a key in the conventional-commit scope declares the issue', () => {
+  it('reads the three sid-growth shapes', () => {
+    const growth = issueRefPattern(['ISS', 'SG']);
+    const of = (s: string) => declaredIssueSeqs(s, growth, 'main');
+    expect(of('feat(ISS-105): the weekly cohort chart')).toEqual([105]);
+    expect(of('feat(SG-115): ad spend import')).toEqual([115]);
+    expect(of('fix(ISS-118)!: the export keeps its columns (#42)')).toEqual([118]);
+  });
+
+  it('still reads a key opening the subject first, and a scope naming no key as none', () => {
+    expect(declared('feat(ISS-7): ISS-9 the header')).toEqual([9]);
+    expect(declared('feat(core): the header keeps its height')).toEqual([]);
+  });
+});

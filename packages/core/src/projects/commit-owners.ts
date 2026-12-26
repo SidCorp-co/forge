@@ -22,6 +22,7 @@ const REMOTE_MERGE = /^Merge remote-tracking branch '([^'\s]+)'/;
 const BARE_MERGE = /^Merge (?!branch |remote-tracking |pull request )([^'\s]+)/;
 const MERGE_LEAD = /^Merge\s+/;
 const LABEL_LEAD = /^[\w.-]+(?:\([^)]*\))?!?:\s*/;
+const SCOPE_LEAD = /^[\w.-]+\(([^)]*)\)!?:/;
 
 export function subjectOf(message: string): string {
   return message.split('\n', 1)[0]?.trim() ?? '';
@@ -88,7 +89,8 @@ function leadingSeqs(text: string, pattern: RegExp): number[] {
 /**
  * The issues a commit's subject declares. A key is declared in the parenthesised group ending the
  * subject; failing that, for a merge subject, at the start of the merged branch's name; failing
- * that, in the keys opening the subject after any `Merge` or `type(scope):` lead. A merge of the
+ * that, in the keys opening the subject after any `Merge` or `type(scope):` lead, or opening that
+ * scope (`feat(ISS-105):`, ISS-2048). A merge of the
  * base branch into another branch declares nothing: what it carries is placed by its own commits.
  * A key anywhere else in the subject, or in the body, is a citation and declares nothing.
  */
@@ -109,5 +111,9 @@ export function declaredIssueSeqs(message: string, pattern: RegExp, baseBranch: 
 
   const rest = subject.replace(MERGE_LEAD, '');
   const opening = leadingSeqs(rest, pattern);
-  return opening.length > 0 ? opening : leadingSeqs(rest.replace(LABEL_LEAD, ''), pattern);
+  if (opening.length > 0) return opening;
+  const labelled = leadingSeqs(rest.replace(LABEL_LEAD, ''), pattern);
+  if (labelled.length > 0) return labelled;
+  const scope = SCOPE_LEAD.exec(rest)?.[1];
+  return scope ? leadingSeqs(scope.trim(), pattern) : [];
 }

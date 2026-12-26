@@ -163,7 +163,11 @@ export function mergeIdentityOf(args: {
 }): (issueId: string) => Promise<MergeIdentity> {
   let commit: Promise<CommitRead> | null = null;
   let branches: ReturnType<typeof readLandingBranches> | null = null;
-  let context: Promise<{ pattern: RegExp; ref: (n: number) => string }> | null = null;
+  let context: Promise<{
+    pattern: RegExp;
+    ref: (n: number) => string;
+    prefixes: readonly string[];
+  }> | null = null;
   return async (issueId) => {
     branches ??= readLandingBranches(args.projectId);
     const { defaultBranch, promotes } = await branches;
@@ -178,11 +182,15 @@ export function mergeIdentityOf(args: {
       : readCommitOnce(args.projectId, args.commitSha);
     const got = await commit;
     if ('refused' in got) return got.refused;
-    context ??= (async () => ({
-      pattern: issueRefPattern(await heldIssuePrefixes(args.projectId)),
-      ref: await issueRefFormatter(args.projectId),
-    }))();
-    const { pattern, ref } = await context;
+    context ??= (async () => {
+      const prefixes = await heldIssuePrefixes(args.projectId);
+      return {
+        pattern: issueRefPattern(prefixes),
+        ref: await issueRefFormatter(args.projectId),
+        prefixes,
+      };
+    })();
+    const { pattern, ref, prefixes } = await context;
     const base = defaultBranch ?? '';
     const [row] = await db
       .select({ issSeq: issues.issSeq })
@@ -219,10 +227,16 @@ export function mergeIdentityOf(args: {
     return {
       holds: false,
       code: 'COMMIT_NOT_THIS_ISSUE',
-      detail: `commit ${got.read.sha} is not ${key}'s landing: its subject "${subjectOf(got.read.message)}" does not declare ${key}, ${through}. A link to ${key} on a request that did not land this commit is not its merge`,
+      detail: `commit ${got.read.sha} is not ${key}'s landing: its subject "${subjectOf(got.read.message)}" does not declare ${key} (it was read for ${lookedFor(prefixes)} numbered ${seq ?? 'unknown'}), ${through}. A link to ${key} on a request that did not land this commit is not its merge`,
     };
   };
 }
+
+/** The keys a subject was read for: each prefix the project holds, `-<n>`. */
+const lookedFor = (prefixes: readonly string[]): string =>
+  prefixes.length === 0
+    ? 'no prefix the project holds'
+    : prefixes.map((p) => `${p}-<n>`).join(', ');
 
 /**
  * Record on the issue that a merge was refused as its stamp, in the caller's transaction: the
