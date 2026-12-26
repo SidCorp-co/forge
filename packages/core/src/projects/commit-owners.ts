@@ -89,8 +89,7 @@ function leadingSeqs(text: string, pattern: RegExp): number[] {
 /**
  * The issues a commit's subject declares. A key is declared in the parenthesised group ending the
  * subject; failing that, for a merge subject, at the start of the merged branch's name; failing
- * that, in the keys opening the subject after any `Merge` or `type(scope):` lead, or opening that
- * scope (`feat(ISS-105):`, ISS-2048). A merge of the
+ * that, in the keys opening the subject after any `Merge` or `type(scope):` lead, or its scope. A merge of the
  * base branch into another branch declares nothing: what it carries is placed by its own commits.
  * A key anywhere else in the subject, or in the body, is a citation and declares nothing.
  */

@@ -232,7 +232,6 @@ export function mergeIdentityOf(args: {
   };
 }
 
-/** The keys a subject was read for: each prefix the project holds, `-<n>`. */
 const lookedFor = (prefixes: readonly string[]): string =>
   prefixes.length === 0
     ? 'no prefix the project holds'

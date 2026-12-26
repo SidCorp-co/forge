@@ -130,9 +130,7 @@ describe('a merged, reopened issue where the policy declares an independent judg
   });
 });
 
-// ISS-2164: a direct-mode builder lands at in_progress and lets its lease go; the row read stuck with
-// "No holder" because landedWait read only open, approved and reopen
-describe('a landed in_progress issue nothing holds', () => {
+describe('a landed in_progress issue nothing holds (ISS-2164)', () => {
   it('waits on the master to move it on to its release, not stuck with no holder', () => {
     const fresh = { touchedAt: now, statusSince: now };
     const s = deriveIssueStanding(input('in_progress', 'self', fresh));

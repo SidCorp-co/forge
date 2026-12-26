@@ -21,14 +21,6 @@ import { projectConfigDocuments } from '../db/schema-project-config.js';
 import { CLAIMABLE_COMMIT } from './mark-trail.js';
 import { describeMergeMark, type MergeMarkColumns, mergeMarkKindOf } from './merge-mark-kind.js';
 
-/**
- * ISS-959 — the commit a merged mark was made at, on both doors.
- *
- * A sha and nothing else: the field exists so "did THIS commit land?" stops
- * being a judgement call read out of prose, and prose in it would put the
- * judgement straight back. Anything a person wants to say about the landing
- * still goes in `note`, which is what `note` is for.
- */
 export const mergedCommitShaSchema = z
   .string()
   .trim()

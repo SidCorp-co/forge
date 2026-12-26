@@ -134,7 +134,6 @@ describe('a mark naming a commit the repository vouches for is observed', () => 
     expect(detail).toContain('this mark is a CLAIM Forge did not observe');
     expect(detail).toContain('COMMIT_NOT_THIS_ISSUE');
     expect(detail).toContain('it declares ISS-55');
-    // ISS-2048 c2: the refusal names the prefixes it read for and the number it expected
     expect(detail).toContain('it was read for ISS-<n> numbered 562');
   });
 
@@ -302,10 +301,7 @@ describe('a later observed commit amends an asserted mark in place (ISS-1445)', 
   });
 });
 
-// ISS-2178: a multi-batch issue's later landing answered already_merged (or MARK_ALREADY_STANDS) and
-// the first commit stood, so the later landing stayed a claim and its request read as naming no issue
 describe('a later landing of a marked issue moves its mark forward (ISS-2178)', () => {
-  // each case its own pair: an ancestry answer is kept once read (`served-ancestry.ts:keepHolding`)
   let FIRST = '';
   let LATER = '';
 

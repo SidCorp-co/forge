@@ -1,11 +1,6 @@
-/**
- * A later landing of an issue whose mark already stands at an observed commit (ISS-2178): an issue
- * built across several batches lands more than once, and a mark naming the later landing answered
- * `already_merged` and kept the first commit, so the later landing stayed only a claim. A later
- * landing that descends from the marked commit moves the mark forward through the same door, the
- * earlier commit kept on the issue's history; one that does not is refused by name, and nothing is
- * written. A closed issue's landing is replaced by the correction door instead (`merge-correction.ts`).
- */
+// A later landing of a marked issue (ISS-2178): one descending from the observed commit moves the
+// mark forward, the earlier commit kept on history; any other is refused by name, nothing written.
+// A closed issue's landing is replaced by the correction door instead (`merge-correction.ts`).
 
 import type { MergeRefusalCode } from '@forge/contracts/issues';
 import type { FileChange } from '@forge/contracts/landing-artifacts';
@@ -30,21 +25,14 @@ import type { MergeRecord } from './merge-record.js';
 
 const refuse = refuser<MergeRefusalCode>('MERGE_MARK_REFUSED');
 
-/** The activity a forward writes on the issue whose mark it moved. */
 export const MERGE_FORWARDED = 'issue.mergeForwarded';
 
-/** A mark naming another commit than the observed one it stands at, and where that commit stands. */
 export interface LaterLanding {
   held: string;
   named: string;
   placement: Awaited<ReturnType<typeof commitPlacedOnLanding>>;
 }
 
-/**
- * Where the commit a mark names stands against the observed commit the issue's mark holds, read
- * before the mark's transaction; null where the mark names no other commit, the issue holds no
- * observed commit, or it is closed.
- */
 export async function laterLandingOf(
   args: { op: 'mark' | 'unmark'; commit?: string | undefined; adoptions?: unknown },
   prior: { projectId: string; status: string; mergedCommitSha: string | null },
@@ -57,17 +45,11 @@ export async function laterLandingOf(
   return { held, named, placement };
 }
 
-/** What a forward wrote over, for the mark's words. */
 export interface Forwarded {
   from: string;
   to: string;
 }
 
-/**
- * Move the mark to the later landing, or refuse it by name: one not read to descend from the held
- * commit, an abbreviated sha, or one whose descent nobody could read. Null where the named commit is
- * the held one's ancestor, which is no new landing: the stamp answers as it always has.
- */
 export async function forwardMark(
   tx: Tx,
   args: { issueId: string; actor: OutboxActor; mergedAt: Date | null; target: string | null },
@@ -188,10 +170,6 @@ async function writeForward(
   };
 }
 
-/**
- * The stamp a later landing leaves (`merge-marker.ts:applyMergeMarker`), with the paths a box read at
- * it; null where the named commit is no later landing.
- */
 export async function forwardStamp(
   tx: Tx,
   args: {
@@ -231,7 +209,6 @@ export async function forwardStamp(
   };
 }
 
-/** The sentence a forwarded mark's words carry. */
 export function forwardedSentence(f: Forwarded): string {
   return `It moved the mark forward from ${f.from}, the earlier landing it descends from, which stays on the issue's history.`;
 }

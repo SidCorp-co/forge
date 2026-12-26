@@ -194,9 +194,7 @@ export const MERGE_REFUSAL_CODES = [
 	"UNMARK_TAKES_NO_LANDING",
 	"UNMARK_REASON_MISSING",
 	"MARK_TAKES_NO_REASON",
-	/** A later landing of a marked issue that does not descend from the observed commit its mark holds (ISS-2178). */
 	"MARK_NOT_DESCENDANT",
-	/** A later landing of a marked issue whose descent from the held commit nobody could read (ISS-2178). */
 	"MARK_DESCENT_UNREAD",
 	...COMMIT_LANDING_REFUSAL_CODES,
 ] as const;
