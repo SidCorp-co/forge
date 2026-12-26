@@ -126,10 +126,7 @@ export async function collectWindow(
 export const COLLECT_TRIES = 5;
 export const COLLECT_REST_MS = 60_000;
 
-/**
- * A collected message whose receiver turn never started (no box, or a turn still running) goes back to the
- * queue: the receiver's not-started bound counts from the message's age, so history spends it at once.
- */
+// a collected turn that never started is queued again: the receiver's not-started bound counts from the message's age
 export async function resumeCollected(now: Date = new Date()): Promise<string[]> {
   const rested = new Date(now.getTime() - COLLECT_REST_MS).toISOString();
   const tries = sql`COALESCE((m.output->'receiver'->>'collected')::int, 0)`;

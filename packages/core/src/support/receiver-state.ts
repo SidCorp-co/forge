@@ -20,8 +20,6 @@ const STATE = sql`(${supportActions.output}->'receiver'->>'state')`;
 
 const IN_RECEIVER: SQL = sql`COALESCE(${STATE}, '') IN ('pending', 'receiving')`;
 
-/**
- */
 export const RECEIVER_HOLD_MS = 45_000;
 
 const HELD_BACK: SQL = sql`(${IN_RECEIVER} AND ${supportActions.createdAt} > now() - (${RECEIVER_HOLD_MS / 1000}::int * interval '1 second'))`;
@@ -133,7 +131,6 @@ export async function queueCollected(
     .where(
       and(
         inArray(supportActions.id, [...ids]),
-        // a collected message is old, so the hold's age bound never covers it: one in a turn stays there
         sql`COALESCE(${STATE}, '') NOT IN ('queued', 'pending', 'receiving')`,
       ),
     )
