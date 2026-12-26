@@ -35,7 +35,6 @@ async function resetOpenTransactions(): Promise<void> {
       and state like 'idle in transaction%'`;
 }
 
-/** Collects uncaught exceptions while `fn` runs, putting the process's own listeners back after. */
 async function catchingUncaught(fn: () => Promise<void>): Promise<unknown[]> {
   const uncaught: unknown[] = [];
   const saved = process.listeners('uncaughtException');
