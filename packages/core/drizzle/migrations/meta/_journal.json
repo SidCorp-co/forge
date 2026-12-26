@@ -5188,6 +5188,13 @@
       "when": 1853280000000,
       "tag": "0814_the_direct_dispatch_guide_says_how_a_new_master_session_frees_a_run_an_earlier_session_left",
       "breakpoints": true
+    },
+    {
+      "idx": 815,
+      "version": "7",
+      "when": 1853366400000,
+      "tag": "0815_a_designs_criteria_find_the_issue_criteria_proving_them_through_an_index",
+      "breakpoints": true
     }
   ]
 }

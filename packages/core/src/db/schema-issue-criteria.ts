@@ -88,6 +88,10 @@ export const issueCriteria = pgTable(
       .on(t.issueId, t.n)
       .where(sql`retired_at IS NULL`),
     issueIdx: index('issue_criteria_issue_idx').on(t.issueId, t.position),
+    // a design's health finds the criteria proving each traced requirement criterion (0815)
+    requirementCriterionIdx: index('issue_criteria_requirement_criterion_idx')
+      .on(t.requirementCriterionId)
+      .where(sql`retired_at IS NULL AND requirement_criterion_id IS NOT NULL`),
   }),
 );
 

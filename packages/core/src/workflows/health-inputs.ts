@@ -72,22 +72,32 @@ export async function criteriaOf(
     edge_label: string | null;
     proof: string | null;
   }>(
+    // each traced criterion's proof is its newest verdict, read once a criterion however many steps
+    // trace it, through `issue_criteria_requirement_criterion_idx` (ISS-2304 r11)
     await db.execute(sql`
-      SELECT s.workflow_id, r.req_seq, s.code, c.since_revision, rr.decided_at AS accepted_at,
-             s.step_id, s.edge_from, s.edge_to, s.edge_label,
-             (SELECT v.verdict FROM issue_criteria ic
-                JOIN criterion_verdicts v ON v.criterion_id = ic.id
-               WHERE ic.requirement_criterion_id = c.id AND ic.retired_at IS NULL
-               ORDER BY v.created_at DESC LIMIT 1) AS proof
-        FROM requirement_criterion_steps s
-        JOIN requirement_workflows l ON l.requirement_id = s.requirement_id AND l.workflow_id = s.workflow_id
-        JOIN requirements r ON r.id = s.requirement_id
-        JOIN requirement_criteria c ON c.requirement_id = s.requirement_id AND c.code = s.code
-             AND c.retired_revision IS NULL
-        LEFT JOIN requirement_revisions rr ON rr.requirement_id = c.requirement_id
-             AND rr.revision = c.since_revision
-       WHERE s.workflow_id IN (${ids(workflowIds)})
-       ORDER BY s.workflow_id, r.req_seq, s.code`),
+      WITH traced AS MATERIALIZED (
+        SELECT s.workflow_id, r.req_seq, s.code, c.id AS criterion_id, c.since_revision,
+               rr.decided_at AS accepted_at, s.step_id, s.edge_from, s.edge_to, s.edge_label
+          FROM requirement_criterion_steps s
+          JOIN requirement_workflows l ON l.requirement_id = s.requirement_id AND l.workflow_id = s.workflow_id
+          JOIN requirements r ON r.id = s.requirement_id
+          JOIN requirement_criteria c ON c.requirement_id = s.requirement_id AND c.code = s.code
+               AND c.retired_revision IS NULL
+          LEFT JOIN requirement_revisions rr ON rr.requirement_id = c.requirement_id
+               AND rr.revision = c.since_revision
+         WHERE s.workflow_id IN (${ids(workflowIds)})),
+      proofs AS (
+        SELECT t.criterion_id, p.verdict
+          FROM (SELECT DISTINCT criterion_id FROM traced) t
+          CROSS JOIN LATERAL (
+            SELECT v.verdict FROM issue_criteria ic
+              JOIN criterion_verdicts v ON v.criterion_id = ic.id
+             WHERE ic.requirement_criterion_id = t.criterion_id AND ic.retired_at IS NULL
+             ORDER BY v.created_at DESC LIMIT 1) p)
+      SELECT t.workflow_id, t.req_seq, t.code, t.since_revision, t.accepted_at,
+             t.step_id, t.edge_from, t.edge_to, t.edge_label, proofs.verdict AS proof
+        FROM traced t LEFT JOIN proofs ON proofs.criterion_id = t.criterion_id
+       ORDER BY t.workflow_id, t.req_seq, t.code`),
   );
   const byCode = new Map<string, Map<string, HealthFacts['criteria'][number]>>(
     workflowIds.map((id) => [id, new Map()]),
