@@ -10,7 +10,7 @@ describe('a decider answering several questions in one post (ISS-2112)', () => {
       /answered none of them|wait on you in this thread|was not recorded as the answer/,
     );
     expect(source).toMatch(
-      /if \(mine\.length > 1\) \{\n\s+logger\.warn\([^)]*\);\n\s+return false;/,
+      /if \(mine\.length > 1\) \{\s+logger\.warn\([\s\S]*?\);\s+return false;/,
     );
   });
 });
