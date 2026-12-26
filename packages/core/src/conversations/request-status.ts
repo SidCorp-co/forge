@@ -8,15 +8,9 @@ import type { ConversationVenue } from './ports.js';
 import { namesHandle } from './presence.js';
 import type { StoredConversationMessage } from './store.js';
 
-/** The message an explicit request is anchored on: what is marked received, and what the status threads under. */
+/** The message an explicit request is anchored on, by the label the transport shows for whoever asked. */
 interface ExplicitAnchor {
-  /** The transport's id for the message, or null where it carried none — then nothing can be marked on it. */
-  messageId: string | null;
-  receivedAt: Date;
-  /** The label the transport shows for whoever asked. */
   authorLabel: string | null;
-  /** What they asked with. */
-  text: string;
 }
 
 /**
@@ -40,18 +34,12 @@ export function explicitAnchor(
               (m.replyToExternalId !== null && sentByHandle.has(m.replyToExternalId)),
           );
   if (!pick) return null;
-  return {
-    messageId: pick.externalId,
-    receivedAt: pick.createdAt,
-    authorLabel: pick.authorLabel,
-    text: pick.content,
-  };
+  return { authorLabel: pick.authorLabel };
 }
 
 /** What the route knows about the request while the turn runs: who asked, so a failed turn leaves them owed. */
 export interface RequestTrack {
   anchor: ExplicitAnchor | null;
-  venue: ConversationVenue | null;
   /** Whether the turn came back with an outcome, so a throw after it owes nothing more. */
   outcomeKnown: boolean;
 }
@@ -59,7 +47,6 @@ export interface RequestTrack {
 export function newRequestTrack(): RequestTrack {
   return {
     anchor: null,
-    venue: null,
     outcomeKnown: false,
   };
 }

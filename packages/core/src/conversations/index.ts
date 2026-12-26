@@ -166,7 +166,7 @@ export {
   settleContinuedWindow,
   splitWindowTail,
 } from './window-claim.js';
-export { OWED_TRIES, oweWindowAgain } from './window-owed.js';
+export { oweWindowAgain } from './window-owed.js';
 export {
   type ClaimedWindow,
   type ConversationWindowRow,

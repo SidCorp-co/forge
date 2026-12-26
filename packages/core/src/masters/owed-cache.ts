@@ -1,6 +1,7 @@
 // The verdict shows a kept composition of the owed work (ISS-2207 c8), never waiting for the whole composer.
 
 import { withReadMemo } from '../db/read-memo.js';
+import { logger } from '../lib/logger.js';
 import type { OwedComposed } from './owed-compose.js';
 import { composeOwed, type MasterRead, workOf } from './owed-compose.js';
 
@@ -40,7 +41,10 @@ function refresh(deps: OwedCacheDeps, deviceId: string, projectId: string): Prom
       kept.set(key, fresh);
       return fresh;
     })
-    .catch((): null => null)
+    .catch((err): null => {
+      logger.warn({ err, projectId }, 'owed-cache: composing the owed work failed; the verdict reads it pending');
+      return null;
+    })
     .finally(() => composing.delete(key));
   composing.set(key, run);
   return run;

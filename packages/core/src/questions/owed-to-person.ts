@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
+import { agentQuestions } from '../db/schema-questions.js';
 import { type QuestionFacts, questionFactsOf } from './open-facts.js';
 
 export interface PersonOwedQuestion {
@@ -14,7 +14,6 @@ export async function questionsOwedToPerson(projectId: string): Promise<PersonOw
     .select({
       id: agentQuestions.id,
       issueId: agentQuestions.issueId,
-      step: sql<QuestionStep | null>`${agentQuestions.steps} -> -1`,
     })
     .from(agentQuestions)
     .where(

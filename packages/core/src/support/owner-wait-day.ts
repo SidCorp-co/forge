@@ -9,7 +9,7 @@ import { OWNER_WAIT_TOOL, waitsOfTheOwner } from './owner-wait-surface.js';
 import { answersOfRow, MASTER_POST, postAnswersOf } from './thread-answer.js';
 import { projectWaits } from './wait-reminder-waits.js';
 
-export const OWNER_WAIT_DAY_MS = 24 * 60 * 60_000;
+const OWNER_WAIT_DAY_MS = 24 * 60 * 60_000;
 const SURFACED_LOOKBACK_MS = 30 * OWNER_WAIT_DAY_MS;
 
 export interface OwnerWaitPastADay {

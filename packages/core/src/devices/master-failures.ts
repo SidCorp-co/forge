@@ -10,12 +10,10 @@ import {
 } from '@forge/contracts/master-failure';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
-import { raiseMasterOutage } from './master-outage.js';
+import { raiseMasterOutage, TERMINAL_SESSION_STATUSES } from './master-outage.js';
 import { masterFailurePorts } from './ports.js';
 
-const TERMINAL = sql.raw(terminalAgentSessionStatuses.map((s) => `'${s}'`).join(', '));
 const rowsOf = <T>(r: unknown) => [...(r as Iterable<T>)];
 
 export interface MasterFailureRow {
@@ -246,7 +244,7 @@ export async function openLoginFailures(deviceId: string, detail: string): Promi
     await db.execute(sql`
       SELECT id, project_id FROM agent_sessions
        WHERE device_id = ${deviceId} AND kind = ${MASTER_SESSION_KIND}
-         AND project_id IS NOT NULL AND status NOT IN (${TERMINAL})`),
+         AND project_id IS NOT NULL AND status NOT IN (${TERMINAL_SESSION_STATUSES})`),
   );
   for (const m of masters) {
     await openMasterFailure({

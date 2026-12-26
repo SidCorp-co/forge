@@ -2,10 +2,11 @@ import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/client.js';
-import { runners, terminalAgentSessionStatuses } from '../db/schema.js';
+import { runners } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { utf16String } from '../lib/utf16-string.js';
 import { clearMasterFailures, openMasterFailure } from './master-failures.js';
+import { TERMINAL_SESSION_STATUSES } from './master-outage.js';
 import { judgeFailingPlacement } from './master-outage.js';
 
 export const PLACEMENT_WIRE_MAX = 50;
@@ -107,7 +108,7 @@ export async function heartbeatMasterPlacements(
       ...((await db.execute(sql`
         SELECT id FROM agent_sessions
          WHERE device_id = ${deviceId} AND project_id = ${s.projectId} AND kind = ${MASTER_SESSION_KIND}
-           AND status NOT IN (${sql.raw(terminalAgentSessionStatuses.map((t) => `'${t}'`).join(', '))})
+           AND status NOT IN (${TERMINAL_SESSION_STATUSES})
          ORDER BY created_at DESC LIMIT 1`)) as Iterable<{ id: string }>),
     ];
     await openMasterFailure({

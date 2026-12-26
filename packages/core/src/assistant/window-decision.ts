@@ -401,7 +401,6 @@ async function takeTurn(
   });
   const anchor = explicitAnchor(venue, messages, room.names, room.sent);
   track.anchor = anchor;
-  track.venue = venue;
   const group = venue.shape === 'group';
   const addressee =
     anchor && group && (await personCount(window.conversationId)) > 1 ? anchor.authorLabel : null;

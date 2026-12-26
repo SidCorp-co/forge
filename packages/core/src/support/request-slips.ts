@@ -44,7 +44,7 @@ export function requestSlips(
   return slipsWhere(inArray(supportActions.roomId, [...roomIds]), now, windowMs);
 }
 
-export const SLIPS_LISTED_WINDOW_MS = 24 * 60 * 60_000;
+const SLIPS_LISTED_WINDOW_MS = 24 * 60 * 60_000;
 
 export async function projectRequestSlips(
   projectId: string,

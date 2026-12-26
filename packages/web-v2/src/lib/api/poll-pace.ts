@@ -7,7 +7,7 @@
 /** The longest a back-off stretches a poll. */
 export const POLL_MAX_MS = 120_000;
 /** The gap is this many times the last answer's duration, at the least. */
-export const POLL_ANSWER_FACTOR = 4;
+const POLL_ANSWER_FACTOR = 4;
 
 interface Last {
 	ms: number;

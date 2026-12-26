@@ -22,7 +22,7 @@ vi.mock('../conversations/index.js', () => ({
     writes.push(args);
     return true;
   },
-  newRequestTrack: () => ({ anchor: null, venue: null, outcomeKnown: false }),
+  newRequestTrack: () => ({ anchor: null, outcomeKnown: false }),
   oweWindowAgain: async (w: { id: string }) => {
     owed.push(w.id);
     return true;

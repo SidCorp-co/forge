@@ -8,7 +8,8 @@ import { logger } from '../lib/logger.js';
 import { readAdmissibleForProjects } from './admissible.js';
 import { masterFailurePorts } from './ports.js';
 
-const TERMINAL = sql.raw(terminalAgentSessionStatuses.map((s) => `'${s}'`).join(', '));
+/** The agent-session statuses that end a session, as an SQL list. */
+export const TERMINAL_SESSION_STATUSES = sql.raw(terminalAgentSessionStatuses.map((s) => `'${s}'`).join(', '));
 const rowsOf = <T>(r: unknown) => [...(r as Iterable<T>)];
 
 export const OUTAGE_FAILING_MINUTES = 16;
@@ -224,7 +225,7 @@ export async function sweepMasterOutages(
         JOIN agent_sessions s ON s.project_id = pr.id AND s.kind = ${MASTER_SESSION_KIND}
        WHERE pr.archived_at IS NULL
          AND NOT EXISTS (SELECT 1 FROM agent_sessions l WHERE l.project_id = pr.id
-                          AND l.kind = ${MASTER_SESSION_KIND} AND l.status NOT IN (${TERMINAL}))
+                          AND l.kind = ${MASTER_SESSION_KIND} AND l.status NOT IN (${TERMINAL_SESSION_STATUSES}))
          AND NOT EXISTS (SELECT 1 FROM master_stand_downs d WHERE d.project_id = pr.id)
          AND EXISTS (SELECT 1 FROM runners r WHERE r.project_id = pr.id AND r.type = 'claude-code')
        GROUP BY pr.id
@@ -260,7 +261,7 @@ export async function recoverMasterOutages(now: Date = new Date()): Promise<numb
       SELECT o.id, o.project_id::text AS project_id, o.entity_id FROM master_outages o
        WHERE o.recovered_at IS NULL AND o.alerted_at IS NOT NULL
          AND EXISTS (SELECT 1 FROM agent_sessions l WHERE l.project_id = o.project_id
-                      AND l.kind = ${MASTER_SESSION_KIND} AND l.status NOT IN (${TERMINAL}))
+                      AND l.kind = ${MASTER_SESSION_KIND} AND l.status NOT IN (${TERMINAL_SESSION_STATUSES}))
          AND NOT EXISTS (SELECT 1 FROM master_failures f WHERE f.project_id = o.project_id
                           AND f.cleared_at IS NULL
                           AND f.kind IN ('placement_failing', 'placement_stopped', 'pane_dead'))`),
