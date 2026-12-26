@@ -22,13 +22,6 @@ import { hasInFlightRoomSession } from './room-replies.js';
 
 const ESCALATION_TITLE_MAX = 80;
 
-// The fast turn that escalates says so in its own words, or says nothing (owner ruling
-// agent-is-the-voice, ISS-857): this file writes no ack, no "still looking" and no "no runner" line.
-// The one line it keeps is the last resort when the investigation's answer cannot be relayed by the
-// room's agent at all.
-export const ESCALATION_FALLBACK_REPLY = (botName: string): string =>
-  `Xin lỗi, ${botName} chưa đối chiếu được số liệu dự án nên không dám gửi câu trả lời chưa chắc chắn — không phải do câu hỏi của bạn, bạn hỏi lại sau ít phút nhé.`; // i18n-allow: user-facing channel reply
-
 interface StartEscalationArgs {
   projectId: string;
   project: { id: string; slug: string };

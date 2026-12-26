@@ -8,7 +8,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { type agentSessions as agentSessionsTable, projects } from '../../db/schema.js';
-import { FIXED_REPLY_CONSTANT, type ReplySendProof } from '../../integrations/rocketchat/index.js';
+import type { ReplySendProof } from '../../integrations/rocketchat/index.js';
 import { logger } from '../../lib/logger.js';
 import { webBaseUrl } from '../../lib/web-base-url.js';
 import { type MessageRefusal, type MessageVerdict, refusalsOf } from '../../messaging/contract.js';
@@ -17,7 +17,6 @@ import { withRepairs } from '../../messaging/repairs.js';
 import { screenReplyAtDoor } from '../../messaging/reply-screen.js';
 import { correctFalseClaims } from '../confab.js';
 import { runExternalChatTurn } from '../external-chat.js';
-import { ESCALATION_FALLBACK_REPLY } from './escalation.js';
 import { rocketChatPersona } from './persona.js';
 import type { RoomReplyMeta } from './room-replies.js';
 
@@ -30,7 +29,7 @@ interface EscalationFollowUp {
 }
 
 interface EscalationPayload {
-  answer: string;
+  answer: string | null;
   followUp?: EscalationFollowUp;
 }
 
@@ -73,6 +72,12 @@ function buildSynthesisMessage(
   payload: EscalationPayload,
   askedBy: string,
 ): string {
+  if (payload.answer === null) {
+    return [
+      `A teammate (PM) investigated this question from @${askedBy}: "${question}", and came back with no answer it can stand behind.`,
+      'Tell the person so in your own voice, plainly and in the language they wrote: that it is not their question at fault, and that they can ask again in a few minutes. Do not guess an answer.',
+    ].join('\n');
+  }
   const lines = [
     `A teammate (PM) investigated this question from @${askedBy}: "${question}"`,
     `Their answer: "${payload.answer}"`,
@@ -111,19 +116,20 @@ const EMPTY_SYNTHESIS = {
 const correctiveSynthesis = (refusals: readonly MessageRefusal[]): string =>
   `[SYSTEM CHECK — not from the user] Your previous answer cannot be sent as-is: ${refusals.map((r) => r.why).join('; ')}. Rewrite it now, keep only verified facts, and reply in the language of your previous reply.`;
 
+/** The room agent's own words for the person, or null where none could be admitted: core writes none in their place. */
 export async function synthesizeViaBao(
   session: SessionRow,
   meta: RoomReplyMeta,
   payload: EscalationPayload,
-): Promise<{ text: string; proof: ReplySendProof }> {
+): Promise<{ text: string; proof: ReplySendProof } | null> {
   const route = await resolveEscalationRoute(session.projectId);
-  if (!route) return { text: ESCALATION_FALLBACK_REPLY(meta.botName), proof: FIXED_REPLY_CONSTANT };
+  if (!route) return null;
   if (!meta.principalUserId) {
     logger.error(
       { sessionId: session.id, rid: meta.rid },
       'rocketchat.escalation: the session stored no asker to act as; refusing synthesis',
     );
-    return { text: ESCALATION_FALLBACK_REPLY(meta.botName), proof: FIXED_REPLY_CONSTANT };
+    return null;
   }
   return synthesizeWith(session, meta, payload, route);
 }
@@ -133,7 +139,7 @@ async function synthesizeWith(
   meta: RoomReplyMeta,
   payload: EscalationPayload,
   route: EscalationRoute,
-): Promise<{ text: string; proof: ReplySendProof }> {
+): Promise<{ text: string; proof: ReplySendProof } | null> {
   const persona = await rocketChatPersona(route.name, meta.askedByUsername, {
     projectSlug: route.slug,
     projectId: session.projectId,
@@ -179,18 +185,18 @@ async function synthesizeWith(
   if (outcome.kind === 'exhausted') {
     logger.error(
       { sessionId: session.id, rid: meta.rid, refusals: refusalsOf(outcome.verdict) },
-      'rocketchat.escalation: synthesis still failing after its repair; honest fallback',
+      'rocketchat.escalation: synthesis still failing after its repair; nothing is posted',
     );
-    return { text: ESCALATION_FALLBACK_REPLY(meta.botName), proof: FIXED_REPLY_CONSTANT };
+    return null;
   }
   const text = result.reply.trim();
   const admitted = proven('escalation-synthesis', wholeAgentText(text), outcome.verdict);
   if (!admitted) {
     logger.error(
       { sessionId: session.id, rid: meta.rid },
-      'rocketchat.escalation: the synthesis passed its screen and could not be admitted; honest fallback',
+      'rocketchat.escalation: the synthesis passed its screen and could not be admitted; nothing is posted',
     );
-    return { text: ESCALATION_FALLBACK_REPLY(meta.botName), proof: FIXED_REPLY_CONSTANT };
+    return null;
   }
   return { text: admitted.text, proof: admitted };
 }

@@ -7,7 +7,6 @@ import { readTranscript } from '../../agent-sessions/index.js';
 import { recordDeliveredReplyToVenue } from '../../conversations/index.js';
 import type { agentSessions as agentSessionsTable } from '../../db/schema.js';
 import {
-  FIXED_REPLY_CONSTANT,
   namespaceFromServerUrl,
   type ReplySendProof,
   resolveRoomPostAuth,
@@ -15,7 +14,6 @@ import {
   sendFixedReply,
 } from '../../integrations/rocketchat/index.js';
 import { logger } from '../../lib/logger.js';
-import { ESCALATION_FALLBACK_REPLY } from './escalation.js';
 import { parseEscalationPayload, synthesizeViaBao } from './escalation-synthesis.js';
 import { rocketChatVenueId } from './port.js';
 import {
@@ -56,24 +54,24 @@ export async function deliverEscalationReplyOnce(session: SessionRow): Promise<v
     session.status === 'completed'
       ? extractFinalAssistantText(await readTranscript(session.id))
       : null;
-  let reply: string;
-  let proof: ReplySendProof = FIXED_REPLY_CONSTANT;
-  if (!finalText) {
-    reply = ESCALATION_FALLBACK_REPLY(meta.botName);
-  } else {
-    const payload = parseEscalationPayload(finalText);
-    try {
-      const synthesized = await synthesizeViaBao(session, meta, payload);
-      reply = synthesized.text;
-      proof = synthesized.proof;
-    } catch (err) {
-      logger.error(
-        { err, sessionId: session.id, rid: meta.rid },
-        'rocketchat.escalation-bridge: Bao synthesis turn failed',
-      );
-      reply = ESCALATION_FALLBACK_REPLY(meta.botName);
-    }
+  const payload = finalText ? parseEscalationPayload(finalText) : { answer: null };
+  let said: { text: string; proof: ReplySendProof } | null = null;
+  try {
+    said = await synthesizeViaBao(session, meta, payload);
+  } catch (err) {
+    logger.error(
+      { err, sessionId: session.id, rid: meta.rid },
+      'rocketchat.escalation-bridge: Bao synthesis turn failed',
+    );
   }
+  if (!said) {
+    logger.error(
+      { sessionId: session.id, rid: meta.rid },
+      'rocketchat.escalation-bridge: the room agent gave no words to post; core posts none in their place',
+    );
+    return;
+  }
+  const { text: reply, proof } = said;
 
   if (
     !(await roomStillBoundTo({
