@@ -294,38 +294,38 @@ describe('ISS-1639: after a re-login only the masters whose login failed are wok
   });
 });
 
-describe('ISS-1639: tokens are recorded per pass, project and day; a costly pass that did nothing is flagged', () => {
-  const settle = (b: Box, sessionId: string, passId: string, over: Doc) =>
-    ok(
-      api(b.token, 'POST', '/api/devices/me/master-session/pass', {
-        op: 'settle',
-        sessionId,
-        passId,
-        facts: {
-          openedBy: 'this_daemon',
-          served: true,
-          openedAgoMs: 5_000,
-          hooks: { turnsSinceOpen: 1, turnBeganAgoMs: 4_000, doing: 'idle', lastEventAgoMs: 1_000 },
-          writtenAgoMs: null,
-          dispatched: [],
-          record: { worked: true, refusal: null },
-          ...over,
-        },
-      }),
-    );
-  const aPass = async (b: Box, sessionId: string, over: Doc): Promise<string> => {
-    const opened = (await ok(
-      api(b.token, 'POST', '/api/devices/me/master-session/pass', {
-        op: 'open',
-        sessionId,
-        verb: 'dispatch',
-      }),
-    )) as { pass: { id: string } };
-    await settle(b, sessionId, opened.pass.id, over);
-    return opened.pass.id;
-  };
-  const BIG = { input: 100_000, output: 50_000, cacheRead: 3_000_000, cacheCreation: 200_000 };
+const settle = (b: Box, sessionId: string, passId: string, over: Doc) =>
+  ok(
+    api(b.token, 'POST', '/api/devices/me/master-session/pass', {
+      op: 'settle',
+      sessionId,
+      passId,
+      facts: {
+        openedBy: 'this_daemon',
+        served: true,
+        openedAgoMs: 5_000,
+        hooks: { turnsSinceOpen: 1, turnBeganAgoMs: 4_000, doing: 'idle', lastEventAgoMs: 1_000 },
+        writtenAgoMs: null,
+        dispatched: [],
+        record: { worked: true, refusal: null },
+        ...over,
+      },
+    }),
+  );
+const aPass = async (b: Box, sessionId: string, over: Doc): Promise<string> => {
+  const opened = (await ok(
+    api(b.token, 'POST', '/api/devices/me/master-session/pass', {
+      op: 'open',
+      sessionId,
+      verb: 'dispatch',
+    }),
+  )) as { pass: { id: string } };
+  await settle(b, sessionId, opened.pass.id, over);
+  return opened.pass.id;
+};
+const BIG = { input: 100_000, output: 50_000, cacheRead: 3_000_000, cacheCreation: 200_000 };
 
+describe('ISS-1639: tokens are recorded per pass, project and day; a costly pass that did nothing is flagged', () => {
   it('flags the costly pass that moved nothing, not one that dispatched or moved an issue, and says each finished day once', async () => {
     await seedLandedWorld();
     const b = await box();
@@ -409,7 +409,9 @@ describe('ISS-1639: tokens are recorded per pass, project and day; a costly pass
     expect(lines[0]?.body).toContain('1 costly pass moved no issue and wrote no decision');
     expect(lines[0]?.body).toContain('1 opened over 40k tokens before any work');
   });
+});
 
+describe('ISS-2094: the master token meter and the weekly gate-stall report', () => {
   it("ISS-2094 c11: serves one day of a project's passes and first-call tokens, names a day with none, and holds a stranger to the read gate", async () => {
     await seedLandedWorld();
     const b = await box();

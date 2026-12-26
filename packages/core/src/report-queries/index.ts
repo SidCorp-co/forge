@@ -7,6 +7,7 @@ export type {
   ReportRun,
 } from '@forge/contracts/report-queries';
 export type { ReportQueryAdapter, ReportQueryContext } from './adapter.js';
+export { type GateStallRow, gateStallWeek } from './gate-stalls.js';
 export { registerReportQueries } from './register.js';
 export {
   clearReportQueriesForTest,
@@ -15,5 +16,4 @@ export {
   registerReportQuery,
 } from './registry.js';
 export { etaOf } from './roadmap-eta.js';
-export { type GateStallRow, gateStallWeek } from './gate-stalls.js';
 export { type ReportAsker, runReportQuery } from './run.js';

@@ -34,9 +34,7 @@ describe('an account usage limit holds every builder (ISS-2094 c9)', () => {
   });
 
   it('leaves a retired box out, and holds nothing with no builder or none limited', () => {
-    expect(limitEndOfEveryBuilder([limited(60), box({ status: 'draining' })], now)).toEqual(
-      at(60),
-    );
+    expect(limitEndOfEveryBuilder([limited(60), box({ status: 'draining' })], now)).toEqual(at(60));
     expect(limitEndOfEveryBuilder([], now)).toBeNull();
     expect(limitEndOfEveryBuilder([box({ status: 'offline' })], now)).toBeNull();
   });
