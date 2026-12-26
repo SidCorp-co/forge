@@ -210,6 +210,9 @@ export function heldReleaseWait(
 // ISS-1104). A reopen whose mark predates it is a fix round the master runs again, read by the rules
 // below as any other reopen. The sweep's reason and the board's standing (`issues/standing.ts`)
 // both read it here.
+// in_progress is landed work a direct-mode builder let go of, never a dead run's row (ISS-2164)
+const LANDED_WAITS: readonly string[] = ['open', 'approved', 'in_progress', 'reopen'];
+
 export function landedWait(
   status: string,
   evidence: Pick<StrandEvidence, 'merged' | 'mergedSinceReopen' | 'judge'>,
@@ -222,7 +225,7 @@ export function landedWait(
   says: WaitingSays;
 } | null {
   if (!evidence.merged) return null;
-  if (status !== 'open' && status !== 'approved' && status !== 'reopen') return null;
+  if (!LANDED_WAITS.includes(status)) return null;
   if (evidence.judge === 'independent') {
     const rule = say('issues.rule.landed', { status });
     return {

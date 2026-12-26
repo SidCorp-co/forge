@@ -129,3 +129,29 @@ describe('a merged, reopened issue where the policy declares an independent judg
     expect(s.waitingOn.act).toMatch(JUDGE_WORDS);
   });
 });
+
+// ISS-2164: a direct-mode builder lands at in_progress and lets its lease go; the row read stuck with
+// "No holder" because landedWait read only open, approved and reopen
+describe('a landed in_progress issue nothing holds', () => {
+  it('waits on the master to move it on to its release, not stuck with no holder', () => {
+    const fresh = { touchedAt: now, statusSince: now };
+    const s = deriveIssueStanding(input('in_progress', 'self', fresh));
+    expect(s.attentionGroup).toBe('queued');
+    expect(s.waitingOn.kind).toBe('master');
+    expect(s.waitingOn.act).toBe('move it on');
+    expect(s.waitingOn.rule).toContain('awaiting_release');
+  });
+
+  it('is swept with the same reason', () => {
+    const evidence = { merged: true, mergedSinceReopen: false, judge: 'self' as const };
+    expect(landedWait('in_progress', evidence)?.waitingFor).toBe(
+      'the master to move it on to awaiting_release',
+    );
+  });
+
+  it('still reads stuck where nothing landed', () => {
+    const fresh = { touchedAt: now, statusSince: now };
+    const s = deriveIssueStanding(input('in_progress', 'self', { ...fresh, merged: false }));
+    expect(s.attentionGroup).not.toBe('queued');
+  });
+});
