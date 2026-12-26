@@ -5181,6 +5181,13 @@
       "when": 1853193600000,
       "tag": "0813_a_sender_withdraws_its_own_unsubmitted_channel_draft",
       "breakpoints": true
+    },
+    {
+      "idx": 814,
+      "version": "7",
+      "when": 1853280000000,
+      "tag": "0814_the_direct_dispatch_guide_says_how_a_new_master_session_frees_a_run_an_earlier_session_left",
+      "breakpoints": true
     }
   ]
 }
