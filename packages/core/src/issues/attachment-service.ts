@@ -119,38 +119,64 @@ export async function persistIssueAttachment(
   const name = safeName(input.name || 'file');
   const mime = validateIssueAttachment({ name, mime: input.mime, bytes });
 
-  const inserted = await db.transaction(async (tx) => {
-    await lockAttachmentName(tx, 'issue', issueId, name);
+  const early = await findIssueAttachmentByName(issueId, name);
+  if (early) throw nameTakenError(early, 'issue');
 
-    const taken = await findIssueAttachmentByName(issueId, name, tx);
-    if (taken) throw nameTakenError(taken, 'issue');
+  // the put runs before the transaction opens: a put slower than the idle-in-transaction timeout
+  // would have its session killed by Postgres mid-upload (ISS-2094)
+  const key = `issues/${issueId}/${Date.now()}-${name}`;
+  const storedPath = await storeOrRefuse(key, bytes, mime);
 
-    const key = `issues/${issueId}/${Date.now()}-${name}`;
-    const { path: storedPath } = await getStorage().put(key, bytes, mime);
+  let inserted: Omit<PersistedIssueAttachment, 'url'>;
+  try {
+    inserted = await db.transaction(async (tx) => {
+      await lockAttachmentName(tx, 'issue', issueId, name);
 
-    const [row] = await tx
-      .insert(issueAttachments)
-      .values({ issueId, uploaderId, name, path: storedPath, mime, size: bytes.byteLength })
-      .returning({
-        id: issueAttachments.id,
-        issueId: issueAttachments.issueId,
-        uploaderId: issueAttachments.uploaderId,
-        name: issueAttachments.name,
-        mime: issueAttachments.mime,
-        size: issueAttachments.size,
-        createdAt: issueAttachments.createdAt,
+      const taken = await findIssueAttachmentByName(issueId, name, tx);
+      if (taken) throw nameTakenError(taken, 'issue');
+
+      const [row] = await tx
+        .insert(issueAttachments)
+        .values({ issueId, uploaderId, name, path: storedPath, mime, size: bytes.byteLength })
+        .returning({
+          id: issueAttachments.id,
+          issueId: issueAttachments.issueId,
+          uploaderId: issueAttachments.uploaderId,
+          name: issueAttachments.name,
+          mime: issueAttachments.mime,
+          size: issueAttachments.size,
+          createdAt: issueAttachments.createdAt,
+        });
+      if (!row) throw new Error('issue_attachments: insert returned no row');
+      await recordActivityTx(tx, {
+        issueId,
+        actor: { type: 'user', id: uploaderId, agency: input.uploaderAgency },
+        action: 'issue.attachment.uploaded',
+        payload: { attachmentId: row.id, name: row.name, mime: row.mime, size: row.size },
       });
-    if (!row) throw new Error('issue_attachments: insert returned no row');
-    await recordActivityTx(tx, {
-      issueId,
-      actor: { type: 'user', id: uploaderId, agency: input.uploaderAgency },
-      action: 'issue.attachment.uploaded',
-      payload: { attachmentId: row.id, name: row.name, mime: row.mime, size: row.size },
+      return row;
     });
-    return row;
-  });
+  } catch (err) {
+    await getStorage()
+      .delete(storedPath)
+      .catch(() => undefined);
+    throw err;
+  }
 
   return { ...inserted, url: `/api/attachments/${inserted.id}/download` };
+}
+
+/** The stored path, or a refusal saying the upload failed: a put that throws leaves no row. */
+async function storeOrRefuse(key: string, bytes: Buffer, mime: string): Promise<string> {
+  try {
+    return (await getStorage().put(key, bytes, mime)).path;
+  } catch (err) {
+    const why = err instanceof Error ? err.message : 'unknown error';
+    throw refuse(
+      'UPLOAD_FAILED',
+      `the upload failed: the file store did not take it (${why}); nothing was attached, upload it again`,
+    );
+  }
 }
 
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;

@@ -185,6 +185,8 @@ export const ATTACHMENT_REFUSAL_CODES = [
 	"UPLOAD_OUTCOME_UNKNOWN",
 	/** The row is there and the bytes it names are gone from storage. */
 	"ATTACHMENT_FILE_MISSING",
+	/** The file store did not take the bytes; nothing was attached, and a retry may take. */
+	"UPLOAD_FAILED",
 ] as const;
 
 export type AttachmentRefusalCode = (typeof ATTACHMENT_REFUSAL_CODES)[number];
@@ -195,6 +197,7 @@ export const ATTACHMENT_REFUSAL_STATUSES = {
 	UPLOAD_IN_PROGRESS: 409,
 	UPLOAD_OUTCOME_UNKNOWN: 409,
 	ATTACHMENT_FILE_MISSING: 404,
+	UPLOAD_FAILED: 409,
 } as const;
 
 /** The files an issue's create carries inline; a comment takes any number, one upload each. */

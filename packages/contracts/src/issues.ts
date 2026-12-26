@@ -216,6 +216,7 @@ export const ISSUE_ATTACHMENT_REFUSAL_CODES = [
 	"INVALID_BASE64",
 	"PAYLOAD_TOO_LARGE",
 	"ATTACHMENT_NAME_TAKEN",
+	"UPLOAD_FAILED",
 ] as const;
 export type IssueAttachmentRefusalCode =
 	(typeof ISSUE_ATTACHMENT_REFUSAL_CODES)[number];
