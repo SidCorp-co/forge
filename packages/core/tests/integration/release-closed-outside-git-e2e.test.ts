@@ -8,7 +8,6 @@
  * carry a change that is in no commit, so it waits for none, as a design-only or adoption-only close
  * waits for none. One at `awaiting_release` still waits, and a closed issue whose mark claims a
  * commit still rides the next release. No gate reason offers a `DELETE` of the mark on a closed issue.
- * A landing text and no commit is the same (FB-1424): on no draft, held by nothing, owed by nobody.
  * Against real Postgres.
  *
  * @direct-test-of packages/core/src/issues/waiting-for-release.ts
@@ -145,8 +144,7 @@ describe('a closed issue marked outside git waits for no release (ISS-1129)', ()
     expect(await draftReleaseIssueIds(projectId)).toContain(id);
   });
 
-  // FB-1424 / FB-1411 (sid-sso ISS-34): a no-code decision closed on a landing text and no commit
-  it('a closed issue marked by a landing text alone is on no draft, held by nothing, owed by nobody', async () => {
+  it('a closed issue marked by a landing text alone is on no draft, held by nothing, owed by nobody (FB-1424)', async () => {
     const id = await configDoneLive();
     await db.execute(sql`UPDATE issues SET merged_artifacts = NULL WHERE id = ${id}`);
     await sweepAutomaticReleases();
