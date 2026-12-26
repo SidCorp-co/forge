@@ -161,7 +161,7 @@ describe('the master skill is a map, its method served by core (ISS-1251)', () =
       'one issue is never split across releases',
       'Hand every build part to a general-purpose subagent',
       'no two builders share a tree',
-      "Fold each builder's commits into the batch branch (cherry-pick or merge) and remove its tree once it is folded",
+      "Fold each builder's commits into the batch branch (cherry-pick or merge) and close its run once they are folded, which removes the tree its declare cut",
       'Declare its run first',
       '`RUN_SLOT_UNAVAILABLE`',
       // ISS-1420: the route an urgent or small fix takes while every slot is held

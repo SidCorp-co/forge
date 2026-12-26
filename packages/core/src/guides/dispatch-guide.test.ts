@@ -1,4 +1,6 @@
 // @direct-test-of packages/runner/crates/runner-workspace/assets/forge-master-skill.md
+// @direct-test-of packages/runner/crates/forge-runner/src/cmd/run.rs
+// @direct-test-of packages/core/drizzle/migrations/0817_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept.sql
 import { readFileSync } from 'node:fs';
 import { RUN_NAME_MAX } from '@forge/contracts/run-work';
 import { describe, expect, it } from 'vitest';
@@ -90,11 +92,11 @@ describe('the dispatch guide teaches batches by default', () => {
   it('gives each builder its own worktree off the batch branch, folded and removed by the master', () => {
     expect(prose).toContain('Each builder gets its own worktree and branch off the batch branch');
     expect(prose).toContain(
-      '`git worktree add -b <batch-branch>-<part> <repo>/.claude/worktrees/<batch>-<part> <batch-branch>`',
+      '--worktree <repo>/.claude/worktrees/<batch>-<part> --cut <batch-branch>-<part> --from <batch-branch>',
     );
     expect(prose).toContain('no two builders share a tree');
     expect(prose).toContain(
-      "Fold each builder's commits into the batch branch (cherry-pick or merge) and remove its tree once it is folded",
+      "Fold each builder's commits into the batch branch (cherry-pick or merge) and close its run once they are folded, which removes the tree its declare cut",
     );
     expect(prose).not.toContain('file-disjoint part');
   });
@@ -164,7 +166,7 @@ describe('the dispatch guide teaches batches by default', () => {
   // ISS-1363 (FB-779, epod L-57): a run declared --role runner was refused at dispatch and its
   // issues fell back to open; (FB-778, sid-desk L-8): criteria written onto the record after landing
   it('names the role a builder run is declared as, a model refusal, and criteria on the record first', () => {
-    expect(prose).toContain('`forge-runner run declare --role general-purpose`');
+    expect(prose).toMatch(/`forge-runner run declare --project [^`]*--role general-purpose`/);
     expect(prose).toContain('or as another role than the one declared');
     expect(prose).toContain("naming a model the box's account allows");
     expect(prose).toContain(
@@ -181,11 +183,55 @@ describe('the dispatch guide teaches batches by default', () => {
       expect(declare).toContain(code);
     }
     const calls = prose.match(/`forge-runner run declare --project [^`]*`/g) ?? [];
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
     for (const call of calls) expect(call).toContain('--name "<what it does>"');
     expect(prose.slice(prose.indexOf('### Direct mode'))).toContain(
       'with a `--name` in plain words',
     );
+  });
+
+  // ISS-2182 c1-c2, ISS-2242 c1 (ISS-2285 c6, c7, c9): a master copied the direct-mode declare as
+  // printed and the CLI refused it, and a box older than --name refused the flag with nothing taught
+  it('prints every declare as the CLI takes it, --from only with --cut, and a line for a runner without --name', () => {
+    const args = readFileSync(
+      new URL('../../../runner/crates/forge-runner/src/cmd/run.rs', import.meta.url),
+      'utf8',
+    );
+    const struct = args.slice(
+      args.indexOf('pub struct DeclareArgs'),
+      args.indexOf('\n}\n', args.indexOf('pub struct DeclareArgs')),
+    );
+    const flags = new Set(
+      [...struct.matchAll(/pub ([a-z_]+): /g)].map((m) => `--${m[1]?.replace(/_/g, '-')}`),
+    );
+    expect(flags).toContain('--cut');
+    const calls = prose.match(/`forge-runner run declare [^`]*`/g) ?? [];
+    expect(calls.length).toBeGreaterThan(2);
+    for (const call of calls) {
+      const used = call.match(/--[a-z-]+/g) ?? [];
+      expect(
+        used.filter((f) => !flags.has(f)),
+        call,
+      ).toEqual([]);
+      expect(used, call).toEqual(expect.arrayContaining(['--project', '--worktree']));
+      expect(used.includes('--issue') || used.includes('--requirement'), call).toBe(true);
+      if (used.includes('--from')) expect(used, call).toContain('--cut');
+    }
+    expect(prose).toContain('`--from` is taken only with `--cut`');
+    if (prose.includes('--name')) {
+      expect(prose).toContain(
+        "A box whose runner predates the flag refuses it (`unexpected argument '--name'`): declare again without it",
+      );
+    }
+    const skill = readFileSync(
+      new URL(
+        '../../../runner/crates/runner-workspace/assets/forge-master-skill.md',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    expect(skill).toContain('(`--name`)');
+    expect(skill.split(/\s+/).join(' ')).toContain('An old runner refuses it: omit it.');
   });
 
   it('never makes a batch smaller than an issue, and folds a live red into the next batch', () => {

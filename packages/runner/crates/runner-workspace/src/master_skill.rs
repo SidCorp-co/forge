@@ -434,10 +434,13 @@ mod tests {
     #[test]
     fn the_skill_asks_a_plain_words_name_of_every_run_declared() {
         assert!(
-            ASSET.contains(
-                "**Name every run you declare** (`--name`): a few plain words on what it does, never issue keys."
-            ),
+            ASSET.contains("**Name every run you declare** (`--name`): plain words, no issue keys."),
             "forge-master-skill.md no longer asks a name of every run declared, so the runs read as issue titles"
+        );
+        // ISS-2182 c1 (ISS-2285 c6): a box whose runner predates the flag refuses it
+        assert!(
+            ASSET.contains("An old runner refuses\n   it: omit it."),
+            "forge-master-skill.md teaches --name with no line for a runner that refuses it"
         );
     }
 

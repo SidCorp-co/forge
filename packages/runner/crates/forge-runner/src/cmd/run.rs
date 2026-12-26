@@ -83,7 +83,8 @@ pub struct DeclareArgs {
     pub cut: Option<String>,
     /// The branch `--cut` starts from, in the master's checkout, and the base the run's release
     /// reads landed work against: the branch the work lands on. `origin`'s default branch
-    /// (`origin/HEAD`) where not given; a checkout naming none is refused.
+    /// (`origin/HEAD`) where not given; a checkout naming none is refused. Taken only with
+    /// `--cut`: given alone, the declare is refused.
     #[arg(long, value_name = "REF", requires = "cut")]
     pub from: Option<String>,
     /// The role the subagent for this run is dispatched as (e.g. qa). A qa or reviewer run may be declared over closed issues to judge them; any other role is refused a closed issue.
@@ -452,6 +453,41 @@ fn declared_id(job_id: Option<String>) -> anyhow::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ISS-2242 c2 (ISS-2285 c10): a master read --from in the help, sent it without --cut and was
+    // refused by a rule the help never stated.
+    #[test]
+    fn the_declare_help_says_from_is_taken_only_with_cut() {
+        use clap::Args as _;
+        let cmd = DeclareArgs::augment_args(clap::Command::new("declare"));
+        let help = cmd
+            .clone()
+            .render_help()
+            .to_string()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            help.contains("Taken only with `--cut`: given alone, the declare is refused"),
+            "the declare help does not say --from needs --cut:\n{help}"
+        );
+        let base = [
+            "declare",
+            "--project",
+            "forge",
+            "--issue",
+            "ISS-1",
+            "--worktree",
+            "/w",
+        ];
+        let alone = cmd
+            .clone()
+            .try_get_matches_from(base.iter().chain(&["--from", "dev"]));
+        assert!(alone.is_err(), "--from without --cut was taken");
+        let paired =
+            cmd.try_get_matches_from(base.iter().chain(&["--cut", "b-1", "--from", "dev"]));
+        assert!(paired.is_ok(), "--from with --cut was refused: {paired:?}");
+    }
 
     /// A test ledger whose directory goes with it: before ISS-920 each run of these tests left a
     /// `forge-run-named-*` directory in `$TMPDIR` for good.
