@@ -17,7 +17,7 @@ import { type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { uuidArray } from '../db/raw-sql.js';
 import { idOfParts, memoizedPerId, partsOf } from '../db/read-memo.js';
-import { MARK_RECORD, markedCommitsOf } from '../issues/index.js';
+import { MARK_RECORD, markedCommitSql } from '../issues/index.js';
 import { type AncestryPair, pairKey } from '../runners/index.js';
 import type { Holding } from './landed-build.js';
 
@@ -104,7 +104,7 @@ async function marksAt(keys: readonly string[]): Promise<Map<string, Mark>> {
   );
   const rows = (await db.execute(sql`
     SELECT i.id::text AS id, i.project_id::text AS project_id, i.merged_at AS at,
-           i.merged_target AS target
+           i.merged_target AS target, ${markedCommitSql(sql`i`)} AS sha
       FROM issues i
      WHERE i.project_id = ANY(${uuidArray(projects)}) AND i.merged_at IS NOT NULL
        AND (lower(i.merged_commit_sha) IN (${among})
@@ -117,8 +117,8 @@ async function marksAt(keys: readonly string[]): Promise<Map<string, Mark>> {
     project_id: string;
     at: Date | string;
     target: string | null;
+    sha: string | null;
   }>;
-  const named = await markedCommitsOf(rows.map((r) => r.id));
   const marks = new Map<string, Mark>();
   const keepNewest = (key: string, mark: Mark) => {
     if (!asked.has(key)) return;
@@ -126,9 +126,8 @@ async function marksAt(keys: readonly string[]): Promise<Map<string, Mark>> {
     if (!before || before.at < mark.at) marks.set(key, mark);
   };
   for (const r of rows) {
-    const sha = named.get(r.id)?.sha;
-    if (sha === undefined) continue;
-    keepNewest(idOfParts(r.project_id, sha), { at: new Date(r.at), target: r.target });
+    if (r.sha === null) continue;
+    keepNewest(idOfParts(r.project_id, r.sha), { at: new Date(r.at), target: r.target });
   }
   for (const t of await trailMarks(projects, among)) {
     keepNewest(idOfParts(t.project_id, t.sha.toLowerCase()), {

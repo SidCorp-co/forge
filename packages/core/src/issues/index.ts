@@ -203,6 +203,7 @@ export {
   currentTrailRecordSql,
   MARK_RECORD,
   type MarkedCommit,
+  markedCommitSql,
   markedCommitsOf,
 } from './mark-trail.js';
 export { leaseByMasterSql } from './master-lease.js';
