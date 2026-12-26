@@ -15,7 +15,7 @@ import { routeEvent } from "@/lib/ws/event-router";
 import { type LiveTurn, liveTurnKey } from "@/lib/ws/live-turn";
 import { ToolCall } from "./components/tool-call";
 import { TurnStage } from "./components/turn-stage";
-import { turnStartMs } from "./live";
+import { turnStartMs } from "./turn-start";
 import type { TurnRow } from "./types";
 import { contextShare, liveItem, liveStatus } from "./live";
 
@@ -121,7 +121,6 @@ describe("a subagent under the Agent call that spawned it", () => {
 
 describe("the working time beside a long-lived session's composer (ISS-2111 c6)", () => {
   const row = (turnIndex: number, role: TurnRow["role"], createdAt: string): TurnRow => ({ id: `t${turnIndex}`, agentSessionId: "s", turnIndex, role, content: null, editedAt: null, createdAt });
-  // a receiver session started three days ago, woken now by a fifth message
   const turns = [row(0, "user", "2026-12-23T12:21:00Z"), row(1, "assistant", "2026-12-23T12:21:30Z"), row(2, "user", "2026-12-26T10:20:00Z"), row(3, "assistant", "2026-12-26T10:20:05Z")];
 
   it("counts from the turn running now, never from the session's start", () => {

@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { type LiveTurn, liveTurnKey } from "@/lib/ws/live-turn";
 import type { Copy } from "@/lib/i18n/product-copy";
-import type { ConversationItem, RenderBlock, TurnRow } from "./types";
+import type { ConversationItem, RenderBlock } from "./types";
 
 export type { LiveTurn } from "@/lib/ws/live-turn";
 
@@ -50,18 +50,4 @@ export function contextShare(live: LiveTurn | undefined): number | null {
   const window = live?.context.window;
   if (!used || !window) return null;
   return Math.min(100, Math.round((used / window) * 100));
-}
-
-/**
- * When the turn running now began: its newest prompt's stored time, so a long-lived session that
- * sleeps between turns shows this turn's working time, never its own lifetime (ISS-2111). Unknown
- * when no turn runs or the loaded pages stop short of the newest turn.
- */
-export function turnStartMs(turns: readonly TurnRow[] | undefined, live: boolean, truncated: boolean): number | undefined {
-  if (!live || truncated || !turns) return undefined;
-  for (let i = turns.length - 1; i >= 0; i--) {
-    const turn = turns[i];
-    if (turn?.role === "user") return Date.parse(turn.createdAt);
-  }
-  return undefined;
 }
