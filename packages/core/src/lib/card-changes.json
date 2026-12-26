@@ -1145,9 +1145,9 @@
     "by": "ISS-1251"
   },
   "audit.self": {
-    "hash": "59a1da3ebf3cb353",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "c7324e6b9329044c",
+    "on": "2026-12-26",
+    "by": "ISS-2285"
   },
   "bindings.get": {
     "hash": "5d586299379ea7d4",
