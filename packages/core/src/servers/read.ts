@@ -9,6 +9,7 @@ import { users } from '../db/schema-auth.js';
 import { projects } from '../db/schema-projects.js';
 import { serverServices, servers } from '../db/schema-servers.js';
 import { readTierFacts } from '../project-config/index.js';
+import { agentHeld } from './rules.js';
 
 const selection = {
   id: servers.id,
@@ -75,6 +76,9 @@ export function serverView(
     approvers,
     standingFullRights: row.standingFullRights,
     agentSeenAt: row.agentSeenAt?.toISOString() ?? null,
+    agentHeld:
+      row.agentSeenAt !== null &&
+      agentHeld(row.agentSeenAt.toISOString(), row.createdAt.toISOString(), new Date()),
     actions: serverActionsOf(row.kind, row.environment, facts?.allows[read.tier]),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

@@ -374,6 +374,29 @@ export const UNCLAIMED_MS = 10 * 60 * 1000;
 
 export const unclaimedCutoff = (now: Date): Date => new Date(now.getTime() - UNCLAIMED_MS);
 
+/** No agent pass this long (from creation where none came) is no infra agent: its longest step is far shorter. */
+export const AGENT_HELD_MS = CLAIM_LEASE_MS;
+
+export const agentHeld = (seenAt: string | null, since: string, now: Date): boolean =>
+  new Date(seenAt ?? since).getTime() > now.getTime() - AGENT_HELD_MS;
+
+export function noInfraAgentRefusal(server: {
+  name: string;
+  projectSlug: string;
+  holder: { name: string } | null;
+  agentSeenAt: string | null;
+}): Refusal {
+  const last = server.agentSeenAt
+    ? `its agent's last pass was at ${server.agentSeenAt}`
+    : 'no agent has ever passed on it';
+  const who = server.holder ? `, held by ${server.holder.name}` : '';
+  return {
+    code: 'SERVER_NO_INFRA_AGENT',
+    path: '/server',
+    detail: `no infra agent holds ${server.name} (${last}), so this order would wait unclaimed and run nothing. Placing an infra agent on it is an operations act of its responsible project ${server.projectSlug}${who}: ask there, then order again`,
+  };
+}
+
 export const UNCLAIMED_COMMAND_RESULT = `no infra agent claimed this command within ${UNCLAIMED_MS / 60_000} minutes, so it did not run; the machine's agent may be stopped, not holding this machine or service, or its environment differs. Check the agent, then order it again`;
 
 export const LEASE_COMMAND_RESULT = `the infra agent claimed this command and did not report within ${CLAIM_LEASE_MS / 60_000} minutes; what ran on the host is unknown, so read its state before ordering it again`;

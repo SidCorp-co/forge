@@ -179,6 +179,7 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_K8S_MODE_REQUIRED",
 	"SERVER_MODE_NOT_K8S",
 	"SERVER_ACTION_UNSUPPORTED",
+	"SERVER_NO_INFRA_AGENT",
 	"SERVER_COMMAND_PARAM_SECRET",
 	"SERVER_COMMAND_PARAM_SHAPE",
 	"SERVER_DATA_READ_UNLISTED",
@@ -388,6 +389,8 @@ export type ServerView = {
 	/** The machine holds one project and declares its agent's standing full rights; never true on a shared machine. */
 	standingFullRights: boolean;
 	agentSeenAt: string | null;
+	/** Whether an infra agent passed on it lately, so an order on it is claimed (FB-1539). */
+	agentHeld: boolean;
 	/** What a master may run on it, and which of that waits for an approval under its project's tier policy. */
 	actions: ServerActionEntry[];
 	createdAt: string;

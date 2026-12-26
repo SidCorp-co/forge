@@ -31,6 +31,7 @@ const machine = (
   holder: null,
   standingFullRights: false,
   agentSeenAt: null,
+  agentHeld: false,
   actions: [],
   createdAt: '',
   updatedAt: '',
