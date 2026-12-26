@@ -1,0 +1,1 @@
+**Room messages missed while Forge was down are all kept, and a placed project can read its message.** Ones the bot answered are stored as answered; a later placement opens the thread and the message's tree to that project.

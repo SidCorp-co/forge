@@ -29,3 +29,6 @@ export interface ChatServer {
   botLines(): Promise<BotLine[]>;
   close(): Promise<void>;
 }
+
+/** A post written while core was down: `bot` an app's or another bot's, `tmid` the thread it answers in. */
+export type AwayPost = { bot?: boolean; tmid?: string };

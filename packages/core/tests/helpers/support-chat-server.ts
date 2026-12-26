@@ -14,7 +14,7 @@ import { RealRocketChat } from './support-real-chat-server.js';
 
 export type { BotLine, ChatServer, Member } from './support-chat-types.js';
 
-import type { BotLine, ChatServer, Member } from './support-chat-types.js';
+import type { AwayPost, BotLine, ChatServer, Member } from './support-chat-types.js';
 
 /** Rocket.Chat as the bot meets it: REST under /api/v1 and DDP on /websocket, for one group. */
 export class StandInRocketChat implements ChatServer {
@@ -54,13 +54,7 @@ export class StandInRocketChat implements ChatServer {
    * A message written in group `rid` at `at` while no binding answered it: kept in the group's
    * history, never on the stream core listens to (ISS-933). `bot` marks an app's or another bot's.
    */
-  wroteWhileAway(
-    rid: string,
-    who: Member,
-    text: string,
-    at: Date,
-    opts: { bot?: boolean; tmid?: string } = {},
-  ) {
+  wroteWhileAway(rid: string, who: Member, text: string, at: Date, opts: AwayPost = {}) {
     const id = this.nextId();
     this.history.push({
       _id: id,
