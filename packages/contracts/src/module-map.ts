@@ -86,11 +86,11 @@ export const MODULE_STORED_RELATION_KINDS = [
 export type ModuleStoredRelationKind =
 	(typeof MODULE_STORED_RELATION_KINDS)[number];
 
-/** A code anchor: a repository path to a source file, a colon, and the symbol in it. */
+/** A code anchor: a repository path to a source file of any language, a colon, and the symbol in it. */
 export const CODE_ANCHOR_PATTERN =
-	/^[A-Za-z0-9_.@-]+(\/[A-Za-z0-9_.@-]+)*\.(ts|tsx|mts|mjs|cjs|js|jsx|rs|sql|sh|py|go):[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/;
+	/^[A-Za-z0-9_.@-]+(\/[A-Za-z0-9_.@-]+)*\.[A-Za-z][A-Za-z0-9]{0,9}:[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/;
 export const CODE_ANCHOR_SHAPE =
-	"`<path>/<file>.<ext>:<symbol>`, e.g. `packages/core/src/devices/run-slots.ts:slotsFor`";
+	"`<path>/<file>.<ext>:<symbol>`, any file extension, e.g. `packages/core/src/devices/run-slots.ts:slotsFor` or `app/Models/PaygateAccount.php:PaygateAccount`";
 
 /** A requirement or one of its behaviours: `REQ-12` or `REQ-12 BC-3`. */
 export const REQUIREMENT_REF_PATTERN = /^REQ-[1-9]\d*( BC-[1-9]\d*)?$/;

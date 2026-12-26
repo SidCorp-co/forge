@@ -139,6 +139,23 @@ describe('a term written with its module, aliases, provenance and anchor (c1, c6
     });
     expect(codeOf(anchor.body)).toBe('MODULE_MAP_ANCHOR_SHAPE');
   });
+
+  it('stores an anchor to a file of any language as sent, on both doors (ISS-2286 c73)', async () => {
+    const php = 'app/Models/PaygateAccount.php:PaygateAccount';
+    const put = await api(jwt, 'PUT', `${base()}/knowledge/paygate-account`, {
+      kind: 'glossary',
+      title: 'Paygate account',
+      body: 'The account a site pays through.',
+      anchor: php,
+    });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    const rel = await api(jwt, 'POST', `${base()}/modules/relations`, {
+      kind: 'anchored_at',
+      from: { type: 'term', ref: 'paygate-account' },
+      to: { type: 'code', ref: 'app/Models/Order.php:Order' },
+    });
+    expect(rel.status, JSON.stringify(rel.body)).toBe(201);
+  });
 });
 
 describe('relations are of five kinds only (c1)', () => {

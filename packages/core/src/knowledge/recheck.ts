@@ -42,7 +42,8 @@ export interface RecheckChange {
   rules: readonly string[];
 }
 
-const FILE_EXT = /\.(ts|tsx|mts|mjs|cjs|js|jsx|json|md|sql|rs|sh|yml|yaml|toml|css|html)$/i;
+const FILE_EXT =
+  /\.(ts|tsx|mts|mjs|cjs|js|jsx|json|md|sql|rs|sh|yml|yaml|toml|css|html|php|py|go|java|kt|kts|rb|vue|svelte|swift|cs|cpp|hpp|scala|dart)$/i;
 const ROUTE = /\/api\/[A-Za-z0-9_:{}./-]+/g;
 const TOKEN = /[A-Za-z0-9_.*{}/:-]+/g;
 const DOTTED = /^[a-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
