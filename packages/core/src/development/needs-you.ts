@@ -15,6 +15,7 @@ import { needsViewer, type Standing } from '@forge/contracts/standing';
 import type { StandingTimes } from '@forge/contracts/steward';
 import type { WorkflowHealth } from '@forge/contracts/workflow-health';
 import { automationViewerOf, readAutomationStanding } from '../automation/index.js';
+import { sharedRead } from '../db/read-share.js';
 import { readContractStanding } from '../ecosystem/standing/read.js';
 import { listFeedbackAs } from '../feedback/list-page-read.js';
 import { listIssueStanding } from '../issues/standing-read.js';
@@ -109,12 +110,14 @@ export function readNeedsYouAttention(
   now: Date = new Date(),
 ) {
   // what production serves, as observed a moment ago and said so (`db/observed-reads.ts`)
-  return observedAttention(() =>
-    attentionOf(
-      projectId,
-      viewer,
-      now,
-      timedArea('ny-releases', () => listReleasesInPlay(projectId, viewer)),
+  return sharedRead(`needs-you:${projectId}:${JSON.stringify(viewer)}`, () =>
+    observedAttention(() =>
+      attentionOf(
+        projectId,
+        viewer,
+        now,
+        timedArea('ny-releases', () => listReleasesInPlay(projectId, viewer)),
+      ),
     ),
   );
 }
