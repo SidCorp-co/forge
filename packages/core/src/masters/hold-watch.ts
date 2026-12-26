@@ -1,3 +1,4 @@
+import { lastFinishedPassStart } from './last-pass.js';
 import type {
   EventWatched,
   HeldEventKind,
@@ -73,11 +74,11 @@ export function watchHolds<S extends Held>(
   }
   return { ...standings, heldIssues, holds };
 }
-export async function watchedStandings(
-  ports: Pick<MastersPorts, 'masterStandingsOwed' | 'releasesNamed' | 'eventsNamed'>,
+async function watchEvents<S extends Held>(
+  ports: Pick<MastersPorts, 'releasesNamed' | 'eventsNamed'>,
   projectId: string,
-) {
-  const standings = await ports.masterStandingsOwed(projectId);
+  standings: S,
+): Promise<S> {
   const versions = versionsHeldOn(standings.holds);
   const events = eventsHeldOn(standings.holds);
   if (versions.length === 0 && !events) return standings;
@@ -87,7 +88,32 @@ export async function watchedStandings(
   ]);
   return watchHolds(standings, releases ?? [], happened ?? []);
 }
+
+// FB-1548 c1: a dated hold a finished pass began after is quiet until its time; one no finished pass has read still nudges (REQ-130 BC-6).
+export function readHolds<S extends Held>(standings: S, lastPass: Date | null): S {
+  if (!lastPass) return standings;
+  const holds = new Map(standings.holds);
+  for (const [id, hold] of standings.holds) {
+    const began = hold.heldSince ? new Date(hold.heldSince) : null;
+    if (standings.heldIssues.has(id) && hold.until && began && began <= lastPass) {
+      holds.set(id, { ...hold, read: true });
+    }
+  }
+  return { ...standings, holds };
+}
+
+export async function watchedStandings(
+  ports: Pick<MastersPorts, 'masterStandingsOwed' | 'releasesNamed' | 'eventsNamed'>,
+  projectId: string,
+) {
+  const watched = await watchEvents(ports, projectId, await ports.masterStandingsOwed(projectId));
+  const dated = [...watched.holds.values()].some((h) => h.until);
+  return dated ? readHolds(watched, await lastFinishedPassStart(projectId)) : watched;
+}
 export const waitsOnEvent = (a: { hold?: IssueHold }): boolean => (a.hold?.watch?.length ?? 0) > 0;
+/** A row no pass need be placed or nudged for: its hold waits on an event, or is dated and a finished pass has read it. */
+export const heldQuiet = (a: { hold?: IssueHold }): boolean =>
+  waitsOnEvent(a) || a.hold?.read === true;
 export function watchWords(h: IssueHold): string | null {
   if (!h.watch || h.watch.length === 0) return null;
   const named = h.watch.map((e) => `${e.what} (${e.state})`).join(', ');

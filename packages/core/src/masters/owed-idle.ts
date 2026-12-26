@@ -1,11 +1,11 @@
 import { readAdmissibleForProjects } from '../devices/index.js';
 import { guideCall } from '../guides/index.js';
-import { waitsOnEvent, watchedStandings } from './hold-watch.js';
+import { heldQuiet, watchedStandings } from './hold-watch.js';
 import type { Admissible } from './owed.js';
 import { holdEnds } from './owed-held.js';
 import { type IdleOwed, type IssueHold, mastersPorts } from './ports.js';
 
-// REQ-130 BC-6: the nudge names the first row no hold keeps; a row waiting on an event is skipped by the nudge and the sweep alike (ISS-2283).
+// REQ-130 BC-6: the nudge names the first row no hold keeps; a row waiting on an event, or held to a date a finished pass has read (FB-1548 c1), is skipped by the nudge and the sweep alike (ISS-2283).
 export async function idleOwed(
   projectId: string,
   admissible: readonly Admissible[],
@@ -18,7 +18,7 @@ export async function idleOwed(
 }
 
 function idleTopOf(admissible: readonly Admissible[]): Admissible | undefined {
-  const takeable = admissible.filter((a) => !waitsOnEvent(a));
+  const takeable = admissible.filter((a) => !heldQuiet(a));
   return takeable.find((a) => !a.hold) ?? takeable[0];
 }
 

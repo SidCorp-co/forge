@@ -83,20 +83,51 @@ export interface IssueHold {
   condition: string | null;
   /** Who recorded the decision, as `<actor type>:<actor id>`; null where the read did not carry it. */
   by: string | null;
+  /** When this hold began: the first of the unbroken decisions before the newest that end it the same way (FB-1548 c1). */
+  heldSince: string | null;
 }
 
 /** The newest reasoned decision on each of these items of one kind, by the item's id. */
-async function newestDecisions(
+async function decisionsOn(
   kind: 'issue' | 'feedback' | 'workflow',
   ids: readonly string[],
-): Promise<Map<string, Decided>> {
+): Promise<Map<string, Decided[]>> {
   const all: Decided[] =
     kind === 'issue'
       ? (await reasonedDecisionsOn(ids)).map((d) => ({ ...d, subjectId: d.issueId }))
       : await reasonedDecisionsOnItems(kind, ids);
+  const bySubject = new Map<string, Decided[]>();
+  for (const d of all) bySubject.set(d.subjectId, [...(bySubject.get(d.subjectId) ?? []), d]);
+  return bySubject;
+}
+
+async function newestDecisions(
+  kind: 'issue' | 'feedback' | 'workflow',
+  ids: readonly string[],
+): Promise<Map<string, Decided>> {
   const newest = new Map<string, Decided>();
-  for (const d of all) if (!newest.has(d.subjectId)) newest.set(d.subjectId, d);
+  for (const [id, ds] of await decisionsOn(kind, ids)) if (ds[0]) newest.set(id, ds[0]);
   return newest;
+}
+
+const endsAlike = (a: Decided, b: Decided) =>
+  (a.until?.getTime() ?? null) === (b.until?.getTime() ?? null) &&
+  (a.condition ?? null) === (b.condition ?? null);
+
+/**
+ * When the hold the newest of these decisions (newest first) makes began (FB-1548 c1): the oldest
+ * of the unbroken run before it that ends the same way, none older than `since`, so writing the same
+ * hold again with the same end leaves it a hold a pass has already read.
+ */
+export function heldSince(decisions: readonly Decided[], since: Date): Date | null {
+  const [newest] = decisions;
+  if (!newest) return null;
+  let first = newest;
+  for (const d of decisions.slice(1)) {
+    if (!endsAlike(d, newest) || d.at.getTime() < since.getTime()) break;
+    first = d;
+  }
+  return first.at;
 }
 
 /**
@@ -155,7 +186,7 @@ async function heldIds(
   const holds = new Map<string, IssueHold>();
   for (const kind of ['issue', 'feedback', 'workflow'] as const) {
     const ofKind = items.filter((i) => i.subject.kind === kind);
-    const newest = await newestDecisions(
+    const decided = await decisionsOn(
       kind,
       ofKind.map((i) => i.subject.id),
     );
@@ -163,16 +194,20 @@ async function heldIds(
       for (const id of await parksKeptByAnswer(ofKind.map((i) => i.subject.id))) held.add(id);
     }
     for (const i of ofKind) {
-      const d = newest.get(i.subject.id) ?? null;
-      const hold = itemHeld(kind, d, new Date(i.since), now);
-      if (!hold) continue;
+      const all = decided.get(i.subject.id) ?? [];
+      const d = all[0] ?? null;
+      const since = new Date(i.since);
+      const hold = itemHeld(kind, d, since, now);
+      if (!d || !hold) continue;
+      const began = heldSince(all, kind === 'feedback' && d.until ? EVER : since);
       held.add(i.subject.id);
       holds.set(i.subject.id, {
-        decision: d?.decision ?? null,
-        why: d?.why ?? '',
-        until: d?.until ? `${d.until.toISOString().slice(0, 16).replace('T', ' ')}Z` : null,
-        condition: d?.condition ?? null,
-        by: d?.actorType && d.actorId ? `${d.actorType}:${d.actorId}` : null,
+        decision: d.decision ?? null,
+        why: d.why,
+        until: d.until ? `${d.until.toISOString().slice(0, 16).replace('T', ' ')}Z` : null,
+        condition: d.condition ?? null,
+        by: d.actorType && d.actorId ? `${d.actorType}:${d.actorId}` : null,
+        heldSince: began?.toISOString() ?? null,
       });
     }
   }
