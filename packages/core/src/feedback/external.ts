@@ -64,7 +64,7 @@ export async function fileExternalFeedback(input: {
   dedupKey: string;
   within?: {
     before?: (tx: Tx) => Promise<Refusal | null>;
-    after?: (tx: Tx, filed: { id: string; key: string }) => Promise<void>;
+    after?: (tx: Tx, filed: { id: string; key: string; created: boolean }) => Promise<void>;
   };
 }): Promise<ExternalFiling> {
   const { projectId, reporter } = input;
@@ -120,7 +120,7 @@ export async function fileExternalFeedback(input: {
         statusTokenHash: reporter.statusTokenHash,
       });
     }
-    await input.within?.after?.(tx, { id, key });
+    await input.within?.after?.(tx, { id, key, created });
     return null;
   });
   if (refusals) return { ok: false, refusals };

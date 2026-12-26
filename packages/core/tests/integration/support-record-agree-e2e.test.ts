@@ -10,6 +10,8 @@ import { db } from '../../src/db/client.js';
 import { rows } from '../helpers/factories.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
+// @direct-test-of packages/core/src/support/record.ts
+
 // REQ-75 BC-14 under REQ-30 BC-4 (agree before recording), as ISS-845 left it: the session never
 // files Feedback from a thread on its own. Core records the offer and posts nothing; the session asks
 // in its own words, and the item is filed only when the session cites the asker's agreeing message.
@@ -36,6 +38,7 @@ const filings = async () =>
 /** The session offers to record the member's message; the act's answer and the thread come back. */
 async function offered(
   text: string,
+  thread?: string,
 ): Promise<{ id: string; proposal: string; out: Record<string, unknown> }> {
   await w.settleWarm();
   let out: Record<string, unknown> | null = null;
@@ -51,7 +54,7 @@ async function offered(
       });
     }
   };
-  const id = await w.chat.say(w.chat.alice, text);
+  const id = await w.chat.say(w.chat.alice, text, thread);
   await expect.poll(() => out, { timeout: 10_000 }).not.toBeNull();
   const got = out as unknown as Record<string, unknown>;
   expect(got, JSON.stringify(got)).toMatchObject({ pending: true });
@@ -181,5 +184,35 @@ describe('REQ-75: a filing waits for its asker (BC-14, REQ-30 BC-4)', () => {
     expect(refusalCodes(here), JSON.stringify(here)).toEqual([]);
     expect(refusalCodes(there)).toContain('SUPPORT_REPLY_REFUSED');
     expect(JSON.stringify(there)).toContain('creation-claims-grounded');
+  });
+
+  it('ISS-1717 c28: a repeat of a filed complaint adds an occurrence to its one item, each filing on its turn', async () => {
+    const before = await filings();
+    const text = 'The refund total is off by one cent';
+    const first = await offered(text);
+    const one = await w.agreeBy(w.chat.alice, 'yes record it', first.id, first.proposal);
+    const again = await offered(text, first.id);
+    const two = await w.agreeBy(w.chat.alice, 'yes record it again', first.id, again.proposal);
+    expect(two.out, JSON.stringify(two.out)).toMatchObject({
+      recorded: true,
+      created: false,
+      feedbackKey: one.out.feedbackKey,
+    });
+    expect(await filings()).toBe(before + 1);
+    const [item] = await rows<{ id: string }>(sql`SELECT id FROM feedback
+      WHERE project_id = ${w.projectId}::uuid AND 'FB-' || fb_seq = ${String(one.out.feedbackKey)}`);
+    const occurrences = await rows<{ said: string }>(
+      sql`SELECT said FROM feedback_occurrences WHERE feedback_id = ${String(item?.id)}::uuid`,
+    );
+    expect(occurrences).toHaveLength(1);
+    expect(occurrences[0]?.said).toContain(text);
+    const recorded = await rows<{ turn: string | null; repeat: string | null }>(sql`
+      SELECT turn_id AS turn, output->>'repeat' AS repeat FROM support_actions
+       WHERE kind = 'feedback_recorded' AND feedback_id = ${String(item?.id)}::uuid ORDER BY created_at`);
+    expect(recorded.map((r) => r.repeat)).toEqual([null, 'true']);
+    expect(
+      recorded.every((r) => r.turn !== null),
+      JSON.stringify(recorded),
+    ).toBe(true);
   });
 });

@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { FEEDBACK_LIMITS } from '@forge/contracts/feedback';
 import type { SupportRecordKind } from '@forge/contracts/support';
-import { type ExternalReporter, fileExternalFeedback } from '../feedback/index.js';
+import { addOccurrenceIn, type ExternalReporter, fileExternalFeedback } from '../feedback/index.js';
 import { buildMessagePermalink } from '../integrations/rocketchat/index.js';
 import { namedProject } from './ops-scope.js';
 import { knownThread, type Outcome, threadUnknown } from './outcome.js';
@@ -99,6 +99,16 @@ export async function fileRecord(
     dedupKey: `support:${room.id}:${input.thread}:${titleDigest}`,
     within: {
       after: async (tx, item) => {
+        if (!item.created) {
+          await addOccurrenceIn(
+            tx,
+            item.id,
+            { userId: room.principalUserId, agency: 'agent' },
+            { projectId, issueId: null, runId: null, clientVersion: null },
+            { said: body },
+          );
+          return;
+        }
         await insertLink(
           {
             feedbackId: item.id,
@@ -126,19 +136,21 @@ export async function fileRecord(
   const pictures = filed.created
     ? await attachNamedPictures(room, projectId, input.thread, filed.id, input.pictures ?? [])
     : null;
-  if (filed.created) {
-    await insertAction({
-      roomId: room.id,
-      projectId: room.projectId,
-      conversationId,
-      thread: input.thread,
-      kind: 'feedback_recorded',
-      actorKind: 'session',
-      input: { kind: input.kind, title: input.title, project: target.value.slug },
-      output: { feedbackKey: filed.key, ...(pictures ? { pictures } : {}) },
-      feedbackId: filed.id,
-    });
-  }
+  await insertAction({
+    roomId: room.id,
+    projectId: room.projectId,
+    conversationId,
+    thread: input.thread,
+    kind: 'feedback_recorded',
+    actorKind: 'session',
+    input: { kind: input.kind, title: input.title, project: target.value.slug },
+    output: {
+      feedbackKey: filed.key,
+      ...(filed.created ? {} : { repeat: true }),
+      ...(pictures ? { pictures } : {}),
+    },
+    feedbackId: filed.id,
+  });
   return {
     ok: true,
     value: {
