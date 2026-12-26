@@ -170,7 +170,7 @@ async function heldIds(
       holds.set(i.subject.id, {
         decision: d?.decision ?? null,
         why: d?.why ?? '',
-        until: d?.until ? d.until.toISOString().slice(0, 10) : null,
+        until: d?.until ? `${d.until.toISOString().slice(0, 16).replace('T', ' ')}Z` : null,
         condition: d?.condition ?? null,
         by: d?.actorType && d.actorId ? `${d.actorType}:${d.actorId}` : null,
       });

@@ -187,14 +187,16 @@ describe('the idle-master sweep (REQ-130 BC-6)', () => {
 
   it("nudges a master whose every issue its own dated decision holds, naming the first and the hold's words (REQ-130 BC-6, ePOD 2026-12-23)", async () => {
     const { ids, idleSentence } = await idleProject(2);
-    for (const id of ids) await hold(id, '2099-01-01');
+    for (const id of ids) await hold(id, '2099-01-01T02:45Z');
     const said = await idleSentence();
     expect(said, 'BC-6: a board held whole by its master silenced the idle nudge').toContain(
       'ISS-1 first',
     );
     expect(said).toContain('for 61 minutes');
     expect(said).toContain('the one builder slot is held by run f04aa793');
-    expect(said).toContain('until 2099-01-01');
+    expect(said, 'FB-1548: the hold prints its time, not only its day').toContain(
+      'until 2099-01-01 02:45Z',
+    );
   });
 
   it('names the first issue no decision holds, and a held one again from the date its hold ends', async () => {
