@@ -1,21 +1,5 @@
 #!/bin/bash
-# pre-push hook — the merge gate's cheap half, before the land (ISS-2028). CI (`ci-passed`, and on
-# `dev` the `merge-check` job) is the AUTHORITATIVE merge gate; this hook asks the same gate's
-# quick checks that need at most an install (`pnpm verify --cheap`) so a red they would catch — an
-# unresolved doc citation, teaching text kept in core, a hand-kept list — stops the push on this box.
-#
-# Default behavior:
-#   - branch-name check (ADR 0014)  → WARN only, never blocks
-#   - `pnpm verify --cheap`         → BLOCKS on a red or a check that could not run
-#   - package builds/tests          → SKIPPED
-#
-# Controls:
-#   PREPUSH_BUILD=1 git push   — also build affected packages
-#   PREPUSH_TEST=1  git push   — typecheck + the direct tests of what changed
-#                                (`pnpm test:changed`, REQ-36 BC-7), never a whole suite
-#   SKIP_PREPUSH=1  git push   — skip everything
-#
-# The whole gate for a tree, with the typecheck and the integration tests, is `pnpm merge-check`.
+# pre-push: `pnpm verify --cheap` blocks; PREPUSH_TEST, PREPUSH_BUILD and SKIP_PREPUSH are in scripts/README.md.
 
 set -e
 
@@ -24,13 +8,10 @@ if [ "$SKIP_PREPUSH" = "1" ]; then
   exit 0
 fi
 
-# Capture stdin once — git only writes the ref list to the hook's stdin once.
+# git writes the ref list to the hook's stdin once.
 stdin_input="$(cat)"
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
 
-# Branch name per ADR 0014 — advisory. The pipeline generates compliant names
-# itself and CI gates the merge, so a human/owner push is never blocked on
-# naming.
 if [ -x "$repo_root/scripts/check-branch-name.sh" ]; then
   while read -r local_ref _ _ _; do
     case "$local_ref" in
@@ -49,7 +30,6 @@ if [ -n "$PREPUSH_FULL" ]; then
   exit 1
 fi
 
-# verify exits 1 when a check is red, 2 when one could not run (an exit that proves nothing).
 set +e
 (cd "$repo_root" && pnpm verify --cheap)
 status=$?
@@ -63,8 +43,6 @@ elif [ "$status" != "0" ]; then
 fi
 
 if [ "$PREPUSH_TEST" = "1" ]; then
-  # test:changed exits 1 when a check it ran is red, 2 when it could not run at all (a base it
-  # cannot derive, a bad argument): the two are different news, and the second ran nothing.
   set +e
   (cd "$repo_root" && pnpm test:changed)
   status=$?
@@ -83,18 +61,10 @@ if [ "$PREPUSH_BUILD" != "1" ]; then
   exit 0
 fi
 
-# ---- opt-in build/test path ------------------------------------------------
-
-# Read pushed refs from the captured stdin (format:
-# <local-ref> <local-sha> <remote-ref> <remote-sha>)
-# A new branch is measured from the branch it lands on, derived as every gate derives it
-# (scripts/lib/base-branch.mjs), never from a local `main` that need not exist or be the target.
-# Where none resolves, or the merge base cannot be read, the build is refused by name: diffing the
-# commit against the working tree instead measures nothing and builds nothing, in silence.
 range=""
 while read -r local_ref local_sha remote_ref remote_sha; do
   if [ "$local_sha" = "0000000000000000000000000000000000000000" ]; then
-    continue # branch deletion
+    continue
   fi
   if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
     target_ref=$(cd "$repo_root" && node --input-type=module -e "
@@ -144,9 +114,6 @@ fi
 
 echo "[pre-push] validating packages:$packages"
 
-# The emit-only workspace dependencies build first, once: a consumer loads their dist/ at runtime
-# and in its tests, so a fresh checkout that built only observability once failed "core build
-# broke" with nothing wrong in core (ISS-472 round 3). Neither depends on the other (ISS-137).
 prebuilt=""
 for dep in observability contracts; do
   [ -d "$repo_root/packages/$dep" ] || continue
