@@ -1,8 +1,9 @@
 // The two answers a ship owes in its first minutes (ISS-1638, owner 2026-12-06, REQ-122 BC-12): after
 // a release's deploy has had about ten minutes, health answers, the smoke (the served build is the one
 // shipped) passes, and Sentry holds no error first seen since the deploy. A break in any of them opens
-// an urgent hotfix at once (`deploy-break-hotfix.ts`); nothing is undone. A reading that cannot be
-// taken is `unread` and said on the run, never a pass and never a break: state never lies.
+// an urgent hotfix at once (`deploy-break-hotfix.ts`); nothing is undone. Production answering a server
+// error, or serving a build that does not hold the shipped one, is a break (ISS-1682 c3). A reading that
+// cannot be taken is `unread` and said on the run, never a pass and never a break: state never lies.
 // Each release is weighed once; its answer is kept on the run (`metadata.postDeploy`).
 
 import { and, gt, isNotNull, lte, sql } from 'drizzle-orm';
@@ -12,7 +13,7 @@ import { readProjectSentryIssues } from '../integrations/sentry/index.js';
 import { logger } from '../lib/logger.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { openDeployBreakHotfix } from './deploy-break-hotfix.js';
-import { servedProductionCommit } from './provider-live.js';
+import { servedCarries, servedProductionCommit } from './provider-live.js';
 import { recordUnrelatedReds } from './unrelated-red.js';
 
 export const POST_DEPLOY_WINDOW_MS = 10 * 60_000;
@@ -46,26 +47,61 @@ export function weighPostDeploy(readings: Record<'health' | 'smoke' | 'errors', 
   return { broke, unread, clear: broke.length === 0 && unread.length === 0 };
 }
 
+/** A probe production answered with a server error: the application is up enough to answer and is failing. */
+const SERVER_ERROR = /answered HTTP 5\d\d/;
+
+/**
+ * Health from production's probe (ISS-1682 c3): an answer is ok, a server error (HTTP 5xx) is a
+ * break, since production answered and is failing; a probe that did not answer or is not declared
+ * is unread, as Forge may simply not reach it. Pure.
+ */
+export function healthOf(served: { ok: true } | { ok: false; why: string }): WindowReading {
+  if (served.ok) return { state: 'ok' };
+  return SERVER_ERROR.test(served.why)
+    ? { state: 'broke', detail: `production answers a server error: ${served.why}` }
+    : { state: 'unread', detail: `production's probe answered nothing: ${served.why}` };
+}
+
+/**
+ * Smoke: production serves the shipped build, or one that descends from it (ISS-1682 c3). A served
+ * build that does not hold the shipped commit is a break: what shipped is not what runs. Where the
+ * source host cannot say whether it descends, it is unread.
+ */
+export function smokeOf(
+  shipped: string,
+  served: string,
+  carries: { ok: true; value: boolean } | { ok: false; why: string } | null,
+): WindowReading {
+  if (served.toLowerCase().startsWith(shipped.toLowerCase().slice(0, 7))) return { state: 'ok' };
+  if (!carries) return { state: 'unread', detail: 'no source host to compare the served build' };
+  if (!carries.ok)
+    return {
+      state: 'unread',
+      detail: `production serves ${served.slice(0, 12)}; whether it holds ${shipped.slice(0, 12)} could not be read: ${carries.why}`,
+    };
+  return carries.value
+    ? { state: 'ok' }
+    : {
+        state: 'broke',
+        detail: `production serves ${served.slice(0, 12)}, which does not hold the shipped ${shipped.slice(0, 12)}`,
+      };
+}
+
 /** The readers a core runs by default: the served production commit, and the project's Sentry. */
 export const defaultPostDeployReaders: PostDeployReaders = {
   async health(f) {
-    const served = await servedProductionCommit(f.projectId);
-    return served.ok
-      ? { state: 'ok' }
-      : { state: 'unread', detail: `production's probe answered nothing: ${served.why}` };
+    return healthOf(await servedProductionCommit(f.projectId));
   },
   async smoke(f) {
     const served = await servedProductionCommit(f.projectId);
     if (!served.ok || !f.commit)
       return { state: 'unread', detail: 'no served commit to compare with the release' };
-    const same = served.value.toLowerCase().startsWith(f.commit.toLowerCase().slice(0, 7));
-    // a later deploy serves another build: this release's smoke is no longer readable, not broken
-    return same
-      ? { state: 'ok' }
-      : {
-          state: 'unread',
-          detail: `production now serves ${served.value.slice(0, 12)}, not this release`,
-        };
+    if (served.value.toLowerCase().startsWith(f.commit.toLowerCase().slice(0, 7)))
+      return { state: 'ok' };
+    const carries = await servedCarries(f.projectId, f.commit, served.value).catch(
+      (err: unknown) => ({ ok: false as const, why: err instanceof Error ? err.message : String(err) }),
+    );
+    return smokeOf(f.commit, served.value, carries);
   },
   async errors(f) {
     try {
