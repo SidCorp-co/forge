@@ -2,6 +2,7 @@
 // are the runs domain's and the wake of a project's masters is the ws domain's, so each is handed in
 // from its owner's face (ISS-1516).
 
+import { provideCaseSeatAbsence } from './cases/index.js';
 import { reopenOnCheckFail } from './issues/index.js';
 import { provideRoomIncidents } from './masters/index.js';
 import { listRunStanding } from './runs/index.js';
@@ -9,6 +10,7 @@ import { readServerData } from './servers/index.js';
 import {
   incidentsOwedTo,
   provideSupportLivePorts,
+  roomAgentAbsence,
   provideSupportReplayPorts,
 } from './support/index.js';
 import { wakeMastersForProject } from './ws/index.js';
@@ -23,4 +25,5 @@ export function provideSupportPorts(): void {
   });
   provideSupportReplayPorts({ reopenOnCheckFail });
   provideRoomIncidents(incidentsOwedTo);
+  provideCaseSeatAbsence(roomAgentAbsence);
 }

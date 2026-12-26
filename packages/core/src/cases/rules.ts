@@ -36,6 +36,11 @@ export interface CaseFacts {
    * from a request body: only the support door that checked the message sets it.
    */
   ownerWord?: { ok: true } | { ok: false; gap: string } | undefined;
+  /**
+   * The log entry a master's `answeredIn` cites (FB-1532): `ok` where the service read it in this case's
+   * log, after the owner's current wait began, written as the owner or the room agent; else `gap`.
+   */
+  answeredIn?: { ok: true } | { ok: false; gap: string } | undefined;
 }
 
 const refusal = (code: CaseRefusal['code'], path: string, detail: string): CaseRefusal => ({
@@ -146,6 +151,16 @@ export interface Move {
   outcome: string | null;
 }
 
+/** The way on a CASE_NOT_YOURS_TO_MOVE names where his answer can already be cited. */
+function notYoursWay(facts: CaseFacts, waitingOn: Seat, as: Seat): string {
+  if (waitingOn.role !== 'owner') return '';
+  if (as.role === 'room_agent')
+    return `. Where he already answered in this case's thread, cite his own message: ${facts.ownerWord && !facts.ownerWord.ok ? `${facts.ownerWord.gap}` : 'no owner message was cited; pass ownerMessage with its id, and waitOn another seat or resolve'}`;
+  if (as.role === 'master' && as.projectId === facts.projectId)
+    return `. Where his answer is already in this case's log, resolve citing that entry's seq in answeredIn${facts.answeredIn && !facts.answeredIn.ok ? `: ${facts.answeredIn.gap}` : ''}`;
+  return '';
+}
+
 /**
  * The guards of a say on a case that is not resolved, then the move it makes. While the case waits
  * on a seat, only that seat's say moves it; any other seat's say is appended and moves nothing.
@@ -201,18 +216,25 @@ export function sayMove(
     facts.ownerWord?.ok === true &&
     !req.followUpAt &&
     (Boolean(req.resolve) || (req.waitOn !== undefined && req.waitOn.role !== 'owner'));
+  // his answer is already in the case's log (FB-1532): the case's own master resolves it citing that entry
+  const answeredInLog =
+    facts.waitingOn?.role === 'owner' &&
+    as.role === 'master' &&
+    as.projectId === facts.projectId &&
+    facts.answeredIn?.ok === true &&
+    Boolean(req.resolve) &&
+    !req.waitOn &&
+    !req.followUpAt;
   if (
     facts.waitingOn &&
     moves &&
     !withdraws &&
     !takesBack &&
     !ownersWord &&
+    !answeredInLog &&
     !sameSeat(facts.waitingOn, as)
   ) {
-    const missing =
-      facts.waitingOn.role === 'owner' && as.role === 'room_agent'
-        ? `. Where he already answered in this case's thread, cite his own message: ${facts.ownerWord && !facts.ownerWord.ok ? `${facts.ownerWord.gap}` : 'no owner message was cited; pass ownerMessage with its id, and waitOn another seat or resolve'}`
-        : '';
+    const missing = notYoursWay(facts, facts.waitingOn, as);
     return {
       refusal: refusal(
         'CASE_NOT_YOURS_TO_MOVE',

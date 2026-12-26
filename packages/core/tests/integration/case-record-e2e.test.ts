@@ -332,6 +332,51 @@ describe('withdrawing a nudge (ISS-1587)', () => {
   });
 });
 
+// FB-1532: the owner chose (a) and the room agent recorded it in the log, but the case stayed on his seat and
+// its master's resolve was refused CASE_NOT_YOURS_TO_MOVE, with no room session left to close it
+describe('resolving a case whose log already holds the owner answer (FB-1532)', () => {
+  it('the case master resolves it citing that entry; an entry before the wait, of another seat or absent is refused', async () => {
+    const opened = await say('member', 'POST', cases(), {
+      title: 'Ship 1.34.0 as (a) or (b)',
+      as: 'master',
+      message: 'Which layout ships in 1.34.0?',
+      seats: [{ role: 'owner' }, { role: 'room_agent' }],
+      waitOn: { role: 'owner' },
+      options: [{ label: 'a' }, { label: 'b' }],
+      recommendation: 'a',
+    });
+    expect(opened.body).toMatchObject({ state: 'waiting', waitingOn: { role: 'owner' } });
+    const at = `/api/cases/${opened.body.id}/messages`;
+    await say('member', 'POST', at, {
+      as: 'room_agent',
+      body: 'He chose (a) in BviD1n6F5DLmi4TRO.',
+    });
+    await say('member', 'POST', at, { as: 'master', body: '1.34.0 is live with (a).' });
+    const resolve = (answeredIn?: number) =>
+      say('member', 'POST', at, {
+        as: 'master',
+        body: 'Done as he chose.',
+        resolve: { outcome: '1.34.0 shipped with layout (a), as the owner chose' },
+        ...(answeredIn ? { answeredIn } : {}),
+      });
+    const bare = await resolve();
+    expect([bare.status, code(bare)]).toEqual([409, 'CASE_NOT_YOURS_TO_MOVE']);
+    expect(String(bare.body.detail)).toContain('answeredIn');
+    for (const [seq, gap] of [
+      [1, 'before his current wait began'],
+      [3, 'written as the master'],
+      [9, 'holds no entry 9'],
+    ] as const) {
+      const refused = await resolve(seq);
+      expect([refused.status, code(refused)]).toEqual([409, 'CASE_NOT_YOURS_TO_MOVE']);
+      expect(String(refused.body.detail)).toContain(gap);
+    }
+    const done = await resolve(2);
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(done.body).toMatchObject({ state: 'resolved', waitingOn: null });
+  });
+});
+
 describe('what the database refuses', () => {
   it('a waiting case with no seat to wait on, and a resolved case with no outcome', async () => {
     await refusedByDb(

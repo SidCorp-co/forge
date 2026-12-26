@@ -13,7 +13,7 @@ import {
   type OpenCaseRequest,
   type SayCaseRequest,
 } from '@forge/contracts/cases';
-import { eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { caseMessages, caseParticipants, cases } from '../db/schema-cases.js';
 import { projects } from '../db/schema-projects.js';
@@ -22,6 +22,7 @@ import { emitEvent } from '../outbox/index.js';
 import { type CaseActor, caseReader, holdsSeat, permissionOfRole } from './access.js';
 import { isKeepMovingTitle } from './keep-moving-title.js';
 import { caseRowOf, caseView, projectsOfCase, seatOfRow, seatsOf } from './read.js';
+import { seatAbsence } from './seat-absence.js';
 import {
   type CaseFacts,
   cannotSayRefusal,
@@ -56,6 +57,17 @@ async function unknownProjects(seats: readonly Seat[]): Promise<Seat | null> {
     .where(inArray(projects.id, [...new Set(peers.map((p) => p.projectId))]));
   const known = new Set(found.map((f) => f.id));
   return peers.find((p) => !known.has(p.projectId)) ?? null;
+}
+
+/** A wait on a seat nobody takes is refused naming the seats that can (FB-1531). */
+async function absentSeatRefusal(seat: Seat): Promise<CaseRefusal | null> {
+  const why = await seatAbsence(seat.projectId, seat.role);
+  if (!why) return null;
+  return {
+    code: 'CASE_WAIT_TARGET_INVALID',
+    path: '/waitOn',
+    detail: `${why}, so a case waiting on the ${seat.role} is owed by nobody. Wait on the master, on the owner with options and a recommendation, or on a peer_master you seated; nothing was written`,
+  };
 }
 
 const unknownProjectRefusal = (seat: Seat, path: string): CaseRefusal => ({
@@ -100,6 +112,8 @@ export async function openCase(
   if (move.waitingOn) {
     const gone = await unknownProjects([move.waitingOn]);
     if (gone) return no(unknownProjectRefusal(gone, '/waitOn'));
+    const absent = await absentSeatRefusal(move.waitingOn);
+    if (absent) return no(absent);
   }
 
   const id = await db.transaction(async (tx) => {
@@ -208,6 +222,42 @@ async function lockedFacts(
   };
 }
 
+/**
+ * Whether log entry `seq` holds the owner's answer to his current wait (FB-1532): in this case's log,
+ * after the last move that made the case wait, written as the owner or as the room agent recording it.
+ */
+async function answerInLog(
+  tx: Tx,
+  caseId: string,
+  seq: number,
+  waitingOn: Seat | null,
+): Promise<NonNullable<CaseFacts['answeredIn']>> {
+  if (waitingOn?.role !== 'owner') return { ok: false, gap: 'the case waits on no owner' };
+  const [entry] = await tx
+    .select({ role: caseMessages.authorRole })
+    .from(caseMessages)
+    .where(and(eq(caseMessages.caseId, caseId), eq(caseMessages.seq, seq)))
+    .limit(1);
+  if (!entry) return { ok: false, gap: `this case's log holds no entry ${seq}` };
+  const [wait] = await tx
+    .select({ seq: caseMessages.seq })
+    .from(caseMessages)
+    .where(and(eq(caseMessages.caseId, caseId), eq(caseMessages.move, 'wait')))
+    .orderBy(desc(caseMessages.seq))
+    .limit(1);
+  if (wait && seq <= wait.seq)
+    return {
+      ok: false,
+      gap: `entry ${seq} was written before his current wait began at entry ${wait.seq}, so it answers an earlier one`,
+    };
+  if (entry.role !== 'owner' && entry.role !== 'room_agent')
+    return {
+      ok: false,
+      gap: `entry ${seq} was written as the ${entry.role}, not as the owner or the room agent recording his answer`,
+    };
+  return { ok: true };
+}
+
 /** The refusal in front of every write by a seat: the voice, the seat, the grant, an open case. */
 async function seatRefusal(
   actor: CaseActor,
@@ -242,12 +292,17 @@ export async function sayInCase(
     if (!locked) return notFound(caseId);
     const as = await seatRefusal(actor, locked.facts, { role: req.as, projectId: req.projectId });
     if ('refusal' in as) return as.refusal;
-    const made = sayMove({ ...locked.facts, ownerWord }, as.seat, req, new Date());
+    const answeredIn = req.answeredIn
+      ? await answerInLog(tx, caseId, req.answeredIn, locked.facts.waitingOn)
+      : undefined;
+    const made = sayMove({ ...locked.facts, ownerWord, answeredIn }, as.seat, req, new Date());
     if ('refusal' in made) return made.refusal;
     const { move } = made;
     if (move.waitingOn) {
       const missing = await unknownProjects([move.waitingOn]);
       if (missing) return unknownProjectRefusal(missing, '/waitOn');
+      const absent = req.waitOn ? await absentSeatRefusal(move.waitingOn) : null;
+      if (absent) return absent;
     }
     const seq = locked.lastSeq + 1;
     const now = new Date();

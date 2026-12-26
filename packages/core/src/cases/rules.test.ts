@@ -255,6 +255,38 @@ describe('a case waiting on a seat', () => {
     ).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
   });
 
+  // FB-1532: his answer already stood in the log, and the case's master could not resolve it
+  it("the case's own master resolves a case on the owner's seat only citing his answer in its log (FB-1532)", () => {
+    const onOwner = facts({ state: 'waiting', waitingOn: seat('owner'), openedBy: 'master' });
+    const resolve = say({
+      as: 'master',
+      resolve: { outcome: 'shipped as he chose' },
+      answeredIn: 7,
+    });
+    const cited = { ...onOwner, answeredIn: { ok: true as const } };
+    expect(sayMove(cited, seat('master'), resolve, now)).toMatchObject({
+      move: { move: 'resolve' },
+    });
+    const bare = refused(sayMove(onOwner, seat('master'), resolve, now));
+    expect(bare?.detail).toContain('answeredIn');
+    const gap = {
+      ...onOwner,
+      answeredIn: { ok: false as const, gap: 'entry 7 was written before' },
+    };
+    expect(refused(sayMove(gap, seat('master'), resolve, now))?.detail).toContain(
+      'entry 7 was written before',
+    );
+    // a cited answer resolves; it never moves the wait elsewhere, and no other project's master uses it
+    expect(
+      refused(
+        sayMove(cited, seat('master'), say({ as: 'master', waitOn: { role: 'room_agent' } }), now),
+      ),
+    ).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
+    expect(
+      refused(sayMove(cited, { role: 'peer_master', projectId: 'p-other' }, resolve, now)),
+    ).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
+  });
+
   // FB-1026 (ISS-1717): the standing keep-moving case waited on the owner for days and every nudge was refused
   it('the seat that opened a keep-moving case waiting on the owner takes it back, by resolving it or waiting on the master (rule: keep-moving-is-never-the-owners)', () => {
     const stuck = facts({

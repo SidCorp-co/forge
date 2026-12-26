@@ -137,7 +137,7 @@ export const openCaseRequestSchema = z.strictObject({
 export type OpenCaseRequest = z.infer<typeof openCaseRequestSchema>;
 
 export const SAY_CASE_SHAPE =
-	"{ as, projectId? (a peer master's own), body, waitOn?: { role, projectId? }, options?: [{ label, detail? }], recommendation?, followUpAt?, resolve?: { outcome } }";
+	"{ as, projectId? (a peer master's own), body, waitOn?: { role, projectId? }, options?: [{ label, detail? }], recommendation?, followUpAt?, resolve?: { outcome }, answeredIn?: <seq> }";
 export const sayCaseRequestSchema = z.strictObject({
 	as: asSchema,
 	projectId: z.uuid().optional(),
@@ -156,6 +156,14 @@ export const sayCaseRequestSchema = z.strictObject({
 			outcome: z.string().trim().max(CASE_LIMITS.outcomeMax).optional(),
 		})
 		.optional(),
+	answeredIn: z
+		.number()
+		.int()
+		.min(1)
+		.optional()
+		.describe(
+			"the seq of this case's log entry holding the owner's answer, written after his current wait began (his say, or the room agent's say recording it): the case's own master resolves a case waiting on him citing it",
+		),
 });
 export type SayCaseRequest = z.infer<typeof sayCaseRequestSchema>;
 

@@ -11,6 +11,7 @@ export {
 } from './question-counts.js';
 export { listCases, projectsOfCaseId } from './read.js';
 export { REPOINTED_NOTE, repointCasesToMaster } from './repoint.js';
+export { provideCaseSeatAbsence, type SeatAbsence } from './seat-absence.js';
 export { caseRoutes } from './routes.js';
 export { joinCase, openCase, readCase, sayInCase } from './service.js';
 export { CASE_WAIT_POLL_MS, CASE_WAIT_TIMEOUT_MS, type CaseWait, waitInCase } from './wait.js';
