@@ -252,3 +252,59 @@ describe('ISS-1695: a case opened from a room is refused by name where it carrie
     expect(n[0]?.n).toBe(0);
   });
 });
+
+describe('ISS-1717 c9 (ISS-1553): a master corrects an answer it already gave on the same case', () => {
+  it('takes the second answer and starts a turn with it in the asking thread', async () => {
+    const asked = await askedCase('Kho có mở thứ bảy không?', 'Warehouse open on Saturday?');
+    const turns: { thread: string; notes: string }[] = [];
+    w.box.idleTurnsAct = false;
+    w.box.model = async (turn) => {
+      turns.push({
+        thread: turn.messages[0]?.thread ?? '',
+        notes: turn.messages
+          .filter((m) => m.from === 'forge')
+          .map((m) => m.text)
+          .join('\n'),
+      });
+    };
+    try {
+      const first = await masterSays(asked.id, 'The warehouse is closed on Saturday.');
+      expect(first.status, JSON.stringify(first.body)).toBe(200);
+      await expect.poll(() => turns.length, { timeout: 15_000 }).toBe(1);
+      await w.settleWarm();
+      const fixed = await masterSays(asked.id, 'Correction: it opens 8-12 on Saturday.');
+      expect(fixed.status, JSON.stringify(fixed.body)).toBe(200);
+      await expect.poll(() => turns.length, { timeout: 15_000 }).toBe(2);
+      expect(turns[1]?.thread).toBe(asked.thread);
+      expect(turns[1]?.notes).toContain('opens 8-12 on Saturday');
+    } finally {
+      w.box.idleTurnsAct = true;
+    }
+  });
+});
+
+describe('ISS-1717 c5 (ruling 2): a linked thread chains into its case, with no store of its own', () => {
+  it("reads a person's later message in the linked thread back in the case's timeline", async () => {
+    const asked = await askedCase('Phiếu nhập kho bị trùng?', 'Duplicate stock receipt?');
+    let read: Out | null = null;
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (typeof m.from === 'string' || read || !m.text.includes('số phiếu PN-0412')) continue;
+        read = (await act({ action: 'case_read', case: asked.id })) as Out;
+      }
+    };
+    await chat.say(chat.alice, 'Thêm nữa: số phiếu PN-0412', asked.thread);
+    await expect.poll(() => read, { timeout: 20_000 }).not.toBeNull();
+    const value = ((read as unknown as Out).structuredContent ?? read) as {
+      threads?: { thread: string; messages: { text: string }[] }[];
+    };
+    const linked = value.threads?.find((t) => t.thread === asked.thread);
+    expect(linked, JSON.stringify(read)).toBeTruthy();
+    expect(linked?.messages.map((m) => m.text).join('\n')).toContain('PN-0412');
+    expect(linked?.messages.map((m) => m.text).join('\n')).not.toContain('Phiếu nhập kho bị trùng');
+    const stores = await rows<{ name: string }>(
+      sql`SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'public' AND table_name LIKE 'case%' AND (table_name LIKE '%thread%' OR table_name LIKE '%link%' OR table_name LIKE '%graph%')`,
+    );
+    expect(stores).toEqual([]);
+  });
+});

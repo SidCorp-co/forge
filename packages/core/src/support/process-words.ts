@@ -7,7 +7,7 @@
 
 import { readersOf } from './grants.js';
 import { no, type Outcome } from './outcome.js';
-import { PROCESS_WORDS_PATTERN } from './reply-patterns.js';
+import { CAPACITY_PATTERN, PROCESS_WORDS_PATTERN } from './reply-patterns.js';
 import { insertAction, type RoomRow } from './store.js';
 
 /** The first process word a text holds, as it was written, or null. */
@@ -39,6 +39,13 @@ export async function processWordRefusal(
     input: { text },
     output: { code: 'SUPPORT_PROCESS_WORD', quote },
   });
+  if (new RegExp(CAPACITY_PATTERN, 'i').test(` ${quote} `)) {
+    return no(
+      'SUPPORT_PROCESS_WORD',
+      '/text',
+      `nothing was posted: the reply says "${quote}", talk of our capacity or the room's configuration (a quota, a limit, a model, a token budget, a room setting), which a person in a users' room has no use for. Say what it means for them (what happens next and when, what they can do now) with none of it; capacity and configuration go to the technical thread.`,
+    );
+  }
   return no(
     'SUPPORT_PROCESS_WORD',
     '/text',
