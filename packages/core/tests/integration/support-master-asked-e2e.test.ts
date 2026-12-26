@@ -31,6 +31,7 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/rest-cards.ts
 // @direct-test-of packages/core/src/support/room-agent-seat.ts
 // @direct-test-of packages/core/src/cases/seat-absence.ts
+// @direct-test-of packages/core/src/support/post-content.ts
 //
 // ISS-1985 criterion 4: a master asks the person in a thread other than the waiting message's own (a room's
 // top level takes no post), so nothing answered that message's thread and every pass listed it overdue and
@@ -498,5 +499,20 @@ describe('FB-1531: a case waits on no room agent where the master voices every r
       waitOn: { role: 'room_agent' },
     });
     expect((handed.body as { code: string }).code).toBe('CASE_WAIT_TARGET_INVALID');
+  });
+});
+
+// ISS-2287 c16 (ISS-2078 c1): a master post of `x x x` passed the length floor and reached the room
+describe('ISS-2078: a master post with no content', () => {
+  it('is refused SUPPORT_POST_NO_CONTENT and writes nothing to the room; a short real answer posts', async () => {
+    const before = chat.linesIn(chat.rid).length;
+    for (const text of ['x x x', '. . .']) {
+      const out = await post({ rid: chat.rid, text });
+      expect(out.status, JSON.stringify(out.body)).toBe(400);
+      expect(refusalCodes(out.body)).toContain('SUPPORT_POST_NO_CONTENT');
+    }
+    expect(chat.linesIn(chat.rid)).toHaveLength(before);
+    const real = await post({ rid: chat.rid, text: 'Đã xong ạ.' });
+    expect(real.status, JSON.stringify(real.body)).toBe(201);
   });
 });

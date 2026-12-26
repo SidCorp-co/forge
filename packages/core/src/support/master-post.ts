@@ -36,6 +36,7 @@ import {
 } from './master-post-refusals.js';
 import { rootOf } from './master-post-root.js';
 import { askNotInVoicedThreadRefusal, promiseNotVoicedRefusal } from './master-promise.js';
+import { noContentRefusal } from './post-content.js';
 import { reportRefusal } from './master-report.js';
 import { masterVoiceOf } from './master-voice.js';
 import { askedNote, asksRefusal, resendRefusal } from './master-voice-asked.js';
@@ -442,6 +443,8 @@ export async function masterReach(
  * room it names or the project's one team room, never at a top level; recorded as the master's.
  */
 export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest): Promise<Posted> {
+  const empty = noContentRefusal(input.text, '/text');
+  if (empty) return empty;
   if (input.asks) {
     const unknown = await asksRefusal(actor.projectId, input.asks);
     if (unknown) return no('SUPPORT_ASKS_UNKNOWN', '/asks', unknown);

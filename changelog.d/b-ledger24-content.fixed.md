@@ -1,0 +1,1 @@
+**A post with no content is refused.** A master post or a check's finding that is only punctuation or one short token repeated (`x x x`) is refused `SUPPORT_POST_NO_CONTENT`, and nothing reaches the room.

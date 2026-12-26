@@ -5,6 +5,7 @@ import { readersOfConfig, supportConfigOf } from './grants.js';
 import { noticeStandingRefusal } from './notice-standing.js';
 import { no, type Outcome } from './outcome.js';
 import { isWindowedNotice, postedThatDay } from './owner-notice-window.js';
+import { noContentRefusal } from './post-content.js';
 import { reportThreadFor } from './report-thread.js';
 import { screenForThread } from './screen.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -95,6 +96,13 @@ export async function checkResult(
   room: RoomRow,
   input: { check: string; finding: string | null; direct?: ReminderDirect[] },
 ): Promise<Outcome<{ posted: string | null; told?: string[]; untold?: string[] }>> {
+  const empty =
+    (input.finding !== null ? noContentRefusal(input.finding, '/finding') : null) ??
+    (input.direct ?? []).reduce<Outcome<never> | null>(
+      (found, d, i) => found ?? noContentRefusal(d.text, `/direct/${i}/text`),
+      null,
+    );
+  if (empty) return empty;
   const firing = await firingInput(room, input.check);
   if (!firing) {
     return no(
