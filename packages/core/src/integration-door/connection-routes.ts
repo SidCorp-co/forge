@@ -407,9 +407,19 @@ integrationConnectionsRoutes.delete('/:id', CONNECTION_MANAGE, async (c) => {
   const id = c.req.param('id');
   const userId = c.get('userId');
   const existing = await loadConnection(id, userId, 'manage');
-  // Cascade: bindings reference the connection with ON DELETE CASCADE, but we
-  // only soft-delete here (active=false) so existing bindings stop resolving via
-  // the resolvers' `connection.active` filter without dropping audit rows.
+  // a binding still on would point at nothing once its connection is off (ISS-1447): each is named
+  const inUse = (await listBindingsForConnection(id)).filter((p) => p.binding.active);
+  if (inUse.length > 0) {
+    const nameOf = projectNameLookup(await listProjectHeads(inUse.map((p) => p.binding.projectId)));
+    const each = inUse
+      .map((p) => `binding ${p.binding.id} on ${nameOf(p.binding.projectId)}`)
+      .join(', ');
+    throw refuse(
+      'CONNECTION_IN_USE',
+      `this ${existing.provider} connection still feeds ${inUse.length} active binding(s): ${each}. Switch each off first (DELETE /api/projects/:id/bindings/:bindingId with { baseRevision }), then delete the connection; nothing was changed.`,
+    );
+  }
+  // soft-deleted (active=false), so the switched-off bindings keep their audit rows
   await softDeleteConnection(id);
   notifyConnectionChanged(existing.provider, id);
   return c.json({ ok: true });

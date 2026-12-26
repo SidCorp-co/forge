@@ -15,7 +15,7 @@ import {
 } from '@forge/contracts/door-use';
 import type { ForgeFeedbackFiled, ForgeFeedbackRequest } from '@forge/contracts/forge-feedback';
 import type { ReadDoor } from '../feedback/index.js';
-import { doorCatalog } from '../lib/door-catalog.js';
+import { doorCatalog, doorNames } from '../lib/door-catalog.js';
 import type { Refusal } from '../lib/refusal.js';
 import { type Answer, type ForgeDoorCaller, submitForgeFeedback } from './service.js';
 
@@ -72,6 +72,12 @@ export function reportedDoor(ref: string): { ok: true; door: ReportedDoor } | Re
   const found = catalog.doors.find((d) => d.surface === 'mcp' && d.id === ref);
   if (action && found) {
     return { ok: true, door: { id: found.id, where: `tool ${found.id}`, feature: found.feature } };
+  }
+  // a REST door by the name a map and its card give it (`integration.change_requests`, ISS-2222)
+  const names = action ? doorNames(catalog.doors) : null;
+  const named = names && catalog.doors.find((d) => d.surface === 'rest' && names.get(d.id) === ref);
+  if (named) {
+    return { ok: true, door: { id: named.id, where: `route ${named.id}`, feature: named.feature } };
   }
   const near = action
     ? catalog.doors.filter((d) => d.surface === 'mcp' && d.id.startsWith(`${action[1]}.`))

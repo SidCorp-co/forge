@@ -534,6 +534,8 @@ export const INTEGRATION_REFUSAL_CODES = [
 	"BINDING_WRITE_MOVED",
 	/** A merge sent to the source door, which merges nothing: the merge is a step of an approved release, at `POST /api/issues/:id/merge-pull-request` (ISS-1505). */
 	"CHANGE_REQUEST_MERGE_NOT_HERE",
+	/** A connection deleted while an active binding still uses it: each binding is named, and the connection stays (ISS-1447). */
+	"CONNECTION_IN_USE",
 ] as const;
 
 export type IntegrationRefusalCode = (typeof INTEGRATION_REFUSAL_CODES)[number];
