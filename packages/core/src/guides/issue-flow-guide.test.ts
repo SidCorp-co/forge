@@ -174,3 +174,45 @@ describe('a run under a direct-mode master stops at a committed branch; the mast
     );
   });
 });
+
+// ISS-1342 (ISS-2285 c14, c15): masters learned each limit a change meets before its gate from a red,
+// and a timing test red under host load read as a plain fail. The build step names the project's
+// pre-gate checks and the rerun-alone rule; the project's own list is its knowledge, never this guide.
+describe('the build step names the pre-gate checks and a timing test red under load', () => {
+  const build = prose.slice(prose.indexOf('### 4. Build'), prose.indexOf('### 5.'));
+
+  it('runs the checks the project names for a card, a request field or a file size before the gate', () => {
+    expect(build).toContain(
+      "Before the gate, run the checks the project's knowledge names for what you touched (a card it stamps, a request field's door test, a file's size cap), so no limit is learned from a red.",
+    );
+  });
+
+  it('reruns a wall-clock test alone and records a red under load as debt with the load, never a plain fail', () => {
+    expect(build).toContain(
+      'A wall-clock test red only while the box is loaded is rerun alone; red only under load, it is recorded as debt with the load you read, never as a plain fail.',
+    );
+  });
+});
+
+// ISS-1450 c3, c4 (ISS-2285 c18, c19): a builder's UI proof missed what the judge found at desktop
+// and 390; the screen step names what a walk covers.
+describe('the screen step names the clauses a walk covers', () => {
+  it('each element and label, each locale with no raw key, each control as labelled, at desktop and 390', () => {
+    expect(prose).toContain(
+      'A walk covers each element and label the criterion names, each shipped locale with no raw key showing, and each control doing what its label says, at desktop and 390.',
+    );
+  });
+});
+
+// ISS-2008 (ISS-2285 c27-c29): a builder covered the happy state of a criterion naming several. The
+// prove step says once to test each state named and record any left untested, with the toggle case.
+describe('the prove step tests each state a criterion names', () => {
+  const line =
+    'A criterion that names states is tested in each state it names, and a state left untested is recorded as such: a test with a setting on does not cover a case the criterion names with both settings off.';
+
+  it('says it once, in the section on proving a criterion', () => {
+    expect(prose.split(line)).toHaveLength(2);
+    const prove = prose.slice(prose.indexOf('### 5. Prove it'));
+    expect(prove).toContain(line);
+  });
+});
