@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { readersOfConfig, supportConfigOf } from './grants.js';
+import { noticeStandingRefusal } from './notice-standing.js';
 import { no, type Outcome } from './outcome.js';
 import { isWindowedNotice, postedThatDay } from './owner-notice-window.js';
 import { reportThreadFor } from './report-thread.js';
@@ -111,6 +112,10 @@ export async function checkResult(
       '/direct',
       'a direct message is taken by a morning reminder only, to an owner it marks as not in the thread; this check takes a finding alone, and nothing was posted',
     );
+  }
+  if (input.finding === null) {
+    const standing = await noticeStandingRefusal(room.rid, input.check, null);
+    if (standing) return standing;
   }
   const config = await supportConfigOf(room);
   const heldBack =

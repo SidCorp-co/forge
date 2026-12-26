@@ -101,6 +101,7 @@ const hand = (
   projectId: string,
   digest: string,
   lines: readonly string[],
+  issueIds: readonly string[],
   masterActs: readonly string[] = [],
   toOwner = false,
 ) =>
@@ -109,6 +110,7 @@ const hand = (
     kind: 'stale-issues',
     key: `stale:${projectId}:${STALE_OWNER_HOURS}:${digest}`,
     lines,
+    issueIds,
     ask: toOwner ? staleOwnerAsk : staleAsk(masterActs),
     ...(toOwner ? { channel: 'owner' as const } : {}),
   }).catch((err) => {
@@ -126,7 +128,14 @@ async function tellProject(
   const owedByMaster = toOwner ? [] : all.filter((s) => !needsPostLine(s));
   const last = await lastStaleDigest(projectId);
   if (last && now.getTime() - last.at.getTime() < STALE_DIGEST_WINDOW_MS) {
-    await hand(projectId, last.digest, last.lines, [], toOwner);
+    await hand(
+      projectId,
+      last.digest,
+      last.lines,
+      items.map((s) => s.issueId),
+      [],
+      toOwner,
+    );
     return 0;
   }
   const moved = last ? await issuesMovedSince(projectId, last.at) : null;
@@ -169,7 +178,14 @@ async function tellProject(
     body: lines.join('\n'),
     dedupeKey: staleDigestKey(projectId, digest),
   });
-  await hand(projectId, digest, lines, masterActs, toOwner);
+  await hand(
+    projectId,
+    digest,
+    lines,
+    items.map((s) => s.issueId),
+    masterActs,
+    toOwner,
+  );
   return items.length;
 }
 

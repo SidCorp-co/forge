@@ -324,6 +324,7 @@ async function postInNamedThread(
       ...(input.report ? { report: input.report } : {}),
       ...(input.answers ? { answers: input.answers } : {}),
       ...(input.matter ? { matter: matterKey(input.matter) } : {}),
+      ...(input.tookAsk ? { tookAsk: true } : {}),
     },
     externalId: posted.messageId,
   });

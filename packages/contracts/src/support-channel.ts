@@ -724,6 +724,12 @@ export const supportMasterPostRequestSchema = z.strictObject({
 			"an open Forge question of your project the person's message named in `answers` answers: it is settled by that message, as them, once (a question already answered stays as it is); for a choice, `option` is the id of the option their words pick",
 		),
 	ask: reserveAskRequestSchema.optional(),
+	tookAsk: z
+		.literal(true)
+		.optional()
+		.describe(
+			"true where this post takes an ask a person made of your project (you will do something for them): give it `promise` with its due, or record it with POST /api/projects/:id/support/owner-asks; a take with neither is listed in the owner's evening message (REQ-130 BC-4)",
+		),
 });
 export type SupportMasterPostRequest = z.infer<
 	typeof supportMasterPostRequestSchema

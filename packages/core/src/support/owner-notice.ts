@@ -31,6 +31,7 @@ export interface OwnerNotice {
   ask: string;
   key?: string;
   channel?: 'technical' | 'owner';
+  issueIds?: readonly string[];
 }
 
 export async function ownerBellOf(projectId: string): Promise<string | null> {
@@ -210,13 +211,18 @@ export async function handOwnerNoticeOutcome(
     input: {
       note: [
         `Owner notice for ${titleWords(project.name, 'project')} (${project.slug}).`,
-        `Answer it with support.check_result { check: "${thread}", finding } (over REST: POST /api/projects/${project.id}/support/session/check-results): one post, in ${where}; finding null when the record already settles every line, and nothing is posted.`,
+        `Answer it with support.check_result { check: "${thread}", finding } (over REST: POST /api/projects/${project.id}/support/session/check-results): one post, in ${where}; finding null only when the record already settles every line, and nothing is posted${notice.issueIds ? ': an issue Forge still counts stale is not settled, and a null is refused naming it' : ''}.`,
         notice.ask,
         'Lines:',
         ...notice.lines.map((l, i) => `${i + 1}. ${l}`),
       ].join('\n'),
       check,
-      ownerNotice: { kind: notice.kind, lines: notice.lines, projectId: project.id },
+      ownerNotice: {
+        kind: notice.kind,
+        lines: notice.lines,
+        projectId: project.id,
+        ...(notice.issueIds ? { issueIds: notice.issueIds } : {}),
+      },
     },
     externalId: thread,
   });

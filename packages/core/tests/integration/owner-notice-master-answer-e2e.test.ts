@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/src/support/master-check.ts
 // @direct-test-of packages/core/src/stale-owner-sweep.ts
 // @direct-test-of packages/core/src/support/owner-notice-window.ts
+// @direct-test-of packages/core/src/support/notice-standing.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -60,6 +61,10 @@ describe('a stale-issue notice in a room its master voices (ISS-1855 REQ-130 BC-
     );
     const finding = `${issue?.title} has sat 30 hours, held by the project master.`;
     const url = `/api/projects/${w.projectId}/support/session/check-results`;
+    // ISS-1855 c2: a master that reads the lines as settled while Forge still counts them is refused, and the owner is still owed them
+    const none = await api(master.token, 'POST', url, { check: notice?.thread, finding: null });
+    expect(none.status, JSON.stringify(none.body)).toBe(409);
+    expect(JSON.stringify(none.body)).toContain('SUPPORT_NOTICE_LINES_STANDING');
     const res = await api(master.token, 'POST', url, { check: notice?.thread, finding });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.posted).not.toBeNull();
@@ -68,6 +73,44 @@ describe('a stale-issue notice in a room its master voices (ISS-1855 REQ-130 BC-
     const [row] = await rows<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM support_actions WHERE kind = 'check_posted' AND thread = ${notice?.thread}`);
     expect(row?.n).toBe(1);
+  });
+
+  it('closes with nothing told once the record settles every line: the issue no longer counted stale (ISS-1855 c2)', async () => {
+    const [first] = await rows<{
+      thread: string;
+      room_id: string;
+      project_id: string;
+      about: string;
+    }>(sql`
+      SELECT thread, room_id, project_id, input -> 'ownerNotice' ->> 'projectId' AS about FROM support_actions
+       WHERE kind = 'message_in' AND input -> 'ownerNotice' ->> 'kind' = 'stale-issues' LIMIT 1`);
+    const plant = async (suffix: string) => {
+      const thread = `${first?.thread.slice(0, first.thread.lastIndexOf(':') + 1)}${suffix}`;
+      await db.execute(sql`
+        INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
+        VALUES (${first?.room_id}::uuid, ${first?.project_id}::uuid, ${thread}, 'message_in', 'core',
+                ${JSON.stringify({ ownerNotice: { kind: 'stale-issues', lines: ['x'], projectId: first?.about, issueIds: [rw.state.issueId] } })}::jsonb, ${thread})`);
+      return thread;
+    };
+    const url = `/api/projects/${w.projectId}/support/session/check-results`;
+    const standing = await api(master.token, 'POST', url, {
+      check: await plant('aaaaaa000001'),
+      finding: null,
+    });
+    expect(standing.status, JSON.stringify(standing.body)).toBe(409);
+    expect(JSON.stringify(standing.body)).toContain('SUPPORT_NOTICE_LINES_STANDING');
+    await db.execute(
+      sql`UPDATE issues SET created_at = now() WHERE id = ${rw.state.issueId}::uuid`,
+    );
+    const settled = await api(master.token, 'POST', url, {
+      check: await plant('aaaaaa000002'),
+      finding: null,
+    });
+    expect(settled.status, JSON.stringify(settled.body)).toBe(200);
+    expect(settled.body.posted).toBeNull();
+    await db.execute(
+      sql`UPDATE issues SET created_at = now() - interval '30 hours' WHERE id = ${rw.state.issueId}::uuid`,
+    );
   });
 
   it('posts one digest a day: a second prompt to a re-placed master posts nothing, one the next day does (ISS-2072 c4)', async () => {

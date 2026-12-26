@@ -36,6 +36,12 @@ export const SUPPORT_REST_CARDS = {
           'only a post the chat server delivered closes it, so a prepared question never sent leaves it open and it comes back in your pass once due; a promise or `closes` in any room you do not voice is refused SUPPORT_PROMISE_NOT_VOICED, an id that is no promise of that thread SUPPORT_PROMISE_UNKNOWN, one already kept SUPPORT_PROMISE_CLOSED',
       },
       {
+        when: 'your post takes an ask a person made of your project (you will do something for them)',
+        do: 'mark it `"tookAsk": true` and give it a `promise` with its due; outside a room you voice, record it with `POST /api/projects/:id/support/owner-asks`',
+        watch:
+          'a take with neither a promise nor a record within ten minutes, and a promise past its due with no post closing it, are listed in the owner’s evening message (REQ-130 BC-4)',
+      },
+      {
         when: 'a post in a thread of a room you voice puts a question to a person',
         do: 'name it in `ask` (`person`, `subject`, `statement`, the tree ask door’s fields): core reserves its slot before the words go out and marks it sent once they have; the answer’s `ask` is its id',
         watch:

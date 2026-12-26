@@ -7,7 +7,9 @@ import { and, eq, gte, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { supportOwnerAsks } from '../db/schema-support-owner-asks.js';
+import { PROMISE_TOOL, type PromiseOwed, roomPromisesOwed } from './master-promise.js';
 import { type OwnerAskRow, slippedAsk } from './owner-ask-store.js';
+import { MASTER_POST } from './thread-answer.js';
 
 /** The day an evening message covers. */
 const DAY_MS = 86_400_000;
@@ -20,6 +22,16 @@ export interface OwnerAskSummary {
   asks: number;
   slipped: number;
 }
+
+const chargedProject = sql<string>`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text)`;
+
+const isTake = and(
+  or(
+    eq(supportActions.kind, 'reply'),
+    and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, MASTER_POST)),
+  ),
+  sql`${supportActions.input} ->> 'tookAsk' = 'true'`,
+);
 
 /** Projects with an ask the day carried: an open one, or one made or settled within it. */
 export async function projectsWithOwnerAsks(now: Date): Promise<string[]> {
@@ -35,16 +47,21 @@ export async function projectsWithOwnerAsks(now: Date): Promise<string[]> {
       ),
     );
   const taken = await db
-    .selectDistinct({ projectId: supportActions.projectId })
+    .selectDistinct({ projectId: chargedProject })
     .from(supportActions)
     .where(
-      and(
-        eq(supportActions.kind, 'reply'),
-        gte(supportActions.createdAt, since),
-        sql`${supportActions.input} ->> 'tookAsk' = 'true'`,
+      or(
+        and(isTake, gte(supportActions.createdAt, since)),
+        and(
+          eq(supportActions.tool, PROMISE_TOOL),
+          sql`${supportActions.output}->'released' IS NULL`,
+          sql`(${supportActions.input}->>'dueAt')::timestamptz <= ${now.toISOString()}::timestamptz`,
+          sql`NOT EXISTS (SELECT 1 FROM support_actions c WHERE c.tool = ${MASTER_POST}
+                AND c.external_id IS NOT NULL AND c.input->>'closes' = ${supportActions.id}::text)`,
+        ),
       ),
     );
-  return [...new Set([...rows.map((r) => r.projectId), ...taken.map((r) => r.projectId)])];
+  return [...new Set([...rows.map((r) => r.projectId), ...taken.map((r) => String(r.projectId))])];
 }
 
 export async function projectsWithIssueMoves(now: Date): Promise<string[]> {
@@ -73,6 +90,9 @@ function lineOf(a: OwnerAskRow, now: Date): string {
   return parts.filter(Boolean).join('; ');
 }
 
+const promiseLine = (p: PromiseOwed) =>
+  `- ${p.what} (promised in a room): past its due by ${Math.max(1, Math.round(p.sinceMs / 3_600_000))} h with no post keeping it`;
+
 /** Minutes within which a record beside a reply that took an ask counts as that ask's record. */
 const RECORD_WINDOW_MINUTES = 10;
 
@@ -87,10 +107,10 @@ async function unrecordedTakes(projectId: string, now: Date): Promise<Date[]> {
     .from(supportActions)
     .where(
       and(
-        eq(supportActions.projectId, projectId),
-        eq(supportActions.kind, 'reply'),
+        sql`${chargedProject} = ${projectId}`,
+        isTake,
         gte(supportActions.createdAt, since),
-        sql`${supportActions.input} ->> 'tookAsk' = 'true'`,
+        sql`${supportActions.input} ->> 'promise' IS NULL`,
         sql`NOT EXISTS (SELECT 1 FROM support_owner_asks a
               WHERE a.project_id = ${projectId}::uuid
                 AND a.created_at BETWEEN ${supportActions.createdAt} - make_interval(mins => ${RECORD_WINDOW_MINUTES})
@@ -121,10 +141,12 @@ export async function ownerAskSummaryOf(
     )
     .orderBy(supportOwnerAsks.createdAt);
   const unrecorded = await unrecordedTakes(projectId, now);
-  if (asks.length === 0 && unrecorded.length === 0) return null;
+  const late = await roomPromisesOwed(projectId, now);
+  if (asks.length === 0 && unrecorded.length === 0 && late.length === 0) return null;
   const slipped = asks.filter((a) => slippedAsk(a, now));
   const noun = asks.length === 1 ? 'ask' : 'asks';
-  if (slipped.length === 0 && unrecorded.length === 0) {
+  const missed = unrecorded.length + late.length;
+  if (slipped.length === 0 && missed === 0) {
     return {
       projectId,
       title: `Today: ${asks.length} ${noun}, none slipped`,
@@ -135,15 +157,16 @@ export async function ownerAskSummaryOf(
   }
   return {
     projectId,
-    title: `Today: ${asks.length} ${noun}, ${slipped.length + unrecorded.length} slipped`,
+    title: `Today: ${asks.length} ${noun}, ${slipped.length + missed} slipped`,
     body: [
       ...asks.map((a) => `- ${lineOf(a, now)}`),
       ...unrecorded.map(
         (at) =>
           `- an ask taken at ${at.toISOString().slice(11, 16)} UTC has no record: no owner, no due time`,
       ),
+      ...late.map(promiseLine),
     ].join('\n'),
-    asks: asks.length + unrecorded.length,
-    slipped: slipped.length + unrecorded.length,
+    asks: asks.length + missed,
+    slipped: slipped.length + missed,
   };
 }

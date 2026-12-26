@@ -84,7 +84,7 @@ export async function postInVoicedThread(
   room: RoomRow,
   input: Pick<
     SupportMasterPostRequest,
-    'text' | 'promise' | 'closes' | 'ask' | 'answers' | 'attachments' | 'matter'
+    'text' | 'promise' | 'closes' | 'ask' | 'answers' | 'attachments' | 'matter' | 'tookAsk'
   > & {
     thread: string;
   },
@@ -142,6 +142,7 @@ export async function postInVoicedThread(
       ...(input.answers ? { answers: input.answers } : {}),
       ...(input.matter ? { matter: matterKey(input.matter) } : {}),
       ...(promise ? { promise } : {}),
+      ...(input.tookAsk ? { tookAsk: true } : {}),
       ...(slot?.ok ? { ask: slot.value.askId } : {}),
       ...(shown.posted.length > 0 ? { attachments: shown.posted } : {}),
       ...(room.projectId === actor.projectId ? {} : { for: actor.projectId }),
@@ -174,7 +175,7 @@ export async function openVoicedThread(
   room: RoomRow,
   input: Pick<
     SupportMasterPostRequest,
-    'text' | 'promise' | 'closes' | 'ask' | 'attachments' | 'matter'
+    'text' | 'promise' | 'closes' | 'ask' | 'attachments' | 'matter' | 'tookAsk'
   >,
 ): Promise<
   Outcome<{
@@ -225,6 +226,7 @@ export async function openVoicedThread(
       voice: 'master',
       opens: true,
       ...(input.matter ? { matter: matterKey(input.matter) } : {}),
+      ...(input.tookAsk ? { tookAsk: true } : {}),
       ...(shown.posted.length > 0 ? { attachments: shown.posted } : {}),
       ...(room.projectId === actor.projectId ? {} : { for: actor.projectId }),
     },

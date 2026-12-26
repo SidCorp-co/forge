@@ -10,6 +10,7 @@
  * @direct-test-of packages/core/src/support/promise-flag.ts
  * @direct-test-of packages/core/src/support/late-promise.ts
  * @direct-test-of packages/core/src/support/owner-notice.ts
+ * @direct-test-of packages/core/src/support/master-voice-post.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -286,6 +287,48 @@ describe('a promise is derived from the queue (REQ-130 BC-7, ISS-2042)', () => {
       VALUES (${projectId}, 'roto', 'the thing', 'agent', now() + interval '5 hours', now() - interval '3 hours' + interval '2 minutes')`);
     const recorded = await ownerAskSummaryOf(projectId, new Date());
     expect(recorded?.body ?? '').not.toContain('has no record');
+  });
+});
+
+describe('an ask a master takes in a room it voices (REQ-130 BC-4, ISS-1855 c4)', () => {
+  it("lists a master's take with no record and its promise past due, charged to the master's project, never the room's", async () => {
+    const { ownerAskSummaryOf, projectsWithOwnerAsks } = await import('../../src/support/index.js');
+    const { supportMasterPostRequestSchema } = await import('@forge/contracts/support-channel');
+    expect(
+      supportMasterPostRequestSchema.safeParse({ text: 'I will do it', tookAsk: true }).success,
+    ).toBe(true);
+    const rows = async <T>(q: ReturnType<typeof sql>) => [
+      ...((await db.execute(q)) as unknown as T[]),
+    ];
+    const home = (await createTestProject(ownerId)).id;
+    const master = (await createTestProject(ownerId)).id;
+    const connectionId = randomUUID();
+    await rows(sql`INSERT INTO integration_connections (id, owner_type, owner_id, provider, config)
+      VALUES (${connectionId}, 'user', ${ownerId}, 'rocketchat', '{}'::jsonb)`);
+    const [binding] = await rows<{ id: string }>(sql`
+      INSERT INTO integration_bindings (project_id, connection_id, provider, role, config, label)
+      VALUES (${home}, ${connectionId}, 'rocketchat', 'service', '{"rids":["OPS1"]}'::jsonb, 'ops')
+      RETURNING id`);
+    const [room] = await rows<{ id: string }>(sql`
+      INSERT INTO support_rooms (project_id, binding_id, connection_id, rid, principal_user_id)
+      VALUES (${home}, ${String(binding?.id)}, ${connectionId}, 'OPS1', ${(await createTestUser({ verified: true })).id})
+      RETURNING id`);
+    expect(await ownerAskSummaryOf(master, new Date())).toBeNull();
+    await rows(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, external_id, created_at)
+      VALUES (${String(room?.id)}, ${home}, 't-master', 'routed', 'session', 'master_post',
+              ${JSON.stringify({ text: 'I will fix it', voice: 'master', tookAsk: true, for: master })}::jsonb,
+              'msg-took', now() - interval '3 hours')`);
+    const took = await ownerAskSummaryOf(master, new Date());
+    expect(took?.body).toContain('has no record');
+    expect(await ownerAskSummaryOf(home, new Date())).toBeNull();
+    expect(await projectsWithOwnerAsks(new Date())).toContain(master);
+    await rows(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input)
+      VALUES (${String(room?.id)}, ${home}, 't-master', 'routed', 'session', 'master_promise',
+              ${JSON.stringify({ what: 'send the fixed report', voice: 'master', for: master, dueAt: new Date(Date.now() - 4 * 3_600_000).toISOString() })}::jsonb)`);
+    const late = await ownerAskSummaryOf(master, new Date());
+    expect(late?.body).toContain('send the fixed report');
+    expect(late?.body).toContain('past its due by 4 h');
+    expect(late?.slipped).toBe(2);
   });
 });
 

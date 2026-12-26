@@ -2074,6 +2074,7 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_CHECK_UNKNOWN",
 	/** A second result for one firing of a scheduled check (REQ-77 BC-13). */
 	"SUPPORT_CHECK_ANSWERED",
+	"SUPPORT_NOTICE_LINES_STANDING",
 	/** No switch is planned for the group (REQ-77 BC-16). */
 	"AGENT_SWITCH_UNKNOWN",
 	/** A duty, the earlier switch or the owner's word still stands between the group and its switch (BC-16..BC-19). */
@@ -2560,6 +2561,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_GIT_NOT_OWN_REPO: 403,
 	SUPPORT_CHECK_UNKNOWN: 404,
 	SUPPORT_CHECK_ANSWERED: 409,
+	SUPPORT_NOTICE_LINES_STANDING: 409,
 	SUPPORT_REFERENCE_UNKNOWN: 404,
 	AGENT_SWITCH_UNKNOWN: 404,
 	AGENT_SWITCH_NOT_READY: 409,

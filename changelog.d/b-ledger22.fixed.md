@@ -1,0 +1,1 @@
+**A stale-issue notice is told, or settled in the record.** A null answer is refused `SUPPORT_NOTICE_LINES_STANDING` while Forge still counts its issues stale, and a master post marked `tookAsk` or a room promise past due reaches the evening summary.

@@ -9,6 +9,7 @@ import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { roomMessagesOwed } from './master-voice-owed.js';
+import { noticeStandingRefusal } from './notice-standing.js';
 import { no, type Outcome } from './outcome.js';
 import { isCheckThread } from './rules.js';
 import { insertAction } from './store.js';
@@ -34,10 +35,10 @@ async function chatMessageHeldInThread(
   rid: string,
   thread: string,
   answer: string,
-): Promise<boolean> {
+): Promise<{ at: Date } | null> {
   const anyThread = isCheckThread(thread);
   const [row] = await db
-    .select({ id: supportActions.id })
+    .select({ at: supportActions.createdAt })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(
@@ -48,7 +49,7 @@ async function chatMessageHeldInThread(
       ),
     )
     .limit(1);
-  return Boolean(row);
+  return row ?? null;
 }
 
 export async function settleOwed(
@@ -68,13 +69,18 @@ export async function settleOwed(
       `${notOwed.join(', ')} ${notOwed.length === 1 ? 'is' : 'are'} not owed to your project in thread ${input.thread} of room ${input.rid}: another project's message, one the receiver placed on no project, one already settled, or one of another thread. Settle only ids your owed line lists for this thread${owed.length ? ` (owed here now: ${owed.map((m) => m.id).join(', ')})` : ' (none is owed here now)'}. ${NOTHING}`,
     );
   }
-  if (!(await chatMessageHeldInThread(input.rid, input.thread, input.answer))) {
+  const told = await chatMessageHeldInThread(input.rid, input.thread, input.answer);
+  if (!told) {
     return no(
       'SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN',
       '/answer',
       `the record holds no message ${input.answer} ${isCheckThread(input.thread) ? 'in any thread' : `in thread ${input.thread}`} of room ${input.rid}: name the chat message id of the post that ${isCheckThread(input.thread) ? "told the check notice, in whichever thread of the room it is (your post's reply names it as `messageId`)" : "answered them, in that thread (the thread reader lists each line's id: GET /api/projects/:id/support/master-posts/threads/<thread>?rid=<room>)"}. ${NOTHING}`,
     );
   }
+  const standing = isCheckThread(input.thread)
+    ? await noticeStandingRefusal(input.rid, input.thread, told.at)
+    : null;
+  if (standing) return standing;
   const [first] = await db
     .select({ roomId: supportActions.roomId, projectId: supportActions.projectId })
     .from(supportActions)
