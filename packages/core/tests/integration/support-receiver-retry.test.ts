@@ -294,6 +294,18 @@ describe('ISS-2111 c14: a quiet thread’s unplaced messages reach a receiver tu
     expect(placed?.n).toBeGreaterThan(0);
   });
 
+  it('offers no message older than the backlog horizon, so a deploy does not replay a room history', async () => {
+    const id = await leftUnplaced('history from before the horizon');
+    await db.execute(
+      sql`UPDATE support_actions SET created_at = now() - interval '3 days' WHERE id = ${id}::uuid`,
+    );
+    w.box.receiverModel = placeEach;
+    await receiveOwed();
+    const mark = await markOf(id);
+    expect(mark?.tries).toBeNull();
+    expect(mark?.backlog).toBeNull();
+  });
+
   it('marks it out of the backlog with a record after its tries, and offers it no more', async () => {
     const id = await leftUnplaced('never placed backlog message');
     for (let k = 1; k <= BACKLOG_TRIES; k++) {

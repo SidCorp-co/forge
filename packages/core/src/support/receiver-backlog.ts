@@ -7,6 +7,7 @@ import { insertAction } from './store.js';
 
 export const BACKLOG_PER_THREAD = 10;
 export const BACKLOG_TRIES = 3;
+export const BACKLOG_HORIZON_MS = 24 * 60 * 60_000;
 export const BACKLOG_MARKED_TOOL = 'receiver_backlog';
 
 const UNPLACED = sql`
@@ -27,10 +28,11 @@ export async function offerUnplacedBacklog(
 ): Promise<{ offered: string[]; marked: string[] }> {
   const before = new Date(now.getTime() - olderThanMs).toISOString();
   const rested = new Date(now.getTime() - waitMs).toISOString();
+  const horizon = new Date(now.getTime() - BACKLOG_HORIZON_MS).toISOString();
   const spent = (await db.execute(sql`
     UPDATE support_actions m SET output = jsonb_set(COALESCE(m.output, '{}'::jsonb), '{receiver}',
       COALESCE(m.output->'receiver', '{}'::jsonb) || jsonb_build_object('backlog', 'marked'))
-     WHERE ${UNPLACED} AND m.created_at < ${before}
+     WHERE ${UNPLACED} AND m.created_at < ${before} AND m.created_at > ${horizon}
        AND (${TRIES} >= ${BACKLOG_TRIES} OR m.output->'receiver'->>'exhausted' = 'true')
     RETURNING m.id, m.room_id, m.project_id, m.conversation_id, m.thread`)) as unknown as Array<{
     id: string;
@@ -60,7 +62,7 @@ export async function offerUnplacedBacklog(
     WITH oldest AS (
       SELECT m.id, row_number() OVER (PARTITION BY m.conversation_id ORDER BY m.created_at, m.id) AS n
         FROM support_actions m
-       WHERE ${UNPLACED} AND m.created_at < ${before}
+       WHERE ${UNPLACED} AND m.created_at < ${before} AND m.created_at > ${horizon}
          AND ${TRIES} < ${BACKLOG_TRIES}
          AND COALESCE(m.output->'receiver'->>'exhausted', '') <> 'true'
          AND COALESCE(m.output->'receiver'->>'at', '') < ${rested}
