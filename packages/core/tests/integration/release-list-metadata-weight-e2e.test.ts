@@ -1,15 +1,4 @@
-/**
- * ISS-2299: the release list read of a project with hundreds of release runs, each run's metadata
- * carrying a 16 KB kept range (`metadata.range`, the commits and files `shipped-range.ts` keeps and
- * reads by its own `metadata -> 'range'`). The read is measured twice on the same rows, once with the
- * range and once without: what it allocates and what it keeps while the request holds it may not grow
- * with a key it never reads. On real Postgres, inside a read memo as a request runs it.
- *
- * @direct-test-of packages/core/src/pipeline/release-runs.ts
- * @direct-test-of packages/core/src/release-batch/version-store.ts
- * @direct-test-of packages/core/src/release-batch/release-read.ts
- */
-
+// ISS-2299: the release list read's allocation, before (whole metadata per run) and after (only read keys).
 import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import { Session } from 'node:inspector/promises';
@@ -37,7 +26,6 @@ const gc = runInNewContext('gc') as () => void;
 
 let projectId = '';
 
-/** Bytes the heap allocated while `fn` ran, garbage included, from V8's sampling heap profiler. */
 async function allocatedBy<T>(fn: () => Promise<T>): Promise<{ bytes: number; value: T }> {
   const session = new Session();
   session.connect();
@@ -55,7 +43,6 @@ async function allocatedBy<T>(fn: () => Promise<T>): Promise<{ bytes: number; va
   return { bytes: sum(profile.head as Node), value };
 }
 
-/** What the heap keeps while a request holds one list read: its read memo, the rows in it included. */
 async function retainedBy(): Promise<number> {
   gc();
   const before = process.memoryUsage().heapUsed;
@@ -68,7 +55,6 @@ async function retainedBy(): Promise<number> {
   });
 }
 
-/** One list read as a request runs it: what it allocated, and the least the heap kept of three. */
 async function weighList(): Promise<{ allocated: number; retained: number; releases: number }> {
   const { bytes, value } = await allocatedBy(() =>
     withReadMemo(() => listReleases(projectId, null)),
@@ -129,7 +115,6 @@ describe('the release list read weighs only the metadata keys its readers use', 
   }, 120_000);
 
   it(`reads ${RUNS} release runs alike whether or not each keeps a 16 KB range`, async () => {
-    // warm: the first read pays for module and statement preparation
     await weighList();
     const lean = await weighList();
     await db.execute(sql`
@@ -144,7 +129,6 @@ describe('the release list read weighs only the metadata keys its readers use', 
     const said =
       `release list of ${RUNS} runs: allocated ${mb(lean.allocated)} lean, ${mb(heavy.allocated)} with ` +
       `${mb(PADDING)} of ranges; retained ${mb(lean.retained)} lean, ${mb(heavy.retained)} with them`;
-    // the figure on the issue is read from here: the suite's console is not the run's
     if (process.env.RELEASE_WEIGHT_OUT) appendFileSync(process.env.RELEASE_WEIGHT_OUT, `${said}\n`);
     expect([lean.releases, heavy.releases]).toEqual([RUNS, RUNS]);
     expect(

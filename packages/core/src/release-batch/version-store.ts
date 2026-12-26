@@ -64,7 +64,6 @@ export async function readLineageRuns(
   projectId: string,
   except: string | null = null,
 ): Promise<LineageRun[]> {
-  // a read takes the release runs every release read shares, once a request (ISS-2299)
   const runs =
     executor === db && except === null
       ? await releaseReadRuns(projectId)
@@ -128,7 +127,6 @@ export interface StampedRelease {
   metadata: Record<string, unknown>;
 }
 
-/** The project's releases stamped shipped, in the order they were stamped. */
 export async function readStampedReleases(projectId: string): Promise<StampedRelease[]> {
   return (await releaseReadRuns(projectId))
     .flatMap((r) =>
@@ -150,8 +148,7 @@ export async function readStampedReleases(projectId: string): Promise<StampedRel
     );
 }
 
-// highest version by release order, never the one stamped last: a backfill of an older version written after a newer one would otherwise displace it.
-// A landing on a branch production does not deploy from is never the answer.
+// highest version by release order, never the last stamped (a later backfill of an older one must not displace it), never a landing on a branch production does not deploy from.
 export function servingRelease<T extends Pick<StampedRelease, 'version' | 'metadata'>>(
   stamped: readonly T[],
   deploysFrom: string | null,

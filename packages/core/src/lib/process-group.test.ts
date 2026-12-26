@@ -1,9 +1,4 @@
-/**
- * ISS-2303: a child core runs leaves nothing it started behind it. The planted child starts a
- * grandchild of its own and exits (or hangs past the time budget); once the call returns, the
- * grandchild stands nowhere, alive or as a zombie, and no child of this process is left unwaited.
- */
-
+// ISS-2303: a planted grandchild stands nowhere, alive or zombie, once the call returns.
 import { readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
@@ -11,7 +6,6 @@ import { runInOwnGroup } from './process-group.js';
 
 const linux = process.platform === 'linux';
 
-/** The state letter of `pid` (`R`, `S`, `Z`, …), or null where no such process stands. */
 function stateOf(pid: number): string | null {
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
@@ -21,7 +15,6 @@ function stateOf(pid: number): string | null {
   }
 }
 
-/** Every process whose parent is this one and that has exited unwaited. */
 function zombieChildren(): number[] {
   return readdirSync('/proc')
     .filter((d) => /^\d+$/.test(d))
@@ -36,7 +29,6 @@ function zombieChildren(): number[] {
     });
 }
 
-/** Whether `pid` still stands a moment after the call, given its reaper a moment to reap it. */
 async function stands(pid: number): Promise<boolean> {
   for (let i = 0; i < 50; i++) {
     if (stateOf(pid) === null) return false;
@@ -45,10 +37,8 @@ async function stands(pid: number): Promise<boolean> {
   return true;
 }
 
-// in a directory of no repository: what the children run reads nothing of the tree
 const opts = { cwd: tmpdir(), env: process.env, maxBuffer: 1 << 20 };
 
-/** A node child that starts a sleeping node of its own, says its pid, then exits or (`hang`) waits. */
 const leaving = (hang: boolean): string[] => [
   '-e',
   `const s = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'ignore' });

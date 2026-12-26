@@ -1,36 +1,26 @@
-// A child core runs is started in a process group of its own and the whole group is reaped before
-// the call returns (ISS-2303). A child that dies or is killed leaves whatever it started itself, a
-// `git` and its transport under the `forge` CLI the assistant runs, to be reparented to core's PID 1:
-// node never waits on a process it did not start, so each became a zombie, 2,112 of them on beta's
-// core. Killing the group takes them with the child, and an init (compose `init: true`) reaps them.
-
+// ISS-2303: a child runs in a process group of its own, killed and waited on whole, so nothing it started
+// outlives the call as a zombie reparented to core's PID 1.
 import { spawn } from 'node:child_process';
 import { logger } from './logger.js';
 
 export interface GroupRunOptions {
   cwd: string;
   env: NodeJS.ProcessEnv;
-  /** Past this the whole group is killed and the run reads `timedOut`. */
   timeoutMs: number;
-  /** Past this many bytes on stdout or stderr the whole group is killed and the run reads `overflowed`. */
   maxBuffer: number;
-  /** How long a group left behind is waited on once killed; zero waits not at all. */
   settleMs?: number;
 }
 
 export interface GroupRun {
   stdout: string;
   stderr: string;
-  /** The child's exit code; null where a signal ended it or it could not start. */
   code: number | null;
   signal: NodeJS.Signals | null;
   timedOut: boolean;
   overflowed: boolean;
-  /** Why the child could not be started, where it could not. */
   error: string | null;
 }
 
-/** Whether any process is still in group `pgid`, a zombie no one has waited on included. */
 function groupStands(pgid: number): boolean {
   try {
     process.kill(-pgid, 0);
@@ -46,11 +36,6 @@ function killGroup(pgid: number): void {
   } catch {}
 }
 
-/**
- * `bin argv` in a process group of its own. Once the child exits, or past `timeoutMs`, every process
- * left in its group is killed and waited on until none stands, so nothing it started outlives the
- * call; one still standing after `settleMs` is logged with its group, never silently left.
- */
 export function runInOwnGroup(
   bin: string,
   argv: readonly string[],
@@ -91,13 +76,11 @@ export function runInOwnGroup(
       timedOut = true;
       if (pgid) killGroup(pgid);
     }, opts.timeoutMs);
-    // the child is done: what it left in its group goes with it, and its pipes close
     child.on('exit', () => {
       if (pgid) killGroup(pgid);
     });
     child.on('error', (err) => {
       error = err.message;
-      // a child that never started has no group and no close to wait for
       if (!pgid) {
         clearTimeout(timer);
         resolve({ stdout, stderr, code: null, signal: null, timedOut, overflowed, error });

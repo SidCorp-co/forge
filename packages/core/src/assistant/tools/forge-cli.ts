@@ -48,7 +48,6 @@ async function run(
   cwd: string,
   env: NodeJS.ProcessEnv,
 ): Promise<ForgeCliResult> {
-  // in a group of its own, reaped whole: a git the CLI started never outlives it (ISS-2303)
   const out = await runInOwnGroup(bin, argv, {
     cwd,
     env,

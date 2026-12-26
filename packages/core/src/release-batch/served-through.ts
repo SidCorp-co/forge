@@ -25,12 +25,9 @@ interface IndexedRelease {
 
 interface ReleaseIndex {
   releases: IndexedRelease[];
-  /** Each issue a release names, lower-cased, to the releases naming it. */
   namedBy: Map<string, IndexedRelease[]>;
 }
 
-// one index per production read: a list read asks this of every landed release, and parsing and
-// sorting every release again for each was the list's largest allocation (ISS-2299)
 const indexes = new WeakMap<object, ReleaseIndex>();
 
 function indexOf(releases: NonNullable<ReleaseFacts['production']>['releases']): ReleaseIndex {

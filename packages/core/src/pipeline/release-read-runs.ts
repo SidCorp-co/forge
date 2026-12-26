@@ -1,21 +1,9 @@
-// The release runs a release read reads (ISS-2299): every run wearing a version, read once a request
-// with only the metadata keys some release reader reads. A run's metadata also keeps what nothing
-// here reads, its kept range above all (`release-batch/shipped-range.ts`, read by its own
-// `metadata -> 'range'`), at about 16 KB a run on forge; reading it whole for each of a thousand runs,
-// three times a list, was most of what a release list allocated.
-
+// ISS-2299: a release read takes the project's release runs once a request, with only the metadata keys its readers read.
 import { type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import { db } from '../db/client.js';
 import { perProjectRead } from '../db/read-memo.js';
 
-/**
- * Every key of a release run's metadata a release reader reads off the run a release read hands it
- * (`release-batch/version-rule.ts`, `release-cuts.ts`, `release-read.ts:runPart`, `versions.ts`,
- * `released-line.ts`, `release-sites.ts`, `release-turn-facts.ts`, …). A reader asking any other key
- * of such a run is refused by name (`releaseReadMetadata`), never answered `undefined`: the key goes
- * here, or the reader reads it by its own statement as `shipped-range.ts` reads `range`.
- */
 export const RELEASE_READ_KEYS = [
   'abort',
   'account',
@@ -69,7 +57,6 @@ export const RELEASE_READ_KEYS = [
 
 const READ_KEYS: ReadonlySet<string> = new Set(RELEASE_READ_KEYS);
 
-/** The metadata of `column`'s run, only its `RELEASE_READ_KEYS`, picked in one pass over the stored value. */
 export function releaseReadMetadataSql(column: SQL): SQL {
   return sql`(SELECT coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb)
     FROM jsonb_each(${column}) e WHERE e.key IN (${sql.join(
@@ -78,7 +65,6 @@ export function releaseReadMetadataSql(column: SQL): SQL {
     )}))`;
 }
 
-// what a test, a logger or a promise check asks of any object without naming a stored key
 const ASKED_OF_ANY = new Set([
   'toJSON',
   'then',
@@ -107,7 +93,6 @@ function refused(key: string): Error {
   );
 }
 
-/** A release run's picked metadata, refusing by name a key it was not picked with. */
 export function releaseReadMetadata(picked: unknown): Record<string, unknown> {
   const held = (picked ?? {}) as Record<string, unknown>;
   return new Proxy(held, {
@@ -122,7 +107,6 @@ export function releaseReadMetadata(picked: unknown): Record<string, unknown> {
   });
 }
 
-/** One run wearing a release version, as a release read reads it. */
 export interface ReleaseReadRun {
   id: string;
   projectId: string;
@@ -131,11 +115,8 @@ export interface ReleaseReadRun {
   startedAt: Date;
   endedAt: Date | null;
   releasedAt: Date | null;
-  /** Only its `RELEASE_READ_KEYS` (`releaseReadMetadata`). */
   metadata: Record<string, unknown>;
-  /** A release job of it was ever taken by a box (dispatched, or held by a master). */
   reachedBox: boolean;
-  /** It has a release job at all. */
   hasJob: boolean;
 }
 
@@ -184,11 +165,6 @@ function runOf(r: Row): ReleaseReadRun {
   };
 }
 
-/**
- * Every run of the project wearing a release version, oldest first: once a request, every project a
- * read weighs in one statement (`db/read-memo.ts:perProjectRead`). The lineage, the stamped releases
- * and the release list each take theirs from it.
- */
 export function releaseReadRuns(projectId: string): Promise<ReleaseReadRun[]> {
   return perProjectRead(
     'releaseReadRuns',
@@ -206,7 +182,6 @@ export function releaseReadRuns(projectId: string): Promise<ReleaseReadRun[]> {
   );
 }
 
-/** The runs wearing a release version that `where` (over `pipeline_runs r`) picks, read by `executor`: a write's own read. */
 export async function releaseReadRunsWhere(
   executor: Pick<Tx, 'execute'>,
   where: SQL,
@@ -214,6 +189,5 @@ export async function releaseReadRunsWhere(
   return (await readRows(executor, where)).map(runOf);
 }
 
-/** Whether a run is a release's own: cut by a release batch, or recorded (`release-batch/recorded-landing.ts`). */
 export const isReleaseRun = (run: Pick<ReleaseReadRun, 'metadata'>): boolean =>
   run.metadata.source === 'release-batch' || run.metadata.source === 'release-record';

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { promiseHookFootprint, promiseHookRefusal } from './promise-hook-probe.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const dockerfile = readFileSync(join(here, '..', 'Dockerfile'), 'utf8');
+const dockerfile = readFileSync(join(here, '..', '..', '..', 'Dockerfile'), 'utf8');
 
 /** The Node major each stage of core's image is built FROM. */
 const stageMajors = [...dockerfile.matchAll(/^FROM node:(\d+)[^\s]* AS (\w+)/gm)].map((m) => ({

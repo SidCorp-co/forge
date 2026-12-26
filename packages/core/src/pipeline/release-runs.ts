@@ -49,10 +49,7 @@ const runColumns = (placing: boolean) => ({
 });
 
 /**
- * One release-batch run per version, the one wearing it; every version, or just `version`. With
- * `placing`, each run's metadata holds only the keys its place reads (`PLACING_KEYS`); every version
- * without it, only the keys a release reader reads (`release-read-runs.ts:RELEASE_READ_KEYS`), from the
- * release runs every release read shares once a request (ISS-2299). One version reads its run whole.
+ * One release-batch run per version, the one wearing it, each with only the metadata keys its reader reads (ISS-2299).
  */
 export async function releaseRunsByVersion(
   projectId: string,
@@ -118,7 +115,6 @@ export async function releaseRunsByVersion(
   );
 }
 
-/** Of each version's runs, the one wearing it (`wearsOver`). */
 function wornPerVersion(rows: readonly ReleaseRunRow[]): ReleaseRunRow[] {
   const byVersion = new Map<string, ReleaseRunRow>();
   for (const row of rows) {
