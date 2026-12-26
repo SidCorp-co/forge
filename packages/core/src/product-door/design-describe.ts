@@ -77,29 +77,11 @@ export function designDescribe(): Record<string, ActionDescribe> {
       example: {
         projectId: '<project uuid>',
         body: {
-          kind: 'breakdown',
+          kind: 'duplicate',
           requirement: 'REQ-2',
-          baseRevision: 3,
-          payload: {
-            issues: [
-              {
-                title: 'Reorder a past order from its detail page',
-                complexity: 's',
-                criteria: [
-                  { tracesTo: 'BC-1', body: 'A past order opens as a cart holding its lines.' },
-                ],
-              },
-              {
-                title: 'A line no longer sold is named, not dropped',
-                complexity: 'xs',
-                criteria: [
-                  { tracesTo: 'BC-2', body: 'A line no longer sold is named in the cart.' },
-                ],
-                blockedBy: [0],
-              },
-            ],
-          },
-          rationale: 'REQ-2 r3 is agreed; two slices, the second after the first.',
+          baseRevision: null,
+          payload: { duplicateOf: 'REQ-1' },
+          rationale: 'Both ask for reordering a past order.',
         },
       },
     },

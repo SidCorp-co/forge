@@ -484,7 +484,8 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     middleware/chat-write-hold.ts Context handed to hono:matchedRoutes in chatWriteRouteOf
     middleware/pat-rest-surface.ts Context handed to hono:matchedRoutes in routeIsServed
     feedback/server-key-door.ts Context handed to hono:bodyCheck in checkedBody
-    feedback/server-key-door.ts Context handed to hono:reportBodyCheck in reportWithIntakeKey`,
+    feedback/server-key-door.ts Context handed to hono:reportBodyCheck in reportWithIntakeKey
+    forge-door/routes.ts Context handed to @hono/zod-validator:invalidSubmit in submitBodyAnswer`,
   'a file of the web build core serves, found by its path and gzipped by Accept-Encoding': lines`
     web-host/host.ts Context handed to hono:serve in webHost
     web-host/host.ts Context handed to hono:squeeze in webHost`,

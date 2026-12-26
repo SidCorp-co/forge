@@ -149,14 +149,10 @@ describe('forge_find and forge_describe', () => {
     expect(records.calls).toEqual([]);
   });
 
-  it('points a breakdown at the suggestions guide and shows a whole breakdown the payload takes (ISS-2286 c74)', async () => {
+  it('points a breakdown at the suggestions guide, and its card shows a whole breakdown the payload takes (ISS-2286 c74)', async () => {
     const d = await call('forge_describe', { action: 'design.suggestion_create' });
     expect(d.isError).toBe(false);
     expect(d.data.more).toBe('guide:suggestions');
-    const body = (d.data.example as { args: { body: { kind: string; payload: unknown } } }).args
-      .body;
-    expect(body.kind).toBe('breakdown');
-    expect(SUGGESTION_PAYLOADS.breakdown.schema.safeParse(body.payload).success).toBe(true);
     const card = CARDS.suggestion_create.example as { body: { payload: unknown } };
     expect(SUGGESTION_PAYLOADS.breakdown.schema.safeParse(card.body.payload).success).toBe(true);
     expect((await call('forge_describe', { action: 'design.design_get' })).data.more).toBe(
