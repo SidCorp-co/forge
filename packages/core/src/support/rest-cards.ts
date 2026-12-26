@@ -48,7 +48,7 @@ export const SUPPORT_REST_CARDS = {
           'a person who holds an outstanding ask on the subject, in this room or any other, refuses the post TREE_ASK_OUTSTANDING naming the earlier ask and its time, and nothing is posted: wait for it. An `ask` outside a thread of a room you voice is refused SUPPORT_ASK_NOT_VOICED',
       },
       {
-        when: 'a post tells a person a matter (a question to approve, a result, a promise kept), or you are about to ask them again',
+        when: 'a post asks a person something (an approval, a choice), or you are about to ask them again',
         do: 'name it in `matter`, a few words, as the example does: the thread, or the room for a post opening one, is told it once, and the draft check lists what it was told. A new version of it edits that post: `PATCH /api/projects/:id/support/master-posts/:messageId`',
         watch:
           'a second post naming a told matter is refused SUPPORT_POST_MATTER_TOLD naming the earlier post; a post naming no `matter` is never checked, so a re-ask without it posts again (an approval was asked six times)',

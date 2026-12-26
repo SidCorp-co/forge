@@ -12,5 +12,5 @@ export async function roomAgentAbsence(projectId: string, role: CaseRole): Promi
   const rooms = await roomsOfProject(projectId);
   if (rooms.length === 0) return null;
   for (const room of rooms) if (!(await masterVoiceOf(room))) return null;
-  return `no room agent answers in this project's ${rooms.length === 1 ? 'room' : 'rooms'} (${rooms.map((r) => r.rid).join(', ')}): its master voices ${rooms.length === 1 ? 'it' : 'every one'} and runs no room session`;
+  return `no room agent answers in this project's ${rooms.length === 1 ? 'room' : 'rooms'} (${rooms.map((r) => r.rid).join(', ')}): each is voiced and runs no room session`;
 }
