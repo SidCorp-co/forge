@@ -1,7 +1,10 @@
 // A draft declared live at the standing door (ISS-1864, ISS-2204): what the declaration records, what
 // it closed under which version, and what the roster carried that its caller reads first.
 
-import { issueDisplayIds } from '../issues/index.js';
+import { and, inArray, ne } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { issues } from '../db/schema.js';
+import { issueDisplayIds, listCriteriaOf } from '../issues/index.js';
 import { isRefusal } from '../lib/refusal.js';
 import { releaseHoldsOf } from './hold.js';
 import {
@@ -18,16 +21,65 @@ import { recordShippedIn } from './shipped-in.js';
 import { shippedVersions } from './shipped-versions.js';
 import { givenVersionOrRefuse } from './version-store.js';
 
-/** What each roster issue carries that a live declaration closes over: its recorded release hold, and a lack of criteria. Read before the write. */
-async function rosterNotes(
+type RosterNote = NonNullable<ReleaseStandingResult['recorded']>['notes'][number];
+
+const UNMET = new Set(['fail', 'short']);
+
+/**
+ * Each roster issue's criteria by their newest verdict (a close's left out, as a release reads them):
+ * one failing or short, and one never judged, named before the write (ISS-2204 c2). A skipped
+ * newest verdict is a watch and holds nothing, so it is not named.
+ */
+async function criteriaNotes(
   issueIds: readonly string[],
-): Promise<NonNullable<ReleaseStandingResult['recorded']>['notes']> {
+  key: (id: string) => string,
+): Promise<RosterNote[]> {
+  if (issueIds.length === 0) return [];
+  // one already `closed` is carried as it stands, never closed again, so it owes no note
+  const open = (
+    await db
+      .select({ id: issues.id })
+      .from(issues)
+      .where(and(inArray(issues.id, [...issueIds]), ne(issues.status, 'closed')))
+  ).map((r) => r.id);
+  const held = await listCriteriaOf(db, open, true);
+  return open.flatMap((id) => {
+    const criteria = held.get(id) ?? [];
+    const unmet = criteria.filter((c) => c.latest && UNMET.has(c.latest.verdict));
+    const unjudged = criteria.filter((c) => !c.latest);
+    const notes: RosterNote[] = [];
+    if (unmet.length > 0) {
+      const each = unmet.map((c) => `c${c.n} (${c.latest?.verdict})`).join(', ');
+      notes.push({
+        issueId: id,
+        key: key(id),
+        kind: 'unmet',
+        says: `${key(id)} has ${unmet.length === 1 ? 'a criterion' : 'criteria'} judged unmet by ${unmet.length === 1 ? 'its' : 'their'} newest verdict: ${each}. The record cannot close it over that; it stays open until the criterion passes or is moved out.`,
+      });
+    }
+    if (unjudged.length > 0) {
+      const each = unjudged.map((c) => `c${c.n}`).join(', ');
+      notes.push({
+        issueId: id,
+        key: key(id),
+        kind: 'unjudged',
+        says: `${key(id)} has ${unjudged.length === 1 ? 'a criterion' : 'criteria'} never judged: ${each}. Declaring live records it with ${unjudged.length === 1 ? 'that criterion' : 'them'} unproven.`,
+      });
+    }
+    return notes;
+  });
+}
+
+/** What each roster issue carries that a live declaration closes over: its recorded release hold, its criteria unmet or never judged, and a lack of criteria. Read before the write. */
+async function rosterNotes(issueIds: readonly string[]): Promise<RosterNote[]> {
   const [holds, bare, keys] = await Promise.all([
     releaseHoldsOf(issueIds),
     issuesWithoutCriteria(issueIds),
     issueDisplayIds([...issueIds]),
   ]);
   const key = (id: string) => keys.get(id) ?? id;
+  const open = issueIds.filter((id) => !bare.includes(id));
+  const criteria = await criteriaNotes(open, key);
   return [
     ...[...holds].map(([id, h]) => ({
       issueId: id,
@@ -35,6 +87,7 @@ async function rosterNotes(
       kind: 'hold' as const,
       says: `${key(id)} carries a recorded hold (${h.code}): ${h.reason} Declaring live closes it as shipped regardless.`,
     })),
+    ...criteria,
     ...bare.map((id) => ({
       issueId: id,
       key: key(id),

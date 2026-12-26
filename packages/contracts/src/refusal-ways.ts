@@ -134,6 +134,11 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		way: "give each issue the sentence names its criteria (PUT /api/issues/:id/criteria with { criteria: [{ statement }] }), judge them on the running build, then repeat the record",
 		opens: `${HOLDER} adds its criteria`,
 	},
+	// a release with no issue is written only to move a misplaced issue onto it (ISS-2204 c5)
+	RELEASE_RECORD_EMPTY: {
+		way: "name the issues the record carries in `issueIds`; a release that carries none yet is written only where production is declared and with its `version`, and an issue is then moved onto it with POST /api/projects/:id/releases/:version/roster-corrections and `from`",
+		opens: "the project's release master",
+	},
 	RELEASE_LIVE_NO_PRODUCTION: {
 		way: "where the sentence names an issue holding no criteria, add them (PUT /api/issues/:id/criteria with { criteria: [{ statement }] }), judge them, then record again; where it names none, declare a production environment in the project document (PUT /api/projects/:id/config)",
 		opens: `${HOLDER} adds criteria; ${ADMIN} declares production`,

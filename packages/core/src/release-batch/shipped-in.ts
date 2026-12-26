@@ -5,7 +5,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { postIssueNotice } from '../comments/index.js';
 import { db } from '../db/client.js';
 import { memoizedPerId } from '../db/read-memo.js';
-import { activityLog, type IssueStatus, issues } from '../db/schema.js';
+import { activityLog, type IssueStatus, issues, pipelineRuns } from '../db/schema.js';
 import { resolveSourceHost } from '../integrations/source-host/index.js';
 import {
   accountActor,
@@ -30,21 +30,64 @@ import { clearReleaseHolds, RELEASE_SHIPPED_IN_OWED, type ReleaseHold } from './
 import { refuseRelease } from './refuse.js';
 import { releaseClaims } from './releasing-recovery.js';
 import { refuseNotHeld } from './shipped-in-held.js';
-import { type ShippedReleaseRun, shippedReleaseRuns } from './shipped-releases.js';
+import { shippedReleaseRuns } from './shipped-releases.js';
 import { type ShippedVersion, shippedVersions } from './shipped-versions.js';
+import { issueIdsOf } from './versions.js';
 
 export const SHIPPED_IN_NONE = 'issue.shippedInNone';
 
+/** A release an owed shipped-in record may name: one Forge cut, or one its agent recorded, whose commit is optional (ISS-2179). */
+export interface OwedRelease {
+  runId: string;
+  version: string;
+  commit: string | null;
+  cutAt: Date;
+  issueIds: readonly string[];
+}
+
 export type ShippedInOwed = ReadonlyMap<
   string,
-  { releases: readonly ShippedReleaseRun[]; commit: MarkedCommit | null }
+  { releases: readonly OwedRelease[]; commit: MarkedCommit | null }
 >;
+
+/**
+ * Every release the page reads shipped, with the issues each carries: the ones Forge cut
+ * (`shippedReleaseRuns`), and the ones written through release-records (`shippedVersions`), which the
+ * batch read never held, so an issue landed before a hand-recorded release and marked after it was
+ * cut into the next draft instead of being held (ISS-2179 c2).
+ */
+async function owedReleases(projectId: string): Promise<OwedRelease[]> {
+  const [batch, shipped] = await Promise.all([
+    shippedReleaseRuns(projectId),
+    shippedVersions(projectId),
+  ]);
+  const cut = new Set(batch.map((r) => r.runId));
+  const recorded = shipped.filter((v) => !cut.has(v.runId));
+  if (recorded.length === 0) return batch;
+  const rosters = await db
+    .select({ id: pipelineRuns.id, roster: pipelineRuns.releaseRoster })
+    .from(pipelineRuns)
+    .where(
+      inArray(
+        pipelineRuns.id,
+        recorded.map((r) => r.runId),
+      ),
+    );
+  const rosterOf = new Map(
+    rosters.map((r) => [r.id, issueIdsOf((r.roster ?? {}) as Record<string, unknown>)]),
+  );
+  return [
+    ...batch,
+    ...recorded.map((v) => ({ ...v, issueIds: rosterOf.get(v.runId) ?? [] })),
+  ].sort((a, b) => a.cutAt.getTime() - b.cutAt.getTime());
+}
 
 export async function shippedInOwed(
   projectId: string,
   issueIds: readonly string[],
 ): Promise<ShippedInOwed> {
-  return heldBy(projectId, issueIds, await shippedReleaseRuns(projectId), { markedAfterCut: true });
+  if (issueIds.length === 0) return new Map();
+  return heldBy(projectId, issueIds, await owedReleases(projectId), { markedAfterCut: true });
 }
 
 interface CutRelease {
@@ -149,7 +192,12 @@ interface NamedRelease {
 
 function checkClause(releases: readonly NamedRelease[], commit: MarkedCommit | null): string {
   const named = releases
-    .map((r) => (r.commit ? `${r.version} at \`${r.commit}\`` : r.version))
+    // a release written through release-records may name no commit (ISS-2179): say so, so its tag is read
+    .map((r) =>
+      r.commit
+        ? `${r.version} at \`${r.commit}\``
+        : `${r.version} (recorded naming no commit: read its tag v${r.version})`,
+    )
     .join(', ');
   return commit
     ? `whether its landing \`${commit.sha}\` (${commit.provenance}) is in ${named}`

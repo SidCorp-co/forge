@@ -237,7 +237,8 @@ const carriedBodySchema = z.object({ carried: carriedSchema }).strict();
  */
 const releaseRecordBodySchema = z
   .object({
-    issueIds: rosterIdsSchema.min(1),
+    /** Empty only to write the release an issue recorded under the wrong version moves onto (ISS-2204 c5; `record-door.ts:recordEmptyRelease`). */
+    issueIds: rosterIdsSchema,
     /** The release the agent shipped, `v1.31.1` or `1.31.1`; required wherever production is declared,
      *  optional on a landing, which Forge versions where absent. */
     version: z.string().trim().min(1).max(100).optional(),

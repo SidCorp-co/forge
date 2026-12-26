@@ -203,7 +203,11 @@ export async function recordPerformedRelease(
     remedy:
       'Deploy each one and watch it go live, then record the release naming every site; nothing was written.',
   });
-  const { issueIds } = await admitRoster(projectId, args.issueIds, 'record');
+  // an empty roster reaches here only from `record-door.ts:recordEmptyRelease`: no issue to admit
+  const { issueIds } =
+    args.issueIds.length === 0
+      ? { issueIds: [] as string[] }
+      : await admitRoster(projectId, args.issueIds, 'record');
   await refuseRecordNoCriteria(issueIds, 'release');
   const roster = await admissibleIssues(projectId, issueIds);
   const providerLiveGateOff = await askProviderLiveGate(issueIds);

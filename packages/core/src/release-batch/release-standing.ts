@@ -171,8 +171,13 @@ export interface ReleaseStandingResult {
     failed: { id: string; reason: string }[];
     /** Each issue the declaration closed, the version it was recorded under, and the release run that holds it. */
     closedUnder: { issueId: string; key: string; version: string; runId: string }[];
-    /** What the roster carried that the caller should read: a recorded hold or an issue with no criterion to close on (information, never a refusal). */
-    notes: { issueId: string; key: string; kind: 'hold' | 'no-criteria'; says: string }[];
+    /** What the roster carried that the caller should read: a recorded hold, a criterion failing or short, one never judged, or no criterion to close on (information, never a refusal). */
+    notes: {
+      issueId: string;
+      key: string;
+      kind: 'hold' | 'no-criteria' | 'unmet' | 'unjudged';
+      says: string;
+    }[];
   };
 }
 
