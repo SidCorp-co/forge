@@ -65,6 +65,19 @@ describe("refusal-ways: every refusal of the release, merge, transition and case
 		expect(kernel).not.toContain("gates.overrides");
 	});
 
+	it("tells the release-tag door's refused values to be corrected and sent again, never to cut (ISS-1986)", () => {
+		for (const code of [
+			"RELEASE_TAG_VERSION_WORN",
+			"RELEASE_TAG_VERSION_BEHIND",
+			"RELEASE_TAG_COMMIT_SHAPE",
+			"RELEASE_VERSION_SHAPE",
+		]) {
+			const way = refusalWayOf(code)?.way ?? "";
+			expect(way, code).toMatch(/^correct `(version|commit)`/);
+			expect(way, code).not.toContain("release-batches");
+		}
+	});
+
 	it("advises no gate for a code several gates list", () => {
 		const way = refusalWayOf("PERMISSION_FORBIDDEN")?.way ?? "";
 		expect(way).not.toContain("gates.overrides");

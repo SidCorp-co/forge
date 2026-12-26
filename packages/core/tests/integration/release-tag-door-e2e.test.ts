@@ -65,6 +65,16 @@ const tag = (body: Record<string, unknown>) =>
   api(world.token, 'POST', `/api/projects/${world.projectId}/release-tags`, body);
 const codes = (body: unknown) => refusalsOf(body).map((r) => r.code);
 
+/** A refused value's way through says to correct it and send again, never to cut (ISS-1986 c2). */
+function expectCorrectAndResend(body: unknown, names: string): void {
+  const way = refusalsOf(body)
+    .map((r) => r.detail ?? '')
+    .join(' ');
+  expect(way).toContain('Way through: correct');
+  expect(way).toContain(names);
+  expect(way).not.toContain('release-batches');
+}
+
 beforeEach(async () => {
   await seedLandedWorld();
   host.tags.clear();
@@ -105,13 +115,14 @@ describe('the release tag door of a project deployed outside Forge (ISS-1986)', 
   });
 
   it('refuses a commit that is no whole sha, and a version that is no version, by shape', async () => {
-    expect(codes((await tag({ version: '1.144.0', commit: 'a1b2c3d' })).body)).toContain(
-      'RELEASE_TAG_COMMIT_SHAPE',
-    );
-    expect(codes((await tag({ version: 'next', commit: LANDED })).body)).toContain(
-      'RELEASE_VERSION_SHAPE',
-    );
+    const short = await tag({ version: '1.144.0', commit: 'a1b2c3d' });
+    expect(codes(short.body)).toContain('RELEASE_TAG_COMMIT_SHAPE');
+    const named = await tag({ version: 'next', commit: LANDED });
+    expect(codes(named.body)).toContain('RELEASE_VERSION_SHAPE');
     expect(host.tags.size).toBe(0);
+    // ISS-1986 c2: the way is to correct the value and send again, never the cut this project cannot use
+    expectCorrectAndResend(short.body, '`commit`');
+    expectCorrectAndResend(named.body, '`version`');
   });
 
   it('refuses a version that is not this release: one on record, and one behind the highest claimed', async () => {
@@ -127,6 +138,8 @@ describe('the release tag door of a project deployed outside Forge (ISS-1986)', 
     const behind = await tag({ version: '1.142.0', commit: LANDED });
     expect(codes(behind.body)).toContain('RELEASE_TAG_VERSION_BEHIND');
     expect(host.tags.size).toBe(0);
+    expectCorrectAndResend(worn.body, 'release-tags again');
+    expectCorrectAndResend(behind.body, 'release-tags again');
     expect((await tag({ version: '1.144.0', commit: LANDED })).status).toBe(201);
   });
 

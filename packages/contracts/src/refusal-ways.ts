@@ -182,6 +182,36 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		way: "land the change first (POST /api/issues/:id/merge-pull-request), then send the commit the merge made",
 		opens: "the project's release master",
 	},
+	// The release-tag door's own values (ISS-1986 c2): the way is to correct the value and send the same
+	// call again; the cut the door default names refuses a project deployed outside Forge.
+	RELEASE_TAG_VERSION_WORN: {
+		way: "correct `version` to the version this deploy ships, one no release of the project wears yet (GET /api/projects/:id/releases lists them), and send POST /api/projects/:id/release-tags again; a release already on record keeps the tag it has",
+		opens: "the master that deploys",
+	},
+	RELEASE_TAG_VERSION_BEHIND: {
+		way: "correct `version` to the version this deploy ships, above the highest the sentence names, and send POST /api/projects/:id/release-tags again",
+		opens: "the master that deploys",
+	},
+	RELEASE_TAG_COMMIT_SHAPE: {
+		way: "correct `commit` to the whole 40-character sha the deploy builds, as the source host names it, and send the same call again",
+		opens: "the master that deploys",
+	},
+	RELEASE_VERSION_SHAPE: {
+		way: "correct `version` to X.Y.Z (a pre-release suffix allowed, a leading `v` optional) and send the same call again",
+		opens: "the caller that sent it",
+	},
+	RELEASE_TAG_CONFLICT: {
+		way: "send the commit the tag already stands on if that is the commit the deploy builds, or delete or rename the wrong tag on the source host, then send the same call again; Forge never moves a tag",
+		opens: "the master that deploys; a maintainer of the repository for a tag on the host",
+	},
+	RELEASE_TAG_NO_SOURCE_HOST: {
+		way: "bind the project's source host (its repository connection) so Forge can read and write tags, then send the same call again",
+		opens: ADMIN,
+	},
+	RELEASE_TAG_HOST_FAILED: {
+		way: "send the same call again (nothing was changed); if it fails the same way, check that the project's source host binding can read and write tags, then repeat",
+		opens: "the master that deploys; an admin of the source host binding",
+	},
 	RELEASE_HELD_BY_ENDED_RUN: {
 		way: "abort the ended release run saying what it carried (its abort is owed), or let the sweep release the claim, then repeat the cut",
 		opens: "the project's release master",
