@@ -69,7 +69,7 @@ async function brief(run: RunRow, acts: readonly StewardAct[]): Promise<string> 
   ]);
   return [
     ...acts.map((a) => actPrompt(a, observed, judgedOn)),
-    actContext(run, null, facts),
+    actContext(run, 'read by the run', facts),
     `Project id: ${run.projectId}. Steward run: ${run.id}.`,
     jobDoneStep(run),
   ].join('\n\n');

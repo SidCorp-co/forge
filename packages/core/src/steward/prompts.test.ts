@@ -1,6 +1,7 @@
 import { STEWARD_ACTS } from '@forge/contracts/steward';
 import { describe, expect, it } from 'vitest';
-import { actPrompt } from './prompts.js';
+import { actContext, actPrompt } from './prompts.js';
+import type { RunRow } from './runs-store.js';
 
 const all = STEWARD_ACTS.map((act) => [act, actPrompt(act)] as const);
 
@@ -106,5 +107,37 @@ describe('the release follow-through records the identity the project counts', (
     expect(text).toContain('judged on `staging` (`delivery.judgedOn`)');
     expect(text).not.toContain('"kind": "commit"');
     expect(text).not.toContain('names no testing environment');
+  });
+});
+
+// ISS-1657 (FB-964, ISS-2285 c1): stewards wrote on items decided since their first read, and learned a
+// door's body from its refusal. Every act reads the item again right before each write; a runner job
+// reads each door's card before its first call; and its brief sends it to the standings read rather
+// than saying the item holds no open row.
+describe('a steward reads again before it writes, and reads a card before its first call', () => {
+  it.each(all)('%s re-reads the item right before each write', (_act, prompt) => {
+    expect(prompt).toContain('Read the item again right before each write');
+  });
+
+  it('a runner act reads the door card before its first call; a gateway turn has its tools instead', () => {
+    const runner = actPrompt('release_followthrough');
+    expect(runner).toContain('Before your first call of a door, read its card');
+    expect(runner).toContain('`GET /api/guides/doors.md?door=<METHOD path>`');
+    expect(actPrompt('stuck_diagnosis')).not.toContain('GET /api/guides/doors.md');
+  });
+
+  it("a runner job's brief sends it to the item's standing row, never says it holds none", () => {
+    const run = {
+      projectId: 'p-1',
+      subjectKey: 'ISS-7',
+      subjectKind: 'issue',
+      subjectId: 'i-7',
+      events: [{ trigger: 'item_stuck', at: '2026-12-27T00:00:00Z' }],
+    } as unknown as RunRow;
+    const brief = actContext(run, 'read by the run');
+    expect(brief).toContain(
+      'read the row whose `subject.key` is ISS-7 in `GET /api/projects/p-1/standings` before your first act and again right before each write',
+    );
+    expect(brief).not.toContain('holds no open row');
   });
 });

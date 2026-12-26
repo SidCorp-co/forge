@@ -1,0 +1,1 @@
+**A steward reads its item again right before each write.** A runner steward also reads a door's card before its first call, and its brief sends it to the item's standing row instead of saying the item holds none.
