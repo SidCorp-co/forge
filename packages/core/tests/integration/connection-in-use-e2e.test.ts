@@ -1,8 +1,5 @@
 // @direct-test-of packages/core/src/integration-door/connection-routes.ts
-// ISS-1447 (ISS-2289 c1, c2): deleting a connection answered ok and left its project bindings
-// active, pointing at nothing. A delete while an active binding uses it is refused CONNECTION_IN_USE
-// naming each binding, the connection stays active, and once every binding is off the same delete
-// goes through.
+// ISS-1447: a connection an active binding uses is not deleted out from under it.
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';

@@ -62,7 +62,6 @@ describe('a binding agents are not granted', () => {
     expect(text).toContain('POST /api/questions');
   });
 
-  // FB-1442 (ISS-2289 c83): no binding names who binds the repository and the door that asks them
   it('keeps a missing binding refused by name, naming who binds it and the door that asks', async () => {
     state.pairs = [];
     const out = await refusal();

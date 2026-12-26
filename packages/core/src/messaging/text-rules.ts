@@ -132,15 +132,12 @@ export const NO_REDACTED_SECRET: MessageRule = {
   },
 };
 
-// a call naming lower-case words only, `base64(device_key:device_secret)`, or `<device secret>`:
-// a placeholder names what goes there, and no word of it carries a digit or a capital (ISS-2212)
 const NAME = '[a-z]+(?:_[a-z]+)*';
 const PLACEHOLDER_RE = new RegExp(
   `\\b[a-z]\\w*\\(\\s*${NAME}(?:\\s*[:,]\\s*${NAME})*\\s*\\)|<[a-z]+(?:[ _-][a-z]+)*>`,
   'g',
 );
 
-/** The kind of span the scrubber redacts on `line`, named without quoting its value. */
 function secretKindOf(line: string): string {
   if (/-----BEGIN/.test(line)) return 'a private key';
   if (/\bBearer\s/i.test(line)) return 'a bearer token';

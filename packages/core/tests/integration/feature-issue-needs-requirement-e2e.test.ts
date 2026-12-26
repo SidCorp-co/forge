@@ -84,8 +84,6 @@ describe('an agent files no feature issue', () => {
     expect(first.code).toBe('FEATURE_ISSUE_NEEDS_REQUIREMENT');
     expect(first.detail).toContain('/feedback');
     expect(first.detail).toContain('no requirement and no Feedback');
-    // ISS-2197 (ISS-2286 c16-c18): the breakdown suggestion files an agreed requirement's issues,
-    // and the requirement's issues route is named as the link of one that exists, never as a filing
     expect(first.detail).toContain(
       "an agreed requirement's issues are filed by its breakdown suggestion (`POST /api/projects/:id/suggestions` with kind breakdown, then accept it)",
     );

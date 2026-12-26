@@ -60,10 +60,6 @@ function answer<T>(c: Ctx, out: Answer<T>, status: 200 | 201 = 200) {
 
 const invalidSubmit = invalid(`invalid body: ${FORGE_FEEDBACK_SHAPE}`);
 
-/**
- * A submit body sending `target`, the MCP action's field, is told the field this route reads in its
- * place (ISS-2184): an agent copying the action's call meets whereSeen by name, not a bare unknown key.
- */
 const submitBodyAnswer: typeof invalidSubmit = (r, c) => {
   const issues = r.success ? [] : (r.error?.issues ?? []);
   if (!issues.some((i) => i.code === 'unrecognized_keys' && i.keys.includes('target'))) {

@@ -340,7 +340,6 @@ describe('filing feedback about Forge (BC-1 to BC-5, BC-7)', () => {
     expect(none.text).toContain('/target');
   });
 
-  // ISS-2184 c2, FB-1530: the card's REST example, read off the served card, is filed as sent
   it("files the feedback.submit card's own REST example through POST /api/forge/feedback", async () => {
     const page = await api(null, 'GET', '/api/guides/doors.md?door=feedback.submit');
     const text = String(page.body.text);

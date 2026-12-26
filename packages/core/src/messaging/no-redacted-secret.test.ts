@@ -28,8 +28,7 @@ describe('NO_REDACTED_SECRET and a prose label', () => {
   });
 });
 
-// ISS-2212 (ISS-2289 c34-c36): a placeholder naming identifiers carries no value and is accepted; a
-// real credential is still refused, and the refusal names the kind of span, never its value
+// ISS-2212: a placeholder carries no value; a real credential is refused naming the span's kind
 describe('NO_REDACTED_SECRET and a placeholder', () => {
   const whyOf = (text: string) => NO_REDACTED_SECRET.check(text, {} as never)[0]?.why ?? null;
 

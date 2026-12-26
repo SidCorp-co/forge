@@ -1,6 +1,4 @@
-// ISS-2168 (ISS-2289 c23): a feedback body over its limit was refused in the validator's words
-// ("Too big: expected string to have <=20000 characters"); it is refused on its field with a plain
-// sentence naming the limit, as the title is, on both feedback doors.
+// ISS-2168: a feedback body over its limit is refused in plain words naming the limit.
 
 import { describe, expect, it } from "vitest";
 import { createFeedbackRequestSchema, FEEDBACK_LIMITS } from "./feedback.js";

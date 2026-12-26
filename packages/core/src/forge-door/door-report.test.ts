@@ -1,7 +1,4 @@
-// ISS-2222 c2 (ISS-2289 c16): a door report naming a REST door by the name its map and card give it
-// (`integration.change_requests`, the change-request open) was refused DOOR_REPORT_UNKNOWN_DOOR,
-// since only MCP action ids were read; it is filed on that route, and a name no door holds is still
-// refused by name.
+// ISS-2222: a door report takes a REST door by the name its map and card give it.
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';

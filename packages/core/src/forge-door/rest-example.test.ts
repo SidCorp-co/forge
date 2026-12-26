@@ -1,9 +1,6 @@
 // @direct-test-of packages/core/src/lib/door-catalog.ts
 // @direct-test-of packages/core/src/prompt/facts/affordance-cards.ts
-// ISS-2184, FB-1530 and FB-1325: the feedback.submit and project_feedback.submit cards showed the
-// MCP call (`target { kind, ref }`) as the one example beside their REST twin, which refuses `target`;
-// an agent copying it was refused. Each example is read off the SERVED card and judged by its own
-// door's schema, so a card that loses its REST example, or marks it for the wrong door, goes red.
+// ISS-2184, FB-1530, FB-1325: each served card example is judged by its own door's schema.
 import { createFeedbackRequestSchema } from '@forge/contracts/feedback';
 import { forgeFeedbackRequestSchema } from '@forge/contracts/forge-feedback';
 import { Hono } from 'hono';

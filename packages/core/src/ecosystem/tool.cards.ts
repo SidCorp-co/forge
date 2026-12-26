@@ -322,7 +322,6 @@ export const CARDS = {
         watch:
           'refused CONTRACT_SOURCE_FILE_MISSING, CONTRACT_SOURCE_DIGEST_MISMATCH, or CONTRACT_SOURCE_UNREAD where the source host cannot be read',
       },
-      // ISS-1452: a gwork version carried a behaviour its consumer disputed, written in as a guess
       {
         when: 'a behaviour the version would carry is disputed by a consumer or not yet ruled by the owner',
         do: 'hold that behaviour out of the version and put it to the owner once, POST /api/questions with about { contract: "<project>/<contract>" }; a version carries only the behaviour both sides agreed',

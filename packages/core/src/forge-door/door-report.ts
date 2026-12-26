@@ -73,7 +73,6 @@ export function reportedDoor(ref: string): { ok: true; door: ReportedDoor } | Re
   if (action && found) {
     return { ok: true, door: { id: found.id, where: `tool ${found.id}`, feature: found.feature } };
   }
-  // a REST door by the name a map and its card give it (`integration.change_requests`, ISS-2222)
   const names = action ? doorNames(catalog.doors) : null;
   const named = names && catalog.doors.find((d) => d.surface === 'rest' && names.get(d.id) === ref);
   if (named) {

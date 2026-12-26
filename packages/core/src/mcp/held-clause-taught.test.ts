@@ -1,8 +1,6 @@
 // @direct-test-of packages/core/src/mcp/requirements-tool.cards.ts
 // @direct-test-of packages/core/src/ecosystem/tool.cards.ts
-// ISS-1452 (ISS-2286 c2-c4): a requirement and a contract version were written with a behaviour the
-// owner had not ruled, as a guess. The served cards an agent reads while writing either say the
-// choice is asked once and held back until it is ruled; pinned on the SERVED card text.
+// ISS-1452: an unruled choice is asked once and held back, pinned on the served card text.
 import { describe, expect, it } from 'vitest';
 import { guideRoutes } from '../guides/routes.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
