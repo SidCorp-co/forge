@@ -34,6 +34,10 @@ vi.mock('./dispatch.js', () => ({ deliverWaiting: async () => {} }));
 vi.mock('./owner-answer.js', () => ({ answerAsk: async () => ({}), openAsksOf: async () => [] }));
 vi.mock('./owner-ask.js', () => ({ ASK: 'ask' }));
 vi.mock('./owner-ask-case.js', () => ({ ownerSaysInCase: async () => null }));
+vi.mock('./owner-word-cited.js', () => ({
+  ownerWordRefusal: async () => ({ ok: true, value: null }),
+  recordOwnerWord: async () => {},
+}));
 vi.mock('./question-task.js', () => ({
   owedBy: async () => 'owner-key',
   ownersCitedMessage: async () => ({
