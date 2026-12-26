@@ -13,6 +13,7 @@ import {
   evidenceFreeSentence,
   type LandingShape,
 } from './landing-evidence.js';
+import { type Forwarded, forwardedSentence } from './mark-forward.js';
 import { type MarkSaid, saidSentence } from './mark-said.js';
 import { describeAdoptionMark, describeMergeMark, type MergeMarkKind } from './merge-mark-kind.js';
 import type { MergeRecord } from './merge-record.js';
@@ -25,6 +26,7 @@ export interface MarkStampWords {
   adopted?: AdoptionHeld[] | null;
   amended?: Date | null;
   amendedAsserted?: AmendedAsserted | null;
+  forwarded?: Forwarded | null;
   shape?: LandingShape;
 }
 
@@ -67,6 +69,7 @@ export function markDetailOf(args: {
     saidSentence(said, reading),
     ...(stamp.amended ? [amendedSentence(stamp.amended)] : []),
     ...(stamp.amendedAsserted ? [amendedAssertedSentence(stamp.amendedAsserted)] : []),
+    ...(stamp.forwarded ? [forwardedSentence(stamp.forwarded)] : []),
     ...(evidenceFree ? [evidenceFreeSentence(evidenceFree)] : []),
   ].join(' ');
 }

@@ -2,7 +2,6 @@ import type { AdoptionHeld } from '@forge/contracts/ecosystem';
 import type { MergeRefusalCode } from '@forge/contracts/issues';
 import type { FileChange, LandingArtifact, LiveReading } from '@forge/contracts/landing-artifacts';
 import type { ActorAgency } from '@forge/contracts/permissions';
-import { z } from 'zod';
 import { db, type Tx } from '../db/client.js';
 import { refuser } from '../lib/refusal.js';
 import { notFound } from '../middleware/route-errors.js';
@@ -29,6 +28,7 @@ import {
   wholeCommitRefusal,
 } from './landing-evidence.js';
 import { type AmendedAsserted, markDetailOf } from './mark-detail.js';
+import { type Forwarded, forwardStamp, laterLandingOf } from './mark-forward.js';
 import { refuseUncheckedMerge, resolveRecordedCommit, withCarriers } from './mark-preconditions.js';
 import { callerRunOf, type MarkSaid, type MarkSaidBy, saidOf } from './mark-said.js';
 import { markTrailLabel, NOT_STAMPED, recordMarkTrail, unmarkTrailOf } from './mark-trail.js';
@@ -44,18 +44,7 @@ import { codeEvidenceOf } from './work-evidence.js';
 
 type AuditComment = { id: string; body: string; parentId: string | null };
 
-/**
- * ISS-959 — the commit a merged mark was made at, on both doors.
- *
- * A sha and nothing else: the field exists so "did THIS commit land?" stops
- * being a judgement call read out of prose, and prose in it would put the
- * judgement straight back. Anything a person wants to say about the landing
- * still goes in `note`, which is what `note` is for.
- */
-export const mergedCommitShaSchema = z
-  .string()
-  .trim()
-  .regex(/^[0-9a-f]{7,64}$/i, 'commit must be a git sha: 7 to 64 hex characters, nothing else');
+export { mergedCommitShaSchema } from './landing-evidence.js';
 
 /** The mark's words on the thread; `screenedAt` is the caller's field a refusal points at. */
 async function writeAuditComment(
@@ -130,6 +119,7 @@ type Stamp = {
   amended?: Date | null;
   /** The asserted mark an observed commit amended in place, and the commit it claimed (ISS-1445). */
   amendedAsserted?: AmendedAsserted | null;
+  forwarded?: Forwarded | null;
   shape?: LandingShape;
 };
 
@@ -474,6 +464,7 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
       : null);
   // a merge Forge observed is code, which the mark stamps over the designs: it owes the check
   if (preflight?.designs && observed) await refuseUncheckedMerge(args, prior, preflight.shape);
+  const later = preflight && !hostMerge ? await laterLandingOf(args, prior) : null;
 
   // The stamp, its audit comment and their events commit together or not at all.
   const { stamp, mark, markDetail, said, by } = await db.transaction(async (tx) => {
@@ -490,12 +481,13 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
       readFrom: null,
     };
     if (preflight) {
-      await supersedeStaleRoundMerge(tx, {
+      const cleared = await supersedeStaleRoundMerge(tx, {
         issueId: args.issue.id,
         actor: args.actor.hookActor,
         commit: args.commit,
       });
-      stamp = await stampMark(tx, args, preflight, observed);
+      const forward = !cleared && later ? await forwardStamp(tx, args, preflight, later) : null;
+      stamp = forward ?? (await stampMark(tx, args, preflight, observed));
     } else await clearMark(tx, args.issue.id);
     return { stamp, ...(await writeMarkTrail(tx, args, prior, stamp)) };
   });

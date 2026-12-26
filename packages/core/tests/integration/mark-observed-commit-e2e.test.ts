@@ -10,6 +10,7 @@
  * repository answers it does not hold also names the route for code landing elsewhere (ISS-1340).
  *
  * @direct-test-of packages/core/src/issues/merge-marker.ts
+ * @direct-test-of packages/core/src/issues/mark-forward.ts
  * @direct-test-of packages/core/src/issues/commit-landing.ts
  * @direct-test-of packages/core/src/issues/merge-identity.ts
  * @direct-test-of packages/core/src/issues/mark-writes.ts
@@ -32,7 +33,7 @@ import {
   seedWorld,
   world,
 } from '../helpers/host-merge-world.js';
-import { messages } from '../helpers/planted-gitlab-merges.js';
+import { contains, messages } from '../helpers/planted-gitlab-merges.js';
 import { boxToken } from '../helpers/preview-world.js';
 
 vi.mock('../../src/integrations/source-host/resolve.js', async (importOriginal) => {
@@ -296,5 +297,67 @@ describe('a later observed commit amends an asserted mark in place (ISS-1445)', 
     expect(JSON.stringify(res.body)).toContain('MARK_ALREADY_STANDS');
     expect((await issueRow(id))?.merged_commit_sha).toBe(OWN);
     expect((await mark(box, id, OWN)).status).toBe(200);
+  });
+});
+
+// ISS-2178: a multi-batch issue's later landing answered already_merged (or MARK_ALREADY_STANDS) and
+// the first commit stood, so the later landing stayed a claim and its request read as naming no issue
+describe('a later landing of a marked issue moves its mark forward (ISS-2178)', () => {
+  const FIRST = '7a11c0de'.repeat(5);
+  const LATER = '8b22d1ef'.repeat(5);
+
+  async function markedAtFirst(seq: number): Promise<string> {
+    const id = await issue(seq, 'in_progress');
+    messages.set(FIRST, `fix(core): the first batch (ISS-${seq})`);
+    expect((await mark(box, id, FIRST)).status).toBe(200);
+    expect((await issueRow(id))?.merged_commit_sha).toBe(FIRST);
+    messages.set(LATER, `fix(core): the second batch (ISS-${seq})`);
+    return id;
+  }
+
+  it('moves the mark to a later landing that descends from it, keeping the earlier one on its history', async () => {
+    await world_();
+    const id = await markedAtFirst(2178);
+    contains.set(LATER, new Set([FIRST]));
+
+    const res = await mark(box, id, LATER);
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.action).toBe('merged');
+    const row = await issueRow(id);
+    expect(row?.merged_commit_sha).toBe(LATER);
+    expect(row?.status).toBe('in_progress');
+    expect(String(res.body.detail)).toContain(`moved the mark forward from ${FIRST}`);
+    const history = await rows<{ payload: { from: { mergedCommitSha: string } } }>(sql`
+      SELECT payload FROM activity_log WHERE issue_id = ${id} AND action = 'issue.mergeForwarded'`);
+    expect(history.map((h) => h.payload.from.mergedCommitSha)).toEqual([FIRST]);
+  });
+
+  it('refuses by name a landing that does not descend from the mark, and changes nothing', async () => {
+    await world_();
+    const id = await markedAtFirst(2179);
+
+    const res = await mark(box, id, LATER);
+
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    const body = JSON.stringify(res.body);
+    expect(body).toContain('MARK_NOT_DESCENDANT');
+    expect(body).toContain(`observed at ${FIRST}`);
+    expect(body).toContain(`commit ${LATER} does not descend from it`);
+    const row = await issueRow(id);
+    expect(row?.merged_commit_sha).toBe(FIRST);
+    expect(row?.status).toBe('in_progress');
+  });
+
+  it('keeps the mark where the named commit is an earlier one the mark descends from', async () => {
+    await world_();
+    const id = await markedAtFirst(2180);
+    contains.set(FIRST, new Set([LATER]));
+
+    const res = await mark(box, id, LATER);
+
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(JSON.stringify(res.body)).toContain('MARK_ALREADY_STANDS');
+    expect((await issueRow(id))?.merged_commit_sha).toBe(FIRST);
   });
 });
