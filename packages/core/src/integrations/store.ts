@@ -320,6 +320,7 @@ export async function updateConnection(
   if (patch.inboundEndpointObserved !== undefined)
     set.inboundEndpointObserved = patch.inboundEndpointObserved;
   if (patch.breakerOpenedAt !== undefined) set.breakerOpenedAt = patch.breakerOpenedAt;
+  else if (patch.active === true) set.breakerOpenedAt = null;
   const [row] = await exec
     .update(integrationConnections)
     .set(set)

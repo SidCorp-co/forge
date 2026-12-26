@@ -119,7 +119,7 @@ export async function breakerAllowsDispatch(connection: {
 
 export async function maybeResetBreaker(connectionId: string): Promise<void> {
   const connection = await findConnectionById(connectionId);
-  if (!connection || connection.active) return;
+  if (!connection || (connection.active && connection.breakerOpenedAt === null)) return;
   await updateConnection(connectionId, {
     active: true,
     breakerOpenedAt: null,
