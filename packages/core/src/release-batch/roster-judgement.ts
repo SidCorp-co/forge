@@ -8,7 +8,7 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues, pipelineRuns } from '../db/schema.js';
-import { addVerdict } from '../issues/index.js';
+import { addVerdicts } from '../issues/index.js';
 import { refuser } from '../lib/refusal.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 
@@ -114,38 +114,44 @@ export async function judgeRoster(input: RosterJudgementInput) {
       );
     }
   }
-  const written: string[] = [];
-  for (const v of input.verdicts) {
-    const issue = byRef.get(v.issue.trim());
-    if (!issue) continue;
-    const out = await addVerdict({
-      issue: { id: issue.id, projectId: issue.projectId },
-      draft: {
-        criterion: v.criterion,
-        verdict: v.verdict,
-        reason: v.reason,
-        identity: { kind: 'commit', sha: commit },
-        evidence: [],
-        judge: 'qa',
-      } as never,
-      author: {
-        userId: input.author.userId,
-        deviceId: input.author.deviceId,
-        agency: input.author.agency,
+  const stamp = (tx: Parameters<typeof writeRunMetadata>[2], verdicts: number) =>
+    writeRunMetadata(
+      run.id,
+      {
+        merge: {
+          rosterJudgement: {
+            at: new Date().toISOString(),
+            commit,
+            verdicts,
+            issues: [...new Set(input.verdicts.map((v) => byRef.get(v.issue.trim())?.id))],
+          },
+        },
+        touch: false,
       },
-    });
-    written.push(out.id);
-  }
-  await writeRunMetadata(run.id, {
-    merge: {
-      rosterJudgement: {
-        at: new Date().toISOString(),
-        commit,
-        verdicts: written.length,
-        issues: [...new Set(input.verdicts.map((v) => byRef.get(v.issue.trim())?.id))],
-      },
-    },
-    touch: false,
-  });
+      tx,
+    );
+  const out = await addVerdicts(
+    input.verdicts.map((v) => {
+      const issue = byRef.get(v.issue.trim()) as (typeof roster)[number];
+      return {
+        issue: { id: issue.id, projectId: issue.projectId },
+        draft: {
+          criterion: v.criterion,
+          verdict: v.verdict,
+          reason: v.reason,
+          identity: { kind: 'commit', sha: commit },
+          evidence: [],
+          judge: 'qa',
+        } as never,
+        author: {
+          userId: input.author.userId,
+          deviceId: input.author.deviceId,
+          agency: input.author.agency,
+        },
+      };
+    }),
+    (tx) => stamp(tx, input.verdicts.length),
+  );
+  const written = out.map((w) => w.id);
   return { release: input.version, commit, verdicts: written };
 }

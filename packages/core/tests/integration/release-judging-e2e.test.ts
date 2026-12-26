@@ -3,7 +3,7 @@
  * 2026-12-06, REQ-122 BC-11 to BC-15). Each criterion is planted so it goes red without its fix:
  *
  * - one judgement for the whole roster, at the commit the release shipped, a second or another
- *   commit refused by name;
+ *   commit refused by name, and a call with one verdict refused writes none of the others;
  * - ten minutes after the ship, health, smoke and Sentry are weighed once: a Sentry error first seen
  *   since the deploy files an urgent hotfix, a clear window files nothing, an unread one is said and
  *   files nothing;
@@ -56,7 +56,7 @@ afterAll(async () => {
 });
 
 /** A shipped release run of one rostered issue with one live criterion; `agoMin` minutes since it shipped. */
-async function shipped(agoMin: number, realShip = false) {
+async function shipped(agoMin: number, realShip = false, criteria = 1) {
   ver += 1;
   const version = `0.9.${ver}`;
   const runId = randomUUID();
@@ -72,9 +72,11 @@ async function shipped(agoMin: number, realShip = false) {
     mergedAt: new Date(),
   });
   await rows(sql`UPDATE issues SET release_batch_run_id = ${runId} WHERE id = ${issue.id}`);
-  await rows(
-    sql`INSERT INTO issue_criteria (issue_id, n, statement, position) VALUES (${issue.id}, 1, 'it works', 0)`,
-  );
+  for (let n = 1; n <= criteria; n += 1) {
+    await rows(
+      sql`INSERT INTO issue_criteria (issue_id, n, statement, position) VALUES (${issue.id}, ${n}, ${`it works ${n}`}, ${n - 1})`,
+    );
+  }
   // what a real ship leaves: the finish closes the roster, then the run's claims are let go, so no
   // issue still points at the run (ISS-1638 c1: the roster must be on the run, not on the claims)
   if (!realShip) return { version, runId, issue };
@@ -130,6 +132,36 @@ describe('a release is judged once for its whole roster, on its served build', (
     expect(
       await rows(sql`SELECT 1 FROM criterion_verdicts WHERE issue_id = ${r.issue.id}`),
     ).toHaveLength(0);
+  });
+
+  it('a call whose fifth verdict is refused writes none of the four before it (FB-1541)', async () => {
+    const r = await shipped(30, true, 5);
+    const pass = await api(token, 'POST', `/api/issues/${r.issue.id}/verdicts`, {
+      criterion: 5,
+      verdict: 'pass',
+      reason: 'seen on the served build',
+      identity: { kind: 'commit', sha: SHA },
+    });
+    expect(pass.status).toBe(201);
+    const four = [1, 2, 3, 4].map((criterion) => ({
+      issue: r.issue.key,
+      criterion,
+      verdict: 'pass',
+      reason: 'seen',
+    }));
+    const refused = await judge(r.version, {
+      commit: SHA,
+      verdicts: [...four, { issue: r.issue.key, criterion: 5, verdict: 'skipped', reason: 'no' }],
+    });
+    const body = JSON.stringify(refused.body);
+    expect(body).toContain('VERDICT_SKIP_OVER_PASS');
+    expect(
+      await rows(sql`SELECT 1 FROM criterion_verdicts WHERE issue_id = ${r.issue.id}`),
+    ).toHaveLength(1);
+    expect(body).toContain('/verdicts/4');
+    expect(body).toContain('None of the 5 verdicts of this call was written');
+    const ok = await judge(r.version, { commit: SHA, verdicts: four });
+    expect([ok.status, (ok.body as Doc).verdicts?.length]).toEqual([201, 4]);
   });
 
   it('judges a shipped release whose issues no longer point at its run, and names a run that kept no roster', async () => {

@@ -31,6 +31,7 @@ import { type TraceInput, tieTracedCriteria } from './tie.js';
 import { countingOf } from './verdict-counting.js';
 import { recordVerdict } from './verdict-record.js';
 import { verdictRefused } from './verdict-refused.js';
+import { RefusalError } from '../../lib/refusal.js';
 
 /**
  * An issue's live criteria with their latest verdicts and the storefront's current drafts, each with
@@ -165,6 +166,37 @@ export async function addVerdict(
     const written = await recordVerdict(tx, { ...args, draft: { ...args.draft, criterion } });
     return { ...written, criterion };
   });
+}
+
+export async function addVerdicts(
+  list: readonly Parameters<typeof addVerdict>[0][],
+  after?: (tx: Tx) => Promise<unknown>,
+) {
+  return db.transaction(async (tx) => {
+    const out: (Awaited<ReturnType<typeof recordVerdict>> & { criterion: number })[] = [];
+    for (const [i, args] of list.entries()) {
+      try {
+        const criterion = await criterionNumberIn(tx, args.issue.id, args.draft.criterion);
+        out.push({
+          ...(await recordVerdict(tx, { ...args, draft: { ...args.draft, criterion } })),
+          criterion,
+        });
+      } catch (err) {
+        throw err instanceof RefusalError ? atVerdict(err, i, list.length) : err;
+      }
+    }
+    await after?.(tx);
+    return out;
+  });
+}
+
+function atVerdict(err: RefusalError, i: number, total: number) {
+  const refusals = err.refusals.map((r) => ({
+    ...r,
+    path: `/verdicts/${i}${r.path === '' || r.path.startsWith('/') ? r.path : `/${r.path}`}`,
+    detail: `verdict ${i + 1} of ${total}: ${r.detail.replace(/\s*Nothing was written\.?\s*$/, '')} None of the ${total} verdicts of this call was written; fix this one and send the call again whole.`,
+  }));
+  return new RefusalError(refusals, err.fallbackCode, err.detail);
 }
 
 /** The number a verdict's `criterion` names; any text but a number leading a label or one criterion's exact line is refused. */
