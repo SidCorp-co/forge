@@ -45,7 +45,6 @@ export {
 } from './decide.js';
 export { HANDED_LESSONS, lessonsForCase, rankLessons } from './for-case.js';
 export {
-  checksOwed,
   deferConfusion,
   deferLesson,
   GATHER_CORRECTIONS,
@@ -54,14 +53,11 @@ export {
   gatherInput,
   linkRepeats,
   type OpenConfusion,
-  type OwedCheck,
   openConfusions,
   type ProposedLesson,
   projectsWithLessonWork,
   proposedLessons,
   type RetirementDue,
-  recordCheckIssue,
-  recordRoutedFeedback,
   rejectCorrections,
   retirementsDue,
 } from './gather.js';
@@ -78,6 +74,14 @@ export {
   lessonsMonthText,
   recordLessonsMonths,
 } from './month.js';
+export {
+  checksOwed,
+  FINDING_SOURCES,
+  type OwedCheck,
+  type OwedRow,
+  owedOf,
+  recordRoutedFeedback,
+} from './owed-checks.js';
 export { keepLessonsPassReport, lessonsPassReportOf } from './pass-report.js';
 export { type CardDelta, type CardText, lessonsPorts, provideLessonsPorts } from './ports.js';
 export { proposedDeltasFor, proposedSituations } from './proposed-deltas.js';

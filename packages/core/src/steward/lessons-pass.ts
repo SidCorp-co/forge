@@ -4,8 +4,8 @@
 // `LESSON_PROPOSE_MIN` or more as a lesson authored by the steward account. It then settles what waits
 // (`lessons-review.ts`): each proposal approved, edited or rejected, and each reported confusion kept,
 // edited or retired, each with a reason. It retires each lesson superseded or unused for
-// `LESSON_UNUSED_DAYS` days with a reason, and files each owed check by what its record says it is
-// about (`lessons-checks.ts`), classifying one whose record does not say first. Lessons are
+// `LESSON_UNUSED_DAYS` days with a reason, and routes each process lesson a step's own errors keep
+// correcting to Forge (`lessons-checks.ts`), never a judge's finding. Lessons are
 // internal to Forge (BC-9): no person is asked to decide any of it.
 
 import { REASON_SENTENCE_MAX } from '@forge/contracts/comments';
@@ -325,6 +325,7 @@ export interface LessonsPassTally extends SettleTally, LifecycleTally {
   checks: number;
   /** Lessons owed a check whose record does not say what they are about, and the steward gave none. */
   unclassified: number;
+  findings: number;
   /** Consolidation items opened for piles past their cap (one per pile; a standing one is not reopened). */
   consolidations: number;
   /** Projects whose piles could not be read this pass (logged with why); their lessons still had their pass. */
@@ -417,6 +418,7 @@ const emptyTally = (): LessonsPassTally => ({
   retired: 0,
   checks: 0,
   unclassified: 0,
+  findings: 0,
   consolidations: 0,
   pilesUnread: 0,
   failed: 0,

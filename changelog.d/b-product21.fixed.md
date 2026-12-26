@@ -1,0 +1,1 @@
+**A lesson files no work item for a judge doing its job.** A lesson about the app files no "Add a check" draft; a process lesson reaches Forge only from three distinct errors of the step itself or a repeat, never from failed verdicts or triaged reports, which the pass counts as `findings`.

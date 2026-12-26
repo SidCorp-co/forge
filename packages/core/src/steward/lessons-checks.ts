@@ -1,18 +1,12 @@
-// The checks the steward's lessons pass files (REQ-50 r2 BC-6, ISS-1167): each lesson owed a check
-// is filed by what its record says it is about. An app lesson becomes an "Add a check" draft in the
-// project's backlog; a process lesson, about a Forge step no code in the project can catch, is routed
-// once to Forge as its feedback. One whose record does not say is classified first
-// (`lessons-classify.ts`). The pass itself is `lessons-pass.ts`.
+// The step checks the steward's lessons pass routes (REQ-50 r2 BC-6, ISS-1167, ISS-2096 E7); the pass is `lessons-pass.ts`.
 
 import { type LessonAbout, lessonKey } from '@forge/contracts/lessons';
 import { cutAtWord } from '@forge/contracts/title-text';
 import { fileForgeFeedback } from '../feedback/index.js';
-import { createIssue } from '../issues/index.js';
 import {
   checksOwed,
   classifyLesson,
   type OwedCheck,
-  recordCheckIssue,
   recordRoutedFeedback,
 } from '../lessons/index.js';
 import { logger } from '../lib/logger.js';
@@ -21,58 +15,26 @@ import type { Classifier } from './lessons-classify.js';
 
 const CHECK_TITLE_CHARS = 120;
 
-function checkBody(owed: OwedCheck): string {
-  return [
-    `${lessonKey(owed.number)} keeps being corrected${owed.repeats > 0 ? `, ${owed.repeats} time(s) after it was approved` : ''}: "${owed.sentence}"`,
-    'Turn it into a check in code so it is caught before a person sees it: a lint rule, a test, or a screen probe.',
-    'The corrections it learned from:',
-    ...owed.reasons.map((r) => `- ${r}`),
-  ].join('\n\n');
-}
-
 /**
- * Each lesson owed a check (BC-6), by what its record says it is about (ISS-1167), never its scope: an
- * app lesson keeps its "Add a check" draft in the project's backlog, one routed to Forge before it
- * was classified included; a process lesson, about an agent's judgement or a Forge step no code in the
- * project's repo can catch, is routed once to Forge as its feedback, naming the step. One whose record
- * does not say is classified by the steward from its corrections first, and filed neither way until
- * it is: it waits for the next pass, counted `unclassified`.
+ * Each lesson owed a step check (BC-6, ISS-2096 E7). A lesson is knowledge, never an issue (owner's merge
+ * ruling, 2026-12-23): one about the app files nothing and is served to its case; a process lesson is
+ * routed once to Forge. A judge's or a reporter's finding counts toward neither, set aside as `findings`.
  */
 export async function fileChecks(
   projectId: string,
   stewardId: string,
   classify: Classifier,
-  tally: { checks: number; unclassified: number },
+  tally: { checks: number; unclassified: number; findings: number },
 ): Promise<void> {
-  for (const owed of await checksOwed(projectId)) {
+  const { owed: due, findings } = await checksOwed(projectId);
+  tally.findings += findings;
+  for (const owed of due) {
     const about = owed.about ?? (await classified(projectId, stewardId, classify, owed));
     if (!about) {
       tally.unclassified += 1;
       continue;
     }
-    if (about === 'process') {
-      if (!owed.routed && (await routeToForge(projectId, stewardId, owed))) tally.checks += 1;
-      continue;
-    }
-    const made = await createIssue(
-      {
-        projectId,
-        title: cutAtWord(`Add a check: ${owed.sentence}`, CHECK_TITLE_CHARS),
-        description: checkBody(owed),
-        priority: 'medium',
-        status: 'draft',
-        detectorKey: `lesson-check/${owed.id}`,
-      },
-      {
-        createdById: stewardId,
-        createdByDeviceId: null,
-        createdVia: 'system',
-        actor: { type: 'user', id: stewardId, agency: 'agent' },
-      },
-    );
-    const issueId = made.deduped ? made.existingIssueId : made.issue.id;
-    await recordCheckIssue(owed.id, issueId);
-    tally.checks += 1;
+    if (about === 'process' && (await routeToForge(projectId, stewardId, owed))) tally.checks += 1;
   }
 }
 

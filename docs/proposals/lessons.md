@@ -162,15 +162,18 @@ applied once.
   ⌈W / 10⌉ passes of W waiting. The time from report to settlement
   is the BC-8 figure. No Needs you decision, status row or page carries a lesson or a confusion.
 
-## 5. A repeat becomes a check (BC-6)
+## 5. A step that keeps erring reaches Forge (BC-6)
 
-When either condition below holds, the lessons pass files one draft issue, "Add a check: <sentence>".
-It says the check can be a lint, a test or a screen probe, and lists the corrections. Its id is kept
-on the lesson as `check_issue_id`, so it is filed once.
+A lesson is knowledge, never an issue (owner's merge ruling, 2026-12-23; ISS-2096 E7). A lesson about
+the app files nothing: it is served to the case it applies to. A lesson about a Forge step is routed
+once to Forge as feedback (`steward/lessons-checks.ts:fileChecks`, kept as `routed_feedback_id`) when
+either condition below holds over the step's own corrections:
 - The pass links a correction to a lesson approved before that correction was said (a repeat).
 - A lesson's linked corrections reach 3.
 
-The issue is a draft, so nothing dispatches it until it is opened.
+A judge failing a criterion and a person's report triaged onto work are findings, the judging step
+working: they count toward neither and are tallied as `findings` on the pass's outcome read. One event
+said in the same words more than once counts once (`lessons/owed-checks.ts:owedOf`).
 
 ## 6. Monthly figures (BC-8)
 

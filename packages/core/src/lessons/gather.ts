@@ -6,7 +6,6 @@
  */
 
 import {
-  LESSON_CHECK_AFTER,
   LESSON_UNUSED_DAYS,
   type LessonAbout,
   type LessonConfusionKind,
@@ -385,92 +384,6 @@ export async function deferConfusion(projectId: string, id: string): Promise<voi
         isNull(lessonConfusions.decidedAt),
       ),
     );
-}
-
-export interface OwedCheck {
-  id: string;
-  number: number;
-  sentence: string;
-  reasons: string[];
-  repeats: number;
-  /**
-   * What the lesson is about, read from its record (ISS-1167), never its scope: `app`, which a check
-   * in the project's code can catch, or `process`, which none can. Null where the record does not say:
-   * the lesson is owed its classification first and is filed neither way until it has one.
-   */
-  about: LessonAbout | null;
-  /** Routed to Forge as a process lesson before its record said `app`; its check is still owed here. */
-  routed: boolean;
-  /** The kind of agent output a process lesson is scoped to, where it names one. */
-  output: string | null;
-}
-
-/**
- * The approved lessons owed a check in code (BC-6): corrected again after approval, or corrected
- * `LESSON_CHECK_AFTER` times, and no check filed yet. One routed to Forge stays owed until its record
- * says `process`, so a lesson routed before it was classified comes back once it says `app`.
- */
-export async function checksOwed(projectId: string): Promise<OwedCheck[]> {
-  const rows = await db
-    .select({
-      id: lessons.id,
-      number: lessons.number,
-      sentence: lessons.sentence,
-      approvedAt: lessons.approvedAt,
-      about: lessons.about,
-      routedFeedbackId: lessons.routedFeedbackId,
-      scopeItemKind: lessons.scopeItemKind,
-      reason: corrections.reason,
-      saidAt: corrections.saidAt,
-    })
-    .from(lessons)
-    .innerJoin(
-      corrections,
-      and(eq(corrections.lessonId, lessons.id), isNull(corrections.rejectedAt)),
-    )
-    .where(
-      and(
-        eq(lessons.projectId, projectId),
-        eq(lessons.status, 'approved'),
-        isNull(lessons.checkIssueId),
-        or(isNull(lessons.routedFeedbackId), sql`${lessons.about} IS DISTINCT FROM 'process'`),
-      ),
-    );
-  const byLesson = new Map<string, OwedCheck>();
-  for (const r of rows) {
-    const owed = byLesson.get(r.id) ?? {
-      id: r.id,
-      number: r.number,
-      sentence: r.sentence,
-      reasons: [],
-      repeats: 0,
-      about: r.about,
-      routed: r.routedFeedbackId !== null,
-      output: r.scopeItemKind,
-    };
-    owed.reasons.push(r.reason);
-    if (r.approvedAt && r.saidAt > r.approvedAt) owed.repeats += 1;
-    byLesson.set(r.id, owed);
-  }
-  return [...byLesson.values()].filter(
-    (o) => o.repeats > 0 || o.reasons.length >= LESSON_CHECK_AFTER,
-  );
-}
-
-/** The Forge feedback a process lesson was routed to, kept so it is routed once (ISS-1136). */
-export async function recordRoutedFeedback(lessonId: string, feedbackId: string): Promise<void> {
-  await db
-    .update(lessons)
-    .set({ routedFeedbackId: feedbackId, updatedAt: new Date() })
-    .where(and(eq(lessons.id, lessonId), isNull(lessons.routedFeedbackId)));
-}
-
-/** The check filed for a lesson, kept so it is filed once. */
-export async function recordCheckIssue(lessonId: string, issueId: string): Promise<void> {
-  await db
-    .update(lessons)
-    .set({ checkIssueId: issueId, updatedAt: new Date() })
-    .where(and(eq(lessons.id, lessonId), isNull(lessons.checkIssueId)));
 }
 
 /**
