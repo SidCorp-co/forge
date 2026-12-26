@@ -61,7 +61,6 @@ const exempt = (rel: string, line: string) =>
     (k) => k.startsWith(`${rel}:`) && line.includes(k.slice(rel.length + 1)),
   );
 
-/** Sentences core composes for a reader, each reaching only a venue that is not a chat room (ISS-2111 c16). */
 const CORE_SENTENCES: Record<string, { builder: string; guard: RegExp }> = {
   'assistant/screened-reply.ts': { builder: 'heldPartNotice(', guard: /if \(args\.chatRoom\)/ },
 };

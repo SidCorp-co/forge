@@ -122,8 +122,6 @@ describe('a reply the check holds shows the part it could check (REQ-41 BC-3)', 
   });
 });
 
-// ISS-2111 c16 (judge 2026-12-26): the notice is core's English sentence, and it reached a chat room
-// on the receiver's reply path. A room is sent the checked part alone, and with none, nothing.
 describe("a chat room hears no sentence of core's under a held reply (ISS-2111 c16)", () => {
   it('sends the checked clause alone, without the notice', async () => {
     const { message } = await screen(`${CHECKED} ${UNBACKED}`, { chatRoom: true });
