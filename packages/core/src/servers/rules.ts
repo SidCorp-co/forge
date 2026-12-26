@@ -374,7 +374,6 @@ export const UNCLAIMED_MS = 10 * 60 * 1000;
 
 export const unclaimedCutoff = (now: Date): Date => new Date(now.getTime() - UNCLAIMED_MS);
 
-/** No agent pass this long (from creation where none came) is no infra agent: its longest step is far shorter. */
 export const AGENT_HELD_MS = CLAIM_LEASE_MS;
 
 export const agentHeld = (seenAt: string | null, since: string, now: Date): boolean =>

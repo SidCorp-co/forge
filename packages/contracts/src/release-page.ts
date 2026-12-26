@@ -635,7 +635,6 @@ export interface ReleasePageHeader {
 	 * names no person, and on a page read before it was said (ISS-1164).
 	 */
 	approvers?: ReleasePerson[] | undefined;
-	/** The request waiting on a decision and its decision path (FB-1537); absent on a share. */
 	pendingApproval?: ReleasePendingApproval | null | undefined;
 	/** What a recorded landing shipped failing, said loud to every reader (REQ-45 BC-14); null where nothing did. */
 	shippedFailing: ReleaseShippedFailing | null;

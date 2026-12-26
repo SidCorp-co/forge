@@ -811,7 +811,6 @@ export interface ReleaseApprovalView {
 	carried: ReleaseCarriedCriterion[];
 }
 
-/** The request waiting on a decision and the approver's door for it, never the asker's (FB-1537). */
 export interface ReleasePendingApproval {
 	approvalId: string;
 	decide: string;

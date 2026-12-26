@@ -1,17 +1,13 @@
-/**
- * FB-1537 (sid-sso 0.28.0): the version door sent an approver to the master's ask door, and no read
- * named the pending request. Each refusal's advice is followed as an approver would.
- *
- * @direct-test-of packages/core/src/release-batch/pending-approval.ts
- * @direct-test-of packages/core/src/release-batch/approvals.ts
- * @direct-test-of packages/core/src/release-batch/draft-approval.ts
- * @direct-test-of packages/core/src/release-batch/version-routes.ts
- * @direct-test-of packages/core/src/release-batch/queries.ts
- * @direct-test-of packages/core/src/release-batch/release-read-views.ts
- * @direct-test-of packages/core/src/release-batch/tool-view.ts
- * @direct-test-of packages/core/src/release-page/sections.ts
- * @direct-test-of packages/core/src/release-page/share-source.ts
- */
+// FB-1537: the version door took an approver to the ask door, and no read named the pending request.
+// @direct-test-of packages/core/src/release-batch/pending-approval.ts
+// @direct-test-of packages/core/src/release-batch/approvals.ts
+// @direct-test-of packages/core/src/release-batch/draft-approval.ts
+// @direct-test-of packages/core/src/release-batch/version-routes.ts
+// @direct-test-of packages/core/src/release-batch/queries.ts
+// @direct-test-of packages/core/src/release-batch/release-read-views.ts
+// @direct-test-of packages/core/src/release-batch/tool-view.ts
+// @direct-test-of packages/core/src/release-page/sections.ts
+// @direct-test-of packages/core/src/release-page/share-source.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

@@ -389,7 +389,6 @@ export type ServerView = {
 	/** The machine holds one project and declares its agent's standing full rights; never true on a shared machine. */
 	standingFullRights: boolean;
 	agentSeenAt: string | null;
-	/** Whether an infra agent passed on it lately, so an order on it is claimed (FB-1539). */
 	agentHeld: boolean;
 	/** What a master may run on it, and which of that waits for an approval under its project's tier policy. */
 	actions: ServerActionEntry[];

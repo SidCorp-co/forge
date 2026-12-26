@@ -1,10 +1,7 @@
-/**
- * FB-1539 (sidcorpserver04): an order no infra agent could claim waited ten minutes in silence.
- *
- * @direct-test-of packages/core/src/servers/commands.ts
- * @direct-test-of packages/core/src/servers/rules.ts
- * @direct-test-of packages/core/src/servers/read.ts
- */
+// FB-1539: an order no infra agent could claim waited ten minutes in silence.
+// @direct-test-of packages/core/src/servers/commands.ts
+// @direct-test-of packages/core/src/servers/rules.ts
+// @direct-test-of packages/core/src/servers/read.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
