@@ -4,9 +4,7 @@
  * 8ab74c9f while its builder's run held it at `in_progress`, and 32 s later that run ended and the
  * hand-back returned it to `open`, landed work reading as never started. The return is skipped and
  * the issue says why (`issue.handBackKept`). Work with no mark, and a mark the issue was reopened
- * after, are still handed back by a run that died; a run closed as finished keeps its issue whatever
- * it carries (FB-1554, draft-holder-take-e2e). Through the box's own open and close, against real
- * Postgres.
+ * after, are still handed back by a run that died. Through the box's own open and close, on Postgres.
  *
  * @direct-test-of packages/core/src/devices/run-issue-return.ts
  * @direct-test-of packages/core/src/devices/run-session.ts

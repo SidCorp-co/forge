@@ -1,12 +1,8 @@
 /**
  * ISS-834, issue lifecycle r26: a draft's own holder takes it straight to `in_progress`, through the
  * issue-ready checklist the open move asks, and never passes through `open`, where a pool run could
- * claim it first. Planted from agenfold FB-416: its driver held a draft, `draft → in_progress` was
- * refused ILLEGAL_TRANSITION, and the only way on was through `open`. A run that took a draft and
- * died goes back to `draft`, never to `open` (the recovery edge r26 draws). A run that took a draft
- * and was closed as finished (`run close`, outcome `ended`) stays at `in_progress` with its lease
- * given back, its committed work its master's to land: agenfold ISS-570 and ISS-571 went back to
- * `draft`, and the landing recorded after walked them through `open` again (FB-1554).
+ * claim it first (agenfold FB-416: `draft → in_progress` was refused). A run that took a draft and
+ * died goes back to `draft`, never to `open`; one closed as finished stays `in_progress` (FB-1554).
  *
  * @direct-test-of packages/core/src/devices/run-issue-return.ts
  * @direct-test-of packages/core/src/agent-sessions/session-transition.ts
@@ -184,7 +180,6 @@ describe('a draft its holder takes (ISS-834)', () => {
   });
 });
 
-/** A run declared over a fresh ready draft, which it then takes to `in_progress`. */
 async function takenByRun() {
   const issue = await readyDraft();
   const opened = await api(

@@ -214,9 +214,6 @@ describe('the capability check (ISS-1693)', () => {
 });
 
 describe('a capability answer names the thing asked (ISS-2092 c9)', () => {
-  // ISS-2092 c9 judge 2026-12-26: "SENTRY_AUTH_TOKEN" and a bare "Sentry" read as no kind and were told
-  // "Forge already holds 18 things ... do not tell anyone it is missing"; "the sentry credentials" read as
-  // an account and was told the test accounts, counted as an ask for a held resource
   it('says a named thing no held item carries is not held by name, whatever kind the words read as (ISS-2092 c9)', () => {
     const held = { ...HELD, secrets: ['dev/orchestrator', 'dev/qa'] };
     for (const [want, thing] of [

@@ -72,8 +72,6 @@ export async function criteriaOf(
     edge_label: string | null;
     proof: string | null;
   }>(
-    // each traced criterion's proof is its newest verdict, read once a criterion however many steps
-    // trace it, through `issue_criteria_requirement_criterion_idx` (ISS-2304 r11)
     await db.execute(sql`
       WITH traced AS MATERIALIZED (
         SELECT s.workflow_id, r.req_seq, s.code, c.id AS criterion_id, c.since_revision,

@@ -200,9 +200,8 @@ const STOP = new Set([
 /**
  * The specific thing a want names, minus the kind words and filler: what no held item's name may match,
  * which the check then says out loud. It is read in either word order: after "for/of" ("an API key for
- * Sentry") and in front of a key or account word ("a Sentry API key", "the sentry credentials"); a word
- * shaped as an identifier ("SENTRY_AUTH_TOKEN") is a name whole, and a want naming no kind ("Sentry")
- * names each of its plain words. Empty where the want names a kind and nothing more.
+ * Sentry") and before a key or account word; an identifier ("SENTRY_AUTH_TOKEN") is a name whole.
+ * Empty where the want names a kind and nothing more.
  */
 export function namedThingsOf(want: string): string[] {
   const isKind = (w: string) => Object.values(WORDS).some((re) => re.test(w));
@@ -233,7 +232,6 @@ export function namedThingsOf(want: string): string[] {
 
 const squeeze = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
-/** Whether a held item carries a named thing: in its name, or, beyond a key, in what it is (role, environment). */
 function carries(h: CapabilityHeld, thing: string): boolean {
   if (squeeze(h.name).includes(squeeze(thing))) return true;
   return h.kind !== 'key' && h.what.toLowerCase().includes(thing);
@@ -258,11 +256,6 @@ export function notHeldByName(
   return unnamed.length === things.length ? unnamed : [];
 }
 
-/**
- * Stored keys carrying a thing an account want names that no account carries: "the sentry credentials" is
- * often kept as a secret, so a credential read as an account is held where a key carries its name. A want
- * read as a key is never widened to the test accounts, whose secret names carry roles, not services.
- */
 function keysCarryingAccountWant(
   every: readonly CapabilityHeld[],
   asked: readonly CapabilityKind[],
@@ -301,14 +294,10 @@ export function answerOf(
   const every = heldOf(holdings, projectId, audience);
   // a kind the words did not name is told whole, never guessed away: an agent's sentence is not a schema
   const byKind = asked.length > 0 ? every.filter((h) => asked.includes(h.kind)) : every;
-  // a credential read as an account and held as a key ("the sentry credentials", a Sentry secret) is told too
   const things = namedThingsOf(want);
   const elsewhere = keysCarryingAccountWant(every, asked, byKind, things);
   const held = every.filter((h) => byKind.includes(h) || elsewhere.includes(h));
   const heldNone = asked.filter((k) => !held.some((h) => h.kind === k));
-  // held by kind is not held by name: a want naming a thing no held item carries is said as found by kind
-  // only, never as "it is held, do not ask", whatever kind its words read as (ISS-1693; ISS-2092 c9 judge:
-  // "SENTRY_AUTH_TOKEN" and a bare "Sentry", read as no kind, were told 18 things held)
   const unnamed = notHeldByName(want, held, asked);
   const variablesHeld = held.filter((h) => h.name.startsWith('variable://')).map((h) => h.name);
   const lookup = lookupLine(projectId, asked.length > 0 ? asked : ['key'], audience);

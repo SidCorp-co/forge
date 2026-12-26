@@ -151,16 +151,8 @@ function handBackReason(args: { to: string; source: string; reason?: string | nu
   return `its run session ended ${args.to} (${args.reason ?? args.source})`;
 }
 
-/**
- * What an ended run session's hand-back gives back. `status`: each issue it left `in_progress` goes
- * back to where the run took it from, and its lease with it. `lease`: the lease alone, the issue
- * staying `in_progress` — a run the box closed as finished (`run close`, outcome `ended`) leaves its
- * committed work for its master to land, and a return to the filing's `draft` stalled the landing
- * after it (FB-1554).
- */
 export type HandBackScope = 'status' | 'lease';
 
-/** How the owed mark spells each scope: `true` is a whole return, as every mark before scopes was. */
 const OWED_MARK: Record<HandBackScope, string> = { status: 'true', lease: 'lease' };
 
 /** Written in the ending flip's transaction, so the owed hand-back commits or rolls back with it. */

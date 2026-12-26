@@ -22,12 +22,6 @@
  * open a run over an issue already `in_progress`, and the floor is then the defect.
  * That case is counted here and healed where run sessions are admitted. The move is the kernel's
  * recovery edge (a `recovery` edge of `@forge/contracts/issue-machine:ISSUE_MACHINE`), refused while anything holds it.
- *
- * A run the box closed as finished (`run close`, outcome `ended`) is not a run that died there: its
- * work is committed and its master lands it next, so its end gives back the lease alone and the
- * issue stays `in_progress`, said on the issue as the landed case is (`keepStatus`). Returned to the
- * filing's `draft`, the landing recorded after it walked draft → open → in_progress again and stood
- * at `in_progress:test` (agenfold ISS-570, ISS-571, FB-1554).
  */
 
 import {
@@ -89,7 +83,6 @@ async function readRun(runId: string): Promise<RunRow | null> {
  * no run's end may do. Landed is the reconciler's own reading (`pipeline/wedge-landed.ts:
  * landedWorkStands`): a recorded mark the issue was not reopened after.
  */
-/** A run closed as finished keeps its issue where it stands, and the issue says why (FB-1554). */
 async function keepFinished(
   runId: string,
   issue: { id: string; status: string },

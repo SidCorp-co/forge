@@ -1,7 +1,4 @@
-// ISS-2304 r11: a design's health reads the newest verdict proving each criterion step it traces
-// (`workflows/health-inputs.ts:criteriaOf`), statement 439d7068 on forge-dev's attention header at 3.0
-// to 3.4 s. With no index on `issue_criteria.requirement_criterion_id` its subquery read every issue
-// criterion once per traced step. Held to the buffers its plan touches over a project of forge's kind.
+// Without the requirement-criterion index a design's health read every issue criterion once per traced step (ISS-2304).
 // @direct-test-of packages/core/src/workflows/health-inputs.ts
 
 import { sql } from 'drizzle-orm';
@@ -11,11 +8,6 @@ import { closeWorld, testEnv } from '../helpers/ecosystem-world.js';
 import { createTestUser } from '../helpers/factories.js';
 import { seedAtScale } from '../helpers/scale-world.js';
 
-/**
- * Measured on this seed (640 traced steps of 320 criteria, 18,000 issue criteria): 192,335 buffers
- * and 1,023 ms on the code before r11, the subquery reading every issue criterion once a step;
- * 94,581 read once a criterion with no index; 15,661 and 17 ms once a criterion through the index.
- */
 const BUFFERS_CEILING = 25_000;
 
 let workflowIds: string[];
@@ -34,7 +26,6 @@ beforeAll(async () => {
     activityPerIssue: 0,
     live: true,
   });
-  // the issue criteria of the rest of a person's projects, which a read of every one would scan too
   await seedAtScale(owner, {
     requirements: 10,
     criteriaPerRequirement: 5,
@@ -45,7 +36,6 @@ beforeAll(async () => {
     feedback: 0,
     activityPerIssue: 0,
   });
-  // every criterion of a linked requirement traced to the design's first two steps, as forge's are
   await db.execute(sql`
     INSERT INTO requirement_criterion_steps (project_id, requirement_id, code, workflow_id, step_id, created_by)
     SELECT ${projectId}, c.requirement_id, c.code, w.id, w.document->'steps'->k->>'id', ${owner}

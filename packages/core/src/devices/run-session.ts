@@ -438,9 +438,7 @@ function runSessionCause(args: {
 
 /**
  * Record that a run session ended. Once the flip commits, it hands back what it left `in_progress`
- * and answers those keys: a run that died or was ended idle returns each issue to where it took it
- * from; a run the box closed as finished (`ended`) gives back its lease and leaves the issue
- * `in_progress`, its committed work its master's to land (FB-1554).
+ * and answers those keys; a run closed as finished (`ended`) gives back only its lease (FB-1554).
  */
 export async function closeRunSession(input: {
   deviceId: string;
