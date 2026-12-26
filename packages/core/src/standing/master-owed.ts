@@ -18,6 +18,7 @@ import type { ItemStanding, StandingSubject } from '@forge/contracts/steward';
 import { sql } from 'drizzle-orm';
 import { reasonedDecisionsOnItems } from '../comments/index.js';
 import { db } from '../db/client.js';
+import { ownMovesOf } from '../feedback/index.js';
 import { reasonedDecisionsOn } from '../issues/index.js';
 import { actChain, innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { heldByDecision } from '../requirements/index.js';
@@ -162,13 +163,40 @@ async function parksKeptByAnswer(ids: readonly string[]): Promise<Set<string>> {
 
 const EVER = new Date(0);
 
+/**
+ * The wait a decision on an item is read against. A feedback item's wait restarts at each landing
+ * of its carrier, which is no move of the item's own (FB-1540): a dated decision holds until its
+ * date, and one with a condition holds until the item itself next moves (`ownMove`, its newest
+ * triage, route, reopen or snooze). An issue's or workflow's is its own wait.
+ */
+function heldFrom(
+  kind: 'issue' | 'feedback' | 'workflow',
+  d: Parameters<typeof heldByDecision>[0],
+  since: Date,
+  ownMove: Date | null,
+): Date {
+  if (kind !== 'feedback') return since;
+  return d?.until ? EVER : (ownMove ?? since);
+}
+
 export function itemHeld(
   kind: 'issue' | 'feedback' | 'workflow',
   d: Parameters<typeof heldByDecision>[0],
   since: Date,
   now: Date,
+  ownMove: Date | null = null,
 ) {
-  return heldByDecision(d, kind === 'feedback' && d?.until ? EVER : since, now);
+  return heldByDecision(d, heldFrom(kind, d, since, ownMove), now);
+}
+
+/** The feedback items whose newest decision holds by a condition alone: the only ones whose own moves are read. */
+async function ownMovesFor(
+  kind: 'issue' | 'feedback' | 'workflow',
+  decided: ReadonlyMap<string, readonly Decided[]>,
+): Promise<Map<string, Date>> {
+  if (kind !== 'feedback') return new Map();
+  const ids = [...decided].flatMap(([id, [d]]) => (d && !d.until && d.condition ? [id] : []));
+  return ids.length > 0 ? ownMovesOf(ids) : new Map();
 }
 
 /**
@@ -193,13 +221,15 @@ async function heldIds(
     if (kind === 'issue') {
       for (const id of await parksKeptByAnswer(ofKind.map((i) => i.subject.id))) held.add(id);
     }
+    const ownMoves = await ownMovesFor(kind, decided);
     for (const i of ofKind) {
       const all = decided.get(i.subject.id) ?? [];
       const d = all[0] ?? null;
       const since = new Date(i.since);
-      const hold = itemHeld(kind, d, since, now);
+      const ownMove = ownMoves.get(i.subject.id) ?? null;
+      const hold = itemHeld(kind, d, since, now, ownMove);
       if (!d || !hold) continue;
-      const began = heldSince(all, kind === 'feedback' && d.until ? EVER : since);
+      const began = heldSince(all, heldFrom(kind, d, since, ownMove));
       held.add(i.subject.id);
       holds.set(i.subject.id, {
         decision: d.decision ?? null,

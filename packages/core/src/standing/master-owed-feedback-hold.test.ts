@@ -14,7 +14,7 @@ const landing1 = new Date('2026-12-26T05:00:00Z');
 const landing2 = new Date('2026-12-26T09:00:00Z');
 const now = new Date('2026-12-26T10:00:00Z');
 
-describe('FB-1540: a dated decision on a feedback item holds it off the line whatever its carrier does', () => {
+describe('FB-1540: a decision on a feedback item holds it off the line whatever its carrier does', () => {
   it('stays held through two landings of its carrier, each of which restarts the item wait', () => {
     expect(itemHeld('feedback', dated, decidedAt, now)).not.toBeNull();
     expect(itemHeld('feedback', dated, landing1, now)).not.toBeNull();
@@ -24,10 +24,16 @@ describe('FB-1540: a dated decision on a feedback item holds it off the line wha
     });
   });
 
-  it('lapses on its date, and a condition with no date still ends when the wait moves', () => {
+  it('lapses on its date', () => {
     expect(itemHeld('feedback', dated, landing2, new Date('2026-12-29T01:00:00Z'))).toBeNull();
+  });
+
+  it('a condition holds through the landings too, and ends at the item own next move', () => {
     const conditional = { ...dated, until: null, condition: 'ISS-584 ships' };
-    expect(itemHeld('feedback', conditional, landing2, now)).toBeNull();
+    const triaged = new Date('2026-12-26T01:00:00Z');
+    expect(itemHeld('feedback', conditional, landing2, now, triaged)).not.toBeNull();
+    expect(itemHeld('feedback', conditional, landing2, now, landing1)).toBeNull();
+    expect(itemHeld('feedback', conditional, landing2, now), 'never triaged: its wait').toBeNull();
   });
 
   it('an issue keeps its rule: a decision older than its wait holds nothing', () => {

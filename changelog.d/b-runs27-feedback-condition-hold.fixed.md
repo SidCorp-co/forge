@@ -1,0 +1,1 @@
+**A feedback decision that holds by a condition outlasts its carrier's landings.** The item stays off the master's pass line, its decision not asked again, until the item itself is triaged, routed, reopened or snoozed again.
