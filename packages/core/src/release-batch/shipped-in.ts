@@ -147,7 +147,12 @@ export async function heldBy<R extends CutRelease>(
   const out = new Map<string, { releases: readonly R[]; commit: MarkedCommit | null }>();
   if (issueIds.length === 0 || releases.length === 0) return out;
   const asked = new Set(issueIds.map((id) => id.toLowerCase()));
-  const rows = await rowsPerProject('shippedInLanded', projectId, landedWaitingRead, (r) => r.project_id);
+  const rows = await rowsPerProject(
+    'shippedInLanded',
+    projectId,
+    landedWaitingRead,
+    (r) => r.project_id,
+  );
   for (const row of rows.map(landedOf)) {
     if (!asked.has(row.id) || !row.markedAt) continue;
     const markedAt = row.markedAt;
