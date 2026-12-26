@@ -44,6 +44,26 @@ export async function resolvePipelineWedge(entityId: string): Promise<number> {
   return resolveNotifications(wedgeResolutionKey(entityId));
 }
 
+/** The body a wedge with its own words carries: the summary, then what to do. */
+function wedgeWordsBody(summary: string, nextStep?: string): string {
+  return [summary, nextStep ? `Next: ${nextStep}` : null].filter(Boolean).join('\n');
+}
+
+/**
+ * The open wedge on `entityId`, as new words would read: its key, title and body, for the
+ * notifications module to reword in place (ISS-2234 criterion 5), so one notice says what is now true.
+ */
+export function rewordedWedge(
+  entityId: string,
+  words: { title: string; summary: string; nextStep: string },
+): { resolutionKey: string; title: string; body: string } {
+  return {
+    resolutionKey: wedgeResolutionKey(entityId),
+    title: words.title,
+    body: wedgeWordsBody(words.summary, words.nextStep),
+  };
+}
+
 interface PipelineWedgeEvent {
   projectId: string;
   issueId?: string | null;
@@ -86,9 +106,7 @@ export async function emitPipelineWedge(ev: PipelineWedgeEvent): Promise<void> {
   if (!creator) throw new Error(`wedge: project ${ev.projectId} not found for ${ev.entityId}`);
 
   const title = ev.title ?? wedgeTitle(ev.hop, ev.entity);
-  const body = ev.summary
-    ? [ev.summary, ev.nextStep ? `Next: ${ev.nextStep}` : null].filter(Boolean).join('\n')
-    : wedgeBody(ev);
+  const body = ev.summary ? wedgeWordsBody(ev.summary, ev.nextStep) : wedgeBody(ev);
 
   await emitNotification({
     userId: creator,

@@ -1,0 +1,1 @@
+**A master the box stopped retrying now says so in its one notice.** The owner's notice of the outage is reworded in place: the box gave up after repeated failed starts and tries again only after its runner restarts.

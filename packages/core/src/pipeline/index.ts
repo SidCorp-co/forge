@@ -143,6 +143,7 @@ export {
   capacityWedgeEntityId,
   emitPipelineWedge,
   resolvePipelineWedge,
+  rewordedWedge,
   type WedgeHop,
 } from './wedge.js';
 export {

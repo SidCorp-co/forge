@@ -1,6 +1,8 @@
 // @direct-test-of packages/core/src/devices/placement-report.ts
 // @direct-test-of packages/core/src/devices/master-failures.ts
 // @direct-test-of packages/core/src/devices/routes.ts
+// @direct-test-of packages/core/src/notifications/reword.ts
+// @direct-test-of packages/core/src/devices-master-ports.ts
 
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -82,6 +84,35 @@ describe('ISS-2234: a stop-after-bound on the heartbeat is a master failure of i
     expect((await beat({ masterPlacements: { stopped: [] } })).status).toBe(200);
     expect((await failures(world.projectId))[0]?.cleared_at).not.toBeNull();
     expect(await openNotices(world.projectId)).toEqual([]);
+  });
+
+  it('ISS-2234 c5: an outage told while the box retried is reworded in place once the box stops', async () => {
+    await seedLandedWorld();
+    const { token } = await boxToken();
+    const beat = (body: Record<string, unknown>) =>
+      api(token, 'POST', '/api/devices/heartbeat', body);
+    const outageNotices = () =>
+      rows<{ title: string; body: string | null }>(
+        sql`SELECT title, body FROM notifications
+             WHERE project_id = ${world.projectId}::uuid AND type = 'pipeline_wedge'
+               AND resolution_key LIKE 'wedge:master-%' AND resolved_at IS NULL`,
+      );
+    const failingFor17 = stopped(world.projectId, {
+      attempts: 4,
+      firstAt: Math.floor(Date.now() / 1000) - 17 * 60,
+      at: Math.floor(Date.now() / 1000),
+    });
+    await beat({ masterPlacements: { stopped: [], failing: [failingFor17] } });
+    const [told] = await outageNotices();
+    expect(`${told?.body}`).toContain('placed again on the next sweep');
+
+    await beat({ masterPlacements: { stopped: [{ ...failingFor17, attempts: 6 }], failing: [] } });
+    await tellStandingMasterFailures(new Date());
+    const now = await outageNotices();
+    expect(now).toHaveLength(1);
+    expect(`${now[0]?.body}`).toContain('stopped trying to start');
+    expect(`${now[0]?.body}`).toContain('restart the runner daemon');
+    expect(`${now[0]?.body}`).not.toContain('placed again on the next sweep');
   });
 
   it.each([

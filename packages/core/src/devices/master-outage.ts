@@ -61,6 +61,51 @@ export interface OutageWords {
   nextStep: string;
 }
 
+/** What the owner reads of an outage told under `trigger`, where the caller brings no words of its own. */
+function outageWords(project: string, trigger: OutageTrigger, detail: string): OutageWords {
+  return {
+    title: `The master of ${project} is off`,
+    summary: `The master of ${project} is not serving: ${REASON[trigger]}. Last placement error: ${detail}`,
+    nextStep:
+      trigger === 'placement_stopped'
+        ? `Read the error named above, fix it on the project's box, then restart the runner daemon there: it tries no further start until it is restarted.`
+        : `Read the error named above and fix it on the project's box; the master is placed again on the next sweep, and one line follows when it is.`,
+  };
+}
+
+/**
+ * The box stopped retrying a master whose outage was already told under another trigger: the one
+ * standing notice is reworded in place to say so, and nobody is told a second time (ISS-2234
+ * criterion 5; one alert per outage stays ISS-2259's). The trigger is claimed first, so two beats
+ * racing reword once, and a rewording that fails gives the claim back.
+ */
+async function rewordStopped(
+  row: { id: string; trigger: string; entity_id: string },
+  args: { projectId: string; detail: string; words?: OutageWords },
+): Promise<void> {
+  const [claimed] = rowsOf<{ id: string }>(
+    await db.execute(sql`
+      UPDATE master_outages SET trigger = 'placement_stopped'
+       WHERE id = ${row.id} AND trigger <> 'placement_stopped' RETURNING id`),
+  );
+  if (!claimed) return;
+  try {
+    const words =
+      args.words ??
+      outageWords(await projectNameOf(args.projectId), 'placement_stopped', args.detail);
+    const changed = await masterFailurePorts().rewordOwner({ entityId: row.entity_id, ...words });
+    if (changed === 0) {
+      logger.warn(
+        { projectId: args.projectId, outageId: row.id, entityId: row.entity_id },
+        'master-outage: the box stopped retrying, but no open notice of the outage stands to reword',
+      );
+    }
+  } catch (err) {
+    await db.execute(sql`UPDATE master_outages SET trigger = ${row.trigger} WHERE id = ${row.id}`);
+    throw err;
+  }
+}
+
 async function projectNameOf(projectId: string): Promise<string> {
   const [p] = rowsOf<{ name: string }>(
     await db.execute(sql`SELECT name FROM projects WHERE id = ${projectId}`),
@@ -77,33 +122,40 @@ export async function raiseMasterOutage(args: {
   now?: Date;
 }): Promise<boolean> {
   const now = (args.now ?? new Date()).toISOString();
-  const [row] = rowsOf<{ id: string; alerted_at: string | null; entity_id: string }>(
+  const [row] = rowsOf<{
+    id: string;
+    trigger: string;
+    alerted_at: string | null;
+    entity_id: string;
+  }>(
     await db.execute(sql`
       INSERT INTO master_outages (project_id, trigger, detail, entity_id, opened_at)
       VALUES (${args.projectId}, ${args.trigger}, ${args.detail}, ${args.entityId ?? ''}, ${now}::timestamptz)
       ON CONFLICT (project_id) WHERE recovered_at IS NULL
       DO UPDATE SET detail = EXCLUDED.detail
-      RETURNING id, alerted_at, entity_id`),
+      RETURNING id, trigger, alerted_at, entity_id`),
   );
   if (!row) throw new Error('raiseMasterOutage: the upsert returned no row');
-  if (row.alerted_at) return false;
+  if (row.alerted_at) {
+    if (args.trigger === 'placement_stopped' && row.trigger !== 'placement_stopped') {
+      await rewordStopped(row, args);
+    }
+    return false;
+  }
   // claim the telling first, so two heartbeats racing tell once; a telling that fails gives it back
-  const [claimed] = rowsOf<{ id: string }>(
+  // the notice is told on the entity the row keeps, so a later rewording or recovery finds it
+  const [claimed] = rowsOf<{ id: string; entity_id: string }>(
     await db.execute(sql`
       UPDATE master_outages
-         SET alerted_at = ${now}::timestamptz,
-             entity_id = CASE WHEN entity_id = '' THEN ${outageEntityId(row.id)} ELSE entity_id END
-       WHERE id = ${row.id} AND alerted_at IS NULL RETURNING id`),
+         SET alerted_at = ${now}::timestamptz, trigger = ${args.trigger},
+             entity_id = CASE WHEN entity_id = '' THEN ${args.entityId || outageEntityId(row.id)} ELSE entity_id END
+       WHERE id = ${row.id} AND alerted_at IS NULL RETURNING id, entity_id`),
   );
   if (!claimed) return false;
   try {
     const project = await projectNameOf(args.projectId);
-    const entityId = args.entityId || outageEntityId(row.id);
-    const words = args.words ?? {
-      title: `The master of ${project} is off`,
-      summary: `The master of ${project} is not serving: ${REASON[args.trigger]}. Last placement error: ${args.detail}`,
-      nextStep: `Read the error named above and fix it on the project's box; the master is placed again on the next sweep, and one line follows when it is.`,
-    };
+    const entityId = claimed.entity_id;
+    const words = args.words ?? outageWords(project, args.trigger, args.detail);
     const ports = masterFailurePorts();
     await ports.tellOwner({
       projectId: args.projectId,

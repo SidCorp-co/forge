@@ -4,7 +4,11 @@
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mintPat } from '../../src/credentials/pat.js';
-import { provideMasterFailurePorts, sweepMasterOutages } from '../../src/devices/index.js';
+import {
+  provideMasterFailurePorts,
+  sweepMasterOutages,
+  tellStandingMasterFailures,
+} from '../../src/devices/index.js';
 import { api } from '../helpers/api.js';
 import { bindTestRunner, createTestDevice, rows } from '../helpers/factories.js';
 import { seedLandedWorld, world } from '../helpers/landed-world.js';
@@ -19,7 +23,13 @@ vi.mock('../../src/devices/admissible.js', async (importOriginal) => ({
   }),
 }));
 
-const told = { operator: [] as string[], channel: [] as string[], resolved: [] as string[] };
+const told = {
+  operator: [] as string[],
+  channel: [] as string[],
+  resolved: [] as string[],
+  reworded: [] as string[],
+  open: new Set<string>(),
+};
 const MIN = 60_000;
 
 beforeEach(() => {
@@ -27,16 +37,25 @@ beforeEach(() => {
   told.operator = [];
   told.channel = [];
   told.resolved = [];
+  told.reworded = [];
+  told.open = new Set();
   provideMasterFailurePorts({
     wakeMasters: async () => undefined,
     tellOwner: async (n) => {
       told.operator.push(`${n.title} | ${n.summary}`);
+      told.open.add(n.entityId);
     },
     tellChannel: async (n) => {
       told.channel.push(n.key);
     },
     untellOwner: async (id) => {
       told.resolved.push(id);
+      told.open.delete(id);
+    },
+    rewordOwner: async (n) => {
+      if (!told.open.has(n.entityId)) return 0;
+      told.reworded.push(`${n.entityId} | ${n.summary} | ${n.nextStep}`);
+      return 1;
     },
   });
 });
@@ -67,9 +86,9 @@ const failing = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const beat = (token: string, failingList: unknown[]) =>
+const beat = (token: string, failingList: unknown[], stoppedList: unknown[] = []) =>
   api(token, 'POST', '/api/devices/heartbeat', {
-    masterPlacements: { stopped: [], failing: failingList },
+    masterPlacements: { stopped: stoppedList, failing: failingList },
   });
 
 const liveMaster = async (status: string, updatedAt: Date) => {
@@ -84,8 +103,8 @@ const liveMaster = async (status: string, updatedAt: Date) => {
 };
 
 const outages = () =>
-  rows<{ recovered_at: string | null }>(
-    sql`SELECT recovered_at FROM master_outages WHERE project_id = ${world.projectId}::uuid`,
+  rows<{ recovered_at: string | null; trigger: string }>(
+    sql`SELECT recovered_at, trigger FROM master_outages WHERE project_id = ${world.projectId}::uuid`,
   );
 
 describe('ISS-2259: one alert per outage of a project master', () => {
@@ -165,5 +184,31 @@ describe('ISS-2259: one alert per outage of a project master', () => {
     expect(told.channel[1]).toMatch(/^master-outage-recovered:/);
     expect(told.resolved).toHaveLength(1);
     expect((await outages())[0]?.recovered_at).not.toBeNull();
+  });
+
+  it('ISS-2234 c5: the box stopping after its bound rewords the one standing notice, telling nobody again', async () => {
+    await seedLandedWorld();
+    const token = await boxToken();
+    await beat(token, [failing()]);
+    expect(told.operator).toHaveLength(1);
+    expect(told.operator[0]).toContain('failing past the minutes');
+
+    // the sixth failed start: the box names it stopped, and no longer failing
+    await beat(token, [], [failing({ attempts: 6 })]);
+    await tellStandingMasterFailures(new Date());
+    expect(told.operator).toHaveLength(1);
+    expect(told.channel).toHaveLength(1);
+    expect(told.reworded).toHaveLength(1);
+    expect(told.reworded[0]).toMatch(/^master-outage:/);
+    expect(told.reworded[0]).toContain('stopped trying');
+    expect(told.reworded[0]).toContain('restart the runner daemon');
+    expect(told.reworded[0]).not.toContain('placed again on the next sweep');
+    expect((await outages())[0]?.trigger).toBe('placement_stopped');
+
+    // later beats and sweeps over the same stop reword nothing more
+    await beat(token, [], [failing({ attempts: 6 })]);
+    await tellStandingMasterFailures(new Date());
+    expect(told.reworded).toHaveLength(1);
+    expect(told.operator).toHaveLength(1);
   });
 });
