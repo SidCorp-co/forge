@@ -128,16 +128,25 @@ describe('a door collects a window of a room through the receiver (D1)', () => {
   });
 
   it('places a planted window of week-old history chunk by chunk, a live message arriving meanwhile first, waking no master', async () => {
-    const planted = new Date();
     const first = await chat.say(chat.bob, 'window probe a0');
     for (let i = 1; i < 12; i++) await chat.say(chat.bob, `window probe a${i}`, first);
     const second = await chat.say(chat.bob, 'window probe b0');
     for (let i = 1; i < 8; i++) await chat.say(chat.bob, `window probe b${i}`, second);
+    await expect
+      .poll(
+        async () =>
+          (
+            await rows<{ n: number }>(sql`SELECT count(*)::int AS n FROM support_actions
+               WHERE kind = 'message_in' AND input->>'text' LIKE 'window probe %' AND delivered_at IS NOT NULL`)
+          )[0]?.n,
+        { timeout: 40_000 },
+      )
+      .toBe(20);
     await untilReceived();
     const old = await rows<{ id: string }>(sql`
       UPDATE support_actions SET created_at = created_at - interval '3 days',
              input = jsonb_set(input, '{ts}', to_jsonb((COALESCE((input->>'ts')::timestamptz, created_at) - interval '3 days')::text))
-       WHERE kind = 'message_in' AND input->>'text' LIKE 'window probe %' AND created_at >= ${planted.toISOString()}::timestamptz
+       WHERE kind = 'message_in' AND input->>'text' LIKE 'window probe %'
       RETURNING id`);
     expect(old.length).toBe(20);
     await rows(sql`DELETE FROM conversation_placements p USING conversation_messages cm, support_actions m
@@ -194,11 +203,11 @@ describe('a door collects a window of a room through the receiver (D1)', () => {
     expect(order[1]?.some((x) => x.includes('window probe'))).toBe(false);
     expect(order.slice(2).some((t) => t.some((x) => x.includes('window probe')))).toBe(true);
     expect(Math.max(...order.map((t) => t.length))).toBeLessThanOrEqual(10);
+    expect(await wakesOf(old)).toBe(wokenBefore);
     const done = await read(since, until);
     expect([total(done, 'placed'), total(done, 'placedByCollect'), total(done, 'queued')]).toEqual([
       20, 20, 0,
     ]);
-    expect(await wakesOf(old)).toBe(wokenBefore);
   });
 
   it('queues again a collected message whose turn never started, and leaves one the receiver judged', async () => {
