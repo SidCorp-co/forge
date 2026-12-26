@@ -237,6 +237,44 @@ function secretAssignment(line: string): boolean {
   return false;
 }
 
+const logValueHoldsSecret = (value: string): boolean =>
+  outputRuleOf(value) !== null || secretAssignment(value) || proseCredential(value);
+
+function jsonLogLine(line: string, ctx: ReportContext): string | null {
+  const text = line.trim();
+  if (!text.startsWith('{') || !text.endsWith('}')) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  let masked = false;
+  let plain = true;
+  const walk = (v: unknown, named: boolean): unknown => {
+    if (typeof v === 'string') {
+      const hidden = named ? v !== '' && !isServerSecretReference(v) : logValueHoldsSecret(v);
+      masked ||= hidden;
+      return hidden ? withheldMark(ctx, named ? 'secret-named field' : 'secret-shaped') : v;
+    }
+    if (Array.isArray(v)) return v.map((x) => walk(x, named));
+    if (v === null || typeof v !== 'object') {
+      masked ||= named && v !== null;
+      return named && v !== null ? withheldMark(ctx, 'secret-named field') : v;
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, inner] of Object.entries(v)) {
+      plain &&= plainKey(k) && !randomLooking(k);
+      out[k] = walk(inner, named || isSecretNamed(k));
+    }
+    return out;
+  };
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const shown = walk(parsed, false);
+  if (!plain) return null;
+  return masked ? JSON.stringify(shown) : line;
+}
+
 const lineIsTyped = (line: string, ctx?: ReportContext): boolean =>
   line.length <= (ctx?.field === 'note' ? NOTE_MAX : LINE_MAX) &&
   line.split(/\s+/).every((t) => isTypedToken(t) || (ctx?.field === 'note' && isNoteToken(t)));
@@ -279,9 +317,10 @@ export function withheldText(raw: string, ctx: ReportContext): string {
       continue;
     }
     if (isLogText(ctx)) {
-      if (line.length > LOG_LINE_MAX) withhold('too long');
-      else if (outputRuleOf(line) !== null || secretAssignment(line) || proseCredential(line))
-        withhold('secret-shaped');
+      const json = line.length > LOG_LINE_MAX ? null : jsonLogLine(line, ctx);
+      if (json !== null) keep(json);
+      else if (line.length > LOG_LINE_MAX) withhold('too long');
+      else if (logValueHoldsSecret(line)) withhold('secret-shaped');
       else keep(line);
     } else if (line.length > LINE_MAX) withhold('too long');
     else if (lineIsTyped(line, ctx)) keep(line);

@@ -2612,7 +2612,6 @@
     "packages/core/src/servers/parity.ts": 9,
     "packages/core/src/servers/read.ts": 11,
     "packages/core/src/servers/refusal-echo.test.ts": 4,
-    "packages/core/src/servers/report-shapes.test.ts": 9,
     "packages/core/src/servers/report-shapes.ts": 52,
     "packages/core/src/servers/routes.ts": 9,
     "packages/core/src/servers/rules.ts": 32,

@@ -453,3 +453,34 @@ describe('ISS-2189: the cut marker and the restart sentence an agent writes reac
     );
   });
 });
+
+describe('a JSON log line is read field by field (ISS-2095 c21, FB-1512)', () => {
+  const logs = { kind: 'docker', action: 'logs', field: 'result' };
+  const epod = {
+    level: 'warn',
+    time: '2026-12-26T06:41:12.512Z',
+    caller: 'media/delete.go:88',
+    msg: 'CLOUDFLARE_API_TOKEN is not set, skipping CDN purge',
+    url: 'https://cdn.epod.example/media/2026/12/a1b2c3d4.jpg',
+  };
+  it('shows the ePOD line that only names a credential variable whole', () => {
+    const line = JSON.stringify(epod);
+    expect(withheldText(line, logs)).toBe(line);
+  });
+  it('masks only the field holding a value, nested ones included, and keeps the rest readable', () => {
+    const shown = withheldText(
+      JSON.stringify({ ...epod, ctx: { env: { CLOUDFLARE_API_TOKEN: V } }, note: `key ${V}` }),
+      logs,
+    );
+    expect(shown).not.toContain(V);
+    const read = JSON.parse(shown);
+    expect(read).toMatchObject({ level: 'warn', caller: epod.caller, msg: epod.msg, url: epod.url });
+    expect(read.ctx.env.CLOUDFLARE_API_TOKEN).toContain('[withheld');
+    expect(read.note).toContain('[withheld');
+  });
+  it('masks a line that is not JSON, or is cut off mid-JSON, as it did before', () => {
+    expect(withheldText(`CLOUDFLARE_API_TOKEN=${V}`, logs)).toContain('[withheld');
+    const cut = `{"level":"warn","msg":"token ${V}","url":"https://cdn.epod.exam`;
+    expect(withheldText(cut, logs)).toBe(withheldMark(logs, 'secret-shaped'));
+  });
+});
