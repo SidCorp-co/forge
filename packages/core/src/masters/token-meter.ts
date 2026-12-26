@@ -72,6 +72,44 @@ export interface TokenDay {
   heavy: number;
 }
 
+export async function readTokenDay(projectId: string, day: string) {
+  const [r] = rowsOf<{
+    passes: number;
+    tokens: string | number | null;
+    wasted: number;
+    heavy: number;
+    first_known: number;
+    first_total: string | number | null;
+    first_max: string | number | null;
+  }>(
+    await db.execute(sql`
+      SELECT count(*)::int AS passes, sum(c.weighed) AS tokens,
+             (count(*) FILTER (WHERE c.costly))::int AS wasted,
+             (count(*) FILTER (WHERE c.first_call > ${MASTER_FIXED_LOAD_TOKENS}))::int AS heavy,
+             count(c.first_call)::int AS first_known, sum(c.first_call) AS first_total,
+             max(c.first_call) AS first_max
+        FROM master_pass_costs c
+       WHERE c.project_id = ${projectId} AND c.day = ${day}::date`),
+  );
+  const passes = r?.passes ?? 0;
+  const num = (v: string | number | null | undefined) => (v == null ? null : Number(v));
+  return {
+    projectId,
+    day,
+    passes,
+    says: passes === 0 ? `no passes on ${day}` : null,
+    tokens: num(r?.tokens) ?? 0,
+    wasted: r?.wasted ?? 0,
+    firstCall: {
+      counted: r?.first_known ?? 0,
+      total: num(r?.first_total) ?? 0,
+      max: num(r?.first_max),
+      heavy: r?.heavy ?? 0,
+      overTokens: MASTER_FIXED_LOAD_TOKENS,
+    },
+  };
+}
+
 /** Every project day before `now`'s UTC day that holds a cost and has not been told, oldest first. */
 export async function untoldTokenDays(now: Date = new Date()): Promise<TokenDay[]> {
   const today = now.toISOString().slice(0, 10);
@@ -105,6 +143,15 @@ export async function untoldTokenDays(now: Date = new Date()): Promise<TokenDay[
     wasted: r.wasted,
     heavy: r.heavy,
   }));
+}
+
+export async function projectsPassedBetween(from: Date, until: Date): Promise<string[]> {
+  const rows = rowsOf<{ project_id: string }>(
+    await db.execute(sql`
+      SELECT DISTINCT project_id FROM master_passes
+       WHERE started_at >= ${from.toISOString()}::timestamptz AND started_at < ${until.toISOString()}::timestamptz`),
+  );
+  return rows.map((r) => r.project_id);
 }
 
 /** The day is told: never again. */

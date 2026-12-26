@@ -15,6 +15,7 @@ import {
   readStandDown,
   standDownSaid,
 } from '../masters/index.js';
+import { limitHoldsEveryBuilder } from '../runners/index.js';
 import { isKeepMovingTitle } from './keep-moving-title.js';
 import { supportLive } from './live-ports.js';
 import { namedOwed } from './owed-named.js';
@@ -113,6 +114,7 @@ export async function stallsOf(projectId: string, now: Date = new Date()): Promi
     const down = STOOD_DOWN_STATES.has(standingNow.state) ? await readStandDown(projectId) : null;
     const kind = down ? 'stood_down' : driverKind[standingNow.state as keyof typeof driverKind];
     if (!kind) return [];
+    if (kind === 'driver_idle' && (await limitHoldsEveryBuilder(projectId, now))) return [];
     // work waits on a driver only where core counts some admissible or owed to it, and an idle driver's
     // owed act is counted only where `system` names it (`owed-named.ts`): a stall over acts nobody can name has
     // nothing for the room agent to nudge (ISS-1590), and the nudge's own case is no act it counts

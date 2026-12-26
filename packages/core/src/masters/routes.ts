@@ -6,6 +6,7 @@ import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { readMasterOwedNow } from './owed-read.js';
 import { listMasterPasses, readMasterStandingWithSlots } from './read.js';
+import { readTokenDay } from './token-meter.js';
 
 const projectParam = z.object({ id: z.uuid() });
 const noQuery = z.strictObject({});
@@ -14,11 +15,13 @@ const passQuery = z.strictObject({
   before: z.iso.datetime({ offset: true }).optional(),
   sessionId: z.uuid().optional(),
 });
+const tokenDayQuery = z.strictObject({ day: z.iso.date().optional() });
 
 export const masterStandingRoutes = new Hono<{ Variables: AuthVars }>();
 masterStandingRoutes.use('/:id/masters/standing', requireAuth(), assertEmailVerified());
 masterStandingRoutes.use('/:id/masters/passes', requireAuth(), assertEmailVerified());
 masterStandingRoutes.use('/:id/masters/owed', requireAuth(), assertEmailVerified());
+masterStandingRoutes.use('/:id/masters/token-meter', requireAuth(), assertEmailVerified());
 
 masterStandingRoutes.get(
   '/:id/masters/standing',
@@ -77,6 +80,22 @@ masterStandingRoutes.get(
       if (gone.aborted) return new Response(null, { status: 499 });
       throw err;
     }
+  },
+);
+
+masterStandingRoutes.get(
+  '/:id/masters/token-meter',
+  zValidator(
+    'param',
+    projectParam,
+    invalid('invalid path: /api/projects/<project uuid>/masters/token-meter'),
+  ),
+  requiresOnParam('project.read', 'id'),
+  zValidator('query', tokenDayQuery),
+  async (c) => {
+    const { id: projectId } = c.req.valid('param');
+    const day = c.req.valid('query').day ?? new Date().toISOString().slice(0, 10);
+    return c.json(await readTokenDay(projectId, day));
   },
 );
 

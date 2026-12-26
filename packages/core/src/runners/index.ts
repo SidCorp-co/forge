@@ -54,7 +54,12 @@ export {
 export { atLeastVersion, CLAIM_MIN_RUNNER, claimCapableSql } from './device-cap.js';
 export { reapGhostRunners } from './ghost-reaper.js';
 export { mirrorHeartbeatToRunners } from './heartbeat-mirror.js';
-export { type RunnerHold, type RunnerHoldReason, releaseIneligibleRunners } from './ineligible.js';
+export {
+  limitHoldsEveryBuilder,
+  type RunnerHold,
+  type RunnerHoldReason,
+  releaseIneligibleRunners,
+} from './ineligible.js';
 export { detectRunnerLimit, parseUsageLimitReset, type RunnerLimit } from './limit-detect.js';
 export {
   deviceNotDisabled,

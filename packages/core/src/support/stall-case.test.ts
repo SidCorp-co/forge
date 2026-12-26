@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/src/support/stall.ts
 // @direct-test-of packages/core/src/support/keep-moving-title.ts
 // @direct-test-of packages/core/src/support/owed-named.ts
+// @direct-test-of packages/core/src/runners/ineligible.ts
 // FB-924, FB-925 (ISS-1577 extra fix): a case left unanswered while the work itself moves is not a
 // stall. Its first act is another nudge, which says into the same case and so repeats the loop.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +13,10 @@ const h = vi.hoisted(() => ({
   since: null as string | null,
   waits: [] as { on: string; act: string }[],
   cases: [{ id: 'c1', title: "Keep forge's work moving", why: 'waiting', sinceMs: 90 * 60_000 }],
+  limitEnd: null as Date | null,
 }));
+
+vi.mock('../runners/index.js', () => ({ limitHoldsEveryBuilder: async () => h.limitEnd }));
 
 vi.mock('../cases/index.js', async (orig) => ({
   ...(await orig<typeof import('../cases/index.js')>()),
@@ -113,5 +117,26 @@ describe('driver_idle counts only the owed acts that have a name (ISS-1590)', ()
     ];
     expect(await kinds()).not.toContain('driver_idle');
     h.waits = [];
+  });
+});
+
+describe('a usage limit holding every builder silences driver_idle and nothing else (ISS-2094 c9)', () => {
+  it('opens no driver_idle while the limit holds, and the same stall again once it does not', async () => {
+    h.state = 'idle';
+    h.since = new Date(Date.now() - 90 * 60_000).toISOString();
+    h.waits = [{ on: 'ISS-1', act: 'dispatch it' }];
+    h.limitEnd = new Date(Date.now() + 60 * 60_000);
+    expect(await kinds()).not.toContain('driver_idle');
+    h.limitEnd = null;
+    expect(await kinds()).toContain('driver_idle');
+  });
+
+  it('keeps driver_gone under the same limit', async () => {
+    h.state = 'none';
+    h.limitEnd = new Date(Date.now() + 60 * 60_000);
+    expect(await kinds()).toContain('driver_gone');
+    h.limitEnd = null;
+    h.waits = [];
+    h.since = null;
   });
 });

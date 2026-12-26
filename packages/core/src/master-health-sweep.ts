@@ -3,6 +3,7 @@
 // finished day, and tell the owner each issue that sat a day (REQ-130). Each part is isolated, so one that throws never starves the others.
 
 import { sweepMasterOutages, tellStandingMasterFailures } from './devices/index.js';
+import { tellGateStallWeeks } from './gate-stall-week.js';
 import { sweepIdleMasters } from './idle-master-sweep.js';
 import { logger } from './lib/logger.js';
 import { tellTokenDays } from './master-token-days.js';
@@ -18,6 +19,7 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
   failuresTold: number;
   runsReaped: number;
   daysTold: number;
+  stallWeeksTold: number;
   staleTold: number;
   unaskedTold: number;
   latePromisesTold: number;
@@ -67,6 +69,7 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
       0,
     ),
     daysTold: await part('token-days', () => tellTokenDays(now), 0),
+    stallWeeksTold: await part('gate-stall-weeks', () => tellGateStallWeeks(now), 0),
     staleTold: await part('stale-issues', () => tellStaleIssues(now), 0),
     unaskedTold: await part('unasked-person-waits', () => tellUnaskedPersonWaits(now), 0),
     latePromisesTold: await part('late-promises', () => retryLatePromises(now), 0),
@@ -89,6 +92,7 @@ export const masterHealthTimer: Timer = {
       out.failuresTold +
         out.runsReaped +
         out.daysTold +
+        out.stallWeeksTold +
         out.staleTold +
         out.unaskedTold +
         out.latePromisesTold +

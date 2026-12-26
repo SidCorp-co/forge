@@ -14,6 +14,7 @@
  * @direct-test-of packages/core/src/masters/token-meter.ts
  * @direct-test-of packages/core/src/master-health-sweep.ts
  * @direct-test-of packages/core/src/master-token-days.ts
+ * @direct-test-of packages/core/src/gate-stall-week.ts
  */
 
 import { sql } from 'drizzle-orm';
@@ -26,14 +27,16 @@ import {
   tellMasterFailure,
   tellStandingMasterFailures,
 } from '../../src/devices/index.js';
+import { gateStallWeekLine, tellGateStallWeeks, weekEndOf } from '../../src/gate-stall-week.js';
 import { tellTokenDays } from '../../src/master-token-days.js';
 import { untoldTokenDays } from '../../src/masters/token-meter.js';
-import { api } from '../helpers/api.js';
+import { api, userToken } from '../helpers/api.js';
 import {
   bindTestRunner,
   createTestDevice,
   createTestIssue,
   createTestProject,
+  createTestUser,
   rows,
 } from '../helpers/factories.js';
 import { ok, seedLandedWorld, world } from '../helpers/landed-world.js';
@@ -405,5 +408,97 @@ describe('ISS-1639: tokens are recorded per pass, project and day; a costly pass
     expect(lines).toHaveLength(1);
     expect(lines[0]?.body).toContain('1 costly pass moved no issue and wrote no decision');
     expect(lines[0]?.body).toContain('1 opened over 40k tokens before any work');
+  });
+
+  it("ISS-2094 c11: serves one day of a project's passes and first-call tokens, names a day with none, and holds a stranger to the read gate", async () => {
+    await seedLandedWorld();
+    const b = await box();
+    const sessionId = await declare(b, world.projectId);
+    await aPass(b, sessionId, {
+      record: { worked: true, refusal: null, tokens: { ...BIG, firstCall: 90_000 } },
+    });
+    await aPass(b, sessionId, {
+      record: { worked: true, refusal: null, tokens: { ...BIG, firstCall: 30_000 } },
+    });
+    await aPass(b, sessionId, { record: { worked: true, refusal: null, tokens: BIG } });
+    const today = new Date().toISOString().slice(0, 10);
+    const meter = `/api/projects/${world.projectId}/masters/token-meter`;
+    const owner = await userToken(world.ownerId);
+    const read = await ok(api(owner, 'GET', `${meter}?day=${today}`));
+    expect(read).toMatchObject({
+      day: today,
+      passes: 3,
+      says: null,
+      tokens: 1_950_000,
+      firstCall: { counted: 2, total: 120_000, max: 90_000, heavy: 1 },
+    });
+    expect(await ok(api(b.token, 'GET', meter))).toMatchObject({ day: today, passes: 3 });
+    expect(await ok(api(owner, 'GET', `${meter}?day=2020-01-01`))).toMatchObject({
+      passes: 0,
+      says: 'no passes on 2020-01-01',
+      firstCall: { counted: 0, total: 0, max: null },
+    });
+    expect((await api(owner, 'GET', `${meter}?day=yesterday`)).status).toBe(400);
+    const outsider = (await createTestUser({ verified: true })).id;
+    const stranger = await api(await userToken(outsider), 'GET', meter);
+    const sibling = await api(
+      await userToken(outsider),
+      'GET',
+      `/api/projects/${world.projectId}/masters/passes`,
+    );
+    expect(stranger.status, JSON.stringify(stranger.body)).toBe(sibling.status);
+    expect(stranger.status).toBeGreaterThanOrEqual(403);
+    expect(JSON.stringify(stranger.body)).not.toContain('passes":');
+  });
+
+  it('ISS-2094 c12: each finished week tells the owner of a worked project its gate stalls, a week with none as zero, once', async () => {
+    await seedLandedWorld();
+    const b = await box();
+    const sessionId = await declare(b, world.projectId);
+    await aPass(b, sessionId, { record: { worked: true, refusal: null, tokens: BIG } });
+    const idleProject = await createTestProject(world.ownerId, { name: 'no master here' });
+    const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60_000);
+    const week = new Date(weekEndOf(nextWeek).getTime() - 7 * 24 * 60 * 60_000)
+      .toISOString()
+      .slice(0, 10);
+    expect(await tellGateStallWeeks(new Date())).toBe(0);
+    expect(await tellGateStallWeeks(nextWeek)).toBe(1);
+    expect(await tellGateStallWeeks(nextWeek)).toBe(0);
+    const told = await rows<{ project_id: string; title: string; body: string }>(
+      sql`SELECT project_id, title, body FROM notifications
+           WHERE dedupe_key LIKE 'gate-stalls:%' AND type = 'ops_alert'`,
+    );
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({
+      project_id: world.projectId,
+      title: `Gate stalls, week of ${week}: 0 stalls, 0 h waiting`,
+      body: 'Zero stalls: no agent waited on a gate this week.',
+    });
+    expect(told.some((t) => t.project_id === idleProject)).toBe(false);
+    const line = gateStallWeekLine(
+      [
+        {
+          gate: 'merge_check',
+          stalls: 2,
+          open: 1,
+          refusals: 5,
+          waitMs: 5_400_000,
+          longestMs: 3_600_000,
+        },
+        {
+          gate: 'release_criteria',
+          stalls: 1,
+          open: 0,
+          refusals: 1,
+          waitMs: 360_000,
+          longestMs: 360_000,
+        },
+      ],
+      week,
+    );
+    expect(line.title).toBe(`Gate stalls, week of ${week}: 3 stalls, 1.6 h waiting`);
+    expect(line.body).toBe(
+      'merge_check: 2 stalls, 1.5 h waiting, 1 still waiting\nrelease_criteria: 1 stall, 0.1 h waiting',
+    );
   });
 });

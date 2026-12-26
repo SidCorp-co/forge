@@ -28,7 +28,7 @@ export type RunnerHoldReason =
   | 'below-floor';
 
 /** The columns the dispatch filter reads, plus the one name a screen shows. */
-interface RunnerLivenessRow {
+export interface RunnerLivenessRow {
   /** `devices.name` — what the Runners tab names a box; `runners.name` is on no screen. */
   deviceName: string;
   status: RunnerStatus;
@@ -185,4 +185,20 @@ export async function releaseIneligibleRunners(projectId: string): Promise<Runne
     held.push(hold);
   }
   return held;
+}
+
+export function limitEndOfEveryBuilder(rows: readonly RunnerLivenessRow[], now: Date): Date | null {
+  const builders = rows
+    .map((row) => ({ row, hold: classifyRunnerHold(row, now) }))
+    .filter(({ hold }) => hold?.reason !== 'retired' && hold?.reason !== 'device-disabled');
+  if (builders.length === 0 || builders.some(({ hold }) => hold?.reason !== 'rate-limited'))
+    return null;
+  return new Date(Math.min(...builders.map(({ row }) => row.rateLimitedUntil?.getTime() ?? 0)));
+}
+
+export async function limitHoldsEveryBuilder(
+  projectId: string,
+  now: Date = new Date(),
+): Promise<Date | null> {
+  return limitEndOfEveryBuilder(await readRunnerLiveness(projectId), now);
 }

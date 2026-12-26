@@ -85,7 +85,7 @@ export function foldStalls(acts: readonly AuditedAct[]): GateStall[] {
   return stalls;
 }
 
-interface GateStallRow {
+export interface GateStallRow {
   gate: string;
   stalls: number;
   open: number;
@@ -134,6 +134,12 @@ export function gateStallsFrame(rows: readonly GateStallRow[]): ReportFrame {
       longestHours: hoursOf(r.longestMs),
     })),
   });
+}
+
+export async function gateStallWeek(projectId: string, until: Date): Promise<GateStallRow[]> {
+  const { current } = periodPair(7, until);
+  const acts = await actsOfRefusedTokens(projectId, current.from);
+  return gateStallRows(foldStalls(acts), current, until);
 }
 
 export const gateStalls = defineAdapter({

@@ -15,4 +15,5 @@ export {
   registerReportQuery,
 } from './registry.js';
 export { etaOf } from './roadmap-eta.js';
+export { type GateStallRow, gateStallWeek } from './gate-stalls.js';
 export { type ReportAsker, runReportQuery } from './run.js';
