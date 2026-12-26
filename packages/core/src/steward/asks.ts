@@ -269,7 +269,6 @@ export async function answeredAsks(
   const ids = new Map<string, string | null>();
   const itemsOf = new Map<string, string[]>();
   const byKind = new Map<StandingSubjectKind, Set<string>>();
-  // each item first named by an ask that is not its own is looked up side by side, each key once
   const looked = new Map<string, Promise<string | null> | null>();
   for (const ask of asks) {
     for (const on of answeredOnOf(ask)) {
@@ -309,11 +308,6 @@ export async function answeredAsks(
   return new Set(asks.filter(answered).map((ask) => ask.id));
 }
 
-/**
- * The open asks the standings `rows` settle. Each ask is read side by side, the reads one item or one
- * release shares asked once: read one after another, a project's thirty asks sent a hundred and
- * seventy statements in a row on the owed read's path (ISS-2304).
- */
 export async function asksToSettle(
   projectId: string,
   open: readonly AskRow[],

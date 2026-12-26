@@ -83,15 +83,9 @@ async function withNotes(projectId: string, items: ItemStanding[]): Promise<Item
   return items.map((i) => ({ ...i, note: notes.get(i.subject.id) ?? null }));
 }
 
-/**
- * Every open item's standing in a project, stuck first (oldest first), then by key (BC-8). Read once a
- * request: the owed read's standings and steward-asks parts each read it, and on forge-dev the second
- * read doubled the heaviest statements of the request (ISS-2304).
- */
 export const openStandings: OpenStandingsRead = (projectId) =>
   memoizedRead(`openStandings:${projectId}`, () => readOpenStandings(projectId));
 
-/** One collator for every comparison: `localeCompare` with options builds one per call. */
 const KEY_ORDER = new Intl.Collator('en', { numeric: true });
 
 async function readOpenStandings(projectId: string): Promise<ItemStanding[]> {

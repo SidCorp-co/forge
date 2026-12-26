@@ -24,10 +24,6 @@ export const STEWARD_GRANTS: readonly ProjectPermission[] = [
   'suggestions.approve',
 ];
 
-/**
- * The project's steward account where one was minted, else null; never mints one. Read once a read
- * request: each open ask's answer asked it again (ISS-2304).
- */
 export function heldStewardOf(projectId: string): Promise<string | null> {
   return memoizedRead(`heldSteward:${projectId}`, async () => {
     const [row] = await db

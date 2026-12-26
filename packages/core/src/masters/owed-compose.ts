@@ -49,7 +49,6 @@ export type OwedComposed = {
 const part = <T>(name: string, read: () => Promise<T>): Promise<T> =>
   withQueryLeg(`owed-${name}`, read);
 
-/** Each of `parts` awaited side by side, answered under its own name. */
 async function together<T extends Record<string, Promise<unknown>>>(
   parts: T,
 ): Promise<{ [K in keyof T]: Awaited<T[K]> }> {
@@ -60,11 +59,6 @@ async function together<T extends Record<string, Promise<unknown>>>(
   };
 }
 
-/**
- * Every part is asked at once, the few that need another's answer chained on it: a part awaited after
- * the others put its own time on top of theirs, and on forge-dev the parts awaited one by one after the
- * first wave (room asks, live checks, warned notes and the rest) added three seconds (ISS-2304).
- */
 export async function composeOwed(
   deviceId: string,
   projectId: string,

@@ -17,10 +17,6 @@ export interface OwedBreakdown {
   overdue: boolean;
 }
 
-/**
- * Read from the one requirement standing read (`list-rows.ts:requirementStandingsOf`) the owed read's
- * standings part reads, never a second build of it (ISS-2304).
- */
 export async function owedBreakdowns(projectId: string): Promise<OwedBreakdown[]> {
   const delivering = new Set<string>(DELIVERING_STATUSES);
   return (await requirementStandingsOf(projectId))

@@ -103,7 +103,6 @@ beforeAll(async () => {
 
 afterAll(closeWorld);
 
-/** What the reads sent on this seed after ISS-2304's second round (176; 195 before it), with a tenth's headroom. */
 const OWED_STATEMENTS = 194;
 const LIST_STATEMENTS = 54;
 
@@ -132,7 +131,6 @@ describe('the board list and the owed read at forge-dev size', () => {
   it('builds the requirement standings once: the breakdowns part reads them from the standings part', async () => {
     const m = await measured(`/api/projects/${projectId}/masters/owed`);
     expect(m.status, m.text.slice(0, 600)).toBe(200);
-    // the part as Server-Timing names it, `owed-breakdowns;dur=…;desc="N queries"`
     const sent = Number(/owed-breakdowns;dur=[\d.]+;desc="(\d+) quer/.exec(m.timing)?.[1] ?? NaN);
     expect(sent, m.timing).toBe(0);
   }, 600_000);
@@ -148,7 +146,6 @@ describe('the board list and the owed read at forge-dev size', () => {
       try {
         const q = unsafe(...args);
         sent += 1;
-        // the caller leaves once the read is under way, its parts all asked
         if (sent === 20) gone.abort();
         return q;
       } catch (err) {
@@ -162,13 +159,11 @@ describe('the board list and the owed read at forge-dev size', () => {
         signal: gone.signal,
       });
       expect(res.status).toBe(499);
-      // what a part still had in hand settles; nothing more is sent after it
       await new Promise((r) => setTimeout(r, 2_000));
     } finally {
       client.unsafe = unsafe;
     }
     expect(refused).toBeGreaterThan(0);
-    // the whole read sends some 176 statements on this seed
     expect(sent).toBeLessThan(60);
   }, 600_000);
 

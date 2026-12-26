@@ -2460,7 +2460,6 @@
     "packages/core/src/requirements/link-routes.ts": 5,
     "packages/core/src/requirements/list-rows.ts": 10,
     "packages/core/src/requirements/near-duplicate.ts": 29,
-    "packages/core/src/requirements/owed-breakdowns.ts": 6,
     "packages/core/src/requirements/owed-revisions.ts": 10,
     "packages/core/src/requirements/picture-rules.test.ts": 4,
     "packages/core/src/requirements/picture-rules.ts": 21,

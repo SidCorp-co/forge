@@ -27,13 +27,10 @@ export async function heardWithContext(projectId: string, signal?: AbortSignal) 
   const askedOfOwed = await askedOf(owed.filter((m) => !m.answeredBy));
   signal?.throwIfAborted();
   await recordStatusDue(owed.filter((m) => !askedOfOwed.has(m.id) && !m.answeredBy));
-  // each listed thread's context is asked side by side: awaited as each was first met, ten threads
-  // read one after another (ISS-2304)
   for (const m of owed) {
     const at = `${m.rid}\u0000${m.thread}`;
     if (listed.has(m.id) && !pushed.has(at)) {
       const read = pushedContextOf(projectId, m.rid, m.thread);
-      // awaited in the loop below, where its failure is thrown; never an unhandled rejection meanwhile
       read.catch(() => undefined);
       pushed.set(at, read);
     }

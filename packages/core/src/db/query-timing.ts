@@ -24,7 +24,6 @@ export interface QueryTiming {
   /** Every outbound HTTP call the request waited on, and each provider's share ({@link outboundCall}). */
   http: HttpClock;
   httpBy: Map<string, HttpClock>;
-  /** Set by a read whose caller may drop it ({@link stopStatementsOn}): once aborted, no statement of the request is sent. */
   gone?: AbortSignal;
 }
 
@@ -127,13 +126,6 @@ export async function withQueryLeg<T>(name: string, fn: () => Promise<T>): Promi
   }
 }
 
-/**
- * Sends no further statement of the current request once `signal` aborts: each one then refuses with
- * the signal's reason before it reaches the pool. A read composed of many parts side by side (the
- * owed read, `masters/owed-compose.ts`) cannot check the signal between them, and on forge-dev a
- * dropped owed read kept core working for minutes after its caller left (ISS-2207 c6). A read only:
- * a write half done would be left half done.
- */
 export function stopStatementsOn(signal: AbortSignal | undefined): void {
   const t = timings.getStore();
   if (t && signal) t.gone = signal;

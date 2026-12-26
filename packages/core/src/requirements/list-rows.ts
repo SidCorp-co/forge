@@ -47,11 +47,6 @@ export async function listRowsOf(projectId: string) {
 }
 
 /**
- * Every requirement's standing as no viewer reads it, keyed by id with its key, title, sequence and
- * status: the one standing read (REQ-48 BC-8), the owed breakdowns and the steward's sweep, where
- * nothing reads as anyone's own. Read once a request, and its states and coverage offered to the
- * release facts (`standing-share.ts`): the owed read's standings, breakdowns and release-acts parts
- * each built it (ISS-2304).
  */
 export function requirementStandingsOf(projectId: string) {
   return memoizedRead(`requirementStandingRows:${projectId}`, () =>

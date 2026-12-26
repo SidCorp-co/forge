@@ -103,10 +103,8 @@ const latest = (...times: (string | null)[]) =>
 
 type Facts = {
   key: (seq: number) => string;
-  /** Each issue's live `blocks` edges, as the blocker (`from`) and as the dependent (`to`). */
   edgesFrom: ReadonlyMap<string, BlockingEdge[]>;
   edgesTo: ReadonlyMap<string, BlockingEdge[]>;
-  /** Each issue's criteria rows, grouped once: a scan of every row per issue cost the standings read a quarter of its time on a project of a thousand issues (ISS-2304). */
   criteria: ReadonlyMap<string, Awaited<ReturnType<typeof criteriaOf>>>;
   requirements: Awaited<ReturnType<typeof requirementsOf>>;
   changedTraced: Map<string, { code: string; revision: number }[]>;
