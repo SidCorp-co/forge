@@ -129,6 +129,17 @@ async function parksKeptByAnswer(ids: readonly string[]): Promise<Set<string>> {
   return new Set(rows.map((r) => r.id));
 }
 
+const EVER = new Date(0);
+
+export function itemHeld(
+  kind: 'issue' | 'feedback' | 'workflow',
+  d: Parameters<typeof heldByDecision>[0],
+  since: Date,
+  now: Date,
+) {
+  return heldByDecision(d, kind === 'feedback' && d?.until ? EVER : since, now);
+}
+
 /**
  * The items a decision holds: a requirement's standing already names the hold in its rule; an
  * issue's, feedback item's or workflow's newest decision is read by the same rule against when its
@@ -153,7 +164,7 @@ async function heldIds(
     }
     for (const i of ofKind) {
       const d = newest.get(i.subject.id) ?? null;
-      const hold = heldByDecision(d, new Date(i.since), now);
+      const hold = itemHeld(kind, d, new Date(i.since), now);
       if (!hold) continue;
       held.add(i.subject.id);
       holds.set(i.subject.id, {
