@@ -3,12 +3,19 @@
  * issue-ready checklist the open move asks, and never passes through `open`, where a pool run could
  * claim it first. Planted from agenfold FB-416: its driver held a draft, `draft → in_progress` was
  * refused ILLEGAL_TRANSITION, and the only way on was through `open`. A run that took a draft and
- * ended goes back to `draft`, never to `open` (the recovery edge r26 draws).
+ * died goes back to `draft`, never to `open` (the recovery edge r26 draws). A run that took a draft
+ * and was closed as finished (`run close`, outcome `ended`) stays at `in_progress` with its lease
+ * given back, its committed work its master's to land: agenfold ISS-570 and ISS-571 went back to
+ * `draft`, and the landing recorded after walked them through `open` again (FB-1554).
+ *
+ * @direct-test-of packages/core/src/devices/run-issue-return.ts
+ * @direct-test-of packages/core/src/agent-sessions/session-transition.ts
  */
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { db } from '../../src/db/client.js';
 import { api } from '../helpers/api.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
@@ -177,28 +184,36 @@ describe('a draft its holder takes (ISS-834)', () => {
   });
 });
 
-describe('a run that took a draft and ended (r26 hand-back)', () => {
-  it('goes back to draft, never to open, with nothing holding it', async () => {
-    const issue = await readyDraft();
-    const opened = await api(
-      boxPat,
-      'POST',
-      '/api/devices/me/run-sessions',
-      { projectId, runId: randomUUID(), issueKeys: [issue.key], name: issue.key },
-      LIFECYCLE,
-    );
-    expect(opened.status, JSON.stringify(opened.body)).toBe(200);
-    const sessionId = String((opened.body as Doc).sessionId);
-    const taken = await take(issue.id);
-    expect(taken.status, JSON.stringify(taken.body)).toBe(200);
+/** A run declared over a fresh ready draft, which it then takes to `in_progress`. */
+async function takenByRun() {
+  const issue = await readyDraft();
+  const opened = await api(
+    boxPat,
+    'POST',
+    '/api/devices/me/run-sessions',
+    { projectId, runId: randomUUID(), issueKeys: [issue.key], name: issue.key },
+    LIFECYCLE,
+  );
+  expect(opened.status, JSON.stringify(opened.body)).toBe(200);
+  const taken = await take(issue.id);
+  expect(taken.status, JSON.stringify(taken.body)).toBe(200);
+  return { ...issue, sessionId: String((opened.body as Doc).sessionId) };
+}
 
-    const closed = await api(
-      boxPat,
-      'POST',
-      `/api/devices/me/run-sessions/${sessionId}/close`,
-      { outcome: 'ended' },
-      LIFECYCLE,
-    );
+const closeRun = (sessionId: string, outcome: 'ended' | 'died') =>
+  api(
+    boxPat,
+    'POST',
+    `/api/devices/me/run-sessions/${sessionId}/close`,
+    { outcome, claimHolders: ['iss-draft-builder'] },
+    LIFECYCLE,
+  );
+
+describe('a run that took a draft and died (r26 hand-back)', () => {
+  it('goes back to draft, never to open, with nothing holding it', async () => {
+    const issue = await takenByRun();
+
+    const closed = await closeRun(issue.sessionId, 'died');
 
     expect(closed.status, JSON.stringify(closed.body)).toBe(200);
     expect(await statusOf(issue.id)).toBe('draft');
@@ -206,5 +221,48 @@ describe('a run that took a draft and ended (r26 hand-back)', () => {
       'draft→in_progress',
       'in_progress→draft',
     ]);
+  });
+});
+
+describe('a run that took a draft and was closed as finished (FB-1554)', () => {
+  it('stays at in_progress, its lease given back and the issue saying why', async () => {
+    const issue = await takenByRun();
+
+    const closed = await closeRun(issue.sessionId, 'ended');
+
+    expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+    expect((closed.body as Doc).returned).toEqual([]);
+    expect(await statusOf(issue.id)).toBe('in_progress');
+    expect((await movesOf(issue.id)).map((m) => `${m.from_status}→${m.to_status}`)).toEqual([
+      'draft→in_progress',
+    ]);
+    const [session] = await rows<{ status: string }>(sql`
+      SELECT status FROM agent_sessions WHERE id = ${issue.sessionId}`);
+    expect(session?.status, 'the lease a live run session carries was not given back').toBe(
+      'completed',
+    );
+    const kept = await rows<{ payload: Doc }>(sql`
+      SELECT payload FROM activity_log WHERE issue_id = ${issue.id} AND action = 'issue.handBackKept'`);
+    expect(kept.map((k) => k.payload)).toMatchObject([
+      { status: 'in_progress', wouldReturnTo: 'draft' },
+    ]);
+    expect(String(kept[0]?.payload.reason)).toContain('its run was closed as finished');
+  });
+
+  it('keeps it there when the hand-back the close owed is retried by the sweep', async () => {
+    const issue = await takenByRun();
+    expect((await closeRun(issue.sessionId, 'ended')).status).toBe(200);
+    await db.execute(sql`
+      UPDATE agent_sessions SET metadata = metadata || '{"handBackOwed":"lease"}'::jsonb
+       WHERE id = ${issue.sessionId}`);
+    const { retryOwedHandBacks } = await import('../../src/agent-sessions/index.js');
+
+    const swept = await retryOwedHandBacks();
+
+    expect(swept.owed).toBeGreaterThanOrEqual(1);
+    expect(await statusOf(issue.id)).toBe('in_progress');
+    const [mark] = await rows<{ owed: string | null }>(sql`
+      SELECT metadata ->> 'handBackOwed' AS owed FROM agent_sessions WHERE id = ${issue.sessionId}`);
+    expect(mark?.owed, 'a lease-only hand-back stays owed forever').toBeNull();
   });
 });

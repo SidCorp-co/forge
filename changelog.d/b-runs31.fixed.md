@@ -1,0 +1,1 @@
+**Closing a finished builder run leaves its issue in progress for its master to land.** `forge-runner run close` gives back the lease without returning the issue to where it was taken from. A run that died still hands it back.

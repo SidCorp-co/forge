@@ -1,5 +1,5 @@
 /**
- * Giving a run's issues back when its run session ends, whatever the outcome
+ * Giving a run's issues back when its run session ends
  * (`agent-sessions/session-transition.ts:transitionSessions` calls it on every end).
  *
  * The lease needs nothing here — it is derived from a live run session naming
@@ -22,6 +22,12 @@
  * open a run over an issue already `in_progress`, and the floor is then the defect.
  * That case is counted here and healed where run sessions are admitted. The move is the kernel's
  * recovery edge (a `recovery` edge of `@forge/contracts/issue-machine:ISSUE_MACHINE`), refused while anything holds it.
+ *
+ * A run the box closed as finished (`run close`, outcome `ended`) is not a run that died there: its
+ * work is committed and its master lands it next, so its end gives back the lease alone and the
+ * issue stays `in_progress`, said on the issue as the landed case is (`keepStatus`). Returned to the
+ * filing's `draft`, the landing recorded after it walked draft → open → in_progress again and stood
+ * at `in_progress:test` (agenfold ISS-570, ISS-571, FB-1554).
  */
 
 import {
@@ -83,6 +89,25 @@ async function readRun(runId: string): Promise<RunRow | null> {
  * no run's end may do. Landed is the reconciler's own reading (`pipeline/wedge-landed.ts:
  * landedWorkStands`): a recorded mark the issue was not reopened after.
  */
+/** A run closed as finished keeps its issue where it stands, and the issue says why (FB-1554). */
+async function keepFinished(
+  runId: string,
+  issue: { id: string; status: string },
+  args: { key: string; target: IssueStatus; reason: string; actor: TransitionActor },
+): Promise<void> {
+  const why = `${args.reason}: its run was closed as finished, so it stays at ${issue.status} rather than going back to ${args.target}, its lease given back for its master to land the work`;
+  logger.info(
+    { runId, issueKey: args.key, status: issue.status },
+    'run-issue-return: kept a finished run’s issue where it stands',
+  );
+  await safeRecordActivity({
+    issueId: issue.id,
+    actor: { type: 'device', id: args.actor.id, agency: 'agent' },
+    action: 'issue.handBackKept',
+    payload: { runId, status: issue.status, wouldReturnTo: args.target, reason: why },
+  });
+}
+
 async function keepLanded(
   runId: string,
   issue: { id: string; status: string },
@@ -139,7 +164,7 @@ async function keysHeldByAnotherLiveRun(runId: string, projectId: string): Promi
  */
 export async function returnIssuesForRun(
   runId: string,
-  opts: { reason: string },
+  opts: { reason: string; keepStatus?: boolean },
 ): Promise<ReturnedIssue[]> {
   const run = await readRun(runId);
   if (!run || run.keys.length === 0) return [];
@@ -222,6 +247,10 @@ export async function returnIssuesForRun(
     const landed = issue.mergedAt ? await landedWorkStands(db, issue.id) : null;
     if (landed) {
       await keepLanded(runId, issue, landed, { key, target, reason: opts.reason, actor });
+      continue;
+    }
+    if (opts.keepStatus) {
+      await keepFinished(runId, issue, { key, target, reason: opts.reason, actor });
       continue;
     }
     try {

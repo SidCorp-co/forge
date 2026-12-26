@@ -57,16 +57,17 @@ function isCancelEnd(args: { to: string; reason?: string | null }): boolean {
  * on it, or by the caller over `owedHandBacks` when it passes `handBack: 'caller'` because it
  * answers the keys. A close that rolls back takes the owed mark with it and runs no hook, so the
  * issues stay where they stood (VISION: state-never-lies); a hand-back that fails after the
- * commit stays owed for the `run-hand-back-retry` sweep.
+ * commit stays owed for the `run-hand-back-retry` sweep, at the scope the end gave it.
  */
 export async function transitionSessions<K extends keyof SessionRow = keyof SessionRow>(
   exec: KernelExecutor,
   args: TransitionArgs<'session', K>,
-  opts: { handBack?: 'after-commit' | 'caller' } = {},
+  opts: { handBack?: 'after-commit' | 'caller'; handBackScope?: HandBackScope } = {},
 ): Promise<
   TransitionResult<Pick<SessionRow, K | 'id'>> & { returned: string[]; owedHandBacks: string[] }
 > {
   const ending = ENDED.includes(args.to);
+  const scope = opts.handBackScope ?? 'status';
   const returning =
     ending && args.returning
       ? ([...args.returning, 'metadata', 'kind', 'pipelineRunId'] as K[])
@@ -113,9 +114,9 @@ export async function transitionSessions<K extends keyof SessionRow = keyof Sess
           });
         }
         const owed = runSessionRuns(rows);
-        await markHandBacksOwed(tx, owed);
+        await markHandBacksOwed(tx, owed, scope);
         if (owed.length > 0 && exec !== db && opts.handBack !== 'caller') {
-          afterCommit(() => void settleHandBacks(owed, handBackReason(args)));
+          afterCommit(() => void settleHandBacks(owed, handBackReason(args), scope));
         }
       }
     },
@@ -124,7 +125,7 @@ export async function transitionSessions<K extends keyof SessionRow = keyof Sess
   const owedHandBacks = ending ? runSessionRuns(result.rows) : [];
   if (ending && result.rows.length > 0) {
     if (exec === db) {
-      returned = await settleHandBacks(owedHandBacks, handBackReason(args));
+      returned = await settleHandBacks(owedHandBacks, handBackReason(args), scope);
     }
     await fireSessionBridges(exec, result.rows, args.returning === undefined);
     await descendFrom(
@@ -150,13 +151,30 @@ function handBackReason(args: { to: string; source: string; reason?: string | nu
   return `its run session ended ${args.to} (${args.reason ?? args.source})`;
 }
 
+/**
+ * What an ended run session's hand-back gives back. `status`: each issue it left `in_progress` goes
+ * back to where the run took it from, and its lease with it. `lease`: the lease alone, the issue
+ * staying `in_progress` — a run the box closed as finished (`run close`, outcome `ended`) leaves its
+ * committed work for its master to land, and a return to the filing's `draft` stalled the landing
+ * after it (FB-1554).
+ */
+export type HandBackScope = 'status' | 'lease';
+
+/** How the owed mark spells each scope: `true` is a whole return, as every mark before scopes was. */
+const OWED_MARK: Record<HandBackScope, string> = { status: 'true', lease: 'lease' };
+
 /** Written in the ending flip's transaction, so the owed hand-back commits or rolls back with it. */
-async function markHandBacksOwed(exec: KernelExecutor, runIds: string[]): Promise<void> {
+async function markHandBacksOwed(
+  exec: KernelExecutor,
+  runIds: string[],
+  scope: HandBackScope,
+): Promise<void> {
   if (runIds.length === 0) return;
+  const mark = scope === 'lease' ? sql`to_jsonb(${OWED_MARK.lease}::text)` : sql`to_jsonb(true)`;
   await exec
     .update(agentSessions)
     .set({
-      metadata: sql`COALESCE(${agentSessions.metadata}, '{}'::jsonb) || jsonb_build_object(${HAND_BACK_OWED}::text, true)`,
+      metadata: sql`COALESCE(${agentSessions.metadata}, '{}'::jsonb) || jsonb_build_object(${HAND_BACK_OWED}::text, ${mark})`,
     })
     .where(
       and(inArray(agentSessions.pipelineRunId, runIds), eq(agentSessions.kind, RUN_SESSION_KIND)),
@@ -166,20 +184,21 @@ async function markHandBacksOwed(exec: KernelExecutor, runIds: string[]): Promis
 /**
  * The kernel's hand-back (workflow `issue-lifecycle` rev 8), run once the end that owes it has
  * committed: each run returns every issue it still has at `in_progress`, held by nothing else, to
- * the status it took it from, along the issue machine's recovery edges, and its owed mark clears.
- * A run whose return fails stays owed for the `run-hand-back-retry` sweep. Answers the keys of
- * the issues handed back.
+ * the status it took it from, along the issue machine's recovery edges, and its owed mark clears;
+ * at scope `lease` the statuses stay and only the lease is given back. A run whose return fails
+ * stays owed for the `run-hand-back-retry` sweep. Answers the keys of the issues handed back.
  */
 export async function settleHandBacks(
   runIds: readonly string[],
   reason: string,
+  scope: HandBackScope = 'status',
 ): Promise<string[]> {
   if (runIds.length === 0) return [];
   const { returnIssuesForRun } = await import('../devices/index.js');
   const returned: string[] = [];
   for (const runId of runIds) {
     try {
-      const back = await returnIssuesForRun(runId, { reason });
+      const back = await returnIssuesForRun(runId, { reason, keepStatus: scope === 'lease' });
       returned.push(...back.map((r) => r.issueKey));
       await db
         .update(agentSessions)
@@ -202,19 +221,27 @@ const HAND_BACK_OWED = 'handBackOwed';
 /** Repeats every hand-back an ended run session still owes; a run's mark clears once its return lands. */
 export async function retryOwedHandBacks(): Promise<{ owed: number; returned: number }> {
   const owed = await db
-    .selectDistinct({ runId: agentSessions.pipelineRunId })
+    .selectDistinct({
+      runId: agentSessions.pipelineRunId,
+      mark: sql<string>`${agentSessions.metadata} ->> ${HAND_BACK_OWED}`,
+    })
     .from(agentSessions)
     .where(
       and(
         eq(agentSessions.kind, RUN_SESSION_KIND),
         inArray(agentSessions.status, [...ENDED]),
-        sql`${agentSessions.metadata} ->> ${HAND_BACK_OWED} = 'true'`,
+        sql`${agentSessions.metadata} ->> ${HAND_BACK_OWED} IN (${OWED_MARK.status}, ${OWED_MARK.lease})`,
       ),
     )
     .limit(50);
-  const runIds = owed.flatMap(({ runId }) => (runId ? [runId] : []));
-  const returned = (await settleHandBacks(runIds, 'its ended run session owed this hand-back'))
-    .length;
+  let returned = 0;
+  for (const scope of ['status', 'lease'] as const) {
+    const runIds = owed.flatMap(({ runId, mark }) =>
+      runId && mark === OWED_MARK[scope] ? [runId] : [],
+    );
+    returned += (await settleHandBacks(runIds, 'its ended run session owed this hand-back', scope))
+      .length;
+  }
   return { owed: owed.length, returned };
 }
 

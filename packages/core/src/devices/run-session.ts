@@ -437,8 +437,10 @@ function runSessionCause(args: {
 }
 
 /**
- * Record that a run session ended. Once the flip commits, it hands back what it left `in_progress`,
- * whatever the outcome, and answers those keys.
+ * Record that a run session ended. Once the flip commits, it hands back what it left `in_progress`
+ * and answers those keys: a run that died or was ended idle returns each issue to where it took it
+ * from; a run the box closed as finished (`ended`) gives back its lease and leaves the issue
+ * `in_progress`, its committed work its master's to land (FB-1554).
  */
 export async function closeRunSession(input: {
   deviceId: string;
@@ -466,6 +468,7 @@ export async function closeRunSession(input: {
     );
   if (!row) return null;
   const failing = FAILING_OUTCOMES.includes(args.outcome);
+  const handBackScope = args.outcome === 'ended' ? 'lease' : 'status';
   const cause = runSessionCause(args);
   // Only a close that ended the run gives its claims back: a run that died or was ended idle may
   // be one whose work a person has to see, and the plugin's own `--stopped` is how that is said.
@@ -503,7 +506,7 @@ export async function closeRunSession(input: {
         actor: { type: 'system' },
         source: 'run-session-close',
       },
-      { handBack: 'caller' },
+      { handBack: 'caller', handBackScope },
     );
     if (flip.rows.length > 0 && row.runId) {
       await closeRunIfOneShotInTx(tx, row.runId, failing ? 'failed' : 'completed', cause);
@@ -519,6 +522,7 @@ export async function closeRunSession(input: {
   const returned = await settleHandBacks(
     closed.owedHandBacks,
     `its run session ended (run_session_${args.outcome})`,
+    handBackScope,
   );
   const claimsReleased = await releaseClaims();
   logger.info(

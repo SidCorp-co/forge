@@ -4,7 +4,9 @@
  * 8ab74c9f while its builder's run held it at `in_progress`, and 32 s later that run ended and the
  * hand-back returned it to `open`, landed work reading as never started. The return is skipped and
  * the issue says why (`issue.handBackKept`). Work with no mark, and a mark the issue was reopened
- * after, are still handed back. Through the box's own open and close, against real Postgres.
+ * after, are still handed back by a run that died; a run closed as finished keeps its issue whatever
+ * it carries (FB-1554, draft-holder-take-e2e). Through the box's own open and close, against real
+ * Postgres.
  *
  * @direct-test-of packages/core/src/devices/run-issue-return.ts
  * @direct-test-of packages/core/src/devices/run-session.ts
@@ -84,8 +86,8 @@ async function merged(issueId: string, at = new Date()) {
      WHERE id = ${issueId}`);
 }
 
-const closed = (sessionId: string) =>
-  api(box, 'POST', `/api/devices/me/run-sessions/${sessionId}/close`, { outcome: 'ended' });
+const closed = (sessionId: string, outcome: 'ended' | 'died' = 'ended') =>
+  api(box, 'POST', `/api/devices/me/run-sessions/${sessionId}/close`, { outcome });
 
 const statusOf = async (issueId: string) =>
   (await rows<{ status: string }>(sql`SELECT status FROM issues WHERE id = ${issueId}`))[0]?.status;
@@ -116,11 +118,11 @@ describe("a run's end over work merged while it held it (adminhub-fe ISS-50)", (
   });
 });
 
-describe("a run's end over work that did not land", () => {
+describe("a run's death over work that did not land", () => {
   it('still hands an unmerged issue back to where its run took it from', async () => {
     const issue = await building('open');
 
-    expect((await closed(issue.sessionId)).status).toBe(200);
+    expect((await closed(issue.sessionId, 'died')).status).toBe(200);
 
     expect(await statusOf(issue.id)).toBe('open');
     expect(await kept(issue.id)).toEqual([]);
@@ -133,7 +135,7 @@ describe("a run's end over work that did not land", () => {
       INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, source, actor_type, actor_agency, created_at)
       VALUES ('issue', ${issue.id}, 'awaiting_release', 'reopen', 'issues', 'user', 'human', now() - interval '1 hour')`);
 
-    expect((await closed(issue.sessionId)).status).toBe(200);
+    expect((await closed(issue.sessionId, 'died')).status).toBe(200);
 
     expect(await statusOf(issue.id)).toBe('reopen');
     expect(await kept(issue.id)).toEqual([]);
