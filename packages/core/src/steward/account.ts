@@ -11,6 +11,7 @@ import { STEWARD_ACCOUNT_NAME } from '@forge/contracts/steward-runtime';
 import { eq } from 'drizzle-orm';
 import { insertAgentAccount, setUserDisplayName } from '../auth/index.js';
 import { db } from '../db/client.js';
+import { memoizedRead } from '../db/read-memo.js';
 import { projects } from '../db/schema.js';
 import { stewardAccounts } from '../db/schema-steward-runs.js';
 import { lockXact } from '../lib/advisory-lock.js';
@@ -23,14 +24,19 @@ export const STEWARD_GRANTS: readonly ProjectPermission[] = [
   'suggestions.approve',
 ];
 
-/** The project's steward account where one was minted, else null; never mints one. */
-export async function heldStewardOf(projectId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ userId: stewardAccounts.userId })
-    .from(stewardAccounts)
-    .where(eq(stewardAccounts.projectId, projectId))
-    .limit(1);
-  return row?.userId ?? null;
+/**
+ * The project's steward account where one was minted, else null; never mints one. Read once a read
+ * request: each open ask's answer asked it again (ISS-2304).
+ */
+export function heldStewardOf(projectId: string): Promise<string | null> {
+  return memoizedRead(`heldSteward:${projectId}`, async () => {
+    const [row] = await db
+      .select({ userId: stewardAccounts.userId })
+      .from(stewardAccounts)
+      .where(eq(stewardAccounts.projectId, projectId))
+      .limit(1);
+    return row?.userId ?? null;
+  });
 }
 
 /** The project's steward account, minted with its membership the first time it is asked for. */

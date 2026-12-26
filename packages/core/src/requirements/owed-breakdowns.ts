@@ -5,11 +5,8 @@
  * requirement.agreed wake was heard, and an overdue one is shown on the next pass.
  */
 
-import { DELIVERING_STATUSES, requirementKey } from '@forge/contracts/requirements';
-import { and, eq, inArray } from 'drizzle-orm';
-import { db } from '../db/client.js';
-import { requirements } from '../db/schema-requirements.js';
-import { standingsOf } from './standing-read.js';
+import { DELIVERING_STATUSES } from '@forge/contracts/requirements';
+import { requirementStandingsOf } from './list-rows.js';
 
 export interface OwedBreakdown {
   requirementId: string;
@@ -20,39 +17,27 @@ export interface OwedBreakdown {
   overdue: boolean;
 }
 
+/**
+ * Read from the one requirement standing read (`list-rows.ts:requirementStandingsOf`) the owed read's
+ * standings part reads, never a second build of it (ISS-2304).
+ */
 export async function owedBreakdowns(projectId: string): Promise<OwedBreakdown[]> {
-  const rows = await db
-    .select({
-      id: requirements.id,
-      projectId: requirements.projectId,
-      reqSeq: requirements.reqSeq,
-      title: requirements.title,
-      status: requirements.status,
-      currentRevision: requirements.currentRevision,
-      ownerId: requirements.ownerId,
-      updatedAt: requirements.updatedAt,
-    })
-    .from(requirements)
-    .where(
-      and(
-        eq(requirements.projectId, projectId),
-        inArray(requirements.status, [...DELIVERING_STATUSES]),
-      ),
-    )
-    .orderBy(requirements.reqSeq);
-  const standings = await standingsOf(projectId, rows, null);
-  return rows.flatMap((r) => {
-    const task = standings.get(r.id)?.tasks.find((t) => t.kind === 'breakdown');
-    if (task?.kind !== 'breakdown') return [];
-    return [
-      {
-        requirementId: r.id,
-        key: requirementKey(r.reqSeq),
-        title: r.title,
-        revision: task.revision,
-        dueAt: task.dueAt,
-        overdue: task.overdue,
-      },
-    ];
-  });
+  const delivering = new Set<string>(DELIVERING_STATUSES);
+  return (await requirementStandingsOf(projectId))
+    .filter((r) => delivering.has(r.status))
+    .sort((a, b) => a.reqSeq - b.reqSeq)
+    .flatMap((r) => {
+      const task = r.standing.tasks.find((t) => t.kind === 'breakdown');
+      if (task?.kind !== 'breakdown') return [];
+      return [
+        {
+          requirementId: r.id,
+          key: r.key,
+          title: r.title,
+          revision: task.revision,
+          dueAt: task.dueAt,
+          overdue: task.overdue,
+        },
+      ];
+    });
 }

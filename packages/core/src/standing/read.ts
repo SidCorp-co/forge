@@ -17,6 +17,7 @@ import type {
   StewardNote,
   StewardNoteSubjectKind,
 } from '@forge/contracts/steward';
+import { memoizedRead } from '../db/read-memo.js';
 import { feedbackStandingsOf } from '../feedback/index.js';
 import { listIssueStanding } from '../issues/index.js';
 import { masterServingOf } from '../masters/index.js';
@@ -82,8 +83,18 @@ async function withNotes(projectId: string, items: ItemStanding[]): Promise<Item
   return items.map((i) => ({ ...i, note: notes.get(i.subject.id) ?? null }));
 }
 
-/** Every open item's standing in a project, stuck first (oldest first), then by key (BC-8). */
-export const openStandings: OpenStandingsRead = async (projectId) => {
+/**
+ * Every open item's standing in a project, stuck first (oldest first), then by key (BC-8). Read once a
+ * request: the owed read's standings and steward-asks parts each read it, and on forge-dev the second
+ * read doubled the heaviest statements of the request (ISS-2304).
+ */
+export const openStandings: OpenStandingsRead = (projectId) =>
+  memoizedRead(`openStandings:${projectId}`, () => readOpenStandings(projectId));
+
+/** One collator for every comparison: `localeCompare` with options builds one per call. */
+const KEY_ORDER = new Intl.Collator('en', { numeric: true });
+
+async function readOpenStandings(projectId: string): Promise<ItemStanding[]> {
   const [requirements, feedback, issues, workflows] = await Promise.all([
     requirementItems(projectId),
     // a duplicate stands as its original does: one item for the steward and the status, the root
@@ -99,9 +110,9 @@ export const openStandings: OpenStandingsRead = async (projectId) => {
     (a, b) =>
       Number(b.stuck !== null) - Number(a.stuck !== null) ||
       (a.stuck?.since ?? '').localeCompare(b.stuck?.since ?? '') ||
-      a.subject.key.localeCompare(b.subject.key, 'en', { numeric: true }),
+      KEY_ORDER.compare(a.subject.key, b.subject.key),
   );
-};
+}
 
 const ITEMS_OF: Record<StewardNoteSubjectKind, (projectId: string) => Promise<ItemStanding[]>> = {
   requirement: requirementItems,

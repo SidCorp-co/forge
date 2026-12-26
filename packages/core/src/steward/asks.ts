@@ -269,12 +269,24 @@ export async function answeredAsks(
   const ids = new Map<string, string | null>();
   const itemsOf = new Map<string, string[]>();
   const byKind = new Map<StandingSubjectKind, Set<string>>();
+  // each item first named by an ask that is not its own is looked up side by side, each key once
+  const looked = new Map<string, Promise<string | null> | null>();
+  for (const ask of asks) {
+    for (const on of answeredOnOf(ask)) {
+      if (looked.has(on.key)) continue;
+      const own = on.key === ask.subjectKey.toUpperCase();
+      looked.set(on.key, own ? null : itemIdOf(projectId, on.key));
+    }
+  }
+  const found = new Map(
+    await Promise.all([...looked].map(async ([key, id]) => [key, await id] as const)),
+  );
   for (const ask of asks) {
     const items: string[] = [];
     for (const on of answeredOnOf(ask)) {
       if (!ids.has(on.key)) {
         const own = on.key === ask.subjectKey.toUpperCase();
-        ids.set(on.key, own ? ask.subjectId : await itemIdOf(projectId, on.key));
+        ids.set(on.key, own ? ask.subjectId : (found.get(on.key) ?? null));
       }
       const id = ids.get(on.key);
       if (!id) continue;
@@ -297,6 +309,11 @@ export async function answeredAsks(
   return new Set(asks.filter(answered).map((ask) => ask.id));
 }
 
+/**
+ * The open asks the standings `rows` settle. Each ask is read side by side, the reads one item or one
+ * release shares asked once: read one after another, a project's thirty asks sent a hundred and
+ * seventy statements in a row on the owed read's path (ISS-2304).
+ */
 export async function asksToSettle(
   projectId: string,
   open: readonly AskRow[],
@@ -305,39 +322,44 @@ export async function asksToSettle(
 ): Promise<string[]> {
   const byKey = new Map(rows.map((r) => [r.subject.key.toUpperCase(), r]));
   const since = await answeredAsks(projectId, open, now);
-  const out: string[] = [];
-  const answered = new Map<string, boolean>();
-  const waits = new Map<string, string | null>();
-  for (const ask of open) {
+  const answered = new Map<string, Promise<boolean>>();
+  const waits = new Map<string, Promise<string | null>>();
+  const once = <T>(held: Map<string, Promise<T>>, key: string, read: () => Promise<T>) => {
+    const was = held.get(key);
+    if (was) return was;
+    const made = read();
+    held.set(key, made);
+    return made;
+  };
+  const settles = async (ask: AskRow): Promise<boolean> => {
     if (isReleaseAsk(ask)) {
       const version = ask.wrote?.ref ?? '';
-      if (!waits.has(version)) {
-        waits.set(version, (await stewardPorts().holdingRelease(projectId, version))?.line ?? null);
-      }
-      const line = waits.get(version);
-      if (since.has(ask.id) || !line || !ask.did.includes(line)) out.push(ask.id);
-      continue;
+      const line = await once(
+        waits,
+        version,
+        async () => (await stewardPorts().holdingRelease(projectId, version))?.line ?? null,
+      );
+      return since.has(ask.id) || !line || !ask.did.includes(line);
     }
     const standing = byKey.get(aboutKeyOf(ask));
-    if (!standing || since.has(ask.id) || (await waitsOnPerson(projectId, standing))) {
-      out.push(ask.id);
-      continue;
-    }
-    const began = await standingBeganAt(standing);
+    if (!standing || since.has(ask.id)) return true;
+    const [person, began] = await Promise.all([
+      waitsOnPerson(projectId, standing),
+      standingBeganAt(standing),
+    ]);
+    if (person) return true;
     const off =
       !onStanding(ask.at, began) ||
       (ask.subjectId === standing.subject.id && ask.basis !== standing.basis);
-    if (off) {
-      out.push(ask.id);
-      continue;
-    }
-    const key = standing.subject.key;
-    if (!answered.has(key)) {
-      answered.set(key, (await answerOf(projectId, standing, now, began)) !== null);
-    }
-    if (answered.get(key)) out.push(ask.id);
-  }
-  return out;
+    if (off) return true;
+    return once(
+      answered,
+      standing.subject.key,
+      async () => (await answerOf(projectId, standing, now, began)) !== null,
+    );
+  };
+  const settled = await Promise.all(open.map(settles));
+  return open.filter((_, i) => settled[i]).map((ask) => ask.id);
 }
 
 export async function openMasterAsks(projectId: string): Promise<AskRow[]> {

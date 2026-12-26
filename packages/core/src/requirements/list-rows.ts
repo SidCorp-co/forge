@@ -7,9 +7,10 @@
 import { requirementKey } from '@forge/contracts/requirements';
 import { desc, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { rowsPerProject } from '../db/read-memo.js';
+import { memoizedRead, rowsPerProject } from '../db/read-memo.js';
 import { requirements } from '../db/schema-requirements.js';
 import { standingsOf } from './standing-read.js';
+import { offerStandings } from './standing-share.js';
 
 export async function listRowsOf(projectId: string) {
   // every project's asks before the quiet point are one read (ISS-1070 r6)
@@ -46,14 +47,32 @@ export async function listRowsOf(projectId: string) {
 }
 
 /**
- * Every requirement's standing as no viewer reads it, keyed by id with its key and title: the one
- * standing read (REQ-48 BC-8) and the steward's sweep, where nothing reads as anyone's own.
+ * Every requirement's standing as no viewer reads it, keyed by id with its key, title, sequence and
+ * status: the one standing read (REQ-48 BC-8), the owed breakdowns and the steward's sweep, where
+ * nothing reads as anyone's own. Read once a request, and its states and coverage offered to the
+ * release facts (`standing-share.ts`): the owed read's standings, breakdowns and release-acts parts
+ * each built it (ISS-2304).
  */
-export async function requirementStandingsOf(projectId: string) {
-  const { rows, runnerBound } = await listRowsOf(projectId);
-  const standings = await standingsOf(projectId, rows, null, undefined, { runnerBound });
-  return rows.flatMap((r) => {
-    const standing = standings.get(r.id);
-    return standing ? [{ id: r.id, key: requirementKey(r.reqSeq), title: r.title, standing }] : [];
-  });
+export function requirementStandingsOf(projectId: string) {
+  return memoizedRead(`requirementStandingRows:${projectId}`, () =>
+    offerStandings(projectId, async () => {
+      const { rows, runnerBound } = await listRowsOf(projectId);
+      const standings = await standingsOf(projectId, rows, null, undefined, { runnerBound });
+      return rows.flatMap((r) => {
+        const standing = standings.get(r.id);
+        return standing
+          ? [
+              {
+                id: r.id,
+                key: requirementKey(r.reqSeq),
+                reqSeq: r.reqSeq,
+                title: r.title,
+                status: r.status,
+                standing,
+              },
+            ]
+          : [];
+      });
+    }),
+  );
 }

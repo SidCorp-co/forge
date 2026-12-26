@@ -49,6 +49,22 @@ export type OwedComposed = {
 const part = <T>(name: string, read: () => Promise<T>): Promise<T> =>
   withQueryLeg(`owed-${name}`, read);
 
+/** Each of `parts` awaited side by side, answered under its own name. */
+async function together<T extends Record<string, Promise<unknown>>>(
+  parts: T,
+): Promise<{ [K in keyof T]: Awaited<T[K]> }> {
+  const keys = Object.keys(parts);
+  const values = await Promise.all(Object.values(parts));
+  return Object.fromEntries(keys.map((k, i) => [k, values[i]])) as {
+    [K in keyof T]: Awaited<T[K]>;
+  };
+}
+
+/**
+ * Every part is asked at once, the few that need another's answer chained on it: a part awaited after
+ * the others put its own time on top of theirs, and on forge-dev the parts awaited one by one after the
+ * first wave (room asks, live checks, warned notes and the rest) added three seconds (ISS-2304).
+ */
 export async function composeOwed(
   deviceId: string,
   projectId: string,
@@ -56,140 +72,146 @@ export async function composeOwed(
 ): Promise<OwedComposed> {
   const ports = mastersPorts();
   const standingsRead = part('standings', () => ports.masterStandingsOwed(projectId));
-  const [
-    admissible,
-    comments,
-    channel,
-    breakdowns,
-    revisions,
-    triages,
-    confirms,
-    designs,
-    designApprovals,
-    releaseNotes,
-    unnamedReleases,
-    contentLanguage,
-    stewardAsks,
-    questions,
-    releaseMerges,
-    releaseApprovals,
-    landedWork,
-    wedgedWork,
-    merges,
-    releaseActs,
-    standings,
-    slots,
-  ] = await Promise.all([
-    part('admissible', async () =>
+  const contentLanguageRead = part('content-language', () => ports.contentLanguageOf(projectId));
+  const carriersRead = part('carriers', () => ports.draftCarriersWaiting(projectId));
+  const admittedOnlyRead = part(
+    'master-gate',
+    async () => (await ports.masterGate(projectId)).mode === 'enforce',
+  );
+  const p = await together({
+    admissible: part('admissible', async () =>
       readAdmissibleIssues({ deviceId, projectId, holdOff: holdOffOf(await standingsRead) }),
     ),
-    part('comments', () => readOwedComments(projectId)),
-    part('channel', () => ports.channelOwed(projectId)),
-    part('breakdowns', () => ports.breakdownsOwed(projectId)),
-    part('revisions', () => ports.revisionsOwed(projectId)),
-    part('triages', () => triagesTheMasterTakes(projectId)),
-    part('confirms', () => ports.confirmsOwed(projectId)),
-    part('designs', () => ports.designsOwed(projectId)),
-    part('design-approvals', () => ports.designApprovalsOwed(projectId)),
-    part('release-notes', () => ports.releaseNotesOwed(projectId)),
-    part('unnamed-releases', () => releasesTheMasterNames(projectId)),
-    part('content-language', () => ports.contentLanguageOf(projectId)),
-    part('steward-asks', () => ports.stewardAsks(projectId)),
-    part('questions', () => ports.questionsOwed(projectId)),
-    part('release-merges', () => ports.releaseMergesOwed(projectId)),
-    part('release-approvals', () => ports.releaseApprovalsOwed(projectId)),
-    part('landed-work', () => ports.landedWorkOwed(projectId)),
-    part('wedged-work', () => ports.wedgedWorkOwed(projectId)),
-    part('merges', () => ports.mergesOwed(projectId)),
-    part('release-acts', () => ports.releaseActsOwed(projectId)),
-    standingsRead,
-    part('run-slots', () => runSlotsOf(deviceId, projectId)),
-  ]);
-  const held = new Set(await part('held', () => ports.breakdownsHeldBySteward(projectId)));
-  const carriers = await part('carriers', () => ports.draftCarriersWaiting(projectId));
-  const intakeFailures = await part('intake-failures', () => ports.intakeFailuresOwed(projectId));
-  const unhandledRoomMessages =
-    (await part('unhandled-room', async () => ports.unhandledRoomMessagesOwed?.(projectId))) ?? [];
-  const reviews = await part('reviews', () => ports.reviewsOwed(projectId));
-  const liveChecks = await part('live-checks', () => readLiveChecks(projectId));
-  const releaseHolds = await part('release-holds', () => ports.releaseHoldsOwed(projectId));
-  const endedRunHolds = await part('ended-run-holds', () => ports.endedRunHolds(projectId));
-  const carried = new Set(carriers.map((c) => c.key));
-  const admittedOnly =
-    (await part('master-gate', () => ports.masterGate(projectId))).mode === 'enforce';
-  const requests = (
-    admittedOnly ? [] : await part('requests', () => ports.requestsWaiting(projectId))
-  ).filter((r) => r.kind !== 'issue' || !carried.has(r.key));
-  const breakdownsDue = breakdowns.filter((b) => !held.has(b.key));
-  const warnedNotes = await part('warned-notes', () =>
-    ports.releaseNotesWarned(projectId, contentLanguage),
-  );
-  const lastPass = await part('last-pass', () => lastFinishedPassStart(projectId));
-  const answers = lastPass
-    ? await part('answers', () => ports.answersSince(projectId, lastPass))
-    : [];
-  const mode = await part('mode', () => ports.masterMode(projectId));
+    comments: part('comments', () => readOwedComments(projectId)),
+    channel: part('channel', () => ports.channelOwed(projectId)),
+    breakdowns: part('breakdowns', () => ports.breakdownsOwed(projectId)),
+    revisions: part('revisions', () => ports.revisionsOwed(projectId)),
+    triages: part('triages', () => triagesTheMasterTakes(projectId)),
+    confirms: part('confirms', () => ports.confirmsOwed(projectId)),
+    designs: part('designs', () => ports.designsOwed(projectId)),
+    designApprovals: part('design-approvals', () => ports.designApprovalsOwed(projectId)),
+    releaseNotes: part('release-notes', () => ports.releaseNotesOwed(projectId)),
+    unnamedReleases: part('unnamed-releases', () => releasesTheMasterNames(projectId)),
+    contentLanguage: contentLanguageRead,
+    stewardAsks: part('steward-asks', () => ports.stewardAsks(projectId)),
+    questions: part('questions', () => ports.questionsOwed(projectId)),
+    releaseMerges: part('release-merges', () => ports.releaseMergesOwed(projectId)),
+    releaseApprovals: part('release-approvals', () => ports.releaseApprovalsOwed(projectId)),
+    landedWork: part('landed-work', () => ports.landedWorkOwed(projectId)),
+    wedgedWork: part('wedged-work', () => ports.wedgedWorkOwed(projectId)),
+    merges: part('merges', () => ports.mergesOwed(projectId)),
+    releaseActs: part('release-acts', () => ports.releaseActsOwed(projectId)),
+    standings: standingsRead,
+    slots: part('run-slots', () => runSlotsOf(deviceId, projectId)),
+    held: part('held', () => ports.breakdownsHeldBySteward(projectId)),
+    carriers: carriersRead,
+    intakeFailures: part('intake-failures', () => ports.intakeFailuresOwed(projectId)),
+    unhandledRoomMessages: part(
+      'unhandled-room',
+      async () => (await ports.unhandledRoomMessagesOwed?.(projectId)) ?? [],
+    ),
+    reviews: part('reviews', () => ports.reviewsOwed(projectId)),
+    liveChecks: part('live-checks', () => readLiveChecks(projectId)),
+    releaseHolds: part('release-holds', () => ports.releaseHoldsOwed(projectId)),
+    endedRunHolds: part('ended-run-holds', () => ports.endedRunHolds(projectId)),
+    admittedOnly: admittedOnlyRead,
+    requests: part('requests', async () => {
+      if (await admittedOnlyRead) return [];
+      const [waiting, carriers] = await Promise.all([
+        ports.requestsWaiting(projectId),
+        carriersRead,
+      ]);
+      const carried = new Set(carriers.map((c) => c.key));
+      return waiting.filter((r) => r.kind !== 'issue' || !carried.has(r.key));
+    }),
+    warnedNotes: part('warned-notes', async () =>
+      ports.releaseNotesWarned(projectId, await contentLanguageRead),
+    ),
+    answers: part('answers', async () => {
+      const lastPass = await part('last-pass', () => lastFinishedPassStart(projectId));
+      return lastPass ? ports.answersSince(projectId, lastPass) : [];
+    }),
+    mode: part('mode', () => ports.masterMode(projectId)),
+    cases: part('cases', async () => (await ports.casesOwed?.(projectId)) ?? []),
+    roomAsks: part('room-asks', async () => (await ports.roomAsksOwed?.(projectId, signal)) ?? []),
+    roomIncidents: part('room-incidents', () => readRoomIncidents(projectId)),
+    staleWork: part('stale-work', async () => (await ports.staleWorkOwed?.(projectId)) ?? []),
+    unaskedWaits: part(
+      'unasked-waits',
+      async () => (await ports.unaskedWaitsOwed?.(projectId)) ?? [],
+    ),
+    personQuestions: part(
+      'person-questions',
+      async () => (await ports.personQuestionsOwed?.(projectId)) ?? [],
+    ),
+    parkAnswers: part('park-answers', async () => (await ports.parkAnswersOwed?.(projectId)) ?? []),
+    ruleFindings: part(
+      'rule-findings',
+      async () => (await ports.ruleFindingsOwed?.(projectId)) ?? [],
+    ),
+  });
+  const held = new Set(p.held);
+  const breakdownsDue = p.breakdowns.filter((b) => !held.has(b.key));
+  const { requests, carriers, triages, confirms, revisions, intakeFailures, designs } = p;
   const naming = { requests, carriers, triages, confirms, revisions, intakeFailures, designs };
-  const standingDue = standingActsDue(standings.acts, admittedOnly, {
+  const standingDue = standingActsDue(p.standings.acts, p.admittedOnly, {
     ...naming,
-    ...{ designApprovals, breakdownsDue, releaseNotes, warnedNotes, marks: merges.marks },
-    ...{ landedWork, wedgedWork, releaseHolds, reviews },
+    ...{ designApprovals: p.designApprovals, breakdownsDue, releaseNotes: p.releaseNotes },
+    ...{ warnedNotes: p.warnedNotes, marks: p.merges.marks, landedWork: p.landedWork },
+    ...{ wedgedWork: p.wedgedWork, releaseHolds: p.releaseHolds, reviews: p.reviews },
   });
   const { admissibleNow } = await part('line', () =>
-    lineOf(projectId, admissible.items, admissible.held, standings),
+    lineOf(projectId, p.admissible.items, p.admissible.held, p.standings),
   );
   const owedNow: Owed = actionableOwed({
     designs,
-    designApprovals,
+    designApprovals: p.designApprovals,
     revisions,
     breakdowns: breakdownsDue,
     triages,
     confirms,
-    comments: comments.items,
-    documents: channel.documents,
-    builderRuns: channel.builderRuns,
-    releaseNotes,
-    warnedNotes,
-    unnamedReleases,
-    releaseMerges,
-    releaseApprovals,
-    releaseActs,
+    comments: p.comments.items,
+    documents: p.channel.documents,
+    builderRuns: p.channel.builderRuns,
+    releaseNotes: p.releaseNotes,
+    warnedNotes: p.warnedNotes,
+    unnamedReleases: p.unnamedReleases,
+    releaseMerges: p.releaseMerges,
+    releaseApprovals: p.releaseApprovals,
+    releaseActs: p.releaseActs,
     standingActs: standingDue,
-    answers,
-    stewardAsks,
-    questions,
-    landedWork,
-    wedgedWork,
-    marks: merges.marks,
-    filings: merges.filings,
-    recordings: merges.recordings,
+    answers: p.answers,
+    stewardAsks: p.stewardAsks,
+    questions: p.questions,
+    landedWork: p.landedWork,
+    wedgedWork: p.wedgedWork,
+    marks: p.merges.marks,
+    filings: p.merges.filings,
+    recordings: p.merges.recordings,
     requests,
     carriers,
     intakeFailures,
-    unhandledRoomMessages,
-    cases: (await part('cases', async () => ports.casesOwed?.(projectId))) ?? [],
-    roomAsks: (await part('room-asks', async () => ports.roomAsksOwed?.(projectId, signal))) ?? [],
+    unhandledRoomMessages: p.unhandledRoomMessages,
+    cases: p.cases,
+    roomAsks: p.roomAsks,
     idle: await part('idle', () => idleOwed(projectId, admissibleNow)),
-    roomIncidents: await part('room-incidents', () => readRoomIncidents(projectId)),
-    staleWork: (await part('stale-work', async () => ports.staleWorkOwed?.(projectId))) ?? [],
-    unaskedWaits:
-      (await part('unasked-waits', async () => ports.unaskedWaitsOwed?.(projectId))) ?? [],
-    personQuestions:
-      (await part('person-questions', async () => ports.personQuestionsOwed?.(projectId))) ?? [],
-    parkAnswers: (await part('park-answers', async () => ports.parkAnswersOwed?.(projectId))) ?? [],
-    ruleFindings:
-      (await part('rule-findings', async () => ports.ruleFindingsOwed?.(projectId))) ?? [],
-    reviews,
-    ...liveChecks,
-    releaseHolds,
-    endedRunHolds,
-    contentLanguage,
+    roomIncidents: p.roomIncidents,
+    staleWork: p.staleWork,
+    unaskedWaits: p.unaskedWaits,
+    personQuestions: p.personQuestions,
+    parkAnswers: p.parkAnswers,
+    ruleFindings: p.ruleFindings,
+    reviews: p.reviews,
+    ...p.liveChecks,
+    releaseHolds: p.releaseHolds,
+    endedRunHolds: p.endedRunHolds,
+    contentLanguage: p.contentLanguage,
   });
   const waits = [
-    ...releaseActs.map((r) => ({ on: r.version, act: r.act })),
+    ...p.releaseActs.map((r) => ({ on: r.version, act: r.act })),
     ...standingDue.map((a) => ({ on: a.subject.key, act: a.act })),
   ];
-  return { admissibleNow, owedNow, mode, slots, waits };
+  return { admissibleNow, owedNow, mode: p.mode, slots: p.slots, waits };
 }
 
 export async function workOf(
