@@ -15,6 +15,13 @@ const OTHER_VOICE_RE = /(?<![\p{L}])(?:tôi|tớ|tui|babo)(?![\p{L}])/giu; // i1
 
 const quoted = (re: RegExp, text: string) => [...new Set([...text.matchAll(re)].map((m) => m[0]))];
 
+function inVietnam(written: string): string {
+  const [h, m] = (written.match(/(\d{1,2}):(\d{2})(?!.*\d{1,2}:\d{2})/) ?? []).slice(1).map(Number);
+  const hour = ((h ?? 0) + 7) % 24;
+  const nextDay = (h ?? 0) + 7 >= 24 ? ', the next day' : '';
+  return `"${String(hour).padStart(2, '0')}:${String(m ?? 0).padStart(2, '0')} (UTC+7)"${nextDay}`;
+}
+
 export function personWordsIn(text: string): string[] {
   const flags: string[] = [];
   const ids = quoted(MESSAGE_ID_RE, text);
@@ -26,7 +33,7 @@ export function personWordsIn(text: string): string[] {
   const times = quoted(UTC_TIME_RE, text);
   if (times.length > 0) {
     flags.push(
-      `a time in UTC: ${times.map((q) => `"${q}"`).join(', ')}; write it in Vietnam time (UTC+7), as "11:09 (UTC+7)"`,
+      `a time in UTC: ${times.map((q) => `"${q}" is ${inVietnam(q)}`).join(', ')}; write it in Vietnam time (UTC+7) as given here`,
     );
   }
   const voices = quoted(OTHER_VOICE_RE, text);

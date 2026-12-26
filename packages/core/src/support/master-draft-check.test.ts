@@ -47,6 +47,19 @@ describe('a draft to a person names no internal code, writes Vietnam time and on
     expect(out.ok && out.value.flags.join(' ')).toMatch(flag);
   });
 
+  it('names the draft’s own time in Vietnam time, never a fixed example (ISS-2111 c19)', async () => {
+    const flags = async (draft: string) => {
+      const out = await masterDraftCheck(actor, { draft });
+      return out.ok ? out.value.flags.join(' ') : '';
+    };
+    const advice = await flags('Deploy ran at 04:09Z, check at 2026-12-26T18:30.');
+    expect(advice).toContain('"04:09Z" is "11:09 (UTC+7)"');
+    expect(advice).toContain('"2026-12-26T18:30" is "01:30 (UTC+7)", the next day');
+    const other = await flags('Deploy ran at 02:15 UTC.');
+    expect(other).toContain('"02:15 UTC" is "09:15 (UTC+7)"');
+    expect(other).not.toContain('11:09');
+  });
+
   it('green: the same news in plain words, Vietnam time and em has no flag', async () => {
     const out = await masterDraftCheck(actor, { draft: VI[7] });
     expect(out.ok && out.value.flags).toEqual([]);
