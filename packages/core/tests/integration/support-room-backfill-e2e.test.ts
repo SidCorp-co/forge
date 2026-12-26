@@ -99,4 +99,33 @@ describe('a bound room is read for what its group said while core was down (ISS-
     expect(await copies(newer)).toBe(1);
     await w.settleMoving();
   });
+  it('keeps a message the bot posted after in its thread, as answered, never leaving it out (ISS-2231 c1 planted)', async () => {
+    const asked = chat.wroteWhileAway(
+      chat.rid,
+      OWNER,
+      'Cho tôi xem báo cáo tuần này',
+      new Date(Date.now() - 40 * 60_000),
+    );
+    chat.wroteWhileAway(
+      chat.rid,
+      { userId: chat.bot.userId, username: 'support-bot' },
+      'Release check: all green',
+      new Date(Date.now() - 35 * 60_000),
+      { tmid: asked },
+    );
+    resetBackfillForTest();
+    await backfillBoundRooms();
+    expect(await copies(asked)).toBe(1);
+    const [kept] = await rows<{ context: boolean; settled: number }>(sql`
+      SELECT (a.input->>'context')::boolean AS context,
+             (SELECT count(*)::int FROM support_actions s WHERE s.room_id = a.room_id AND s.thread = a.thread
+                AND s.kind = 'routed' AND s.tool = 'answered_elsewhere' AND s.created_at > a.created_at) AS settled
+        FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
+       WHERE r.rid = ${chat.rid} AND a.kind = 'message_in' AND a.external_id = ${asked}`);
+    expect(kept).toEqual({ context: true, settled: 1 });
+    expect((await operations()).at(-1)?.input).toMatchObject({ missed: 1, answered: 1 });
+    resetBackfillForTest();
+    await backfillBoundRooms();
+    expect(await copies(asked)).toBe(1);
+  });
 });

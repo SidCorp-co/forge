@@ -54,7 +54,13 @@ export class StandInRocketChat implements ChatServer {
    * A message written in group `rid` at `at` while no binding answered it: kept in the group's
    * history, never on the stream core listens to (ISS-933). `bot` marks an app's or another bot's.
    */
-  wroteWhileAway(rid: string, who: Member, text: string, at: Date, opts: { bot?: boolean } = {}) {
+  wroteWhileAway(
+    rid: string,
+    who: Member,
+    text: string,
+    at: Date,
+    opts: { bot?: boolean; tmid?: string } = {},
+  ) {
     const id = this.nextId();
     this.history.push({
       _id: id,
@@ -64,6 +70,7 @@ export class StandInRocketChat implements ChatServer {
       u: { _id: who.userId, username: who.username },
       mentions: this.mentionsIn(text),
       ...(opts.bot ? { bot: { i: 'app' } } : {}),
+      ...(opts.tmid ? { tmid: opts.tmid } : {}),
     });
     return id;
   }

@@ -168,14 +168,15 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
     return null;
   }
   failing.delete(room.id);
+  // another bot's post is work traffic the live path takes as well; only the room's own posts are left out (`decideSkip`)
   const person = read.filter(
-    (m) => !m.isBot && !(m.ts && new Date(m.ts) <= since) && decideSkip(m, auth.userId) === null,
+    (m) => !(m.ts && new Date(m.ts) <= since) && decideSkip(m, auth.userId) === null,
   );
   const recorded = await recordedMessageIdsOn(
     room.rid,
     person.map((m) => m.id),
   );
-  // a message the bot already answered in its thread is handled history, never owed again: the week is read on every boot
+  // a message the bot already answered in its thread is kept as handled history, never owed again: the week is read on every boot
   const botSaid = new Map<string, string>();
   for (const m of read) {
     if (!(m.isBot || m.userId === auth.userId) || !m.ts) continue;
@@ -184,12 +185,7 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
   }
   const answered = (m: { id: string; ts?: string | undefined; tmid?: string | undefined }) =>
     (botSaid.get(m.tmid ?? m.id) ?? '') > (m.ts ?? '');
-  const missed = person.filter((m) => !recorded.has(m.id) && !answered(m));
-  await recordAnsweredHeld(
-    room,
-    person.filter((m) => recorded.has(m.id)),
-    read.filter((m) => m.isBot || m.userId === auth.userId),
-  );
+  const missed = person.filter((m) => !recorded.has(m.id));
   const routed = (await buildRoutes(room.connectionId)).get(room.rid);
   const route = routed
     ? [routed, ...routed.shared].find((r) => r.bindingId === room.bindingId)
@@ -210,13 +206,19 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
       m: { ...m, isEdited: false },
       shape,
       ...(writtenAt(m.ts) ? { writtenAt: writtenAt(m.ts) as Date } : {}),
-      ...(isLate(m) ? { late: true as const } : {}),
+      ...(isLate(m) || answered(m) ? { context: true as const } : {}),
     });
   }
+  // what the bot answered, held before or stored just now, is settled at the answer's time (ISS-2231 c1)
+  await recordAnsweredHeld(
+    room,
+    person.filter((m) => recorded.has(m.id) || (route && shape && answered(m))),
+    read.filter((m) => m.isBot || m.userId === auth.userId),
+  );
   // a late message a newer one of its thread followed is that one's context; the rest are gathered once
   const followed = (m: Replayed) =>
     person.some((o) => threadOf(o) === threadOf(m) && (o.ts ?? '') > (m.ts ?? ''));
-  const lastWords = missed.filter((m) => isLate(m) && !followed(m));
+  const lastWords = missed.filter((m) => isLate(m) && !answered(m) && !followed(m));
   if (route && shape && lastWords.length > 0) await gatherLateIntoOneNote(room, lastWords);
   await insertAction({
     roomId: room.id,
@@ -230,6 +232,7 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
       since: since.toISOString(),
       read: read.length,
       missed: missed.length,
+      answered: missed.filter(answered).length,
       ...(truncated ? { truncated: true } : {}),
     },
   });

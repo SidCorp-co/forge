@@ -24,7 +24,7 @@ vi.mock('../db/client.js', () => ({
 }));
 vi.mock('../integrations/rocketchat/index.js', () => ({
   buildRoutes: async () => new Map([['G', { bindingId: 'b', shared: [] }]]),
-  decideSkip: () => null,
+  decideSkip: (m: { userId?: string }, bot: string) => (m.userId === bot ? 'own-message' : null),
   fetchRoomMessagesSince: async (
     _a: unknown,
     _r: string,
@@ -42,10 +42,10 @@ vi.mock('./store.js', () => ({
   insertAction: async (a: Record<string, unknown>) => void state.inserted.push(a),
 }));
 vi.mock('./inbound.js', () => ({
-  handleSupportMessage: async (i: { m: { id: string }; writtenAt?: Date; late?: true }) => {
+  handleSupportMessage: async (i: { m: { id: string }; writtenAt?: Date; context?: true }) => {
     state.handled.push(i.m.id);
     state.writtenAt.set(i.m.id, i.writtenAt);
-    if (i.late) state.late.add(i.m.id);
+    if (i.context) state.late.add(i.m.id);
   },
   UNHANDLED_TOOL: 'message_unhandled',
 }));
@@ -148,7 +148,7 @@ describe('backfillRoom', () => {
     await backfillRoom(room, now);
     expect(state.inserted.filter((a) => a.tool === 'answered_elsewhere')).toHaveLength(0);
   });
-  it('does not hand on a five-day-old message the bot already answered in its thread, but does hand on an unanswered one (window-15 owed growth)', async () => {
+  it('keeps a message the bot already answered in its thread as answered context, and hands on an unanswered one (window-15 owed growth, ISS-2231 c1)', async () => {
     const now = new Date('2026-12-25T08:10:00Z');
     const day = (d: number, min = 0) =>
       new Date(now.getTime() - d * 86_400_000 + min * 60_000).toISOString();
@@ -160,8 +160,51 @@ describe('backfillRoom', () => {
       { id: 'bot-to-top', ts: day(4, 1), tmid: 'top-answered', userId: 'bot', isBot: true },
       { id: 'lost-unanswered', ts: day(3), tmid: 't2', userId: 'u1', isBot: false },
     ];
-    expect(await backfillRoom(room, now)).toBe(2);
-    expect(state.handled.sort()).toEqual(['lost-unanswered', 'old-top']);
+    expect(await backfillRoom(room, now)).toBe(4);
+    expect(state.handled.sort()).toEqual([
+      'lost-unanswered',
+      'old-in-thread',
+      'old-top',
+      'top-answered',
+    ]);
+    // the answered two are context no turn takes, and the gathering names only the unanswered
+    expect(state.late.has('old-in-thread') && state.late.has('top-answered')).toBe(true);
+    expect((state.cased[0] as { input: { late: string[] } }).input.late.sort()).toEqual([
+      'lost-unanswered',
+      'old-top',
+    ]);
+    const settled = state.inserted.filter((a) => a.tool === 'answered_elsewhere');
+    expect(settled.map((a) => a.thread).sort()).toEqual(['t1', 'top-answered']);
+  });
+  it('stores a message missed while down that an unrelated bot post followed in its thread, as answered, and says so (ISS-2231 c1 planted)', async () => {
+    const now = new Date('2026-12-25T08:10:00Z');
+    const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
+    state.history = [
+      { id: 'person-asks', ts: ago(90), tmid: 't5', userId: 'u1', isBot: false },
+      { id: 'bot-report', ts: ago(60), tmid: 't5', userId: 'bot', isBot: true },
+    ];
+    expect(await backfillRoom(room, now)).toBe(1);
+    expect(state.handled).toEqual(['person-asks']);
+    expect(state.late.has('person-asks')).toBe(true);
+    expect(state.inserted.find((a) => a.tool === 'answered_elsewhere')).toMatchObject({
+      thread: 't5',
+      input: { backfill: true, post: 'bot-report' },
+    });
+    expect(state.inserted.find((a) => a.tool === 'room_backfill')).toMatchObject({
+      input: { missed: 1, answered: 1 },
+    });
+    expect(state.cased).toHaveLength(0);
+  });
+  it("stores another bot's post missed while down, as the live path takes it; only the room's own posts are left out", async () => {
+    const now = new Date('2026-12-25T08:10:00Z');
+    const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
+    state.history = [
+      { id: 'ci-bot-says', ts: ago(30), tmid: 't6', userId: 'ci', isBot: true },
+      { id: 'own-post', ts: ago(20), tmid: 't7', userId: 'bot', isBot: true },
+    ];
+    expect(await backfillRoom(room, now)).toBe(1);
+    expect(state.handled).toEqual(['ci-bot-says']);
+    expect(state.late.size).toBe(0);
   });
 });
 
