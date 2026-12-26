@@ -5,12 +5,14 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { readTreeShadow } from '../../src/conversations/tree-shadow.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/conversations/room-receiver.ts
 // @direct-test-of packages/core/src/conversations/conversation-agent-read.ts
+// @direct-test-of packages/core/src/conversations/tree-shadow.ts
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
@@ -82,5 +84,28 @@ describe('a failed first turn does not open a second receiver session for the ch
     ).toHaveLength(1);
     expect(sessions[0]?.id).toBe(failed?.id);
     expect(sessions[0]?.claude, 'the woken record now holds the CLI session').not.toBeNull();
+  });
+});
+
+describe('the shadow count reads the sessions in use, not the sessions opened in the window (ISS-2111 c15)', () => {
+  it("counts the channel's one session, opened before the window, once it takes a turn in it", async () => {
+    await rows(
+      sql`UPDATE agent_sessions SET created_at = now() - interval '3 days', updated_at = now() - interval '3 days',
+            dispatched_at = now() - interval '3 days', started_at = now() - interval '3 days',
+            last_heartbeat_at = now() - interval '3 days'
+          WHERE project_id = ${w.projectId}::uuid AND metadata -> 'conversationAgent' -> 'receiver' IS NOT NULL`,
+    );
+    const quiet = await readTreeShadow(w.projectId, 1);
+    expect(quiet.sessions.receiver, 'a session with no turn in the window is not in use').toBe(0);
+
+    const third = await chat.say(chat.alice, 'third question');
+    await expect
+      .poll(() => placed(third), { message: 'the third turn places', timeout: 30_000 })
+      .toBe('placed');
+    const shadow = await readTreeShadow(w.projectId, 1);
+    expect(
+      shadow.sessions,
+      'one channel, one session in use (red before: 0, counted by created_at)',
+    ).toMatchObject({ receiver: 1, rooms: 1 });
   });
 });

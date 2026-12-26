@@ -238,7 +238,7 @@ async function receiverSessions(
     .where(
       and(
         eq(agentSessions.projectId, project),
-        gte(agentSessions.createdAt, since),
+        sql`greatest(${agentSessions.createdAt}, ${agentSessions.updatedAt}, ${agentSessions.dispatchedAt}, ${agentSessions.startedAt}, ${agentSessions.lastHeartbeatAt}) >= ${since.toISOString()}`,
         sql`${marker}->'receiver' IS NOT NULL`,
       ),
     )
