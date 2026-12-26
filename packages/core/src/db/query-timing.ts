@@ -24,7 +24,24 @@ export interface QueryTiming {
   /** Every outbound HTTP call the request waited on, and each provider's share ({@link outboundCall}). */
   http: HttpClock;
   httpBy: Map<string, HttpClock>;
+  slowest: SlowStatement[];
   gone?: AbortSignal;
+}
+
+export interface SlowStatement {
+  text: string;
+  leg: QueryLeg | undefined;
+  ms: number;
+  alongside: number;
+}
+
+export const SLOWEST_KEPT = 5;
+
+function keepSlow(t: QueryTiming, s: SlowStatement): void {
+  if (t.slowest.length >= SLOWEST_KEPT && (t.slowest.at(-1)?.ms ?? 0) >= s.ms) return;
+  t.slowest.push(s);
+  t.slowest.sort((a, b) => b.ms - a.ms);
+  t.slowest.length = Math.min(t.slowest.length, SLOWEST_KEPT);
 }
 
 /**
@@ -83,6 +100,7 @@ export const newQueryTiming = (): QueryTiming => ({
   sent: new Map(),
   http: newHttpClock(),
   httpBy: new Map(),
+  slowest: [],
 });
 
 /** The timing of the request this code runs inside, if any. */
@@ -284,7 +302,11 @@ function timedUnsafe(unsafe: Unsafe): Unsafe {
       if (!this.executed) {
         const close = open(t);
         const answered = statementSent(t);
+        const sentAt = performance.now();
+        const alongside = t.sending - 1;
         const done = () => {
+          const ms = performance.now() - sentAt;
+          keepSlow(t, { text, leg: leg?.of === t ? leg : undefined, ms, alongside });
           close();
           answered();
         };

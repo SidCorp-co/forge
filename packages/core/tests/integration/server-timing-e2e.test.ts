@@ -20,7 +20,11 @@ import { fingerprintOf, shapeTextOf } from '../../src/db/statement-shapes.js';
 import { CoolifyClient } from '../../src/integrations/deploy/coolify/client.js';
 import { readRuntimeProbe } from '../../src/integrations/deploy/runtime-probe.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../../src/middleware/auth.js';
-import { STATEMENT_SHAPES_HEADER, serverTiming } from '../../src/middleware/server-timing.js';
+import {
+  SLOW_STATEMENTS_HEADER,
+  STATEMENT_SHAPES_HEADER,
+  serverTiming,
+} from '../../src/middleware/server-timing.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
 
@@ -140,9 +144,19 @@ describe('Server-Timing', () => {
       });
       return c.json({ ok: true });
     });
-    const call = async (as: string) =>
+    const SLOW = 'SELECT pg_sleep(0.25) AS planted_slow';
+    planted.get('/planted-slow', async (c) => {
+      await withQueryLeg('planted-wait', async () => {
+        await db.execute(sql.raw(SLOW));
+      });
+      await withQueryLeg('planted-quick', async () => {
+        await db.execute(sql`SELECT 1 AS quick`);
+      });
+      return c.json({ ok: true });
+    });
+    const call = async (as: string, at = '/planted') =>
       planted.fetch(
-        new Request('http://forge.test/planted', { headers: { authorization: `Bearer ${as}` } }),
+        new Request(`http://forge.test${at}`, { headers: { authorization: `Bearer ${as}` } }),
       );
 
     let operator = '';
@@ -159,6 +173,16 @@ describe('Server-Timing', () => {
       // the fingerprint turns back into the statement here, with no row's id in it
       expect(shapeTextOf(fp)).toBe('SELECT $n::text AS planted_row_id');
       expect(shapes).not.toMatch(/row-\d/);
+    });
+
+    it('names to an operator the slowest statement first, with its part, time and outstanding count', async () => {
+      const res = await call(operator, '/planted-slow');
+      const slow = (res.headers.get(SLOW_STATEMENTS_HEADER) ?? '').split(' ');
+      const [part, fp, wait, alongside] = /^([\w-]+):(\w+)=([0-9.]+)\/(\d+)$/.exec(slow[0] ?? '')?.slice(1) ?? [];
+      expect({ part, fp, alongside }).toEqual({ part: 'planted-wait', fp: fingerprintOf(SLOW), alongside: '0' });
+      expect(Number(wait)).toBeGreaterThanOrEqual(250);
+      expect(slow.slice(1).some((s) => /^planted-quick:\w+=[0-9.]+\/0$/.test(s))).toBe(true);
+      expect((await call(token, '/planted-slow')).headers.get(SLOW_STATEMENTS_HEADER)).toBeNull();
     });
 
     it('sends a person who is not an operator no shape, on the planted read and on Needs you', async () => {

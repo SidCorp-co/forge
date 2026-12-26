@@ -1,6 +1,11 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { httpMsOf, newQueryTiming, type QueryTiming, withQueryTiming } from '../db/query-timing.js';
-import { type RepeatedShape, repeatedShapes, shapeTextOf } from '../db/statement-shapes.js';
+import {
+  fingerprintOf,
+  type RepeatedShape,
+  repeatedShapes,
+  shapeTextOf,
+} from '../db/statement-shapes.js';
 import { logger } from '../lib/logger.js';
 import { timeOutboundHttp } from '../lib/outbound-timing.js';
 import { authUserRow } from './auth.js';
@@ -14,6 +19,8 @@ export const SERVER_TIMING_HEADER = 'Server-Timing';
  * this Forge: `<part>: <fingerprint>*<count> …; …`, fingerprints and counts, never a bound value.
  */
 export const STATEMENT_SHAPES_HEADER = 'X-Forge-Statement-Shapes';
+
+export const SLOW_STATEMENTS_HEADER = 'X-Forge-Slow-Statements';
 
 /** How many repeated shapes each part names. */
 const SHAPES_PER_PART = 3;
@@ -105,12 +112,24 @@ async function isOperator(c: Context): Promise<boolean> {
   return row !== null && row.emailVerifiedAt !== null && onAdminList(row.email);
 }
 
+export function slowStatementsValue(timing: QueryTiming): string {
+  const names = new Map([...timing.legs].map(([name, leg]) => [leg, name]));
+  return timing.slowest
+    .map(
+      (s) =>
+        `${(s.leg && names.get(s.leg)) ?? 'unnamed'}:${fingerprintOf(s.text)}=${ms(s.ms)}/${s.alongside}`,
+    )
+    .join(' ');
+}
+
 /** Each fingerprint whose text this process has logged once already. */
 const logged = new Set<string>();
 
 /** Logs each shape named to an operator with its text, once a process, so a live count reads as a statement. */
-function logShapes(parts: ReadonlyMap<string, RepeatedShape[]>): void {
-  const fresh = [...parts.values()].flat().filter((s) => !logged.has(s.fingerprint));
+function logShapes(fingerprints: readonly string[]): void {
+  const fresh = fingerprints
+    .filter((fp, i) => !logged.has(fp) && fingerprints.indexOf(fp) === i)
+    .map((fingerprint) => ({ fingerprint }));
   if (fresh.length === 0) return;
   for (const s of fresh) logged.add(s.fingerprint);
   logger.info(
@@ -149,8 +168,12 @@ export const serverTiming = (allowOrigin: (origin: string) => boolean): Middlewa
     // what a read repeats, named to an operator only: for anyone else no shape is even made
     if (timing.legs.size === 0 || !(await isOperator(c))) return;
     const parts = repeatedShapesOf(timing);
-    if (parts.size === 0) return;
-    c.res.headers.set(STATEMENT_SHAPES_HEADER, statementShapesValue(parts));
-    logShapes(parts);
+    if (parts.size > 0) c.res.headers.set(STATEMENT_SHAPES_HEADER, statementShapesValue(parts));
+    if (timing.slowest.length > 0)
+      c.res.headers.set(SLOW_STATEMENTS_HEADER, slowStatementsValue(timing));
+    logShapes([
+      ...[...parts.values()].flat().map((s) => s.fingerprint),
+      ...timing.slowest.map((s) => fingerprintOf(s.text)),
+    ]);
   };
 };
