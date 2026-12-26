@@ -68,10 +68,15 @@ keeps the asserted mark's `merged_at`, so neither the status nor the order again
 and drops the paths a box read at another commit, which the paths it names replace. Both trail records
 stand, and the answer and the mark's comment say what it wrote over
 (`packages/core/src/issues/landing-evidence.ts:amendedAssertedSentence`). Where a dev issue's asserted mark still holds no commit, the beta port sends the commit of the dev release record that shipped the issue and says so on beta's mark; with neither it refuses `BETA_PORT_NO_MERGED_COMMIT` (`packages/core/src/beta-port/markers.ts:landingMark`; ISS-1471). A design approval's stamp is
-not such a mark: code marked over it is read as above and takes its own time. An observed mark is never
-written over: a commit the repository vouches for, named over a merge observed at another commit, is
-refused `MARK_ALREADY_STANDS` (`standingObservedRefusal`), naming the clear and, on a closed issue, the
-correction door below; a later mark the repository does not vouch for changes nothing either way.
+not such a mark: code marked over it is read as above and takes its own time. On an issue that is not closed, a
+commit named over a merge observed at another commit is a later landing when it descends from that
+commit: the mark moves forward to it, the earlier commit kept on the issue's history as
+`issue.mergeForwarded` (`packages/core/src/issues/mark-forward.ts:forwardMark`; ISS-2178, a multi-batch
+issue's later landing stayed a claim). One that does not descend is refused `MARK_NOT_DESCENDANT`, one
+whose descent nobody could read `MARK_DESCENT_UNREAD`, and an earlier commit the mark descends from is
+no new landing. On a closed issue an observed mark is never written over: a commit the repository
+vouches for is refused `MARK_ALREADY_STANDS` (`standingObservedRefusal`), naming the correction door
+below; a later mark the repository does not vouch for changes nothing either way.
 
 Where the repository does not vouch for it, the mark is recorded all the same, whoever marks: the
 commit is the caller's claim (`packages/core/src/issues/mark-trail.ts:currentMarkClaims`), which a

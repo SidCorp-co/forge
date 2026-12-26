@@ -187,8 +187,8 @@ const held = (lease: IssueLeaseView | null) =>
 // a person approves where the project requires it, else queued for the release; a live lease or a job in flight →
 // moving; a live unsettled blocker → stuck on the first, worded as waiting on its judge where its
 // change landed; a landed row nothing holds → queued for its judge (`strand-rules.ts:landedWait`);
-// a takeable row the admissible list withholds → stuck, its refusal named; in_progress with no holder
-// → stuck; reopen, open or approved → queued for a master slot. `heldTurn` then pauses a wait on the
+// a takeable row the admissible list withholds → stuck, its refusal named; unlanded in_progress
+// with no holder → stuck; reopen, open or approved → queued for a master slot. `heldTurn` then pauses a wait on the
 // master a decision holds, and `withTimes` reads the stuck rule over the turn.
 export type Turn = { group: IssueAttentionGroup; waitingOn: IssueWaitingOn };
 
