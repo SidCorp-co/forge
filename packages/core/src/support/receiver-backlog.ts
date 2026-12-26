@@ -5,7 +5,7 @@ import { db } from '../db/client.js';
 import { logger } from '../lib/logger.js';
 import { insertAction } from './store.js';
 
-export const BACKLOG_PER_THREAD = 10;
+export const BACKLOG_PER_THREAD = 3;
 export const BACKLOG_TRIES = 3;
 export const BACKLOG_HORIZON_MS = 24 * 60 * 60_000;
 export const BACKLOG_MARKED_TOOL = 'receiver_backlog';

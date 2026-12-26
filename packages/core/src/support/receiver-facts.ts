@@ -78,7 +78,7 @@ export async function placedRepliesOf(
   );
 }
 
-export const BACKLOG_SHOWN = 10;
+export const BACKLOG_SHOWN = 3;
 
 export interface Backlog {
   shown: { id: string; seq: number; at: string }[];

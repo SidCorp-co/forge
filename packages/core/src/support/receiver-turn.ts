@@ -120,7 +120,7 @@ const section = (title: string, f: Within, empty: boolean): string =>
   `${title}:\n${empty ? '(none)' : f.text}`;
 
 export const DECISION_HOLDS_LINE =
-  'If a call is refused TREE_DECISION_HOLDS, a person stated that decision and it stands: do not retry the replacement, place the message as a detail that says it disagrees, and go on.';
+  'If a call is refused TREE_DECISION_HOLDS, a person stated that decision and it stands: do not retry the replacement, place the message as a detail that says it disagrees, and go on. Once every message is placed, end the turn with the one word "placed": nobody reads a closing summary, and the room waits while you write it.';
 
 // a session holds the guide from its first turn: later turns carry this line instead
 export const GUIDE_KEPT_LINE = `The room-receiver guide came with this session's first turn and still binds you: place every message under "Place now" by it. ${DECISION_HOLDS_LINE}`;
