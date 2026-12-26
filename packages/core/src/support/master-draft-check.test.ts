@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 // biome-ignore format: the planted drafts stay on the one line the language directive covers
-const VI = ['Đã sửa ISS-2111, em báo lại sau.', 'Bản a001cb2fc đã chạy.', 'Xem 63f1e342-556c-45c5-b4dc-afb950533d37 nhé.', 'Chị xem tin awJYu3uZRCCJ4XFiz giúp em.', 'Em deploy lúc 04:09Z rồi.', 'Tôi đã deploy xong.', 'Babo đã trả lời chị rồi.', 'Em đã sửa xong lỗi xuất file, bản mới chạy từ 11:09 giờ VN.'] as const; // i18n-allow: planted Vietnamese drafts
+const VI = ['Đã sửa ISS-2111, em báo lại sau.', 'Bản a001cb2fc đã chạy.', 'Xem 63f1e342-556c-45c5-b4dc-afb950533d37 nhé.', 'Chị xem tin awJYu3uZRCCJ4XFiz giúp em.', 'Em deploy lúc 04:09Z rồi.', 'Tôi đã deploy xong.', 'Babo đã trả lời chị rồi.', 'Em đã sửa xong lỗi xuất file, bản mới chạy từ 11:09 giờ VN.', 'Mình đã sửa xong.', 'Bọn mình đã sửa xong lỗi đăng nhập.', 'Dạ, mình kiểm tra rồi ạ.', 'Anh cứ để đó, mình sẽ làm ngay.', 'Chúng mình gửi anh bản mới.', 'Em đã sửa xong, anh kiểm tra lại máy của mình giúp em nhé.', 'Chị Lan nói "bên mình cần gấp", em đã ghi lại.', 'Bên mình có cần hỗ trợ thêm không ạ?', 'Mình đã thử tải lại trang chưa ạ?', 'Em đã sửa xong, anh xem máy mình đã cập nhật chưa nhé.'] as const; // i18n-allow: planted Vietnamese drafts
 
 describe('a draft to a person names no internal code, writes Vietnam time and one voice (ISS-2111 c19)', () => {
   it.each([
@@ -46,6 +46,22 @@ describe('a draft to a person names no internal code, writes Vietnam time and on
     const out = await masterDraftCheck(actor, { draft });
     expect(out.ok && out.value.flags.join(' ')).toMatch(flag);
   });
+
+  it.each(VI.slice(8, 13))(
+    'red: the speaker voice in %s is flagged as another voice',
+    async (draft) => {
+      const out = await masterDraftCheck(actor, { draft });
+      expect(out.ok && out.value.flags.join(' ')).toMatch(/another voice: "/);
+    },
+  );
+
+  it.each(VI.slice(13))(
+    'green: a first person that may be the reader in %s has no voice flag',
+    async (draft) => {
+      const out = await masterDraftCheck(actor, { draft });
+      expect(out.ok && out.value.flags.join(' ')).not.toMatch(/another voice/);
+    },
+  );
 
   it('names the draft’s own time in Vietnam time, never a fixed example (ISS-2111 c19)', async () => {
     const flags = async (draft: string) => {
