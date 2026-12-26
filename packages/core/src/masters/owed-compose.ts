@@ -61,23 +61,26 @@ async function together<T extends Record<string, Promise<unknown>>>(
   };
 }
 
+/** The master's standings with each hold that waits on a release or an event it names watched (FB-1536, FB-1543). */
+async function watchedStandings(ports: ReturnType<typeof mastersPorts>, projectId: string) {
+  const standings = await ports.masterStandingsOwed(projectId);
+  const versions = versionsHeldOn(standings.holds);
+  const events = eventsHeldOn(standings.holds);
+  if (versions.length === 0 && !events) return standings;
+  const [releases, happened] = await Promise.all([
+    versions.length > 0 ? ports.releasesNamed?.(projectId, versions) : [],
+    events ? ports.eventsNamed?.(projectId, events, new Date()) : [],
+  ]);
+  return watchHolds(standings, releases ?? [], happened ?? []);
+}
+
 export async function composeOwed(
   deviceId: string,
   projectId: string,
   signal?: AbortSignal,
 ): Promise<OwedComposed> {
   const ports = mastersPorts();
-  const standingsRead = part('standings', async () => {
-    const standings = await ports.masterStandingsOwed(projectId);
-    const versions = versionsHeldOn(standings.holds);
-    const events = eventsHeldOn(standings.holds);
-    if (versions.length === 0 && !events) return standings;
-    const [releases, happened] = await Promise.all([
-      versions.length > 0 ? ports.releasesNamed?.(projectId, versions) : [],
-      events ? ports.eventsNamed?.(projectId, events, new Date()) : [],
-    ]);
-    return watchHolds(standings, releases ?? [], happened ?? []);
-  });
+  const standingsRead = part('standings', () => watchedStandings(ports, projectId));
   const contentLanguageRead = part('content-language', () => ports.contentLanguageOf(projectId));
   const carriersRead = part('carriers', () => ports.draftCarriersWaiting(projectId));
   const admittedOnlyRead = part(
