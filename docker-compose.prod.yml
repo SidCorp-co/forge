@@ -67,10 +67,11 @@ services:
       POSTGRES_USER: forge
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      # Public exposure on host port 5532 → container 5432. Required for
-      # external DBA / analytics access. Hardening MUST be in place:
-      # firewall/UFW IP-whitelist, strong POSTGRES_PASSWORD, pg_hba.conf
-      # reviewed (default image allows password auth from any host).
+      # Host port 5532 → container 5432, published on every interface because
+      # the srv04 apps reach it there (a 127.0.0.1 bind cuts them). ufw does
+      # not guard a published docker port; docker-user-5532.service does.
+      # Hardening MUST be in place: that allowlist, a strong POSTGRES_PASSWORD,
+      # pg_hba.conf reviewed (default image allows password auth from any host).
       # Where the guard lives (srv04, read 2026-12-25): the DOCKER-USER chain
       # admits 5532 only from 10/8, 172.16/12, loopback, the egress of the
       # box and the office IP, then DROPs the rest (ufw does not cover docker
