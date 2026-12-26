@@ -127,8 +127,6 @@ export async function draftDecisionRefusal(
     runCutAs(projectId, version),
     draftedVersion(projectId),
   ]);
-  const notApprovable = settledValue(why);
-  if (notApprovable) return { code: 'RELEASE_DRAFT_NOT_APPROVABLE', why: notApprovable };
   const run = settledValue(cut);
   if (run) {
     const pending = await pendingApprovalOfRun(projectId, run.id);
@@ -139,6 +137,8 @@ export async function draftDecisionRefusal(
         : `${version} is cut as a run, not a draft, and its master has not asked its approval yet: once asked, an approver decides it here by its version`,
     };
   }
+  const notApprovable = settledValue(why);
+  if (notApprovable) return { code: 'RELEASE_DRAFT_NOT_APPROVABLE', why: notApprovable };
   const draft = settledValue(drafted);
   if (draft === version) return null;
   return {

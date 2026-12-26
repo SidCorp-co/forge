@@ -202,7 +202,8 @@ describe('ISS-869: a release with no production is decided as a draft by its lis
     const { version, can } = await draft();
     expect(can.decide).toBe(false);
     const res = await decide(world.token, version, { decision: 'approve' });
-    expect(res.body.code).toBe('RELEASE_VERSION_UNKNOWN');
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe('RELEASE_DRAFT_NOT_APPROVABLE');
     expect(JSON.stringify(res.body)).toContain('pendingApproval.decide');
     expect(JSON.stringify(res.body)).not.toMatch(/release-batches\/[^/\s`]+\/approvals(?!\/)/);
   });

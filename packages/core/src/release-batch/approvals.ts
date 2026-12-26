@@ -376,7 +376,7 @@ export async function decideApprovalOfVersionBy(input: {
     });
   if (!run) {
     throw refuseRelease(
-      'RELEASE_VERSION_UNKNOWN',
+      'RELEASE_DRAFT_NOT_APPROVABLE',
       `${version} is not cut in this project, and only a cut release waits on an approval: ${notDraft}`,
       '/version',
     );
