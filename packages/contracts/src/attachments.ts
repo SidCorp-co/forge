@@ -185,7 +185,6 @@ export const ATTACHMENT_REFUSAL_CODES = [
 	"UPLOAD_OUTCOME_UNKNOWN",
 	/** The row is there and the bytes it names are gone from storage. */
 	"ATTACHMENT_FILE_MISSING",
-	/** The file store did not take the bytes; nothing was attached, and a retry may take. */
 	"UPLOAD_FAILED",
 ] as const;
 

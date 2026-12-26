@@ -122,8 +122,6 @@ export async function persistIssueAttachment(
   const early = await findIssueAttachmentByName(issueId, name);
   if (early) throw nameTakenError(early, 'issue');
 
-  // the put runs before the transaction opens: a put slower than the idle-in-transaction timeout
-  // would have its session killed by Postgres mid-upload (ISS-2094)
   const key = `issues/${issueId}/${Date.now()}-${name}`;
   const storedPath = await storeOrRefuse(key, bytes, mime);
 
@@ -166,7 +164,6 @@ export async function persistIssueAttachment(
   return { ...inserted, url: `/api/attachments/${inserted.id}/download` };
 }
 
-/** The stored path, or a refusal saying the upload failed: a put that throws leaves no row. */
 async function storeOrRefuse(key: string, bytes: Buffer, mime: string): Promise<string> {
   try {
     return (await getStorage().put(key, bytes, mime)).path;
