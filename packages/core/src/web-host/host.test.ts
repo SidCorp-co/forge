@@ -176,6 +176,23 @@ describe('the page', () => {
     );
   });
 
+  it('answers a page path asked without text/html with a 404 naming the rule and the path, and / with text/html with the page (ISS-2269)', async () => {
+    const { get } = core();
+    for (const path of ['/', '/projects/hop']) {
+      const res = await get(path, { accept: '*/*' });
+      expect(res.status).toBe(404);
+      expect(res.headers.get('content-type')).toContain('application/problem+json');
+      const body = (await res.json()) as { code: string; detail: string };
+      expect(body.code).toBe('NOT_FOUND');
+      expect(body.detail).toContain(`${path} is a page, and a page is served to Accept: text/html`);
+      expect(body.detail).toContain('this request sent Accept: */*');
+    }
+    const page = await get('/', { accept: 'text/html' });
+    expect(page.status).toBe(200);
+    expect(await page.text()).toBe(INDEX);
+    expect((await get('/pair', { accept: '*/*' })).status).toBe(200);
+  });
+
   it('keeps a share link out of every cache, referrer and index', async () => {
     const res = await core().get('/s/tok_abc123');
     expect(res.status).toBe(200);

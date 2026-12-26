@@ -4,6 +4,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { compress } from 'hono/compress';
 import pkg from '../../package.json' with { type: 'json' };
 import { env } from '../lib/env.js';
+import { problem, problemBody } from '../lib/refusal.js';
 import type { WebBuild } from './build.js';
 import { type AppFetch, type GateAnswer, guidesGate, operatorGate, redirectTo } from './gates.js';
 
@@ -143,7 +144,16 @@ export function webHost(
       );
     }
     if (build.files.has(rel)) return squeezed(c, () => file(c, next, rel));
-    if (!isPageRequest(c, rel)) return next();
+    if (!isPageRequest(c, rel)) {
+      if (NAMES_A_FILE.test(rel) || !build.manifest.routes.some((r) => matchesRoute(r, rel)))
+        return next();
+      // a page path asked without text/html: the 404 names the rule, so a probe never reads it as the web down (ISS-2269)
+      await next();
+      if (c.res.status !== 404) return;
+      const accept = c.req.header('accept') ?? 'none';
+      const said = `Not Found: ${c.req.method} ${path}. ${path} is a page, and a page is served to Accept: text/html; this request sent Accept: ${accept}`;
+      return problem(c, problemBody(404, 'NOT_FOUND', said, { path, accept, served: 'text/html' }));
+    }
 
     if (!build.manifest.routes.some((route) => matchesRoute(route, rel))) {
       // a path the web declares no route for is core's to answer; what it does not answer either
