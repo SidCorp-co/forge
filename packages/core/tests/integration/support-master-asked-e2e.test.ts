@@ -15,6 +15,7 @@ import {
   escalateUnansweredAsks,
 } from '../../src/support/master-voice-asked.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
+import { SUPPORT_REST_CARDS } from '../../src/support/rest-cards.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -27,6 +28,7 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-post-matter.ts
 // @direct-test-of packages/core/src/support/master-draft-check.ts
 // @direct-test-of packages/core/src/masters/owed-room-asks.ts
+// @direct-test-of packages/core/src/support/rest-cards.ts
 //
 // ISS-1985 criterion 4: a master asks the person in a thread other than the waiting message's own (a room's
 // top level takes no post), so nothing answered that message's thread and every pass listed it overdue and
@@ -447,5 +449,23 @@ describe('ISS-2111 c18: a thread is told one matter once', () => {
       matter: 'proxy rollout',
     });
     expect(other.status, JSON.stringify(other.body)).toBe(201);
+  });
+});
+
+// ISS-2111 c18 (newest verdict): the card never named `matter`, so a re-ask posted again; the worked call
+// the master-posts card shows is the call tested here, sent twice as an agent copies it
+describe('ISS-2111 c18: the master-posts card’s worked call names its matter', () => {
+  it('posts the card’s example once and refuses its repeat naming the first post', async () => {
+    const card = SUPPORT_REST_CARDS['POST /api/projects/:id/support/master-posts'];
+    const example = { ...card.example, rid: chat.rid };
+    expect(example.matter).toBeTruthy();
+    const first = await post(example);
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    const told = String((first.body as { messageId: string }).messageId);
+    const again = await post(example);
+    expect(again.status, JSON.stringify(again.body)).toBe(409);
+    expect(refusalCodes(again.body)).toContain('SUPPORT_POST_MATTER_TOLD');
+    expect(JSON.stringify(again.body)).toContain(`master-posts/${told}`);
+    expect(JSON.stringify(card)).toContain('SUPPORT_POST_MATTER_TOLD');
   });
 });

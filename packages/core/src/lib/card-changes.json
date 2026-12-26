@@ -765,9 +765,9 @@
     "by": "ISS-2038"
   },
   "POST /api/projects/:id/support/master-posts": {
-    "hash": "39d7c4e70fb77107",
+    "hash": "b20cfd93c17b46a1",
     "on": "2026-12-26",
-    "by": "ISS-1855"
+    "by": "ISS-2111"
   },
   "POST /api/projects/:id/support/master-promises/:promise": {
     "hash": "1594b2d122b8a1b6",

@@ -21,7 +21,7 @@ export const SUPPORT_REST_CARDS = {
         when: 'you name no thread',
         do: 'it lands in your project’s own thread of an operations room, or the report thread of any other room the team reads; a users’ room refuses it. The answer’s `thread` and `landedIn` say where it went',
         watch:
-          'no master post goes at a room’s top level, where reports bury the room’s own talk (ISS-1224)',
+          'no master post goes at a room’s top level, where reports bury the room’s own talk (ISS-1224); a post that landed in the wrong thread is taken back with `DELETE /api/projects/:id/support/master-posts/:messageId` within its edit window, then posted where it belongs',
       },
       {
         when: 'a release line, a release check or other report goes in a team room’s thread',
@@ -48,8 +48,10 @@ export const SUPPORT_REST_CARDS = {
           'a person who holds an outstanding ask on the subject, in this room or any other, refuses the post TREE_ASK_OUTSTANDING naming the earlier ask and its time, and nothing is posted: wait for it. An `ask` outside a thread of a room you voice is refused SUPPORT_ASK_NOT_VOICED',
       },
       {
-        when: 'your post landed in the wrong thread',
-        do: '`DELETE /api/projects/:id/support/master-posts/:messageId` by the messageId it answered, within its edit window, then post it where it belongs',
+        when: 'a post tells a person a matter (a question to approve, a result, a promise kept), or you are about to ask them again',
+        do: 'name it in `matter`, a few words, as the example does: the thread, or the room for a post opening one, is told it once, and the draft check lists what it was told. A new version of it edits that post: `PATCH /api/projects/:id/support/master-posts/:messageId`',
+        watch:
+          'a second post naming a told matter is refused SUPPORT_POST_MATTER_TOLD naming the earlier post; a post naming no `matter` is never checked, so a re-ask without it posts again (an approval was asked six times)',
       },
     ],
     practice: [
@@ -58,17 +60,16 @@ export const SUPPORT_REST_CARDS = {
       'Show a person only what opens in the chat: a marked screenshot or a rendered diagram as a picture, never a path, a file:// or a localhost link on this box. In a room you voice, `attachments` posts the picture after your text; elsewhere a file goes through master-tells.',
     ],
     example: {
-      text: 'The reorder fix is live in 1.31.1: a reorder right after checkout now shows this order.',
-      report: 'release 1.31.1',
       rid: 'GENERAL',
-      thread: 'q7XkP2mN9aB4cD8e',
+      text: 'Do you approve the new proxy for the import site?\n1) Yes - I switch it today\n2) No - I keep the old one\nI recommend 1: the old one drops one call in ten.',
+      matter: 'import proxy approval',
     },
     // FB-832 (adminhub-api's master, 2026-11-23): a post naming no thread landed beside an ask, the
     // card saying neither where it would go nor how to take it back (ISS-1433)
     // forge, 2026-10-17..11-16: 13 of 29 posts refused, among them top-level posts in a users' room
     // (SUPPORT_POST_NEEDS_THREAD) and a second telling of one result (SUPPORT_MASTER_POST_ALREADY_TOLD)
     redFlag:
-      'Posting words in a room beside its agent, or at a users’ room’s top level, or telling a thread a result it was already told.',
+      'Posting words in a room beside its agent, or at a users’ room’s top level, or telling a thread a result it was already told, or asking a person again in a new post naming no `matter` instead of editing the first.',
     family: 'rooms',
     audience: ['master'],
     scenarios: [
