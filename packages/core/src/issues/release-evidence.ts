@@ -90,8 +90,16 @@ export function holdingReleaseRunsSql(issueId: SQL, projectId: SQL): SQL {
        AND ${holdsWorkSql(issueId)}`;
 }
 
+type RosterKey = 'issueIds' | 'rosterUnclosed' | 'rosterClosed' | 'rosterSuperseded';
+
+/**
+ * Each key written into the statement, never bound: a prepared statement's generic plan matches the
+ * roster indexes (`pipeline_runs_roster_issue_ids_idx`, `…_roster_closed_idx`) only on the literal
+ * expression, and without them each issue read every shipped release of its project (ISS-2304).
+ */
 function holdsWorkSql(issueId: SQL): SQL {
-  const listed = (key: string) => sql`(r.release_roster -> ${key}) @> to_jsonb(${issueId}::text)`;
+  const listed = (key: RosterKey) =>
+    sql`(r.release_roster -> ${sql.raw(`'${key}'`)}) @> to_jsonb(${issueId}::text)`;
   return sql`((${listed('issueIds')} AND NOT ${listed('rosterUnclosed')}) OR ${listed('rosterClosed')})
        AND NOT ${listed('rosterSuperseded')}
        AND NOT ${leftClosedAfterSql(issueId, sql`r.release_released_at`)}`;
