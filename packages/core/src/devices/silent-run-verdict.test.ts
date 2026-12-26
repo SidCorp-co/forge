@@ -1,5 +1,7 @@
+import type { RunFacts } from '@forge/contracts/run-verdict';
 import { describe, expect, it } from 'vitest';
 import {
+  agentLivesOnBox,
   latestSign,
   noticeTarget,
   SUSPECT_AFTER_MS,
@@ -154,5 +156,49 @@ describe('noticeTarget (ISS-2136 c3)', () => {
       userId: 'c',
       fellBack: true,
     });
+  });
+});
+
+describe('agentLivesOnBox (FB-1542)', () => {
+  const live = {
+    issueKeys: ['ISS-1'],
+    parkedOnHuman: false,
+    master: 'alive',
+    liveMasterInProject: true,
+    thisBoot: true,
+    bootEnded: false,
+    bound: true,
+    process: 'none',
+    ledgerDead: false,
+    host: 'alive',
+    hostEnded: null,
+    ended: false,
+    declaredAgoMs: 80 * MIN,
+    checkoutGone: null,
+    hasSession: true,
+    activity: null,
+    sessionOverForMs: null,
+    subagent: { kind: 'no_turn_end', silentMs: 80 * MIN },
+    transcript: { kind: 'none' },
+    releaseDecided: false,
+    releaseRefused: false,
+    close: null,
+  } as const satisfies RunFacts;
+
+  it('reads a bound subagent in a turn inside a live host alive, and nothing short of that', () => {
+    expect(agentLivesOnBox(live)).toBe(true);
+    expect(agentLivesOnBox({ ...live, host: 'gone' })).toBe(false);
+    expect(agentLivesOnBox({ ...live, host: 'not_read' })).toBe(false);
+    expect(agentLivesOnBox({ ...live, hostEnded: 'process_gone' })).toBe(false);
+    expect(agentLivesOnBox({ ...live, bound: false })).toBe(false);
+    expect(agentLivesOnBox({ ...live, subagent: { kind: 'turn_ended', silentMs: MIN } })).toBe(
+      false,
+    );
+    expect(agentLivesOnBox({ ...live, transcript: { kind: 'written', agoMs: 59 * MIN } })).toBe(
+      true,
+    );
+    expect(agentLivesOnBox({ ...live, transcript: { kind: 'written', agoMs: 60 * MIN } })).toBe(
+      false,
+    );
   });
 });

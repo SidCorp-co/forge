@@ -156,3 +156,99 @@ describe('only the run’s own holder keeps it alive (ISS-2136)', () => {
     expect(mark?.mark, 'another holder’s renewal read as this run’s work').not.toBeNull();
   }, 120_000);
 });
+
+describe('a builder its box reads alive is never a zombie (FB-1542)', () => {
+  const liveFacts = (seq: number, over: Record<string, unknown> = {}) => ({
+    issueKeys: [`ISS-${seq}`],
+    parkedOnHuman: false,
+    master: 'alive',
+    liveMasterInProject: true,
+    thisBoot: true,
+    bootEnded: false,
+    bound: true,
+    process: 'none',
+    ledgerDead: false,
+    host: 'alive',
+    hostEnded: null,
+    ended: false,
+    declaredAgoMs: 80 * 60_000,
+    checkoutGone: null,
+    hasSession: true,
+    activity: null,
+    sessionOverForMs: null,
+    subagent: { kind: 'no_turn_end', silentMs: 80 * 60_000 },
+    transcript: { kind: 'written', agoMs: 30 * 60_000 },
+    releaseDecided: false,
+    releaseRefused: false,
+    close: null,
+    ...over,
+  });
+  const mark = (runId: string) =>
+    db.execute(sql`UPDATE pipeline_runs SET metadata = metadata || ${JSON.stringify({
+      suspectedZombie: { at: new Date(Date.now() - 31 * 60_000).toISOString() },
+    })}::jsonb WHERE id = ${runId}`);
+  const state = async (run: { sessionId: string; runId: string }) => {
+    const [row] = (await db.execute(sql`
+      SELECT s.status, r.metadata -> 'suspectedZombie' AS mark FROM agent_sessions s
+        JOIN pipeline_runs r ON r.id = s.pipeline_run_id WHERE s.id = ${run.sessionId}
+    `)) as unknown as Array<{ status: string; mark: unknown }>;
+    return row;
+  };
+
+  it('a suspect silent 30 minutes past its mark whose box reads its subagent in a turn is cleared, not ended', async () => {
+    for (const seq of [5, 6, 7]) await issue(seq);
+    const live = await declare(5);
+    const finished = await declare(6);
+    const lapsed = await declare(7);
+    for (const run of [live, finished, lapsed]) {
+      await db.execute(sql`UPDATE agent_sessions SET created_at = now() - interval '80 minutes',
+        started_at = now() - interval '80 minutes', last_heartbeat_at = now() WHERE id = ${run.sessionId}`);
+      await mark(run.runId);
+    }
+    const asked = [
+      liveFacts(5),
+      liveFacts(6, { subagent: { kind: 'turn_ended', silentMs: 40 * 60_000 } }),
+      liveFacts(7, { transcript: { kind: 'written', agoMs: 61 * 60_000 } }),
+    ];
+    for (const facts of asked) {
+      const r = await say('POST', '/api/devices/me/run-sessions/verdict', { projectId, facts });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      expect((r.json as Doc).act).toBe('keep');
+    }
+
+    const { reapSilentRuns } = await import('../../src/devices/silent-run-reaper.js');
+    await reapSilentRuns(new Date());
+
+    expect(await state(live), 'a live builder in a long gate ended as a zombie').toEqual({
+      status: 'running',
+      mark: null,
+    });
+    expect((await state(finished))?.status, 'a subagent that ended its turn kept alive').toBe(
+      'failed',
+    );
+    expect((await state(lapsed))?.status, 'a transcript silent past an hour kept alive').toBe(
+      'failed',
+    );
+  }, 120_000);
+
+  it('a fresh declaration read alive is not marked, and a second read inside five minutes writes nothing', async () => {
+    await issue(8);
+    const run = await declare(8);
+    const ask = () =>
+      say('POST', '/api/devices/me/run-sessions/verdict', { projectId, facts: liveFacts(8) });
+    await ask();
+    const read = async () =>
+      (
+        (await db.execute(
+          sql`SELECT metadata ->> 'agentAliveAt' AS at FROM pipeline_runs WHERE id = ${run.runId}`,
+        )) as unknown as Array<{ at: string | null }>
+      )[0]?.at;
+    const first = await read();
+    expect(first).toBeTruthy();
+    await ask();
+    expect(await read()).toBe(first);
+    const { reapSilentRuns } = await import('../../src/devices/silent-run-reaper.js');
+    await reapSilentRuns(new Date());
+    expect(await state(run)).toEqual({ status: 'running', mark: null });
+  }, 120_000);
+});
