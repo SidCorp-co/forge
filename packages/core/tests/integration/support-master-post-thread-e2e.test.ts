@@ -67,7 +67,6 @@ async function writeOperations(operations: Record<string, unknown>) {
   });
 }
 
-/** A member's message in a thread of the room, recorded on a fresh conversation, as the receiver records one. */
 async function seedMemberThread(roomUuid: string, thread: string) {
   const conversation = await openConversation({
     adapter: 'rocketchat',
@@ -345,16 +344,12 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
       const res = await postAs({ text: REVIEW, rid: chat.rid, thread: FOREIGN_THREAD });
       const refusal = refusalOf(res);
       expect(refusal?.code, JSON.stringify(res.body)).toBe('SUPPORT_THREAD_UNKNOWN');
-      // ISS-2149 c3: looked up, so it is said not to exist, never to be another project's
       expect(refusal?.detail).toContain("neither this project's record nor the chat server holds");
       expect(refusal?.detail).not.toContain("another project's");
       expect(refusal?.detail).toContain(`document.target.operations.threads["${chat.rid}"]`);
       expect(chat.linesIn(chat.rid).length).toBe(before);
     });
 
-    // ISS-2149 c3 (judged short on dev.1152): a master with no recorded thread there reading another
-    // project's was told no member wrote in it, ending "Nothing was posted"; a thread that does not
-    // exist, its room named, was called another project's
     it("tells its reads that the home project's thread is that project's, and an unknown one unknown", async () => {
       const base = `/api/projects/${siblingId}/support`;
       for (const path of [

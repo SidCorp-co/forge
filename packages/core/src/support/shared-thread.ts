@@ -9,7 +9,6 @@ import { type RoomRow, threadMembers } from './store.js';
 import { projectThreadOfRoom, topLevelThreadOf } from './thread.js';
 import { threadConversation } from './thread-conversation.js';
 
-/** The projects (by slug) whose own thread of the shared room the binding records as `thread`. */
 export async function recordersOf(room: RoomRow, thread: string): Promise<string[]> {
   const pair = await findBindingWithConnectionById(room.bindingId);
   const config = pair?.binding.config as RocketChatBindingConfig | null;
@@ -62,16 +61,10 @@ export async function projectReadsThread(
   return placedOn(room, thread, projectId);
 }
 
-/** Where a project with no recorded thread of the shared room gets one: a project admin records it. */
 function recordAdvice(room: RoomRow): string {
   return `a project admin records this project's own as \`document.target.operations.threads["${room.rid}"]["<project slug>"]\` on binding ${room.bindingId}`;
 }
 
-/**
- * A thread of a shared operations room the binding records as another project's own: refused by
- * name, saying whose it is and naming the caller's own thread there, or that the room records none
- * for the caller and how one is recorded (ISS-2149 c3).
- */
 export async function sharedThreadRefusal(
   projectId: string,
   room: RoomRow,
@@ -95,11 +88,6 @@ export async function sharedThreadRefusal(
   );
 }
 
-/**
- * A thread of a named shared operations room no project records and no member wrote in: looked up
- * first, so one that does not exist is said not to, and one that does is refused for having no
- * standing there (ISS-2149 c3).
- */
 async function unrecordedThreadRefusal(
   projectId: string,
   at: { room: RoomRow },

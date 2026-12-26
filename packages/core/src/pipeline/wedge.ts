@@ -44,15 +44,10 @@ export async function resolvePipelineWedge(entityId: string): Promise<number> {
   return resolveNotifications(wedgeResolutionKey(entityId));
 }
 
-/** The body a wedge with its own words carries: the summary, then what to do. */
 function wedgeWordsBody(summary: string, nextStep?: string): string {
   return [summary, nextStep ? `Next: ${nextStep}` : null].filter(Boolean).join('\n');
 }
 
-/**
- * The open wedge on `entityId`, as new words would read: its key, title and body, for the
- * notifications module to reword in place (ISS-2234 criterion 5), so one notice says what is now true.
- */
 export function rewordedWedge(
   entityId: string,
   words: { title: string; summary: string; nextStep: string },

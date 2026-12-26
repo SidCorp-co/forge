@@ -147,10 +147,6 @@ export interface MasterFailurePorts {
   }): Promise<unknown>;
   /** The failure `entityId` named ended: its notice reads resolved. */
   untellOwner(entityId: string): Promise<unknown>;
-  /**
-   * The notice standing open on `entityId` now says these words, delivered to nobody again
-   * (ISS-2234 criterion 5); answers how many notices changed, 0 where none stands open.
-   */
   rewordOwner(notice: {
     entityId: string;
     title: string;

@@ -61,7 +61,6 @@ export interface OutageWords {
   nextStep: string;
 }
 
-/** What the owner reads of an outage told under `trigger`, where the caller brings no words of its own. */
 function outageWords(project: string, trigger: OutageTrigger, detail: string): OutageWords {
   return {
     title: `The master of ${project} is off`,
@@ -73,12 +72,6 @@ function outageWords(project: string, trigger: OutageTrigger, detail: string): O
   };
 }
 
-/**
- * The box stopped retrying a master whose outage was already told under another trigger: the one
- * standing notice is reworded in place to say so, and nobody is told a second time (ISS-2234
- * criterion 5; one alert per outage stays ISS-2259's). The trigger is claimed first, so two beats
- * racing reword once, and a rewording that fails gives the claim back.
- */
 async function rewordStopped(
   row: { id: string; trigger: string; entity_id: string },
   args: { projectId: string; detail: string; words?: OutageWords },
@@ -143,7 +136,6 @@ export async function raiseMasterOutage(args: {
     return false;
   }
   // claim the telling first, so two heartbeats racing tell once; a telling that fails gives it back
-  // the notice is told on the entity the row keeps, so a later rewording or recovery finds it
   const [claimed] = rowsOf<{ id: string; entity_id: string }>(
     await db.execute(sql`
       UPDATE master_outages
