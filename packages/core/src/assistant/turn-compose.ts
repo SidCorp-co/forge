@@ -29,6 +29,7 @@ import type {
 } from './turn-request.js';
 import type { TurnBlockStage } from './turn-stage.js';
 import { type TurnWrites, turnWrites } from './turn-writes.js';
+import { voicedRefusal } from './voiced-refusal.js';
 
 export interface TurnContext {
   req: ConversationTurnRequest;
@@ -152,7 +153,15 @@ async function prepareInputs(
   } catch (err) {
     const refused = turnAuthorityRefusalOf(err);
     if (!refused) throw err;
-    return said(refused.message);
+    if (ctx.req.venue.adapter === 'web') return said(refused.message);
+    const message = await voicedRefusal({
+      projectId: ctx.req.venue.projectId,
+      code: refused.code,
+      said: ctx.req.message,
+    });
+    return message
+      ? { send: true, message, screenReplaced: false }
+      : { send: false, reason: `${refused.code}: the room is told nothing core wrote` };
   }
 }
 
@@ -169,7 +178,11 @@ export async function composeReply(ctx: TurnContext): Promise<TurnReply> {
     null,
     `conversation ${ctx.conversationId}`,
   );
-  if (!gate.ok) return said(`${gate.refusal.code}: ${gate.refusal.detail}`);
+  if (!gate.ok) {
+    return req.venue.adapter === 'web'
+      ? said(`${gate.refusal.code}: ${gate.refusal.detail}`)
+      : { send: false, reason: `${gate.refusal.code}: the room is told nothing core wrote` };
+  }
 
   const early = await req.divertBeforeTurn?.(hook);
   if (early) return early;

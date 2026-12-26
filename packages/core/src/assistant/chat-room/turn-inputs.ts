@@ -14,11 +14,8 @@
  */
 
 import { ESCALATE_TOOL_NAME } from '@forge/contracts/assistant';
-import { agentRefusalText } from '../../agent-sessions/index.js';
 import {
   type ConversationVenue,
-  codeAuthored,
-  replyLanguageOf,
   screened,
 } from '../../conversations/index.js';
 import type {
@@ -29,6 +26,7 @@ import type {
 } from '../../integrations/rocketchat/index.js';
 import { screenReplyAtDoor } from '../../messaging/reply-screen.js';
 import { correctFalseClaims } from '../confab.js';
+import { RUNNER_OUTDATED, voicedRefusal } from '../voiced-refusal.js';
 import type { WindowCut, WindowTurnInputs } from '../route-window.js';
 import type { TurnInputs, TurnReply } from '../turn-runner.js';
 import { buildConversationContext } from './context.js';
@@ -203,13 +201,13 @@ async function divertToEscalation(
   if (started.started) return ownWords(route.projectId, result, 'escalation-started');
   if (started.reason === 'deduped') return ownWords(route.projectId, result, 'escalation-deduped');
   if (started.reason === 'runner-outdated' || started.reason === 'authority-refused') {
-    // a room's refusal lines answer in the asker's language; a room that cannot tell keeps Vietnamese
-    const language = replyLanguageOf(subject.text) ?? 'vi';
-    return {
-      send: true,
-      message: codeAuthored(agentRefusalText(started, language)),
-      screenReplaced: true,
-    };
+    const message = await voicedRefusal({
+      projectId: route.projectId,
+      code: started.reason === 'runner-outdated' ? RUNNER_OUTDATED : (started.code ?? null),
+      said: subject.text,
+    });
+    if (!message) return { send: false, reason: `escalation-${started.reason}: nothing admitted` };
+    return { send: true, message, screenReplaced: true };
   }
   return { send: false, reason: `escalation-${started.reason}`, ended: 'not-dispatched' };
 }

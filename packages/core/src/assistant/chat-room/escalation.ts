@@ -42,6 +42,7 @@ type StartEscalationResult =
       started: false;
       reason: 'deduped' | 'no-device' | 'runner-outdated' | 'authority-refused' | 'dispatch-failed';
       message?: string;
+      code?: string;
     };
 
 // every frozen comment in this file is an `i18n-allow` lint pragma; deleting one to pay the drain would break the language gate instead of cleaning prose.
@@ -81,7 +82,12 @@ export async function startEscalation(args: StartEscalationArgs): Promise<StartE
   const asker = { userId: args.asker.userId, viaTokenId: args.asker.viaTokenId };
   const authorised = await resolveSessionAuthority({ asker, projectId: args.projectId, deviceId });
   if (!authorised.ok) {
-    return { started: false, reason: 'authority-refused', message: authorised.refusal.message };
+    return {
+      started: false,
+      reason: 'authority-refused',
+      message: authorised.refusal.message,
+      code: authorised.refusal.code,
+    };
   }
 
   const session = await createChatSessionRow({

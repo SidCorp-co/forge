@@ -2,6 +2,9 @@
 // @direct-test-of packages/core/src/support/login-failed.ts
 // @direct-test-of packages/core/src/support/account-limit.ts
 // @direct-test-of packages/core/src/support/act-deny.ts
+// @direct-test-of packages/core/src/assistant/authority-refusal.ts
+// @direct-test-of packages/core/src/assistant/turn-compose.ts
+// @direct-test-of packages/core/src/assistant/chat-room/turn-inputs.ts
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -46,13 +49,13 @@ const REVIEWED: Record<string, string> = {
     "the room agent's screened reply; a held part reaches a room without core's notice",
   'conversations/conversation-agent-bridge.ts':
     "the agent session's screened reply; a failed or held turn posts nothing in a room (settleUnanswered)",
-  'assistant/authority-refusal.ts': 'a refusal naming what the person may not do',
+  'assistant/authority-refusal.ts':
+    "a chat room hears the agent's screened line or nothing; a web page its refusal by name",
   'widget/turn.ts': "a client site's widget visitor, never a chat room",
 };
 
 /** Sentence literals a poster may hold, each by why it is no room prose: a refusal, or a web-only line. */
 const EXEMPT_LITERALS: Record<string, string> = {
-  'assistant/authority-refusal.ts:I cannot answer in this room': 'a refusal by name',
   'conversations/conversation-agent-bridge.ts:The reply is kept on the Agent session':
     'the held notice, web venues alone: a room goes to settleUnanswered',
 };
@@ -63,6 +66,14 @@ const exempt = (rel: string, line: string) =>
 
 const CORE_SENTENCES: Record<string, { builder: string; guard: RegExp }> = {
   'assistant/screened-reply.ts': { builder: 'heldPartNotice(', guard: /if \(args\.chatRoom\)/ },
+};
+
+const CODE_AUTHORED: Record<string, RegExp> = {
+  'assistant/authority-refusal.ts': /venue\.adapter === 'web'\s*\?\s*refusal\s*\?\s*codeAuthored\(/,
+  'assistant/turn-compose.ts': /adapter === 'web'/,
+  'assistant/screened-reply.ts': /if \(args\.chatRoom\)/,
+  'assistant/web-agent-diversion.ts': /./,
+  'conversations/conversation-agent-bridge.ts': /meta\.venue\.adapter !== 'web'\) \{\s*await settleUnanswered/,
 };
 
 const HAND_FACTS = [
@@ -97,6 +108,27 @@ describe('no non-master caller of a room-posting door passes a core-written lite
     expect(compose, 'the room reply path does not tell the screen it answers a chat room').toMatch(
       /chatRoom: req\.venue\.adapter !== 'web'/,
     );
+  });
+
+  it('a line core wrote reaches no chat room: each caller of codeAuthored is guarded to web, and the chat-room path calls none', () => {
+    const writers = sources(SRC)
+      .filter((f) => /\bcodeAuthored\(/.test(readFileSync(f, 'utf8')))
+      .map((f) => f.slice(SRC.length + 1))
+      .filter((rel) => rel !== 'conversations/ports.ts');
+    expect(writers.filter((rel) => rel.startsWith('assistant/chat-room/'))).toEqual([]);
+    expect(writers.filter((rel) => !(rel in CODE_AUTHORED))).toEqual([]);
+    for (const rel of writers) {
+      const text = readFileSync(join(SRC, rel), 'utf8');
+      expect(CODE_AUTHORED[rel]?.test(text), `${rel} writes a line with no web guard`).toBe(true);
+    }
+    const compose = readFileSync(join(SRC, 'assistant/turn-compose.ts'), 'utf8');
+    for (const line of ['return said(refused.message)', 'said(`${gate.refusal.code}']) {
+      const at = compose.indexOf(line);
+      expect(at, `turn-compose lost ${line}`).toBeGreaterThan(0);
+      expect(compose.slice(Math.max(0, at - 120), at), `${line} is not guarded to web`).toMatch(
+        /adapter === 'web'/,
+      );
+    }
   });
 
   it('the notices core used to write are facts handed to the agent, never a post', () => {

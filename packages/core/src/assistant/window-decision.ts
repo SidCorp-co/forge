@@ -93,6 +93,7 @@ export async function decide(
     refuseAuthority(args, venue, window, deliveryKey, claim, {
       authorKey: who?.authorKey ?? null,
       authorLabel: who?.authorLabel ?? null,
+      said: who?.content,
     });
   if (venue.shape === 'direct' && !speakerOf(messages)?.authorUserId) {
     return unlinked(speakerOf(messages));
@@ -112,7 +113,8 @@ export async function decide(
     viaTokenId: await messageAuthorTokenId(speaker.id),
   });
   if (!resolved.ok) {
-    return refuseAuthority(args, venue, window, deliveryKey, claim, undefined, resolved.refusal);
+    const said = { authorKey: speaker.authorKey, authorLabel: speaker.authorLabel, said: speaker.content };
+    return refuseAuthority(args, venue, window, deliveryKey, claim, said, resolved.refusal);
   }
   return takeTurn(r, {
     conversation,
@@ -157,7 +159,7 @@ async function handoffTurn(
   const { args, deliveryKey, claim } = r;
   const { window } = args;
   const refused = (refusal: { code: string; message: string }) =>
-    refuseAuthority(args, venue, window, deliveryKey, claim, undefined, refusal);
+    refuseAuthority(args, venue, window, deliveryKey, claim, handoffSpeaker(messages), refusal);
   const outside = handoffVenueRefusal(venue.externalId);
   if (outside) return refused(outside);
   const onboardingId = firstRequirementsOnboardingOf(venue.externalId) as string;
@@ -186,6 +188,12 @@ async function handoffTurn(
     message: HANDOFF_MESSAGE,
   });
 }
+
+const handoffSpeaker = (messages: StoredConversationMessage[]) => ({
+  authorKey: null,
+  authorLabel: null,
+  said: messages.map((m) => m.content).join('\n'),
+});
 
 const HANDOFF_MESSAGE =
   'Onboarding hand-off: every onboarding design is approved and nobody has asked yet. Draft the first requirements now, one suggestion per approved journey, and say which journeys you suggested for and which you skipped. You may only read the journeys, look for similar requirements and suggest; a person accepts or rejects each suggestion.';
