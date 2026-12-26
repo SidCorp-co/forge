@@ -30,6 +30,10 @@ const NOT_AN_ANSWER_READER: Record<string, string> = {
     'writes a settle, lists a thread’s settles with who and why, and reopens one; what a settle answers is read in thread-answer.ts',
   'master-voice-reach.ts':
     'reads whose project a thread is by what the master posts name; it excludes reports itself',
+  'owner-ask-summary.ts':
+    'counts the posts that took an owner ask and the promises a post closed, for the evening summary',
+  'owner-wait-day.ts':
+    'finds the master post that raised a day-old owner wait by naming its row (ISS-1603 c6)',
   'reply-coordination.ts': 'counts master posts into rooms users read (a bar), not answers',
   'report-post.ts': 'finds the report a later report updates in place',
   'room-incident-store.ts':
