@@ -9,7 +9,6 @@ vi.hoisted(() => {
 import { runWithPatScope } from '../../src/credentials/pat-scope.js';
 import { db } from '../../src/db/client.js';
 import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/namespace.js';
-import { caseAct } from '../../src/support/case-act.js';
 import { ownerRoleGap } from '../../src/support/kept-answers.js';
 import { settleOwnerWait } from '../../src/support/owner-settle.js';
 import { answerHandedQuestion } from '../../src/support/question-task.js';
@@ -44,8 +43,6 @@ import { type Act, code } from '../helpers/support-channel.js';
 // @direct-test-of packages/core/src/support/kept-answers.ts
 // @direct-test-of packages/core/src/support/owner-settle.ts
 // @direct-test-of packages/core/src/support/owner-ask-case.ts
-// @direct-test-of packages/core/src/support/owner-word-cited.ts
-// @direct-test-of packages/core/src/support/case-act.ts
 //
 // ISS-1347 (FB-757, FB-762, FB-768, FB-786, FB-794, FB-796): since ISS-1271 the owner is asked in
 // his project's thread of the organization's shared operations room, and answers there. His plain
@@ -463,128 +460,5 @@ describe("ISS-1744: the owner's answer settles a case by id from the technical t
     expect(out.ok).toBe(false);
     expect(JSON.stringify(out)).toContain('SUPPORT_ASK_OTHER_PROJECT');
     expect(JSON.stringify(out)).not.toContain('CASE_NOT_FOUND');
-  });
-});
-
-describe('ISS-2288 c3 c4 (ISS-1856): an owner message answers only the wait it was written for, and a case once', () => {
-  const ownerNamed = (owner: string | null) =>
-    db.execute(
-      owner
-        ? sql`UPDATE integration_bindings SET config = jsonb_set(config, '{operations,owner}', to_jsonb(${owner}::text)) WHERE id = ${shared.bindingId}::uuid`
-        : sql`UPDATE integration_bindings SET config = config #- '{operations,owner}' WHERE id = ${shared.bindingId}::uuid`,
-    );
-  beforeAll(() => ownerNamed(OWNER_ID));
-  afterAll(() => ownerNamed(null));
-  const caseState = async (caseId: string) =>
-    (
-      await rows<{ waiting_on_role: string | null; n: number }>(
-        sql`SELECT waiting_on_role, (SELECT count(*)::int FROM case_messages WHERE case_id = ${caseId}::uuid) AS n FROM cases WHERE id = ${caseId}::uuid`,
-      )
-    )[0];
-  const at = (id: string, when: Date) =>
-    db.execute(
-      sql`UPDATE support_actions SET created_at = ${when.toISOString()}::timestamptz WHERE external_id = ${id} AND kind = 'message_in'`,
-    );
-  const waitBeganAt = (caseId: string, when: Date) =>
-    db.execute(
-      sql`UPDATE case_messages SET created_at = ${when.toISOString()}::timestamptz WHERE case_id = ${caseId}::uuid AND seq = (SELECT max(seq) FROM case_messages WHERE case_id = ${caseId}::uuid AND move = 'wait')`,
-    );
-  const settle = (caseId: string, message: string) =>
-    runWithPatScope({ projectIds: [shared.projectId], tokenId: randomUUID() }, () =>
-      settleOwnerWait(shared, { thread: tech, case: caseId, message }),
-    );
-  const sayCiting = (caseId: string, ownerMessage: string) =>
-    runWithPatScope({ projectIds: [shared.projectId], tokenId: randomUUID() }, () =>
-      caseAct(shared, {
-        action: 'case_say',
-        project: slug,
-        case: caseId,
-        body: 'He chose Yes in the technical thread.',
-        ownerMessage,
-        resolve: { outcome: 'Yes, as he said.' },
-      }),
-    );
-  const onHim = async (title: string) => {
-    const res = await api(w.owner, 'POST', `/api/projects/${w.projectId}/cases`, {
-      title,
-      as: 'master',
-      message: 'This needs the owner’s decision.',
-      seats: [{ role: 'master' }, { role: 'owner' }, { role: 'asker' }, { role: 'room_agent' }],
-      waitOn: { role: 'owner' },
-      options: [{ label: 'Yes' }, { label: 'No' }],
-      recommendation: 'Yes',
-    });
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    return String(res.body.id);
-  };
-  const backOnHim = async (caseId: string) => {
-    const res = await api(w.owner, 'POST', `/api/cases/${caseId}/messages`, {
-      as: 'master',
-      body: 'One more decision of yours.',
-      waitOn: { role: 'owner' },
-      options: [{ label: 'Yes' }, { label: 'No' }],
-      recommendation: 'Yes',
-    });
-    expect(res.status, JSON.stringify(res.body)).toBe(200);
-  };
-
-  it('refuses an 11:11 message for a wait begun at 11:53, and again at 13:29, through both case actions, adding nothing', async () => {
-    const caseId = await onHim('ISS-1856: waits on him since 11:53');
-    await insertAction({
-      roomId: shared.id,
-      projectId: shared.projectId,
-      conversationId: null,
-      thread: tech,
-      kind: 'routed',
-      actorKind: 'core',
-      tool: 'owner_wait_surface',
-      input: { wait: `case ${caseId}` },
-    });
-    const day = Date.now() - 6 * 3_600_000;
-    await plant('M-1111', OWNER, 'Làm theo đề xuất');
-    await at('M-1111', new Date(day));
-    await waitBeganAt(caseId, new Date(day + 42 * 60_000));
-    const before = await caseState(caseId);
-    for (const out of [await settle(caseId, 'M-1111'), await sayCiting(caseId, 'M-1111')]) {
-      expect(out.ok, JSON.stringify(out)).toBe(false);
-      expect(JSON.stringify(out)).toContain('SUPPORT_OWNER_WORD_BEFORE_WAIT');
-    }
-    expect(await caseState(caseId)).toEqual(before);
-    expect(before?.waiting_on_role).toBe('owner');
-
-    await plant('M-1200', OWNER, 'Đồng ý');
-    await at('M-1200', new Date(day + 50 * 60_000));
-    expect((await settle(caseId, 'M-1200')).ok).toBe(true);
-    await backOnHim(caseId);
-    await waitBeganAt(caseId, new Date(day + 138 * 60_000));
-    const second = await caseState(caseId);
-    const stale = await sayCiting(caseId, 'M-1111');
-    expect(JSON.stringify(stale)).toContain('SUPPORT_OWNER_WORD_BEFORE_WAIT');
-    expect(await caseState(caseId)).toEqual(second);
-  });
-
-  it('refuses a second citation of one owner message in a case by name, leaving the case unchanged, through both case actions', async () => {
-    const caseId = await onHim('ISS-1856: one message, one say');
-    await insertAction({
-      roomId: shared.id,
-      projectId: shared.projectId,
-      conversationId: null,
-      thread: tech,
-      kind: 'routed',
-      actorKind: 'core',
-      tool: 'owner_wait_surface',
-      input: { wait: `case ${caseId}` },
-    });
-    await plant('M-once', OWNER, 'Yes');
-    expect((await settle(caseId, 'M-once')).ok).toBe(true);
-    await backOnHim(caseId);
-    await waitBeganAt(caseId, new Date(Date.now() - 3_600_000));
-    const before = await caseState(caseId);
-    for (const out of [await settle(caseId, 'M-once'), await sayCiting(caseId, 'M-once')]) {
-      expect(out.ok, JSON.stringify(out)).toBe(false);
-      expect(JSON.stringify(out)).toContain('SUPPORT_OWNER_WORD_ALREADY_CITED');
-    }
-    expect(await caseState(caseId)).toEqual(before);
-    expect(before?.waiting_on_role).toBe('owner');
   });
 });

@@ -68,7 +68,10 @@ export { provideSupportLivePorts } from './live-ports.js';
 export { roomPromisesOwed } from './master-promise.js';
 export { askedOf } from './master-voice-asked.js';
 export { openAsksOutsideOwed } from './master-voice-asked-open.js';
-export { carryDroppedNotesToMasters, moveCheckNoticesToTheirProjects } from './master-voice-notes.js';
+export {
+  carryDroppedNotesToMasters,
+  moveCheckNoticesToTheirProjects,
+} from './master-voice-notes.js';
 export { roomMessagesOwed } from './master-voice-owed.js';
 export { pushedContextOf } from './master-voice-push.js';
 export { escalateStaleNotes } from './master-voice-stale.js';
