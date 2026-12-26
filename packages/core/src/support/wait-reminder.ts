@@ -23,6 +23,7 @@ import { emitNotification } from '../notifications/index.js';
 import { readProjectDocument } from '../project-config/index.js';
 import { deliverWaiting } from './dispatch.js';
 import { grantsOf, supportConfigOf } from './grants.js';
+import { masterVoiceOf } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
 import { workingRoomOf } from './project-thread.js';
 import { type Refusal, refusalOf } from './refusals.js';
@@ -92,7 +93,7 @@ export async function reminderRouteOf(projectId: string): Promise<Outcome<Remind
         "the project's technical channel is its thread of the operations room its organization shares, and the organization binds none; bind one, or name a direct message in the project document's `technicalChannel`",
       );
     }
-    if (!shared.sessionId) {
+    if (!shared.sessionId && !(await masterVoiceOf(shared))) {
       return no(
         'SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE',
         PATH,

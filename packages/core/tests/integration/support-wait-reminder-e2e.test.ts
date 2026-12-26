@@ -474,3 +474,38 @@ describe('ISS-1498, ISS-1499: a wait owed by someone outside the thread', () => 
     expect((await answer(open)).status).toBe(200);
   });
 });
+
+describe('ISS-2288: a morning reminder in a working room its master voices', () => {
+  it('is recorded in the room for its master, never refused on the bell for a missing session', async () => {
+    const tiles = await ask(
+      'Swap the homepage tiles?',
+      new Date(morning.getTime() + 312 * HOUR - 40 * HOUR),
+    );
+    await db.execute(sql`UPDATE support_rooms SET session_id = NULL WHERE rid = ${ops}`);
+    await db.execute(
+      sql`UPDATE integration_bindings SET config = config || ${JSON.stringify({ masterVoice: { projects: [slug] } })}::jsonb WHERE id = ${opsBinding}::uuid`,
+    );
+    try {
+      forgetSettledMornings();
+      const fired = await fireWaitReminders(new Date(morning.getTime() + 312 * HOUR));
+      const refused = await rows<{ body: string }>(sql`
+        SELECT body FROM notifications
+         WHERE project_id = ${w.projectId}::uuid AND type = 'ops_alert' AND resolved_at IS NULL
+           AND body LIKE '%SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE%'`);
+      expect(refused, 'a voiced room is no missing session').toEqual([]);
+      expect(fired).toBe(1);
+      const carried = await rows<{ note: string; voiced: unknown }>(sql`
+        SELECT input ->> 'note' AS note, output -> 'voiced' AS voiced FROM support_actions
+         WHERE room_id IN (SELECT id FROM support_rooms WHERE rid = ${ops})
+           AND kind = 'message_in' AND thread LIKE ${`check:waits-${slug}:%`}
+           AND input ->> 'note' LIKE '%Swap the homepage tiles%'`);
+      expect(carried).toHaveLength(1);
+      expect(carried[0]?.voiced).not.toBeNull();
+    } finally {
+      await db.execute(
+        sql`UPDATE integration_bindings SET config = config - 'masterVoice' WHERE id = ${opsBinding}::uuid`,
+      );
+      expect((await answer(tiles)).status).toBe(200);
+    }
+  });
+});
