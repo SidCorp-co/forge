@@ -195,17 +195,6 @@ describe('backfillRoom', () => {
     });
     expect(state.cased).toHaveLength(0);
   });
-  it("stores another bot's post missed while down, as the live path takes it; only the room's own posts are left out", async () => {
-    const now = new Date('2026-12-25T08:10:00Z');
-    const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
-    state.history = [
-      { id: 'ci-bot-says', ts: ago(30), tmid: 't6', userId: 'ci', isBot: true },
-      { id: 'own-post', ts: ago(20), tmid: 't7', userId: 'bot', isBot: true },
-    ];
-    expect(await backfillRoom(room, now)).toBe(1);
-    expect(state.handled).toEqual(['ci-bot-says']);
-    expect(state.late.size).toBe(0);
-  });
 });
 
 describe('a message older than a day the restart found is gathered, never answered as new (ISS-2207 c7)', () => {

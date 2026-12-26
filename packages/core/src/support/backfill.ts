@@ -168,9 +168,8 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
     return null;
   }
   failing.delete(room.id);
-  // another bot's post is work traffic the live path takes as well; only the room's own posts are left out (`decideSkip`)
   const person = read.filter(
-    (m) => !(m.ts && new Date(m.ts) <= since) && decideSkip(m, auth.userId) === null,
+    (m) => !m.isBot && !(m.ts && new Date(m.ts) <= since) && decideSkip(m, auth.userId) === null,
   );
   const recorded = await recordedMessageIdsOn(
     room.rid,
