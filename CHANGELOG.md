@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1156] - 2026-12-26
+
+Bound chat rooms use the room receiver, and runner releases publish again
+
+### Fixed
+
+- **Masters and runners are misled less.** A healthy Sentry pull clears its failing streak, a slow upload still attaches, `master say` finds a receipt in a moved session, and a slot refusal names its whole hold.
+- **Room posts read plainer.** A product question that asks nothing, or is English in a Vietnamese room, is refused by name; master drafts flag codes, message ids, UTC times and another voice; the receiver count reads sessions in use.
+- **A master's owed read answers sooner and stops when its caller leaves.** Its parts run side by side, the standings are built once, only releases still in play are weighed, and a dropped read sends no further statement.
+
 ## [0.4.0-dev.1155] - 2026-12-26
 
 Release records tell the truth, missed room messages are kept, and stored credentials are found

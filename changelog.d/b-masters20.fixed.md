@@ -1,1 +1,0 @@
-**Masters and runners are misled less.** A healthy Sentry pull clears its failing streak, a slow upload still attaches, `master say` finds a receipt in a moved session, and a slot refusal names its whole hold.
