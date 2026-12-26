@@ -418,6 +418,9 @@ describe('an accepted merge-request release is owed to the master that merges it
     const line = owedLine({ ...none, releaseApprovals: [{ runId: 'r2', version: '0.2.0' }] });
     expect(line).toContain('0.2.0 (run r2)');
     expect(line).toContain('release-batches/<runId>/approvals -X POST');
+    // ISS-2105: the route checks the releases.approve grant alone, never project.admin
+    expect(line).toContain('someone holding releases.approve accepts or returns it');
+    expect(line).not.toContain('a project admin accepts');
   });
 });
 

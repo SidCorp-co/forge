@@ -115,7 +115,7 @@ export function releasesLine(
 ): string {
   let line = releaseActsLine(acts);
   if (releaseApprovals.length > 0) {
-    line += ` ${releaseApprovals.length} running release${agrees(releaseApprovals.length, ' waits', 's wait')} for an approval request, which this project requires before any production act (${releaseApprovals.map(releaseName).join(', ')}): ask for each with \`forge-runner api projects/<projectId>/release-batches/<runId>/approvals -X POST -d '{"evidence":{"environment":"<where the reading was taken, omitted on a release that merges change requests>","commit":"<the full sha read>","reading":"<what was read there>"}}'\`, and a project admin accepts or returns it.`;
+    line += ` ${releaseApprovals.length} running release${agrees(releaseApprovals.length, ' waits', 's wait')} for an approval request, which this project requires before any production act (${releaseApprovals.map(releaseName).join(', ')}): ask for each with \`forge-runner api projects/<projectId>/release-batches/<runId>/approvals -X POST -d '{"evidence":{"environment":"<where the reading was taken, omitted on a release that merges change requests>","commit":"<the full sha read>","reading":"<what was read there>"}}'\`, and someone holding releases.approve accepts or returns it.`;
   }
   if (releaseMerges.length > 0) {
     const steps = releaseMerges.map(
