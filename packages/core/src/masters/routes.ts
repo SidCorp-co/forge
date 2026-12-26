@@ -1,6 +1,7 @@
 import { MASTER_PASS_PAGE_DEFAULT, MASTER_PASS_PAGE_MAX } from '@forge/contracts/master-standing';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { withPageReads } from '../db/observed-reads.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
@@ -61,7 +62,7 @@ masterStandingRoutes.get(
 );
 
 // the owed line the master would be shown now, composed as the box's verdict composes it and writing
-// nothing (ISS-1421): a judge, which may write nothing, reads what a master owes here
+// nothing (ISS-1421): a judge reads what a master owes here, platforms as last observed (ISS-2304)
 masterStandingRoutes.get(
   '/:id/masters/owed',
   zValidator(
@@ -75,7 +76,8 @@ masterStandingRoutes.get(
     const { id: projectId } = c.req.valid('param');
     const gone = c.req.raw.signal;
     try {
-      return c.json(await readMasterOwedNow(projectId, gone));
+      const { value, observed } = await withPageReads(() => readMasterOwedNow(projectId, gone));
+      return c.json({ ...value, observed });
     } catch (err) {
       if (gone.aborted) return new Response(null, { status: 499 });
       throw err;

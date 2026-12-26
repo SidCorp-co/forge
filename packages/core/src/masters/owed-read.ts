@@ -47,7 +47,7 @@ async function runnerBox(projectId: string): Promise<Box | null> {
 export async function readMasterOwedNow(
   projectId: string,
   signal?: AbortSignal,
-): Promise<MasterOwedRead> {
+): Promise<Omit<MasterOwedRead, 'observed'>> {
   stopStatementsOn(signal);
   const master = await liveMaster(projectId);
   signal?.throwIfAborted();

@@ -9,6 +9,7 @@
  * every request sent past a cache.
  */
 
+import { observedReading, type PageReading } from '../../db/observed-reads.js';
 import { memoizedRead } from '../../db/read-memo.js';
 import { asProvider } from '../../lib/outbound-timing.js';
 
@@ -88,10 +89,25 @@ export function readRuntimeProbe(
   const timeoutMs = Math.max(1, Math.min(options.timeoutMs ?? PROBE_TIMEOUT_MS, PROBE_TIMEOUT_MS));
   // a caller's own fetch is its own probe, never another caller's answer
   if (options.fetch) return askProbe(url, probe.path, timeoutMs, options.fetch);
-  return memoizedRead(`runtime-probe:${timeoutMs}:${probe.path ?? ''}:${url.href}`, () =>
-    askProbe(url, probe.path, timeoutMs, fetch),
+  const key = `runtime-probe:${timeoutMs}:${probe.path ?? ''}:${url.href}`;
+  return memoizedRead(key, () =>
+    observedReading(
+      key,
+      () => askProbe(url, probe.path, timeoutMs, fetch),
+      undefined,
+      undefined,
+      probeNotYetObserved(url),
+    ),
   );
 }
+
+const probeNotYetObserved = (url: URL): PageReading<ProbeReading> => ({
+  what: `probe at ${url.host}`,
+  unobserved: () => ({
+    kind: 'unreachable',
+    detail: 'not observed yet: its first reading is being read in the background',
+  }),
+});
 
 async function askProbe(
   target: URL,

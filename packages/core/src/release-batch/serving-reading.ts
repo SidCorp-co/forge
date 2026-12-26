@@ -4,7 +4,7 @@
 
 import { judgedOnOf } from '@forge/contracts/delivery-policy';
 import type { ServedAt, ServingReading } from '@forge/contracts/releases';
-import { observedReading } from '../db/observed-reads.js';
+import { observedReading, type PageReading } from '../db/observed-reads.js';
 import type { JudgedOnReading } from '../issues/index.js';
 import { longestSpelling } from '../messaging/verdict-identity.js';
 import type { EnvironmentState, ProjectDocument } from '../project-config/index.js';
@@ -142,10 +142,25 @@ export async function readServingNow(
       route: 'declare an environment with `tier: "production"`',
     };
   }
-  return observedReading(servingKey(projectId, production, document), async () =>
-    readingOf(await readEnvironmentState(projectId, document, production), now, NO_ROUTE),
+  return observedReading(
+    servingKey(projectId, production, document),
+    async () =>
+      readingOf(await readEnvironmentState(projectId, document, production), now, NO_ROUTE),
+    undefined,
+    undefined,
+    notYetObserved(production.name, now),
   );
 }
+
+const notYetObserved = (environment: string, now: () => Date): PageReading<ServingReading> => ({
+  what: `${environment}: deploy state and probe`,
+  unobserved: () => ({
+    kind: 'unreadable',
+    why: `\`${environment}\` has not been observed yet: its first reading is being read in the background`,
+    hosts: [],
+    readAt: now().toISOString(),
+  }),
+});
 
 /** What a reading of one environment is read from: the project, the environment and its declaration. */
 const servingKey = (
@@ -195,8 +210,12 @@ export async function readJudgedOnNow(
   }
   const route = `declare a runtime probe on \`${name}\` (\`verification.runtime\`, \`"identifies": "source"\`), or deploy it through a binding whose platform records the commit it built`;
   const env = { name, declaration };
-  const serving = await observedReading(servingKey(projectId, env, held.document), async () =>
-    readingOf(await readEnvironmentState(projectId, held.document, env), now, route),
+  const serving = await observedReading(
+    servingKey(projectId, env, held.document),
+    async () => readingOf(await readEnvironmentState(projectId, held.document, env), now, route),
+    undefined,
+    undefined,
+    notYetObserved(name, now),
   );
   return { kind: 'read', name, serving };
 }

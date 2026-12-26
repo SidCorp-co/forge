@@ -1,16 +1,13 @@
 // What a platform answers, as a person's reads of what waits on them may show it: the last reading
 // observed, with the time it was read, not a fresh call to the platform on every read (ISS-1070 r13,
-// r14). forge-dev's attention read asked each production binding's Coolify deployment list and
-// runtime probe (`release-batch/serving-reading.ts`), and each storefront project's Autoflow drafts
-// (`integrations/storefront-draft-read.ts`), on every request, and every area weighing one waited
-// ~850 ms on it. A read a person makes changes nothing it reads, so it may be shown what was observed
-// a moment ago, and it says when (`readAt`, VISION: state-never-lies):
+// r14): forge-dev's attention read asked each production binding's Coolify deployment list, runtime
+// probe and storefront Autoflow drafts on every request, ~850 ms each. A read changes nothing it
+// reads, so it may be shown what was observed a moment ago, saying when (VISION: state-never-lies):
 // - younger than {@link FRESH_MS}: served as it was read;
 // - younger than {@link TRUST_MS}: served as it was read, while a reading in the background replaces it;
-// - older, never read, or not covering what is asked: never served. The read waits for a fresh
-//   reading, which every read asking it at once shares, so one request asks each binding once at most.
-// Outside a person's reads (a release, the sweep, a gate, a release page) every reading is fresh, and
-// recorded here for the reads that follow.
+// - older, never read, or not covering what is asked: the read waits for a shared fresh reading.
+// A page read (ISS-2304 r6) never waits: the latest observed at any age, or what stands for none yet.
+// Outside both (a release, the sweep, a gate) every reading is fresh, and recorded here.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { background } from '../lib/background.js';
@@ -18,7 +15,14 @@ import { logger } from '../lib/logger.js';
 import { carryToQuietPoints } from './query-timing.js';
 import { inReadMemo, withoutReadMemo } from './read-memo.js';
 
-const observed = new AsyncLocalStorage<true>();
+export interface ObservedAt {
+  what: string;
+  observedAt: string | null;
+}
+
+type Scope = { kind: 'person' } | { kind: 'page'; shown: Map<string, ObservedAt> };
+
+const observed = new AsyncLocalStorage<Scope>();
 // a batch a person's read waits on runs as that read, wherever the answer that fired it came from
 carryToQuietPoints(observed as AsyncLocalStorage<unknown>);
 
@@ -28,11 +32,20 @@ carryToQuietPoints(observed as AsyncLocalStorage<unknown>);
  * every other read reads it afresh.
  */
 export function withObservedReads<T>(fn: () => T): T {
-  return observed.run(true, fn);
+  return observed.run({ kind: 'person' }, fn);
 }
 
-/** Whether this code runs inside {@link withObservedReads}. */
-export const observedReadsAllowed = (): boolean => observed.getStore() === true;
+/** Runs `fn` as a page read, answering beside its value each reading it was shown and when observed. */
+export async function withPageReads<T>(
+  fn: () => Promise<T>,
+): Promise<{ value: T; observed: ObservedAt[] }> {
+  const shown = new Map<string, ObservedAt>();
+  const value = await observed.run({ kind: 'page', shown }, fn);
+  return { value, observed: [...shown.values()] };
+}
+
+/** Whether this code runs inside {@link withObservedReads} or {@link withPageReads}. */
+export const observedReadsAllowed = (): boolean => observed.getStore() !== undefined;
 
 /** How long a reading is served as it was read, with no reading started. */
 export const FRESH_MS = 30_000;
@@ -94,20 +107,47 @@ export async function observedReading<T>(
   read: () => Promise<T>,
   now: () => number = Date.now,
   covers: (r: T) => boolean = () => true,
+  page?: PageReading<T>,
 ): Promise<T> {
   // a release, a gate or a page about one reads what is answered now, never a reading shared or kept
   if (!mayObserve()) return readAndKeep(key, read, now);
   const last = held.get(key);
+  const scope = observed.getStore();
+  if (scope?.kind === 'page' && page) return pageReading(scope.shown, key, read, now, covers, page);
   const age = last === undefined ? Number.POSITIVE_INFINITY : now() - last.at;
   if (last === undefined || age >= TRUST_MS || !covers(last.reading as T)) {
     // too old to show as what is answered, or never asked this: a person waits for a fresh reading
     return readShared(key, read, now, covers);
   }
-  if (age >= FRESH_MS && !reading.has(key)) {
-    refreshes.start(
-      () => withoutReadMemo(() => readShared(key, read, now, () => true)),
-      (err) => logger.warn({ err, key }, 'a reading refreshed in the background failed'),
-    );
-  }
+  if (age >= FRESH_MS) refresh(key, read, now);
   return last.reading as T;
+}
+
+function refresh<T>(key: string, read: () => Promise<T>, now: () => number): void {
+  if (reading.has(key)) return;
+  refreshes.start(
+    () => withoutReadMemo(() => readShared(key, read, now, () => true)),
+    (err) => logger.warn({ err, key }, 'a reading refreshed in the background failed'),
+  );
+}
+
+export interface PageReading<T> {
+  what: string;
+  unobserved: () => T;
+}
+
+function pageReading<T>(
+  shown: Map<string, ObservedAt>,
+  key: string,
+  read: () => Promise<T>,
+  now: () => number,
+  covers: (r: T) => boolean,
+  page: PageReading<T>,
+): T {
+  const kept = held.get(key);
+  const last = kept && covers(kept.reading as T) ? kept : undefined;
+  if (last === undefined || now() - last.at >= FRESH_MS) refresh(key, read, now);
+  const at = last === undefined ? null : new Date(last.at).toISOString();
+  shown.set(page.what, { what: page.what, observedAt: at });
+  return last === undefined ? page.unobserved() : (last.reading as T);
 }

@@ -1,3 +1,4 @@
+import { observedReading, type PageReading } from '../db/observed-reads.js';
 import {
   type DeploymentRecord,
   type DeploymentStatus,
@@ -120,7 +121,18 @@ async function latestRecord(
     return { ok: false, state: unknown(environment, 'binding-refused', message) };
   }
   try {
-    const record = await bound.adapter.latestDeployment(bound.target);
+    const seen = await observedReading(
+      `deploy-record:${projectId}:${bindingId}:${JSON.stringify(bound.target)}`,
+      async () => ({ record: await bound.adapter.latestDeployment(bound.target) }),
+      undefined,
+      undefined,
+      recordNotYetObserved(environment),
+    );
+    if (!('record' in seen)) {
+      const message = `environment \`${environment}\`'s deploy state has not been observed yet: its first reading is being read in the background`;
+      return { ok: false, state: unknown(environment, 'adapter-error', message) };
+    }
+    const { record } = seen;
     if (record) return { ok: true, record, bound };
     const message = `binding ${bindingId} reports no deployment of this environment's target`;
     return { ok: false, state: unknown(environment, 'no-record', message) };
@@ -128,6 +140,13 @@ async function latestRecord(
     return { ok: false, state: unknown(environment, 'adapter-error', why(err)) };
   }
 }
+
+const recordNotYetObserved = (
+  environment: string,
+): PageReading<{ record: DeploymentRecord | null } | { unobserved: true }> => ({
+  what: `${environment}: deploy state`,
+  unobserved: () => ({ unobserved: true }),
+});
 
 const NO_RECORD_TO_COMPARE =
   'deployed outside Forge, so no deployment record holds a commit to compare with';

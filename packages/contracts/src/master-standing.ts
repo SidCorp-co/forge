@@ -515,4 +515,5 @@ export interface MasterOwedRead {
 	withheld: MasterWithheldIssue[];
 	/** What the project admits nothing for on this box, named; empty where it admits its takeable statuses. */
 	refused: MasterAdmissionRefusal[];
+	observed: { what: string; observedAt: string | null }[];
 }

@@ -1,0 +1,1 @@
+**Standings and the owed read wait on no platform.** Both serve the deploy state and probe as last observed, each with when, refreshed in the background, instead of waiting on Coolify and the probe on every request.
