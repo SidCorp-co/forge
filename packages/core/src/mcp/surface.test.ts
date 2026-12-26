@@ -6,12 +6,14 @@
 // @direct-test-of packages/core/src/mcp/surface.ts
 
 import { MCP_LISTED_TOOLS } from '@forge/contracts/mcp-tools';
+import { SUGGESTION_PAYLOADS } from '@forge/contracts/suggestions';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { Hono } from 'hono';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { PAT_GRANT_EPOCH } from '../credentials/pat-permissions.js';
 import { provideChatWriteHold } from '../middleware/chat-write-hold.js';
 import type { PrincipalVars } from '../middleware/require-pat.js';
+import { CARDS } from '../product-door/design-tool.cards.js';
 import { mcpMessageBody } from '../root-routes.js';
 import { mcpHandler } from './handler.js';
 import { mcpRequestClass } from './request-class.js';
@@ -145,6 +147,28 @@ describe('forge_find and forge_describe', () => {
     records.calls.length = 0;
     await call('forge_find', {});
     expect(records.calls).toEqual([]);
+  });
+
+  it('points a breakdown at the suggestions guide and shows a whole breakdown the payload takes (ISS-2286 c74)', async () => {
+    const d = await call('forge_describe', { action: 'design.suggestion_create' });
+    expect(d.isError).toBe(false);
+    expect(d.data.more).toBe('guide:suggestions');
+    const body = (d.data.example as { args: { body: { kind: string; payload: unknown } } }).args
+      .body;
+    expect(body.kind).toBe('breakdown');
+    expect(SUGGESTION_PAYLOADS.breakdown.schema.safeParse(body.payload).success).toBe(true);
+    const card = CARDS.suggestion_create.example as { body: { payload: unknown } };
+    expect(SUGGESTION_PAYLOADS.breakdown.schema.safeParse(card.body.payload).success).toBe(true);
+    expect((await call('forge_describe', { action: 'design.design_get' })).data.more).toBe(
+      'guide:workflow-design',
+    );
+  });
+
+  it('the breakdown card says an accept opens every complete slice and words hold nothing (ISS-2286 c75)', () => {
+    const said = [...CARDS.suggestion_create.practice].join(' ');
+    expect(said).toContain('Accepting a breakdown opens every complete slice at once.');
+    expect(said).toContain('Words in a slice’s description or the rationale hold nothing');
+    expect(said).toMatch(/blockedBy or contractWaits, written by the accept itself/);
   });
 
   it("answers one action's input and its own guide, and nothing of another action", async () => {

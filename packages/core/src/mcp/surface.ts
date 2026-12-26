@@ -62,6 +62,13 @@ const DOOR_GUIDES: Record<McpToolName, GuideSlug | null> = {
   forge_cases: 'product-role',
 };
 
+/** An action whose method another guide than its door's holds (ISS-2286 c74: a breakdown's shape is in suggestions). */
+const ACTION_GUIDES: Readonly<Record<string, GuideSlug>> = {
+  'design.suggestion_create': 'suggestions',
+  'design.suggestion_accept': 'suggestions',
+  'design.suggestion_revise': 'suggestions',
+};
+
 const INPUTS = {
   forge_find: z.strictObject({
     query: z
@@ -161,7 +168,7 @@ const isEntry = (v: ActionEntry | CallToolResult): v is ActionEntry => 'id' in v
 
 /** Where to read more than the action's own guide, when its door names one: an id `fetch` reads. */
 function moreOf(entry: ActionEntry): { more?: string } {
-  const slug = DOOR_GUIDES[entry.tool as McpToolName];
+  const slug = ACTION_GUIDES[entry.id] ?? DOOR_GUIDES[entry.tool as McpToolName];
   return slug ? { more: `guide:${slug}` } : {};
 }
 

@@ -77,11 +77,29 @@ export function designDescribe(): Record<string, ActionDescribe> {
       example: {
         projectId: '<project uuid>',
         body: {
-          kind: 'duplicate',
+          kind: 'breakdown',
           requirement: 'REQ-2',
-          baseRevision: null,
-          payload: { duplicateOf: 'REQ-1' },
-          rationale: 'Both ask for reordering a past order.',
+          baseRevision: 3,
+          payload: {
+            issues: [
+              {
+                title: 'Reorder a past order from its detail page',
+                complexity: 's',
+                criteria: [
+                  { tracesTo: 'BC-1', body: 'A past order opens as a cart holding its lines.' },
+                ],
+              },
+              {
+                title: 'A line no longer sold is named, not dropped',
+                complexity: 'xs',
+                criteria: [
+                  { tracesTo: 'BC-2', body: 'A line no longer sold is named in the cart.' },
+                ],
+                blockedBy: [0],
+              },
+            ],
+          },
+          rationale: 'REQ-2 r3 is agreed; two slices, the second after the first.',
         },
       },
     },
@@ -102,7 +120,7 @@ Workflow designs:
 Suggestions (on a requirement, issue, feedback item or workflow):
 - suggestion_list { projectId, requirement? | issue? | feedback? | workflow?, status?: [${SUGGESTION_STATUSES.join(', ')}], view? }: summaries; view full reads each payload, a breakdown's slices among them.
 - suggestion_create { projectId, body: ${CREATE_SUGGESTION_SHAPE} }.
-- suggestion_accept { projectId, suggestionId, reason? }: accepting writes what it suggests. Accepting a breakdown files its issues at draft: that is how a requirement becomes delivery work, so read every slice before you accept.
+- suggestion_accept { projectId, suggestionId, reason? }: accepting writes what it suggests. Accepting a breakdown files its issues and opens every complete slice at once (one its issue-ready checklist refuses stays at draft): that is how a requirement becomes delivery work, so read every slice before you accept.
 - suggestion_reject { projectId, suggestionId, reason }, suggestion_revise { projectId, suggestionId, payload, reason } (rejects the original, proposes yours), suggestion_withdraw { projectId, suggestionId } (its producer only).
 Mockups (MK-n): a screen or call proposed on the requirement, feedback item or issue it shapes, for a person to try, comment on and accept or return; never a local file. Method: GET /api/guides/mockups.md.
 - mockup_list { projectId, requirement | feedback | issue }, mockup_get { projectId, mockup }, mockup_comments { projectId, mockup }: every comment on it and its earlier revisions, with where each points.

@@ -239,16 +239,33 @@ export const CARDS = {
     ],
     practice: [
       'baseRevision is the target’s head you read; null on an issue, a feedback item or a requirement with no revision yet.',
-      'A breakdown is the master’s to propose; a person’s client rarely writes one.',
+      'A breakdown is the master’s to propose: each issue a title, a complexity and criteria as { tracesTo, body }; guide suggestions holds the rest of its shape.',
+      'Accepting a breakdown opens every complete slice at once. Words in a slice’s description or the rationale hold nothing: a slice that waits names it in blockedBy or contractWaits, written by the accept itself.',
     ],
     example: {
       projectId: '<project uuid>',
       body: {
-        kind: 'duplicate',
+        kind: 'breakdown',
         requirement: 'REQ-2',
-        baseRevision: null,
-        payload: { duplicateOf: 'REQ-1' },
-        rationale: 'Both ask for reordering a past order.',
+        baseRevision: 3,
+        payload: {
+          issues: [
+            {
+              title: 'Reorder a past order from its detail page',
+              complexity: 's',
+              criteria: [
+                { tracesTo: 'BC-1', body: 'A past order opens as a cart holding its lines.' },
+              ],
+            },
+            {
+              title: 'A line no longer sold is named, not dropped',
+              complexity: 'xs',
+              criteria: [{ tracesTo: 'BC-2', body: 'A line no longer sold is named in the cart.' }],
+              blockedBy: [0],
+            },
+          ],
+        },
+        rationale: 'REQ-2 r3 is agreed; two slices, the second after the first.',
       },
     },
     // FB-152 and ISS-476: callers tried 0 and 1 for a revisionless target, and a model typed the base itself
@@ -267,7 +284,7 @@ export const CARDS = {
       },
       {
         when: 'a person accepts a breakdown',
-        do: 'read every slice with suggestion_list view full first: the accept files each slice as an issue at draft',
+        do: 'read every slice with suggestion_list view full first: the accept files each slice as an issue and opens every complete one at once',
         // FB-90: an owner accepted a breakdown from its slice titles and learned a slice's scope only from the filed issue
         watch: 'a slice judged by its title alone files work nobody agreed to',
       },
