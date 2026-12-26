@@ -151,7 +151,10 @@ export function webHost(
       if (c.res.status !== 404) return;
       const accept = c.req.header('accept') ?? 'none';
       const said = `Not Found: ${c.req.method} ${path}. ${path} is a page, and a page is served to Accept: text/html; this request sent Accept: ${accept}`;
-      c.res = problem(c, problemBody(404, 'NOT_FOUND', said, { path, accept, served: 'text/html' }));
+      c.res = problem(
+        c,
+        problemBody(404, 'NOT_FOUND', said, { path, accept, served: 'text/html' }),
+      );
       return c.res;
     }
 
