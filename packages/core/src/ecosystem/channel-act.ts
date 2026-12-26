@@ -48,6 +48,18 @@ export async function lockedSender(
   return row;
 }
 
+/** Refuses a draft its sender withdrew: a withdrawal is final, so nothing edits or submits it after. */
+export async function notWithdrawn(tx: Tx, row: DocumentRow, act: string): Promise<void> {
+  const [current] = await serveAll(tx, [row]);
+  if (current?.document.state === 'withdrawn') {
+    refuse(
+      'DOCUMENT_STATE_NOT_ALLOWED',
+      '/state',
+      `${row.number ?? row.id} is withdrawn; ${act} takes a document that stands, so write a new draft.`,
+    );
+  }
+}
+
 export const notIn = (row: DocumentRow, allowed: readonly StoredState[], act: string): void => {
   if (!allowed.includes(row.state)) {
     refuse(

@@ -232,6 +232,26 @@ describe('a published document is changed only by withdrawing or superseding it'
     expect(res.document).toMatchObject({ state: 'superseded', supersededBy: 'FP-ACK-3' });
   });
 
+  it('withdraws a draft its sender will never submit, and nothing edits or submits it after (ISS-2289 c25)', async () => {
+    const draft = ok(await say('masterForge', 'POST', `${forge()}/drafts`, changeNotice(w)));
+    const path = `${forge()}/documents/${draft.id}/withdraw`;
+    const res = ok(await say('masterForge', 'POST', path, { reason: 'already answered' }));
+    expect(res.document).toMatchObject({ state: 'withdrawn', withdrawnReason: 'already answered' });
+    const again = await say('masterForge', 'POST', path, { reason: 'again' });
+    expect(refusal(again)).toEqual(['DOCUMENT_STATE_NOT_ALLOWED /state']);
+    expect(JSON.stringify(again.json)).toContain(
+      'a withdrawal takes a draft this project has not submitted, or a published document',
+    );
+    const { ecosystem: _e, ...input } = changeNotice(w);
+    expect(
+      refusal(await say('masterForge', 'PUT', `${forge()}/documents/${draft.id}`, input)),
+    ).toEqual(['DOCUMENT_STATE_NOT_ALLOWED /state']);
+    expect(
+      refusal(await say('masterForge', 'POST', `${forge()}/documents/${draft.id}/submit`)),
+    ).toEqual(['DOCUMENT_STATE_NOT_ALLOWED /state']);
+    ids.withdrawnDraft = draft.id;
+  });
+
   it('refuses an edit of a published document', async () => {
     const { ecosystem: _e, ...input } = changeNotice(w);
     expect(
@@ -252,7 +272,7 @@ describe('the database holds the channel write-once, whatever the code does', ()
     );
   });
 
-  it('refuses a second end, an edit of an event, and ending a draft', async () => {
+  it('refuses a second end, an edit of an event, and superseding a draft', async () => {
     await refusedByDb(
       db.execute(sql`
         INSERT INTO channel_document_events (document_id, verb, to_state, actor_kind, actor_id, actor_via, user_id, reason)
@@ -270,9 +290,18 @@ describe('the database holds the channel write-once, whatever the code does', ()
     )) as unknown as { id: string }[];
     await refusedByDb(
       db.execute(sql`
-        INSERT INTO channel_document_events (document_id, verb, to_state, actor_kind, actor_id, actor_via, user_id, reason)
-        VALUES (${draft?.id}, 'withdraw', 'withdrawn', 'person', 'x', 'web', ${w.user.plugin}, 'early')`),
+        INSERT INTO channel_document_events (document_id, verb, to_state, actor_kind, actor_id, actor_via, user_id, reason, superseded_by)
+        VALUES (${draft?.id}, 'supersede', 'superseded', 'person', 'x', 'web', ${w.user.plugin}, 'early', 'FP-CN-1')`),
       /ends only a published document/,
+    );
+  });
+
+  it('holds a withdrawn draft final: no update reaches it (ISS-2289 c25)', async () => {
+    await refusedByDb(
+      db.execute(
+        sql`UPDATE channel_documents SET in_reply_to = NULL WHERE id = ${ids.withdrawnDraft}`,
+      ),
+      /is withdrawn, and a withdrawn document is never changed/,
     );
   });
 

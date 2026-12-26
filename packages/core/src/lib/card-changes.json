@@ -1330,9 +1330,9 @@
     "by": "ISS-1251"
   },
   "channel.withdraw": {
-    "hash": "74d14d1dbf9690eb",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "4001c001afa3b60d",
+    "on": "2026-12-26",
+    "by": "ISS-2289"
   },
   "config.gate_profiles": {
     "hash": "b92cf57d1df3c3cb",

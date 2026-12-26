@@ -19,6 +19,21 @@ async function standing(tx: Tx, row: DocumentRow, act: string): Promise<ServedDo
   return current;
 }
 
+const WITHDRAWABLE = 'a draft this project has not submitted, or a published document';
+
+async function withdrawable(tx: Tx, row: DocumentRow): Promise<'draft' | 'published'> {
+  const [current] = await serveAll(tx, [row]);
+  const state = current?.document.state ?? row.state;
+  if (state !== 'draft' && state !== 'published') {
+    refuse(
+      'DOCUMENT_STATE_NOT_ALLOWED',
+      '/state',
+      `${row.number ?? row.id} is ${state}; a withdrawal takes ${WITHDRAWABLE}.`,
+    );
+  }
+  return state as 'draft' | 'published';
+}
+
 export async function withdraw(args: {
   projectId: string;
   documentId: string;
@@ -28,11 +43,11 @@ export async function withdraw(args: {
   return settle(() =>
     db.transaction(async (tx) => {
       const row = await lockedSender(tx, args.projectId, args.documentId);
-      await standing(tx, row, 'a withdrawal');
+      const fromState = await withdrawable(tx, row);
       await insertEvent(tx, {
         documentId: row.id,
         verb: 'withdraw',
-        fromState: 'published',
+        fromState,
         toState: 'withdrawn',
         actor: args.writer.author,
         userId: args.writer.userId,

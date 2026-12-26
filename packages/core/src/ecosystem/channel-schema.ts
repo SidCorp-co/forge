@@ -227,7 +227,7 @@ const ifThen = (condition: object, consequence: object): object =>
 const STATE_NEEDS: readonly [readonly DocumentState[], readonly string[]][] = [
   [['published'], ['number', 'publishedAt', 'gate']],
   [['superseded'], ['number', 'supersededBy']],
-  [['withdrawn'], ['number', 'withdrawnReason']],
+  [['withdrawn'], ['withdrawnReason']],
   [
     ['submitted', 'returned'],
     ['number', 'gate'],

@@ -352,14 +352,21 @@ export const CARDS = {
   },
   withdraw: {
     purpose:
-      'Withdraws a document this project published, with the reason, so nothing is owed on it.',
+      'Withdraws a document this project published, or a draft it will never submit, with the reason, so nothing is owed on it.',
     situations: [
       {
         when: 'a document you sent no longer stands and nothing replaces it',
         do: 'withdraw it with the reason; a reply to it is refused after',
       },
+      {
+        when: 'a draft of yours will never be submitted (its question was already answered)',
+        do: 'withdraw it by its id with the reason; it reads withdrawn, and nothing edits or submits it after',
+      },
     ],
-    practice: ['A withdraw needs a reason (WITHDRAW_WITHOUT_REASON).'],
+    practice: [
+      'A withdraw needs a reason (WITHDRAW_WITHOUT_REASON).',
+      'A document waiting at the approve gate, or one returned from it, is refused DOCUMENT_STATE_NOT_ALLOWED: edit and submit it, or let the gate decide.',
+    ],
     example: {
       projectId: '<project uuid>',
       ref: 'FP-CN-3',

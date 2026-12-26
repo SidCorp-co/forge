@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isPlainObject as isRecord } from '@forge/contracts/document-patch';
 import { db, type Tx } from '../db/client.js';
 import { emitEvent } from '../outbox/index.js';
-import { type ChannelOutcome, lockedSender, notIn, refuse, served, settle } from './channel-act.js';
+import { type ChannelOutcome, lockedSender, notIn, notWithdrawn, refuse, served, settle } from './channel-act.js';
 import type { Writer } from './channel-author.js';
 import { checked, parsedOrRefused } from './channel-checks.js';
 import { askGate } from './channel-gate-ask.js';
@@ -161,6 +161,7 @@ export async function editDraft(args: {
     db.transaction(async (tx) => {
       const row = await lockedSender(tx, args.projectId, args.documentId);
       notIn(row, ['draft', 'returned'], 'an edit');
+      await notWithdrawn(tx, row, 'an edit');
       if (args.input.type !== row.type) {
         refuse(
           'DOCUMENT_TYPE_IMMUTABLE',
@@ -221,6 +222,7 @@ export async function submit(args: {
     db.transaction(async (tx) => {
       const row = await lockedSender(tx, args.projectId, args.documentId);
       notIn(row, ['draft'], 'submit');
+      await notWithdrawn(tx, row, 'submit');
       const eco = await ecosystemOr(tx, row.ecosystemId);
       const stored = serve(row, []).document;
       const mode = eco.gate[row.type];
