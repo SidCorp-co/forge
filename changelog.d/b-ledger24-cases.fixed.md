@@ -1,1 +1,0 @@
-**A case waits only on a seat someone can take.** A wait on the room agent where every room is voiced is refused `CASE_WAIT_TARGET_INVALID`, and the case's master resolves an owner wait citing his logged answer (`answeredIn`).

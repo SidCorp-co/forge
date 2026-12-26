@@ -1,1 +1,0 @@
-**A sleeping session shows its turn, not its life.** Beside the composer, a running turn shows the time since its own prompt, and a sleeping session shows none; a receiver woken after three days no longer reads "Working… · 70h".

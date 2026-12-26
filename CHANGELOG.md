@@ -9,6 +9,75 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1159] - 2026-12-26
+
+One live check per release, quieter masters, and clearer refusals across rooms, runs and releases
+
+### Added
+
+- **A master posts a picture from its checkout in a room it voices.** Master-posts takes a png, jpg, webp or gif its CLI read, refusing by name a path out of the checkout, a non-picture or an oversize file.
+- **A device going offline or coming back is told once.** A paired box silent for 15 minutes raises one notice in its owner's working room, and one more when it heartbeats again; a shorter blip raises none.
+- **Monitoring watches a host's memory and CPU pressure.** A monitoring binding takes `memory_available_below` and `cpu_pressure_above` rules (0..1, from node_exporter), written as PromQL scoped to the project like `disk_free_below`, and the monitoring guide names them.
+- **A master can name what its next pass waits on.** A hold whose condition names a question answered, a case due or a variable set wakes the master only when one of them happens.
+
+### Changed
+
+- **The breakdown card shows a whole breakdown.** Its example is a breakdown the door takes, it points to the suggestions guide, and it says an accept opens every complete slice at once while words in a description hold nothing.
+- **Requirement and contract cards say an unruled choice waits.** A clause the owner has not ruled is asked once and held back, and a feature-issue refusal names the breakdown suggestion as the way an agreed requirement's issues are filed.
+- **The merge mark asks no catalog page.** The merge check alone refuses `PATTERN_ENTRY_MISSING`; the mark asks only the check it owes, and a pattern approved later is asked at awaiting_release (ISS-2292).
+
+### Fixed
+
+- **A stalled master's alarm names the builder run it waits on.** An open ecosystem builder run counted as owed work but was listed nowhere, so the alarm showed nothing to act on.
+- **A run whose tree touched more than 500 files can be closed.** The close used to be refused, keeping the run's slot. It now succeeds, and the record keeps 500 files and says how many were left out.
+- **A builder working through a long gate is no longer ended as a zombie.** While the box reads a run's builder alive and working, the run stays open and keeps its issues; a finished or vanished builder is still ended.
+- **A run's close leaves its issue free, not stranded.** The close used to empty its claim's holder in place, which read as a malformed lease; it now clears the claim, and claims emptied before read as free.
+- **A master command run with the wrong runner binary refuses instead of pretending.** `master stand-up`, `stand-down` and `status` run by another binary than the daemon's now refuse, naming both binaries and versions, and change nothing.
+- **An approver decides a cut release by its version.** The release approval door now records the decision on the release's pending request, and every release read names that request and the door that decides it.
+- **An order on a machine no infra agent holds is refused at once.** It names the machine and who places an agent, instead of failing after ten minutes; the server read says whether an agent holds it.
+- **A new master pass closes the run an earlier pass left.** The project's present master on a box closes a run an ended or replaced session of its project declared; a live master's run and other projects stay refused.
+- **A stale-issue notice is told, or settled in the record.** A null answer is refused `SUPPORT_NOTICE_LINES_STANDING` while Forge still counts its issues stale, and a master post marked `tookAsk` or a room promise past due reaches the evening summary.
+- **A check notice reaches the master of the project it is for.** It no longer lands on the shared room's clarifier, and notices already sent there move to their project with their age.
+- **The draft check now converts the draft's own times.** A UTC time in a master's draft is named with its Vietnam time, instead of one fixed example time that posted wrong when copied.
+- **An owner's old answer is no longer replayed into a case.** A message he wrote before the case's current wait, or one the case already took, is refused by name and the case keeps waiting on him.
+- **A case waits only on a seat someone can take.** A wait on the room agent where every room is voiced is refused `CASE_WAIT_TARGET_INVALID`, and the case's master resolves an owner wait citing his logged answer (`answeredIn`).
+- **A post with no content is refused.** A master post or a check's finding that is only punctuation or one short token repeated (`x x x`) is refused `SUPPORT_POST_NO_CONTENT`, and nothing reaches the room.
+- **The master-posts card teaches `matter`.** Its worked call names the matter a post tells, and a repeat of it is refused `SUPPORT_POST_MATTER_TOLD` naming the first post.
+- **A box coming online wakes the master a converted room still owes.** A @babo request recorded while the master was off, disconnected or busy stays owed and wakes its master again; no room bot starts.
+- **A room's session rotates daily or past 150 turns.** Its next turn goes to a new session briefed with the channel record, so the notebook's decisions and waits carry across.
+- **A master waiting on a release is no longer woken on a timer.** When every open issue is held until a named release settles, Forge wakes the master only once it does.
+- **A master's brief prints a hold's end time.** A hold dated to a time reads with that time, not only its day.
+- **A parked issue no longer wakes its master on the master's own notes.** Only a comment by a person, or a ruling another agent relays, counts as news on a parked issue.
+- **A master's post the chat refuses now says so by name.** A deactivated bot account answers a refusal saying nothing was posted, and a post the chat took answers as posted when a later step fails.
+- **A term or rule anchors to a file of any language.** A PHP, Java, Ruby or Vue file is taken as an anchor, and a change to it flags the entries anchored there.
+- **Deleting a connection still in use is refused.** The refusal names each active binding it feeds and how to switch it off; the connection stays active, and once every binding is off the delete goes through.
+- **A door report takes a REST door by its map name.** Reporting `integration.change_requests`, the change-request open, is filed on that route instead of refused as an unknown door.
+- **A feedback body over its limit is refused in plain words.** Both feedback doors name the field and its 20,000-character limit, as the title is, instead of the validator's wording.
+- **The feedback cards show the body each door takes.** feedback.submit and project_feedback.submit now give a REST example beside the MCP one, each marked for its door, and POST /api/forge/feedback refuses `target` by naming whereSeen.
+- **A comment naming a credential's placeholder is no longer refused as a secret.** `Authorization: Basic base64(device_key:device_secret)` is accepted; a real value is still refused, and the refusal names what kind of span matched.
+- **The capability check says who may read a secret value.** An ask to read one names a person holding env.manage, the audited reveal, and that an agent credential is refused it.
+- **A channel draft that will never be submitted can be withdrawn.** Its sender withdraws it with a reason, nothing edits or submits it after, and a document waiting at the approve gate is refused naming which states a withdrawal takes.
+- **A chat room hears no core sentence when a turn cannot answer.** A failed or held turn posts nothing there and is owed one more turn; a product question must match the room's language.
+- **A later landing moves an issue's merge mark forward.** A commit descending from the marked one is recorded, the earlier kept in history; any other is refused by name. `feat(ISS-105):` subjects now declare their issue.
+- **A later landing moves a reopened issue's mark forward.** Marking a reopened issue at a later commit that holds its earlier merge now moves the mark there, so the next release draft no longer asks for a false shipped-in record.
+- **A refused roster judgement writes nothing.** A release's roster judgement keeps all its verdicts or none: when one is refused, none is kept, and the refusal names which verdict it was, so the judge resends the whole call.
+- **A closed issue that changed no code leaves the release draft.** A landing note with no commit no longer stands on the next draft, carries no release hold, and is not named to the master as owed.
+- **A new master session frees a run an earlier session left.** A declare over it names the run and the close; the close first names a builder still writing, and `run close --cut-off` ends it anyway.
+- **A deploy no longer announces old device flaps.** A device going offline or back is told only within about 30 minutes of the change; an older change stays recorded, untold.
+- **A progress line says late past its latest date only once that date has gone.** Before then it says the work runs longer than similar work, and by how much; past the date, the time counts from it.
+- **A channel receiver's page times the running turn, not the session.** Beside the composer it counts from the turn's own start in the receiver's turn log, served on the session read, and shows no time while the receiver sleeps.
+- **A page asked without `Accept: text/html` says why it is not served.** Its 404 names the path, the rule and the Accept sent, so a probe no longer reads it as the web being down.
+- **The comment budget reads SQL.** A `.sql` file of 50 or more lines over 2% comment lines is refused by name, a new migration included; the 169 SQL files over it today are frozen on the baseline.
+- **Collecting a room's history no longer stalls live messages.** A collected window reaches the receiver ten messages at a time, a live message first, wakes no master, retries a turn that never started, and reports placed, queued and remaining (ISS-2109).
+- **The comment budget reads Rust.** A `.rs` file of 50 or more lines over 2% comment lines is refused by name, and the 347 Rust files over it today are frozen on the falling baseline.
+- **A master's owed read reads each room once.** The context handed with heard room messages reads the room, its binding and its projects once per read: four threads of one room took 66 statements, now 20.
+- **A sleeping session shows its turn, not its life.** Beside the composer, a running turn shows the time since its own prompt, and a sleeping session shows none; a receiver woken after three days no longer reads "Working… · 70h".
+- **A page reads its Needs you once.** A project's Needs you page and the shell's attention count, asked at once, share one read in flight instead of each deriving it whole; a write between them reads afresh.
+- **Standings and the owed read wait on no platform.** Both serve the deploy state and probe as last observed, each with when, refreshed in the background, instead of waiting on Coolify and the probe on every request.
+- **Pages of runs read their small tables in one statement.** Fleet keys, deploy locks, refusals, approvals, release attempts and phases come together, so Needs you, attention and home send five fewer statements (ISS-2304).
+- **Attention and home read landed work once, however many projects they show.** The release gate's landed issues, and the work and messages behind shipped feedback, are read once for every project, not again for each release.
+- **The receiver backlog no longer replays room history.** Only unplaced messages from the last day are offered to the receiver again, so a deploy no longer sets every room re-reading its whole past.
+
 ## [0.4.0-dev.1157] - 2026-12-26
 
 Rooms hear each matter once, and owners see what masters cost and where agents stall

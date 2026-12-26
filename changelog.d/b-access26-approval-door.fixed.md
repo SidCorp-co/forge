@@ -1,1 +1,0 @@
-**An approver decides a cut release by its version.** The release approval door now records the decision on the release's pending request, and every release read names that request and the door that decides it.

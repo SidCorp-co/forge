@@ -1,1 +1,0 @@
-**A box coming online wakes the master a converted room still owes.** A @babo request recorded while the master was off, disconnected or busy stays owed and wakes its master again; no room bot starts.

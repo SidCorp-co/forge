@@ -1,1 +1,0 @@
-**A device going offline or coming back is told once.** A paired box silent for 15 minutes raises one notice in its owner's working room, and one more when it heartbeats again; a shorter blip raises none.

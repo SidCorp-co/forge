@@ -1,1 +1,0 @@
-**The breakdown card shows a whole breakdown.** Its example is a breakdown the door takes, it points to the suggestions guide, and it says an accept opens every complete slice at once while words in a description hold nothing.

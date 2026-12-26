@@ -1,1 +1,0 @@
-**A master's owed read reads each room once.** The context handed with heard room messages reads the room, its binding and its projects once per read: four threads of one room took 66 statements, now 20.

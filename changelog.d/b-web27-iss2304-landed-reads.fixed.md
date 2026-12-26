@@ -1,1 +1,0 @@
-**Attention and home read landed work once, however many projects they show.** The release gate's landed issues, and the work and messages behind shipped feedback, are read once for every project, not again for each release.

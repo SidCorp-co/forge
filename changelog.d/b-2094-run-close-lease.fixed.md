@@ -1,1 +1,0 @@
-**A run's close leaves its issue free, not stranded.** The close used to empty its claim's holder in place, which read as a malformed lease; it now clears the claim, and claims emptied before read as free.

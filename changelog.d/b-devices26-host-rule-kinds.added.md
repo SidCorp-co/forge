@@ -1,1 +1,0 @@
-**Monitoring watches a host's memory and CPU pressure.** A monitoring binding takes `memory_available_below` and `cpu_pressure_above` rules (0..1, from node_exporter), written as PromQL scoped to the project like `disk_free_below`, and the monitoring guide names them.

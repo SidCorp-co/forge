@@ -1,1 +1,0 @@
-**A master command run with the wrong runner binary refuses instead of pretending.** `master stand-up`, `stand-down` and `status` run by another binary than the daemon's now refuse, naming both binaries and versions, and change nothing.

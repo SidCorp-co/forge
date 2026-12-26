@@ -1,1 +1,0 @@
-**Collecting a room's history no longer stalls live messages.** A collected window reaches the receiver ten messages at a time, a live message first, wakes no master, retries a turn that never started, and reports placed, queued and remaining (ISS-2109).

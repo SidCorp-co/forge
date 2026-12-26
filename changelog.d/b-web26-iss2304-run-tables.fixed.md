@@ -1,1 +1,0 @@
-**Pages of runs read their small tables in one statement.** Fleet keys, deploy locks, refusals, approvals, release attempts and phases come together, so Needs you, attention and home send five fewer statements (ISS-2304).

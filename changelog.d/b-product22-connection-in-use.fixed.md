@@ -1,1 +1,0 @@
-**Deleting a connection still in use is refused.** The refusal names each active binding it feeds and how to switch it off; the connection stays active, and once every binding is off the delete goes through.

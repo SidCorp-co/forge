@@ -1,1 +1,0 @@
-**A channel draft that will never be submitted can be withdrawn.** Its sender withdraws it with a reason, nothing edits or submits it after, and a document waiting at the approve gate is refused naming which states a withdrawal takes.

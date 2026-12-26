@@ -1,1 +1,0 @@
-**A later landing moves an issue's merge mark forward.** A commit descending from the marked one is recorded, the earlier kept in history; any other is refused by name. `feat(ISS-105):` subjects now declare their issue.

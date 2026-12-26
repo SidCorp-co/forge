@@ -1,1 +1,0 @@
-**A builder working through a long gate is no longer ended as a zombie.** While the box reads a run's builder alive and working, the run stays open and keeps its issues; a finished or vanished builder is still ended.
