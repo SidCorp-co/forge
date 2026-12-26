@@ -184,9 +184,11 @@ describe('a builder its box reads alive is never a zombie (FB-1542)', () => {
     ...over,
   });
   const mark = (runId: string) =>
-    db.execute(sql`UPDATE pipeline_runs SET metadata = metadata || ${JSON.stringify({
-      suspectedZombie: { at: new Date(Date.now() - 31 * 60_000).toISOString() },
-    })}::jsonb WHERE id = ${runId}`);
+    db.execute(
+      sql`UPDATE pipeline_runs SET metadata = metadata || ${JSON.stringify({
+        suspectedZombie: { at: new Date(Date.now() - 31 * 60_000).toISOString() },
+      })}::jsonb WHERE id = ${runId}`,
+    );
   const state = async (run: { sessionId: string; runId: string }) => {
     const [row] = (await db.execute(sql`
       SELECT s.status, r.metadata -> 'suspectedZombie' AS mark FROM agent_sessions s

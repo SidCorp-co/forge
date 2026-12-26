@@ -58,6 +58,7 @@ const WRITERS: Record<(typeof BUILDER_INPUT_TABLES)[number]['table'], readonly s
     'issues/park-repoint.ts',
     'issues/release-claim.ts',
     'issues/requirement-link.ts',
+    'issues/run-claim-release.ts',
     'issues/service.ts',
     'issues/strand-write.ts',
     'issues/update-service.ts',

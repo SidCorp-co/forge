@@ -1,1 +1,1 @@
-**A builder working through a long gate is no longer ended as a zombie.** When the box reads a declared run's subagent alive and in a turn, core counts that as a sign of work, so a run that makes no Forge call for an hour stays open and keeps its issues. A subagent that ended its turn, or whose process is gone, is still ended after the same silence.
+**A builder working through a long gate is no longer ended as a zombie.** While the box reads a run's builder alive and working, the run stays open and keeps its issues; a finished or vanished builder is still ended.
