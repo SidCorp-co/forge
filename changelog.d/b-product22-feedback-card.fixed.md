@@ -1,0 +1,1 @@
+**The feedback cards show the body each door takes.** feedback.submit and project_feedback.submit now give a REST example beside the MCP one, each marked for its door, and POST /api/forge/feedback refuses `target` by naming whereSeen.

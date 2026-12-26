@@ -94,7 +94,7 @@ export async function resolveSourceHost(
   if (considered.length === 0) {
     throw new SourceHostUnavailable(
       'no_binding',
-      `this project has no active source host binding (${hostProviders().join(' or ')}) — bind its repository on the Integrations page`,
+      `this project has no active source host binding (${hostProviders().join(' or ')}). A project admin or owner binds its repository under Settings → Integrations, POST /api/projects/:id/bindings; ask them with POST /api/questions.`,
     );
   }
 

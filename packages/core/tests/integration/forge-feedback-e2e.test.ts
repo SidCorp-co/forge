@@ -340,6 +340,25 @@ describe('filing feedback about Forge (BC-1 to BC-5, BC-7)', () => {
     expect(none.text).toContain('/target');
   });
 
+  // ISS-2184 c2, FB-1530: the card's REST example, read off the served card, is filed as sent
+  it("files the feedback.submit card's own REST example through POST /api/forge/feedback", async () => {
+    const page = await api(null, 'GET', '/api/guides/doors.md?door=feedback.submit');
+    const text = String(page.body.text);
+    const at = text.indexOf('Example over REST (`POST /api/forge/feedback`)');
+    expect(at, text).toBeGreaterThan(-1);
+    const example = JSON.parse(text.slice(at).match(/```json\n([\s\S]*?)\n```/)?.[1] ?? '{}');
+    const res = await api(tokens.agentPat, 'POST', '/api/forge/feedback', example);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const mcp = await api(tokens.agentPat, 'POST', '/api/forge/feedback', {
+      ...example,
+      whereSeen: undefined,
+      target: { kind: 'other', ref: 'room reply' },
+    });
+    expect(mcp.status).toBe(400);
+    expect(refusalOf(mcp.body)).toMatchObject({ path: '/target' });
+    expect(refusalOf(mcp.body)?.detail).toContain('whereSeen');
+  });
+
   it('finds project_feedback and forge_feedback actions over MCP, and no agent-report one', async () => {
     const res = await api(
       tokens.agentPat,

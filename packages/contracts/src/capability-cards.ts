@@ -59,6 +59,11 @@ export const capabilityCardSchema = z
 			.max(CARD_LIMITS.practiceLines),
 		/** One worked call, valid against the door's input (checked when the registry is built). */
 		example: z.record(z.string(), z.unknown()).optional(),
+		/**
+		 * The body the act's REST twin takes, where its fields are not the action's (`target` over
+		 * MCP, `whereSeen` over REST): shown beside `example`, each marked for its door.
+		 */
+		restExample: z.record(z.string(), z.unknown()).optional(),
 		/** The wrong way agents actually take; absent until one is seen. */
 		redFlag: line(CARD_LIMITS.redFlag).optional(),
 		audience: z.array(z.enum(CARD_AUDIENCES)).min(1),

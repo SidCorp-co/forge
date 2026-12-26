@@ -167,7 +167,7 @@ const CARDS = {
       },
       {
         when: 'your own case shows a Forge gap: a tool that is missing, a refusal with no way on, a command, route, guide or rule that did less than it should or misled you',
-        do: 'file it with the one place you met it as target, before you work around it',
+        do: 'file it with the one place you met it as target (over REST, whereSeen), before you work around it',
       },
       {
         when: 'you see, while working, something worth fixing, improving or keeping for every project',
@@ -183,6 +183,13 @@ const CARDS = {
       kind: 'bug',
       title: 'A room reply did not send the file the owner asked for',
       target: { kind: 'other', ref: 'room reply: file asked for was not sent' },
+      signalKey: 'room:file-asked-not-sent',
+      body: 'The owner, 2026-12-04 09:10, asked for the file in the thread; expected the file posted, the reply gave a path.',
+    },
+    restExample: {
+      kind: 'bug',
+      title: 'A room reply did not send the file the owner asked for',
+      whereSeen: 'other room reply: file asked for was not sent',
       signalKey: 'room:file-asked-not-sent',
       body: 'The owner, 2026-12-04 09:10, asked for the file in the thread; expected the file posted, the reply gave a path.',
     },

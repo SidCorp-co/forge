@@ -298,12 +298,18 @@ export function cardText(door: CatalogDoor, depth = 3): string {
         s.for ? ` (${s.for.join(', ')})` : ''
       }`,
   );
+  const json = (body: Record<string, unknown>) =>
+    `\`\`\`json\n${JSON.stringify(body, null, 2)}\n\`\`\``;
+  const rest = card.restExample && door.twins?.length ? card.restExample : null;
   return [
     `${heading}\n\n${card.purpose}${also}`,
     situations.join('\n'),
     card.practice.map((p) => `- ${p}`).join('\n'),
     card.example
-      ? `Example:\n\n\`\`\`json\n${JSON.stringify(card.example, null, 2)}\n\`\`\``
+      ? `${rest ? `Example (MCP \`${door.id}\`)` : 'Example'}:\n\n${json(card.example)}`
+      : null,
+    rest
+      ? `Example over REST (${door.twins?.map((t) => `\`${t}\``).join(', ')}):\n\n${json(rest)}`
       : null,
     card.redFlag ? `Red flag: ${card.redFlag}` : null,
   ]

@@ -386,18 +386,24 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
     ],
     practice: [
       'Say where it was seen and what the person expected, in their words.',
-      'The target is one { kind, ref }: a requirement REQ-n is best, else an issue, a release, a workflow or a screen.',
+      'One target, a requirement REQ-n best, else an issue, a release, a workflow or a screen: over MCP as target { kind, ref }, over REST as that one field (requirement, issue, release, workflow, endpoint, mockup or screen).',
       'Triage is not done here: the project’s master routes the item to its work.',
     ],
     // FB-598 and ISS-559: clients filled several target fields, or named the target as a loose field,
     // and were refused FEEDBACK_TARGET_NOT_ONE; ISS-861: a guide sent clients to project_feedback.create
     redFlag:
-      'Naming the target as its own field (screen: …, requirement: …) or naming two, or calling create: the action is submit, with one target { kind, ref }.',
+      'Naming two targets, sending target { kind, ref } to the REST route or a loose field (screen: …) to MCP, or calling create: MCP submit takes one target { kind, ref }, the REST route one target field.',
     example: {
       kind: 'bug',
       title: 'Reorder shows the order before the last one',
       body: 'Right after checkout, Reorder on the order page lists the previous order’s lines.',
       target: { kind: 'requirement', ref: 'REQ-12' },
+    },
+    restExample: {
+      kind: 'bug',
+      title: 'Reorder shows the order before the last one',
+      body: 'Right after checkout, Reorder on the order page lists the previous order’s lines.',
+      requirement: 'REQ-12',
     },
     family: 'project-feedback',
     audience: ['master', 'run', 'bot', 'person'],

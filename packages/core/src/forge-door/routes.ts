@@ -13,7 +13,7 @@ import {
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { carryAgentReports } from '../feedback/index.js';
-import { refused } from '../lib/refusal.js';
+import { jsonPointer, RefusalError, refused } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import {
@@ -58,6 +58,38 @@ function answer<T>(c: Ctx, out: Answer<T>, status: 200 | 201 = 200) {
   return c.json(out.value as object, status);
 }
 
+const invalidSubmit = invalid(`invalid body: ${FORGE_FEEDBACK_SHAPE}`);
+
+/**
+ * A submit body sending `target`, the MCP action's field, is told the field this route reads in its
+ * place (ISS-2184): an agent copying the action's call meets whereSeen by name, not a bare unknown key.
+ */
+const submitBodyAnswer: typeof invalidSubmit = (r, c) => {
+  const issues = r.success ? [] : (r.error?.issues ?? []);
+  if (!issues.some((i) => i.code === 'unrecognized_keys' && i.keys.includes('target'))) {
+    return invalidSubmit(r, c);
+  }
+  throw new RefusalError(
+    [
+      {
+        code: 'BAD_REQUEST',
+        path: '/target',
+        detail: `\`target\` is the forge_feedback MCP action's field; this route takes where you met it as whereSeen, one string '<kind> <ref>' (\`route POST /api/forge/feedback\`). The body: ${FORGE_FEEDBACK_SHAPE}`,
+      },
+      ...issues.flatMap((i) => {
+        if (i.code === 'unrecognized_keys') {
+          const others = i.keys.filter((k) => k !== 'target');
+          return others.map((k) => ({ code: 'BAD_REQUEST', path: jsonPointer([k]), detail: `Unrecognized key: "${k}"` }));
+        }
+        if (i.path[0] === 'whereSeen') return [];
+        return [{ code: 'BAD_REQUEST', path: jsonPointer(i.path), detail: i.message }];
+      }),
+    ],
+    'BAD_REQUEST',
+  );
+};
+export const forgeSubmitBody = zValidator('json', forgeFeedbackRequestSchema, submitBodyAnswer);
+
 /** `/api/forge/feedback`: feedback about Forge itself, filed from any project as the caller (REQ-47). */
 export const forgeFeedbackRoutes = new Hono<{ Variables: AuthVars }>();
 forgeFeedbackRoutes.use('*', requireAuth(), assertEmailVerified());
@@ -67,7 +99,7 @@ forgeFeedbackRoutes.post(
   requiresSelf(
     "an item about Forge, filed as the caller's own into Forge's home project, which takes no permission there",
   ),
-  strictBody(forgeFeedbackRequestSchema, FORGE_FEEDBACK_SHAPE),
+  forgeSubmitBody,
   async (c) => {
     const out = await submitForgeFeedback(callerOf(c), c.req.valid('json'), REST_DOOR);
     return answer(c, out, out.ok && out.value.created ? 201 : 200);

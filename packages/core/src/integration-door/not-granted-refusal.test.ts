@@ -62,11 +62,15 @@ describe('a binding agents are not granted', () => {
     expect(text).toContain('POST /api/questions');
   });
 
-  it('keeps a missing binding refused by name, with its why', async () => {
+  // FB-1442 (ISS-2289 c83): no binding names who binds the repository and the door that asks them
+  it('keeps a missing binding refused by name, naming who binds it and the door that asks', async () => {
     state.pairs = [];
     const out = await refusal();
     expect(out.code).toBe('SOURCE_HOST_UNAVAILABLE');
     expect(out.message).toContain('no_binding');
+    expect(out.message).toContain('project admin or owner');
+    expect(out.message).toContain('POST /api/projects/:id/bindings');
+    expect(out.message).toContain('POST /api/questions');
   });
 
   it('keeps a switched-off binding refused by name, with its why', async () => {
