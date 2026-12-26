@@ -8,7 +8,7 @@ import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
 import type { SteerPriority } from "@/features/chat";
 import { DisclosureScope } from "../disclosure";
 import { useEditTurn, useRegenerateTurn, useSendMessage, type useSession, type useSessionTurnPages } from "../hooks";
-import { contextShare, liveItem, liveStatus, useLiveTurn } from "../live";
+import { contextShare, liveItem, liveStatus, turnStartMs, useLiveTurn } from "../live";
 import type { ConversationItem } from "../types";
 import { ContextRail } from "./context-rail";
 import { Conversation } from "./conversation";
@@ -69,8 +69,8 @@ export function SessionThread({
   const regenerate = useRegenerateTurn(sessionId);
   const editTurn = useEditTurn(sessionId);
   const streaming = live && !truncated;
-  const startMs = session.startedAt ? new Date(session.startedAt).getTime() : undefined;
-  const elapsed = useElapsed(startMs, live);
+  const turnStart = turnStartMs(turnsQ.data?.turns, live, truncated);
+  const elapsed = useElapsed(turnStart, live);
 
   // What this turn is doing, in the one line that replaced the `AgentWorking` card below the
   // thread (ISS-1083). Which statuses draw which stage is `sessionTurnStage`'s.
@@ -123,7 +123,7 @@ export function SessionThread({
               {turnsTruncated}
               {stage && (
                 <div className="mt-3">
-                  <TurnStage stage={stage} status={held} context={live ? context : null} {...(elapsed ? { elapsed } : {})} />
+                  <TurnStage stage={stage} status={held} context={live ? context : null} {...(turnStart ? { elapsed } : {})} />
                 </div>
               )}
               {newOutput && <NewOutput onGo={toBottom} />}
