@@ -4,7 +4,7 @@
 // act names the turn open when it arrives (`turn-of-act.ts`), and a turn's record reads its span
 // here (`turn-record.ts`, ISS-1029).
 
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportSessionTurns } from '../db/schema-support-turns.js';
 
@@ -54,4 +54,13 @@ export async function sessionTurnSpan(
     .where(eq(supportSessionTurns.id, turnId))
     .limit(1);
   return turn ?? null;
+}
+
+/** How many turns the session was handed: the size a room's session rotates past (`room-session.ts:rotationDue`). */
+export async function sessionTurnCount(sessionId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(supportSessionTurns)
+    .where(eq(supportSessionTurns.sessionId, sessionId));
+  return Number(row?.n ?? 0);
 }

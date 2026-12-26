@@ -18,6 +18,7 @@ import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.j
 import { resolveSessionRepoPathForDevice } from '../lib/device-pool.js';
 import { logger } from '../lib/logger.js';
 import { declaredRoomOf, ensureSupportRoom, letGoOfEndedSession, roomIsBound } from './rooms.js';
+import { sessionTurnCount } from './session-turns.js';
 import { type RoomRow, roomById } from './store.js';
 
 export type SessionRow = typeof agentSessions.$inferSelect;
@@ -98,12 +99,43 @@ export async function standingOfSession(
   return { standing: standingOf(session, bindingPath, lift), bindingPath };
 }
 
+/** A room's session is rotated once it is a day old (ISS-1834 c6). */
+export const ROTATE_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/** A room's session is rotated once it was handed this many turns, its context's size bound (ISS-1834 c6). */
+export const ROTATE_AFTER_TURNS = 150;
+
+/**
+ * Why a live session is rotated before its next turn, or null: a day old, or past its turn bound. A
+ * running or queued one is never cut; the next turn after it rotates. Its replacement is briefed cold,
+ * the channel record and its notebook with it (`brief-told.ts:briefOf`), so the notebook carries across.
+ */
+export function rotationDue(
+  session: Pick<SessionRow, 'status' | 'createdAt'>,
+  turns: number,
+  now: Date,
+): 'day' | 'size' | null {
+  if (session.status === 'running' || session.status === 'queued') return null;
+  if (now.getTime() - session.createdAt.getTime() >= ROTATE_AFTER_MS) return 'day';
+  return turns >= ROTATE_AFTER_TURNS ? 'size' : null;
+}
+
 /** The session a turn of `room` is handed to, an ended one let go of first (see the head). */
 export async function sessionToHand(room: RoomRow, opts: { lift?: boolean } = {}): Promise<Placed> {
   const session = await sessionOf(room);
   if (!session) return { room, session: null, held: null };
   const { standing, bindingPath } = await standingOfSession(room, session, opts.lift);
-  if (standing === 'live') return { room, session, held: null };
+  if (standing === 'live') {
+    const rotate = rotationDue(session, await sessionTurnCount(session.id), new Date());
+    if (!rotate) return { room, session, held: null };
+    await letGoOfEndedSession(room, session.id);
+    logger.info(
+      { roomId: room.id, sessionId: session.id, why: rotate },
+      "support: the room's session is rotated; the next turn goes to a new session, briefed with the channel record",
+    );
+    const placed = (await roomWithSession(room.id)) ?? room;
+    return { room: placed, session: await sessionOf(placed), held: null };
+  }
   if (standing === 'hold') return { room, session: null, held: session };
   await letGoOfEndedSession(room, session.id);
   logger.info(
