@@ -1,0 +1,1 @@
+**A closed issue that changed no code leaves the release draft.** An issue closed on a landing that names no commit and no changed files, only a note of where the work was done, no longer stands on the next release draft, carries no release hold, and is no longer named to the project's master as an act owed.

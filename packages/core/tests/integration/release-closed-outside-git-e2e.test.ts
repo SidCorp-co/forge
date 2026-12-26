@@ -8,6 +8,7 @@
  * carry a change that is in no commit, so it waits for none, as a design-only or adoption-only close
  * waits for none. One at `awaiting_release` still waits, and a closed issue whose mark claims a
  * commit still rides the next release. No gate reason offers a `DELETE` of the mark on a closed issue.
+ * A landing text and no commit is the same (FB-1424): on no draft, held by nothing, owed by nobody.
  * Against real Postgres.
  *
  * @direct-test-of packages/core/src/issues/waiting-for-release.ts
@@ -20,6 +21,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { draftReleaseIssueIds } from '../../src/release-batch/index.js';
+import { agentOwedHolds } from '../../src/release-batch/agent-owed-holds.js';
 import { landedBuildsOf } from '../../src/release-batch/landed-build.js';
 import { sweepAutomaticReleases } from '../../src/release-batch/release-sweep.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
@@ -136,9 +138,28 @@ describe('a closed issue marked outside git waits for no release (ISS-1129)', ()
     `);
     await closeInScope(id);
     expect(await draftReleaseIssueIds(projectId)).not.toContain(id);
-    // the same issue with no artifact at all is the one that sat on the roster for good
-    await db.execute(sql`UPDATE issues SET merged_artifacts = NULL WHERE id = ${id}`);
+    // a mark naming neither a landing nor an artifact is no landing outside git: it rides a release
+    await db.execute(
+      sql`UPDATE issues SET merged_artifacts = NULL, merged_landing = NULL WHERE id = ${id}`,
+    );
     expect(await draftReleaseIssueIds(projectId)).toContain(id);
+  });
+
+  // FB-1424 / FB-1411 (sid-sso ISS-34): a no-code decision closed on a landing text and no commit
+  it('a closed issue marked by a landing text alone is on no draft, held by nothing, owed by nobody', async () => {
+    const id = await configDoneLive();
+    await db.execute(sql`UPDATE issues SET merged_artifacts = NULL WHERE id = ${id}`);
+    await sweepAutomaticReleases();
+    expect(await draftReleaseIssueIds(projectId)).toContain(id);
+    expect(await fx.holdOf(id)).not.toBeNull();
+
+    await closeInScope(id);
+    expect(await draftReleaseIssueIds(projectId)).not.toContain(id);
+    await sweepAutomaticReleases();
+    expect(await fx.holdOf(id)).toBeNull();
+    await sweepAutomaticReleases();
+    expect(await fx.holdOf(id)).toBeNull();
+    expect((await agentOwedHolds(projectId)).map((h) => h.issueId)).not.toContain(id);
   });
 
   it('keeps a closed issue whose mark names a commit on the roster', async () => {
