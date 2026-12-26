@@ -1,0 +1,25 @@
+import { agrees } from '../lib/plural.js';
+import type { OwnerWaitOwed } from './ports.js';
+
+const HELD_NAMED_MAX = 3;
+
+const owesOf = (o: OwnerWaitOwed) => (o.owes.length ? o.owes.join(', ') : 'the owner');
+
+export function ownerWaitsToRaiseLine(waits: readonly OwnerWaitOwed[] | undefined): string {
+  if (!waits?.length) return '';
+  const named = waits.map(
+    (o) =>
+      `"${o.ask}" (${o.link}), on ${owesOf(o)}, told in thread ${o.surfaced.thread} of room ${o.surfaced.rid} at ${o.surfaced.at}, row ${o.surfaced.row}`,
+  );
+  return ` ${waits.length} wait${agrees(waits.length, '', 's')} on the owner ${agrees(waits.length, 'has', 'have')} stood a day unanswered since his technical thread was told: ${named.join('; ')}. Raise each once in that thread, in your own words and his language: what is asked, your recommendation and its link (\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"thread":"<thread>","rid":"<room>","text":"…","answers":["<row>"]}'\`). Naming the row in \`answers\` records the raise; after it the wait is listed as held on him, and you do not ask a third time.`;
+}
+
+export function ownerWaitsHeldLine(waits: readonly OwnerWaitOwed[] | undefined): string {
+  if (!waits?.length) return '';
+  const oldest = [...waits].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
+  const named = oldest
+    .slice(0, HELD_NAMED_MAX)
+    .map((o) => `"${o.ask}" on ${owesOf(o)}, since ${o.since}`);
+  const rest = oldest.length - named.length;
+  return ` Held on the owner, raised again after a day: ${waits.length} (${named.join('; ')}${rest > 0 ? `; and ${rest} more` : ''}). List them as held in your pass report; do not ask again.`;
+}

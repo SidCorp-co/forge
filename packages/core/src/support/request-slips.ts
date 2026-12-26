@@ -1,7 +1,8 @@
-import { and, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, lt, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { supportActions } from '../db/schema-support.js';
-import { STATUS_DUE_AFTER_MS } from './master-voice-status.js';
+import { supportActions, supportRooms } from '../db/schema-support.js';
+import { OVERDUE_AFTER_MS, STATUS_DUE_AFTER_MS } from './master-voice-status.js';
+import { placedTreeOn } from './placed-owner.js';
 import { REACT_TOOL } from './react-act.js';
 import {
   answersOfRow,
@@ -15,6 +16,7 @@ export type RequestSlip = 'no-reaction-in-10-min' | 'no-result-yet' | 'more-than
 
 export interface RequestSlipRow {
   id: string;
+  rid: string;
   thread: string;
   messageId: string | null;
   createdAt: Date;
@@ -27,23 +29,48 @@ const DEFAULT_WINDOW_MS = 3 * 24 * 60 * 60_000;
 
 // A voiced request that broke "a reaction within 10 minutes, then one result" (ISS-2288 c9, owner 2026-12-04); a
 // result is a delivered master post (answersThread: no report) naming it in `answers` with no `promise`.
-export async function requestSlips(
+export function requestSlips(
   roomIds: readonly string[],
   now: Date = new Date(),
   windowMs: number = DEFAULT_WINDOW_MS,
 ): Promise<RequestSlipRow[]> {
-  if (roomIds.length === 0) return [];
+  if (roomIds.length === 0) return Promise.resolve([]);
+  return slipsWhere(inArray(supportActions.roomId, [...roomIds]), now, windowMs);
+}
+
+export const SLIPS_LISTED_WINDOW_MS = 24 * 60 * 60_000;
+
+export async function projectRequestSlips(
+  projectId: string,
+  now: Date = new Date(),
+): Promise<RequestSlipRow[]> {
+  const placedOnIt = sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text) OR ${placedTreeOn(projectId)})`;
+  const slips = await slipsWhere(placedOnIt, now, SLIPS_LISTED_WINDOW_MS);
+  return slips
+    .map((r) => ({
+      ...r,
+      slips: r.slips.filter(
+        (k) => k !== 'no-result-yet' || now.getTime() - r.createdAt.getTime() >= OVERDUE_AFTER_MS,
+      ),
+    }))
+    .filter((r) => r.slips.length > 0);
+}
+
+async function slipsWhere(scope: SQL, now: Date, windowMs: number): Promise<RequestSlipRow[]> {
   const asked = await db
     .select({
       id: supportActions.id,
+      roomId: supportActions.roomId,
+      rid: supportRooms.rid,
       thread: supportActions.thread,
       messageId: supportActions.externalId,
       createdAt: supportActions.createdAt,
     })
     .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(
       and(
-        inArray(supportActions.roomId, [...roomIds]),
+        scope,
         eq(supportActions.kind, 'message_in'),
         eq(supportActions.actorKind, 'member'),
         isNotNull(sql`${supportActions.output}->'voiced'`),
@@ -54,6 +81,7 @@ export async function requestSlips(
       ),
     );
   if (asked.length === 0) return [];
+  const roomIds = [...new Set(asked.map((a) => a.roomId))];
   const messageIds = asked.flatMap((a) => (a.messageId ? [a.messageId] : []));
   const reactions = messageIds.length
     ? await db
@@ -101,7 +129,8 @@ export async function requestSlips(
       if (!reactedAt || reactedAt.getTime() > due) slips.push('no-reaction-in-10-min');
       if (results.length === 0) slips.push('no-result-yet');
       if (results.length > 1) slips.push('more-than-one-result');
-      return { ...a, reactedAt, results, slips };
+      const { roomId: _room, ...row } = a;
+      return { ...row, reactedAt, results, slips };
     })
     .filter((r) => r.slips.length > 0);
 }

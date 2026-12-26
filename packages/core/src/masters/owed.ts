@@ -28,6 +28,8 @@ import { landedWorkLine, mergesLine } from './owed-merges.js';
 import { parkAnswersLine } from './owed-parks.js';
 import { recordingsLine, releaseHoldsLine, releasesLine } from './owed-release-gate.js';
 import { reviewsLine } from './owed-reviews.js';
+import { ownerWaitsHeldLine, ownerWaitsToRaiseLine } from './owed-owner-waits.js';
+import { requestSlipsLine } from './owed-request-slips.js';
 import { roomAsksLine } from './owed-room-asks.js';
 import { type RoomIncidentOwed, roomIncidentsLine } from './owed-room-incidents.js';
 import { ruleFindingsLine } from './owed-rules.js';
@@ -54,6 +56,8 @@ import type {
   ReleaseHoldOwed,
   ReleaseMergeOwed,
   ReviewOwed,
+  OwnerWaitOwed,
+  RequestSlipOwed,
   RoomAskOwed,
   RuleFindingOwed,
   StaleWorkOwed,
@@ -142,6 +146,12 @@ export interface Owed {
   unhandledRoomMessages?: UnhandledRoomMessages[];
   cases?: CaseOwed[];
   roomAsks?: RoomAskOwed[];
+  /** Voiced requests that broke "a reaction within 10 minutes, then one result" (ISS-2288 c9): said, never counted. */
+  requestSlips?: RequestSlipOwed[];
+  /** Waits on the owner open a day after his technical thread was told, not yet raised there again (ISS-1603 c6). */
+  ownerWaitsToRaise?: OwnerWaitOwed[];
+  /** The same waits once raised: held on him, said on every pass, never counted. */
+  ownerWaitsHeld?: OwnerWaitOwed[];
   idle?: IdleOwed[];
   /** Incidents of the rooms this master voices: said, never counted (REQ-138). */
   roomIncidents?: RoomIncidentOwed[];
@@ -182,6 +192,9 @@ export function owedLine(owed: Owed): string {
     casesLine(owed.cases) +
     roomIncidentsLine(owed.roomIncidents) +
     roomAsksLine(owed.roomAsks) +
+    requestSlipsLine(owed.requestSlips) +
+    ownerWaitsToRaiseLine(owed.ownerWaitsToRaise) +
+    ownerWaitsHeldLine(owed.ownerWaitsHeld) +
     parkAnswersLine(owed.parkAnswers) +
     unaskedWaitLine(owed.unaskedWaits) +
     personQuestionsLine(owed.personQuestions) +
@@ -334,5 +347,5 @@ function deltaNudge(
     newIssues.length > 0 || added.has(SLOT_WAIT_LINE) || added.has(SLOT_FREED)
       ? admissibleLine(direct ? admissible : newIssues, slots)
       : '';
-  return `Pass. New since your last pass (the method you hold stands, ${method('dispatch')}):${issues}${owedLine({ ...onlyAdded(owed, added), roomIncidents: owed.roomIncidents ?? [] })}`;
+  return `Pass. New since your last pass (the method you hold stands, ${method('dispatch')}):${issues}${owedLine({ ...onlyAdded(owed, added), roomIncidents: owed.roomIncidents ?? [], ownerWaitsHeld: owed.ownerWaitsHeld ?? [] })}`;
 }

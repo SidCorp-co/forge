@@ -7,6 +7,7 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
+import { casesOwedPorts } from '../../src/execution-ports-cases.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { recordPromise, roomPromisesOwed } from '../../src/support/master-promise.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
@@ -309,6 +310,16 @@ describe('ISS-2288 c9: a request gets a reaction within 10 minutes, then exactly
       [twice]: ['more-than-one-result'],
       [late]: ['no-reaction-in-10-min'],
     });
+    const owed = async (projectId: string) =>
+      Object.fromEntries(
+        ((await casesOwedPorts.requestSlipsOwed?.(projectId)) ?? []).map((r) => [r.id, r.slips]),
+      );
+    expect(await owed(w.projectId), "the master's pass reads no slip").toEqual({
+      [unacknowledged]: ['no-reaction-in-10-min'],
+      [twice]: ['more-than-one-result'],
+      [late]: ['no-reaction-in-10-min'],
+    });
+    expect(await owed(EPOD)).toEqual({});
   });
 });
 

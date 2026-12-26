@@ -6,6 +6,7 @@ vi.hoisted(() => {
 });
 
 import { sql } from 'drizzle-orm';
+import { casesOwedPorts } from '../../src/execution-ports-cases.js';
 import { openAsksOf } from '../../src/support/owner-answer.js';
 import { surfaceOwnerWaits } from '../../src/support/owner-wait-surface.js';
 import { insertAction, type RoomRow, roomsOfProject } from '../../src/support/store.js';
@@ -66,6 +67,59 @@ describe('ISS-1609: a wait on the owner is surfaced in his technical thread, onc
     const now = new Date();
     await rw.ask('Is the young one surfaced?', new Date(now.getTime() - 60_000));
     expect(await surfaceOwnerWaits(now)).toBe(0);
+  });
+});
+
+describe('ISS-1603 c6: a wait on the owner open a day after his thread was told goes to the master to raise once, then is held', () => {
+  it('is owed to the master past the day, and held once a delivered master post names the surfaced row', async () => {
+    const QUESTION = 'Approve the proxy release 0.5.0?';
+    const now = new Date();
+    await rw.ask(QUESTION, new Date(now.getTime() - HOUR));
+    expect(await surfaceOwnerWaits(now)).toBeGreaterThanOrEqual(1);
+    const owed = async () =>
+      ((await casesOwedPorts.ownerWaitsOwed?.(w.projectId)) ?? []).filter((o) =>
+        o.ask.includes('proxy release'),
+      );
+    expect(await owed(), 'a wait not yet a day old is owed already').toEqual([]);
+    const [row] = await rows<{ id: string; room: string }>(
+      sql`SELECT id, room_id AS room FROM support_actions WHERE tool = 'owner_wait_surface' AND input->>'note' LIKE ${`%${QUESTION}%`}`,
+    );
+    if (!row) throw new Error('the wait was not surfaced');
+    await rows(
+      sql`UPDATE support_actions SET created_at = created_at - interval '25 hours' WHERE id = ${row.id}::uuid`,
+    );
+    const due = await owed();
+    expect(due).toMatchObject([{ raisedAt: null, surfaced: { row: row.id, thread: tech } }]);
+    const early = await insertAction({
+      roomId: row.room,
+      projectId: w.projectId,
+      conversationId: null,
+      thread: tech,
+      kind: 'routed',
+      actorKind: 'session',
+      tool: 'master_post',
+      input: { text: 'asked within the day', answers: [row.id] },
+      externalId: 'm-early-raise',
+    });
+    await rows(
+      sql`UPDATE support_actions SET created_at = now() - interval '24 hours' - interval '30 minutes' WHERE id = ${early?.id ?? ''}::uuid`,
+    );
+    expect(await owed(), 'an ask within the day counted as the raise').toMatchObject([
+      { raisedAt: null },
+    ]);
+    await insertAction({
+      roomId: row.room,
+      projectId: w.projectId,
+      conversationId: null,
+      thread: tech,
+      kind: 'routed',
+      actorKind: 'session',
+      tool: 'master_post',
+      input: { text: 'raised again', answers: [row.id] },
+      externalId: 'm-day-raise',
+    });
+    const [held] = await owed();
+    expect(held?.raisedAt).not.toBeNull();
   });
 });
 

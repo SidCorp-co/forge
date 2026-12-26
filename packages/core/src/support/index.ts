@@ -79,6 +79,8 @@ export { roomMessagesOwed } from './master-voice-owed.js';
 export { pushedContextOf } from './master-voice-push.js';
 export { escalateStaleNotes } from './master-voice-stale.js';
 export { OVERDUE_AFTER_MS, recordStatusDue, STATUS_DUE_AFTER_MS } from './master-voice-status.js';
+export { type OwnerWaitPastADay, ownerWaitsPastADay } from './owner-wait-day.js';
+export { projectRequestSlips, type RequestSlipRow } from './request-slips.js';
 export { roomWriterUserId } from './ops-asker.js';
 export { STALE_DIGEST_WINDOW_MS } from './owner-notice-window.js';
 export { debtLine, type ProductDebt } from './product-debt.js';

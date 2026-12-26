@@ -9,12 +9,19 @@ import { parksAnsweredByComment, staleIssuesOf, unaskedPersonWaitsOf } from './i
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts } from './masters/index.js';
 import { questionsOwedToPerson } from './questions/index.js';
-import { roomPromisesOwed, ruleFindingsOwed } from './support/index.js';
+import {
+  ownerWaitsPastADay,
+  projectRequestSlips,
+  roomPromisesOwed,
+  ruleFindingsOwed,
+} from './support/index.js';
 
 export const casesOwedPorts: Pick<
   MastersPorts,
   | 'casesOwed'
   | 'roomAsksOwed'
+  | 'requestSlipsOwed'
+  | 'ownerWaitsOwed'
   | 'ruleFindingsOwed'
   | 'staleWorkOwed'
   | 'parkAnswersOwed'
@@ -36,6 +43,15 @@ export const casesOwedPorts: Pick<
     // a message in a room this master voices, which core woke it for (ISS-1885)
     ...(await heardWithContext(projectId, signal)),
   ],
+  requestSlipsOwed: async (projectId) =>
+    (await projectRequestSlips(projectId)).map((r) => ({
+      id: r.id,
+      rid: r.rid,
+      thread: r.thread,
+      at: r.createdAt.toISOString(),
+      slips: r.slips,
+    })),
+  ownerWaitsOwed: (projectId) => ownerWaitsPastADay(projectId),
   parkAnswersOwed: (projectId) => parksAnsweredByComment(projectId),
   idleStretch: (projectId) => idleStretchOf(projectId),
   staleWorkOwed: async (projectId) =>

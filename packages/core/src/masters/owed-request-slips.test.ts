@@ -1,0 +1,49 @@
+// @direct-test-of packages/core/src/masters/owed-request-slips.ts
+// @direct-test-of packages/core/src/execution-ports-cases.ts
+// ISS-2288 c9: a request with no reaction in 10 minutes, no result, or two, reached no master; now its pass says it.
+import { describe, expect, it } from 'vitest';
+import { masterWork, type Owed, owedLine } from './owed.js';
+import type { RequestSlipOwed } from './ports.js';
+import { workLines } from './work-lines.js';
+
+const FREE = { held: 1, inUse: 0 };
+const lists =
+  'designs designApprovals revisions breakdowns triages confirms comments documents builderRuns releaseNotes warnedNotes unnamedReleases releaseMerges releaseApprovals releaseActs standingActs answers stewardAsks questions landedWork wedgedWork marks filings recordings releaseHolds endedRunHolds requests carriers intakeFailures reviews liveChecks'.split(
+    ' ',
+  );
+const none = {
+  ...Object.fromEntries(lists.map((l) => [l, []])),
+  contentLanguage: 'en',
+} as unknown as Owed;
+const late: RequestSlipOwed = {
+  id: 'm1',
+  rid: 'hrm',
+  thread: 't1',
+  at: '2026-12-26T08:00:00.000Z',
+  slips: ['no-reaction-in-10-min'],
+};
+const twice: RequestSlipOwed = { ...late, id: 'm2', slips: ['more-than-one-result'] };
+
+describe("a request's slip on the master's pass line", () => {
+  it('names each slip with its thread and room, and what the master does about it', () => {
+    const line = owedLine({ ...none, requestSlips: [late, twice] });
+    expect(line).toContain('m1 in thread t1 of room hrm (2026-12-26T08:00:00.000Z): no reaction within 10 minutes');
+    expect(line).toContain('m2 in thread t1 of room hrm');
+    expect(line).toContain('more than one result');
+    expect(line).toContain('exactly one result');
+  });
+
+  it('wakes the master once when a slip is new or changes, and is never counted as work', () => {
+    const owed = { ...none, requestSlips: [late] };
+    expect(masterWork([], owed, 'direct', FREE).owed).toBe(0);
+    const before = workLines([], owed, false);
+    expect(before).toContain('request-slip:m1|no-reaction-in-10-min');
+    const next = masterWork([], { ...none, requestSlips: [late, twice] }, 'direct', FREE, before);
+    expect(next.nudge).toContain('m2 in thread t1');
+    expect(next.nudge).not.toContain('m1 in thread t1');
+  });
+
+  it('says nothing where no request slipped', () => {
+    expect(owedLine({ ...none, requestSlips: [] })).toBe('');
+  });
+});

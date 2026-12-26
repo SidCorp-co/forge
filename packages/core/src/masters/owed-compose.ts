@@ -135,6 +135,11 @@ export async function composeOwed(
     mode: part('mode', () => ports.masterMode(projectId)),
     cases: part('cases', async () => (await ports.casesOwed?.(projectId)) ?? []),
     roomAsks: part('room-asks', async () => (await ports.roomAsksOwed?.(projectId, signal)) ?? []),
+    requestSlips: part(
+      'request-slips',
+      async () => (await ports.requestSlipsOwed?.(projectId)) ?? [],
+    ),
+    ownerWaits: part('owner-waits', async () => (await ports.ownerWaitsOwed?.(projectId)) ?? []),
     roomIncidents: part('room-incidents', () => readRoomIncidents(projectId)),
     staleWork: part('stale-work', async () => (await ports.staleWorkOwed?.(projectId)) ?? []),
     unaskedWaits: part(
@@ -195,6 +200,9 @@ export async function composeOwed(
     unhandledRoomMessages: p.unhandledRoomMessages,
     cases: p.cases,
     roomAsks: p.roomAsks,
+    requestSlips: p.requestSlips,
+    ownerWaitsToRaise: p.ownerWaits.filter((o) => !o.raisedAt),
+    ownerWaitsHeld: p.ownerWaits.filter((o) => o.raisedAt),
     idle: await part('idle', () => idleOwed(projectId, admissibleNow)),
     roomIncidents: p.roomIncidents,
     staleWork: p.staleWork,

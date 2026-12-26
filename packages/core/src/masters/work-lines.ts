@@ -17,6 +17,8 @@ export const SAID_NOT_COUNTED: ReadonlySet<string> = new Set([
   'liveChecksWaiting',
   'roomIncidents',
   'personQuestions',
+  'requestSlips',
+  'ownerWaitsHeld',
 ]);
 
 const OWED_KEYS: OwedKeys = {
@@ -41,6 +43,9 @@ const OWED_KEYS: OwedKeys = {
   unhandledRoomMessages: (u) => `room-unhandled:${u.rid}|${u.code}`,
   cases: (c) => `case:${c.id}|${c.why}|${c.messages}`,
   roomAsks: (a) => (a.heard?.answeredBy ? [] : `room-ask:${a.id}`),
+  ownerWaitsToRaise: (o) => `owner-wait-raise:${o.wait}`,
+  ownerWaitsHeld: (o) => `owner-wait-held:${o.wait}`,
+  requestSlips: (r) => `request-slip:${r.id}|${r.slips.join(',')}`,
   roomIncidents: (i) => `room-incident:${i.id}|${i.word === null ? 'standing' : 'resumed'}`,
   parkAnswers: (p) => `park-answer:${p.issueId}|${p.lastCommentAt}`,
   idle: (i) => `idle:${i.idleSince}`,

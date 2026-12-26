@@ -129,6 +129,24 @@ export interface RoomAskOwed {
   };
 }
 
+export interface RequestSlipOwed {
+  id: string;
+  rid: string;
+  thread: string;
+  at: string;
+  slips: ('no-reaction-in-10-min' | 'no-result-yet' | 'more-than-one-result')[];
+}
+
+export interface OwnerWaitOwed {
+  wait: string;
+  ask: string;
+  link: string;
+  since: string;
+  owes: string[];
+  surfaced: { row: string; rid: string; thread: string; at: string };
+  raisedAt: string | null;
+}
+
 export interface StaleWorkOwed {
   issueId: string;
   key: string;
@@ -337,6 +355,8 @@ export interface MastersPorts {
   unhandledRoomMessagesOwed?(projectId: string): Promise<UnhandledRoomMessages[]>;
   casesOwed?(projectId: string): Promise<CaseOwed[]>;
   roomAsksOwed?(projectId: string, signal?: AbortSignal): Promise<RoomAskOwed[]>;
+  requestSlipsOwed?(projectId: string): Promise<RequestSlipOwed[]>;
+  ownerWaitsOwed?(projectId: string): Promise<OwnerWaitOwed[]>;
   parkAnswersOwed?(projectId: string): Promise<ParkAnswerOwed[]>;
   staleWorkOwed?(projectId: string): Promise<StaleWorkOwed[]>;
   unaskedWaitsOwed?(projectId: string): Promise<UnaskedWaitOwed[]>;
