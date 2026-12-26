@@ -1505,9 +1505,9 @@
     "by": "ISS-1251"
   },
   "ecosystem.contract_version_publish": {
-    "hash": "ad41eb5ec693edc2",
-    "on": "2026-11-23",
-    "by": "ISS-1435"
+    "hash": "2e0dd384fed3869b",
+    "on": "2026-12-26",
+    "by": "ISS-2286"
   },
   "ecosystem.interface": {
     "hash": "938ba4fe938533cb",
@@ -1780,9 +1780,9 @@
     "by": "ISS-1251"
   },
   "requirements.create": {
-    "hash": "aa4bd239e9148760",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "0d4ba6f20db1f6cf",
+    "on": "2026-12-26",
+    "by": "ISS-2286"
   },
   "requirements.get": {
     "hash": "a268c94330237075",
@@ -1810,9 +1810,9 @@
     "by": "ISS-1251"
   },
   "requirements.revise": {
-    "hash": "78090203c4f497f1",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "daed3e91489e9382",
+    "on": "2026-12-26",
+    "by": "ISS-2286"
   },
   "requirements.similar": {
     "hash": "ee628a77985c8ca9",

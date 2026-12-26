@@ -92,6 +92,10 @@ export const CARDS = {
         when: 'the person has not said why they want it',
         do: 'create it without a reason: its author is asked why',
       },
+      {
+        when: 'a criterion turns on a choice the owner has not made',
+        do: 'ask it once on the requirement, POST /api/questions with about { requirement: "REQ-n" }, and hold that clause back until it is ruled, never written as a guess',
+      },
     ],
     practice: ['A criterion is a sentence a judge finds true or false on the running product.'],
     example: {
@@ -111,6 +115,10 @@ export const CARDS = {
       {
         when: 'a person wants an agreed or drafted requirement to say something different, its title included',
         do: 'get it, then revise with baseRevision as its currentRevision and the WHOLE criteria list, changed where meant',
+      },
+      {
+        when: 'a criterion turns on a choice the owner has not made',
+        do: 'ask it once on the requirement, POST /api/questions with about { requirement: "REQ-n" }, and hold that clause back until it is ruled, never written as a guess',
       },
       {
         when: 'the requirement already holds a draft revision you or its author wrote',

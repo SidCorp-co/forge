@@ -375,7 +375,7 @@ async function writeBirth(tx: Tx, birth: Birth) {
 }
 
 const FEATURE_PATH =
-  'a feature starts as what a person asked for: record it as Feedback (`POST /api/projects/:id/feedback`, kind idea or change_request), triage it to an issue, and file the issue naming it as `feedback: "FB-n"`, or let the triage file it; a requirement breakdown files its own (`POST /api/projects/:id/requirements/REQ-n/issues`). A defect or technical item is category `bug` or `chore`, and a change the lead or a reviewer confirmed not user-visible (`PUT /api/issues/:id/user-visible`) goes straight to an issue with no requirement (REQ-137 BC-1).';
+  'a feature starts as what a person asked for: record it as Feedback (`POST /api/projects/:id/feedback`, kind idea or change_request), triage it to an issue, and file the issue naming it as `feedback: "FB-n"`, or let the triage file it; an agreed requirement\'s issues are filed by its breakdown suggestion (`POST /api/projects/:id/suggestions` with kind breakdown, then accept it), and `POST /api/projects/:id/requirements/REQ-n/issues` only links an issue that already exists. A defect or technical item is category `bug` or `chore`, and a change the lead or a reviewer confirmed not user-visible (`PUT /api/issues/:id/user-visible`) goes straight to an issue with no requirement (REQ-137 BC-1).';
 
 /** Whether this create is an agent's `feature` issue, which must name the Feedback it serves (REQ-133 BC-8). */
 function isAgentFeature(input: CreateIssueInput, writer: IssueCreateWriter): boolean {

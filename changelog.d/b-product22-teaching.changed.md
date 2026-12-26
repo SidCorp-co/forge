@@ -1,0 +1,1 @@
+**Requirement and contract cards say an unruled choice waits.** A clause the owner has not ruled is asked once and held back, and a feature-issue refusal names the breakdown suggestion as the way an agreed requirement's issues are filed.
