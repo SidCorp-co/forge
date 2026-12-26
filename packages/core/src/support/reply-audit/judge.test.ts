@@ -126,6 +126,27 @@ describe('support.audit keeps the verdict on a reply the agent posted (ISS-1250)
     }
   });
 
+  // ISS-1443 under the ISS-1451 ruling: the language line is the agent's reading against the message it
+  // answers, never the room's usual language, and code keeps that reading as the verdict's finding
+  it('fails a reply in another language than the message it answers on the agent’s reading, never on the room’s', () => {
+    expect(AUDIT_RUBRIC_TEXT).toContain(
+      'language (It is in the language of the message it answers, else the one the persona names',
+    );
+    const asked = 'Anh ơi, đơn PN-0412 bị trùng phiếu nhập, kiểm tra giúp anh.'; // i18n-allow: a Vietnamese writer
+    const why = `the message it answers is Vietnamese ("${asked}") and the reply is English; the room's usual English is not the ground`;
+    const en = judgeReply(
+      { ...reply('The duplicate receipt PN-0412 is removed.'), roomKind: 'users' },
+      [{ line: 'language', why }],
+    );
+    expect(en).toMatchObject({ verdict: 'fail', failed: ['language'] });
+    expect(en.findings).toEqual([{ line: 'language', why, by: 'agent' }]);
+    const vi = judgeReply(
+      { ...reply('Dạ phiếu PN-0412 bị trùng đã được xoá ạ.'), roomKind: 'users' }, // i18n-allow: the reply in the writer's language
+      [],
+    );
+    expect(vi).toMatchObject({ verdict: 'pass', failed: [] });
+  });
+
   it('tells no API-host link where the web app is served on that host too', () => {
     expect(judgeReply({ ...reply(TURNS['16/11 03:16'] ?? ''), apiHosts: [] }, []).verdict).toBe(
       'pass',
