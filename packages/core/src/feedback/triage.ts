@@ -65,6 +65,7 @@ import {
   routeRuleRefusal,
   routeShapeRefusal,
   triagePhaseRefusal,
+  triageShapeOf,
 } from './rules.js';
 import {
   answer,
@@ -170,7 +171,7 @@ async function diagnosisRefusal(
     return refusal(
       'FEEDBACK_DIAGNOSIS_INVALID',
       '/diagnosis',
-      `a diagnosis is the cause and fix of a reproduced bug, carried by the issue that builds the fix: send it with route issue, not ${route}`,
+      `a diagnosis is the cause and fix of a reproduced bug, carried by the issue that builds the fix: send it with route issue, not ${route}, or leave it out.${triageShapeOf(route)}`,
     );
   }
   const key = feedbackKey(row.fbSeq);

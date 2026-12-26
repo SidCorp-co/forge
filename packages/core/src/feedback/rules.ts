@@ -335,6 +335,20 @@ function carrierFitRefusal(
   return null;
 }
 
+const ANSWERS =
+  '"answers":{"criterion":"REQ-12 BC-3","severity":"medium","reproduced":"<what you ran and saw>"}';
+const CARRIER_EXAMPLE: Record<FeedbackTriageRoute, string> = {
+  issue: '"issue":"ISS-42"',
+  revision: '"suggestion":"<suggestion id>"',
+  new_requirement: '"title":"<the requirement it starts>"',
+  answer: '"answer":"<the text the reporter reads>"',
+  duplicate: '"duplicateOf":"FB-7"',
+  decline: '"note":"<why, for the reporter>"',
+};
+
+export const triageShapeOf = (route: FeedbackTriageRoute) =>
+  ` Accepted body: {"route":"${route}",${route === 'decline' ? '' : `${ANSWERS},`}${CARRIER_EXAMPLE[route]}}. Guide: GET /api/guides/feedback-triage.md.`;
+
 // step triage (feedback-triage r16 `decide`): the route is written in the triage act, so the triage
 // names what carries it; an issue route naming neither carrier files a draft, a decline carries its
 // reason. `route` is the one the act takes: the one it sent, or the issue route of the short form
@@ -351,7 +365,7 @@ export function routeShapeRefusal(
       : refusal(
           'FEEDBACK_DECLINE_REASON_REQUIRED',
           '/note',
-          'a declined item says why in `note`; the reporter reads the reason.',
+          `a declined item says why in \`note\`; the reporter reads the reason.${triageShapeOf(route)}`,
         );
   }
   if (named.length === 1 || route === 'issue') return null;
@@ -359,14 +373,14 @@ export function routeShapeRefusal(
     return refusal(
       'FEEDBACK_ANSWER_MISSING',
       '/answer',
-      'route answer carries the answer the reporter reads.',
+      `route answer carries the answer the reporter reads.${triageShapeOf(route)}`,
     );
   }
   const own = CARRIERS[route] as readonly string[];
   return refusal(
     'FEEDBACK_ROUTE_INCOMPLETE',
     `/${own[0]}`,
-    `route ${route} is written in the triage act; name what carries it with ${own.map((k) => `\`${k}\``).join(' or ')}.`,
+    `route ${route} is written in the triage act; name what carries it with ${own.map((k) => `\`${k}\``).join(' or ')}.${triageShapeOf(route)}`,
   );
 }
 
