@@ -16,6 +16,7 @@ import { OFFLINE_GRACE_MS } from '../../src/support/last-resort.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+import { isRetiredCoreLine } from '../helpers/retired-core-lines.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { BASE, GrantedRoom } from '../helpers/support-grants-world.js';
 import { untilReceived } from '../helpers/support-receiver-turn.js';
@@ -43,10 +44,8 @@ async function boxIs(status: 'online' | 'offline'): Promise<void> {
 }
 
 /** The offline lines the room's thread was told: none since ISS-1531, the technical channel is told instead. */
-// the offline line core once posted; no path posts it now (ISS-2111 c16)
-const RETIRED_OFFLINE = 'Trợ lý hiện chưa hoạt động'; // i18n-allow: the retired Vietnamese line a thread must never show
 const offlineLinesIn = async (thread: string) =>
-  (await w.chat.botLines()).filter((l) => l.tmid === thread && l.text.startsWith(RETIRED_OFFLINE));
+  (await w.chat.botLines()).filter((l) => l.tmid === thread && isRetiredCoreLine(l.text));
 
 const notices = async () =>
   (

@@ -116,7 +116,6 @@ const EMPTY_SYNTHESIS = {
 const correctiveSynthesis = (refusals: readonly MessageRefusal[]): string =>
   `[SYSTEM CHECK — not from the user] Your previous answer cannot be sent as-is: ${refusals.map((r) => r.why).join('; ')}. Rewrite it now, keep only verified facts, and reply in the language of your previous reply.`;
 
-/** The room agent's own words for the person, or null where none could be admitted: core writes none in their place. */
 export async function synthesizeViaBao(
   session: SessionRow,
   meta: RoomReplyMeta,

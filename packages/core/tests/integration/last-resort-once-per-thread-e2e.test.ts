@@ -16,7 +16,6 @@ import {
   type MigrationGround,
 } from '../helpers/migration-ground.js';
 
-// the facts a notice hands on; core writes no line of its own (ISS-2111 c16)
 const OFFLINE = 'offline: no box runs the session';
 const TURN_FAILED = 'turn_failed: the turn broke off';
 
