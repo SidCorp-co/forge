@@ -258,7 +258,8 @@ export const k8sActions = {
     const p = paramsOf('exec', ctx.params, { ...W, command: ['argv', true], container: ['name', false], index: ['index', false] });
     targetAllowed(ctx.server, p.target);
     const pod = podAt(p.target, await podsOf(ctx, p.target), p.index ?? 0);
-    const r = await kubectl(ctx, ['exec', pod, ...(p.container ? ['-c', p.container] : []), '--', ...p.command], { timeoutMs: 120_000 });
+    const container = containerOf(await snapshot(ctx, p.target), p.container, p.target);
+    const r = await kubectl(ctx, ['exec', pod, '-c', container, '--', ...p.command], { timeoutMs: 120_000 });
     const out = tailMarked(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
     return { ok: r.code === 0 && !r.timedOut, result: r.code === 0 ? out : `exec in ${pod} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
   },

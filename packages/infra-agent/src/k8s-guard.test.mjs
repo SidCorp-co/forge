@@ -93,7 +93,7 @@ describe('pod-scoped acts reach only the pods a declared workload owns', () => {
   it('exec runs in the first pod the workload owns, with the machine’s kubeconfig, and scrubs the output', async () => {
     const { report, log } = await order(cmd({ params: { target: 'deployment/hub-api', command: ['env'] } }), k8s(), (l) => kubectl(l, { out: 'DB_PASSWORD=hunter2hunter2\nfine' }));
     const exec = log.find((a) => a.includes('exec'));
-    expect(exec).toEqual(['kubectl', '--kubeconfig', '/etc/forge-infra/rke2.kubeconfig', '-n', 'default', 'exec', 'hub-api-7d9f-aaa', '--', 'env']);
+    expect(exec).toEqual(['kubectl', '--kubeconfig', '/etc/forge-infra/rke2.kubeconfig', '-n', 'default', 'exec', 'hub-api-7d9f-aaa', '-c', 'c', '--', 'env']);
     expect(report.ok).toBe(true);
     expect(report.result).toContain('fine');
     expect(report.result).not.toContain('hunter2');
