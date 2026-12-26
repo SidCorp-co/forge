@@ -435,15 +435,20 @@ describe('ISS-2111 c19: a test project is never bound to a room people read', ()
   });
 
   it('refuses binding a chat room to it by name, and binds nothing', async () => {
-    const bound = await api(w.owner, 'POST', `/api/integration-connections/${rcConnection}/bindings`, {
-      bindings: [
-        {
-          projectId: scratch,
-          role: 'service',
-          target: { provider: 'rocketchat', rids: [w.stand.rid2], support: { readers: 'users' } },
-        },
-      ],
-    });
+    const bound = await api(
+      w.owner,
+      'POST',
+      `/api/integration-connections/${rcConnection}/bindings`,
+      {
+        bindings: [
+          {
+            projectId: scratch,
+            role: 'service',
+            target: { provider: 'rocketchat', rids: [w.stand.rid2], support: { readers: 'users' } },
+          },
+        ],
+      },
+    );
     expect(JSON.stringify(bound.body)).toContain('TEST_PROJECT_ROOM');
     expect(bound.status).toBeGreaterThanOrEqual(400);
     const [n] = await rows<{ n: number }>(

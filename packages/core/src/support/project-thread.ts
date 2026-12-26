@@ -92,7 +92,10 @@ export async function projectThreadFor(
   const recorded = await projectThreadOfRoom(room, projectId);
   if (recorded) return { ok: true, thread: recorded };
   if (await isTestProject(projectId)) {
-    return { ok: false, why: `${TEST_PROJECT_ROOM}: a test project opens no thread in a room people read` };
+    return {
+      ok: false,
+      why: `${TEST_PROJECT_ROOM}: a test project opens no thread in a room people read`,
+    };
   }
   const slug = (await findProjectSlugs([projectId])).get(projectId);
   if (!slug) return { ok: false, why: `project ${projectId} has no slug to record its thread by` };
