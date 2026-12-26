@@ -1,1 +1,0 @@
-**The owner sees what masters cost and where agents stall.** A project's day of passes and first-call tokens is served, each week brings a gate-stalls report, and a usage limit holding every builder stops idle alarms.

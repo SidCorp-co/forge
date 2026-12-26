@@ -1,1 +1,0 @@
-**A lesson files no work item for a judge doing its job.** An app lesson files no "Add a check" draft; a process lesson reaches Forge only from its step's own distinct errors, never from failed verdicts or triaged reports.

@@ -1,1 +1,0 @@
-**Rooms hear only the agent's words.** Core's fixed fallback lines are gone: a failed turn is tried once more. Old unplaced messages return to the receiver, and a `testProject` stays out of real rooms.

@@ -1,1 +1,0 @@
-**A malformed feedback triage names the body that is accepted.** A triage missing its answer, reason or carrier, or sending a diagnosis off the issue route, names its route's accepted body and the `feedback-triage` guide.

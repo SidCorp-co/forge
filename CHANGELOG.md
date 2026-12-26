@@ -9,6 +9,29 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1157] - 2026-12-26
+
+Rooms hear each matter once, and owners see what masters cost and where agents stall
+
+### Added
+
+- **A room thread is told one matter once.** A master post naming a `matter` already told there is refused, naming the earlier post to edit.
+- **The owner sees what masters cost and where agents stall.** A project's day of passes and first-call tokens is served, each week brings a gate-stalls report, and a usage limit holding every builder stops idle alarms.
+
+### Fixed
+
+- **A stored-where lookup over MCP names each secret.** Each hit's `ref` is `{ scheme, path }` and a project secret's name is its `scope/name`, so no entry reads `[Filtered]`.
+- **A re-enabled connection reads its breaker closed.** Re-enabling a connection clears its breaker stamp, and so does the next successful deploy on one that still carries it.
+- **A JSON log line that only names a credential reads whole.** A server log read masks only the field that holds a value, nested ones included; a line that is not JSON is masked as before.
+- **A k8s exec runs in the container it names.** On a pod with several containers, an exec that names none is refused, listing them, instead of running in the pod's default container.
+- **Notices go to the room a project names, and a master clears a check notice it already told.** `technicalChannel` takes `{ kind: "thread", rid }`; a binding can keep a room to its home project.
+- **Reminders and decider replies reach where they were sent.** A morning reminder goes to a working room its master voices, and a decider answering in the direct message their question went to answers it.
+- **A malformed feedback triage names the body that is accepted.** A triage missing its answer, reason or carrier, or sending a diagnosis off the issue route, names its route's accepted body and the `feedback-triage` guide.
+- **A lesson files no work item for a judge doing its job.** An app lesson files no "Add a check" draft; a process lesson reaches Forge only from its step's own distinct errors, never from failed verdicts or triaged reports.
+- **Rooms hear only the agent's words.** Core's fixed fallback lines are gone: a failed turn is tried once more. Old unplaced messages return to the receiver, and a `testProject` stays out of real rooms.
+- **The current row's icon on the graphite sidebar reads at 3:1.** It takes the tint's text colour, as the row's label does, instead of the accent at 2.5:1 (ISS-2291).
+- **A master's owed read no longer reads each room incident's room afresh.** Each room, its binding and its organization are read once, where forge-dev sent 209 statements for this part (ISS-2304).
+
 ## [0.4.0-dev.1156] - 2026-12-26
 
 Bound chat rooms use the room receiver, and runner releases publish again

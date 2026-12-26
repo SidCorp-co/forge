@@ -1,1 +1,0 @@
-**Reminders and decider replies reach where they were sent.** A morning reminder goes to a working room its master voices, and a decider answering in the direct message their question went to answers it.
