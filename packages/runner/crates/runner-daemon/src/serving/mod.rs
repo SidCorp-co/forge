@@ -13,6 +13,8 @@ mod report;
 pub use report::*;
 mod turnover;
 pub use turnover::*;
+mod binary;
+pub use binary::*;
 
 use runner_platform::proc::{pid_alive, start_ticks};
 use std::path::{Path, PathBuf};

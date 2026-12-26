@@ -106,7 +106,7 @@ fn may_execute(_path: &Path) -> bool {
 }
 
 /// The path without the kernel's annotation, for a name carrying one.
-fn strip_deleted(raw: &Path) -> Option<PathBuf> {
+pub fn strip_deleted(raw: &Path) -> Option<PathBuf> {
     let bare = raw.file_name()?.to_str()?.strip_suffix(DELETED_SUFFIX)?;
     if bare.is_empty() {
         return None;

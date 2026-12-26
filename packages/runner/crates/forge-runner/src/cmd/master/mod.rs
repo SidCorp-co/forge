@@ -156,6 +156,14 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
     if !resident::host_available() {
         anyhow::bail!("no `claude` can be run on this box, so it hosts no masters");
     }
+    if matches!(
+        args.cmd,
+        Command::Status(_) | Command::StandUp(_) | Command::StandDown(_)
+    ) {
+        if let Some(why) = runner_daemon::serving::foreign_binary_here() {
+            anyhow::bail!(why);
+        }
+    }
     match args.cmd {
         Command::Status(a) => status(&ctx, a.slug.as_deref()).await?,
         Command::Log(a) => {
