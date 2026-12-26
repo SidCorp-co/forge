@@ -1,9 +1,17 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { ReleaseContentIssue, ReleaseSummary } from '@forge/contracts/releases';
 import { saidDisagreements } from '@forge/contracts/said';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
+import { QA_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { CONTRACTS_DIR } from '../api-contract/routes.js';
+import type { RosterJudgementCode } from '../release-batch/roster-judgement.js';
 import { liveChecksLine, liveChecksOf, liveChecksReach } from './owed-live-checks.js';
 import { type MasterJudged, masterVerdict } from './verdict.js';
 
+// @direct-test-of packages/core/drizzle/migrations/0816_the_judging_guide_teaches_one_roster_call_per_shipped_release.sql
+//
 // ISS-1200: the live verdicts the latest shipped release owes are master work, bounded to the issues
 // it closed that nothing judged on production; where no pane can declare their judge, the verdict
 // says they wait. The route through the app is `tests/integration/master-owed-live-check-e2e.test.ts`.
@@ -61,6 +69,81 @@ describe('the live verdicts a shipped release owes', () => {
       'out on the record without unearning it, through the verdict door (`POST /api/issues/:id/verdicts`)',
     );
     expect(line).toContain('which never displaces a pass there');
+  });
+});
+
+// ISS-1682: the line sends a `--role qa` run to `guide qa`; a judge that read a guide teaching only the
+// verdict door judged each release issue by issue. The guide it reads names the same one call, and its
+// worked call is a body the published contract of that door accepts as written.
+describe('the judging guide the line points at teaches the one roster call (ISS-1682)', () => {
+  const flat = QA_GUIDE.body.split(/\s+/).join(' ');
+  const ROSTER = '/api/projects/{projectId}/releases/{version}/roster-judgement';
+  const contract = JSON.parse(
+    readFileSync(resolve(CONTRACTS_DIR, 'forge-api.openapi.json'), 'utf8'),
+  ) as {
+    paths: Record<
+      string,
+      { post?: { requestBody?: { content: Record<string, { schema: object }> } } }
+    >;
+    components?: object;
+  };
+  const accepts = (body: unknown) => {
+    const content = contract.paths[ROSTER]?.post?.requestBody?.content ?? {};
+    const schema = Object.values(content)[0]?.schema;
+    if (!schema) throw new Error(`the contract serves no body for POST ${ROSTER}`);
+    const ajv = new Ajv2020({ strict: false, validateFormats: false });
+    return ajv.validate({ ...schema, components: contract.components }, body);
+  };
+  const workedCall = () => {
+    const at = QA_GUIDE.body.indexOf('/roster-judgement`');
+    const block =
+      at < 0 ? undefined : QA_GUIDE.body.slice(at).match(/```json\n([\s\S]*?)\n```/)?.[1];
+    if (!block) throw new Error('the judging guide shows no worked roster call');
+    return JSON.parse(block) as { commit: string; verdicts: { verdict: string }[] };
+  };
+
+  it('names the roster door, the read its commit and roster come from, once per release', () => {
+    expect(flat).toContain('`POST /api/projects/:id/releases/:version/roster-judgement`');
+    expect(flat).toContain('`{ commit, verdicts: [{ issue, criterion, verdict, reason }] }`');
+    expect(flat).toContain('`GET /api/projects/:id/releases/:version` answers `release.head`');
+    expect(flat).toContain('records them all in one call, never issue by issue');
+  });
+
+  it('shows a worked call the door accepts as written, a skip naming what is missing inside it', () => {
+    const call = workedCall();
+    expect(accepts(call)).toBe(true);
+    expect(call.verdicts.map((v) => v.verdict)).toContain('skipped');
+    // planted: the shapes a judge guessed before (the release named in the body, a criterion as text)
+    expect(accepts({ ...call, release: '0.4.0-dev.1158' })).toBe(false);
+    expect(
+      accepts({
+        commit: call.commit,
+        verdicts: [{ issue: 'ISS-12', criterion: '1', verdict: 'met' }],
+      }),
+    ).toBe(false);
+  });
+
+  it('sends what the call cannot carry to the verdict door, and a refused verdict resends the call whole', () => {
+    expect(flat).toContain(
+      'A criterion that cannot be judged on that build goes in the same call as `skipped`, naming what is missing',
+    );
+    expect(flat).toContain('a skip there is refused `VERDICT_SKIP_OVER_PASS`');
+    expect(flat).toContain(
+      "a criterion the issue's design classes `observable` or `server_side`, and one the owner's `decision` accepts as proven by a test (`acceptedOn`), is written through the verdict door (`POST /api/issues/:id/verdicts`)",
+    );
+    expect(flat).toContain(
+      'One refused verdict writes none of them: fix it and send the call again whole.',
+    );
+  });
+
+  it('names only refusals the roster door returns', () => {
+    const taught: RosterJudgementCode[] = [
+      'ROSTER_ALREADY_JUDGED',
+      'ROSTER_NOT_RECORDED',
+      'ROSTER_NOT_RELEASE_HEAD',
+    ];
+    const named = new Set(flat.match(/\bROSTER_[A-Z_]+\b/g));
+    expect([...named].sort()).toEqual([...taught].sort());
   });
 });
 

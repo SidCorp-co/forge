@@ -5188,6 +5188,13 @@
       "when": 1853280000000,
       "tag": "0814_the_direct_dispatch_guide_says_how_a_new_master_session_frees_a_run_an_earlier_session_left",
       "breakpoints": true
+    },
+    {
+      "idx": 816,
+      "version": "7",
+      "when": 1853452800000,
+      "tag": "0816_the_judging_guide_teaches_one_roster_call_per_shipped_release",
+      "breakpoints": true
     }
   ]
 }
