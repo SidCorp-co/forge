@@ -98,7 +98,7 @@ function Leading({ item, active, size }: { item: NavItem; active: boolean; size:
       </span>
     );
   }
-  return <Icon name={item.icon} size={size} style={active ? { color: "var(--accent)" } : undefined} />;
+  return <Icon name={item.icon} size={size} style={active ? { color: "var(--accent-text)" } : undefined} />;
 }
 
 function Row({

@@ -54,6 +54,12 @@ describe.each([
     expect(button(/^Overview/).getAttribute("aria-current")).toBeNull();
   });
 
+  it("draws the current row's icon in the tint's text colour, which reads at 3:1 on it where the accent does not", () => {
+    rail(compact);
+    const icon = button(/^Runners/).querySelector("svg") as SVGElement;
+    expect(icon.style.color).toBe("var(--accent-text)");
+  });
+
   it("opens a default-open group, keeps a default-closed one shut, and folds its rows' counts onto its head", () => {
     rail(compact);
     expect(button(/^Threads/)).toBeTruthy();
