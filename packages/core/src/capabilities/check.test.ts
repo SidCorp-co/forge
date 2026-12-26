@@ -174,4 +174,20 @@ describe('the capability check (ISS-1693)', () => {
     expect(a.heldNone).toEqual(['key']);
     expect(a.say).toContain("owner's to supply");
   });
+
+  it('points a key or account it does not hold at the cross-project lookup before missing (ISS-2092 c16)', () => {
+    const door = `GET /api/projects/${PROJECT}/variables/stored-where?q=`;
+    const unnamed = answerOf(PROJECT, 'the HP HOME admin password key', HELD, 'master');
+    expect(unnamed.say).toContain(door);
+    expect(unnamed.say.indexOf(door)).toBeLessThan(unnamed.say.indexOf("owner's to supply"));
+    const none = answerOf(PROJECT, 'a test account', NONE, 'master');
+    expect(none.say).toContain(door);
+    expect(none.say.indexOf(door)).toBeLessThan(none.say.indexOf('the one case where it is missing'));
+    const room = answerOf(PROJECT, 'the HP HOME admin password key', NONE, 'room');
+    expect(room.say).toContain('support.ask_master to look it up across the projects');
+    expect(room.say).not.toContain('stored-where');
+    // a browser is no stored credential, and a held one is not sent looking
+    expect(answerOf(PROJECT, 'a browser', NONE, 'master').say).not.toContain('stored-where');
+    expect(answerOf(PROJECT, 'a test account', HELD, 'master').say).not.toContain('stored-where');
+  });
 });

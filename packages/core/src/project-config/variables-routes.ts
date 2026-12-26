@@ -15,6 +15,7 @@ import {
 import { type Context, Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
+import { requestReader } from '../lib/authz.js';
 import { RefusalError } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { getClientIp } from '../middleware/rate-limit.js';
@@ -36,6 +37,7 @@ import {
   removeVariable,
 } from './variables-service.js';
 import { deployThroughTarget, syncTargetVariables } from './variables-target-door.js';
+import { storedWhere } from './stored-where.js';
 
 export const variableRoutes = new Hono<{ Variables: AuthVars }>();
 
@@ -90,6 +92,26 @@ variableRoutes.post(
 
 variableRoutes.get('/:id/variables/events', projectParam, READ, noQuery, async (c) =>
   c.json(await readVariableEvents(c.req.valid('param').id, c.get('userId'))),
+);
+
+// where a name is stored across every project the caller reads (ISS-2092 c16): names, never a value
+variableRoutes.get(
+  '/:id/variables/stored-where',
+  projectParam,
+  READ,
+  zValidator(
+    'query',
+    z.strictObject({ q: z.string().trim().min(2).max(200) }),
+    invalid('the query is q, the name you look for in a few words (q=HP HOME admin password)'),
+  ),
+  async (c) =>
+    c.json(
+      await storedWhere(
+        requestReader(c.get('userId')),
+        c.req.valid('param').id,
+        c.req.valid('query').q,
+      ),
+    ),
 );
 
 variableRoutes.get('/:id/variables/proposals', projectParam, READ, noQuery, async (c) =>

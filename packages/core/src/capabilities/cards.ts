@@ -17,6 +17,7 @@ export const CAPABILITY_REST_CARDS = {
     practice: [
       'Name `kind` (account, browser, key, environment) where you know it; left out, Forge reads it from your words and says what it read.',
       'A sentence that names no kind is told everything held, so read the whole list before you conclude.',
+      'A key or account this project holds none of may stand in another: GET …/variables/stored-where?q=<its name> looks across every project you can read before you call it missing.',
     ],
     example: { want: 'a browser and a login to test the dashboard as a user', kind: 'account' },
     // sid-growth master and its room agent, 2026-12-08: no browser (a Forge Box exists) and no live test

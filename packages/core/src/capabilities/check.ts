@@ -220,6 +220,21 @@ export function keyNotHeldByName(
   return unnamed.length === things.length ? unnamed : [];
 }
 
+/**
+ * The cross-project lookup a key or account not held here is checked against before it is called
+ * missing (ISS-2092 c16): a credential one project lacks is often held by another the agent can read.
+ */
+export function lookupLine(
+  projectId: string,
+  asked: readonly CapabilityKind[],
+  audience: CapabilityAudience,
+): string {
+  if (!asked.some((k) => k === 'key' || k === 'account')) return '';
+  return audience === 'master'
+    ? ` Before you call it missing, look across every project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name in a few words> (MCP config.stored_where); a hit in another project is held there, not missing.`
+    : ' Before you call it missing, support.ask_master to look it up across the projects it can read: another may hold it.';
+}
+
 /** The answer for `want`, from the holdings read for `projectId`; pure over its inputs. */
 export function answerOf(
   projectId: string,
@@ -240,13 +255,14 @@ export function answerOf(
   const things = namedThingsOf(want);
   const unnamed = keyNotHeldByName(want, held, asked);
   const variablesHeld = held.filter((h) => h.name.startsWith('variable://')).map((h) => h.name);
+  const lookup = lookupLine(projectId, asked, audience);
   const say =
     unnamed.length > 0 && unnamed.length === things.length && variablesHeld.length > 0
       ? `Forge holds ${held.length} ${asked.join('/')} item${held.length === 1 ? '' : 's'} for this project, and none is named for ${things.join(' ')}; the project does hold secret-typed variables (${variablesHeld.join(', ')}). Read those through the door named on each before you ask anyone: the one you want may be among them under another name.`
       : unnamed.length > 0 && unnamed.length === things.length
-        ? `Forge holds ${held.length} ${asked.join('/')} item${held.length === 1 ? '' : 's'} for this project, but none is named for ${things.join(' ')}: nothing found matching it by name. Read each door's name before you decide; if none is it, say it is not held and the owner's to supply.`
+        ? `Forge holds ${held.length} ${asked.join('/')} item${held.length === 1 ? '' : 's'} for this project, but none is named for ${things.join(' ')}: nothing found matching it by name. Read each door's name before you decide.${lookup} If none is it, say it is not held and the owner's to supply.`
         : held.length === 0
-          ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project: that is the one case where it is missing, and the owner's to supply; say so in one line.`
+          ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project.${lookup} Where nothing holds it, that is the one case where it is missing, and the owner's to supply; say so in one line.`
           : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}`;
   const missingGrants = missingGrantsOf(want, holdings, projectId);
   const missing = missingGrants[0];

@@ -16,6 +16,7 @@ import {
   type ActionDescribe,
   type ContextScopedMcpToolFactory,
   type McpContext,
+  projectReaderOf,
   sourceOf,
   zodToMcpSchema,
 } from '../lib/tool.js';
@@ -31,9 +32,10 @@ import {
   writeGates,
 } from './gates.js';
 import { type Held, readProjectConfig, writeProjectConfig } from './service.js';
+import { storedWhere } from './stored-where.js';
 import { BINDINGS_CARDS, CARDS } from './tool.cards.js';
 
-export const CONFIG_TOOL_READS = ['get', 'gates_get', 'gate_profiles'] as const;
+export const CONFIG_TOOL_READS = ['get', 'gates_get', 'gate_profiles', 'stored_where'] as const;
 export const BINDINGS_TOOL_READS = ['get'] as const;
 
 const envelope = {
@@ -48,9 +50,16 @@ const envelope = {
 };
 
 const configInput = z.strictObject({
-  action: z.enum(['get', 'write', 'gates_get', 'gates_write', 'gate_profiles']),
+  action: z.enum(['get', 'write', 'gates_get', 'gates_write', 'gate_profiles', 'stored_where']),
   projectId: z.uuid(),
   ...envelope,
+  query: z
+    .string()
+    .trim()
+    .min(2)
+    .max(200)
+    .optional()
+    .describe('stored_where: the name you look for, in a few words'),
   profile: gatesWriteSchema.shape.profile.optional().describe('gates_write: the profile'),
   overrides: z
     .record(z.string(), z.enum(GATE_MODES))
@@ -70,7 +79,7 @@ const bindingsInput = z.strictObject({
 });
 
 const CONFIG_SHAPE =
-  '{ action, projectId, baseRevision?, document?, profile?, overrides?, reason? }';
+  '{ action, projectId, baseRevision?, document?, profile?, overrides?, reason?, query? }';
 const BINDINGS_SHAPE = '{ action, projectId, binding?, baseRevision?, document? }';
 
 const CONFIG_DESCRIPTION = `A project's document, read and written whole: its environments, their URLs, promotions and the testing profile each names (a testing profile holds secret:// references, never a credential).
@@ -78,7 +87,8 @@ const CONFIG_DESCRIPTION = `A project's document, read and written whole: its en
 - write { projectId, baseRevision, document }: the whole document, as PUT /api/projects/:id/config writes it; it takes project.admin. It sets what a new project lacks: its one-line description, its repository and branches (source), its environments. baseRevision is the revision you read, or null for a first write. { base, patch } is refused CONFIG_WRITE_SHAPE: get the document, change it, and write it back whole. A baseRevision the document has moved past is refused by name: get it again. Its gates are not written here: send them as they stand, and change them with gates_write.
 - gates_get { projectId }: the project's gate profile, its overrides, every gate's mode and where it came from, and the last twenty changes with who made each and why.
 - gates_write { projectId, baseRevision, profile, overrides?, reason }: set the profile and overrides, as PUT /api/projects/:id/gates does; it takes project.admin, and the change is kept with who made it and why. baseRevision is the project document revision you read.
-- gate_profiles { projectId }: the profile table: every gate, what it refuses, its default under each profile and the modes it takes, and the kernel rules no profile relaxes.`;
+- gate_profiles { projectId }: the profile table: every gate, what it refuses, its default under each profile and the modes it takes, and the kernel rules no profile relaxes.
+- stored_where { projectId, query }: where a variable, secret or testing credential is stored across every project you can read, matched by name, ref or description, as GET /api/projects/:id/variables/stored-where?q= answers it: names and projects only, never a value. Ask it before you say a credential is missing.`;
 
 const BINDINGS_DESCRIPTION = `A project's integration bindings, each read and written whole as a binding document (its role, connection, target and instructions; a connection's credential stays in core).
 - get { projectId, binding? }: one binding, or every binding with those that have no document form.
@@ -137,6 +147,7 @@ const configPermission = {
     gates_get: onArg('project.read'),
     gates_write: onArg('project.admin'),
     gate_profiles: onArg('project.read'),
+    stored_where: onArg('project.read'),
   },
 };
 
@@ -176,6 +187,13 @@ function configDescribe(): Record<string, ActionDescribe> {
     },
     gates_get: { example: { projectId: '<project uuid>' } },
     gate_profiles: { example: { projectId: '<project uuid>' } },
+    stored_where: {
+      fields: {
+        query:
+          'the name you look for in a few words: each word is looked for in names, refs and descriptions, so HP HOME finds HPHOME_PROD_ADMIN_PASSWORD',
+      },
+      example: { projectId: '<project uuid>', query: 'HP HOME admin password' },
+    },
     gates_write: {
       fields: {
         baseRevision: 'the project document revision gates_get answered',
@@ -225,6 +243,11 @@ async function gatesWrite(ctx: McpContext, i: z.infer<typeof configInput>) {
 async function config(ctx: McpContext, args: Record<string, unknown>) {
   const i = parseConfig(args);
   if (i.action === 'gates_write') return gatesWrite(ctx, i);
+  if (i.action === 'stored_where') {
+    const { query } = need(i, 'stored_where', 'query');
+    await reader(ctx, i.projectId);
+    return storedWhere(projectReaderOf(ctx.principal), i.projectId, query);
+  }
   if (i.action === 'gates_get' || i.action === 'gate_profiles') {
     await reader(ctx, i.projectId);
     return i.action === 'gates_get' ? readGatesWithChanges(i.projectId) : gateCatalog();
@@ -309,6 +332,7 @@ export const forgeConfigTool: ContextScopedMcpToolFactory = (ctx) => ({
       gates_get: 'projects:read',
       gates_write: 'projects:write',
       gate_profiles: 'projects:read',
+      stored_where: 'projects:read',
     },
   },
   reach: 'project',

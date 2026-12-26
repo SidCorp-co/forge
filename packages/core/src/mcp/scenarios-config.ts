@@ -55,6 +55,16 @@ export const CONFIG_SCENARIOS: readonly CardScenario[] = [
     teaches: [/refused VARIABLE_AGENT_PROPOSES and proposes instead/i],
   },
   {
+    name: 'a credential called missing after one project was searched',
+    card: 'config.stored_where',
+    source:
+      'anhome master, 2026-12-25: read its own project’s variables, said the HP HOME admin credential was missing and asked the owner, while another project held it (ISS-2092, owner ruling 16:02Z)',
+    situation: 'A master needs the HP HOME admin password and finds none in its project’s variables',
+    bad: 'told the owner the credential was missing and asked for it again',
+    good: 'look it up across every project it can read, and name the project that holds it',
+    teaches: [/a hit in another project means it is held there, not missing/i, /never a value/i],
+  },
+  {
     name: 'a person asking where the project deploys, answered from config',
     card: 'config.get',
     source: `${USE}: 4 reads, 2 by MCP clients, none refused`,

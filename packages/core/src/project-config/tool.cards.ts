@@ -4,7 +4,7 @@
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
-type ConfigAction = 'get' | 'write' | 'gates_get' | 'gates_write' | 'gate_profiles';
+type ConfigAction = 'get' | 'write' | 'gates_get' | 'gates_write' | 'gate_profiles' | 'stored_where';
 
 /** When a person's client reaches for the project document and its gates. */
 export const CARDS = {
@@ -94,6 +94,30 @@ export const CARDS = {
     family: 'setup',
     audience: ['person'],
     scenarios: ['a person asking what each gate profile would change'],
+  },
+  stored_where: {
+    purpose:
+      'Finds where a variable, secret or testing credential is stored across every project you can read: names and projects, never a value.',
+    situations: [
+      {
+        when: 'you are about to say a credential, key or password is missing, or to ask a person for one, after searching one project',
+        do: 'look it up by its name in a few words; a hit in another project means it is held there, not missing',
+        watch:
+          'a token fenced to some projects searches only those, and the answer says so: a miss under a fence is not missing',
+      },
+    ],
+    practice: [
+      'Each word is looked for in names, refs and descriptions, so HP HOME finds HPHOME_PROD_ADMIN_PASSWORD; try another name before concluding.',
+      'A value is read where its project grants it (each hit’s listAt), never here.',
+    ],
+    example: { projectId: '<project uuid>', query: 'HP HOME admin password' },
+    // anhome, 2026-12-25 (ISS-2092 c16): one project's variables searched, "missing" concluded, and
+    // the owner asked again for a credential another project held
+    redFlag:
+      'Saying a credential is missing after reading one project’s variables: on 2026-12-25 the HP HOME admin credential stood in another project.',
+    family: 'setup',
+    audience: ['master', 'run', 'person'],
+    scenarios: ['a credential called missing after one project was searched'],
   },
   // write's one card is its REST twin's, the orientation's (`mcp/twins.ts`)
 } satisfies Record<Exclude<ConfigAction, 'write'>, CapabilityCardBody>;
