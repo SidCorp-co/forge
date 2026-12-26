@@ -170,7 +170,7 @@ describe('the idle-master sweep (REQ-130 BC-6)', () => {
       (await readMasterWork(deviceId, p)).work.nudge.match(
         /No run of this project has been in flight.*?At 2 hours the owner is told\./,
       )?.[0] ?? '';
-    return { ids, idleSentence };
+    return { ids, idleSentence, p };
   };
   const hold = async (issueId: string, until: string) => {
     const res = await api(await userToken(ownerId), 'POST', `/api/issues/${issueId}/events`, {
@@ -209,6 +209,36 @@ describe('the idle-master sweep (REQ-130 BC-6)', () => {
     const lapsed = await idleSentence();
     expect(lapsed).toContain('ISS-1 first');
     expect(lapsed).not.toContain('held by run f04aa793');
+  });
+
+  it('wakes no box and tells no owner while every row waits on an event its hold names, and does once it happens (ISS-2283)', async () => {
+    const { sweepIdleMasters, idleMasters, forgetWokenStretches } = await import(
+      '../../src/idle-master-sweep.js'
+    );
+    forgetWokenStretches();
+    const { ids, idleSentence, p } = await idleProject(1);
+    await hold(String(ids[0]), 'variable SID_SSO_CLIENT_ID is set');
+    const since = new Date(
+      (await idleMasters(new Date())).find((m) => m.projectId === p)?.idleSince ?? 0,
+    ).getTime();
+    const told = async () =>
+      (
+        (await db.execute(sql`
+          SELECT count(*)::int AS n FROM notifications WHERE project_id = ${p} AND dedupe_key LIKE 'idle-master:%'`)) as unknown as {
+          n: number;
+        }[]
+      )[0]?.n;
+    await sweepIdleMasters(new Date(since + 125 * 60_000));
+    expect(await told(), 'a board held whole on a variable told the owner').toBe(0);
+    expect(await idleSentence()).toBe('');
+    await db.execute(sql`
+      INSERT INTO project_secrets (project_id, scope, name, value_enc)
+      VALUES (${p}, 'var', 'sid-sso-client-id', ${Buffer.from('x')})`);
+    await db.execute(sql`
+      INSERT INTO project_variables (project_id, key, type, protected, secret_name, fingerprint)
+      VALUES (${p}, 'SID_SSO_CLIENT_ID', 'secret', true, 'sid-sso-client-id', 'f')`);
+    await sweepIdleMasters(new Date(since + 126 * 60_000));
+    expect(await told()).toBe(1);
   });
 
   it('leaves a master alone while a run is in flight or no work is takeable', async () => {

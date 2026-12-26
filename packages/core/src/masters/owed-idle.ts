@@ -1,5 +1,6 @@
+import { readAdmissibleForProjects } from '../devices/index.js';
 import { guideCall } from '../guides/index.js';
-import { waitsOnEvent } from './hold-watch.js';
+import { waitsOnEvent, watchedStandings } from './hold-watch.js';
 import type { Admissible } from './owed.js';
 import { holdEnds } from './owed-held.js';
 import { type IdleOwed, type IssueHold, mastersPorts } from './ports.js';
@@ -13,12 +14,42 @@ export async function idleOwed(
   projectId: string,
   admissible: readonly Admissible[],
 ): Promise<IdleOwed[]> {
-  const takeable = admissible.filter((a) => !waitsOnEvent(a));
-  const top = takeable.find((a) => !a.hold) ?? takeable[0];
+  const top = idleTopOf(admissible);
   const stretch = top ? await mastersPorts().idleStretch?.(projectId) : null;
   if (!top || !stretch) return [];
   const { issueId, issueKey, title, hold } = top;
   return [{ ...stretch, top: { issueId, key: issueKey ?? issueId, title, ...(hold && { hold }) } }];
+}
+
+function idleTopOf(admissible: readonly Admissible[]): Admissible | undefined {
+  const takeable = admissible.filter((a) => !waitsOnEvent(a));
+  return takeable.find((a) => !a.hold) ?? takeable[0];
+}
+
+/**
+ * The issue the idle sweep wakes a box and tells an owner for, per project: the nudge's own choice, so a board whose
+ * every row waits on a release, question, case or variable a hold names is skipped (ISS-2283).
+ */
+export async function idleTopsOf(projectIds: readonly string[]): Promise<Map<string, Admissible>> {
+  const ports = mastersPorts();
+  const standings = new Map(
+    await Promise.all(projectIds.map(async (p) => [p, await watchedStandings(ports, p)] as const)),
+  );
+  const limit = 1 + Math.max(0, ...[...standings.values()].map((s) => s.heldIssues.size));
+  const { items } = await readAdmissibleForProjects(projectIds, limit);
+  const tops = new Map<string, Admissible>();
+  for (const p of projectIds) {
+    const s = standings.get(p);
+    const rows: Admissible[] = items
+      .filter((i) => i.projectId === p)
+      .map((i) => {
+        const hold = s?.heldIssues.has(i.issueId) ? s.holds.get(i.issueId) : undefined;
+        return hold ? { ...i, hold } : i;
+      });
+    const top = idleTopOf(rows);
+    if (top) tops.set(p, top);
+  }
+  return tops;
 }
 
 /** Every issue held by the master's own decision: the hold is quoted, so one whose reason has gone is seen. */

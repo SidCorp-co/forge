@@ -4,7 +4,7 @@ import { withQueryLeg } from '../db/query-timing.js';
 import { readAdmissibleIssues, readOwedComments } from '../devices/index.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { withHandover } from './carried.js';
-import { eventsHeldOn, versionsHeldOn, waitsOnEvent, watchHolds } from './hold-watch.js';
+import { waitsOnEvent, watchedStandings } from './hold-watch.js';
 import { lastFinishedPassStart } from './last-pass.js';
 import { type Admissible, masterWork, type Owed } from './owed.js';
 import { actionableOwed } from './owed-actionable.js';
@@ -59,19 +59,6 @@ async function together<T extends Record<string, Promise<unknown>>>(
   return Object.fromEntries(keys.map((k, i) => [k, values[i]])) as {
     [K in keyof T]: Awaited<T[K]>;
   };
-}
-
-/** The master's standings with each hold that waits on a release or an event it names watched (FB-1536, FB-1543). */
-async function watchedStandings(ports: ReturnType<typeof mastersPorts>, projectId: string) {
-  const standings = await ports.masterStandingsOwed(projectId);
-  const versions = versionsHeldOn(standings.holds);
-  const events = eventsHeldOn(standings.holds);
-  if (versions.length === 0 && !events) return standings;
-  const [releases, happened] = await Promise.all([
-    versions.length > 0 ? ports.releasesNamed?.(projectId, versions) : [],
-    events ? ports.eventsNamed?.(projectId, events, new Date()) : [],
-  ]);
-  return watchHolds(standings, releases ?? [], happened ?? []);
 }
 
 export async function composeOwed(

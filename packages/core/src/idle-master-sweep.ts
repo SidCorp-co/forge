@@ -11,8 +11,8 @@ import { sql } from 'drizzle-orm';
 import { db } from './db/client.js';
 import { terminalAgentSessionStatuses } from './db/schema.js';
 import { kindTuple, PIPELINE_SESSION_KINDS } from './db/session-vocabulary.js';
-import { readAdmissibleForProjects } from './devices/index.js';
 import { logger } from './lib/logger.js';
+import { idleTopsOf } from './masters/index.js';
 import { emitNotification } from './notifications/index.js';
 import { handOwnerNotice, ownerBellOf } from './support/index.js';
 import { wakeMastersForProject } from './ws/index.js';
@@ -101,11 +101,7 @@ export async function sweepIdleMasters(now: Date = new Date()): Promise<IdleSwee
   const idle = (await idleMasters(now)).filter((m) => idleStageOf(m.minutes) !== 'none');
   const out: IdleSweepOutcome = { woken: 0, ownersTold: 0 };
   if (idle.length === 0) return out;
-  const { items } = await readAdmissibleForProjects(
-    idle.map((m) => m.projectId),
-    1,
-  );
-  const top = new Map(items.map((i) => [i.projectId, i]));
+  const top = await idleTopsOf(idle.map((m) => m.projectId));
   for (const m of idle) {
     const issue = top.get(m.projectId);
     if (!issue) continue;

@@ -3,6 +3,7 @@ import type {
   HeldEventKind,
   HeldEvents,
   IssueHold,
+  MastersPorts,
   ReleaseWatched,
 } from './ports.js';
 
@@ -71,6 +72,21 @@ export function watchHolds<S extends Held>(
     }
   }
   return { ...standings, heldIssues, holds };
+}
+/** The master's standings with each hold that waits on a release or an event it names watched (FB-1536, FB-1543). */
+export async function watchedStandings(
+  ports: Pick<MastersPorts, 'masterStandingsOwed' | 'releasesNamed' | 'eventsNamed'>,
+  projectId: string,
+) {
+  const standings = await ports.masterStandingsOwed(projectId);
+  const versions = versionsHeldOn(standings.holds);
+  const events = eventsHeldOn(standings.holds);
+  if (versions.length === 0 && !events) return standings;
+  const [releases, happened] = await Promise.all([
+    versions.length > 0 ? ports.releasesNamed?.(projectId, versions) : [],
+    events ? ports.eventsNamed?.(projectId, events, new Date()) : [],
+  ]);
+  return watchHolds(standings, releases ?? [], happened ?? []);
 }
 export const waitsOnEvent = (a: { hold?: IssueHold }): boolean => (a.hold?.watch?.length ?? 0) > 0;
 export function watchWords(h: IssueHold): string | null {
