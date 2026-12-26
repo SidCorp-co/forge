@@ -57,7 +57,18 @@ const release = (open: boolean): ReleaseWatched[] => [
   { version: '0.28.0', state: open ? 'running' : 'released', open },
 ];
 
-async function sweep(hold: IssueHold, releases: ReleaseWatched[], pane: 'alive' | 'absent') {
+const idlePast = {
+  noWorkForSeconds: 7200,
+  pane: { doing: 'idle', lastEvent: 'stop', lastEventAgoSeconds: 7200 },
+  children: { total: 0, unfinished: [], lastClosedAgoSeconds: null },
+};
+
+async function sweep(
+  hold: IssueHold,
+  releases: ReleaseWatched[],
+  pane: 'alive' | 'absent',
+  idle: unknown = null,
+) {
   const watched = watchHolds(standings(hold), releases);
   const line = withHolds(
     rows.filter((r) => !watched.heldIssues.has(r.issueId)),
@@ -77,7 +88,7 @@ async function sweep(hold: IssueHold, releases: ReleaseWatched[], pane: 'alive' 
     work: { admissible: 0, owed: 0, liveChecks: 0, waits: [], poolWaits: false, jobPanes: 0 },
     conversation: { id: 'c', transcript: 'present', elsewhere: 'none' },
     ...{ placement: null, holding: { kind: 'nothing' }, turn: { kind: 'in_turn', what: 'x' } },
-    idle: {
+    idle: idle ?? {
       noWorkForSeconds: null,
       pane: { doing: 'idle', lastEvent: 'stop', lastEventAgoSeconds: 0 },
       children: { total: 0, unfinished: [], lastClosedAgoSeconds: null },
@@ -129,10 +140,22 @@ describe('FB-1536: every row held on one open release wakes no master on the swe
     expect(verdict).toMatchObject({ act: 'keep', nudge: true });
   });
 
-  it('a hold dated to come waits on its date, not on a sweep', async () => {
+  it('a hold dated to come still counts as before: placed for, and named by the idle line', async () => {
     const dated = { ...onRelease, condition: null, until: '2026-12-30' };
-    const { verdict } = await sweep(dated, [], 'absent');
-    expect(verdict).toMatchObject({ act: 'withhold', reason: 'nothing_owed' });
+    const { read, verdict } = await sweep(dated, [], 'absent');
+    expect(read.waiting).toBe(0);
+    expect(verdict).toMatchObject({ act: 'place' });
+    const owed = await idleOwed(
+      'p',
+      rows.map((r) => ({ ...r, hold: dated })),
+    );
+    expect(owed[0]?.top.key).toBe('ISS-35');
+  });
+
+  it('a board held whole on an open release waits: its idle pane is not retired', async () => {
+    const { verdict } = await sweep(onRelease, release(true), 'alive', idlePast);
+    expect(verdict.act).not.toBe('retire');
+    expect(verdict).toMatchObject({ act: 'keep', nudge: false });
   });
 });
 

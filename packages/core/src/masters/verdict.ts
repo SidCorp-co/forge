@@ -21,6 +21,7 @@ export interface JudgedWork {
   owed: number;
   liveChecks: number;
   waits: readonly OwedWait[];
+  waiting?: number;
 }
 
 export type MasterJudged = Omit<MasterFacts, 'work' | 'nudge'> & {
@@ -44,6 +45,7 @@ export function judged(
       owed: work.owed,
       liveChecks: work.liveChecks,
       waits: work.waits,
+      waiting: work.waiting ?? 0,
     },
     nudge: {
       ...facts.nudge,
@@ -419,6 +421,7 @@ function judgeMaster(facts: MasterJudged, record: MasterRecord): MasterVerdict {
   if (
     !record.passOpen &&
     !workWaits(facts) &&
+    !facts.work.waiting &&
     facts.work.jobPanes === 0 &&
     idleStay(facts) === null
   ) {

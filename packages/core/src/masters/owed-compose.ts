@@ -244,5 +244,5 @@ export async function workOf(
 
 export function judgedWorkOf(read: MasterRead) {
   const { work, waits, added, waiting } = read;
-  return { ...work, admissible: work.admissible - waiting, waits, added };
+  return { ...work, admissible: work.admissible - waiting, waiting, waits, added };
 }
