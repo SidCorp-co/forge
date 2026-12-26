@@ -4,7 +4,13 @@
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
-type ConfigAction = 'get' | 'write' | 'gates_get' | 'gates_write' | 'gate_profiles' | 'stored_where';
+type ConfigAction =
+  | 'get'
+  | 'write'
+  | 'gates_get'
+  | 'gates_write'
+  | 'gate_profiles'
+  | 'stored_where';
 
 /** When a person's client reaches for the project document and its gates. */
 export const CARDS = {

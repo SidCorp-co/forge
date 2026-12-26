@@ -131,7 +131,10 @@ describe('where is X stored, across the projects the caller reads (ISS-2092 c16)
       projectId: w.b,
       query: NAME,
     });
-    expect(body.found?.map((h) => [h.project.id, h.name]), raw).toEqual([[w.a, NAME]]);
+    expect(
+      body.found?.map((h) => [h.project.id, h.name]),
+      raw,
+    ).toEqual([[w.a, NAME]]);
     leaksNothing(raw);
   });
 

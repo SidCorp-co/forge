@@ -6,7 +6,7 @@
 // and projects only: no value is read here, so none can be answered.
 
 import { secretRefOf } from '@forge/contracts/project-config';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { organizationMembers, projectMembers, projects } from '../db/schema.js';
 import { type ProjectReader, visibleProjectsWhere } from '../lib/authz.js';
@@ -88,7 +88,9 @@ export async function storedIn(projectId: string): Promise<StoredItem[]> {
   const items: StoredItem[] = variables.map((v) => ({
     kind: v.key.startsWith('secret://') ? 'secret' : 'variable',
     name: v.key,
-    ref: v.key.startsWith('secret://') ? v.key : `${v.key}${v.environment ? `@${v.environment}` : ''}`,
+    ref: v.key.startsWith('secret://')
+      ? v.key
+      : `${v.key}${v.environment ? `@${v.environment}` : ''}`,
     environment: v.environment,
     description: `${v.type} variable${v.protected ? ', protected' : ''}`,
   }));

@@ -182,7 +182,9 @@ describe('the capability check (ISS-1693)', () => {
     expect(unnamed.say.indexOf(door)).toBeLessThan(unnamed.say.indexOf("owner's to supply"));
     const none = answerOf(PROJECT, 'a test account', NONE, 'master');
     expect(none.say).toContain(door);
-    expect(none.say.indexOf(door)).toBeLessThan(none.say.indexOf('the one case where it is missing'));
+    expect(none.say.indexOf(door)).toBeLessThan(
+      none.say.indexOf('the one case where it is missing'),
+    );
     const room = answerOf(PROJECT, 'the HP HOME admin password key', NONE, 'room');
     expect(room.say).toContain('support.ask_master to look it up across the projects');
     expect(room.say).not.toContain('stored-where');

@@ -1,0 +1,1 @@
+**Agents can look up where a credential is stored across every project they can read.** It answers names and projects, never a value, so a credential held in another project is no longer called missing.

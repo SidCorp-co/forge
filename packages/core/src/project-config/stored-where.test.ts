@@ -37,7 +37,10 @@ describe('the stored-where lookup words (ISS-2092 c16)', () => {
   });
 
   it('reads the description a testing profile gives a credential', () => {
-    const actor = { ...item('live/owner', 'testing profile live actor, role org-owner'), kind: 'testing-actor' as const };
+    const actor = {
+      ...item('live/owner', 'testing profile live actor, role org-owner'),
+      kind: 'testing-actor' as const,
+    };
     expect(matchedTerms(termsOf('org owner login'), actor)).toEqual(['org', 'owner']);
     expect(matchedTerms(termsOf('sentry token'), item('DB_PASSWORD'))).toEqual([]);
   });

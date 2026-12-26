@@ -21,6 +21,7 @@ import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/a
 import { getClientIp } from '../middleware/rate-limit.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule, requiresOnParam } from '../permissions/index.js';
+import { storedWhere } from './stored-where.js';
 import { jobCredential } from './testing-secrets-routes.js';
 import {
   decideVariableProposal,
@@ -37,7 +38,6 @@ import {
   removeVariable,
 } from './variables-service.js';
 import { deployThroughTarget, syncTargetVariables } from './variables-target-door.js';
-import { storedWhere } from './stored-where.js';
 
 export const variableRoutes = new Hono<{ Variables: AuthVars }>();
 
