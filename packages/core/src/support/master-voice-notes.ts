@@ -24,6 +24,30 @@ import { closesCarriedNote } from './thread-answer.js';
  */
 const droppedByAgeBound = sql`${supportActions.output}->'dropped'->>'why' LIKE 'it waited more than % with no turn answering it'`;
 
+const noticeProject = sql<string | null>`COALESCE(${supportActions.input}->'ownerNotice'->>'projectId', ${supportActions.input}->'reminder'->>'projectId')`;
+
+export async function moveCheckNoticesToTheirProjects(): Promise<string[]> {
+  const moved = await db
+    .update(supportActions)
+    .set({
+      output: sql`jsonb_set(${supportActions.output}, '{voiced}', (${supportActions.output}->'voiced') || jsonb_build_object('projects', jsonb_build_array(${noticeProject}), 'basis', 'named', 'movedFrom', ${supportActions.output}->'voiced'->'projects'))`,
+    })
+    .where(
+      and(
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'core'),
+        sql`${noticeProject} IS NOT NULL`,
+        sql`jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
+        sql`NOT (${supportActions.output}->'voiced'->'projects' @> jsonb_build_array(${noticeProject}))`,
+      ),
+    )
+    .returning({ id: supportActions.id, project: noticeProject });
+  for (const m of moved) {
+    if (m.project) await db.transaction((tx) => wakeMasters(tx, [m.project as string], m.id));
+  }
+  return moved.map((m) => m.id);
+}
+
 /** Whether anything closing a carried note (`closesCarriedNote`) came in `thread` of the chat room after `since`, on any record of the room. */
 async function answeredSince(roomId: string, thread: string, since: Date): Promise<boolean> {
   const [rid] = await db
@@ -97,6 +121,7 @@ export async function carryCoreNotesToMasters(
       createdAt: supportActions.createdAt,
       droppedAt: sql<string | null>`${supportActions.output}->'dropped'->>'at'`,
       caseId: sql<string | null>`${supportActions.input}->>'case'`,
+      noticeOf: noticeProject,
       asksNothing: sql<boolean>`${asksNothing}`,
       settledQuestion: sql<boolean>`${ofSettledQuestion}`,
     })
@@ -123,7 +148,9 @@ export async function carryCoreNotesToMasters(
     // answered by anything that closes a carried note, dropped or not (ISS-1965)
     if (await answeredSince(room.id, n.thread, n.createdAt)) continue;
     // chosen for the whole chat room: one master is owed it, not the master of every record holding a copy
-    const chosen = await chosenReachOf(room, { thread: n.thread, text: n.note, before: now });
+    const chosen = n.noticeOf
+      ? { projects: [n.noticeOf], basis: 'named' as const }
+      : await chosenReachOf(room, { thread: n.thread, text: n.note, before: now });
     const reach: VoicedReach = (await siblingCarried(room, n))
       ? { projects: [], basis: chosen?.basis ?? 'only', notYours: true }
       : chosen && chosen.projects.length > 0

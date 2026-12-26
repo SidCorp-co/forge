@@ -25,8 +25,11 @@ export function roomAsksLine(owed: readonly RoomAskOwed[] | undefined): string {
 /** Why this master was chosen for a message of a room several projects share (`support/master-voice-reach.ts`). */
 function basisNote(
   basis: 'only' | 'thread' | 'named' | 'clarifier' | 'placed' | 'reconstructed' | undefined,
+  thread: string,
 ): string {
   if (basis === 'placed') return " (the room's receiver placed it on your project's point)";
+  if (basis === 'clarifier' && thread.startsWith('check:'))
+    return " (a check notice that names no project, and you are the room's clarifier: answer it, or settle it with master-settles naming why)";
   if (basis === 'clarifier')
     return " (no project shows in it, and you are the room's clarifier: decide whose it is; where it is another project's, post nothing in the thread and hand it to that project's master by a channel handoff, else answer it or ask one question)";
   return '';
@@ -162,7 +165,7 @@ function waitingLine(all: readonly RoomAskOwed[]): string {
   const more = all.length - heard.length;
   const named = heard.map(
     (h) =>
-      `${h.id} in thread ${h.thread} of room ${h.rid}, ${minutes(h.sinceMs)} min${h.heard?.asked ? ` (ALREADY ASKED ${h.heard.asked.noAnswer ? `${Math.round(h.heard.asked.sinceMs / 3_600_000)} h ago, no answer` : `${minutes(h.heard.asked.sinceMs)} min ago`}${h.heard.asked.messageId ? `, message ${h.heard.asked.messageId}` : ''}, waiting on ${h.heard.author ?? 'the person'})` : h.heard?.overdue ? ' (OVERDUE, past 2 hours)' : h.heard?.statusDue ? ' (NO STATUS LINE YET)' : ''}, from ${h.heard?.author ?? 'a member'}${h.heard?.core ? ' (a fact for the person this thread waits on: tell them in your own words)' : ''}${h.heard?.edit ? ' (an edit of an earlier message)' : ''}${h.heard?.claimedBy?.length ? ` (${h.heard.claimedBy.join(', ')} also claimed it: the receiver placed it there, not on your project, and it sits in your project's thread)` : basisNote(h.heard?.basis)}: ${markUntrusted(h.question, { source: 'a room message' })}`,
+      `${h.id} in thread ${h.thread} of room ${h.rid}, ${minutes(h.sinceMs)} min${h.heard?.asked ? ` (ALREADY ASKED ${h.heard.asked.noAnswer ? `${Math.round(h.heard.asked.sinceMs / 3_600_000)} h ago, no answer` : `${minutes(h.heard.asked.sinceMs)} min ago`}${h.heard.asked.messageId ? `, message ${h.heard.asked.messageId}` : ''}, waiting on ${h.heard.author ?? 'the person'})` : h.heard?.overdue ? ' (OVERDUE, past 2 hours)' : h.heard?.statusDue ? ' (NO STATUS LINE YET)' : ''}, from ${h.heard?.author ?? 'a member'}${h.heard?.core ? ' (a fact for the person this thread waits on: tell them in your own words)' : ''}${h.heard?.edit ? ' (an edit of an earlier message)' : ''}${h.heard?.claimedBy?.length ? ` (${h.heard.claimedBy.join(', ')} also claimed it: the receiver placed it there, not on your project, and it sits in your project's thread)` : basisNote(h.heard?.basis, h.thread)}: ${markUntrusted(h.question, { source: 'a room message' })}`,
   );
   const late = heard.some((h) => h.heard?.statusDue);
   const overdue = heard.some((h) => h.heard?.overdue);

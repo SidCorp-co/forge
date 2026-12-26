@@ -221,3 +221,22 @@ describe('what the owed line teaches about settling and claiming (judge 14, ISS-
     expect(line).not.toContain("placed it on your project's point");
   });
 });
+
+describe('ISS-2288 (FB-1526): a check notice is never sent to an item-only channel handoff', () => {
+  it('names the handoff for a member message the clarifier holds, and not for a check notice', () => {
+    const owed = (thread: string): RoomAskOwed[] => [
+      {
+        id: 'n1',
+        rid: 'r1',
+        thread,
+        question: 'Owner notice for getcontent',
+        sinceMs: 60_000,
+        heard: { author: null, messageId: null, edit: false, basis: 'clarifier', core: true },
+      },
+    ];
+    expect(roomAsksLine(owed('t-member'))).toContain('channel handoff');
+    const notice = roomAsksLine(owed('check:stale-issues-getcontent:0bd7bff6b9e5'));
+    expect(notice).not.toContain('handoff');
+    expect(notice).toContain('master-settles');
+  });
+});

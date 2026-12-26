@@ -10,6 +10,7 @@ import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import {
   carryCoreNotesToMasters,
   carryDroppedNotesToMasters,
+  moveCheckNoticesToTheirProjects,
 } from '../../src/support/master-voice-notes.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { escalateStaleNotes } from '../../src/support/master-voice-stale.js';
@@ -375,5 +376,44 @@ describe('criterion 6: one fact is owed once for a thread', () => {
       sql`UPDATE support_actions SET output = ${JSON.stringify({ voiced: { projects: [A], basis: 'only' } })}::jsonb WHERE id IN (${x}::uuid, ${y}::uuid)`,
     );
     expect(await owedTexts(A)).toEqual([same]);
+  });
+});
+
+describe('ISS-2288 (FB-1526): a check notice is owed to the master of the project its check-results route names', () => {
+  let C = '';
+  beforeAll(async () => {
+    const [home] = await rows<{ org_id: string }>(
+      sql`SELECT org_id FROM projects WHERE id = ${A}::uuid`,
+    );
+    C = (await createTestProject(w.ownerId, { orgId: String(home?.org_id), name: 'Get Content' }))
+      .id;
+  });
+  const notice = (thread: string, extra: object, at: Date) =>
+    noteWith(recA, thread, `Owner notice for Get Content: answer at POST /api/projects/${C}/support/session/check-results`, extra, at);
+
+  it('carries an owner notice and a morning reminder of another project to that project, never to the room clarifier', async () => {
+    await clear();
+    await notice('check:stale-issues-getcontent:0bd7', { ownerNotice: { kind: 'stale', lines: ['x'], projectId: C } }, ago(30 * MIN));
+    await noteWith(recA, 'check:wait-reminder-getcontent:2026-12-26', 'Morning reminder for Get Content', { reminder: { projectId: C, slug: 'gc', route: 'thread', waits: [] } }, ago(20 * MIN));
+    expect((await carry()).length).toBe(2);
+    expect((await owedTexts(C)).length).toBe(2);
+    expect(await owedTexts(A)).toEqual([]);
+  });
+
+  it('moves a notice already carried to the clarifier to its project once, keeping its row and its age', async () => {
+    await clear();
+    const at = ago(101 * 60 * MIN + 5 * MIN);
+    const id = await notice('check:idle-master-gc:a32c', { ownerNotice: { kind: 'idle', lines: ['x'], projectId: C } }, at);
+    await db.execute(
+      sql`UPDATE support_actions SET delivered_at = now(), output = ${JSON.stringify({ voiced: { projects: [A], basis: 'clarifier' } })}::jsonb WHERE id = ${id}::uuid`,
+    );
+    expect(await moveCheckNoticesToTheirProjects()).toEqual([id]);
+    expect(await moveCheckNoticesToTheirProjects()).toEqual([]);
+    const moved = await rows<{ created_at: string; voiced: { projects: string[]; movedFrom: string[] } }>(
+      sql`SELECT created_at, output->'voiced' AS voiced FROM support_actions WHERE id = ${id}::uuid`,
+    );
+    expect(moved[0]?.voiced.projects).toEqual([C]);
+    expect(moved[0]?.voiced.movedFrom).toEqual([A]);
+    expect(new Date(String(moved[0]?.created_at)).getTime()).toBe(at.getTime());
   });
 });

@@ -15,7 +15,11 @@ import { replayChangedCards } from './mcp/index.js';
 import { drainStaleCriteriaFacts } from './requirements/index.js';
 import { runWithholdStoredReportsOnce } from './servers/index.js';
 import { retireStaleDraftQuestionsOnce, runStewardReaskOnce } from './steward/index.js';
-import { carryDroppedNotesToMasters, escalateStaleNotes } from './support/index.js';
+import {
+  carryDroppedNotesToMasters,
+  escalateStaleNotes,
+  moveCheckNoticesToTheirProjects,
+} from './support/index.js';
 
 /**
  * The one-time data backfills, each gated by its `backfill_markers` row. They read domain code, so
@@ -115,6 +119,9 @@ export async function runOnceBackfills(): Promise<void> {
   }
   // ISS-1885 BC-11: the facts the 2-hour age bound dropped from a voiced room before core carried them,
   // owed to its master now (a migration imports no domain; no marker, the carry is idempotent)
+  const movedNotices = await moveCheckNoticesToTheirProjects();
+  if (movedNotices.length > 0)
+    logger.info({ notices: movedNotices.length }, 'boot: check notices moved to their projects');
   const carriedNotes = await carryDroppedNotesToMasters();
   if (carriedNotes.length > 0)
     logger.info(
