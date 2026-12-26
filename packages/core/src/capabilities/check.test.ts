@@ -37,6 +37,29 @@ const NONE: Holdings = {
 };
 
 describe('the capability check (ISS-1693)', () => {
+  it('says a TOTP or MFA code is not held and the owner supplies it, a held account still held (ISS-2092 c9)', () => {
+    for (const want of [
+      'a TOTP MFA code to sign in to the hosting console',
+      'the 2FA code for the admin login',
+      'an authenticator one-time code',
+    ]) {
+      const a = answerOf(PROJECT, want, HELD, 'master');
+      expect(a.held, want).toEqual([]);
+      expect(a.say, want).toContain('it is not held, and the owner supplies it');
+      expect(a.say, want).not.toContain('do not tell anyone it is missing');
+    }
+    const kept = answerOf(
+      PROJECT,
+      'the totp code',
+      { ...HELD, secrets: ['ops/totp-seed'] },
+      'master',
+    );
+    expect(kept.held.map((h) => h.name)).toEqual(['secret://ops/totp-seed']);
+    const account = answerOf(PROJECT, 'a test account to sign in on live', HELD, 'master');
+    expect(account.held.map((h) => h.name)).toContain('live/tester');
+    expect(account.say).toContain('do not tell anyone it is missing');
+  });
+
   it('says nothing matched by name when a key is wanted for a thing no held secret names', () => {
     const held = { ...HELD, secrets: ['dev/orchestrator', 'dev/qa'] };
     const a = answerOf(PROJECT, 'an API key for Sentry', held, 'master');

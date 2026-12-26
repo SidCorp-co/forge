@@ -35,6 +35,10 @@ const VALUE_READ = /\b(values?|reveal(ed|ing)?|plain ?text|decrypt(ed)?)\b/i;
 function valueReaderLine(projectId: string): string {
   return ` Who may read a value: a person holding env.manage reveals a Variables value at POST /api/projects/${projectId}/variables/<variable>/reveal, and each reveal is audited (who, when, from where); an agent credential is refused it (VARIABLE_VALUE_AGENT_REFUSED) whatever it holds, so a run reads its environment's variables through its run door and anything else is asked of such a person.`;
 }
+/** A want for a one-time sign-in code, which no test account's password or stored key stands for. */
+const ONE_TIME =
+  /\b(totp|mfa|2fa|otp|one[- ]time (code|password|passcode)|authenticator|two[- ]factor|verification code|sign[- ]?in code)\b/i;
+const ONE_TIME_HELD = /totp|mfa|2fa|otp|authenticator/i;
 
 /** Whether the want is for a report-scope intake key. */
 export function wantsIntakeKey(want: string): boolean {
@@ -246,6 +250,7 @@ export function answerOf(
   audience: CapabilityAudience,
   named?: CapabilityKind,
 ): Omit<CapabilityCheckAnswer, 'counted'> {
+  if (ONE_TIME.test(want)) return oneTimeAnswer(projectId, want, holdings, audience, named);
   const fromWords = kindsOfWords(want);
   const kinds: CapabilityKind[] = named ? [named] : fromWords.length > 0 ? fromWords : ['other'];
   const asked = kinds.filter((k) => k !== 'other');
@@ -284,6 +289,34 @@ export function answerOf(
           say: `${say} Grant missing: ${missing.grant}; granted through ${missing.door}. A judging run that needs it and holds none records its criterion \`skipped\` with the why: "${missing.skipReason}".`,
         }
       : { say }),
+  };
+}
+
+/**
+ * A want for a TOTP or MFA code (ISS-2092 c9): answered only by an item whose name carries one, never
+ * by a test account found under the words "sign in", so with none it is not held and the owner's.
+ */
+function oneTimeAnswer(
+  projectId: string,
+  want: string,
+  holdings: Holdings,
+  audience: CapabilityAudience,
+  named?: CapabilityKind,
+): Omit<CapabilityCheckAnswer, 'counted'> {
+  const kinds: CapabilityKind[] = named ? [named] : ['key'];
+  const held = heldOf(holdings, projectId, audience).filter((h) => ONE_TIME_HELD.test(h.name));
+  const say =
+    held.length > 0
+      ? `Forge holds ${held.map((h) => h.name).join(', ')}, named for a one-time code: use the door named on each.`
+      : "Forge holds no one-time code (TOTP or MFA) for this project, and a test account's password does not stand for one: it is not held, and the owner supplies it. Say so in one line.";
+  return {
+    projectId,
+    asked: want,
+    kinds,
+    read: named ? 'named' : 'from-words',
+    held,
+    heldNone: held.length > 0 ? [] : kinds.filter((k) => k !== 'other'),
+    say,
   };
 }
 
