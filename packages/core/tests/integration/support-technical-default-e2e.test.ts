@@ -11,7 +11,7 @@ import { masterReach } from '../../src/support/master-post.js';
 import { tellTechnicalNeed } from '../../src/support/master-technical-tell.js';
 import { mastersOfVoicedRoom } from '../../src/support/master-voice.js';
 import { handOwnerNotice } from '../../src/support/owner-notice.js';
-import { workingRoomOf } from '../../src/support/project-thread.js';
+import { projectThreadFor, workingRoomOf } from '../../src/support/project-thread.js';
 import { declareSupportRooms } from '../../src/support/rooms.js';
 import { roomsOfProject } from '../../src/support/store.js';
 import { postTechnical, technicalChannelOf } from '../../src/support/technical-channel.js';
@@ -23,6 +23,8 @@ import { code } from '../helpers/support-channel.js';
 
 // @direct-test-of packages/core/src/support/technical-channel.ts
 // @direct-test-of packages/core/src/support/project-thread.ts
+// @direct-test-of packages/core/src/project-config/test-project.ts
+// @direct-test-of packages/core/src/project-config/bind-effects.ts
 // @direct-test-of packages/core/src/project-config/binding-amend.ts
 // @direct-test-of packages/core/src/support/thread.ts
 // @direct-test-of packages/core/src/support/owner-ask.ts
@@ -59,6 +61,7 @@ let ops = '';
 let opsBinding = '';
 let slug = '';
 let siblingId = '';
+let rcConnection = '';
 // a 1x1 PNG, as the owner's screenshot
 const _PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -96,6 +99,7 @@ beforeAll(async () => {
     sql`SELECT id FROM integration_bindings WHERE connection_id = ${connection}::uuid`,
   );
   opsBinding = String(b?.id);
+  rcConnection = connection;
   await settleOutbox();
   await w.settleWarm();
   await db.execute(
@@ -398,5 +402,59 @@ describe("ISS-2288: a project's working room, and a room kept to its home", () =
     } finally {
       await unname();
     }
+  });
+});
+
+describe('ISS-2111 c19: a test project is never bound to a room people read', () => {
+  let scratch = '';
+  beforeAll(async () => {
+    const [home] = await rows<{ org_id: string }>(
+      sql`SELECT org_id FROM projects WHERE id = ${w.projectId}::uuid`,
+    );
+    const made = await createTestProject(w.ownerId, { orgId: String(home?.org_id) });
+    await addProjectMember(made.id, w.ownerId, 'owner');
+    scratch = made.id;
+    await db.execute(sql`
+      INSERT INTO project_config_documents (project_id, revision, document, updated_by)
+      SELECT ${scratch}::uuid, 1,
+             jsonb_set(document, '{project}', jsonb_build_object('id', p.id::text, 'slug', p.slug, 'name', p.name))
+               || '{"testProject": true}'::jsonb,
+             ${w.ownerId}::uuid
+        FROM project_config_documents, projects p
+       WHERE project_id = ${w.projectId}::uuid AND p.id = ${scratch}::uuid`);
+  });
+
+  it('opens no thread for it in the shared operations room, refused by name, and posts nothing', async () => {
+    const shared = await workingRoomOf(scratch);
+    if (!shared) throw new Error('the shared operations room was not found for the test project');
+    const before = topLevel().length;
+    const at = await projectThreadFor(shared, scratch);
+    expect(at).toMatchObject({ ok: false });
+    expect(at.ok ? '' : at.why).toContain('TEST_PROJECT_ROOM');
+    expect(topLevel().length).toBe(before);
+  });
+
+  it('refuses binding a chat room to it by name, and binds nothing', async () => {
+    const bound = await api(w.owner, 'POST', `/api/integration-connections/${rcConnection}/bindings`, {
+      bindings: [
+        {
+          projectId: scratch,
+          role: 'service',
+          target: { provider: 'rocketchat', rids: [w.stand.rid2], support: { readers: 'users' } },
+        },
+      ],
+    });
+    expect(JSON.stringify(bound.body)).toContain('TEST_PROJECT_ROOM');
+    expect(bound.status).toBeGreaterThanOrEqual(400);
+    const [n] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM integration_bindings WHERE project_id = ${scratch}::uuid`,
+    );
+    expect(n?.n).toBe(0);
+  });
+
+  it('still opens the real project its thread there', async () => {
+    const shared = await workingRoomOf(w.projectId);
+    if (!shared) throw new Error('the shared operations room was not found');
+    expect((await projectThreadFor(shared, w.projectId)).ok).toBe(true);
   });
 });

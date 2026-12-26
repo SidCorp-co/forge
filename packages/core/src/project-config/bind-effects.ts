@@ -19,6 +19,7 @@ import { effectiveProjectRole } from '../lib/authz.js';
 import { holdsOrg } from '../permissions/index.js';
 import type { ApiRefusal } from './documents.js';
 import { announceIntegrationChanged } from './integration-changed.js';
+import { isTestProject, testProjectRoomRefusal } from './test-project.js';
 
 interface BindEffects {
   refusals(input: {
@@ -85,6 +86,9 @@ export const bindEffects: BindEffects = {
         path: '/target/label',
         detail: `\`${provider}\` holds one binding per project, so its target takes no \`label\`; a label names one of several bindings of a provider that declares \`multiBinding\`.`,
       });
+    }
+    if (provider === 'rocketchat' && (await isTestProject(projectId))) {
+      out.push(testProjectRoomRefusal('/target', 'it binds no chat room'));
     }
     if (agentAccess === AGENT_ACCESS_CLOSED) return out;
     const decl = getIntegration(provider);

@@ -11,7 +11,13 @@ import { db } from '../db/client.js';
 import { FIXED_REPLY_CONSTANT } from '../integrations/rocketchat/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
-import { amendBindingConfig, isRecord, readProjectDocument } from '../project-config/index.js';
+import {
+  amendBindingConfig,
+  isRecord,
+  isTestProject,
+  readProjectDocument,
+  TEST_PROJECT_ROOM,
+} from '../project-config/index.js';
 import { findProjectSlugs, orgSiblingProjects, projectName } from '../projects/index.js';
 import { roomLanguage } from './report-thread.js';
 import { roomIsBound } from './rooms.js';
@@ -85,6 +91,9 @@ export async function projectThreadFor(
 ): Promise<{ ok: true; thread: string } | { ok: false; why: string }> {
   const recorded = await projectThreadOfRoom(room, projectId);
   if (recorded) return { ok: true, thread: recorded };
+  if (await isTestProject(projectId)) {
+    return { ok: false, why: `${TEST_PROJECT_ROOM}: a test project opens no thread in a room people read` };
+  }
   const slug = (await findProjectSlugs([projectId])).get(projectId);
   if (!slug) return { ok: false, why: `project ${projectId} has no slug to record its thread by` };
   let got: { thread: string; opened: { conversationId: string; header: string } | null };

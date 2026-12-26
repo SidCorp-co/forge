@@ -304,6 +304,7 @@ const projectDocumentObject = z.strictObject({
       .max(20),
   ).optional(),
   technicalChannel: technicalChannelSchema.optional(),
+  testProject: z.boolean().optional(),
   productDecider: productDeciderSchema.optional(),
   decisionVenue: decisionVenueSchema.optional(),
   waitReminder: waitReminderSchema.optional(),
