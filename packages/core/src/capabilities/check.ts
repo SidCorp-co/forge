@@ -178,17 +178,35 @@ const STOP = new Set([
   'other',
   'real',
   'one',
+  'something',
+  'anything',
+  'with',
+  'for',
+  'of',
+  'in',
+  'on',
+  'and',
+  'or',
+  'it',
+  'is',
+  'can',
+  'me',
+  'please',
+  'want',
+  'do',
+  'from',
 ]);
 
 /**
  * The specific thing a want names, minus the kind words and filler: what no held item's name may match,
  * which the check then says out loud. It is read in either word order: after "for/of" ("an API key for
- * Sentry") and in front of a key word ("a Sentry API key", "no Sentry token"). Empty where the want
- * names a kind and nothing more.
+ * Sentry") and in front of a key or account word ("a Sentry API key", "the sentry credentials"); a word
+ * shaped as an identifier ("SENTRY_AUTH_TOKEN") is a name whole, and a want naming no kind ("Sentry")
+ * names each of its plain words. Empty where the want names a kind and nothing more.
  */
 export function namedThingsOf(want: string): string[] {
   const isKind = (w: string) => Object.values(WORDS).some((re) => re.test(w));
-  const plain = (w: string) => w.length > 1 && !STOP.has(w) && !isKind(w);
+  const plain = (w: string) => w.length > 1 && /[a-z0-9]/.test(w) && !STOP.has(w) && !isKind(w);
   const after = /\b(?:for|of)\s+(.+)$/i.exec(want)?.[1] ?? '';
   const things = after
     .toLowerCase()
@@ -198,33 +216,62 @@ export function namedThingsOf(want: string): string[] {
     .toLowerCase()
     .split(/[^a-z0-9._-]+/)
     .filter(Boolean);
+  const add = (w: string | undefined) => {
+    if (w && plain(w) && !things.includes(w)) things.push(w);
+  };
+  const leads = (w: string) => WORDS.key.test(w) || WORDS.account.test(w);
   words.forEach((w, i) => {
-    if (!WORDS.key.test(w)) return;
+    if (w.includes('_')) add(w);
+    if (!leads(w)) return;
     let j = i - 1;
-    while (j >= 0 && (STOP.has(words[j] ?? '') || WORDS.key.test(words[j] ?? ''))) j--;
-    const before = words[j];
-    if (before && plain(before) && !things.includes(before)) things.push(before);
+    while (j >= 0 && (STOP.has(words[j] ?? '') || leads(words[j] ?? ''))) j--;
+    add(words[j]);
   });
+  if (kindsOfWords(want).length === 0) for (const w of words) add(w);
   return things;
 }
 
+const squeeze = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/** Whether a held item carries a named thing: in its name, or, beyond a key, in what it is (role, environment). */
+function carries(h: CapabilityHeld, thing: string): boolean {
+  if (squeeze(h.name).includes(squeeze(thing))) return true;
+  return h.kind !== 'key' && h.what.toLowerCase().includes(thing);
+}
+
 /**
- * Whether a want for a key names a thing no held item's name carries (ISS-1693): found by kind only, so
- * the check says it is not held by name and the ask is not counted as one for a held resource.
+ * The named things no held item carries, whatever kind the words read as (ISS-1693, ISS-2092 c9): where
+ * every thing the want names is carried by none, the check says it is not held by name and the ask is
+ * not counted as one for a held resource. Empty where the want names nothing, where any named thing is
+ * held, or where it asks a browser or environment (held by kind, never by a name).
  */
-export function keyNotHeldByName(
+export function notHeldByName(
   want: string,
   held: readonly CapabilityHeld[],
   asked: readonly CapabilityKind[],
 ): string[] {
+  const kinds = asked.filter((k) => k !== 'other');
+  if (kinds.some((k) => k !== 'key' && k !== 'account')) return [];
   const things = namedThingsOf(want);
-  const keys = held.filter((h) => h.kind === 'key');
-  if (keys.length === 0 || things.length === 0 || asked.length !== 1 || asked[0] !== 'key')
-    return [];
-  const unnamed = things.filter(
-    (w) => !keys.some((h) => `${h.name} ${h.what}`.toLowerCase().includes(w)),
-  );
+  if (held.length === 0 || things.length === 0) return [];
+  const unnamed = things.filter((w) => !held.some((h) => carries(h, w)));
   return unnamed.length === things.length ? unnamed : [];
+}
+
+/**
+ * Stored keys carrying a thing an account want names that no account carries: "the sentry credentials" is
+ * often kept as a secret, so a credential read as an account is held where a key carries its name. A want
+ * read as a key is never widened to the test accounts, whose secret names carry roles, not services.
+ */
+function keysCarryingAccountWant(
+  every: readonly CapabilityHeld[],
+  asked: readonly CapabilityKind[],
+  byKind: readonly CapabilityHeld[],
+  things: readonly string[],
+): CapabilityHeld[] {
+  if (!asked.includes('account') || asked.includes('key')) return [];
+  const missed = things.filter((w) => !byKind.some((h) => carries(h, w)));
+  return every.filter((h) => h.kind === 'key' && missed.some((w) => carries(h, w)));
 }
 
 export function lookupLine(
@@ -253,19 +300,24 @@ export function answerOf(
   const asked = kinds.filter((k) => k !== 'other');
   const every = heldOf(holdings, projectId, audience);
   // a kind the words did not name is told whole, never guessed away: an agent's sentence is not a schema
-  const held = asked.length > 0 ? every.filter((h) => asked.includes(h.kind)) : every;
-  const heldNone = asked.filter((k) => !held.some((h) => h.kind === k));
-  // held by kind is not held by name: a want naming a thing no held item's name carries is said as
-  // found by kind only, never as "it is held, do not ask" (ISS-1693, judge: "an API key for Sentry")
+  const byKind = asked.length > 0 ? every.filter((h) => asked.includes(h.kind)) : every;
+  // a credential read as an account and held as a key ("the sentry credentials", a Sentry secret) is told too
   const things = namedThingsOf(want);
-  const unnamed = keyNotHeldByName(want, held, asked);
+  const elsewhere = keysCarryingAccountWant(every, asked, byKind, things);
+  const held = every.filter((h) => byKind.includes(h) || elsewhere.includes(h));
+  const heldNone = asked.filter((k) => !held.some((h) => h.kind === k));
+  // held by kind is not held by name: a want naming a thing no held item carries is said as found by kind
+  // only, never as "it is held, do not ask", whatever kind its words read as (ISS-1693; ISS-2092 c9 judge:
+  // "SENTRY_AUTH_TOKEN" and a bare "Sentry", read as no kind, were told 18 things held)
+  const unnamed = notHeldByName(want, held, asked);
   const variablesHeld = held.filter((h) => h.name.startsWith('variable://')).map((h) => h.name);
-  const lookup = lookupLine(projectId, asked, audience);
+  const lookup = lookupLine(projectId, asked.length > 0 ? asked : ['key'], audience);
+  const items = `${asked.length > 0 ? `${asked.join('/')} ` : ''}item${held.length === 1 ? '' : 's'}`;
   const said =
-    unnamed.length > 0 && unnamed.length === things.length && variablesHeld.length > 0
-      ? `Forge holds ${held.length} ${asked.join('/')} item${held.length === 1 ? '' : 's'} for this project, and none is named for ${things.join(' ')}; the project does hold secret-typed variables (${variablesHeld.join(', ')}). Read those through the door named on each before you ask anyone: the one you want may be among them under another name.`
-      : unnamed.length > 0 && unnamed.length === things.length
-        ? `Forge holds ${held.length} ${asked.join('/')} item${held.length === 1 ? '' : 's'} for this project, but none is named for ${things.join(' ')}: nothing found matching it by name. Read each door's name before you decide.${lookup} If none is it, say it is not held and the owner's to supply.`
+    unnamed.length > 0 && variablesHeld.length > 0
+      ? `Forge holds ${held.length} ${items} for this project, and none is named for ${unnamed.join(' ')}; the project does hold secret-typed variables (${variablesHeld.join(', ')}). Read those through the door named on each before you ask anyone: the one you want may be among them under another name.`
+      : unnamed.length > 0
+        ? `Forge holds ${held.length} ${items} for this project, but none is named for ${unnamed.join(' ')}: nothing found matching it by name. Read each door's name before you decide.${lookup} If none is it, say it is not held and the owner's to supply.`
         : held.length === 0
           ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project.${lookup} Where nothing holds it, that is the one case where it is missing, and the owner's to supply; say so in one line.`
           : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}${lookupLine(projectId, asked, audience, 'If none of them is the one you named')}`;
@@ -329,10 +381,8 @@ export async function checkHoldings(input: {
   const answer = answerOf(input.projectId, input.want, holdings, input.audience, input.kind);
   // only a kind the agent named, or the words did, is an ask for it: a sentence that names none is told
   // everything held and counted as none, so a vague ask never inflates a kind
-  const notByName = keyNotHeldByName(input.want, answer.held, answer.kinds).length > 0;
-  const found = answer.kinds.filter(
-    (k) => answer.held.some((h) => h.kind === k) && !(k === 'key' && notByName),
-  );
+  const notByName = notHeldByName(input.want, answer.held, answer.kinds).length > 0;
+  const found = notByName ? [] : answer.kinds.filter((k) => answer.held.some((h) => h.kind === k));
   let counted = false;
   try {
     for (const kind of found) await countHeldAsk(input.projectId, kind);

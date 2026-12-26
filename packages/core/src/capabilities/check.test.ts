@@ -4,13 +4,7 @@
 // Forge holds none.
 
 import { describe, expect, it } from 'vitest';
-import {
-  answerOf,
-  keyNotHeldByName,
-  kindsOfWords,
-  missingGrantsOf,
-  namedThingsOf,
-} from './check.js';
+import { answerOf, kindsOfWords, missingGrantsOf, namedThingsOf, notHeldByName } from './check.js';
 import type { Holdings } from './holdings.js';
 
 const PROJECT = 'd1bb4907-74d9-4228-85ff-76121523af7d';
@@ -80,11 +74,11 @@ describe('the capability check (ISS-1693)', () => {
       const a = answerOf(PROJECT, want, held, 'master');
       expect(a.say, want).toContain('nothing found matching it by name');
       expect(a.say, want).not.toContain('do not tell anyone it is missing');
-      expect(keyNotHeldByName(want, a.held, a.kinds), want).toEqual(['sentry']);
+      expect(notHeldByName(want, a.held, a.kinds), want).toEqual(['sentry']);
     }
     const named = answerOf(PROJECT, 'I need the orchestrator token', held, 'master');
     expect(named.say).toContain('do not tell anyone it is missing');
-    expect(keyNotHeldByName('I need the orchestrator token', named.held, named.kinds)).toEqual([]);
+    expect(notHeldByName('I need the orchestrator token', named.held, named.kinds)).toEqual([]);
     expect(namedThingsOf('I need the key to read the logs')).toEqual([]);
   });
 
@@ -216,6 +210,52 @@ describe('the capability check (ISS-1693)', () => {
     expect(held.say).toContain(`If none of them is the one you named, look across every project`);
     expect(answerOf(PROJECT, 'a browser', NONE, 'master').say).not.toContain('stored-where');
     expect(answerOf(PROJECT, 'a browser', HELD, 'master').say).not.toContain('stored-where');
+  });
+});
+
+describe('a capability answer names the thing asked (ISS-2092 c9)', () => {
+  // ISS-2092 c9 judge 2026-12-26: "SENTRY_AUTH_TOKEN" and a bare "Sentry" read as no kind and were told
+  // "Forge already holds 18 things ... do not tell anyone it is missing"; "the sentry credentials" read as
+  // an account and was told the test accounts, counted as an ask for a held resource
+  it('says a named thing no held item carries is not held by name, whatever kind the words read as (ISS-2092 c9)', () => {
+    const held = { ...HELD, secrets: ['dev/orchestrator', 'dev/qa'] };
+    for (const [want, thing] of [
+      ['SENTRY_AUTH_TOKEN', 'sentry_auth_token'],
+      ['Sentry', 'sentry'],
+      ['sentry', 'sentry'],
+      ['can I get the sentry credentials', 'sentry'],
+    ] as const) {
+      const a = answerOf(PROJECT, want, held, 'master');
+      expect(a.say, want).toContain(`none is named for ${thing}`);
+      expect(a.say, want).toContain("say it is not held and the owner's to supply");
+      expect(a.say, want).not.toContain('do not tell anyone it is missing');
+      expect(a.say, want).not.toMatch(/holds \d+ {2}item/);
+      expect(notHeldByName(want, a.held, a.kinds), want).toEqual([thing]);
+    }
+  });
+
+  it('still answers held where the named thing is held, under any kind the words read as (ISS-2092 c9)', () => {
+    const sentry: Holdings = {
+      ...HELD,
+      variables: [{ key: 'SENTRY_AUTH_TOKEN', environment: 'production' }],
+    };
+    for (const want of ['SENTRY_AUTH_TOKEN', 'Sentry', 'can I get the sentry credentials']) {
+      const a = answerOf(PROJECT, want, sentry, 'master');
+      expect(
+        a.held.map((h) => h.name),
+        want,
+      ).toContain('variable://SENTRY_AUTH_TOKEN@production');
+      expect(a.say, want).toContain('do not tell anyone it is missing');
+      expect(notHeldByName(want, a.held, a.kinds), want).toEqual([]);
+    }
+    const asSecret = answerOf(
+      PROJECT,
+      'the sentry credentials',
+      { ...HELD, secrets: ['ops/sentry-dsn'] },
+      'master',
+    );
+    expect(asSecret.held.map((h) => h.name)).toContain('secret://ops/sentry-dsn');
+    expect(asSecret.say).toContain('do not tell anyone it is missing');
   });
 });
 
