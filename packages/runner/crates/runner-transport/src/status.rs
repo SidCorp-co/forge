@@ -271,11 +271,21 @@ pub(crate) fn refusal(what: &str, status: u16, text: &str) -> Error {
         }
     }
     match held_code(status, text) {
-        Some(code) => Error::Held {
-            said,
-            code,
-            holders: lease_holders(text),
-        },
+        Some(code) => {
+            // the hold's own sentence, whole: the body line is cut at 200 characters, and what a
+            // master waits for (the setting, the issue, how to lift it) is at its end (ISS-2094)
+            let whole = details_of(text, &code);
+            let said = if whole.is_empty() {
+                said
+            } else {
+                format!("{what} {}: {}", named(status), whole.join("; "))
+            };
+            Error::Held {
+                said,
+                code,
+                holders: lease_holders(text),
+            }
+        }
         None => Error::Other(said),
     }
 }
@@ -478,6 +488,24 @@ mod held_tests {
         match refusal("run-session open", 422, BLOCKED) {
             Error::Held { holders, .. } => assert!(holders.is_empty(), "{holders:?}"),
             other => panic!("a held refusal was read as {other:?}"),
+        }
+    }
+
+    /// ISS-2094 criterion 7: the longest hold core builds reaches the master whole, past the 200
+    /// characters the body line is cut at.
+    #[test]
+    fn a_slot_hold_carries_its_whole_detail() {
+        let detail = "project p1 sets a builder limit: delivery.builders.urgentOnly on the project document admits only a critical or high issue as a builder declaration, and this one names ISS-1 (medium), ISS-2 (low); set delivery.builders.urgentOnly to false or remove it to lift it. No run is opened and nothing running is stopped; declare this run again when a run closes (`forge-runner run close`) or the limit is lifted.";
+        let body = serde_json::json!({"error": {"code": "RUN_SLOT_UNAVAILABLE", "refusals": [
+            {"code": "RUN_SLOT_UNAVAILABLE", "path": "/projectId", "detail": detail}]}})
+        .to_string();
+        match refusal("run-session preflight", 422, &body) {
+            Error::Held { code, said, .. } => {
+                assert_eq!(code, "RUN_SLOT_UNAVAILABLE");
+                assert!(said.contains(detail), "{said}");
+                assert!(!said.contains('…'), "{said}");
+            }
+            other => panic!("a slot hold was read as {other:?}"),
         }
     }
 
