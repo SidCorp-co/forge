@@ -252,6 +252,10 @@
         "dir": "packages/core/src",
         "notPage": [
           {
+            "file": "packages/core/src/feedback/rules.ts",
+            "why": "CARRIER_EXAMPLE holds a JSON body example per triage route, quoted inside the refusal a triaging agent reads (ISS-2096): request syntax for an agent, not a page"
+          },
+          {
             "file": "packages/core/src/devices/master-outage.ts",
             "why": "the cause of a master outage, one fact in the alert summary the operator's agent reads, each under thirteen words (ISS-2259)"
           },
