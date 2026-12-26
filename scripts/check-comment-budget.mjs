@@ -9,6 +9,7 @@ import {
   allowedComments,
   isGenerated,
   judgeBudget,
+  languageOf,
   measureComments,
 } from './lib/comment-budget.mjs';
 import { dieAs, gitOut, ROOT } from './lib/gate.mjs';
@@ -55,7 +56,7 @@ for (const path of paths) {
     generated.push(path);
     continue;
   }
-  const { total, comment } = measureComments(text);
+  const { total, comment } = measureComments(text, languageOf(path));
   files.push({ path, total, comment });
 }
 
