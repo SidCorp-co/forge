@@ -1,10 +1,6 @@
-/**
- * ISS-2286 c73 (FB-1437): a term or rule anchors to a source file of any language, and the re-check
- * watches that file when it is named without a folder.
- * @direct-test-of packages/core/src/knowledge/module-fields.ts
- * @direct-test-of packages/core/src/knowledge/recheck.ts
- * @direct-test-of packages/contracts/src/module-map.ts
- */
+// @direct-test-of packages/core/src/knowledge/module-fields.ts
+// @direct-test-of packages/core/src/knowledge/recheck.ts
+// @direct-test-of packages/contracts/src/module-map.ts
 import { describe, expect, it } from 'vitest';
 import { RefusalError } from '../lib/refusal.js';
 import { codeAnchorOf } from './module-fields.js';

@@ -62,7 +62,6 @@ const DOOR_GUIDES: Record<McpToolName, GuideSlug | null> = {
   forge_cases: 'product-role',
 };
 
-/** An action whose method another guide than its door's holds (ISS-2286 c74: a breakdown's shape is in suggestions). */
 const ACTION_GUIDES: Readonly<Record<string, GuideSlug>> = {
   'design.suggestion_create': 'suggestions',
   'design.suggestion_accept': 'suggestions',

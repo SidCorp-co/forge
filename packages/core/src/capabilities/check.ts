@@ -30,10 +30,8 @@ const WORDS: Readonly<Record<Exclude<CapabilityKind, 'other'>, RegExp>> = {
 /** A want for a client app's report intake key (scope `report`, ISS-1975), as an agent words it. */
 const INTAKE = /\b(intake|report[- ]?(scope|key|token)|report scope)\b/i;
 
-/** A want to read a stored secret's value, as an agent words it (ISS-2266, the EPOD master's ask). */
 const VALUE_READ = /\b(values?|reveal(ed|ing)?|plain ?text|decrypt(ed)?)\b/i;
 
-/** Who may read a secret value, as `variables-read.ts:readValueFor` decides it. */
 function valueReaderLine(projectId: string): string {
   return ` Who may read a value: a person holding env.manage reveals a Variables value at POST /api/projects/${projectId}/variables/<variable>/reveal, and each reveal is audited (who, when, from where); an agent credential is refused it (VARIABLE_VALUE_AGENT_REFUSED) whatever it holds, so a run reads its environment's variables through its run door and anything else is asked of such a person.`;
 }
@@ -269,7 +267,8 @@ export function answerOf(
         : held.length === 0
           ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project.${lookup} Where nothing holds it, that is the one case where it is missing, and the owner's to supply; say so in one line.`
           : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}${lookupLine(projectId, asked, audience, 'If none of them is the one you named')}`;
-  const say = kinds.includes('key') && VALUE_READ.test(want) ? `${said}${valueReaderLine(projectId)}` : said;
+  const say =
+    kinds.includes('key') && VALUE_READ.test(want) ? `${said}${valueReaderLine(projectId)}` : said;
   const missingGrants = missingGrantsOf(want, holdings, projectId);
   const missing = missingGrants[0];
   return {
