@@ -36,7 +36,8 @@ import { SupportWorld } from '../helpers/support-world.js';
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
 const EN = 'the master, orchestrator, judge, steward, a qa run: ISS-9999 9e174d4534ab';
-const VI = 'Nh\u1edd \u0111\u1ed9i k\u1ef9 thu\u1eadt v\u00e0 b\u00ean ph\u00e1t tri\u1ec3n xem l\u1ea1i';
+const VI =
+  'Nh\u1edd \u0111\u1ed9i k\u1ef9 thu\u1eadt v\u00e0 b\u00ean ph\u00e1t tri\u1ec3n xem l\u1ea1i';
 const EN_WORDS = /\b(?:master|orchestrator|judge|steward|qa run)\b/i;
 const VI_WORDS = /\u0111\u1ed9i k\u1ef9 thu\u1eadt|b\u00ean ph\u00e1t tri\u1ec3n/i;
 const HANDLES = /ISS-9999|9e174d4534ab/;
