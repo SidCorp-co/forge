@@ -1,0 +1,1 @@
+**A master posts a picture from its checkout by naming its path.** `forge-runner api` reads the file for a room post and refuses a path that leaves the checkout, a symlink out, a file that is no picture or one too large, posting nothing.

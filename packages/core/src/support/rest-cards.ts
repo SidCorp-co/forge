@@ -57,7 +57,7 @@ export const SUPPORT_REST_CARDS = {
     practice: [
       'Read the thread first (`GET …/master-posts/threads/:thread`): post nothing the room agent or another master already said. `claimedBy` on a message names the project that took it; one answer per message is your own discipline, so leave it to that project unless it hands it over.',
       'A report goes in the room’s report thread: name the room’s `reportThread` from the rooms read as `thread`, never an asker’s thread.',
-      'Show a person only what opens in the chat: a marked screenshot or a rendered diagram as a picture, never a path, a file:// or a localhost link on this box. In a room you voice, `attachments` posts it after your text: an upload or a checkout file (`target: "checkout"`, `path`, `contentBase64`).',
+      'Show a person a marked screenshot or diagram as a picture, never a path, file:// or localhost link. In a room you voice, `attachments` posts it after your text: an upload, or `{ target: "checkout", path }`, a png, jpg, webp or gif `forge-runner api` reads from your checkout, refusing one out of it.',
     ],
     example: {
       rid: 'GENERAL',
