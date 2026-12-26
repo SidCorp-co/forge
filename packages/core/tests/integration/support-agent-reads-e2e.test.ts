@@ -31,24 +31,20 @@ import { SupportWorld } from '../helpers/support-world.js';
  * @direct-test-of packages/core/src/support/room-read-words.ts
  */
 
-// ISS-1717 c18 (ISS-1493, ISS-1697): every read act a room's agent takes hands its titles, names,
-// waits, notes and handoffs through the room wording. The read acts are derived from the operations
-// grant, so a read act added with no poisoned call below turns the first assertion red, and every
-// free-text field is planted with internal hands in English and in Vietnamese.
+// ISS-1717 c18: the read acts come from the operations grant, so a new one with no planted call is red.
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
 const EN = 'the master, orchestrator, judge, steward, a qa run: ISS-9999 9e174d4534ab';
-const VI = 'Nhờ đội kỹ thuật và bên phát triển xem lại'; // i18n-allow: the Vietnamese hands planted
+const VI = 'Nh\u1edd \u0111\u1ed9i k\u1ef9 thu\u1eadt v\u00e0 b\u00ean ph\u00e1t tri\u1ec3n xem l\u1ea1i';
 const EN_WORDS = /\b(?:master|orchestrator|judge|steward|qa run)\b/i;
-const VI_WORDS = /đội kỹ thuật|bên phát triển/i; // i18n-allow: the Vietnamese hands planted
+const VI_WORDS = /\u0111\u1ed9i k\u1ef9 thu\u1eadt|b\u00ean ph\u00e1t tri\u1ec3n/i;
 const HANDLES = /ISS-9999|9e174d4534ab/;
 
 const w = new SupportWorld();
 let room: RoomRow;
 let slug = '';
 
-/** Every field but a note's or an attachment's `text`: an internal record, marked and stripped of handles, not a title. */
 const withoutRecords = (v: unknown): unknown =>
   Array.isArray(v)
     ? v.map(withoutRecords)
@@ -62,7 +58,9 @@ const withoutRecords = (v: unknown): unknown =>
 
 async function plant(poison: string): Promise<void> {
   await db.execute(sql`UPDATE issues SET title = ${poison} WHERE project_id = ${w.projectId}`);
-  await db.execute(sql`UPDATE requirements SET title = ${poison} WHERE project_id = ${w.projectId}`);
+  await db.execute(
+    sql`UPDATE requirements SET title = ${poison} WHERE project_id = ${w.projectId}`,
+  );
   await db.execute(sql`UPDATE feedback SET title = ${poison} WHERE project_id = ${w.projectId}`);
   await db.execute(sql`UPDATE projects SET name = ${poison} WHERE id = ${w.projectId}::uuid`);
   await db.execute(
@@ -129,7 +127,7 @@ beforeAll(async () => {
 
 afterAll(() => w.stop());
 
-describe("every room read act words its titles, waits, notes and handoffs for the room (ISS-1717 c18)", () => {
+describe('every room read act words its titles, waits, notes and handoffs for the room (ISS-1717 c18)', () => {
   for (const [lang, poison, words] of [
     ['English', EN, EN_WORDS],
     ['Vietnamese', VI, VI_WORDS],

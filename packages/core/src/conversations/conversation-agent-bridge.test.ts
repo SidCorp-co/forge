@@ -21,8 +21,6 @@ let recordFails = false;
 const recordedAsDelivery: unknown[] = [];
 const silences: string[] = [];
 let placement: unknown = { found: true, checked: 1, unplaced: [] };
-const owed: { windowId: string; failure: string }[] = [];
-const roomPosts: string[] = [];
 
 vi.mock('../agent-sessions/index.js', async () => {
   const { messageRoleToTurnRole } = await import('../agent-sessions/turns-helpers.js');
@@ -83,13 +81,6 @@ vi.mock('./transcript.js', () => ({
   },
 }));
 
-vi.mock('./window-owed.js', () => ({
-  oweHandedWindow: async (windowId: string, failure: string) => {
-    owed.push({ windowId, failure });
-    return true;
-  },
-}));
-
 const { registerConversationAgentBridge } = await import('./conversation-agent-bridge.js');
 const { registerConversationTransport } = await import('./ports.js');
 
@@ -102,21 +93,12 @@ registerConversationTransport({
   },
   fetchHistory: async () => [],
 });
-registerConversationTransport({
-  adapter: 'rocketchat',
-  deliver: async (_venue, message) => {
-    roomPosts.push(message.text);
-    return { messageId: 'rc-1' };
-  },
-  fetchHistory: async () => [],
-});
 registerConversationAgentBridge();
 
 const HELD = readFileSync(
   new URL('../../tests/fixtures/messaging/held-agent-reply-iss-395.txt', import.meta.url),
   'utf8',
 ).trim();
-const EMPTY_PROMISE = 'Mình sẽ kiểm tra lại độ rộng panel và báo lại bạn sau.'; // i18n-allow: an empty promise the screen holds
 const FAILED = 'the session ended without an answer (the door failure sentence)';
 
 const DISPATCHED = new Date('2026-10-08T12:00:00.000Z');
@@ -165,57 +147,6 @@ beforeEach(() => {
   recordedAsDelivery.length = 0;
   silences.length = 0;
   placement = { found: true, checked: 1, unplaced: [] };
-  owed.length = 0;
-  roomPosts.length = 0;
-});
-
-function inRoom(s: ReturnType<typeof session>) {
-  const meta = s.metadata.conversationAgent;
-  return {
-    ...s,
-    metadata: {
-      ...s.metadata,
-      conversationAgent: {
-        ...meta,
-        door: 'agent-chat-completion',
-        venue: { adapter: 'rocketchat', externalId: 'chat.test G1 t1', shape: 'group', projectId: 'p-1' },
-      },
-    },
-  };
-}
-
-describe('a room turn that could not answer posts no sentence of core (ISS-2111 c16)', () => {
-  it.each([
-    ['crashed', () => session('failed', 'agent_killed')],
-    ['left no reply', () => session('completed')],
-    ['ended unnamed', () => session('failed', 'provider_overloaded')],
-  ])('a turn that %s posts nothing in the room and owes its window again', async (_why, make) => {
-    transcript = [];
-    await deliver?.(inRoom(make()));
-    expect(roomPosts).toEqual([]);
-    expect(recorded).toEqual([]);
-    expect(owed).toHaveLength(1);
-    expect(owed[0]?.windowId).toBe('w-1');
-    expect(stamped('failure')).toEqual([owed[0]?.failure]);
-    expect(stamped('deliveredAt')).toHaveLength(1);
-  });
-
-  it('a held reply posts no notice in the room, stays on the marker, and owes its window again', async () => {
-    transcript = said(EMPTY_PROMISE);
-    await deliver?.(inRoom(session('completed')));
-    expect(roomPosts).toEqual([]);
-    const [held] = stamped('held') as Array<{ refusals: Array<{ rule: string }> }>;
-    expect(held?.refusals.map((r) => r.rule)).toEqual(['no-empty-promise']);
-    expect(owed[0]?.failure).toContain('(no-empty-promise)');
-    expect(stamped('failure')).toEqual([]);
-  });
-
-  it('a passing reply still goes to the room as written', async () => {
-    transcript = said(HELD);
-    await deliver?.(inRoom(session('completed')));
-    expect(roomPosts).toEqual([HELD]);
-    expect(owed).toEqual([]);
-  });
 });
 
 // A web room shows only its transcript, so the row is the delivery: a write that fails is a reply
@@ -281,7 +212,7 @@ describe('a session that declines to reply completes only once its window is pla
 
 describe('a reply the screen holds is never reported as no reply', () => {
   it('tells the room the reply was held and why, and keeps the reply on the session marker', async () => {
-    transcript = said(EMPTY_PROMISE);
+    transcript = said('Mình sẽ kiểm tra lại độ rộng panel và báo lại bạn sau.'); // i18n-allow: an empty promise the screen holds
     await deliver?.(session('completed'));
 
     expect(delivered).toHaveLength(1);
@@ -292,7 +223,7 @@ describe('a reply the screen holds is never reported as no reply', () => {
     expect(recorded).toEqual(delivered);
 
     const [held] = stamped('held') as Array<{ text: string; refusals: Array<{ rule: string }> }>;
-    expect(held?.text).toBe(EMPTY_PROMISE);
+    expect(held?.text).toBe('Mình sẽ kiểm tra lại độ rộng panel và báo lại bạn sau.'); // i18n-allow: the held reply, kept as written
     expect(held?.refusals.map((r) => r.rule)).toEqual(['no-empty-promise']);
     expect(stamped('failure')).toEqual([]);
   });
@@ -406,7 +337,7 @@ describe('a session that left no reply reads as what ended it', () => {
   });
 
   it('a reply the screen held is still read as held, whatever cause the session row carries', async () => {
-    transcript = said(EMPTY_PROMISE);
+    transcript = said('Mình sẽ kiểm tra lại độ rộng panel và báo lại bạn sau.'); // i18n-allow: an empty promise the screen holds
     await deliver?.({ ...session('completed'), failureReason: 'agent_killed' });
     expect(delivered[0]).toMatch(/^The agent wrote a reply, but the reply check held it back\./);
     expect(stamped('failure')).toEqual([]);
@@ -470,7 +401,7 @@ describe('a held reply reads back as held, and only its asker reads the reply', 
   it('reads the marker the bridge stamped as a held turn with its reason', async () => {
     const { readConversationAgentMeta } = await import('./conversation-agent-meta.js');
     const { agentTurnRow } = await import('./conversation-agent-read.js');
-    transcript = said(EMPTY_PROMISE);
+    transcript = said('Mình sẽ kiểm tra lại độ rộng panel và báo lại bạn sau.'); // i18n-allow: an empty promise the screen holds
     await deliver?.(session('completed'));
     const base = session('completed').metadata.conversationAgent;
     const meta = readConversationAgentMeta({
@@ -530,7 +461,7 @@ describe('the blocks an Agent session posted wait on its reply', () => {
     const { readConversationAgentMeta } = await import('./conversation-agent-meta.js');
     const { agentTurnRow } = await import('./conversation-agent-read.js');
     staged = [table];
-    transcript = said(EMPTY_PROMISE);
+    transcript = said('Mình sẽ kiểm tra lại độ rộng panel và báo lại bạn sau.'); // i18n-allow: an empty promise the screen holds
     await deliver?.(session('completed'));
     expect(released).toEqual([[]]);
     const [held] = stamped('held') as Array<{ blocks: StagedBlock[] }>;

@@ -1,12 +1,17 @@
-// A product question is put to a person in a room (ISS-2111 c17): it asks, it offers options, and it is in the room's language.
-
 import type { QuestionRefusalCode } from '@forge/contracts/questions';
 import { refuser } from '../lib/refusal.js';
 import { readContentLanguage } from '../project-config/index.js';
-import { deciderRoomLanguage } from './ports.js';
 import type { AskAnswer } from './write.js';
 
 const refuseQuestion = refuser<QuestionRefusalCode>('QUESTION_REFUSED');
+
+type RoomLanguageRead = (
+  projectId: string,
+) => Promise<{ language: 'vi' | 'en'; room: string } | null>;
+let deciderRoomLanguage: RoomLanguageRead = async () => null;
+export const provideDeciderRoomLanguage = (read: RoomLanguageRead) => {
+  deciderRoomLanguage = read;
+};
 
 const VIETNAMESE_LETTER = /[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/iu; // i18n-allow: the letters that mark Vietnamese
 const WORD = /\p{L}{2,}/gu;
@@ -34,7 +39,8 @@ export function refuseProductShape(prompt: string, answer: AskAnswer): void {
 
 async function askedRoomLanguage(projectId: string): Promise<{ vi: boolean; from: string } | null> {
   const room = await deciderRoomLanguage(projectId);
-  if (room) return { vi: room.language === 'vi', from: `its people write in it, room ${room.room}` };
+  if (room)
+    return { vi: room.language === 'vi', from: `its people write in it, room ${room.room}` };
   const setting = await readContentLanguage(projectId);
   if (setting.source !== 'document') return null;
   return {

@@ -23,6 +23,7 @@ import { provideAccountGrants } from '../lib/authz.js';
 import { logger } from '../lib/logger.js';
 import { onBoxListening } from '../lib/ws-listening.js';
 import { consume } from '../outbox/index.js';
+import { provideDeciderRoomLanguage } from '../questions/index.js';
 import { agentProjectsGate } from './agent-projects.js';
 import { briefGrantRefusals } from './brief-grant.js';
 import { registerSupportCaseAnswer } from './case-answer.js';
@@ -30,6 +31,7 @@ import { sweepStrandedAnswers } from './case-answer-sweep.js';
 import { repointVoicedRoomCases } from './case-repoint.js';
 import { resumeCollected } from './collect.js';
 import { takeDeciderReply } from './decider-reply.js';
+import { deciderRoomLanguage } from './decider-room-language.js';
 import { sendDirectTurn } from './direct-turn.js';
 import { deliverWaiting, drainSupportRooms } from './dispatch.js';
 import { expireSupportFixes } from './fixes.js';
@@ -81,7 +83,6 @@ export { roomWriterUserId } from './ops-asker.js';
 export { STALE_DIGEST_WINDOW_MS } from './owner-notice-window.js';
 export { debtLine, type ProductDebt } from './product-debt.js';
 export { readProductDebt } from './product-debt-read.js';
-export { deciderRoomLanguage } from './decider-room-language.js';
 export { deliverToDecider } from './product-decider-delivery.js';
 export { judgeSelfAudit, keepSelfAudit } from './reply-audit/self-audit.js';
 export { replyMetricsLineOf } from './reply-metrics.js';
@@ -188,6 +189,7 @@ export async function recoverSupportRooms(): Promise<void> {
 export function registerSupportRooms(): void {
   provideSupportRoomHandler({ handle: handleSupportMessage });
   provideDeciderReply(takeDeciderReply);
+  provideDeciderRoomLanguage(deciderRoomLanguage);
   // a group an outside bot answers joins the channel agent only through its switch (REQ-77 BC-16)
   provideAgentSwitchGate(agentSwitchGate);
   provideAgentProjectsGate(agentProjectsGate);

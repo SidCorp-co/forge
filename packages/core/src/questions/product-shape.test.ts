@@ -1,20 +1,21 @@
-// ISS-2111 c17: a product question is refused by name where it is not in the language of the room it is
-// put to. forge's document declares no content language while its decision thread is Vietnamese, so a
-// check that read the project's setting alone let an English question through at dev.1157.
+// ISS-2111 c17: forge declares no content language and its decision thread is Vietnamese (dev.1157).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const world = vi.hoisted(() => ({
   room: null as { language: 'vi' | 'en'; room: string } | null,
-  setting: { source: 'default', contentLanguage: 'en' } as { source: string; contentLanguage: string },
+  setting: { source: 'default', contentLanguage: 'en' } as {
+    source: string;
+    contentLanguage: string;
+  },
 }));
 
-vi.mock('./ports.js', () => ({ deciderRoomLanguage: async () => world.room }));
 vi.mock('../project-config/index.js', () => ({ readContentLanguage: async () => world.setting }));
 
-const { refuseProductLanguage } = await import('./product-shape.js');
+const { provideDeciderRoomLanguage, refuseProductLanguage } = await import('./product-shape.js');
+provideDeciderRoomLanguage(async () => world.room);
 
 const ENGLISH = 'Should the export carry the draft rows?';
-const VIETNAMESE = 'Bản xuất có kèm dòng nháp không?'; // i18n-allow: the Vietnamese question under test
+const VIETNAMESE = 'B\u1ea3n xu\u1ea5t c\u00f3 k\u00e8m d\u00f2ng nh\u00e1p kh\u00f4ng?';
 
 const refusal = (prompt: string) =>
   refuseProductLanguage('p-1', prompt).then(

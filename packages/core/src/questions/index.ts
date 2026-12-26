@@ -65,6 +65,7 @@ export { type AgentOwedQuestion, questionsOwedToAgents } from './owed-to-agents.
 export { type PersonOwedQuestion, questionsOwedToPerson } from './owed-to-person.js';
 export { expirePermissionPrompt } from './permission-prompt.js';
 export { type DeciderDelivery, provideQuestionPorts, type StewardDecisionAnswer } from './ports.js';
+export { provideDeciderRoomLanguage } from './product-shape.js';
 export { type ProjectQuestionsClosed, voidProjectQuestions } from './project-stop.js';
 export {
   answerAs,
