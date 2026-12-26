@@ -11,7 +11,7 @@ import { threadDecisionLines } from './room-incident-careful.js';
 import { type IncidentRow, shownIncidents } from './room-incident-store.js';
 import type { PostRead } from './room-incident-watch.js';
 import { type RoomRow, roomById } from './store.js';
-import { projectOfThread } from './technical-channel.js';
+import { threadProjectsOf } from './technical-channel.js';
 import { answersThread } from './thread-answer.js';
 import { SUPPORT_MEMBER_SOURCE } from './thread-context.js';
 
@@ -89,28 +89,22 @@ async function deliveredMasterAnswerSinceComplaint(
   return Boolean(row);
 }
 
-/** What one room says of an incident in it, read once per room and once per thread, never once per incident. */
+/** What one room says of an incident in it, read once per room, never once per incident or thread. */
 interface RoomReading {
   room: RoomRow;
   voiced: boolean;
-  projectOf: (thread: string) => Promise<string>;
+  projectOf: (thread: string) => string;
 }
 
 async function roomReading(roomId: string, projectId: string): Promise<RoomReading | null> {
   const room = await roomById(roomId);
   const voice = room ? await masterVoiceOf(room) : null;
   if (!room || !voice) return null;
-  const voiced = (await mastersOfVoicedRoom(room, voice)).includes(projectId);
-  const threads = new Map<string, Promise<string>>();
-  const projectOf = (thread: string) => {
-    let held = threads.get(thread);
-    if (!held) {
-      held = projectOfThread(room, thread);
-      threads.set(thread, held);
-    }
-    return held;
-  };
-  return { room, voiced, projectOf };
+  const [masters, projectOf] = await Promise.all([
+    mastersOfVoicedRoom(room, voice),
+    threadProjectsOf(room),
+  ]);
+  return { room, voiced: masters.includes(projectId), projectOf };
 }
 
 export async function incidentsOwedTo(projectId: string): Promise<RoomIncidentOwed[]> {
@@ -132,7 +126,7 @@ async function owedOf(
   if (!read?.voiced) return null;
   const { room } = read;
   if (room.kind === 'operations' && room.scope === 'forge') {
-    if ((await read.projectOf(i.thread)) !== projectId) return null;
+    if (read.projectOf(i.thread) !== projectId) return null;
   }
   const careful = i.state === 'standing' && !i.stoppedAt && i.signal === ROOM_INCIDENT_CAREFUL;
   if (careful && (await deliveredMasterAnswerSinceComplaint(i, projectId))) return null;

@@ -44,9 +44,9 @@ vi.mock('./master-voice.js', () => ({
   },
 }));
 vi.mock('./technical-channel.js', () => ({
-  projectOfThread: async (_room: unknown, thread: string) => {
+  threadProjectsOf: async () => {
     state.reads.thread += 1;
-    return state.threads[thread] ?? 'p1';
+    return (thread: string) => state.threads[thread] ?? 'p1';
   },
 }));
 
@@ -61,9 +61,9 @@ describe('recorded words in a shared operations room', () => {
     expect((await incidentsOwedTo('p1')).map((i) => i.thread)).toEqual(['A', 'C', 'A']);
   });
 
-  it('reads each room once and each thread once, however many incidents they hold', async () => {
+  it('reads each room and its threads once, however many incidents they hold', async () => {
     state.reads = { room: 0, voice: 0, masters: 0, thread: 0 };
     await incidentsOwedTo('p2');
-    expect(state.reads).toEqual({ room: 1, voice: 1, masters: 1, thread: 3 });
+    expect(state.reads).toEqual({ room: 1, voice: 1, masters: 1, thread: 1 });
   });
 });

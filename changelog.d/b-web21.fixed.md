@@ -1,1 +1,1 @@
-**A master's owed read reads each room's incidents once per room.** The room-incidents part sent 209 statements on forge-dev, reading every incident's room, binding and thread afresh; it now reads each room once and each thread once (ISS-2304).
+**A master's owed read reads each room's incidents once per room.** The room-incidents part sent 209 statements on forge-dev, reading every incident's room and binding afresh and every sibling project's thread one by one; it now reads each room, its binding and its organization once (ISS-2304).

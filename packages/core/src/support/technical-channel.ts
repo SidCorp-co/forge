@@ -35,7 +35,7 @@ import { heldRaise, readTechnicalTurn, type TechnicalTurn } from './technical-tu
 import {
   actingThread,
   postInThread,
-  projectThreadOfRoom,
+  projectSlugsOfRecordedThreads,
   roomAuth,
   scrubbedForRoom,
 } from './thread.js';
@@ -172,11 +172,20 @@ export async function destinationOf(
  * thread that is no project's own (a member's work thread, a notice thread) raises as the room's.
  */
 export async function projectOfThread(room: RoomRow, thread: string): Promise<string> {
-  if (room.kind !== 'operations' || room.scope !== 'forge') return room.projectId;
-  for (const sibling of await orgSiblingProjects(room.projectId)) {
-    if ((await projectThreadOfRoom(room, sibling.id)) === thread) return sibling.id;
-  }
-  return room.projectId;
+  return (await threadProjectsOf(room))(thread);
+}
+
+/** `projectOfThread` for every thread of `room`, from one read of its binding and its organization. */
+export async function threadProjectsOf(room: RoomRow): Promise<(thread: string) => string> {
+  if (room.kind !== 'operations' || room.scope !== 'forge') return () => room.projectId;
+  const [siblings, recorded] = await Promise.all([
+    orgSiblingProjects(room.projectId),
+    projectSlugsOfRecordedThreads(room),
+  ]);
+  return (thread) => {
+    const slugs = recorded.get(thread) ?? [];
+    return siblings.find((s) => slugs.includes(s.slug))?.id ?? room.projectId;
+  };
 }
 
 export async function postTo(
