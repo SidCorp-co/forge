@@ -1,6 +1,5 @@
 // @direct-test-of packages/core/src/runs/facts-read.ts
-// ISS-2304 c4: the run tables every page of runs reads (Needs you's design health, attention, home's
-// live runs) sent one statement for each of six small tables a run holds a few rows in.
+// ISS-2304 c4: each of the six small run tables Needs you, attention and home read was its own statement
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -41,11 +40,17 @@ describe("a run's tables", () => {
     const timing = newQueryTiming();
     const tables = await withQueryTiming(timing, () => readTables(base));
     const t = tables(runId);
-    expect(t.leases.map((l) => [l.issue_key, new Date(String(l.acquired_at)).getTime() > 0])).toEqual(
-      [['ISS-1', true]],
-    );
-    expect([t.locks, t.lockRefusals, t.approvals, t.releases, t.phases]).toEqual([[], [], [], [], []]);
-    // sessions, jobs, liveness, the six small tables, flips, attempts, and the session's ledger and questions
-    expect(timing.queries).toBe(8);
+    expect(
+      t.leases.map((l) => [l.issue_key, new Date(String(l.acquired_at)).getTime() > 0]),
+    ).toEqual([['ISS-1', true]]);
+    expect([t.locks, t.lockRefusals, t.approvals, t.releases, t.phases]).toEqual([
+      [],
+      [],
+      [],
+      [],
+      [],
+    ]);
+    const sessionsJobsLivenessSmallFlipsAttemptsLedgerQuestions = 8;
+    expect(timing.queries).toBe(sessionsJobsLivenessSmallFlipsAttemptsLedgerQuestions);
   });
 });

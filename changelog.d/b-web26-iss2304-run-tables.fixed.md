@@ -1,1 +1,1 @@
-**Pages of runs read their small tables in one statement.** A run's fleet keys, deploy locks and their refusals, open approvals, latest release attempt and open phase are read together, so Needs you, attention and home send five fewer statements for every set of runs they read (ISS-2304).
+**Pages of runs read their small tables in one statement.** Fleet keys, deploy locks, refusals, approvals, release attempts and phases come together, so Needs you, attention and home send five fewer statements (ISS-2304).
