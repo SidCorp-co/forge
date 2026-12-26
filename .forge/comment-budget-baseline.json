@@ -650,7 +650,6 @@
     "packages/core/src/boxes/spans.ts": 25,
     "packages/core/src/boxes/viewer.ts": 28,
     "packages/core/src/capabilities/capability-index.test.ts": 8,
-    "packages/core/src/capabilities/check.test.ts": 4,
     "packages/core/src/capabilities/check.ts": 37,
     "packages/core/src/capabilities/holdings.ts": 12,
     "packages/core/src/capabilities/index-text.ts": 37,

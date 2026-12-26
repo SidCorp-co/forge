@@ -1,9 +1,6 @@
-// The capability check (ISS-1693): an agent about to say a resource is missing, or to ask a person for
-// an account, browser, key or environment, calls it with what it wants and is told what Forge holds for
-// the project and the door that serves it. It is a tool the agent calls and a count, never a refusal:
-// nothing here blocks a post, and a kind Forge holds none of is said as held none, not as an error
-// (`VISION: kernel-hard-policy-soft`; the owner may overrule on ISS-1693, and the safety bars stay).
-// An ask that found what it asked for is counted per project, day and kind (`held-asks.ts`).
+// The capability check (ISS-1693): an agent about to say a resource is missing calls it with what it wants and
+// is told what Forge holds and the door that serves it. A tool and a count, never a refusal (`VISION:
+// kernel-hard-policy-soft`); a found ask is counted per project, day and kind (`held-asks.ts`).
 
 import type {
   CapabilityAudience,
@@ -292,10 +289,7 @@ export function answerOf(
   };
 }
 
-/**
- * A want for a TOTP or MFA code (ISS-2092 c9): answered only by an item whose name carries one, never
- * by a test account found under the words "sign in", so with none it is not held and the owner's.
- */
+/** A TOTP or MFA want (ISS-2092 c9) is answered only by an item naming one, never a test account: else the owner's. */
 function oneTimeAnswer(
   projectId: string,
   want: string,
