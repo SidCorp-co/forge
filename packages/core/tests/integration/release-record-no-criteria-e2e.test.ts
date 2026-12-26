@@ -10,13 +10,16 @@
  * @direct-test-of packages/core/src/release-batch/recorded-landing.ts
  * @direct-test-of packages/core/src/release-batch/release-standing.ts
  * @direct-test-of packages/core/src/release-batch/release-read.ts
+ * @direct-test-of packages/core/src/product-door/releases-tool.ts
+ * @direct-test-of packages/core/src/release-batch/tool-view.ts
  */
 
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { api } from '../helpers/api.js';
+import { api, patToken } from '../helpers/api.js';
 import {
+  closableIssue,
   F4,
   judgedAll,
   landedIssue,
@@ -143,5 +146,83 @@ describe('a landing record over an issue with no criteria, no production declare
     expect(norec?.code).toBe('RELEASE_RECORD_NO_CRITERIA');
     expect(norec?.detail).toContain('Way through: give each issue');
     expect(norec?.detail).not.toContain('release-batches');
+  });
+});
+
+describe('a draft whose every issue an earlier release already records, no production declared (ISS-2188 c4)', () => {
+  it('refuses its live declaration by name with both ways out, and writes no release', async () => {
+    const issue = await landedIssue(9, F4);
+    await verdict(issue, 1, 'fail', F4);
+    // the record keeps it on its roster unclosed (a failing criterion), so an earlier release records it
+    const res = await record([issue], F4);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(await statusOf(issue)).toBe('awaiting_release');
+    const drafts = await draftsOf();
+    expect(drafts, 'the recorded, unclosed issue waits in one draft').toHaveLength(1);
+    const version = (drafts[0] as { version: string }).version;
+    const before = await runsOf();
+
+    const r = await api(
+      world.token,
+      'POST',
+      `/api/projects/${world.projectId}/releases/${version}/standing`,
+      { decision: 'live', why: 'its work is served', evidence: 'curl /version answered it' },
+    );
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    const [refusal] = refusalsOf(r.body);
+    expect(refusal?.code).toBe('RELEASE_LIVE_NO_PRODUCTION');
+    expect(refusal?.detail).toContain('Declare production');
+    expect(refusal?.detail).toContain('released, not deployed');
+    expect(await runsOf(), 'no release was written for the live declaration').toBe(before);
+    expect(await statusOf(issue)).toBe('awaiting_release');
+  });
+});
+
+describe("the agent's read of a recorded release, no production declared (ISS-2188 c1)", () => {
+  let token = '';
+  beforeEach(() => {
+    token = '';
+  });
+  async function releases(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    token ||= await patToken(world.ownerId, [world.projectId], 'mcp-releases');
+    const res = await api(
+      token,
+      'POST',
+      '/mcp',
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'forge_releases', arguments: { projectId: world.projectId, ...args } },
+      },
+      { accept: 'application/json, text/event-stream' },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const result = res.body.result as { content: { text: string }[]; isError?: boolean };
+    expect(result.isError ?? false, result.content[0]?.text).toBe(false);
+    return JSON.parse(result.content[0]?.text ?? '{}') as Record<string, unknown>;
+  }
+
+  it('says released, not deployed in the list and the single release, and marks none current', async () => {
+    const issue = await closableIssue(11, F4);
+    const rec = await record([issue], F4, { version: '0.5.0' });
+    expect(rec.status, JSON.stringify(rec.body)).toBe(201);
+
+    const listed = await releases({ action: 'list' });
+    const row = (listed.releases as Array<Record<string, unknown>>).find(
+      (r) => r.version === '0.5.0',
+    );
+    expect(row, JSON.stringify(listed)).toMatchObject({
+      state: 'shipped',
+      deployed: false,
+      current: false,
+      stateLabel: 'Released, not deployed',
+    });
+    expect((row?.progress as { says: string }).says).toContain('not deployed');
+
+    const got = await releases({ action: 'get', version: '0.5.0' });
+    expect(got).toMatchObject({ deployed: false, stateLabel: 'Released, not deployed' });
+    expect((got.progress as { says: string }).says).toContain('not deployed');
+    expect(JSON.stringify(got)).not.toContain('"live"');
   });
 });

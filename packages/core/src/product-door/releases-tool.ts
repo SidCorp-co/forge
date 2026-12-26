@@ -205,8 +205,10 @@ async function viewerFactsOf(ctx: McpContext, projectId: string): Promise<Viewer
 }
 
 /** Progress a cut release's state already decides: the run working, a person owed, or done. */
-function stateProgress(
-  r: Pick<ReleaseSummary, 'state' | 'releasedAt' | 'waitingOn' | 'landedOn'>,
+export function stateProgress(
+  r: Pick<ReleaseSummary, 'state' | 'releasedAt' | 'waitingOn' | 'landedOn'> & {
+    deployed?: boolean;
+  },
 ): Progress | null {
   const wait = r.waitingOn.kind === 'none' ? null : r.waitingOn;
   const waits = wait ? `It waits on ${wait.who}${wait.act ? ` to ${wait.act}` : ''}.` : null;
@@ -215,7 +217,11 @@ function stateProgress(
       'The release run is working on it now. No ETA: the forecast does not time a release run.',
     awaiting_approval: `Not running: ${waits ?? 'it waits on an approver.'} No date while it waits.`,
     returned: `Not running: the approver returned it. ${waits ?? ''} No date while it waits.`,
-    shipped: `Shipped${r.releasedAt ? ` on ${r.releasedAt.slice(0, 10)}` : ''}. Nothing runs on it.`,
+    // ISS-2188: a project declaring no production serves no release, so "shipped" alone read as running
+    shipped:
+      r.deployed === false
+        ? `Released${r.releasedAt ? ` on ${r.releasedAt.slice(0, 10)}` : ''}, not deployed: this project declares no production environment, so nothing serves it. Nothing runs on it.`
+        : `Shipped${r.releasedAt ? ` on ${r.releasedAt.slice(0, 10)}` : ''}. Nothing runs on it.`,
     landed: `Landed${r.landedOn ? ` on ${r.landedOn}` : ''}${r.releasedAt ? ` on ${r.releasedAt.slice(0, 10)}` : ''}; production does not serve it. ${waits ?? 'Nobody owes anything: the landing is its delivery.'}`,
     failed: 'It failed. Nothing runs on it.',
     aborted: 'It was aborted. Nothing runs on it.',
@@ -261,7 +267,10 @@ async function list(ctx: McpContext, i: Input) {
     releases: rows.slice(0, limit).map((r) => ({
       version: r.version,
       state: r.state,
-      current: r.current,
+      // not deployed: no production serves it, so it is no project's current release (ISS-2188)
+      current: r.deployed && r.current,
+      deployed: r.deployed,
+      stateLabel: r.stateLabel,
       name: r.name,
       summary: r.summary,
       releasedAt: r.releasedAt,

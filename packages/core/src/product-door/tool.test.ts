@@ -13,6 +13,7 @@ import type { McpContext, McpTool } from '../lib/tool.js';
 import { assertToolDeclaresAccess, toolGrantFor, toolGrantRefusal } from '../lib/tool-grant.js';
 import { forgeMcpInstructions } from '../mcp/server.js';
 import { issueProgress, scopeProgress } from './progress.js';
+import { stateProgress } from './releases-tool.js';
 import {
   forgeDesignTool,
   forgeIssuesTool,
@@ -220,6 +221,21 @@ describe('progress, as a person reads it', () => {
     ).toBe('Done: it landed on 2026-10-10. Nothing runs on it.');
     expect(issueProgress({ ...stamp, kind: 'ended', status: 'dropped' }, null).says).toBe(
       'It ended as dropped without landing. Nothing runs on it.',
+    );
+  });
+
+  it('says a shipped release of a project with no production is released, not deployed (ISS-2188)', () => {
+    const shipped = {
+      state: 'shipped' as const,
+      releasedAt: '2026-12-25T10:00:00.000Z',
+      waitingOn: { kind: 'none' } as never,
+      landedOn: null,
+    };
+    const notDeployed = stateProgress({ ...shipped, deployed: false })?.says ?? '';
+    expect(notDeployed).toContain('Released on 2026-12-25, not deployed');
+    expect(notDeployed).not.toMatch(/^Shipped/);
+    expect(stateProgress({ ...shipped, deployed: true })?.says).toBe(
+      'Shipped on 2026-12-25. Nothing runs on it.',
     );
   });
 
