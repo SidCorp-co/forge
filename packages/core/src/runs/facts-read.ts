@@ -1,6 +1,6 @@
 // the rows a page of runs is derived from, one statement per table (design agent-run-standing rev 1,
-// ISS-108): pipeline_runs, jobs, agent_sessions and the run ledger; the claim blob, the fleet key and deploy
-// locks; questions, release approvals and the kernel's own transitions
+// ISS-108): pipeline_runs, jobs, agent_sessions and the run ledger; questions and the kernel's own
+// transitions; and the six small tables a run holds a few rows in, in one statement together
 
 import {
   MASTER_SESSION_KIND,
@@ -218,25 +218,53 @@ function runRows(projectIds: string[], ids: string[]) {
        WHERE j.pipeline_run_id IN (${uuids(ids)})
        ORDER BY j.pipeline_run_id, j.queued_at DESC, j.created_at DESC`),
     loadRunLivenessByRunIds(ids),
-    q(sql`
-      SELECT run_id, issue_key, session_id, acquired_at FROM issue_leases
-       WHERE run_id IN (${uuids(ids)})`),
-    q(sql`
-      SELECT project_id, run_id, environment, subject, acquired_at, expires_at, reclaimed_from_run_id
-        FROM deploy_locks WHERE project_id IN (${uuids(projectIds)}) AND run_id IN (${uuids(ids)})`),
-    q(sql`
-      SELECT run_id, id, requested_at FROM release_approvals
-       WHERE run_id IN (${uuids(ids)}) AND decision IS NULL ORDER BY requested_at`),
-    q(sql`
-      SELECT DISTINCT ON (run_id) run_id, stage, verdict, started_at FROM release_attempts
-       WHERE run_id IN (${uuids(ids)}) ORDER BY run_id, started_at DESC`),
+    smallTables(projectIds, ids),
     latestFlips(ids),
     attemptsOf(projectIds, ids),
-    q(sql`
+  ]);
+}
+
+/** One table's rows as a JSON array, read inside {@link smallTables}' one statement. */
+const listed = (rows: SQL) => sql`coalesce((SELECT json_agg(x) FROM (${rows}) x), '[]'::json)`;
+
+/**
+ * The few rows a run holds in each of six small tables, in one statement where each was its own
+ * (ISS-2304 c4): fleet keys, deploy locks and their refusals, open approvals, the latest release
+ * attempt and the open phase. Every column a run's facts read off them is a date or text, so a row
+ * read back from JSON reads as it did.
+ */
+async function smallTables(projectIds: string[], ids: string[]) {
+  const [row] = await q(sql`
+    SELECT ${listed(sql`
+      SELECT run_id, issue_key, session_id, acquired_at FROM issue_leases
+       WHERE run_id IN (${uuids(ids)})`)} AS leases,
+           ${listed(sql`
+      SELECT project_id, run_id, environment, subject, acquired_at, expires_at, reclaimed_from_run_id
+        FROM deploy_locks WHERE project_id IN (${uuids(projectIds)}) AND run_id IN (${uuids(ids)})`)} AS locks,
+           ${listed(sql`
+      SELECT run_id, id, requested_at FROM release_approvals
+       WHERE run_id IN (${uuids(ids)}) AND decision IS NULL ORDER BY requested_at`)} AS approvals,
+           ${listed(sql`
+      SELECT DISTINCT ON (run_id) run_id, stage, verdict, started_at FROM release_attempts
+       WHERE run_id IN (${uuids(ids)}) ORDER BY run_id, started_at DESC`)} AS releases,
+           ${listed(sql`
       SELECT DISTINCT ON (run_id) run_id, phase FROM phase_journal
        WHERE ended_at IS NULL AND run_id IN (${uuids(ids)})
-       ORDER BY run_id, started_at DESC, attempt DESC`),
-  ]);
+       ORDER BY run_id, started_at DESC, attempt DESC`)} AS phases,
+           ${listed(sql`
+      SELECT project_id, run_id, environment, holder_run_id, holder_subject, holder_acquired_at,
+             refused_until, refused_at
+        FROM deploy_lock_refusals
+       WHERE project_id IN (${uuids(projectIds)}) AND run_id IN (${uuids(ids)})`)} AS lock_refusals`);
+  const list = (key: string) => (row?.[key] ?? []) as Row[];
+  return {
+    leases: list('leases'),
+    locks: list('locks'),
+    approvals: list('approvals'),
+    releases: list('releases'),
+    phases: list('phases'),
+    lockRefusals: list('lock_refusals'),
+  };
 }
 
 /** The issues each run carries, by its project and sequence number. */
@@ -341,19 +369,11 @@ async function tablesAcross(base: readonly BaseRun[]): Promise<Map<string, Table
       ) as Iterable<[string, { projectId: string; seq: number }]>,
     ).values(),
   ];
-  const [
-    [sessions, jobs, liveness, leases, locks, approvals, releases, flips, attempts, phases],
-    issues,
-    lockRefusals,
-  ] = await Promise.all([
+  const [[sessions, jobs, liveness, small, flips, attempts], issues] = await Promise.all([
     runRows(projectIds, ids),
     issueRowsOf(asked),
-    q(sql`
-      SELECT project_id, run_id, environment, holder_run_id, holder_subject, holder_acquired_at,
-             refused_until, refused_at
-        FROM deploy_lock_refusals
-       WHERE project_id IN (${uuids(projectIds)}) AND run_id IN (${uuids(ids)})`),
   ]);
+  const { leases, locks, approvals, releases, phases, lockRefusals } = small;
   const masterIds = [
     ...new Set(
       [...sessions.map((s) => str(s.parent_session_id)), ...jobs.map((j) => str(j.held_by))].filter(
