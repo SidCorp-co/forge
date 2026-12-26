@@ -19,7 +19,6 @@ export interface RoomKindRead {
   rooms: RoomKindMetrics[];
 }
 
-/** The recorded rocketchat messages of `projectId`'s conversations over `[since, until)`; the words stay in core. */
 export async function recordedRoomMessages(
   projectId: string,
   since: Date,
@@ -56,7 +55,6 @@ export async function recordedRoomMessages(
   });
 }
 
-/** Each room's owner as `projectId`'s bindings name him, by the rooms the project holds. */
 async function ownersOfRooms(projectId: string): Promise<Map<string, string | null>> {
   const owners = new Map<string, string | null>();
   for (const room of await heldRoomsOfProject(projectId)) {

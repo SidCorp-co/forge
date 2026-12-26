@@ -1059,6 +1059,10 @@
           "why": "The provider's own directory, the one place ISS-1071 puts a provider's name. Everything here is ABOUT support-api and no generic path reads it."
         },
         {
+          "glob": "packages/core/src/project-config/test-project-bound.ts",
+          "why": "The other half of the test-project rule (ISS-2111 c19): a project document declaring testProject is refused while the project holds a binding of the chat provider whose binding is a room; no registry capability says which provider is a room, as for test-project.ts."
+        },
+        {
           "glob": "packages/core/src/project-config/test-project.ts",
           "why": "The test-project rule (ISS-2111 c19) keeps a judge's scratch project off every room people read: the one binding it refuses is the chat room, so it names the chat provider whose binding is a room; no registry capability says which provider is a room."
         },
