@@ -7,6 +7,7 @@ import { roomMessagesOwed } from './master-voice-owed.js';
 import { no, type Outcome } from './outcome.js';
 import { postShapeNote } from './reply-shape.js';
 import { keepingSent, type SentPost } from './sent-posts.js';
+import { untrackedInThread, untrackedTakeNote } from './untracked-take.js';
 
 type MasterPostValue = Extract<Awaited<ReturnType<typeof postAsMaster>>, { ok: true }>['value'];
 
@@ -85,7 +86,19 @@ async function answerOf(actor: Actor, input: SupportMasterPostRequest): Promise<
   const standingNote = standing.length
     ? `Still owed in this thread: ${standing.map((m) => m.id).join(', ')}${input.answers ? ' (this post named others in `answers`)' : ' (this post named none)'}.`
     : '';
-  const note = [...(incidents ?? []), settledNote, standingNote, value.note, beside.note, shapeNote]
+  const takeNote =
+    out.value.thread && !input.tookAsk && !input.promise
+      ? untrackedTakeNote(await untrackedInThread(actor.projectId, out.value.rid, out.value.thread))
+      : '';
+  const note = [
+    ...(incidents ?? []),
+    settledNote,
+    standingNote,
+    value.note,
+    beside.note,
+    shapeNote,
+    takeNote,
+  ]
     .filter(Boolean)
     .join(' ');
   return { ok: true, value: { ...value, ...beside, ...(note ? { note } : {}) } };

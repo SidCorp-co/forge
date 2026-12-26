@@ -1,0 +1,1 @@
+**The owner's evening message names an ask a master took without marking it.** An ask left as an open wait and answered with no take mark, promise or record is listed in its own words, and the master is told how to record or close it.
