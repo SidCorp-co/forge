@@ -36,7 +36,7 @@ import {
 import { rootOf } from './master-post-root.js';
 import { askNotInVoicedThreadRefusal, promiseNotVoicedRefusal } from './master-promise.js';
 import { reportRefusal } from './master-report.js';
-import { homeOnly, masterVoiceOf } from './master-voice.js';
+import { masterVoiceOf } from './master-voice.js';
 import { askedNote, asksRefusal, resendRefusal } from './master-voice-asked.js';
 import { isVoiced, openVoicedThread, postInVoicedThread } from './master-voice-post.js';
 import { placedAs, postInOneVoice } from './one-voice.js';
@@ -50,6 +50,7 @@ import { boundButUndeclared, declareSupportRooms, roomIsBound } from './rooms.js
 import { isQuestionThread } from './rules.js';
 import { type SessionDoor, screenForThread } from './screen.js';
 import { placedConversation, sharedReach } from './shared-thread.js';
+import { homeOnly } from './room-home.js';
 import { insertAction, type RoomRow, roomsOfProject } from './store.js';
 import {
   postInThread,

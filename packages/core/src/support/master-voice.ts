@@ -12,6 +12,7 @@ import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.j
 import { emitEvent } from '../outbox/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { no, type Outcome } from './outcome.js';
+import { homeOnly } from './room-home.js';
 import type { RoomRow } from './store.js';
 import { scrubbedForRoom } from './thread.js';
 
@@ -28,9 +29,6 @@ export async function masterVoiceOf(
   if (!pair?.binding.active) return null;
   return masterVoiceTermsOf(pair.binding.config);
 }
-
-export const homeOnly = (room: Partial<Pick<RoomRow, 'kind' | 'scope'>>) =>
-  room.kind === 'operations' && room.scope === 'project';
 
 /** The ids of the projects whose masters a message of this room wakes: the room's home and every slug the block names, the home alone in a room kept to it. */
 export async function mastersOfVoicedRoom(

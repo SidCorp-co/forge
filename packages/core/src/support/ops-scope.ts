@@ -12,8 +12,8 @@ import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.j
 import { listIssues } from '../issues/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { readersOf } from './grants.js';
-import { homeOnly } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
+import { homeOnly } from './room-home.js';
 import type { RoomRow } from './store.js';
 
 export interface ScopedProject {
