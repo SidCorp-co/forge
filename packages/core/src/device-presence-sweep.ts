@@ -10,9 +10,11 @@ import { handOwnerNotice } from './support/index.js';
 type OwnerNotice = Parameters<typeof handOwnerNotice>[0];
 export const PRESENCE_DEBOUNCE_MINUTES = 15;
 export const PRESENCE_WINDOW_HOURS = 24;
+export const PRESENCE_CATCH_UP_MINUTES = 30;
 
 const MINUTE = 60_000;
 const roomlessLogged = new Set<string>();
+let lastSweepAt: Date | null = null;
 
 export type PresenceChange = 'offline' | 'back' | null;
 export function presenceChangeOf(a: {
@@ -78,12 +80,20 @@ async function episodesOf(now: Date): Promise<EpisodeRow[]> {
 const at = (v: string | Date) => new Date(v);
 const minutesBetween = (a: Date, b: Date) =>
   Math.max(0, Math.round((b.getTime() - a.getTime()) / MINUTE));
-export function presenceNoticeOf(row: EpisodeRow, now: Date): OwnerNotice | null {
+/** A change older than the catch-up window (or the sweep's last run, if earlier) is not told late. */
+export function catchUpFrom(now: Date, lastRunAt: Date | null): Date {
+  const window = now.getTime() - PRESENCE_CATCH_UP_MINUTES * MINUTE;
+  return new Date(Math.min(window, lastRunAt?.getTime() ?? window));
+}
+export function presenceNoticeOf(row: EpisodeRow, now: Date, since: Date): OwnerNotice | null {
   if (!row.project_id) return null;
   const offAt = at(row.off_at);
   const backAt = row.back_at === null ? null : at(row.back_at);
   const change = presenceChangeOf({ status: row.status, offAt, backAt, now });
   if (!change) return null;
+  const changedAt =
+    change === 'back' ? (backAt as Date) : new Date(offAt.getTime() + PRESENCE_DEBOUNCE_MINUTES * MINUTE);
+  if (changedAt.getTime() < since.getTime()) return null;
   const silentSince = row.last_seen_at && change === 'offline' ? at(row.last_seen_at) : offAt;
   const line =
     change === 'offline'
@@ -103,10 +113,12 @@ export function presenceNoticeOf(row: EpisodeRow, now: Date): OwnerNotice | null
 export async function sweepDevicePresence(
   now: Date = new Date(),
   tell: (n: OwnerNotice) => Promise<boolean> = handOwnerNotice,
+  lastRunAt: Date | null = null,
 ): Promise<{ told: number; owed: number }> {
   const out = { told: 0, owed: 0 };
+  const since = catchUpFrom(now, lastRunAt);
   for (const row of await episodesOf(now)) {
-    const notice = presenceNoticeOf(row, now);
+    const notice = presenceNoticeOf(row, now, since);
     if (!notice) {
       if (!row.project_id && !roomlessLogged.has(row.off_id)) {
         roomlessLogged.add(row.off_id);
@@ -132,7 +144,9 @@ export const devicePresenceTimer: Timer = {
   name: 'device-presence',
   cron: '* * * * *',
   run: async () => {
-    const out = await sweepDevicePresence();
+    const now = new Date();
+    const out = await sweepDevicePresence(now, handOwnerNotice, lastSweepAt);
+    lastSweepAt = now;
     if (out.told > 0) logger.info(out, 'device-presence: sweep told');
   },
 };

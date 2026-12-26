@@ -1,0 +1,1 @@
+**A deploy no longer announces the day's device flaps late.** A device going offline or coming back is told only within about 30 minutes of the change (or since the sweep last ran, if that is longer); an older change stays recorded and is not told.

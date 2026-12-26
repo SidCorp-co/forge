@@ -90,4 +90,30 @@ describe('ISS-2284: device presence notice', () => {
     expect(told.map((n) => n.key?.split(':')[2])).toEqual(['back', 'back']);
     expect(told[0]?.lines[0]).toMatch(/is back online at .+, after 4\d min offline\.$/);
   });
+
+  it('a deploy tells a return 5 min old and stays quiet on one 2 h old, still recorded', async () => {
+    const shift = async (deviceId: string, offMin: number, backMin: number) => {
+      await recordHeartbeat(deviceId, { lastSeenAt: new Date() }, undefined);
+      await db.execute(sql`
+        UPDATE kernel_transitions
+           SET created_at = now() - make_interval(mins => CASE WHEN to_status = 'offline'
+                 THEN ${offMin}::int ELSE ${backMin}::int END)
+         WHERE entity = 'device' AND entity_id = ${deviceId}`);
+    };
+    const old = await silentDevice();
+    const fresh = await silentDevice();
+    await shift(old.deviceId, 180, 120);
+    await shift(fresh.deviceId, 40, 5);
+    const d = door();
+    await sweepDevicePresence(new Date(), d.tell);
+    expect(mine(d.handed, old.deviceId)).toHaveLength(0);
+    expect(mine(d.handed, fresh.deviceId).map((n) => n.key?.split(':')[2])).toEqual(['back']);
+    const recorded = (await db.execute(sql`
+      SELECT count(*)::int AS n FROM kernel_transitions
+       WHERE entity = 'device' AND entity_id = ${old.deviceId} AND to_status = 'online'`)) as unknown as Array<{ n: number }>;
+    expect([...recorded][0]?.n).toBeGreaterThanOrEqual(1);
+    const late = door();
+    await sweepDevicePresence(new Date(), late.tell, minutes(-150));
+    expect(mine(late.handed, old.deviceId).map((n) => n.key?.split(':')[2])).toEqual(['back']);
+  });
 });
