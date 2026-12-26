@@ -103,6 +103,8 @@ export const ISSUE_TRANSITION_REFUSAL_CODES = [
 	"UNDO_NOT_REOPENED_FROM_CLOSE",
 	/** The edge a wrongful close's undo takes, sent through the transition door instead of the undo door. */
 	"UNDO_ONLY_BY_ACT",
+	/** The undo of a drop asked {@link DROP_UNDO_WINDOW_MS} or more after the issue's latest drop (ISS-2314). */
+	"UNDO_WINDOW_EXPIRED",
 	/** A body key the move does not take, `note` among them: named, with the keys it does (ISS-566). */
 	"TRANSITION_FIELD_UNKNOWN",
 	/** `cause` or `evidence` on a move whose target is not `reopen`: only a reopen names a cause (ISS-927). */
@@ -273,6 +275,7 @@ export const ISSUE_GUARDS = [
 	"fail_routed",
 	"filing_released",
 	"undone",
+	"drop_undone",
 ] as const;
 export type IssueGuard = (typeof ISSUE_GUARDS)[number];
 
@@ -287,6 +290,21 @@ const MOVE = "project.write";
  *  `awaiting_release`, whose own edge to `closed` takes that delivery too, `reopen`, whose
  *  edge to `closed` is the way back (`fail_routed`), which takes it too, and `draft`, whose edge to
  *  `closed` is an owed filing's release (`filing_released`), which takes it too. */
+/** How long after an issue's latest drop the drop may be undone; refused from the cutoff on (REQ-154). */
+export const DROP_UNDO_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Where an undone drop may return the issue straight to: the status it was dropped from, where that
+ *  status is one of these. From any other (`in_progress`, whose run the drop ended, or
+ *  `needs_info`, whose question the drop withdrew) it returns to `on_hold` for review (REQ-154). */
+export const DROP_RESTORABLE_STATUSES: readonly IssueStatus[] = [
+	"draft",
+	"open",
+	"reopen",
+	"approved",
+	"awaiting_release",
+	"on_hold",
+];
+
 const DESIGN_CLOSABLE_STATUSES: readonly IssueStatus[] = [
 	"open",
 	"in_progress",
@@ -346,6 +364,7 @@ export const ISSUE_MACHINE = defineMachine({
 		"b65627cc",
 		"a7a32987",
 		"c32a2a12",
+		"a346678a",
 	],
 	design: { flow: "issue-lifecycle", revision: 27 },
 	states: ISSUE_STATUSES,
@@ -506,6 +525,18 @@ export const ISSUE_MACHINE = defineMachine({
 			guards: ["undone", "merged"],
 		},
 
+		// a drop undone (ISS-2314): within the window, with a reason, back to the status it was dropped
+		// from where that is one of DROP_RESTORABLE_STATUSES, else to `on_hold`; the guard reads which
+		...DROP_RESTORABLE_STATUSES.map(
+			(to): IssueEdge => ({
+				from: "dropped",
+				to,
+				act: "drop.undone",
+				permission: MOVE,
+				guards: ["drop_undone"],
+			}),
+		),
+
 		...fromEach(DESIGN_CLOSABLE_STATUSES, "closed", {
 			act: "design.delivered",
 			permission: MOVE,
@@ -580,8 +611,9 @@ export function issueMovesFrom(
 			(e) =>
 				!e.guards.includes("fail_routed") || (designOnly && e.to === "closed"),
 		)
-		// a wrongful close's undo is the undo door's named act (ISS-1653), never a menu's
-		.filter((e) => !e.guards.includes("undone"))
+		// a wrongful close's undo is the undo door's named act (ISS-1653), never a menu's; a drop's
+		// undo returns to the one status its drop record names, which no menu reads (ISS-2314)
+		.filter((e) => !e.guards.includes("undone") && !e.guards.includes("drop_undone"))
 		// an owed filing's close is its release's, made by the shipped-in record and never from a menu
 		.filter(
 			(e) =>

@@ -60,6 +60,7 @@ import {
 } from './run-holder.js';
 import { isBlankPlan } from './transition-evidence.js';
 import { claimDoor, edgeFault, quote } from './transition-faults.js';
+import { type DropUndo, dropUndoVerdict } from './drop-undo.js';
 import { type UndoAct, undoFault, undoNote } from './undo-guard.js';
 import { issueHolder } from './work-state.js';
 
@@ -310,6 +311,7 @@ function entryGuardsOf(to: IssueStatus): readonly string[] {
 
 type IssueGuardContext = Omit<GuardContext, 'from' | 'to' | 'executor'> & {
   undo?: UndoAct | undefined;
+  dropUndone?: { value: DropUndo | null } | undefined;
   recoveringRunId?: string | null | undefined;
   failReturned?: { note: string | null } | undefined;
   closeMoves?: { moves: MovedCriterion[] } | undefined;
@@ -374,6 +376,13 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
       refusalOf(await filingReleasedGuard(ctxOf(input), base.facts.filing ?? null)),
     not_releasing: (input) => releaseClaimRefusal(input.tx, input.row.id),
     undone: async (input) => undoRefusal(ctxOf(input), 'close'),
+    drop_undone: async (input) => {
+      const row = { id: input.row.id, status: input.row.status as IssueStatus };
+      const verdict = await dropUndoVerdict(input.tx, row, base.transitionReason, { to: input.to });
+      if ('fault' in verdict) return refusalOf(verdict.fault);
+      if (base.dropUndone) base.dropUndone.value = verdict;
+      return null;
+    },
     fail_routed: async (input) => {
       const ctx = ctxOf(input);
       // a wrongful reopen taken back to `closed` is the undo act's, whatever the design says
