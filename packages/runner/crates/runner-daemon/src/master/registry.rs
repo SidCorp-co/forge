@@ -712,7 +712,10 @@ mod unplaced_repeat_tests {
         let masters = Masters::new();
         let t0 = Instant::now();
         let why = || Unplaced::NoRepoPath;
-        assert!(masters.note_unplaced_at("p", why(), t0), "first sighting is news");
+        assert!(
+            masters.note_unplaced_at("p", why(), t0),
+            "first sighting is news"
+        );
         assert!(!masters.note_unplaced_at("p", why(), t0 + Duration::from_secs(14 * 60)));
         assert!(
             masters.note_unplaced_at("p", why(), t0 + Duration::from_secs(15 * 60)),
