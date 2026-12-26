@@ -378,13 +378,13 @@ export async function fetchThreadMessages(
   return Array.isArray(raw) ? mapMessages(raw, auth.serverUrl) : null;
 }
 
-export class ChatPostRefused extends Error {
+export class ChatPostFailed extends Error {
   constructor(
     readonly status: number,
     message: string,
   ) {
     super(message);
-    this.name = 'ChatPostRefused';
+    this.name = 'ChatPostFailed';
   }
 }
 
@@ -402,10 +402,10 @@ export async function postRoomMessage(
     ...(attachments?.length ? { attachments } : {}),
   });
   if (!res.ok)
-    throw new ChatPostRefused(res.status, `chat.postMessage failed with status ${res.status}`);
+    throw new ChatPostFailed(res.status, `chat.postMessage failed with status ${res.status}`);
   if (res.body === undefined) throw new Error('chat.postMessage answered a body that is not JSON');
   if (res.body?.success === false) {
-    throw new ChatPostRefused(
+    throw new ChatPostFailed(
       res.status,
       `chat.postMessage rejected: ${(res.body.error as string | undefined) ?? 'unknown error'}`,
     );

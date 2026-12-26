@@ -6,8 +6,7 @@ import { runners } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { utf16String } from '../lib/utf16-string.js';
 import { clearMasterFailures, openMasterFailure } from './master-failures.js';
-import { TERMINAL_SESSION_STATUSES } from './master-outage.js';
-import { judgeFailingPlacement } from './master-outage.js';
+import { judgeFailingPlacement, TERMINAL_SESSION_STATUSES } from './master-outage.js';
 
 export const PLACEMENT_WIRE_MAX = 50;
 export const PLACEMENT_DETAIL_UNITS = 600;

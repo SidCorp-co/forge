@@ -1,5 +1,5 @@
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
-import { ChatPostRefused } from '../integrations/rocketchat/index.js';
+import { ChatPostFailed } from '../integrations/rocketchat/index.js';
 import { reportFailure } from '../lib/error-tracking.js';
 import { type Actor, postAsMaster } from './master-post.js';
 import { askShapeNote, type OwedInRoom, owedAfterPost } from './master-voice-asked.js';
@@ -25,12 +25,12 @@ export async function masterPostAnswer(
   } catch (err) {
     const first = sent[0];
     if (first) return failedAfterSend(actor, first, err);
-    if (err instanceof ChatPostRefused) return chatRefused(input.rid, err);
+    if (err instanceof ChatPostFailed) return chatRefused(input.rid, err);
     throw err;
   }
 }
 
-function chatRefused(rid: string | undefined, err: ChatPostRefused): MasterPostAnswer {
+function chatRefused(rid: string | undefined, err: ChatPostFailed): MasterPostAnswer {
   const why =
     err.status === 401 || err.status === 403
       ? `refused the bot's credential (${err.status}): its account may be deactivated or its token revoked, and a Rocket.Chat admin must restore the bot`

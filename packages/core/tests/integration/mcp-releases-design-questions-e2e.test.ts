@@ -258,7 +258,6 @@ describe('forge_releases', () => {
       version: '9.9.9',
       decision: 'approve',
     });
-    // a project declaring production is decided on a cut run, never a draft (ISS-2095)
     expect(codeOf(unknown)).toBe('RELEASE_DRAFT_NOT_APPROVABLE');
     const missing = await mcp('owner', 'forge_releases', { action: 'get', projectId });
     expect(codeOf(missing)).toBe('BAD_REQUEST');

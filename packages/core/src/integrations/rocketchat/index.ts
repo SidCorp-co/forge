@@ -37,7 +37,7 @@ export { roomForProject } from './project-room.js';
 export {
   type BotMembership,
   buildMessagePermalink,
-  ChatPostRefused,
+  ChatPostFailed,
   fetchBotMembership,
   fetchBotRooms,
   fetchMessage,

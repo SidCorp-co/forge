@@ -445,7 +445,6 @@ describe('ISS-2207: the boot sweep carries only what is genuinely owed (the 460 
     const carried = await rows<{ text: string }>(
       sql`SELECT input->>'text' AS text FROM support_actions WHERE room_id = ${roomId}::uuid AND output ? 'voiced' ORDER BY created_at`,
     );
-    // the carry writes both rows in one millisecond, so their created_at ties: which, not in what order
     expect(carried.map((c) => c.text).sort()).toEqual(['owed 1', 'owed 2']);
     expect(await owedTo(w.projectId)).toEqual(['owed 1', 'owed 2']);
   });

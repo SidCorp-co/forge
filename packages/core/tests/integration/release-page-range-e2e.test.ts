@@ -33,8 +33,6 @@ import { plantLiveBuild } from '../helpers/live-build.js';
 import { BUILD, MERGED, releasePageWorld } from '../helpers/release-page-world.js';
 import { declareProductionDocument, releaseWorld } from '../helpers/release-world.js';
 
-// the branch production deploys from reads at the commit the approval names, on a planted host
-// that answers no other read, so the world keeps no source host for anything else (ISS-2208)
 vi.mock('../../src/integrations/source-host/index.js', async (original) =>
   (await import('../helpers/cleanup-source.js')).mockedSourceHost(await original()),
 );
