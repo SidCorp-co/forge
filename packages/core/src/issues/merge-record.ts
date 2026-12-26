@@ -534,12 +534,6 @@ export async function writeMarkForward(
         sql`lower(${issues.mergedCommitSha}) = ${args.held}`,
       ),
     )
-    .returning({
-      mergedAt: issues.mergedAt,
-      mergedCommitSha: issues.mergedCommitSha,
-      mergedLanding: issues.mergedLanding,
-      mergedArtifacts: issues.mergedArtifacts,
-      mergedTarget: issues.mergedTarget,
-    });
+    .returning({ ...stampColumns, mergedTarget: issues.mergedTarget });
   return wrote ?? null;
 }
