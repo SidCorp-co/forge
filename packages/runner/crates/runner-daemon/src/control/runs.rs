@@ -1071,12 +1071,13 @@ mod tree_tests {
             closed.ok,
             "the project's next master was refused: {closed:?}"
         );
-        let held = ctl.ledger.lock().unwrap();
-        let run = held.as_ref().unwrap().run(&run_id).unwrap().unwrap();
+        let run = {
+            let held = ctl.ledger.lock().unwrap();
+            held.as_ref().unwrap().run(&run_id).unwrap().unwrap()
+        };
         assert_eq!(run.ended_by.as_deref(), Some("master"));
         let why = run.ended_reason.unwrap_or_default();
         assert!(why.contains("sess-next") && why.contains(MASTER), "{why}");
-        drop(held);
         let again = declare_over(&ctl, &tree, "sess-next").await;
         assert!(
             again.ok,
