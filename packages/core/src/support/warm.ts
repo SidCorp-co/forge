@@ -16,6 +16,7 @@ import { hasReady, roomsOfProjects, roomsToWarm } from './delivery.js';
 import { deliverWaiting, handTurn } from './dispatch.js';
 import { noteTurn } from './last-turn.js';
 import { masterVoiceOf } from './master-voice.js';
+import { rewakeOwedMasters } from './master-voice-rewake.js';
 import { replayPlacedRooms } from './replay.js';
 import { titleWords } from './room-read-words.js';
 import { roomWithSession, sessionToHand } from './room-session.js';
@@ -138,7 +139,12 @@ export async function warmProjectRooms(projectId: string): Promise<void> {
 
 /** A box came online: every room of the projects it serves is warmed, resident or not. */
 export async function warmRoomsOfDevice(deviceId: string): Promise<void> {
-  for (const roomId of await roomsOfProjects(await deviceProjectIds(deviceId))) {
+  const projectIds = await deviceProjectIds(deviceId);
+  // a converted room holds no session to warm: what it owes wakes its project's master again (ISS-1963)
+  await rewakeOwedMasters(projectIds).catch((err) =>
+    logger.error({ err, deviceId }, "support: waking a converted room's master failed"),
+  );
+  for (const roomId of await roomsOfProjects(projectIds)) {
     await warmSupportRoom(roomId, 'online').catch((err) =>
       logger.error({ err, roomId, deviceId }, 'support: warming a room failed'),
     );

@@ -13,6 +13,7 @@ import { carryDroppedNotesToMasters } from '../../src/support/master-voice-notes
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { recordStatusDue } from '../../src/support/master-voice-status.js';
 import { roomById } from '../../src/support/store.js';
+import { warmRoomsOfDevice } from '../../src/support/warm.js';
 import { roomAuth } from '../../src/support/thread.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -23,6 +24,8 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-voice-owed.ts
 // @direct-test-of packages/core/src/support/master-voice-person.ts
 // @direct-test-of packages/core/src/support/dispatch.ts
+// @direct-test-of packages/core/src/support/master-voice-rewake.ts
+// @direct-test-of packages/core/src/support/warm.ts
 //
 // ISS-1885 (REQ-128 BC-6, BC-11), sidpeak 18/12: a member's @babo request got no status for 20 hours
 // because her seat on the project read as the team reporting and so owed the master nothing; four facts
@@ -221,5 +224,66 @@ describe('BC-6, BC-11: a wait past 10 minutes is a fact on the record, once', ()
       sql`SELECT count(*)::int AS n FROM support_actions WHERE tool = 'status_due' AND room_id = ${roomId}::uuid`,
     );
     expect(n?.n).toBe(1);
+  });
+});
+
+// ISS-2288 c8 (ISS-1963 c1): a converted room's @babo request, with its master off, its box disconnected, or
+// its master busy, is held and its project's master woken when the box is there to hear it; no room bot starts
+describe('ISS-1963 c1: a request is held and its master woken whatever state the master is in', () => {
+  const wakesFor = async (askId: string) =>
+    rows<{ project: string }>(
+      sql`SELECT payload->>'projectId' AS project FROM pipeline_outbox WHERE type = 'roomAsk.asked' AND payload->>'askId' = ${askId}`,
+    );
+  const request = (thread: string, text: string) =>
+    seedMember({
+      thread,
+      text,
+      key: 'u-lan',
+      at: ago(5 * MIN),
+      input: { addressed: 'you' },
+      output: { voiced: { projects: [w.projectId], basis: 'only' } },
+    });
+  const noRoomBot = async () => {
+    expect((await roomById(roomId))?.sessionId ?? null).toBeNull();
+    expect(w.box.turns.filter((t) => t.event === 'agent:start')).toHaveLength(0);
+  };
+  const masterSession = async (status: 'running' | 'completed') => {
+    const run = crypto.randomUUID();
+    await db.execute(
+      sql`INSERT INTO pipeline_runs (id, project_id, kind, status, started_at, metadata) VALUES (${run}::uuid, ${w.projectId}::uuid, 'system', 'running', now(), '{}'::jsonb)`,
+    );
+    await db.execute(
+      sql`INSERT INTO agent_sessions (project_id, device_id, pipeline_run_id, kind, status, started_at) VALUES (${w.projectId}::uuid, ${w.box.deviceId}::uuid, ${run}::uuid, 'master', ${status}, now())`,
+    );
+  };
+  const clearMasters = () =>
+    db.execute(
+      sql`DELETE FROM agent_sessions WHERE project_id = ${w.projectId}::uuid AND kind = 'master'`,
+    );
+
+  for (const state of ['off', 'disconnected', 'busy'] as const) {
+    it(`holds the request and wakes this project's master when its master is ${state}`, async () => {
+      await clear();
+      await clearMasters();
+      if (state === 'off') await masterSession('completed');
+      if (state === 'busy') await masterSession('running');
+      const id = await request(`R-${state}`, `@babo the import of ${state} failed again`);
+      // the box comes online (after a disconnect, a restart, or with its master off or busy) and is told again
+      await warmRoomsOfDevice(w.box.deviceId);
+      expect((await roomMessagesOwed(w.projectId)).map((m) => m.id)).toEqual([id]);
+      expect((await wakesFor(id)).map((r) => r.project)).toEqual([w.projectId]);
+      await noRoomBot();
+    });
+  }
+
+  it('wakes nobody once a post answered the request', async () => {
+    await clear();
+    const id = await request('R-done', '@babo is the import done?');
+    await db.execute(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+          VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'R-done', 'routed', 'session', 'master_post', ${JSON.stringify({ text: 'Done.', answers: [id] })}::jsonb, now())`,
+    );
+    await warmRoomsOfDevice(w.box.deviceId);
+    expect(await wakesFor(id)).toEqual([]);
   });
 });
