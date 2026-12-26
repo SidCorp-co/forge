@@ -91,7 +91,9 @@ export function presenceNoticeOf(row: EpisodeRow, now: Date, since: Date): Owner
   const change = presenceChangeOf({ status: row.status, offAt, backAt, now });
   if (!change) return null;
   const changedAt =
-    change === 'back' ? (backAt as Date) : new Date(offAt.getTime() + PRESENCE_DEBOUNCE_MINUTES * MINUTE);
+    change === 'back'
+      ? (backAt as Date)
+      : new Date(offAt.getTime() + PRESENCE_DEBOUNCE_MINUTES * MINUTE);
   if (changedAt.getTime() < since.getTime()) return null;
   const silentSince = row.last_seen_at && change === 'offline' ? at(row.last_seen_at) : offAt;
   const line =

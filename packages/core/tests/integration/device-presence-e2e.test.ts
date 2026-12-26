@@ -110,7 +110,9 @@ describe('ISS-2284: device presence notice', () => {
     expect(mine(d.handed, fresh.deviceId).map((n) => n.key?.split(':')[2])).toEqual(['back']);
     const recorded = (await db.execute(sql`
       SELECT count(*)::int AS n FROM kernel_transitions
-       WHERE entity = 'device' AND entity_id = ${old.deviceId} AND to_status = 'online'`)) as unknown as Array<{ n: number }>;
+       WHERE entity = 'device' AND entity_id = ${old.deviceId} AND to_status = 'online'`)) as unknown as Array<{
+      n: number;
+    }>;
     expect([...recorded][0]?.n).toBeGreaterThanOrEqual(1);
     const late = door();
     await sweepDevicePresence(new Date(), late.tell, minutes(-150));
