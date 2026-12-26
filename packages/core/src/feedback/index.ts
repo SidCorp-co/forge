@@ -51,6 +51,7 @@ export { type ForgeCaller, resolveForgeSource } from './forge-source.js';
 export { fileHandoff, type HandedItem, type Handoff } from './handoff.js';
 export { feedbackStandingsOf, listFeedbackAs, listFeedbackIn } from './list-page-read.js';
 export { linkedOf, phaseIn } from './list-read.js';
+export { ownMovesOf } from './list-standing.js';
 export { sweepResolvedFeedback } from './loop-check.js';
 export { shipEvidenceOf, shipEvidenceOfShipped } from './loop-close.js';
 export { sendMessage } from './messages.js';
