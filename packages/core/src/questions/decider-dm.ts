@@ -13,6 +13,7 @@ export interface DmQuestion {
   id: string;
   projectId: string;
   askedOf: string;
+  steps: (typeof agentQuestions.$inferSelect)['steps'];
 }
 
 /** The open questions put to their decider in direct room `rid`, newest first. */
@@ -22,6 +23,7 @@ export async function openQuestionsOfDm(rid: string): Promise<DmQuestion[]> {
       id: agentQuestions.id,
       projectId: agentQuestions.projectId,
       askedOf: agentQuestions.askedOfUserId,
+      steps: agentQuestions.steps,
     })
     .from(agentQuestions)
     .where(

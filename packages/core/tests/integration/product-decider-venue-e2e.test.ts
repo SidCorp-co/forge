@@ -341,6 +341,42 @@ describe('a product question goes where the project says (REQ-136, ISS-2112)', (
     expect(chat.posts[0]?.to).toMatchObject({ kind: 'dm' });
   });
 
+  it('ISS-1978 c7: the decider answering in that direct message answers the question, no thread needed', async () => {
+    ok(await setVenue(projectId, { kind: 'dm' }));
+    const dm = `dm-${chatId}`;
+    await rows(sql`UPDATE agent_questions SET decider_dm_rid = NULL WHERE decider_dm_rid = ${dm}`);
+    const asked = await ask('DM reply: may exports carry drafts?');
+    const { takeDeciderReply } = await import('../../src/support/decider-reply.js');
+    const said = (userId: string, rid = `dm-${chatId}`) =>
+      ({
+        id: randomUUID(),
+        rid,
+        text: 'No',
+        userId,
+        isSystem: false,
+        isEdited: false,
+        images: [],
+      }) as never;
+    const question = async () =>
+      (
+        await rows<{ status: string; by: string | null }>(
+          sql`SELECT status, steps->-1->>'answeredBy' AS by FROM agent_questions WHERE id = ${asked.id as string}`,
+        )
+      )[0];
+    expect(await takeDeciderReply(said('chat-someone-else'))).toBe(false);
+    expect(await takeDeciderReply(said(chatId, 'dm-elsewhere'))).toBe(false);
+    expect((await question())?.status).toBe('open');
+    expect(await takeDeciderReply(said(chatId))).toBe(true);
+    expect(await question()).toEqual({ status: 'answered', by: decider });
+    // two open in one direct message: the reply is no guess at either, both stay open
+    const two = [await ask('DM two: first?'), await ask('DM two: second?')];
+    expect(await takeDeciderReply(said(chatId))).toBe(false);
+    const open = await rows<{ id: string }>(
+      sql`SELECT id FROM agent_questions WHERE status = 'open' AND decider_dm_rid = ${dm}`,
+    );
+    expect(open.map((r) => r.id).sort()).toEqual(two.map((q) => q.id as string).sort());
+  });
+
   it('a thread of a room the project does not hold is refused by name and falls back to nothing', async () => {
     ok(await setVenue(projectId, { kind: 'thread', rid: 'rid-not-ours', tmid: 'tmid-crm' }));
     const delivery = (await ask('Unbound: may exports carry drafts?')).delivery as Doc;

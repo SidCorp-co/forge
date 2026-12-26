@@ -297,7 +297,7 @@ class RocketChatConnectionManager {
     // never under a copy taken when the socket was dialled (REQ-75 r5)
     ac.routes = await buildRoutes(connectionId);
     const route = ac.routes.get(m.rid);
-    if (!m.isEdited && m.tmid && (await takeDeciderReply(m))) return;
+    if (!m.isEdited && (m.tmid || !route) && (await takeDeciderReply(m))) return;
     if (!route) {
       // a room no binding names, a direct message with the bot included, is nobody's to answer
       logger.debug({ connectionId, rid: m.rid }, 'rocketchat: no binding for room; ignoring');
