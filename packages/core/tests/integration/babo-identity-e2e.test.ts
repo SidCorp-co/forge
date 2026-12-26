@@ -106,6 +106,19 @@ describe('a Babo turn writes as Babo (BC-4, BC-6)', () => {
 });
 
 describe('an owner question goes through one representative per group (BC-6)', () => {
+  const choice = (id: string, label: string) => ({
+    id,
+    label,
+    authority: 'writer' as const,
+    bindsTo: 'this_call' as const,
+    executedBy: 'core' as const,
+    fingerprint: 'babo-identity',
+  });
+  const dropOrKeep = {
+    shape: 'choice' as const,
+    options: [choice('drop', 'Drop it'), choice('keep', 'Keep it')],
+    recommendedOptionId: 'drop',
+  };
   const ask = async (userId: string, projectId: string, product: boolean) =>
     askAs({
       userId,
@@ -115,7 +128,8 @@ describe('an owner question goes through one representative per group (BC-6)', (
       serious: true,
       prompt: 'May I drop the old export?',
       blockerKind: 'human',
-      answer: { shape: 'free_text', needed: 'yes or no' },
+      // a product question offers its options with the one recommended (QUESTION_PRODUCT_NOT_A_QUESTION)
+      answer: product ? dropOrKeep : { shape: 'free_text', needed: 'yes or no' },
       about: { requirement: await requirementOf(projectId) },
     });
 
