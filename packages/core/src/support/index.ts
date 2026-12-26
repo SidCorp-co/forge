@@ -28,6 +28,7 @@ import { briefGrantRefusals } from './brief-grant.js';
 import { registerSupportCaseAnswer } from './case-answer.js';
 import { sweepStrandedAnswers } from './case-answer-sweep.js';
 import { repointVoicedRoomCases } from './case-repoint.js';
+import { resumeCollected } from './collect.js';
 import { takeDeciderReply } from './decider-reply.js';
 import { sendDirectTurn } from './direct-turn.js';
 import { deliverWaiting, drainSupportRooms } from './dispatch.js';
@@ -167,6 +168,12 @@ export {
  * live path nothing waits for it.
  */
 export async function recoverSupportRooms(): Promise<void> {
+  await resumeCollected().catch((err) =>
+    logger.error(
+      { err },
+      'support: collected messages whose turn never started were not queued again',
+    ),
+  );
   await receiveOwed();
   for (const roomId of await settleInjects()) await deliverWaiting(roomId);
   await drainSupportRooms();

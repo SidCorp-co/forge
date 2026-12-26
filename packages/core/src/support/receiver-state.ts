@@ -114,6 +114,11 @@ const QUEUED_ROW: SQL = sql`(${supportActions.kind} = 'message_in' AND ${STATE} 
 
 export const COLLECT_CHUNK = 10;
 
+// a collected message is history: placing it wakes no master, as the backlog's does (receiver.ts:fromBacklog)
+const collectedMark = sql`jsonb_build_object(
+  'collected', COALESCE((${supportActions.output}->'receiver'->>'collected')::int, 0) + 1,
+  'backlogTries', GREATEST(COALESCE((${supportActions.output}->'receiver'->>'backlogTries')::int, 0), 1))`;
+
 export async function queueCollected(
   tx: Tx,
   ids: readonly string[],
@@ -123,13 +128,13 @@ export async function queueCollected(
   const rows = await tx
     .update(supportActions)
     .set({
-      output: sql`jsonb_set(COALESCE(${supportActions.output}, '{}'::jsonb) - 'voiced', '{receiver}', ${JSON.stringify({ state: 'queued', attempt: 0, at: now.toISOString() })}::jsonb)`,
+      output: sql`jsonb_set(COALESCE(${supportActions.output}, '{}'::jsonb) - 'voiced', '{receiver}', ${JSON.stringify({ state: 'queued', attempt: 0, at: now.toISOString() })}::jsonb || ${collectedMark})`,
     })
     .where(
       and(
         inArray(supportActions.id, [...ids]),
-        NOT_IN_RECEIVER,
-        sql`${STATE} IS DISTINCT FROM 'queued'`,
+        // a collected message is old, so the hold's age bound never covers it: one in a turn stays there
+        sql`COALESCE(${STATE}, '') NOT IN ('queued', 'pending', 'receiving')`,
       ),
     )
     .returning({ id: supportActions.id });

@@ -29,7 +29,7 @@ const collectQuery = zValidator(
 const ADMIN = requiresOnParam('project.admin', 'id');
 const READ = requiresOnParam('project.read', 'id');
 
-type Per = { room: string; rid: string } & CollectRead & { queued?: number };
+type Per = { room: string; rid: string } & CollectRead & { offered?: number };
 
 async function run(
   projectId: string,

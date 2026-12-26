@@ -1,0 +1,1 @@
+**Collecting a room's history places it without stalling live messages.** A collected window goes to the receiver ten messages of one thread at a time, a live message first; placing it wakes no master, a turn that never started is queued again, a second collect leaves a running turn alone, and the read reports placed, queued and remaining (ISS-2109).

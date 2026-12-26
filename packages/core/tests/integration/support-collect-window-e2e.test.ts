@@ -5,6 +5,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { resumeCollected } from '../../src/support/collect.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -15,12 +16,33 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/collect-route.ts
 // @direct-test-of packages/core/src/support/receiver-state.ts
 // @direct-test-of packages/core/src/support/receiver-turn.ts
+// @direct-test-of packages/core/src/support/index.ts
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
 const w = new SupportWorld();
 let chat: StandInRocketChat;
 const turns: ReceiverTurn[] = [];
+
+type CollectRoom = {
+  placed: number;
+  placedByCollect: number;
+  unplaced: number;
+  queued: number;
+  inReceiver: number;
+  threads: unknown[];
+};
+const total = (rooms: CollectRoom[], k: keyof Omit<CollectRoom, 'threads'>) =>
+  rooms.reduce((n, r) => n + r[k], 0);
+
+const wakesOf = async (of: { id: string }[]) =>
+  (
+    await rows<{ n: number }>(sql`SELECT count(*)::int AS n FROM pipeline_outbox
+       WHERE type = 'roomAsk.asked' AND payload->>'askId' IN (${sql.join(
+         of.map((r) => sql`${r.id}`),
+         sql`, `,
+       )})`)
+  )[0]?.n;
 
 const collectUrl = (q = '') => `/api/projects/${w.projectId}/support/collect${q}`;
 const read = async (since: string, until: string) => {
@@ -30,7 +52,7 @@ const read = async (since: string, until: string) => {
     collectUrl(`?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}`),
   );
   expect(out.status, JSON.stringify(out.body)).toBe(200);
-  return (out.body.collect as { rooms: { unplaced: number; threads: unknown[] }[] }).rooms;
+  return (out.body.collect as { rooms: CollectRoom[] }).rooms;
 };
 
 beforeAll(async () => {
@@ -103,5 +125,101 @@ describe('a door collects a window of a room through the receiver (D1)', () => {
     expect(JSON.stringify(bad.body)).toContain('longer than 31 days');
     const none = await read('2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z');
     expect(none.reduce((n, r) => n + r.unplaced, 0)).toBe(0);
+  });
+
+  it('places a planted window of week-old history chunk by chunk, a live message arriving meanwhile first, waking no master', async () => {
+    const planted = new Date();
+    const first = await chat.say(chat.bob, 'window probe a0');
+    for (let i = 1; i < 12; i++) await chat.say(chat.bob, `window probe a${i}`, first);
+    const second = await chat.say(chat.bob, 'window probe b0');
+    for (let i = 1; i < 8; i++) await chat.say(chat.bob, `window probe b${i}`, second);
+    await untilReceived();
+    const old = await rows<{ id: string }>(sql`
+      UPDATE support_actions SET created_at = created_at - interval '3 days',
+             input = jsonb_set(input, '{ts}', to_jsonb((COALESCE((input->>'ts')::timestamptz, created_at) - interval '3 days')::text))
+       WHERE kind = 'message_in' AND input->>'text' LIKE 'window probe %' AND created_at >= ${planted.toISOString()}::timestamptz
+      RETURNING id`);
+    expect(old.length).toBe(20);
+    await rows(sql`DELETE FROM conversation_placements p USING conversation_messages cm, support_actions m
+                    WHERE p.message_id = cm.id AND cm.conversation_id = m.conversation_id
+                      AND cm.external_id = m.external_id AND m.input->>'text' LIKE 'window probe %'`);
+    const since = new Date(Date.now() - 4 * 86_400_000).toISOString();
+    const until = new Date(Date.now() - 86_400_000).toISOString();
+    const red = await read(since, until);
+    expect([total(red, 'unplaced'), total(red, 'placed')]).toEqual([20, 0]);
+
+    const order: string[][] = [];
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    w.box.receiverModel = async (turn, tree) => {
+      order.push(turn.place.map((m) => m.text));
+      if (order.length === 1) await held;
+      await placeEach(turn, tree);
+    };
+    const wokenBefore = await wakesOf(old);
+    const run = await api(w.owner, 'POST', collectUrl(), { since, until });
+    expect(run.status, JSON.stringify(run.body)).toBe(200);
+    const queued = (run.body.collect as { rooms: (CollectRoom & { offered: number })[] }).rooms;
+    expect(queued.reduce((n, r) => n + r.offered, 0)).toBe(20);
+    await expect.poll(() => order.length, { timeout: 20_000 }).toBe(1);
+    const mid = await read(since, until);
+    expect(total(mid, 'queued') + total(mid, 'inReceiver')).toBe(20);
+    const again = await api(w.owner, 'POST', collectUrl(), { since, until });
+    expect(
+      (again.body.collect as { rooms: { offered: number }[] }).rooms.reduce(
+        (n, r) => n + r.offered,
+        0,
+      ),
+    ).toBe(0);
+
+    const live = await chat.say(chat.bob, 'live while collecting');
+    await expect
+      .poll(
+        async () =>
+          (
+            await rows<{ n: number }>(sql`SELECT count(*)::int AS n FROM support_actions
+               WHERE external_id = ${live} AND kind = 'message_in' AND output->'receiver'->>'state' = 'pending'`)
+          )[0]?.n,
+        { timeout: 20_000 },
+      )
+      .toBe(1);
+    release();
+    await expect
+      .poll(async () => total(await read(since, until), 'unplaced'), { timeout: 60_000 })
+      .toBe(0);
+    const liveTurn = order.findIndex((t) => t.some((x) => x.includes('live while collecting')));
+    expect(liveTurn).toBe(1);
+    expect(order[1]?.some((x) => x.includes('window probe'))).toBe(false);
+    expect(order.slice(2).some((t) => t.some((x) => x.includes('window probe')))).toBe(true);
+    expect(Math.max(...order.map((t) => t.length))).toBeLessThanOrEqual(10);
+    const done = await read(since, until);
+    expect([total(done, 'placed'), total(done, 'placedByCollect'), total(done, 'queued')]).toEqual([
+      20, 20, 0,
+    ]);
+    expect(await wakesOf(old)).toBe(wokenBefore);
+  });
+
+  it('queues again a collected message whose turn never started, and leaves one the receiver judged', async () => {
+    const [notStarted, judged] = await rows<{ id: string }>(sql`
+      SELECT id FROM support_actions WHERE kind = 'message_in' AND input->>'text' LIKE 'window probe a%'
+       ORDER BY created_at LIMIT 2`);
+    await rows(sql`DELETE FROM conversation_placements p USING conversation_messages cm, support_actions m
+                    WHERE p.message_id = cm.id AND cm.conversation_id = m.conversation_id
+                      AND cm.external_id = m.external_id AND m.id IN (${notStarted?.id}::uuid, ${judged?.id}::uuid)`);
+    const failed = (cause: string, collected: number) =>
+      sql`jsonb_set(output, '{receiver}', (output->'receiver') || jsonb_build_object('state', 'failed', 'cause', ${cause}::text, 'collected', ${collected}::int, 'at', (now() - interval '5 minutes')::text))`;
+    await rows(
+      sql`UPDATE support_actions SET output = ${failed('no-device: no box of the project can run a turn', 1)} WHERE id = ${notStarted?.id}::uuid`,
+    );
+    await rows(
+      sql`UPDATE support_actions SET output = ${failed('the receiver ended its turn with the message unplaced', 1)} WHERE id = ${judged?.id}::uuid`,
+    );
+    expect(await resumeCollected()).toEqual([notStarted?.id]);
+    await rows(
+      sql`UPDATE support_actions SET output = ${failed('in-flight: a receiver turn runs', 5)} WHERE id = ${notStarted?.id}::uuid`,
+    );
+    expect(await resumeCollected()).toEqual([]);
   });
 });
