@@ -186,6 +186,63 @@ describe('what a comment line is in SQL', () => {
   });
 });
 
+describe('what a comment line is in CSS', () => {
+  const css = (lines) => [...classifyLines(lines.join('\n'), 'css')];
+
+  it('counts block comments line by line and a trailing one, and reads strings and url() as code', () => {
+    expect(
+      css([
+        '/* one',
+        '   two */',
+        'a { color: red; } /* why */',
+        'b::before { content: "/* no */"; }',
+        "c { background: url(//cdn.example/a.png); content: '/*'; }",
+        '/* stylelint-disable selector-class-pattern */',
+      ]),
+    ).toEqual(['comment', 'comment', 'comment', 'code', 'code', 'directive']);
+  });
+
+  it('reads a path ending in .css as CSS', () => {
+    expect(languageOf('packages/web-v2/src/styles/tokens.css')).toBe('css');
+  });
+});
+
+describe('what a comment line is in shell', () => {
+  const sh = (lines) => [...classifyLines(lines.join('\n'), 'shell')];
+
+  it('excepts the shebang and a shellcheck directive, and counts whole-line and trailing comments', () => {
+    expect(
+      sh(['#!/usr/bin/env bash', '# shellcheck disable=SC2086', '# why', 'set -e # why too', '#']),
+    ).toEqual(['directive', 'directive', 'comment', 'comment', 'comment']);
+  });
+
+  it('reads a # inside quotes, expansions, substitutions and heredocs as code', () => {
+    expect(
+      sh([
+        "echo \"a # b\" 'c # d' $'e # f'",
+        'n=$# len=${#x} y=${x#pre} z=a#b',
+        'w=$(echo "#" `echo #no`) # yes',
+        'cat <<EOF',
+        '# heredoc text',
+        'EOF',
+        'wc -w <<<"# here-string"',
+        "cat <<-'END'",
+        '\t# indented text',
+        '\tEND',
+      ]),
+    ).toEqual(['code', 'code', 'comment', 'code', 'code', 'code', 'code', 'code', 'code', 'code']);
+  });
+
+  it('reads .sh and .bash as shell, an extensionless file only with a sh or bash shebang', () => {
+    expect(languageOf('scripts/cut-release.sh')).toBe('shell');
+    expect(languageOf('scripts/a.bash')).toBe('shell');
+    expect(languageOf('.githooks/pre-push', '#!/bin/bash\nexit 0\n')).toBe('shell');
+    expect(languageOf('.githooks/x', '#!/usr/bin/env sh\n')).toBe('shell');
+    expect(languageOf('scripts/x', '#!/usr/bin/env python3\n')).toBe(null);
+    expect(languageOf('scripts/x', 'no shebang\n')).toBe(null);
+  });
+});
+
 describe('the budget and its baseline', () => {
   const f = (path, total, comment) => ({ path, total, comment });
   const rule = { percent: 2, minLines: 50 };
@@ -306,6 +363,57 @@ describe('the gate over a fixture repository', () => {
     );
     expect(run().status).toBe(0);
     rmSync(join(root, 'src/over.sql'));
+  });
+
+  it('a planted style sheet over 2% goes red naming the file and its share', () => {
+    const rules = Array.from({ length: 100 }, (_, i) => `.c${i} { color: red; }`);
+    put(
+      'src/over.css',
+      [...rules, '/* one', '   two */', '.d { content: "/* no */"; } /* three */'].join('\n'),
+    );
+    const r = run();
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('src/over.css — 3 comment line(s) of 103');
+    put(
+      'src/over.css',
+      [...rules, '/* one */', ".d { background: url(//a/b); content: '/*'; }"].join('\n'),
+    );
+    expect(run().status).toBe(0);
+    rmSync(join(root, 'src/over.css'));
+  });
+
+  it('a planted shell script and an extensionless hook over 2% go red naming each, a shebang and shellcheck uncounted', () => {
+    const cmds = Array.from({ length: 100 }, (_, i) => `echo "step ${i} # not a comment"`);
+    put('src/over.sh', ['#!/bin/bash', ...cmds, '# one', '# two', 'true # three'].join('\n'));
+    put(
+      '.githooks/pre-push',
+      ['#!/usr/bin/env bash', ...cmds, '# one', '# two', '# three'].join('\n'),
+    );
+    put(
+      '.githooks/notes',
+      ['#!/usr/bin/env python3', ...cmds, '# one', '# two', '# three'].join('\n'),
+    );
+    git('add', '.githooks');
+    const r = run();
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('src/over.sh — 3 comment line(s) of 104');
+    expect(r.out).toContain('.githooks/pre-push — 3 comment line(s) of 104');
+    expect(r.out).not.toContain('.githooks/notes');
+    const ok = [
+      '#!/bin/bash',
+      '# shellcheck disable=SC2086',
+      ...cmds,
+      '# one',
+      'cat <<EOF',
+      '# two',
+      'EOF',
+    ];
+    put('src/over.sh', ok.join('\n'));
+    put('.githooks/pre-push', ok.join('\n'));
+    expect(run().status).toBe(0);
+    rmSync(join(root, 'src/over.sh'));
+    rmSync(join(root, '.githooks'), { recursive: true, force: true });
+    git('add', '-A', '.githooks');
   });
 
   it('a directive-only file is not over, a prose file of the same size is', () => {

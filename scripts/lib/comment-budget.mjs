@@ -1,6 +1,7 @@
-// Scanner for the comment budget (REQ-140 BC-5): reads JavaScript, TypeScript, Rust or SQL once and says per line whether it is
+// Scanner for the comment budget (REQ-140 BC-5): reads JavaScript, TypeScript, Rust, SQL, CSS or shell once and says per line whether it is
 // blank, code, a comment or a directive. Numerator: non-blank lines with prose comment text. Denominator: non-blank lines.
-// Directives (suppressions, test-selection declarations, shebang, licence header) are not comments. See scripts/README.md.
+// Directives (suppressions, test-selection declarations, shebang, shellcheck, licence header) are not comments.
+// Which file kinds are code files (CI YAML and Dockerfiles are not): scripts/README.md.
 
 const REGEX_KEYWORDS = new Set([
   'return',
@@ -20,15 +21,15 @@ const REGEX_KEYWORDS = new Set([
 ]);
 
 const DIRECTIVE =
-  /^(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?\b|@ts-(?:expect-error|ignore|nocheck|check)\b|biome-ignore\b|prettier-ignore\b|istanbul ignore\b|c8 ignore\b|v8 ignore\b|@vitest-environment\b|@jsxImportSource\b|@jsx\b|@direct-test-of\b|@direct-test-when\b|@gate-input\b|@vite-ignore\b|webpackChunkName\b|[@#]__PURE__\b|<reference\s|#region\b|#endregion\b|>\s*statement-breakpoint\b)/;
+  /^(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?\b|@ts-(?:expect-error|ignore|nocheck|check)\b|biome-ignore\b|prettier-ignore\b|istanbul ignore\b|c8 ignore\b|v8 ignore\b|@vitest-environment\b|@jsxImportSource\b|@jsx\b|@direct-test-of\b|@direct-test-when\b|@gate-input\b|@vite-ignore\b|webpackChunkName\b|[@#]__PURE__\b|<reference\s|#region\b|#endregion\b|>\s*statement-breakpoint\b|shellcheck\s|stylelint-(?:disable|enable)\b)/;
 
 const LICENCE = /\b(?:copyright|spdx-license-identifier|@license|@preserve|licensed under)\b/i;
 
 const GENERATED_HEAD =
-  /^\s*(?:\/\/|\/\*+|\*|--)\s*(?:@generated\b|auto-?generated\b|code generated\b|do not edit\b)/i;
+  /^\s*(?:\/\/|\/\*+|\*|--|#(?!!))\s*(?:@generated\b|auto-?generated\b|code generated\b|do not edit\b)/i;
 
 export function isGenerated(path, text) {
-  if (/\.generated\.(?:[cm]?[jt]sx?|rs|sql)$/.test(path)) return true;
+  if (/\.generated\.(?:[cm]?[jt]sx?|rs|sql|css|sh)$/.test(path)) return true;
   return text.split('\n', 3).some((l) => GENERATED_HEAD.test(l));
 }
 
@@ -42,14 +43,29 @@ function bodyOf(segment) {
 
 const isIdentChar = (c) => c !== undefined && /[A-Za-z0-9_$]/.test(c);
 
-export const languageOf = (path) => {
+export function isShellShebang(text) {
+  const m = /^#!\s*(\S+)(?:[ \t]+(\S+))?/.exec(text);
+  if (!m) return false;
+  const name = (p) => p?.slice(p.lastIndexOf('/') + 1);
+  const interpreter = name(m[1]) === 'env' ? name(m[2]) : name(m[1]);
+  return interpreter === 'sh' || interpreter === 'bash';
+}
+
+// An extensionless path is a code file only as a shell script, so it needs its text; null is not code.
+export function languageOf(path, text = '') {
   if (path.endsWith('.rs')) return 'rust';
-  return path.endsWith('.sql') ? 'sql' : 'js';
-};
+  if (path.endsWith('.sql')) return 'sql';
+  if (path.endsWith('.css')) return 'css';
+  if (/\.(?:sh|bash)$/.test(path)) return 'shell';
+  if (!/\.[^/]*$/.test(path)) return isShellShebang(text) ? 'shell' : null;
+  return 'js';
+}
 
 export function classifyLines(text, lang = 'js') {
   if (lang === 'rust') return kindsOf(text, scanRust(text));
   if (lang === 'sql') return kindsOf(text, scanSql(text));
+  if (lang === 'css') return kindsOf(text, scanCss(text));
+  if (lang === 'shell') return kindsOf(text, scanShell(text));
   return kindsOf(text, scanJs(text));
 }
 
@@ -473,6 +489,227 @@ function scanSql(text) {
     }
     i += 1;
   }
+  return { code, directive, groups };
+}
+
+function scanCss(text) {
+  const lines = text.split('\n');
+  const code = new Array(lines.length).fill(false);
+  const directive = new Array(lines.length).fill(false);
+  const groups = [];
+  const n = text.length;
+  let i = 0;
+  let line = 0;
+  let seenCode = false;
+
+  while (i < n) {
+    const c = text[i];
+    if (c === '\n') {
+      line += 1;
+      i += 1;
+      continue;
+    }
+    if (c === ' ' || c === '\t' || c === '\r') {
+      i += 1;
+      continue;
+    }
+    if (c === '/' && text[i + 1] === '*') {
+      const g = { kind: 'block', lines: [], sawCodeBefore: seenCode };
+      groups.push(g);
+      const close = text.indexOf('*/', i + 2);
+      const end = close === -1 ? n : close + 2;
+      let segFrom = i;
+      for (let j = i; j < end; j += 1)
+        if (text[j] === '\n') {
+          g.lines.push({ line, body: bodyOf(text.slice(segFrom, j)) });
+          line += 1;
+          segFrom = j + 1;
+        }
+      g.lines.push({ line, body: bodyOf(text.slice(segFrom, end)) });
+      i = end;
+      continue;
+    }
+    code[line] = true;
+    seenCode = true;
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < n && text[j] !== c && text[j] !== '\n') j += text[j] === '\\' ? 2 : 1;
+      i = j + 1;
+      continue;
+    }
+    if (/^url\(\s*[^\s"')]/i.test(text.slice(i, i + 64)) && !isIdentChar(text[i - 1])) {
+      const close = text.indexOf(')', i);
+      i = close === -1 ? n : close + 1;
+      continue;
+    }
+    i += 1;
+  }
+  return { code, directive, groups };
+}
+
+const shellBodyOf = (segment) => segment.replace(/^\s*#+/, '').trim();
+
+function scanShell(text) {
+  const lines = text.split('\n');
+  const code = new Array(lines.length).fill(false);
+  const directive = new Array(lines.length).fill(false);
+  const groups = [];
+  const n = text.length;
+  const heredocs = [];
+  let i = 0;
+  let line = 0;
+  let seenCode = false;
+
+  if (text.startsWith('#!')) {
+    directive[0] = true;
+    i = text.indexOf('\n') === -1 ? n : text.indexOf('\n');
+  }
+
+  const newline = (markCode) => {
+    line += 1;
+    if (markCode) code[line] = true;
+  };
+  const readHeredocBodies = () => {
+    while (heredocs.length > 0) {
+      const { delim, tabs } = heredocs.shift();
+      while (i < n) {
+        const e = text.indexOf('\n', i);
+        const end = e === -1 ? n : e;
+        const raw = text.slice(i, end);
+        const atEnd = (tabs ? raw.replace(/^\t+/, '') : raw) === delim;
+        if (raw.trim() !== '') code[line] = true;
+        i = end === n ? n : end + 1;
+        if (end < n) line += 1;
+        if (atEnd) break;
+      }
+    }
+  };
+  const quoted = (from, close, escapes) => {
+    let j = from;
+    while (j < n && text[j] !== close) {
+      if (escapes && text[j] === '\\') j += 1;
+      if (text[j] === '\n') newline(true);
+      j += 1;
+    }
+    return j + 1;
+  };
+  const braced = (from) => {
+    let j = from;
+    let depth = 1;
+    while (j < n) {
+      const d = text[j];
+      if (d === '\\') j += 1;
+      else if (d === '\n') newline(true);
+      else if (d === "'" || d === '"') {
+        j = d === "'" ? quoted(j + 1, "'", false) : doubleQuoted(j + 1);
+        continue;
+      } else if (d === '{') depth += 1;
+      else if (d === '}' && --depth === 0) return j + 1;
+      j += 1;
+    }
+    return n;
+  };
+  const arithmetic = (from) => {
+    let j = from;
+    let depth = 2;
+    while (j < n && depth > 0) {
+      if (text[j] === '(') depth += 1;
+      else if (text[j] === ')') depth -= 1;
+      else if (text[j] === '\n') newline(true);
+      j += 1;
+    }
+    return j;
+  };
+  function doubleQuoted(from) {
+    let j = from;
+    while (j < n && text[j] !== '"') {
+      const d = text[j];
+      if (d === '\\') {
+        if (text[j + 1] === '\n') newline(true);
+        j += 2;
+      } else if (d === '$' && text[j + 1] === '(') {
+        j = text[j + 2] === '(' ? arithmetic(j + 3) : scanCode(j + 2, ')');
+      } else if (d === '$' && text[j + 1] === '{') j = braced(j + 2);
+      else if (d === '`') j = scanCode(j + 1, '`');
+      else {
+        if (d === '\n') newline(true);
+        j += 1;
+      }
+    }
+    return j + 1;
+  }
+
+  // closer: null at the top, ')' inside $( ), '`' inside backticks; returns the index after it.
+  function scanCode(from, closer) {
+    let j = from;
+    let wordStart = true;
+    let parens = 0;
+    while (j < n) {
+      const c = text[j];
+      if (c === '\n') {
+        newline(false);
+        j += 1;
+        if (heredocs.length > 0) {
+          i = j;
+          readHeredocBodies();
+          j = i;
+        }
+        wordStart = true;
+        continue;
+      }
+      if (c === ' ' || c === '\t' || c === '\r') {
+        wordStart = true;
+        j += 1;
+        continue;
+      }
+      if (c === '#' && wordStart) {
+        const e = text.indexOf('\n', j);
+        const end = e === -1 ? n : e;
+        const last = groups[groups.length - 1];
+        const joins =
+          last?.kind === 'line' &&
+          last.lines.at(-1)?.line === line - 1 &&
+          !code[line] &&
+          !code[line - 1];
+        const g = joins ? last : { kind: 'line', lines: [], sawCodeBefore: seenCode };
+        if (!joins) groups.push(g);
+        g.lines.push({ line, body: shellBodyOf(text.slice(j, end)) });
+        j = end;
+        continue;
+      }
+      code[line] = true;
+      seenCode = true;
+      if (closer === '`' && c === '`') return j + 1;
+      if (closer === ')' && c === ')' && parens === 0) return j + 1;
+      wordStart = ';&|()<>'.includes(c);
+      if (c === '(') parens += 1;
+      else if (c === ')') parens -= 1;
+      if (c === '\\') {
+        if (text[j + 1] === '\n') newline(true);
+        j += 2;
+      } else if (c === "'") j = quoted(j + 1, "'", false);
+      else if (c === '$' && text[j + 1] === "'") j = quoted(j + 2, "'", true);
+      else if (c === '"') j = doubleQuoted(j + 1);
+      else if (c === '`') j = scanCode(j + 1, '`');
+      else if (c === '$' && text[j + 1] === '(')
+        j = text[j + 2] === '(' ? arithmetic(j + 3) : scanCode(j + 2, ')');
+      else if (c === '$' && text[j + 1] === '{') j = braced(j + 2);
+      else if (text.startsWith('<<<', j)) j += 3;
+      else if (c === '<' && text[j + 1] === '<') {
+        const m = /^<<(-?)[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|\\?([A-Za-z0-9_]+))/.exec(
+          text.slice(j, j + 200),
+        );
+        if (m) {
+          heredocs.push({ delim: m[2] ?? m[3] ?? m[4], tabs: m[1] === '-' });
+          j += m[0].length;
+        } else j += 2;
+      } else j += 1;
+      if (!';&|()<>'.includes(c)) wordStart = false;
+    }
+    return n;
+  }
+
+  scanCode(i, null);
   return { code, directive, groups };
 }
 

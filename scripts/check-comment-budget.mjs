@@ -26,20 +26,28 @@ const { manifest, error } = readManifest(ROOT);
 if (error) die(error);
 const cfg = manifest?.checkers?.['comment-budget'];
 if (!cfg) die('.forge/conformance.json declares no checkers["comment-budget"] block');
-const { percent, minLines, exts, baseline: baselinePath } = cfg;
+const { percent, minLines, exts, shebangDirs, baseline: baselinePath } = cfg;
 if (!(typeof percent === 'number' && percent > 0 && percent <= 100))
   die('checkers["comment-budget"].percent is not a number in (0, 100]');
 if (!Number.isInteger(minLines) || minLines < 1)
   die('checkers["comment-budget"].minLines is not a positive integer');
 if (!Array.isArray(exts) || exts.length === 0 || exts.some((e) => !/^\.[a-z]+$/.test(e)))
   die('checkers["comment-budget"].exts must list file extensions such as ".ts"');
+if (
+  !Array.isArray(shebangDirs) ||
+  shebangDirs.some((d) => typeof d !== 'string' || !d.endsWith('/'))
+)
+  die('checkers["comment-budget"].shebangDirs must list directories such as "scripts/"');
 if (typeof baselinePath !== 'string' || baselinePath === '')
   die('checkers["comment-budget"].baseline names no file');
 const absBaseline = join(ROOT, baselinePath);
 
 const listed = gitOut(['ls-files', '-z']);
 if (listed === null) die('git ls-files failed');
-const paths = listed.split('\0').filter((p) => p !== '' && exts.some((e) => p.endsWith(e)));
+const extensionless = (p) => shebangDirs.some((d) => p.startsWith(d)) && !/\.[^/]*$/.test(p);
+const paths = listed
+  .split('\0')
+  .filter((p) => p !== '' && (exts.some((e) => p.endsWith(e)) || extensionless(p)));
 if (paths.length === 0)
   die(`no tracked file ends in ${exts.join(' ')}, so nothing would be measured`);
 
@@ -52,11 +60,13 @@ for (const path of paths) {
   } catch {
     continue;
   }
+  const lang = languageOf(path, text);
+  if (lang === null) continue;
   if (isGenerated(path, text)) {
     generated.push(path);
     continue;
   }
-  const { total, comment } = measureComments(text, languageOf(path));
+  const { total, comment } = measureComments(text, lang);
   files.push({ path, total, comment });
 }
 
