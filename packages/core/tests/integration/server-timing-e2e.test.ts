@@ -178,8 +178,13 @@ describe('Server-Timing', () => {
     it('names to an operator the slowest statement first, with its part, time and outstanding count', async () => {
       const res = await call(operator, '/planted-slow');
       const slow = (res.headers.get(SLOW_STATEMENTS_HEADER) ?? '').split(' ');
-      const [part, fp, wait, alongside] = /^([\w-]+):(\w+)=([0-9.]+)\/(\d+)$/.exec(slow[0] ?? '')?.slice(1) ?? [];
-      expect({ part, fp, alongside }).toEqual({ part: 'planted-wait', fp: fingerprintOf(SLOW), alongside: '0' });
+      const [part, fp, wait, alongside] =
+        /^([\w-]+):(\w+)=([0-9.]+)\/(\d+)$/.exec(slow[0] ?? '')?.slice(1) ?? [];
+      expect({ part, fp, alongside }).toEqual({
+        part: 'planted-wait',
+        fp: fingerprintOf(SLOW),
+        alongside: '0',
+      });
       expect(Number(wait)).toBeGreaterThanOrEqual(250);
       expect(slow.slice(1).some((s) => /^planted-quick:\w+=[0-9.]+\/0$/.test(s))).toBe(true);
       expect((await call(token, '/planted-slow')).headers.get(SLOW_STATEMENTS_HEADER)).toBeNull();
