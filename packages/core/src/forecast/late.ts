@@ -31,3 +31,20 @@ export function latestLate(members: readonly (ForecastLate | null)[]): ForecastL
     null,
   );
 }
+
+const spanOf = (minutes: number) =>
+  minutes < 60 ? `${Math.max(1, Math.round(minutes))} min` : `${Math.round(minutes / 60)} h`;
+
+/**
+ * Lateness in a person's words beside `latestAt`, the latest date the same line shows: past it only
+ * once that date has gone, counted from it; else longer than similar work, one clock a line (FB-1453).
+ */
+export function lateSaid(late: ForecastLate, latestAt: string | null): string {
+  if (late.reason !== 'p85_passed')
+    return `It is late: the wait is over a day old (${spanOf(late.byMinutes)} past).`;
+  const now = Date.parse(late.since) + late.byMinutes * MINUTE;
+  const latest = latestAt ? Date.parse(latestAt) : Number.NaN;
+  return latest < now
+    ? `It is late: past its latest date by about ${spanOf((now - latest) / MINUTE)}.`
+    : `It is running longer than similar work, by about ${spanOf(late.byMinutes)}.`;
+}

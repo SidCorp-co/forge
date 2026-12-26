@@ -26,6 +26,7 @@ import {
 } from '@forge/contracts/run-standing';
 import {
   issueRowsOfRequirements,
+  lateSaid,
   requirementsBySeq,
   routedRequirementRows,
 } from '../forecast/index.js';
@@ -246,7 +247,7 @@ function runSentence(runs: readonly ProgressRun[]): string {
 function etaSentence(eta: ProgressEta): string {
   if (!eta.estimate) return eta.done ? `Done: ${eta.why}.` : `Unestimated: ${eta.why}.`;
   const of = eta.of === 'hands' ? "in people's hands" : 'merged; its release has no date';
-  const late = eta.late ? ' It is running late.' : '';
+  const late = eta.late ? ` ${lateSaid(eta.late, eta.almostSurelyBy)}` : '';
   return `Likely done by ${day(eta.likelyBy)}, almost surely by ${day(eta.almostSurelyBy)} (${of}).${late}`;
 }
 

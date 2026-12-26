@@ -9,6 +9,7 @@ import {
   type ForecastPaused,
   type ScopeForecast,
 } from '@forge/contracts/forecast';
+import { lateSaid } from '../forecast/index.js';
 
 /** What an agent session on an issue is doing, as `issues/agent-sessions-hydrator.ts` derives it. */
 export type AgentState = 'running' | 'queued' | 'completed' | 'failed' | 'cancelled' | null;
@@ -36,12 +37,9 @@ function waitSays(p: Pick<ForecastPaused, 'who' | 'act' | 'reason'>): string {
   return `It waits on ${p.who}${act}${reason}.`;
 }
 
-function lateSays(f: Forecast): string | null {
+function lateSays(f: Forecast, latestAt: string | null): string | null {
   if ((f.kind !== 'forecast' && f.kind !== 'paused') || !f.late) return null;
-  const hours = Math.round(f.late.byMinutes / 60);
-  return f.late.reason === 'p85_passed'
-    ? `It is late: past its latest date by about ${hours} h.`
-    : `It is late: the wait is over a day old (${hours} h past).`;
+  return lateSaid(f.late, latestAt);
 }
 
 /** One issue's progress: the agent's state on it and its forecast. */
@@ -82,7 +80,7 @@ export function issueProgress(forecast: Forecast | null, agent: AgentState): Pro
       `Likely done by ${day(forecast.p50At)}, at the latest ${day(forecast.p85At)} (${forecast.confidence.level} confidence).`,
     );
   }
-  parts.push(forecast ? lateSays(forecast) : null);
+  parts.push(forecast ? lateSays(forecast, eta?.latestBy ?? null) : null);
   return { running, eta, says: parts.filter(Boolean).join(' ') };
 }
 
@@ -123,7 +121,7 @@ export function scopeProgress(scope: ScopeForecast, runningKeys: readonly string
     parts.push('No ETA: the forecast holds no date for it.');
   }
   if (scope.next) parts.push(`Then ${waitSays(scope.next).replace(/^It w/, 'it w')}`);
-  if (landing) parts.push(lateSays(landing));
+  if (landing) parts.push(lateSays(landing, dates?.p85At ?? null));
   return {
     running: runningKeys.length > 0,
     eta: dates

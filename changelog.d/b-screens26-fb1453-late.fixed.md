@@ -1,0 +1,1 @@
+**A progress line says late past its latest date only once that date has gone.** Work past the usual time of similar work while its latest date is still ahead is said to run longer than similar work, by how much; past the date, the time counts from it.

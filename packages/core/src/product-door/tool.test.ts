@@ -239,13 +239,25 @@ describe('progress, as a person reads it', () => {
     );
   });
 
-  it('says it is late once past its latest date', () => {
-    const late = range({
-      late: { reason: 'p85_passed', since: '2026-10-15T00:00:00.000Z', byMinutes: 180 },
+  it('says late past its latest date only once that date has gone, counted from it (FB-1453)', () => {
+    // p85At 2026-10-20T10:00Z: three hours past it, the clock the forecast read its lateness on
+    const past = range({
+      late: { reason: 'p85_passed', since: '2026-10-19T13:00:00.000Z', byMinutes: 24 * 60 },
     });
-    expect(issueProgress(late, 'running').says).toContain(
+    expect(issueProgress(past, 'running').says).toContain(
       'It is late: past its latest date by about 3 h.',
     );
+  });
+
+  it('says work whose latest date is still ahead runs longer than similar work, by how much (FB-1453)', () => {
+    const ahead = range({
+      late: { reason: 'p85_passed', since: '2026-10-15T00:00:00.000Z', byMinutes: 180 },
+    });
+    const says = issueProgress(ahead, 'running').says;
+    expect(says).toContain('It is running longer than similar work, by about 3 h.');
+    expect(says).not.toMatch(/It is late|past its latest/);
+    const waiting = { ...paused, late: { reason: 'p85_passed' as const, since: '2026-10-15T00:00:00.000Z', byMinutes: 40 } };
+    expect(issueProgress(waiting, null).says).toContain('running longer than similar work, by about 40 min');
   });
 
   it('reads a draft release: how far, who is working, when in hands, and the act after', () => {

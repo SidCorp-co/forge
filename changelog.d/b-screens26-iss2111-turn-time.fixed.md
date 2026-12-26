@@ -1,0 +1,1 @@
+**A channel receiver's page times the running turn, not the session.** Beside the composer it counts from the turn's own start in the receiver's turn log, served on the session read, and shows no time while the receiver sleeps.

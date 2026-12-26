@@ -4,6 +4,7 @@ export {
   readFeedbackForecastsOver,
   routedRequirementRows,
 } from './feedback.js';
+export { lateSaid } from './late.js';
 export { issueProgressOf } from './progress.js';
 export { readIssueForecast } from './read.js';
 export { type ForecastViewer, releaseClaimsFor, releaseLegFor } from './release.js';
