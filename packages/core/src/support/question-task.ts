@@ -111,7 +111,7 @@ export async function ownersCitedMessage(
   room: RoomRow,
   owner: string | null,
   id: string,
-): Promise<Outcome<{ text: string; owner: string; byWait: boolean; thread: string }>> {
+): Promise<Outcome<{ text: string; owner: string; byWait: boolean; thread: string; at: Date }>> {
   const where = await citableRoomOf(room, id);
   const said = where.ok ? await memberMessage(where.at.id, id) : null;
   // a binding that names no owner leaves the question's own wait to say who owes it: the writer of
@@ -119,7 +119,13 @@ export async function ownersCitedMessage(
   if (!owner && said) {
     return {
       ok: true,
-      value: { text: said.text ?? '', owner: said.authorKey, byWait: true, thread: said.thread },
+      value: {
+        text: said.text ?? '',
+        owner: said.authorKey,
+        byWait: true,
+        thread: said.thread,
+        at: said.at,
+      },
     };
   }
   if (!owner || !said || said.authorKey !== owner) {
@@ -135,7 +141,7 @@ export async function ownersCitedMessage(
   }
   return {
     ok: true,
-    value: { text: said.text ?? '', owner, byWait: false, thread: said.thread },
+    value: { text: said.text ?? '', owner, byWait: false, thread: said.thread, at: said.at },
   };
 }
 

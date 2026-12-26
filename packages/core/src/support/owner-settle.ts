@@ -10,6 +10,7 @@ import { no, type Outcome } from './outcome.js';
 import { answerAsk, openAsksOf } from './owner-answer.js';
 import { ASK, type AskedAt } from './owner-ask.js';
 import { ownerSaysInCase } from './owner-ask-case.js';
+import { type OwnerWord, ownerWordRefusal, recordOwnerWord } from './owner-word-cited.js';
 import { owedBy, ownersCitedMessage } from './question-task.js';
 import { type RoomRow, roomById } from './store.js';
 import { projectSlugsOfRecordedThreads } from './thread.js';
@@ -89,10 +90,16 @@ export async function settleOwnerWait(
     cited = await ownersCitedMessage(room, await owedBy(room, id), input.message);
   }
   if (!cited.ok) return cited;
-  const { owner, text } = cited.value;
+  const { owner, text, at, thread } = cited.value;
   return input.ask
     ? settleAsk(room, projects.value, { ...input, ask: input.ask }, { key: owner, text })
-    : settleCase(room, projects.value, input.case as string, { id: input.message, text }, owner);
+    : settleCase(
+        room,
+        projects.value,
+        input.case as string,
+        { id: input.message, text, at, thread },
+        owner,
+      );
 }
 
 async function settleAsk(
@@ -167,7 +174,7 @@ async function settleCase(
   room: RoomRow,
   projectIds: readonly string[],
   caseId: string,
-  message: { id: string; text: string },
+  message: OwnerWord & { text: string },
   ownerKey: string,
 ): Promise<Outcome<OwnerSettled>> {
   const [row] = await db.select().from(cases).where(eq(cases.id, caseId)).limit(1);
@@ -188,8 +195,11 @@ async function settleCase(
       `case ${caseId} does not wait on the owner now (it is ${row.state}); it takes no answer of his. ${NOTHING}`,
     );
   }
+  const fresh = await ownerWordRefusal(caseId, message);
+  if (!fresh.ok) return fresh;
   const why = await ownerSaysInCase(room, caseId, message, ownerKey);
   if (why) return no('SUPPORT_ANSWER_NOT_THE_OWNER', '/message', `${why} ${NOTHING}`);
+  await recordOwnerWord(room, caseId, message);
   return {
     ok: true,
     value: {

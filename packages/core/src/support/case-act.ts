@@ -29,6 +29,7 @@ import { namedProject, peerProjectsOf, peerReadRoomRefusal, readableProject } fr
 import type { OpsOutcome } from './ops-types.js';
 import { refusalsOf } from './ops-writes.js';
 import { no, threadUnknown } from './outcome.js';
+import { type OwnerWord, ownerWordRefusal, recordOwnerWord } from './owner-word-cited.js';
 import { owedBy, ownersCitedMessage, questionUnknown } from './question-task.js';
 import { asRoomAgent } from './reference-acts.js';
 import { isQuestionThread } from './rules.js';
@@ -154,9 +155,18 @@ async function say(
     }
     const toMaster = await masterWaitFor(actor, caseId, message);
     const ownerWord = await ownersWordIn(room, projectId, caseId, input.thread, ownerMessage);
-    return answer(
-      await sayInCase(actor, caseId, { as: 'room_agent', ...message, ...toMaster }, ownerWord),
+    if (ownerWord.ok) {
+      const fresh = await ownerWordRefusal(caseId, ownerWord.word);
+      if (!fresh.ok) return fresh;
+    }
+    const said = await sayInCase(
+      actor,
+      caseId,
+      { as: 'room_agent', ...message, ...toMaster },
+      ownerWord,
     );
+    if (said.ok && ownerWord.ok) await recordOwnerWord(room, caseId, ownerWord.word);
+    return answer(said);
   }
   if (!input.title) {
     return no(
@@ -247,7 +257,7 @@ async function ownersWordIn(
   caseId: string,
   thread: string | undefined,
   id: string | undefined,
-): Promise<{ ok: true } | { ok: false; gap: string }> {
+): Promise<{ ok: true; word: OwnerWord } | { ok: false; gap: string }> {
   if (!id) {
     return {
       ok: false,
@@ -270,7 +280,7 @@ async function ownersWordIn(
       gap: `${id} was written in thread ${cited.value.thread}, which is no thread of this case; cite his message in a thread this case is linked to, or name that thread with this say`,
     };
   }
-  return { ok: true };
+  return { ok: true, word: { id, at: cited.value.at, thread: cited.value.thread } };
 }
 
 /**
