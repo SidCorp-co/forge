@@ -9,6 +9,7 @@ import { guideRoutes } from '../guides/routes.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { errorHandler } from '../middleware/error.js';
+import type { RequestIdVars } from '../middleware/request-id.js';
 import { forgeSubmitBody } from './routes.js';
 import { forgeSubmitRequestOf } from './tool.js';
 
@@ -49,7 +50,7 @@ describe('a feedback card shows each door its own example (ISS-2184)', () => {
 });
 
 describe('POST /api/forge/feedback refuses `target` naming whereSeen (ISS-2184 c3)', () => {
-  const app = new Hono();
+  const app = new Hono<{ Variables: RequestIdVars }>();
   app.onError(errorHandler);
   app.post('/', forgeSubmitBody, (c) => c.json({ ok: true }));
   const post = (body: unknown) =>
