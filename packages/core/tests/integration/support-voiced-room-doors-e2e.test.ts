@@ -32,8 +32,25 @@ beforeAll(async () => {
 
 afterAll(() => w.stop());
 
+let roomSeen: Promise<void> | null = null;
+async function seedRoom(): Promise<void> {
+  await chat.say(chat.bob, 'Who grants the SSO access today?');
+  for (let tries = 0; tries < 150; tries++) {
+    const [seen] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM support_actions WHERE kind = 'message_in' AND project_id = ${w.projectId}::uuid`,
+    );
+    if ((seen?.n ?? 0) > 0) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+const roomHeard = () => {
+  roomSeen ??= seedRoom();
+  return roomSeen;
+};
+
 describe('FB-1531: a case waits on no room agent where the master voices every room', () => {
   it('refuses the room_agent wait, at the opening and in a later say, naming the seats that can take it', async () => {
+    await roomHeard();
     const open = (waitOn?: { role: string }) =>
       api(w.owner, 'POST', `/api/projects/${w.projectId}/cases`, {
         title: 'Access for ISS-35',
@@ -61,6 +78,7 @@ describe('FB-1531: a case waits on no room agent where the master voices every r
 
 describe('ISS-2078: a master post with no content', () => {
   it('is refused SUPPORT_POST_NO_CONTENT and writes nothing to the room; a short real answer posts', async () => {
+    await roomHeard();
     const before = chat.linesIn(chat.rid).length;
     for (const text of ['x x x', '. . .']) {
       const out = await post({ rid: chat.rid, text });
