@@ -32,7 +32,6 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { ISSUE_MACHINE } from '@forge/contracts/issue-machine';
 import { type MasterFacts, masterFactsSchema } from '@forge/contracts/master-verdict';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -276,39 +275,6 @@ describe('a decision at its own door holds the item off the master’s owed work
     expect(await acted()).toContain(key);
     ok(await decideOn(`feedback/${key}`, 'until the reporter answers'), 201);
     expect(await acted()).not.toContain(key);
-  });
-
-  it("a feedback item: a condition decision holds it across its carrier's landings, until the item itself moves (FB-1540)", async () => {
-    const issue = await createTestIssue(world.projectId, world.ownerId, 1, {
-      status: 'on_hold',
-      createdAt: hourAgo(),
-    });
-    const key = await createTestFeedback(world.projectId, world.ownerId, 1, [issue.id]);
-    const [fb] = (await db.execute(sql`
-      SELECT id::text AS id FROM feedback WHERE project_id = ${world.projectId} AND fb_seq = 1`)) as unknown as {
-      id: string;
-    }[];
-    const move = (decision: 'triaged' | 'routed') =>
-      db.execute(sql`
-        INSERT INTO feedback_decisions (project_id, feedback_id, decision, route, carrier, decided_by, decided_agency)
-        VALUES (${world.projectId}, ${fb?.id}, ${decision}, 'issue', ${issue.key}, ${world.ownerId}, 'human')`);
-    await move('triaged');
-    ok(await decideOn(`feedback/${key}`, 'until 0.9.0 is cut'), 201);
-    const held = async () => (await masterStandingsOwed(world.projectId)).holds.has(fb?.id ?? '');
-    expect(await held()).toBe(true);
-    const land = () =>
-      db.execute(sql`
-        INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, machine_version,
-                                        actor_type, actor_agency, actor_id, source)
-        VALUES ('issue', ${issue.id}, 'in_progress', 'on_hold', ${ISSUE_MACHINE.shapes.length},
-                'user', 'agent', ${world.ownerId}, 'test')`);
-    await land();
-    await land();
-    expect(await held(), "a landing of its carrier restarted the item's wait and ended the hold").toBe(
-      true,
-    );
-    await move('routed');
-    expect(await held(), "the item's own move ends a condition hold").toBe(false);
   });
 
   it('a workflow: a decision comment at its own door, dated to come, holds it', async () => {

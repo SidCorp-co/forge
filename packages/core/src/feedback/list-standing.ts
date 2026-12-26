@@ -120,7 +120,9 @@ async function triageFactsOf(feedbackIds: readonly string[]): Promise<Map<string
 /** Each item's newest own decision (a triage, route, reopen or snooze), by id: when its own wait last moved, whatever its carriers did since (FB-1540). */
 export async function ownMovesOf(feedbackIds: readonly string[]): Promise<Map<string, Date>> {
   const facts = await triageFactsOf(feedbackIds);
-  return new Map([...facts].flatMap(([id, f]) => (f.decidedAt ? [[id, f.decidedAt] as const] : [])));
+  return new Map(
+    [...facts].flatMap(([id, f]) => (f.decidedAt ? [[id, f.decidedAt] as const] : [])),
+  );
 }
 
 export function carriersOf(

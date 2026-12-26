@@ -1,1 +1,1 @@
-**The issue-status guides say what a run's end does to its issue.** A run closed as finished keeps its issue in progress for its master to land, whatever status it was taken from, draft included; a run that died or was ended idle returns it to where it was taken from.
+**The issue-status guides say what a run's end does to its issue.** Closed as finished, it stays in progress for its master to land, draft included; a run that died returns it to where it was taken from.

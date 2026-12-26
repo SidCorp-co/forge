@@ -210,49 +210,7 @@ describe('the idle-master sweep (REQ-130 BC-6)', () => {
     for (const id of ids) await hold(id, '2099-01-01T02:45Z');
     expect(await idleSentence(), 'the same hold written again wakes nobody').toBe('');
     await hold(String(ids[1]), '2099-02-01T02:45Z');
-    expect(await idleSentence(), 'a hold no finished pass has read nudges').toContain('ISS-2 first');
-  });
-
-  it('wakes no box and tells no owner over a board held to a date a finished pass read, and wakes once the date passes (FB-1548 c1)', async () => {
-    const { sweepIdleMasters, idleMasters, forgetWokenStretches } = await import(
-      '../../src/idle-master-sweep.js'
-    );
-    forgetWokenStretches();
-    const { ids, idleSentence, p, deviceId } = await idleProject(1);
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-    await hold(String(ids[0]), `${tomorrow}T02:45Z`);
-    await passReadsTheBoard(p);
-    const { deviceRoom, roomManager } = await import('../../src/lib/rooms.js');
-    const heard: string[] = [];
-    roomManager.subscribe(
-      { readyState: 1, send: (raw: string) => heard.push(raw) } as never,
-      deviceRoom(deviceId),
-    );
-    const since = new Date(
-      (await idleMasters(new Date())).find((m) => m.projectId === p)?.idleSince ?? 0,
-    ).getTime();
-    const told = async () =>
-      (
-        (await db.execute(sql`
-          SELECT count(*)::int AS n FROM notifications WHERE project_id = ${p} AND dedupe_key LIKE 'idle-master:%'`)) as unknown as {
-          n: number;
-        }[]
-      )[0]?.n;
-    const mine = async (minutes: number) => {
-      const before = heard.length;
-      await sweepIdleMasters(new Date(since + minutes * 60_000));
-      return heard.length - before;
-    };
-    expect(await mine(61), 'a held board read by a finished pass woke its box').toBe(0);
-    expect(await mine(125)).toBe(0);
-    expect(await told(), 'the owner was told work waits on an idle master').toBe(0);
-    expect(await idleSentence()).toBe('');
-    await db.execute(sql`UPDATE activity_log
-      SET payload = replace(payload::text, ${tomorrow}, '2026-01-01')::jsonb
-      WHERE issue_id = ${ids[0]}`);
-    expect(await idleSentence()).toContain('ISS-1 first');
-    expect(await mine(126), 'the hold has passed: the master is woken').toBeGreaterThan(0);
-    expect(await mine(127), 'once').toBe(0);
+    expect(await idleSentence(), 'an unread hold nudges').toContain('ISS-2 first');
   });
 
   it('names the first issue no decision holds, and a held one again from the date its hold ends', async () => {
@@ -328,5 +286,49 @@ describe('the idle-master sweep (REQ-130 BC-6)', () => {
     await db.execute(sql`INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status)
       VALUES (${projectId}, ${deviceRun}, 'run_session', 'running')`);
     expect((await idleMasters(at(0))).some((m) => m.projectId === projectId)).toBe(false);
+  });
+});
+
+describe('a board held to a date a finished pass read is quiet (FB-1548 c1)', () => {
+  it('wakes no box and tells no owner over a board held to a date a finished pass read, and wakes once the date passes (FB-1548 c1)', async () => {
+    const { sweepIdleMasters, idleMasters, forgetWokenStretches } = await import(
+      '../../src/idle-master-sweep.js'
+    );
+    forgetWokenStretches();
+    const { ids, idleSentence, p, deviceId } = await idleProject(1);
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    await hold(String(ids[0]), `${tomorrow}T02:45Z`);
+    await passReadsTheBoard(p);
+    const { deviceRoom, roomManager } = await import('../../src/lib/rooms.js');
+    const heard: string[] = [];
+    roomManager.subscribe(
+      { readyState: 1, send: (raw: string) => heard.push(raw) } as never,
+      deviceRoom(deviceId),
+    );
+    const since = new Date(
+      (await idleMasters(new Date())).find((m) => m.projectId === p)?.idleSince ?? 0,
+    ).getTime();
+    const told = async () =>
+      (
+        (await db.execute(sql`
+          SELECT count(*)::int AS n FROM notifications WHERE project_id = ${p} AND dedupe_key LIKE 'idle-master:%'`)) as unknown as {
+          n: number;
+        }[]
+      )[0]?.n;
+    const mine = async (minutes: number) => {
+      const before = heard.length;
+      await sweepIdleMasters(new Date(since + minutes * 60_000));
+      return heard.length - before;
+    };
+    expect(await mine(61), 'a held board read by a finished pass woke its box').toBe(0);
+    expect(await mine(125)).toBe(0);
+    expect(await told(), 'the owner was told work waits on an idle master').toBe(0);
+    expect(await idleSentence()).toBe('');
+    await db.execute(sql`UPDATE activity_log
+      SET payload = replace(payload::text, ${tomorrow}, '2026-01-01')::jsonb
+      WHERE issue_id = ${ids[0]}`);
+    expect(await idleSentence()).toContain('ISS-1 first');
+    expect(await mine(126), 'the hold has passed: the master is woken').toBeGreaterThan(0);
+    expect(await mine(127), 'once').toBe(0);
   });
 });
