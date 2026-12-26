@@ -481,15 +481,8 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
       readFrom: null,
     };
     if (preflight) {
-      // a landing that holds the mark moves it forward, even one the issue was reopened after:
-      // superseding first would let the observed merge be stamped again (ISS-1855)
-      const cleared =
-        !holdsTheMark(later) &&
-        (await supersedeStaleRoundMerge(tx, {
-          issueId: args.issue.id,
-          actor: args.actor.hookActor,
-          commit: args.commit,
-        }));
+      const stale = { issueId: args.issue.id, actor: args.actor.hookActor, commit: args.commit };
+      const cleared = !holdsTheMark(later) && (await supersedeStaleRoundMerge(tx, stale));
       const forward = !cleared && later ? await forwardStamp(tx, args, preflight, later) : null;
       stamp = forward ?? (await stampMark(tx, args, preflight, observed));
     } else await clearMark(tx, args.issue.id);

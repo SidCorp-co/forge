@@ -1,4 +1,5 @@
 import { db, type Tx } from '../../db/client.js';
+import { RefusalError } from '../../lib/refusal.js';
 import {
   criterionNamed as criterionOfLine,
   isCriterionNumber,
@@ -31,7 +32,6 @@ import { type TraceInput, tieTracedCriteria } from './tie.js';
 import { countingOf } from './verdict-counting.js';
 import { recordVerdict } from './verdict-record.js';
 import { verdictRefused } from './verdict-refused.js';
-import { RefusalError } from '../../lib/refusal.js';
 
 /**
  * An issue's live criteria with their latest verdicts and the storefront's current drafts, each with
