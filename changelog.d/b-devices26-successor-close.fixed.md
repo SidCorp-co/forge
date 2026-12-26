@@ -1,0 +1,1 @@
+**A new master pass closes the run an earlier pass left.** The project's present master on a box can close a run an ended or replaced master session of the same project declared, and the issue is free at once; a run whose declaring session is still the live master is refused saying so, and another project's master is still refused.

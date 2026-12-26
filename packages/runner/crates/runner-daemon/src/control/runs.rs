@@ -581,7 +581,11 @@ fn end_by_master(
         ));
     };
     match led.run(run_id) {
-        Ok(Some(run)) if run.master_session_id == session_id => {
+        Ok(Some(run))
+            if run.master_session_id == session_id
+                || closes_as_successor(ctl, &run, session_id) =>
+        {
+            let reason = successor_reason(&run, session_id, reason);
             // An ending is recorded once. A second close answered `ok` and
             // wrote its own reason over the first, so the row said whatever
             // the last caller typed (ISS-1312).
@@ -599,7 +603,7 @@ fn end_by_master(
                     tracing::warn!("[control] run {run_id}: the id its claims were taken under could not be kept ({e}); its close reads its tree instead");
                 }
             }
-            if let Err(e) = led.end_run(run_id, "master", reason.unwrap_or("the master said so")) {
+            if let Err(e) = led.end_run(run_id, "master", &reason) {
                 return Err(ClaimReply::refused(e.to_string()));
             }
             tracing::info!("[control] run {run_id} closed by its master");
@@ -615,12 +619,49 @@ fn end_by_master(
                 .filter(|next| next != run_id);
             Ok((ended, standing))
         }
-        Ok(Some(_)) => Err(ClaimReply::refused(format!(
-            "run {run_id} belongs to another master"
-        ))),
+        Ok(Some(run)) => Err(ClaimReply::refused(another_master(ctl, run_id, &run))),
         Ok(None) => Err(ClaimReply::refused(format!("no run {run_id} on this box"))),
         Err(e) => Err(ClaimReply::refused(e.to_string())),
     }
+}
+
+fn closes_as_successor(
+    ctl: &Arc<Control>,
+    run: &runner_core::ledger::Run,
+    session_id: &str,
+) -> bool {
+    run.project_id.is_some()
+        && ctl.masters.project_for_session(session_id).as_deref() == run.project_id.as_deref()
+}
+
+fn successor_reason(
+    run: &runner_core::ledger::Run,
+    session_id: &str,
+    reason: Option<&str>,
+) -> String {
+    let said = reason.unwrap_or("the master said so");
+    if run.master_session_id == session_id {
+        return said.to_string();
+    }
+    format!(
+        "{said} (closed by master session {session_id}, which succeeded the ended or replaced session {} that declared it)",
+        run.master_session_id
+    )
+}
+
+fn another_master(ctl: &Arc<Control>, run_id: &str, run: &runner_core::ledger::Run) -> String {
+    let live = run
+        .project_id
+        .as_deref()
+        .and_then(|p| ctl.masters.live_for_project(p))
+        .map(|(session, _)| session);
+    if live.as_deref() == Some(run.master_session_id.as_str()) {
+        return format!(
+            "run {run_id} belongs to master session {}, which is still this project's live master on this box; that session closes it",
+            run.master_session_id
+        );
+    }
+    format!("run {run_id} belongs to another master")
 }
 
 /// Close an ended run's core session now, the ledger unlocked while core answers, and say what
@@ -972,6 +1013,96 @@ mod tree_tests {
                 agent: None,
             },
             MASTER,
+            None,
+        )
+        .await
+    }
+
+    fn place(ctl: &Arc<Control>, project: &str, session: &str) {
+        ctl.masters.remember(
+            project,
+            crate::master::MasterState {
+                session_id: session.into(),
+                name: format!("forge-master-{project}"),
+                last_work: std::time::Instant::now(),
+                last_nudge: None,
+                mcp_stale_reported: false,
+            },
+        );
+    }
+
+    #[tokio::test]
+    async fn the_next_master_of_the_project_closes_a_run_an_ended_session_declared() {
+        let dir = scratch();
+        let (_repo, tree) = repo_with_tree(&dir);
+        let ctl = ctl(&dir);
+        let run_id = declare(&ctl, &tree).await.job_id.expect("declared");
+        let early = run_close(&ctl, &run_id, Some("done"), "sess-next").await;
+        assert!(
+            !early.ok,
+            "a session that is no master closed the run: {early:?}"
+        );
+        assert!(
+            early
+                .reason
+                .as_deref()
+                .unwrap_or_default()
+                .contains("still this project's live master"),
+            "{early:?}"
+        );
+
+        place(&ctl, PROJECT, "sess-next");
+        place(&ctl, "proj-other", "sess-other");
+        let stranger = run_close(&ctl, &run_id, Some("done"), "sess-other").await;
+        assert!(
+            !stranger.ok,
+            "another project's master closed the run: {stranger:?}"
+        );
+        assert!(
+            stranger
+                .reason
+                .as_deref()
+                .unwrap_or_default()
+                .contains("belongs to another master"),
+            "{stranger:?}"
+        );
+        let closed = run_close(&ctl, &run_id, Some("done"), "sess-next").await;
+        assert!(
+            closed.ok,
+            "the project's next master was refused: {closed:?}"
+        );
+        let held = ctl.ledger.lock().unwrap();
+        let run = held.as_ref().unwrap().run(&run_id).unwrap().unwrap();
+        assert_eq!(run.ended_by.as_deref(), Some("master"));
+        let why = run.ended_reason.unwrap_or_default();
+        assert!(why.contains("sess-next") && why.contains(MASTER), "{why}");
+        drop(held);
+        let again = declare_over(&ctl, &tree, "sess-next").await;
+        assert!(
+            again.ok,
+            "the issue was not free after the close: {again:?}"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    async fn declare_over(ctl: &Arc<Control>, tree: &Path, session: &str) -> ClaimReply {
+        run_declare_as(
+            ctl,
+            &Holder::Legacy {
+                session: session.into(),
+            },
+            Declaration {
+                project_id: PROJECT,
+                issue_keys: &["ISS-1".to_string()],
+                worktree_path: &tree.to_string_lossy(),
+                role: None,
+                requirement: None,
+                name: None,
+                cut: None,
+                scope: None,
+                agent: None,
+            },
+            session,
             None,
         )
         .await
