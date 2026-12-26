@@ -12,6 +12,7 @@ import type { MasterOwedRead } from '@forge/contracts/master-standing';
 import type { MasterWork } from '@forge/contracts/master-verdict';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { stopStatementsOn } from '../db/query-timing.js';
 import { readWithheldIssues } from '../devices/index.js';
 import { refuser } from '../lib/refusal.js';
 import { runnerTakesUndeclaredWorkSql } from '../runners/index.js';
@@ -42,12 +43,14 @@ async function runnerBox(projectId: string): Promise<Box | null> {
 /**
  * What the project's master is owed now: read for its live master's box, else for the runner box a
  * master would be placed on, since the admissible line and the run slots are read per box. A project
- * with no box at all is refused by name: no master can be shown anything there.
+ * with no box at all is refused by name: no master can be shown anything there. Once `signal` aborts,
+ * no further statement of the read is sent, whichever part it belongs to.
  */
 export async function readMasterOwedNow(
   projectId: string,
   signal?: AbortSignal,
 ): Promise<MasterOwedRead> {
+  stopStatementsOn(signal);
   const master = await liveMaster(projectId);
   signal?.throwIfAborted();
   const box: Box | null = master?.device_id

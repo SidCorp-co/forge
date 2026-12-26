@@ -24,6 +24,8 @@ export interface QueryTiming {
   /** Every outbound HTTP call the request waited on, and each provider's share ({@link outboundCall}). */
   http: HttpClock;
   httpBy: Map<string, HttpClock>;
+  /** Set by a read whose caller may drop it ({@link stopStatementsOn}): once aborted, no statement of the request is sent. */
+  gone?: AbortSignal;
 }
 
 /**
@@ -123,6 +125,22 @@ export async function withQueryLeg<T>(name: string, fn: () => Promise<T>): Promi
   } finally {
     own.endedAt = Math.max(own.endedAt, performance.now());
   }
+}
+
+/**
+ * Sends no further statement of the current request once `signal` aborts: each one then refuses with
+ * the signal's reason before it reaches the pool. A read composed of many parts side by side (the
+ * owed read, `masters/owed-compose.ts`) cannot check the signal between them, and on forge-dev a
+ * dropped owed read kept core working for minutes after its caller left (ISS-2207 c6). A read only:
+ * a write half done would be left half done.
+ */
+export function stopStatementsOn(signal: AbortSignal | undefined): void {
+  const t = timings.getStore();
+  if (t && signal) t.gone = signal;
+}
+
+function refuseGone(t: QueryTiming): void {
+  if (t.gone?.aborted) throw t.gone.reason ?? new Error('the request was dropped by its caller');
 }
 
 function open(t: QueryTiming): () => void {
@@ -259,8 +277,9 @@ type LazyQuery = PromiseLike<unknown> & { executed?: boolean; handle: () => unkn
 
 function timedUnsafe(unsafe: Unsafe): Unsafe {
   return ((...args: Parameters<Unsafe>) => {
-    const query = unsafe(...args) as unknown as LazyQuery;
     const t = timings.getStore();
+    if (t) refuseGone(t);
+    const query = unsafe(...args) as unknown as LazyQuery;
     if (!t) return query;
     t.queries += 1;
     const leg = legs.getStore();
@@ -313,6 +332,7 @@ export function timeQueries(client: postgres.Sql): void {
     if (typeof fn === 'function') args[last] = (tx: Scoped) => fn(timedScope(tx));
     const t = timings.getStore();
     if (!t) return begin(...args);
+    refuseGone(t);
     const close = open(t);
     const held = begin(...args);
     held.then(close, close);
