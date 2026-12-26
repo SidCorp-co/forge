@@ -27,3 +27,27 @@ describe('NO_REDACTED_SECRET and a prose label', () => {
     expect(refused(text)).toBe(true);
   });
 });
+
+// ISS-2212 (ISS-2289 c34-c36): a placeholder naming identifiers carries no value and is accepted; a
+// real credential is still refused, and the refusal names the kind of span, never its value
+describe('NO_REDACTED_SECRET and a placeholder', () => {
+  const whyOf = (text: string) => NO_REDACTED_SECRET.check(text, {} as never)[0]?.why ?? null;
+
+  it.each([
+    'Send Authorization: Basic base64(device_key:device_secret) with each call.',
+    'The header is Authorization: Bearer <device token>, read from the box.',
+  ])('accepts the placeholder in %s', (text) => {
+    expect(whyOf(text)).toBeNull();
+  });
+
+  it.each([
+    ['Authorization: Basic ZGV2aWNlOnMzY3JldDEyMw==', "a credential header's value"],
+    ['use Bearer ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8', 'a bearer token'],
+    ['Authorization: Basic base64(Key1:Secret9)', "a credential header's value"],
+  ])('still refuses %s, naming the kind of span', (text, kind) => {
+    const why = whyOf(text);
+    expect(why).toContain(`text carries ${kind}`);
+    expect(why).toContain('describe it in words');
+    expect(why).not.toContain('ZGV2');
+  });
+});

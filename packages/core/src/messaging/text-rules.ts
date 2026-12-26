@@ -120,9 +120,35 @@ export const NO_REDACTED_SECRET: MessageRule = {
   shape: 'no token, key or connection string — say where one is kept, never its value',
   example: 'the deploy credential this project holds',
   needs: [],
-  check: (text) =>
-    scrubLogText(text) !== text ? one('text carries something the secret scrubber redacts') : none,
+  check: (text) => {
+    const read = text.replace(PLACEHOLDER_RE, 'placeholder');
+    const scrubbed = scrubLogText(read);
+    if (scrubbed === read) return none;
+    const scrubbedLines = scrubbed.split('\n');
+    const line = read.split('\n').find((l, i) => l !== scrubbedLines[i]) ?? read;
+    return one(
+      `text carries ${secretKindOf(line)}, which the secret scrubber redacts: describe it in words (which credential, and where it is kept), never its value`,
+    );
+  },
 };
+
+// a call naming lower-case words only, `base64(device_key:device_secret)`, or `<device secret>`:
+// a placeholder names what goes there, and no word of it carries a digit or a capital (ISS-2212)
+const NAME = '[a-z]+(?:_[a-z]+)*';
+const PLACEHOLDER_RE = new RegExp(
+  `\\b[a-z]\\w*\\(\\s*${NAME}(?:\\s*[:,]\\s*${NAME})*\\s*\\)|<[a-z]+(?:[ _-][a-z]+)*>`,
+  'g',
+);
+
+/** The kind of span the scrubber redacts on `line`, named without quoting its value. */
+function secretKindOf(line: string): string {
+  if (/-----BEGIN/.test(line)) return 'a private key';
+  if (/\bBearer\s/i.test(line)) return 'a bearer token';
+  if (/\b(?:authorization|cookie|x-api-key)\s*:/i.test(line)) return "a credential header's value";
+  if (/:\/\/[^\s/@]+@/.test(line)) return "an address's embedded credential";
+  if (/\b[A-Z][A-Z0-9_]*=/.test(line)) return "a secret variable's value";
+  return 'a token, key or password value';
+}
 
 const CODE_FENCE_RE = /```/;
 const PATH_LINE_RE = /(?:^|\s)[\w./-]*[\w-]\.[a-z]{1,5}:\d+\b/i;

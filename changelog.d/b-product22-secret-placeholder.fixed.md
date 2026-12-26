@@ -1,0 +1,1 @@
+**A comment naming a credential's placeholder is no longer refused as a secret.** `Authorization: Basic base64(device_key:device_secret)` is accepted; a real value is still refused, and the refusal names what kind of span matched.
