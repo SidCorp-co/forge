@@ -41,6 +41,7 @@ import { agentSessionLiveRoutes } from './live-routes.js';
 import { agentSessionOpsRoutes } from './ops-routes.js';
 import { applyTranscriptPatch } from './patch-transcript.js';
 import { linkedIssueOf, listAgentSessionsPage, sessionCost } from './read.js';
+import { receiverViewOf } from './receiver-view.js';
 import { refuseSession } from './refusals.js';
 import {
   BLIND_SCHEDULE_RUN_REASON,
@@ -226,7 +227,8 @@ agentSessionRoutes.get(
 
     // a channel agent's pane its owner attaches to, as its box named it (ISS-946)
     const paneAttach = c.get('principal') === 'device' ? null : await roomAttachFor(row);
-    return c.json({ ...(await withTranscript(row)), paneAttach });
+    // a receiver's turn log, so its page times the running turn and not the session (ISS-2111)
+    return c.json({ ...(await withTranscript(row)), paneAttach, receiver: receiverViewOf(row.metadata) });
   },
 );
 

@@ -70,7 +70,7 @@ export function SessionThread({
   const regenerate = useRegenerateTurn(sessionId);
   const editTurn = useEditTurn(sessionId);
   const streaming = live && !truncated;
-  const turnStart = turnStartMs(turnsQ.data?.turns, live, truncated);
+  const turnStart = turnStartMs(turnsQ.data?.turns, live, truncated, session.receiver);
   const elapsed = useElapsed(turnStart, live);
 
   // What this turn is doing, in the one line that replaced the `AgentWorking` card below the

@@ -133,4 +133,13 @@ describe("the working time beside a long-lived session's composer (ISS-2111 c6)"
     expect(turnStartMs(turns, true, true)).toBeUndefined();
     expect(turnStartMs([], true, false)).toBeUndefined();
   });
+
+  it("times a receiver's running turn from its turn log, whose turns are not prompt rows", () => {
+    const running = { working: true, lastTurn: { at: "2026-12-26T13:17:30Z", workingMs: null } };
+    expect(turnStartMs(turns, true, false, running)).toBe(Date.parse("2026-12-26T13:17:30Z"));
+    expect(turnStartMs(turns, true, true, running)).toBe(Date.parse("2026-12-26T13:17:30Z"));
+    const delivered = { working: false, lastTurn: { at: "2026-12-26T13:16:00Z", workingMs: 61_000 } };
+    expect(turnStartMs(turns, true, false, delivered)).toBeUndefined();
+    expect(turnStartMs(turns, true, false, { working: false, lastTurn: null })).toBeUndefined();
+  });
 });
