@@ -76,7 +76,7 @@ export function mountMasterLedgerRoutes(routes: Hono<{ Variables: AuthVars }>): 
       'query',
       z.strictObject({ rid: CHAT_ID.optional(), thread: masterLedgerThreadSchema.optional() }),
       invalid(
-        'invalid query: { rid?: the room, thread?: the chat message id that opens the thread, or a check notice\'s check:<name>:<firing> as the list names it }',
+        "invalid query: { rid?: the room, thread?: the chat message id that opens the thread, or a check notice's check:<name>:<firing> as the list names it }",
       ),
     ),
     async (c) => {
@@ -92,7 +92,7 @@ export function mountMasterLedgerRoutes(routes: Hono<{ Variables: AuthVars }>): 
       'query',
       z.strictObject({ rid: CHAT_ID, thread: masterLedgerThreadSchema }),
       invalid(
-        'invalid query: { rid: the room, thread: the chat message id that opens the thread, or a check notice\'s check:<name>:<firing> }',
+        "invalid query: { rid: the room, thread: the chat message id that opens the thread, or a check notice's check:<name>:<firing> }",
       ),
     ),
     async (c) => {

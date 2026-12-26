@@ -7,10 +7,10 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { raiseLoginFailure } from '../../src/support/login-failed.js';
-import { tellTechnicalNeed } from '../../src/support/master-technical-tell.js';
-import { handOwnerNotice } from '../../src/support/owner-notice.js';
 import { masterReach } from '../../src/support/master-post.js';
+import { tellTechnicalNeed } from '../../src/support/master-technical-tell.js';
 import { mastersOfVoicedRoom } from '../../src/support/master-voice.js';
+import { handOwnerNotice } from '../../src/support/owner-notice.js';
 import { workingRoomOf } from '../../src/support/project-thread.js';
 import { declareSupportRooms } from '../../src/support/rooms.js';
 import { roomsOfProject } from '../../src/support/store.js';
@@ -320,7 +320,9 @@ describe("ISS-2288: a project's working room, and a room kept to its home", () =
       '{operations}', config->'operations' || ${JSON.stringify({ rids: [work(), ops], rooms: { [work()]: { scope: 'project' } } })}::jsonb)
       || ${JSON.stringify({ masterVoice: { projects: [slug] } })}::jsonb
       WHERE id = ${opsBinding}::uuid`);
-    await db.execute(sql`UPDATE support_rooms SET created_at = created_at + interval '1 hour' WHERE rid = ${ops}`);
+    await db.execute(
+      sql`UPDATE support_rooms SET created_at = created_at + interval '1 hour' WHERE rid = ${ops}`,
+    );
     await declareSupportRooms(siblingId);
     await db.execute(sql`INSERT INTO project_config_documents (project_id, revision, document, updated_by)
       SELECT ${siblingId}::uuid, 1, document - 'technicalChannel', updated_by FROM project_config_documents
@@ -337,7 +339,9 @@ describe("ISS-2288: a project's working room, and a room kept to its home", () =
     if (!kept || !shared) return;
     const terms = { projects: [slug] };
     expect(await mastersOfVoicedRoom(kept, terms)).toEqual([siblingId]);
-    expect(new Set(await mastersOfVoicedRoom(shared, terms))).toEqual(new Set([siblingId, w.projectId]));
+    expect(new Set(await mastersOfVoicedRoom(shared, terms))).toEqual(
+      new Set([siblingId, w.projectId]),
+    );
     const postable = (await masterReach(w.projectId, undefined)).rooms.map((p) => p.room.rid);
     expect(postable).toContain(ops);
     expect(postable).not.toContain(work());
@@ -351,7 +355,11 @@ describe("ISS-2288: a project's working room, and a room kept to its home", () =
       if (!room) throw new Error('the agent room was not declared');
       expect((await workingRoomOf(w.projectId))?.rid).toBe(work());
       const opsBefore = w.stand.linesIn(ops).length;
-      const out = await postTechnical(room, `${w.projectName} reports: the backup is late`, '/need');
+      const out = await postTechnical(
+        room,
+        `${w.projectName} reports: the backup is late`,
+        '/need',
+      );
       expect(out.ok, JSON.stringify(out)).toBe(true);
       if (!out.ok) return;
       expect(out.value.rid).toBe(work());

@@ -433,10 +433,21 @@ describe('ISS-2288 c115 (FB-1503): a check notice the master already told is cle
     expect((listed.body.owed as { id: string }[]).map((m) => m.id)).toEqual([id]);
 
     const lines = chat.lines.length;
-    const body = { rid: chat.rid3, thread: CHECK, messages: [id], answer: told, reason: 'told in our thread at 10:10' };
+    const body = {
+      rid: chat.rid3,
+      thread: CHECK,
+      messages: [id],
+      answer: told,
+      reason: 'told in our thread at 10:10',
+    };
     const other = await api(w.owner, 'POST', `/api/projects/${epod}/support/master-settles`, body);
     expect(JSON.stringify(other.body)).toContain('SUPPORT_MASTER_SETTLE_NOT_OWED');
-    const settled = await api(w.owner, 'POST', `/api/projects/${mail}/support/master-settles`, body);
+    const settled = await api(
+      w.owner,
+      'POST',
+      `/api/projects/${mail}/support/master-settles`,
+      body,
+    );
     expect(settled.status, JSON.stringify(settled.body)).toBe(201);
     expect((await roomMessagesOwed(mail)).map((m) => m.id)).not.toContain(id);
     expect(chat.lines.length, 'nothing was posted again').toBe(lines);

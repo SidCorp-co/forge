@@ -46,7 +46,8 @@ export const MASTER_LEDGER_REST_CARDS = {
       {
         when: 'your owed list names a check notice core recorded (thread `check:<name>:<firing>`) whose content your own post already told, in any thread of the room',
         do: 'settle it the same way with that `thread` as the list names it and `answer` the chat message id of your post that told it, whichever thread it is in; nothing is posted again',
-        watch: 'a check notice of another project is refused SUPPORT_MASTER_SETTLE_NOT_OWED, as any message not yours',
+        watch:
+          'a check notice of another project is refused SUPPORT_MASTER_SETTLE_NOT_OWED, as any message not yours',
       },
       {
         when: 'a message still needs words from you (nobody answered it, or the answer left something of yours open)',

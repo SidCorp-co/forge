@@ -46,11 +46,11 @@ import { settledOnto, settleQuestion } from './question-settle.js';
 import { roomHandedQuestion } from './question-task.js';
 import { postClaimRefusal } from './released-claim.js';
 import { reportThreadFor } from './report-thread.js';
+import { homeOnly } from './room-home.js';
 import { boundButUndeclared, declareSupportRooms, roomIsBound } from './rooms.js';
 import { isQuestionThread } from './rules.js';
 import { type SessionDoor, screenForThread } from './screen.js';
 import { placedConversation, sharedReach } from './shared-thread.js';
-import { homeOnly } from './room-home.js';
 import { insertAction, type RoomRow, roomsOfProject } from './store.js';
 import {
   postInThread,

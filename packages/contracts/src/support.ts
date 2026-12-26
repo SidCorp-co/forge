@@ -924,7 +924,7 @@ export const SUPPORT_MASTER_POST_EDIT_WINDOW_MS = 30 * 60_000;
 
 const chatThreadOnly = (input: unknown) =>
 	typeof input === "string" && input.startsWith("check:")
-		? `a Rocket.Chat message id; ${input} is a check notice core recorded, which this door does not take: one your owed list names is cleared with POST /api/projects/:id/support/master-settles { rid, thread: "${input}", messages: [<its owed id>], answer: <the chat message id of your post that told it, in any thread of the room>, reason }, or answered with support.check_result { check: "${input}", finding }`
+		? `a Rocket.Chat message id; settle check notice ${input} at POST /api/projects/:id/support/master-settles`
 		: "a Rocket.Chat message id";
 
 export const supportThreadIdSchema = z
