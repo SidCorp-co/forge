@@ -75,7 +75,6 @@ vi.mock('../../src/integrations/llm/chat.js', async (importOriginal) => ({
 
 const { db } = await import('../../src/db/client.js');
 const { conversationMessages } = await import('../../src/db/schema-conversations.js');
-const { LAST_RESORT_LINES } = await import('../../src/conversations/last-resort.js');
 const { runConversationTurn } = await import('../../src/assistant/turn-runner.js');
 const { webConversationTurn } = await import('../../src/assistant/web-turn-inputs.js');
 const { ConversationProgress } = await import('../../src/assistant/conversation-progress.js');
@@ -298,11 +297,9 @@ describe('a turn past its first ceiling posts nothing at the ceiling, and its an
     const continuation = outcome.kind === 'delivered' ? outcome.continuation?.rest : undefined;
     expect(continuation).toBeDefined();
     await continuation;
-    // the thread is told core's one plain Vietnamese turn-failed line, no code (ISS-875)
+    // core posts no line of its own in the thread; the window's route owes it one more turn (ISS-2111 c16)
     expect(await continuation).toMatchObject({ kind: 'failed', code: 'ASSISTANT_TURN_TIMED_OUT' });
-    const one = await said(room.id);
-    expect(one).toHaveLength(1);
-    expect(one[0]?.content).toBe(LAST_RESORT_LINES.turn_failed);
+    expect(await said(room.id)).toEqual([]);
   });
 
   it('a room that may stay silent hears no partial from a turn that only read', async () => {

@@ -11,13 +11,13 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { STILL_QUEUED_LINE } from '../../src/conversations/last-resort.js';
 import { db } from '../../src/db/client.js';
 import { HAND_OFF_WAIT_MS } from '../../src/support/hand-off.js';
 import { recoverSupportRooms } from '../../src/support/index.js';
 import { warmSupportRoom } from '../../src/support/warm.js';
 import { coreTimers } from '../../src/timer-registry.js';
 import { rows } from '../helpers/factories.js';
+import { isRetiredCoreLine } from '../helpers/retired-core-lines.js';
 import { SupportWorld, type Turn } from '../helpers/support-world.js';
 
 // ISS-850: a member's message handed to a turn that core's restart cut off is read delivered, and
@@ -97,7 +97,7 @@ async function boxReconnects(): Promise<void> {
 }
 
 const failedLine = (l: { text: string }) =>
-  l.text === STILL_QUEUED_LINE || l.text === 'Assistant reports';
+  isRetiredCoreLine(l.text) || l.text === 'Assistant reports';
 
 /** Core's failed-turn lines inside `thread`: none, the technical channel is told instead (ISS-1531). */
 async function toldInThread(thread: string): Promise<number> {

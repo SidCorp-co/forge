@@ -11,7 +11,6 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { SCHEMA_BASE } from '@forge/contracts/project-config';
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LAST_RESORT_LINES } from '../../src/conversations/last-resort.js';
 import { app } from '../../src/index.js';
 import { widgetFrameAncestors } from '../../src/widget/index.js';
 import { api, userToken } from '../helpers/api.js';
@@ -376,8 +375,8 @@ describe('the caps on what a visitor sends', () => {
   });
 });
 
-// ISS-875: a visitor whose turn failed is told core's one plain Vietnamese line, once in the
-// conversation, and a turn that wrote nothing is the agent's silence, never a line in its place.
+// ISS-2111 c16: a visitor whose turn failed is owed one more turn, never core's line; a turn that
+// wrote nothing is the agent's silence.
 describe('a turn that cannot answer', () => {
   const history = async (live: string) =>
     (
@@ -386,17 +385,22 @@ describe('a turn that cannot answer', () => {
         text: string;
       }[]
     ).filter((m) => m.role === 'assistant');
+  const decisions = async () =>
+    (
+      await rows<{ decision: string | null }>(sql`
+        SELECT w.decision FROM conversation_windows w
+         WHERE w.adapter = 'widget' AND w.conversation_id = (
+           SELECT conversation_id FROM widget_sessions ORDER BY created_at DESC LIMIT 1)
+         ORDER BY w.opened_at, w.id`)
+    ).map((r) => r.decision);
 
-  it('tells the visitor its turn failed once, in plain Vietnamese with no code', async () => {
+  it('posts no line of core’s, and owes the visitor one more turn, then stops', async () => {
     const widget = await bindWidget(owner);
     const live = await session(widget);
-    script.steps = Array.from({ length: 8 }, () => ({ text: '', breaks: 'overloaded_error' }));
+    script.steps = Array.from({ length: 32 }, () => ({ text: '', breaks: 'overloaded_error' }));
     expect((await say(live, 'Hello')).status).toBe(201);
-    await expect.poll(() => history(live), { timeout: 10_000 }).toHaveLength(1);
-    expect((await history(live))[0]?.text).toBe(LAST_RESORT_LINES.turn_failed);
-    expect((await say(live, 'Are you there?')).status).toBe(201);
-    await new Promise((r) => setTimeout(r, 500));
-    expect(await history(live)).toHaveLength(1);
+    await expect.poll(decisions, { timeout: 20_000 }).toEqual(['unreachable', 'unreachable']);
+    expect(await history(live)).toEqual([]);
   });
 
   it('says nothing for a turn that wrote nothing', async () => {

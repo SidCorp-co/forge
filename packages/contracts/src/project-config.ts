@@ -181,6 +181,8 @@ export const PROJECT_CONFIG_REFUSAL_CODES = [
 	"BINDING_TARGET_UNSUPPORTED",
 	"BINDING_NOT_REPRESENTABLE",
 	"BINDING_LABEL_UNSUPPORTED",
+	/** A project whose document declares `testProject: true` is bound to no chat room and opens no thread in a room people read (ISS-2111). */
+	"TEST_PROJECT_ROOM",
 	/** `rollback` is written on the project document or a binding; a broken deploy is repaired forward (ISS-1682). */
 	"ROLLBACK_RETIRED",
 	"AGENT_ACCESS_UNSUPPORTED",

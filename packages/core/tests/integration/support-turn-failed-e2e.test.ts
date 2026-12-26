@@ -19,7 +19,6 @@ import {
   provideTerminalSessionBridge,
   sessionRowById,
 } from '../../src/agent-sessions/index.js';
-import { LAST_RESORT_LINES, STILL_QUEUED_LINE } from '../../src/conversations/last-resort.js';
 import { db } from '../../src/db/client.js';
 import { supportActions } from '../../src/db/schema-support.js';
 import { endRoomLastResortWait } from '../../src/support/last-resort.js';
@@ -28,6 +27,7 @@ import { roomById } from '../../src/support/store.js';
 import { onSupportTurnEnded } from '../../src/support/turn-end.js';
 import { RETRY_DELAYS_MS, tellUnanswered } from '../../src/support/turn-retry.js';
 import { rows } from '../helpers/factories.js';
+import { isRetiredCoreLine } from '../helpers/retired-core-lines.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld, type Turn } from '../helpers/support-world.js';
 
@@ -85,9 +85,7 @@ describe('ISS-875: a member past the per-minute cap', () => {
 });
 
 const failedLine = (l: { text: string }) =>
-  l.text === STILL_QUEUED_LINE ||
-  l.text === LAST_RESORT_LINES.turn_failed ||
-  l.text === 'Assistant reports';
+  isRetiredCoreLine(l.text) || l.text === 'Assistant reports';
 
 /** The lines of `thread` that are core's failed-turn lines: none since ISS-1531, the technical channel is told instead. */
 const failedLines = async (thread: string) =>
@@ -111,7 +109,7 @@ const roomLinesAll = () =>
     .filter(
       (l) =>
         failedLine(l) ||
-        l.text === LAST_RESORT_LINES.offline ||
+        isRetiredCoreLine(l.text) ||
         l.text.startsWith('The assistant has a problem'),
     );
 

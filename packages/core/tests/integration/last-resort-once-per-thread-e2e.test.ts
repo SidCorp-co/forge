@@ -9,37 +9,39 @@
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  claimLastResort,
-  LAST_RESORT_LINES,
-  releaseLastResort,
-} from '../../src/conversations/last-resort.js';
+import { claimLastResort, releaseLastResort } from '../../src/conversations/last-resort.js';
 import {
   groundBefore,
   type MigrationDb,
   type MigrationGround,
 } from '../helpers/migration-ground.js';
 
+// the facts a notice hands on; core writes no line of its own (ISS-2111 c16)
+const OFFLINE = 'offline: no box runs the session';
+const TURN_FAILED = 'turn_failed: the turn broke off';
+
 describe('a thread is told one last-resort line', () => {
   const thread = () => ({ adapter: 'rocketchat', venue: `chat.test GROUP ${randomUUID()}` });
 
   it('once, whichever case would tell it, and read from the row, never from memory', async () => {
     const place = thread();
-    expect(await claimLastResort(place, 'offline')).toBe(LAST_RESORT_LINES.offline);
+    expect(await claimLastResort(place, 'offline', OFFLINE)).toBe(OFFLINE);
     // a core that restarted holds nothing in memory: the row alone answers
     vi.resetModules();
     const again = await import('../../src/conversations/last-resort.js');
-    expect(await again.claimLastResort(place, 'offline')).toBeNull();
-    expect(await claimLastResort(place, 'turn_failed')).toBeNull();
+    expect(await again.claimLastResort(place, 'offline', OFFLINE)).toBeNull();
+    expect(await claimLastResort(place, 'turn_failed', TURN_FAILED)).toBeNull();
     expect(await claimLastResort(place, 'rate_limited', 'a fact')).toBeNull();
   });
 
   it('each thread its own, and a line that could not be posted gives its claim back', async () => {
     const one = thread();
     const two = thread();
-    expect(await claimLastResort(one, 'turn_failed')).toBe(LAST_RESORT_LINES.turn_failed);
-    expect(await claimLastResort(two, 'turn_failed')).toBe(LAST_RESORT_LINES.turn_failed);
-    expect(await claimLastResort({ ...one, adapter: 'widget' }, 'turn_failed')).not.toBeNull();
+    expect(await claimLastResort(one, 'turn_failed', TURN_FAILED)).toBe(TURN_FAILED);
+    expect(await claimLastResort(two, 'turn_failed', TURN_FAILED)).toBe(TURN_FAILED);
+    expect(
+      await claimLastResort({ ...one, adapter: 'widget' }, 'turn_failed', TURN_FAILED),
+    ).not.toBeNull();
     await releaseLastResort(one);
     expect(await claimLastResort(one, 'rate_limited', 'a fact')).toBe('a fact');
   });
@@ -47,7 +49,7 @@ describe('a thread is told one last-resort line', () => {
   it('two paths racing to tell one thread post one line', async () => {
     const place = thread();
     const told = await Promise.all(
-      Array.from({ length: 5 }, () => claimLastResort(place, 'turn_failed')),
+      Array.from({ length: 5 }, () => claimLastResort(place, 'turn_failed', TURN_FAILED)),
     );
     expect(told.filter(Boolean)).toHaveLength(1);
   });

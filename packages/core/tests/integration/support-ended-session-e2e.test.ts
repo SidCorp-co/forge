@@ -13,11 +13,11 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { LAST_RESORT_LINES, STILL_QUEUED_LINE } from '../../src/conversations/last-resort.js';
 import { db } from '../../src/db/client.js';
 import { warmSupportRoom } from '../../src/support/warm.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
+import { isRetiredCoreLine } from '../helpers/retired-core-lines.js';
 import { SupportWorld, type Turn } from '../helpers/support-world.js';
 
 // ISS-1101. epod's channel agent session 90306f67 kept the checkout it was made with after its box
@@ -170,10 +170,7 @@ describe('ISS-1101: a turn that failed because its checkout is not on the box', 
     expect(told.length).toBeGreaterThan(0);
     const lines = await w.chat.botLines();
     const failed = (l: { text: string }) =>
-      l.text === STILL_QUEUED_LINE ||
-      l.text === LAST_RESORT_LINES.turn_failed ||
-      l.text === LAST_RESORT_LINES.offline ||
-      l.text === 'Assistant reports';
+      isRetiredCoreLine(l.text) || l.text === 'Assistant reports';
     expect(lines.filter(failed)).toEqual([]);
     expect(told.every((a) => (a.output as { posted?: boolean }).posted === false)).toBe(true);
   }, 60_000);
