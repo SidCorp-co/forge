@@ -376,9 +376,10 @@ fn record_declaration(
             let under = ctl
                 .masters
                 .while_declaring(&m.project, &m.pane, &m.session, |live| {
+                    let written = led.create_run_for(new_run(live), scope, agent);
                     (
                         live.to_string(),
-                        led.create_run_for(new_run(live), scope, agent),
+                        named_left_run(led, &new_run(live), written),
                     )
                 });
             match under {
@@ -391,10 +392,17 @@ fn record_declaration(
                 }
             }
         }
-        Holder::Legacy { .. } => (
-            session_id.to_string(),
-            led.create_run_for(new_run(session_id), scope, agent),
-        ),
+        Holder::Legacy { .. } => {
+            let written = led.create_run_for(new_run(session_id), scope, agent);
+            let present = ctl.masters.project_for_session(session_id).as_deref()
+                == Some(template.project_id.as_str());
+            let written = if present {
+                named_left_run(led, &new_run(session_id), written)
+            } else {
+                written
+            };
+            (session_id.to_string(), written)
+        }
     };
     match written {
         Ok(run) => {
@@ -417,6 +425,20 @@ fn record_declaration(
             }
         }
         Err(e) => ClaimReply::refused(e.to_string()),
+    }
+}
+
+fn named_left_run(
+    led: &mut runner_core::ledger::Ledger,
+    new: &runner_core::ledger::NewRun,
+    written: runner_platform::error::Result<runner_core::ledger::Run>,
+) -> runner_platform::error::Result<runner_core::ledger::Run> {
+    match written {
+        Err(e) => match led.left_by_replaced_session(new) {
+            Ok(Some(why)) => Err(runner_platform::error::Error::Other(why)),
+            _ => Err(e),
+        },
+        ok => ok,
     }
 }
 
@@ -518,32 +540,49 @@ pub(crate) fn is_issue_key(s: &str) -> bool {
 /// close answers rather than a sweep later (ISS-929). The reply's `reason` says what core did: a
 /// close core did not take now is owed, recorded the way the sweep records it, and the next
 /// sweep sends it again.
+#[cfg(test)]
 pub(crate) async fn run_close(
     ctl: &Arc<Control>,
     run_id: &str,
     reason: Option<&str>,
     session_id: &str,
 ) -> ClaimReply {
+    run_close_cutting(ctl, run_id, reason, session_id, false).await
+}
+
+pub(crate) async fn run_close_cutting(
+    ctl: &Arc<Control>,
+    run_id: &str,
+    reason: Option<&str>,
+    session_id: &str,
+    cut_off: bool,
+) -> ClaimReply {
+    let ask = CloseAsk { reason, cut_off };
     match ctl.core.as_deref() {
         Some(core) => {
-            run_close_with(
+            close_with(
                 ctl,
                 run_id,
-                reason,
+                ask,
                 session_id,
                 Some(&crate::run_record::CoreSessions(core)),
             )
             .await
         }
         None => {
-            run_close_with::<crate::run_record::CoreSessions<'_>>(
-                ctl, run_id, reason, session_id, None,
-            )
-            .await
+            close_with::<crate::run_record::CoreSessions<'_>>(ctl, run_id, ask, session_id, None)
+                .await
         }
     }
 }
 
+#[derive(Clone, Copy)]
+struct CloseAsk<'a> {
+    reason: Option<&'a str>,
+    cut_off: bool,
+}
+
+#[cfg(test)]
 pub(crate) async fn run_close_with<C: crate::run_record::SessionCloser>(
     ctl: &Arc<Control>,
     run_id: &str,
@@ -551,7 +590,21 @@ pub(crate) async fn run_close_with<C: crate::run_record::SessionCloser>(
     session_id: &str,
     closer: Option<&C>,
 ) -> ClaimReply {
-    let (run, standing) = match end_by_master(ctl, run_id, reason, session_id) {
+    let ask = CloseAsk {
+        reason,
+        cut_off: false,
+    };
+    close_with(ctl, run_id, ask, session_id, closer).await
+}
+
+async fn close_with<C: crate::run_record::SessionCloser>(
+    ctl: &Arc<Control>,
+    run_id: &str,
+    ask: CloseAsk<'_>,
+    session_id: &str,
+    closer: Option<&C>,
+) -> ClaimReply {
+    let (run, standing) = match end_by_master(ctl, run_id, ask, session_id) {
         Ok(ended) => ended,
         Err(refused) => return refused,
     };
@@ -571,7 +624,7 @@ pub(crate) async fn run_close_with<C: crate::run_record::SessionCloser>(
 fn end_by_master(
     ctl: &Arc<Control>,
     run_id: &str,
-    reason: Option<&str>,
+    ask: CloseAsk<'_>,
     session_id: &str,
 ) -> Result<(runner_core::ledger::Run, Option<String>), ClaimReply> {
     let mut held = ctl.ledger.lock().expect("ledger poisoned");
@@ -585,7 +638,18 @@ fn end_by_master(
             if run.master_session_id == session_id
                 || closes_as_successor(ctl, &run, session_id) =>
         {
-            let reason = successor_reason(&run, session_id, reason);
+            let writing = (run.master_session_id != session_id && run.ended_by.is_none())
+                .then(|| builder_still_writing(&run, runner_core::agent_activity::now_ms()))
+                .flatten();
+            if let (Some(w), false) = (writing.as_ref(), ask.cut_off) {
+                return Err(ClaimReply::refused(
+                    w.refusal(run_id, &run.master_session_id),
+                ));
+            }
+            let mut reason = successor_reason(&run, session_id, ask.reason);
+            if let Some(w) = writing {
+                reason.push_str(&w.cut_note());
+            }
             // An ending is recorded once. A second close answered `ok` and
             // wrote its own reason over the first, so the row said whatever
             // the last caller typed (ISS-1312).
@@ -647,6 +711,50 @@ fn successor_reason(
         "{said} (closed by master session {session_id}, which succeeded the ended or replaced session {} that declared it)",
         run.master_session_id
     )
+}
+
+const STILL_WRITING_MS: i64 = 10 * 60 * 1000;
+
+struct StillWriting {
+    agent: String,
+    transcript: String,
+    silent_ms: i64,
+}
+
+impl StillWriting {
+    fn refusal(&self, run_id: &str, declared_by: &str) -> String {
+        format!(
+            "run {run_id}'s builder {} is still writing under the replaced master session {declared_by}: its transcript {} was written {}s ago and its turn has not ended. Closing now cuts it off unseen. Wait for its turn to end, or close again with `forge-runner run close {run_id} --cut-off --reason <why>` to end it anyway",
+            self.agent,
+            self.transcript,
+            self.silent_ms / 1000
+        )
+    }
+
+    fn cut_note(&self) -> String {
+        format!(
+            "; its builder {} was cut off while still writing ({}s since its last transcript write)",
+            self.agent,
+            self.silent_ms / 1000
+        )
+    }
+}
+
+fn builder_still_writing(run: &runner_core::ledger::Run, now: i64) -> Option<StillWriting> {
+    use runner_core::subagent_end::{self, Evidence};
+    let agent = run.agent_id.clone()?;
+    let transcript = run.agent_transcript.clone()?;
+    let written = runner_core::transcript_age::written_at(std::path::Path::new(&transcript))?;
+    let silent_ms = now.saturating_sub(written);
+    let open_turn = matches!(
+        subagent_end::of_run(run, now),
+        Evidence::NoTurnEnd { .. } | Evidence::Resumed { .. } | Evidence::AwaitingReply { .. }
+    );
+    (open_turn && silent_ms <= STILL_WRITING_MS).then_some(StillWriting {
+        agent,
+        transcript,
+        silent_ms,
+    })
 }
 
 fn another_master(ctl: &Arc<Control>, run_id: &str, run: &runner_core::ledger::Run) -> String {
@@ -1083,6 +1191,62 @@ mod tree_tests {
             again.ok,
             "the issue was not free after the close: {again:?}"
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn a_declare_over_a_run_a_replaced_session_left_names_it_and_the_close_that_frees_it() {
+        let dir = scratch();
+        let (_repo, tree) = repo_with_tree(&dir);
+        let ctl = ctl(&dir);
+        let run_id = declare(&ctl, &tree).await.job_id.expect("declared");
+        place(&ctl, PROJECT, "sess-next");
+        let refused = declare_over(&ctl, &tree, "sess-next").await;
+        let why = refused.reason.unwrap_or_default();
+        assert!(!refused.ok, "{why}");
+        assert!(
+            why.contains(&format!("left by the replaced master session {MASTER}"))
+                && why.contains(&format!("forge-runner run close {run_id}"))
+                && !why.contains("already belongs to live run"),
+            "{why}"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn a_builder_still_writing_under_a_replaced_session_is_named_before_the_close() {
+        let dir = scratch();
+        let (_repo, tree) = repo_with_tree(&dir);
+        let ctl = ctl(&dir);
+        let run_id = declare(&ctl, &tree).await.job_id.expect("declared");
+        let transcript = dir.join("agent-b1.jsonl");
+        std::fs::write(&transcript, "{\"type\":\"assistant\"}\n").unwrap();
+        {
+            let held = ctl.ledger.lock().unwrap();
+            let led = held.as_ref().unwrap();
+            assert!(led.bind_agent(&run_id, "agent-b1").unwrap());
+            led.note_subagent_started(
+                &run_id,
+                runner_core::agent_activity::now_ms(),
+                Some(&transcript.to_string_lossy()),
+            )
+            .unwrap();
+        }
+        place(&ctl, PROJECT, "sess-next");
+        let named = run_close(&ctl, &run_id, Some("done"), "sess-next").await;
+        let why = named.reason.clone().unwrap_or_default();
+        assert!(!named.ok, "the close cut the builder off unseen: {why}");
+        assert!(
+            why.contains("agent-b1") && why.contains("still writing") && why.contains("--cut-off"),
+            "{why}"
+        );
+        let cut = run_close_cutting(&ctl, &run_id, Some("done"), "sess-next", true).await;
+        assert!(cut.ok, "{cut:?}");
+        let held = ctl.ledger.lock().unwrap();
+        let ended = held.as_ref().unwrap().run(&run_id).unwrap().unwrap();
+        let reason = ended.ended_reason.unwrap_or_default();
+        assert!(reason.contains("agent-b1 was cut off"), "{reason}");
+        drop(held);
         let _ = std::fs::remove_dir_all(dir);
     }
 

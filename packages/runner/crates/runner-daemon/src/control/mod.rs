@@ -160,6 +160,8 @@ enum Request {
         run_id: String,
         #[serde(default)]
         reason: Option<String>,
+        #[serde(default)]
+        cut_off: bool,
     },
     /// "My own project refused this pane's credential": sent by the pane's `forge-runner api`,
     /// the one process that read the answer, so the job ends on the refusal by name instead of on
@@ -526,9 +528,12 @@ async fn serve_request(
             },
             session_id,
         ),
-        Request::RunClose { run_id, reason, .. } => {
-            run_close(ctl, &run_id, reason.as_deref(), session_id).await
-        }
+        Request::RunClose {
+            run_id,
+            reason,
+            cut_off,
+            ..
+        } => run_close_cutting(ctl, &run_id, reason.as_deref(), session_id, cut_off).await,
         Request::CredentialRefused { code, detail, .. } => {
             credential_refused(ctl, &code, &detail, session_id)
         }

@@ -80,7 +80,6 @@ async function episodesOf(now: Date): Promise<EpisodeRow[]> {
 const at = (v: string | Date) => new Date(v);
 const minutesBetween = (a: Date, b: Date) =>
   Math.max(0, Math.round((b.getTime() - a.getTime()) / MINUTE));
-/** A change older than the catch-up window (or the sweep's last run, if earlier) is not told late. */
 export function catchUpFrom(now: Date, lastRunAt: Date | null): Date {
   const window = now.getTime() - PRESENCE_CATCH_UP_MINUTES * MINUTE;
   return new Date(Math.min(window, lastRunAt?.getTime() ?? window));

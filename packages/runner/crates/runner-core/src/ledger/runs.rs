@@ -123,6 +123,38 @@ impl Ledger {
             .ok_or_else(|| Error::Other("ledger: run vanished after commit".into()))
     }
 
+    pub fn left_by_replaced_session(&mut self, new: &NewRun) -> Result<Option<String>> {
+        let tx = self.conn.transaction().map_err(sql_err)?;
+        for key in &new.issue_keys {
+            let Some(holder) = Self::live_run_holding(
+                &tx,
+                &new.project_id,
+                key,
+                &new.boot_id,
+                &new.master_session_id,
+            )?
+            else {
+                continue;
+            };
+            let Some(declared_by) = Self::master_of(&tx, &holder)? else {
+                continue;
+            };
+            if declared_by == new.master_session_id
+                || Self::project_of(&tx, &holder)?.as_deref() != Some(new.project_id.as_str())
+            {
+                continue;
+            }
+            let process = match Self::host_ended_by(&tx, &holder)? {
+                Some(_) => "its builder's process is gone",
+                None => "its old process may still be alive",
+            };
+            return Ok(Some(format!(
+                "ledger: issue {key} is held by run {holder}, left by the replaced master session {declared_by} ({process}); this session is the project's present master on this box. Close it with `forge-runner run close {holder} --reason <why>` to free {key} at once; a builder still writing under it is named before that close, and only `--cut-off` ends it anyway"
+            )));
+        }
+        Ok(None)
+    }
+
     /// The live run holding `issue_key` of `project_id` against a run `master`
     /// declares. An issue key names an issue only inside its project, so another
     /// project's ISS-533 is another issue. A row that records no project cannot be

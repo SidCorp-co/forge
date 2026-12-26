@@ -1,0 +1,1 @@
+**A new master session frees a run an earlier session left, without cutting off a builder unseen.** Declaring over such a run names it as left by the replaced session and says to close it; the close refuses first naming a builder still writing under it, and `forge-runner run close --cut-off` ends it anyway. The direct dispatch guide teaches both.

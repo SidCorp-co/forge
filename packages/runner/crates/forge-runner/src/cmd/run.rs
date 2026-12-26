@@ -131,6 +131,11 @@ pub struct CloseArgs {
     /// Why it is over — kept on the row for whoever reads it next.
     #[arg(long)]
     pub reason: Option<String>,
+    #[arg(
+        long,
+        help = "End a run a replaced master session declared although its builder is still writing, once a close without it named that builder"
+    )]
+    pub cut_off: bool,
 }
 
 #[derive(ClapArgs)]
@@ -321,7 +326,8 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
         }
         Command::Close(c) => {
             let run_id = named_on_this_box(&c.run_id)?;
-            control::request_run_close(&sock, &token, &run_id, c.reason.as_deref()).await?
+            control::request_run_close(&sock, &token, &run_id, c.reason.as_deref(), c.cut_off)
+                .await?
         }
         Command::Release(_) | Command::Brief(_) | Command::Owner(_) => {
             unreachable!("answered above, before the socket is opened")

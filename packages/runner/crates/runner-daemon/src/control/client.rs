@@ -72,10 +72,11 @@ pub async fn request_run_close(
     token: &str,
     run_id: &str,
     reason: Option<&str>,
+    cut_off: bool,
 ) -> std::io::Result<ClaimReply> {
     ask(
         path,
-        serde_json::json!({ "op": "run_close", "token": token, "runId": run_id, "reason": reason }),
+        serde_json::json!({ "op": "run_close", "token": token, "runId": run_id, "reason": reason, "cutOff": cut_off }),
     )
     .await
 }
@@ -106,6 +107,7 @@ pub async fn request_run_close(
     _token: &str,
     _run_id: &str,
     _reason: Option<&str>,
+    _cut_off: bool,
 ) -> std::io::Result<ClaimReply> {
     Err(no_socket())
 }

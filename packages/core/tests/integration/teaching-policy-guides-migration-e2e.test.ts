@@ -4,6 +4,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0775_a_room_message_goes_through_the_threads_receiver_before_it_is_answered.sql
 // @direct-test-of packages/core/drizzle/migrations/0787_a_box_write_is_recorded_with_its_tier_and_the_guides_teach_the_tier.sql
 // @direct-test-of packages/core/drizzle/migrations/0812_the_monitoring_guide_names_the_host_memory_and_cpu_pressure_rule_kinds.sql
+// @direct-test-of packages/core/drizzle/migrations/0813_the_direct_dispatch_guide_says_how_a_new_master_session_frees_a_run_an_earlier_session_left.sql
 
 import { randomUUID } from 'node:crypto';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
@@ -22,6 +23,8 @@ const RECEIVER = '0775_a_room_message_goes_through_the_threads_receiver_before_i
 const TAUGHT_BY_0775 = 'guide-room-receiver';
 const TIER_RULE = '0787_a_box_write_is_recorded_with_its_tier_and_the_guides_teach_the_tier';
 const HOST_KINDS = '0812_the_monitoring_guide_names_the_host_memory_and_cpu_pressure_rule_kinds';
+const LEFT_RUN =
+  '0813_the_direct_dispatch_guide_says_how_a_new_master_session_frees_a_run_an_earlier_session_left';
 const TIERS = { allows: { staging: { configure: true } } };
 
 type Entry = { slug: string; title: string; body: string; version: number; summary?: string };
@@ -248,6 +251,30 @@ describe('0812: the monitoring guide names the host memory and CPU pressure rule
       '`disk_free_below` (node_exporter, 0..1), `memory_available_below`',
     );
     expect(after[guide]?.body).toContain('`cpu_pressure_above`');
+    expect(after[guide]?.version).toBe((before[guide]?.version ?? 0) + 1);
+    expect({ ...after, [guide]: null }).toEqual({ ...before, [guide]: null });
+  });
+
+  it('leaves a guide an administrator has since written as theirs', async () => {
+    const before = await platform();
+    const theirs = { ...(before[guide] as Entry), body: 'ours', version: 9 };
+    await setPlatform({ ...before, [guide]: theirs });
+    await m.migrate();
+    expect((await platform())[guide]).toEqual(theirs);
+  });
+});
+
+describe('0813: the direct dispatch guide says how a new master session frees a run an earlier one left', () => {
+  standingBefore(LEFT_RUN);
+  const guide = 'guide-dispatch-direct';
+
+  it('teaches the successor close and the builder named first, and changes no other text', async () => {
+    const before = await platform();
+    expect(before[guide]?.body).not.toContain('A run an earlier session of this project declared');
+    await m.migrate();
+    const after = await platform();
+    expect(after[guide]?.body).toContain('A run an earlier session of this project declared');
+    expect(after[guide]?.body).toContain('`--cut-off`');
     expect(after[guide]?.version).toBe((before[guide]?.version ?? 0) + 1);
     expect({ ...after, [guide]: null }).toEqual({ ...before, [guide]: null });
   });
