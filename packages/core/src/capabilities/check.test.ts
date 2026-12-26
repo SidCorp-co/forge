@@ -195,3 +195,20 @@ describe('the capability check (ISS-1693)', () => {
     expect(answerOf(PROJECT, 'a browser', HELD, 'master').say).not.toContain('stored-where');
   });
 });
+
+describe('an ask to read a secret value names who may reveal it (ISS-2289 c43, ISS-2266)', () => {
+  const epod: Holdings = { ...NONE, variables: [{ key: 'SENTRY_AUTH_TOKEN', environment: 'production' }] };
+
+  it('names a person with env.manage, the audited reveal door, and that an agent credential may not', () => {
+    const a = answerOf(PROJECT, 'read the value of the Sentry secret', epod, 'master');
+    expect(a.say).toContain('a person holding env.manage');
+    expect(a.say).toContain(`POST /api/projects/${PROJECT}/variables/<variable>/reveal`);
+    expect(a.say).toContain('audited');
+    expect(a.say).toContain('an agent credential is refused it (VARIABLE_VALUE_AGENT_REFUSED)');
+  });
+
+  it('says nothing of the reveal to an ask for a key that is no value read', () => {
+    const a = answerOf(PROJECT, 'the Sentry secret', epod, 'master');
+    expect(a.say).not.toContain('env.manage');
+  });
+});
