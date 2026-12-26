@@ -15,6 +15,15 @@ export const titleText = (max: number) =>
 		.min(1, "The title is blank: say in a few words what this is.")
 		.max(max, `The title is longer than ${max} characters: shorten it to ${max} or fewer.`);
 
+/** A free-text body of at most `max` characters, refused in words a person reads, as a title is. */
+export const bodyText = (max: number) =>
+	z
+		.string()
+		.max(
+			max,
+			`What happened is longer than ${max} characters: shorten it to ${max} or fewer, or attach the rest as a file.`,
+		);
+
 /** The text on one line: every run of whitespace, newlines included, read as one space. */
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 

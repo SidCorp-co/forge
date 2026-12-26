@@ -19,7 +19,7 @@ import {
 } from "./feedback.js";
 import type { ProductProgress } from "./product-progress.js";
 import type { RefusalStatuses } from "./refusal.js";
-import { titleText } from "./title-text.js";
+import { bodyText, titleText } from "./title-text.js";
 import { WRITTEN_LANG_SHAPE, writtenLangSchema } from "./written-lang.js";
 
 export const FORGE_FEEDBACK_LIMITS = {
@@ -52,7 +52,7 @@ export const forgeFeedbackRequestSchema = z.strictObject({
 	kind: z.enum(FEEDBACK_REPORT_KINDS),
 	severity: z.enum(FEEDBACK_SEVERITIES).optional(),
 	title: titleText(FEEDBACK_LIMITS.title),
-	body: z.string().max(FEEDBACK_LIMITS.body).optional(),
+	body: bodyText(FEEDBACK_LIMITS.body).optional(),
 	/** Where in Forge it was met: a page's address, a CLI command, a route, a tool, a guide. */
 	whereSeen: z.string().trim().min(1).max(FEEDBACK_LIMITS.whereSeen),
 	writtenLang: writtenLangSchema.optional(),

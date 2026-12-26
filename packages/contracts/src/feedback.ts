@@ -29,7 +29,7 @@ import {
 	type StandingGroupLabels,
 	type WaitingKind,
 } from "./standing.js";
-import { titleText } from "./title-text.js";
+import { bodyText, titleText } from "./title-text.js";
 import { type NodeRef, nodeRefSchema } from "./workflow-health.js";
 import {
 	WRITTEN_LANG_SHAPE,
@@ -447,7 +447,7 @@ export const createFeedbackRequestSchema = z.strictObject({
 	kind: z.enum(FEEDBACK_REPORT_KINDS),
 	severity: z.enum(FEEDBACK_SEVERITIES).optional(),
 	title: titleText(FEEDBACK_LIMITS.title),
-	body: z.string().max(FEEDBACK_LIMITS.body).optional(),
+	body: bodyText(FEEDBACK_LIMITS.body).optional(),
 	whereSeen: z.string().trim().max(FEEDBACK_LIMITS.whereSeen).optional(),
 	/** The language the title and body are written in; absent, the writer's own (`@forge/contracts/written-lang`). */
 	writtenLang: writtenLangSchema.optional(),
@@ -749,7 +749,7 @@ export const FEEDBACK_CLARIFICATION_SHAPE = "{ prompt, needed, recommended }";
  */
 export const similarFeedbackDraftSchema = z.strictObject({
 	title: titleText(FEEDBACK_LIMITS.title),
-	body: z.string().max(FEEDBACK_LIMITS.body).optional(),
+	body: bodyText(FEEDBACK_LIMITS.body).optional(),
 });
 export type SimilarFeedbackDraft = z.infer<typeof similarFeedbackDraftSchema>;
 export const SIMILAR_FEEDBACK_DRAFT_SHAPE = "{ title, body? }";
