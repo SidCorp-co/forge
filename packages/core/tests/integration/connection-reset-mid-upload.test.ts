@@ -3,8 +3,10 @@
  * @direct-test-of packages/core/patches/postgres@3.4.9.patch
  */
 
+import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { db } from '../../src/db/client.js';
 import { LocalFsStorage } from '../../src/integrations/storage/local-fs.js';
 import { CONNECTION_NAMES } from '../../src/lib/connection-budget.js';
 import { createTestIssue, createTestProject, createTestUser } from '../helpers/factories.js';
@@ -33,42 +35,71 @@ async function resetOpenTransactions(): Promise<void> {
       and state like 'idle in transaction%'`;
 }
 
-describe('a connection reset while an upload transaction is open', () => {
-  it('rejects the upload by name and raises no uncaught exception', async () => {
+/** Collects uncaught exceptions while `fn` runs, putting the process's own listeners back after. */
+async function catchingUncaught(fn: () => Promise<void>): Promise<unknown[]> {
+  const uncaught: unknown[] = [];
+  const saved = process.listeners('uncaughtException');
+  process.removeAllListeners('uncaughtException');
+  process.on('uncaughtException', (err) => uncaught.push(err));
+  try {
+    await fn();
+    await new Promise((r) => setTimeout(r, 300));
+  } finally {
+    process.removeAllListeners('uncaughtException');
+    for (const fn of saved) process.on('uncaughtException', fn);
+  }
+  return uncaught;
+}
+
+describe('a connection reset while a transaction is open', () => {
+  it('rejects the next write by name and raises no uncaught exception', async () => {
+    let failure: unknown = null;
+    const uncaught = await catchingUncaught(async () => {
+      failure = await db
+        .transaction(async (tx) => {
+          await tx.execute(sql`SELECT 1`);
+          await resetOpenTransactions();
+          await new Promise((r) => setTimeout(r, 200));
+          await tx.execute(sql`SELECT ${'a'.repeat(4 * 1024 * 1024)}::text AS big`);
+        })
+        .then(
+          () => null,
+          (err: unknown) => err,
+        );
+    });
+    expect(uncaught.map(String)).toEqual([]);
+    expect(failure).toMatchObject({ code: expect.stringMatching(/^CONNECTION_/) });
+  });
+
+  // ISS-2094: the upload's put runs before its transaction opens, so a reset during it costs nothing
+  it('leaves an attachment whose put saw the reset attached', async () => {
     const { persistIssueAttachment } = await import('../../src/issues/attachment-service.js');
     seq += 1;
     const issue = await createTestIssue(projectId, userId, seq, {
       status: 'open',
       createdAt: new Date(),
     });
-    const uncaught: unknown[] = [];
-    const saved = process.listeners('uncaughtException');
-    process.removeAllListeners('uncaughtException');
-    process.on('uncaughtException', (err) => uncaught.push(err));
     const put = vi.spyOn(LocalFsStorage.prototype, 'put').mockImplementation(async (key) => {
       await resetOpenTransactions();
       await new Promise((r) => setTimeout(r, 200));
       return { path: key };
     });
+    let attached: { name: string } | null = null;
     try {
-      const failure = await persistIssueAttachment({
-        issueId: issue.id,
-        name: 'big.txt',
-        mime: 'text/plain',
-        bytes: Buffer.alloc(4 * 1024 * 1024, 'a'),
-        uploaderId: userId,
-        uploaderAgency: 'human',
-      }).then(
-        () => null,
-        (err: unknown) => err,
-      );
-      await new Promise((r) => setTimeout(r, 300));
+      const uncaught = await catchingUncaught(async () => {
+        attached = await persistIssueAttachment({
+          issueId: issue.id,
+          name: 'big.txt',
+          mime: 'text/plain',
+          bytes: Buffer.alloc(4 * 1024 * 1024, 'a'),
+          uploaderId: userId,
+          uploaderAgency: 'human',
+        });
+      });
       expect(uncaught.map(String)).toEqual([]);
-      expect(failure).toMatchObject({ code: expect.stringMatching(/^CONNECTION_/) });
+      expect(attached).toMatchObject({ name: 'big.txt' });
     } finally {
       put.mockRestore();
-      process.removeAllListeners('uncaughtException');
-      for (const fn of saved) process.on('uncaughtException', fn);
     }
   });
 });
