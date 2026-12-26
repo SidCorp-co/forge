@@ -121,7 +121,7 @@ function checkCheckoutFile(item: SupportMasterPostCheckoutFile, at: string): Pos
     return refusalOf(
       'SUPPORT_POST_FILE_OUTSIDE_CHECKOUT',
       at,
-      `${named} ${out}, and a master posts only a file inside its checkout; name ${CHECKOUT_VALID}`,
+      `${named} ${out}, and only a file inside the checkout is posted; name ${CHECKOUT_VALID}`,
     );
   }
   const bytes = Buffer.from(item.contentBase64, 'base64');
