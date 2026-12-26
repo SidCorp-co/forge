@@ -213,9 +213,15 @@ async fn a_receipt_under_another_project_folder_is_a_delivery() {
     let got = send_in(&dir, "moved", "hello worktree", Priority::Next).await;
     let text = std::fs::read_to_string(&moved).unwrap();
     let quiet = fake::session_in(&dir, "mute", std::process::id(), true, Some("-worktree")).await;
-    let e = send_bounded(&dir, "mute", "hi", Priority::Next, Duration::from_millis(800))
-        .await
-        .unwrap_err();
+    let e = send_bounded(
+        &dir,
+        "mute",
+        "hi",
+        Priority::Next,
+        Duration::from_millis(800),
+    )
+    .await
+    .unwrap_err();
     std::fs::remove_dir_all(&dir).ok();
     let r = got.unwrap();
     assert!(text.contains(&r.msg_id), "{text}");
