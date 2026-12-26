@@ -108,11 +108,6 @@ interface Landed {
   commit: MarkedCommit | null;
 }
 
-/**
- * Every landed issue of these projects waiting for a release, each with its current mark's time, its
- * last `none` record and the commit its mark names (`issues/mark-trail.ts:markedCommitsOf`), in one
- * statement: read once an issue they were sent once a release in play on forge-dev (ISS-2304).
- */
 const landedWaitingRead = async (projectIds: readonly string[]): Promise<LandedRow[]> =>
   rowsOf<LandedRow>(
     await db.execute(sql`
@@ -152,7 +147,6 @@ export async function heldBy<R extends CutRelease>(
   const out = new Map<string, { releases: readonly R[]; commit: MarkedCommit | null }>();
   if (issueIds.length === 0 || releases.length === 0) return out;
   const asked = new Set(issueIds.map((id) => id.toLowerCase()));
-  // every project's landed issues in one read, whichever release of whichever project asks first
   const rows = await rowsPerProject('shippedInLanded', projectId, landedWaitingRead, (r) => r.project_id);
   for (const row of rows.map(landedOf)) {
     if (!asked.has(row.id) || !row.markedAt) continue;

@@ -72,7 +72,6 @@ async function shippedOf(
   return out;
 }
 
-/** The items of these projects routed to issues that may read shipped (`standing.ts:phaseOf`). */
 const shippedItemsSql = (projectIds: readonly string[]) =>
   and(
     inArray(feedback.projectId, [...projectIds]),
@@ -95,11 +94,6 @@ const carriersIn = (projectIds: readonly string[]) =>
     .innerJoin(issues, eq(issues.id, feedbackRouteIssues.issueId))
     .where(and(shippedItemsSql(projectIds), ne(issues.status, 'dropped')));
 
-/**
- * Of a ship notice's rows of every project the request reads, those of `feedbackIds`: one statement
- * whichever project's list asks first, where a read once a wave of feedback ids was sent five to
- * eight times a read of a person's projects on forge-dev (ISS-2304).
- */
 async function ofItems<R extends { projectId: string; feedbackId: string }>(
   key: string,
   projectId: string,

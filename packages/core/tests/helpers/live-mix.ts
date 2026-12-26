@@ -75,7 +75,6 @@ interface Kind {
   basedDesigns?: boolean;
   /** Proposed design changes on workflows, waiting on a person. */
   designChanges?: boolean;
-  /** Issues at the release gate that landed before releases cut since, each marked after them. */
   landedWaiting?: boolean;
 }
 
@@ -296,12 +295,6 @@ async function landOutsideGit(projectId: string, ownerId: string): Promise<void>
      WHERE project_id = ${projectId} AND merged_at IS NOT NULL`);
 }
 
-/**
- * Every issue at the release gate landed two hours ago, before the project's newest releases were
- * cut, and was marked a minute ago: half at a commit Forge observed, half at a commit the marker
- * claimed, as forge-dev's projects hold their landed work between releases (ISS-2304). Each project
- * holding such issues sent its mark reads once a project.
- */
 async function landWaiting(projectId: string, ownerId: string): Promise<void> {
   await db.execute(sql`
     UPDATE issues SET merged_at = now() - interval '2 hours',
@@ -313,7 +306,6 @@ async function landWaiting(projectId: string, ownerId: string): Promise<void> {
            jsonb_build_object('target', 'dev', 'commit', rpad(md5('claimed' || i.iss_seq), 40, '0'), 'stamped', true),
            now() - interval '1 minute'
       FROM issues i WHERE i.project_id = ${projectId} AND i.status = 'awaiting_release'`);
-  // the newest items routed to issues are carried by the landed ones
   await db.execute(sql`
     WITH landed AS (
       SELECT id, row_number() OVER (ORDER BY iss_seq DESC) AS n FROM issues

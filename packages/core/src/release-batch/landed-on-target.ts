@@ -42,7 +42,6 @@ export async function landedOnTargetOf(
   if (!releaseThroughChangeRequests((await readProjectDocument(projectId))?.document)) return out;
   const { defaultBranch: branch } = await readLandingBranches(projectId);
   if (!branch) return out;
-  // each release and requirement of the project asks it: an issue's landing is read once a request
   const rows = [
     ...(await memoizedInProject('landedOnTarget', projectId, ids, landedRowsOf)).values(),
   ];

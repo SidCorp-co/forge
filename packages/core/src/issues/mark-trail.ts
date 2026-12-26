@@ -268,11 +268,6 @@ export async function markedCommitsOf(
   return out;
 }
 
-/**
- * The current trail record of the issue row aliased `i`, as a LATERAL join: the record
- * `currentMarkTimes` and `currentMarkClaims` each read, its time (`at`), whether it is a mark
- * (`marked`) and the commit a mark claims (`claim`). No row where the issue has none.
- */
 export function currentTrailRecordSql(i: SQL): SQL {
   return sql`LATERAL (
     SELECT a.created_at AS at, (a.action = ${MARK_RECORD}) AS marked,

@@ -14,9 +14,7 @@
 // home and releases' areas send each shape once. Which change requests deliver an issue, and its
 // merge, are read once a request, and a contracts read and a run's terminal moves send each shape
 // once over a project outside the person's set and ended run sessions (ISS-1070 r22): every
-// attention area sends each shape once. Forge-dev's projects hold landed issues waiting for a release,
-// and items routed to them (ISS-2304, `live-mix.ts:landWaiting`): a release's landed issues and a
-// shipped item's carriers and reporter messages are read once a request.
+// attention area sends each shape once.
 // @direct-test-of packages/core/src/db/read-memo.ts
 // @direct-test-of packages/core/src/db/read-order.ts
 // @direct-test-of packages/core/src/feedback/list-read.ts
@@ -104,11 +102,6 @@ const NAMED: Record<string, string> = {
   c982c1cc: 'release-batch/served-builds.ts:beforeOf (ISS-1182)',
 };
 
-/**
- * What forge-dev's operator header named once a release in play or once a wave of feedback ids
- * (ISS-2304, 2026-12-26: 64180441*9, 5738ef15*7, a92ec129*7 in ny-releases, 183de8f9 and 5ee92a80
- * five to eight times), and the reads that replaced them: each is sent at most once a request.
- */
 const ONCE_A_REQUEST: Record<string, string> = {
   '64180441': 'issues/mark-trail.ts:markedCommitsOf',
   '5738ef15': 'issues/mark-trail.ts:currentMarkTimes',
@@ -120,11 +113,9 @@ const ONCE_A_REQUEST: Record<string, string> = {
   '68e066e2': 'feedback/ship-notice.ts:messageRowsIn',
 };
 
-/**
- * A shape a split batch still sends more often than its area allows, with the debt that ends it:
- * each requirement asks its own judged and served pairs (debt b57e1be5, ISS-2304).
- */
-const STILL_SPLIT: Record<string, number> = { '97b781a2': 3 };
+const STILL_SPLIT: Record<string, { most: number; debt: string }> = {
+  '97b781a2': { most: 3, debt: 'b57e1be5: persistedCarriage asked per judged and served pair' },
+};
 
 /**
  * How often a warm read may send one shape in one area: a batch read again for a later step. Home
@@ -246,7 +237,6 @@ async function overWaves(path: string): Promise<string[]> {
   );
 }
 
-/** Each {@link ONCE_A_REQUEST} shape a warm read sent more than once over all its areas. */
 async function overOnce(path: string): Promise<string[]> {
   await sentBy(path);
   const total = new Map<string, number>();
@@ -270,7 +260,7 @@ async function overMost(
   const out: string[] = [];
   for (const [area, by] of (await sentBy(path)).areas)
     for (const [fp, n] of by)
-      if (n > Math.max(STILL_SPLIT[fp] ?? 0, typeof most === 'number' ? most : most(area)))
+      if (n > Math.max(STILL_SPLIT[fp]?.most ?? 0, typeof most === 'number' ? most : most(area)))
         out.push(
           `${path} ${area} sent ${fp} ${n} times (${NAMED[fp] ?? (shapeTextOf(fp) ?? '').slice(0, 100)})`,
         );
