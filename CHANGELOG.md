@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1160] - 2026-12-26
+
+Projects name a product decider, and rooms route messages by meaning
+
+### Fixed
+
+- **Asking whether Forge holds a thing it does not hold answers "not held", however it is worded.** "SENTRY_AUTH_TOKEN" or a bare "Sentry" no longer answer held when nothing held carries that name; a held Sentry secret still answers held.
+- **Closing a finished builder run leaves its issue in progress for its master to land.** `forge-runner run close` gives back the lease without returning the issue to where it was taken from. A run that died still hands it back.
+- **A refusal core sends with a 503 reads in its own words again.** Only a core that is not serving reads as Forge restarting, so a preview no box can build says why.
+
 ## [0.4.0-dev.1159] - 2026-12-26
 
 One live check per release, quieter masters, and clearer refusals across rooms, runs and releases
