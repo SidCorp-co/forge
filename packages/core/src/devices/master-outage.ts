@@ -9,7 +9,9 @@ import { readAdmissibleForProjects } from './admissible.js';
 import { masterFailurePorts } from './ports.js';
 
 /** The agent-session statuses that end a session, as an SQL list. */
-export const TERMINAL_SESSION_STATUSES = sql.raw(terminalAgentSessionStatuses.map((s) => `'${s}'`).join(', '));
+export const TERMINAL_SESSION_STATUSES = sql.raw(
+  terminalAgentSessionStatuses.map((s) => `'${s}'`).join(', '),
+);
 const rowsOf = <T>(r: unknown) => [...(r as Iterable<T>)];
 
 export const OUTAGE_FAILING_MINUTES = 16;

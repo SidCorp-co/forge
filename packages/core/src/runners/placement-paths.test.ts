@@ -40,17 +40,20 @@ const PLACES_NOTHING: Record<string, string> = {
   'agent-sessions/chat-runner-health.ts': 'the health of the box a chat is already on',
   'agent-sessions/read.ts': 'a session read joined to its runner row',
   'agent-sessions/session-send.ts': 'the heartbeat of the box a session already stands on',
-  'device-presence-sweep.ts': 'the project a device is bound to, whose room hears its offline notice',
+  'device-presence-sweep.ts':
+    'the project a device is bound to, whose room hears its offline notice',
   'devices/admissible.ts': 'the projects a device is bound to, for the issues a master may open',
   'devices/box-devices.ts': 'the devices a Forge Box may be hosted on, which runs no job',
   'devices/declared-run-of-call.ts': 'whether a device is bound, for a run it declares',
   'devices/device-project.ts': 'whether a device is bound to a project',
   'devices/machine-hold.ts': 'the boxes of a project, for the holds that stand on them',
   'devices/master-limit.ts': 'the limit state of a master on its box',
-  'devices/master-outage.ts': 'whether a project with no master has a box bound, for its outage alert',
+  'devices/master-outage.ts':
+    'whether a project with no master has a box bound, for its outage alert',
   'devices/me-runners.ts': "the runners a device's own credential lists",
   'devices/orientation-revision.ts': 'the orientation a checkout is served',
-  'devices/placement-report.ts': 'the projects a box is bound to, checking its master placement report',
+  'devices/placement-report.ts':
+    'the projects a box is bound to, checking its master placement report',
   'devices/plugin-conflicts.ts': 'the plugin pins boxes share',
   'devices/pool-admission.ts': 'whether a device is admitted to a project, before the pool read',
   'devices/read.ts': 'the device and runner lists screens read',

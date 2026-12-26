@@ -1,7 +1,14 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { closeWorld, type Doc, ok, requester, startQueue, testEnv } from '../helpers/ecosystem-world.js';
+import {
+  closeWorld,
+  type Doc,
+  ok,
+  requester,
+  startQueue,
+  testEnv,
+} from '../helpers/ecosystem-world.js';
 import { createTestIssue, createTestProject, createTestUser } from '../helpers/factories.js';
 
 let say: ReturnType<typeof requester>;

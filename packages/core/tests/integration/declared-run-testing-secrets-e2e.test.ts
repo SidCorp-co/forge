@@ -310,7 +310,7 @@ describe('a judge looking for a testing secret is pointed at the one door by eve
     }
     const moved = byPath.get('/secrets/test/stg-admin');
     expect([moved?.status, codeOf(moved?.body)]).toEqual([308, 'SECRET_MOVED']);
-    expect((moved?.body as { valueAt?: string[] }).valueAt).toContain(`GET ${BY_REF}`);
+    expect((moved?.body as { valueAt?: string[] } | undefined)?.valueAt).toContain(`GET ${BY_REF}`);
     expect(codeOf(byPath.get('/test-credentials')?.body)).toBe('TESTING_SECRET_READ_ELSEWHERE');
     const list = byPath.get('/secrets')?.body as {
       secrets: Array<{ ref: string; valueAt: string[] }>;

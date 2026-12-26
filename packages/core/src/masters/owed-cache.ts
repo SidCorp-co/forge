@@ -42,7 +42,10 @@ function refresh(deps: OwedCacheDeps, deviceId: string, projectId: string): Prom
       return fresh;
     })
     .catch((err): null => {
-      logger.warn({ err, projectId }, 'owed-cache: composing the owed work failed; the verdict reads it pending');
+      logger.warn(
+        { err, projectId },
+        'owed-cache: composing the owed work failed; the verdict reads it pending',
+      );
       return null;
     })
     .finally(() => composing.delete(key));

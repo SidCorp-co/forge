@@ -404,7 +404,10 @@ describe("ISS-707: a script's ops call takes its credential from a project secre
     const id = String(made.body.id);
     const before = opsReads().length;
     const blind = await api(owner, 'POST', `/api/schedules/${id}/run`);
-    expect([blind.status, (blind.body as { code?: string }).code], JSON.stringify(blind.body)).toEqual([422, 'SCHEDULE_RUN_FAILED']);
+    expect(
+      [blind.status, (blind.body as { code?: string }).code],
+      JSON.stringify(blind.body),
+    ).toEqual([422, 'SCHEDULE_RUN_FAILED']);
     expect(JSON.stringify(blind.body)).toContain('SCRIPT_FIRE_BLIND');
     const unset = await fireOf(id);
     expect(unset.ops_calls).toEqual([
