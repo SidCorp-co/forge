@@ -5,10 +5,10 @@
 // case before it tells a person "cannot", and names what that seat refused when it raises one.
 import { describe, expect, it } from 'vitest';
 import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { DIRECT_NUDGE, NUDGE } from '../masters/pass-order.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const flat = (text: string) => text.split(/\s+/).join(' ');

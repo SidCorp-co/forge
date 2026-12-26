@@ -101,7 +101,9 @@ describe('sharedReach', () => {
       const text = JSON.stringify(out);
       expect(out?.ok).toBe(false);
       expect(text).toContain('SUPPORT_THREAD_UNKNOWN');
-      expect(text).toContain("neither this project's record nor the chat server holds a thread T-none in R");
+      expect(text).toContain(
+        "neither this project's record nor the chat server holds a thread T-none in R",
+      );
       expect(text).not.toContain("another project's");
     }
   });

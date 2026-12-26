@@ -67,6 +67,28 @@ async function writeOperations(operations: Record<string, unknown>) {
   });
 }
 
+/** A member's message in a thread of the room, recorded on a fresh conversation, as the receiver records one. */
+async function seedMemberThread(roomUuid: string, thread: string) {
+  const conversation = await openConversation({
+    adapter: 'rocketchat',
+    externalId: `seed ${chat.rid} ${thread}`,
+    shape: 'group',
+    projectId: w.projectId,
+    title: 'Support thread',
+  });
+  await insertAction({
+    roomId: roomUuid,
+    projectId: w.projectId,
+    conversationId: conversation.id,
+    thread,
+    kind: 'message_in',
+    actorKind: 'member',
+    actorKey: 'someone',
+    tool: null,
+    input: { text: 'synthetic' },
+  });
+}
+
 beforeAll(async () => {
   await w.start();
   chat = w.chat as StandInRocketChat;
@@ -289,29 +311,6 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
     const FOREIGN_THREAD = 'nobodysThreadHere1';
     let roomUuid = '';
 
-    /** One action of the room's thread recorded on a fresh conversation, as the room agent's acts are. */
-    async function seedThread(thread: string, member: boolean) {
-      const conversation = await openConversation({
-        adapter: 'rocketchat',
-        externalId: `seed ${chat.rid} ${thread}`,
-        shape: 'group',
-        projectId: w.projectId,
-        title: 'Support thread',
-      });
-      await insertAction({
-        roomId: roomUuid,
-        projectId: w.projectId,
-        conversationId: conversation.id,
-        thread,
-        kind: member ? 'message_in' : 'operation',
-        actorKind: member ? 'member' : 'session',
-        actorKey: member ? 'someone' : null,
-        tool: member ? null : 'case_say',
-        input: member ? { text: 'synthetic' } : { question: 'synthetic' },
-      });
-      return conversation.id;
-    }
-
     beforeAll(async () => {
       const put = await writeOperations({
         scope: 'forge',
@@ -321,7 +320,7 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
       await settleOutbox();
       const [home] = await roomsOfProject(w.projectId);
       roomUuid = String(home?.id);
-      await seedThread(MEMBER_THREAD, true);
+      await seedMemberThread(roomUuid, MEMBER_THREAD);
     });
 
     // ISS-1568 c1: standing in a member's thread was a way for a master's own words into it; the
@@ -366,7 +365,9 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
         const res = await api(w.owner, 'GET', path);
         const refusal = refusalOf(res);
         expect(refusal?.code, `${path} ${JSON.stringify(res.body)}`).toBe('SUPPORT_THREAD_UNKNOWN');
-        expect(refusal?.detail).toContain(`thread ${THREAD} of ${chat.rid} is another project's (${slug}'s)`);
+        expect(refusal?.detail).toContain(
+          `thread ${THREAD} of ${chat.rid} is another project's (${slug}'s)`,
+        );
         expect(refusal?.detail).toContain('records no thread for this project');
         expect(refusal?.detail).toContain('Nothing was read.');
         expect(refusal?.detail).not.toContain('no member wrote');
@@ -377,7 +378,9 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
       ]) {
         const refusal = refusalOf(await api(w.owner, 'GET', path));
         expect(refusal?.code, path).toBe('SUPPORT_THREAD_UNKNOWN');
-        expect(refusal?.detail).toContain("neither this project's record nor the chat server holds");
+        expect(refusal?.detail).toContain(
+          "neither this project's record nor the chat server holds",
+        );
         expect(refusal?.detail).not.toContain("another project's");
       }
     });
