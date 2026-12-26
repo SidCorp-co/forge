@@ -332,8 +332,6 @@ describe('withdrawing a nudge (ISS-1587)', () => {
   });
 });
 
-// FB-1532: the owner chose (a) and the room agent recorded it in the log, but the case stayed on his seat and
-// its master's resolve was refused CASE_NOT_YOURS_TO_MOVE, with no room session left to close it
 describe('resolving a case whose log already holds the owner answer (FB-1532)', () => {
   it('the case master resolves it citing that entry; an entry before the wait, of another seat or absent is refused', async () => {
     const opened = await say('member', 'POST', cases(), {

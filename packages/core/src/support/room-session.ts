@@ -99,17 +99,10 @@ export async function standingOfSession(
   return { standing: standingOf(session, bindingPath, lift), bindingPath };
 }
 
-/** A room's session is rotated once it is a day old (ISS-1834 c6). */
 export const ROTATE_AFTER_MS = 24 * 60 * 60 * 1000;
 
-/** A room's session is rotated once it was handed this many turns, its context's size bound (ISS-1834 c6). */
 export const ROTATE_AFTER_TURNS = 150;
 
-/**
- * Why a live session is rotated before its next turn, or null: a day old, or past its turn bound. A
- * running or queued one is never cut; the next turn after it rotates. Its replacement is briefed cold,
- * the channel record and its notebook with it (`brief-told.ts:briefOf`), so the notebook carries across.
- */
 export function rotationDue(
   session: Pick<SessionRow, 'status' | 'createdAt'>,
   turns: number,

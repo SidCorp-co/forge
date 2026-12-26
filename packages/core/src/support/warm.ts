@@ -140,7 +140,6 @@ export async function warmProjectRooms(projectId: string): Promise<void> {
 /** A box came online: every room of the projects it serves is warmed, resident or not. */
 export async function warmRoomsOfDevice(deviceId: string): Promise<void> {
   const projectIds = await deviceProjectIds(deviceId);
-  // a converted room holds no session to warm: what it owes wakes its project's master again (ISS-1963)
   await rewakeOwedMasters(projectIds).catch((err) =>
     logger.error({ err, deviceId }, "support: waking a converted room's master failed"),
   );

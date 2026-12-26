@@ -2131,7 +2131,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	/** A master post whose words are exactly an ask its project holds open and unanswered (ISS-1985). */
 	"SUPPORT_POST_REPEATS_OPEN_ASK",
 	"SUPPORT_POST_MATTER_TOLD",
-	/** A master post or a check's finding with no content: no letter or digit, or one short token repeated (ISS-2078). */
 	"SUPPORT_POST_NO_CONTENT",
 	/** A master's post closing a promise its project's record holds none of, or one made in another thread (ISS-1885). */
 	"SUPPORT_PROMISE_UNKNOWN",

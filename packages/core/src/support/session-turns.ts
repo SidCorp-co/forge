@@ -56,7 +56,6 @@ export async function sessionTurnSpan(
   return turn ?? null;
 }
 
-/** How many turns the session was handed: the size a room's session rotates past (`room-session.ts:rotationDue`). */
 export async function sessionTurnCount(sessionId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })

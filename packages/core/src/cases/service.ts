@@ -59,7 +59,6 @@ async function unknownProjects(seats: readonly Seat[]): Promise<Seat | null> {
   return peers.find((p) => !known.has(p.projectId)) ?? null;
 }
 
-/** A wait on a seat nobody takes is refused naming the seats that can (FB-1531). */
 async function absentSeatRefusal(seat: Seat): Promise<CaseRefusal | null> {
   const why = await seatAbsence(seat.projectId, seat.role);
   if (!why) return null;
@@ -222,10 +221,6 @@ async function lockedFacts(
   };
 }
 
-/**
- * Whether log entry `seq` holds the owner's answer to his current wait (FB-1532): in this case's log,
- * after the last move that made the case wait, written as the owner or as the room agent recording it.
- */
 async function answerInLog(
   tx: Tx,
   caseId: string,

@@ -255,7 +255,6 @@ describe('a case waiting on a seat', () => {
     ).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
   });
 
-  // FB-1532: his answer already stood in the log, and the case's master could not resolve it
   it("the case's own master resolves a case on the owner's seat only citing his answer in its log (FB-1532)", () => {
     const onOwner = facts({ state: 'waiting', waitingOn: seat('owner'), openedBy: 'master' });
     const resolve = say({
@@ -276,7 +275,6 @@ describe('a case waiting on a seat', () => {
     expect(refused(sayMove(gap, seat('master'), resolve, now))?.detail).toContain(
       'entry 7 was written before',
     );
-    // a cited answer resolves; it never moves the wait elsewhere, and no other project's master uses it
     expect(
       refused(
         sayMove(cited, seat('master'), say({ as: 'master', waitOn: { role: 'room_agent' } }), now),

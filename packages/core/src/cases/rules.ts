@@ -36,10 +36,6 @@ export interface CaseFacts {
    * from a request body: only the support door that checked the message sets it.
    */
   ownerWord?: { ok: true } | { ok: false; gap: string } | undefined;
-  /**
-   * The log entry a master's `answeredIn` cites (FB-1532): `ok` where the service read it in this case's
-   * log, after the owner's current wait began, written as the owner or the room agent; else `gap`.
-   */
   answeredIn?: { ok: true } | { ok: false; gap: string } | undefined;
 }
 
@@ -151,7 +147,6 @@ export interface Move {
   outcome: string | null;
 }
 
-/** The way on a CASE_NOT_YOURS_TO_MOVE names where his answer can already be cited. */
 function notYoursWay(facts: CaseFacts, waitingOn: Seat, as: Seat): string {
   if (waitingOn.role !== 'owner') return '';
   if (as.role === 'room_agent')
@@ -216,7 +211,6 @@ export function sayMove(
     facts.ownerWord?.ok === true &&
     !req.followUpAt &&
     (Boolean(req.resolve) || (req.waitOn !== undefined && req.waitOn.role !== 'owner'));
-  // his answer is already in the case's log (FB-1532): the case's own master resolves it citing that entry
   const answeredInLog =
     facts.waitingOn?.role === 'owner' &&
     as.role === 'master' &&

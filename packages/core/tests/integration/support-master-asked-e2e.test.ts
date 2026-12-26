@@ -455,8 +455,6 @@ describe('ISS-2111 c18: a thread is told one matter once', () => {
   });
 });
 
-// ISS-2111 c18 (newest verdict): the card never named `matter`, so a re-ask posted again; the worked call
-// the master-posts card shows is the call tested here, sent twice as an agent copies it
 describe('ISS-2111 c18: the master-posts card’s worked call names its matter', () => {
   it('posts the card’s example once and refuses its repeat naming the first post', async () => {
     const card = SUPPORT_REST_CARDS['POST /api/projects/:id/support/master-posts'];
@@ -473,8 +471,6 @@ describe('ISS-2111 c18: the master-posts card’s worked call names its matter',
   });
 });
 
-// FB-1531: sid-sso's master opened a case waiting on room_agent in a converted room, where no room agent
-// runs; it sat waiting a day, owed by nobody
 describe('FB-1531: a case waits on no room agent where the master voices every room', () => {
   it('refuses the room_agent wait, at the opening and in a later say, naming the seats that can take it', async () => {
     const open = (waitOn?: { role: string }) =>
@@ -502,7 +498,6 @@ describe('FB-1531: a case waits on no room agent where the master voices every r
   });
 });
 
-// ISS-2287 c16 (ISS-2078 c1): a master post of `x x x` passed the length floor and reached the room
 describe('ISS-2078: a master post with no content', () => {
   it('is refused SUPPORT_POST_NO_CONTENT and writes nothing to the room; a short real answer posts', async () => {
     const before = chat.linesIn(chat.rid).length;

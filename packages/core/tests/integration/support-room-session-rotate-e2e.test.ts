@@ -15,8 +15,6 @@ import { ROTATE_AFTER_TURNS, rotationDue } from '../../src/support/room-session.
 import { roomById } from '../../src/support/store.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
-// ISS-2288 c2 (ISS-1834 c6): a room's session rotates once a day old or past its turn bound, and the
-// new session is briefed with the channel record, so the notebook carries across the rotation.
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 

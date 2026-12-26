@@ -227,8 +227,6 @@ describe('BC-6, BC-11: a wait past 10 minutes is a fact on the record, once', ()
   });
 });
 
-// ISS-2288 c8 (ISS-1963 c1): a converted room's @babo request, with its master off, its box disconnected, or
-// its master busy, is held and its project's master woken when the box is there to hear it; no room bot starts
 describe('ISS-1963 c1: a request is held and its master woken whatever state the master is in', () => {
   const wakesFor = async (askId: string) =>
     rows<{ project: string }>(
@@ -268,7 +266,6 @@ describe('ISS-1963 c1: a request is held and its master woken whatever state the
       if (state === 'off') await masterSession('completed');
       if (state === 'busy') await masterSession('running');
       const id = await request(`R-${state}`, `@babo the import of ${state} failed again`);
-      // the box comes online (after a disconnect, a restart, or with its master off or busy) and is told again
       await warmRoomsOfDevice(w.box.deviceId);
       expect((await roomMessagesOwed(w.projectId)).map((m) => m.id)).toEqual([id]);
       expect((await wakesFor(id)).map((r) => r.project)).toEqual([w.projectId]);
