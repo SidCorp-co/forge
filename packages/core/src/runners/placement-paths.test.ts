@@ -40,6 +40,7 @@ const PLACES_NOTHING: Record<string, string> = {
   'agent-sessions/chat-runner-health.ts': 'the health of the box a chat is already on',
   'agent-sessions/read.ts': 'a session read joined to its runner row',
   'agent-sessions/session-send.ts': 'the heartbeat of the box a session already stands on',
+  'device-presence-sweep.ts': 'the project a device is bound to, whose room hears its offline notice',
   'devices/admissible.ts': 'the projects a device is bound to, for the issues a master may open',
   'devices/box-devices.ts': 'the devices a Forge Box may be hosted on, which runs no job',
   'devices/declared-run-of-call.ts': 'whether a device is bound, for a run it declares',
