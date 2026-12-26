@@ -1,0 +1,1 @@
+**The merge mark no longer asks for a catalog page.** The merge check refuses `PATTERN_ENTRY_MISSING` for an approved new pattern whose page the change lacks; the mark asks only the merge check it owes, and a pattern approved after that check is still asked at the move to awaiting_release (ISS-2292).

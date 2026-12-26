@@ -242,29 +242,32 @@ describe('order (b): the merge marked first, then named and approved', () => {
 });
 
 describe('a merge check run while the pattern waited', () => {
-  it('passes then, and once the pattern is approved the mark of that commit is refused for the page the change did not carry', async () => {
+  it('passes then; the mark of that commit asks no page, and the move to awaiting_release refuses the page the change did not carry', async () => {
     const issue = await inProgress();
     const pattern = await named(issue);
     expect((await checked(issue, [CODE])).status).toBe(201);
     ok(await approve(issue, pattern));
     const marked = await mark(issue);
-    expect([marked.status, codes(marked)]).toEqual([422, ['PATTERN_ENTRY_MISSING']]);
-    expect(detail(marked)).toContain(`the merge check passing at ${SHA} recorded none`);
-    expect(detail(marked)).toContain('Nothing was marked');
-    const row = await rows<{ merged_at: Date | null }>(
-      sql`SELECT merged_at FROM issues WHERE id = ${issue}`,
-    );
-    expect(row[0]?.merged_at).toBeNull();
+    expect([marked.status, codes(marked)]).toEqual([200, []]);
+    await judged(issue);
+    const moved = await toAwaitingRelease(issue);
+    expect([moved.status, codes(moved)]).toEqual([422, ['PATTERN_ENTRY_MISSING']]);
+    expect(detail(moved)).toContain(`the merge check passing at ${SHA} recorded none`);
+    expect(await statusOf(issue)).toBe('in_progress');
   });
 
-  it('refuses a mark naming the page missing before the merge check it owes, and asks the check once the page is there', async () => {
+  it('refuses the page at the merge check and never at the mark, which asks only the check it owes (REQ-36 BC-3, BC-9)', async () => {
     const issue = await inProgress();
     const pattern = await named(issue);
     ok(await approve(issue, pattern));
     const bare = await mark(issue, [CODE]);
-    expect(codes(bare)).toEqual(['PATTERN_ENTRY_MISSING']);
-    const paged = await mark(issue, [CODE, { path: pageOf(issue), change: 'added' }]);
-    expect(codes(paged)).toEqual(['MERGE_CHECK_MISSING']);
+    expect(codes(bare)).toEqual(['MERGE_CHECK_MISSING']);
+    const unpaged = await checked(issue, [CODE]);
+    expect([unpaged.status, codes(unpaged)]).toEqual([422, ['PATTERN_ENTRY_MISSING']]);
+    expect(detail(unpaged)).toContain('Nothing was recorded');
+    const page = { path: pageOf(issue), change: 'added' as const };
+    expect((await checked(issue, [CODE, page])).status).toBe(201);
+    expect((await mark(issue, [CODE, page])).status).toBe(200);
   });
 
   it('records the catalog page its change carried, which the move reads with no repository', async () => {
@@ -419,7 +422,7 @@ describe('on a yolo project, where gate patterns is off', () => {
     return issue;
   }
 
-  it('marks and moves an issue whose approved new pattern has no page in the change, reading no repository, and standard still refuses that mark', async () => {
+  it('marks and moves an issue whose approved new pattern has no page in the change, reading no repository, and standard still owes that mark its merge check', async () => {
     const issue = await yoloWithApprovedPattern();
     const marked = await mark(issue, [CODE]);
     expect([marked.status, codes(marked)]).toEqual([200, []]);
@@ -434,7 +437,7 @@ describe('on a yolo project, where gate patterns is off', () => {
     const held = await named(standard);
     ok(await approve(standard, held));
     const refused = await mark(standard, [CODE]);
-    expect(codes(refused)).toEqual(['PATTERN_ENTRY_MISSING']);
+    expect(codes(refused)).toEqual(['MERGE_CHECK_MISSING']);
     expect(detail(refused)).toContain('Gate patterns is enforced');
   });
 

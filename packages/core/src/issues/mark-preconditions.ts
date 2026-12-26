@@ -5,16 +5,13 @@
  */
 
 import type { MergeRefusalCode } from '@forge/contracts/issues';
-import type { FileChange, LandingArtifact } from '@forge/contracts/landing-artifacts';
-import { gateRefusal } from '../lib/gated.js';
+import type { LandingArtifact } from '@forge/contracts/landing-artifacts';
 import { RefusalError, refuser } from '../lib/refusal.js';
 import { resolveCarriage } from './carriage.js';
 import { landingEvidenceRefusal } from './gate-log.js';
-import { issueGateOf } from './gates.js';
 import type { LandingShape } from './landing-evidence.js';
 import { lastUnmarkedAt } from './mark-trail.js';
 import { uncheckedMergeRefusal } from './merge-check.js';
-import { markEntryRefusal } from './pattern-entry.js';
 import { contractLag } from './ports.js';
 import type { IssueRow } from './read-service.js';
 import { unreviewedMergeRefusal } from './review.js';
@@ -42,10 +39,11 @@ export async function resolveRecordedCommit(issueId: string): Promise<string | n
 /**
  * A merge a check is owed for is marked only at a commit a passing merge check is recorded at
  * (Issue to release r20 `rule-merge`; `merge-check.ts`). The commit is the one the mark names, else
- * the one the row or the newest implementation handoff already records. Before that, where gate `patterns`
- * is enforced, each approved new pattern's catalog page must be in the change at that commit
- * (`pattern-entry.ts`): a check that ran while the pattern waited on its reviewer did not ask for it. After it, a project that declares the
- * merge check asks a passing review at that commit by another than the building run (`review.ts`).
+ * the one the row or the newest implementation handoff already records. The mark asks no catalog page
+ * of its own (REQ-36 BC-3, BC-9): the merge check refuses PATTERN_ENTRY_MISSING, and a pattern approved
+ * after its check ran is asked at the move to awaiting_release (`pattern-entry.ts:moveEntryRefusal`).
+ * Then a project that declares the merge check asks a passing review at that commit by another than
+ * the building run (`review.ts`).
  * Last, a landing that changed a published contract's source file is marked only once a decided
  * version holds that file as the commit left it, or as the head of the batch its passing merge check
  * landed it in left it (`ecosystem/contract/landing-lag.ts`, ISS-1419, ISS-1437).
@@ -53,7 +51,6 @@ export async function resolveRecordedCommit(issueId: string): Promise<string | n
 export async function refuseUncheckedMerge(
   args: {
     commit?: string | undefined;
-    changedPaths?: { commit: string; changes: FileChange[] } | undefined;
   },
   prior: IssueRow,
   shape: LandingShape,
@@ -61,22 +58,6 @@ export async function refuseUncheckedMerge(
   if (shape !== 'git') return;
   const commit =
     args.commit ?? prior.mergedCommitSha ?? (await resolveRecordedCommit(prior.id)) ?? null;
-  // gate `patterns` refuses merging an uncatalogued new pattern, as the move to awaiting_release asks
-  // it (`transition-guards.ts:patternsUnderGate`): where the profile turns it off the mark asks nothing
-  const patterns = await issueGateOf(prior.projectId, 'patterns');
-  const entry =
-    patterns.mode === 'enforce'
-      ? await markEntryRefusal({
-          issueId: prior.id,
-          projectId: prior.projectId,
-          commit,
-          changedPaths: args.changedPaths ?? null,
-        })
-      : null;
-  if (entry) {
-    const said = gateRefusal(patterns, entry);
-    throw refuse(said.code, said.detail, said.path);
-  }
   const detail = await uncheckedMergeRefusal({
     issueId: prior.id,
     projectId: prior.projectId,

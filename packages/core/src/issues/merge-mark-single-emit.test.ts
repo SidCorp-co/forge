@@ -47,7 +47,6 @@ vi.mock('./merge-check.js', () => ({
   uncheckedMergeRefusal: async () => null,
 }));
 vi.mock('./review.js', () => ({ unreviewedMergeRefusal: async () => null }));
-vi.mock('./pattern-entry.js', () => ({ markEntryRefusal: async () => null }));
 vi.mock('./ports.js', () => ({
   answerMergeQuestions: async () => [],
   contractDrift: async () => null,
