@@ -80,10 +80,26 @@ describe('the cap counts the last minute, thirty by default', () => {
       'u-writer',
       new Date('2026-12-05T05:59:00Z'),
     );
-    // the same count, written by the room's owner, holds nobody
     expect(
       await capReached(room, config({ abilities: [], owner: 'u-writer' }), writer, temporary, now),
     ).toBe(false);
+  });
+
+  it('counts by the time each message was written: bind-time history, one minute, two minutes (ISS-1717 c26)', async () => {
+    const now = new Date('2026-12-05T06:00:00Z');
+    let written: Date[] = [];
+    memberMessagesSince.mockImplementation(
+      async (_room: string, _key: string, since: Date) =>
+        written.filter((at) => at >= since).length,
+    );
+    const spread = (n: number, overMs: number, endMs = 0) =>
+      Array.from({ length: n }, (_, i) => new Date(now.getTime() - endMs - (overMs * i) / n));
+    written = spread(40, 3_600_000, 3_600_000);
+    expect(await capReached(room, config(), writer, temporary, now)).toBe(false);
+    written = spread(30, 59_000);
+    expect(await capReached(room, config(), writer, temporary, now)).toBe(true);
+    written = spread(30, 120_000);
+    expect(await capReached(room, config(), writer, temporary, now)).toBe(false);
   });
 
   it('honours the room’s own figure', async () => {
