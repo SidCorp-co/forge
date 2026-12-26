@@ -29,7 +29,9 @@ describe('a wait on the owner past a day, on the master’s pass', () => {
   it('is work to raise once in his thread, naming the surfaced row', () => {
     const owed = { ...none, ownerWaitsToRaise: [proxy] };
     const line = owedLine(owed);
-    expect(line).toContain('"Approve release 0.5.0" (https://forge.test/p/proxy/releases/0.5.0), on chuong');
+    expect(line).toContain(
+      '"Approve release 0.5.0" (https://forge.test/p/proxy/releases/0.5.0), on chuong',
+    );
     expect(line).toContain('thread tech-1 of room ops');
     expect(line).toContain('"answers":["<row>"]');
     expect(line).toContain('row row-1');

@@ -27,7 +27,9 @@ const twice: RequestSlipOwed = { ...late, id: 'm2', slips: ['more-than-one-resul
 describe("a request's slip on the master's pass line", () => {
   it('names each slip with its thread and room, and what the master does about it', () => {
     const line = owedLine({ ...none, requestSlips: [late, twice] });
-    expect(line).toContain('m1 in thread t1 of room hrm (2026-12-26T08:00:00.000Z): no reaction within 10 minutes');
+    expect(line).toContain(
+      'm1 in thread t1 of room hrm (2026-12-26T08:00:00.000Z): no reaction within 10 minutes',
+    );
     expect(line).toContain('m2 in thread t1 of room hrm');
     expect(line).toContain('more than one result');
     expect(line).toContain('exactly one result');

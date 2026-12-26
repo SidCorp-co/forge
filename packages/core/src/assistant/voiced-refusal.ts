@@ -17,7 +17,9 @@ const FACTS: Record<string, readonly string[]> = {
     'where the chat account has no email, a project admin can link it for them',
   ],
   TURN_NO_ROLE: ['their Forge account holds no role in this project, so you cannot act for them'],
-  TURN_DEVICE_NO_ROLE: ['their Forge account holds no role in this project, so you cannot act for them'],
+  TURN_DEVICE_NO_ROLE: [
+    'their Forge account holds no role in this project, so you cannot act for them',
+  ],
   TURN_TOKEN_NOT_LIVE: ['the access token they reached Forge with is revoked or expired'],
   [RUNNER_OUTDATED]: [
     'the machines free to take this run a forge-runner too old to act as this person, so it was not started',

@@ -14,10 +14,7 @@
  */
 
 import { ESCALATE_TOOL_NAME } from '@forge/contracts/assistant';
-import {
-  type ConversationVenue,
-  screened,
-} from '../../conversations/index.js';
+import { type ConversationVenue, screened } from '../../conversations/index.js';
 import type {
   RocketChatImageRef,
   RocketChatRestAuth,
@@ -26,9 +23,9 @@ import type {
 } from '../../integrations/rocketchat/index.js';
 import { screenReplyAtDoor } from '../../messaging/reply-screen.js';
 import { correctFalseClaims } from '../confab.js';
-import { RUNNER_OUTDATED, voicedRefusal } from '../voiced-refusal.js';
 import type { WindowCut, WindowTurnInputs } from '../route-window.js';
 import type { TurnInputs, TurnReply } from '../turn-runner.js';
+import { RUNNER_OUTDATED, voicedRefusal } from '../voiced-refusal.js';
 import { buildConversationContext } from './context.js';
 import { startEscalation } from './escalation.js';
 import { prepareFastTurn } from './images.js';

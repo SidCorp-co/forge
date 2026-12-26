@@ -7,8 +7,8 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
-import { casesOwedPorts } from '../../src/execution-ports-cases.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
+import { casesOwedPorts } from '../../src/execution-ports-cases.js';
 import { recordPromise, roomPromisesOwed } from '../../src/support/master-promise.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { knownThread } from '../../src/support/outcome.js';

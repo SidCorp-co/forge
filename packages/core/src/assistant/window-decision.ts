@@ -113,7 +113,11 @@ export async function decide(
     viaTokenId: await messageAuthorTokenId(speaker.id),
   });
   if (!resolved.ok) {
-    const said = { authorKey: speaker.authorKey, authorLabel: speaker.authorLabel, said: speaker.content };
+    const said = {
+      authorKey: speaker.authorKey,
+      authorLabel: speaker.authorLabel,
+      said: speaker.content,
+    };
     return refuseAuthority(args, venue, window, deliveryKey, claim, said, resolved.refusal);
   }
   return takeTurn(r, {

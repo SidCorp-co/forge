@@ -73,7 +73,8 @@ const CODE_AUTHORED: Record<string, RegExp> = {
   'assistant/turn-compose.ts': /adapter === 'web'/,
   'assistant/screened-reply.ts': /if \(args\.chatRoom\)/,
   'assistant/web-agent-diversion.ts': /./,
-  'conversations/conversation-agent-bridge.ts': /meta\.venue\.adapter !== 'web'\) \{\s*await settleUnanswered/,
+  'conversations/conversation-agent-bridge.ts':
+    /meta\.venue\.adapter !== 'web'\) \{\s*await settleUnanswered/,
 };
 
 const HAND_FACTS = [
@@ -122,7 +123,7 @@ describe('no non-master caller of a room-posting door passes a core-written lite
       expect(CODE_AUTHORED[rel]?.test(text), `${rel} writes a line with no web guard`).toBe(true);
     }
     const compose = readFileSync(join(SRC, 'assistant/turn-compose.ts'), 'utf8');
-    for (const line of ['return said(refused.message)', 'said(`${gate.refusal.code}']) {
+    for (const line of ['return said(refused.message)', 'said(`$' + '{gate.refusal.code}']) {
       const at = compose.indexOf(line);
       expect(at, `turn-compose lost ${line}`).toBeGreaterThan(0);
       expect(compose.slice(Math.max(0, at - 120), at), `${line} is not guarded to web`).toMatch(

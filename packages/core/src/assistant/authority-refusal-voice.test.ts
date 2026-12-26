@@ -26,6 +26,7 @@ vi.mock('../conversations/index.js', async (importOriginal) => ({
 
 const { refuseAuthority } = await import('./authority-refusal.js');
 
+// biome-ignore format: the i18n-allow pragma must stay on the line it allows
 const VI = { said: 'Cho mình xem tiến độ dự án tuần này', linkReply: 'Tài khoản chat của bạn chưa liên kết với Forge nên mình chưa làm thay bạn được. Bạn đăng nhập Forge bằng cùng email rồi xác nhận liên kết nhé.', roleReply: 'Tài khoản của bạn chưa có vai trò trong dự án này nên mình chưa làm được.' }; // i18n-allow: a Vietnamese room
 const PROJECT = 'd1bb4907-74d9-4228-85ff-76121523af7d';
 const UNLINKED_DETAIL =
@@ -66,9 +67,7 @@ async function refuse(adapter: string, refusal?: { code: string; message: string
 
 describe('a refused speaker in a chat room hears the agent or nothing, never a line of core', () => {
   it("an unlinked speaker gets the agent's line in their language, with a proof, and the detail stays on the record", async () => {
-    model.mockResolvedValue(
-      VI.linkReply,
-    );
+    model.mockResolvedValue(VI.linkReply);
     const out = await refuse('rocketchat');
     expect(delivered).toHaveLength(1);
     expect(delivered[0]?.message.proof, 'a chat room got text no check admitted').not.toBeNull();
@@ -98,7 +97,10 @@ describe('a refused speaker in a chat room hears the agent or nothing, never a l
 
   it("a turn authority refusal hands the agent the code's facts, never the refusal's sentence", async () => {
     model.mockResolvedValue(VI.roleReply);
-    await refuse('rocketchat', { code: 'TURN_NO_ROLE', message: 'User 42 holds no role on project x.' });
+    await refuse('rocketchat', {
+      code: 'TURN_NO_ROLE',
+      message: 'User 42 holds no role on project x.',
+    });
     expect(model.mock.calls[0]?.[1]).toContain('holds no role in this project');
     expect(model.mock.calls[0]?.[1]).not.toContain('User 42');
     expect(delivered[0]?.message.proof).not.toBeNull();
