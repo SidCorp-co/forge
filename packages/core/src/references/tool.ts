@@ -82,10 +82,10 @@ type Input = z.infer<typeof inputSchema>;
 
 const DESCRIPTION = [
   'The sources this project learns from first: repos, products, projects, patterns and docs, each with why, the areas it informs and whether its releases are followed; the project’s own first, then its org’s.',
-  'search {projectId, area, q}: the active sources, narrowed to an area and to words; neither, every one.',
-  `add {projectId, kind, url, why, areas, title, priority, followReleases, shared}: add one, ${REFERENCE_ADD_SHAPE}. Only a github.com repository’s releases are followed (REFERENCE_FOLLOW_UNSUPPORTED otherwise); an address already held is REFERENCE_SOURCE_DUPLICATE.`,
-  `propose {projectId, kind, url, why, areas, title, priority, followReleases, evidence}: an agent’s add of a source it kept using, recorded as its proposal, ${REFERENCE_PROPOSE_SHAPE}.`,
-  `update {projectId, source, kind, title, why, areas, priority, followReleases}: change one, ${REFERENCE_UPDATE_SHAPE}; an org entry is its admin’s (REFERENCE_SHARED_FORBIDDEN).`,
+  'search {projectId, area?, q?}: the active sources, narrowed to an area and to words; neither, every one.',
+  `add {projectId, kind, url, why, areas, title?, priority?, followReleases?, shared?}: add one, ${REFERENCE_ADD_SHAPE}. Only a github.com repository’s releases are followed (REFERENCE_FOLLOW_UNSUPPORTED otherwise); an address already held is REFERENCE_SOURCE_DUPLICATE.`,
+  `propose {projectId, kind, url, why, areas, title?, priority?, followReleases?, evidence}: an agent’s add of a source it kept using, recorded as its proposal, ${REFERENCE_PROPOSE_SHAPE}.`,
+  `update {projectId, source, kind?, title?, why?, areas?, priority?, followReleases?}: change one, ${REFERENCE_UPDATE_SHAPE}; an org entry is its admin’s (REFERENCE_SHARED_FORBIDDEN).`,
   'remove {projectId, source, reason}: remove one; it is kept with its citations and timeline and never served again.',
   `cite {projectId, source, ref, verdict, why, about}: record one use of a source, ${REFERENCE_CITE_SHAPE}.`,
   'signals {projectId}: per source, its citations (taken, rejected, recent), the ideas its releases filed and what became of them, and its flags (archived, unmaintained, uncited 90 days) for keep, replace or remove.',

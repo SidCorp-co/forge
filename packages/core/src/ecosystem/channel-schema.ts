@@ -234,6 +234,14 @@ const STATE_NEEDS: readonly [readonly DocumentState[], readonly string[]][] = [
   ],
 ];
 
+export const channelBodySchemas = {
+  'change-notice': changeNoticeBody,
+  acknowledgement: acknowledgementBody,
+  rfi: rfiBody,
+  'change-request': changeRequestBody,
+  decision: decisionBody,
+} as const;
+
 // zod emits no if/then: the superRefine holds the state rules and the meta makes the emitted schema say them.
 export const documentSchema = z
   .discriminatedUnion('type', [

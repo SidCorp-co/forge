@@ -18,7 +18,12 @@ import { knowledgePort } from './ports.js';
 import { entryProvenanceRefusal, owesProvenance, provenanceOf } from './provenance.js';
 import { parseReadWhen, type ReadWhenCondition, readWhenRefusal } from './read-when.js';
 import { anchorsOf, flagKnowledgeForChange, ruleChange } from './recheck.js';
-import { metadataKeepingCard, metadataWithCard, ruleCardRefusal } from './rule-ledger.js';
+import {
+  metadataKeepingCard,
+  metadataWithCard,
+  orgRulingCardRefusal,
+  ruleCardRefusal,
+} from './rule-ledger.js';
 import { declarationRefusal, rulingDecidersRefusal } from './ruling-deciders.js';
 import { retireReplaced, subjectHeldRefusal } from './subject-held.js';
 
@@ -160,6 +165,7 @@ async function writeEntries(
     id: knowledgeEntries.id,
     slug: knowledgeEntries.slug,
     projectId: knowledgeEntries.projectId,
+    metadata: knowledgeEntries.metadata,
   };
   // Both inserts share one transaction: two separate top-level statements would let the first
   // commit while the second fails (an invalid project id, say), turning one logical upsert into a
@@ -214,6 +220,8 @@ export async function upsertKnowledgeEntries(
   for (const entry of judged) {
     const badCard = ruleCardRefusal(entry);
     if (badCard) throw badCard;
+    const shadows = await orgRulingCardRefusal(entry);
+    if (shadows) throw shadows;
   }
   const entries = await Promise.all(
     judged.map(async (e) => {
@@ -254,8 +262,14 @@ export async function upsertKnowledgeEntries(
       truncated: embedText.length > MAX_EMBED_CHARS,
       ...(retired ? { replaced: retired } : {}),
       ...(warnings.length > 0 ? { warnings } : {}),
+      ...cardAnswerOf(rows.find((r) => r.id === id)?.metadata),
     };
   });
+}
+
+function cardAnswerOf(metadata: unknown) {
+  const m = (metadata ?? {}) as { ruleCard?: unknown; ruleCardLog?: unknown[] };
+  return m.ruleCard ? { ruleCard: m.ruleCard, ruleCardLog: m.ruleCardLog ?? [] } : {};
 }
 
 /** A rule's rewrite flags the project's entries and memories that name it (REQ-89 BC-5). */

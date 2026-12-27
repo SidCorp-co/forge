@@ -1,6 +1,4 @@
-// An organisation's own knowledge (ISS-861): a ruling written once for every project of the org.
-// Each always-on entry reaches every project's prompt ahead of the project's own, and a project entry
-// under the same slug takes its place. Served at `/api/orgs/:orgId/knowledge/:slug`, org admin.
+// An org's own ruling (ISS-861), in every project's prompt unless a project entry takes its slug.
 
 import { z } from "zod";
 import {
@@ -27,14 +25,14 @@ export const orgKnowledgeWriteSchema = z.strictObject({
 		.refine((s) => s.trim().length > 0, "body must contain more than whitespace"),
 	injection: z.enum(ORG_KNOWLEDGE_INJECTIONS).default("always"),
 	orderIndex: z.number().int().min(0).max(10_000).default(0),
-	// Optional here so that one left out is refused by name, `KNOWLEDGE_PROVENANCE_MISSING`, with the
-	// shape, rather than as a generic body fault (ISS-1064): every org entry is a ruling or a guide.
 	source: z.string().max(KNOWLEDGE_SOURCE_MAX).nullish(),
 	scope: z.string().max(KNOWLEDGE_SCOPE_MAX).nullish(),
 	recheckWhen: z.string().max(KNOWLEDGE_RECHECK_WHEN_MAX).nullish(),
+	ruleCard: z.unknown().optional(),
+	ruleCardWhy: z.string().trim().min(1).max(500).optional(),
 });
 export type OrgKnowledgeWrite = z.infer<typeof orgKnowledgeWriteSchema>;
-export const ORG_KNOWLEDGE_WRITE_SHAPE = `{ title: string (1-300), body: string (1-${ORG_KNOWLEDGE_BODY_MAX}), injection?: ${ORG_KNOWLEDGE_INJECTIONS.join(" | ")} (default always), orderIndex?: integer 0-10000, source, scope, recheckWhen } where ${KNOWLEDGE_PROVENANCE_SHAPE}`;
+export const ORG_KNOWLEDGE_WRITE_SHAPE = `{ title: string (1-300), body: string (1-${ORG_KNOWLEDGE_BODY_MAX}), injection?: ${ORG_KNOWLEDGE_INJECTIONS.join(" | ")} (default always), orderIndex?: integer 0-10000, source, scope, recheckWhen, ruleCard? (an always-injected ruling's spec card), ruleCardWhy? } where ${KNOWLEDGE_PROVENANCE_SHAPE}`;
 
 export interface OrgKnowledgeEntry extends KnowledgeProvenance {
 	orgId: string;
@@ -46,6 +44,7 @@ export interface OrgKnowledgeEntry extends KnowledgeProvenance {
 	updatedBy: string | null;
 	createdAt: string;
 	updatedAt: string;
-	/** A re-check a landing or a rule change flagged on it (REQ-89 BC-5); null where none stands. */
 	recheckDue: RecheckDue | null;
+	ruleCard?: unknown;
+	ruleCardLog?: unknown[];
 }

@@ -28475,6 +28475,12 @@
                       }
                     ]
                   },
+                  "ruleCard": {},
+                  "ruleCardWhy": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
                   "scope": {
                     "anyOf": [
                       {

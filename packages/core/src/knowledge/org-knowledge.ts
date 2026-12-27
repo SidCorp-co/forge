@@ -4,16 +4,24 @@
 // Read and written at `/api/orgs/:orgId/knowledge/:slug` by an org admin.
 
 import type { OrgKnowledgeEntry, OrgKnowledgeWrite } from '@forge/contracts/org-knowledge';
-import { and, asc, eq, notInArray } from 'drizzle-orm';
+import { parseRuleCard } from '@forge/contracts/rule-card';
+import { and, asc, eq, notInArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { knowledgeEntries, orgKnowledgeEntries, projects } from '../db/schema.js';
 import { provenanceOf, provenanceRefusal } from './provenance.js';
 import { recheckDueOf } from './recheck.js';
+import { cardChange, ruleCardRefusal } from './rule-ledger.js';
 import { recheckForRules } from './upsert.js';
 
 type Row = typeof orgKnowledgeEntries.$inferSelect;
 
+const cardOf = (metadata: unknown) => {
+  const m = (metadata ?? {}) as { ruleCard?: unknown; ruleCardLog?: unknown[] };
+  return m.ruleCard ? { ruleCard: m.ruleCard, ruleCardLog: m.ruleCardLog ?? [] } : {};
+};
+
 const viewOf = (r: Row): OrgKnowledgeEntry => ({
+  ...cardOf(r.metadata),
   orgId: r.orgId,
   slug: r.slug,
   title: r.title,
@@ -65,16 +73,23 @@ export async function writeOrgKnowledge(
 ): Promise<OrgKnowledgeEntry> {
   const unsourced = provenanceRefusal(`org entry \`${slug}\``, write);
   if (unsourced) throw unsourced;
+  const badCard = ruleCardRefusal({
+    kind: write.injection === 'always' ? 'rule' : 'guide',
+    slug,
+    ruleCard: write.ruleCard,
+  });
+  if (badCard) throw badCard;
   const now = new Date();
+  const carded = await orgCardOf(orgId, slug, write, userId, now);
   const { title, body, injection, orderIndex } = write;
   // a rewrite answers any re-check flagged on the entry
   const fields = { title, body, injection, orderIndex, ...provenanceOf(write), recheckDue: null };
   const [row] = await db
     .insert(orgKnowledgeEntries)
-    .values({ orgId, slug, ...fields, updatedBy: userId, updatedAt: now })
+    .values({ orgId, slug, ...fields, ...carded, updatedBy: userId, updatedAt: now })
     .onConflictDoUpdate({
       target: [orgKnowledgeEntries.orgId, orgKnowledgeEntries.slug],
-      set: { ...fields, updatedBy: userId, updatedAt: now },
+      set: { ...fields, ...carded, updatedBy: userId, updatedAt: now },
     })
     .returning();
   if (!row) throw new Error('org knowledge: the upsert returned no row');
@@ -85,6 +100,25 @@ export async function writeOrgKnowledge(
     .where(eq(projects.orgId, orgId));
   await recheckForRules(inOrg.map((p) => ({ projectId: p.id, slug })));
   return viewOf(row);
+}
+
+async function orgCardOf(
+  orgId: string,
+  slug: string,
+  write: OrgKnowledgeWrite,
+  userId: string,
+  now: Date,
+) {
+  if (write.ruleCard === undefined) return {};
+  const parsed = parseRuleCard(write.ruleCard);
+  if (!parsed.ok) throw new Error(`org knowledge: ${slug} card was not judged before the write`);
+  const [stored] = await db
+    .select({ metadata: orgKnowledgeEntries.metadata })
+    .from(orgKnowledgeEntries)
+    .where(and(eq(orgKnowledgeEntries.orgId, orgId), eq(orgKnowledgeEntries.slug, slug)));
+  const before = (stored?.metadata ?? {}) as Record<string, unknown>;
+  const writer = { userId, agency: 'human' as const };
+  return { metadata: { ...before, ...cardChange(before, parsed.card, write, writer, now) } };
 }
 
 /** Remove the org's entry under `slug`; false where it held none. */
@@ -99,9 +133,13 @@ export async function deleteOrgKnowledge(orgId: string, slug: string): Promise<b
 /** The always-on entries of the org `projectId` belongs to, in their order; none where it has no org. */
 export async function orgAlwaysInjectOf(
   projectId: string,
-): Promise<{ id: string; slug: string; title: string; body: string }[]> {
+): Promise<
+  { id: string; slug: string; title: string; body: string; card: unknown; log: unknown }[]
+> {
   return db
     .select({
+      card: sql<unknown>`${orgKnowledgeEntries.metadata}->'ruleCard'`,
+      log: sql<unknown>`${orgKnowledgeEntries.metadata}->'ruleCardLog'`,
       id: orgKnowledgeEntries.id,
       slug: orgKnowledgeEntries.slug,
       title: orgKnowledgeEntries.title,

@@ -12,3 +12,12 @@ describe('the BA door drafts what a revision leaves unsettled', () => {
     expect(REQUIREMENT_REFUSAL_CODES).toContain('CHECKLIST_INCOMPLETE');
   });
 });
+
+// ISS-1702: the agree's ready checklist reads these lines out of the goal and the personas off the spec.
+describe('the BA door drafts the lines the agree reads (ISS-2286)', () => {
+  it('writes Problem, Value and Measured by into the goal, and the personas, before returning', () => {
+    expect(BA_DOOR_LAYER.text).toContain(
+      "Before you return a revision, write the goal's `Problem:`, `Value:` and `Measured by:` lines into `spec.goal` and name its personas in `spec.personas`",
+    );
+  });
+});

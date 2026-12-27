@@ -10,7 +10,7 @@ function ProjectAgreementsPage() {
     <ProjectGate label={t("agreements.loading")}>
       {(p) => (
         <AgreementsScreen projectId={p.id} slug={p.slug} canManage={canManageProject(p.role)}>
-          <TaughtTexts projectId={p.id} />
+          <TaughtTexts projectId={p.id} canManage={canManageProject(p.role)} />
         </AgreementsScreen>
       )}
     </ProjectGate>

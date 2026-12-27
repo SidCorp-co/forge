@@ -26,6 +26,8 @@
     "teaching.ended": "Rolled back",
     "teaching.endedReason": "Why",
     "teaching.unchanged": "{n} unchanged",
-    "teaching.new": "New"
+    "teaching.new": "New",
+    "teaching.activate": "Activate",
+    "teaching.rollback": "Roll back"
   }
 }

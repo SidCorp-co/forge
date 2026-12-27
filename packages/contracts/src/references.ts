@@ -282,7 +282,6 @@ export const REFERENCE_CARDS = {
 			"Say what you take and what you reject, and why, in the citation and in the comment you write.",
 		],
 		example: {
-			action: "search",
 			projectId: "<project uuid>",
 			area: "harness",
 		},
@@ -306,7 +305,6 @@ export const REFERENCE_CARDS = {
 			"A reject teaches as much as a take: it tells the next agent why that path was not followed.",
 		],
 		example: {
-			action: "cite",
 			projectId: "<project uuid>",
 			source: "stablyai/orca",
 			ref: "src/worktrees/create.ts",
@@ -335,7 +333,6 @@ export const REFERENCE_CARDS = {
 			"Areas are the modules or topics it informs, so a search by area finds it.",
 		],
 		example: {
-			action: "add",
 			projectId: "<project uuid>",
 			kind: "repo",
 			url: "https://github.com/stablyai/orca",
@@ -362,7 +359,6 @@ export const REFERENCE_CARDS = {
 			"Name the work it helped as evidence, by key, and what you took from it.",
 		],
 		example: {
-			action: "propose",
 			projectId: "<project uuid>",
 			kind: "repo",
 			url: "https://github.com/stablyai/orca",
@@ -389,7 +385,6 @@ export const REFERENCE_CARDS = {
 			"An org's source is its admin's to change (REFERENCE_SHARED_FORBIDDEN).",
 		],
 		example: {
-			action: "update",
 			projectId: "<project uuid>",
 			source: "stablyai/orca",
 			areas: ["parallel agents", "worktrees", "tmux"],
@@ -413,7 +408,6 @@ export const REFERENCE_CARDS = {
 			"Keep, replace or remove is a person's decision on a flagged source.",
 		],
 		example: {
-			action: "remove",
 			projectId: "<project uuid>",
 			source: "stablyai/orca",
 			reason: "Archived upstream; the owner replaced it.",
@@ -436,7 +430,7 @@ export const REFERENCE_CARDS = {
 		practice: [
 			"A flag is archived, unmaintained or uncited for 90 days; an empty one is good standing.",
 		],
-		example: { action: "signals", projectId: "<project uuid>" },
+		example: { projectId: "<project uuid>" },
 		redFlag:
 			"Reading a source with no recent citation as useless without its taken and rejected counts.",
 		family: "references",
@@ -454,7 +448,6 @@ export const REFERENCE_CARDS = {
 		],
 		practice: ["Read the release itself, never its line here."],
 		example: {
-			action: "timeline",
 			projectId: "<project uuid>",
 			source: "stablyai/orca",
 		},

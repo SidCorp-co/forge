@@ -58,7 +58,7 @@ export const MODULE_CARDS = {
       'Read it before reading code: each term and rule names the `file.ts:symbol` it is anchored at.',
       'A branch at 0 is a gap to fill when your work meets one, never a reason to stop.',
     ],
-    example: { action: 'get', projectId: '<project uuid>', module: 'execution' },
+    example: { projectId: '<project uuid>', module: 'execution' },
     audience: ['bot', 'master', 'run', 'person'],
     redFlag:
       'Acting on a term or rule flagged for re-check without opening the code it is anchored at.',
@@ -79,7 +79,7 @@ export const MODULE_CARDS = {
       },
     ],
     practice: ['A count of 0 is a gap to fill when your work meets one, never a reason to stop.'],
-    example: { action: 'pillar', projectId: '<project uuid>' },
+    example: { projectId: '<project uuid>' },
     redFlag: 'Answering what a module holds from its counts, where module.get reads its tree.',
     audience: ['master', 'run', 'person'],
     family: 'knowledge',
@@ -107,7 +107,6 @@ export const MODULE_CARDS = {
       'Place from what you know (a person said it, the requirement names it, you built it there), never from the files a change touched.',
     ],
     example: {
-      action: 'place',
       projectId: '<project uuid>',
       type: 'requirement',
       ref: 'REQ-48',
@@ -143,7 +142,6 @@ export const MODULE_CARDS = {
       'The same relation written twice stands once; remove a wrong one with `module.unrelate`.',
     ],
     example: {
-      action: 'relate',
       projectId: '<project uuid>',
       kind: 'anchored_at',
       from: { type: 'term', ref: 'run-slots' },
@@ -166,7 +164,7 @@ export const MODULE_CARDS = {
     practice: [
       'A term or a rule owing a re-check is fixed by rewriting it, not by removing its anchor.',
     ],
-    example: { action: 'unrelate', projectId: '<project uuid>', relationId: '<relation uuid>' },
+    example: { projectId: '<project uuid>', relationId: '<relation uuid>' },
     audience: ['master', 'run', 'person'],
     redFlag:
       'Removing a relation to clear a re-check flag: a stale term or rule is rewritten to match its code.',

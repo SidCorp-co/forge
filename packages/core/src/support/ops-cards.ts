@@ -126,7 +126,7 @@ export const OPS_ACT_CARDS = {
     practice: ['Nothing is pushed until a confirmer the room allows agrees.'],
     example: {
       thread: THREAD,
-      branch: 'chat/export-size-column',
+      branch: 'feat/export-size-column',
       title: 'Export keeps the size column',
       summary: 'The CSV export writes the size column again.',
     },

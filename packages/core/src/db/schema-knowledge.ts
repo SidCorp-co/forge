@@ -232,6 +232,7 @@ export const orgKnowledgeEntries = pgTable(
     source: text('source'),
     scope: text('scope'),
     recheckWhen: text('recheck_when'),
+    metadata: jsonb('metadata').notNull().default({}),
     /** The re-check a landing or a rule change flagged on this entry; a rewrite clears it (ISS-1121). */
     recheckDue: jsonb('recheck_due'),
     updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
