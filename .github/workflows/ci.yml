@@ -499,6 +499,10 @@ jobs:
             scripts:
               - 'scripts/**'
               - '.forge/conformance.json'
+              # Suites only the `core` job runs: ops tests under core's vitest config, and the
+              # argument tree's own.
+              - 'ops/**'
+              - 'packages/argument-tree/**'
               # Read by path by packages/core/src/shutdown-grace.test.ts, which holds core's stop
               # grace over its shutdown budget (ISS-930). Here, not under `core:`, so a compose
               # edit runs the core job without a Testcontainers run.
@@ -553,6 +557,7 @@ jobs:
       # and which no other job lints (packages/observability/biome.json).
       - run: pnpm --filter @forge/observability lint
       - run: pnpm --filter @forge/core test
+      - run: pnpm --filter @forge/argument-tree test
       # BLOCKING since 2026-08-10, when 84 drifted errors were cleared to 0. tsgo
       # since 2026-10-10: the same errors as tsc, about five times faster.
       # `typecheck` is the source (tsconfig.json); `typecheck:test` adds the

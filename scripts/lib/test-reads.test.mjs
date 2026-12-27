@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { indexTests, knownFiles, selectDirect, VITEST_COLLECTIONS } from './direct-tests.mjs';
 import { inputsOf, newContext } from './test-cache.mjs';
+import { judge } from './test-reachability.mjs';
 
 const BY_URL = 'packages/core/src/docs/by-url.test.ts';
 const BY_TEMPLATE = 'packages/core/src/lessons/by-template.test.ts';
@@ -35,6 +36,11 @@ const FILES = {
     '',
   ].join('\n'),
   [BY_HELPER]: "import { thread } from '../../tests/helpers/threads.js';\n",
+  'ops/checks/checks.cjs': 'module.exports = {};\n',
+  'ops/checks/checks.test.mjs': "import './checks.cjs';\n",
+  'packages/argument-tree/tsconfig.json': '{}',
+  'packages/argument-tree/src/rules.ts': 'export const r = 1;\n',
+  'packages/argument-tree/tests/rules.test.ts': "import { r } from '../src/rules.js';\n",
 };
 
 let root;
@@ -84,5 +90,31 @@ describe('a file a test reads by path', () => {
       writeFileSync(join(root, fixture), 'changed\n');
       expect(keyOf(file), file).not.toBe(before);
     }
+  });
+});
+
+describe('a test the direct selection cannot run', () => {
+  it('has a collection under ops and argument-tree, which CI runs', () => {
+    expect(selected('ops/checks/checks.cjs')).toEqual(['ops/checks/checks.test.mjs']);
+    expect(selected('packages/argument-tree/src/rules.ts')).toEqual([
+      'packages/argument-tree/tests/rules.test.ts',
+    ]);
+  });
+
+  it('is refused where no collection names it or its config would filter it out', () => {
+    const inCore = 'packages/core/src/a.test.ts';
+    const nowhere = 'tools/b.test.mjs';
+    const elsewhere = 'packages/web-v2/src/c.test.ts';
+    const verdict = judge({
+      testFiles: [inCore, nowhere, elsewhere],
+      collectedPerRunner: {
+        'packages/core/vitest.config.ts': [inCore, nowhere, elsewhere],
+        'packages/web-v2/vitest.config.ts': [],
+      },
+      declaredSkips: {},
+      skipHits: [],
+    });
+    expect(verdict.unselectable).toEqual([nowhere, elsewhere]);
+    expect(verdict.code).toBe(1);
   });
 });
