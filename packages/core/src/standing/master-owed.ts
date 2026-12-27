@@ -84,7 +84,6 @@ export interface IssueHold {
   condition: string | null;
   /** Who recorded the decision, as `<actor type>:<actor id>`; null where the read did not carry it. */
   by: string | null;
-  /** When this hold began: the first of the unbroken decisions before the newest that end it the same way (FB-1548 c1). */
   heldSince: string | null;
 }
 
@@ -115,11 +114,6 @@ const endsAlike = (a: Decided, b: Decided) =>
   (a.until?.getTime() ?? null) === (b.until?.getTime() ?? null) &&
   (a.condition ?? null) === (b.condition ?? null);
 
-/**
- * When the hold the newest of these decisions (newest first) makes began (FB-1548 c1): the oldest
- * of the unbroken run before it that ends the same way, none older than `since`, so writing the same
- * hold again with the same end leaves it a hold a pass has already read.
- */
 export function heldSince(decisions: readonly Decided[], since: Date): Date | null {
   const [newest] = decisions;
   if (!newest) return null;
@@ -163,12 +157,6 @@ async function parksKeptByAnswer(ids: readonly string[]): Promise<Set<string>> {
 
 const EVER = new Date(0);
 
-/**
- * The wait a decision on an item is read against. A feedback item's wait restarts at each landing
- * of its carrier, which is no move of the item's own (FB-1540): a dated decision holds until its
- * date, and one with a condition holds until the item itself next moves (`ownMove`, its newest
- * triage, route, reopen or snooze). An issue's or workflow's is its own wait.
- */
 function heldFrom(
   kind: 'issue' | 'feedback' | 'workflow',
   d: Parameters<typeof heldByDecision>[0],
@@ -189,7 +177,6 @@ export function itemHeld(
   return heldByDecision(d, heldFrom(kind, d, since, ownMove), now);
 }
 
-/** The feedback items whose newest decision holds by a condition alone: the only ones whose own moves are read. */
 async function ownMovesFor(
   kind: 'issue' | 'feedback' | 'workflow',
   decided: ReadonlyMap<string, readonly Decided[]>,

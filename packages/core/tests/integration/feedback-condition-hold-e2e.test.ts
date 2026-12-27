@@ -1,11 +1,6 @@
-/**
- * FB-1540 (ISS-2283 c92): a feedback item's wait is its carrier's and restarts at each landing of it,
- * which is no move of the item's own. A decision on the item whose reversedWhen is a condition holds
- * it off the master's line across those landings, and ends at the item's own next move.
- *
- * @direct-test-of packages/core/src/standing/master-owed.ts
- * @direct-test-of packages/core/src/feedback/list-standing.ts
- */
+// A condition hold keeps a feedback item off the master's line across its carrier's landings (FB-1540).
+// @direct-test-of packages/core/src/standing/master-owed.ts
+// @direct-test-of packages/core/src/feedback/list-standing.ts
 
 import { ISSUE_MACHINE } from '@forge/contracts/issue-machine';
 import { sql } from 'drizzle-orm';

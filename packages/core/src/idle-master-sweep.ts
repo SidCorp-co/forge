@@ -105,7 +105,6 @@ export async function sweepIdleMasters(now: Date = new Date()): Promise<IdleSwee
   for (const m of idle) {
     const issue = top.get(m.projectId);
     const stretch = `${m.projectId}:${m.idleSince}`;
-    // Nothing takeable forgets the stretch's wake, so a hold that lapses in it wakes once more (FB-1548 c1).
     if (!issue) {
       wokenAndHeard.delete(stretch);
       continue;

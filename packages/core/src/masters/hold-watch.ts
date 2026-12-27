@@ -89,7 +89,6 @@ async function watchEvents<S extends Held>(
   return watchHolds(standings, releases ?? [], happened ?? []);
 }
 
-// FB-1548 c1: a dated hold a finished pass began after is quiet until its time; one no finished pass has read still nudges (REQ-130 BC-6).
 export function readHolds<S extends Held>(standings: S, lastPass: Date | null): S {
   if (!lastPass) return standings;
   const holds = new Map(standings.holds);
@@ -111,7 +110,6 @@ export async function watchedStandings(
   return dated ? readHolds(watched, await lastFinishedPassStart(projectId)) : watched;
 }
 export const waitsOnEvent = (a: { hold?: IssueHold }): boolean => (a.hold?.watch?.length ?? 0) > 0;
-/** A row no pass need be placed or nudged for: its hold waits on an event, or is dated and a finished pass has read it. */
 export const heldQuiet = (a: { hold?: IssueHold }): boolean =>
   waitsOnEvent(a) || a.hold?.read === true;
 export function watchWords(h: IssueHold): string | null {

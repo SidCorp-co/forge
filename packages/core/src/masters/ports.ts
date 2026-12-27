@@ -14,9 +14,7 @@ export interface IssueHold {
   condition: string | null;
   by: string | null;
   watch?: EventWatched[];
-  /** When the hold began, the same end written again keeping it (FB-1548 c1). */
   heldSince?: string | null;
-  /** A dated hold a finished pass began after: quiet until its time (FB-1548 c1). */
   read?: boolean;
 }
 
