@@ -318,7 +318,8 @@ pub async fn place(p: &Place<'_>) -> Result<Placed, String> {
             p.name
         )
     })?;
-    let doc = launch::settings_doc(p.env, p.plugins_off, Some(hooks));
+    let mut doc = launch::settings_doc(p.env, p.plugins_off, Some(hooks));
+    deny_channel_reads(&mut doc);
     launch::write_settings(&settings, &doc)?;
     // the last step before a start: a pane ended here is resumed now, never left ended (ISS-1304)
     super::cutover::make_way(p.name, p.resume, p.work).await?;
@@ -388,9 +389,23 @@ pub fn launch_identity(
     argv
 }
 
+/// A master reads no chat channel's token file (ISS-2095). A background session is started by
+/// Claude Code's own service, so this box cannot hide the directory from it: the rule refuses its
+/// file tools, and not every shell command.
+fn deny_channel_reads(doc: &mut serde_json::Value) {
+    doc["permissions"]["deny"] = serde_json::json!(["Read(~/.claude/channels/**)"]);
+}
+
 #[cfg(test)]
 mod load_env_tests {
     use super::*;
+
+    #[test]
+    fn a_masters_settings_refuse_reading_channel_token_files() {
+        let mut doc = serde_json::json!({ "env": {} });
+        super::deny_channel_reads(&mut doc);
+        assert_eq!(doc["permissions"]["deny"][0], "Read(~/.claude/channels/**)");
+    }
 
     #[test]
     fn a_master_defers_its_tools_and_drops_account_connectors_unless_the_project_set_them() {
