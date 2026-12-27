@@ -438,6 +438,7 @@ export function provideExecutionPorts(): void {
       documents: await unansweredDocuments(projectId),
       builderRuns: await openRunsOf(projectId),
     }),
+    openBuilderRunIds: async (projectId) => (await openRunsOf(projectId)).map((r) => r.id),
     breakdownsOwed: owedBreakdowns,
     revisionsOwed: owedRequirementRevisions,
     triagesOwed: (projectId) => owedTriages(projectId),

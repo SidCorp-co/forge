@@ -2,8 +2,10 @@
 
 import { withReadMemo } from '../db/read-memo.js';
 import { logger } from '../lib/logger.js';
+import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import type { OwedComposed } from './owed-compose.js';
-import { composeOwed, type MasterRead, workOf } from './owed-compose.js';
+import { BUILDER_RUN_ACT, composeOwed, type MasterRead, workOf } from './owed-compose.js';
+import { mastersPorts } from './ports.js';
 
 export const OWED_FRESH_MS = 30_000;
 export const OWED_STALE_MS = 15 * 60_000;
@@ -18,6 +20,9 @@ export interface OwedCacheDeps {
   compose: (deviceId: string, projectId: string) => Promise<OwedComposed>;
   now: () => number;
   budgetMs: number;
+  /** What a kept composition can be wrong about by the time it is served, read again then. */
+  openBuilderRuns: (projectId: string) => Promise<readonly string[]>;
+  slots: (deviceId: string, projectId: string) => Promise<RunSlotsNow>;
 }
 
 const kept = new Map<string, Kept>();
@@ -80,7 +85,35 @@ const defaults: OwedCacheDeps = {
   compose: (deviceId, projectId) => withReadMemo(() => composeOwed(deviceId, projectId)),
   now: Date.now,
   budgetMs: OWED_BUDGET_MS,
+  openBuilderRuns: (projectId) => mastersPorts().openBuilderRunIds(projectId),
+  slots: runSlotsOf,
 };
+
+/**
+ * A kept composition as it may still be said: a builder run that has finished since is not open, and
+ * a full slot count is read again, so no line names work or holders that have gone (ISS-2284).
+ */
+async function asNow(
+  deps: OwedCacheDeps,
+  deviceId: string,
+  projectId: string,
+  composed: OwedComposed,
+): Promise<OwedComposed> {
+  const runs = composed.owedNow.builderRuns ?? [];
+  const [open, slots] = await Promise.all([
+    runs.length > 0 ? deps.openBuilderRuns(projectId) : null,
+    slotsFull(composed.slots) ? deps.slots(deviceId, projectId) : null,
+  ]);
+  if (!open && !slots) return composed;
+  const still = new Set(open ?? []);
+  const gone = new Set(open ? runs.filter((r) => !still.has(r.id)).map((r) => r.id) : []);
+  return {
+    ...composed,
+    ...(slots ? { slots } : {}),
+    owedNow: open ? { ...composed.owedNow, builderRuns: runs.filter((r) => !gone.has(r.id)) } : composed.owedNow,
+    waits: composed.waits.filter((w) => !(w.act === BUILDER_RUN_ACT && gone.has(w.on))),
+  };
+}
 
 export async function readMasterWorkForVerdict(
   deviceId: string,
@@ -94,7 +127,8 @@ export async function readMasterWorkForVerdict(
   const age = held ? deps.now() - held.at : Number.POSITIVE_INFINITY;
   if (held && age <= OWED_STALE_MS) {
     if (age > OWED_FRESH_MS) void refresh(deps, deviceId, projectId);
-    return workOf(held.composed, projectId, lastDigest, whole);
+    const served = await asNow(deps, deviceId, projectId, held.composed);
+    return workOf(served, projectId, lastDigest, whole);
   }
   const pending = refresh(deps, deviceId, projectId);
   let timer: ReturnType<typeof setTimeout> | undefined;

@@ -310,6 +310,8 @@ export interface MastersPorts {
     documents: { id: string; number: string | null }[];
     builderRuns: { id: string; ecosystem: string }[];
   }>;
+  /** The builder runs still open now, by the rule `channelOwed` counts them with. */
+  openBuilderRunIds(projectId: string): Promise<string[]>;
   breakdownsOwed(projectId: string): Promise<{ key: string; overdue: boolean }[]>;
   revisionsOwed(projectId: string): Promise<{ key: string; revision: number }[]>;
   triagesOwed(projectId: string): Promise<{ key: string; proposed: string | null }[]>;
