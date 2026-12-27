@@ -312,16 +312,26 @@ describe('refused by name, never shadowed', () => {
       await refusedAs(api(world.orgAdmin, 'DELETE', orgDoor()), 409, 'ORG_SECRET_DECLARED'),
     ).toContain(world.a);
     await refusedAs(
-      api(world.projectAdmin, 'PUT', `/api/projects/${world.a}/variables/secrets/${SCOPE}/${NAME}`, {
-        value: SECOND,
-      }),
+      api(
+        world.projectAdmin,
+        'PUT',
+        `/api/projects/${world.a}/variables/secrets/${SCOPE}/${NAME}`,
+        {
+          value: SECOND,
+        },
+      ),
       422,
       'SECRET_NAME_SHARED',
     );
     await ok(
-      api(world.projectAdmin, 'PUT', `/api/projects/${world.undeclared}/variables/secrets/${SCOPE}/${NAME}`, {
-        value: 'this-project-keeps-its-own-value',
-      }),
+      api(
+        world.projectAdmin,
+        'PUT',
+        `/api/projects/${world.undeclared}/variables/secrets/${SCOPE}/${NAME}`,
+        {
+          value: 'this-project-keeps-its-own-value',
+        },
+      ),
     );
     await refusedAs(declare(world.undeclared), 409, 'ORG_SECRET_NAME_HELD');
     await refusedAs(

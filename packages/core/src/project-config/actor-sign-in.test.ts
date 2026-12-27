@@ -224,7 +224,9 @@ describe('the keys a secret describes its sign-in with (ISS-1141)', () => {
   it('are named, with the GraphQL example, by the refusal that sends a person to the door', () => {
     const door = loginRouteDoor({ projectId: 'p', scope: 'test-store', name: 'forge-bot' });
     expect(door).toContain('`loginBody` and `tokenPath`');
-    expect(door).toContain(`PATCH /api/projects/p/secrets/test-store/forge-bot ${GRAPHQL_SET}`);
+    expect(door).toContain(
+      `PATCH /api/projects/p/variables/secrets/test-store/forge-bot ${GRAPHQL_SET}`,
+    );
     // the example is itself a merge the door takes
     const set = (JSON.parse(GRAPHQL_SET) as { set: Record<string, unknown> }).set;
     expect(Object.keys(set).sort()).toEqual(['loginBody', 'loginRoute', 'tokenPath']);

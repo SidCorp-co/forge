@@ -349,7 +349,9 @@ describe('a run receives only the one secret it names', () => {
       ['dev', 'epod-store', STORE],
     ] as const) {
       await ok(
-        api(token, 'PUT', `/api/projects/${world.projectId}/variables/secrets/${scope}/${name}`, { value }),
+        api(token, 'PUT', `/api/projects/${world.projectId}/variables/secrets/${scope}/${name}`, {
+          value,
+        }),
       );
     }
     await ok(

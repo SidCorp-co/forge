@@ -403,7 +403,7 @@
     "settings.project.variables.deleteBody": "Runs stop receiving it at once.",
     "settings.project.variables.keyRule": "Letters, digits and underscores; not starting with a digit",
     "settings.project.variables.secretKeyRule": "scope/name: lower-case letters, digits, hyphens",
-    "settings.project.variables.secretHeld": "Already stored: edit that row",
+    "settings.project.variables.secretHeld": "Already stored, edit that row",
     "settings.project.variables.added": "{key} added",
     "settings.project.variables.saved": "{key} saved",
     "settings.project.variables.deleted": "Variable deleted",

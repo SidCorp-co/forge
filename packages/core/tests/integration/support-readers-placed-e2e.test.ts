@@ -265,9 +265,14 @@ describe('ISS-2193: a thread two projects record is both projects’', () => {
 // @direct-test-of packages/core/src/support/receiver-turn.ts
 describe('ISS-2227: the receiver line names, per thread, what each candidate project can do with it', () => {
   it('lists the project that reads the thread as reading (as projectReadsThread says of each), each with the credential names it holds', async () => {
-    const put = await api(w.owner, 'PUT', `/api/projects/${epod}/variables/secrets/production/cf-token`, {
-      value: 'planted-value-7d1e',
-    });
+    const put = await api(
+      w.owner,
+      'PUT',
+      `/api/projects/${epod}/variables/secrets/production/cf-token`,
+      {
+        value: 'planted-value-7d1e',
+      },
+    );
     expect(put.status, JSON.stringify(put.body)).toBe(200);
     const id = await message({
       roomId: epodRoom,

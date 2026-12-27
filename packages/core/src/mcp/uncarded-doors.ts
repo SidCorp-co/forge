@@ -162,6 +162,7 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'DELETE /api/projects/:id/org-secrets/:scope/:name',
     'PUT /api/projects/:id/org-secrets/:scope/:name',
     'DELETE /api/projects/:id/secrets/:scope/:name',
+    'PATCH /api/projects/:id/secrets/:scope/:name',
     'PUT /api/projects/:id/secrets/:scope/:name',
     'PUT /api/projects/:id/variables/secrets/:scope/:name',
     'POST /api/projects/:id/status/reports',

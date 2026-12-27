@@ -127,9 +127,14 @@ describe('a credential given through the secret link (ISS-1328)', () => {
     expect(service?.held).not.toBeNull();
     const { scope, name } = service?.door ?? { scope: '', name: '' };
     await ok(
-      api(world.token, 'PUT', `/api/projects/${world.projectId}/variables/secrets/${scope}/${name}`, {
-        value: GIVEN,
-      }),
+      api(
+        world.token,
+        'PUT',
+        `/api/projects/${world.projectId}/variables/secrets/${scope}/${name}`,
+        {
+          value: GIVEN,
+        },
+      ),
     );
 
     const run = await ok(

@@ -41,7 +41,9 @@ export async function ok(r: Promise<{ status: number; body: unknown }>) {
 export async function judgedProject(projectId: string): Promise<void> {
   const token = await userToken(world.ownerId);
   await ok(
-    api(token, 'PUT', `/api/projects/${projectId}/variables/secrets/test/stg-admin`, { value: VALUE }),
+    api(token, 'PUT', `/api/projects/${projectId}/variables/secrets/test/stg-admin`, {
+      value: VALUE,
+    }),
   );
   await ok(
     api(token, 'PUT', `/api/projects/${projectId}/testing-profiles/stg`, {

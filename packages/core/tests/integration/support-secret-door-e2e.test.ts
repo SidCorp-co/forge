@@ -171,7 +171,7 @@ beforeAll(async () => {
   // the sibling's master declared a testing slot before any value was given (FB-756's sid-desk)
   const sib = (path: string, body: unknown) =>
     api(w.owner, 'PUT', `/api/projects/${sibling.id}${path}`, body);
-  const slot = await sib('/secrets/stg/mail-support', { value: 'placeholder-not-a-key' });
+  const slot = await sib('/variables/secrets/stg/mail-support', { value: 'placeholder-not-a-key' });
   expect(slot.status, JSON.stringify(slot.body)).toBe(200);
   const profile = await sib('/testing-profiles/stg', {
     baseRevision: null,

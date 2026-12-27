@@ -74,14 +74,24 @@ async function liveMaster(projectId: string, box = world.box): Promise<string> {
 async function seedActing(): Promise<void> {
   const token = await userToken(world.ownerId);
   await ok(
-    api(token, 'PUT', `/api/projects/${world.projectId}/variables/secrets/test-store/docs-epodsystem-key`, {
-      value: ACTING_VALUE,
-    }),
+    api(
+      token,
+      'PUT',
+      `/api/projects/${world.projectId}/variables/secrets/test-store/docs-epodsystem-key`,
+      {
+        value: ACTING_VALUE,
+      },
+    ),
   );
   await ok(
-    api(token, 'PUT', `/api/projects/${world.projectId}/variables/secrets/test-store/runs-only-key`, {
-      value: RUNS_VALUE,
-    }),
+    api(
+      token,
+      'PUT',
+      `/api/projects/${world.projectId}/variables/secrets/test-store/runs-only-key`,
+      {
+        value: RUNS_VALUE,
+      },
+    ),
   );
   await ok(
     declareActing(world.projectId, [
@@ -212,9 +222,14 @@ describe('BC-2: the master reads an acting secret with its box credential', () =
     await liveMaster(world.projectId);
     const token = await userToken(world.ownerId);
     await ok(
-      api(token, 'PUT', `/api/projects/${world.projectId}/variables/secrets/test-store/undeclared`, {
-        value: 'undeclared-value-123456',
-      }),
+      api(
+        token,
+        'PUT',
+        `/api/projects/${world.projectId}/variables/secrets/test-store/undeclared`,
+        {
+          value: 'undeclared-value-123456',
+        },
+      ),
     );
     const res = await door(world.boxToken, 'secret://test-store/undeclared');
     expect(res.status, JSON.stringify(res.body)).toBe(404);

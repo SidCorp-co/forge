@@ -71,7 +71,7 @@ describe('the signInOrigin hint (ISS-1718)', () => {
     expect(r.answer).toMatchObject({ answer: 'refused', status });
     const look = unsignedWhy(r.answer, undefined);
     expect(look).toContain('`signInOrigin`');
-    expect(look).toContain('PATCH /api/projects/<id>/secrets/<scope>/<name>');
+    expect(look).toContain('PATCH /api/projects/<id>/variables/secrets/<scope>/<name>');
     expect(look).not.toContain('pw');
     // the probe path the secret door's refusal carries says it too
     if (r.answer.answer !== 'refused') throw new Error('expected refused');

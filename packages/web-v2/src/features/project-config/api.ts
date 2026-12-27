@@ -38,14 +38,15 @@ export const configApi = {
 
 	/** The project's own named secrets, read off the variables list (ISS-2321). */
 	listSecretNames: (id: string): Promise<SecretNameList> =>
-		apiClient<{ variables: VariableView[] }>(`/projects/${id}/variables`).then((read) => ({
-			secrets: read.variables.flatMap((v) => {
+		apiClient<{ variables: VariableView[] }>(`/projects/${id}/variables`).then((read) => {
+			const secrets = read.variables.flatMap((v) => {
 				const [scope, name] = v.ref?.split("/") ?? [];
 				return v.ref === null || v.shared || !scope || !name
 					? []
 					: [{ ref: `secret://${v.ref}`, scope, name, updatedAt: v.updatedAt }];
-			}),
-		})),
+			});
+			return { secrets, returned: secrets.length };
+		}),
 
 	putSecret: (id: string, scope: string, name: string, value: string) =>
 		apiClient<SecretName>(

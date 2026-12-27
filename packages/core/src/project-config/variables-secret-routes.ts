@@ -52,7 +52,6 @@ const reserved = (detail: string) => [
 const ownerScopeSays = (id: string, done: 'written' | 'removed') =>
   `\`${SUPPORT_OWNER_CREDENTIAL_SCOPE}\` holds the owner's credential a support room acts in a product with, and it is ${done} only at ${done === 'written' ? 'PUT' : 'DELETE'} /api/projects/${id}/support/owner-credentials/<support-api binding id>.`;
 
-
 /** The scopes no secret door writes, refused naming the door that does; null for any other. */
 function reservedScope(c: Context, id: string, scope: string) {
   if (scope === VARIABLE_SECRET_SCOPE) {

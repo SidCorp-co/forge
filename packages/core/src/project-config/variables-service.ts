@@ -32,10 +32,8 @@ import {
   requireDeclaredOn,
 } from '../permissions/index.js';
 import { readGateProfile } from './gates.js';
-import { actingDeclarations } from './acting-secret-door.js';
 import { environmentsOf } from './release-path.js';
-import { actingSecretDoor, secretValueDoors } from './secret-value-door.js';
-import { listTestingProfiles, readProjectConfig } from './service.js';
+import { readProjectConfig } from './service.js';
 import { tierActExceeds, tierDecisionOf } from './tiers.js';
 import { issueOf, noteOnIssue } from './variables-issue.js';
 import { refuseNamedSecretRemoval, writeNamedSecret } from './variables-named-secret.js';
@@ -58,6 +56,7 @@ import {
   variableAt,
   variableById,
 } from './variables-store.js';
+import { withValueDoors } from './variables-value-doors.js';
 
 export const refuse = refuser<VariableRefusalCode>('VARIABLE_REFUSED');
 
@@ -219,27 +218,6 @@ function view(row: VariableRow, value: string | null): VariableView {
     updatedAt: row.updatedAt.toISOString(),
     updatedBy: row.updatedBy,
   };
-}
-
-/** Where each named secret's value is read by an agent: its testing profiles' doors and the acting one. */
-async function withValueDoors(projectId: string, views: VariableView[]): Promise<VariableView[]> {
-  if (!views.some((v) => v.ref !== null)) return views;
-  const [profiles, acting] = await Promise.all([
-    listTestingProfiles(projectId),
-    actingDeclarations(projectId),
-  ]);
-  return views.map((v) => {
-    if (v.ref === null) return v;
-    const ref = `secret://${v.ref}`;
-    const acts = acting.some((a) => a.secret === ref);
-    return {
-      ...v,
-      valueAt: [
-        ...secretValueDoors(profiles, ref),
-        ...(acts ? [actingSecretDoor(projectId, ref)] : []),
-      ],
-    };
-  });
 }
 
 /** Every variable of the project: names to any reader, plain values to a person holding env.manage (BC-1, BC-6). */
