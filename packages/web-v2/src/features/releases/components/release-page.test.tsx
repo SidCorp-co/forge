@@ -3,6 +3,7 @@
 // nothing does), everything technical behind one collapsed section, and the one act once, beside the hero.
 // @direct-test-of packages/web-v2/src/features/releases/proof.ts
 // @direct-test-of packages/web-v2/src/features/releases/release-report.ts
+// @direct-test-of packages/web-v2/src/features/releases/release-face.ts
 // @direct-test-of packages/web-v2/src/features/releases/components/release-proof.tsx
 // ISS-1368: the rows and hero its face draws, so a toggle that unfolds in place is caught where it is added
 // @direct-test-of packages/web-v2/src/features/releases/components/release-lines.tsx
