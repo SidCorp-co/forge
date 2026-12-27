@@ -1,0 +1,1 @@
+- A rollback or backup record on a server shows the image ids, host-built image references and dump file names it was given, instead of "withheld: unknown shape"; a value under an image field that is no image is named as such.

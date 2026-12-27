@@ -12,6 +12,7 @@
 import { isServerDeployTag, isServerSecretReference } from '@forge/contracts/servers';
 import { scrubLogText } from '@forge/observability';
 import { argvFault, isProseWord, NOTE_MAX } from './order-shapes.js';
+import { IMAGE_KEYS, IMAGE_MAP_KEYS, isImageIdentity } from './image-identity.js';
 import { envValueType, isPath, isSecretNamed } from './order-values.js';
 import { outputRuleOf } from './output-mask.js';
 
@@ -31,7 +32,12 @@ export interface ReportContext {
 const LINE_MAX = 2 * NOTE_MAX;
 const DEPTH_MAX = 8;
 
-export type WithheldReason = 'unknown shape' | 'secret-named field' | 'too long' | 'secret-shaped';
+export type WithheldReason =
+  | 'unknown shape'
+  | 'secret-named field'
+  | 'too long'
+  | 'secret-shaped'
+  | 'not an image reference';
 
 /** The placeholder; it is itself made of typed tokens, so storing and serving it twice changes nothing. */
 export function withheldMark(ctx: ReportContext, reason: WithheldReason = 'unknown shape'): string {
@@ -67,7 +73,10 @@ const KIND_NAME = /^[a-z0-9][a-z0-9._-]{0,62}(?:\/[a-z0-9][a-z0-9._-]{0,62}){1,4
 const USER_AT_HOST = /^[a-z][a-z0-9._-]{0,31}@[a-z0-9][a-z0-9.-]{0,62}$/;
 // an environment variable's NAME and an image digest name a thing and hold no value (ISS-1960)
 const ENV_NAME = /^[A-Z][A-Z0-9_]{1,63}$/;
-const DIGEST = /^(?:sha256|sha512):[0-9a-f]{32,128}$/;
+// 12 hex is docker's own short image id
+const DIGEST = /^(?:sha256|sha512):[0-9a-f]{12,128}$/;
+// an image a host built, tagged by the commit it was built from (ISS-2323)
+const COMMIT_TAGGED = /^[a-z0-9][a-z0-9._/-]{0,127}:[0-9a-f]{32,128}$/;
 const FLAG = /^(?:-[A-Za-z]|--[a-z][a-z0-9-]{1,30})$/;
 // a grant's id and a credential's opaque handle name a record, never hold a value (ISS-1960)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -79,7 +88,7 @@ const HANDLE = /^forge_(?:at|ro)_[0-9a-f]{8,16}$/;
 // lower-case words around ONE stamp, whose `T` and `Z` are capitals. The words are lower-case only, so a
 // generated value with a stamp in it is no such name (ISS-1960).
 const STAMPED_BASE =
-  /^(?:[a-z][a-z0-9_-]{0,40}[-_.])?\d{4}-?\d{2}-?\d{2}(?:[T_-]\d{2}:?\d{2}(?::?\d{2})?(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?(?:[-_.][a-z0-9][a-z0-9_.-]{0,40})?$/;
+  /^(?:[a-z][a-z0-9_-]{0,40}[-_.])?\d{4}-?\d{2}-?\d{2}(?:[T_-]\d{2}[:-]?\d{2}(?:[:-]?\d{2})?(?:[.-]\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?(?:[-_.][a-z0-9][a-z0-9_.-]{0,40})?$/;
 const STAMPED_DIR = /^\/?(?:[a-z0-9._-]+\/)*[a-z0-9._-]+$/;
 function isStampedName(w: string): boolean {
   const i = w.lastIndexOf('/');
@@ -126,7 +135,7 @@ export function isTypedToken(raw: string, depth = 0): boolean {
   const w = raw.replace(/^[("'“‘[{<]+/, '').replace(/[.,;:!?)"'”’\]}>]+$/, '');
   if (w === '') return true;
   if (PUNCT.test(w)) return true;
-  if (DIGEST.test(w) || (ENV_NAME.test(w) && plainKey(w))) return true;
+  if (DIGEST.test(w) || COMMIT_TAGGED.test(w) || (ENV_NAME.test(w) && plainKey(w))) return true;
   if (isProseWord(w) || K8S_STATES.has(w) || COOLIFY_STATUS.test(w)) return true;
   if (
     HEX.test(w) ||
@@ -341,6 +350,25 @@ function isDeployTagValue(key: string, value: unknown): value is string {
 /** The keys an argument vector rides in; one the order door's client rows pass is a typed shape, shown whole. */
 const ARGV_KEYS: ReadonlySet<string> = new Set(['argv', 'command', 'args']);
 
+/** What sits under an image field: the image's identity, or the mark that says it is none. */
+function reportedImage(value: unknown, ctx: ReportContext, depth: number): unknown {
+  if (typeof value !== 'string') return withheldObject(value, ctx, depth);
+  return isImageIdentity(value) ? value : withheldMark(ctx, 'not an image reference');
+}
+
+/** A per-container map of images: its keys are container names, so `auth` there names no secret. */
+function reportedImages(value: unknown, ctx: ReportContext, depth: number): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return reportedImage(value, ctx, depth);
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([rawName, ref], n) => {
+      const name = screenText(rawName);
+      return [plainKey(name) ? name : `<key #${n}>`, reportedImage(ref, ctx, depth + 1)];
+    }),
+  );
+}
+
 /** An object a machine reported (before, after): every key read as a screen reads it, every leaf kept only in a typed shape. */
 export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
   if (typeof value === 'string') return withheldText(value, ctx) as T;
@@ -377,6 +405,14 @@ export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
             : withheldObject(argv, ctx, depth + 2);
       }
       out[shown] = kept;
+      continue;
+    }
+    if (IMAGE_MAP_KEYS.has(key)) {
+      out[shown] = reportedImages(inner, ctx, depth + 1);
+      continue;
+    }
+    if (IMAGE_KEYS.has(key) && typeof inner === 'string') {
+      out[shown] = reportedImage(inner, ctx, depth + 1);
       continue;
     }
     const asRef = typeof inner === 'string' && isServerSecretReference(inner);
