@@ -16,6 +16,7 @@ import {
 import { listProjectHeads } from '../projects/index.js';
 import { masterReach, roomRefusal } from './master-post.js';
 import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
+import { projectInScope } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
 import { type SecretLink, secretLink } from './secret-link.js';
 
@@ -63,8 +64,7 @@ export async function secretLinkAsMaster(
       `a master asks for a slot of its own project, or of one this room's binding names in masterVoice.projects that it may write to; ${named === undefined ? 'its own project is not one of this room\u2019s' : `${named} is neither`}. This room's projects are ${heads.map((h) => h.slug).join(', ')}. ${NOTHING}`,
     );
   }
-  return secretLink(at.room, ask, {
-    projectId: actor.projectId,
-    project: { id: target.id, slug: target.slug },
-  });
+  const project = await projectInScope(at.room, target.slug);
+  if (!project.ok) return project;
+  return secretLink(at.room, ask, { projectId: actor.projectId, project: project.value });
 }
