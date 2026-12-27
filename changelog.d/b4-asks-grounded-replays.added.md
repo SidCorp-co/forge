@@ -1,0 +1,1 @@
+**The master's draft check teaches it to ground a room reply.** What an item holds, a new issue, a count, a repeated update and a promised result are each read first; the FB-1223, FB-1068, SidGrowth and mail-vault corrections replay on the cards.

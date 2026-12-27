@@ -30,6 +30,9 @@
 // @direct-test-of packages/core/src/mcp/scenarios-room-acts.ts
 // @direct-test-of packages/core/src/mcp/scenarios-owner-asks.ts
 // @direct-test-of packages/core/src/mcp/scenarios-room-incidents.ts
+// @direct-test-of packages/core/src/mcp/scenarios-room-grounding.ts
+// @direct-test-of packages/core/src/support/rest-cards.ts
+// @direct-test-of packages/core/src/support/case-cards.ts
 // @direct-test-of packages/core/src/lessons/scenario-replay.ts
 // @direct-test-of packages/core/src/support/room-conduct.ts
 // @direct-test-of packages/core/src/support/ops-prompt.ts

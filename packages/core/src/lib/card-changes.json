@@ -415,7 +415,7 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/capabilities/check": {
-    "hash": "d7c71643f070a243",
+    "hash": "c019313544f4042d",
     "on": "2026-12-27",
     "by": "ISS-2092"
   },
@@ -740,9 +740,9 @@
     "by": "ISS-2111"
   },
   "POST /api/projects/:id/support/master-draft-checks": {
-    "hash": "ad17a9e9fb94018c",
-    "on": "2026-12-23",
-    "by": "ISS-2129"
+    "hash": "01bf410ad3b0d420",
+    "on": "2026-12-27",
+    "by": "ISS-2092"
   },
   "POST /api/projects/:id/support/master-fixes": {
     "hash": "30e9bbc63999bf88",
@@ -1895,7 +1895,7 @@
     "by": "ISS-2286"
   },
   "support.case_read": {
-    "hash": "41951ba9d001ae3b",
+    "hash": "13020a74599b7319",
     "on": "2026-12-27",
     "by": "ISS-2092"
   },
