@@ -72,6 +72,18 @@ export async function fetchCoolifyDeploymentLogs(
   };
 }
 
+const SECRET_NAME = /SECRET|TOKEN|PASS|KEY|DSN|CREDENTIAL|AUTH/i;
+const PLAIN_VALUE = /^(?:[a-z]+|[A-Z]+|\d+)$/;
+
+/** Which of the application's values are blanked: every one but a plain word or number under a plain
+ *  name (`production`, a port), a value of several lines line by line. */
+function envSecrets(envs: readonly { key: string; value: string }[]): string[] {
+  return envs
+    .filter((e) => SECRET_NAME.test(e.key) || !PLAIN_VALUE.test(e.value))
+    .flatMap((e) => e.value.split('\n'))
+    .map((v) => v.replace(/^'(.*)'$/, '$1').trim());
+}
+
 interface CoolifyRuntimeLogsResult {
   resourceUuid: string;
   logs: string;
@@ -92,9 +104,12 @@ export async function fetchCoolifyRuntimeLogs(
     lines !== undefined ? { lines } : undefined,
   );
   const raw = typeof res.logs === 'string' ? res.logs : '';
-  const extraSecrets = [ctx.secrets.apiToken, ctx.secrets.previousApiToken].filter(
-    (s): s is string => typeof s === 'string' && s.length > 0,
-  );
+  // a failed read of the values fails the log read: it is never shown unscrubbed
+  const extraSecrets = [
+    ctx.secrets.apiToken,
+    ctx.secrets.previousApiToken,
+    ...envSecrets(await client.listApplicationEnvSecrets(resourceUuid)),
+  ].filter((s): s is string => typeof s === 'string' && s.length > 0);
   const scrubbed = scrubLogText(redactCoolifyEnvDump(raw), extraSecrets);
   const { text, truncated } = tailLog(scrubbed, lines);
   return {

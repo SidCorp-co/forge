@@ -1,0 +1,1 @@
+**A release run reads its target's running log.** The Coolify runtime-log door takes a binding or environment, blanks the app's own values, reads only the applications the binding deploys, and refuses a missing binding, another app, a write or an exec by name; the release brief points at it.

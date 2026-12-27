@@ -116,6 +116,12 @@ describe('the release prompt over production sites (ISS-1077)', () => {
     expect(text).toContain('- coolify, binding b-mail\n');
     expect(text).not.toContain('sites');
   });
+
+  it('points a dead deploy at the running container log of its Coolify binding (ISS-2319)', () => {
+    const text = over([channel('web', 'binding-web', null)]);
+    expect(text).toContain('projects/project-1/integrations/coolify/runtime-logs?integrationId=');
+    expect(over([])).not.toContain('runtime-logs');
+  });
 });
 
 // ISS-1334 (FB-744): the brief asked the run to say things "in what you record", a place no door

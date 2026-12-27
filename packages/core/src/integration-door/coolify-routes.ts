@@ -18,7 +18,7 @@
  */
 
 import { JOB_ACT_HEADER } from '@forge/contracts/jobs';
-import type { Context, Hono } from 'hono';
+import type { Context, Hono, MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { deployWebOnly } from '../fast-lane/index.js';
@@ -50,7 +50,7 @@ import {
 } from '../release-batch/index.js';
 import { coolifyRefusal, given } from './coolify-access.js';
 import { registerCoolifyEnvRoutes } from './coolify-env-routes.js';
-import { coolifyDeploymentLogs, coolifyRuntimeLogs } from './coolify-logs.js';
+import { coolifyDeploymentLogs, coolifyRuntimeLogs, RUNTIME_LOG_KEYS } from './coolify-logs.js';
 
 const deployBodySchema = z
   .object({
@@ -97,6 +97,7 @@ const logsQuerySchema = z
 const runtimeLogsQuerySchema = z
   .object({
     integrationId: z.uuid().optional(),
+    environment: z.string().min(1).max(100).optional(),
     resourceUuid: z.string().min(1).max(200).optional(),
     lines: linesSchema,
   })
@@ -187,6 +188,25 @@ function registerCommandRoutes(routes: Routes): void {
   );
 }
 
+const RUNTIME_LOG_PATH = '/:projectId/integrations/coolify/runtime-logs';
+
+/** The running log is read and nothing else: a write, a verb or an unknown ask is refused by name. */
+const readOnlyLog: MiddlewareHandler<{ Variables: AuthVars }> = async (c, next) => {
+  const verb = c.req.path.split('/runtime-logs')[1]?.replace(/^\/|\/$/g, '');
+  const asked = [
+    ...(c.req.method === 'GET' || c.req.method === 'HEAD' ? [] : [`method ${c.req.method}`]),
+    ...(verb ? [`path /${verb}`] : []),
+    ...Object.keys(c.req.query()).filter(
+      (k) => !(RUNTIME_LOG_KEYS as readonly string[]).includes(k),
+    ),
+  ];
+  if (asked.length === 0) return next();
+  throw refuseCoolify(
+    'COOLIFY_LOG_READ_ONLY',
+    `the running log door only reads: it exposes no write, restart or exec, and refuses ${asked.join(', ')}. GET it with ${RUNTIME_LOG_KEYS.join(', ')}`,
+  );
+};
+
 /**
  * A deployment's build log and a target's live container log, scrubbed and tailed. Compare
  * `logsDigest` across reads to tell a log that has not moved from a stale one.
@@ -198,11 +218,10 @@ function registerLogRoutes(routes: Routes): void {
     zValidator('query', logsQuerySchema),
     (c) => answer(c, () => coolifyDeploymentLogs(c.req.param('projectId'), c.req.valid('query'))),
   );
-  routes.get(
-    '/:projectId/integrations/coolify/runtime-logs',
-    projectMember,
-    zValidator('query', runtimeLogsQuerySchema),
-    (c) => answer(c, () => coolifyRuntimeLogs(c.req.param('projectId'), c.req.valid('query'))),
+  // `/*` matches the bare path too, so this stands before every method and verb on it
+  routes.all(`${RUNTIME_LOG_PATH}/*`, projectMember, readOnlyLog);
+  routes.get(RUNTIME_LOG_PATH, projectMember, zValidator('query', runtimeLogsQuerySchema), (c) =>
+    answer(c, () => coolifyRuntimeLogs(c.req.param('projectId'), c.req.valid('query'))),
   );
 }
 
