@@ -42,6 +42,11 @@
 // @direct-test-of packages/core/src/release-batch/served-builds.ts
 // @direct-test-of packages/core/src/release-batch/shipped-in.ts
 // @direct-test-of packages/core/src/release-batch/record-no-criteria.ts
+// @direct-test-of packages/core/src/release-batch/release-read.ts
+// @direct-test-of packages/core/src/release-batch/live-releases.ts
+// @direct-test-of packages/core/src/release-batch/version-store.ts
+// @direct-test-of packages/core/src/release-batch/versions.ts
+// @direct-test-of packages/core/src/issues/criteria-standing.ts
 // @direct-test-of packages/core/src/release-batch/landed-on-target.ts
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
