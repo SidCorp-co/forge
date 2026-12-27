@@ -1,4 +1,4 @@
-import { REASON_TEXT_MAX } from '@forge/contracts/comments';
+import { REASON_LINE_MAX, REASON_TEXT_MAX } from '@forge/contracts/comments';
 import { ANSWER_VIEWS } from '@forge/contracts/projection';
 import { WORKFLOW_STEP_ID } from '@forge/contracts/workflow-health';
 import { DESIGN_VIEWS } from '@forge/contracts/workflows';
@@ -404,7 +404,7 @@ workflowRoutes.delete(
   strictBody(
     z.strictObject({
       issue: z.string().trim().min(1).max(200),
-      reason: z.string().trim().min(1).max(500),
+      reason: z.string().trim().min(1).max(REASON_LINE_MAX),
     }),
     '{ issue, reason } names the issue whose build link to this workflow was a mistake, by uuid or key, and why the link is removed',
   ),
