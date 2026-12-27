@@ -373,10 +373,8 @@ export function sayMove(
     !answeredInLog &&
     !sameSeat(facts.waitingOn, as)
   ) {
-    const missing =
-      facts.raised && !facts.raised.withdrawn && sameSeat(facts.raised.by, as)
-        ? '. You raised this wait: where it no longer holds, take it back with withdraw { reason, evidence }'
-        : notYoursWay(facts, facts.waitingOn, as);
+    const own = facts.raised && !facts.raised.withdrawn && sameSeat(facts.raised.by, as);
+    const missing = `${notYoursWay(facts, facts.waitingOn, as)}${own ? '. You raised this wait: where it no longer holds, take it back with withdraw { reason, evidence }' : ''}`;
     return {
       refusal: refusal(
         'CASE_NOT_YOURS_TO_MOVE',
