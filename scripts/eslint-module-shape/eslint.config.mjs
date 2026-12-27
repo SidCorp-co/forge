@@ -41,7 +41,17 @@ export default [
       ],
       'module-shape/route-query': 'error',
       'module-shape/refusal': 'error',
-      'module-shape/global-fetch': 'error',
+      'module-shape/global-fetch': [
+        'error',
+        {
+          allow: [
+            {
+              file: 'packages/core/src/lib/public-egress.ts',
+              why: 'guardedFetch is the fetch every adapter calls a typed address through: it adds the public-address dial and reaches no system of its own',
+            },
+          ],
+        },
+      ],
     },
   },
 ];
