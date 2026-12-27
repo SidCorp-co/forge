@@ -10,6 +10,7 @@ import { db } from '../../src/db/client.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestUser, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { supportMaster } from '../helpers/support-master.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/room-setup.ts
@@ -162,6 +163,52 @@ describe('one act sets a room up and proves it (ISS-2327)', () => {
     expect(res.body.code).toBe('ROOM_SETUP_PERSON_UNKNOWN');
     expect(res.body.message).toMatch(/^refused, nothing written/);
     expect(ridOf('ghost-room')).toBeUndefined();
+  });
+
+  it('binds the bot connection the caller names where no voiced binding is on, naming the need first', async () => {
+    const flip = (on: boolean) =>
+      db.execute(sql`UPDATE integration_bindings SET active = ${on}
+                      WHERE connection_id = ${w.rcConnectionId}::uuid AND label = ''`);
+    await flip(false);
+    const unnamed = await setUp({ name: 'fresh-binding' });
+    expect(unnamed.body.code).toBe('ROOM_SETUP_BINDING_REFUSED');
+    expect(unnamed.body.detail).toContain('connectionId');
+    expect(ridOf('fresh-binding')).toBeUndefined();
+    const res = await setUp({ name: 'fresh-binding', connectionId: w.rcConnectionId });
+    await flip(true);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.state).toBe('working');
+    expect(await boundRids()).toContain(ridOf('fresh-binding'));
+  });
+
+  it('takes the project’s own master through the MCP action rooms.setup', async () => {
+    const master = await supportMaster(w.projectId);
+    const res = await api(
+      master.token,
+      'POST',
+      '/mcp',
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'forge_call',
+          arguments: {
+            action: 'rooms.setup',
+            args: {
+              projectId: w.projectId,
+              name: 'by-mcp',
+              people: ['alice'],
+              readers: 'users',
+            },
+          },
+        },
+      },
+      { accept: 'application/json, text/event-stream' },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(JSON.stringify(res.body)).toContain('working');
+    expect(await boundRids()).toContain(ridOf('by-mcp'));
   });
 
   it('refuses a member who is neither an admin of the project nor its master', async () => {
