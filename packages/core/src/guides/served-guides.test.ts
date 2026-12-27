@@ -353,7 +353,8 @@ describe('the lifecycle guide teaches one landing verb (ISS-1992)', () => {
   it('names the merge mark as the landing and awaiting_release as what follows it, never a second way', async () => {
     const guide = await served('pipeline-and-issue-lifecycle');
     expect(guide).toContain('the mark is the one landing verb');
-    expect(guide).toContain('the move that follows the merge mark');
+    expect(guide).toContain('Only a release moves an issue to `awaiting_release`');
+    expect(guide).toContain('AWAITING_RELEASE_BY_RELEASE_ONLY');
     // planted: the wording the live judge read, which made the run's own move a landing
     expect(guide).not.toContain('a deliberate move by the run');
     expect(guide).not.toContain('moves the issue to `awaiting_release` itself');

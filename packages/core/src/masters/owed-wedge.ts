@@ -14,7 +14,7 @@ export function wedgedWorkLine(wedged: Owed['wedgedWork']): string {
 export function wedgeLandedLine(landed: Owed['landedWork']): string {
   if (landed.length === 0) return '';
   const keys = landed.map((l) => `${l.key} ${l.issueId}${l.commit ? ` at ${l.commit}` : ''}`);
-  return ` ${landed.length} issue${agrees(landed.length, ' sits', 's sit')} at \`in_progress\` with ${agrees(landed.length, 'its', 'their')} work landed and nothing holding ${agrees(landed.length, 'it', 'them')} (${keys.join('; ')}): the reconciler left each there rather than hand it back. Check that the mark is this work, then release it: a release batch or record naming it moves it to \`awaiting_release\` (\`forge-runner api projects/<projectId>/release-records -X POST\`), never a hand move; a mark that is not this work is cleared (\`forge-runner api issues/<id>/merge -X DELETE\`), and the issue is then yours to hand back or carry on.`;
+  return ` ${landed.length} issue${agrees(landed.length, ' sits', 's sit')} at \`in_progress\` with ${agrees(landed.length, 'its', 'their')} work landed and nothing holding ${agrees(landed.length, 'it', 'them')} (${keys.join('; ')}): the reconciler left each there rather than hand it back. Check that the mark is this work, then release it: a release batch or record naming it moves it to \`awaiting_release\` (\`forge-runner api projects/<projectId>/release-records -X POST\`), never a hand move, as ${method('issue-flow')} (Land, mark, release) says; a mark that is not this work is cleared (\`forge-runner api issues/<id>/merge -X DELETE\`), and the issue is then yours to hand back or carry on.`;
 }
 
 export function mergeFiledLine(filed: Owed['landedWork']): string {

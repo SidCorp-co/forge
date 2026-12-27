@@ -183,7 +183,8 @@ describe('owedLine: what a pass is told it owes besides issues', () => {
       '1 issue sits at `in_progress` with its work landed and nothing holding it',
     );
     expect(line).toContain(`ISS-564 u1 at ${left.commit}`);
-    expect(line).toContain('"toStatus":"awaiting_release"');
+    expect(line).toContain('release-records -X POST');
+    expect(line).not.toContain('"toStatus":"awaiting_release"');
     expect(line).toContain('issues/<id>/merge -X DELETE');
     expect(owedLine(none)).not.toContain('in_progress');
     expect(dispatched([], { ...none, landedWork: [left] }).owed).toBe(1);

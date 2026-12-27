@@ -120,10 +120,10 @@ describe("a run's doors teach, on their cards, the acts that name what they wait
       .find((r) => r.startsWith('| A fix made by hand'));
     for (const text of [MARK, row ?? '']) {
       const flat = text.replace(/\s+/g, ' ');
-      const record = flat.indexOf('then write its release record, which closes it');
-      expect(record, text).toBeGreaterThan(flat.indexOf('move it to `awaiting_release`'));
-      expect(flat).toContain('close it by hand while you hold it only where no record closes it');
-      expect(flat).toContain('`CLAIM_CONFLICT`');
+      const record = flat.indexOf('then write its release record, which moves it to `awaiting_release`');
+      expect(record, text).toBeGreaterThan(flat.indexOf('mark it merged'));
+      expect(flat).toContain('no move to `awaiting_release` is made by hand');
+      expect(flat).toContain('`AWAITING_RELEASE_BY_RELEASE_ONLY`');
       expect(flat).not.toContain('and close it while you hold it');
     }
   });

@@ -222,7 +222,7 @@ describe('the prove step tests each state a criterion names', () => {
 
 const direct = DISPATCH_GUIDE.body.split(/\s+/).join(' ');
 const ON_THE_ISSUE =
-  'Where a criterion asks for something written on the issue (a measurement, counts before and after, a file and line, a list, the reason something stays), the run puts the thing itself on the issue before the issue moves to `awaiting_release`, or names that criterion as not met and says where it goes; a summary, or the command that would produce it, does not stand in for it.';
+  'Where a criterion asks for something written on the issue (a measurement, counts before and after, a file and line, a list, the reason something stays), the run puts the thing itself on the issue before the issue is released, or names that criterion as not met and says where it goes; a summary, or the command that would produce it, does not stand in for it.';
 
 describe('the direct-mode landing step bounds its gate', () => {
   it('times out every wait, reads the exit code, records a load-only timeout as debt and removes the landing branch', () => {
