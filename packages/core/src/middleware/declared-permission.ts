@@ -22,7 +22,7 @@ export type PermissionOn =
  * - `self`: any signed-in caller, on rows that are the caller's own; the handler reads only those,
  *   which is a data rule, not a permission.
  */
-export type PermissionlessAccess = 'public' | 'credential' | 'self';
+export type PermissionlessAccess = 'public' | 'credential' | 'own-credential' | 'self';
 
 /**
  * The permission a rule-decided action never goes below, held on the project or organization a path
@@ -78,6 +78,7 @@ export const instanceAdmin = (why: string): DeclaredPermission => ({
 
 const RENDERED_ACCESS: Record<PermissionlessAccess | 'instance-admin', string> = {
   credential: 'none',
+  'own-credential': 'ownCredential',
   self: 'self',
   public: 'public',
   'instance-admin': 'instanceAdmin',
@@ -86,7 +87,7 @@ const RENDERED_ACCESS: Record<PermissionlessAccess | 'instance-admin', string> =
 /**
  * How the published contracts name a declaration: `x-forge-permission` on a route or an action,
  * `{ permission, on }`; `{ rule, why, floor?: { permission, on } }` where the handler's named rule
- * decides; or `{ none | self | public | instanceAdmin: why }`.
+ * decides; or `{ none | ownCredential | self | public | instanceAdmin: why }`.
  */
 export function renderedPermission(declared: DeclaredPermission): Record<string, unknown> {
   if (declared.permission !== null) return { permission: declared.permission, on: declared.on };

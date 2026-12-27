@@ -18,6 +18,7 @@ import {
   specifiersOf,
 } from './direct-tests.mjs';
 import { globToRegExp } from './gate.mjs';
+import { testReader } from './test-reads.mjs';
 import { declaresWholeTree } from './whole-tree-gates.mjs';
 
 export const INPUT_KINDS = [
@@ -123,6 +124,9 @@ export function inputsOf(root, task, ctx) {
   const fixtures = new Set();
   const queue = [task.file];
   const under = (dir) => [...known].filter((p) => p.startsWith(dir));
+  const read = (p) =>
+    known.has(p) && bytes(p) !== 'absent' ? readFileSync(join(root, p), 'utf8') : null;
+  const readsBy = testReader({ known, aliasesOf, read });
   while (queue.length) {
     const path = queue.pop();
     const body =
@@ -138,6 +142,15 @@ export function inputsOf(root, task, ctx) {
       if (!closure.has(hit)) {
         closure.add(hit);
         if (CODE.test(hit)) queue.push(hit);
+      }
+    }
+    if (path === task.file || HELPER.test(path)) {
+      for (const p of readsBy(path, body)) {
+        if (!CODE.test(p)) fixtures.add(p);
+        else if (!closure.has(p)) {
+          closure.add(p);
+          queue.push(p);
+        }
       }
     }
     for (const declared of declarationsOf(body)) {

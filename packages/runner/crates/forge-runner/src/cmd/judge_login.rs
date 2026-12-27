@@ -189,11 +189,12 @@ pub(crate) async fn login_into(
     dir: &Path,
     profile: &str,
     actor: &str,
+    reach: session::Reach,
 ) -> Result<(SessionFiles, Session), String> {
     let secret = session::parse_secret(secret_of(answer)?)?;
     let deployment = session::deployment_of(answer);
     let url = session::sign_in_url(secret.route(), deployment.as_ref())?;
-    let signed_in = session::sign_in(&secret, &url, deployment.as_ref()).await?;
+    let signed_in = session::sign_in(&secret, &url, deployment.as_ref(), reach).await?;
     drop(secret);
     let files = session::write_session(dir, profile, actor, &signed_in).map_err(|e| {
         format!(
@@ -324,10 +325,11 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
         Err(why) => return refuse(&why),
     };
     let (dir, run) = where_to_write(args.out_dir, &run_label, &answer);
-    let (files, signed_in) = match login_into(&answer, &dir, &args.profile, &actor).await {
-        Ok(done) => done,
-        Err(why) => return refuse(&why),
-    };
+    let (files, signed_in) =
+        match login_into(&answer, &dir, &args.profile, &actor, session::PUBLIC_ONLY).await {
+            Ok(done) => done,
+            Err(why) => return refuse(&why),
+        };
     let removed = who_removes(&dir, run.as_deref().map_err(String::as_str), record_on);
     println!(
         "{}",

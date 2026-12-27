@@ -7,6 +7,7 @@
  * GitHub did not give is `unknown`, never guessed either way.
  */
 
+import { guardedFetch } from '../../lib/public-egress.js';
 import { GITHUB_API_BASE } from './types.js';
 
 const GITHUB_WEB = 'https://github.com';
@@ -33,7 +34,7 @@ export async function readAppVisibility(
   const api = (opts.apiBaseUrl ?? GITHUB_API_BASE).replace(/\/+$/, '');
   let visibility: AppVisibility = 'unknown';
   try {
-    const res = await (opts.fetchImpl ?? fetch)(`${api}/apps/${encodeURIComponent(slug)}`, {
+    const res = await (opts.fetchImpl ?? guardedFetch)(`${api}/apps/${encodeURIComponent(slug)}`, {
       headers: { accept: 'application/vnd.github+json' },
       signal: AbortSignal.timeout(VISIBILITY_TIMEOUT_MS),
     });

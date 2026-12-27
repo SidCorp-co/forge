@@ -9,6 +9,7 @@
 
 import { scrubLogText } from '@forge/observability';
 import { credentialRefusedText } from '../../lib/credential-refusal.js';
+import { guardedFetch } from '../../lib/public-egress.js';
 import { SourceHostCallError, SourceHostUnavailable } from '../source-host/index.js';
 import { heldUntil, holdAfter429 } from './cooldown.js';
 import { gitlabCaller, logGitLabCall, logGitLabHeld } from './egress.js';
@@ -107,7 +108,7 @@ export function buildGitLabClient(args: {
       throw err;
     }
     const started = Date.now();
-    const res = await fetch(`${api}${path}`, {
+    const res = await guardedFetch(`${api}${path}`, {
       method,
       headers: {
         'PRIVATE-TOKEN': token as string,

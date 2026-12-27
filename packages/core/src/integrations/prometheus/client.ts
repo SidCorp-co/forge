@@ -15,6 +15,7 @@ import {
   monitoringConnectionDoor,
 } from '@forge/contracts/monitoring';
 import { asProvider } from '../../lib/outbound-timing.js';
+import { guardedFetch } from '../../lib/public-egress.js';
 import { PERMISSION_LOST_PREFIX } from './readiness.js';
 import type { RuleGroup } from './render.js';
 
@@ -54,7 +55,7 @@ async function call(
 ): Promise<{ status: number; text: string } | { status: null; text: string }> {
   return asProvider('prometheus', async () => {
     try {
-      const res = await fetch(url, {
+      const res = await guardedFetch(url, {
         ...(init as RequestInit),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });

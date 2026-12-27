@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { badRequest, gone, invitationKeyOf, notFound } from '../lib/invitation.js';
 import { type AuthVars, readAuthUser, requireAuth } from '../middleware/auth.js';
 import { noQuery } from '../middleware/zod-validator.js';
-import { requiresNoPermission, requiresSelf } from '../permissions/index.js';
+import { requiresOwnCredential, requiresSelf } from '../permissions/index.js';
 import { consumeOrgInvitationToken } from './invitations.js';
 import { orgInvitationByToken } from './read.js';
 import { refuse } from './refuse.js';
@@ -21,7 +21,7 @@ const INVITEE_ANSWERS = requiresSelf(
 
 orgInvitationRoutes.get(
   '/:token',
-  requiresNoPermission(
+  requiresOwnCredential(
     'the invitation token, sent only to the invitee, is the credential; the answer names that invitation alone',
   ),
   noQuery,

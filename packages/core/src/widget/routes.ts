@@ -12,7 +12,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { getClientIp } from '../middleware/rate-limit.js';
 import { invalid, noQuery, zValidator } from '../middleware/zod-validator.js';
-import { requiresNoPermission, requiresPublic } from '../permissions/index.js';
+import { requiresOwnCredential, requiresPublic } from '../permissions/index.js';
 import { confirmDraft, discardDraft } from './drafts.js';
 import {
   assertOrigin,
@@ -41,7 +41,7 @@ export const widgetRoutes = new Hono();
 const SITE_IS_PUBLIC = requiresPublic(
   'the site key is printed on the client’s own pages, and the binding answers only an Origin it lists; anyone visiting that site may read its widget and open a session',
 );
-const SESSION_TOKEN_ADMITS = requiresNoPermission(
+const SESSION_TOKEN_ADMITS = requiresOwnCredential(
   'the visitor session token in Authorization admits the call, and sessionOf answers only that session and its binding',
 );
 
@@ -55,7 +55,7 @@ widgetRoutes.use('*', async (c, next) => {
 
 widgetRoutes.get(
   '/status/:token',
-  requiresNoPermission(
+  requiresOwnCredential(
     'the status link’s token is its credential: it names one filed item, and the answer is that item’s status alone',
   ),
   zValidator('param', statusParam, invalid('invalid path: /api/widget/status/<status token>')),

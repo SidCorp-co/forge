@@ -31,6 +31,7 @@ async fn ran(script: &str, wanted: &[&str], stdin: bool) -> (i32, Vec<u8>, Vec<u
         &Choice::Service("mail-support".into()),
         &as_vars(&wanted).unwrap(),
         stdin,
+        super::super::session::PUBLIC_ONLY,
     )
     .await
     .unwrap();

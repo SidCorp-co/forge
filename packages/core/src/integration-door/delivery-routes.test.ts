@@ -25,6 +25,7 @@ const { declarationData } = vi.hoisted(() => ({
       requiresByRule: pass,
       requiresInstanceAdmin: pass,
       requiresSelf: pass,
+      requiresOwnCredential: pass,
       requiresPublic: pass,
     };
   },

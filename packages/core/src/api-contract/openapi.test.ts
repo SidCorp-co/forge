@@ -6,13 +6,18 @@ import { join } from 'node:path';
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { requireAuth } from '../middleware/auth.js';
 import { declaredResponse } from '../middleware/declared-response.js';
 import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import {
   requireDeclared,
+  requiresByRule,
   requiresNoPermission,
   requiresOnParam,
   requiresOnResolved,
+  requiresOwnCredential,
+  requiresPublic,
+  requiresSelf,
 } from '../permissions/declared.js';
 import { OPEN_QUERY_READS, type OpenQuery } from './open-queries.js';
 import { buildApiContract, UNDECLARED_RESPONSE } from './openapi.js';
@@ -30,7 +35,7 @@ const REDIRECT: OpenQuery = {
 type Operation = Record<string, unknown>;
 
 /** A probe route's declaration, for the tests not about the permission rule. */
-const NONE = requiresNoPermission('a probe route this test is not about');
+const NONE = requiresPublic('a probe route this test is not about');
 
 function operationsOf(document: Record<string, unknown>): [string, Operation][] {
   const paths = document.paths as Record<string, Record<string, Operation>>;
@@ -130,6 +135,7 @@ describe('the committed API contract', () => {
 
 describe('every route declares its permission where it is mounted (REQ-12 BC-20, ISS-824)', () => {
   const app = new Hono()
+    .use('*', requireAuth())
     .get('/p/:projectId/debts', noQuery, requiresOnParam('project.read'), answer)
     .post('/i/:id/impact', requiresOnResolved('project.write', "the issue's project"), answer)
     .get('/health', noQuery, requiresNoPermission('a liveness probe reads no project'), answer)
@@ -227,5 +233,33 @@ describe('a declared answer is written at its own route and nowhere else (ISS-14
     expect(refusals).toContain(
       'PUT /items/:ref: a declared 200 answer for a route that is not mounted',
     );
+  });
+});
+
+describe('a route with no auth gate states why it has none (ISS-2292)', () => {
+  it('refuses, by name, one whose declaration does not say how a caller is admitted', () => {
+    const app = new Hono()
+      .post('/none', requiresNoPermission('reads the issues of a project'), answer)
+      .post('/self', requiresSelf('the caller’s own rows'), answer)
+      .post('/held', requiresOnResolved('project.read', 'the issue’s project'), answer)
+      .post('/blank', requiresPublic(' '), answer);
+    const { refusals } = buildApiContract(app.routes, INFO, {});
+    expect(refusals).toEqual(
+      ['/blank', '/held', '/none', '/self'].map((path) =>
+        expect.stringMatching(new RegExp(`^POST ${path}: NO_AUTH_REASON_MISSING`)),
+      ),
+    );
+  });
+
+  it('passes a public route, a handler’s own credential and a named rule, each with its reason', () => {
+    const app = new Hono()
+      .post('/open', requiresPublic('a liveness probe answers flags'), answer)
+      .post(
+        '/ticket',
+        requiresOwnCredential('the ticket in the path; answers its one file'),
+        answer,
+      )
+      .post('/relay', requiresByRule('a/b.ts:c', 'the relay ticket names the device'), answer);
+    expect(buildApiContract(app.routes, INFO, {}).refusals).toEqual([]);
   });
 });

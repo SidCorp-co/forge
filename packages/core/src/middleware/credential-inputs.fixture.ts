@@ -414,8 +414,6 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     servers/order-values.ts URL.username in isPlainUrl
     servers/order-values.ts URLSearchParams iterated in isPlainUrl
     integrations/llm/embeddings-client.ts URL handed to @types/node:fetchFn in timedFetch
-    integrations/peer-forge/client.ts URL handed to @types/node:fetch in call
-    integrations/peer-forge/comments.ts URL handed to @types/node:fetch in readPeerAttachmentBytes
     integrations/rocketchat/attachment-fetch.ts URL.toString in fetchAttachment
     integrations/rocketchat/rest-client.ts URLSearchParams.toString in fetchBotMembership
     integrations/rocketchat/rest-client.ts URLSearchParams.toString in rcGet
@@ -441,7 +439,7 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     credentials/cookie.ts Context handed to hono:deleteCookie in writeSessionCookie
     credentials/cookie.ts Context handed to hono:setCookie in writeSessionCookie`,
   'frames on a socket core opened to Rocket.Chat': lines`
-    integrations/rocketchat/ddp-client.ts WebSocket.on cast to WsLike in RocketChatDdpClient`,
+    integrations/rocketchat/ddp-client.ts WebSocket.on cast to WsLike in publicSocket`,
   'a project host agent’s remote write, its labels read and its bytes forwarded to its monitoring connection once its agent token matched; a scrape URL a binding names, split into its target (ISS-1225)': lines`
     monitoring/routes.ts HonoRequest.arrayBuffer in module code
     integrations/prometheus/render.ts URLSearchParams iterated in scrapeGroups`,
@@ -552,19 +550,22 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     lib/public-egress.ts IncomingMessage handed to @types/node:toWeb in publicFetch
     lib/public-egress.ts URL handed to @types/node:send in publicFetch
     lib/public-egress.ts URL handed to lib:String in publicFetch
+    lib/public-egress.ts URL handed to @types/node:fetch in guardedFetchWith
+    lib/public-egress.ts Request.body in followed
+    lib/public-egress.ts Request.url in followed
+    lib/public-egress.ts URL handed to lib:String in followed
+    lib/public-egress.ts URL.href in followed
     lib/public-egress.ts URL.password in publicFetch
     lib/public-egress.ts URL.username in publicFetch`,
   'an object S3 answered core’s own read with, an outbound response, never a request to core (ISS-1364)': lines`
     integrations/storage/s3.ts IncomingMessage.transformToByteArray in S3Storage`,
   'the storefront MCP relay, once its relay ticket verified: the transport headers it passes by name, the agent’s message relayed as sent, and the provider’s answer core passes back': lines`
-    integrations/mcp-relay.ts Headers handed to @types/node:fetch in relayToUpstream
     integrations/mcp-relay.ts Headers handed to undici-types:Response in relayToUpstream
     integrations/mcp-relay.ts Headers.get(name) in relayToUpstream
     integration-door/mcp-relay-routes.ts HonoRequest.arrayBuffer in module code
     integration-door/mcp-relay-routes.ts HonoRequest.header(name) in module code`,
   'a testing profile’s actor secret tried when written (ISS-937): the sign-in URL core builds and checks for its shape, and the cookies the answer sets, read only to say a session came back': lines`
     integrations/deploy/sign-in-probe.ts Headers.getSetCookie in signInAt
-    integrations/deploy/sign-in-probe.ts URL handed to @types/node:fetch in signInAt
     project-config/actor-sign-in.ts URL.password in sendable
     project-config/actor-sign-in.ts URL.username in sendable
     project-config/secret-write.ts URL.href in checksOf`,

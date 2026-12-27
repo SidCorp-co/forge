@@ -12,6 +12,7 @@
 import type { SupportApiConnectionConfig, SupportOwnerSignIn } from '@forge/contracts/support';
 import * as client from 'openid-client';
 import { env } from '../../lib/env.js';
+import { guardedFetch } from '../../lib/public-egress.js';
 import { grantedHosts, hostGranted } from './call.js';
 
 const TOKEN_TIMEOUT_SECONDS = 10;
@@ -78,6 +79,7 @@ export function ownerOauthClient(
     client.None(),
   );
   configuration.timeout = TOKEN_TIMEOUT_SECONDS;
+  configuration[client.customFetch] = (url, options) => guardedFetch(url, options as RequestInit);
   if (
     token.protocol === 'http:' ||
     authorize.protocol === 'http:' ||

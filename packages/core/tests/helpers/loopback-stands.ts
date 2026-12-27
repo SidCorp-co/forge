@@ -32,12 +32,13 @@ vi.mock('@forge/contracts/public-url', async (importOriginal) => {
 
 vi.mock('../../src/lib/public-egress.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/lib/public-egress.js')>();
+  const isPublic = (a: string): boolean => a === '127.0.0.1' || real.isPublicAddress(a);
   return {
     ...real,
     publicFetch: (input: string | URL, init: Parameters<typeof real.publicFetch>[1] = {}) =>
-      real.publicFetch(input, {
-        isPublic: (a) => a === '127.0.0.1' || real.isPublicAddress(a),
-        ...init,
-      }),
+      real.publicFetch(input, { isPublic, ...init }),
+    guardedFetch: real.guardedFetchWith({ isPublic }),
+    literalRefusal: (host: string) => real.literalRefusal(host, { isPublic }),
+    publicLookup: () => real.publicLookup({ isPublic }),
   };
 });

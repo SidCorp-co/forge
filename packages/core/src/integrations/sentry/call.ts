@@ -1,6 +1,7 @@
 /** One call to Sentry: the ISS-405 previous-token retry, and the refusal or health verdict it earns. */
 
 import type { SentryRefusalCode } from '@forge/contracts/integrations';
+import { guardedFetch } from '../../lib/public-egress.js';
 import type { RefusalError } from '../../lib/refusal.js';
 import type { AdapterContext, HealthStatus } from '../index.js';
 import { isPreviousCredentialValid, updateConnection } from '../index.js';
@@ -70,7 +71,7 @@ async function attempt(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CALL_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
+    const res = await guardedFetch(url, {
       method,
       headers: {
         Authorization: `Bearer ${token}`,

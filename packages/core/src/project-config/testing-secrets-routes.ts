@@ -10,7 +10,7 @@ import { parseBearerHeader } from '../middleware/bearer.js';
 import { authenticatePat, type PatPrincipal } from '../middleware/require-pat.js';
 import { forbidden } from '../middleware/route-errors.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
-import { requiresNoPermission } from '../permissions/index.js';
+import { requiresOwnCredential } from '../permissions/index.js';
 import type { SecretChoice } from './testing-secret-values.js';
 import { resolveTestingSecrets } from './testing-secrets.js';
 
@@ -122,7 +122,7 @@ jobTestingSecretsRoutes.get(
   ),
   // the credential is the whole gate: a running job's, or a box's naming a run it declared, and what
   // it reads is decided by that job or run, never by a project grant (`jobCredential`)
-  requiresNoPermission(
+  requiresOwnCredential(
     'a running job’s credential, or a box’s naming a run it declared; the job or run decides the one profile and secret it reads',
   ),
   async (c) => {

@@ -344,7 +344,16 @@ function runVitest(root, collections, name, exec, cache = null) {
       });
     }
     const paths = missed.map((f) => join(root, f.test));
-    const argv = ['pnpm', 'exec', 'vitest', 'run', '--config', collection.config, ...paths];
+    const argv = [
+      'pnpm',
+      'exec',
+      'vitest',
+      'run',
+      '--allowOnly=false',
+      '--config',
+      collection.config,
+      ...paths,
+    ];
     console.log(
       `\n${name}: ${collection.name}, ${missed.length} file(s)${reused.size ? ` (${reused.size} inherited)` : ''}:\n${missed
         .map((f) => `  ${f.test}  ← ${f.because.join(', ')}`)
@@ -362,7 +371,7 @@ function runVitest(root, collections, name, exec, cache = null) {
       name,
       kind: 'tests',
       scope: collection.name,
-      command: `(cd ${collection.cwd} && pnpm exec vitest run --config ${collection.config} <${missed.length} files>)`,
+      command: `(cd ${collection.cwd} && pnpm exec vitest run --allowOnly=false --config ${collection.config} <${missed.length} files>)`,
       files: files.map((f) => f.test),
       result: r.ok ? 'pass' : 'fail',
       startedAt: r.startedAt,

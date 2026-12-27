@@ -36,7 +36,7 @@ import {
   orgResource,
   requireOrgCan,
   requiresByRule,
-  requiresNoPermission,
+  requiresOwnCredential,
   requiresPublic,
 } from '../permissions/index.js';
 import { issueDeviceCredential } from './credential.js';
@@ -323,8 +323,8 @@ deviceLoginRoutes.post(
 
 deviceLoginRoutes.get(
   '/login/poll',
-  requiresNoPermission(
-    'the pairing code the box holds is its credential: approved by a signed-in person, it is consumed once for the device credential that person minted',
+  requiresOwnCredential(
+    'the pairing code the box holds is its credential: approved by a signed-in person, it is consumed once and answers the device credential that person minted',
   ),
   zValidator('query', pollQuery, refuseLoginInput),
   async (c) => {

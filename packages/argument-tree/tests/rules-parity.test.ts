@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/conversations/tree-rules.ts
 // @direct-test-of packages/argument-tree/src/rules.ts
 // The rules are a copy of core's pure guards until core re-exports them (README, follow-ups). This
 // fails the day either file changes alone.

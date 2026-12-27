@@ -182,6 +182,9 @@ const vitestRuns = (calls) =>
       files: c.argv.slice(c.argv.indexOf('--config') + 2).map((p) => relative(fixture, p)),
     }));
 
+const allowsNoOnly = (calls) =>
+  calls.filter((c) => c.argv.includes('vitest')).every((c) => c.argv.includes('--allowOnly=false'));
+
 const cargoRuns = (calls) =>
   calls.filter((c) => c.argv[0] === 'cargo').map((c) => c.argv.join(' '));
 
@@ -206,6 +209,7 @@ describe('the run layer runs what the selection chose, and only that (REQ-36 BC-
       },
       { cwd: 'packages/core', config: 'vitest.config.ts', files: ['packages/core/src/a.test.ts'] },
     ]);
+    expect(allowsNoOnly(calls), 'ONLY_RUNS_PART_OF_A_REQUIRED_TEST').toBe(true);
     expect(cargoRuns(calls)).toEqual([
       'cargo test -p runner-core --locked -- --list',
       'cargo test -p runner-core --locked -- --exact job_exit::tests::exits_zero job_exit::tests::exits_signal job_exit::tests::exits_code',

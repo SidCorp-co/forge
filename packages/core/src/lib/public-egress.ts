@@ -1,8 +1,9 @@
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { BlockList, isIP } from 'node:net';
+import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { Readable } from 'node:stream';
+import { Agent, buildConnector } from 'undici';
 
 const NOT_PUBLIC = (() => {
   const list = new BlockList();
@@ -133,3 +134,135 @@ export async function publicFetch(
     req.end();
   });
 }
+
+export interface EgressRule {
+  resolve?: (host: string) => Promise<Resolved[]>;
+  isPublic?: (address: string) => boolean;
+}
+
+const insideRefusal = (host: string, address: string): Error =>
+  refused(
+    `${host} resolves to ${address}, which is not a public address; only a public address is called`,
+  );
+
+export function literalRefusal(hostname: string, rule: EgressRule = {}): Error | null {
+  const host = hostname.replace(/^\[|\]$/g, '');
+  if (!isIP(host) || (rule.isPublic ?? isPublicAddress)(host)) return null;
+  return insideRefusal(host, host);
+}
+
+export function publicLookup(rule: EgressRule = {}): LookupFunction {
+  const isPublic = rule.isPublic ?? isPublicAddress;
+  const resolve = rule.resolve ?? ((h: string) => dnsLookup(h, { all: true }));
+  return ((host: string, options: { all?: boolean }, cb: (...a: unknown[]) => void) => {
+    resolve(host).then(
+      (answers) => {
+        const inside = answers.find((a) => !isPublic(a.address));
+        const first = answers[0];
+        if (inside) cb(insideRefusal(host, inside.address));
+        else if (!first) cb(refused(`${host} does not resolve`));
+        else if (options.all) cb(null, answers);
+        else cb(null, first.address, first.family);
+      },
+      () => cb(refused(`${host} does not resolve`)),
+    );
+  }) as LookupFunction;
+}
+
+const CREDENTIAL_HEADERS = [
+  'authorization',
+  'cookie',
+  'proxy-authorization',
+  'private-token',
+  'x-api-key',
+  'x-auth-token',
+  'x-user-id',
+];
+
+export type GuardedInit = RequestInit & { credentialHeaders?: readonly string[] };
+type GuardedFetch = (input: string | URL | Request, init?: GuardedInit) => Promise<Response>;
+
+const MAX_REDIRECTS = 20;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+type Send = (url: string, init: RequestInit) => Promise<Response>;
+
+// `fetch` follows a redirect with every header but its own few, so it is followed here
+async function followed(send: Send, input: string | URL | Request, init: GuardedInit) {
+  const { credentialHeaders = [], body: given, ...rest } = init;
+  const request = input instanceof Request ? input : null;
+  let url = request ? request.url : String(input);
+  let method = (rest.method ?? request?.method ?? 'GET').toUpperCase();
+  // a `Request`'s body is streamed as handed (the git relay's pack), never read into memory
+  let body = given ?? request?.body ?? undefined;
+  // handed on as the caller wrote them until a redirect has to drop one
+  let headers = rest.headers ?? request?.headers;
+  const signal = rest.signal ?? request?.signal ?? null;
+  for (let hops = 0; ; hops += 1) {
+    const res = await send(url, {
+      ...rest,
+      method,
+      ...(headers === undefined ? {} : { headers }),
+      signal,
+      redirect: 'manual',
+      ...(body === undefined ? {} : { body }),
+      ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
+    } as RequestInit);
+    const location = res.headers.get('location');
+    if (!REDIRECT_STATUSES.has(res.status) || location === null) return res;
+    await res.body?.cancel();
+    if (hops === MAX_REDIRECTS) {
+      throw refused(`${new URL(url).host} redirected more than ${MAX_REDIRECTS} times`);
+    }
+    const next = new URL(location, url);
+    if (next.protocol !== 'https:' && next.protocol !== 'http:') {
+      throw refused(`${next.protocol} is not http(s); only an http(s) address is called`);
+    }
+    const kept = new Headers(headers);
+    if (next.origin !== new URL(url).origin) {
+      for (const name of [...CREDENTIAL_HEADERS, ...credentialHeaders]) kept.delete(name);
+    }
+    headers = kept;
+    const toGet =
+      (res.status === 303 && method !== 'HEAD') || (res.status < 303 && method === 'POST');
+    if (toGet) {
+      method = 'GET';
+      body = undefined;
+      for (const name of ['content-type', 'content-length', 'content-encoding']) {
+        kept.delete(name);
+      }
+    } else if (body instanceof ReadableStream) {
+      throw refused(`${next.host} asks for a streamed body again, which cannot be resent`);
+    }
+    url = next.href;
+  }
+}
+
+// an address literal is never looked up, so the connector judges it itself (`literalRefusal`)
+export function guardedFetchWith(rule: EgressRule = {}): GuardedFetch {
+  let dispatcher: Agent | undefined;
+  const open = (): Agent => {
+    const connect = buildConnector({ lookup: publicLookup(rule) });
+    return new Agent({
+      connect: (options, callback) => {
+        const refusal = literalRefusal(options.hostname, rule);
+        if (refusal) callback(refusal, null);
+        else connect(options, callback);
+      },
+    });
+  };
+  const send: Send = (url, init) => fetch(url, { ...init, dispatcher } as unknown as RequestInit);
+  return async (input, init) => {
+    dispatcher ??= open();
+    try {
+      if ((init?.redirect ?? 'follow') === 'follow') return await followed(send, input, init ?? {});
+      return await fetch(input, { ...init, dispatcher } as unknown as RequestInit);
+    } catch (err) {
+      const cause = (err as { cause?: unknown }).cause;
+      if ((cause as { code?: unknown } | undefined)?.code === 'PUBLIC_EGRESS_REFUSED') throw cause;
+      throw err;
+    }
+  };
+}
+
+export const guardedFetch: GuardedFetch = guardedFetchWith();

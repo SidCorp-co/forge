@@ -257,6 +257,10 @@ export function requiresNoPermission(why: string): MiddlewareHandler {
   return mounted(permissionless('credential', why));
 }
 
+export function requiresOwnCredential(why: string): MiddlewareHandler {
+  return mounted(permissionless('own-credential', why));
+}
+
 /** The route reads or writes only the caller's own rows, which its handler selects by the caller. */
 export function requiresSelf(why: string): MiddlewareHandler {
   return mounted(permissionless('self', why));

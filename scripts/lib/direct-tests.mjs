@@ -3,8 +3,8 @@
 // `scripts/merge-check.mjs` before a merge.
 //
 // A test is direct for a touched file when it IS that file, when one of its own import specifiers
-// or `import.meta.glob` patterns resolves to it (one hop, never the import graph), or when it
-// declares the file with a
+// or `import.meta.glob` patterns resolves to it (one hop, never the import graph), when it reads it
+// by path (`test-reads.mjs`), or when it declares the file with a
 // `@direct-test-of <path>` line. Nothing widens past that: no share of the suite turns a selection
 // into the whole suite, and a touched file no test reaches is reported, never covered by running
 // more. The declaration is how a missed red widens the selection for its change kind
@@ -18,6 +18,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { gitOut, globToRegExp, stripComments } from './gate.mjs';
+import { testReader } from './test-reads.mjs';
 
 /**
  * The workspace packages a test run from core's directory loads from their dist builds: core's
@@ -91,6 +92,22 @@ export const VITEST_COLLECTIONS = [
     config: 'vitest.config.ts',
     builds: CORE_LOADS_BUILT,
     test: /^packages\/infra-agent\/src\/.+\.test\.mjs$/,
+  },
+  {
+    name: 'ops',
+    ciJob: 'core',
+    cwd: 'packages/core',
+    config: 'vitest.config.ts',
+    builds: CORE_LOADS_BUILT,
+    test: /^ops\/.+\.test\.mjs$/,
+  },
+  {
+    name: '@forge/argument-tree',
+    ciJob: 'core',
+    cwd: 'packages/argument-tree',
+    config: 'vitest.config.ts',
+    builds: [],
+    test: /^packages\/argument-tree\/tests\/.+\.test\.ts$/,
   },
 ];
 
@@ -328,6 +345,8 @@ export function aliasReader(root) {
 /** For each test file of every collection: the repo paths it reaches in one hop, and declares. */
 export function indexTests(root, known) {
   const aliasesOf = aliasReader(root);
+  const read = (p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : null);
+  const readsBy = testReader({ known, aliasesOf, read });
   const tests = [];
   for (const path of [...known].sort()) {
     const collection = VITEST_COLLECTIONS.find((c) => c.test.test(path));
@@ -341,6 +360,7 @@ export function indexTests(root, known) {
     for (const hit of globReaches(path, globPatternsOf(text), { known, aliasesOf })) {
       reaches.add(hit);
     }
+    for (const hit of readsBy(path, text)) reaches.add(hit);
     const declares = declarationsOf(text);
     const when = whenPatternsOf(path, text);
     if (when.length > 0 && declares.length === 0) {

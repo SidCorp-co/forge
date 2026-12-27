@@ -70,6 +70,7 @@ const CI_COVERAGE = {
   'pnpm --filter web-v2 test': 'pnpm test',
   'pnpm --filter web-v2 build': 'pnpm build',
   'pnpm --filter @forge/core test': 'pnpm test',
+  'pnpm --filter @forge/argument-tree test': 'pnpm test',
   'pnpm --filter @forge/core build': 'pnpm build',
   'pnpm --filter @forge/core test:integration:ci': 'pnpm --filter @forge/core test:integration',
   'Install the pinned Rust toolchain':

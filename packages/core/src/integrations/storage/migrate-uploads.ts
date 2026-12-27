@@ -1,22 +1,13 @@
-/**
- * `pnpm --filter @forge/core storage:migrate-uploads`, or `node dist/integrations/storage/migrate-uploads.js`
- * in the image: copies each file under UPLOADS_DIR that a row still references
- * (`upload-references.ts:UPLOAD_REFERENCE_COLUMNS`) into S3_BUCKET under S3_PREFIX with the same key,
- * verifies count and bytes, and drops every other file, counted and left on disk (ISS-1365). It exits
- * 1 naming the first file that fails, or a row whose file is not on disk. `--list-dropped` also prints
- * each dropped key. It reads the S3_* settings whatever STORAGE_DRIVER says, so it runs before the
- * driver is switched; keep UPLOADS_DIR the same after the switch, since the rows resolve through it.
- */
+// Copies what rows reference from UPLOADS_DIR to the bucket; rerun after the driver switch, then `--check-retirement`.
 import { resolve } from 'node:path';
 import { closeDb } from '../../db/client.js';
 import { env } from '../../lib/env.js';
 import { S3Storage, s3SettingsFrom } from './s3.js';
-import { migrateUploads, migrationSummary } from './upload-migration.js';
+import { checkRetirement, migrateUploads, migrationSummary } from './upload-migration.js';
 import { uploadReferences } from './upload-references.js';
 
-const FLAGS = ['--list-dropped'];
+const FLAGS = ['--list-dropped', '--check-retirement'];
 
-/** Reads the environment only when run, so importing this file does no work (ISS-1067). */
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const unknown = args.filter((a) => !FLAGS.includes(a));
@@ -30,7 +21,18 @@ async function main(): Promise<void> {
   const root = resolve(env.UPLOADS_DIR);
   try {
     const target = new S3Storage(s3SettingsFrom(env), root);
-    const report = await migrateUploads(root, target, await uploadReferences());
+    if (args.includes('--check-retirement')) {
+      const { checked, unreadable } = await checkRetirement(root, target, await uploadReferences());
+      for (const line of unreadable) console.error(line);
+      console.log(
+        unreadable.length === 0
+          ? `all ${checked} stored paths are readable from ${target.describe()}: the old storage may be retired`
+          : `UPLOAD_RETIREMENT_BLOCKED: ${unreadable.length} of ${checked} stored paths are not readable from ${target.describe()}; keep ${root}`,
+      );
+      if (unreadable.length > 0) process.exitCode = 1;
+      return;
+    }
+    const report = await migrateUploads(root, target, uploadReferences);
     if (args.includes('--list-dropped')) {
       for (const key of report.dropped.keys) console.log(`dropped ${key}`);
     }

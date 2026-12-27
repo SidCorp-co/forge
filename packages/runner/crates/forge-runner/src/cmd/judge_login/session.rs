@@ -46,12 +46,14 @@ use runner_transport::rollover::{self, ROLLOVER};
 use serde_json::{json, Map, Value};
 
 mod described;
+mod egress;
 mod origin;
 mod storage;
 use described::{
     bearer_of, login_body_refusal, sign_in_body, sign_in_origin_refusal, token_path_refusal,
     GRAPHQL_SET, SIGN_IN_KEYS,
 };
+pub(crate) use egress::{Reach, PUBLIC_ONLY};
 use origin::{origin_hint, sent_origin, SentOrigin};
 pub(crate) use storage::state_says;
 
@@ -305,7 +307,7 @@ fn login_url_path(o: &Map<String, Value>) -> Option<Target> {
     (path.len() > 1 && !path.starts_with("//")).then_some(Target::Path(path))
 }
 
-/// A URL a password may be sent to: https, or http to this machine only, with no user part.
+/// A URL a password may be sent to: https with no user part; `egress` decides which addresses it dials.
 fn sendable(url: Url, said: &str) -> Result<Url, String> {
     let loopback = matches!(
         url.host_str(),
@@ -313,7 +315,7 @@ fn sendable(url: Url, said: &str) -> Result<Url, String> {
     );
     if !(url.scheme() == "https" || (url.scheme() == "http" && loopback)) {
         return Err(format!(
-            "{said} is `{}://`, and a password is sent over https only (http to this machine alone)",
+            "{said} is `{}://`, and a password is sent over https only",
             url.scheme()
         ));
     }
@@ -489,8 +491,9 @@ pub(crate) async fn sign_in(
     secret: &Secret,
     url: &Url,
     deployment: Option<&Deployment>,
+    reach: Reach,
 ) -> Result<Session, String> {
-    let answered = sign_in_at(secret, url, deployment).await;
+    let answered = sign_in_at(secret, url, deployment, reach).await;
     if !secret.from_login_url {
         return answered;
     }
@@ -507,11 +510,15 @@ async fn sign_in_at(
     secret: &Secret,
     url: &Url,
     deployment: Option<&Deployment>,
+    reach: Reach,
 ) -> Result<Session, String> {
     let shown_at = format!("{}{}", url.origin().ascii_serialization(), url.path());
-    let http = reqwest::Client::builder()
+    let builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(std::time::Duration::from_secs(30))
+        .timeout(std::time::Duration::from_secs(30));
+    let http = egress::pinned(builder, url, reach)
+        .await
+        .map_err(|why| format!("the sign-in at {shown_at} was not sent: {why}"))?
         .build()
         .map_err(|e| format!("no HTTP client could be built ({e})"))?;
     let body = sign_in_body(secret);

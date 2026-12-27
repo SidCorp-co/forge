@@ -12,6 +12,7 @@
 import { observedReading, type PageReading } from '../../db/observed-reads.js';
 import { memoizedRead } from '../../db/read-memo.js';
 import { asProvider } from '../../lib/outbound-timing.js';
+import { guardedFetch } from '../../lib/public-egress.js';
 
 export interface RuntimeProbeTarget {
   url: string;
@@ -93,7 +94,7 @@ export function readRuntimeProbe(
   return memoizedRead(key, () =>
     observedReading(
       key,
-      () => askProbe(url, probe.path, timeoutMs, fetch),
+      () => askProbe(url, probe.path, timeoutMs, guardedFetch),
       undefined,
       undefined,
       probeNotYetObserved(url),

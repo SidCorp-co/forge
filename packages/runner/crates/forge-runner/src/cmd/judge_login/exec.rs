@@ -374,6 +374,7 @@ pub(crate) async fn handoff_of(
     choice: &Choice,
     wanted: &[(String, Option<String>)],
     stdin: bool,
+    reach: session::Reach,
 ) -> Result<Handoff, String> {
     let stored = secret_of(answer)?;
     match choice {
@@ -382,7 +383,7 @@ pub(crate) async fn handoff_of(
             let secret = session::parse_secret(stored)?;
             let deployment = session::deployment_of(answer);
             let url = session::sign_in_url(secret.route(), deployment.as_ref())?;
-            let signed_in = session::sign_in(&secret, &url, deployment.as_ref()).await?;
+            let signed_in = session::sign_in(&secret, &url, deployment.as_ref(), reach).await?;
             session_handoff(stored, &signed_in, wanted, stdin)
         }
     }
@@ -415,7 +416,14 @@ async fn exec(ctx: &Ctx, args: &Args) -> Result<i32, String> {
         environment.as_deref(),
     )
     .await?;
-    let handoff = handoff_of(&answer, &choice, &wanted, args.stdin).await?;
+    let handoff = handoff_of(
+        &answer,
+        &choice,
+        &wanted,
+        args.stdin,
+        session::PUBLIC_ONLY,
+    )
+    .await?;
     spawn(
         &args.command,
         handoff,

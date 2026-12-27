@@ -96,7 +96,7 @@ if (verdict.code === 2) {
   console.error(`test-reachability: ${verdict.reason} — cannot judge coverage`);
   process.exit(2);
 }
-const { unreachable, undeclaredSkips } = verdict;
+const { unreachable, undeclaredSkips, unselectable } = verdict;
 
 if (verdict.code === 0) {
   const declared = Object.keys(declaredSkips).length;
@@ -114,6 +114,16 @@ if (unreachable.length > 0) {
     '\nA file no runner collects produces no output, so it reads as a suite that passes.',
   );
   console.error("Delete it, or bring it into a vitest config's include list.");
+}
+
+if (unselectable.length > 0) {
+  console.error(
+    `\ntest-reachability: ${unselectable.length} test file(s) the merge check cannot select (TEST_NOT_SELECTABLE):\n`,
+  );
+  for (const f of unselectable) console.error(`  ${f}`);
+  console.error(
+    '\nAdd a collection to scripts/lib/direct-tests.mjs:VITEST_COLLECTIONS whose config collects the file, or a change to it passes without it.',
+  );
 }
 
 if (undeclaredSkips.length > 0) {

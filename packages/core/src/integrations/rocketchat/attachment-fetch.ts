@@ -1,6 +1,7 @@
 // Reading an uploaded file off the chat server with the bot's credential (ISS-1010): the credential
 // goes only to the server's own origin, on the first request and on every redirect.
 
+import { guardedFetch } from '../../lib/public-egress.js';
 import type { RocketChatRestAuth } from './rest-client.js';
 
 /** Uploads are big and slow next to a JSON read; give them their own budget. */
@@ -57,7 +58,7 @@ export async function fetchAttachment(
     let url = ref;
     let res: Response | null = null;
     for (let hop = 0; hop <= MAX_FILE_REDIRECTS; hop += 1) {
-      res = await fetch(url, {
+      res = await guardedFetch(url, {
         headers: onServer(auth, url)
           ? { 'X-Auth-Token': auth.authToken, 'X-User-Id': auth.userId }
           : {},

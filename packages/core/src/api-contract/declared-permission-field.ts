@@ -29,6 +29,22 @@ export function undeclaredPermission(
   return `${name}: declares no permission — mount requiresOnParam, requiresOnResolved, requiresByRule, requiresInstanceAdmin, requiresSelf, requiresPublic or requiresNoPermission (permissions/declared.ts) on it`;
 }
 
+/** Why a route with no auth gate is refused where nothing says how its caller is admitted. */
+export function unstatedNoAuth(
+  name: string,
+  gates: readonly string[],
+  declared: readonly DeclaredPermission[],
+): string | null {
+  const first = declared[0];
+  if (gates.length > 0 || first === undefined) return null;
+  const states =
+    first.permission === null &&
+    ['public', 'own-credential', 'rule'].includes(first.access) &&
+    first.why.trim() !== '';
+  if (states) return null;
+  return `${name}: NO_AUTH_REASON_MISSING — mounts no auth gate and states no reason; mount a gate (requireAuth, requireDevice, requirePat), or say why none: requiresPublic(why) where anyone is answered, requiresOwnCredential(why) naming the credential the handler checks and what it answers, or requiresByRule(rule, why)`;
+}
+
 /** Why a tool action (or a tool that takes no action) that declares no permission is refused. */
 export function undeclaredActionPermission(name: string): string {
   return `${name}: declares no permission — give the tool a \`permission\` naming it (onArg, onResolved, byRule, instanceAdmin or permissionless, middleware/declared-permission.ts)`;

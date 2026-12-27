@@ -14,6 +14,7 @@ import { Octokit } from '@octokit/core';
 import { retry } from '@octokit/plugin-retry';
 import { throttling } from '@octokit/plugin-throttling';
 import { logger } from '../../lib/logger.js';
+import { guardedFetch } from '../../lib/public-egress.js';
 import { SourceHostCallError } from '../source-host/index.js';
 import { GITHUB_API_BASE, type HeadersLike } from './types.js';
 
@@ -115,7 +116,7 @@ function build(cred: AppCredential, installationId: number | null): GitHubOctoki
       privateKey: cred.privateKey,
       ...(installationId === null ? {} : { installationId }),
     },
-    request: { fetch: boundedFetch(cred.fetchImpl ?? fetch) },
+    request: { fetch: boundedFetch(cred.fetchImpl ?? guardedFetch) },
     log: octokitLog,
     retry: { retries: 2, retryAfterBaseValue: 500 },
     throttle: {
@@ -197,7 +198,7 @@ export const installationOctokit = (
 export const anonymousOctokit = (args: { apiBaseUrl?: string; fetchImpl?: typeof fetch }) =>
   new Octokit({
     baseUrl: (args.apiBaseUrl ?? GITHUB_API_BASE).replace(/\/+$/, ''),
-    request: { fetch: boundedFetch(args.fetchImpl ?? fetch) },
+    request: { fetch: boundedFetch(args.fetchImpl ?? guardedFetch) },
     log: octokitLog,
   });
 
