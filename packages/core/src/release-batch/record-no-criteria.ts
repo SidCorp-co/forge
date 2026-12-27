@@ -10,7 +10,7 @@ import { db } from '../db/client.js';
 import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
-import { issueDisplayIds, listCriteriaOf, releasedSql } from '../issues/index.js';
+import { issueDisplayIds, issuesHoldingCriteria, releasedSql } from '../issues/index.js';
 import { refuseRelease } from './refuse.js';
 
 /** The issues of `issueIds` that are not closed and hold no live criterion: what a release cannot close. */
@@ -28,8 +28,8 @@ export async function issuesWithoutCriteria(issueIds: readonly string[]): Promis
 }
 
 async function bareAmong(open: readonly string[]): Promise<string[]> {
-  const held = await listCriteriaOf(db, open);
-  return open.filter((id) => (held.get(id) ?? []).length === 0);
+  const held = await issuesHoldingCriteria(open);
+  return open.filter((id) => !held.has(id));
 }
 
 /** True where a non-empty roster is held entirely by shipped releases already. */

@@ -37,3 +37,15 @@ export async function criteriaLinesOf(
   });
   return new Map(issueIds.map((id) => [id, held.get(id) ?? []]));
 }
+
+/** Which of `issueIds` hold a live criterion: all a reader asking only that reads (ISS-2304). */
+export async function issuesHoldingCriteria(issueIds: readonly string[]): Promise<Set<string>> {
+  const held = await memoizedPerId('issuesHoldingCriteria', issueIds, async (some) => {
+    const rows = await db
+      .selectDistinct({ issueId: issueCriteria.issueId })
+      .from(issueCriteria)
+      .where(and(inIds(issueCriteria.issueId, some), isNull(issueCriteria.retiredAt)));
+    return new Map(rows.map((r) => [r.issueId, true]));
+  });
+  return new Set(held.keys());
+}
