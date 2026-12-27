@@ -15,7 +15,9 @@ export function clientStatusOf(
   }
   // shipped but not yet confirmed, or built and waiting for its release
   if (delivery?.shipped || delivery?.landing.kind === 'landed') return 'testing';
-  return chip === 'running' ? 'in_progress' : 'received';
+  // a carrier at work reads in progress whether or not a box holds it this minute
+  const working = item.route?.carriers.some((c) => c.status === 'in_progress');
+  return chip === 'running' || working ? 'in_progress' : 'received';
 }
 
 const RECORD_KEY = /\b(?:ISS|FB|REQ|WF|MK|BC|PR)-?#?\d+\b/g;
