@@ -211,6 +211,7 @@
     "releases.standing.next.environmentThenCut": "Add a production environment, then cut",
     "releases.standing.next.goingOut": "Wait while it goes out",
     "releases.standing.next.merging": "Wait while the agent merges it",
+    "releases.standing.next.personMerges": "A person merges it on the host",
     "releases.standing.next.returned": "Fix what was returned, then cut again",
     "releases.standing.status.aborted": "Stopped before it went out",
     "releases.standing.status.awaiting_approval": "Waiting for approval",

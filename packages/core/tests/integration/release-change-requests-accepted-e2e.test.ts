@@ -302,6 +302,36 @@ describe('BC-4: accept records the go, and the agent then merges the requests in
     expect(await owedLine()).not.toContain('accepted release');
   });
 
+  // ISS-2176 (FB-1556): the approval's own evidence said "Merges … once approved" and named nobody
+  it.each([
+    [{}, 'the project’s master merges them'],
+    [{ mergedBy: 'person' }, 'a person merges them on the host (release.mergedBy)'],
+  ])('names who merges in the evidence an approver reads (%o)', async (extra, merger) => {
+    await seedWorld({ ...ACCEPT, ...extra });
+    const { runId } = await cutRelease();
+    const [asked] = [
+      ...(await db.execute<{ reading: string }>(
+        sql`SELECT evidence_reading AS reading FROM release_approvals WHERE run_id = ${runId}`,
+      )),
+    ];
+    expect(asked?.reading).toContain(merger);
+  });
+
+  // ISS-2176 (FB-1556): the owner's "merge only after catalog-api released" is a release hold, and
+  // the master's line on the accepted merges was said over it
+  it('owes the master no merge while the release holds that act', async () => {
+    const { runId, version } = await cutRelease();
+    await accept(runId);
+    const held = await api(
+      world.token,
+      'POST',
+      `/api/projects/${world.projectId}/releases/${version}/standing`,
+      { decision: 'hold', why: 'merge after catalog-api releases', condition: 'catalog-api is out' },
+    );
+    expect(held.status, JSON.stringify(held.body)).toBeLessThan(300);
+    expect(await owedLine()).not.toContain('accepted release');
+  });
+
   it('refuses a request whose head moved since the accept by its own code', async () => {
     const { one, runId } = await cutRelease();
     await accept(runId);
