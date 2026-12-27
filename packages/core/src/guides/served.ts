@@ -23,9 +23,36 @@ const ALSO_NAMED: Readonly<Record<string, string>> = {
 export function doorNamed(catalog: DoorCatalog, asked: string) {
   const id = ALSO_NAMED[asked] ?? asked;
   const names = doorNames(catalog.doors);
-  return catalog.doors.find(
-    (d) => d.id === id || d.twins?.includes(id) || d.card?.id === id || names.get(d.id) === id,
-  );
+  const named = (ref: string) =>
+    catalog.doors.find(
+      (d) => d.id === ref || d.twins?.includes(ref) || d.card?.id === ref || names.get(d.id) === ref,
+    );
+  // a route under other parameter names, or filled in, is the route the app serves (FB-1632)
+  const route = named(id) ? null : catalog.servedRoute(id);
+  return named(route ?? id);
+}
+
+/**
+ * The page of one group a map names by its count (`releases.*`): each of its doors by name and when
+ * to use it, so every name on a map leads to a card; null where no door is in the group.
+ */
+export function doorGroupPage(catalog: DoorCatalog, asked: string): string | null {
+  const tool = asked.replace(/\.\*(?: \(\d+\))?$/, '');
+  const names = doorNames(catalog.doors);
+  const lines = catalog.doors.flatMap((d) => {
+    const name = names.get(d.id);
+    if (!d.card || !name?.startsWith(`${tool}.`)) return [];
+    const route = name === d.id ? '' : ` (\`${d.id}\`)`;
+    return [`- \`${name}\`${route}: when ${d.card.situations.map((s) => s.when).join('; or when ')}`];
+  });
+  if (lines.length === 0) return null;
+  return `# \`${tool}.*\`
+
+Each door of this group and when to reach for it. Before a door's first use read its card:
+\`guides/doors.md?door=<its name here>\`.
+
+${lines.sort().join('\n')}
+`;
 }
 
 const DOORS_HEADING = '## The doors this guide acts through';

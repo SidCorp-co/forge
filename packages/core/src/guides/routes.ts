@@ -12,6 +12,7 @@ import { resolveGuide } from './integration-guides.js';
 import { getGuide, guideIndex, listGuides } from './registry.js';
 import {
   audienceMapPage,
+  doorGroupPage,
   doorNamed,
   doorsPage,
   guideIndexBody,
@@ -159,6 +160,8 @@ guideRoutes.get(
     if (!door) return c.body(doorsPage(catalog), 200, md);
     const found = doorNamed(catalog, door);
     if (!found) {
+      const group = doorGroupPage(catalog, door);
+      if (group) return c.body(group, 200, md);
       const served = catalog.servedRoute(door);
       if (served) {
         throw new HTTPException(404, {
