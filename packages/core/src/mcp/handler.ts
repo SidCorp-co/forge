@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { JOB_ACT_HEADER } from '@forge/contracts/jobs';
+import { RUN_CONTEXT_RUN_HEADER } from '@forge/contracts/run-context';
 import {
   createMcpHandler,
   isLegacyRequest,
@@ -163,7 +165,10 @@ const modern = createMcpHandler(
  */
 export async function mcpHandler(c: Context<{ Variables: PrincipalVars }>): Promise<Response> {
   const ctx = mcpContextOf(c);
-  const seat = await callerSeatOf(ctx.principal, (name) => c.req.header(name));
+  const seat = await callerSeatOf(ctx.principal, {
+    job: c.req.header(JOB_ACT_HEADER),
+    run: c.req.header(RUN_CONTEXT_RUN_HEADER),
+  });
   if (seat) ctx.seat = seat;
   const asked = messagesIn(await c.req.raw.clone().text());
   const res = await serve(c, ctx);

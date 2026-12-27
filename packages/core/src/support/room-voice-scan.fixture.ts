@@ -109,6 +109,12 @@ export const ALLOWED: readonly Allowed[] = [
       "a refusal or next step read by the master at the master-secret-links door (ISS-2095): it names the master's own door for a credential, no sentence a room reader reads",
   },
   {
+    file: 'support/master-seat.ts',
+    phrase: "Only the project's live master session",
+    reason:
+      'a refusal at a master door, read by the agent that called it; a room reader never does',
+  },
+  {
     file: 'support/master-secret-link.ts',
     phrase: "this door is a project master's (an agent's credential).",
     reason:

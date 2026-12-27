@@ -21,7 +21,7 @@ export type SeatCaller = Pick<
 
 export async function callerSeatOf(
   caller: SeatCaller,
-  header: (name: string) => string | undefined,
+  said: { job: string | undefined; run: string | undefined },
 ): Promise<CallerSeat | undefined> {
   if (caller.agency !== 'agent') return undefined;
   const fenced = caller.boundProjectId ?? caller.projectIds?.[0] ?? null;
@@ -36,9 +36,9 @@ export async function callerSeatOf(
   }
   const [, deviceId = '', projectId = ''] = checkout;
   if (deviceId !== caller.deviceId) return other('a checkout token on another box than its own');
-  const job = header(JOB_ACT_HEADER)?.trim();
+  const job = said.job?.trim();
   if (job) return jobSeat(job, projectId);
-  const run = header(RUN_CONTEXT_RUN_HEADER)?.trim();
+  const run = said.run?.trim();
   if (run)
     return other(`a run's call (it names run ${run.slice(0, 64)} in ${RUN_CONTEXT_RUN_HEADER})`);
   return (await permissionsPort('liveMasterSessionOf')({ deviceId, projectId }))
