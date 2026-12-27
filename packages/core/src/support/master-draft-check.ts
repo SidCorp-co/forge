@@ -20,6 +20,7 @@ import {
 import { type Actor, masterReach } from './master-post.js';
 import { toldNote } from './master-post-matter.js';
 import { no, type Outcome } from './outcome.js';
+import { postClaimRefusal } from './released-claim.js';
 import { keyPrefixesFor } from './screen.js';
 import { untrackedInThread, untrackedTakeNote } from './untracked-take.js';
 
@@ -47,7 +48,16 @@ export async function masterDraftCheck(
     roles: [],
     keyPrefixes: await keyPrefixesFor(actor.projectId),
   });
-  const facts = { ...shape, flags: [...shape.flags, ...personWordsIn(input.draft)] };
+  // the check the post door runs, said here as a fact (ISS-2287, FB-1324)
+  const unserved = await postClaimRefusal(actor.projectId, { text: input.draft }, '');
+  const claimed =
+    unserved && !unserved.ok
+      ? unserved.refusals.map((r) => `${r.code}: posting these words is refused: ${r.detail.trim()}`)
+      : [];
+  const facts = {
+    ...shape,
+    flags: [...shape.flags, ...personWordsIn(input.draft), ...claimed],
+  };
   const answered =
     room && input.thread ? await answeredInThread(room.room.rid, input.thread, input.draft) : [];
   const decided = await decidedAboutDraft(actor, input.draft);

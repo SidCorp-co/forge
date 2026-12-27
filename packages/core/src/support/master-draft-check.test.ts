@@ -2,7 +2,8 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const m = vi.hoisted(() => ({ reach: vi.fn() }));
+const m = vi.hoisted(() => ({ reach: vi.fn(), claim: vi.fn() }));
+vi.mock('./released-claim.js', () => ({ postClaimRefusal: m.claim }));
 vi.mock('./master-post.js', () => ({ masterReach: m.reach, TOOL: 'master_post' }));
 vi.mock('../issues/record-events/decision-read.js', () => ({
   reasonedDecisionsOn: async () => [],
@@ -157,5 +158,19 @@ describe('a master reads a draft', () => {
   it('a room it does not post in is refused by name', async () => {
     const out = await masterDraftCheck(actor, { draft: 'x', rid: 'NOPE' });
     expect(out.ok).toBe(false);
+  });
+});
+
+describe('a draft is read by the released check the post runs (ISS-2287, FB-1324)', () => {
+  it('says the refusal the post would meet, and refuses nothing', async () => {
+    m.claim.mockResolvedValue({
+      ok: false,
+      refusals: [
+        { code: 'SUPPORT_RELEASED_NOT_SERVED', path: '/text', detail: '"live" is not so yet.' },
+      ],
+    });
+    const out = await masterDraftCheck(actor, { draft: 'The fix is released.' });
+    expect(out.ok && out.value.flags.join(' ')).toContain('SUPPORT_RELEASED_NOT_SERVED');
+    expect(m.claim).toHaveBeenCalledWith('p', { text: 'The fix is released.' }, '');
   });
 });
