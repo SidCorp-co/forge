@@ -1,1 +1,0 @@
-**The release lists and Needs you answer faster where many issues have shipped.** Whether a shipped release holds a closed issue is read through an index of the releases naming it, not by testing every release of the project.

@@ -9,6 +9,26 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1162] - 2026-12-27
+
+Store a shared secret once for the organisation; projects declare it and read it
+
+### Added
+
+- **An org admin stores a shared secret once.** A project of that org declares it by name and reads it, without a copy, through its own Variables list and Reveal; every reveal is recorded on that project.
+
+### Changed
+
+- **The issue-status guides say what a run's end does to its issue.** Closed as finished, it stays in progress for its master to land, draft included; a run that died returns it to where it was taken from.
+
+### Fixed
+
+- **A promotion release's waiting requests read only their own project's runs.** The read no longer scans every project's runs for each request, so the release page and Needs you settle sooner.
+- **The release lists and Needs you answer faster where many issues have shipped.** Whether a shipped release holds a closed issue is read through an index of the releases naming it, not by testing every release of the project.
+- **A master's owed work answers faster.** What waits for a release is evaluated once a read, shared by the roster, the release notes, the landed rows and the feedback carriers, instead of once for each (ISS-2304).
+- **A board held to a date stops nudging its master once a pass has read the holds.** No idle nudge, placement or owner notice until a hold's date passes; held issues stay listed, and rewriting a hold wakes nobody.
+- **A feedback decision that holds by a condition outlasts its carrier's landings.** The item stays off the master's pass line, its decision not asked again, until the item itself is triaged, routed, reopened or snoozed again.
+
 ## [0.4.0-dev.1161] - 2026-12-26
 
 The comment budget now covers style sheets and shell scripts too
