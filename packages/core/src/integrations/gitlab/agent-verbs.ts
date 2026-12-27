@@ -1,5 +1,10 @@
 import type { SourceHost } from '../source-host/index.js';
-import { refuseSourceHostInput, SourceHostCallError } from '../source-host/index.js';
+import {
+  refuseSourceHostInput,
+  SourceHostCallError,
+  SourceHostOutcomeUnknown,
+  SourceHostUnavailable,
+} from '../source-host/index.js';
 import type { GitLabClient } from './client.js';
 import type { MergeRequestBody } from './merge.js';
 
@@ -46,6 +51,24 @@ export function gitlabAgentVerbs(
     return { id: written.id, created_at: written.created_at ?? null };
   };
 
+  // only a create never sent or explicitly refused (a 4xx, a held 429) wrote nothing
+  const create = async (args: Parameters<SourceHost['openChangeRequest']>[0]) => {
+    try {
+      return await client.json<MergeRequestBody>('POST', client.project('/merge_requests'), {
+        source_branch: args.head,
+        target_branch: args.base,
+        title: args.draft ? `Draft: ${args.title}` : args.title,
+        ...(args.body === undefined ? {} : { description: args.body }),
+      });
+    } catch (err) {
+      if (err instanceof SourceHostUnavailable) throw err;
+      if (err instanceof SourceHostCallError && err.status < 500) throw err;
+      throw new SourceHostOutcomeUnknown(
+        `GitLab gave no usable answer to creating a merge request for ${args.head} into ${args.base} on ${client.fullName} (${client.scrub(err instanceof Error ? err.message : String(err))}), so whether it exists is unknown. Do NOT open it again before reading the project's merge requests on GitLab; where one for ${args.head} is there, \`POST /api/projects/:id/integrations/source/change-requests/<number>/refresh\` (project.write) records it.`,
+      );
+    }
+  };
+
   return {
     async diff({ number, maxBytes }) {
       const files = await client.pages<{ old_path?: string; new_path?: string; diff?: string }>(
@@ -82,15 +105,11 @@ export function gitlabAgentVerbs(
     },
 
     async openChangeRequest(args) {
-      const made = await client.json<MergeRequestBody>('POST', client.project('/merge_requests'), {
-        source_branch: args.head,
-        target_branch: args.base,
-        title: args.draft ? `Draft: ${args.title}` : args.title,
-        ...(args.body === undefined ? {} : { description: args.body }),
-      });
-      // GitLab computes diff_refs after it answers the create, so a new request can arrive without a base sha; the target branch's head is what that request was opened against
+      const made = await create(args);
+      // GitLab computes diff_refs after it answers the create, so a new request can arrive without a base sha; the target branch's head is what that request was opened against. The request stands by now, so a failed read leaves the sha empty for the read-back rather than reading as nothing written
       const baseSha =
-        made.diff_refs?.base_sha ?? (await branchHead(made.target_branch ?? args.base));
+        made.diff_refs?.base_sha ??
+        (await branchHead(made.target_branch ?? args.base).catch(() => null));
       return {
         number: made.iid ?? 0,
         url: made.web_url ?? null,
@@ -146,13 +165,29 @@ export function gitlabAgentVerbs(
       if (event === 'APPROVE') {
         await client.json('POST', mrPath(number, '/approve'), mr.sha ? { sha: mr.sha } : {});
       }
-      const written = await note(number, body);
+      let written: Awaited<ReturnType<typeof note>> | null = null;
+      let unwritten: string | null = null;
+      try {
+        written = await note(number, body);
+      } catch (err) {
+        // with no approval before it the note is the whole write, so its failure is the call's
+        if (event !== 'APPROVE') throw err;
+        unwritten = client.scrub(err instanceof Error ? err.message : String(err));
+      }
       const url = mergeRequestUrl(client, number);
       return {
-        reviewId: written.id,
+        reviewId: written?.id ?? null,
         state: event === 'APPROVE' ? 'approved' : 'commented',
-        url: url ? `${url}#note_${written.id}` : url,
-        submittedAt: written.created_at,
+        url: url && written ? `${url}#note_${written.id}` : url,
+        submittedAt: written?.created_at ?? null,
+        ...(unwritten === null
+          ? {}
+          : {
+              note: {
+                outcome: 'not-written' as const,
+                reason: `GitLab took the approval of !${number} and did not take the note (${unwritten}). Do NOT submit the verdict again. Whoever holds project.write sends the note alone with \`POST /api/projects/:id/integrations/source/change-requests/${number}/comments\`.`,
+              },
+            }),
         reviewer: (await whoAmI()).username ?? '(the GitLab token)',
         headRef: mr.source_branch ?? '',
         number,

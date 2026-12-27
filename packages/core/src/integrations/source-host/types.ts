@@ -123,7 +123,10 @@ export interface RequestedReview {
 export type ReviewEvent = 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
 
 export interface SubmittedReview {
-  reviewId: number;
+  /** Null where the host took the verdict and refused the note that carries it (`note`). */
+  reviewId: number | null;
+  /** Present only where the verdict stands and its note was not written. */
+  note?: { outcome: 'not-written'; reason: string };
   state: string;
   url: string | null;
   submittedAt: string | null;

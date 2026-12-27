@@ -1,0 +1,1 @@
+- A GitLab merge request or approval that GitLab took is answered with what stands (number, link, the note not written and who retries it), and a create with no usable answer is `HOST_OUTCOME_UNKNOWN`, never "nothing written" (ISS-2289).
