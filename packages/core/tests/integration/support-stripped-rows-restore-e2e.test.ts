@@ -11,6 +11,7 @@ import { retractBacklogBlocks } from '../../src/support/master-voice-backlog.js'
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { createTestProject, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { voicedSibling } from '../helpers/support-reach.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/drizzle/migrations/0804_the_97_rows_the_backlog_sweep_stripped_that_nobody_answered_are_owed_again.sql
@@ -134,8 +135,9 @@ describe('ISS-2207: migrations 0804 and 0805 restore the stripped voiced blocks 
       wakes: [w.projectId, OTHER],
     });
     const intact = await stripped({ thread: 'S8', text: 'never stripped', min: 1 });
+    const elsewhere = await voicedSibling(w, roomId);
     await db.execute(
-      sql`UPDATE support_actions SET output = output || '{"voiced":{"projects":["x"],"basis":"only"}}'::jsonb WHERE id = ${intact}::uuid`,
+      sql`UPDATE support_actions SET output = output || ${JSON.stringify({ voiced: { projects: [elsewhere], basis: 'only' } })}::jsonb WHERE id = ${intact}::uuid`,
     );
     const outside = await stripped({
       thread: 'S9',
@@ -159,7 +161,7 @@ describe('ISS-2207: migrations 0804 and 0805 restore the stripped voiced blocks 
     for (const id of [byMaster, byReply, byOtherMaster, byPerson, outside]) {
       expect(await voicedOf(id), id).toBeNull();
     }
-    expect(await voicedOf(intact)).toEqual({ projects: ['x'], basis: 'only' });
+    expect(await voicedOf(intact)).toEqual({ projects: [elsewhere], basis: 'only' });
 
     await db.execute(sql.raw(migration(M0805)));
     const retracted = async (id: string) =>
@@ -177,7 +179,7 @@ describe('ISS-2207: migrations 0804 and 0805 restore the stripped voiced blocks 
     }
     expect((await voicedOf(owed))?.retracted).toBeUndefined();
     expect(await voicedOf(outside)).toBeNull();
-    expect(await voicedOf(intact)).toEqual({ projects: ['x'], basis: 'only' });
+    expect(await voicedOf(intact)).toEqual({ projects: [elsewhere], basis: 'only' });
     const listed = (await roomMessagesOwed(w.projectId)).map((m) => m.id);
     expect(listed).toContain(owed);
     expect(listed).not.toContain(byMaster);
