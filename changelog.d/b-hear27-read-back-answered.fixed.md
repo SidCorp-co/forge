@@ -1,1 +1,1 @@
-- A message a room read back is no longer filed as already answered because Forge posted a later line in its thread for an earlier message, or because the live stream had not carried it yet; it is handed on and alarmed like any other (ISS-2327).
+**A later bot line no longer files a message as answered.** A message read back from chat under Forge's reply to an earlier one is handed on and alarmed like any other (ISS-2327).

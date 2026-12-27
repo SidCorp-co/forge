@@ -198,7 +198,6 @@ export async function backfillRoom(
     person.map((m) => m.id),
   );
   const bots = read.filter((m) => m.isBot || m.userId === auth.userId);
-  // a post Forge recorded was made for what Forge held, never for a message it had not recorded
   const ours = await recordedPostsOn(
     room.rid,
     bots.map((b) => b.id),
@@ -210,7 +209,6 @@ export async function backfillRoom(
     const thread = m.tmid ?? '';
     if (thread && m.ts > (botSaid.get(thread) ?? '')) botSaid.set(thread, m.ts);
   }
-  // a late message is never a turn: a result on its thread's record keeps it out of the note (FB-1611)
   const results = await recordedResultsOn(room.rid, [...new Set(person.map(threadOf))]);
   const lateBefore = new Date(now.getTime() - LATE_AFTER_MS).toISOString();
   const isLate = (m: Replayed) => Boolean(m.ts && m.ts < lateBefore);

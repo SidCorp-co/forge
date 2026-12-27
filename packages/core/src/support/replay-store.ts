@@ -61,7 +61,6 @@ export async function recordedResultsOn(
   return new Map(rows.map((r) => [r.thread, new Date(r.at)]));
 }
 
-/** Which of the chat post ids Forge itself recorded in group `rid`, in any project's room. */
 export async function recordedPostsOn(rid: string, ids: readonly string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const rows = await db
