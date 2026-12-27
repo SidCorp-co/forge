@@ -5,8 +5,13 @@
 //! its window it holds, and so whether new scope work goes to it or to a fresh builder that takes
 //! the scope with a summary.
 
+use std::path::Path;
+
 use runner_core::ledger::{Ledger, ScopeBuilder};
 use runner_core::scope_handover::{self, Handover};
+use runner_core::subagent_end;
+use runner_platform::standing;
+use runner_platform::subagent_host::{read_at, HostRead};
 
 use super::OwnerArgs;
 
@@ -17,7 +22,35 @@ pub(super) fn answer(o: &OwnerArgs) -> anyhow::Result<String> {
         Some(b) => (idle_ms(b), context_used(b)),
         None => (None, None),
     };
-    Ok(say(&o.scope, builder.as_ref(), idle_ms, used, o.window))
+    let boot = runner_core::inflight::boot_identity();
+    let root = standing::system_root();
+    let gone = builder
+        .as_ref()
+        .and_then(|b| gone(b, boot.as_deref(), root.as_deref()));
+    Ok(say(
+        &o.scope,
+        builder.as_ref(),
+        gone,
+        idle_ms,
+        used,
+        o.window,
+    ))
+}
+
+// a builder lives in its master's process: once that has ended nothing reaches it (ISS-2284)
+fn gone(b: &ScopeBuilder, boot: Option<&str>, root: Option<&Path>) -> Option<&'static str> {
+    if boot.is_some_and(|now| now != b.run.boot_id) {
+        return Some("the box restarted since");
+    }
+    let ended = match (root, b.run.host_pid, b.run.host_start.as_deref()) {
+        (Some(root), Some(pid), Some(start)) => read_at(root, pid, start) == HostRead::Gone,
+        _ => false,
+    };
+    let recorded = matches!(
+        subagent_end::of_run(&b.run, runner_core::agent_activity::now_ms()),
+        subagent_end::Evidence::HostEnded { .. }
+    );
+    (ended || recorded).then_some("the process it ran in has ended")
 }
 
 fn transcript(b: &ScopeBuilder) -> Option<&str> {
@@ -39,6 +72,7 @@ fn context_used(b: &ScopeBuilder) -> Option<u64> {
 pub(super) fn say(
     scope: &str,
     builder: Option<&ScopeBuilder>,
+    gone: Option<&str>,
     idle_ms: Option<i64>,
     used: Option<u64>,
     window: u64,
@@ -48,6 +82,21 @@ pub(super) fn say(
             "scope {scope}: no builder holds it. Dispatch a fresh one: declare the run with `--scope {scope}` and give the dispatched builder the whole scope, not one issue"
         );
     };
+    if let Some(why) = gone {
+        let close = if b.running {
+            format!(
+                " Close its run first: `forge-runner run close {} --reason <why>`.",
+                b.run.run_id
+            )
+        } else {
+            String::new()
+        };
+        return format!(
+            "scope {scope}: builder {} (took {}) is gone: {why}, so nothing can be sent to it.{close} Dispatch a fresh one: declare the run with `--scope {scope}` and give it the whole scope",
+            b.agent_id,
+            b.issues.join(", ")
+        );
+    }
     let state = if b.running {
         "working an open run"
     } else {
@@ -127,7 +176,7 @@ mod tests {
 
     #[test]
     fn no_builder_says_to_dispatch_for_the_whole_scope() {
-        let said = say("web", None, None, None, 200_000);
+        let said = say("web", None, None, None, None, 200_000);
         assert!(
             said.contains("no builder holds it") && said.contains("--scope web"),
             "{said}"
@@ -135,10 +184,38 @@ mod tests {
     }
 
     #[test]
+    fn a_builder_whose_process_ended_or_box_restarted_is_gone_and_never_offered() {
+        let root = standing::system_root();
+        let mut b = builder(true);
+        assert_eq!(
+            gone(&b, Some("b"), root.as_deref()),
+            None,
+            "alive: as today"
+        );
+        assert_eq!(
+            gone(&b, Some("next-boot"), root.as_deref()),
+            Some("the box restarted since")
+        );
+        b.run.host_pid = Some(std::process::id());
+        b.run.host_start = Some("0".into());
+        let why = gone(&b, Some("b"), root.as_deref());
+        assert_eq!(why, Some("the process it ran in has ended"));
+        let said = say("web", Some(&b), why, Some(MIN), Some(20_000), 200_000);
+        assert!(
+            said.contains("is gone") && said.contains("run close r1"),
+            "{said}"
+        );
+        for offered in ["working an open run", "SendMessage", "resume"] {
+            assert!(!said.contains(offered), "{offered}: {said}");
+        }
+    }
+
+    #[test]
     fn a_warm_builder_is_handed_the_work_by_a_resume_never_a_dispatch() {
         let said = say(
             "web",
             Some(&builder(false)),
+            None,
             Some(5 * MIN),
             Some(20_000),
             200_000,
@@ -150,6 +227,7 @@ mod tests {
         let busy = say(
             "web",
             Some(&builder(true)),
+            None,
             Some(MIN),
             Some(20_000),
             200_000,
@@ -162,6 +240,7 @@ mod tests {
         let idle = say(
             "web",
             Some(&builder(false)),
+            None,
             Some(56 * MIN),
             Some(20_000),
             200_000,
@@ -173,6 +252,7 @@ mod tests {
         let full = say(
             "web",
             Some(&builder(false)),
+            None,
             Some(MIN),
             Some(100_000),
             200_000,
