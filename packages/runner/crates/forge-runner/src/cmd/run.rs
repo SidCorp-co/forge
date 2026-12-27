@@ -486,6 +486,59 @@ mod tests {
         assert!(paired.is_ok(), "--from with --cut was refused: {paired:?}");
     }
 
+    fn declared(args: &[&str]) -> DeclareArgs {
+        use clap::{Args as _, FromArgMatches as _};
+        let cmd = DeclareArgs::augment_args(clap::Command::new("declare"));
+        let matches = cmd
+            .try_get_matches_from(args)
+            .unwrap_or_else(|e| panic!("`run declare` refused {args:?}: {e}"));
+        DeclareArgs::from_arg_matches(&matches).unwrap()
+    }
+
+    /// A landed batch is judged by one run, so one declare takes every issue of it (ISS-2329).
+    #[test]
+    fn one_judge_declare_takes_every_issue_of_a_batch() {
+        let batch: Vec<String> = (1..=7).map(|n| format!("ISS-{n}")).collect();
+        let joined = batch.join(",");
+        let base = [
+            "declare",
+            "--project",
+            "forge",
+            "--worktree",
+            "/w",
+            "--role",
+            "qa",
+        ];
+        let listed = declared(&[&base[..], &["--issue", &joined]].concat());
+        assert_eq!(listed.issue, batch);
+        let repeated: Vec<&str> = batch
+            .iter()
+            .flat_map(|k| ["--issue", k.as_str()])
+            .collect();
+        assert_eq!(declared(&[&base[..], &repeated].concat()).issue, batch);
+    }
+
+    /// The declare the dispatch and direct-mode guides print for a batch's judge, as printed
+    /// (core's `dispatch-guide.test.ts` holds them to this line).
+    #[test]
+    fn the_judge_declare_the_guides_print_is_accepted() {
+        let o = declared(&[
+            "declare",
+            "--project",
+            "<slug>",
+            "--issue",
+            "<key>,<key>",
+            "--name",
+            "<what it does>",
+            "--worktree",
+            "<tree>",
+            "--role",
+            "qa",
+        ]);
+        assert_eq!(o.issue, ["<key>", "<key>"]);
+        assert_eq!(o.role.as_deref(), Some("qa"));
+    }
+
     /// A test ledger whose directory goes with it: before ISS-920 each run of these tests left a
     /// `forge-run-named-*` directory in `$TMPDIR` for good.
     struct HeldLedger(Ledger, std::path::PathBuf);
