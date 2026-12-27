@@ -19,8 +19,11 @@ describe('a row waiting on a named person with no question delivered (REQ-130 BC
     expect(at12).toMatchObject({ stage: 'owner' });
   });
 
-  it('is quiet below 2 hours', () => {
+  it('is quiet below 2 hours, at 1 h 59 min too', () => {
     expect(unaskedStageOf(1)).toBeNull();
+    expect(
+      unaskedWaitOf({ latest: decision(hoursAgo(119 / 60)), questions: [], people: [], now }),
+    ).toBeNull();
     expect(
       unaskedWaitOf({ latest: decision(hoursAgo(1)), questions: [], people: [], now }),
     ).toBeNull();
