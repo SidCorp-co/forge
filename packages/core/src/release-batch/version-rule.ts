@@ -145,7 +145,6 @@ export function predecessorOf(
   );
 }
 
-/** {@link predecessorOf} over runs already known to be on the one roster. */
 function latestEndedOf(
   runs: readonly LineageRun[],
   before: Date | null,
@@ -181,7 +180,6 @@ export interface Lineage {
 export function lineageOf(runs: readonly LineageRun[]): Lineage {
   const ordered = runs.filter(attempted).sort((a, b) => (isLater(a, b) ? 1 : -1));
   const onRoster = new Map<string, LineageRun[]>();
-  // each run's roster is keyed once: keyed again per candidate, the sorting grew with re-cuts squared
   const sameAs = new Map<LineageRun, LineageRun[]>();
   for (const r of ordered) {
     const key = rosterKey(r.roster);

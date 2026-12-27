@@ -29,8 +29,7 @@ export interface ShippedReleaseRun extends ShippedRelease {
  * Releases that shipped, oldest first, each with the issues it carries. With `built`, only those
  * whose commit a deployment reporting `built` confirms (`verify.ts:deploymentConfirms`), asked of
  * the database, so a read of the one release a build is never reads every release's record. Without
- * it, they are read out of the project's release runs, which one statement answers for every project
- * of a read (ISS-1070 r8, ISS-2304).
+ * it, they come from the project's release runs, one statement for every project (ISS-2304).
  */
 export async function shippedReleaseRuns(
   projectId: string,
@@ -62,10 +61,7 @@ export async function shippedReleaseRuns(
   );
 }
 
-/**
- * {@link shippedRows} of one project, out of the release runs a read already holds of it
- * (`pipeline/release-read-runs.ts:releaseReadRuns`): the same runs, asked once (ISS-2304).
- */
+/** {@link shippedRows} of one project, out of the release runs a read already holds (ISS-2304). */
 function shippedOf(runs: readonly ReleaseReadRun[]) {
   return runs
     .flatMap((r) => {

@@ -1,5 +1,4 @@
-// ISS-2304: a person's attention read a requirement's issues once a section, and the shipped release
-// runs beside the release runs it already held. Each is one read a request now.
+// ISS-2304: attention read a requirement's issues once a section, and shipped runs apart from release runs.
 // @direct-test-of packages/core/src/db/flat-rows.ts
 // @direct-test-of packages/core/src/requirements/issue-projects.ts
 // @direct-test-of packages/core/src/feedback/list-requirement.ts
