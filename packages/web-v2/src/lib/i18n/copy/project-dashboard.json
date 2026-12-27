@@ -28,6 +28,7 @@
     "home.unit.findings": "open findings",
     "home.sub.product": "{n} requirements · {m} feedback open",
     "home.sub.delivery": "{n} running",
+    "home.sub.atRisk": "{n} at risk",
     "home.sub.release": "{n} issues shipped",
     "home.sub.audit": "{n} cleared",
     "home.part.building": "Building",

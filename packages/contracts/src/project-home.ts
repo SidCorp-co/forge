@@ -92,6 +92,8 @@ export interface HomeDelivery {
 	byStatus: HomeCount<IssueStatus>[];
 	/** Issues a job or run is on now. */
 	running: number;
+	/** Open issues core reads as stuck: the Issues list's `attention=stuck` (REQ-41 BC-13). */
+	atRisk: number;
 	/** The open issues the board names, newest write first, at most `PROJECT_HOME_ISSUES`. */
 	issues: HomeIssue[];
 	/** More are open than `issues` names. */

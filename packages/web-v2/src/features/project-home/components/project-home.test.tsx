@@ -72,6 +72,7 @@ function home(over: Partial<ProjectHome> = {}): ProjectHome {
         { key: "awaiting_release", count: 1 },
       ],
       running: 1,
+      atRisk: 2,
       issues: [
         { key: "ISS-1", title: "The app shell loads attention, releases and needs-you on every page", titleLang: null, status: "in_progress", priority: "high", step: "test", touchedAt: AT, running: true },
         { key: "ISS-2", title: "forge-dev deploys as a docker-compose app", titleLang: null, status: "on_hold", priority: "medium", step: "build", touchedAt: AT, running: false },
@@ -141,6 +142,15 @@ describe("the project home (REQ-43 BC-14..BC-18)", () => {
     const reads = calls.map((c) => c.path.split("?")[0] ?? "").filter((p) => p !== "/projects");
     expect(reads).toHaveLength(1);
     expect(reads[0]).toMatch(/^\/projects\/[^/]+\/home$/);
+  });
+
+  it("says how many open issues are at risk beside what runs, opening the list it counts (REQ-41 BC-13)", async () => {
+    await open();
+    const risk = screen.getByTestId("home-stage-delivery-risk");
+    expect(risk).toHaveTextContent("2 at risk");
+    expect(risk.getAttribute("href")).toMatch(/\/projects\/[^/]+\/issues\?attention=stuck$/);
+    expect(screen.getByTestId("home-stage-delivery-card")).toHaveTextContent("1 running");
+    expect(screen.queryByTestId("home-stage-release-risk")).toBeNull();
   });
 
   it("opens a stage's drawer with its picture on a press, and Esc closes it; nothing expands in place", async () => {

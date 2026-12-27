@@ -29,7 +29,7 @@ export function ProjectHome({ projectId, slug }: { projectId: string; slug: stri
       </div>
     );
   }
-  const stages = stageViews(home, t);
+  const stages = stageViews(home, t, slug);
   return (
     <div className="flex flex-col gap-4" data-testid="project-home">
       <Loop stages={stages} open={open} onOpen={setOpen} />
