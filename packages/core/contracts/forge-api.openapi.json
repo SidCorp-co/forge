@@ -62823,6 +62823,208 @@
         ]
       }
     },
+    "/api/projects/{id}/support/master-secret-links": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "actor": {
+                    "description": "testing: the actor the value signs in as; or service",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9-]{0,62}$",
+                    "type": "string"
+                  },
+                  "environment": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[a-z][a-z0-9-]{0,62}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "variable: the environment it is scoped to, or null for every environment"
+                  },
+                  "example": {
+                    "description": "a made-up example of the value's form (GOCSPX-…, service-account.json), never the value",
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "variable: its key",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,254}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "variable (an environment variable: environment, key), testing (a testing profile's credential: profile, actor | service) or integration (a connection's credential: provider)",
+                    "enum": [
+                      "variable",
+                      "testing",
+                      "integration"
+                    ],
+                    "type": "string"
+                  },
+                  "presign": {
+                    "description": "also answer a one-time write URL for this slot, for a value that lives in a file or a terminal",
+                    "type": "boolean"
+                  },
+                  "profile": {
+                    "description": "testing: the profile, by its id",
+                    "pattern": "^[a-z][a-z0-9-]{0,62}$",
+                    "type": "string"
+                  },
+                  "project": {
+                    "description": "a project you follow, by slug; your home project when omitted",
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "provider": {
+                    "description": "integration: the provider whose connection the project binds",
+                    "pattern": "^[a-z][a-z0-9-]{0,62}$",
+                    "type": "string"
+                  },
+                  "rid": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "service": {
+                    "description": "testing: the service the value is a key of; or actor",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9-]{0,62}$",
+                    "type": "string"
+                  },
+                  "shape": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "value",
+                          "file",
+                          "mailbox",
+                          "signin"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "fields": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "example": {
+                                  "description": "a made-up example, never the value",
+                                  "maxLength": 80,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "key": {
+                                  "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,62}$",
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "description": "what a person reads above the box, in plain words",
+                                  "maxLength": 40,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "optional": {
+                                  "description": "the value works without it (a default in code): saved empty, it writes no key",
+                                  "type": "boolean"
+                                },
+                                "secret": {
+                                  "description": "masked as a password is",
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "label"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 12,
+                            "minItems": 2,
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "fields"
+                        ],
+                        "type": "object"
+                      }
+                    ],
+                    "description": "the value's shape, so the page asks for it fitly: value (one secret, the default), file, mailbox (address, password, IMAP and SMTP host and port), signin (account, password), or { fields: [{ key, label, secret?, example? }] } written as one JSON object"
+                  },
+                  "thread": {
+                    "description": "the thread: the id the message you answer carries as `thread` in what you were handed",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9_-]+$",
+                    "type": "string"
+                  },
+                  "why": {
+                    "description": "what the value is for, in plain words: the person reads it above the field",
+                    "maxLength": 300,
+                    "minLength": 3,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "thread",
+                  "kind",
+                  "why",
+                  "rid"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified"
+        ],
+        "x-forge-permission": {
+          "on": {
+            "param": "id"
+          },
+          "permission": "project.write"
+        },
+        "x-forge-validated": [
+          "json",
+          "param"
+        ]
+      }
+    },
     "/api/projects/{id}/support/master-settles": {
       "get": {
         "parameters": [

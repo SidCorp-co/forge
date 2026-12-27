@@ -13,6 +13,7 @@ import {
 	supportProjectSlugSchema,
 	supportRoomConfigSchema,
 	supportThreadIdSchema,
+	supportSecretLinkRequestSchema,
 } from "./support.js";
 import { operationsRoomConfigSchema } from "./support-operations.js";
 
@@ -803,6 +804,15 @@ export const supportMasterSettleReopenRequestSchema = z.strictObject({
 });
 export type SupportMasterSettleReopenRequest = z.infer<
 	typeof supportMasterSettleReopenRequestSchema
+>;
+
+/** A master's ask for a secret slot in a room it voices (ISS-2095): the session's ask, with the room. */
+export const supportMasterSecretLinkRequestSchema =
+	supportSecretLinkRequestSchema.extend({
+		rid: z.string().trim().min(1).max(200),
+	});
+export type SupportMasterSecretLinkRequest = z.infer<
+	typeof supportMasterSecretLinkRequestSchema
 >;
 
 export const supportMasterFixRequestSchema = z.strictObject({

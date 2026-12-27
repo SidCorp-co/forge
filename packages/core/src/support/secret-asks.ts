@@ -36,6 +36,7 @@ export interface NewAsk {
   shape: SecretShape | null;
   example: string | null;
   askedFor: string | null;
+  askedByProjectId?: string | null;
 }
 
 /** A new ask of the same slot, for the same thread and reason: a fresh write URL on a request already made. */
@@ -52,6 +53,7 @@ export const againOf = (ask: AskRow): NewAsk => ({
   shape: ask.shape,
   example: ask.example,
   askedFor: ask.askedFor,
+  askedByProjectId: ask.askedByProjectId,
 });
 
 /** The ask recorded, with a one-time write token where `presign`; the token is answered once, here. */

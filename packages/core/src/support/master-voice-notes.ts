@@ -25,6 +25,7 @@ import { closesCarriedNote } from './thread-answer.js';
 const droppedByAgeBound = sql`${supportActions.output}->'dropped'->>'why' LIKE 'it waited more than % with no turn answering it'`;
 
 const noticeProject = sql<string | null>`COALESCE(
+  ${supportActions.input}->'askedBy'->>'projectId',
   ${supportActions.input}->'ownerNotice'->>'projectId',
   ${supportActions.input}->'reminder'->>'projectId',
   (SELECT min(p.id::text) FROM projects p

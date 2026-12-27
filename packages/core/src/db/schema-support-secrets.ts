@@ -49,6 +49,10 @@ export const supportSecretAsks = pgTable(
     shape: jsonb('shape').$type<SecretShape>(),
     example: text('example'),
     askedFor: text('asked_for'),
+    /** The project whose master asked, null where a room's session did: who hears the slot filled. */
+    askedByProjectId: uuid('asked_by_project_id').references(() => projects.id, {
+      onDelete: 'cascade',
+    }),
     writeHash: text('write_hash'),
     writeExpiresAt: timestamp('write_expires_at', { withTimezone: true }),
     writeUsedAt: timestamp('write_used_at', { withTimezone: true }),

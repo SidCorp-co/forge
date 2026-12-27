@@ -55,4 +55,32 @@ export const MASTER_FIX_REST_CARDS = {
     audience: ['master'],
     scenarios: ['a master citing the asker’s own request as a fix act’s agreement (ISS-2091)'],
   },
+  'POST /api/projects/:id/support/master-secret-links': {
+    purpose:
+      'Asks for a credential in a room you voice: a link to its Secrets page request, or a one-time write address. No value is read back.',
+    situations: [
+      {
+        when: 'work in a room you voice needs a login, key or token that no granted door hands you',
+        do: 'send `rid`, `thread`, `why`, `kind` with its slot (variable: environment, key; testing: profile, actor or service; integration: provider), `presign: true` where the value sits in a file or terminal; give the link, or the command, in your post',
+        watch:
+          'the slot is of your own project; name `project` only for another this room’s binding names and you may write to (else SUPPORT_SECRET_PROJECT_NOT_ALLOWED). A room you do not voice is refused SUPPORT_SECRET_ROOM_NOT_VOICED. Your next pass lists the thread once the slot holds a value',
+      },
+    ],
+    practice: [
+      'Never ask anyone to paste a secret into chat, and never pass a person’s value through yourself: they enter it at the link or PUT it to the write address.',
+    ],
+    example: {
+      rid: 'GENERAL',
+      thread: 'q7XkP2mN9aB4cD8e',
+      why: 'sign in as the testing admin to check the report he asked for',
+      kind: 'testing',
+      profile: 'staging',
+      actor: 'admin',
+      presign: true,
+    },
+    redFlag: 'Asking for the value in chat, or parking to a person what this door asks for.',
+    family: 'rooms',
+    audience: ['master'],
+    scenarios: ['a master needing a test login another agent holds, with no door to ask (FB-1492)'],
+  },
 } satisfies Record<string, CapabilityCardBody>;
