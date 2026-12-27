@@ -1,1 +1,0 @@
-**In a room answered by mention only, an untagged follow-up in a thread the bot has answered is owed again.** A message tagging someone else, or in a thread the bot never answered, stays nobody's (ISS-2288).

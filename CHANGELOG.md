@@ -9,6 +9,33 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1166] - 2026-12-27
+
+Undo a mistaken drop, steadier runner panes and clearer question ownership
+
+### Added
+
+- **A stuck master raises an alert.** A master pane standing at a dialog for five minutes is reported to the owner and channel, then reported back. (ISS-2284)
+
+### Fixed
+
+- **A later change request's merge now moves an issue's mark forward.** On change-request projects the merge door answered already merged and kept the earlier commit.
+- **A merge mark at an intermediate head is accepted once a later head holds the contract.** A decided version recorded from a later commit containing it now counts.
+- **A project with no repository can close delivered work.** A merge mark naming the delivery is taken without a project document, and each refusal on the way names that act.
+- **The case tool takes `answeredIn`.** A master resolves a case waiting on the owner by citing the log entry that holds the answer, as the REST door already did.
+- **A parked question can be left open with a reason.** `stillWaits` sent with no answer records why, keeps the question open, and stops the comments already there being counted as its answer.
+- **A person's product question is theirs to settle.** An agent answers it only by carrying their recorded decision, in their words even outside the options, and the recorded decision says who decided.
+- **A drop undone says why, on every door.** History and the undo note name the reason, a declared chat speaker gives their own, and Undo drop is offered only while core would allow it (ISS-2314).
+- **A complaint in a room a binding shares between projects is told to the project its thread is placed on,** and to the room's home project where nothing places it, never to every project the binding names (ISS-2288).
+- **In a room answered by mention only, an untagged follow-up in a thread the bot has answered is owed again.** A message tagging someone else, or in a thread the bot never answered, stays nobody's (ISS-2288).
+- **The room receiver reads the newest of a long thread** and is told how many older points are not listed; the local argument tree says when a read was cut short (ISS-2288).
+- **A check notice recorded before notices held their project moves to the project its check names.** One naming no existing project stays where it is (ISS-2288).
+- **A request that got two results, or a late reaction, stays reported after a restart.** It no longer drops out of the master's pass once the request is settled (ISS-1963).
+- **A cancel reads as a cancel.** Sessions of a cancelled run, and ones a person cancels, are no longer failed, and no late box report changes them. (ISS-2163, ISS-2284)
+- **A pass stops calling handled work silent.** An urgent issue an earlier pass declared a run or decision on is no longer named. (ISS-2284)
+- **The runner no longer loops Escape.** Account dialogs get no key, others at most one, and the admins are told the pane is stuck. (ISS-2284)
+- **A running master is not replaced.** A session missing from Claude Code's list, whose process still runs, is kept. (ISS-2284)
+
 ## [0.4.0-dev.1165] - 2026-12-27
 
 Owner's Needs you no longer fails on long notes, answered asks stay answered, faster reads

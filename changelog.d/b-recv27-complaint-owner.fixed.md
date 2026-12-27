@@ -1,1 +1,0 @@
-**A complaint in a room a binding shares between projects is told to the project its thread is placed on,** and to the room's home project where nothing places it, never to every project the binding names (ISS-2288).
