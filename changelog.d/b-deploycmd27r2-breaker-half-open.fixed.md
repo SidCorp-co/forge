@@ -1,0 +1,1 @@
+- An open deploy circuit breaker now closes by itself: after its cooldown the hourly health sweep probes the provider, and a probe that reaches every target re-enables the connection, keeping what had opened it and what closed it on the binding status. A connection a person turned off is left off.

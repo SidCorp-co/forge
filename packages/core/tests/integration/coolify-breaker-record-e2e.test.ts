@@ -2,14 +2,16 @@
 // @direct-test-of packages/core/src/integrations/deploy/coolify/circuit-breaker.ts
 // @direct-test-of packages/core/src/release-batch/landing-deploy.ts
 // @direct-test-of packages/core/src/masters/owed.ts
+// @direct-test-of packages/core/src/integrations/health-sweep.ts
 
 import { sql } from 'drizzle-orm';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import {
   maybeResetBreaker,
   maybeTripBreaker,
 } from '../../src/integrations/deploy/coolify/circuit-breaker.js';
+import { runIntegrationsHealthSweep, updateConnection } from '../../src/integrations/index.js';
 import { deployLanding } from '../../src/release-batch/landing-deploy.js';
 import { api, userToken } from '../helpers/api.js';
 import {
@@ -21,6 +23,10 @@ import {
   rows,
 } from '../helpers/factories.js';
 import { seedDeployBinding, seedProjectDocument } from '../helpers/release-world.js';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 7).toString('base64');
+});
 
 const FAILURE = 'primary: Coolify answered HTTP 500 to POST /deploy';
 const MERGED = '307f35d820bb5cb74a0f53954aaed97df036431a';
@@ -101,8 +107,86 @@ describe('an open circuit breaker says why, and a stopped on-land deploy is told
   });
 
   it('drops the record and the fact once the breaker closes', async () => {
-    await maybeResetBreaker(connectionId);
+    await maybeResetBreaker(connectionId, 'a health check reached every target');
     expect((await bindingCard())?.breaker).toBeNull();
     expect(await owedLine()).not.toContain('stopped deploying');
+  });
+});
+
+describe('an open breaker closes by itself once Coolify answers again (ISS-2280)', () => {
+  let coolifyAnswers = false;
+  const probed: string[] = [];
+  beforeAll(async () => {
+    await updateConnection(connectionId, {
+      config: { baseUrl: 'https://coolify.example.com' },
+      secrets: { apiToken: 'probe-token' },
+    });
+    vi.stubGlobal('fetch', async (url: string) => {
+      probed.push(url);
+      return coolifyAnswers
+        ? Response.json([{ uuid: 's48k8o8gs0kww8o8swwos88w', name: 'hub-api' }])
+        : new Response('boom', { status: 500 });
+    });
+  });
+  afterAll(() => vi.unstubAllGlobals());
+
+  const trip = async (openedMinutesAgo: number) => {
+    await updateConnection(connectionId, { active: true });
+    for (let i = 0; i < 3; i += 1) {
+      await db.execute(sql`
+        INSERT INTO integration_deliveries (binding_id, direction, event_name, status, error_message)
+        VALUES (${bindingId}, 'outbound', 'release.requested', 'failed', ${FAILURE})`);
+    }
+    expect(await maybeTripBreaker({ bindingId, connectionId, failure: FAILURE })).toBe(true);
+    await db.execute(sql`
+      UPDATE integration_connections
+         SET breaker_opened_at = now() - make_interval(mins => ${openedMinutesAgo}::int),
+             last_health_at = NULL
+       WHERE id = ${connectionId}`);
+    probed.length = 0;
+  };
+  const sweep = async () => {
+    await runIntegrationsHealthSweep();
+    return bindingCard();
+  };
+
+  it('is left alone inside the cooldown', async () => {
+    coolifyAnswers = true;
+    await trip(1);
+    expect(await sweep()).toMatchObject({ breakerOpen: true });
+    expect(probed).toEqual([]);
+  });
+
+  it('stays open, and keeps why, while the probe fails', async () => {
+    coolifyAnswers = false;
+    await trip(30);
+    expect(await sweep()).toMatchObject({ breakerOpen: true, breaker: { failure: FAILURE } });
+    expect(probed.length).toBeGreaterThan(0);
+  });
+
+  it('closes on a probe Coolify answers, recording what closed it and what had opened it', async () => {
+    coolifyAnswers = true;
+    await trip(30);
+    expect(await sweep()).toMatchObject({
+      breakerOpen: false,
+      breaker: null,
+      breakerClosed: {
+        failure: FAILURE,
+        closedAt: expect.stringMatching(/^\d{4}-/),
+        closedWhy: expect.stringContaining('health check'),
+      },
+    });
+  });
+
+  it('never re-enables a connection a person turned off after it tripped', async () => {
+    coolifyAnswers = true;
+    await trip(30);
+    await updateConnection(connectionId, { active: false });
+    await runIntegrationsHealthSweep();
+    expect(probed).toEqual([]);
+    const [row] = await rows<{ active: boolean }>(
+      sql`SELECT active FROM integration_connections WHERE id = ${connectionId}`,
+    );
+    expect(row?.active).toBe(false);
   });
 });

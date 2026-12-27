@@ -68,7 +68,14 @@ export const integrationDeliveriesRelations = relations(integrationDeliveries, (
 // using project_integrations until the REST cutover issue flips them. Owner is a
 // generic principal so org-level sharing arrives without a data migration.
 
-export type BreakerRecord = { openedAt: string; failures: number; failure: string };
+export type BreakerRecord = {
+  openedAt: string;
+  failures: number;
+  failure: string;
+  /** Set when the breaker closed; the record of an open one carries neither. */
+  closedAt?: string;
+  closedWhy?: string;
+};
 
 export const integrationConnections = pgTable(
   'integration_connections',

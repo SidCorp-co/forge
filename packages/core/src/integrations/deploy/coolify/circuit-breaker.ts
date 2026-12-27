@@ -6,11 +6,11 @@ import {
   recentOutboundDeliveries,
   updateConnection,
 } from '../../index.js';
+import { BREAKER_COOLDOWN_MS } from '../../open-breakers.js';
 
 /** Per the issue's AC: 3 consecutive failed outbound deliveries within 5 minutes trips the breaker. */
 const BREAKER_FAILURE_THRESHOLD = 3;
 const BREAKER_WINDOW_MS = 5 * 60_000;
-const BREAKER_COOLDOWN_MS = 10 * 60_000;
 const FAILURE_CHARS = 500;
 
 interface BreakerEvaluation {
@@ -125,12 +125,16 @@ export async function breakerAllowsDispatch(connection: {
   return { allow: false, halfOpen: false };
 }
 
-export async function maybeResetBreaker(connectionId: string): Promise<void> {
+export async function maybeResetBreaker(connectionId: string, why: string): Promise<void> {
   const connection = await findConnectionById(connectionId);
   if (!connection || (connection.active && connection.breakerOpenedAt === null)) return;
+  const record = connection.breakerRecord;
   await updateConnection(connectionId, {
     active: true,
     breakerOpenedAt: null,
+    breakerRecord: record
+      ? { ...record, closedAt: new Date().toISOString(), closedWhy: why }
+      : null,
   });
-  logger.info({ connectionId }, 'integration: circuit breaker reset');
+  logger.info({ connectionId, why }, 'integration: circuit breaker reset');
 }

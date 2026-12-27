@@ -258,7 +258,7 @@ const coolifyAdapterMethods: DispatchingAdapterMethods<CoolifyConfig, CoolifySec
       // A successful Test-connection is an explicit operator signal that the
       // connection is healthy again — clear an open breaker so dispatch (and the
       // pipeline auto-deploy) can resume without waiting for the cooldown.
-      await maybeResetBreaker(ctx.connectionId);
+      await maybeResetBreaker(ctx.connectionId, 'a health check reached every target');
       return healthOf(
         'ok',
         targets.length === 1
@@ -359,7 +359,7 @@ const coolifyAdapterMethods: DispatchingAdapterMethods<CoolifyConfig, CoolifySec
       );
     }
 
-    await maybeResetBreaker(ctx.connectionId);
+    await maybeResetBreaker(ctx.connectionId, 'a deploy was accepted');
     // A deploy Coolify accepted is a health signal too, so the card cannot stay on a stale `error`
     // from a one-off healthcheck while deploys succeed (ISS-429): the token held, and this binding's
     // targets are there.

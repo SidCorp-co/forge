@@ -6,13 +6,22 @@ import { db } from '../db/client.js';
 import { type BreakerRecord, integrationConnections } from '../db/schema-integrations.js';
 import { integrationBindings } from '../db/schema-project-config.js';
 
-const BREAKER_CLOSES = 'a successful Test connection on the binding, or re-enabling the connection';
+/** How long an open breaker is left alone before a deploy or the health sweep tries the provider again. */
+export const BREAKER_COOLDOWN_MS = 10 * 60_000;
+
+const BREAKER_CLOSES =
+  'a health check that reaches every target (the hourly health sweep tries one, and Test connection does at once), or re-enabling the connection';
 
 export type OpenBreaker = BreakerRecord & { bindingId: string; closes: string };
 
 /** The breaker a connection carries, as a binding's status reads it; null where none is open. */
 export function breakerStanding(record: BreakerRecord | null) {
-  return record ? { ...record, closes: BREAKER_CLOSES } : null;
+  return record && !record.closedAt ? { ...record, closes: BREAKER_CLOSES } : null;
+}
+
+/** The last breaker that closed itself or was closed, with what closed it; null where none did. */
+export function breakerLastClosed(record: BreakerRecord | null) {
+  return record?.closedAt ? record : null;
 }
 
 export async function openDeployBreakers(projectId: string): Promise<OpenBreaker[]> {
