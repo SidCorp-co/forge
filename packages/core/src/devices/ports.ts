@@ -86,7 +86,7 @@ interface DevicesPorts {
       session: string;
       text: string;
       needs: string | null;
-      by: 'catalog' | 'safe' | 'unread';
+      by: 'catalog' | 'safe' | 'unread' | 'stuck';
       answer: string;
     }): Promise<'told' | 'nobody'>;
     /** End a relayed permission prompt nobody answered within the box's bound (ISS-1268 B3). */

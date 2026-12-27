@@ -250,6 +250,22 @@ describe('a dialog the box answered on a session itself', () => {
     );
   });
 
+  it('rings the admins that a dialog one key left standing is stuck, and who answers it', async () => {
+    ok(
+      await say('box', 'POST', '/api/devices/me/session-prompts', {
+        projectId,
+        session: 'forge-master-forge',
+        text: 'This session belongs to another account',
+        by: 'stuck',
+        answer: 'a person at this box answers it with `claude attach a1`',
+      }),
+    );
+    await settleOutbox();
+    expect((await bell('session_prompt_answered')).map((n) => n.title)).toContainEqual(
+      expect.stringMatching(/another account.*it is stuck.*claude attach a1/),
+    );
+  });
+
   it('refuses an answer it does not know by name', async () => {
     const res = await say('box', 'POST', '/api/devices/me/session-prompts', {
       projectId,

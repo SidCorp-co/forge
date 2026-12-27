@@ -67,6 +67,7 @@ import {
   finalizeScheduleSessionFailure,
 } from './session-failure.js';
 import { isPipelineSessionKind } from './session-kinds.js';
+import { isUserCancelled } from './session-transition.js';
 import { readTranscript } from './turns-helpers.js';
 import { agentSessionTurnsRoutes } from './turns-routes.js';
 
@@ -284,10 +285,12 @@ agentSessionRoutes.patch(
 
     let existing = await loadSessionOr404(id);
     await assertMayPatchSession(c, existing);
-    // A user_cancelled session is final: a late worker write is refused whole, status never moves.
-    const isUserCancelled =
-      existing.status === 'failed' && existing.failureReason === 'user_cancelled';
-    if (isUserCancelled && (c.get('principal') === 'device' || patch.status !== undefined)) {
+    // A person's cancel is final against the worker's every write; any cancelled end, against a status.
+    const cancelledByPerson = isUserCancelled(existing);
+    if (
+      (cancelledByPerson && c.get('principal') === 'device') ||
+      ((cancelledByPerson || existing.status === 'cancelled') && patch.status !== undefined)
+    ) {
       throw refuseSession('SESSION_CANCELLED', `session ${id} was cancelled; the write is dropped`);
     }
     if (patch.metadata !== undefined) assertCoreKeysKept(existing.metadata, patch.metadata);
@@ -323,7 +326,7 @@ agentSessionRoutes.patch(
       patch.usage !== undefined ||
       patch.status !== undefined ||
       patch.diff !== undefined;
-    if (isWorkerActivity && !isUserCancelled) updates.lastHeartbeatAt = patchNow;
+    if (isWorkerActivity && !cancelledByPerson) updates.lastHeartbeatAt = patchNow;
     if (patch.status === undefined && isWorkerActivity && existing.status === 'queued') {
       updates.status = 'running';
       updates.startedAt = patchNow;
@@ -468,7 +471,7 @@ agentSessionRoutes.patch(
       principal: c.get('principal'),
       reportedStatus: patch.status,
       persistedStatus: updated.status,
-      isUserCancelled,
+      isUserCancelled: cancelledByPerson,
       readMessages: standingTranscript,
     });
 

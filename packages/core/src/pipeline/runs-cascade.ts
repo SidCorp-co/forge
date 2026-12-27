@@ -419,7 +419,11 @@ async function cascadeCancelChildJobs(
   // ISS-219 — every live session of the run, not only those of the jobs just
   // stopped: a run session, a chat session, and the session of a job that
   // already ended are the run's children as much.
-  const sessionTarget: 'completed' | 'failed' = completedSuccess ? 'completed' : 'failed';
+  const sessionTarget = completedSuccess
+    ? 'completed'
+    : reason === 'pipeline_cancelled'
+      ? 'cancelled'
+      : 'failed';
   settled(
     await transitionSessions(tx, {
       to: sessionTarget,

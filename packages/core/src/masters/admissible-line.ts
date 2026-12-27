@@ -91,7 +91,7 @@ function heldLine(held: readonly AdmissibleNamed[]): string {
 function silenceLine(admissible: readonly AdmissibleNamed[]): string {
   const silent = admissible.filter((a) => a.passedOver).map((a) => a.issueKey ?? a.issueId);
   if (silent.length === 0) return '';
-  return ` Your last pass ended with ${silent.join(', ')} admissible and urgent, no run declared and no decision recorded on ${agrees(silent.length, 'it', 'them')}: declare ${agrees(silent.length, 'it', 'each')} now, or record on the issue why you pass ${agrees(silent.length, 'it', 'it')} over (\`forge-runner api issues/<id>/events -X POST\`, a decision with its why and a date to come); a pass over an urgent issue left unsaid is read as one that was never looked at.`;
+  return ` Your last pass ended with ${silent.join(', ')} admissible and urgent, and no pass has declared a run or recorded a decision on ${agrees(silent.length, 'it', 'them')} since ${agrees(silent.length, 'it', 'they')} became ready: declare ${agrees(silent.length, 'it', 'each')} now, or record on the issue why you pass ${agrees(silent.length, 'it', 'it')} over (\`forge-runner api issues/<id>/events -X POST\`, a decision with its why and a date to come); a pass over an urgent issue left unsaid is read as one that was never looked at.`;
 }
 
 function admissibleRows(admissible: readonly AdmissibleNamed[], slots: RunSlotsNow): string {

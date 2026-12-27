@@ -166,6 +166,7 @@ function RoundHistory({ step }: { step: QuestionStep }) {
             </p>
           )}
           {step.chosenText && <p className="fg-body-sm mt-1 whitespace-pre-wrap text-fg">{step.chosenText}</p>}
+          {step.answerText && <p className="fg-body-sm mt-1 whitespace-pre-wrap text-fg">{step.answerText}</p>}
         </>
       ) : (
         <>

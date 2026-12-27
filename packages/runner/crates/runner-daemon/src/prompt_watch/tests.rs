@@ -191,6 +191,78 @@ async fn an_unknown_dialog_gets_escape_never_enter_and_a_screen_unread_gets_no_k
 }
 
 #[tokio::test]
+async fn a_dialog_one_key_does_not_clear_is_told_stuck_and_keyed_no_more() {
+    let mut watch = PromptWatch::default();
+    let told = Told::default();
+    let mut screens = Drawn {
+        before: HashMap::from([("a1".to_string(), UNKNOWN.to_string())]),
+        after: UNKNOWN.to_string(),
+        ..Default::default()
+    };
+    let roster = [session("a1", "forge-master-p", Some("dialog open"))];
+    let b = on(None);
+    for _ in 0..3 {
+        watch.over(&roster, &b, &mut screens, &told).await;
+    }
+    assert_eq!(
+        screens.pressed.len(),
+        1,
+        "keyed again: {:?}",
+        screens.pressed
+    );
+    let raised = told.raised.borrow();
+    let stuck: Vec<_> = raised.iter().filter(|r| r.3 == "stuck").collect();
+    assert_eq!(stuck.len(), 1, "told stuck once: {raised:?}");
+    assert!(stuck[0].1.contains("A brand new dialog"));
+    assert!(stuck[0].4.contains("claude attach a1"), "{}", stuck[0].4);
+}
+
+#[tokio::test]
+async fn an_account_dialog_gets_no_key_and_is_told_stuck() {
+    const ACCOUNT: &str = "────────────────────────────────────────\n This session belongs to another account\n ❯ 1. Exit\n   2. Change login\n   3. Continue\n";
+    let mut watch = PromptWatch::default();
+    let told = Told::default();
+    let mut screens = Drawn {
+        before: HashMap::from([("a1".to_string(), ACCOUNT.to_string())]),
+        after: "❯ ".into(),
+        ..Default::default()
+    };
+    let roster = [session("a1", "forge-master-p", Some("dialog open"))];
+    for _ in 0..3 {
+        watch.over(&roster, &on(None), &mut screens, &told).await;
+    }
+    assert!(screens.pressed.is_empty(), "keyed: {:?}", screens.pressed);
+    let raised = told.raised.borrow();
+    assert_eq!(raised.len(), 1, "{raised:?}");
+    assert_eq!(raised[0].3, "stuck");
+}
+
+#[tokio::test]
+async fn an_unknown_dialog_that_comes_back_is_not_escaped_again() {
+    let mut watch = PromptWatch::default();
+    let told = Told::default();
+    let mut screens = Drawn {
+        before: HashMap::from([("a1".to_string(), UNKNOWN.to_string())]),
+        after: "❯ ".into(),
+        ..Default::default()
+    };
+    let waiting = [session("a1", "forge-master-p", Some("dialog open"))];
+    let free = [session("a1", "forge-master-p", None)];
+    watch.over(&waiting, &on(None), &mut screens, &told).await;
+    watch.over(&free, &on(None), &mut screens, &told).await;
+    watch.over(&waiting, &on(None), &mut screens, &told).await;
+    assert_eq!(screens.pressed.len(), 1, "{:?}", screens.pressed);
+    assert_eq!(
+        told.raised
+            .borrow()
+            .iter()
+            .filter(|r| r.3 == "stuck")
+            .count(),
+        1
+    );
+}
+
+#[tokio::test]
 async fn a_prompt_the_relay_holds_is_left_to_the_relay() {
     let dir = std::env::temp_dir().join(format!("forge-prompt-watch-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

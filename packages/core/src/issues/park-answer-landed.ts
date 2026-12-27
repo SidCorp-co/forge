@@ -26,6 +26,9 @@ const BY_ITS_MASTER_IN_A_PASS = sql`EXISTS (
    WHERE mp.project_id = i.project_id AND ms.device_id = m.author_device_id
      AND m.created_at >= mp.started_at AND (mp.ended_at IS NULL OR m.created_at <= mp.ended_at))`;
 
+const KEPT_AT = sql`(SELECT max((q.steps -> -1 -> 'kept' ->> 'at')::timestamptz) FROM agent_questions q
+  WHERE q.issue_id = i.id AND q.status = 'open')`;
+
 export interface ParkAnswerLanded {
   issueId: string;
   key: string;
@@ -64,7 +67,7 @@ export async function parksAnsweredByComment(
                              AND k.to_status = 'needs_info') p
       CROSS JOIN LATERAL (SELECT max(m.created_at) AS last_at, count(*)::int AS n FROM comments m
                            WHERE m.issue_id = i.id AND NOT ${BY_ITS_MASTER_IN_A_PASS}
-                             AND m.created_at > p.parked_at + make_interval(secs => ${PARK_REASON_WINDOW_SECONDS})) c
+                             AND m.created_at > GREATEST(p.parked_at, ${KEPT_AT}) + make_interval(secs => ${PARK_REASON_WINDOW_SECONDS})) c
      WHERE i.project_id = ${projectId}::uuid
        AND i.status = 'needs_info'
        AND i.archived_at IS NULL

@@ -271,8 +271,9 @@ questionRoutes.post(
   async (c) => {
     const sent = c.req.valid('json');
     let source: Awaited<ReturnType<typeof assertTokenMayAnswer>>;
+    const given = givenAnswerOf(sent);
     if (c.get('principal') !== 'pat') refuseSourceWithoutToken(sent.source);
-    if (c.get('principal') === 'pat') {
+    if (c.get('principal') === 'pat' && given.answer.kind !== 'keep') {
       const tokenId = c.get('patTokenId');
       if (!tokenId)
         throw new Error('questions: a token request reached the answer without its token id');
@@ -290,7 +291,7 @@ questionRoutes.post(
       await answerAs({
         questionId: questionId(c),
         ...(source ? { source } : {}),
-        ...givenAnswerOf(sent),
+        ...given,
         userId: c.get('userId'),
         agency: restActor(c).agency,
         via: await doorOfRequest(c),

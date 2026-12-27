@@ -197,6 +197,39 @@ describe('the room agent and an MCP client work one case', () => {
   });
 });
 
+describe('the master’s tool cites the owner’s answer as the REST door does (ISS-2282 c41)', () => {
+  it('resolves a case waiting on the owner by answeredIn, and refuses a wrong entry with the same reason', async () => {
+    const opened = await cases('owner', {
+      action: 'open',
+      projectId: w.projectId,
+      title: 'Which layout ships',
+      as: 'master',
+      message: 'Two layouts are ready.',
+      seats: [{ role: 'owner' }, { role: 'room_agent' }],
+      waitOn: { role: 'owner' },
+      options: [{ label: 'a' }, { label: 'b' }],
+      recommendation: 'a',
+    });
+    expect(opened.isError, JSON.stringify(opened)).toBe(false);
+    const id = viewOf(opened.json).id;
+    const say = (as: string, body: string, more: Json = {}) =>
+      cases('owner', { action: 'say', caseId: id, as, body, ...more });
+    expect((await say('room_agent', 'He chose a.')).isError).toBe(false);
+    const resolve = (answeredIn?: number) =>
+      say('master', 'Done as he chose.', {
+        resolve: { outcome: 'Layout a shipped, as the owner chose.' },
+        ...(answeredIn ? { answeredIn } : {}),
+      });
+    const bare = await resolve();
+    expect(JSON.stringify(bare.json)).toContain('CASE_NOT_YOURS_TO_MOVE');
+    expect(JSON.stringify(bare.json)).toContain('answeredIn');
+    expect(JSON.stringify((await resolve(1)).json)).toContain('before his current wait began');
+    const done = await resolve(2);
+    expect(done.isError, JSON.stringify(done)).toBe(false);
+    expect(viewOf(done.json).state).toBe('resolved');
+  });
+});
+
 describe('each refusal answers by name through the face that met it', () => {
   it('names a title beside a case, and neither, as the room agent’s own mistakes', async () => {
     let both: Json = {};

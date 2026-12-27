@@ -98,7 +98,7 @@ function buildMenuItems(row: SessionRow, display: AgentSessionDisplayStatus, a: 
   if (row.status === "running") {
     items.push({ label: t("sessions.action.stop"), icon: "stop", onSelect: () => a.interrupt.mutate(row.id) });
   }
-  if ((display === "failed" || display === "cancelled_stale") && isRetryable(row)) {
+  if ((display === "failed" || display === "cancelled_stale" || display === "cancelled") && isRetryable(row)) {
     items.push({ label: t("sessions.action.retry"), icon: "rerun", onSelect: () => a.retry.mutate(row.id) });
   }
   if (isTerminal) {

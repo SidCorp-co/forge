@@ -43,7 +43,7 @@ export const sessionsApi = {
   /** `GET /:id/cost` — per-session usage_records rollup (ISS-378 AC#6). */
   cost: (id: string) => apiClient<SessionCost>(`/agent-sessions/${id}/cost`),
 
-  /** `POST /:id/cancel` — queued/running/idle → failed (user_cancelled). */
+  /** `POST /:id/cancel` — queued/running/idle → cancelled (user_cancelled). */
   cancel: (id: string) =>
     apiClient<SessionRow>(`/agent-sessions/${id}/cancel`, { method: "POST" }),
 

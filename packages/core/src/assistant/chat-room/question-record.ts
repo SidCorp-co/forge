@@ -51,7 +51,8 @@ const refused = (code: string, path: string, detail: string) =>
 function answerOf(step: QuestionStep | undefined): string | null {
   if (!step) return null;
   if (isChoiceStep(step)) {
-    return step.options.find((o) => o.id === step.chosenOptionId)?.label ?? null;
+    const label = step.options.find((o) => o.id === step.chosenOptionId)?.label;
+    return label ?? step.answerText ?? null;
   }
   return step.answerText ?? null;
 }

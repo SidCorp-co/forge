@@ -28,6 +28,14 @@ function feedbackOfQuestion(row: QuestionRow): string | null {
   return row.about.feedbackId;
 }
 
+function whoDecided(row: QuestionRow, answered: QuestionStep, agency: 'human' | 'agent'): string {
+  if (answered.source) {
+    return `Decided by ${answered.source.by} (room decision ${answered.source.key}). `;
+  }
+  if (agency !== 'agent' || row.blockerKind === 'master_or_peer') return '';
+  return `Decided by an agent, not by the person asked: ${answered.note ?? 'no reason given'}. `;
+}
+
 /**
  * An answer to a question on a requirement, or about a feedback item, reaches it as a decision, in the answer's transaction,
  * so a business point settled on a build issue is on the requirement's record and not only in the
@@ -46,13 +54,15 @@ export async function recordOnRequirement(
   const where = row.issueId
     ? ` on ${(await issueDisplayIds([row.issueId], tx)).get(row.issueId) ?? row.issueId}`
     : '';
+  const decidedBy = whoDecided(row, answered, args.agency);
   const recorded = {
     projectId: row.projectId,
     authorId: args.by,
     agency: args.agency,
     decision: {
       decision: said,
-      reason: `The answer to the question asked${where}: ${answered.prompt}`,
+      reason: `${decidedBy}The answer to the question asked${where}: ${answered.prompt}`,
+      ...(answered.source ? { authority: answered.source.by } : {}),
     },
   };
   if (requirementId) await recordRequirementDecisionIn(tx, { ...recorded, requirementId });

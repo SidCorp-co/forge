@@ -18,13 +18,16 @@ export const OUTAGE_FAILING_MINUTES = 16;
 export const OUTAGE_NO_MASTER_WITH_WORK_MINUTES = 15;
 export const OUTAGE_FAILURES_WITH_WORK = 3;
 export const OUTAGE_GONE_MINUTES = 60;
+/** How long a live master stands at one dialog before nobody is taken to be answering it (ISS-2284). */
+export const OUTAGE_PARKED_MINUTES = 5;
 
 export type OutageTrigger =
   | 'placement_failing'
   | 'failures_with_work'
   | 'no_master_with_work'
   | 'master_gone'
-  | 'placement_stopped';
+  | 'placement_stopped'
+  | 'parked_at_dialog';
 
 export function placementTriggerOf(a: {
   attempts: number;
@@ -56,7 +59,11 @@ const REASON: Record<OutageTrigger, string> = {
   no_master_with_work: 'work waits and no master has been live for 15 minutes',
   master_gone: 'it has been off for over an hour',
   placement_stopped: 'the box stopped trying to place it after repeated failed starts',
+  parked_at_dialog: 'its pane has stood at a dialog only a person answers, and it does no work',
 };
+
+const detailLabel = (trigger: OutageTrigger) =>
+  trigger === 'parked_at_dialog' ? 'The dialog' : 'Last placement error';
 
 export interface OutageWords {
   title: string;
@@ -67,11 +74,13 @@ export interface OutageWords {
 function outageWords(project: string, trigger: OutageTrigger, detail: string): OutageWords {
   return {
     title: `The master of ${project} is off`,
-    summary: `The master of ${project} is not serving: ${REASON[trigger]}. Last placement error: ${detail}`,
+    summary: `The master of ${project} is not serving: ${REASON[trigger]}. ${detailLabel(trigger)}: ${detail}`,
     nextStep:
-      trigger === 'placement_stopped'
-        ? `Read the error named above, fix it on the project's box, then restart the runner daemon there: it tries no further start until it is restarted.`
-        : `Read the error named above and fix it on the project's box; the master is placed again on the next sweep, and one line follows when it is.`,
+      trigger === 'parked_at_dialog'
+        ? `Open the pane on the project's box and answer the dialog named above.`
+        : trigger === 'placement_stopped'
+          ? `Read the error named above, fix it on the project's box, then restart the runner daemon there: it tries no further start until it is restarted.`
+          : `Read the error named above and fix it on the project's box; the master is placed again on the next sweep, and one line follows when it is.`,
   };
 }
 
@@ -163,7 +172,7 @@ export async function raiseMasterOutage(args: {
       key: `master-outage:${row.id}`,
       lines: [
         `The master of ${project} is off: ${REASON[args.trigger]}.`,
-        `Last placement error: ${args.detail}`,
+        `${detailLabel(args.trigger)}: ${args.detail}`,
         `Off since ${now}.`,
       ],
       ask: "The project's master is not serving, so its work waits. Tell the person in one line, in their language and your own words, that work is paused and the team is on it; name no error, id, box or tool, and promise no time.",
@@ -253,8 +262,45 @@ export async function sweepMasterOutages(
       logger.error({ err, projectId: g.project_id }, 'master-outage: judging a project failed');
     }
   }
+  out.raised += await raiseParkedMasters(now);
   out.recovered = await recoverMasterOutages(now);
   return out;
+}
+
+/** A live master session whose pane has stood at one dialog past {@link OUTAGE_PARKED_MINUTES}. */
+const PARKED = (before: string) => sql`s.kind = ${MASTER_SESSION_KIND}
+  AND s.status NOT IN (${TERMINAL_SESSION_STATUSES})
+  AND jsonb_typeof(s.metadata -> 'paneDialog') = 'object'
+  AND (s.metadata -> 'paneDialog' ->> 'seenAt')::timestamptz <= ${before}::timestamptz`;
+
+const parkedBefore = (now: Date) =>
+  new Date(now.getTime() - OUTAGE_PARKED_MINUTES * 60_000).toISOString();
+
+async function raiseParkedMasters(now: Date): Promise<number> {
+  const parked = rowsOf<{ project_id: string; dialog: string; since: string }>(
+    await db.execute(sql`
+      SELECT DISTINCT ON (s.project_id) s.project_id::text AS project_id,
+             s.metadata -> 'paneDialog' ->> 'text' AS dialog,
+             s.metadata -> 'paneDialog' ->> 'seenAt' AS since
+        FROM agent_sessions s JOIN projects pr ON pr.id = s.project_id
+       WHERE pr.archived_at IS NULL AND ${PARKED(parkedBefore(now))}
+       ORDER BY s.project_id, s.updated_at DESC`),
+  );
+  let raised = 0;
+  for (const p of parked) {
+    try {
+      const told = await raiseMasterOutage({
+        projectId: p.project_id,
+        trigger: 'parked_at_dialog',
+        detail: `${p.dialog} (standing since ${p.since})`,
+        now,
+      });
+      if (told) raised += 1;
+    } catch (err) {
+      logger.error({ err, projectId: p.project_id }, 'master-outage: judging a project failed');
+    }
+  }
+  return raised;
 }
 
 export async function recoverMasterOutages(now: Date = new Date()): Promise<number> {
@@ -264,6 +310,8 @@ export async function recoverMasterOutages(now: Date = new Date()): Promise<numb
        WHERE o.recovered_at IS NULL AND o.alerted_at IS NOT NULL
          AND EXISTS (SELECT 1 FROM agent_sessions l WHERE l.project_id = o.project_id
                       AND l.kind = ${MASTER_SESSION_KIND} AND l.status NOT IN (${TERMINAL_SESSION_STATUSES}))
+         AND NOT EXISTS (SELECT 1 FROM agent_sessions s WHERE s.project_id = o.project_id
+                          AND ${PARKED(now.toISOString())})
          AND NOT EXISTS (SELECT 1 FROM master_failures f WHERE f.project_id = o.project_id
                           AND f.cleared_at IS NULL
                           AND f.kind IN ('placement_failing', 'placement_stopped', 'pane_dead'))`),

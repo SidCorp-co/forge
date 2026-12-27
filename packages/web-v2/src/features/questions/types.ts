@@ -53,6 +53,7 @@ interface ChoiceStep extends StepCommon {
   chosenOptionId?: string;
   /** The words a `takesText` option was answered with (ISS-826). */
   chosenText?: string;
+  answerText?: string;
 }
 
 interface FreeTextStep extends StepCommon {

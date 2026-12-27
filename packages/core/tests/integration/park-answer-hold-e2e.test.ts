@@ -192,3 +192,83 @@ describe('a wait a dated decision holds reads held on the standings (ISS-1751)',
     expect(past.waitingOn.rule).not.toContain('a decision holds it');
   });
 });
+
+describe('stillWaits alone keeps the question open and stops the comment being counted (ISS-2282)', () => {
+  const HOUR = 3_600_000;
+  const commentAt = async (issueId: string, at: Date) => {
+    const { db } = await import('../../src/db/client.js');
+    await db.execute(sql`
+      INSERT INTO comments (issue_id, author_id, body, created_at, updated_at)
+      VALUES (${issueId}, ${ownerId}, 'only after the host grants the role', ${at.toISOString()}, ${at.toISOString()})
+    `);
+  };
+  const owed = async (key: string) => {
+    const { parksAnsweredByComment } = await import('../../src/issues/park-answer-landed.js');
+    return (await parksAnsweredByComment(projectId)).filter((p) => p.key === key);
+  };
+  const backdatedPark = async () => {
+    const issue = await parked();
+    const { db } = await import('../../src/db/client.js');
+    await db.execute(sql`
+      UPDATE kernel_transitions SET created_at = ${new Date(Date.now() - HOUR).toISOString()}
+       WHERE entity = 'issue' AND entity_id = ${issue.id}
+    `);
+    await commentAt(issue.id, new Date(Date.now() - HOUR / 2));
+    return issue;
+  };
+  const keep = (questionId: string, body: Doc = {}) =>
+    say('master', 'POST', `/api/questions/${questionId}/answer`, {
+      round: 1,
+      stillWaits: { reason: 'the comment says it waits for the role' },
+      ...body,
+    });
+
+  it('records the reason on the open round, answers nothing, and only a later comment counts again', async () => {
+    const issue = await backdatedPark();
+    expect(await owed(issue.key)).toHaveLength(1);
+
+    ok(await keep(issue.questionId));
+    await settleOutbox();
+
+    const [q] = await questionsOn(issue.id);
+    expect(q?.status).toBe('open');
+    expect(q?.step.answeredAt).toBeUndefined();
+    expect(q?.step).toHaveProperty('kept');
+    expect((q?.step as Doc | undefined)?.kept).toMatchObject({
+      reason: 'the comment says it waits for the role',
+    });
+    expect(await statusOf(issue.id)).toBe('needs_info');
+    expect(await owed(issue.key)).toEqual([]);
+
+    await commentAt(issue.id, new Date(Date.now() + 60_000));
+    expect(await owed(issue.key)).toMatchObject([{ comments: 1 }]);
+
+    ok(await answer(issue.questionId));
+    await settleOutbox();
+    expect(await statusOf(issue.id)).toBe('open');
+  });
+
+  it('takes a reason alone: a note, a party or a blank reason is refused by name and nothing is written', async () => {
+    const issue = await backdatedPark();
+    const cases: Array<[Doc, string]> = [
+      [{ stillWaits: { reason: 'r', waitsOn: 'master' } }, 'QUESTION_KEEP_TAKES_REASON_ONLY'],
+      [{ note: 'n' }, 'QUESTION_KEEP_TAKES_REASON_ONLY'],
+      [{ stillWaits: { reason: '  ' } }, 'QUESTION_HOLD_REASON_REQUIRED'],
+      [{ round: 2 }, 'QUESTION_ROUND_STALE'],
+    ];
+    for (const [body, code] of cases) {
+      const res = await keep(issue.questionId, body);
+      expect(res.json.code, JSON.stringify(res.json)).toBe(code);
+    }
+    expect((await questionsOn(issue.id))[0]?.step).not.toHaveProperty('kept');
+    expect(await owed(issue.key)).toHaveLength(1);
+  });
+
+  it('the pass line teaches that act, and names no answer as the way to keep a question open', async () => {
+    const issue = await backdatedPark();
+    const { parkAnswersLine } = await import('../../src/masters/owed-parks.js');
+    const line = parkAnswersLine(await owed(issue.key));
+    expect(line).toContain('`{ "round": <n>, "stillWaits": { "reason": "…" } }` alone');
+    expect(line).toContain('the question stays open');
+  });
+});

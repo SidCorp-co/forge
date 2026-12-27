@@ -212,3 +212,41 @@ describe('ISS-2259: one alert per outage of a project master', () => {
     expect(told.operator).toHaveLength(1);
   });
 });
+
+describe('ISS-2284 c80: a master parked at a dialog is down, though its session is live', () => {
+  const park = async (minutesAgo: number) => {
+    await liveMaster('running', new Date());
+    const dialog = {
+      text: 'forge-master-p: waits on dialog open',
+      source: 'pane',
+      seenAt: new Date(Date.now() - minutesAgo * MIN).toISOString(),
+    };
+    await rows(sql`
+      UPDATE agent_sessions SET metadata = ${JSON.stringify({ paneDialog: dialog })}::jsonb
+       WHERE project_id = ${world.projectId}::uuid AND kind = 'master'`);
+  };
+
+  it('alerts once after five minutes, naming the dialog, and recovers when it is answered', async () => {
+    await seedLandedWorld();
+    await park(6);
+    await sweepMasterOutages();
+    await sweepMasterOutages();
+    expect(told.operator).toHaveLength(1);
+    expect(told.operator[0]).toContain('waits on dialog open');
+    expect(told.channel).toHaveLength(1);
+    expect(await outages()).toEqual([{ recovered_at: null, trigger: 'parked_at_dialog' }]);
+    await rows(sql`
+      UPDATE agent_sessions SET metadata = '{"paneDialog": null}'::jsonb
+       WHERE project_id = ${world.projectId}::uuid AND kind = 'master'`);
+    await sweepMasterOutages();
+    expect(told.resolved).toHaveLength(1);
+    expect((await outages())[0]?.recovered_at).not.toBeNull();
+  });
+
+  it('says nothing of a dialog that has stood four minutes', async () => {
+    await seedLandedWorld();
+    await park(4);
+    await sweepMasterOutages();
+    expect(told.operator).toEqual([]);
+  });
+});

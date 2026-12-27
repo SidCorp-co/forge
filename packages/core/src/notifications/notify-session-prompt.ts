@@ -13,8 +13,8 @@ export interface SessionPromptRaised {
   session: string;
   text: string;
   needs: string | null;
-  /** `catalog`: the dialog was known to the pinned version; `safe`: unknown, Escape; `unread`: no key pressed. */
-  by: 'catalog' | 'safe' | 'unread';
+  /** `catalog`: the dialog was known to the pinned version; `safe`: unknown, Escape; `unread`: no key pressed; `stuck`: a key left it standing. */
+  by: 'catalog' | 'safe' | 'unread' | 'stuck';
   answer: string;
 }
 
@@ -24,9 +24,11 @@ const TITLE_MAX = 300;
 export function sessionPromptTitle(r: SessionPromptRaised): string {
   const firstLine = r.text.split('\n').find((l) => l.trim()) ?? 'a dialog';
   const did =
-    r.by === 'unread'
-      ? `the runner could not read it (${r.answer}) and pressed nothing`
-      : `the runner answered ${r.answer}${r.by === 'catalog' ? ' from its dialog catalog' : ', the safe answer to a dialog it does not know'}`;
+    r.by === 'stuck'
+      ? `it is stuck, one key left it standing; ${r.answer}`
+      : r.by === 'unread'
+        ? `the runner could not read it (${r.answer}) and pressed nothing`
+        : `the runner answered ${r.answer}${r.by === 'catalog' ? ' from its dialog catalog' : ', the safe answer to a dialog it does not know'}`;
   const title = `${r.session} stood on «${firstLine.trim()}»: ${did}`;
   return title.length > TITLE_MAX ? `${title.slice(0, TITLE_MAX - 1).trimEnd()}…` : title;
 }

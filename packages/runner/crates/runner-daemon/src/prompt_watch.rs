@@ -6,7 +6,7 @@
 //! startup dialog" stood on something its relay hook never answered. The box attaches on a pty it
 //! holds (`bg_session::prompt`), reads the dialog's exact text, and answers it: from the dialog
 //! catalog where the pinned version's text is known, else with Escape, which closes a Claude Code
-//! dialog without accepting it. The account's usage-limit list is core's to know first, so it is
+//! dialog without accepting it; one it does not end is told stuck. The usage-limit list is core's first, so it is
 //! reported before Escape, as it always was. A screen the box cannot read gets no key at all. Each
 //! answer is a line in the box's dialog record under the session's project, and Forge is told with
 //! the session, the text, what the session says it needs, and the answer: never silent.
@@ -23,7 +23,7 @@ pub use usage_limit::{LimitReporter, NoCore};
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use runner_core::agent_activity::now_ms;
 use runner_core::dialog_answer::{self, Asked, Via};
@@ -127,7 +127,14 @@ pub enum Outcome {
         cleared: bool,
     },
     /// Nothing was pressed: the screen could not be read, or the limit could not be reported.
-    Unread { session: String, why: String },
+    Unread {
+        session: String,
+        why: String,
+    },
+    Stuck {
+        session: String,
+        text: String,
+    },
 }
 
 /// What the box decides to press on a screen, before it presses.
@@ -136,7 +143,12 @@ pub enum Plan {
     /// Nothing readable is drawn: press nothing.
     Unread,
     /// The account's usage-limit list: tell core, then Escape.
-    Limit { reset: Option<String> },
+    Limit {
+        reset: Option<String>,
+    },
+    Account {
+        text: String,
+    },
     /// A dialog: the catalog's answer, or Escape where it is unknown.
     Press {
         text: String,
@@ -152,6 +164,9 @@ pub fn plan(version: &str, screen: &str) -> Plan {
     }
     if let Standing::UsageLimit { reset, .. } = composer::standing(screen) {
         return Plan::Limit { reset };
+    }
+    if account_dialog(&text) {
+        return Plan::Account { text };
     }
     Plan::Press {
         entry: prompt::known(version, screen),
@@ -172,7 +187,46 @@ pub struct Box_<'a> {
 #[derive(Default)]
 pub struct PromptWatch {
     raised: HashMap<String, String>,
+    held: HashMap<String, Held>,
     unread_said: Option<String>,
+}
+
+const HELD_FOR: Duration = Duration::from_secs(10 * 60);
+
+#[derive(Clone)]
+struct Held {
+    text: String,
+    told: bool,
+    at: Instant,
+}
+
+fn record(
+    dir: &Path,
+    project: Option<&str>,
+    text: &str,
+    entry: Option<&'static prompt::Entry>,
+    line: &str,
+) {
+    let asked = Asked {
+        tool: Some(entry.map_or("dialog", |e| e.name).to_string()),
+        what: text.lines().next().map(str::to_string),
+        agent: None,
+        agent_type: None,
+    };
+    dialog_answer::record_line(dir, now_ms(), project, &asked, line, Via::Watcher);
+}
+
+fn account_dialog(text: &str) -> bool {
+    let t = text.to_lowercase();
+    [
+        "session belongs to another",
+        "change login",
+        "select login method",
+        "please run /login",
+        "oauth token has expired",
+    ]
+    .iter()
+    .any(|m| t.contains(m))
 }
 
 /// A resident master's session that waits on something only a person or this box answers.
@@ -271,6 +325,8 @@ impl PromptWatch {
             out.push(o);
         }
         self.raised.retain(|id, _| standing.contains(id));
+        self.held
+            .retain(|id, h| standing.contains(id) || h.at.elapsed() < HELD_FOR);
         out
     }
 
@@ -297,6 +353,13 @@ impl PromptWatch {
                     .await
             }
         };
+        if let Some(o) = self
+            .still_stuck(id, name, &screen, state, project.as_deref(), core)
+            .await
+        {
+            return o;
+        }
+        let mut limit = false;
         let (text, entry, keys) = match plan(version, &screen) {
             Plan::Unread => {
                 let why = format!("`claude attach {id}` drew no dialog it could read");
@@ -304,7 +367,17 @@ impl PromptWatch {
                     .unread(name, id, waits, state, &why, project, core)
                     .await;
             }
+            Plan::Account { text } => {
+                self.hold(id, &text);
+                self.tell_stuck(id, name, &text, state, project.as_deref(), core)
+                    .await;
+                return Outcome::Stuck {
+                    session: name.to_string(),
+                    text,
+                };
+            }
             Plan::Limit { reset } => {
+                limit = true;
                 let secs = reset.as_deref().and_then(|r| {
                     usage_limit::resets_in_seconds(r, runner_platform::clock::now_secs())
                 });
@@ -339,20 +412,7 @@ impl PromptWatch {
             text.lines().next().unwrap_or_default()
         );
         if let Some(dir) = config_dir {
-            let asked = Asked {
-                tool: Some(entry.map_or("dialog", |e| e.name).to_string()),
-                what: text.lines().next().map(str::to_string),
-                agent: None,
-                agent_type: None,
-            };
-            dialog_answer::record_line(
-                dir,
-                now_ms(),
-                project.as_deref(),
-                &asked,
-                &line,
-                Via::Watcher,
-            );
+            record(dir, project.as_deref(), &text, entry, &line);
         }
         tracing::warn!("[prompt] {line}");
         self.raise(
@@ -366,6 +426,13 @@ impl PromptWatch {
             core,
         )
         .await;
+        if !cleared || (entry.is_none() && !limit) {
+            self.hold(id, &text);
+        }
+        if !cleared {
+            self.tell_stuck(id, name, &text, state, project.as_deref(), core)
+                .await;
+        }
         Outcome::Answered {
             session: name.to_string(),
             text,
@@ -404,6 +471,71 @@ impl PromptWatch {
         Outcome::Unread {
             session: name.to_string(),
             why: why.to_string(),
+        }
+    }
+
+    async fn still_stuck(
+        &mut self,
+        id: &str,
+        name: &str,
+        screen: &str,
+        state: &JobState,
+        project: Option<&str>,
+        core: &impl Core,
+    ) -> Option<Outcome> {
+        let Held {
+            text: held, told, ..
+        } = self.held.get(id).cloned()?;
+        if prompt::dialog_text(screen) != held {
+            self.held.remove(id);
+            return None;
+        }
+        if !told {
+            self.tell_stuck(id, name, &held, state, project, core).await;
+        }
+        Some(Outcome::Stuck {
+            session: name.to_string(),
+            text: held,
+        })
+    }
+
+    fn hold(&mut self, id: &str, text: &str) {
+        let held = Held {
+            text: text.to_string(),
+            told: false,
+            at: Instant::now(),
+        };
+        self.held.insert(id.to_string(), held);
+    }
+
+    async fn tell_stuck(
+        &mut self,
+        id: &str,
+        name: &str,
+        text: &str,
+        state: &JobState,
+        project: Option<&str>,
+        core: &impl Core,
+    ) {
+        let Some(project) = project else {
+            return;
+        };
+        let answer = format!("a person at this box answers it with `claude attach {id}`");
+        let p = SessionPrompt {
+            project_id: project,
+            session: name,
+            text,
+            needs: state.needs.as_deref(),
+            by: "stuck",
+            answer: &answer,
+        };
+        match core.raised(&p).await {
+            Ok(()) => {
+                if let Some(h) = self.held.get_mut(id) {
+                    h.told = true;
+                }
+            }
+            Err(e) => tracing::error!("[prompt] {name}: Forge was not told ({e}) it is stuck"),
         }
     }
 

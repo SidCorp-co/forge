@@ -449,7 +449,7 @@ export async function answerOf(questionId: string) {
     questionId,
     answerShape: (choice ? 'choice' : 'free_text') satisfies AnswerShape as AnswerShape,
     optionId: choice ? (answered.chosenOptionId ?? null) : null,
-    text: choice ? null : (answered.answerText ?? null),
+    text: answered.answerText ?? null,
     answeredAt: answered.answeredAt,
     answeredBy: answered.answeredBy,
     round: answered.round,

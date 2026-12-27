@@ -38,6 +38,7 @@ export const QUESTION_REFUSAL_CODES = [
 	"QUESTION_HOLD_BLOCKER_UNKNOWN",
 	/** `stillWaits` on an answer to a question whose issue is not parked at `needs_info`: there is no park to keep (ISS-1862). */
 	"QUESTION_HOLD_NOT_PARKED",
+	"QUESTION_KEEP_TAKES_REASON_ONLY",
 	/** `stillWaits.blockedBy` names an issue already closed or dropped: it holds nothing (ISS-1862). */
 	"QUESTION_HOLD_BLOCKER_DONE",
 	"QUESTION_ABOUT_UNKNOWN",
@@ -152,6 +153,12 @@ export interface AnswerHold {
 	blockedBy?: { id: string; key: string };
 	/** Whom the answer says the park still waits on, as the answerer stated it (ISS-1739). */
 	waitsOn?: WaitsOnParty;
+}
+
+export interface KeptOpen {
+	reason: string;
+	at: string;
+	by: string;
 }
 
 /**

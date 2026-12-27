@@ -1,3 +1,4 @@
+import { TERMINAL_AGENT_SESSION_STATUSES } from '@forge/contracts/session-machine';
 import { Hono } from 'hono';
 import { type AuthVars, restActor } from '../middleware/auth.js';
 import { zValidator } from '../middleware/zod-validator.js';
@@ -31,7 +32,7 @@ agentSessionLifecycleRoutes.post(
   },
 );
 
-// /cancel marks terminal as `failed` with reason='user_cancelled' (vs /:id/interrupt, which only
+// /cancel ends the session `cancelled` with reason='user_cancelled' (vs /:id/interrupt, which only
 // stops the running turn). The sweeper then routes the linked job through recovery or escalation.
 agentSessionLifecycleRoutes.post(
   '/:id/cancel',
@@ -43,7 +44,7 @@ agentSessionLifecycleRoutes.post(
 
     const { session } = await ensureSessionOwnerOrAdmin(id, userId);
 
-    if (session.status === 'completed' || session.status === 'failed') {
+    if ((TERMINAL_AGENT_SESSION_STATUSES as readonly string[]).includes(session.status)) {
       // Already terminal — return current state, idempotent.
       return c.json(await withTranscript(session));
     }

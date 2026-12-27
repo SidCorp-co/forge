@@ -5279,6 +5279,20 @@
       "when": 1854576000000,
       "tag": "0829_the_feedback_guides_teach_a_resend_key_and_that_a_request_is_agreed_before_it_is_built",
       "breakpoints": true
+    },
+    {
+      "idx": 830,
+      "version": "7",
+      "when": 1854662400000,
+      "tag": "0830_a_product_question_is_marked_as_one",
+      "breakpoints": true
+    },
+    {
+      "idx": 831,
+      "version": "7",
+      "when": 1854748800000,
+      "tag": "0831_the_needs_info_guide_teaches_keeping_a_question_open",
+      "breakpoints": true
     }
   ]
 }

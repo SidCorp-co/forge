@@ -15,6 +15,7 @@ import {
   readCarrierRows,
   type TranscriptCarrier,
 } from './session-transcript-carrier.js';
+import { isUserCancelled, notUserCancelled } from './session-transition.js';
 import {
   lockTranscript,
   readTranscript,
@@ -103,8 +104,6 @@ function getState(sessionId: string): FlushState {
  *  stored rows themselves rather than over a re-serialized copy of them. */
 const storedFingerprint = sql<string>`${transcriptFingerprint} || ':' || md5(coalesce(${agentSessions.claudeSessionId}, ''))`;
 
-const notUserCancelled = sql`not (${agentSessions.status} = 'failed' and ${agentSessions.failureReason} is not distinct from 'user_cancelled')`;
-
 interface Resumed {
   lastSeq: number;
   claudeSessionId: string | null;
@@ -155,7 +154,7 @@ async function lostWriteOutcome(
     .where(eq(agentSessions.id, agentSessionId))
     .limit(1);
   if (!now) return 'nothing-to-write';
-  if (now.status === 'failed' && now.failureReason === 'user_cancelled') {
+  if (isUserCancelled(now)) {
     logger.debug(
       log,
       'session-transcript: the session was cancelled under this derive — nothing written',
@@ -193,7 +192,7 @@ async function deriveOnce(
     .limit(1);
   if (!existing) return 'nothing-to-write';
 
-  if (existing.status === 'failed' && existing.failureReason === 'user_cancelled') {
+  if (isUserCancelled(existing)) {
     return 'nothing-to-write';
   }
 

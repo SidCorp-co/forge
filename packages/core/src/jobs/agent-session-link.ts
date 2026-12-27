@@ -2,6 +2,7 @@ import type { FailureCause } from '@forge/contracts/failure-causes';
 import { and, eq, ne, notInArray } from 'drizzle-orm';
 import {
   insertSessionRow,
+  notUserCancelled,
   sessionAudienceById,
   transitionSessions,
 } from '../agent-sessions/index.js';
@@ -303,8 +304,12 @@ export async function syncAgentSessionLifecycle(
           : { failureReason: null, failureDetail: null, updatedAt: new Date() },
       where:
         status === 'failed' && SYNTHETIC_REAP_ERRORS.has(job.error ?? '')
-          ? and(eq(agentSessions.id, job.agentSessionId), ne(agentSessions.status, 'failed'))
-          : eq(agentSessions.id, job.agentSessionId),
+          ? and(
+              eq(agentSessions.id, job.agentSessionId),
+              ne(agentSessions.status, 'failed'),
+              notUserCancelled,
+            )
+          : and(eq(agentSessions.id, job.agentSessionId), notUserCancelled),
       reason: `job_${outcome}`,
       actor: { type: 'system' },
       source: 'lifecycle-sync',

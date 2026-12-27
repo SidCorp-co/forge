@@ -38,6 +38,15 @@ const ENDED: readonly AgentSessionStatus[] = TERMINAL_AGENT_SESSION_STATUSES;
 
 const CANCEL_REASONS: readonly string[] = ['user_cancelled', 'pipeline_cancelled'];
 
+export function isUserCancelled(row: { status: string; failureReason: string | null }): boolean {
+  return (
+    (row.status === 'cancelled' || row.status === 'failed') &&
+    row.failureReason === 'user_cancelled'
+  );
+}
+
+export const notUserCancelled = sql`not (${agentSessions.status} in ('cancelled', 'failed') and ${agentSessions.failureReason} is not distinct from 'user_cancelled')`;
+
 /** A session end that stops the run on purpose (agent-run-standing, `cancelled`). */
 function isCancelEnd(args: { to: string; reason?: string | null }): boolean {
   return (

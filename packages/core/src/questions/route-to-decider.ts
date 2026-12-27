@@ -48,7 +48,7 @@ export async function routeToProductDeciderAs(args: {
   const decider = (await representativeOf(row.projectId)).userId;
   await db
     .update(agentQuestions)
-    .set({ askedOfUserId: decider, updatedAt: new Date() })
+    .set({ askedOfUserId: decider, askedAsProduct: true, updatedAt: new Date() })
     .where(eq(agentQuestions.id, row.id));
   const delivery = await deliverToDecider({
     projectId: row.projectId,

@@ -18,6 +18,7 @@ import type {
   AnswerCredential,
   AnswerHold,
   AnswerResume,
+  KeptOpen,
   QuestionAbout,
 } from '@forge/contracts/questions';
 
@@ -90,6 +91,7 @@ type StepCommon = {
   sensitive?: boolean;
   /** What the answer said the issue still waits on (ISS-257). */
   hold?: AnswerHold;
+  kept?: KeptOpen;
   /** What the answer did to the issue it stopped, written by the answer resume (ISS-258). */
   resume?: AnswerResume;
   /**
@@ -108,6 +110,7 @@ export type ChoiceStep = StepCommon & {
   chosenOptionId?: string;
   /** The words a `takesText` option was answered with, beside the option chosen (ISS-826). */
   chosenText?: string;
+  answerText?: string;
 };
 
 export type FreeTextStep = StepCommon & {
@@ -199,6 +202,7 @@ export const agentQuestions = pgTable(
      * you, the waits list, the morning reminder and the owner-wait hand-over name only this person.
      */
     askedOfUserId: uuid('asked_of_user_id').references(() => users.id, { onDelete: 'set null' }),
+    askedAsProduct: boolean('asked_as_product').notNull().default(false),
     addressedToUserId: uuid('addressed_to_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),

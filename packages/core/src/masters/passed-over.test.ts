@@ -3,8 +3,7 @@ import { admissibleLine } from './admissible-line.js';
 import { silentlyPassedOver } from './passed-over.js';
 import { issueLine } from './work-lines.js';
 
-// ISS-1706: sid-growth's master was placed six times over a high issue and each pass ended with no
-// run declared and not one word on the issue. A pass over an urgent issue is said or it is a silence.
+// ISS-1706: a pass over an urgent issue is said or it is a silence.
 // @direct-test-of packages/core/src/masters/admissible-line.ts
 
 const high = { issueId: 'i88', priority: 'high' };
@@ -30,12 +29,42 @@ describe('silentlyPassedOver: an urgent issue a pass ended over without a run or
   });
 });
 
+describe('ISS-2284 c75: a word or a run since the issue became ready is not forgotten', () => {
+  const readyAt = new Date('2026-12-08T10:00:00Z');
+  const now = new Date('2026-12-08T21:00:00Z');
+  const lastShort = { ...ended, startedAt: new Date('2026-12-08T20:00:00Z') };
+  it('names none where an earlier pass declared a run over it', () => {
+    const ready = [{ issueId: 'i88', readyAt, declared: true }];
+    expect(silentlyPassedOver([high], lastShort, [], ready, now)).toEqual([]);
+  });
+  it('names none where a decision stands from a pass before the last', () => {
+    const ready = [{ issueId: 'i88', readyAt, declared: false }];
+    expect(
+      silentlyPassedOver([high], lastShort, decided('2026-12-08T11:00:00Z'), ready, now),
+    ).toEqual([]);
+  });
+  it('names one whose only decision is older than it became ready, or has lapsed', () => {
+    const ready = [{ issueId: 'i88', readyAt, declared: false }];
+    expect(
+      silentlyPassedOver([high], lastShort, decided('2026-12-08T09:00:00Z'), ready, now),
+    ).toEqual([high]);
+    const lapsed = [
+      {
+        issueId: 'i88',
+        at: new Date('2026-12-08T11:00:00Z'),
+        until: new Date('2026-12-08T12:00:00Z'),
+      },
+    ];
+    expect(silentlyPassedOver([high], lastShort, lapsed, ready, now)).toEqual([high]);
+  });
+});
+
 describe('the next pass is told, and the digest moves so it is asked', () => {
   const row = { issueId: 'i88', issueKey: 'ISS-88', priority: 'high' };
   const slots = { held: 1, inUse: 0 };
   it('names the issue and the way to say why, only where it was passed over', () => {
     expect(admissibleLine([{ ...row, passedOver: true }], slots)).toContain(
-      'Your last pass ended with ISS-88 admissible and urgent, no run declared and no decision recorded on it',
+      'Your last pass ended with ISS-88 admissible and urgent, and no pass has declared a run or recorded a decision on it since it became ready',
     );
     expect(admissibleLine([row], slots)).not.toContain('Your last pass ended');
   });

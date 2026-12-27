@@ -254,10 +254,7 @@ async function refuseFinishedWork(executor: QuestionExecutor, issueId: string | 
   }
 }
 
-/**
- * The one path every door's question is written through: shape, owning project,
- * live issue, row.
- */
+/** The one path every door's question is written through: shape, owning project, live issue, row. */
 export async function insertAskedQuestion(executor: QuestionExecutor, input: AskInput) {
   checkAnswer(input.answer, input.askedByRun === true && input.blockerKind === 'human');
   refuseUnanswerableAsk(input);
@@ -409,7 +406,6 @@ async function insertQuestion(executor: QuestionExecutor, input: AskInput, about
       `questions: a ${input.origin.kind} question belongs to no issue${input.origin.kind === 'channel_gate' ? ' and no session' : ''}, and this one names one`,
     );
   }
-  const origin = input.origin ?? (await resolveAskOrigin(executor, input.agentSessionId));
   const first = step(1, input.prompt, input.answer, input.sensitive, input.plain);
   const agent = Boolean(input.askedByAgent || input.askedByRun);
   const twin = input.origin
@@ -428,12 +424,13 @@ async function insertQuestion(executor: QuestionExecutor, input: AskInput, about
       askedBy: input.askedBy,
       blockerKind: input.blockerKind,
       askedOfUserId: input.askedOfUserId,
+      askedAsProduct: input.product === true,
       addressedToUserId: input.addressedToUserId,
       serious: input.serious === true,
       rule: input.rule ?? null,
       steps: [first],
       assumed: scrubSecretsDeep(input.assumed),
-      origin,
+      origin: input.origin ?? (await resolveAskOrigin(executor, input.agentSessionId)),
       maxRounds: input.maxRounds ?? 3,
       claimsHeld: input.cost?.claimsHeld ?? 0,
       workspacesPinned: input.cost?.workspacesPinned ?? 0,
@@ -459,7 +456,7 @@ async function insertQuestion(executor: QuestionExecutor, input: AskInput, about
 }
 export function answeredBody(step: QuestionStep | undefined): string {
   if (!step) return '';
-  if (!isChoiceStep(step)) return step.answerText ?? '';
+  if (!isChoiceStep(step) || !step.chosenOptionId) return step.answerText ?? '';
   const label = step.options.find((o) => o.id === step.chosenOptionId)?.label ?? '';
   // an option answered in words reads as the option and what it was answered with (ISS-826)
   return step.chosenText ? `${label}: ${step.chosenText}` : label;

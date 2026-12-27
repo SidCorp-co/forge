@@ -20,6 +20,7 @@ export interface Owing {
   rule?: string | null | undefined;
   /** Where it was asked: a relayed permission prompt is a person's on any profile (ISS-1268 B3). */
   origin?: { kind: string } | null | undefined;
+  askedAsProduct?: boolean | undefined;
 }
 
 /**
@@ -31,12 +32,11 @@ export const isPermissionPrompt = (owing: Pick<Owing, 'origin'>): boolean =>
   owing.origin?.kind === 'permission_prompt';
 
 /**
- * Why an agent may decide a question on `projectId` itself, or null where it is a person's: it names
- * a rule of the project asking for that person's act, or the project is strict and the question
- * serious. A stored rule was checked when the question was asked (`owedBlockerOf`).
+ * Why an agent may decide a question on `projectId` itself, or null where it is a person's: a project
+ * rule or a product ask names that person, or the project is strict and the question serious.
  */
 export async function agentDecidesWhy(projectId: string, owing: Owing): Promise<string | null> {
-  if (owing.rule || isPermissionPrompt(owing)) return null;
+  if (owing.rule || owing.askedAsProduct || isPermissionPrompt(owing)) return null;
   const profile = await readGateProfile(projectId);
   if (profile === 'strict') {
     return owing.serious
@@ -50,6 +50,9 @@ export async function agentDecidesWhy(projectId: string, owing: Owing): Promise<
 export function personsBecause(owing: Owing): string {
   if (isPermissionPrompt(owing)) {
     return 'a Claude Code permission prompt, which only a person grants';
+  }
+  if (owing.askedAsProduct) {
+    return 'this is a product question put to the person who decides it';
   }
   return owing.rule
     ? `this question names the project rule \`${owing.rule}\`, which asks a person's act`

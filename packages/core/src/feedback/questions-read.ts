@@ -34,7 +34,9 @@ function answerOf(step: Asked['steps'][number] | undefined): string | null {
   if (!step) return null;
   if (isChoiceStep(step)) {
     const chosen = chosenOptionIdOf(step);
-    return chosen ? (step.options.find((o) => o.id === chosen)?.label ?? null) : null;
+    return chosen
+      ? (step.options.find((o) => o.id === chosen)?.label ?? null)
+      : (step.answerText ?? null);
   }
   return step.answerText ?? null;
 }

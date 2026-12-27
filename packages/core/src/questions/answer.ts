@@ -33,7 +33,8 @@ import { answeredBody, optionPermission, refuseQuestion, view } from './write.js
 /** An option, with the words it is answered in where it takes them (`takesText`, ISS-826); or a free answer. */
 export type GivenAnswer =
   | { kind: 'option'; optionId: string; text?: string }
-  | { kind: 'text'; text: string };
+  | { kind: 'text'; text: string }
+  | { kind: 'keep' };
 
 /** What the answerer says the issue still waits on; `blockedBy` is an issue uuid of the question's project. */
 export type StillWaits = { reason: string; blockedBy?: string; waitsOn?: WaitsOnParty };
@@ -64,9 +65,7 @@ export function mayAnswerFreeText(facts: PermissionFacts | null): boolean {
 
 type QuestionRow = typeof agentQuestions.$inferSelect;
 
-/** The row-level refusals: not answerable here, not open, past its deadline, a note it cannot
- *  carry, a stale round, or an answer of the wrong shape. Answers the round being answered. */
-function refuseAnswerTo(row: QuestionRow, args: AnswerInput, now: Date): QuestionStep {
+function refuseClosed(row: QuestionRow, now: Date): QuestionStep {
   if (row.batchId) {
     throw refuseQuestion(
       'QUESTION_IN_QUESTIONNAIRE',
@@ -87,6 +86,20 @@ function refuseAnswerTo(row: QuestionRow, args: AnswerInput, now: Date): Questio
   }
   const current = row.steps[row.steps.length - 1];
   if (!current) throw new Error(`question ${row.id} has no round to answer`);
+  return current;
+}
+
+function refuseStaleRound(current: QuestionStep, round: number): void {
+  if (current.round !== round) {
+    throw refuseQuestion(
+      'QUESTION_ROUND_STALE',
+      `this answer names round ${round} and the question is on round ${current.round} — the round you were shown has been superseded`,
+    );
+  }
+}
+
+function refuseAnswerTo(row: QuestionRow, args: AnswerInput, now: Date): QuestionStep {
+  const current = refuseClosed(row, now);
   const decision = isChoiceStep(current) && isStewardDecisionQuestion(current.options);
   // an agent deciding a question a person was asked records why on the round (REQ-79 BC-14)
   const agentsReason = args.agency === 'agent' && row.blockerKind !== 'master_or_peer';
@@ -102,14 +115,11 @@ function refuseAnswerTo(row: QuestionRow, args: AnswerInput, now: Date): Questio
       'a note travels only with an answer that carries it somewhere, and this question carries none — a channel gate, a relayed permission prompt, a steward decision and an agent deciding what a person was asked take one; here, answer with the option alone',
     );
   }
-  if (current.round !== args.round) {
-    throw refuseQuestion(
-      'QUESTION_ROUND_STALE',
-      `this answer names round ${args.round} and the question is on round ${current.round} — the round you were shown has been superseded`,
-    );
-  }
+  refuseStaleRound(current, args.round);
   const choice = isChoiceStep(current);
-  if (choice !== (args.answer.kind === 'option')) {
+  if (choice && args.answer.kind === 'text' && !decision && takesDecidersWords(row)) {
+    refuseWordsWithoutDecision(row, current, args.answer.text, args.source);
+  } else if (choice !== (args.answer.kind === 'option')) {
     throw refuseQuestion(
       'QUESTION_ANSWER_WRONG_SHAPE',
       choice
@@ -118,6 +128,29 @@ function refuseAnswerTo(row: QuestionRow, args: AnswerInput, now: Date): Questio
     );
   }
   return current;
+}
+
+const takesDecidersWords = (row: QuestionRow) =>
+  row.origin?.kind !== 'channel_gate' && row.origin?.kind !== 'permission_prompt';
+
+function refuseWordsWithoutDecision(
+  row: QuestionRow,
+  current: QuestionStep,
+  text: string,
+  source: AnswerSourceRecord | undefined,
+): void {
+  if (!source) {
+    throw refuseQuestion(
+      'QUESTION_ANSWER_WRONG_SHAPE',
+      `round ${current.round} offers options and this answer carries text with no evidence: reply with the number of the option meant, or, where the person who decides it answered in other words, record them for this question (\`POST /api/projects/:id/support/room-decisions\` with \`question: ${row.id}\`) and send those words as \`text\` beside \`source: { decision }\``,
+    );
+  }
+  if (text.trim() !== source.value.trim()) {
+    throw refuseQuestion(
+      'QUESTION_ANSWER_WRONG_SHAPE',
+      `words outside the options are ${source.by}'s own, as recorded: send \`text\` as decision ${source.key} holds it, ${JSON.stringify(source.value)}`,
+    );
+  }
 }
 
 /**
@@ -185,6 +218,33 @@ async function holdOf(
   );
   const key = (await issueDisplayIds([blocker.id], tx)).get(blocker.id) ?? blocker.id;
   return { reason, blockedBy: { id: blocker.id, key }, ...waitsOn };
+}
+
+async function keepOpen(tx: Tx, row: QuestionRow, args: AnswerInput, now: Date) {
+  const current = refuseClosed(row, now);
+  refuseStaleRound(current, args.round);
+  requireDeclaredOr(args.facts, 'project.write', 'keeping a question open');
+  const extra = [
+    args.note !== undefined ? '`note`' : null,
+    args.source ? '`source`' : null,
+    args.stillWaits?.blockedBy ? '`stillWaits.blockedBy`' : null,
+    args.stillWaits?.waitsOn ? '`stillWaits.waitsOn`' : null,
+  ].filter((f): f is string => f !== null);
+  if (extra.length > 0) {
+    throw refuseQuestion(
+      'QUESTION_KEEP_TAKES_REASON_ONLY',
+      `\`stillWaits\` with no optionId or text answers nothing: the question stays open and owed by whoever owed it, so it takes \`reason\` alone, not ${extra.join(', ')}. Send { round, stillWaits: { reason } }, or answer the question`,
+    );
+  }
+  const hold = await holdOf(tx, row, args);
+  if (!hold) throw new Error(`question ${row.id}: an act with no answer carried no \`stillWaits\``);
+  const kept = { reason: hold.reason, at: now.toISOString(), by: args.by };
+  const steps = row.steps.map((s, i) => (i === row.steps.length - 1 ? { ...s, kept } : s));
+  await tx
+    .update(agentQuestions)
+    .set({ steps, updatedAt: now })
+    .where(eq(agentQuestions.id, row.id));
+  return { ...row, steps };
 }
 
 /**
@@ -258,7 +318,7 @@ async function answerRound(
       ...(args.source ? { source: args.source } : {}),
     };
   }
-  if (!isChoiceStep(current) && args.answer.kind === 'text') {
+  if (args.answer.kind === 'text') {
     const text = args.answer.text.trim();
     if (!text) {
       throw refuseQuestion(
@@ -349,6 +409,7 @@ export async function answerQuestionIn(tx: Tx, args: AnswerInput) {
       .for('update');
     if (!row) throw notFound(`no question ${args.questionId}`);
     const now = new Date();
+    if (args.answer.kind === 'keep') return keepOpen(tx, row, args, now);
     const current = refuseAnswerTo(row, args, now);
     const hold = await holdOf(tx, row, args);
     const round = await answerRound(tx, row, current, args, now);

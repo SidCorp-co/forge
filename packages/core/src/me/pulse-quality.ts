@@ -90,6 +90,8 @@ async function readSessionFailures(scope: ReturnType<typeof idList>) {
     SELECT failure_reason AS reason, count(*)::int AS n
     FROM agent_sessions
     WHERE project_id IN (${scope}) AND status = 'failed' AND created_at >= ${windowExpr}
+      AND failure_reason IS DISTINCT FROM 'user_cancelled'
+      AND failure_reason IS DISTINCT FROM 'pipeline_cancelled'
     GROUP BY 1
   `)) as unknown as Array<{ reason: string | null; n: number }>;
   return foldSessionFailures(rows.map((r) => ({ reason: r.reason, count: Number(r.n) })));

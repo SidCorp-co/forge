@@ -105,7 +105,12 @@ export async function assertTokenMayAnswer(token: {
     const carried = () =>
       token.source ? resolveAnswerSource(seen as never, token.source.decision) : undefined;
     if (seen.blockerKind === 'master_or_peer') return carried();
-    const owing = { serious: seen.serious, rule: seen.rule, origin: seen.origin };
+    const owing = {
+      serious: seen.serious,
+      rule: seen.rule,
+      origin: seen.origin,
+      askedAsProduct: seen.askedAsProduct,
+    };
     const why = await agentDecidesWhy(seen.projectId as string, owing);
     // a person's question settles only by the decision that person recorded; a permission prompt, never
     if (why === null) {
@@ -139,16 +144,20 @@ export async function answerWithToken(args: {
   agency: ActorAgency;
 }) {
   const { token } = args;
-  const source = await assertTokenMayAnswer({
-    ...token,
-    agency: args.agency,
-    note: args.body.note,
-    source: args.body.source,
-  });
+  const given = givenAnswerOf(args.body);
+  const source =
+    given.answer.kind === 'keep'
+      ? undefined
+      : await assertTokenMayAnswer({
+          ...token,
+          agency: args.agency,
+          note: args.body.note,
+          source: args.body.source,
+        });
   return answerAs({
     ...(source ? { source } : {}),
     questionId: token.questionId,
-    ...givenAnswerOf(args.body),
+    ...given,
     userId: token.userId,
     agency: args.agency,
     via: await doorOfToken(token.tokenId),

@@ -2,6 +2,8 @@
 //! which process, which incarnation, its end, its placement and a message into it. The questions
 //! the box used to ask tmux of a pane, asked of the roster.
 
+use runner_platform::proc::start_ticks;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -24,6 +26,35 @@ pub enum Presence {
 }
 
 pub async fn presence(name: &str) -> Presence {
+    let read = listed(name).await;
+    let mut seen = SEEN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    match &read {
+        Presence::Alive(s) => {
+            if let Some((pid, start)) = s.pid.and_then(|p| Some((p, start_ticks(p)?))) {
+                seen.insert(name.to_string(), (pid, start));
+            }
+        }
+        Presence::Gone => {
+            if let Some((pid, start)) = seen.get(name) {
+                if start_ticks(*pid).as_ref() == Some(start) {
+                    return Presence::Unanswered(format!(
+                        "the session list leaves {name} out while its process {pid} still runs"
+                    ));
+                }
+                seen.remove(name);
+            }
+        }
+        Presence::Unanswered(_) => {}
+    }
+    read
+}
+
+static SEEN: std::sync::LazyLock<std::sync::Mutex<HashMap<String, (u32, String)>>> =
+    std::sync::LazyLock::new(Default::default);
+
+async fn listed(name: &str) -> Presence {
     match roster::list().await {
         Ok(all) => roster::named(&all, name)
             .filter(|s| s.is_live())
@@ -94,8 +125,13 @@ pub async fn kill(name: &str) -> Result<(), String> {
             }
         }
     }
-    match presence(name).await {
-        Presence::Gone => Ok(()),
+    match listed(name).await {
+        Presence::Gone => {
+            SEEN.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .remove(name);
+            Ok(())
+        }
         Presence::Alive(s) => Err(format!(
             "[BG_STOP_REFUSED] {name} still runs as {} after `claude stop`{}",
             s.id.unwrap_or_default(),
@@ -424,5 +460,36 @@ mod unconfirmed_tests {
         // a confirmed delivery resets: the next one says it in full again
         forget_unconfirmed("m-a");
         assert!(unconfirmed_said("m-a", "m", &busy).contains("cause: it is busy"));
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod unlisted_tests {
+    use super::*;
+    use crate::bg_session::fake_claude::FakeClaude;
+
+    fn roster_of(name: &str, pid: u32) -> String {
+        format!(
+            r#"[{{"pid":{pid},"id":"ab12","kind":"background","sessionId":"s-1","name":"{name}","status":"busy"}}]"#
+        )
+    }
+
+    #[tokio::test]
+    async fn a_session_left_out_of_the_list_is_not_gone_while_its_process_runs() {
+        let mut process = std::process::Command::new("sleep")
+            .arg("60")
+            .spawn()
+            .unwrap();
+        let name = "forge-master-unlisted";
+        let fake = FakeClaude::new("unlisted", &roster_of(name, process.id()));
+        assert!(matches!(presence(name).await, Presence::Alive(_)));
+        fake.roster("[]");
+        match presence(name).await {
+            Presence::Unanswered(why) => assert!(why.contains(&process.id().to_string()), "{why}"),
+            _ => panic!("a session whose process runs read as gone or alive"),
+        }
+        process.kill().unwrap();
+        process.wait().unwrap();
+        assert!(matches!(presence(name).await, Presence::Gone));
     }
 }

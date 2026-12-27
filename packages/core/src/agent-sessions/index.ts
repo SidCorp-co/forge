@@ -54,6 +54,7 @@ export {
   stampFinalizeAttempt,
 } from './session-transcript.js';
 export {
+  notUserCancelled,
   retryOwedHandBacks,
   SWEEP_SESSION_COLUMNS,
   settleHandBacks,

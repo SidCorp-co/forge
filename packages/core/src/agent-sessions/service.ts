@@ -102,13 +102,13 @@ export async function deleteSession(sessionId: string): Promise<void> {
 const sessionGone = () => notFound('agent session not found');
 
 /**
- * Fail a live session as `user_cancelled`, compare-and-set on the live statuses so a worker write
+ * End a live session `cancelled` as `user_cancelled`, compare-and-set on the live statuses so a worker write
  * that landed in between is not stomped; null when the session was no longer live.
  */
 export async function cancelSession(sessionId: string, actor: KernelActor) {
   const [row] = (
     await transitionSessions(db, {
-      to: 'failed',
+      to: 'cancelled',
       set: { failureReason: 'user_cancelled', updatedAt: new Date() },
       where: and(
         eq(agentSessions.id, sessionId),

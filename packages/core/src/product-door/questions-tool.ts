@@ -121,6 +121,10 @@ const CARDS = {
         do: 'answer with the round you showed them and their option or their words as text; a note carries their why',
       },
       {
+        when: 'what you read settles nothing and is not the asked person’s word, yet the park should not be counted as answered again',
+        do: 'send round and stillWaits { reason } alone, with no optionId and no text: the question stays open',
+      },
+      {
         when: 'the answer does not settle what the park waited on (the resource is still missing, the decision not made), or the person rules the issue must keep waiting behind other work',
         do: 'answer with stillWaits { reason, blockedBy?, waitsOn? } (waitsOn: owner, ba, person, peer or master); without it any answer returns the issue to open and into the ready queue',
       },

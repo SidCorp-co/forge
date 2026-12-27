@@ -1245,9 +1245,9 @@
     "by": "ISS-1536"
   },
   "cases.say": {
-    "hash": "cc2b8561b0905bf1",
+    "hash": "374bbac4e8ef18ab",
     "on": "2026-12-27",
-    "by": "ISS-1603"
+    "by": "ISS-2282"
   },
   "channel.contracts": {
     "hash": "c06a11ebf39482e2",
@@ -1690,9 +1690,9 @@
     "by": "ISS-1251"
   },
   "questions.answer": {
-    "hash": "e06fb148da45a76b",
-    "on": "2026-12-20",
-    "by": "ISS-1756"
+    "hash": "3a442afe43fe5629",
+    "on": "2026-12-27",
+    "by": "ISS-2282"
   },
   "questions.ask": {
     "hash": "a7a70be7f34c0d27",

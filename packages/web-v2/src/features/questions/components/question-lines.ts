@@ -23,6 +23,7 @@ export function isAnswerable(question: AgentQuestion): boolean {
 export function answeredWith(last: QuestionStep | undefined, t: Copy): string {
   if (!last) return t("agents.question.noRound");
   if (!isChoiceStep(last)) return last.answerText ?? t("agents.question.inWords");
+  if (!last.chosenOptionId && last.answerText) return last.answerText;
   const label = last.options.find((o) => o.id === last.chosenOptionId)?.label ?? last.chosenOptionId ?? t("agents.question.optionGone");
   return last.chosenText ? `${label}: ${last.chosenText}` : label;
 }
