@@ -23,7 +23,6 @@ const HEAD = "mb-1.5 text-11-5 font-semibold uppercase tracking-wide text-muted"
 export function attentionOf(page: ReleasePage, t: Copy): { key: string; text: string; detail?: string }[] {
   const removed = removedLines(page);
   const unproven = unprovenAttentionOf(page, t, withoutCriterionCode);
-  // a landing recorded failing is said once: by the failing criteria where the page names them
   const failing = unproven.some((u) => u.key === "failing") ? 0 : (page.header.shippedFailing?.count ?? 0);
   return [
     ...(failing > 0 ? [{ key: "failing", text: t("releases.attention.failing", { n: failing }) }] : []),

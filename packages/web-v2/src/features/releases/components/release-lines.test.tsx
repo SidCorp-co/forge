@@ -43,7 +43,7 @@ describe("a release opens on its hero (ISS-1308)", () => {
     const bare = { ...page, improvements: page.improvements.map((c) => ({ ...c, visual: null, ui: true })) };
     render(<ReleaseHero page={bare} authed act={<button type="button">Approve</button>} />);
     expect(screen.queryByTestId("hero-cover")).toBeNull();
-    expect(screen.getByTestId("hero-cover-none")).toHaveTextContent("No clip yet");
+    expect(screen.getByTestId("hero-cover-none")).toHaveTextContent("Not shot");
     expect(within(screen.getByTestId("release-hero")).getByRole("button", { name: "Approve" })).toBeTruthy();
     expect(screen.queryByTestId("hero-media")).toBeNull();
   });

@@ -1,11 +1,6 @@
-// A release's lines as mockup MK-13 draws them (ISS-1308): a hero with its name, cover clip and
-// counts, its summary opening under the name; What's new as feature rows, each beside the clip or
-// shots its judge marked; Fixed as compact rows with thumbnails, a line whose landing touched no
-// screen saying so; and, on the developer view, the lines that touched a screen and show nothing,
-// counted. No issue key, commit or file name is on the reader's face: a line is its note's words and
-// its picture. A line's sentence opens in a card over the page on a click, a tap, Enter or Space, never
-// on hover alone and never in place (REQ-43 r3 BC-15), and so does the release's summary from its name:
-// the first view holds no paragraph and stays within its word budget (ISS-1368).
+// A release's lines (mockup MK-13, ISS-1308): the hero, What's new and Fixed by screen, and the
+// developer view's lines that owe a visual. No issue key, commit or file name is on the reader's face.
+// A sentence opens in a card over the page, never on hover alone or in place (REQ-43 r3 BC-15).
 
 import type { ReleasePage } from "@forge/contracts/release-page";
 import { releaseVisualCounts } from "@forge/contracts/release-visual";
@@ -40,17 +35,11 @@ function Count({ n, label, title, testId }: { n: string | number; label: string;
 
 /** What a signed-in release page puts in its hero beside the page read's own words; a share passes none. */
 export interface HeroExtras {
-  /** The record's state where the hero says where the release runs; a share reads them off the page. */
   record?: Pick<ReleaseDetail, "at" | "deployed" | "ownerDeploys"> | undefined;
-  /** The reader's one act, or the next step in words. */
   act?: ReactNode;
 }
 
-/**
- * The release's name, date, place, summary, counts and the reader's one act, beside its cover clip or
- * why it has none (REQ-40 BC-1, BC-2, BC-3). The criteria-passed count is the release record's one
- * weighing (`header.verified`), and the page's only proof count (BC-5).
- */
+/** The hero (REQ-40 BC-1..3). Its criteria count is the record's one weighing, the page's only one (BC-5). */
 export function ReleaseHero({ page, authed, record, act }: { page: ReleasePage; authed: boolean } & HeroExtras) {
   const t = useCopy();
   const time = useTimeFormat();
@@ -198,7 +187,6 @@ function NewLine({ c, authed }: { c: Change; authed: boolean }) {
   );
 }
 
-/** Lines under the screen each is met on; a release whose screens nobody names draws them with no heading. */
 function ByScreen({ changes, testId, children }: { changes: Change[]; testId?: string; children: (c: Change) => ReactNode }) {
   const t = useCopy();
   const groups = byScreen(changes);

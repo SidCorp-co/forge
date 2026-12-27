@@ -130,7 +130,7 @@ describe("the release page in the report shape (ISS-1001)", () => {
     );
     renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
     const items = await screen.findAllByTestId("page-attention-item");
-    expect(items.map((i) => i.textContent)).toEqual(["Criteria failing", "Criteria unproven", "Criteria not judged", "Not approved yet"]);
+    expect(items.map((i) => i.textContent)).toEqual(["Criteria failing", "Criteria unproven", "Criteria not judged", "Not approved"]);
     fireEvent.click(within(items[2]).getByRole("button"));
     expect(screen.getByTestId("page-attention-detail")).toHaveTextContent("A phone reads it.");
     // the toggle beside the marks still shows only the unproven ones, and says no number

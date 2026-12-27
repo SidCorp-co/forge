@@ -33,8 +33,6 @@ export const BUDGETS: Record<string, ScreenBudget> = {
   "feedback-list": { budget: 100 },
   "feedback-detail": { budget: 90 },
   "releases-list": { budget: 90 },
-  // REQ-40 r5 BC-1..3, BC-15: the face carries its date, place, the summary's first sentence, the
-  // criteria passed, the next step, screen names and why a line shows nothing, about 25 words above 80.
   "release-detail": { budget: 105 },
   // REQ-43 r3 BC-14 (owner, 2026-11-10): the designs' states flow above the list, each with its
   // count, 6 words above the 60 it drew.
