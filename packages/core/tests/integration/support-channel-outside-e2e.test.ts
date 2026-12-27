@@ -101,8 +101,6 @@ describe('REQ-75 r6: a group an outside agent answers keeps its channel record (
     await none('support_channels', sql`project_id = ${w.projectId}::uuid`);
   });
 
-  // ISS-2289: `buildRoutes` drops a binding with no `rids`, so this one was accepted, read healthy
-  // and heard nothing
   it('refuses an active Rocket.Chat binding that names no group, and writes none', async () => {
     const spare = (await createTestProject(w.ownerId)).id;
     await addProjectMember(spare, w.ownerId, 'owner');

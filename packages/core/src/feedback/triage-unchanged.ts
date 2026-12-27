@@ -109,11 +109,6 @@ export async function unchangedTriageRefusal(
   );
 }
 
-/**
- * A triage that would file an issue for an item already routed to one that still stands (a draft
- * included) is refused: the standing issue is improved, or dropped before another is filed. A dropped
- * or closed carrier stands for nothing, and a triage naming an existing issue files none.
- */
 export async function secondIssueRefusal(
   tx: Tx,
   row: Row,

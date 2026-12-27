@@ -29,11 +29,9 @@ import {
 } from './service.js';
 
 /**
- * UC15: a project admin person deletes what the reporter gave — the text, its messages and repeat
- * reports, the attachments and
- * mockups with their bytes, the embedding, the clarification answers, the suggestion payloads
- * quoting it, and every reproduce recording of it with its events and timeline (REQ-41) — and keeps
- * the keyed row as a tombstone so every link to it still resolves.
+ * UC15: a project admin person deletes what the reporter gave — the text, messages, repeat reports,
+ * attachments and mockups with their bytes, the embedding, the clarification answers, the suggestion
+ * payloads quoting it, and every reproduce recording of it (REQ-41) — keeping the row as a tombstone.
  */
 /** What stands in for a reporter's words once they are deleted; where_seen stays non-null for a screen item. */
 const REDACTED = 'reporter data deleted';
@@ -107,7 +105,6 @@ export async function redactReporterData(input: {
           ),
         ),
       );
-    // a message or a repeat report is free text about the reporter, whoever typed it
     await tx
       .update(feedbackMessages)
       .set({ body: REDACTED })
@@ -116,7 +113,10 @@ export async function redactReporterData(input: {
       .update(feedbackOccurrences)
       .set({ said: REDACTED })
       .where(
-        and(eq(feedbackOccurrences.feedbackId, row.id), sql`${feedbackOccurrences.said} IS NOT NULL`),
+        and(
+          eq(feedbackOccurrences.feedbackId, row.id),
+          sql`${feedbackOccurrences.said} IS NOT NULL`,
+        ),
       );
     await tx
       .update(feedback)

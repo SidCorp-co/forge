@@ -49,10 +49,6 @@ export class SourceHostCallError extends Error {
   }
 }
 
-/**
- * A write whose answer never came, or came as the host's own failure: the host may have made it, so
- * it is never answered as refused with nothing written.
- */
 export class SourceHostOutcomeUnknown extends Error {
   constructor(message: string) {
     super(message);

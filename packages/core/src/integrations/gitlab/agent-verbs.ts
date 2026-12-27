@@ -51,7 +51,6 @@ export function gitlabAgentVerbs(
     return { id: written.id, created_at: written.created_at ?? null };
   };
 
-  // only a create never sent or explicitly refused (a 4xx, a held 429) wrote nothing
   const create = async (args: Parameters<SourceHost['openChangeRequest']>[0]) => {
     try {
       return await client.json<MergeRequestBody>('POST', client.project('/merge_requests'), {
@@ -170,7 +169,6 @@ export function gitlabAgentVerbs(
       try {
         written = await note(number, body);
       } catch (err) {
-        // with no approval before it the note is the whole write, so its failure is the call's
         if (event !== 'APPROVE') throw err;
         unwritten = client.scrub(err instanceof Error ? err.message : String(err));
       }

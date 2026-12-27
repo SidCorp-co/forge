@@ -53,7 +53,6 @@ const directAddSchema = z.object({
 // `grants` replaces the membership's grant list whole and is refused when it would drop a held grant
 // unless `replace: true` (ISS-1953); `addGrants` / `removeGrants` change named grants and restate
 // nothing. Every name is from `@forge/contracts/permissions:PROJECT_PERMISSIONS`.
-// a key dropped in silence turned a grant asked "for a time" into a permanent one
 const NOT_TAKEN = `this door takes role, grants, addGrants, removeGrants and replace, and no other field. A grant has no end here: nothing expires it or restores what a \`grants\` list replaced, so nothing was written. To lend a permission, send \`addGrants\` and, when the time is up, \`removeGrants\` with the same names.`;
 
 const patchMemberSchema = z
@@ -68,7 +67,7 @@ const patchMemberSchema = z
     {
       error: (issue) =>
         issue.code === 'unrecognized_keys'
-          ? `\`${issue.keys.join('\`, \`')}\`: ${NOT_TAKEN}`
+          ? `\`${issue.keys.join('`, `')}\`: ${NOT_TAKEN}`
           : undefined,
     },
   )

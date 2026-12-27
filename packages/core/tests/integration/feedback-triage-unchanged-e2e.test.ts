@@ -224,7 +224,6 @@ describe('an item standing on an issue gets no second one (ISS-2289, FB-1524)', 
 
   it('refuses the direct triage, the proposal and the accept by name, filing nothing', async () => {
     const fb = await fileBug('Cards vanish on save');
-    // the steward read the item as new and held this; the master routed it first
     const id = (await ok(propose(fb, filing), 201)).suggestion.id as string;
     const first = (await ok(triage(fb, filing))).effect.carriers[0] as string;
     const held = await issuesHeld();

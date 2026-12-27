@@ -266,9 +266,6 @@ channelProjectRoutes.get('/:id/channel/documents/:ref', refParam, READS, noQuery
   });
 });
 
-// Every document published to this side. `owesReply`: a reply is owed now, exactly the documents
-// `unanswered` lists. `answered`: a published reply of this side answers it. `overdue`: its due date
-// passed with no published reply.
 channelProjectRoutes.get('/:id/channel/inbox', projectParam, READS, noQuery, async (c) => {
   const { id } = c.req.valid('param');
   await mayAct(c, id, 'read');

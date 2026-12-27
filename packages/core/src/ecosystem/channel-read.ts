@@ -65,9 +65,7 @@ export async function outbox(projectId: string): Promise<PartyView[]> {
 }
 
 export interface InboxEntry extends PartyView {
-  /** This side owes a reply now: the documents `unanswered` lists, and no other. */
   owesReply: boolean;
-  /** A published reply of this side answers it. */
   answered: boolean;
   /** Its due date passed with no published reply, whoever acts next. */
   overdue: boolean;

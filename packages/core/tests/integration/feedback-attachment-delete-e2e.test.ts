@@ -172,7 +172,6 @@ describe('one attachment of a feedback item deleted by its id (ISS-1327)', () =>
   });
 });
 
-// ISS-2289: deleting a reporter's data left their words in the item's messages and repeat reports
 describe('a reporter-data deletion takes every text the item holds about them', () => {
   it('leaves no message body and no repeat report’s words', async () => {
     const reporter = await createTestUser({ kind: 'agent' });

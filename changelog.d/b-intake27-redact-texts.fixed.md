@@ -1,1 +1,1 @@
-- Deleting a feedback item's reporter data also replaces the text of its messages and of its repeat reports (ISS-2289).
+**Reporter-data deletion takes every text.** It now replaces the item's messages and repeat reports too (ISS-2289).

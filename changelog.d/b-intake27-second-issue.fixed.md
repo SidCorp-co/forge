@@ -1,1 +1,1 @@
-- A feedback item routed to an issue that still stands, a draft included, gets no second issue: the triage, its proposal and its accept are refused `FEEDBACK_ISSUE_STANDING` naming the issue (ISS-2289).
+**One issue per feedback item.** A triage, its proposal or its accept that would file a second issue beside a standing one is refused `FEEDBACK_ISSUE_STANDING` naming it (ISS-2289).

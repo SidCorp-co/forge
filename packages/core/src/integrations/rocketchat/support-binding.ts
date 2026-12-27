@@ -288,10 +288,6 @@ async function briefRefusals(args: VerifyBindingTargetArgs): Promise<BindingTarg
   return out;
 }
 
-/**
- * The room map is built from `rids` alone (`room-routing.ts:buildRoutes`), so an active binding naming
- * no group, answered here or outside, is one nobody is ever heard through.
- */
 function roomlessRefusals(args: VerifyBindingTargetArgs): BindingTargetRefusal[] {
   const named = (key: 'rids' | 'outsideRids') =>
     Array.isArray(args.config[key]) && (args.config[key] as unknown[]).length > 0;

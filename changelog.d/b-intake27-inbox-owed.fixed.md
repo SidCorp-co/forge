@@ -1,1 +1,1 @@
-- The channel inbox reads `owesReply` true only where `channel/unanswered` lists the document: not once answered, held by a person, or with a reply waiting at the approve gate (ISS-2289).
+**Channel inbox agrees with unanswered.** `owesReply` is false once a document is answered, held by a person, or has a reply waiting at the approve gate (ISS-2289).
