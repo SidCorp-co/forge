@@ -13,10 +13,8 @@ export const REPLY_MAX_LINES = 5;
 
 export const OPTION_WORDS_MAX = 14;
 
-// the skill room-reply in short, carried in the text every posting role is handed (ISS-2318 c1)
 export const ROOM_REPLY_SHAPE = `outcome first, at most ${REPLY_MAX_LINES} lines (operations room ${OPERATIONS_REPLY_MAX_LINES}); a question is one block: an option and cost per line, then \`I recommend <option>: <why>\`; a screen gets a marked screenshot, a flow or choice a picture`;
 
-// an operations room holds its own lower bar (ISS-1955); REQ-112 BC-3 allows any room 5 at most
 export const roomReplyMaxLines = (kind: string): number =>
   kind === 'operations' ? OPERATIONS_REPLY_MAX_LINES : REPLY_MAX_LINES;
 
@@ -49,7 +47,6 @@ export const asksInSentence = (sentence: string): boolean =>
 const askSentencesIn = (text: string): string[] =>
   (text.match(SENTENCE) ?? []).filter(asksInSentence);
 
-// a link's `?` asks nothing (FB-1504); the stop or question mark after a link stays the sentence's
 const LINK = /\bhttps?:\/\/[^\s)\]>]+?(?=[.,;!?]*(?:[\s)\]>]|$))/giu;
 const wordsOnly = (text: string): string => text.replace(LINK, 'link');
 
@@ -69,7 +66,6 @@ const lineAsks = (line: string): boolean => {
   return !OPTION_LINE.test(line) && (decisionsIn(said) > 0 || askSentencesIn(said).length > 0);
 };
 
-// a dash or bullet line is an option only under a question: a status list is none (FB-1504)
 export function optionLinesIn(text: string): string[] {
   let asked = false;
   return linesOf(text).filter((l) => {
@@ -108,13 +104,16 @@ export interface ShapeFinding {
   problem: string;
 }
 
-const VOCATIVE = '(?:\\s+(?:anh|chị|em|bạn|ạ|all|team|there|mọi người|cả nhà|@\\S+|\\p{Lu}\\p{Ll}+))*'; // i18n-allow: Vietnamese forms of address
+// biome-ignore format: the Vietnamese words stay on the one line the language directive covers
+const VI = { address: 'anh|chị|em|bạn|ạ|mọi người|cả nhà', greet: '[Cc]hào|[Dd]ạ|[Vv]âng|[Cc]ảm ơn', narrate: '(?:em|mình|tôi)\\s+(?:đã\\s+|vừa\\s+)?(?:kiểm\\s+tra|xem|rà|đọc|tìm\\s+hiểu)|về\\s+(?:việc|vấn\\s+đề|câu\\s+hỏi)|theo\\s+yêu\\s+cầu|bối\\s+cảnh', reason: 'vì|để|bởi|do' }; // i18n-allow: the Vietnamese words of an address, a greeting, a preamble and a reason
 const GREETING_ONLY = new RegExp(
-  `^(?:[Hh]i|[Hh]ello|[Hh]ey|[Cc]hào|[Dd]ạ|[Vv]âng|[Tt]hanks|[Tt]hank you|[Cc]ảm ơn)${VOCATIVE}\\s*[,.!:]?$`, // i18n-allow: Vietnamese greetings
+  `^(?:[Hh]i|[Hh]ello|[Hh]ey|[Tt]hanks|[Tt]hank you|${VI.greet})(?:\\s+(?:all|team|there|${VI.address}|@\\S+|\\p{Lu}\\p{Ll}+))*\\s*[,.!:]?$`,
   'u',
 );
-const PREAMBLE =
-  /^(?:(?:i|we)(?:\s+have|['’]ve)?\s+(?:just\s+)?(?:checked|looked|read|reviewed|investigated|went\s+through)|regarding|about\s+your|as\s+you\s+asked|following\s+up|(?:to\s+give\s+(?:you\s+)?|some\s+|for\s+)(?:context|background)|(?:em|mình|tôi)\s+(?:đã\s+|vừa\s+)?(?:kiểm\s+tra|xem|rà|đọc|tìm\s+hiểu)|về\s+(?:việc|vấn\s+đề|câu\s+hỏi)|theo\s+yêu\s+cầu|bối\s+cảnh)(?![\p{L}\p{N}_])/iu; // i18n-allow: the Vietnamese openers of a preamble
+const PREAMBLE = new RegExp(
+  `^(?:(?:i|we)(?:\\s+have|['’]ve)?\\s+(?:just\\s+)?(?:checked|looked|read|reviewed|investigated|went\\s+through)|regarding|about\\s+your|as\\s+you\\s+asked|following\\s+up|(?:to\\s+give\\s+(?:you\\s+)?|some\\s+|for\\s+)(?:context|background)|${VI.narrate})(?![\\p{L}\\p{N}_])`,
+  'iu',
+);
 
 function outcomeNotFirst(lines: readonly string[]): boolean {
   const first = lines[0]?.trim() ?? '';
@@ -122,8 +121,10 @@ function outcomeNotFirst(lines: readonly string[]): boolean {
   return PREAMBLE.test(first) && !first.includes(':');
 }
 
-const REASONED =
-  /[:—–]|\s-\s|,\s*\S|(?<![\p{L}\p{N}_])(?:because|since|as|so|vì|để|bởi|do)(?![\p{L}\p{N}_])/iu; // i18n-allow: the Vietnamese words of a reason
+const REASONED = new RegExp(
+  `[:—–]|\\s-\\s|,\\s*\\S|(?<![\\p{L}\\p{N}_])(?:because|since|as|so|${VI.reason})(?![\\p{L}\\p{N}_])`,
+  'iu',
+);
 const COSTED = /\s[-:]\s|[—–]|:\s|,\s|\s\(/u;
 const OPTION_ID = /^\s*\(?([1-9]|[a-d])[.)]/iu;
 const LETTERED = /^\s*\(?[a-d][.)]\s/iu;
@@ -140,12 +141,13 @@ function afterRecommending(line: string): string {
 
 function uncostedIn(options: readonly string[], recommendation: string | undefined): string[] {
   const picked = recommendation
-    ? /(?<![\p{L}\p{N}_])([1-9]|[a-d])(?![\p{L}\p{N}_])/iu.exec(afterRecommending(recommendation))?.[1]
+    ? /(?<![\p{L}\p{N}_])([1-9]|[a-d])(?![\p{L}\p{N}_])/iu.exec(
+        afterRecommending(recommendation),
+      )?.[1]
     : undefined;
   const bare = options.filter(
     (l) => !COSTED.test(l) && OPTION_ID.exec(l)?.[1]?.toLowerCase() !== picked?.toLowerCase(),
   );
-  // with no pick named, the one bare line may be the recommended one
   return picked || bare.length > 1 ? bare : [];
 }
 

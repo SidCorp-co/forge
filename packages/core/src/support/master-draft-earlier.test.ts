@@ -10,7 +10,6 @@ vi.mock('../db/client.js', () => ({
     select: () => ({
       from: () => ({
         innerJoin: () => ({ where: () => ({ orderBy: () => ({ limit: m.rows }) }) }),
-        // modules imported beside it build a query at load
         where: () => ({}),
       }),
     }),
@@ -63,10 +62,13 @@ describe('the draft check shows what the master already posted in the thread (IS
 
   it.each([
     ['an empty record', () => m.rows.mockResolvedValue([])],
-    ['a read that fails', () =>
-      m.rows.mockImplementation(async () => {
-        throw new Error('unreadable');
-      })],
+    [
+      'a read that fails',
+      () =>
+        m.rows.mockImplementation(async () => {
+          throw new Error('unreadable');
+        }),
+    ],
   ])('says in plain words that the lines could not be read: %s', async (_, plant) => {
     plant();
     expect((await check())?.note).toContain('could not be read');

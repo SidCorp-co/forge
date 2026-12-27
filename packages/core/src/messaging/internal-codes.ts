@@ -112,7 +112,6 @@ export const PLACE_KINDS: ReadonlySet<string> = new Set(UNREACHABLE_PLACES.map((
 /** The one pattern the database counts a post with: any of the places above (Postgres ARE). */
 export const UNREACHABLE_PLACE_PATTERN = UNREACHABLE_PLACES.map((p) => p.source).join('|');
 
-// the address is spelled out, never a placeholder a writer must guess (FB-1440)
 export const recordLinkOn = (webBase: string | undefined): string | null => {
   const base = webBase?.trim().replace(/\/+$/, '');
   return base ? `${base}/projects/<slug>/issues/<documentId>` : null;
@@ -121,7 +120,6 @@ export const recordLinkOn = (webBase: string | undefined): string | null => {
 const NO_WEB_ADDRESS =
   'this deployment has no web address set, so there is no link to give: name the record by its title';
 
-/** The way on a refusal of a place names: a link on the web base to the record the file is attached to. */
 export const placeWayOn = (webBase: string | undefined): string => {
   const link = recordLinkOn(webBase);
   return `To point at a file, attach it to its issue and ${link ? `link that record on the web base, [what it is](${link})` : `say which record holds it (${NO_WEB_ADDRESS})`}, never a box path, a file:// or a localhost address`;
@@ -184,7 +182,6 @@ export function internalCodesIn(
   return found;
 }
 
-/** The shape a post passes, said the same way by every refusal. */
 export const plainWordsShape = (webBase: string | undefined): string => {
   const link = recordLinkOn(webBase);
   return `Say it in plain words, with no issue key, MR or PR number, environment variable name, commit sha, room or thread id, uuid or credential word; an order number or a PO code such as PO001453760102901 may stay. ${link ? `Point at a Forge record with a link on the web base, ${link}` : `A Forge record cannot be linked (${NO_WEB_ADDRESS})`}`;

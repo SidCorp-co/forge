@@ -1,5 +1,4 @@
-// ISS-2088: a master's words saying "released" are read against the build production serves. They speak
-// of what their clause names, else the whole text, else the newest landing still waiting for a release.
+// ISS-2088: a "released" claim is read for what its clause names, else the text, else the newest waiting landing.
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -24,18 +23,24 @@ import { asksIn, optionLinesIn } from './reply-shape.js';
 const RELEASED_RE = /\breleased\b/i;
 const NOT_SO =
   /\b(?:not|never|will|would|should|must|until|once|if|whether|when|before|nothing|none|to\s+be)\b|n['’]t\b|\bgo(?:ing)?\s+live\b|(?<![\p{L}])(?:chưa|không|sẽ|nếu|khi|chờ)(?![\p{L}])/iu; // i18n-allow: the Vietnamese words of a state that is not so yet
-// an expected time, work under way, or a promise waiting on an approval claims nothing done (FB-1324, FB-1545)
-const EXPECTED =
-  /\b(?:expected|planned|planning|after\s+(?:approval|you\s+approve))\b|(?<![\p{L}])(?:dự\s+kiến|đang\s+(?:được\s+)?(?:triển\s+khai|phát\s+hành|deploy|release|lên))(?![\p{L}])/iu; // i18n-allow: the Vietnamese words of a state still expected
-const ON_APPROVAL =
-  /(?<![\p{L}])(?:(?:duyệt|chốt|đồng\s+ý|xác\s+nhận|ok)\s+(?:xong|là)|sau\s+khi\s+(?:\S+\s+)?(?:duyệt|chốt|đồng\s+ý|xác\s+nhận))(?![\p{L}])(?![^]*(?<![\p{L}])(?:đã|rồi)(?![\p{L}]))/iu; // i18n-allow: the Vietnamese words of a promise on approval
-const DONE =
-  /(?<![\p{L}])(?:đã|rồi|already|is|was|are|were|has|have)(?![\p{L}])/iu; // i18n-allow: the Vietnamese words of a finished state
+// biome-ignore format: the Vietnamese words stay on the one line the language directive covers
+const VI = { expected: 'dự\\s+kiến|đang\\s+(?:được\\s+)?(?:triển\\s+khai|phát\\s+hành|deploy|release|lên)', agree: 'duyệt|chốt|đồng\\s+ý|xác\\s+nhận', finished: 'xong|là', after: 'sau\\s+khi', done: 'đã|rồi' }; // i18n-allow: the Vietnamese words of a state expected, approved or done
+const EXPECTED = new RegExp(
+  `\\b(?:expected|planned|planning|after\\s+(?:approval|you\\s+approve))\\b|(?<![\\p{L}])(?:${VI.expected})(?![\\p{L}])`,
+  'iu',
+);
+const ON_APPROVAL = new RegExp(
+  `(?<![\\p{L}])(?:(?:${VI.agree}|ok)\\s+(?:${VI.finished})|${VI.after}\\s+(?:\\S+\\s+)?(?:${VI.agree}))(?![\\p{L}])(?![\\s\\S]*(?<![\\p{L}])(?:${VI.done})(?![\\p{L}]))`,
+  'iu',
+);
+const DONE = new RegExp(
+  `(?<![\\p{L}])(?:${VI.done}|already|is|was|are|were|has|have)(?![\\p{L}])`,
+  'iu',
+);
 const PRODUCTION = /\bprod(?:uction)?\b/i;
 const VERSION = /(?<![\w.])v?(\d+\.\d+\.\d+(?:-[\w.]+)?)(?![\w])/g;
 const short = (sha: string) => sha.slice(0, 12);
 
-// an option of a question block says what choosing it would do, unless it says it is done
 function withoutChoiceOutcomes(text: string): string {
   if (!asksIn(text)) return text;
   const options = new Set(optionLinesIn(text));

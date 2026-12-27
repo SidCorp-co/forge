@@ -10,6 +10,9 @@ import { ROOM_REPLY_SHAPE, roomReplyMaxLines, shapeFindingsIn } from './reply-sh
 
 const rules = (text: string, max?: number) => shapeFindingsIn(text, max).map((f) => f.rule);
 
+// biome-ignore format: the planted Vietnamese stays on the one line the language directive covers
+const VI = ['Remap hay chờ?', 'Đề xuất: 1 vì hoàn tác được.', 'Chào anh Chương,\nBản sửa đã chạy.', 'Em đã kiểm tra lại toàn bộ đơn hàng.\nĐơn đã lưu.', 'Dạ đã sửa xong.\nAnh thử lại giúp em.'] as const; // i18n-allow: planted Vietnamese replies
+
 const block = (head: string, rec = 'I recommend 1: it can be reverted.') =>
   `${head}\n1) Remap - minutes, reversible\n2) Wait - nothing changes\n${rec}`;
 
@@ -23,7 +26,7 @@ describe('a question to a person is one block, and each break names its rule (IS
 
   it('a recommendation gives its reason', () => {
     expect(rules(block('Remap or wait?', 'I recommend 1.'))).toEqual(['ROOM_REPLY_NO_REASON']);
-    expect(rules(block('Remap hay chờ?', 'Đề xuất: 1 vì hoàn tác được.'))).toEqual([]); // i18n-allow: the block in the room's language
+    expect(rules(block(VI[0], VI[1]))).toEqual([]);
   });
 
   it('each option that is not recommended says its cost', () => {
@@ -65,20 +68,19 @@ describe('a question to a person is one block, and each break names its rule (IS
 });
 
 describe('a reply leads with the outcome within the room bar (ISS-2318 c3, REQ-112 BC-3)', () => {
-  it.each([
-    'Chào anh Chương,\nBản sửa đã chạy.', // i18n-allow: a greeting above the outcome
-    'I checked the logs and the queue.\nThe export works.',
-    'Em đã kiểm tra lại toàn bộ đơn hàng.\nĐơn đã lưu.', // i18n-allow: a narration above the outcome
-  ])('names a first line that is no outcome: %s', (text) => {
-    expect(rules(text)).toEqual(['ROOM_REPLY_OUTCOME_NOT_FIRST']);
-  });
+  it.each([VI[2], 'I checked the logs and the queue.\nThe export works.', VI[3]])(
+    'names a first line that is no outcome: %s',
+    (text) => {
+      expect(rules(text)).toEqual(['ROOM_REPLY_OUTCOME_NOT_FIRST']);
+    },
+  );
 
-  it.each([
-    'Dạ đã sửa xong.\nAnh thử lại giúp em.', // i18n-allow: an outcome after a polite particle
-    'I checked the export: it works now.',
-  ])('passes a first line that says the outcome: %s', (text) => {
-    expect(rules(text)).toEqual([]);
-  });
+  it.each([VI[4], 'I checked the export: it works now.'])(
+    'passes a first line that says the outcome: %s',
+    (text) => {
+      expect(rules(text)).toEqual([]);
+    },
+  );
 
   it('an operations room holds 3 lines, any other 5', () => {
     const four = 'a\nb\nc\nd';

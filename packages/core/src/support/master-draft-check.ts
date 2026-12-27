@@ -39,7 +39,6 @@ export async function masterDraftCheck(
     );
   }
   const room = rooms.find((r) => r.room.rid === input.rid) ?? rooms[0];
-  // with several rooms and none named, no room's lower bar is guessed (REQ-112 BC-3 reads 5)
   const written = input.rid || rooms.length === 1 ? room : undefined;
   const shape = draftFacts({
     text: input.draft,
@@ -49,11 +48,12 @@ export async function masterDraftCheck(
     roles: [],
     keyPrefixes: await keyPrefixesFor(actor.projectId),
   });
-  // the check the post door runs, said here as a fact (ISS-2287, FB-1324)
   const unserved = await postClaimRefusal(actor.projectId, { text: input.draft }, '');
   const claimed =
     unserved && !unserved.ok
-      ? unserved.refusals.map((r) => `${r.code}: posting these words is refused: ${r.detail.trim()}`)
+      ? unserved.refusals.map(
+          (r) => `${r.code}: posting these words is refused: ${r.detail.trim()}`,
+        )
       : [];
   const facts = {
     ...shape,

@@ -166,7 +166,12 @@ describe('internalCodesIn: a place nobody in a room can open (ISS-1567)', () => 
   });
 
   it('the refusal names the way on: the record’s web link', () => {
-    const [refusal] = internalCodeRefusals(`Open ${FILE}`, 'a post', prefixes, 'https://forge.example');
+    const [refusal] = internalCodeRefusals(
+      `Open ${FILE}`,
+      'a post',
+      prefixes,
+      'https://forge.example',
+    );
     expect(refusal?.rule).toBe('SUPPORT_INTERNAL_CODE');
     expect(refusal?.shape).toMatch(/link that record on the web base/);
   });

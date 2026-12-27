@@ -115,7 +115,6 @@ describe('ISS-1238: a post not the caller’s own, or past the window, is refuse
   });
 });
 
-// FB-1441: a check answer is a master's post only where its master made it
 describe('a master edits and deletes its own answer to a check (ISS-2287 c40, c41)', () => {
   const fired = async (check: string) => {
     const made = await rows<{ id: string }>(sql`

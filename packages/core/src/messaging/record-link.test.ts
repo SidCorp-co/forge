@@ -18,7 +18,8 @@ const told = (text: string, base: string | undefined) =>
   internalCodeRefusals(text, 'a room', prefixes, base)
     .map((r) => r.shape)
     .join(' ');
-const card = () => JSON.stringify(SUPPORT_REST_CARDS['POST /api/projects/:id/support/master-tells']);
+const card = () =>
+  JSON.stringify(SUPPORT_REST_CARDS['POST /api/projects/:id/support/master-tells']);
 
 describe('a refusal of an internal code names the web address it asks to be linked (ISS-2287 c38)', () => {
   it.each(['ISS-123 is done', 'see /home/dev/shot.png'])('%s', (text) => {

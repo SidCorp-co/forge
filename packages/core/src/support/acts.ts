@@ -298,8 +298,7 @@ async function roomOfCaller(
     if (input.action !== 'check_result' || !isRefusal(err, 'SUPPORT_NOT_THE_ROOM_SESSION'))
       throw err;
     const held = await masterCheckRoom(caller, input.check);
-    if (held)
-      return { room: held, master: { userId: caller.userId, projectId: caller.projectId } };
+    if (held) return { room: held, master: caller };
     throw err;
   }
 }
@@ -418,12 +417,7 @@ async function act(
       return answerHandedQuestion(room, request);
     }
     case 'check_result':
-      return checkResult(room, {
-        check: input.check,
-        finding: input.finding,
-        ...(input.direct ? { direct: input.direct } : {}),
-        ...(master ? { master } : {}),
-      });
+      return checkResult(room, { ...requestOf(input), ...(master ? { master } : {}) });
     case 'agree': {
       const { action: _, ...request } = input;
       return agreeTo(room, request);

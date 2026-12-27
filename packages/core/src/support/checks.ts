@@ -87,7 +87,6 @@ async function recordUnposted(
   });
 }
 
-/** A project's master answering a check, so it can edit or delete its own answer (FB-1441). */
 export type CheckMaster = { userId: string; projectId: string };
 
 const masterAnswer = (room: RoomRow, master: CheckMaster | undefined, text: string) =>

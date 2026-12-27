@@ -8,10 +8,10 @@
 // (guide). These teach; none blocks a reply. Told to a support group, a channel agent and an
 // operations room alike.
 
-import { ROOM_REPLY_SHAPE } from './reply-shape.js';
 import { SCREEN_REPORT_RULE } from '../guides/index.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
 import { mapLine, type SupportAction } from './act-cards.js';
+import { ROOM_REPLY_SHAPE } from './reply-shape.js';
 import { GO_AHEAD } from './room-go-ahead.js';
 
 /** The technical channel's door, as a refusal names it (ISS-1243 item 13, `technical-channel.ts`). */
