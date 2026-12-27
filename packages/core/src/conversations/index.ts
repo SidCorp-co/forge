@@ -26,6 +26,7 @@ export { AGENT_TURN_NEXT_STEP } from './conversation-agent-failure.js';
 export {
   CONVERSATION_AGENT_MARKER,
   type ConversationAgentTurnResult,
+  markedConversationTurn,
   type RoomReceiverTurn,
   readConversationAgentMeta,
 } from './conversation-agent-meta.js';

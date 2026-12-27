@@ -15,8 +15,10 @@ vi.mock('../outbox/index.js', () => ({
     if (event === 'question.answered') state.handler = c.handle;
   },
 }));
+vi.mock('../lib/advisory-lock.js', () => ({ lockXact: async () => {} }));
 vi.mock('../db/client.js', () => ({
   db: {
+    transaction: async (run: (tx: unknown) => unknown) => run({}),
     select: () => ({
       from: () => ({
         where: () => ({
@@ -41,6 +43,7 @@ vi.mock('../issues/index.js', () => ({
 vi.mock('./autonomous-project.js', () => ({ isAutonomousProject: async () => true }));
 vi.mock('./ports.js', () => ({
   answeredHoldOf: async () => null,
+  answeredResumeOf: async () => null,
   answerParkFromComment: async () => {},
   recordAnswerResume: async (_q: string, r: unknown) => {
     state.recorded.push(r);

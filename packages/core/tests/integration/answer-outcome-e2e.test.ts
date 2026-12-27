@@ -477,3 +477,31 @@ describe('an answer leaves its record on the issue it stopped', () => {
     });
   });
 });
+
+// ISS-2153 c1: the answer's own response names what became of the park, a refusal included
+describe('the answer response names the resume', () => {
+  it('returns a park left at reopen to it, and names a refused resume at its top level', async () => {
+    const { db } = await import('../../src/db/client.js');
+    const leftAt = (issueId: string, status: string) =>
+      db.execute(
+        sql`UPDATE issue_work_state SET left_status = ${status} WHERE issue_id = ${issueId}::uuid`,
+      );
+
+    const reopened = await parked();
+    await leftAt(reopened.id, 'reopen');
+    const took = ok(await answer(reopened.questionId));
+    expect(took.resume).toMatchObject({ kind: 'resumed', to: 'reopen' });
+    expect(await statusOf(reopened.id)).toBe('reopen');
+
+    const stuck = await parked();
+    const { withKernelMarker } = await import('../../src/db/kernel-marker.js');
+    await withKernelMarker(db, (tx) =>
+      tx.execute(sql`UPDATE issues SET archived_at = now() WHERE id = ${stuck.id}`),
+    );
+    const refused = ok(await answer(stuck.questionId));
+    expect(refused.resume).toMatchObject({ kind: 'refused', code: 'ISSUE_ARCHIVED' });
+    await settleOutbox();
+    expect(await statusOf(stuck.id)).toBe('needs_info');
+    expect((await questionsOn(stuck.id))[0]?.step.resume).toMatchObject(refused.resume);
+  });
+});

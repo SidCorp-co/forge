@@ -1,11 +1,12 @@
 import { TAKEABLE_STATUSES } from '@forge/contracts/issue-machine';
-import type { AnswerOutcome } from '@forge/contracts/questions';
+import type { AnswerOutcome, AnswerResume } from '@forge/contracts/questions';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { type IssueStatus, issues, jobs } from '../db/schema.js';
 import { agentQuestions, questionWaiters } from '../db/schema-questions.js';
 import { sessionInbox } from '../db/schema-session-inbox.js';
 import { accountActor, readWorkState, transitionIssueStatus } from '../issues/index.js';
+import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal, type Refusal } from '../lib/refusal.js';
 import { SEND_UNDELIVERED_DEADLINE_MS } from '../lib/session-send-deadline.js';
@@ -14,6 +15,7 @@ import { AUTONOMOUS_QUESTION_STATUS } from './autonomous-mode.js';
 import { isAutonomousProject } from './autonomous-project.js';
 import {
   answeredHoldOf,
+  answeredResumeOf,
   answerParkFromComment,
   type LoopScope,
   postIssueNoticeOnce,
@@ -128,6 +130,34 @@ async function answerThePark(
 }
 
 /**
+ * Resume the park an answer stopped, once, recording what it did. The answer's own request and the
+ * outbox both call it: the request so its response names the outcome (ISS-2153), the outbox so a
+ * crash between the two loses nothing. The lock makes the second read the first's record.
+ */
+export async function resumeAnswered(p: {
+  issueId: string;
+  questionId: string;
+  body: string;
+  answeredBy: string;
+}): Promise<AnswerResume | null> {
+  return db.transaction(async (tx) => {
+    await lockXact(tx, 'answerResume', p.questionId);
+    const recorded = await answeredResumeOf(p.questionId);
+    if (recorded) return recorded;
+    const issue = await parkedIssue(p.issueId);
+    if (!issue) return null;
+    const outcome = await answerThePark(issue, p);
+    const resume = { ...outcome, at: new Date().toISOString() };
+    await recordAnswerResume(p.questionId, resume);
+    logger.info(
+      { issueId: p.issueId, questionId: p.questionId, outcome: outcome.kind },
+      'answer-resume: recorded what the answer did to its park',
+    );
+    return resume;
+  });
+}
+
+/**
  * Register the answer-resume subscriber. Called once at boot from `src/index.ts`. A staged
  * project's answer moves nothing, and that too is recorded on the answer.
  */
@@ -149,14 +179,7 @@ export function registerAnswerResume(): void {
       if (!p.issueId) return;
       const issueId = p.issueId;
       try {
-        const issue = await parkedIssue(issueId);
-        if (!issue) return;
-        const outcome = await answerThePark(issue, p);
-        await recordAnswerResume(p.questionId, { ...outcome, at: new Date().toISOString() });
-        logger.info(
-          { issueId, questionId: p.questionId, outcome: outcome.kind },
-          'answer-resume: recorded what the answer did to its park',
-        );
+        await resumeAnswered({ ...p, issueId });
       } catch (err) {
         logger.error({ err, issueId }, 'answer-resume: resuming on an answer failed');
         throw err;

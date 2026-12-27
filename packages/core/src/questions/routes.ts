@@ -28,6 +28,7 @@ import { fieldShape, noQuery, strictBody, zValidator } from '../middleware/zod-v
 import { requiresByRule, requiresOnResolved } from '../permissions/index.js';
 import { assertTokenMayAnswer, refuseSourceWithoutToken } from './answer-door.js';
 import { ANSWER_SHAPE, answerBody, givenAnswerOf } from './answer-input.js';
+import { withResumeOutcome } from './answer-resumed.js';
 import { askAs } from './ask.js';
 import { writePlainAs } from './plain-door.js';
 import { doorOfRequest } from './ports.js';
@@ -287,16 +288,15 @@ questionRoutes.post(
         source: sent.source,
       });
     }
-    return c.json(
-      await answerAs({
-        questionId: questionId(c),
-        ...(source ? { source } : {}),
-        ...given,
-        userId: c.get('userId'),
-        agency: restActor(c).agency,
-        via: await doorOfRequest(c),
-      }),
-    );
+    const answered = await answerAs({
+      questionId: questionId(c),
+      ...(source ? { source } : {}),
+      ...given,
+      userId: c.get('userId'),
+      agency: restActor(c).agency,
+      via: await doorOfRequest(c),
+    });
+    return c.json(await withResumeOutcome(answered));
   },
 );
 

@@ -24,12 +24,11 @@ import { cleanupOwesLandingCheck, recordMergeCheckCleanup } from './cleanup/inde
 import { postIssueNotice, postIssueNoticeOnce, provideCommentPorts } from './comments/index.js';
 import {
   appendMessagesIn,
-  CONVERSATION_AGENT_MARKER,
   existingProjectHandle,
   handleForProject,
+  markedConversationTurn,
   openOrExtendWindow,
   persistConversationAttachment,
-  readConversationAgentMeta,
   resolveProjectHandle,
 } from './conversations/index.js';
 import { provideDevelopmentPorts } from './development/index.js';
@@ -113,6 +112,7 @@ import {
   type LiveReachIssue,
   liveReachOfIssues,
   providePipelinePorts,
+  resumeAnswered,
   shippedReleasesOf,
   triggerPipelineStepManual,
 } from './pipeline/index.js';
@@ -482,14 +482,10 @@ export function provideWorkPorts(): void {
     deliverToDecider,
     carryStewardDecision,
     decideChannelGate,
+    resumeAnswered,
     doorOfRequest: (c) => doorOf(tokenIdOf(c)),
     doorOfToken: doorOf,
-    conversationTurnOf: (metadata) => {
-      const marked = (metadata as Record<string, unknown> | null)?.[CONVERSATION_AGENT_MARKER];
-      return marked === undefined || marked === null
-        ? null
-        : { meta: readConversationAgentMeta(metadata) };
-    },
+    conversationTurnOf: markedConversationTurn,
     requirementIdIn,
     contractAboutRefusal,
     citedDecision: citedRoomDecision,

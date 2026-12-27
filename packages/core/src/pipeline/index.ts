@@ -1,4 +1,4 @@
-export { registerAnswerResume, resumeLapsedAnswers } from './answer-resume.js';
+export { registerAnswerResume, resumeAnswered, resumeLapsedAnswers } from './answer-resume.js';
 export {
   AUTONOMOUS_ENTRY_STATUS,
   isEntryGateClosed,

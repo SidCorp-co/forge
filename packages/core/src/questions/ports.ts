@@ -1,3 +1,4 @@
+import type { AnswerResume } from '@forge/contracts/questions';
 // What a question needs from the contexts below work: the steward decision an answer carries out, the channel gate it may decide, the door a
 // person answered through, the conversation turn that asked it, and the requirement or contract it
 // is about. The composition root provides them at boot.
@@ -88,6 +89,13 @@ interface QuestionPorts {
       via: PersonVia;
     },
   ) => Promise<void>;
+  /** Resume the park an answer stopped and name what it did; null where nothing was parked on it. */
+  resumeAnswered: (p: {
+    issueId: string;
+    questionId: string;
+    body: string;
+    answeredBy: string;
+  }) => Promise<AnswerResume | null>;
   /** The door the request came through: the CLI's token, or the web. */
   doorOfRequest: (c: Context<{ Variables: AuthVars }>) => Promise<PersonVia>;
   /** The door a token came through: the CLI's, or the assistant's for a turn's. */
@@ -134,6 +142,7 @@ export const carryStewardDecision = <R>(
 ): Promise<R> => slot.get().carryStewardDecision(answer, answerIn);
 export const deliverToDecider = port('deliverToDecider');
 export const decideChannelGate = port('decideChannelGate');
+export const resumeAnswered = port('resumeAnswered');
 export const doorOfRequest = port('doorOfRequest');
 export const doorOfToken = port('doorOfToken');
 export const conversationTurnOf = port('conversationTurnOf');

@@ -16,6 +16,7 @@ import type { ActorAgency } from '@forge/contracts/permissions';
 import { tokenIdentityOf } from '../credentials/token-identity.js';
 import { notFound } from '../middleware/route-errors.js';
 import { type AnswerBody, givenAnswerOf } from './answer-input.js';
+import { withResumeOutcome } from './answer-resumed.js';
 import { type AnswerSourceRecord, resolveAnswerSource } from './answer-source.js';
 import { agentDecidesWhy, isPermissionPrompt, type Owing, personsBecause } from './owed.js';
 import { doorOfToken } from './ports.js';
@@ -154,7 +155,7 @@ export async function answerWithToken(args: {
           note: args.body.note,
           source: args.body.source,
         });
-  return answerAs({
+  const answered = await answerAs({
     ...(source ? { source } : {}),
     questionId: token.questionId,
     ...given,
@@ -162,4 +163,5 @@ export async function answerWithToken(args: {
     agency: args.agency,
     via: await doorOfToken(token.tokenId),
   });
+  return withResumeOutcome(answered);
 }

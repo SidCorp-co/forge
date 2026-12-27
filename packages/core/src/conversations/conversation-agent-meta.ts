@@ -293,3 +293,11 @@ export function readConversationAgentMeta(metadata: unknown): ConversationAgentM
     ...(receiver ? { receiver } : {}),
   };
 }
+
+/** The conversation turn a session's metadata marks; null where it ran none, `meta: null` where unreadable. */
+export function markedConversationTurn(metadata: unknown) {
+  const marked = (metadata as Record<string, unknown> | null)?.[CONVERSATION_AGENT_MARKER];
+  return marked === undefined || marked === null
+    ? null
+    : { meta: readConversationAgentMeta(metadata) };
+}
