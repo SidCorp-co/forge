@@ -34,7 +34,6 @@ import { keepDeclineAsCorrection } from './correction.js';
 import { embedFeedbackLater, filingDuplicateCheck } from './embeddings.js';
 import { voidQuestionsOnDecline } from './leave-questions.js';
 import { linkedOf, phaseIn, phaseOfRow } from './list-read.js';
-import { addOccurrenceIn } from './occurrences.js';
 import { detailAs, type FeedbackActor, type Row, rowIn } from './read.js';
 import { isRefusal, resolveTarget } from './refs.js';
 import { declinedNotice, tellReporters } from './reporter-notices.js';
@@ -48,7 +47,7 @@ import {
   targetCountRefusal,
 } from './rules.js';
 import { shippedFailingIn } from './shipped-held.js';
-import { openItemOf } from './signal-item.js';
+import { signalItemIn } from './signal-item.js';
 import { submitDedupKey, submitKeyRefusal } from './submit-key.js';
 import { agentEvidenceRefusal } from './verb-rules.js';
 import { verifyAskRefusal, verifyRefusal } from './verify-rules.js';
@@ -306,13 +305,6 @@ export async function createFeedback(input: {
   });
 }
 
-const ownProject = (projectId: string) => ({
-  projectId,
-  issueId: null,
-  runId: null,
-  clientVersion: null,
-});
-
 /**
  * The one filing every door runs once it has decided the actor may file: the value check, the
  * dedup and the insert under the project's feedback lock. A person's door decides by
@@ -350,19 +342,15 @@ export async function fileFeedback(input: {
         return null;
       }
     }
-    const { signalKey } = request;
-    const open = signalKey ? await openItemOf(tx, projectId, signalKey) : null;
-    if (open) {
-      id = open.id;
-      created = false;
-    } else {
-      id = await insertFeedbackIn(tx, {
+    const insert = (signalKey?: string) =>
+      insertFeedbackIn(tx, {
         ...prepared.values,
         dedupKey: dedupKey ?? null,
         ...(signalKey ? { signalKey } : {}),
       });
-    }
-    if (signalKey) await addOccurrenceIn(tx, id, actor, ownProject(projectId));
+    ({ id, created } = request.signalKey
+      ? await signalItemIn(tx, projectId, actor, request.signalKey, insert)
+      : { id: await insert(), created: true });
     return null;
   });
   if (refusals) return { ok: false, refusals };

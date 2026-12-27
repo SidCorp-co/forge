@@ -4,7 +4,8 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import { feedback } from '../db/schema-feedback.js';
 import { linkedOf, phaseIn } from './list-read.js';
-import type { Row } from './read.js';
+import { addOccurrenceIn } from './occurrences.js';
+import type { FeedbackActor, Row } from './read.js';
 
 /** The phases an item is closed at: a report of its signal key after them files a new item. */
 const CLOSED: readonly string[] = ['verified', 'declined'];
@@ -32,4 +33,23 @@ export async function openItemOf(
     if (!CLOSED.includes(phase)) return item;
   }
   return null;
+}
+
+/** A filing naming `signalKey` joins its open item, else inserts one carrying it; either way one occurrence. */
+export async function signalItemIn(
+  tx: Tx,
+  projectId: string,
+  actor: FeedbackActor,
+  signalKey: string,
+  insert: (signalKey: string) => Promise<string>,
+): Promise<{ id: string; created: boolean }> {
+  const open = await openItemOf(tx, projectId, signalKey);
+  const id = open?.id ?? (await insert(signalKey));
+  await addOccurrenceIn(tx, id, actor, {
+    projectId,
+    issueId: null,
+    runId: null,
+    clientVersion: null,
+  });
+  return { id, created: !open };
 }

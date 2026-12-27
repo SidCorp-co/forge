@@ -155,7 +155,8 @@ describe('the #SidCRM replay (ISS-2092 c12)', () => {
     expect(first.status, JSON.stringify(first.body)).toBe(201);
     const second = await file();
     expect(second.status, JSON.stringify(second.body)).toBeLessThan(300);
-    expect(second.body.feedback.id).toBe(first.body.feedback.id);
+    const idOf = (r: typeof first) => (r.body.feedback as { id: string }).id;
+    expect(idOf(second)).toBe(idOf(first));
     expect((await items()).map((f) => [f.signal_key, f.n])).toEqual([[signalKey, 2]]);
   });
 });
