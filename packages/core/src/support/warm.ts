@@ -10,7 +10,6 @@ import { forgeReads } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
 import { RefusalError } from '../lib/refusal.js';
 import { deviceProjectIds } from '../runners/index.js';
-import { backfillBoundRooms } from './backfill.js';
 import { briefStale } from './brief-told.js';
 import { hasReady, roomsOfProjects, roomsToWarm } from './delivery.js';
 import { deliverWaiting, handTurn } from './dispatch.js';
@@ -18,8 +17,10 @@ import { noteTurn } from './last-turn.js';
 import { masterVoiceOf } from './master-voice.js';
 import { rewakeOwedMasters } from './master-voice-rewake.js';
 import { replayPlacedRooms } from './replay.js';
+import { forgetRoomsOfProject, hearBoundRooms } from './room-hearing.js';
 import { titleWords } from './room-read-words.js';
 import { roomWithSession, sessionToHand } from './room-session.js';
+import { alarmUnanswered } from './room-unanswered.js';
 import {
   declareSupportRooms,
   projectsWithUndeclaredRooms,
@@ -135,6 +136,8 @@ export async function warmProjectRooms(projectId: string): Promise<void> {
   }
   // a room placed now is handed what its group said while nothing answered it (ISS-933)
   await replayPlacedRooms(projectId);
+  await forgetRoomsOfProject(projectId);
+  await hearBoundRooms();
 }
 
 /** A box came online: every room of the projects it serves is warmed, resident or not. */
@@ -168,9 +171,12 @@ export async function warmColdRooms(): Promise<void> {
   }
   // a room placed since the last sweep is handed what its group said while nothing answered it
   await replayPlacedRooms();
-  // what a bound room's group said while core was down is read once per boot, a failed read again (ISS-2231)
-  await backfillBoundRooms().catch((err) =>
-    logger.error({ err }, 'support: backfilling the bound rooms failed'),
+  // every bound room that said something since its last read is read back (ISS-2231, ISS-2327)
+  await hearBoundRooms().catch((err) =>
+    logger.error({ err }, 'support: hearing the bound rooms failed'),
+  );
+  await alarmUnanswered().catch((err) =>
+    logger.error({ err }, 'support: alarming unanswered messages failed'),
   );
   const now = Date.now();
   for (const { id: roomId, sessionId } of await roomsToWarm()) {

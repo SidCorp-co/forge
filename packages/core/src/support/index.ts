@@ -16,6 +16,7 @@ import {
   provideAgentProjectsGate,
   provideAgentSwitchGate,
   provideBriefGrantGate,
+  provideConnectionLive,
   provideDeciderReply,
   provideSupportRoomHandler,
 } from '../integrations/rocketchat/index.js';
@@ -51,6 +52,7 @@ import { registerWaitSettle } from './receiver-wait-settle.js';
 import { registerSupportReplay } from './reply-replay-release.js';
 import { registerSupportResults, tellAllResults } from './result.js';
 import { roomAccountGrant } from './room-grant.js';
+import { hearBoundRooms, owedAfterRedial } from './room-hearing.js';
 import { superviseRoomSessions } from './room-session-watch.js';
 import { SUPPORT_SESSION_MARKER } from './rooms.js';
 import { tellSlotFilled } from './secret-receipts.js';
@@ -192,6 +194,12 @@ export async function recoverSupportRooms(): Promise<void> {
  */
 export function registerSupportRooms(): void {
   provideSupportRoomHandler({ handle: handleSupportMessage });
+  provideConnectionLive((connectionId) => {
+    owedAfterRedial(connectionId);
+    void hearBoundRooms().catch((err) =>
+      logger.error({ err, connectionId }, 'support: hearing the rooms after a redial failed'),
+    );
+  });
   provideDeciderReply(takeDeciderReply);
   provideDeciderRoomLanguage(deciderRoomLanguage);
   // a group an outside bot answers joins the channel agent only through its switch (REQ-77 BC-16)

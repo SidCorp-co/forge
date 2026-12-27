@@ -21,12 +21,18 @@ import { env } from '../../lib/env.js';
 import { reportFailure } from '../../lib/error-tracking.js';
 import { logger } from '../../lib/logger.js';
 import { decryptConnectionSecrets } from '../index.js';
+import { collectReadBack } from './catch-up.js';
 import { RocketChatDdpClient, type RocketChatIncomingMessage } from './ddp-client.js';
 import { createSeenTracker, decideSkip, type SeenTracker, versionedKey } from './inbound-gate.js';
 import { registerLiveConnection, unregisterLiveConnection } from './live-connections.js';
 import { namespaceFromServerUrl } from './namespace.js';
 import { fetchOwnIdentity } from './rest-client.js';
-import { roomHandlers, supportRoomHandler, takeDeciderReply } from './room-handlers.js';
+import {
+  roomHandlers,
+  supportRoomHandler,
+  takeDeciderReply,
+  tellConnectionLive,
+} from './room-handlers.js';
 import { buildRoutes, type Route } from './room-routing.js';
 import { resolveRoomShape } from './room-shape.js';
 import { subjectForThread } from './thread-registry.js';
@@ -242,6 +248,7 @@ class RocketChatConnectionManager {
       });
       this.startRefresh(connectionId);
       logger.info({ connectionId }, 'rocketchat: DDP live');
+      tellConnectionLive(connectionId);
     } catch (err) {
       logger.warn({ err, connectionId }, 'rocketchat: DDP connect failed');
       this.scheduleReconnect(connectionId);
@@ -355,6 +362,15 @@ class RocketChatConnectionManager {
           extra: { connectionId, rid: m.rid, projectId: route.projectId },
         });
       });
+  }
+
+  async catchUp(
+    connectionId: string,
+    rid: string,
+    messages: readonly RocketChatIncomingMessage[],
+  ): Promise<void> {
+    const ac = this.conns.get(connectionId);
+    if (ac) await collectReadBack(connectionId, ac, rid, messages);
   }
 
   private async teardown(connectionId: string): Promise<void> {

@@ -13,6 +13,7 @@ import {
   buildRoutes,
   decideSkip,
   fetchRoomMessagesSince,
+  isHistoryFailure,
   type RocketChatIncomingMessage,
   resolveRoomShape,
 } from '../integrations/rocketchat/index.js';
@@ -26,6 +27,7 @@ import {
   recordedInRoom,
   recordedMessageIdsOn,
 } from './replay-store.js';
+import { noteUnreadRoom } from './room-unread.js';
 import { roomIsBound } from './rooms.js';
 import { REPLAY_THREAD, threadOf } from './rules.js';
 import { insertAction, type RoomRow, roomsHoldingSessions } from './store.js';
@@ -58,8 +60,11 @@ export async function replayMissed(room: RoomRow, now = new Date()): Promise<num
     count: REPLAY_COUNT,
     oldest: since.toISOString(),
   });
-  // a group the bot cannot read now is tried again on the next sweep, the marker not yet taken
-  if (!read) return 0;
+  // a group the bot cannot read now is named and tried again on the next sweep, the marker not taken
+  if (isHistoryFailure(read)) {
+    await noteUnreadRoom(room, read);
+    return 0;
+  }
   // the marker is taken before anything is handed on, under the room's lock: one replay per room
   const claimed = await db.transaction(async (tx) => {
     await lockXact(tx, 'supportRoom', `${room.id}:replay`);

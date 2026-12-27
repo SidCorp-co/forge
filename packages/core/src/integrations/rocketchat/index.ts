@@ -22,6 +22,13 @@ export {
 } from './connection-manager.js';
 export type { RocketChatDdpClient, RocketChatIncomingMessage } from './ddp-client.js';
 export { directRoomFor, openDirectRoom } from './direct-room.js';
+export {
+  type ChatReadRefusal,
+  describeHistoryFailure,
+  type HistoryFailure,
+  type HistoryFailureKind,
+  isHistoryFailure,
+} from './history-failure.js';
 export { decideSkip, versionedKey } from './inbound-gate.js';
 export { type LiveConnection, liveConnectionFor } from './live-connections.js';
 export { fetchRoomMessagesSince } from './missed-messages.js';
@@ -39,6 +46,7 @@ export {
   buildMessagePermalink,
   ChatPostFailed,
   fetchBotMembership,
+  fetchBotRoomActivity,
   fetchBotRooms,
   fetchMessage,
   fetchMessagesBeside,
@@ -58,7 +66,6 @@ export {
   reactToMessage,
   roomUploadLimit,
 } from './rest-client.js';
-export type { ChatReadRefusal } from './rest-refusal.js';
 export { resolveRoomPostAuth, roomStillBoundTo } from './room-auth.js';
 export {
   type AgentProjectsGate,
@@ -67,6 +74,7 @@ export {
   provideAgentProjectsGate,
   provideAgentSwitchGate,
   provideBriefGrantGate,
+  provideConnectionLive,
   provideDeciderReply,
   provideRoomHandlers,
   provideSupportRoomHandler,

@@ -1,20 +1,25 @@
-// Reads each bound room's group history missed while core was down (ISS-2231) and stores it through the inbound path.
+// Reads a bound room's group history that the live stream did not hand over (ISS-2231, ISS-2327) and stores it through the inbound path.
 
-import { db } from '../db/client.js';
-import { supportRooms } from '../db/schema-support.js';
 import {
   buildRoutes,
-  type ChatReadRefusal,
   decideSkip,
   fetchRoomMessagesSince,
+  type HistoryFailure,
+  isHistoryFailure,
+  type RocketChatIncomingMessage,
   resolveRoomShape,
 } from '../integrations/rocketchat/index.js';
 import { logger } from '../lib/logger.js';
 import { type CheckFailure, failedHere, refusedByChat } from './backfill-failure.js';
 import { recordCaseEvent } from './case-events.js';
 import { handleSupportMessage, UNHANDLED_TOOL } from './inbound.js';
-import { recordedInRoom, recordedMessageIdsOn, recordedResultsOn } from './replay-store.js';
-import { roomIsBound } from './rooms.js';
+import {
+  recordedInRoom,
+  recordedMessageIdsOn,
+  recordedPostsOn,
+  recordedResultsOn,
+} from './replay-store.js';
+import { noteReadRoom, noteUnreadRoom } from './room-unread.js';
 import { threadOf } from './rules.js';
 import { insertAction, type RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
@@ -26,6 +31,8 @@ export const LATE_AFTER_MS = 24 * 60 * 60_000;
 export const LATE_GATHERED_TOOL = 'room_backfill_late';
 export const BACKFILL_COUNT = 200;
 export const BACKFILL_PAGES = 10;
+// the stream queues a room's frames, so a message this young may still be on its way: never context
+export const LIVE_PATH_LAG_MS = 2 * 60_000;
 
 export const BACKFILL_TOOL = 'room_backfill';
 export const BACKFILL_UNREADABLE = 'ROOM_BACKFILL_UNREADABLE';
@@ -33,11 +40,9 @@ const BACKFILL_THREAD = 'room_backfill';
 // a room still failing is recorded again inside the day the brief reads back
 const RECORD_AGAIN_MS = 12 * 60 * 60_000;
 
-const done = new Set<string>();
 const failing = new Map<string, { answered: string; at: number }>();
 
 export function resetBackfillForTest(): void {
-  done.clear();
   failing.clear();
 }
 
@@ -75,13 +80,9 @@ async function recordAnsweredHeld(
   bots: readonly Replayed[],
 ): Promise<void> {
   if (held.length === 0 || bots.length === 0) return;
-  const known = await recordedInRoom(
-    room.id,
-    bots.map((b) => b.id),
-  );
   const latest = new Map<string, Replayed>();
   for (const b of bots) {
-    if (!b.tmid || !b.ts || known.has(b.id)) continue;
+    if (!b.tmid || !b.ts) continue;
     if (b.ts > (latest.get(b.tmid)?.ts ?? '')) latest.set(b.tmid, b);
   }
   const todo = [...latest.entries()].filter(([thread, b]) =>
@@ -140,25 +141,34 @@ async function gatherLateIntoOneNote(room: RoomRow, late: readonly Late[]): Prom
   });
 }
 
-export async function backfillRoom(room: RoomRow, now = new Date()): Promise<number | null> {
-  const since = new Date(now.getTime() - BACKFILL_WINDOW_MS);
-  let read: NonNullable<Awaited<ReturnType<typeof fetchRoomMessagesSince>>> | null = [];
+export interface BackfillOptions {
+  since?: Date;
+  quiet?: boolean;
+}
+
+export async function backfillRoom(
+  room: RoomRow,
+  now = new Date(),
+  opts: BackfillOptions = {},
+): Promise<number | null> {
+  const floor = new Date(now.getTime() - BACKFILL_WINDOW_MS);
+  const since = opts.since && opts.since > floor ? opts.since : floor;
+  const read: RocketChatIncomingMessage[] = [];
+  let failure: HistoryFailure | null = null;
+  let thrown: string | null = null;
   let truncated = false;
-  let auth: Awaited<ReturnType<typeof roomAuth>>['auth'];
-  const refusals: ChatReadRefusal[] = [];
+  let auth: Awaited<ReturnType<typeof roomAuth>>['auth'] | undefined;
   try {
     auth = (await roomAuth(room)).auth;
     let latest: string | undefined;
     for (let page = 0; page < BACKFILL_PAGES; page += 1) {
-      refusals.length = 0;
-      const got = await fetchRoomMessagesSince(
-        auth,
-        room.rid,
-        { count: BACKFILL_COUNT, oldest: since.toISOString(), ...(latest ? { latest } : {}) },
-        (r) => refusals.push(r),
-      );
-      if (!got) {
-        read = null;
+      const got = await fetchRoomMessagesSince(auth, room.rid, {
+        count: BACKFILL_COUNT,
+        oldest: since.toISOString(),
+        ...(latest ? { latest } : {}),
+      });
+      if (isHistoryFailure(got)) {
+        failure = got;
         break;
       }
       read.push(...got);
@@ -168,14 +178,18 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
       if (page === BACKFILL_PAGES - 1) truncated = true;
     }
   } catch (err) {
-    await recordFailure(room, since, failedHere(err instanceof Error ? err.message : String(err)));
+    failure = { failed: true, kind: 'credential', refusals: [] };
+    thrown = err instanceof Error ? err.message : String(err);
+  }
+  if (failure || !auth) {
+    failure ??= { failed: true, kind: 'credential', refusals: [] };
+    const why = thrown ? failedHere(thrown) : refusedByChat(failure.refusals);
+    await recordFailure(room, since, why);
+    await noteUnreadRoom(room, failure, why);
     return null;
   }
-  if (!read) {
-    await recordFailure(room, since, refusedByChat(refusals));
-    return null;
-  }
-  failing.delete(room.id);
+  const wasFailing = failing.delete(room.id);
+  noteReadRoom(room);
   const person = read.filter(
     (m) => !m.isBot && !(m.ts && new Date(m.ts) <= since) && decideSkip(m, auth.userId) === null,
   );
@@ -183,17 +197,26 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
     room.rid,
     person.map((m) => m.id),
   );
+  const bots = read.filter((m) => m.isBot || m.userId === auth.userId);
+  const ours = await recordedPostsOn(
+    room.rid,
+    bots.map((b) => b.id),
+  );
+  const unrecorded = bots.filter((b) => !ours.has(b.id));
   const botSaid = new Map<string, string>();
-  for (const m of read) {
-    if (!(m.isBot || m.userId === auth.userId) || !m.ts) continue;
+  for (const m of unrecorded) {
+    if (!m.ts) continue;
     const thread = m.tmid ?? '';
     if (thread && m.ts > (botSaid.get(thread) ?? '')) botSaid.set(thread, m.ts);
   }
-  // a result on the record stands for a thread whether or not the history read shows its post (FB-1611)
   const results = await recordedResultsOn(room.rid, [...new Set(person.map(threadOf))]);
+  const lateBefore = new Date(now.getTime() - LATE_AFTER_MS).toISOString();
+  const isLate = (m: Replayed) => Boolean(m.ts && m.ts < lateBefore);
+  const liveAfter = new Date(now.getTime() - LIVE_PATH_LAG_MS).toISOString();
   const answered = (m: Replayed) =>
-    (botSaid.get(m.tmid ?? m.id) ?? '') > (m.ts ?? '') ||
-    (results.get(threadOf(m))?.toISOString() ?? '') > (m.ts ?? '~');
+    !(m.ts && m.ts > liveAfter) &&
+    ((botSaid.get(m.tmid ?? m.id) ?? '') > (m.ts ?? '') ||
+      (isLate(m) && (results.get(threadOf(m))?.toISOString() ?? '') > (m.ts ?? '~')));
   const missed = person.filter((m) => !recorded.has(m.id));
   const routed = (await buildRoutes(room.connectionId)).get(room.rid);
   const route = routed
@@ -204,8 +227,6 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
     await recordFailure(room, since, failedHere('no route of this connection serves the room now'));
     return null;
   }
-  const lateBefore = new Date(now.getTime() - LATE_AFTER_MS).toISOString();
-  const isLate = (m: Replayed) => Boolean(m.ts && m.ts < lateBefore);
   for (const m of missed) {
     if (!route || !shape) break;
     await handleSupportMessage({
@@ -221,13 +242,14 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
   await recordAnsweredHeld(
     room,
     person.filter((m) => recorded.has(m.id) || (route && shape && answered(m))),
-    read.filter((m) => m.isBot || m.userId === auth.userId),
+    unrecorded,
   );
   // a late message a newer one of its thread followed is that one's context; the rest are gathered once
   const followed = (m: Replayed) =>
     person.some((o) => threadOf(o) === threadOf(m) && (o.ts ?? '') > (m.ts ?? ''));
   const lastWords = missed.filter((m) => isLate(m) && !answered(m) && !followed(m));
   if (route && shape && lastWords.length > 0) await gatherLateIntoOneNote(room, lastWords);
+  if (opts.quiet && missed.length === 0 && !wasFailing) return 0;
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -251,17 +273,4 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
       : 'support: a bound room was read for its backfill and held every message',
   );
   return missed.length;
-}
-
-export async function backfillBoundRooms(): Promise<void> {
-  const rooms = await db.select().from(supportRooms).orderBy(supportRooms.createdAt);
-  for (const room of rooms) {
-    if (done.has(room.id)) continue;
-    if (!(await roomIsBound(room))) continue;
-    const taken = await backfillRoom(room).catch((err: unknown) => {
-      logger.error({ err, roomId: room.id }, 'support: backfilling a bound room failed');
-      return null;
-    });
-    if (taken !== null) done.add(room.id);
-  }
 }

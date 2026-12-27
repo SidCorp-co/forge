@@ -41,6 +41,11 @@ export function refusedByChat(refusals: readonly ChatReadRefusal[]): CheckFailur
   };
 }
 
+export const outsideRoom: CheckFailure = {
+  answered: 'the chat server holds no subscription of the bot to this room',
+  putRight: "a room owner adds the bot to it, or a project admin changes the binding's rooms",
+};
+
 /** A failure before the chat server was asked, or after it answered: the connection or the binding. */
 export const failedHere = (detail: string): CheckFailure => ({
   answered: detail,

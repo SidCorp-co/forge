@@ -7,10 +7,12 @@
 import type { ChatTool } from '../../integrations/llm/index.js';
 import {
   buildMessagePermalink,
+  describeHistoryFailure,
   fetchMessage,
   fetchMessagesBeside,
   fetchRoomHistory,
   fetchThreadMessages,
+  isHistoryFailure,
   type RocketChatRestAuth,
   type RocketChatRestMessage,
 } from '../../integrations/rocketchat/index.js';
@@ -104,7 +106,10 @@ export async function buildConversationContext(
       (q): q is RocketChatRestMessage => q !== null,
     );
 
-    const roomBlock = formatConversationLines(room, {
+    const unread = isHistoryFailure(room)
+      ? `The room's recent messages could not be read (${describeHistoryFailure(room)}); they are not shown, not absent.`
+      : null;
+    const roomBlock = formatConversationLines(isHistoryFailure(room) ? [] : room, {
       botUserId: auth.userId,
       excludeMessageIds: opts.excludeMessageIds,
     });
@@ -122,6 +127,7 @@ export async function buildConversationContext(
     // Thread first — it is what the user is talking about; the room stream is
     // background and often webhook noise.
     const parts = [
+      unread,
       permalink &&
         `Permalink to this conversation (cite it as the source when you record Feedback or a Requirement): ${permalink}`,
       threadBlock &&
@@ -182,6 +188,11 @@ export function buildRocketChatHistoryToolset(auth: RocketChatRestAuth, rid: str
       count,
       before: typeof args.before === 'string' ? args.before : undefined,
     });
+    if (isHistoryFailure(messages)) {
+      return toolError(
+        `this room's history could not be read: ${describeHistoryFailure(messages)}`,
+      );
+    }
     const page = {
       messages: messages
         .filter((m) => !m.isSystem && m.text.trim().length > 0)
