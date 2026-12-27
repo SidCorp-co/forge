@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { masterWork, owedLine, workDigest } from './owed.js';
+import { carriersLine, requestsLine } from './owed-drafts.js';
 import type { AgentConfirmOwed } from './ports.js';
 
 /** A project with a run slot free: the admissible line asks for a build (ISS-1297). */
@@ -328,5 +329,16 @@ describe('wedgedWorkLine: the hold it offers is not for a missing browser (ISS-1
       wedgedWork: [{ issueId: 'i1', key: 'ISS-9', since: '2026-12-09' }],
     });
     expect(line).toContain('"no browser" is no why: a box is the browser');
+  });
+});
+
+describe('the draft-issue lines: a draft under a person’s hold is left at draft (ISS-2283 c31, c32)', () => {
+  const HELD =
+    "Where a draft's record names a person's hold or open question, leave it at draft with a comment saying what ends the hold.";
+
+  it('names that third act on the triaged-feedback line and on the person-filed one, in the same words', () => {
+    const carried = carriersLine([{ key: 'ISS-1' }]);
+    const filed = requestsLine([{ kind: 'issue', key: 'ISS-2' }]);
+    for (const line of [carried, filed]) expect(line).toContain(HELD);
   });
 });

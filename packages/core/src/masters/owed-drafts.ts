@@ -4,11 +4,13 @@ import type { UnhandledRoomMessages, WaitingRequest } from './ports.js';
 
 const method = (slug: GuideSlug) => `\`${guideCall(slug)}\``;
 
-/** The drafts a feedback triage routed an item to (ISS-840): the master takes each on, or drops it. */
+const HELD_DRAFT = ` Where a draft's record names a person's hold or open question, leave it at draft with a comment saying what ends the hold.`;
+
+/** The drafts a feedback triage routed an item to (ISS-840): the master takes each on, drops it, or leaves a held one. */
 export function carriersLine(carriers: { key: string }[]): string {
   if (carriers.length === 0) return '';
   const keys = carriers.map((c) => c.key);
-  return ` ${keys.length} draft issue${agrees(keys.length, '', 's')} ${agrees(keys.length, 'carries', 'carry')} triaged feedback and ${agrees(keys.length, 'waits', 'wait')} to be taken on (${keys.join(', ')}): nothing takes a draft on by itself, so admit each to open (\`forge-runner api issues/<id>/transition -X POST -d '{"toStatus":"open","reason":"<why>"}'\`) and work it, or drop it saying why; ${method('issue-flow')} (Take it) is how.`;
+  return ` ${keys.length} draft issue${agrees(keys.length, '', 's')} ${agrees(keys.length, 'carries', 'carry')} triaged feedback and ${agrees(keys.length, 'waits', 'wait')} to be taken on (${keys.join(', ')}): nothing takes a draft on by itself, so admit each to open (\`forge-runner api issues/<id>/transition -X POST -d '{"toStatus":"open","reason":"<why>"}'\`) and work it, or drop it saying why; ${method('issue-flow')} (Take it) is how.${HELD_DRAFT}`;
 }
 
 const ROOM_ACTIONS = '`forge-runner api projects/<projectId>/support/rooms/<roomId>/actions`';
@@ -57,7 +59,7 @@ export function requestsLine(requests: WaitingRequest[]): string {
   const reqs = requests.filter((r) => r.kind === 'requirement').map((r) => r.key);
   let line = ` This project's gate profile places you for requests a person left waiting (gate master_admitted_only off).`;
   if (issues.length > 0) {
-    line += ` ${issues.length} draft issue${agrees(issues.length, '', 's')} a person filed ${agrees(issues.length, 'waits', 'wait')} to be taken on (${issues.join(', ')}): admit each to open (\`forge-runner api issues/<id>/transition -X POST -d '{"toStatus":"open"}'\`) and work it, or drop it saying why.`;
+    line += ` ${issues.length} draft issue${agrees(issues.length, '', 's')} a person filed ${agrees(issues.length, 'waits', 'wait')} to be taken on (${issues.join(', ')}): admit each to open (\`forge-runner api issues/<id>/transition -X POST -d '{"toStatus":"open"}'\`) and work it, or drop it saying why.${HELD_DRAFT}`;
   }
   if (reqs.length > 0) {
     line += ` ${reqs.length} draft requirement${agrees(reqs.length, '', 's')} ${agrees(reqs.length, 'has', 'have')} a proposed revision waiting (${reqs.join(', ')}): read each (\`forge-runner api projects/<projectId>/requirements/<key>\`), agree it where it says what to build, and break it down; ${method('requirement-lifecycle')} is how.`;

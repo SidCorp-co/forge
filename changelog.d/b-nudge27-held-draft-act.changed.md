@@ -1,0 +1,1 @@
+- The master's draft-issue lines name a third act: a draft whose record names a person's hold or open question stays at draft with a comment saying what ends the hold (ISS-2283).
