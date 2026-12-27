@@ -1,1 +1,1 @@
-**A message nobody answers reaches someone.** After five minutes the room's master is woken and the owners alarmed once, naming a stood-down or absent master and a refused chat notice (ISS-2327).
+**A message nobody answers reaches someone.** After five minutes the owners are alarmed once, and in a master-voiced room the master is woken and a stood-down or absent one named (ISS-2327).

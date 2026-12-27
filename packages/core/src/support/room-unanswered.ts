@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, lte, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
 import { masterServingOf, readStandDown, standDownSaid } from '../masters/index.js';
 import { findProjectSlugs } from '../projects/index.js';
@@ -15,6 +16,8 @@ import { settlesThread } from './thread-answer.js';
 // A master stood down, absent or silent is named: nobody else says why the room waits (ISS-2327).
 export const UNANSWERED_ALARM_MS = 5 * 60_000;
 export const UNANSWERED_HORIZON_MS = 2 * 60 * 60_000;
+
+const UNANSWERED_TOOL = 'unanswered_alarm';
 
 interface Waiting {
   id: string;
@@ -129,31 +132,14 @@ async function alarmOne(m: Waiting, now: Date): Promise<void> {
   const masters = voiced(m) ? (m.masters as string[]) : [m.projectId];
   const slugs = await findProjectSlugs(masters);
   const absent: string[] = [];
-  for (const projectId of masters) {
+  // a session answers an unvoiced room, so no master's absence is why it waits
+  for (const projectId of voiced(m) ? masters : []) {
     const why = await masterAbsence(projectId);
     if (why) absent.push(`${slugs.get(projectId) ?? projectId}: ${why}`);
   }
   const minutes = Math.floor((now.getTime() - m.createdAt.getTime()) / 60_000);
   const fact = `A message in Rocket.Chat room ${m.rid} has had no answer and no acknowledgement for ${minutes} min: message ${m.messageId ?? m.id} by ${m.author ?? 'a member'}, thread ${m.thread}.`;
-  await db.transaction(async (tx) => {
-    // the fact is the claim: one inbound row per external id in a room
-    const row = await insertAction(
-      {
-        roomId: m.roomId,
-        projectId: m.projectId,
-        conversationId: null,
-        thread: m.thread,
-        kind: 'message_in',
-        actorKind: 'core',
-        input: { note: fact, unanswered: m.id },
-        output: { voiced: { projects: masters } },
-        externalId: `unanswered:${m.id}`,
-        deliveredAt: now,
-      },
-      tx,
-    );
-    if (row) await wakeMasters(tx, masters, row.id);
-  });
+  await claimAndWake(m, masters);
   await raiseRoomAlarm({
     projectId: m.projectId,
     kind: 'room-unanswered',
@@ -161,5 +147,38 @@ async function alarmOne(m: Waiting, now: Date): Promise<void> {
     title: `A chat message is unanswered: room ${m.rid}`,
     lines: [fact, ...absent.map((a) => `Nobody is there to take it: ${a}.`)],
     ask: 'Name to the owner the room and message that wait, and why where a line says why.',
+  });
+}
+
+// once per message; a voiced room's owed list already names it, so its master is only woken
+async function claimAndWake(m: Waiting, masters: readonly string[]): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockXact(tx, 'supportRoom', `${m.roomId}:unanswered:${m.id}`);
+    const [held] = await tx
+      .select({ id: supportActions.id })
+      .from(supportActions)
+      .where(
+        and(
+          eq(supportActions.roomId, m.roomId),
+          eq(supportActions.tool, UNANSWERED_TOOL),
+          eq(supportActions.externalId, m.id),
+        ),
+      )
+      .limit(1);
+    if (held) return;
+    await insertAction(
+      {
+        roomId: m.roomId,
+        projectId: m.projectId,
+        conversationId: null,
+        thread: m.thread,
+        kind: 'operation',
+        actorKind: 'core',
+        tool: UNANSWERED_TOOL,
+        externalId: m.id,
+      },
+      tx,
+    );
+    if (voiced(m)) await wakeMasters(tx, masters, m.id);
   });
 }

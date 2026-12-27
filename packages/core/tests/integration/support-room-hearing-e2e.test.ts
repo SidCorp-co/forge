@@ -127,7 +127,10 @@ describe('a member message nobody answers', () => {
     expect(told[0]?.body).toContain(chat.rid);
     expect(told[0]?.body).toContain('no master is placed');
     expect(told[0]?.body).toContain('The chat notice was refused: SUPPORT_TECHNICAL_CHANNEL');
-    expect(await recorded(`unanswered:${(await recorded(id))[0]?.id}`)).toHaveLength(1);
+    const claimed = await rows(sql`
+      SELECT 1 FROM support_actions
+       WHERE tool = 'unanswered_alarm' AND external_id = ${(await recorded(id))[0]?.id}`);
+    expect(claimed).toHaveLength(1);
   });
 
   it('planted: a master stood down is named as why', async () => {
