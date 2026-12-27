@@ -34,6 +34,7 @@ import {
   type ReleaseMergeStep,
 } from './change-request-roster.js';
 import type { RecordedVerification } from './channel.js';
+import { cleanupCarriedOf } from './cleanup-carried.js';
 import { type CriterionReading, criterionReadingsAt } from './criterion-reading.js';
 import type { DraftHold } from './draft-hold.js';
 import { gapOf, releaseChangesOf, surfacesOf } from './landing-surfaces.js';
@@ -494,5 +495,6 @@ export function detailOf(
     verifiedBy,
     head: headOf(p),
     tag: p.tag,
+    cleanup: cleanupCarriedOf(p.runMetadata),
   };
 }

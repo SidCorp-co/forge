@@ -83,6 +83,8 @@ const createBodySchema = z
      * project claimed. Absent, the version rule decides (ISS-1034).
      */
     version: z.string().optional(),
+    /** The cleanup run, by the schedule fire that started it, whose landings the release carries (REQ-158). */
+    cleanupRun: z.uuid().optional(),
   })
   .strict()
   .superRefine((body, ctx) => {
@@ -116,21 +118,13 @@ releaseBatchRoutes.post(
   zValidator('json', createBodySchema),
   async (c) => {
     const { projectId } = c.req.valid('param');
-    const { issueIds, name, summary, changeRequests, promotion, version } = c.req.valid('json');
+    const { name, summary, ...cut } = c.req.valid('json');
     const userId = c.get('userId');
 
     await requireReleaseAct(c, projectId, 'cutting a release');
 
     const naming = name !== undefined && summary !== undefined ? { name, summary } : null;
-    const result = await createReleaseBatch({
-      projectId,
-      issueIds,
-      userId,
-      naming,
-      changeRequests,
-      promotion,
-      version,
-    });
+    const result = await createReleaseBatch({ ...cut, projectId, userId, naming });
     return c.json(result, 201);
   },
 );

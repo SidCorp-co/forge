@@ -17,6 +17,13 @@ interface IssueSummary {
   markedCommit: string | null;
 }
 
+/** The cleanup run whose landings a release carries, and the head its report left (ISS-2334). */
+export interface CleanupCarried {
+  run: string;
+  branch: string;
+  head: string;
+}
+
 interface BuildReleaseBatchPromptArgs {
   runId: string;
   projectId: string;
@@ -29,6 +36,7 @@ interface BuildReleaseBatchPromptArgs {
   releaseRunnerPreferenceMet: boolean;
   /** The line a red last runner release run is said in (`runner-autorelease.ts`); empty where none is owed. */
   runnerAutorelease?: string;
+  cleanup?: CleanupCarried | null;
 }
 
 /**
@@ -46,6 +54,15 @@ function renderMarkedCommits(issues: readonly IssueSummary[]): string {
   if (!issues.some((i) => i.markedCommit)) return '';
   return `
 Each issue above names the commit its mark claims. Cut this release from a head that holds every one: \`git merge-base --is-ancestor <commit> <head>\` exits 0 for each. An issue whose commit the head does not hold is not in this release — cut from a newer head that holds it, or abort naming that issue. Forge compares nothing at \`finish\`: this check is yours, and the release you record claims every issue on its roster.
+`;
+}
+
+/** What the run is told of the cleanup landings its release carries (REQ-158). */
+function renderCleanup(c: CleanupCarried | null | undefined): string {
+  if (!c) return '';
+  return `
+### Cleanup landings in this batch
+This release carries the landings of cleanup run \`${c.run}\`, whose report left \`${c.head}\` on \`${c.branch}\`. Cut it from a head that holds that commit: \`git merge-base --is-ancestor ${c.head} <head>\` exits 0. Report its range as every release does; the release page lists the cleanup landings from it, past the commit the release before this one shipped. Name what users see change in your account on \`finish\`.
 `;
 }
 
@@ -107,7 +124,7 @@ ${channelLines}
 
 ### Issues in this batch (${issues.length})
 ${roster}
-${renderMarkedCommits(issues)}${args.runnerAutorelease ? `\n${args.runnerAutorelease}\n` : ''}${renderReach(projectId, runId)}${ATTEMPT_IDENTITY}${renderMethod()}${renderProcedure(plan, projectId)}
+${renderMarkedCommits(issues)}${renderCleanup(args.cleanup)}${args.runnerAutorelease ? `\n${args.runnerAutorelease}\n` : ''}${renderReach(projectId, runId)}${ATTEMPT_IDENTITY}${renderMethod()}${renderProcedure(plan, projectId)}
 Start by reading the batch context: \`forge-runner api ${releaseBatchPath(projectId, runId)}\`.
 `;
 }
