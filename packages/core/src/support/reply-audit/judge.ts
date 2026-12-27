@@ -60,10 +60,6 @@ export interface TurnReads {
    * from an unread: it is advice to the reply, not a gate, so a reply is never held unchecked for it).
    */
   inference?: 'fact' | 'marked' | 'unread';
-  /**
-   * The message the reply answers and the semantic judge's reading of the rubric's language line
-   * against it (ISS-1443); 'unread' makes no finding, as with `inference`.
-   */
   language?: { answered: string; read: 'kept' | 'broken' | 'unread' };
   /**
    * Whether its turn read what a deployment serves (a release or deployment read, or a note core

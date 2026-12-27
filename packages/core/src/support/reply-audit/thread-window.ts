@@ -46,10 +46,8 @@ export function threadWindow(
 }
 
 /**
- * What the semantic judge reads of a reply's own words (ISS-1814, ISS-1815): whether a follow-up carries
- * news against the agent's earlier replies and what people wrote since, whether it states an
- * inference as confirmed fact, and whether it keeps the language of the message it answers (null
- * where the thread holds none). The one place the audit asks, so a test of this is a test of the audit.
+ * What the semantic judge reads of a reply's own words (ISS-1814, ISS-1815, ISS-1443). The one place
+ * the audit asks, so a test of this is a test of the audit.
  */
 export async function readingsOfWords(
   text: string,

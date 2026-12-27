@@ -127,7 +127,6 @@ export async function heldRoomsOfProject(projectId: string): Promise<RoomRow[]> 
   return held;
 }
 
-/** The groups a project's rooms are bound to: the rooms it holds, and those an active binding names. */
 export async function boundRidsOfProject(projectId: string): Promise<Set<string>> {
   const rids = new Set((await heldRoomsOfProject(projectId)).map((r) => r.rid));
   for (const { binding } of await listActiveBindingsForProjectProvider(projectId, 'rocketchat')) {

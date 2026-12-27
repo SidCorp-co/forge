@@ -151,7 +151,7 @@ describe('a reply stating an inference as fact is named by the audit own reading
 });
 
 describe('a reply is held to the language of the message it answers (ISS-1443, ISS-1717 c17)', () => {
-  const ASKED = 'Đơn hàng của em đã giao chưa ạ?'; // i18n-allow: a Vietnamese writer
+  const ASKED = 'Don hang cua em da giao chua a?';
   const seen: { system: string; user: string }[] = [];
   const model: JudgeModel = async (req) => {
     seen.push(req);

@@ -203,11 +203,6 @@ export async function judgeInferenceAsFact(
   }
 }
 
-/**
- * The brief for the reply audit's language line (ISS-1443, ISS-1717 c17): the model reads the rubric's
- * own sentence against the one message answered. It is handed nothing of the room's usual language, and
- * no code tells a language (ISS-1451).
- */
 export const LANGUAGE_JUDGE_SYSTEM = [
   'You read the message a person wrote in a chat room and the reply a support assistant posted to it, and decide one thing: does the reply keep this rule?',
   `The rule (language): ${REPLY_RUBRIC.language}`,
@@ -215,7 +210,6 @@ export const LANGUAGE_JUDGE_SYSTEM = [
   'Answer with one JSON object only, no other text: {"keeps":true|false,"reason":"..."}. The reason is at most one short sentence naming the two languages.',
 ].join('\n');
 
-/** 'kept' or 'broken' by the model's reading of the reply against the message it answers, 'unread' where none was made. */
 export async function judgeReplyLanguage(
   text: string,
   answeredMessage: string,

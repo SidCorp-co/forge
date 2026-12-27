@@ -91,10 +91,6 @@ async function replyPosted(room: RoomRow, thread: string, message: string): Prom
   };
 }
 
-/**
- * The message a reply answers: the request it named, else the last one a person wrote in its thread
- * before it. Null where the thread holds none.
- */
 async function answeredMessage(roomId: string, posted: Posted): Promise<string | null> {
   const [row] = await db
     .select({ input: supportActions.input })

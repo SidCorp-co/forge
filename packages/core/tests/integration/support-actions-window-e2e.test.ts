@@ -77,7 +77,6 @@ describe('ISS-1717 c29: one read compares room sessions with old Babo per room',
       VALUES (${conversationId}::uuid, ${seq}, ${role}, 'the export is empty', 'MEM', ${proof}::jsonb, ${t(s)}::timestamptz)`);
   }
 
-  /** The project's chat binding names these groups too: the read covers bound rooms alone. */
   const bindRooms = (...rids: string[]) =>
     db.execute(sql`
       UPDATE integration_bindings
@@ -103,7 +102,6 @@ describe('ISS-1717 c29: one read compares room sessions with old Babo per room',
       INSERT INTO conversations (adapter, external_id, shape) VALUES ('rocketchat', 'chat.example RIDX thr3', 'group') RETURNING id`);
     await say(String(other?.id), 1, 'user', 0);
     await say(String(other?.id), 2, 'assistant', 10, 'support-reply');
-    // the project's own handle in a room it is bound to nowhere is not its room
     const unbound = await openConversation(venue('chat.example RIDUNBOUND thr7'));
     await say(unbound.id, 1, 'user', 0);
     await say(unbound.id, 2, 'assistant', 10, 'support-reply');

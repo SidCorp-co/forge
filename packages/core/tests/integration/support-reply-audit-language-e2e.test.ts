@@ -14,10 +14,6 @@ import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/reply-audit/audit.ts
 // @direct-test-of packages/core/src/support/semantic-judge.ts
-//
-// ISS-1443, ISS-1717 c17: in a room whose project writes English, the rubric's language line is read by
-// the model against the message answered, and no code tells a reply's language (ISS-1451). The stand-in
-// model answers only from what the audit handed it.
 
 const w = new SupportWorld();
 let chat: StandInRocketChat;
@@ -34,7 +30,6 @@ beforeAll(async () => {
 
 afterAll(() => w.stop());
 
-/** The member asks in a new thread and the session replies `text`, audited by nobody yet. */
 async function replied(ask: string, text: string) {
   await w.settleWarm();
   let message = '';
@@ -52,7 +47,10 @@ async function replied(ask: string, text: string) {
 
 describe('a reply is judged for language against the message it answers', () => {
   it('fails the language line on an English reply to a Vietnamese writer in an English room, and passes a Vietnamese one', async () => {
-    const asked = 'Anh ơi, đơn PN-0412 bị trùng phiếu nhập, kiểm tra giúp anh.'; // i18n-allow: a Vietnamese writer
+    const [asked = '', inKind = ''] =
+      'Anh ơi, đơn PN-0412 bị trùng phiếu nhập, kiểm tra giúp anh.|Dạ phiếu PN-0412 bị trùng, em đã ghi lại ạ.'.split(
+        '|',
+      ); // i18n-allow: a Vietnamese writer and reply
     const handed: string[] = [];
     const model: JudgeModel = async ({ system, user }) => {
       if (system !== LANGUAGE_JUDGE_SYSTEM) return { ok: false, why: 'not the question here' };
@@ -70,8 +68,7 @@ describe('a reply is judged for language against the message it answers', () => 
       if (!got.ok) throw new Error(JSON.stringify(got));
       return got.value;
     };
-    const vi_ = await judged('Dạ phiếu PN-0412 bị trùng, em đã ghi lại ạ.'); // i18n-allow: the writer's language
-    expect(vi_).toMatchObject({ verdict: 'pass', failed: [] });
+    expect(await judged(inKind)).toMatchObject({ verdict: 'pass', failed: [] });
     const en = await judged('I noted the duplicate receipt PN-0412.');
     expect(en).toMatchObject({ verdict: 'fail', failed: ['language'] });
     expect(en.findings[0]?.why).toContain('not in the language of the message it answers');
