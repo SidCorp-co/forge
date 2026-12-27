@@ -81,7 +81,7 @@ export function masterActRefusal(
   const why =
     ask.profile === 'strict'
       ? 'This project is strict (gates.profile), so its master holds nothing beyond its role.'
-      : `Outside strict the project's placed master session holds it too${seat && ask.agency === 'agent' && seat.kind !== 'master' ? `, and this is ${seat.what}: a run or job returns the act to the master that dispatched it, which makes it from its own pane` : ''}.`;
+      : `Outside strict the project's placed master session holds it too${seat && ask.agency === 'agent' && seat.kind !== 'master' ? `, and this is ${seat.what}${seat.kind === 'person' ? ", which holds that person's role and no more: the person, or the project's master, makes the act" : ': a run or job returns the act to the master that dispatched it, which makes it from its own pane'}` : ''}.`;
   return { ...refusal, detail: `${refusal.detail} ${why}` };
 }
 

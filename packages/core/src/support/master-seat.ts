@@ -1,6 +1,6 @@
 // The one rule every master door of a room is held to (ISS-2095): `/:id/support/master-*` and the
 // master's context read are the project's placed master's. An agent's token from anywhere else is
-// refused by name; a person's is left to the door's own permission.
+// refused by name; a person's, or their chat session's acting as them, is left to the door's own permission.
 
 import type { MiddlewareHandler } from 'hono';
 import { currentPatScope } from '../credentials/pat-scope.js';
@@ -15,7 +15,8 @@ export function masterDoorsSeat(): MiddlewareHandler<{ Variables: AuthVars }> {
     const door = MASTER_DOOR.exec(c.req.path);
     if (door && c.get('agency') === 'agent') {
       const seat = currentPatScope()?.seat;
-      if (seat?.kind !== 'master' || seat.projectId !== door[1]) {
+      const admitted = seat?.kind === 'person' || (seat?.kind === 'master' && seat.projectId === door[1]);
+      if (!admitted) {
         const out = no(
           'SUPPORT_MASTER_SEAT_REQUIRED',
           '',

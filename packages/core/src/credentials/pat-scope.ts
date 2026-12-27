@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 export interface CallerSeat {
-  readonly kind: 'master' | 'release-job' | 'steward' | 'other';
+  readonly kind: 'master' | 'release-job' | 'steward' | 'person' | 'other';
   readonly projectId: string | null;
   readonly what: string;
 }
