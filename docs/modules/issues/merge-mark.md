@@ -596,6 +596,11 @@ or adoptions), read as outside git, since Forge knows no repository there
 is NOT the discriminator: a one-entry chain (`publish`) says how a release is deployed, and forge-dev
 is such a project and lands every change in git.
 
+An ops delivery was made by hand and no run ever held its issue: on a project with no repository (no
+project document, or `source.type` `none`), an `open` issue whose mark names no commit and no paths
+moves to `awaiting_release` and then to `closed` with no claim
+(`packages/core/src/issues/ops-delivery.ts:opsDeliveryGuard`). A run that holds it keeps the move.
+
 An observed stamp names its target with its commit, read where the commit was: the merged request's
 base branch, or the branch the repository holds the commit on. A mark's `target` fills
 `merged_target` only where no observed commit stands; beside one it is recorded as the mark's claim

@@ -149,7 +149,8 @@ describe('landed work moves on without verdicts (REQ-45 BC-1)', () => {
 });
 
 describe('a move that is not an edge is refused by name, with nothing written', () => {
-  it('refuses open → awaiting_release', async () => {
+  it('refuses open → awaiting_release on a project that lands in a repository', async () => {
+    await seedProjectDocument(projectId, ownerId, { environments: {} });
     const id = await issueAt('open');
 
     const res = await move(id, { toStatus: 'awaiting_release' });

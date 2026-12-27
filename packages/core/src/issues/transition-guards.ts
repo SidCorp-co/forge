@@ -47,6 +47,12 @@ import {
 import { filingReleasedGuard } from './filing-close-guard.js';
 import type { IssueGates } from './gates.js';
 import { mergeNotRecorded } from './merged-at.js';
+import {
+  closeRouteFrom,
+  isOpsDelivery,
+  opsDeliveryGuard,
+  readOpsDelivery,
+} from './ops-delivery.js';
 import { filingAnsweredBy, type OwedFiling } from './owed-merges.js';
 import { type MoveEntryFacts, moveEntryRefusal, readMoveEntryFacts } from './pattern-entry.js';
 import type { CatalogReading } from './pattern-rules.js';
@@ -193,9 +199,13 @@ async function holderGuard(ctx: GuardContext): Promise<GuardFault | null> {
   if (holders.length > 0) return notTheHolder(ctx, holders);
   const holder = await issueHolder(ctx.executor, ctx.issue);
   if (holder) return null;
+  const delivery = await readOpsDelivery(ctx.executor, ctx.issue.id);
+  const route = isOpsDelivery(delivery)
+    ? ` ${closeRouteFrom(ctx.issue.id, ctx.from, delivery)}`
+    : '';
   return {
     code: 'NO_HOLDER',
-    detail: `\`in_progress\` says a run is working this issue, and nothing holds it: no live lease on its work state, no live run session over it, and no job or run over it. To take it, ${claimDoor(ctx.issue.id)}, or declare a run session over it; an issue nobody holds stays at ${quote(ctx.from)} where a master can take it.${ctx.from === 'reopen' ? ' Held, and with every criterion passing, its next move is `awaiting_release`.' : ''}`,
+    detail: `\`in_progress\` says a run is working this issue, and nothing holds it: no live lease on its work state, no live run session over it, and no job or run over it. To take it, ${claimDoor(ctx.issue.id)}, or declare a run session over it; an issue nobody holds stays at ${quote(ctx.from)} where a master can take it.${ctx.from === 'reopen' ? ' Held, and with every criterion passing, its next move is `awaiting_release`.' : ''}${route}`,
     details: { from: ctx.from, to: ctx.to },
   };
 }
@@ -357,7 +367,8 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
             detail: missing.detail,
             details: missing.details,
           } as Refusal)
-        : ((input.to === 'awaiting_release' && input.row.status === 'in_progress'
+        : ((input.to === 'awaiting_release' &&
+          (input.row.status === 'in_progress' || input.row.status === 'open')
             ? refusalOf(await awaitingReleaseNoCriteriaFault(ctxOf(input)))
             : null) ??
             (await patternsUnderGate(
@@ -369,8 +380,21 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
     },
     in_scope: async (input) => {
       const ctx = ctxOf(input);
-      const held = notTheHolder(ctx, await runHoldersOf(ctx.executor, ctx.issue));
+      const holders = await runHoldersOf(ctx.executor, ctx.issue);
+      // an ops delivery nobody holds was never claimed, so no run is there to close it from
+      const ops =
+        holders.length === 0 && isOpsDelivery(await readOpsDelivery(ctx.executor, ctx.issue.id));
+      const held = ops ? null : notTheHolder(ctx, holders);
       return refusalOf(await inScopeGuard(ctx, held, base.closeMoves, input.tx));
+    },
+    ops_delivery: async (input) => {
+      const ctx = ctxOf(input);
+      return refusalOf(
+        await opsDeliveryGuard(ctx, async () => {
+          const holders = await runHoldersOf(ctx.executor, ctx.issue);
+          return holders.length > 0 ? notTheHolder(ctx, holders) : null;
+        }),
+      );
     },
     design_delivered: async (input) => refusalOf(await designDeliveredGuard(ctxOf(input))),
     filing_released: async (input) =>

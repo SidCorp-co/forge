@@ -1,4 +1,4 @@
-// The issue machine: workflow `issue-lifecycle`, revision 27. A status answers only "who is
+// The issue machine: workflow `issue-lifecycle`, revision 30. A status answers only "who is
 // it waiting on"; a run's step is progress inside `in_progress`, kept in `issue_work_state`. A
 // landing moves no status: it records the merge, and the agent holding the issue moves it on. Work
 // that landed moves to `awaiting_release` without verdicts, which are judged on the release that
@@ -276,6 +276,7 @@ export const ISSUE_GUARDS = [
 	"filing_released",
 	"undone",
 	"drop_undone",
+	"ops_delivery",
 ] as const;
 export type IssueGuard = (typeof ISSUE_GUARDS)[number];
 
@@ -361,8 +362,9 @@ export const ISSUE_MACHINE = defineMachine({
 		"a7a32987",
 		"c32a2a12",
 		"a346678a",
+		"eed0b72c",
 	],
-	design: { flow: "issue-lifecycle", revision: 28 },
+	design: { flow: "issue-lifecycle", revision: 30 },
 	states: ISSUE_STATUSES,
 	initial: ISSUE_INITIAL_STATUSES,
 	terminal: ISSUE_TERMINAL_STATUSES,
@@ -398,6 +400,13 @@ export const ISSUE_MACHINE = defineMachine({
 			act: "run.claimed",
 			permission: MOVE,
 			guards: ["holder"],
+		},
+		{
+			from: "open",
+			to: "awaiting_release",
+			act: "merged",
+			permission: MOVE,
+			guards: ["ops_delivery", "merged"],
 		},
 		...sideExits("open"),
 
@@ -599,6 +608,7 @@ export function issueMovesFrom(
 				e.from === from && !e.recovery && !e.guards.includes("left_status"),
 		)
 		.filter((e) => designOnly || !e.guards.includes("design_delivered"))
+		.filter((e) => !e.guards.includes("ops_delivery"))
 		// the way back from a reopen reads a requirement fail no menu holds: only the design-only
 		// close it also carries is offered, to a design-only issue (ISS-760)
 		.filter(

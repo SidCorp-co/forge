@@ -5314,6 +5314,13 @@
       "when": 1855180800000,
       "tag": "0836_a_reversible_case_with_a_recommendation_is_settled_without_the_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 837,
+      "version": "7",
+      "when": 1855267200000,
+      "tag": "0837_the_issue_status_guides_teach_the_move_of_an_unheld_ops_delivery",
+      "breakpoints": true
     }
   ]
 }

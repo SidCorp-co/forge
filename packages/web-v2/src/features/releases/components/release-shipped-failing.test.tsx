@@ -64,4 +64,10 @@ describe("a release that shipped failing criteria, read from a shared link (REQ-
     renderWithQuery(<ReleaseReport page={releasePage()} />);
     expect(failingItem()).toBeUndefined();
   });
+
+  it("names it first, ahead of the steps the decider has to take", () => {
+    const step = { ...failing, actionRequired: [{ ...failing.actionRequired[0], sentence: "Set the variable first" }] };
+    renderWithQuery(<ReleaseReport page={step} />);
+    expect(screen.getAllByTestId("page-attention-item")[0]?.dataset.kind).toBe("failing");
+  });
 });

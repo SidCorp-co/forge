@@ -22,11 +22,11 @@ export function attentionOf(page: ReleasePage, t: Copy): { key: string; text: st
   const removed = removedLines(page);
   const failing = page.header.shippedFailing?.count ?? 0;
   return [
+    ...(failing > 0 ? [{ key: "failing", text: t("releases.attention.failing", { n: failing }) }] : []),
     // NO_RELEASE_GATE, named: no production is declared, so nothing cuts this release (ISS-1019)
     ...(page.header.recordedNotCut ? [{ key: "recorded", text: t("releases.attention.recorded"), detail: t("releases.attention.recordedDetail") }] : []),
     ...page.actionRequired.map((a, i) => ({ key: `step:${i}`, text: a.sentence })),
     ...(removed.length > 0 ? [{ key: "removed", text: t("releases.attention.removed", { list: removed.join(", ") }) }] : []),
-    ...(failing > 0 ? [{ key: "failing", text: t("releases.attention.failing", { n: failing }) }] : []),
     ...(page.header.approval.state === "unapproved" ? [{ key: "unapproved", text: t("releases.unapproved") }] : []),
   ];
 }

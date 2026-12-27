@@ -4,6 +4,7 @@
 
 import { sql } from 'drizzle-orm';
 import { designHeldSql, designHoldsOf, designOnlyMarkSql } from './design-delivery.js';
+import { closeRouteFrom, readOpsDelivery } from './ops-delivery.js';
 import { quote } from './transition-faults.js';
 import type { GuardContext, GuardFault } from './transition-guards.js';
 
@@ -64,7 +65,7 @@ export async function designDeliveredGuard(ctx: GuardContext): Promise<GuardFaul
     : 'its merge mark does not name design revisions alone (a commit, read paths, or a non-design artifact is on it, or there is no mark), so its work ships through a release';
   return {
     code: 'DESIGN_NOT_DELIVERED',
-    detail: `${quote(ctx.from)} → \`closed\` is the close of an issue whose only deliverable is a design, once its design revisions are approved, and ${why}. Any other delivered work is marked (\`POST /api/issues/${ctx.issue.id}/merge\`, naming the \`commit\` or, for an act outside a repository, the \`landing\`), moved to \`awaiting_release\`, then closed by the run holding it or by its release.`,
+    detail: `${quote(ctx.from)} → \`closed\` is the close of an issue whose only deliverable is a design, once its design revisions are approved, and ${why}. ${closeRouteFrom(ctx.issue.id, ctx.from, await readOpsDelivery(ctx.executor, ctx.issue.id))}`,
     details: {
       from: ctx.from,
       to: ctx.to,

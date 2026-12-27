@@ -1,4 +1,7 @@
-/** @direct-test-of packages/core/src/issues/merge-marker.ts */
+/**
+ * @direct-test-of packages/core/src/issues/merge-marker.ts
+ * @direct-test-of packages/core/src/issues/ops-delivery.ts
+ */
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -20,6 +23,7 @@ import {
   createTestUser,
   rows,
 } from '../helpers/factories.js';
+import { seedProjectDocument } from '../helpers/release-world.js';
 
 const DELIVERY = 'Silo bucket `flexcore-media` and its key, handed over as flexcore variables';
 const NOTES = JSON.stringify({
@@ -57,12 +61,12 @@ afterAll(async () => {
 });
 
 let seq = 500;
-async function opsIssue(): Promise<string> {
+async function opsIssue(status = 'in_progress'): Promise<string> {
   const id = randomUUID();
   seq += 1;
   await rows(sql`
     INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id, release_notes)
-    VALUES (${id}, ${projectId}, ${seq}, 'silo bucket for flexcore', 'in_progress', ${ownerId}, ${NOTES}::jsonb)`);
+    VALUES (${id}, ${projectId}, ${seq}, 'silo bucket for flexcore', ${status}, ${ownerId}, ${NOTES}::jsonb)`);
   await rows(sql`
     INSERT INTO issue_criteria (issue_id, n, statement, position)
     VALUES (${id}, 1, 'flexcore holds the bucket key as variables', 0)`);
@@ -143,5 +147,56 @@ describe('ISS-2281 a project with no repository records an ops delivery and clos
     const all = JSON.stringify(r.json);
     expect(all).toContain('/merge');
     expect(all).toContain('records a delivery with no document');
+  });
+
+  it('takes an issue still at open from the delivery mark to closed with no claim (Silo ISS-1)', async () => {
+    const id = await opsIssue('open');
+    ok(await call('box', 'POST', `/api/issues/${id}/merge`, { landing: DELIVERY }));
+    ok(await move(id, 'awaiting_release'));
+    ok(await move(id, 'closed'));
+    const [row] = await rows<{ status: string }>(sql`SELECT status FROM issues WHERE id = ${id}`);
+    expect(row?.status).toBe('closed');
+  });
+
+  it('every refusal from open names the move that works from open', async () => {
+    const id = await opsIssue('open');
+    ok(await call('box', 'POST', `/api/issues/${id}/merge`, { note: DELIVERY }));
+    for (const [to, code] of [
+      ['closed', 'DESIGN_NOT_DELIVERED'],
+      ['in_progress', 'NO_HOLDER'],
+    ] as const) {
+      const refused = refusalOf(await move(id, to));
+      expect(refused.code).toBe(code);
+      expect(refused.detail).toContain('from `open` to `awaiting_release`');
+      expect(refused.detail).toContain('no claim is needed');
+    }
+  });
+
+  it('asks an open issue for its mark, and leaves one a run holds to that run', async () => {
+    const id = await opsIssue('open');
+    expect(refusalOf(await move(id, 'awaiting_release')).code).toBe('MERGE_NOT_RECORDED');
+    ok(await call('box', 'POST', `/api/issues/${id}/merge`, { landing: DELIVERY }));
+    ok(
+      await call('owner', 'PATCH', `/api/issues/${id}`, {
+        sessionContext: {
+          lease: { holder: 'another-run', renewedAt: new Date().toISOString(), minutes: 60 },
+        },
+      }),
+    );
+    expect(refusalOf(await move(id, 'awaiting_release')).code).toBe('NOT_THE_HOLDER');
+  });
+
+  it('a project that lands in a repository is refused open to awaiting_release, naming the claim', async () => {
+    const id = await opsIssue('open');
+    ok(await call('box', 'POST', `/api/issues/${id}/merge`, { landing: DELIVERY }));
+    await seedProjectDocument(projectId, ownerId, { environments: {} });
+    try {
+      const refused = refusalOf(await move(id, 'awaiting_release'));
+      expect(refused.code).toBe('ILLEGAL_TRANSITION');
+      expect(refused.detail).toContain('claim it first');
+      expect(refused.detail).toContain('`in_progress`');
+    } finally {
+      await rows(sql`DELETE FROM project_config_documents WHERE project_id = ${projectId}`);
+    }
   });
 });
