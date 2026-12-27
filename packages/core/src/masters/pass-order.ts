@@ -2,8 +2,7 @@
 // pass, the order of a direct one, and the room door a master posts through. Each
 // names the served guide that holds its method, never restates it (REQ-23 BC-2).
 
-import { guideCall } from '../guides/index.js';
-import { ROOM_REPLY_SHAPE } from '../support/reply-shape.js';
+import { guideCall, ROOM_REPLY_SHAPE } from '../guides/index.js';
 
 const method = (slug: 'dispatch' | 'forge-master') => `\`${guideCall(slug)}\``;
 

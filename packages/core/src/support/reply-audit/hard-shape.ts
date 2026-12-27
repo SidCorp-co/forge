@@ -1,6 +1,8 @@
 // The hard shape of an operations-room reply and what the audit names where one breaks it (ISS-1955, ISS-2045).
 
-export const OPERATIONS_REPLY_MAX_LINES = 3;
+import { OPERATIONS_REPLY_MAX_LINES } from '../../guides/index.js';
+
+export { OPERATIONS_REPLY_MAX_LINES };
 
 export const OPERATIONS_REPLY_MAX_CHARS = 480;
 

@@ -9,5 +9,10 @@ export {
   listGuides,
   wholeGuideText,
 } from './registry.js';
+export {
+  OPERATIONS_REPLY_MAX_LINES,
+  REPLY_MAX_LINES,
+  ROOM_REPLY_SHAPE,
+} from './room-reply-shape.js';
 export { SCREEN_REPORT_RULE } from './screen-report-rule.js';
 export { doorNamed, projectPage, servedGuideBody } from './served.js';

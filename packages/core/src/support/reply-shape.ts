@@ -1,5 +1,6 @@
 // The shape REQ-112 asks of a room post (guide `room-reply`): read by draft_check, counted over a replay set; refuses nothing.
 
+import { REPLY_MAX_LINES, ROOM_REPLY_SHAPE } from '../guides/index.js';
 import {
   BLOCK_OPTION_LINE,
   isAskBlock,
@@ -9,11 +10,9 @@ import {
 import { median } from './reply-burst.js';
 import { decisionsIn } from './reply-patterns.js';
 
-export const REPLY_MAX_LINES = 5;
+export { REPLY_MAX_LINES, ROOM_REPLY_SHAPE };
 
 export const OPTION_WORDS_MAX = 14;
-
-export const ROOM_REPLY_SHAPE = `outcome first, at most ${REPLY_MAX_LINES} lines (operations room ${OPERATIONS_REPLY_MAX_LINES}); a question is one block: an option and cost per line, then \`I recommend <option>: <why>\`; a screen gets a marked screenshot, a flow or choice a picture`;
 
 export const roomReplyMaxLines = (kind: string): number =>
   kind === 'operations' ? OPERATIONS_REPLY_MAX_LINES : REPLY_MAX_LINES;
