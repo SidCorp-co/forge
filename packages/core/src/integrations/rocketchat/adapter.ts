@@ -9,6 +9,7 @@
  */
 
 import { type Said, say } from '@forge/contracts/said';
+import { guardedFetch } from '../../lib/public-egress.js';
 import {
   type AdapterContext,
   declareIntegration,
@@ -62,7 +63,7 @@ const rocketChatAdapterMethods: IntegrationAdapterMethods<RocketChatConfig, Rock
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
     try {
-      const res = await fetch(`${serverUrl}/api/v1/me`, {
+      const res = await guardedFetch(`${serverUrl}/api/v1/me`, {
         headers: { 'X-Auth-Token': authToken, 'X-User-Id': userId, Accept: 'application/json' },
         signal: controller.signal,
       });

@@ -182,7 +182,6 @@ const vitestRuns = (calls) =>
       files: c.argv.slice(c.argv.indexOf('--config') + 2).map((p) => relative(fixture, p)),
     }));
 
-/** Whether every vitest run refuses `.only`, which outside CI would run those cases alone. */
 const allowsNoOnly = (calls) =>
   calls.filter((c) => c.argv.includes('vitest')).every((c) => c.argv.includes('--allowOnly=false'));
 

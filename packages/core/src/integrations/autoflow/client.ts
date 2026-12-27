@@ -1,6 +1,7 @@
 /** One GraphQL POST against an Autoflow platform, bearer-authenticated and time-boxed. */
 
 import { asProvider } from '../../lib/outbound-timing.js';
+import { guardedFetch } from '../../lib/public-egress.js';
 
 export type AutoflowGqlResult =
   | { kind: 'ok'; data: Record<string, unknown> }
@@ -23,7 +24,7 @@ export async function autoflowGql(
   try {
     // named on a request's `Server-Timing` as `http-autoflow`, not by its host's hash (ISS-1070 r14)
     const res = await asProvider('autoflow', () =>
-      fetch(url, {
+      guardedFetch(url, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,

@@ -6,6 +6,8 @@
  * status and a code the origin sent, never the body, the account or the password.
  */
 
+import { guardedFetch } from '../../lib/public-egress.js';
+
 export const SIGN_IN_TIMEOUT_MS = 10_000;
 /**
  * Where a sign-in's answer may carry its bearer token, as JSON pointers: `token`, `accessToken`,
@@ -183,7 +185,7 @@ export async function signInAt(secret: SignInBody, url: URL): Promise<SignedIn> 
   const at = `${url.origin}${url.pathname}`;
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await guardedFetch(url, {
       method: 'POST',
       redirect: 'manual',
       headers: {

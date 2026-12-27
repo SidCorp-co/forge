@@ -124,7 +124,8 @@ export function inputsOf(root, task, ctx) {
   const fixtures = new Set();
   const queue = [task.file];
   const under = (dir) => [...known].filter((p) => p.startsWith(dir));
-  const read = (p) => (known.has(p) && bytes(p) !== 'absent' ? readFileSync(join(root, p), 'utf8') : null);
+  const read = (p) =>
+    known.has(p) && bytes(p) !== 'absent' ? readFileSync(join(root, p), 'utf8') : null;
   const readsBy = testReader({ known, aliasesOf, read });
   while (queue.length) {
     const path = queue.pop();

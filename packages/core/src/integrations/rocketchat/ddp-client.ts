@@ -13,6 +13,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
+import { literalRefusal, publicLookup } from '../../lib/public-egress.js';
 import {
   extractMessageFiles,
   extractMessageImages,
@@ -170,6 +171,12 @@ interface DdpFrame {
   server_id?: unknown;
 }
 
+function publicSocket(url: string): WsLike {
+  const refusal = literalRefusal(new URL(url).hostname);
+  if (refusal) throw refusal;
+  return new WebSocket(url, { lookup: publicLookup() }) as unknown as WsLike;
+}
+
 export class RocketChatDdpClient {
   private ws?: WsLike;
   private state: DdpClientState = 'idle';
@@ -210,8 +217,7 @@ export class RocketChatDdpClient {
       this.connectResolve = resolve;
       this.connectReject = reject;
       this.setState('connecting');
-      const factory =
-        this.opts.wsFactory ?? ((url: string) => new WebSocket(url) as unknown as WsLike);
+      const factory = this.opts.wsFactory ?? publicSocket;
       try {
         this.ws = factory(ddpUrl(this.opts.serverUrl));
       } catch (err) {

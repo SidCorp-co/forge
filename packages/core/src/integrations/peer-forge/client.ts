@@ -5,6 +5,7 @@
 // token is added here and scrubbed out of every detail that leaves.
 
 import { scrubLogText } from '@forge/observability';
+import { guardedFetch } from '../../lib/public-egress.js';
 import { type PeerLanding, peerLandingOf, peerLandingOfProject } from './landing.js';
 
 /** Where the peer is, and the token it is read and written with. */
@@ -110,7 +111,7 @@ export async function call(
   const timer = setTimeout(() => controller.abort(), peer.timeoutMs ?? CALL_TIMEOUT_MS);
   const where = `${method} ${url.pathname}`;
   try {
-    const res = await fetch(url, {
+    const res = await guardedFetch(url, {
       method,
       headers: {
         Authorization: `Bearer ${peer.token}`,

@@ -16,6 +16,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { integrationConnections } from '../../db/schema.js';
 import { logger } from '../../lib/logger.js';
+import { guardedFetch } from '../../lib/public-egress.js';
 import { decryptJson, encryptJson, writeConnectionSecrets } from '../index.js';
 import { autoflowBaseUrl } from './endpoints.js';
 import type { AutoflowSecrets } from './types.js';
@@ -52,7 +53,7 @@ async function requestRefresh(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
+    const res = await guardedFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',

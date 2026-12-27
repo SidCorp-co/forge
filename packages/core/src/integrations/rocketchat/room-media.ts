@@ -3,6 +3,7 @@
 // goes out; and changing or removing a message the bot posted (`chat.update`, `chat.delete`,
 // ISS-1238). The bot's credential goes only to the connection's own server, as every REST call's does.
 
+import { guardedFetch } from '../../lib/public-egress.js';
 import type { RocketChatRestAuth } from './rest-client.js';
 
 const apiBase = (auth: RocketChatRestAuth) => `${auth.serverUrl.replace(/\/+$/, '')}/api/v1`;
@@ -30,7 +31,7 @@ async function rcSend(
   const timer = setTimeout(() => controller.abort(), MEDIA_TIMEOUT_MS);
   const form = body instanceof FormData;
   try {
-    const res = await fetch(`${apiBase(auth)}/${path}`, {
+    const res = await guardedFetch(`${apiBase(auth)}/${path}`, {
       method: 'POST',
       headers: {
         'X-Auth-Token': auth.authToken,

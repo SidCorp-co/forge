@@ -15,6 +15,7 @@ import {
   INSTANCE_OWNER_ID,
   integrationConnections,
 } from '../../db/schema.js';
+import { guardedFetch } from '../../lib/public-egress.js';
 import { decryptConnectionSecrets, type IntegrationConnectionRow } from '../index.js';
 import { appOctokit, responseOf } from './octokit.js';
 import type { GitHubConfig, GitHubSecrets } from './types.js';
@@ -125,7 +126,7 @@ export async function proveInstallation(args: {
   apiBaseUrl?: string;
   fetchImpl?: typeof fetch;
 }): Promise<InstallationProof> {
-  const doFetch = args.fetchImpl ?? fetch;
+  const doFetch = args.fetchImpl ?? guardedFetch;
   const api = (args.apiBaseUrl ?? GITHUB_API_BASE).replace(/\/+$/, '');
 
   const exchanged = await doFetch(`${GITHUB_WEB}/login/oauth/access_token`, {
@@ -205,7 +206,7 @@ export async function clientSecretHolds(args: {
 }): Promise<{ holds: true } | { holds: false; reason: string }> {
   const api = (args.apiBaseUrl ?? GITHUB_API_BASE).replace(/\/+$/, '');
   const basic = Buffer.from(`${args.clientId}:${args.clientSecret}`).toString('base64');
-  const res = await (args.fetchImpl ?? fetch)(
+  const res = await (args.fetchImpl ?? guardedFetch)(
     `${api}/applications/${encodeURIComponent(args.clientId)}/token`,
     {
       method: 'POST',

@@ -5,6 +5,7 @@ export interface RocketChatRestAuth {
   userId: string;
 }
 
+import { guardedFetch } from '../../lib/public-egress.js';
 import {
   mapMessage,
   mapMessages,
@@ -36,7 +37,7 @@ async function rcPost(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(`${apiBase(auth)}/${path}`, {
+    const res = await guardedFetch(`${apiBase(auth)}/${path}`, {
       method: 'POST',
       headers: {
         'X-Auth-Token': auth.authToken,
@@ -67,7 +68,7 @@ async function rcGet(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(`${apiBase(auth)}/${path}?${qs}`, {
+    const res = await guardedFetch(`${apiBase(auth)}/${path}?${qs}`, {
       headers: {
         'X-Auth-Token': auth.authToken,
         'X-User-Id': auth.userId,
@@ -465,7 +466,7 @@ export async function fetchBotMembership(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(`${apiBase(auth)}/subscriptions.getOne?${qs}`, {
+    const res = await guardedFetch(`${apiBase(auth)}/subscriptions.getOne?${qs}`, {
       headers: {
         'X-Auth-Token': auth.authToken,
         'X-User-Id': auth.userId,
@@ -516,7 +517,7 @@ export async function kickFromGroup(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(`${apiBase(auth)}/groups.kick`, {
+    const res = await guardedFetch(`${apiBase(auth)}/groups.kick`, {
       method: 'POST',
       headers: {
         'X-Auth-Token': auth.authToken,

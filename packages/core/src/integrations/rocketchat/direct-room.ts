@@ -7,6 +7,7 @@
 // told (ISS-1091 outcome 2).
 
 import { logger } from '../../lib/logger.js';
+import { guardedFetch } from '../../lib/public-egress.js';
 import { fetchUserProfile, type RocketChatRestAuth } from './rest-client.js';
 
 /**
@@ -27,7 +28,7 @@ export async function openDirectRoom(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), IM_CREATE_TIMEOUT_MS);
   try {
-    const res = await fetch(`${base}/api/v1/im.create`, {
+    const res = await guardedFetch(`${base}/api/v1/im.create`, {
       method: 'POST',
       headers: {
         'X-Auth-Token': auth.authToken,

@@ -4,6 +4,7 @@
 // the token scrub are the same as the rest of the port's reads.
 
 import { scrubLogText } from '@forge/observability';
+import { guardedFetch } from '../../lib/public-egress.js';
 import {
   CALL_TIMEOUT_MS,
   COMMENT_PAGE,
@@ -183,7 +184,7 @@ export async function readPeerAttachmentBytes(
   const timer = setTimeout(() => controller.abort(), peer.timeoutMs ?? CALL_TIMEOUT_MS);
   const where = `GET ${url.pathname}`;
   try {
-    const res = await fetch(url, {
+    const res = await guardedFetch(url, {
       method: 'GET',
       headers: { Authorization: `Bearer ${peer.token}` },
       redirect: 'manual',

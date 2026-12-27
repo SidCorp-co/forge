@@ -1,5 +1,6 @@
 import type { InboundRefusalCode } from '@forge/contracts/integrations';
 import { type Said, say, sayEn, verbatim } from '@forge/contracts/said';
+import { guardedFetch } from '../../lib/public-egress.js';
 import {
   type AdapterContext,
   applyClaimedInbound,
@@ -59,7 +60,7 @@ async function probe(base: string, path: string, token: string): Promise<Probe> 
     return { ok: false, status: 429 };
   }
   const started = Date.now();
-  const res = await fetch(`${base}/api/v4${path}`, {
+  const res = await guardedFetch(`${base}/api/v4${path}`, {
     headers: { 'PRIVATE-TOKEN': token, Accept: 'application/json' },
     signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
   });

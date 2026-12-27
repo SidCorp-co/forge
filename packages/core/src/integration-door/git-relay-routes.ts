@@ -17,6 +17,7 @@ import {
   relayedGitUpstream,
 } from '../integrations/source-host/index.js';
 import { logger } from '../lib/logger.js';
+import { guardedFetch } from '../lib/public-egress.js';
 import { refuser } from '../lib/refusal.js';
 import { rawBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule } from '../permissions/index.js';
@@ -106,6 +107,7 @@ gitRelayRoutes.on(
     const answer = await proxy(`${upstream.url}/${asked.suffix}${search}`, {
       raw: c.req.raw,
       headers,
+      customFetch: guardedFetch,
     });
     logger.info(
       {

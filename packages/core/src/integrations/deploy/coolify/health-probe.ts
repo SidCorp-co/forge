@@ -1,3 +1,5 @@
+import { guardedFetch } from '../../../lib/public-egress.js';
+
 const HEALTH_PROBE_TIMEOUT_MS = 10_000;
 
 export type HealthReading = { healthy: true } | { healthy: false; reason: string };
@@ -7,7 +9,7 @@ export type HealthReading = { healthy: true } | { healthy: false; reason: string
  */
 export async function probeHealth(
   url: string,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = guardedFetch,
 ): Promise<HealthReading> {
   const target = new URL(url);
   target.searchParams.set('_forge_cb', String(Date.now()));

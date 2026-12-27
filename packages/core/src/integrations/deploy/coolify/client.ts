@@ -1,5 +1,6 @@
 import { type Said, say, sayEn, verbatim } from '@forge/contracts/said';
 import { asProvider } from '../../../lib/outbound-timing.js';
+import { guardedFetch } from '../../../lib/public-egress.js';
 import type {
   CoolifyApplicationDeploymentsResponse,
   CoolifyApplicationLogsResponse,
@@ -99,7 +100,7 @@ export class CoolifyClient {
     this.apiToken = opts.apiToken;
     this.previousApiToken = opts.previousApiToken;
     this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT;
-    this.fetchImpl = opts.fetchImpl ?? fetch;
+    this.fetchImpl = opts.fetchImpl ?? guardedFetch;
   }
 
   private async request<T>(

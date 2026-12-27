@@ -6,6 +6,7 @@
 
 import { jwtVerify, SignJWT } from 'jose';
 import { env } from '../lib/env.js';
+import { guardedFetch } from '../lib/public-egress.js';
 import { listAgentGrantedBindings } from './agent-access-store.js';
 import { resolveApiBaseUrl } from './inbound-door.js';
 import { getIntegration } from './registry.js';
@@ -163,7 +164,7 @@ export async function relayToUpstream(
   for (const [name, v] of request.paramHeaders) {
     if (name.startsWith(PARAM_HEADER)) headers.set(name, v);
   }
-  const answer = await fetch(upstream.url, {
+  const answer = await guardedFetch(upstream.url, {
     method: request.method,
     headers,
     ...(request.body ? { body: request.body } : {}),

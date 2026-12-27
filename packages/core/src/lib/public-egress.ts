@@ -1,8 +1,9 @@
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { BlockList, isIP } from 'node:net';
+import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { Readable } from 'node:stream';
+import { Agent, buildConnector } from 'undici';
 
 const NOT_PUBLIC = (() => {
   const list = new BlockList();
@@ -133,3 +134,64 @@ export async function publicFetch(
     req.end();
   });
 }
+
+export interface EgressRule {
+  resolve?: (host: string) => Promise<Resolved[]>;
+  isPublic?: (address: string) => boolean;
+}
+
+const insideRefusal = (host: string, address: string): Error =>
+  refused(
+    `${host} resolves to ${address}, which is not a public address; only a public address is called`,
+  );
+
+export function literalRefusal(hostname: string, rule: EgressRule = {}): Error | null {
+  const host = hostname.replace(/^\[|\]$/g, '');
+  if (!isIP(host) || (rule.isPublic ?? isPublicAddress)(host)) return null;
+  return insideRefusal(host, host);
+}
+
+export function publicLookup(rule: EgressRule = {}): LookupFunction {
+  const isPublic = rule.isPublic ?? isPublicAddress;
+  const resolve = rule.resolve ?? ((h: string) => dnsLookup(h, { all: true }));
+  return ((host: string, options: { all?: boolean }, cb: (...a: unknown[]) => void) => {
+    resolve(host).then(
+      (answers) => {
+        const inside = answers.find((a) => !isPublic(a.address));
+        const first = answers[0];
+        if (inside) cb(insideRefusal(host, inside.address));
+        else if (!first) cb(refused(`${host} does not resolve`));
+        else if (options.all) cb(null, answers);
+        else cb(null, first.address, first.family);
+      },
+      () => cb(refused(`${host} does not resolve`)),
+    );
+  }) as LookupFunction;
+}
+
+// an address literal is never looked up, so the connector judges it itself (`literalRefusal`)
+export function guardedFetchWith(rule: EgressRule = {}): typeof fetch {
+  let dispatcher: Agent | undefined;
+  const open = (): Agent => {
+    const connect = buildConnector({ lookup: publicLookup(rule) });
+    return new Agent({
+      connect: (options, callback) => {
+        const refusal = literalRefusal(options.hostname, rule);
+        if (refusal) callback(refusal, null);
+        else connect(options, callback);
+      },
+    });
+  };
+  return async (input, init) => {
+    dispatcher ??= open();
+    try {
+      return await fetch(input, { ...init, dispatcher } as unknown as RequestInit);
+    } catch (err) {
+      const cause = (err as { cause?: unknown }).cause;
+      if ((cause as { code?: unknown } | undefined)?.code === 'PUBLIC_EGRESS_REFUSED') throw cause;
+      throw err;
+    }
+  };
+}
+
+export const guardedFetch: typeof fetch = guardedFetchWith();
