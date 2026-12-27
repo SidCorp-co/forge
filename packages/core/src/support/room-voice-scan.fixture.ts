@@ -110,7 +110,6 @@ export const ALLOWED: readonly Allowed[] = [
   },
   {
     file: 'support/master-seat.ts',
-    phrase: "Only the project's live master session",
     reason:
       'a refusal at a master door, read by the agent that called it; a room reader never does',
   },
