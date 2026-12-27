@@ -1,0 +1,1 @@
+- **Outside strict, a project's master creates a script schedule, as its card said it could (ISS-2328).** `POST /api/schedules` asked `project.admin` of everyone. Every other kind still asks it on create, and so does turning a schedule into one; the schedule cards and the `script-schedules` guide say which is which.

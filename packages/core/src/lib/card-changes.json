@@ -1030,9 +1030,9 @@
     "by": "ISS-1251"
   },
   "POST /api/schedules": {
-    "hash": "65dfc808b339e59e",
-    "on": "2026-12-24",
-    "by": "ISS-2047"
+    "hash": "5aa933b4ef4625da",
+    "on": "2026-12-27",
+    "by": "ISS-2328"
   },
   "POST /api/schedules/:id/run": {
     "hash": "ae0f363b98aa4905",
@@ -1140,9 +1140,9 @@
     "by": "ISS-1251"
   },
   "PUT /api/schedules/:id": {
-    "hash": "72aa22db75edced4",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "88370ac649298a6b",
+    "on": "2026-12-27",
+    "by": "ISS-2328"
   },
   "audit.self": {
     "hash": "c7324e6b9329044c",

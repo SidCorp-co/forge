@@ -5328,6 +5328,13 @@
       "when": 1855353600000,
       "tag": "0838_an_html_upload_stored_as_plain_text_reads_as_html",
       "breakpoints": true
+    },
+    {
+      "idx": 847,
+      "version": "7",
+      "when": 1856131200000,
+      "tag": "0847_the_script_schedules_guide_says_who_makes_each_kind",
+      "breakpoints": true
     }
   ]
 }
