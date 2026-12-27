@@ -7,8 +7,9 @@ import type { ReleaseCriterionView, ReleasePerson } from '@forge/contracts/relea
 import type { RequirementState } from '@forge/contracts/requirements';
 import { requirementKey } from '@forge/contracts/requirements';
 import type { VerifiedJudge } from '@forge/contracts/verified-rule';
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { flatRows } from '../db/flat-rows.js';
 import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { issues, jobs, pipelineRuns } from '../db/schema.js';
@@ -23,7 +24,12 @@ import {
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { peopleOf } from '../lib/people.js';
 import { readProjectDocument, readVerifiedJudge } from '../project-config/index.js';
-import { completionStandingsOf, issueNamingOf, namedIssue } from '../requirements/index.js';
+import {
+  completionStandingsOf,
+  issueNamingOf,
+  linkedIssuesOf,
+  namedIssue,
+} from '../requirements/index.js';
 import {
   type CarriedVerdict,
   carriedVerdictsOf,
@@ -199,22 +205,8 @@ async function requirementFacts(
   const [standings, prefix, live] = await Promise.all([
     completionStandingsOf(projectId, rows),
     activeIssuePrefix(projectId),
-    rowsPerId(
-      'releaseRequirementIssues',
-      ids,
-      (some) =>
-        db
-          .select({
-            id: issues.id,
-            projectId: issues.projectId,
-            issSeq: issues.issSeq,
-            status: issues.status,
-            requirementId: issues.requirementId,
-          })
-          .from(issues)
-          .where(and(inIds(issues.requirementId, some), ne(issues.status, 'dropped'))),
-      (i) => i.requirementId as string,
-    ),
+    // the rows the standing read already holds of these requirements (`linkedIssuesOf`)
+    linkedIssuesOf(ids).then((all) => all.filter((i) => i.status !== 'dropped')),
   ]);
   const naming = await issueNamingOf(projectId, prefix, live);
   return new Map(
@@ -298,26 +290,25 @@ export async function loadReleaseFacts(
     rowsPerId(
       'releaseIssueRows',
       ids,
-      (some) =>
-        db
-          .select({
-            id: issues.id,
-            projectId: issues.projectId,
-            seq: issues.issSeq,
-            title: issues.title,
-            status: issues.status,
-            updatedAt: issues.updatedAt,
-            releaseNotes: issues.releaseNotes,
-            requirementId: issues.requirementId,
-            mergedAt: issues.mergedAt,
-            mergedLanding: issues.mergedLanding,
-            mergedTarget: issues.mergedTarget,
-            mergedArtifacts: issues.mergedArtifacts,
-            mergedCommitSha: issues.mergedCommitSha,
-            mergedPaths: issues.mergedPaths,
-          })
-          .from(issues)
-          .where(inIds(issues.id, some)),
+      (some) => {
+        const fields = {
+          id: issues.id,
+          projectId: issues.projectId,
+          seq: issues.issSeq,
+          title: issues.title,
+          status: issues.status,
+          updatedAt: issues.updatedAt,
+          releaseNotes: issues.releaseNotes,
+          requirementId: issues.requirementId,
+          mergedAt: issues.mergedAt,
+          mergedLanding: issues.mergedLanding,
+          mergedTarget: issues.mergedTarget,
+          mergedArtifacts: issues.mergedArtifacts,
+          mergedCommitSha: issues.mergedCommitSha,
+          mergedPaths: issues.mergedPaths,
+        };
+        return flatRows(fields, db.select(fields).from(issues).where(inIds(issues.id, some)));
+      },
       (r) => r.id,
     ).then((all) => all.filter((r) => r.projectId === projectId)),
     activeIssuePrefix(projectId),

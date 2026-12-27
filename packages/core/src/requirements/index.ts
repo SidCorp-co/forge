@@ -43,7 +43,7 @@ export {
   requirementOfIssue,
   unlinkWorkflow,
 } from './issue-links.js';
-export { issueNamingOf, namedIssue } from './issue-projects.js';
+export { issueNamingOf, linkedIssuesOf, namedIssue } from './issue-projects.js';
 export { issueRequirementOf } from './issue-requirement-read.js';
 export {
   type RequirementSecretRead,

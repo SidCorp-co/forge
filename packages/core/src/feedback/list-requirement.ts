@@ -6,11 +6,7 @@
  */
 
 import type { FeedbackCarrierView } from '@forge/contracts/feedback';
-import { asc } from 'drizzle-orm';
-import { db } from '../db/client.js';
-import { inIds } from '../db/raw-sql.js';
-import { rowsPerId } from '../db/read-memo.js';
-import { issues } from '../db/schema.js';
+import { linkedIssuesOf } from '../requirements/index.js';
 import { carrierRunOf } from './list-carriers.js';
 import type { Linked } from './list-read.js';
 import type { Row } from './read.js';
@@ -23,21 +19,11 @@ export async function requirementIssuesOf(
 ): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (requirementIds.length === 0) return out;
-  // a requirement's issues are its own: every project's asks are one read (ISS-1070 r6)
-  const links = await rowsPerId(
-    'requirementIssues',
-    requirementIds,
-    (some) =>
-      db
-        .select({ requirementId: issues.requirementId, issueId: issues.id })
-        .from(issues)
-        .where(inIds(issues.requirementId, some))
-        .orderBy(asc(issues.issSeq)),
-    (l) => l.requirementId as string,
-  );
+  // the rows the requirements' standings already hold of these issues (`linkedIssuesOf`)
+  const links = await linkedIssuesOf(requirementIds);
   for (const l of links) {
     const id = l.requirementId as string;
-    out.set(id, [...(out.get(id) ?? []), l.issueId]);
+    out.set(id, [...(out.get(id) ?? []), l.id]);
   }
   return out;
 }
