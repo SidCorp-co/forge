@@ -77,6 +77,7 @@ export {
   provideConnectionLive,
   provideDeciderReply,
   provideRoomHandlers,
+  provideRoomProbe,
   provideSupportRoomHandler,
 } from './room-handlers.js';
 export {
@@ -87,6 +88,14 @@ export {
   stageRoomMedia,
 } from './room-media.js';
 export { buildRoutes, type Route } from './room-routing.js';
+export {
+  type ChatStep,
+  createPrivateGroup,
+  findChatAccount,
+  inviteToGroup,
+  postProbeLine,
+  probeIdOf,
+} from './room-setup.js';
 export { type RoomShape, resolveRoomShape } from './room-shape.js';
 export {
   dailyThread,

@@ -9,6 +9,7 @@ import {
 	ROOM_IMAGE_CAPS,
 	SUPPORT_CONFIRM_CODE_PATTERN,
 	SUPPORT_PROPOSAL_KINDS,
+	SUPPORT_READERS,
 	supportCheckThreadSchema,
 	supportProjectSlugSchema,
 	supportRoomConfigSchema,
@@ -1233,3 +1234,29 @@ export interface ChannelSwitchView {
 	provenAt: string | null;
 	provenNote: string | null;
 }
+
+export const ROOM_SETUP_SHAPE =
+	"{ name | rid, people: [<chat username>, ...], readers: users | team, connectionId? }";
+
+export const roomSetupRequestShape = {
+	name: z
+		.string()
+		.regex(
+			/^[A-Za-z0-9._-]{1,80}$/,
+			"a group name is 1 to 80 letters, digits, `.`, `_` or `-`, with no space",
+		)
+		.optional(),
+	rid: z.string().min(1).max(200).optional(),
+	people: z.array(chatUsernameSchema).min(1).max(20),
+	readers: z.enum(SUPPORT_READERS),
+	connectionId: z.uuid().optional(),
+};
+
+export const roomSetupRequestSchema = z
+	.strictObject(roomSetupRequestShape)
+	.refine((r) => (r.name === undefined) !== (r.rid === undefined), {
+		message:
+			"name the group to create (`name`), or the group to finish (`rid`), exactly one",
+		path: ["name"],
+	});
+export type RoomSetupRequest = z.infer<typeof roomSetupRequestSchema>;

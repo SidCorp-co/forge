@@ -5,8 +5,7 @@
 
 import { guardedFetch } from '../../lib/public-egress.js';
 import type { RocketChatRestAuth } from './rest-client.js';
-
-const apiBase = (auth: RocketChatRestAuth) => `${auth.serverUrl.replace(/\/+$/, '')}/api/v1`;
+import { apiBase } from './rest-get.js';
 
 /** An image staged on the chat server and not yet posted, or why the server took none. */
 export type StagedMedia = { ok: true; fileId: string } | { ok: false; why: string };
@@ -22,7 +21,7 @@ function mediaFailure(status: number, body: { error?: unknown } | null): string 
 }
 
 /** POST as the bot with a deadline, answering the status and the JSON body (null where none). */
-async function rcSend(
+export async function rcSend(
   auth: RocketChatRestAuth,
   path: string,
   body: FormData | Record<string, unknown>,

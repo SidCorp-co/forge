@@ -58,6 +58,18 @@ export const provideConnectionLive = (heard: (connectionId: string) => void) => 
 };
 export const tellConnectionLive = (connectionId: string): void => connectionLive?.(connectionId);
 
+type RoomProbeTake = (input: {
+  connectionId: string;
+  ac: ActiveConnection;
+  m: RocketChatIncomingMessage;
+}) => Promise<void>;
+let roomProbe: RoomProbeTake | null = null;
+export const provideRoomProbe = (take: RoomProbeTake) => {
+  roomProbe = take;
+};
+export const takeRoomProbe: RoomProbeTake = (input) =>
+  roomProbe ? roomProbe(input) : Promise.resolve();
+
 let deciderReply: ((m: RocketChatIncomingMessage) => Promise<boolean>) | null = null;
 export const provideDeciderReply = (take: (m: RocketChatIncomingMessage) => Promise<boolean>) => {
   deciderReply = take;

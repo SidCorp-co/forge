@@ -27,6 +27,7 @@ export const MCP_TOOL_NAMES = [
 	"forge_audit",
 	"forge_box",
 	"forge_cases",
+	"forge_rooms",
 ] as const;
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];

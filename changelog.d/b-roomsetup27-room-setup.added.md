@@ -1,0 +1,1 @@
+**A chat room is set up in one act.** `rooms.setup` creates it, proves a message reaches the project, then adds people; a failed step is refused by name, and no room without a master reads `working` (ISS-2327).

@@ -9,6 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { expect } from 'vitest';
 import type WebSocket from 'ws';
 import { WebSocketServer } from 'ws';
+import { StandInGroups, userInfo } from './support-chat-groups.js';
 import {
   changeLine,
   confirmMedia,
@@ -98,6 +99,7 @@ export class StandInRocketChat implements ChatServer {
   /** The messages `chat.update` and `chat.delete` refuse alone, the others changed as asked. */
   readonly changesRefusedFor = new Set<string>();
 
+  readonly groups = new StandInGroups();
   historyRefusedWith: number | null = null;
   dropSockets(): void {
     for (const socket of this.wss.clients) socket.terminate();
@@ -179,20 +181,7 @@ export class StandInRocketChat implements ChatServer {
         const asked = url.searchParams.get('roomId') ?? '';
         if (!this.rooms().includes(asked))
           return json(400, { success: false, error: 'error-room-not-found' });
-        const members = [
-          { _id: this.bot.userId, username: 'supportbot' },
-          ...[this.alice, this.bob, this.carol].map((m) => ({
-            _id: m.userId,
-            username: m.username,
-          })),
-        ];
-        return json(200, {
-          success: true,
-          members,
-          count: members.length,
-          offset: 0,
-          total: members.length,
-        });
+        return json(200, this.groups.members(asked, this));
       }
       case '/api/v1/groups.kick':
         if (this.kickRefused) {
@@ -204,21 +193,12 @@ export class StandInRocketChat implements ChatServer {
         }
         this.kicked.push({ rid: String(body.roomId), userId: String(body.userId) });
         return json(200, { success: true });
-      case '/api/v1/users.info': {
+      case '/api/v1/groups.create':
+      case '/api/v1/groups.invite':
+        return json(...(await this.groups.serve(url.pathname, body, this)));
+      case '/api/v1/users.info':
         if (this.usersInfoDown) return json(503, { success: false, error: 'Service Unavailable' });
-        const id = url.searchParams.get('userId') ?? '';
-        const member = [this.alice, this.bob].find((m) => m.userId === id);
-        if (!member) return json(400, { success: false, error: 'User not found' });
-        const email = this.emails.get(id);
-        return json(200, {
-          success: true,
-          user: {
-            _id: id,
-            username: member.username,
-            ...(email ? { emails: [{ address: email, verified: true }] } : {}),
-          },
-        });
-      }
+        return json(...userInfo(url, [this.alice, this.bob], this.emails));
       case '/api/v1/im.create':
         // the direct room between the bot and one account, named for it (ISS-1243's technical channel)
         return json(200, { success: true, room: { _id: `D-${String(body.username)}` } });
@@ -239,6 +219,7 @@ export class StandInRocketChat implements ChatServer {
       case '/api/v1/chat.delete':
         if (this.changesRefused || this.changesRefusedFor.has(String(body.msgId)))
           return json(400, { success: false, error: 'error-not-allowed' });
+        this.groups.changed(url.pathname, body.roomId);
         return json(...changeLine(this.lines, this.deletedLines, url.pathname, body));
       case '/api/v1/chat.postMessage': {
         if (this.topLevelRefused && !body.tmid) return json(400, { success: false });
@@ -252,6 +233,8 @@ export class StandInRocketChat implements ChatServer {
           attachments: body.attachments ?? [],
           at: Date.now(),
         });
+        if (this.groups.posted(String(body.roomId)))
+          return json(200, { success: true, message: { _id: id } });
         // the server echoes the bot's own message on its stream, as Rocket.Chat does
         this.push({
           _id: id,
@@ -405,11 +388,12 @@ export class StandInRocketChat implements ChatServer {
   }
 
   private rooms(): string[] {
-    return [this.rid, this.rid2, this.rid3, this.rid4];
+    return [this.rid, this.rid2, this.rid3, this.rid4, ...this.groups.made.keys()];
   }
 
   private nameOf(rid: string): string {
-    return rid === this.rid2 ? 'catalog-team' : 'catalog-support';
+    const made = this.groups.made.get(rid)?.name;
+    return made ?? (rid === this.rid2 ? 'catalog-team' : 'catalog-support');
   }
 
   /** `say`, the server stamping the message at `ts` (a message the stream carries late). */
