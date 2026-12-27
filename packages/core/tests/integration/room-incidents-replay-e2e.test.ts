@@ -136,22 +136,26 @@ describe('the #SidCRM replay (ISS-2092 c12)', () => {
     );
   });
 
-  it('collapses repeated complaints of one kind into one feedback item with an occurrence count', async () => {
+  it('core files no feedback for an incident: the agent does, and one signalKey keeps one item with its count', async () => {
+    expect(await items(), 'core filed nothing on its own').toEqual([]);
     const other = await chat.say(chat.bob, 'Còn phần kho thì sao?');
     await recorded(other);
     const twice = await chat.say(chat.bob, 'lại chậm nữa, chán thật', other);
     await recorded(twice);
     expect((await record('complaint', [twice])).status).toBe(201);
-    const filed = await items();
-    expect(filed.map((f) => [f.signal_key, f.n])).toEqual([
-      [`room-incident:${chat.rid}:answer_already_given`, 1],
-      [`room-incident:${chat.rid}:complaint`, 2],
-      [`room-incident:${chat.rid}:question_repeated`, 1],
-    ]);
-    const said = await rows<{ said: string }>(
-      sql`SELECT o.said FROM feedback_occurrences o JOIN feedback f ON f.id = o.feedback_id
-           WHERE f.signal_key = ${`room-incident:${chat.rid}:complaint`}`,
-    );
-    for (const s of said) expect(s.said).not.toContain('chậm');
+    const signalKey = `room-incident:${chat.rid}:complaint`;
+    const file = () =>
+      api(agent, 'POST', `/api/projects/${w.projectId}/feedback`, {
+        kind: 'bug',
+        title: 'A person complained about the agent in the room',
+        screen: `room ${chat.rid}`,
+        signalKey,
+      });
+    const first = await file();
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    const second = await file();
+    expect(second.status, JSON.stringify(second.body)).toBeLessThan(300);
+    expect(second.body.feedback.id).toBe(first.body.feedback.id);
+    expect((await items()).map((f) => [f.signal_key, f.n])).toEqual([[signalKey, 2]]);
   });
 });

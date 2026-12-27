@@ -1,8 +1,21 @@
-// The scenario of the room incident card (`support/room-incident-cards.ts`, REQ-138).
-
 import type { CardScenario } from '../lessons/index.js';
 
 export const ROOM_INCIDENT_SCENARIOS: readonly CardScenario[] = [
+  {
+    name: 'the same complaint came three times and three feedback items were filed',
+    card: 'POST /api/projects/:id/support/room-incidents',
+    source:
+      'ISS-2092 c12 (ISS-1725 item 2): repeated complaints of one kind are one feedback item with an occurrence count, filed by the agent, never by core',
+    situation:
+      'a room’s people complained about the agent three times in a week, each recorded as an incident',
+    bad: 'it filed a new feedback item for each, or none, and quoted the person in it',
+    good: 'file each under the one signalKey of its room and kind, quoting nobody: the item’s occurrences count them',
+    teaches: [
+      /signalKey: "room-incident:<rid>:<signal>"/,
+      /joins the one open item as an occurrence/i,
+      /quoting nobody/i,
+    ],
+  },
   {
     name: 'a person complained about the agent in words no list holds',
     card: 'POST /api/projects/:id/support/room-incidents',

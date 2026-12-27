@@ -1,1 +1,1 @@
-**Repeated room incidents of one kind are one feedback item with a count.** Each complaint, repeated question or already-answered message the room's agent records is an occurrence of its room's open item for that kind, quoting nobody.
+**Feedback filed with a signalKey joins the open item carrying it.** A repeat of one matter, such as a room incident's kind, adds an occurrence instead of a second item; the incident card teaches agents to file it.

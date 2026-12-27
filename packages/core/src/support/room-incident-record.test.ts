@@ -24,7 +24,6 @@ vi.mock('../db/client.js', async () => {
 });
 vi.mock('./store.js', () => ({ roomsOfProject: async () => [{ id: 'r1', rid: 'ROOM' }] }));
 vi.mock('./room-incident-watch.js', () => ({ tellSoon: vi.fn() }));
-vi.mock('./room-incident-feedback.js', () => ({ fileIncidentFeedback: vi.fn(async () => null) }));
 vi.mock('./room-incident-store.js', () => ({
   botWriters: async () => () => false,
   linesOf: async () => [

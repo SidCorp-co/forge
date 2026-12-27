@@ -286,6 +286,7 @@ export const FEEDBACK_LIMITS = {
 	/** The longest a snooze may run: past it the item is not parked, it is forgotten. */
 	snoozeDays: 365,
 	message: 4_000,
+	signalKey: 200,
 	/** The longest a confirm wait may run (ISS-902): past it the item is not waiting, it is forgotten. */
 	confirmWaitDays: 30,
 	/** A confirm wait's reason: one line a person reads on the item, not an essay. */
@@ -455,10 +456,11 @@ export const createFeedbackRequestSchema = z.strictObject({
 	/** The language the title and body are written in; absent, the writer's own (`@forge/contracts/written-lang`). */
 	writtenLang: writtenLangSchema.optional(),
 	submitKey: z.string().trim().min(1).max(FEEDBACK_LIMITS.submitKey).optional(),
+	signalKey: z.string().trim().min(1).max(FEEDBACK_LIMITS.signalKey).optional(),
 	...feedbackTargetFields,
 });
 export type CreateFeedbackRequest = z.infer<typeof createFeedbackRequestSchema>;
-export const CREATE_FEEDBACK_SHAPE = `{ kind: ${FEEDBACK_REPORT_KINDS.join(" | ")}, title, body?, severity?: ${FEEDBACK_SEVERITIES.join(" | ")}, whereSeen?, submitKey?, exactly one of requirement | issue | release | workflow | endpoint | mockup | screen, node?: { step } | { edge: { from, to, label? } } (with workflow only), ${WRITTEN_LANG_SHAPE} }`;
+export const CREATE_FEEDBACK_SHAPE = `{ kind: ${FEEDBACK_REPORT_KINDS.join(" | ")}, title, body?, severity?: ${FEEDBACK_SEVERITIES.join(" | ")}, whereSeen?, submitKey?, signalKey?, exactly one of requirement | issue | release | workflow | endpoint | mockup | screen, node?: { step } | { edge: { from, to, label? } } (with workflow only), ${WRITTEN_LANG_SHAPE} }`;
 
 /**
  * A screenshot taken on the page a report was made from. `redacted` is the reporter's word that

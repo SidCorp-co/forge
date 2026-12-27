@@ -84,7 +84,7 @@ const {
   ...submitFields
 } = createFeedbackRequestSchema.shape;
 
-const SUBMIT_SHAPE = `{ kind: ${FEEDBACK_KINDS.join(' | ')}, title, target: { kind: requirement | issue | release | workflow | endpoint | mockup | screen, ref }, body?, severity?: ${FEEDBACK_SEVERITIES.join(' | ')}, whereSeen?, submitKey?, node?: { step } | { edge: { from, to, label? } } (with a workflow target only), writtenLang? }`;
+const SUBMIT_SHAPE = `{ kind: ${FEEDBACK_KINDS.join(' | ')}, title, target: { kind: requirement | issue | release | workflow | endpoint | mockup | screen, ref }, body?, severity?: ${FEEDBACK_SEVERITIES.join(' | ')}, whereSeen?, submitKey?, signalKey?, node?: { step } | { edge: { from, to, label? } } (with a workflow target only), writtenLang? }`;
 
 const inputSchema = z.strictObject({
   action: z.enum(ACTIONS),
