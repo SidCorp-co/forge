@@ -138,9 +138,22 @@ export function predecessorOf(
   self: string | null,
 ): LineageRun | null {
   const key = rosterKey(roster);
+  return latestEndedOf(
+    runs.filter((r) => rosterKey(r.roster) === key),
+    before,
+    self,
+  );
+}
+
+/** {@link predecessorOf} over runs already known to be on the one roster. */
+function latestEndedOf(
+  runs: readonly LineageRun[],
+  before: Date | null,
+  self: string | null,
+): LineageRun | null {
   let latest: LineageRun | null = null;
   for (const r of runs) {
-    if (r.id === self || !attempted(r) || rosterKey(r.roster) !== key) continue;
+    if (r.id === self || !attempted(r)) continue;
     if (before && r.startedAt.getTime() >= before.getTime()) continue;
     if (!latest || isLater(r, latest)) latest = r;
   }
@@ -168,17 +181,19 @@ export interface Lineage {
 export function lineageOf(runs: readonly LineageRun[]): Lineage {
   const ordered = runs.filter(attempted).sort((a, b) => (isLater(a, b) ? 1 : -1));
   const onRoster = new Map<string, LineageRun[]>();
+  // each run's roster is keyed once: keyed again per candidate, the sorting grew with re-cuts squared
+  const sameAs = new Map<LineageRun, LineageRun[]>();
   for (const r of ordered) {
     const key = rosterKey(r.roster);
-    const held = onRoster.get(key);
-    if (held) held.push(r);
-    else onRoster.set(key, [r]);
+    const held = onRoster.get(key) ?? [];
+    held.push(r);
+    onRoster.set(key, held);
+    sameAs.set(r, held);
   }
   const next = new Map<string, LineageRun>();
   const roots: LineageRun[] = [];
   for (const r of ordered) {
-    const same = onRoster.get(rosterKey(r.roster)) ?? [];
-    const pred = predecessorOf(same, r.roster, r.startedAt, r.id);
+    const pred = latestEndedOf(sameAs.get(r) ?? [], r.startedAt, r.id);
     if (pred) next.set(pred.id, r);
     else roots.push(r);
   }

@@ -86,6 +86,7 @@ export async function carriedVerdictsOf(
   const rows = await rowsPerId('carriedVerdicts', ids, carriedRowsOf, (v) => v.criterionId);
   for (const v of rows) {
     const held = out.get(v.criterionId) ?? [];
+    const at = v.createdAt.toISOString();
     held.push({
       id: v.id,
       criterionId: v.criterionId,
@@ -95,13 +96,13 @@ export async function carriedVerdictsOf(
       runtimeRef: v.runtimeRef,
       releaseVersion: v.releaseVersion,
       acceptedOn: v.acceptedOn,
-      at: v.createdAt.toISOString(),
+      at,
       reason: v.reason,
       evidence: v.evidence ?? [],
       agency: v.agency,
       byBuilder: v.byBuilder === true,
       authored: v.authored === true,
-      recordedAt: v.createdAt.toISOString(),
+      recordedAt: at,
       integrationProof: v.integrationProof,
       named: v.named,
     });

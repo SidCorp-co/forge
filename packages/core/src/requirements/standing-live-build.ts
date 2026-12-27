@@ -292,7 +292,9 @@ function judgedAgainstOf(
       const id = v.identity;
       if (v.verdict === null || !id || (id.kind !== 'commit' && id.kind !== 'runtime')) continue;
       const value = id.kind === 'commit' ? id.sha : id.ref;
-      out.set(r.issueId, [...(out.get(r.issueId) ?? []), { kind: id.kind, value }]);
+      const held = out.get(r.issueId);
+      if (held) held.push({ kind: id.kind, value });
+      else out.set(r.issueId, [{ kind: id.kind, value }]);
     }
   }
   return out;
