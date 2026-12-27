@@ -192,8 +192,10 @@ describe('an ask the master posted outside the waiting message thread', () => {
     expect(line).toContain('no answer');
     expect(line).not.toContain('OVERDUE');
   });
+});
 
-  it('SidCRM replay: the same ask posted again while it is open is refused naming the ask; reworded or after the answer it goes', async () => {
+describe('an ask posted again (ISS-1985, ISS-2092 c2)', () => {
+  it('SidCRM replay: the same ask posted again while it is open is refused naming the ask; reworded it goes; once answered it stays answered (ISS-2092 c2)', async () => {
     const m = await waiting('Khách muốn đổi địa chỉ giao, được không ạ?');
     const ask = block('Anh chị gửi giúp địa chỉ mới của khách nhé?');
     const first = await post({ rid: chat.rid, text: ask, asks: m.id });
@@ -206,8 +208,16 @@ describe('an ask the master posted outside the waiting message thread', () => {
     expect(other.status, JSON.stringify(other.body)).toBe(201);
     await chat.say(chat.bob, 'Số 5 Lê Lợi.', m.thread);
     await expect
-      .poll(async () => (await post({ rid: chat.rid, text: ask })).status, { timeout: 15_000 })
-      .toBe(201);
+      .poll(async () => refusalCodes((await post({ rid: chat.rid, text: ask })).body), {
+        timeout: 15_000,
+      })
+      .toContain('SUPPORT_POST_ASK_ANSWERED');
+    const replayed = await post({ rid: chat.rid, text: ask });
+    expect(replayed.status).toBe(409);
+    expect(JSON.stringify(replayed.body)).toContain(m.thread);
+    const another = await waiting('Khách khác cũng đổi địa chỉ ạ?');
+    const same = await post({ rid: chat.rid, text: ask, asks: another.id });
+    expect(same.status, JSON.stringify(same.body)).toBe(201);
   });
 
   it('a post naming none of the owed items answers with the room owed items and a plain note', async () => {

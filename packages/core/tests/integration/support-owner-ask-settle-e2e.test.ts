@@ -164,6 +164,15 @@ describe('ISS-1717 c6 (ISS-1644, ISS-1686): an owner ask settles by its id, and 
       .toContain('Chặn lại, mai mở');
     const again = await settleOwnerWait(shared, { thread: tech, ask, message: 'M-ask-1' });
     expect(JSON.stringify(again)).toContain('SUPPORT_ASK_ALREADY_ANSWERED');
+    // ISS-2092 c2: a tell on the answered ask is refused, naming the answer and where it was given
+    const told = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-tells`, {
+      ask,
+      facts: 'Should the failing orders still be blocked?',
+    });
+    expect(told.status).toBe(409);
+    expect(JSON.stringify(told.body)).toContain('SUPPORT_ASK_ALREADY_ANSWERED');
+    expect(JSON.stringify(told.body)).toContain('M-ask-1');
+    expect(JSON.stringify(told.body)).toContain(tech);
   });
 
   it('refuses an unknown ask id by name, records nothing and tells nobody', async () => {

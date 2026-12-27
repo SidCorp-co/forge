@@ -88,5 +88,15 @@ describe('ISS-2078: a master post with no content', () => {
     expect(chat.linesIn(chat.rid)).toHaveLength(before);
     const real = await post({ rid: chat.rid, text: 'Đã xong ạ.' });
     expect(real.status, JSON.stringify(real.body)).toBe(201);
+    // ISS-2092 c7: an edit is a post too
+    const said = (real.body as { messageId: string }).messageId;
+    const emptied = await api(
+      w.owner,
+      'PATCH',
+      `/api/projects/${w.projectId}/support/master-posts/${said}`,
+      { text: 'x x x' },
+    );
+    expect(emptied.status, JSON.stringify(emptied.body)).toBe(400);
+    expect(refusalCodes(emptied.body)).toContain('SUPPORT_POST_NO_CONTENT');
   });
 });

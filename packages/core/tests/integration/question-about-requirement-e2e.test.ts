@@ -364,6 +364,31 @@ describe('a question that names nothing it carries is refused by name and writes
     expect(asked.map((q) => q.steps[0]?.prompt).join(' ')).not.toContain('which of these readings');
     expect(posted.warnings.join(' ')).toContain('QUESTION_SHAPE_INVALID');
   });
+
+  it('a record question naming a member is owed by that member alone; an unknown name asks nobody (ISS-2092 c3)', async () => {
+    const name = `roto-${randomUUID().slice(0, 6)}`;
+    const roto = await createTestUser({ email: `${name}@test.forge.local`, verified: true });
+    await addProjectMember(projectId, roto.id, 'member');
+    const record = async (to: string) => {
+      const issue = await plantIssue(null);
+      const posted = ok(
+        await say('master', 'POST', `/api/issues/${issue.id}/comments`, {
+          body: `\`\`\`forge-record\nto: ${to}\nprompt: May the export ship without the audit column?\n\`\`\`\n\n\`forge-record: question · contract 1\``,
+          intent: 'question',
+        }),
+        201,
+      );
+      const asked = await rows<{ asked_of: string | null }>(
+        sql`SELECT asked_of_user_id::text AS asked_of FROM agent_questions WHERE issue_id = ${issue.id}`,
+      );
+      return { asked, warnings: (posted.warnings ?? []).join(' ') };
+    };
+    expect((await record(`@${name}`)).asked).toEqual([{ asked_of: roto.id }]);
+    const unknown = await record('nobody-here');
+    expect(unknown.asked).toEqual([]);
+    expect(unknown.warnings).toContain('QUESTION_ASKED_OF_NOT_MEMBER');
+    expect((await record('person')).asked).toEqual([{ asked_of: null }]);
+  });
 });
 
 // ISS-619 (FB-224): `forge-runner question ask --issue ISS-5` sends the display key as `issueId`,
@@ -421,5 +446,37 @@ describe('a question asked again word for word while the first is open on its su
     );
     const other = await requirement('Aggregate report sharing');
     ok(await askRest({ projectId, about: { requirement: other.key } }), 201);
+  });
+});
+
+describe('a question asked again after it was answered (ISS-2092 c2)', () => {
+  it('is refused through either door naming the answer, while other words go', async () => {
+    const req = await requirement('Aggregate report archive');
+    const first = ok(await askRest({ projectId, about: { requirement: req.key } }), 201);
+    ok(
+      await say('owner', 'POST', `/api/questions/${first.id}/answer`, {
+        optionId: 'yes',
+        round: 1,
+      }),
+    );
+    const before = await questionCount();
+    for (const again of [
+      await askRest({ projectId, about: { requirement: req.key } }),
+      await askBox({ about: { requirement: req.key } }),
+    ]) {
+      expect(again.status, JSON.stringify(again.json)).toBe(422);
+      expect(JSON.stringify(again.json)).toContain('QUESTION_ALREADY_ANSWERED');
+      expect(JSON.stringify(again.json)).toContain(String(first.id));
+      expect(JSON.stringify(again.json)).toContain('Yes');
+    }
+    expect(await questionCount()).toBe(before);
+    ok(
+      await askRest({
+        projectId,
+        about: { requirement: req.key },
+        prompt: 'May a referral manager download it after the archive moved?',
+      }),
+      201,
+    );
   });
 });

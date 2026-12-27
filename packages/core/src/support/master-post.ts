@@ -449,8 +449,13 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
     const unknown = await asksRefusal(actor.projectId, input.asks);
     if (unknown) return no('SUPPORT_ASKS_UNKNOWN', '/asks', unknown);
   }
-  const resend = await resendRefusal(actor.projectId, input.text);
-  if (resend) return no('SUPPORT_POST_REPEATS_OPEN_ASK', '/text', resend);
+  const resend = await resendRefusal(actor.projectId, input.text, input.asks);
+  if (resend)
+    return no(
+      resend.code === 'open' ? 'SUPPORT_POST_REPEATS_OPEN_ASK' : 'SUPPORT_POST_ASK_ANSWERED',
+      '/text',
+      resend.detail,
+    );
   const told = await matterToldRefusal(actor.projectId, input);
   if (told) return told;
   const pre = input.settles

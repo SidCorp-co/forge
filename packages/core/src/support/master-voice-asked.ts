@@ -7,21 +7,20 @@
 // put ONCE to the project's owner (`escalateUnansweredAsks`) and is never listed as owed again, so nothing
 // sends the master back to the person. Only an exact re-send of an ask held open is refused, by name.
 
-import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
-import { supportRoomDecisions } from '../db/schema-support-decisions.js';
 import { logger } from '../lib/logger.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
+import { answeredSince, answerTo } from './master-voice-answered.js';
 import {
   askedPersonOf,
   lastMemberIn,
   mentionedMemberIn,
   roomOwnerLabel,
 } from './master-voice-asked-person.js';
-import { ofResolvedCase, ofSettledQuestion } from './master-voice-owed.js';
 import { ASK_BLOCK, askShapeIn, isQuestion, postShapeNote } from './reply-shape.js';
 import { insertAction } from './store.js';
 import { sharedThreadOf } from './technical-channel.js';
@@ -225,74 +224,16 @@ export async function askedOf(
   return out;
 }
 
-export async function answeredSince(m: {
-  projectId: string;
-  rid: string;
-  thread: string;
-  at: Date;
-  of?: string | null;
-  postedThread?: string | null;
-  postedRid?: string | null;
-}): Promise<boolean> {
-  if (m.of && (await questionOrCaseSettled(m.of))) return true;
-  if (await repliedSince(m.rid, m.thread, m.at)) return true;
-  if (m.postedThread && (await repliedSince(m.postedRid ?? m.rid, m.postedThread, m.at)))
-    return true;
-  const [decided] = await db
-    .select({ id: supportRoomDecisions.id })
-    .from(supportRoomDecisions)
-    .where(
-      and(
-        eq(supportRoomDecisions.projectId, m.projectId),
-        gt(supportRoomDecisions.createdAt, m.at),
-        sql`${supportRoomDecisions.messageRef} LIKE ${`${(m.postedRid ?? m.rid).replace(/[\\%_]/g, '\\$&')}/%`}`,
-      ),
-    )
-    .limit(1);
-  return Boolean(decided);
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-async function questionOrCaseSettled(of: string): Promise<boolean> {
-  if (!UUID.test(of)) return false;
-  const [row] = await db
-    .select({ id: supportActions.id })
-    .from(supportActions)
-    .where(and(eq(supportActions.id, of), or(ofSettledQuestion, ofResolvedCase)))
-    .limit(1);
-  return Boolean(row);
-}
-
-/** Whether a member wrote in the thread, on any record of its chat room, after `at`: the person's answer on the record. */
-export async function repliedSince(rid: string, thread: string, at: Date): Promise<boolean> {
-  const [replied] = await db
-    .select({ id: supportActions.id })
-    .from(supportActions)
-    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
-    .where(
-      and(
-        eq(supportRooms.rid, rid),
-        eq(supportActions.thread, thread),
-        eq(supportActions.kind, 'message_in'),
-        eq(supportActions.actorKind, 'member'),
-        gt(supportActions.createdAt, at),
-      ),
-    )
-    .limit(1);
-  return Boolean(replied);
-}
-
 /**
- * The refusal for a post whose words are exactly an ask this project holds open and unanswered: the same
- * question to the same person, posted again. State, not the master's way of working: it names the ask, when
- * it was asked and what is allowed. Null where no open ask holds these words.
+ * Refuses a post repeating an ask this project already put: open, or answered with the answer named
+ * (ISS-2092 c2). Naming another waiting message in `asks` makes it a new question.
  */
 export async function resendRefusal(
   projectId: string,
   text: string,
+  asks: string | undefined,
   now: Date = new Date(),
-): Promise<string | null> {
+): Promise<{ code: 'open' | 'answered'; detail: string } | null> {
   const marks = await db
     .select({
       id: supportActions.id,
@@ -315,12 +256,21 @@ export async function resendRefusal(
     )
     .orderBy(desc(supportActions.createdAt))
     .limit(20);
+  let answered: string | null = null;
   for (const m of marks) {
-    if (await answeredSince(m)) continue;
+    const answer = await answerTo(m);
+    if (answer) {
+      if (!asks || asks === m.of)
+        answered ??= `these words are the ask ${m.id}, put at ${m.at.toISOString()} and answered: ${answer}. An answered ask is not asked again: read that answer and act on it; a different question is put in different words. Nothing was posted.`;
+      continue;
+    }
     const hours = Math.max(1, Math.round((now.getTime() - m.at.getTime()) / 3_600_000));
-    return `these words are the ask ${m.of} already put to the person ${hours} h ago (${m.at.toISOString()}), still unanswered: the same question is not posted again. Wait for the answer on the record, or answer or mark the waiting message ${m.of} yourself; where it has waited too long core puts it to the owner once. Nothing was posted.`;
+    return {
+      code: 'open',
+      detail: `these words are the ask ${m.of} already put to the person ${hours} h ago (${m.at.toISOString()}), still unanswered: the same question is not posted again. Wait for the answer on the record, or answer or mark the waiting message ${m.of} yourself; where it has waited too long core puts it to the owner once. Nothing was posted.`,
+    };
   }
-  return null;
+  return answered ? { code: 'answered', detail: answered } : null;
 }
 
 /** One unanswered ask as the record holds it: the words put to the person and the person's name. */

@@ -43,7 +43,7 @@ import {
   voidSupersededDesignQuestions,
 } from './design-wait.js';
 import { type AwaitedMerge, awaitedMergeFault, neededForMerge } from './merge-wait.js';
-import { openTwinOf } from './open-twin.js';
+import { twinRefusalOf } from './open-twin.js';
 import { resolveAskOrigin } from './origin.js';
 import { owedBlockerOf } from './owed.js';
 import { refuseProductLanguage, refuseProductShape } from './product-shape.js';
@@ -411,13 +411,11 @@ async function insertQuestion(executor: QuestionExecutor, input: AskInput, about
   }
   const origin = input.origin ?? (await resolveAskOrigin(executor, input.agentSessionId));
   const first = step(1, input.prompt, input.answer, input.sensitive, input.plain);
-  const twin = input.origin ? null : await openTwinOf(executor, input, about, first);
-  if (twin) {
-    throw refuseQuestion(
-      'QUESTION_ALREADY_OPEN',
-      `question ${twin} asks this, word for word, and is still open on the same subject: it is not asked twice. Read it (GET /api/questions/${twin}) and wait on its answer, or void it before asking again`,
-    );
-  }
+  const agent = Boolean(input.askedByAgent || input.askedByRun);
+  const twin = input.origin
+    ? null
+    : await twinRefusalOf(executor, { ...input, agent }, about, first);
+  if (twin) throw refuseQuestion(twin.code, twin.detail);
   const [row] = await executor
     .insert(agentQuestions)
     .values({

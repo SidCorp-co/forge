@@ -7,12 +7,34 @@ import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { eq, sql } from 'drizzle-orm';
 import type { Tx } from '../../db/client.js';
 import { type IssueStatus, issues } from '../../db/schema.js';
-import type { ForgeRecord } from '../../messaging/forge-record.js';
+import { type ForgeRecord, readForgeRecords } from '../../messaging/forge-record.js';
 import type { Actor } from '../activity.js';
 import { askParkQuestion } from '../ports.js';
+import { projectMembersOf, projectOwnerOf } from '../project-people.js';
 
 /** Addressees a question record names that are not a person: the run asks itself nothing. */
 const AGENT_ADDRESSEES = new Set(['agent', 'run', 'master', 'self']);
+
+const ANYONE = new Set(['', 'person', 'human', 'user', 'team']);
+
+async function addresseeOf(
+  projectId: string,
+  to: string,
+  tx: Tx,
+): Promise<{ askedOfUserId?: string } | { refused: string }> {
+  const named = to.replace(/^@/, '');
+  if (ANYONE.has(named)) return {};
+  const owner = await projectOwnerOf(projectId, tx);
+  if (named === 'owner' || named === 'the owner') {
+    return owner ? { askedOfUserId: owner.userId } : {};
+  }
+  const members = [...(await projectMembersOf(projectId, tx)), ...(owner ? [owner] : [])];
+  const hit = members.find((m) => m.userId === named || m.name.toLowerCase() === named);
+  if (hit) return { askedOfUserId: hit.userId };
+  return {
+    refused: `QUESTION_ASKED_OF_NOT_MEMBER: this comment's \`forge-record: question\` names \`to: ${to}\`, who is no member of this project, so it is stored as prose only and nobody is asked. Name a member by display name, \`owner\`, or leave \`to\` out to ask the project's people`,
+  };
+}
 
 /**
  * A round's text on one line: the `role:ask` screen refuses a newline in any part of a round
@@ -36,6 +58,12 @@ function promptOf(record: ForgeRecord, body: string): string | null {
   if (prose) return prose;
   return record.fields.some((f) => f.key === 'reading') ? 'Which reading holds?' : null;
 }
+
+const toOf = (record: ForgeRecord) =>
+  record.fields
+    .find((f) => f.key === 'to')
+    ?.value.trim()
+    .toLowerCase() ?? '';
 
 function neededOf(record: ForgeRecord): string {
   const readings = record.fields.filter((f) => f.key === 'reading').map((f) => f.value.trim());
@@ -90,6 +118,11 @@ export async function mintCommentQuestion(
   if (!issue) return [];
   if ('warning' in issue) return [issue.warning];
   if (await questionExists(tx, comment.id)) return [];
+  const record = readForgeRecords(comment.body).find((r) => r.record?.kind === 'question')?.record;
+  const to = record ? toOf(record) : '';
+  if (AGENT_ADDRESSEES.has(to)) return [];
+  const addressee = await addresseeOf(issue.projectId, to, tx);
+  if ('refused' in addressee) return [];
   await askParkQuestion(tx, {
     id: comment.id,
     projectId: issue.projectId,
@@ -97,6 +130,7 @@ export async function mintCommentQuestion(
     prompt: oneLine(comment.body) || 'The run asked a question in the thread.',
     needed:
       'the answer to the question in this comment — the run that asked reads it on this question',
+    ...addressee,
   });
   return [];
 }
@@ -108,11 +142,7 @@ export async function mintRecordQuestion(
   tx: Tx,
 ): Promise<string[]> {
   if (actor.agency !== 'agent') return [];
-  const to =
-    record.fields
-      .find((f) => f.key === 'to')
-      ?.value.trim()
-      .toLowerCase() ?? '';
+  const to = toOf(record);
   if (AGENT_ADDRESSEES.has(to)) return [];
   const issue = await liveIssueOf(tx, comment.issueId, "this comment's `forge-record: question`");
   if (!issue) return [];
@@ -124,12 +154,15 @@ export async function mintRecordQuestion(
       "QUESTION_SHAPE_INVALID: this comment's `forge-record: question` is stored as prose only — it carries no question text and no `reading` lines, so a person could not tell what is asked. Put the question in the comment body, or in a `prompt:` field, and each choice in a `reading:` field",
     ];
   }
+  const addressee = await addresseeOf(issue.projectId, to, tx);
+  if ('refused' in addressee) return [addressee.refused];
   await askParkQuestion(tx, {
     id: comment.id,
     projectId: issue.projectId,
     issueId: comment.issueId,
     prompt,
     needed: neededOf(record),
+    ...addressee,
   });
   return [];
 }

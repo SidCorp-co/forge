@@ -11,7 +11,7 @@ import type {
   SupportTellOutcome,
 } from '@forge/contracts/support-master-tell';
 import type { TechnicalNeed } from '@forge/contracts/support-technical';
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
@@ -68,6 +68,32 @@ function masterNeedNote(facts: string): string {
   return `The project's master needs something of the owner.\n${markUntrusted(facts, { source: 'the master' })}\nPut it to the owner in this thread yourself, once, in your own words and in the language he writes: what is needed, why, and what you recommend, as one post, ${NEVER_NAME_THE_HAND}, and never the master's words as they are written (they are for you). Where a message of his in this thread already answers it, do not ask again. When he answers, carry his reply back to the master yourself in the case the need is (support.case_say, naming the case or opening one that waits on the master), his words as he wrote them and what he decided, so the master acts on what he said and not on your reading of it. ${ALREADY_ANSWERED}`;
 }
 
+async function answeredRefusal(ask: {
+  id: string;
+  thread: string;
+  output: unknown;
+}): Promise<Outcome<never> | null> {
+  const [answer] = await db
+    .select({ input: supportActions.input, at: supportActions.createdAt })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.kind, 'routed'),
+        eq(supportActions.tool, 'owner_answer'),
+        sql`${supportActions.input}->>'ask' = ${ask.id}`,
+      ),
+    )
+    .limit(1);
+  if (!answer) return null;
+  const message = (answer.input as { message?: string }).message;
+  const at = (ask.output ?? {}) as { rid?: string; thread?: string | null };
+  return no(
+    'SUPPORT_ASK_ALREADY_ANSWERED',
+    '/ask',
+    `ask ${ask.id} is answered already: the owner's message ${message} at ${answer.at.toISOString()}, in ${at.thread ? `thread ${at.thread} of ` : ''}room ${at.rid}. His words reached the asking thread then. To hand that thread a result of the work, name \`thread\` ${ask.thread}. Nothing reached any thread.`,
+  );
+}
+
 /**
  * Where a hand-over goes: the thread it names, or, naming an owner ask, the thread that asked it.
  * An ask id that names none, or another project's, is refused by name and nothing is told.
@@ -84,6 +110,7 @@ async function tellTargetOf(
       thread: supportActions.thread,
       projectId: supportActions.projectId,
       roomId: supportActions.roomId,
+      output: supportActions.output,
     })
     .from(supportActions)
     .where(eq(supportActions.id, input.ask))
@@ -102,6 +129,8 @@ async function tellTargetOf(
       `ask ${input.ask} was put by another project than yours; only its own project's master hands facts for it. Nothing reached any thread.`,
     );
   }
+  const answered = await answeredRefusal(ask);
+  if (answered) return answered;
   const room = await roomById(ask.roomId);
   return { ok: true, value: { thread: ask.thread, rid: room?.rid } };
 }
