@@ -12,6 +12,7 @@ use super::*;
 
 mod graphql;
 mod origin;
+mod route;
 mod strapi;
 
 const EMAIL: &str = "qa-member@forge.test";

@@ -25,6 +25,7 @@
 //!   each value read from the sign-in's answer (ISS-1145), and `storageOrigin`, the origin they are
 //!   written for; without it, an absolute route's origin, else the deployment's (ISS-1146,
 //!   `session/storage.rs`).
+//!   Where it names none, the path of its `loginUrl` is the route (ISS-2275).
 //! - `signInOrigin`, optional: the login request's Origin; without it, the judged environment's own
 //!   web origin, and none where the deployment names no `url`.
 //! - `loginBody` and `tokenPath`, optional, for a sign-in that is no `{<account field>, password}`
@@ -47,11 +48,13 @@ use runner_transport::rollover::{self, ROLLOVER};
 use serde_json::{json, Map, Value};
 
 mod described;
+mod origin;
 mod storage;
 use described::{
     bearer_of, login_body_refusal, sign_in_body, sign_in_origin_refusal, token_path_refusal,
     GRAPHQL_SET, SIGN_IN_KEYS,
 };
+use origin::{origin_hint, sent_origin, SentOrigin};
 pub(crate) use storage::state_says;
 
 /// The fields an account may be named by: each is also the field the sign-in route reads. Core's
@@ -89,6 +92,8 @@ pub(crate) struct Secret {
     body: Option<Value>,
     token_path: Option<String>,
     sign_in_origin: Option<String>,
+    /// The route is `loginUrl`'s path: the secret names no `loginRoute` (ISS-2275).
+    from_login_url: bool,
 }
 
 impl Secret {
@@ -246,7 +251,11 @@ pub(crate) fn parse_secret(value: &str) -> Result<Secret, String> {
             ),
         });
     };
-    let Some((_, route)) = one_of(&o, &ROUTE_KEYS)? else {
+    let (route, from_login_url) = match one_of(&o, &ROUTE_KEYS)? {
+        Some((_, route)) => (Some(target(route)?), false),
+        None => (login_url_path(&o), true),
+    };
+    let Some(route) = route else {
         return Err(format!(
             "the secret{kind} names no sign-in route (it holds {}), and a testing profile declares \
              none, so where to sign in is not known and nothing is guessed; add `loginRoute` \
@@ -273,7 +282,8 @@ pub(crate) fn parse_secret(value: &str) -> Result<Secret, String> {
         field,
         account: account.to_string(),
         password: password.to_string(),
-        route: target(route)?,
+        route,
+        from_login_url,
         storage,
         storage_origin,
         body: o.get(SIGN_IN_KEYS[0]).cloned(),
@@ -286,6 +296,18 @@ pub(crate) fn parse_secret(value: &str) -> Result<Secret, String> {
             .and_then(Value::as_str)
             .map(str::to_string),
     })
+}
+
+/// The path of the secret's `loginUrl`, sent to the judged environment as a `loginRoute` path is;
+/// none where it has no path beyond `/`.
+fn login_url_path(o: &Map<String, Value>) -> Option<Target> {
+    let raw = o.get("loginUrl").and_then(Value::as_str)?.trim();
+    let path = if raw.starts_with('/') {
+        raw.to_string()
+    } else {
+        Url::parse(raw).ok()?.path().to_string()
+    };
+    (path.len() > 1 && !path.starts_with("//")).then_some(Target::Path(path))
 }
 
 /// A URL a password may be sent to: https, or http to this machine only, with no user part.
@@ -466,53 +488,27 @@ pub(crate) fn parse_set_cookie(header: &str, host: &str, now: i64) -> Option<Coo
     Some(cookie)
 }
 
-/// The Origin a sign-in is sent with: the secret's `signInOrigin`, else the judged environment's own
-/// web origin, as a room look's sign-in sends it (ISS-1849, ISS-1967).
-enum SentOrigin {
-    Secret(String),
-    Environment(String),
-    None,
-}
-
-fn sent_origin(secret: &Secret, deployment: Option<&Deployment>) -> SentOrigin {
-    if let Some(o) = &secret.sign_in_origin {
-        return SentOrigin::Secret(o.clone());
-    }
-    deployment
-        .and_then(|d| d.url.as_deref())
-        .and_then(|u| Url::parse(u).ok())
-        .filter(|u| matches!(u.scheme(), "http" | "https"))
-        .map_or(SentOrigin::None, |u| {
-            SentOrigin::Environment(u.origin().ascii_serialization())
-        })
-}
-
-/// What a 403 that reads as an origin refusal (its code names an origin, or the secret names no
-/// `signInOrigin`) adds to the refusal: the Origin sent and where it came from, and where
-/// `signInOrigin` is set, by whom, and its shape (ISS-1824, ISS-1967, ISS-2221).
-fn origin_hint(status: reqwest::StatusCode, code: &str, sent: &SentOrigin) -> String {
-    let named = code.to_ascii_lowercase().contains("origin");
-    if status != reqwest::StatusCode::FORBIDDEN
-        || !(named || !matches!(sent, SentOrigin::Secret(_)))
-    {
-        return String::new();
-    }
-    let sent_line = match sent {
-        SentOrigin::Secret(o) => format!("the secret's `signInOrigin` {o} was sent as its Origin and refused; name the origin the app admits"),
-        SentOrigin::Environment(o) => format!("the secret names no `signInOrigin`, so the environment's origin {o} was sent as its Origin and refused"),
-        SentOrigin::None => "this request carried no Origin".to_string(),
-    };
-    format!(
-        ". judge-login can send an Origin: {sent_line}. `signInOrigin` is a key of the actor's \
-         sign-in secret, set by a person holding `env.manage`: the origin a browser signs in from, \
-         `https://<host>[:<port>]`, or `http://` to this machine alone, with no path, user part, \
-         query or fragment, such as `https://admin.example.com`"
-    )
-}
-
 /// Sign in at `url` with `secret`, following no redirect. The refusal names the status and the
 /// code the route answered, never the body, the account or the password.
 pub(crate) async fn sign_in(
+    secret: &Secret,
+    url: &Url,
+    deployment: Option<&Deployment>,
+) -> Result<Session, String> {
+    let answered = sign_in_at(secret, url, deployment).await;
+    if !secret.from_login_url {
+        return answered;
+    }
+    answered.map_err(|why| {
+        format!(
+            "{why}. The route is the path of the secret's `loginUrl`, as it names no `loginRoute`; \
+             where the sign-in is another route, set it without reading or retyping the value: \
+             PATCH /api/projects/<id>/secrets/<scope>/<name> {{\"set\":{{\"loginRoute\":\"</path>\"}}}}"
+        )
+    })
+}
+
+async fn sign_in_at(
     secret: &Secret,
     url: &Url,
     deployment: Option<&Deployment>,
