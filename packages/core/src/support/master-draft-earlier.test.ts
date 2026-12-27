@@ -49,7 +49,9 @@ const line = (over: object) => ({
   ...over,
 });
 
-beforeEach(() => m.rows.mockReset());
+beforeEach(() => {
+  m.rows.mockReset();
+});
 
 describe('the draft check shows what the master already posted in the thread (ISS-2287 c23, c24, c25)', () => {
   it('names each earlier post by time and first words, and refuses nothing', async () => {
@@ -61,7 +63,10 @@ describe('the draft check shows what the master already posted in the thread (IS
 
   it.each([
     ['an empty record', () => m.rows.mockResolvedValue([])],
-    ['a read that fails', () => m.rows.mockRejectedValue(new Error('unreadable'))],
+    ['a read that fails', () =>
+      m.rows.mockImplementation(async () => {
+        throw new Error('unreadable');
+      })],
   ])('says in plain words that the lines could not be read: %s', async (_, plant) => {
     plant();
     expect((await check())?.note).toContain('could not be read');
