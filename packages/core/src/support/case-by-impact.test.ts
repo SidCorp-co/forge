@@ -1,7 +1,7 @@
 // @direct-test-of packages/core/src/support/case-cards.ts
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/room-cards.ts
-// @direct-test-of packages/core/drizzle/migrations/0832_a_reversible_case_with_a_recommendation_is_settled_without_the_owner.sql
+// @direct-test-of packages/core/drizzle/migrations/0836_a_reversible_case_with_a_recommendation_is_settled_without_the_owner.sql
 // ISS-1484 (REQ-107 BC-3, BC-4; owner ruling 2026-11-28): a case is decided by its impact, against a
 // written list of permitted categories, and a decision the owner agrees in the technical group is kept
 // as a precedent the agent and master read. The list and the precedents are project knowledge rules:
