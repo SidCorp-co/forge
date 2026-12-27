@@ -169,8 +169,75 @@ export function publicLookup(rule: EgressRule = {}): LookupFunction {
   }) as LookupFunction;
 }
 
+/** Headers that are a credential whoever sends them; a client names any other in `credentialHeaders`. */
+const CREDENTIAL_HEADERS = [
+  'authorization',
+  'cookie',
+  'proxy-authorization',
+  'private-token',
+  'x-api-key',
+  'x-auth-token',
+  'x-user-id',
+];
+
+export type GuardedInit = RequestInit & { credentialHeaders?: readonly string[] };
+type GuardedFetch = (input: string | URL | Request, init?: GuardedInit) => Promise<Response>;
+
+const MAX_REDIRECTS = 20;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+type Send = (url: string, init: RequestInit) => Promise<Response>;
+
+// `fetch` follows a redirect with every header but its own few, so it is followed here
+async function followed(send: Send, input: string | URL | Request, init: GuardedInit) {
+  const { credentialHeaders = [], body: given, ...rest } = init;
+  const request = input instanceof Request ? input : null;
+  let url = request ? request.url : String(input);
+  let method = (rest.method ?? request?.method ?? 'GET').toUpperCase();
+  // a `Request`'s body is streamed as handed (the git relay's pack), never read into memory
+  let body = given ?? request?.body ?? undefined;
+  const headers = new Headers(rest.headers ?? request?.headers);
+  const signal = rest.signal ?? request?.signal ?? null;
+  for (let hops = 0; ; hops += 1) {
+    const res = await send(url, {
+      ...rest,
+      method,
+      headers,
+      signal,
+      redirect: 'manual',
+      ...(body === undefined ? {} : { body }),
+      ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
+    } as RequestInit);
+    const location = res.headers.get('location');
+    if (!REDIRECT_STATUSES.has(res.status) || location === null) return res;
+    await res.body?.cancel();
+    if (hops === MAX_REDIRECTS) {
+      throw refused(`${new URL(url).host} redirected more than ${MAX_REDIRECTS} times`);
+    }
+    const next = new URL(location, url);
+    if (next.protocol !== 'https:' && next.protocol !== 'http:') {
+      throw refused(`${next.protocol} is not http(s); only an http(s) address is called`);
+    }
+    if (next.origin !== new URL(url).origin) {
+      for (const name of [...CREDENTIAL_HEADERS, ...credentialHeaders]) headers.delete(name);
+    }
+    const toGet =
+      (res.status === 303 && method !== 'HEAD') || (res.status < 303 && method === 'POST');
+    if (toGet) {
+      method = 'GET';
+      body = undefined;
+      for (const name of ['content-type', 'content-length', 'content-encoding']) {
+        headers.delete(name);
+      }
+    } else if (body instanceof ReadableStream) {
+      throw refused(`${next.host} asks for a streamed body again, which cannot be resent`);
+    }
+    url = next.href;
+  }
+}
+
 // an address literal is never looked up, so the connector judges it itself (`literalRefusal`)
-export function guardedFetchWith(rule: EgressRule = {}): typeof fetch {
+export function guardedFetchWith(rule: EgressRule = {}): GuardedFetch {
   let dispatcher: Agent | undefined;
   const open = (): Agent => {
     const connect = buildConnector({ lookup: publicLookup(rule) });
@@ -182,9 +249,11 @@ export function guardedFetchWith(rule: EgressRule = {}): typeof fetch {
       },
     });
   };
+  const send: Send = (url, init) => fetch(url, { ...init, dispatcher } as unknown as RequestInit);
   return async (input, init) => {
     dispatcher ??= open();
     try {
+      if ((init?.redirect ?? 'follow') === 'follow') return await followed(send, input, init ?? {});
       return await fetch(input, { ...init, dispatcher } as unknown as RequestInit);
     } catch (err) {
       const cause = (err as { cause?: unknown }).cause;
@@ -194,4 +263,4 @@ export function guardedFetchWith(rule: EgressRule = {}): typeof fetch {
   };
 }
 
-export const guardedFetch: typeof fetch = guardedFetchWith();
+export const guardedFetch: GuardedFetch = guardedFetchWith();

@@ -167,6 +167,7 @@ export async function relayToUpstream(
   const answer = await guardedFetch(upstream.url, {
     method: request.method,
     headers,
+    credentialHeaders: Object.keys(upstream.headers),
     ...(request.body ? { body: request.body } : {}),
     signal: request.signal,
   });
