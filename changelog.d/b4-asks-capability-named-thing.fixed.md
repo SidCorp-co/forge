@@ -1,1 +1,1 @@
-**An ask for a key Forge does not hold is answered not held, however it is worded.** "Sentry auth token", "SENTRY_AUTH_TOKEN" or "the sentry credentials" now read as not held, the owner supplies it, offering no unrelated item and counting none as held.
+**An ask for a key Forge does not hold is answered not held, however it is worded.** "Sentry auth token" or "the sentry credentials" now read as not held and the owner's to supply, with nothing counted as held.
