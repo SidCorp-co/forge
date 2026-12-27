@@ -11,6 +11,7 @@ import {
 const BREAKER_FAILURE_THRESHOLD = 3;
 const BREAKER_WINDOW_MS = 5 * 60_000;
 const BREAKER_COOLDOWN_MS = 10 * 60_000;
+const FAILURE_CHARS = 500;
 
 interface BreakerEvaluation {
   tripped: boolean;
@@ -54,6 +55,8 @@ async function evaluateBreaker(bindingId: string): Promise<BreakerEvaluation> {
 export async function maybeTripBreaker(args: {
   bindingId: string;
   connectionId: string;
+  /** What the deploy that opened it failed with. */
+  failure: string;
 }): Promise<boolean> {
   const evaluation = await evaluateBreaker(args.bindingId);
   if (!evaluation.tripped) return false;
@@ -63,9 +66,15 @@ export async function maybeTripBreaker(args: {
     return false;
   }
 
+  const openedAt = new Date();
   await updateConnection(args.connectionId, {
     active: false,
-    breakerOpenedAt: new Date(),
+    breakerOpenedAt: openedAt,
+    breakerRecord: {
+      openedAt: openedAt.toISOString(),
+      failures: evaluation.consecutiveFailures,
+      failure: args.failure.slice(0, FAILURE_CHARS),
+    },
   });
 
   const binding = await findBindingById(args.bindingId);

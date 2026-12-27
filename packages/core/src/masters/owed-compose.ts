@@ -150,6 +150,10 @@ export async function composeOwed(
       'rule-findings',
       async () => (await ports.ruleFindingsOwed?.(projectId)) ?? [],
     ),
+    stoppedDeploys: part(
+      'stopped-deploys',
+      async () => (await ports.stoppedDeploysOwed?.(projectId)) ?? [],
+    ),
   });
   const held = new Set(p.held);
   const breakdownsDue = p.breakdowns.filter((b) => !held.has(b.key));
@@ -205,6 +209,7 @@ export async function composeOwed(
     personQuestions: p.personQuestions,
     parkAnswers: p.parkAnswers,
     ruleFindings: p.ruleFindings,
+    stoppedDeploys: p.stoppedDeploys,
     reviews: p.reviews,
     ...p.liveChecks,
     releaseHolds: p.releaseHolds,

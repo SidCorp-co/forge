@@ -53,6 +53,7 @@ const OWED_KEYS: OwedKeys = {
   unaskedWaits: (u) => `unasked-wait:${u.issueId}|${u.since}`,
   staleWork: (s) => `stale-work:${s.issueId}|${s.lastActivityAt}`,
   ruleFindings: (r) => `rule-card:${r.slug}`,
+  stoppedDeploys: (s) => `deploy-stopped:${s.bindingId}|${s.openedAt}`,
   reviews: (r) => `review:${r.issueId}|${r.status}|${r.criteria.join(',')}`,
   liveChecks: (c) => `live-check:${c.version}|${c.issueId}`,
   releaseHolds: (h) => `release-hold:${h.issueId}|${h.code}`,

@@ -21,6 +21,7 @@ import {
   findLastOutboundForTarget,
   listActiveDeployBindingsForProvider,
   withBindingHealth,
+  openDeployBreakers,
 } from '../integrations/index.js';
 import { refuser } from '../lib/refusal.js';
 import { gateOf, readDeployMap } from '../project-config/index.js';
@@ -343,7 +344,8 @@ export async function coolifyDeliveryStatus(input: {
       }),
     )
   ).flat();
-  return { deliveries };
+  // an open breaker takes its binding out of `deliveries`, so it is said beside them
+  return { deliveries, breakers: await openDeployBreakers(input.projectId) };
 }
 
 async function resolveLatestIssueRunId(issueId: string): Promise<string | null> {

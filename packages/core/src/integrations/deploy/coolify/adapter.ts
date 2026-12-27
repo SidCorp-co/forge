@@ -344,15 +344,16 @@ const coolifyAdapterMethods: DispatchingAdapterMethods<CoolifyConfig, CoolifySec
 
     const failures = outcomes.filter((o) => o.confirmation.status === 'failed');
     if (failures.length > 0) {
-      if (await maybeTripBreaker({ bindingId: ctx.bindingId, connectionId: ctx.connectionId })) {
-        logger.error(
-          { connectionId: ctx.connectionId, bindingId: ctx.bindingId },
-          'coolify: circuit breaker tripped — ops follow-up required',
-        );
-      }
       const detail = failures
         .map((f) => `${f.confirmation.targetLabel}: ${f.confirmation.detail}`)
         .join('; ');
+      const { connectionId, bindingId } = ctx;
+      if (await maybeTripBreaker({ bindingId, connectionId, failure: detail })) {
+        logger.error(
+          { connectionId, bindingId },
+          'coolify: circuit breaker tripped — ops follow-up required',
+        );
+      }
       throw new Error(
         `coolify deploy failed for ${failures.length}/${targets.length} target(s): ${detail}`,
       );

@@ -18,6 +18,7 @@ import {
   reportedBindingIdentities,
   toIso,
   withBindingHealth,
+  breakerStanding,
 } from '../integrations/index.js';
 import { hostOfRepository } from '../integrations/source-host/index.js';
 import { readDeclaredSource, readDeployMap, webUrlOf } from '../project-config/index.js';
@@ -85,6 +86,7 @@ interface ProviderRow {
   lastHealthSays?: Said | null;
   lastHealthAt: Date | null;
   breakerOpenedAt: Date | null;
+  breaker?: ReturnType<typeof breakerStanding>;
 }
 
 /** One provider's cards; providers differ only in env-keying, the never-checked wording and their meta. */
@@ -141,6 +143,7 @@ function buildProviderCards(opts: {
       environment: row.environment,
       name: row.name,
       breakerOpen: row.breakerOpenedAt !== null,
+      breaker: row.breaker ?? null,
       lastHealthStatus: row.lastHealthStatus,
       capabilities: caps,
       ...(opts.extraMeta?.(row) ?? {}),
@@ -297,6 +300,7 @@ async function providerCards(
       lastHealthSays: standing ?? health.says,
       lastHealthAt: health.at,
       breakerOpenedAt: pair.connection.breakerOpenedAt,
+      breaker: breakerStanding(pair.connection.breakerRecord),
     };
   });
   return listIntegrations().flatMap((decl) => {

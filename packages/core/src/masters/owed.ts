@@ -33,6 +33,7 @@ import { reviewsLine } from './owed-reviews.js';
 import { roomAsksLine } from './owed-room-asks.js';
 import { type RoomIncidentOwed, roomIncidentsLine } from './owed-room-incidents.js';
 import { ruleFindingsLine } from './owed-rules.js';
+import { stoppedDeploysLine } from './owed-stopped-deploys.js';
 import { personQuestionsLine, staleWorkLine, unaskedWaitLine } from './owed-stale.js';
 import { standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
@@ -66,6 +67,7 @@ import type {
   UnaskedWaitOwed,
   UnhandledRoomMessages,
   WaitingRequest,
+  StoppedDeployOwed,
 } from './ports.js';
 import {
   addedSince,
@@ -162,6 +164,7 @@ export interface Owed {
   /** Parks whose question has a comment since they began (REQ-130 BC-3). */
   parkAnswers?: ParkAnswerOwed[];
   ruleFindings?: RuleFindingOwed[];
+  stoppedDeploys?: StoppedDeployOwed[];
   reviews: ReviewOwed[];
   /** Issues the latest shipped release closed, each owing its live verdict (ISS-1200). */
   liveChecks: LiveCheckOwed[];
@@ -200,6 +203,7 @@ export function owedLine(owed: Owed): string {
     personQuestionsLine(owed.personQuestions) +
     staleWorkLine(owed.staleWork) +
     ruleFindingsLine(owed.ruleFindings) +
+    stoppedDeploysLine(owed.stoppedDeploys) +
     returnedLine(owed) +
     approvalsLine(owed.designApprovals) +
     answersLine(owed.answers) +

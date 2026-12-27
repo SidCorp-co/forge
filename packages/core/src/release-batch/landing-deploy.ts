@@ -15,6 +15,7 @@
  * binding reaching production's box parks for a person (`dispatchCoolifyDeployDirect`).
  */
 
+import { openDeployBreakers } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
 import { environmentsOf, readProjectDocument } from '../project-config/index.js';
@@ -70,9 +71,11 @@ export async function deployLanding(p: {
       why,
     }));
   }
+  const open = await openDeployBreakers(p.projectId);
   for (const { name, declaration } of due) {
     const d = declaration.deployment;
     if (!('binding' in d)) continue;
+    const broken = open.find((b) => b.bindingId === d.binding);
     const outcome = await dispatchCoolifyDeployDirect({
       projectId: p.projectId,
       integrationId: d.binding,
@@ -80,8 +83,10 @@ export async function deployLanding(p: {
     });
     const why = outcome.dispatched
       ? null
-      : outcome.pendingHumanConfirm
-        ? `binding ${d.binding} reaches production's box, which deploys only through a release or a person's confirm`
+      : broken
+        ? `binding ${d.binding}'s circuit breaker is open since ${broken.openedAt} after ${broken.failures} failed deploys (${broken.failure}); it closes on ${broken.closes}`
+        : outcome.pendingHumanConfirm
+          ? `binding ${d.binding} reaches production's box, which deploys only through a release or a person's confirm`
         : `binding ${d.binding} is no active Coolify binding of this project, and no other provider deploys on a landing`;
     if (why) {
       logger.warn(
@@ -92,6 +97,19 @@ export async function deployLanding(p: {
     out.push({ environment: name, binding: d.binding, dispatched: outcome.dispatched, why });
   }
   return out;
+}
+
+/** The `on-land` environments that deploy nothing now because their binding's breaker is open. */
+export async function stoppedLandingDeploys(projectId: string) {
+  const open = await openDeployBreakers(projectId);
+  if (open.length === 0) return [];
+  const held = await readProjectDocument(projectId);
+  if (!held) return [];
+  return environmentsOf(held.document).flatMap(({ name, declaration }) => {
+    const d = declaration.deployment;
+    if (!('binding' in d) || d.trigger !== 'on-land') return [];
+    return open.filter((b) => b.bindingId === d.binding).map((b) => ({ environment: name, ...b }));
+  });
 }
 
 export function registerLandingDeploy(): void {

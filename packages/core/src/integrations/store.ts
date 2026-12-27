@@ -12,6 +12,7 @@ import {
   type ObservedEndpoint,
   organizationMembers,
 } from '../db/schema.js';
+import type { BreakerRecord } from '../db/schema-integrations.js';
 import { getIntegration } from './registry.js';
 import type { AdapterContext, IntegrationProvider } from './types.js';
 import { decryptJson, decryptSecret, encryptJson } from './vault.js';
@@ -262,6 +263,7 @@ export function pendingConnectionRow(
     secretsEnc: input.secrets ? encryptJson(input.secrets) : null,
     active: true,
     breakerOpenedAt: null,
+    breakerRecord: null,
     lastHealthStatus: null,
     lastHealthDetail: null,
     lastHealthSays: null,
@@ -297,6 +299,7 @@ interface UpdateConnectionPatch {
   lastHealthAt?: Date | null;
   inboundEndpointObserved?: ObservedEndpoint | null;
   breakerOpenedAt?: Date | null;
+  breakerRecord?: BreakerRecord | null;
 }
 
 export async function updateConnection(
@@ -321,6 +324,8 @@ export async function updateConnection(
     set.inboundEndpointObserved = patch.inboundEndpointObserved;
   if (patch.breakerOpenedAt !== undefined) set.breakerOpenedAt = patch.breakerOpenedAt;
   else if (patch.active === true) set.breakerOpenedAt = null;
+  if (patch.breakerRecord !== undefined) set.breakerRecord = patch.breakerRecord;
+  if (set.breakerOpenedAt === null) set.breakerRecord = null;
   const [row] = await exec
     .update(integrationConnections)
     .set(set)
