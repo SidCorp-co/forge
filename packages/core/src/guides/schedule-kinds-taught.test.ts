@@ -39,6 +39,6 @@ describe('who may make a schedule is taught for each kind (ISS-2328)', () => {
     expect(text).toContain('under strict it needs `project.admin`');
     expect(text).toContain(HOLDERS);
     expect(text).toContain('`prompt`, `daily_review`, `cleanup`, `status_report`');
-    expect(text).not.toContain('as the project\'s master: the save');
+    expect(text).not.toContain("as the project's master: the save");
   });
 });

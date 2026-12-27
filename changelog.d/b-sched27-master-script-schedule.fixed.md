@@ -1,1 +1,1 @@
-- **Outside strict, a project's master creates a script schedule, as its card said it could (ISS-2328).** `POST /api/schedules` asked `project.admin` of everyone. Every other kind still asks it on create, and so does turning a schedule into one; the schedule cards and the `script-schedules` guide say which is which.
+**A project's master creates script schedules (ISS-2328).** Outside strict it was refused though its card said otherwise. Other kinds still need `project.admin`, and the cards and guide say which.
