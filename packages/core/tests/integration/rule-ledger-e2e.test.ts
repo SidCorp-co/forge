@@ -151,7 +151,7 @@ describe('the rules ledger', () => {
     for (const slug of slugs) expect(named.has(slug), slug).toBe(true);
   });
 
-  it('holds an org ruling in the ledger and on the unheld list, owned by the org, until a carded project entry takes its slug (ISS-1539)', async () => {
+  it('holds an org ruling in the ledger and on the unheld list, owned by the org, until the org ruling is carded (ISS-1539, ISS-1563)', async () => {
     await db.execute(sql`
       INSERT INTO org_knowledge_entries (org_id, slug, title, body, injection)
       SELECT org_id, v.slug, v.title, 'An owner ruling.', 'always'
@@ -166,10 +166,12 @@ describe('the rules ledger', () => {
     expect(before.rules.map((r) => r.slug)).toContain('zz-org-carded');
     expect(before.rules.map((r) => r.slug)).not.toContain('zz-org-guide');
 
-    const put = await api(w.admin, 'PUT', own('zz-org-carded'), {
-      kind: 'rule',
+    const [held] = (await db.execute(
+      sql`SELECT org_id FROM projects WHERE id = ${w.projectId}::uuid`,
+    )) as unknown as { org_id: string }[];
+    const put = await api(w.admin, 'PUT', `/api/orgs/${held?.org_id}/knowledge/zz-org-carded`, {
       title: 'Org carded',
-      body: 'The project holds the card.',
+      body: 'An owner ruling.',
       ...SOURCED,
       ruleCard: CARD,
     });
@@ -185,7 +187,7 @@ describe('the rules ledger', () => {
       log: [],
     });
     expect(ledger.find((r) => r.slug === 'zz-org-carded')).toMatchObject({
-      origin: 'project',
+      origin: 'org',
       owner: 'delivery master',
     });
   });

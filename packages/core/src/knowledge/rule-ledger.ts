@@ -34,7 +34,7 @@ import {
 } from '../db/schema.js';
 import { type RefusalError, refuser } from '../lib/refusal.js';
 import type { MapWriter } from './module-fields.js';
-import { orgAlwaysInjectOf } from './org-knowledge.js';
+import { orgAlwaysInjectOf, orgEntryForProject } from './org-knowledge.js';
 
 const refuse = refuser<KnowledgeRefusalCode>('KNOWLEDGE_REFUSED');
 
@@ -95,9 +95,20 @@ export async function metadataWithCard(
       and(eq(knowledgeEntries.projectId, input.projectId), eq(knowledgeEntries.slug, input.slug)),
     );
   const before = (stored?.metadata ?? {}) as Record<string, unknown>;
+  return { ...(input.metadata ?? {}), ...cardChange(before, parsed.card, input, writer, now) };
+}
+
+/** `ruleCard` and its log as a write of `card` over `before` leaves them: an unchanged card adds nothing. */
+export function cardChange(
+  before: Record<string, unknown>,
+  card: RuleCard,
+  input: Pick<RuleCardInput, 'ruleCardWhy'>,
+  writer: MapWriter | undefined,
+  now: Date = new Date(),
+): { ruleCard: RuleCard; ruleCardLog: RuleCardLogEntry[] } {
   const log = Array.isArray(before.ruleCardLog) ? (before.ruleCardLog as RuleCardLogEntry[]) : [];
   const had = before.ruleCard !== undefined && before.ruleCard !== null;
-  const moved = !had || !sameCard(before.ruleCard, parsed.card);
+  const moved = !had || !sameCard(before.ruleCard, card);
   const entry: RuleCardLogEntry = {
     at: now.toISOString(),
     by: writer?.userId ?? 'unknown',
@@ -105,11 +116,31 @@ export async function metadataWithCard(
     change: had ? 'card changed' : 'card set',
     why: input.ruleCardWhy?.trim() || null,
   };
-  return {
-    ...(input.metadata ?? {}),
-    ruleCard: parsed.card,
-    ruleCardLog: moved ? [...log, entry].slice(-RULE_CARD_LOG_MAX) : log,
-  };
+  return { ruleCard: card, ruleCardLog: moved ? [...log, entry].slice(-RULE_CARD_LOG_MAX) : log };
+}
+
+/**
+ * A card sent to a project slug that holds no entry, over an org ruling of that slug: the write would
+ * create a project copy that takes the ruling's place, so it is refused with where the card goes.
+ */
+export async function orgRulingCardRefusal(
+  input: RuleCardInput & { projectId: string },
+): Promise<RefusalError | null> {
+  if (input.ruleCard === undefined) return null;
+  const [held] = await db
+    .select({ id: knowledgeEntries.id })
+    .from(knowledgeEntries)
+    .where(
+      and(eq(knowledgeEntries.projectId, input.projectId), eq(knowledgeEntries.slug, input.slug)),
+    );
+  if (held) return null;
+  const org = await orgEntryForProject(input.projectId, input.slug);
+  if (org?.injection !== 'always') return null;
+  return refuse(
+    'KNOWLEDGE_REFUSED',
+    `\`${input.slug}\` is the organization’s ruling: a project write would create a copy that takes its place in this project. Its card is written at the organization layer by an org admin, PUT /api/orgs/${org.orgId}/knowledge/${input.slug} with the ruling’s text and \`ruleCard\`.`,
+    '/ruleCard',
+  );
 }
 
 /** The SQL a rewrite's metadata takes: what it sends, and the card and log the stored entry holds where it sends none. */
@@ -186,8 +217,8 @@ async function orgLogOf(entryIds: string[]): Promise<Map<string, RuleCardLogEntr
  * Every rule applied to the project: its own live rules with the card, owner and log each holds, and
  * the org's always-injected rulings (`org-knowledge.ts:orgAlwaysInjectOf`, the read the prompt's rules
  * block composes from), less one the project holds under the same slug, which takes its place as it
- * does in the prompt. An org ruling holds no card at the org layer, so it is owned by the org and
- * unheld, until the project writes its own carded entry under the slug.
+ * does in the prompt. An org ruling's card and owner are the ones it holds at the org layer; with none it
+ * is owned by the org and unheld (`orgRulingCardRefusal` keeps a project write from copying it).
  */
 export async function readLedgerRules(projectId: string): Promise<LedgerRule[]> {
   const [rows, org, held] = await Promise.all([
@@ -230,10 +261,10 @@ export async function readLedgerRules(projectId: string): Promise<LedgerRule[]> 
     .map((r) => ({
       slug: r.slug,
       title: r.title,
-      card: null,
+      card: r.card,
       origin: 'org',
-      owner: 'the org',
-      log: kept.get(r.id) ?? [],
+      owner: heldCardOf({ card: r.card })?.owner ?? 'the org',
+      log: mergedLog(r.log, kept.get(r.id)),
       logNote: ORG_LOG_NOTE,
     }));
   return [...own, ...ofOrg];

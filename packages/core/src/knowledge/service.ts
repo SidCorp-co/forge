@@ -238,7 +238,10 @@ export async function readKnowledgeEntry(
     confidence: 'verified',
     authoredBy: 'human',
     orderIndex: org.orderIndex,
-    metadata: { orgId: org.orgId },
+    metadata: {
+      orgId: org.orgId,
+      ...((org.metadata ?? {}) as Record<string, unknown>),
+    },
     archivedAt: null,
     createdAt: org.createdAt,
     updatedAt: org.updatedAt,

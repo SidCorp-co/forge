@@ -32,9 +32,12 @@ export const orgKnowledgeWriteSchema = z.strictObject({
 	source: z.string().max(KNOWLEDGE_SOURCE_MAX).nullish(),
 	scope: z.string().max(KNOWLEDGE_SCOPE_MAX).nullish(),
 	recheckWhen: z.string().max(KNOWLEDGE_RECHECK_WHEN_MAX).nullish(),
+	// judged by the rule card parser, so a wrong shape is refused by name; an always-injected ruling only
+	ruleCard: z.unknown().optional(),
+	ruleCardWhy: z.string().trim().min(1).max(500).optional(),
 });
 export type OrgKnowledgeWrite = z.infer<typeof orgKnowledgeWriteSchema>;
-export const ORG_KNOWLEDGE_WRITE_SHAPE = `{ title: string (1-300), body: string (1-${ORG_KNOWLEDGE_BODY_MAX}), injection?: ${ORG_KNOWLEDGE_INJECTIONS.join(" | ")} (default always), orderIndex?: integer 0-10000, source, scope, recheckWhen } where ${KNOWLEDGE_PROVENANCE_SHAPE}`;
+export const ORG_KNOWLEDGE_WRITE_SHAPE = `{ title: string (1-300), body: string (1-${ORG_KNOWLEDGE_BODY_MAX}), injection?: ${ORG_KNOWLEDGE_INJECTIONS.join(" | ")} (default always), orderIndex?: integer 0-10000, source, scope, recheckWhen, ruleCard? (an always-injected ruling's spec card), ruleCardWhy? } where ${KNOWLEDGE_PROVENANCE_SHAPE}`;
 
 export interface OrgKnowledgeEntry extends KnowledgeProvenance {
 	orgId: string;
@@ -48,4 +51,7 @@ export interface OrgKnowledgeEntry extends KnowledgeProvenance {
 	updatedAt: string;
 	/** A re-check a landing or a rule change flagged on it (REQ-89 BC-5); null where none stands. */
 	recheckDue: RecheckDue | null;
+	/** The ruling's spec card and the log of its changes, absent where it holds none. */
+	ruleCard?: unknown;
+	ruleCardLog?: unknown[];
 }

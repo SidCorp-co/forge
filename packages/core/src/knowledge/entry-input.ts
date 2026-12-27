@@ -121,4 +121,7 @@ export interface UpsertKnowledgeResult {
   replaced?: string;
   /** Each curation answer the write left out (ISS-1121); absent when none. */
   warnings?: CurationWarning[];
+  /** The spec card the entry holds after the write, and the log of its changes (ISS-1539). */
+  ruleCard?: unknown;
+  ruleCardLog?: unknown[];
 }

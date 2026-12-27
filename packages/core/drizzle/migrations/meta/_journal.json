@@ -5328,6 +5328,13 @@
       "when": 1855353600000,
       "tag": "0838_an_html_upload_stored_as_plain_text_reads_as_html",
       "breakpoints": true
+    },
+    {
+      "idx": 857,
+      "version": "7",
+      "when": 1856995200000,
+      "tag": "0857_an_org_ruling_holds_its_own_spec_card",
+      "breakpoints": true
     }
   ]
 }
