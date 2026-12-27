@@ -480,6 +480,7 @@ export function detailOf(
     approvalRequired: s.required,
     unapproved: p.unapproved,
     attempts: p.attempts.map(attemptView),
+    ...(p.state === 'in_progress' ? { releaseJob: p.job ?? { state: 'none' as const } } : {}),
     // the run's own account: its finish's note, else what the record door took (ISS-1334)
     account: runAccountOf(p.runMetadata) ?? p.attempts.find((a) => a.account)?.account ?? null,
     cuts: p.cuts,

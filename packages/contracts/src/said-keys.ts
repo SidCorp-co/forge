@@ -1180,8 +1180,8 @@ export const SAID = {
 	},
 	"standing.act.starting": { en: "starting" },
 	"standing.act.releaseJobDispatched": {
-		en: "release job {job} dispatched since {since}, no session yet",
-		vars: { job: "code", since: "instant" },
+		en: "release job dispatched since {since}, no session yet",
+		vars: { since: "instant" },
 	},
 	"standing.act.releaseJobEnded": {
 		en: "release job ended {status} at {since}",
@@ -1197,8 +1197,8 @@ export const SAID = {
 		vars: { since: "instant" },
 	},
 	"standing.act.releaseJobWorking": {
-		en: "release job {job} working in session {session} since {since}",
-		vars: { job: "code", session: "code", since: "instant" },
+		en: "release job working since {since}",
+		vars: { since: "instant" },
 	},
 	"standing.act.takeOverSchedule": {
 		en: "take over a schedule whose owner is gone",

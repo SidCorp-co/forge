@@ -59,9 +59,12 @@ async function stands(runId: string, version: string) {
     attemptsList: string;
   };
   const { release } = (await get(`/releases/${version}`)) as unknown as {
-    release: { waitingOn: { act: string; rule: string } };
+    release: {
+      waitingOn: { act: string; rule: string };
+      releaseJob?: { state: string; sessionId?: string | null };
+    };
   };
-  return { state, waitingOn: release.waitingOn };
+  return { state, waitingOn: release.waitingOn, job: release.releaseJob };
 }
 
 describe('a running release says where its release job stands (FB-1550, FB-1621)', () => {
@@ -87,7 +90,9 @@ describe('a running release says where its release job stands (FB-1550, FB-1621)
     });
     const worked = await stands(runId, String(version));
     expect(worked.state.releaseJob).toMatchObject({ state: 'working', sessionId: session });
-    expect(worked.waitingOn.act).toContain(`working in session ${session.slice(0, 8)} since`);
+    expect(worked.waitingOn.act).toContain('release job working since');
+    expect(worked.waitingOn.act).not.toContain(session.slice(0, 8));
+    expect(worked.job).toMatchObject({ state: 'working', sessionId: session });
     expect(worked.waitingOn.act).toBe(worked.state.releaseJob.says);
 
     await db.execute(sql`DELETE FROM jobs WHERE pipeline_run_id = ${runId}`);

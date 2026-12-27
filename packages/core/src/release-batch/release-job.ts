@@ -1,6 +1,7 @@
 // Where a run's release job stands (FB-1550): `release_attempts` holds deploy and verify acts only.
 
 import type { JobStatus } from '@forge/contracts/job-machine';
+import type { ReleaseJobView } from '@forge/contracts/releases';
 import { type Said, say } from '@forge/contracts/said';
 import { and, asc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -8,15 +9,7 @@ import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { jobs } from '../db/schema.js';
 
-export type ReleaseJob =
-  | { state: 'none' }
-  | {
-      state: 'queued' | 'working' | 'held' | 'ended';
-      jobId: string;
-      status: JobStatus;
-      sessionId: string | null;
-      since: string;
-    };
+export type ReleaseJob = ReleaseJobView;
 
 interface JobRow {
   runId: string;
@@ -69,8 +62,6 @@ export async function releaseJobsOf(runIds: readonly string[]): Promise<Map<stri
   return out;
 }
 
-const short = (id: string) => id.slice(0, 8);
-
 export function releaseJobAct(job: ReleaseJob): Said {
   if (job.state === 'none') return say('standing.act.releaseJobNone');
   if (job.state === 'queued') return say('standing.act.releaseJobQueued', { since: job.since });
@@ -79,10 +70,6 @@ export function releaseJobAct(job: ReleaseJob): Said {
     return say('standing.act.releaseJobEnded', { status: job.status, since: job.since });
   }
   return job.sessionId
-    ? say('standing.act.releaseJobWorking', {
-        job: short(job.jobId),
-        session: short(job.sessionId),
-        since: job.since,
-      })
-    : say('standing.act.releaseJobDispatched', { job: short(job.jobId), since: job.since });
+    ? say('standing.act.releaseJobWorking', { since: job.since })
+    : say('standing.act.releaseJobDispatched', { since: job.since });
 }

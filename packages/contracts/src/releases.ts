@@ -953,7 +953,18 @@ export interface ReleaseHeldIssue {
 	reason: string;
 }
 
+export type ReleaseJobView =
+	| { state: "none" }
+	| {
+			state: "queued" | "working" | "held" | "ended";
+			jobId: string;
+			status: string;
+			sessionId: string | null;
+			since: string;
+	  };
+
 export interface ReleaseDetail extends ReleaseSummary {
+	releaseJob?: ReleaseJobView;
 	/** Every shipped-in correction moving an issue onto or off this release, oldest first (ISS-846). */
 	corrections: ReleaseShippedInCorrection[];
 	/** The feedback this release answers, by key: what the people who asked are waiting to hear. */
