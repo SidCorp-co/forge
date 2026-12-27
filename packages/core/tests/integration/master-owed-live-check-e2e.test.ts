@@ -8,7 +8,7 @@
  * its latest shipped release carrying an issue whose criterion nobody judged on it. The live verdict
  * it owes is master work, so the pane is replaced, resuming its conversation, and its nudge names
  * the check. Once the verdict is recorded on the release, nothing is owed and the pane drains again:
- * the count reaches zero. An older release's unjudged criterion is not owed once a newer one shipped.
+ * the count reaches zero. A release a newer one overtook is still owed for three days (ISS-1682 c1).
  *
  * A check counts only where a judge can get in (FB-611, sid-desk): the environment the project
  * judges on names a testing profile, and no person owes an open question on the issue. Otherwise it
@@ -162,7 +162,7 @@ const judgedOn = (issueId: string, version: string) =>
     }),
   );
 
-describe('ISS-1200: a live verdict owed on the latest shipped release is master work', () => {
+describe('ISS-1200: a live verdict owed on a shipped release is master work', () => {
   it('replaces an outdated idle pane owing a live check, and drains it again once the check is recorded', async () => {
     await seedLandedWorld();
     await externalProduction();
@@ -200,18 +200,25 @@ describe('ISS-1200: a live verdict owed on the latest shipped release is master 
     expect(done.verdict.because).not.toContain('live verdict');
   });
 
-  it('owes nothing for an older release once a newer one shipped', async () => {
+  it('still owes a release a newer one overtook, until it is judged or three days old (ISS-1682 c1)', async () => {
     await seedLandedWorld();
     await externalProduction();
     const b = await box();
-    await recordRelease([await landedIssue(1, F4, ['A customer opens the order page'])], '1.47.0');
+    const older = await landedIssue(1, F4, ['A customer opens the order page']);
+    await recordRelease([older], '1.47.0');
     const newer = await landedIssue(2, F4, ['A customer pays for an order']);
     await recordRelease([newer], '1.48.0');
     await judgedOn(newer, '1.48.0');
 
     const answer = await verdictOf(b);
-    expect(answer.work).toMatchObject({ admissible: 0, owed: 0 });
-    expect(answer.verdict).toMatchObject({ act: 'keep', drain: true });
+    expect(answer.work).toMatchObject({ admissible: 0, owed: 1 });
+    expect(answer.work.nudge).toContain('1.47.0');
+    expect(answer.work.nudge).toContain(`ISS-1 ${older}`);
+
+    await db.execute(sql`
+      UPDATE pipeline_runs SET release_released_at = release_released_at - interval '4 days'
+       WHERE project_id = ${world.projectId} AND release_version = '1.47.0'`);
+    expect((await verdictOf(b)).work).toMatchObject({ admissible: 0, owed: 0 });
   });
 
   it('owes no master work where the environment judged on has no testing profile, and says the wait', async () => {

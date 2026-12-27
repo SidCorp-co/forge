@@ -5,7 +5,7 @@
 // reopens its issue as any fail does. A second call for the same release is refused by name, and a
 // commit that is not the release's own is refused by name: the verdict would count on no release.
 
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues, pipelineRuns } from '../db/schema.js';
 import { addVerdicts } from '../issues/index.js';
@@ -37,6 +37,27 @@ export interface RosterJudgementInput {
   commit: string;
   verdicts: readonly RosterVerdict[];
   author: { userId: string; deviceId: string | null; agency: 'human' | 'agent' };
+}
+
+/** When each of these shipped releases had its roster judged once; absent where it has not. */
+export async function rosterJudgedAt(
+  projectId: string,
+  versions: readonly string[],
+): Promise<Map<string, string>> {
+  if (versions.length === 0) return new Map();
+  const rows = await db
+    .select({
+      version: pipelineRuns.releaseVersion,
+      at: sql<string | null>`${pipelineRuns.metadata} -> 'rosterJudgement' ->> 'at'`,
+    })
+    .from(pipelineRuns)
+    .where(
+      and(
+        eq(pipelineRuns.projectId, projectId),
+        inArray(pipelineRuns.releaseVersion, [...versions]),
+      ),
+    );
+  return new Map(rows.flatMap((r) => (r.version && r.at ? [[r.version, r.at]] : [])));
 }
 
 /** Record the one judgement of a shipped release's roster, or refuse it by name. */

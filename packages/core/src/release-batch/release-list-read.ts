@@ -25,6 +25,7 @@ import {
 } from './release-read.js';
 import { type Part, summaryOf } from './release-read-views.js';
 import type { ViewerFacts } from './release-view.js';
+import { rosterJudgedAt } from './roster-judgement.js';
 import { currentReleaseVersion, readLineage } from './version-store.js';
 
 export async function listReleases(
@@ -176,16 +177,37 @@ export async function listShippedReleases(
   return { releases };
 }
 
+/** How far back a shipped release is still asked for its one roster judgement, and at most how many. */
+const OWES_JUDGEMENT_WITHIN_MS = 72 * 60 * 60_000;
+const OWES_JUDGEMENT_AT_MOST = 5;
+
+/** A shipped release, with when its roster was judged once; null where it has not been. */
+export interface ShippedForJudging {
+  release: ReleaseSummary;
+  judgedAt: string | null;
+}
+
 /**
- * The newest release that shipped to production, weighed as the list weighs it, or null where none
- * has: what its master owes a live verdict on (ISS-1200, `masters/owed-live-checks.ts`).
+ * The releases a live verdict may still be owed on (ISS-1200, `masters/owed-live-checks.ts`), newest
+ * first: the newest shipped to production, and those shipped in the last three days that a newer
+ * ship overtook, each cut being judged once for its roster (ISS-1682).
  */
-export async function latestShippedRelease(projectId: string): Promise<ReleaseSummary | null> {
-  const { releases } = await summariseWentOut(projectId, null, (out) => {
-    const shipped = out.find((p) => p.state === 'shipped');
-    return shipped ? [shipped] : [];
-  });
-  return releases[0] ?? null;
+export async function shippedForJudging(
+  projectId: string,
+  now: Date = new Date(),
+): Promise<ShippedForJudging[]> {
+  const since = now.getTime() - OWES_JUDGEMENT_WITHIN_MS;
+  const { releases } = await summariseWentOut(projectId, null, (out) =>
+    out
+      .filter((p) => p.state === 'shipped')
+      .filter((p, n) => n === 0 || (p.releasedAt?.getTime() ?? 0) >= since)
+      .slice(0, OWES_JUDGEMENT_AT_MOST),
+  );
+  const judged = await rosterJudgedAt(
+    projectId,
+    releases.map((r) => r.version),
+  );
+  return releases.map((release) => ({ release, judgedAt: judged.get(release.version) ?? null }));
 }
 
 /**
