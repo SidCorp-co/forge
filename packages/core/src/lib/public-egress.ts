@@ -169,7 +169,6 @@ export function publicLookup(rule: EgressRule = {}): LookupFunction {
   }) as LookupFunction;
 }
 
-/** Headers that are a credential whoever sends them; a client names any other in `credentialHeaders`. */
 const CREDENTIAL_HEADERS = [
   'authorization',
   'cookie',

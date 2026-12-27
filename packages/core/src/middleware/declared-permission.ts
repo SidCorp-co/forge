@@ -19,7 +19,6 @@ export type PermissionOn =
  * - `public`: anyone, with no credential (a liveness probe, the published contract, a guide);
  * - `credential`: whoever the route's credential gate admits, that gate being the whole check (a
  *   platform administrator, a paired box, a running job's token);
- * - `own-credential`: a route with no auth gate, whose handler checks the credential `why` names;
  * - `self`: any signed-in caller, on rows that are the caller's own; the handler reads only those,
  *   which is a data rule, not a permission.
  */

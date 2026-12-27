@@ -1,17 +1,14 @@
-//! Which addresses a sign-in may dial, mirroring core's rule (`lib/public-egress.ts`): the host is
-//! resolved once, every answer must be public, and the client is pinned to those answers (ISS-2292).
+//! Mirrors core's `lib/public-egress.ts`: resolve once, admit public answers only, pin to them (ISS-2292).
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use reqwest::{ClientBuilder, Url};
 
-/// What a sign-in may reach. `loopback` is off outside the tests, whose stubs listen on this box.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Reach {
     pub(crate) loopback: bool,
 }
 
-/// A project-configured address is reached over public addresses only.
 pub(crate) const PUBLIC_ONLY: Reach = Reach { loopback: false };
 
 const NOT_PUBLIC_V4: [(Ipv4Addr, u32); 14] = [
@@ -63,8 +60,6 @@ impl Reach {
     }
 }
 
-/// `builder` pinned to the addresses `url`'s host was checked at, or the line refusing the host.
-/// No proxy is used: one would resolve the name again, out of this check's sight.
 pub(crate) async fn pinned(
     builder: ClientBuilder,
     url: &Url,
@@ -91,6 +86,7 @@ pub(crate) async fn pinned(
             inside.ip()
         ));
     }
+    // a proxy would resolve the name again, out of this check's sight
     let builder = builder.no_proxy();
     Ok(match literal {
         Some(_) => builder,

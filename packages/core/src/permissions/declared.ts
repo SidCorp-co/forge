@@ -257,7 +257,6 @@ export function requiresNoPermission(why: string): MiddlewareHandler {
   return mounted(permissionless('credential', why));
 }
 
-/** The route mounts no auth gate: its handler checks the credential `why` names, and what that reads. */
 export function requiresOwnCredential(why: string): MiddlewareHandler {
   return mounted(permissionless('own-credential', why));
 }
