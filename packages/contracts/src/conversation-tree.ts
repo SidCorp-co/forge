@@ -516,7 +516,9 @@ export const answerQuestionDoorSchema = z.strictObject({
 		.min(1)
 		.max(4000)
 		.optional()
-		.describe("for an option that takes words, the person's words"),
+		.describe(
+			"for an option that takes words, the person's words; with no `option`, the message's words verbatim, which pick none of the options",
+		),
 });
 
 export const placeAnswerSchema = answerQuestionDoorSchema.omit({ message: true });

@@ -1,0 +1,1 @@
+**A room agent records the decider's own words outside a question's options.** It cites their message and sends the words verbatim with no option, and they are kept as the decision the answer carries (ISS-2282).

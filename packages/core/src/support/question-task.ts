@@ -18,6 +18,7 @@ import { isRefusal } from '../lib/refusal.js';
 import { namedHolders } from '../permissions/index.js';
 import { answerAs } from '../questions/index.js';
 import { memberMessage } from './channel-store.js';
+import { recordDecidersWords, takesWordsOutside } from './decider-words.js';
 import { granters } from './grants.js';
 import { type KeptAnswer, keepOwnerAnswer, ownerRoleGap, ownerSetupStep } from './kept-answers.js';
 import { no, type Outcome } from './outcome.js';
@@ -209,6 +210,7 @@ async function answerAsOwner(
       steps: agentQuestions.steps,
       projectId: agentQuestions.projectId,
       askedOf: agentQuestions.askedOfUserId,
+      origin: agentQuestions.origin,
     })
     .from(agentQuestions)
     .where(eq(agentQuestions.id, handed.questionId))
@@ -224,8 +226,19 @@ async function answerAsOwner(
     step && isChoiceStep(step) ? step.options.find((o) => o.id === input.option) : null;
   // an option answered in words carries them: the agent's `answer`, else the owner's own message (FB-606)
   const optionWords = chosen?.takesText ? input.answer?.trim() || words.trim() : '';
+  // no option picked and `answer` sent: the words pick none of them, and are the answer themselves
+  const outside = Boolean(
+    step && !input.option && input.answer && takesWordsOutside(step, q?.origin?.kind),
+  );
+  if (outside && input.answer?.trim() !== words.trim()) {
+    return no(
+      'SUPPORT_ANSWER_SOURCE',
+      '/answer',
+      `words outside the options are the person's own: send \`answer\` exactly as their message holds it, ${JSON.stringify(words.trim())}. Nothing was recorded.`,
+    );
+  }
   const answer: KeptAnswer | null =
-    step && isChoiceStep(step)
+    step && isChoiceStep(step) && !outside
       ? chosen
         ? { kind: 'option', optionId: chosen.id, ...(optionWords ? { text: optionWords } : {}) }
         : null
@@ -235,7 +248,7 @@ async function answerAsOwner(
       'SUPPORT_ANSWER_SOURCE',
       '/option',
       step && isChoiceStep(step)
-        ? `this question is a choice: pass \`option\`, the id of the option the owner's words pick (${step.options.map((o) => o.id).join(', ')}). Nothing was recorded.`
+        ? `this question is a choice: pass \`option\`, the id of the option the owner's words pick (${step.options.map((o) => o.id).join(', ')}); where they pick none of them, pass no \`option\` and their words, verbatim, as \`answer\`. Nothing was recorded.`
         : "the owner's message carries no words to record. Nothing was recorded.",
     );
   }
@@ -249,7 +262,7 @@ async function answerAsOwner(
     if (who) return no('SUPPORT_ANSWER_NOT_THE_OWNER', '/message', who);
   }
   if (!speaker.linked) {
-    if (q) {
+    if (q && !outside) {
       await keepOwnerAnswer(room, input.thread, {
         questionId: handed.questionId,
         questionProjectId: questionProject,
@@ -266,8 +279,18 @@ async function answerAsOwner(
   if (gap) return no('SUPPORT_ANSWER_NOT_THE_OWNER', '/message', gap);
   try {
     // recorded as his own account, never under the token of the agent that cites him (ISS-1313, ISS-1618)
+    const source = outside
+      ? await recordDecidersWords({
+          questionId: handed.questionId,
+          round: handed.round,
+          userId: speaker.userId,
+          words: words.trim(),
+          messageRef: `${room.rid}/${input.message}`,
+        })
+      : undefined;
     await outsideTokenScope(() =>
       answerAs({
+        ...(source ? { source } : {}),
         questionId: handed.questionId,
         answer,
         round: handed.round,

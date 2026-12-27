@@ -375,7 +375,7 @@ export const ROOM_ACT_CARDS = {
       },
       {
         when: 'the owner answers an open question he owes, in any thread or in the technical channel',
-        do: 'record his message with support.answer_question { thread, forgeQuestion, message, option } and file nothing for it',
+        do: 'record his message with support.answer_question { thread, forgeQuestion, message, option } and file nothing for it; where his words pick none of the options, leave `option` out and send them verbatim as `answer`',
       },
     ],
     practice: ['Only his own message answers a question he owes.'],

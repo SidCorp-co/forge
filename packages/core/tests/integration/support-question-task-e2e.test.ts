@@ -179,6 +179,59 @@ describe('ISS-916: an owner’s answer reaches a question he owes, wherever he w
     expect(code(outs[1])).toBe('SUPPORT_ANSWER_SOURCE');
   });
 
+  // ISS-2217 c2: the person who owes a choice answers in words that pick none of its options
+  it('records the decider’s cited words outside the options, and clears the wait', async () => {
+    const { askQuestion } = await import('../../src/questions/index.js');
+    const issue = await createTestIssue(w.projectId, w.ownerId, ++seq, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    });
+    const id = randomUUID();
+    const opt = (oid: string, label: string) => ({
+      id: oid,
+      label,
+      authority: 'writer',
+      bindsTo: 'project',
+      executedBy: 'human',
+    });
+    await askQuestion({
+      id,
+      projectId: w.projectId,
+      issueId: issue.id,
+      askedBy: w.ownerId,
+      prompt: 'Send the invoice by post or by fax?',
+      blockerKind: 'human',
+      answer: {
+        shape: 'choice',
+        options: [opt('post', 'By post'), opt('fax', 'By fax')],
+        recommendedOptionId: 'post',
+      },
+    } as Parameters<typeof askQuestion>[0]);
+    const outs: Record<string, unknown>[] = [];
+    const words = 'Email it instead, to accounts';
+    await w.hear(
+      () => chat.say(chat.alice, words),
+      async (_turn, act, message) => {
+        const m = message();
+        const call = { action: 'answer_question', thread: m.thread, forgeQuestion: id };
+        outs.push(await act({ ...call, message: m.message ?? '' }));
+        outs.push(await act({ ...call, message: m.message ?? '', answer: 'email' }));
+        outs.push(await act({ ...call, message: m.message ?? '', answer: words }));
+      },
+    );
+    expect(code(outs[0])).toBe('SUPPORT_ANSWER_SOURCE');
+    expect(code(outs[1]), 'never the agent’s paraphrase').toBe('SUPPORT_ANSWER_SOURCE');
+    expect(outs[2], JSON.stringify(outs[2])).toMatchObject({ recorded: true });
+    const q = await question(id);
+    expect(q?.status).toBe('answered');
+    expect(q?.steps.at(-1)).toMatchObject({
+      answerText: words,
+      answeredBy: w.ownerId,
+      source: { value: words },
+    });
+    expect(await answeredEvents(id)).toBe(1);
+  });
+
   // FB-606 (agenfold, 2026-11-10): the owner's "change" on a choice whose option is answered in words
   it('records an option that takes words with the words, from his message or the call', async () => {
     const { askQuestion } = await import('../../src/questions/index.js');

@@ -937,7 +937,9 @@ export const supportAnswerQuestionRequestSchema = z.strictObject({
 		.min(1)
 		.max(4000)
 		.optional()
-		.describe("for a question asked in words, the answer"),
+		.describe(
+			"for a question asked in words, the answer; for a choice with no `option`, the words of `message` verbatim, which pick none of the options",
+		),
 });
 export type SupportAnswerQuestionRequest = z.infer<
 	typeof supportAnswerQuestionRequestSchema
