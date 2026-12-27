@@ -73,7 +73,6 @@ export async function tellSlotFilled(p: OutboxEventPayload<'secret.slotFilled'>)
             actorKind: 'core',
             input: {
               note: filledNote(ask, p.fingerprint, p.via),
-              // the master that asked hears it, in the room its project voices (ISS-2095)
               ...(ask.askedByProjectId ? { askedBy: { projectId: ask.askedByProjectId } } : {}),
             },
             externalId: `secret-filled:${ask.id}`,

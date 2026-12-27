@@ -139,8 +139,6 @@ pub struct PluginSettings {
     /// Absent, the sweep leaves the checkout where its owner put it. Needs `checkout`.
     #[serde(rename = "ref", default, skip_serializing_if = "Option::is_none")]
     pub git_ref: Option<String>,
-    /// Plugin names a resident master on this box loads beside forge, forge-codemap, the
-    /// language servers and `plugin_names`. Every other plugin is off in a master.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub master_plugins: Vec<String>,
 }

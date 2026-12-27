@@ -374,11 +374,9 @@ pub const MASTER_UNUSED_PLUGINS: &[&str] = &[
 /// The plugins every master's work needs, beside the language servers (`*-lsp`).
 pub const MASTER_PLUGINS: &[&str] = &["forge", "forge-codemap"];
 
-/// `launch` with every plugin its placement does not name turned off: what a master pane takes,
-/// where `pane_launch` is what every pane takes. A chat channel plugin is a person's or a room
-/// bot's identity, so one a user or a checkout's local settings enables never reaches a master
-/// (ISS-2095). `named` is what the box's `[plugins]` adds to [`MASTER_PLUGINS`]; a plugin
-/// installed at project scope is the project's own and is left to the checkout's settings.
+/// `launch` with every plugin off that neither [`MASTER_PLUGINS`] nor `named` holds: a chat
+/// plugin is a person's or a bot's identity (ISS-2095). A project-scope install is the
+/// checkout's own settings' to decide.
 pub fn master_launch_from(
     mut launch: PluginLaunch,
     claude_dir: Option<&Path>,
@@ -435,8 +433,7 @@ fn unnamed_candidates(claude: &Path) -> Vec<String> {
     .collect()
 }
 
-/// The launch a master pane this daemon spawns takes now. A config that does not load names
-/// nothing beyond [`MASTER_PLUGINS`].
+/// The launch a master pane this daemon spawns takes now.
 pub fn master_launch() -> Result<PluginLaunch, String> {
     let named = runner_platform::config::Config::load()
         .map(|c| [c.plugins.plugin_names, c.plugins.master_plugins].concat())

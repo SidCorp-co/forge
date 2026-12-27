@@ -83,7 +83,6 @@ pub fn credential_helper_git_args(host: &str) -> Vec<String> {
     let Some(exe) = helper_program() else {
         return Vec::new();
     };
-    // a box with two cores has one config dir each: the checkout keeps the one that bound it
     let config = runner_platform::config::base_dir()
         .ok()
         .and_then(|dir| dir.to_str().map(shell_quote))

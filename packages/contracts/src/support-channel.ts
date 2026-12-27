@@ -806,7 +806,6 @@ export type SupportMasterSettleReopenRequest = z.infer<
 	typeof supportMasterSettleReopenRequestSchema
 >;
 
-/** A master's ask for a secret slot in a room it voices (ISS-2095): the session's ask, with the room. */
 export const supportMasterSecretLinkRequestSchema =
 	supportSecretLinkRequestSchema.extend({
 		rid: z.string().trim().min(1).max(200),

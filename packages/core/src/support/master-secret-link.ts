@@ -1,8 +1,4 @@
-// A master's ask for a credential in a room it voices (ISS-2095, FB-1492): the room session's
-// `secret_link`, run for one slot of the master's own project or of another the room's binding names
-// and it may write to. No value is read or answered here; the ask records whose master made it, so
-// the fill is carried back to that master (`secret-receipts.ts`, `master-voice-notes.ts`).
-
+// The room session's `secret_link` for a room's master, asked under its own project (ISS-2095).
 import type { ActorAgency } from '@forge/contracts/permissions';
 import type { SupportMasterSecretLinkRequest } from '@forge/contracts/support-channel';
 import {
