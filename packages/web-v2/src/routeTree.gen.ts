@@ -61,6 +61,7 @@ import { Route as WorkspaceProjectsSlugMemoryIndexRouteImport } from './routes/_
 import { Route as WorkspaceProjectsSlugModulesIndexRouteImport } from './routes/_workspace/projects/$slug/modules/index'
 import { Route as WorkspaceProjectsSlugOverviewIndexRouteImport } from './routes/_workspace/projects/$slug/overview/index'
 import { Route as WorkspaceProjectsSlugPipelineIndexRouteImport } from './routes/_workspace/projects/$slug/pipeline/index'
+import { Route as WorkspaceProjectsSlugProductDebtIndexRouteImport } from './routes/_workspace/projects/$slug/product-debt/index'
 import { Route as WorkspaceProjectsSlugQuestionsIndexRouteImport } from './routes/_workspace/projects/$slug/questions/index'
 import { Route as WorkspaceProjectsSlugReleasesIndexRouteImport } from './routes/_workspace/projects/$slug/releases/index'
 import { Route as WorkspaceProjectsSlugRequirementsIndexRouteImport } from './routes/_workspace/projects/$slug/requirements/index'
@@ -375,6 +376,12 @@ const WorkspaceProjectsSlugPipelineIndexRoute =
     path: '/pipeline/',
     getParentRoute: () => WorkspaceProjectsSlugRouteRoute,
   } as any)
+const WorkspaceProjectsSlugProductDebtIndexRoute =
+  WorkspaceProjectsSlugProductDebtIndexRouteImport.update({
+    id: '/product-debt/',
+    path: '/product-debt/',
+    getParentRoute: () => WorkspaceProjectsSlugRouteRoute,
+  } as any)
 const WorkspaceProjectsSlugQuestionsIndexRoute =
   WorkspaceProjectsSlugQuestionsIndexRouteImport.update({
     id: '/questions/',
@@ -607,6 +614,7 @@ export interface FileRoutesByFullPath {
   '/projects/$slug/modules/': typeof WorkspaceProjectsSlugModulesIndexRoute
   '/projects/$slug/overview/': typeof WorkspaceProjectsSlugOverviewIndexRoute
   '/projects/$slug/pipeline/': typeof WorkspaceProjectsSlugPipelineIndexRoute
+  '/projects/$slug/product-debt/': typeof WorkspaceProjectsSlugProductDebtIndexRoute
   '/projects/$slug/questions/': typeof WorkspaceProjectsSlugQuestionsIndexRoute
   '/projects/$slug/releases/': typeof WorkspaceProjectsSlugReleasesIndexRoute
   '/projects/$slug/requirements/': typeof WorkspaceProjectsSlugRequirementsIndexRoute
@@ -687,6 +695,7 @@ export interface FileRoutesByTo {
   '/projects/$slug/modules': typeof WorkspaceProjectsSlugModulesIndexRoute
   '/projects/$slug/overview': typeof WorkspaceProjectsSlugOverviewIndexRoute
   '/projects/$slug/pipeline': typeof WorkspaceProjectsSlugPipelineIndexRoute
+  '/projects/$slug/product-debt': typeof WorkspaceProjectsSlugProductDebtIndexRoute
   '/projects/$slug/questions': typeof WorkspaceProjectsSlugQuestionsIndexRoute
   '/projects/$slug/releases': typeof WorkspaceProjectsSlugReleasesIndexRoute
   '/projects/$slug/requirements': typeof WorkspaceProjectsSlugRequirementsIndexRoute
@@ -772,6 +781,7 @@ export interface FileRoutesById {
   '/_workspace/projects/$slug/modules/': typeof WorkspaceProjectsSlugModulesIndexRoute
   '/_workspace/projects/$slug/overview/': typeof WorkspaceProjectsSlugOverviewIndexRoute
   '/_workspace/projects/$slug/pipeline/': typeof WorkspaceProjectsSlugPipelineIndexRoute
+  '/_workspace/projects/$slug/product-debt/': typeof WorkspaceProjectsSlugProductDebtIndexRoute
   '/_workspace/projects/$slug/questions/': typeof WorkspaceProjectsSlugQuestionsIndexRoute
   '/_workspace/projects/$slug/releases/': typeof WorkspaceProjectsSlugReleasesIndexRoute
   '/_workspace/projects/$slug/requirements/': typeof WorkspaceProjectsSlugRequirementsIndexRoute
@@ -856,6 +866,7 @@ export interface FileRouteTypes {
     | '/projects/$slug/modules/'
     | '/projects/$slug/overview/'
     | '/projects/$slug/pipeline/'
+    | '/projects/$slug/product-debt/'
     | '/projects/$slug/questions/'
     | '/projects/$slug/releases/'
     | '/projects/$slug/requirements/'
@@ -936,6 +947,7 @@ export interface FileRouteTypes {
     | '/projects/$slug/modules'
     | '/projects/$slug/overview'
     | '/projects/$slug/pipeline'
+    | '/projects/$slug/product-debt'
     | '/projects/$slug/questions'
     | '/projects/$slug/releases'
     | '/projects/$slug/requirements'
@@ -1020,6 +1032,7 @@ export interface FileRouteTypes {
     | '/_workspace/projects/$slug/modules/'
     | '/_workspace/projects/$slug/overview/'
     | '/_workspace/projects/$slug/pipeline/'
+    | '/_workspace/projects/$slug/product-debt/'
     | '/_workspace/projects/$slug/questions/'
     | '/_workspace/projects/$slug/releases/'
     | '/_workspace/projects/$slug/requirements/'
@@ -1433,6 +1446,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceProjectsSlugPipelineIndexRouteImport
       parentRoute: typeof WorkspaceProjectsSlugRouteRoute
     }
+    '/_workspace/projects/$slug/product-debt/': {
+      id: '/_workspace/projects/$slug/product-debt/'
+      path: '/product-debt'
+      fullPath: '/projects/$slug/product-debt/'
+      preLoaderRoute: typeof WorkspaceProjectsSlugProductDebtIndexRouteImport
+      parentRoute: typeof WorkspaceProjectsSlugRouteRoute
+    }
     '/_workspace/projects/$slug/questions/': {
       id: '/_workspace/projects/$slug/questions/'
       path: '/questions'
@@ -1678,6 +1698,7 @@ interface WorkspaceProjectsSlugRouteRouteChildren {
   WorkspaceProjectsSlugModulesIndexRoute: typeof WorkspaceProjectsSlugModulesIndexRoute
   WorkspaceProjectsSlugOverviewIndexRoute: typeof WorkspaceProjectsSlugOverviewIndexRoute
   WorkspaceProjectsSlugPipelineIndexRoute: typeof WorkspaceProjectsSlugPipelineIndexRoute
+  WorkspaceProjectsSlugProductDebtIndexRoute: typeof WorkspaceProjectsSlugProductDebtIndexRoute
   WorkspaceProjectsSlugQuestionsIndexRoute: typeof WorkspaceProjectsSlugQuestionsIndexRoute
   WorkspaceProjectsSlugReleasesIndexRoute: typeof WorkspaceProjectsSlugReleasesIndexRoute
   WorkspaceProjectsSlugRequirementsIndexRoute: typeof WorkspaceProjectsSlugRequirementsIndexRoute
@@ -1743,6 +1764,8 @@ const WorkspaceProjectsSlugRouteRouteChildren: WorkspaceProjectsSlugRouteRouteCh
       WorkspaceProjectsSlugOverviewIndexRoute,
     WorkspaceProjectsSlugPipelineIndexRoute:
       WorkspaceProjectsSlugPipelineIndexRoute,
+    WorkspaceProjectsSlugProductDebtIndexRoute:
+      WorkspaceProjectsSlugProductDebtIndexRoute,
     WorkspaceProjectsSlugQuestionsIndexRoute:
       WorkspaceProjectsSlugQuestionsIndexRoute,
     WorkspaceProjectsSlugReleasesIndexRoute:

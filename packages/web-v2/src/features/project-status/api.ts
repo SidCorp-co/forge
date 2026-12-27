@@ -1,3 +1,4 @@
+import type { ProductDebtGroupName, ProductDebtList } from "@forge/contracts/product-debt";
 import type { ProjectStatus } from "@forge/contracts/project-status";
 import type { ReportDocument } from "@forge/contracts/report-templates";
 import type { StatusReportDetail, StatusReportMeta, StatusReportNarrative } from "@forge/contracts/status-reports";
@@ -7,6 +8,11 @@ const base = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/
 
 export const projectStatusApi = {
   read: (projectId: string, days: number) => apiClient<ProjectStatus>(`${base(projectId)}?days=${days}`),
+  /** The items product debt counts: every group's first page, or one group's page from `offset`. */
+  productDebt: (projectId: string, page?: { group: ProductDebtGroupName; offset: number }) =>
+    apiClient<ProductDebtList>(
+      `/projects/${encodeURIComponent(projectId)}/product-debt${page ? `?group=${page.group}&offset=${page.offset}` : ""}`,
+    ),
   reports: (projectId: string) => apiClient<{ reports: StatusReportMeta[] }>(`${base(projectId)}/reports`),
   report: (projectId: string, reportId: string) => apiClient<StatusReportDetail>(`${base(projectId)}/reports/${encodeURIComponent(reportId)}`),
   markRead: (projectId: string, reportId: string) =>
