@@ -34,9 +34,9 @@ type PostInput = { by?: unknown; for?: unknown; report?: unknown };
 
 const inputOf = (r: ActionRow) => (r.input ?? {}) as PostInput;
 
-/** A master's post: routed into a thread or announced in a report thread. */
+/** A master's post: routed into a thread, announced in a report thread, or its answer to a check. */
 export const isMasterPost = (r: ActionRow) =>
-  r.tool === MASTER_POST && (r.kind === 'routed' || r.kind === 'announced');
+  r.tool === MASTER_POST && ['routed', 'announced', 'check_posted'].includes(r.kind);
 
 /** The report a master's post is, or null where it is an answer. */
 export function reportOf(r: ActionRow): string | null {

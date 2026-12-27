@@ -16,8 +16,8 @@ import {
   internalCodesIn,
   keyPrefixesOf,
   PLACE_KINDS,
-  PLACE_WAY_ON,
-  PLAIN_WORDS_SHAPE,
+  placeWayOn,
+  plainWordsShape,
   USER_FACING_CODES_DOOR,
 } from '../messaging/internal-codes.js';
 import { screenReplyAtDoor } from '../messaging/reply-screen.js';
@@ -171,8 +171,8 @@ export async function screenForThread(
     const ownCodes = codes.some((c) => c.kind === ISSUE_KEY) ? ` ${USER_FACING_CODES_DOOR}.` : '';
     const onlyPlaces = codes.every((c) => PLACE_KINDS.has(c.kind));
     const shape = onlyPlaces
-      ? `${PLACE_WAY_ON}.`
-      : `${PLAIN_WORDS_SHAPE}. Codes are shown only in a reply inside the thread of a team member who asked for the detail.${ownCodes}${codes.some((c) => PLACE_KINDS.has(c.kind)) ? ` ${PLACE_WAY_ON}.` : ''}`;
+      ? `${placeWayOn(webBaseUrl())}.`
+      : `${plainWordsShape(webBaseUrl())}. Codes are shown only in a reply inside the thread of a team member who asked for the detail.${ownCodes}${codes.some((c) => PLACE_KINDS.has(c.kind)) ? ` ${placeWayOn(webBaseUrl())}.` : ''}`;
     codeRefusals.push(
       ...refusalsOfNo(
         'SUPPORT_INTERNAL_CODE',

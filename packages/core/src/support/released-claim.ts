@@ -1,5 +1,4 @@
-// ISS-2088: a master's words saying "released" are read against the build production serves. They speak
-// of what their clause names, else the whole text, else the newest landing still waiting for a release.
+// ISS-2088: a "released" claim is read for what its clause names, else the text, else the newest waiting landing.
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -19,19 +18,45 @@ import {
 import { LIVE_CLAIM_RE } from './live-claims.js';
 import { assertedClauses } from './not-checked.js';
 import { no, type Outcome } from './outcome.js';
+import { asksIn, optionLinesIn } from './reply-shape.js';
 
 const RELEASED_RE = /\breleased\b/i;
 const NOT_SO =
   /\b(?:not|never|will|would|should|must|until|once|if|whether|when|before|nothing|none|to\s+be)\b|n['’]t\b|\bgo(?:ing)?\s+live\b|(?<![\p{L}])(?:chưa|không|sẽ|nếu|khi|chờ)(?![\p{L}])/iu; // i18n-allow: the Vietnamese words of a state that is not so yet
+// biome-ignore format: the Vietnamese words stay on the one line the language directive covers
+const VI = { expected: 'dự\\s+kiến|đang\\s+(?:được\\s+)?(?:triển\\s+khai|phát\\s+hành|deploy|release|lên)', agree: 'duyệt|chốt|đồng\\s+ý|xác\\s+nhận', finished: 'xong|là', after: 'sau\\s+khi', done: 'đã|rồi' }; // i18n-allow: the Vietnamese words of a state expected, approved or done
+const EXPECTED = new RegExp(
+  `\\b(?:expected|planned|planning|after\\s+(?:approval|you\\s+approve))\\b|(?<![\\p{L}])(?:${VI.expected})(?![\\p{L}])`,
+  'iu',
+);
+const ON_APPROVAL = new RegExp(
+  `(?<![\\p{L}])(?:(?:${VI.agree}|ok)\\s+(?:${VI.finished})|${VI.after}\\s+(?:\\S+\\s+)?(?:${VI.agree}))(?![\\p{L}])(?![\\s\\S]*(?<![\\p{L}])(?:${VI.done})(?![\\p{L}]))`,
+  'iu',
+);
+const DONE = new RegExp(
+  `(?<![\\p{L}])(?:${VI.done}|already|is|was|are|were|has|have)(?![\\p{L}])`,
+  'iu',
+);
 const PRODUCTION = /\bprod(?:uction)?\b/i;
 const VERSION = /(?<![\w.])v?(\d+\.\d+\.\d+(?:-[\w.]+)?)(?![\w])/g;
 const short = (sha: string) => sha.slice(0, 12);
 
+function withoutChoiceOutcomes(text: string): string {
+  if (!asksIn(text)) return text;
+  const options = new Set(optionLinesIn(text));
+  if (options.size < 2) return text;
+  return text
+    .split('\n')
+    .filter((l) => !options.has(l) || DONE.test(l))
+    .join('\n');
+}
+
 export function releasedClaimsIn(text: string, elsewhere: readonly string[] = []): string[] {
   const other = new Set(['staging', ...elsewhere].map((n) => n.toLowerCase()));
-  return assertedClauses(text, [LIVE_CLAIM_RE, RELEASED_RE])
+  return assertedClauses(withoutChoiceOutcomes(text), [LIVE_CLAIM_RE, RELEASED_RE])
     .filter(({ clause, end }) => {
-      if (NOT_SO.test(clause.slice(0, end))) return false;
+      const upTo = clause.slice(0, end);
+      if (NOT_SO.test(upTo) || EXPECTED.test(upTo) || ON_APPROVAL.test(upTo)) return false;
       const words = clause.toLowerCase().split(/[^\p{L}\p{N}_-]+/u);
       return PRODUCTION.test(clause) || !words.some((w) => other.has(w));
     })

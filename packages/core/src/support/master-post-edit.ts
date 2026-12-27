@@ -63,7 +63,8 @@ async function recordsOf(messageId: string): Promise<ActionRow[]> {
     .orderBy(asc(supportActions.createdAt));
 }
 
-const isPost = (r: ActionRow) => r.tool === TOOL && (r.kind === 'routed' || r.kind === 'announced');
+const isPost = (r: ActionRow) =>
+  r.tool === TOOL && ['routed', 'announced', 'check_posted'].includes(r.kind);
 const isAct = (tool: string) => (r: ActionRow) => r.kind === 'operation' && r.tool === tool;
 
 /** Why a message the project's rooms hold is no post of this caller's, or null where it is. */
@@ -92,6 +93,13 @@ async function ownPost(actor: Actor, messageId: string): Promise<Outcome<OwnPost
   const records = await recordsOf(messageId);
   const post = records.find(isPost);
   if (!post) {
+    if (records.some((r) => r.kind === 'check_posted')) {
+      return no(
+        'SUPPORT_POST_NOT_YOURS',
+        '/messageId',
+        `message ${messageId} is the room agent's or Forge's own answer to a check, not one your project's master posted; a master edits or deletes only its own. ${NOTHING}`,
+      );
+    }
     const held = records.find((r) => r.projectId === actor.projectId);
     if (held) {
       return no(

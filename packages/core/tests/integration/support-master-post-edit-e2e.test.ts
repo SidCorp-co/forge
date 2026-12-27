@@ -6,6 +6,8 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { db } from '../../src/db/client.js';
+import { supportAct } from '../../src/support/acts.js';
 import { api, userToken } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import { reportedFor } from '../helpers/master-report.js';
@@ -110,5 +112,44 @@ describe('ISS-1238: a post not the caller’s own, or past the window, is refuse
       404,
       'SUPPORT_POST_UNKNOWN',
     );
+  });
+});
+
+describe('a master edits and deletes its own answer to a check (ISS-2287 c40, c41)', () => {
+  const fired = async (check: string) => {
+    const made = await rows<{ id: string }>(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
+      SELECT id, project_id, ${check}, 'message_in', 'core', '{"note":"check"}'::jsonb, ${`fired:${check}`}
+        FROM support_rooms WHERE rid = ${chat.rid} LIMIT 1 RETURNING id`);
+    expect(made).toHaveLength(1);
+    return check;
+  };
+  const answer = async (check: string, finding: string) =>
+    supportAct(
+      { userId: w.ownerId, tokenId: null, projectId: w.projectId },
+      { action: 'check_result', check, finding },
+    ) as Promise<{ ok: boolean; value: { posted: string } }>;
+
+  it('edits then deletes it, each recorded with who', async () => {
+    const out = await answer(await fired('check-own'), 'Đã kiểm tra, mọi thứ ổn.');
+    expect(out.ok, JSON.stringify(out)).toBe(true);
+    const id = out.value.posted;
+    const edited = await edit(id, 'Đã kiểm tra, còn một lỗi nhỏ.');
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    expect(chat.linesIn(chat.rid).find((l) => l.id === id)?.text).toContain('một lỗi nhỏ');
+    expect((await remove(id)).status).toBe(200);
+  });
+
+  it('refuses the room agent’s answer, saying whose it is, and leaves the room', async () => {
+    const out = await answer(await fired('check-agent'), 'Tin của trợ lý.');
+    const id = out.value.posted;
+    await db.execute(sql`
+      UPDATE support_actions SET tool = NULL, input = input - 'by' - 'for'
+       WHERE external_id = ${id} AND kind = 'check_posted'`);
+    const before = await roomState();
+    const res = await edit(id, 'Đổi nội dung.');
+    expect(codeOf(res)).toBe('SUPPORT_POST_NOT_YOURS');
+    expect(_detailOf(res)).toContain('the room agent');
+    expect(await roomState()).toBe(before);
   });
 });

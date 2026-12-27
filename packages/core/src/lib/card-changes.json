@@ -790,9 +790,9 @@
     "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/master-tells": {
-    "hash": "4fbf8a1d67b9d19e",
-    "on": "2026-12-25",
-    "by": "ISS-2199"
+    "hash": "fcea7685a3b92587",
+    "on": "2026-12-27",
+    "by": "ISS-2287"
   },
   "POST /api/projects/:id/support/owner-asks": {
     "hash": "931174af3f0c819b",
@@ -1910,9 +1910,9 @@
     "by": "ISS-1348"
   },
   "support.check_result": {
-    "hash": "519edbbe2d143939",
-    "on": "2026-11-29",
-    "by": "ISS-1499"
+    "hash": "10d08e106cf5ced1",
+    "on": "2026-12-27",
+    "by": "ISS-2287"
   },
   "support.command": {
     "hash": "4fa34d81fdf9702e",

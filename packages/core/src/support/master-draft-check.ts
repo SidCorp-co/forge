@@ -12,6 +12,7 @@ import {
   foundNote,
   NO_THREAD_NOTE,
 } from './master-draft-answered.js';
+import { earlierNote } from './master-draft-earlier.js';
 import {
   noticeLinesMissing,
   noticeLinesOfThread,
@@ -21,6 +22,7 @@ import type { Actor } from './master-post.js';
 import { toldNote } from './master-post-matter.js';
 import { no, type Outcome } from './outcome.js';
 import { masterReach } from './post-reach.js';
+import { postClaimRefusal } from './released-claim.js';
 import { keyPrefixesFor } from './screen.js';
 import { untrackedInThread, untrackedTakeNote } from './untracked-take.js';
 
@@ -38,15 +40,26 @@ export async function masterDraftCheck(
     );
   }
   const room = rooms.find((r) => r.room.rid === input.rid) ?? rooms[0];
+  const written = input.rid || rooms.length === 1 ? room : undefined;
   const shape = draftFacts({
     text: input.draft,
-    operations: room?.room.kind === 'operations',
+    operations: written?.room.kind === 'operations',
     previous: null,
     now,
     roles: [],
     keyPrefixes: await keyPrefixesFor(actor.projectId),
   });
-  const facts = { ...shape, flags: [...shape.flags, ...personWordsIn(input.draft)] };
+  const unserved = await postClaimRefusal(actor.projectId, { text: input.draft }, '');
+  const claimed =
+    unserved && !unserved.ok
+      ? unserved.refusals.map(
+          (r) => `${r.code}: posting these words is refused: ${r.detail.trim()}`,
+        )
+      : [];
+  const facts = {
+    ...shape,
+    flags: [...shape.flags, ...personWordsIn(input.draft), ...claimed],
+  };
   const answered =
     room && input.thread ? await answeredInThread(room.room.rid, input.thread, input.draft) : [];
   const decided = await decidedAboutDraft(actor, input.draft);
@@ -60,7 +73,10 @@ export async function masterDraftCheck(
     room && input.thread
       ? await untrackedInThread(actor.projectId, room.room.rid, input.thread)
       : [];
+  const earlier =
+    room && input.thread ? await earlierNote(actor.projectId, room.room.rid, input.thread) : '';
   const found = [
+    earlier,
     told,
     untrackedTakeNote(takes),
     foundNote(answered, decided),

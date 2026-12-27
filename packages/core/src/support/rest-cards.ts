@@ -7,6 +7,8 @@
 // these doors took on forge between 2026-10-17 and 2026-11-16.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
+import { webBaseUrl } from '../lib/web-base-url.js';
+import { recordLinkOn } from '../messaging/internal-codes.js';
 import { MASTER_FIX_REST_CARDS } from './master-fix-cards.js';
 import { MASTER_LEDGER_REST_CARDS } from './master-ledger-cards.js';
 import { OWNER_ASK_REST_CARDS } from './owner-ask-cards.js';
@@ -320,8 +322,10 @@ export const SUPPORT_REST_CARDS = {
       {
         when: 'a result, a check or a release should reach people in a room its product’s users read',
         do: 'name the asker’s thread and write the facts for the bot: what changed, where it runs, what to check again',
-        watch:
-          'never write the sentence the room should read; the bot restates it with no keys or shas; a box path, file:// or localhost link is refused SUPPORT_INTERNAL_CODE: link the record on the web base',
+        get watch() {
+          const link = recordLinkOn(webBaseUrl());
+          return `never write the sentence the room should read; the bot restates it with no keys or shas; a box path, file:// or localhost link is refused SUPPORT_INTERNAL_CODE: ${link ? `link the record as ${link}` : 'this deployment has no web address set, so name the record by its title'}`;
+        },
       },
       {
         when: 'a room should hear an answer, or a release you watched go live is to be told in the project’s thread',

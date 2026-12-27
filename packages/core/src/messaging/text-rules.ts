@@ -5,7 +5,9 @@
 // every frozen comment in this file is an `i18n-allow` pragma carrying the Vietnamese phrasing its regex matches; deleting one to pay the drain reds the language gate instead, so this file's debt cannot be paid the ordinary way.
 
 import { scrubLogText } from '@forge/observability';
+import { webBaseUrl } from '../lib/web-base-url.js';
 import type { MessageRule, RuleBreak } from './contract.js';
+import { recordLinkOn } from './internal-codes.js';
 import { ISSUE_KEY_SEGMENT_RE, UUID_RE } from './issue-tokens.js';
 
 const OPTION_LINE_RE = /^\s*\d+(-\d+)?\s*[.)]/;
@@ -191,15 +193,19 @@ const ISSUE_NAV_RE =
 /** An issue link the web can open, or none. */
 export const ISSUE_LINK_SHAPE: MessageRule = {
   id: 'issue-link-shape',
-  shape:
-    'an issue link reads <base>/projects/<slug>/issues/<documentId> — the id a UUID or the issue key (the web opens either), never a hash route or a bare number — behind words of your own, [what it is](<link>), so no room reads the id',
+  get shape() {
+    const link = recordLinkOn(webBaseUrl());
+    return link
+      ? `an issue link reads ${link} — the id a UUID or the issue key (the web opens either), never a hash route or a bare number — behind words of your own, [what it is](<link>), so no room reads the id`
+      : 'this deployment has no web address set, so no issue link can be given: name the record by its title';
+  },
   example: 'The CSV export fix is in; the tracker has the issue with its link.',
   needs: [],
   check: (text) => {
     const breaks: RuleBreak[] = [];
     for (const m of text.matchAll(ISSUE_NAV_RE)) {
       const [whole, hash, slug, segment] = m as unknown as [string, string, string, string];
-      const want = `/projects/${slug}/issues/<documentId>`;
+      const want = `${webBaseUrl() ?? ''}/projects/${slug}/issues/<documentId>`;
       if (hash) {
         breaks.push({
           quote: whole,

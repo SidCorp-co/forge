@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hasNoContent, noContentRefusal } from './post-content.js';
+import { WORK_ACT_CARDS } from './work-cards.js';
 
 // ISS-2287 c16 (ISS-2078 c1): a master post or a check's finding of `x x x` reached the room
 describe('a post with no content', () => {
@@ -18,5 +19,11 @@ describe('a post with no content', () => {
       expect(hasNoContent(real), real).toBe(false);
       expect(noContentRefusal(real, '/text')).toBeNull();
     }
+  });
+});
+
+describe('the check_result card says to publish once with its content (ISS-2287 c17)', () => {
+  it('teaches it where the act is read', () => {
+    expect(JSON.stringify(WORK_ACT_CARDS.check_result)).toContain('Publish once, with its content');
   });
 });

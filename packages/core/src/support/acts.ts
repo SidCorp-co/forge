@@ -44,7 +44,7 @@ import { askerFacts } from './asker-read.js';
 import { announce, inferMember, noteCommonIssue, routeNeed } from './channel.js';
 import { ruleFromMessage } from './channel-notebook.js';
 import { sessionChannelView } from './channel-read.js';
-import { checkResult } from './checks.js';
+import { type CheckMaster, checkResult } from './checks.js';
 import { type DataReadActInput, dataReadAct } from './data-read-act.js';
 import { settleLatency } from './delivery.js';
 import { draftCheck } from './draft-check.js';
@@ -252,7 +252,7 @@ export async function supportAct(
 ): Promise<OpsOutcome<unknown>> {
   const received = await receiverActOf(caller, input);
   if (received) return received;
-  const room = await roomOfCaller(caller, input, where.rid);
+  const { room, master } = await roomOfCaller(caller, input, where.rid);
   // any act, a read or a refused one included, shows the turn did something (ISS-1007)
   if (room.sessionId) noteSessionAct(room.sessionId);
   // the turn the act is in: its own row, since the session holds one token across turns (ISS-1202)
@@ -263,7 +263,7 @@ export async function supportAct(
   const out = isOperation(input)
     ? await operationsAct(room, input)
     : room.kind === 'support' || SHARED_ACTS.has(input.action)
-      ? await act(room, input, turnId)
+      ? await act(room, input, turnId, master)
       : no(
           'SUPPORT_NOT_A_SUPPORT_ROOM',
           '/action',
@@ -291,14 +291,14 @@ async function roomOfCaller(
   caller: SupportCaller,
   input: SupportActInput,
   rid: string | undefined,
-): Promise<RoomRow> {
+): Promise<{ room: RoomRow; master?: CheckMaster }> {
   try {
-    return await sessionCaller(caller, hintOf(input, rid));
+    return { room: await sessionCaller(caller, hintOf(input, rid)) };
   } catch (err) {
     if (input.action !== 'check_result' || !isRefusal(err, 'SUPPORT_NOT_THE_ROOM_SESSION'))
       throw err;
     const held = await masterCheckRoom(caller, input.check);
-    if (held) return held;
+    if (held) return { room: held, master: caller };
     throw err;
   }
 }
@@ -328,6 +328,7 @@ async function act(
   room: RoomRow,
   input: SupportOnlyInput,
   turn: string | null | undefined,
+  master?: CheckMaster,
 ): Promise<OpsOutcome<unknown>> {
   if (isOwnAct(input)) return ownAct(room, input);
   switch (input.action) {
@@ -416,11 +417,7 @@ async function act(
       return answerHandedQuestion(room, request);
     }
     case 'check_result':
-      return checkResult(room, {
-        check: input.check,
-        finding: input.finding,
-        ...(input.direct ? { direct: input.direct } : {}),
-      });
+      return checkResult(room, { ...requestOf(input), ...(master ? { master } : {}) });
     case 'agree': {
       const { action: _, ...request } = input;
       return agreeTo(room, request);
