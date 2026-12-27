@@ -403,7 +403,6 @@ describe('a master is taught to cut builders by scope (ISS-1637)', () => {
   });
 });
 
-// ISS-2329 (FB-1629): a judge told of no multi-issue declare declared one run per issue it was refused
 describe('a batch judge is declared once over every issue it judges', () => {
   const example =
     '`forge-runner run declare --project <slug> --issue <key>,<key> --name "<what it does>" --worktree <tree> --role qa`';

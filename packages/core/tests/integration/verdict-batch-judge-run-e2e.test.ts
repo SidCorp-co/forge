@@ -1,12 +1,9 @@
 /**
- * ISS-2329 (FB-1629): a landed batch is judged by one QA run declared over every issue of it. The run
- * records on each, each issue's read names that run, an issue outside the declaration is refused with
- * the way to one run over all of them, and the release's roster judgement holds the same rule.
- *
  * @direct-test-of packages/core/src/issues/pattern-runs.ts
  * @direct-test-of packages/core/src/issues/criteria/store.ts
  * @direct-test-of packages/core/src/release-batch/roster-judgement.ts
  */
+// ISS-2329: one QA run judges a whole landed batch.
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -82,7 +79,6 @@ afterAll(async () => {
 
 const keys = (seqs: number[]) => seqs.map((s) => `ISS-${s}`);
 
-/** `forge-runner run declare --role qa --issue a,b,…`: the box opens the run's session at core. */
 async function declare(seqs: number[]) {
   const runId = randomUUID();
   const opened = await api(box, 'POST', '/api/devices/me/run-sessions', {
@@ -97,14 +93,10 @@ async function declare(seqs: number[]) {
   return runId;
 }
 
-/** `forge-runner run close`, the run's normal end: its session goes terminal and its leases with it. */
 async function close(runId: string) {
-  const res = await api(
-    box,
-    'POST',
-    `/api/devices/me/run-sessions/${sessions.get(runId)}/close`,
-    { outcome: 'ended' },
-  );
+  const res = await api(box, 'POST', `/api/devices/me/run-sessions/${sessions.get(runId)}/close`, {
+    outcome: 'ended',
+  });
   expect(res.status, JSON.stringify(res.body)).toBe(200);
 }
 

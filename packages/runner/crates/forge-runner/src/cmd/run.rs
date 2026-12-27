@@ -495,7 +495,6 @@ mod tests {
         DeclareArgs::from_arg_matches(&matches).unwrap()
     }
 
-    /// A landed batch is judged by one run, so one declare takes every issue of it (ISS-2329).
     #[test]
     fn one_judge_declare_takes_every_issue_of_a_batch() {
         let batch: Vec<String> = (1..=7).map(|n| format!("ISS-{n}")).collect();
@@ -518,8 +517,6 @@ mod tests {
         assert_eq!(declared(&[&base[..], &repeated].concat()).issue, batch);
     }
 
-    /// The declare the dispatch and direct-mode guides print for a batch's judge, as printed
-    /// (core's `dispatch-guide.test.ts` holds them to this line).
     #[test]
     fn the_judge_declare_the_guides_print_is_accepted() {
         let o = declared(&[

@@ -221,8 +221,6 @@ mod tests {
         );
     }
 
-    /// ISS-2329: a batch's judge is one run over all its issues, and once it ends the master's
-    /// next builder is declared with no other judge declaration to find or close.
     #[test]
     fn one_judge_run_over_a_batch_leaves_nothing_behind_to_block_the_next_builder() {
         let mut led = ledger();

@@ -36,7 +36,6 @@ export interface RosterJudgementInput {
   /** The commit the release shipped and its build serves. */
   commit: string;
   verdicts: readonly RosterVerdict[];
-  /** The run judging it, named and checked per issue as the verdict door's `run` is. */
   run?: string | undefined;
   author: { userId: string; deviceId: string | null; agency: 'human' | 'agent' };
 }

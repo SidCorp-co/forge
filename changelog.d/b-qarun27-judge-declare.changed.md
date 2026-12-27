@@ -1,1 +1,1 @@
-- The verdict refusal and the direct, dispatch and judging guides say a batch's judge is declared once over every issue it will judge, and that a judge reports a missing issue to its master instead of declaring another run (ISS-2329).
+**Declare a batch's judge once.** The verdict refusal and the guides say to declare one run over every issue; a judge reports a missing issue to its master (ISS-2329).
