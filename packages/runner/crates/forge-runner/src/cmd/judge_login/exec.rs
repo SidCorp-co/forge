@@ -416,14 +416,7 @@ async fn exec(ctx: &Ctx, args: &Args) -> Result<i32, String> {
         environment.as_deref(),
     )
     .await?;
-    let handoff = handoff_of(
-        &answer,
-        &choice,
-        &wanted,
-        args.stdin,
-        session::PUBLIC_ONLY,
-    )
-    .await?;
+    let handoff = handoff_of(&answer, &choice, &wanted, args.stdin, session::PUBLIC_ONLY).await?;
     spawn(
         &args.command,
         handoff,
