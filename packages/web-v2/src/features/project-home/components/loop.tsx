@@ -16,7 +16,6 @@ export interface StageView {
   unit: string;
   sub: string;
   parts: Part[];
-  /** A second figure on the line, opening the list it counts. */
   risk?: { label: string; href: string };
   /** The share a ring draws beside the figure; null where the figure is a count. */
   ring: number | null;
@@ -107,7 +106,6 @@ export function Loop({ stages, open, onOpen }: { stages: readonly StageView[]; o
                 {s.risk ? (
                   <>
                     {" · "}
-                    {/* above the stage's stretched button, or a press on it would open the drawer */}
                     <Link href={s.risk.href} className="relative z-10 text-link" data-testid={`home-stage-${s.id}-risk`}>
                       {s.risk.label}
                     </Link>

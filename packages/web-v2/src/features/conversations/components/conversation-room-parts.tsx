@@ -23,7 +23,6 @@ export function RoomHeader({
   stage,
   opening = false,
 }: {
-  /** A room that exists and is still being read: it has a title already, so none is claimed for it. */
   opening?: boolean;
   room: ConversationListItem | undefined;
   firstSaid: string | undefined;

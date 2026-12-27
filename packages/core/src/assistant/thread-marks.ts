@@ -183,7 +183,6 @@ async function roomsWithLiveAgentTurn(conversationIds: readonly string[]): Promi
   return live;
 }
 
-/** The requirement a record key names in this project, or null; the one subject a room is about. */
 export async function requirementIdOfKey(projectId: string, key: string): Promise<string | null> {
   const seq = Number(key.slice('REQ-'.length));
   const [row] = await db

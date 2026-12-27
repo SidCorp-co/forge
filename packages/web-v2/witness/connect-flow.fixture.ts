@@ -141,7 +141,6 @@ export async function open(trigger: HTMLElement): Promise<HTMLElement[]> {
   return [...document.querySelectorAll<HTMLElement>("[role=option]")];
 }
 
-/** Choose the option reading `label` in the kit Select `trigger` opens. */
 export async function pick(trigger: HTMLElement, label: string): Promise<void> {
   const option = (await open(trigger)).find((o) => o.textContent === label);
   if (option) press(option);

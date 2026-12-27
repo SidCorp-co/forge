@@ -1,6 +1,4 @@
-// The list's filter is a menu whose trigger is drawn by a component (the button and a dot showing a
-// filter is on). The menu hands its trigger props to that component, and they must reach the button:
-// a component that drops them leaves a button that opens nothing.
+// The filter menu's trigger is a component, so the menu's props must reach its button.
 
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

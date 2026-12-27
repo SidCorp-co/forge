@@ -71,7 +71,6 @@ const listQuerySchema = z
     pageSize: z.coerce.number().int().min(1).max(100).default(50),
     /** `1`/`true` lists ONLY the archived rooms; anything else lists only the live ones. */
     archived: archivedQuery,
-    /** Only the rooms about this record, whatever their age among the project's rooms (ISS-2291). */
     subject: z
       .string()
       .regex(/^REQ-[1-9]\d{0,8}$/, 'subject names a requirement by its key, REQ-n')

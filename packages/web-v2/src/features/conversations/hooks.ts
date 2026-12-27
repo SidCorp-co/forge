@@ -51,10 +51,8 @@ export function useConversationsAcrossProjects(projectIds: string[], archived = 
   };
 }
 
-/** A page whose record rooms are about: only a requirement has a room of its own. */
 const ROOMED_PAGE = /^REQ-[1-9]\d*$/;
 
-/** The rooms about the record the page shows, read apart from the newest page of rooms so age never hides one. */
 export function usePageRooms(projectId: string | null, pageKey: string | null, archived = false) {
   const about = pageKey !== null && ROOMED_PAGE.test(pageKey) ? pageKey : null;
   const q = useQuery({
@@ -65,12 +63,10 @@ export function usePageRooms(projectId: string | null, pageKey: string | null, a
   });
   return {
     rows: (q.data?.items ?? []).map((row): ListedConversation => ({ ...row, projectId: projectId as string })),
-    /** Read, refused or never asked: nothing more is coming. */
     settled: !projectId || !about || !q.isLoading,
   };
 }
 
-/** The rooms of both reads, one of each, newest first. */
 export function withPageRooms(rows: readonly ListedConversation[], page: readonly ListedConversation[]): ListedConversation[] {
   const listed = new Set(rows.map((r) => r.id));
   return [...rows, ...page.filter((r) => !listed.has(r.id))].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

@@ -14,7 +14,6 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 import uiGrammar from "./eslint/ui-grammar.mjs";
 
-// ISS-2291: one select in web-v2, the design kit's; the browser's own dropdown ignores it.
 const KIT_SELECT = "the OS dropdown is not used in web-v2: use Select from @/design.";
 const SELECT_BANS = [
   { selector: "JSXOpeningElement[name.name='select']", message: `No raw <select>, ${KIT_SELECT}` },
