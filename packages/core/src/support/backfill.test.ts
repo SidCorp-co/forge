@@ -10,6 +10,7 @@ const state = {
   cased: [] as Record<string, unknown>[],
   recorded: new Set<string>(),
   knownIds: new Set<string>(),
+  results: new Map<string, Date>(),
   writtenAt: new Map<string, Date | undefined>(),
   serve: null as null | ((o: { oldest: string; latest?: string }) => unknown[]),
 };
@@ -51,6 +52,7 @@ vi.mock('./inbound.js', () => ({
 }));
 vi.mock('./replay-store.js', () => ({
   recordedMessageIdsOn: async () => state.recorded,
+  recordedResultsOn: async () => state.results,
   recordedInRoom: async (_r: string, ids: string[]) =>
     new Set(ids.filter((i) => state.knownIds.has(i))),
 }));
@@ -72,6 +74,7 @@ beforeEach(() => {
   state.cased.length = 0;
   state.recorded = new Set();
   state.knownIds = new Set();
+  state.results = new Map();
   state.serve = null;
   resetBackfillForTest();
 });
@@ -219,6 +222,22 @@ describe('a message older than a day the restart found is gathered, never answer
     expect(note.input.late.sort()).toEqual(['five-days', 'two-days']);
     expect(note.thread).toBe('t9');
     expect(note.input.note).toMatch(/ONE post/);
+  });
+  it('a thread whose result is on the record is context, never a turn or a line of the note (FB-1611)', async () => {
+    state.history = [
+      { id: 'settled', ts: ago(30), tmid: 't1', userId: 'u1', isBot: false },
+      { id: 'settled-today', ts: ago(3), tmid: 't2', userId: 'u1', isBot: false },
+      { id: 'open', ts: ago(30), tmid: 't3', userId: 'u1', isBot: false },
+    ];
+    state.results = new Map([
+      ['t1', new Date(ago(20))],
+      ['t2', new Date(ago(1))],
+    ]);
+    expect(await backfillRoom(room, now)).toBe(3);
+    expect([...state.late].sort()).toEqual(['open', 'settled', 'settled-today']);
+    const note = state.cased[0] as { input: { note: string; late: string[] } };
+    expect(note.input.late).toEqual(['open']);
+    expect(note.input.note).toMatch(/never tell a person their request is stuck or unchanged/);
   });
   it('an old message a newer one followed in its thread is context to it, and gathers nothing', async () => {
     state.history = [

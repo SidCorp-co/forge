@@ -11,7 +11,7 @@ import {
 import { logger } from '../lib/logger.js';
 import { recordCaseEvent } from './case-events.js';
 import { handleSupportMessage, UNHANDLED_TOOL } from './inbound.js';
-import { recordedInRoom, recordedMessageIdsOn } from './replay-store.js';
+import { recordedInRoom, recordedMessageIdsOn, recordedResultsOn } from './replay-store.js';
 import { roomIsBound } from './rooms.js';
 import { threadOf } from './rules.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -114,9 +114,9 @@ export function lateGatheredNote(late: readonly Late[]): string {
       `- thread ${threadOf(m)}, message ${m.id}, by ${m.username ?? 'a member'} at ${m.ts ?? 'an unknown time'}`,
   );
   return [
-    `Facts for this room. While Forge was down, ${late.length} message(s) were written here more than a day ago and nobody answered them since:`,
+    `Facts for this room. While Forge was down, ${late.length} message(s) were written here more than a day ago, and no bot post or recorded answer followed them in their thread:`,
     ...lines,
-    'They are past answering one by one, and none of them is a turn of its own. Read their threads; where something is still worth saying, say it in ONE post in this thread that sums them up (who asked what, what is known now, what still needs them), in your own words and the language they write. Never reply in each thread. Where nothing is worth saying, post nothing.',
+    'They are past answering one by one, and none of them is a turn of its own. Before you say anything of one, read the posts of its thread and what is recorded for it (the context door): a result may stand in another thread or under another project. Where a result stands, post nothing for it, and never tell a person their request is stuck or unchanged without having read that record. Then, where something is still worth saying, say it in ONE post in this thread that sums them up (who asked what, what is known now, what still needs them), in your own words and the language they write. Never reply in each thread. Where nothing is worth saying, post nothing.',
   ].join('\n');
 }
 
@@ -181,8 +181,11 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
     const thread = m.tmid ?? '';
     if (thread && m.ts > (botSaid.get(thread) ?? '')) botSaid.set(thread, m.ts);
   }
-  const answered = (m: { id: string; ts?: string | undefined; tmid?: string | undefined }) =>
-    (botSaid.get(m.tmid ?? m.id) ?? '') > (m.ts ?? '');
+  // a result on the record stands for a thread whether or not the history read shows its post (FB-1611)
+  const results = await recordedResultsOn(room.rid, [...new Set(person.map(threadOf))]);
+  const answered = (m: Replayed) =>
+    (botSaid.get(m.tmid ?? m.id) ?? '') > (m.ts ?? '') ||
+    (results.get(threadOf(m))?.toISOString() ?? '') > (m.ts ?? '~');
   const missed = person.filter((m) => !recorded.has(m.id));
   const routed = (await buildRoutes(room.connectionId)).get(room.rid);
   const route = routed

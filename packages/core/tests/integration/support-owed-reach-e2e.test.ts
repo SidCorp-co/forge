@@ -11,6 +11,7 @@ import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
 import { postAsMaster } from '../../src/support/master-post.js';
 import { owedListOf } from '../../src/support/master-settle.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
+import { recordedResultsOn } from '../../src/support/replay-store.js';
 import { declareSupportRooms } from '../../src/support/rooms.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
@@ -110,6 +111,7 @@ describe('ISS-2288 c106: a waiting message is owed only to a project that can po
     expect(await owedIds(first), 'owed to the project it was voiced to').toEqual([id]);
     expect(await owedIds(second)).toEqual([]);
 
+    expect(await recordedResultsOn(chat.rid3, [THREAD]), 'nothing answered yet').toEqual(new Map());
     await stopNaming(first);
     const refused = await postAsMaster(
       { userId: w.ownerId, projectId: first },
@@ -120,6 +122,10 @@ describe('ISS-2288 c106: a waiting message is owed only to a project that can po
     expect(await owedIds(second), 'owed to the project whose binding names the room').toEqual([id]);
     expect(roomAsksLine((await casesOwedPorts.roomAsksOwed?.(second)) ?? [])).toContain(id);
 
+    await db.execute(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+      VALUES (${room?.id}::uuid, ${second}::uuid, 'REACHthread000002', 'routed', 'session', 'master_post', '{"text":"done"}'::jsonb, ${at}::timestamptz)`);
+    const results = await recordedResultsOn(chat.rid3, ['REACHthread000002', THREAD]);
+    expect([...results.keys()]).toEqual(['REACHthread000002']);
     await stopNaming(second);
     expect(await owedIds(second)).toEqual([]);
     const listed = (await owedListOf(first, { thread: THREAD })).find((m) => m.id === id);

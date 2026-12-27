@@ -5,6 +5,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { answersThread } from './thread-answer.js';
 
 type Exec = Tx | typeof db;
 
@@ -42,6 +43,23 @@ export async function recordedMessageIdsOn(
       ),
     );
   return new Set(rows.flatMap((r) => (r.id ? [r.id] : [])));
+}
+
+/** When each of `threads` of group `rid` last had an answer recorded, in any project's room (FB-1611). */
+export async function recordedResultsOn(
+  rid: string,
+  threads: readonly string[],
+): Promise<Map<string, Date>> {
+  if (threads.length === 0) return new Map();
+  const rows = await db
+    .select({ thread: supportActions.thread, at: sql<Date>`max(${supportActions.createdAt})` })
+    .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+    .where(
+      and(eq(supportRooms.rid, rid), inArray(supportActions.thread, [...threads]), answersThread),
+    )
+    .groupBy(supportActions.thread);
+  return new Map(rows.map((r) => [r.thread, new Date(r.at)]));
 }
 
 /** Which of the chat message ids this very room recorded, as anything it took in or posted (ISS-952). */
