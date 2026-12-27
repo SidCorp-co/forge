@@ -1102,7 +1102,9 @@ REQ-36 BC-7, BC-9, BC-15 and BC-17, as Issue to release r20 draws `rule-merge`. 
 when one of its own import specifiers resolves to it (relative, or through its package's tsconfig
 `paths`; `vi.mock` counts), when one of its own `import.meta.glob` patterns matches it (vite expands
 the glob into imports of the test; `*`, `**`, `{a,b}` and `!` are read, so a glob gathering fixtures
-belongs in the test, not in a module it imports), or when it declares the file in a comment line of
+belongs in the test, not in a module it imports), when it reads the file by path
+(`lib/test-reads.mjs`: a path it hands to a call, and every file of a `fixtures/` directory it names),
+or when it declares the file in a comment line of
 its own, `// @direct-test-of <path>` (a trailing `/` covers a directory). Nothing goes further: no import
 graph, and no share of a suite that turns a selection into the suite: the selection of a set of
 touched files is the union of each file's own, at any count (`lib/direct-tests.test.mjs`). A touched
@@ -1615,7 +1617,7 @@ key is a sha-256 over eleven input digests, each one a column of the matrix
 `lib/test-cache.test.mjs` varies alone: `code` (the files the test imports, followed as the direct
 selection follows them, `import.meta.glob` and `@direct-test-of` files included, plus the sources of
 the workspace packages the collection loads built), `tests`, `helpers`, `fixtures` (non-code files
-beside the test, declared by it, or imported), `lockfile`, `generation` (migrations, schema, the
+beside the test, declared by it, imported, or read by path by it or a helper it imports), `lockfile`, `generation` (migrations, schema, the
 modules map and the committed contracts), `config` (the root and collection manifests, tsconfig and
 vitest config), `command`, `toolchain` (node, platform, architecture, `packageManager`), `env` (the
 names `.forge/test-cache.json` lists, nothing else) and `selection`. A test declaring
@@ -1638,8 +1640,8 @@ reruns, by file) and `notRun` (selected, never reached). It is sent only where o
 holds something, so a report of fresh passes is the shape an older core still takes; core records
 `inherited-pass` and `not-run` as record fields beside `base-red` and `flaky`.
 
-**What the key cannot see.** A test that reads a file by a path it computes, inside its own package
-and undeclared, reaches no import and no fixture the key names; declare it (`@direct-test-of`), as
+**What the key cannot see.** A test that reads a file outside any `fixtures/` directory by a path it
+computes, undeclared, reaches no import and no file the key names; declare it (`@direct-test-of`), as
 the selection already asks. A developer's local pass is signed by a key that machine alone holds, so it is never
 another person's inherited pass.
 
