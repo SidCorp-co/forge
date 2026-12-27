@@ -4,8 +4,9 @@
 // @direct-test-of packages/core/src/devices/runs-in-use.ts
 // @direct-test-of packages/core/src/db/schema-box-slots.ts
 // @direct-test-of packages/core/src/devices/run-session-routes.ts
+// @direct-test-of packages/core/src/masters/admissible-line.ts
 
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -29,6 +30,13 @@ const readyIssue = (projectId: string, seq: number) =>
   db.execute(sql`
     INSERT INTO issues (project_id, iss_seq, title, status, priority, created_by_id)
     VALUES (${projectId}, ${seq}, ${`issue ${seq}`}, 'open', 'medium', ${ownerId})`);
+
+/** A status a test plants by hand, past the guard that only the kernel writes one. */
+const kernelWrite = (write: SQL) =>
+  db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT set_config('forge.kernel_txn', txid_current()::text, true)`);
+    await tx.execute(write);
+  });
 
 async function projectWithWork(boxId: string, issues: number): Promise<string> {
   const id = (await createTestProject(ownerId)).id;
@@ -159,6 +167,37 @@ describe('a run declaration and what a box gives', () => {
     await refusedWith("the box's slots were last worked out at");
     await boxesSettled();
     expect((await preflight('unknown', mine, 'ISS-2')).status).toBe(200);
+  }, 60_000);
+
+  it('tells a master the slots in use as they are now, naming what holds each one no run stands for', async () => {
+    const boxId = await createTestDevice(ownerId);
+    const mine = await projectWithWork(boxId, 4);
+    await boxFor('held', [mine], 2, boxId);
+    await workOut(boxId);
+    expect((await open('held', mine, 'ISS-1')).status).toBe(200);
+    await boxesSettled();
+    expect((await open('held', mine, 'ISS-2')).status).toBe(200);
+    await boxesSettled();
+    const { admissibleLine, runSlotsOf } = await import('../../src/masters/admissible-line.js');
+    const next = { issueId: 'i', issueKey: 'ISS-3', priority: 'medium' };
+    const line = async () => admissibleLine([next], await runSlotsOf(boxId, mine));
+    expect(await line()).toContain("all 2 of the project's in use: ISS-3");
+
+    // one run is over and its session never ended: standing lists one run, the slots still hold two
+    await kernelWrite(sql`
+      UPDATE pipeline_runs SET status = 'completed', finished_at = now()
+       WHERE id = (SELECT s.pipeline_run_id FROM agent_sessions s
+                    WHERE s.device_id = ${boxId} AND s.kind = 'run_session'
+                    ORDER BY s.created_at LIMIT 1)`);
+    const standing = await call(person, 'GET', `/api/projects/${mine}/runs/standing?scope=live`);
+    expect((standing.json as Doc).items).toHaveLength(1);
+    expect(await line()).toMatch(
+      /all 2 of the project's in use \(1 run\(s\) standing; 1 run session\(s\) still running on this box that runs\/standing does not list: "run: ISS-1" \(box run [0-9a-f-]{36}, run completed\)\)/,
+    );
+
+    await kernelWrite(sql`
+      UPDATE agent_sessions SET status = 'completed' WHERE device_id = ${boxId} AND kind = 'run_session'`);
+    expect(await line()).toContain('open for you to build');
   }, 60_000);
 
   it('never opens past the box on a lent slot another project took since', async () => {

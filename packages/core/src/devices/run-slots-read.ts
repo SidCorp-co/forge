@@ -38,7 +38,7 @@ import {
   URGENT_PRIORITIES,
 } from './run-slots.js';
 import { refreshBoxSlotsLater } from './run-slots-work.js';
-import { runsInUse } from './runs-in-use.js';
+import { type RunHolders, runHolders, runsInUse } from './runs-in-use.js';
 import { slotOwedTo } from './slot-owed.js';
 
 export { URGENT_PRIORITIES };
@@ -147,6 +147,17 @@ export async function readSubagentSlots(
 ): Promise<MasterSubagentSlots | null> {
   const box = await memoizedRead(`runSlots:${deviceId}`, () => keptBoxSlots(deviceId));
   return box && known(box) ? subagentSlotsOf(box, projectId) : null;
+}
+
+export async function readSlotHolders(
+  deviceId: string,
+  projectId: string,
+): Promise<RunHolders & { jobs: number }> {
+  const [runs, steward] = await Promise.all([
+    runHolders(db, deviceId, projectId),
+    devicesPorts().stewardSlotDemand(db, deviceId),
+  ]);
+  return { ...runs, jobs: steward.get(projectId)?.live ?? 0 };
 }
 
 /**

@@ -74,6 +74,11 @@ const OPEN_STEP: ReadonlySet<string> = new Set(['pending', 'running']);
 export const isOpenRun = (doc: Pick<BuilderRunWrite, 'steps'>) =>
   doc.steps.some((s) => OPEN_STEP.has(s.status));
 
+export const runStanding = (
+  doc: Pick<BuilderRunWrite, 'steps' | 'supersededBy'>,
+): 'open' | 'finished' | 'superseded' =>
+  doc.supersededBy ? 'superseded' : isOpenRun(doc) ? 'open' : 'finished';
+
 export function openedRun(input: {
   ecosystem: string;
   project: string;

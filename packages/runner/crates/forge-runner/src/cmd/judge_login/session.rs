@@ -25,6 +25,7 @@
 //!   each value read from the sign-in's answer (ISS-1145), and `storageOrigin`, the origin they are
 //!   written for; without it, an absolute route's origin, else the deployment's (ISS-1146,
 //!   `session/storage.rs`).
+//!   Without it, `loginUrl`'s path. `signInOrigin` else the environment's origin is the Origin.
 //! - `loginBody` and `tokenPath`, optional, for a sign-in that is no `{<account field>, password}`
 //!   POST (ISS-1141, epod's GraphQL mutation): `loginBody` is the JSON object sent as the body, each
 //!   string leaf that is exactly `$account` or `$password` replaced (a `$email` inside a string is
@@ -45,11 +46,13 @@ use runner_transport::rollover::{self, ROLLOVER};
 use serde_json::{json, Map, Value};
 
 mod described;
+mod origin;
 mod storage;
 use described::{
     bearer_of, login_body_refusal, sign_in_body, sign_in_origin_refusal, token_path_refusal,
     GRAPHQL_SET, SIGN_IN_KEYS,
 };
+use origin::{origin_hint, sent_origin, SentOrigin};
 pub(crate) use storage::state_says;
 
 /// The fields an account may be named by: each is also the field the sign-in route reads. Core's
@@ -87,6 +90,7 @@ pub(crate) struct Secret {
     body: Option<Value>,
     token_path: Option<String>,
     sign_in_origin: Option<String>,
+    from_login_url: bool,
 }
 
 impl Secret {
@@ -244,7 +248,11 @@ pub(crate) fn parse_secret(value: &str) -> Result<Secret, String> {
             ),
         });
     };
-    let Some((_, route)) = one_of(&o, &ROUTE_KEYS)? else {
+    let (route, from_login_url) = match one_of(&o, &ROUTE_KEYS)? {
+        Some((_, route)) => (Some(target(route)?), false),
+        None => (login_url_path(&o), true),
+    };
+    let Some(route) = route else {
         return Err(format!(
             "the secret{kind} names no sign-in route (it holds {}), and a testing profile declares \
              none, so where to sign in is not known and nothing is guessed; add `loginRoute` \
@@ -271,7 +279,8 @@ pub(crate) fn parse_secret(value: &str) -> Result<Secret, String> {
         field,
         account: account.to_string(),
         password: password.to_string(),
-        route: target(route)?,
+        route,
+        from_login_url,
         storage,
         storage_origin,
         body: o.get(SIGN_IN_KEYS[0]).cloned(),
@@ -284,6 +293,16 @@ pub(crate) fn parse_secret(value: &str) -> Result<Secret, String> {
             .and_then(Value::as_str)
             .map(str::to_string),
     })
+}
+
+fn login_url_path(o: &Map<String, Value>) -> Option<Target> {
+    let raw = o.get("loginUrl").and_then(Value::as_str)?.trim();
+    let path = if raw.starts_with('/') {
+        raw.to_string()
+    } else {
+        Url::parse(raw).ok()?.path().to_string()
+    };
+    (path.len() > 1 && !path.starts_with("//")).then_some(Target::Path(path))
 }
 
 /// A URL a password may be sent to: https, or http to this machine only, with no user part.
@@ -464,29 +483,27 @@ pub(crate) fn parse_set_cookie(header: &str, host: &str, now: i64) -> Option<Coo
     Some(cookie)
 }
 
-/// What a 403 that reads as an origin refusal (its code names an origin, or the request carried no
-/// Origin) adds to the refusal: `signInOrigin` exists, judge-login sends it, where it is set and
-/// its shape (ISS-1824, after ISS-1576). Empty for any other answer.
-fn origin_hint(status: reqwest::StatusCode, code: &str, sent: Option<&str>) -> String {
-    let named = code.to_ascii_lowercase().contains("origin");
-    if status != reqwest::StatusCode::FORBIDDEN || !(named || sent.is_none()) {
-        return String::new();
-    }
-    let sent_line = match sent {
-        Some(o) => format!("the secret's `signInOrigin` {o} was sent as its Origin and refused; name the origin the app admits"),
-        None => "this request carried no Origin".to_string(),
-    };
-    format!(
-        ". judge-login can send an Origin: {sent_line}. `signInOrigin` is a key of the actor's \
-         sign-in secret, the origin a browser signs in from: `https://<host>[:<port>]`, or \
-         `http://` to this machine alone, with no path, user part, query or fragment, such as \
-         `https://admin.example.com`"
-    )
-}
-
 /// Sign in at `url` with `secret`, following no redirect. The refusal names the status and the
 /// code the route answered, never the body, the account or the password.
 pub(crate) async fn sign_in(
+    secret: &Secret,
+    url: &Url,
+    deployment: Option<&Deployment>,
+) -> Result<Session, String> {
+    let answered = sign_in_at(secret, url, deployment).await;
+    if !secret.from_login_url {
+        return answered;
+    }
+    answered.map_err(|why| {
+        format!(
+            "{why}. The route is the path of the secret's `loginUrl`, as it names no `loginRoute`; \
+             where the sign-in is another route, set it without reading or retyping the value: \
+             PATCH /api/projects/<id>/secrets/<scope>/<name> {{\"set\":{{\"loginRoute\":\"</path>\"}}}}"
+        )
+    })
+}
+
+async fn sign_in_at(
     secret: &Secret,
     url: &Url,
     deployment: Option<&Deployment>,
@@ -500,8 +517,9 @@ pub(crate) async fn sign_in(
     let body = sign_in_body(secret);
     // forge-dev is judged at the deployment a rollover answers 503 for, like core (ISS-1022).
     let mut request = http.post(url.clone()).json(&body);
-    if let Some(origin) = &secret.sign_in_origin {
-        request = request.header("origin", origin);
+    let sent = sent_origin(secret, deployment);
+    if let SentOrigin::Secret(o) | SentOrigin::Environment(o) = &sent {
+        request = request.header("origin", o);
     }
     let resp = rollover::send_builder(request, ROLLOVER)
         .await
@@ -539,7 +557,7 @@ pub(crate) async fn sign_in(
             .and_then(shown)
             .map(|c| format!(" {c}"))
             .unwrap_or_default();
-        let hint = origin_hint(status, &code, secret.sign_in_origin.as_deref());
+        let hint = origin_hint(status, &code, &sent);
         return Err(format!(
             "the sign-in at {shown_at} was refused: {status}{code}; nothing was written{hint}"
         ));

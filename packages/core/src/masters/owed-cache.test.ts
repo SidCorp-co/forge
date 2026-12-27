@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OwedComposed } from './owed-compose.js';
 
 vi.mock('./owed-compose.js', () => ({
+  BUILDER_RUN_ACT: 'work the builder run',
   composeOwed: vi.fn(),
   workOf: vi.fn(async (c: OwedComposed) => ({
     work: {
@@ -28,9 +29,11 @@ const composed = (n: number): OwedComposed =>
     admissibleNow: new Array(n).fill({}),
     owedNow: {},
     mode: 'direct',
-    slots: {},
+    slots: { held: 2, inUse: 0 },
     waits: [],
   }) as never;
+
+const current = { openBuilderRuns: vi.fn(async () => []), slots: vi.fn() };
 
 describe('the verdict does not wait for the owed composer (ISS-2207 c8)', () => {
   beforeEach(resetOwedCache);
@@ -42,6 +45,7 @@ describe('the verdict does not wait for the owed composer (ISS-2207 c8)', () => 
       compose,
       now: Date.now,
       budgetMs: 20,
+      ...current,
     });
     expect(Date.now() - t0).toBeLessThan(1000);
     expect(read.work.digest).toBe(PENDING_DIGEST);
@@ -62,7 +66,7 @@ describe('the verdict does not wait for the owed composer (ISS-2207 c8)', () => 
             release = r;
           }),
       );
-    const deps = { compose, now: () => clock, budgetMs: 50 };
+    const deps = { compose, now: () => clock, budgetMs: 50, ...current };
     await readMasterWorkForVerdict('d', 'p', null, false, deps);
     clock += OWED_FRESH_MS + 1;
     const a = await readMasterWorkForVerdict('d', 'p', null, false, deps);
@@ -77,9 +81,41 @@ describe('the verdict does not wait for the owed composer (ISS-2207 c8)', () => 
 
   it('a fresh keep composes nothing', async () => {
     const compose = vi.fn().mockResolvedValue(composed(1));
-    const deps = { compose, now: () => 5, budgetMs: 50 };
+    const deps = { compose, now: () => 5, budgetMs: 50, ...current };
     await readMasterWorkForVerdict('d', 'p', null, false, deps);
     await readMasterWorkForVerdict('d', 'p', null, false, deps);
     expect(compose).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a builder run that finished since the keep was composed, and reads a full slot count again', async () => {
+    const run = { id: 'run-1', ecosystem: 'e' };
+    const kept = {
+      ...composed(1),
+      owedNow: { builderRuns: [run] },
+      slots: { held: 2, inUse: 2 },
+      waits: [{ on: 'run-1', act: 'work the builder run' }],
+    } as never;
+    const seen: OwedComposed[] = [];
+    const { workOf } = await import('./owed-compose.js');
+    vi.mocked(workOf).mockImplementation(async (c) => {
+      seen.push(c);
+      return { work: {}, waits: c.waits } as never;
+    });
+    let open = ['run-1'];
+    const deps = {
+      compose: vi.fn().mockResolvedValue(kept),
+      now: () => 5,
+      budgetMs: 50,
+      openBuilderRuns: async () => open,
+      slots: async () => ({ held: 2, inUse: 1 }),
+    };
+    await readMasterWorkForVerdict('d', 'p', null, false, deps);
+    await readMasterWorkForVerdict('d', 'p', null, false, deps);
+    expect(seen.at(-1)?.owedNow.builderRuns).toEqual([run]);
+    open = [];
+    const after = await readMasterWorkForVerdict('d', 'p', null, false, deps);
+    expect(seen.at(-1)?.owedNow.builderRuns).toEqual([]);
+    expect(seen.at(-1)?.slots).toEqual({ held: 2, inUse: 1 });
+    expect(after.waits).toEqual([]);
   });
 });

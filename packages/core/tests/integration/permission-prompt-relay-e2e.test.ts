@@ -11,6 +11,7 @@
  */
 
 // @direct-test-of packages/core/src/devices/pool-routes.ts
+// @direct-test-of packages/core/src/devices/session-prompt-schema.ts
 // @direct-test-of packages/core/src/questions/permission-prompt.ts
 // @direct-test-of packages/core/src/questions/owed.ts
 // @direct-test-of packages/core/src/notifications/notify-questions.ts
@@ -264,6 +265,51 @@ describe('a dialog the box answered on a session itself', () => {
     expect((await bell('session_prompt_answered')).map((n) => n.title)).toContainEqual(
       expect.stringMatching(/another account.*it is stuck.*claude attach a1/),
     );
+  });
+
+  it('rings the box owner alone for an interactive pane parked at a dialog, naming how to resume it', async () => {
+    const holder = (await createTestUser()).id;
+    const box = await createTestDevice(holder);
+    const { mintPat } = await import('../../src/credentials/pat.js');
+    const { deviceTokenNameFor } = await import('../../src/credentials/pat-format.js');
+    const token = (
+      await mintPat({
+        userId: holder,
+        name: deviceTokenNameFor(box),
+        permissions: ['*'],
+        deviceId: box,
+      })
+    ).plaintext;
+    const res = await requester(w.app, { box: token })(
+      'box',
+      'POST',
+      '/api/devices/me/session-prompts',
+      {
+        session: 'roto-sidchat',
+        text: 'roto-sidchat stands at a dialog only a person answers',
+        by: 'parked',
+        answer: 'carry it on with `claude --resume abc` in its folder',
+      },
+    );
+    ok(res);
+    await settleOutbox();
+    const told = await rows<{ user_id: string; title: string }>(sql`
+      SELECT d.user_id, n.title FROM notifications n
+        JOIN notification_delivery_members m ON m.notification_id = n.id
+        JOIN notification_deliveries d ON d.id = m.delivery_id
+       WHERE n.title LIKE 'roto-sidchat stood on%'`);
+    expect(told.map((t) => t.user_id)).toEqual([holder]);
+    expect(told[0]?.title).toMatch(/stuck and no key was pressed; carry it on with/);
+  });
+
+  it('refuses a project-less dialog that is not a parked pane', async () => {
+    const res = await say('box', 'POST', '/api/devices/me/session-prompts', {
+      session: 'forge-master-forge',
+      text: 'x',
+      by: 'stuck',
+      answer: 'attach',
+    });
+    expect(res.status).toBe(400);
   });
 
   it('refuses an answer it does not know by name', async () => {

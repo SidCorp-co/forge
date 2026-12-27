@@ -92,16 +92,6 @@ type AskBody = z.infer<typeof askBodySchema>;
 
 const answerQuerySchema = z.object({ runId: z.string().optional() });
 
-/** A dialog the box read on a resident session and answered itself (ISS-1268 C2). */
-const sessionPromptSchema = z.strictObject({
-  projectId: z.string().min(1),
-  session: z.string().trim().min(1).max(200),
-  text: z.string().min(1).max(4000),
-  needs: z.string().max(1000).nullish(),
-  by: z.enum(['catalog', 'safe', 'unread', 'stuck']),
-  answer: z.string().trim().min(1).max(200),
-});
-
 /** The box ending a relayed permission prompt it denied at its own bound (ISS-1268 B3). */
 const expireBodySchema = z.strictObject({
   runId: z.string().min(1),
@@ -123,6 +113,7 @@ import { readPool } from './pool.js';
 import { devicesPorts } from './ports.js';
 import { readRunSessionTerminal, releaseIssueLease } from './run-session.js';
 import { deviceRunSessionRoutes } from './run-session-routes.js';
+import { sessionPromptSchema } from './session-prompt-schema.js';
 
 const DEVICE_OWN = requiresNoPermission(
   'a paired box’s device credential admits it; each read and write is selected by that device, which the service holds to the projects, sessions and requests it serves',
@@ -425,7 +416,8 @@ devicePoolRoutes.get(
 /**
  * The box's watcher read a dialog standing on a resident session that its relay never answered and
  * answered it within one cycle, from its dialog catalog or with Escape; the project's admins are told
- * with the session, the text it read and what the session needs (ISS-1268 C2).
+ * with the session, the text it read and what the session needs (ISS-1268 C2). An interactive pane
+ * standing at an account or login dialog, no key pressed, is told its box's owner (ISS-2284).
  */
 devicePoolRoutes.post(
   '/me/session-prompts',
@@ -434,9 +426,13 @@ devicePoolRoutes.post(
   zValidator('json', sessionPromptSchema),
   async (c) => {
     const body = c.req.valid('json');
-    await assertDeviceBoundToProject(c.get('device').id, body.projectId);
+    const device = c.get('device');
+    const projectId = body.projectId ?? null;
+    if (projectId) await assertDeviceBoundToProject(device.id, projectId);
     const told = await devicesPorts().questions.raiseSessionPrompt({
       ...body,
+      projectId,
+      ownerId: device.ownerId,
       needs: body.needs ?? null,
     });
     return c.json({ told });

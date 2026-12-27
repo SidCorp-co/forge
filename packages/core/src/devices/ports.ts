@@ -82,11 +82,12 @@ interface DevicesPorts {
     answerOf(questionId: string): Promise<unknown>;
     /** Tell the project's admins of a dialog the box answered on a resident session (ISS-1268 C2). */
     raiseSessionPrompt(raised: {
-      projectId: string;
+      projectId: string | null;
+      ownerId: string;
       session: string;
       text: string;
       needs: string | null;
-      by: 'catalog' | 'safe' | 'unread' | 'stuck';
+      by: 'catalog' | 'safe' | 'unread' | 'stuck' | 'parked';
       answer: string;
     }): Promise<'told' | 'nobody'>;
     /** End a relayed permission prompt nobody answered within the box's bound (ISS-1268 B3). */

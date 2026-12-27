@@ -8,8 +8,7 @@
 // row was asked every pass, though the box refuses each declare RUN_SLOT_UNAVAILABLE; the line says
 // the wait once instead. A row a decision holds is listed apart, with its hold (`masters/owed-held.ts:withHolds`).
 
-import { db } from '../db/client.js';
-import { readSubagentSlots, runsInUse, URGENT_PRIORITIES } from '../devices/index.js';
+import { readSlotHolders, readSubagentSlots, URGENT_PRIORITIES } from '../devices/index.js';
 import { agrees } from '../lib/plural.js';
 import { watchWords } from './hold-watch.js';
 import { holdEnds } from './owed-held.js';
@@ -30,14 +29,33 @@ export interface AdmissibleNamed {
 export interface RunSlotsNow {
   held: number;
   inUse: number;
+  holders?: Awaited<ReturnType<typeof readSlotHolders>>;
 }
 
-/** The project's run slots on its master's box, read once inside a sweep's read memo. */
+// a full or unknown reading is counted again, as the declare door counts it (ISS-2284)
 export async function runSlotsOf(deviceId: string, projectId: string): Promise<RunSlotsNow> {
   const known = await readSubagentSlots(deviceId, projectId);
-  if (known) return known;
-  const running = (await runsInUse(db, deviceId)).get(projectId)?.runs ?? 0;
-  return { held: 1, inUse: running };
+  if (known && !slotsFull(known)) return known;
+  const holders = await readSlotHolders(deviceId, projectId);
+  const inUse = holders.standing + holders.unlisted.length + holders.jobs;
+  return { held: known?.held ?? 1, inUse, holders };
+}
+
+const HOLDERS_NAMED = 20;
+
+function holderWords(slots: RunSlotsNow): string {
+  const h = slots.holders;
+  if (!h || (h.jobs === 0 && h.unlisted.length === 0)) return '';
+  const named = h.unlisted.slice(0, HOLDERS_NAMED).map((u) => `"${u.name}" (${u.run})`);
+  const more = h.unlisted.length - named.length;
+  const parts = [
+    `${h.standing} run(s) standing`,
+    h.jobs > 0 ? `${h.jobs} steward job(s) of this box queued or out` : null,
+    h.unlisted.length > 0
+      ? `${h.unlisted.length} run session(s) still running on this box that runs/standing does not list: ${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+      : null,
+  ].filter(Boolean);
+  return ` (${parts.join('; ')})`;
 }
 
 /** How many a pass names by key; the rest are counted, never dropped in silence. */
@@ -108,7 +126,7 @@ function admissibleRows(admissible: readonly AdmissibleNamed[], slots: RunSlotsN
       urgent.length > 0
         ? ` Declare ${urgent.slice(0, NAMED).join(', ')} now: a critical or high issue is lent one run past the slots while the box has room.`
         : '';
-    return ` ${n} admissible issue${agrees(n, '', 's')} ${agrees(n, 'waits', 'wait')} for a run slot, all ${slots.held} of the project's in use: ${keys.join(', ')}${more}. Build none and record no pass-over for ${them}; the pass after one of your runs closes names ${them} to take.${lend}`;
+    return ` ${n} admissible issue${agrees(n, '', 's')} ${agrees(n, 'waits', 'wait')} for a run slot, all ${slots.held} of the project's in use${holderWords(slots)}: ${keys.join(', ')}${more}. Build none and record no pass-over for ${them}; the pass after one of your runs closes names ${them} to take.${lend}`;
   }
   const named = admissible
     .slice(0, NAMED)
