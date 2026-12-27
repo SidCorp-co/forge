@@ -190,21 +190,21 @@ function registerCommandRoutes(routes: Routes): void {
 
 const RUNTIME_LOG_PATH = '/:projectId/integrations/coolify/runtime-logs';
 
-/** The running log is read and nothing else: a write, a verb or an unknown ask is refused by name. */
+const refuseLogAct = (asked: string) =>
+  refuseCoolify(
+    'COOLIFY_LOG_READ_ONLY',
+    `the running log door only reads: it exposes no write, restart or exec, and refuses ${asked}. GET it with ${RUNTIME_LOG_KEYS.join(', ')}`,
+  );
+
+/** A write, or a verb under the door, is refused by name before any handler. */
 const readOnlyLog: MiddlewareHandler<{ Variables: AuthVars }> = async (c, next) => {
   const verb = c.req.path.split('/runtime-logs')[1]?.replace(/^\/|\/$/g, '');
   const asked = [
     ...(c.req.method === 'GET' || c.req.method === 'HEAD' ? [] : [`method ${c.req.method}`]),
     ...(verb ? [`path /${verb}`] : []),
-    ...Object.keys(c.req.query()).filter(
-      (k) => !(RUNTIME_LOG_KEYS as readonly string[]).includes(k),
-    ),
   ];
   if (asked.length === 0) return next();
-  throw refuseCoolify(
-    'COOLIFY_LOG_READ_ONLY',
-    `the running log door only reads: it exposes no write, restart or exec, and refuses ${asked.join(', ')}. GET it with ${RUNTIME_LOG_KEYS.join(', ')}`,
-  );
+  throw refuseLogAct(asked.join(', '));
 };
 
 /**
@@ -219,9 +219,18 @@ function registerLogRoutes(routes: Routes): void {
     (c) => answer(c, () => coolifyDeploymentLogs(c.req.param('projectId'), c.req.valid('query'))),
   );
   // `/*` matches the bare path too, so this stands before every method and verb on it
-  routes.all(`${RUNTIME_LOG_PATH}/*`, projectMember, readOnlyLog);
-  routes.get(RUNTIME_LOG_PATH, projectMember, zValidator('query', runtimeLogsQuerySchema), (c) =>
-    answer(c, () => coolifyRuntimeLogs(c.req.param('projectId'), c.req.valid('query'))),
+  routes.all(`${RUNTIME_LOG_PATH}/*`, readOnlyLog);
+  routes.get(
+    RUNTIME_LOG_PATH,
+    projectMember,
+    zValidator('query', runtimeLogsQuerySchema, (r) => {
+      // an ask the door does not take (`action`, `command`) is refused under the read-only rule
+      const asked = r.success
+        ? []
+        : r.error.issues.flatMap((i) => (i.code === 'unrecognized_keys' ? i.keys : []));
+      if (asked.length > 0) throw refuseLogAct(asked.join(', '));
+    }),
+    (c) => answer(c, () => coolifyRuntimeLogs(c.req.param('projectId'), c.req.valid('query'))),
   );
 }
 
