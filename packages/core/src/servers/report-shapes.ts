@@ -11,8 +11,8 @@
 
 import { isServerDeployTag, isServerSecretReference } from '@forge/contracts/servers';
 import { scrubLogText } from '@forge/observability';
-import { argvFault, isProseWord, NOTE_MAX } from './order-shapes.js';
 import { IMAGE_KEYS, IMAGE_MAP_KEYS, isImageIdentity } from './image-identity.js';
+import { argvFault, isProseWord, NOTE_MAX } from './order-shapes.js';
 import { envValueType, isPath, isSecretNamed } from './order-values.js';
 import { outputRuleOf } from './output-mask.js';
 
