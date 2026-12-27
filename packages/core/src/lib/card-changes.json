@@ -130,9 +130,9 @@
     "by": "ISS-1251"
   },
   "PATCH /api/projects/:projectId/members/:userId": {
-    "hash": "125b37f88360f16c",
-    "on": "2026-12-18",
-    "by": "ISS-1953"
+    "hash": "1bb12080a5adc01d",
+    "on": "2026-12-27",
+    "by": "ISS-2289"
   },
   "POST /api/admin/teaching-snapshots/:snapshotId/activate": {
     "hash": "355321d381e27981",
@@ -1275,9 +1275,9 @@
     "by": "ISS-1251"
   },
   "channel.inbox": {
-    "hash": "398f3e7cddbdb7e5",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "05c9e5faa0a3e739",
+    "on": "2026-12-27",
+    "by": "ISS-2289"
   },
   "channel.members": {
     "hash": "a38f3b77ca32c451",
