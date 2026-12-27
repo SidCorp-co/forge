@@ -59,7 +59,6 @@ export async function recordedButBare(
   return recordedOf(projectId, await issuesWithoutCriteria(issueIds));
 }
 
-/** {@link recordedButBare} of rows a read holds with their status, which it need not ask again (ISS-2304). */
 export async function recordedButBareAmong(
   projectId: string,
   rows: readonly { id: string; status: string }[],

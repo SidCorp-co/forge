@@ -259,7 +259,6 @@ export function criterionRoutesOf(
   return memoizedPerId('criterionRoutes', criterionIds, (some) => criterionRoutesRead(some, db));
 }
 
-/** {@link criterionRoutesOf} of every criterion the issues hold, asked by issue so it need not wait on reading their criteria (ISS-2304). */
 export async function criterionRoutesOfIssues(
   issueIds: readonly string[],
 ): Promise<Map<string, { class: CriterionClass; judge: CriterionJudge }>> {
