@@ -5,10 +5,10 @@ import type { ActiveSet, Tier } from './teaching.js';
 const DIR = new URL('../../drizzle/migrations/', import.meta.url);
 const SEED = /\$teaching_seed\$(.*?)\$teaching_seed\$/gs;
 
-export function seededTeaching(): ReadonlyMap<string, TeachingEntry> {
+export function seededTeaching(through?: string): ReadonlyMap<string, TeachingEntry> {
   const seeded = new Map<string, TeachingEntry>();
   for (const file of readdirSync(DIR)
-    .filter((f) => f.endsWith('.sql'))
+    .filter((f) => f.endsWith('.sql') && (!through || f <= `${through}.sql`))
     .sort()) {
     for (const found of readFileSync(new URL(file, DIR), 'utf8').matchAll(SEED)) {
       const entries = JSON.parse(found[1] ?? '{}') as Record<string, TeachingEntry>;
