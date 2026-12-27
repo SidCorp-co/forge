@@ -1,0 +1,1 @@
+**Repeated room incidents of one kind are one feedback item with a count.** Each complaint, repeated question or already-answered message the room's agent records is an occurrence of its room's open item for that kind, quoting nobody.

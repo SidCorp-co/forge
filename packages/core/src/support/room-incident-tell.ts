@@ -20,7 +20,7 @@ import {
 import { roomById } from './store.js';
 import { roomAuth } from './thread.js';
 
-const TITLE: Record<RoomIncidentSignal, string> = {
+export const INCIDENT_TITLE: Record<RoomIncidentSignal, string> = {
   answer_already_given: 'A person says the answer was already given',
   complaint: 'A person complained about the agent',
   question_repeated: 'The agent asked one open question again',
@@ -55,14 +55,14 @@ export async function tellIncident(id: string): Promise<void> {
   const where = link ? [`Thread: ${link}`] : [];
   const quotes = incident.quotes.map(quoted);
   const owners = await incidentOwnersOf(projectId);
-  const group = { groupKey: `room-incident:${id}`, groupTitle: TITLE[signal] };
+  const group = { groupKey: `room-incident:${id}`, groupTitle: INCIDENT_TITLE[signal] };
   if (incident.ownersTold.length === 0 && owners.length > 0) {
     await emitNotification({
       recipients: owners,
       projectId,
       type: 'ops_alert',
       severity: 'warning',
-      title: TITLE[signal],
+      title: INCIDENT_TITLE[signal],
       body: [...quotes, ...where].join('\n'),
       dedupeKey: `room-incident:${id}`,
       ...group,
@@ -75,7 +75,7 @@ export async function tellIncident(id: string): Promise<void> {
       kind: 'room-incident',
       key: `room-incident:${id}`,
       lines: [
-        `${TITLE[signal]} in room ${incident.rid} (incident ${id})`,
+        `${INCIDENT_TITLE[signal]} in room ${incident.rid} (incident ${id})`,
         ...quotes.map((q) => markUntrusted(q, { source: 'a room line' })),
         ...where,
       ],

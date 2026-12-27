@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { conversationMessages } from '../db/schema-conversations.js';
 import { supportActions } from '../db/schema-support.js';
+import { fileIncidentFeedback } from './room-incident-feedback.js';
 import { REPEAT_WINDOW_MS } from './room-incident-read.js';
 import {
   botWriters,
@@ -115,5 +116,6 @@ export async function recordIncident(
     agentPosts: repeat ? [] : await postsBefore(room.id),
   });
   tellSoon(row);
+  await fileIncidentFeedback(row);
   return { ok: true, value: incidentView(row) };
 }
