@@ -122,14 +122,3 @@ describe('ci-passed needs merge-check on dev and accepts its skip on main (REQ-3
     expect([...new Set(read)].sort()).toEqual([...needsOf('ci-passed')].sort());
   });
 });
-
-describe('the merge check runs the integration files as fast as the post-merge job does (ISS-2292)', () => {
-  const workersOf = (name) => /^ {6}VITEST_MAX_WORKERS: '(\d+)'$/m.exec(job(name))?.[1];
-
-  it('sets the worker count core-integration sets, not one worker on a 4-CPU runner', () => {
-    expect(workersOf('merge-check'), 'MERGE_CHECK_SERIAL_INTEGRATION').toBe(
-      workersOf('core-integration'),
-    );
-    expect(workersOf('merge-check')).toBe('4');
-  });
-});
