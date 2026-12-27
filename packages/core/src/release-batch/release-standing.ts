@@ -160,10 +160,6 @@ export function heldOver<T extends { waitingOn: WaitingOn }>(
   return { ...base, waitingOn: { ...w, rule: sayEn(rule), says: { ...w.says, rule } } };
 }
 
-/**
- * A held draft's turn, said on its page whoever it waits on: the reason and when the hold ends. A
- * dated hold gives the wait back once an issue joins, naming it; a condition stands until lifted.
- */
 export function heldDraft<T extends { waitingOn: WaitingOn }>(
   base: T,
   hold: HeldStanding | null,
@@ -214,7 +210,6 @@ const nothingOwed = (version: string, reads: string) =>
     `Release ${version} waits on nobody (it reads \`${reads}\`): there is no act to hold.`,
   );
 
-/** The hold a `hold` decision records on the act `release` waits on now. */
 function heldStandingOf(
   release: { waitingOn: WaitingOn },
   body: Extract<ReleaseStandingBody, { decision: 'hold' }>,

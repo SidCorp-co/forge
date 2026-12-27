@@ -374,7 +374,7 @@ describe('a person in twelve projects wired as forge-dev holds them', () => {
 
   it("weighs each project's draft to the same blockers read alone as read beside the other projects", async () => {
     const { collectReleaseBlockers } = await import('../../src/release-batch/blockers.js');
-    const { placeDraft } = await import('../../src/release-batch/release-read.js');
+    const { placeDraft } = await import('../../src/release-batch/release-read-draft.js');
     const { readAcross } = await import('../../src/db/read-memo.js');
     // a release already running on each: its blocker names each project's own run
     for (const p of wired.slice(0, 4))

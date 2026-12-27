@@ -1,6 +1,4 @@
-// Where a release run's job stands (FB-1550, FB-1621): waiting for a slot, or worked by which job and
-// session, since when. The release page, the release read and the run's state read all say it from
-// here; `release_attempts` holds the deploy and verify acts only, so an empty one says nothing of it.
+// Where a run's release job stands (FB-1550): `release_attempts` holds deploy and verify acts only.
 
 import type { JobStatus } from '@forge/contracts/job-machine';
 import { type Said, say } from '@forge/contracts/said';
@@ -17,7 +15,6 @@ export type ReleaseJob =
       jobId: string;
       status: JobStatus;
       sessionId: string | null;
-      /** Since when it has waited, been worked or held, or when it ended. */
       since: string;
     };
 
@@ -46,7 +43,6 @@ function jobOf(row: JobRow): ReleaseJob {
   return read('ended', row.finishedAt);
 }
 
-/** Each run's latest release job, `none` where no release job was ever queued on it. */
 export async function releaseJobsOf(runIds: readonly string[]): Promise<Map<string, ReleaseJob>> {
   const rows = await rowsPerId(
     'releaseJobs',
@@ -75,7 +71,6 @@ export async function releaseJobsOf(runIds: readonly string[]): Promise<Map<stri
 
 const short = (id: string) => id.slice(0, 8);
 
-/** The act a running release waits on, as its job stands. */
 export function releaseJobAct(job: ReleaseJob): Said {
   if (job.state === 'none') return say('standing.act.releaseJobNone');
   if (job.state === 'queued') return say('standing.act.releaseJobQueued', { since: job.since });

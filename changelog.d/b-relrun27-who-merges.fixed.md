@@ -1,1 +1,1 @@
-- A release whose change requests a person merges no longer says the agent will: its page, the approval's evidence and the master's owed line name who merges, and a release holding its merges is off that line until the hold ends (ISS-2279).
+**A release names who merges its requests.** Where a person merges them nothing says the agent will, and a held merge is not owed (ISS-2279).

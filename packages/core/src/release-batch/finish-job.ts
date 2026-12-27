@@ -60,7 +60,6 @@ interface AcceptFinishOptions {
    * serving (ISS-1077). Required on a production of several sites; a production of one may leave it out.
    */
   sites?: SiteRecord[] | undefined;
-  /** The run's account; the door writes it once the finish is taken. */
   note?: string | undefined;
 }
 
@@ -107,7 +106,6 @@ export async function acceptReleaseBatchFinish(
     }
     if (current?.state === 'finished') {
       if (run.status === 'running' || run.status === 'paused') await enqueue(runId);
-      // a finished batch is its record: what it lacked was recorded or refused above
       return { runId, finish: current, started: false };
     }
 

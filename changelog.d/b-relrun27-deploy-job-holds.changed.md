@@ -1,1 +1,1 @@
-- A deploy on a release run its release job is working, asked by anyone else, sends nothing and is refused `RELEASE_DEPLOY_JOB_HOLDS` naming the job; `overReleaseJob` sends it on purpose (ISS-2279).
+**A second deploy beside the release job is stopped.** It is refused `RELEASE_DEPLOY_JOB_HOLDS` unless `overReleaseJob` names that job (ISS-2279).

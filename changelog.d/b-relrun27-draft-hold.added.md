@@ -1,1 +1,1 @@
-- A drafted release takes a hold with a date or a condition and a lift, so it leaves the master's line without recording it as released; issues that join a held draft are named (ISS-2279).
+**A drafted release can be held.** By date or condition, with a lift; issues that join a held draft are named (ISS-2279).

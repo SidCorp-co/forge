@@ -302,7 +302,6 @@ describe('BC-4: accept records the go, and the agent then merges the requests in
     expect(await owedLine()).not.toContain('accepted release');
   });
 
-  // ISS-2176 (FB-1556): the approval's own evidence said "Merges … once approved" and named nobody
   it.each([
     [{}, 'the project’s master merges them'],
     [{ mergedBy: 'person' }, 'a person merges them on the host (release.mergedBy)'],
@@ -317,8 +316,6 @@ describe('BC-4: accept records the go, and the agent then merges the requests in
     expect(asked?.reading).toContain(merger);
   });
 
-  // ISS-2176 (FB-1556): the owner's "merge only after catalog-api released" is a release hold, and
-  // the master's line on the accepted merges was said over it
   it('owes the master no merge while the release holds that act', async () => {
     const { runId, version } = await cutRelease();
     await accept(runId);
@@ -326,7 +323,11 @@ describe('BC-4: accept records the go, and the agent then merges the requests in
       world.token,
       'POST',
       `/api/projects/${world.projectId}/releases/${version}/standing`,
-      { decision: 'hold', why: 'merge after catalog-api releases', condition: 'catalog-api is out' },
+      {
+        decision: 'hold',
+        why: 'merge after catalog-api releases',
+        condition: 'catalog-api is out',
+      },
     );
     expect(held.status, JSON.stringify(held.body)).toBeLessThan(300);
     expect(await owedLine()).not.toContain('accepted release');

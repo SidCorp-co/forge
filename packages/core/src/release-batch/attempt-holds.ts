@@ -176,12 +176,6 @@ async function releaseJobsOn(
     .map(({ type: _type, ...attempt }) => attempt);
 }
 
-/**
- * A deploy under a release run its release job is working, asked by a caller that is not that job,
- * sends nothing until the caller names the job it deploys over (FB-1550: a master's deploy went out
- * beside the job's own). A run no box ever took a job of, or whose job was cancelled or is done, is
- * nobody's.
- */
 export async function assertNoOtherJobHolds(args: {
   header: string | undefined;
   projectId: string;

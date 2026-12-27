@@ -1,5 +1,4 @@
-// The hold on a drafted release (ISS-2156, ISS-2262). A condition hold stands until it is lifted, and
-// names whoever joined the draft after it; a dated one gives the reminder back when an issue joins.
+// The hold on a drafted release (ISS-2156): a condition stands until lifted, a date ends on a joiner.
 
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -10,7 +9,6 @@ import type { HeldStanding } from './release-standing.js';
 
 export interface DraftHold {
   hold: HeldStanding;
-  /** The keys of the issues in the draft that the hold was not given on. */
   joined: string[];
 }
 
@@ -39,7 +37,6 @@ export async function readDraftHold(
   };
 }
 
-/** A new hold closes the one standing, so the history keeps both. */
 export async function writeDraftHold(
   projectId: string,
   hold: HeldStanding,

@@ -56,7 +56,6 @@ beforeEach(async () => {
   await declareProductionDocument({ projectId, ownerId, bindingId, probes: 'none' });
 });
 
-/** A cut release run and the release job it minted, out on a box. */
 async function cut(): Promise<{ runId: string; first: string }> {
   const issueIds = [await fx.insertIssue()];
   const r = await api(token, 'POST', `/api/projects/${projectId}/release-batches`, { issueIds });
@@ -70,7 +69,6 @@ async function cut(): Promise<{ runId: string; first: string }> {
   return { runId, first: job.id };
 }
 
-/** The box failed `first` on a false reading while its pane stood, and the run was retried. */
 async function retried(first: string): Promise<string> {
   const second = randomUUID();
   await setStatus(first, 'failed');
@@ -224,8 +222,6 @@ describe('a release act names the attempt making it', () => {
     expect((await method(runId, first)).status).toBe(200);
   });
 
-  // FB-1550 (sid-sso run ccd84c06): the master's deploy went out beside the release job's own, and a
-  // call naming no job was never checked against the job holding the run
   it('sends no deploy beside the job working the run until the caller names that job', async () => {
     const { runId, first } = await cut();
     const deploy = (body: object = {}, headers: Record<string, string> = {}) =>

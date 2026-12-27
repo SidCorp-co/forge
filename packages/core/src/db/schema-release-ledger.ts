@@ -188,11 +188,6 @@ export const releaseDraftApprovals = pgTable(
 
 export type ReleaseDraftApprovalRow = InferSelectModel<typeof releaseDraftApprovals>;
 
-/**
- * A hold on a drafted release (ISS-2156, ISS-2262): a draft has no run for `metadata.standing` to
- * carry, so its hold is kept here, one standing per project. It survives a change of the draft's
- * version; `issue_ids` is the roster it was given on, so a later joiner can be named.
- */
 export const releaseDraftHolds = pgTable(
   'release_draft_holds',
   {

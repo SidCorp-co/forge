@@ -1,1 +1,1 @@
-- A finish sent to a release run that already ended records what its record lacks, or is refused `RELEASE_FINISH_STANDS` naming the finish that stands; it no longer answers success while dropping what it was sent (ISS-2279).
+**A finish on an ended release run is never dropped.** It records what the record lacks, or is refused `RELEASE_FINISH_STANDS` (ISS-2279).

@@ -52,8 +52,7 @@ function nextOf(r: Standing, t: Copy, goesSomewhere: boolean): string | null {
   if (r.state === "landed") return r.approvalRequired ? t("releases.standing.next.promote") : null;
   if (ENDED.includes(r.state)) return t("releases.standing.next.cutAgain");
   if (r.state === "returned") return t("releases.standing.next.returned");
-  // a release the owner deploys ends at its last merge: once accepted, the agent merges it, unless the
-  // project says a person does (`release.mergedBy`, ISS-2176), which the server's wait names
+  // a release the owner deploys ends at its last merge: once accepted, the agent merges it
   if (r.ownerDeploys && r.state === "in_progress") {
     return t(r.waitingOn.says.rule.key === "releases.rule.personMerges" ? "releases.standing.next.personMerges" : "releases.standing.next.merging");
   }

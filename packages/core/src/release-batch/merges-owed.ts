@@ -61,14 +61,12 @@ async function latestDecisions(runIds: readonly string[]) {
   return out;
 }
 
-/** Who merges this project's accepted change requests, said wherever one is handed over (ISS-2176). */
 export async function mergerOf(projectId: string): Promise<string> {
   return whoOwes('release.merge', await readOwedPolicy(projectId)).by === 'person'
     ? 'a person merges them on the host (release.mergedBy)'
     : 'the project’s master merges them';
 }
 
-/** Whether the release holds the act its merges are (`release-standing.ts:holdingAt`): a held one is not owed. */
 function mergeHeld(metadata: unknown, now: Date): boolean {
   const { hold } = readReleaseStanding(metadata);
   return hold?.act === 'standing.act.mergeInOrder' && holdingAt(hold, now) !== null;

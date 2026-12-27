@@ -1980,7 +1980,7 @@ export const SAID = {
 		vars: { issues: "text", why: "text" },
 	},
 	"releases.rule.jobCarriesRun": {
-		en: "the cut dispatched the release job, which carries this run; send no release run of your own",
+		en: "the cut dispatched the job; send no release run yourself",
 	},
 	"releases.rule.awaitsProdConfirm": {
 		en: "its production deploy waits on a person's confirm, given with {route}; the run stays open until then",

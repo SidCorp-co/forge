@@ -35,9 +35,7 @@ interface ReleaseRunState {
   /** The version this release cut. `null` only on a release row nothing versioned. */
   version: string | null;
   roster: ReleaseRoster;
-  /** Where the run's release job stands, apart from the production acts in `attempts` (FB-1621). */
   releaseJob: ReleaseJob & { says: string };
-  /** What `attempts` holds, so an empty one is never read as "no job". */
   attemptsList: typeof ATTEMPTS_LIST;
   /** The production acts the ledger recorded for this run (`deploy`, `verify`); none for a deploy still waiting on a person's confirm. */
   attempts: ReleaseAttemptRow[];

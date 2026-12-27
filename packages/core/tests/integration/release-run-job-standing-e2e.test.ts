@@ -1,8 +1,5 @@
+// FB-1550, FB-1621: a run nothing had deployed read "starting" whatever its release job did.
 /**
- * FB-1550, FB-1621 (ISS-2279): a release run nothing had deployed yet read "starting" whether its job
- * waited for a slot or was being worked, and its state answered `attempts: []` naming no job
- * (agenfold run cbab4295, 2026-12-27). The page, the release read and the state read now say which.
- *
  * @direct-test-of packages/core/src/release-batch/release-job.ts
  * @direct-test-of packages/core/src/release-batch/state.ts
  */
@@ -77,8 +74,7 @@ describe('a running release says where its release job stands (FB-1550, FB-1621)
     expect(queued.state.attemptsList).toContain('deploy and verify acts only');
     expect(queued.waitingOn.act).toContain('waiting for a free slot since');
     expect(queued.waitingOn.act).toBe(queued.state.releaseJob.says);
-    // ISS-2238: the page says the cut dispatched the job, so no master sends its own run
-    expect(queued.waitingOn.rule).toContain('send no release run of your own');
+    expect(queued.waitingOn.rule).toContain('send no release run yourself');
 
     const session = randomUUID();
     await transition(db, JOB_MACHINE, {

@@ -141,8 +141,6 @@ describe('a draft declared live at the standing door (ISS-1864)', () => {
     expect((await draftOf())?.version).toBe(version);
   });
 
-  // ISS-2156, ISS-2262 (FB-1276, FB-1522): the master's line said to hold a draft that waits on
-  // someone else, and every hold on a draft was refused, so the only way off the line was `live`
   const owed = async () => {
     const { releaseActsOwed } = await import('../../src/release-batch/master-owed-acts.js');
     return releaseActsOwed(projectId);
@@ -152,7 +150,6 @@ describe('a draft declared live at the standing door (ISS-1864)', () => {
     return (read as unknown as { release: { waitingOn: { rule: string } } }).release.waitingOn;
   };
 
-  // the draft waits on the master only where a box could run its cut
   beforeEach(async () => {
     await releaseWorld(() => ({ projectId, ownerId: world.ownerId })).seedReleaseRunner();
   });

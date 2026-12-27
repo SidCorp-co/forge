@@ -1,4 +1,4 @@
-// The draft among the releases: the roster waiting at the gate, placed and then weighed.
+// The draft placed among the releases, then weighed only where a read shows it (ISS-1070).
 
 import { holderNames } from '../permissions/index.js';
 import { collectReleaseBlockers } from './blockers.js';
@@ -15,15 +15,9 @@ import { decideRosterVersion } from './version-store.js';
 
 export interface DraftPart {
   part: Part;
-  /** The attempt the next cut re-cuts, where it re-cuts one. */
   recutOf: string | null;
 }
 
-/**
- * The draft placed among the releases: its roster and the version it would wear, its gates, naming
- * and approval left unread until `weighDraft` (ISS-1070). A read that never shows the draft, such as
- * the newest shipped, places it, since the release it re-cuts folds into it, and weighs nothing more.
- */
 export async function placeDraft(projectId: string): Promise<DraftPart | null> {
   const waiting = await waitingIssueIds(projectId);
   const owed = new Set(await recordedButBare(projectId, waiting));
@@ -58,7 +52,6 @@ export async function placeDraft(projectId: string): Promise<DraftPart | null> {
   };
 }
 
-/** A placed draft's gates, naming and approval, read onto its part. */
 export async function weighDraft(projectId: string, part: Part): Promise<void> {
   const ids = part.issueIds;
   const [report, admins, owes, naming, draftApproval, refused, draftHold] = await Promise.all([

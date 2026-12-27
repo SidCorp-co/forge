@@ -1,6 +1,4 @@
-// A finish sent to a run that already ended (ISS-1352): it records what the stored record lacks, or is
-// refused `RELEASE_FINISH_STANDS` naming the finish that stands. It never answers success while
-// dropping what it was sent.
+// A finish on an ended run records what the record lacks, or is refused: never a drop (ISS-1352).
 
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -21,7 +19,6 @@ interface SentFinish {
 
 type EndedRun = NonNullable<Awaited<ReturnType<typeof readReleaseRun>>>;
 
-/** The account the run already holds: its finish's note, else what a record door took. */
 async function heldAccountOf(runId: string, run: EndedRun): Promise<string | null> {
   const noted = runAccountOf(run.metadata);
   if (noted) return noted;
@@ -32,7 +29,6 @@ async function heldAccountOf(runId: string, run: EndedRun): Promise<string | nul
   return attempts.find((a) => a.account)?.account ?? null;
 }
 
-/** A short sha and the whole sha it abbreviates are one commit. */
 const sameCommit = (held: string, sent: string) =>
   held === sent || (sent.length >= 7 && held.startsWith(sent));
 
@@ -53,11 +49,6 @@ function refuse(runId: string, detail: string): never {
   );
 }
 
-/**
- * Refuses a finish an ended run cannot take, and attaches the commit its finished record lacks,
- * answering true where it did, so the caller reads the record again. The caller writes the account,
- * so a refusal records nothing.
- */
 export async function assertEndedRunTakes(
   runId: string,
   run: EndedRun,

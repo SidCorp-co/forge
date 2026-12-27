@@ -1203,7 +1203,6 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_BATCH_ABORTED",
 	"RELEASE_FINISH_IN_FLIGHT",
 	"RELEASE_FINISHED_FOR_OTHER_COMMIT",
-	/** A finish on a run that already ended carrying what its standing record cannot take (ISS-1352). */
 	"RELEASE_FINISH_STANDS",
 	"RELEASE_CLAIM_LOST",
 	"RELEASE_FINISH_LEASE_LOST",
@@ -1283,7 +1282,6 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_ATTEMPT_ENDED",
 	/** A release act naming a job that is no attempt of the release run it acts on (ISS-1410). */
 	"RELEASE_ATTEMPT_NOT_ON_RUN",
-	/** A deploy on a run its release job is working, asked by another caller (FB-1550). */
 	"RELEASE_DEPLOY_JOB_HOLDS",
 	/** A release act whose job header is no job id, or names no job (ISS-1410). */
 	"RELEASE_ATTEMPT_UNKNOWN",

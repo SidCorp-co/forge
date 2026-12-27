@@ -95,9 +95,7 @@ export interface Part {
   draftDecidable: boolean;
   /** The production deploy its run parked for a person's confirm (`coolify-prod-gate.ts`, ISS-1096); null or absent where none waits. */
   prodConfirm?: { bindingId: string } | null;
-  /** A draft's standing hold (`draft-hold.ts`). */
   draftHold?: DraftHold | null;
-  /** A cut run's release job (`release-job.ts`). */
   job?: ReleaseJob | undefined;
   /** Its run's metadata, which its production sites are read off (`release-sites.ts`, ISS-1077); absent on a draft. */
   runMetadata?: unknown;

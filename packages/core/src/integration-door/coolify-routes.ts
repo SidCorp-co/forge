@@ -62,7 +62,6 @@ const deployBodySchema = z
     targets: z.array(z.string().min(1).max(100)).min(1).max(5).optional(),
     /** Send it although the same run, binding and commit was already sent (ISS-1116). */
     redeploy: z.boolean().optional(),
-    /** Send it beside the release job working this run, naming that job (FB-1550). */
     overReleaseJob: z.uuid().optional(),
   })
   .strict()

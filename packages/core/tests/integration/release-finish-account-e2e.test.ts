@@ -6,10 +6,6 @@
  * take is refused naming `note` as where the prose goes. Through the app's own doors, against real
  * Postgres, Coolify stubbed (`http://coolify.invalid`).
  *
- * ISS-1352 (ISS-2279): a finish on a run that already ended answered success and wrote nothing, so the
- * note and commit were dropped; it now records what the stored record lacks, or is refused naming the
- * finish that stands.
- *
  * @direct-test-of packages/core/src/release-batch/ended-finish.ts
  * @direct-test-of packages/core/src/release-batch/finish-body.ts
  * @direct-test-of packages/core/src/release-batch/run-account.ts
@@ -149,7 +145,6 @@ describe('a release run’s account goes on its finish and shows on its page (IS
   });
 });
 
-/** A finish taken at the door and carried out by the registered worker, until its record reads `finished`. */
 async function finished(body: Record<string, unknown>) {
   const { registerReleaseBatchFinish } = await import('../../src/release-batch/finish-job.js');
   await registerReleaseBatchFinish();

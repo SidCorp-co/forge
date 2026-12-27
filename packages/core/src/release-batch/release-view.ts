@@ -63,7 +63,6 @@ interface TurnFacts {
   approvalEnforced?: boolean;
   standing?: ReleaseStandingRecord | null;
   now?: Date;
-  /** The keys that joined a held draft after its hold was given (`draft-hold.ts`). */
   joinedSinceHold?: readonly string[];
   production?: boolean;
   approval: {
@@ -78,7 +77,6 @@ interface TurnFacts {
   viewer: ViewerFacts | null;
   gates: readonly { code: string; owner: ReleaseGateOwner }[];
   inFlight: ReleaseAttemptStage | null;
-  /** Where the running run's release job stands (`release-job.ts`); absent where it was not read. */
   job?: ReleaseJob | null;
   prodConfirm?: { bindingId: string } | null;
   confirmsProduction?: boolean;

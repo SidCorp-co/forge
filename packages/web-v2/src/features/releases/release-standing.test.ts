@@ -41,7 +41,6 @@ describe("a release whose owner deploys", () => {
   });
 });
 
-// ISS-2176 (FB-1285): catalog's page said the agent merges a promotion only its owner merges
 describe("a release whose requests a person merges", () => {
   it("never says the agent merges it", () => {
     const waitingOn = { says: { rule: { key: "releases.rule.personMerges" } } } as unknown as Facts["waitingOn"];
