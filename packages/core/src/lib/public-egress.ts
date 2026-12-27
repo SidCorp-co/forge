@@ -195,13 +195,14 @@ async function followed(send: Send, input: string | URL | Request, init: Guarded
   let method = (rest.method ?? request?.method ?? 'GET').toUpperCase();
   // a `Request`'s body is streamed as handed (the git relay's pack), never read into memory
   let body = given ?? request?.body ?? undefined;
-  const headers = new Headers(rest.headers ?? request?.headers);
+  // handed on as the caller wrote them until a redirect has to drop one
+  let headers = rest.headers ?? request?.headers;
   const signal = rest.signal ?? request?.signal ?? null;
   for (let hops = 0; ; hops += 1) {
     const res = await send(url, {
       ...rest,
       method,
-      headers,
+      ...(headers === undefined ? {} : { headers }),
       signal,
       redirect: 'manual',
       ...(body === undefined ? {} : { body }),
@@ -217,16 +218,18 @@ async function followed(send: Send, input: string | URL | Request, init: Guarded
     if (next.protocol !== 'https:' && next.protocol !== 'http:') {
       throw refused(`${next.protocol} is not http(s); only an http(s) address is called`);
     }
+    const kept = new Headers(headers);
     if (next.origin !== new URL(url).origin) {
-      for (const name of [...CREDENTIAL_HEADERS, ...credentialHeaders]) headers.delete(name);
+      for (const name of [...CREDENTIAL_HEADERS, ...credentialHeaders]) kept.delete(name);
     }
+    headers = kept;
     const toGet =
       (res.status === 303 && method !== 'HEAD') || (res.status < 303 && method === 'POST');
     if (toGet) {
       method = 'GET';
       body = undefined;
       for (const name of ['content-type', 'content-length', 'content-encoding']) {
-        headers.delete(name);
+        kept.delete(name);
       }
     } else if (body instanceof ReadableStream) {
       throw refused(`${next.host} asks for a streamed body again, which cannot be resent`);

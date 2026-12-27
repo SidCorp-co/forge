@@ -16,6 +16,7 @@ vi.mock('../permissions/index.js', async () => {
     requiresByRule: pass,
     requiresInstanceAdmin: pass,
     requiresSelf: pass,
+    requiresOwnCredential: pass,
     requiresPublic: pass,
     actorFor: (id: string) => ({ id }),
     projectResource: (id: string) => ({ id }),
