@@ -7,9 +7,14 @@
 // `readingsOfWords`, `turnReadsOf`, `codeFindings`) with only the model replaced by a stand-in that answers
 // from the brief it is handed, so a cut window or an unasked judge turns it red.
 
+import { REPLY_RUBRIC } from '@forge/contracts/support-reply-audit';
 import { describe, expect, it } from 'vitest';
 
-import { INFERENCE_JUDGE_SYSTEM, type JudgeModel } from '../semantic-judge.js';
+import {
+  INFERENCE_JUDGE_SYSTEM,
+  type JudgeModel,
+  LANGUAGE_JUDGE_SYSTEM,
+} from '../semantic-judge.js';
 import { codeFindings } from './judge.js';
 import { readingsOfWords, threadWindow, turnReadsOf } from './thread-window.js';
 
@@ -142,5 +147,46 @@ describe('a reply stating an inference as fact is named by the audit own reading
     );
     expect(INFERENCE_JUDGE_SYSTEM).toContain('false positives');
     expect(INFERENCE_JUDGE_SYSTEM).toContain('not the whole set');
+  });
+});
+
+describe('a reply is held to the language of the message it answers (ISS-1443, ISS-1717 c17)', () => {
+  const ASKED = 'Đơn hàng của em đã giao chưa ạ?'; // i18n-allow: a Vietnamese writer
+  const seen: { system: string; user: string }[] = [];
+  const model: JudgeModel = async (req) => {
+    seen.push(req);
+    if (req.system !== LANGUAGE_JUDGE_SYSTEM) return { ok: false, why: 'another question' };
+    return { ok: true, text: '{"keeps":false,"reason":"x"}', model: 'stand-in' };
+  };
+
+  it('hands the model the rubric line and the message answered, and names a break `language`', async () => {
+    const read = await readingsOfWords('It was delivered.', threadWindow([]), model, ASKED);
+    expect(read.language).toEqual({ answered: ASKED, read: 'broken' });
+    expect(seen.find((r) => r.system === LANGUAGE_JUDGE_SYSTEM)?.user).toBe(
+      `The message answered:\n${ASKED}\n\nThe reply:\nIt was delivered.`,
+    );
+    expect(LANGUAGE_JUDGE_SYSTEM).toContain(REPLY_RUBRIC.language);
+    const found = codeFindings({
+      text: 'It was delivered.',
+      roomKind: 'support',
+      apiHosts: [],
+      reads: turnReadsOf({
+        reads: [{ kind: 'operation', tool: 'read' }],
+        acted: false,
+        servedRead: false,
+        masterAnswered: false,
+        ...read,
+        earlierAt: null,
+      }),
+    });
+    expect(found.map((f) => f.line)).toEqual(['language']);
+  });
+  it('asks nothing where the thread holds no message of a person, and finds nothing unread', async () => {
+    seen.length = 0;
+    expect((await readingsOfWords('Hi.', threadWindow([]), model)).language).toBeUndefined();
+    expect(seen.map((r) => r.system)).not.toContain(LANGUAGE_JUDGE_SYSTEM);
+    const down: JudgeModel = async () => ({ ok: false, why: 'down' });
+    const read = await readingsOfWords('Hi.', threadWindow([]), down, ASKED);
+    expect(read.language?.read).toBe('unread');
   });
 });

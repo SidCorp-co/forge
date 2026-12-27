@@ -92,6 +92,31 @@ async function replyPosted(room: RoomRow, thread: string, message: string): Prom
 }
 
 /**
+ * The message a reply answers: the request it named, else the last one a person wrote in its thread
+ * before it. Null where the thread holds none.
+ */
+async function answeredMessage(roomId: string, posted: Posted): Promise<string | null> {
+  const [row] = await db
+    .select({ input: supportActions.input })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, roomId),
+        eq(supportActions.thread, posted.requestThread ?? posted.thread),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+        posted.request
+          ? eq(supportActions.externalId, posted.request)
+          : lte(supportActions.createdAt, posted.at),
+      ),
+    )
+    .orderBy(desc(supportActions.createdAt))
+    .limit(1);
+  const text = (row?.input as { text?: unknown } | null | undefined)?.text;
+  return typeof text === 'string' && text.trim() !== '' ? text : null;
+}
+
+/**
  * Whether an act landed somewhere else (a raise, a route, an ask or a filing) in the reply's thread or
  * the thread of the request it named, before the reply and in any turn of the conversation (ISS-1423):
  * "I raised it earlier" told in a later turn reports an act that landed.
@@ -196,7 +221,7 @@ async function readsAround(
     servedRead,
     masterAnswered,
     answeredBefore,
-    ...(await readingsOfWords(posted.text, before, model)),
+    ...(await readingsOfWords(posted.text, before, model, await answeredMessage(roomId, posted))),
     earlierAt: earlier?.at ?? null,
   });
 }

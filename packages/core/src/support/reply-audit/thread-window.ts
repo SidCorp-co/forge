@@ -2,7 +2,12 @@
 // reads a reply against, what the judge reads of a reply's own words, and the reads around a reply those
 // make. No database here, so a test runs the audit's own path with only the model replaced.
 
-import { type JudgeModel, judgeFollowUpNews, judgeInferenceAsFact } from '../semantic-judge.js';
+import {
+  type JudgeModel,
+  judgeFollowUpNews,
+  judgeInferenceAsFact,
+  judgeReplyLanguage,
+} from '../semantic-judge.js';
 import type { TurnReads } from './judge.js';
 
 /** What the thread held before a reply: the agent's own earlier replies, and what people wrote after the first of them. */
@@ -42,19 +47,25 @@ export function threadWindow(
 
 /**
  * What the semantic judge reads of a reply's own words (ISS-1814, ISS-1815): whether a follow-up carries
- * news against the agent's earlier replies and what people wrote since, and whether it states an
- * inference as confirmed fact. The one place the audit asks, so a test of this is a test of the audit.
+ * news against the agent's earlier replies and what people wrote since, whether it states an
+ * inference as confirmed fact, and whether it keeps the language of the message it answers (null
+ * where the thread holds none). The one place the audit asks, so a test of this is a test of the audit.
  */
 export async function readingsOfWords(
   text: string,
   before: ThreadBefore,
   model: JudgeModel,
-): Promise<{ followUp?: TurnReads['followUp']; inference: NonNullable<TurnReads['inference']> }> {
+  answered: string | null = null,
+): Promise<Pick<TurnReads, 'followUp' | 'inference' | 'language'>> {
   const inference = await judgeInferenceAsFact(text, model);
-  if (before.replies.length === 0) return { inference };
+  const language = answered
+    ? { language: { answered, read: await judgeReplyLanguage(text, answered, model) } }
+    : {};
+  if (before.replies.length === 0) return { inference, ...language };
   return {
     followUp: await judgeFollowUpNews(text, before.replies, model, before.asked),
     inference,
+    ...language,
   };
 }
 
@@ -72,6 +83,7 @@ export function turnReadsOf(input: {
   answeredBefore?: boolean;
   followUp?: TurnReads['followUp'] | undefined;
   inference?: TurnReads['inference'] | undefined;
+  language?: TurnReads['language'] | undefined;
   earlierAt: Date | null;
 }): TurnReads {
   const { reads, acted, servedRead, masterAnswered } = input;
@@ -85,6 +97,7 @@ export function turnReadsOf(input: {
     answeredBefore: input.answeredBefore ?? false,
     ...(input.followUp ? { followUp: input.followUp } : {}),
     ...(input.inference ? { inference: input.inference } : {}),
+    ...(input.language ? { language: input.language } : {}),
     servedRead,
     behaviourRead: reads.some((r) => r.kind === 'diagnose' || r.tool === 'look'),
   };

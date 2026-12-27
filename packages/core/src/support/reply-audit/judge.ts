@@ -1,8 +1,8 @@
 // The verdict on one reply a room agent audited (ISS-1250): its own reading against the one rubric
 // (`@forge/contracts/support-reply-audit`), with each line code can tell checked beside it
-// (`code-lines.ts`: grant talk, a direction to a screen, an API-host link). The reply's language is
-// no line code tells (ISS-1451: a guess at it is a hint, never a finding). Code adds what the agent
-// missed so the record is true; it decides nothing about the reply, which was already posted.
+// (`code-lines.ts`: grant talk, a direction to a screen, an API-host link). No code tells a reply's
+// language (ISS-1451); the semantic judge reads it against the message answered. Code adds what the
+// agent missed so the record is true; it decides nothing about the reply, which was already posted.
 
 import type { SupportRoomKind } from '@forge/contracts/support-operations';
 import type {
@@ -61,6 +61,11 @@ export interface TurnReads {
    */
   inference?: 'fact' | 'marked' | 'unread';
   /**
+   * The message the reply answers and the semantic judge's reading of the rubric's language line
+   * against it (ISS-1443); 'unread' makes no finding, as with `inference`.
+   */
+  language?: { answered: string; read: 'kept' | 'broken' | 'unread' };
+  /**
    * Whether its turn read what a deployment serves (a release or deployment read, or a note core
    * handed in after reading one), and whether it read the product itself (a look, a read or a run)
    * (ISS-1440). Unset, the turn's own read stands for both, as before.
@@ -117,6 +122,13 @@ export function codeFindings(reply: AuditedReply): ReplyFinding[] {
     found.push({
       line: 'accurate',
       why: 'it states an inference as confirmed fact (an approximate count, a cause read from timing, or a sample taken for the whole set): word what it verified as verified and the rest as inferred, with what would confirm it',
+      by: 'code',
+    });
+  }
+  if (reply.reads?.language?.read === 'broken') {
+    found.push({
+      line: 'language',
+      why: `it is not in the language of the message it answers ("${reply.reads.language.answered.slice(0, 120)}"); the room's usual language is no ground`,
       by: 'code',
     });
   }

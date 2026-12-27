@@ -1,0 +1,1 @@
+**A reply's language is judged against the message it answers.** The reply audit's judge reads the rubric's language line with that message's words, never the room's usual language, and no code tells a language (ISS-1717).

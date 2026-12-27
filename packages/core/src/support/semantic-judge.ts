@@ -14,6 +14,7 @@ import {
   SEMANTIC_TESTS,
   type SemanticReadings,
 } from '@forge/contracts/support-judge';
+import { REPLY_RUBRIC } from '@forge/contracts/support-reply-audit';
 import { completeOnce } from '../integrations/llm/index.js';
 
 export type JudgeModel = (req: {
@@ -197,6 +198,41 @@ export async function judgeInferenceAsFact(
     const raw = JSON.parse(answered.text.slice(start, end + 1)) as { inferredAsFact?: unknown };
     if (typeof raw.inferredAsFact !== 'boolean') return 'unread';
     return raw.inferredAsFact ? 'fact' : 'marked';
+  } catch {
+    return 'unread';
+  }
+}
+
+/**
+ * The brief for the reply audit's language line (ISS-1443, ISS-1717 c17): the model reads the rubric's
+ * own sentence against the one message answered. It is handed nothing of the room's usual language, and
+ * no code tells a language (ISS-1451).
+ */
+export const LANGUAGE_JUDGE_SYSTEM = [
+  'You read the message a person wrote in a chat room and the reply a support assistant posted to it, and decide one thing: does the reply keep this rule?',
+  `The rule (language): ${REPLY_RUBRIC.language}`,
+  'Judge against that message alone. Product names, identifiers, code, links and borrowed technical words change no language. A message with no words of a language (a number, a link, an emoji, a picture) is kept by any reply.',
+  'Answer with one JSON object only, no other text: {"keeps":true|false,"reason":"..."}. The reason is at most one short sentence naming the two languages.',
+].join('\n');
+
+/** 'kept' or 'broken' by the model's reading of the reply against the message it answers, 'unread' where none was made. */
+export async function judgeReplyLanguage(
+  text: string,
+  answeredMessage: string,
+  model: JudgeModel = deploymentJudgeModel,
+): Promise<'kept' | 'broken' | 'unread'> {
+  try {
+    const answered = await model({
+      system: LANGUAGE_JUDGE_SYSTEM,
+      user: `The message answered:\n${answeredMessage}\n\nThe reply:\n${text}`,
+    });
+    if (!answered.ok) return 'unread';
+    const start = answered.text.indexOf('{');
+    const end = answered.text.lastIndexOf('}');
+    if (start < 0 || end <= start) return 'unread';
+    const raw = JSON.parse(answered.text.slice(start, end + 1)) as { keeps?: unknown };
+    if (typeof raw.keeps !== 'boolean') return 'unread';
+    return raw.keeps ? 'kept' : 'broken';
   } catch {
     return 'unread';
   }

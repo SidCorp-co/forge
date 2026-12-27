@@ -116,7 +116,7 @@ describe('support.audit keeps the verdict on a reply the agent posted (ISS-1250)
   });
 
   // ISS-1451, ISS-1442 (FB-841, FB-852, FB-853): three rounds tuned the guess and failed live; it is a hint now
-  it('raises no language finding for a reply in either language, whoever it answers', () => {
+  it('tells no language by code, for a reply in either language (the model reads it, ISS-1451)', () => {
     const en = 'The release is live on production now, and the import is fixed.';
     const vi = 'Dạ chưa có cập nhật ạ, em sẽ báo anh ngay khi xong.'; // i18n-allow: a Vietnamese reply
     for (const text of [en, vi]) {
