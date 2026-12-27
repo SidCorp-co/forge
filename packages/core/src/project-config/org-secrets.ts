@@ -221,7 +221,7 @@ export async function declareOrgSecret(input: {
     if (await holdsOwnSecret(tx, projectId, scope, name)) {
       throw refuse(
         'ORG_SECRET_NAME_HELD',
-        `project ${projectId} stores its own value under ${ref}, which the shared one would shadow; remove that value first (DELETE /api/projects/${projectId}/secrets/${scope}/${name}). Nothing was declared.`,
+        `project ${projectId} stores its own value under ${ref}, which the shared one would shadow; remove that value first at the variables door (DELETE /api/projects/${projectId}/variables/<its id>?baseVersion=<n>, both read from GET /api/projects/${projectId}/variables). Nothing was declared.`,
       );
     }
     const [added] = await tx

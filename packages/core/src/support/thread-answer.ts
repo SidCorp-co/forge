@@ -37,6 +37,9 @@ export const answersThread: SQL =
     ),
   ) ?? sql`false`;
 
+export const postedAnswer: SQL =
+  and(answersThread, sql`${supportActions.tool} IS DISTINCT FROM ${MASTER_SETTLE}`) ?? sql`false`;
+
 export const closesCarriedNote: SQL =
   or(
     answersThread,
