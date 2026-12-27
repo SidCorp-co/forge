@@ -24,7 +24,7 @@ import type { Refusal } from './refusals.js';
 import { choicesMissingInText, type ReplyCard, replyAttachments } from './reply-attachments.js';
 import { screenedCard } from './reply-card-screen.js';
 import { decisionsIn } from './reply-metrics.js';
-import { postShapeNote } from './reply-shape.js';
+import { postShapeNote, roomReplyMaxLines, shapeFindingsIn } from './reply-shape.js';
 import { postReplyShots, stageReplyShots } from './reply-shots.js';
 import { postReadFacts } from './room-incident-note.js';
 import { readAgentPost } from './room-incident-watch.js';
@@ -309,7 +309,7 @@ export async function reply(
     correction: Boolean(marks?.correction),
   });
   facts.push(...postReadFacts(read, room));
-  const offShape = postShapeNote(text);
+  const offShape = postShapeNote(text, shapeFindingsIn(text, roomReplyMaxLines(room.kind)));
   if (offShape) facts.push(offShape);
   if (input.tookAsk) {
     facts.push(

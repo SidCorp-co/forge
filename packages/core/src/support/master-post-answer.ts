@@ -1,11 +1,11 @@
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
 import { ChatPostFailed } from '../integrations/rocketchat/index.js';
 import { reportFailure } from '../lib/error-tracking.js';
-import { type Actor, postAsMaster } from './master-post.js';
+import { type Actor, masterReach, postAsMaster } from './master-post.js';
 import { askShapeNote, type OwedInRoom, owedAfterPost } from './master-voice-asked.js';
 import { roomMessagesOwed } from './master-voice-owed.js';
 import { no, type Outcome } from './outcome.js';
-import { postShapeNote } from './reply-shape.js';
+import { postShapeNote, roomReplyMaxLines, shapeFindingsIn } from './reply-shape.js';
 import { keepingSent, type SentPost } from './sent-posts.js';
 import { untrackedInThread, untrackedTakeNote } from './untracked-take.js';
 
@@ -61,6 +61,12 @@ function failedAfterSend(actor: Actor, first: SentPost, err: unknown): MasterPos
   };
 }
 
+async function findingsFor(actor: Actor, rid: string, text: string) {
+  const { rooms } = await masterReach(actor.projectId, rid);
+  const kind = rooms.find((r) => r.room.rid === rid)?.room.kind;
+  return shapeFindingsIn(text, roomReplyMaxLines(kind ?? ''));
+}
+
 async function answerOf(actor: Actor, input: SupportMasterPostRequest): Promise<MasterPostAnswer> {
   const owedBefore = (await roomMessagesOwed(actor.projectId)).filter(
     (m) => !m.core && !m.answeredBy,
@@ -72,7 +78,7 @@ async function answerOf(actor: Actor, input: SupportMasterPostRequest): Promise<
   const { incidents, ...value } = out.value;
   const shapeNote = input.asks
     ? await askShapeNote(input.asks, input.text, input.thread)
-    : postShapeNote(input.text);
+    : postShapeNote(input.text, await findingsFor(actor, out.value.rid, input.text));
   const standingIds = new Set(owedNow.map((m) => m.id));
   const settled = owedBefore.filter((m) => !standingIds.has(m.id));
   const standing = owedNow.filter((m) => !m.core && m.thread === out.value.thread);

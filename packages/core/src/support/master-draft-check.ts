@@ -37,9 +37,11 @@ export async function masterDraftCheck(
     );
   }
   const room = rooms.find((r) => r.room.rid === input.rid) ?? rooms[0];
+  // with several rooms and none named, no room's lower bar is guessed (REQ-112 BC-3 reads 5)
+  const written = input.rid || rooms.length === 1 ? room : undefined;
   const shape = draftFacts({
     text: input.draft,
-    operations: room?.room.kind === 'operations',
+    operations: written?.room.kind === 'operations',
     previous: null,
     now,
     roles: [],

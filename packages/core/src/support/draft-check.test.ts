@@ -35,7 +35,7 @@ describe('the draft check before a post', () => {
     expect(draftFacts({ ...base, operations: false, text: 'a\nb\nc\nd\ne' }).flags).toEqual([]);
     const out = draftFacts({ ...base, operations: false, text: 'a\nb\nc\nd\ne\nf' });
     expect(out.flags).toEqual([
-      expect.stringContaining('off the room-reply shape: it runs 6 lines'),
+      expect.stringContaining('off the room-reply shape (ROOM_REPLY_LENGTH): it runs 6 lines'),
     ]);
   });
 

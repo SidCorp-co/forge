@@ -19,7 +19,7 @@ import { writerRoles } from './channel-read.js';
 import { knownThread, type Outcome, threadUnknown } from './outcome.js';
 import { lastPost } from './post-budget.js';
 import { longReplyIn } from './reply-audit/hard-shape.js';
-import { replyShapeIn } from './reply-shape.js';
+import { shapeFindingsIn } from './reply-shape.js';
 import { keyPrefixesFor } from './screen.js';
 import type { RoomRow } from './store.js';
 
@@ -67,11 +67,11 @@ export function draftFacts(input: {
   const flags: string[] = [];
   const long = input.operations ? longReplyIn(input.text) : null;
   if (long) flags.push(`over the 3-line limit: ${long}`);
-  for (const problem of replyShapeIn(
+  for (const { rule, problem } of shapeFindingsIn(
     input.text,
     input.operations ? Number.MAX_SAFE_INTEGER : undefined,
   )) {
-    flags.push(`off the room-reply shape: ${problem}`);
+    flags.push(`off the room-reply shape (${rule}): ${problem}`);
   }
   if (readsProductTerms(input.roles)) {
     const codes = internalCodesIn(input.text, input.keyPrefixes, webBaseUrl())
