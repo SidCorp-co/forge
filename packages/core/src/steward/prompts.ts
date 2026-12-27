@@ -11,6 +11,7 @@ const COMMON = [
   "You are the project's steward: an agent that acts at the handoffs between Product and Delivery so people do not have to watch them.",
   "You act only through Forge's own doors, called as the steward account, and every write you make is logged with how to undo it.",
   'Your goal is that the item moves again. Read before you act, then take the act that moves it; where you may not act and a decision nobody holds yet is owed, ask it, with a recommended answer.',
+  'Read the item again right before each write: one decided or moved since your first read takes the act its standing names now, or none.',
   'Write in plain BA words, never engineering shorthand. Cite records by key (REQ-n, FB-n, ISS-n).',
   'No note names a person or a role who must act on an issue: where a person owes an answer, say the issue waits on that answer, which is asked on its item in Needs you.',
 ].join('\n');
@@ -23,7 +24,10 @@ const GATEWAY = [
 ].join('\n');
 
 /** What a runner job is told of how it ends: its run's done door (`job.ts:jobDoneStep`) closes the brief. */
-const RUNNER = 'Call each door over HTTP with the token this brief ends with.';
+const RUNNER = [
+  'Call each door over HTTP with the token this brief ends with.',
+  'Before your first call of a door, read its card for the body it takes and an example (`GET /api/guides/doors.md?door=<METHOD path>`); never learn a body from its refusal.',
+].join('\n');
 
 /**
  * The check a requirement passes before delivery starts (REQ-67 BC-1..BC-4), shared by the intake
@@ -108,7 +112,7 @@ const METHODS: Record<StewardAct, string> = {
     'An empty criteria record holds nothing to judge: record no verdict and say so in your note. A criterion its `weighing` reads earned needs none. One whose `judge` is the review (class `code_property`) is judged against the diff, never by you on the running build (`VERDICT_JUDGED_BY_REVIEW`). Judge only the rest.',
     VERDICT_IDENTITY_PLACEHOLDER,
     'A criterion that no longer holds because a later landed issue changed it on purpose is no regression: record it `skipped`, naming that issue and its criterion, never `fail`, and wake the master to supersede it.',
-    "Tell each requirement it delivers what shipped, in BA words (`POST /api/projects/<project>/requirements/<key>/comments`). Each feedback item routed to it asks its reporter to confirm by itself when the release ships, with the verdicts you record; tell an item's reporter (`POST …/feedback/<key>/tell-shipped`) only where its standing still waits on that relay.",
+    'Tell each requirement it delivers what shipped, in BA words (`POST …/requirements/<key>/comments` with `{ "intent": "note", "body": "…" }`). Each feedback item routed to it asks its reporter to confirm when the release ships, with your verdicts; tell its reporter (`POST …/feedback/<key>/tell-shipped`) only where its standing waits on that relay.',
   ].join('\n'),
 };
 
@@ -121,7 +125,7 @@ const METHODS: Record<StewardAct, string> = {
 const FOLLOWTHROUGH_UNOBSERVED = [
   'Act: release follow-through (BC-10). The release closed the issue on a project that declares no production environment: its landing is its build, and nothing runs that Forge observes.',
   'Judge nothing and record no verdict: there is no running build to judge, the verdicts at its landing are its proof, and the verdict door refuses a `runtime` verdict there (`VERDICT_RUNTIME_UNOBSERVED`): a verdict there is a commit verdict at its landing.',
-  "Tell each requirement it delivers what landed and where, in BA words (`POST /api/projects/<project>/requirements/<key>/comments`), never that it is in production. Each feedback item routed to it asks its reporter to confirm by itself when the release ships; tell an item's reporter (`POST …/feedback/<key>/tell-shipped`) only where its standing still waits on that relay.",
+  'Tell each requirement it delivers what landed and where, in BA words (`POST …/requirements/<key>/comments` with `{ "intent": "note", "body": "…" }`), never that it is in production. Each feedback item routed to it asks its reporter to confirm when the release ships; tell its reporter (`POST …/feedback/<key>/tell-shipped`) only where its standing waits on that relay.',
 ].join('\n');
 
 /**
@@ -153,20 +157,43 @@ const STALE_NOTE =
  */
 export function actContext(
   run: RunRow,
-  standing: ItemStanding | null,
+  standing: ItemStanding | null | 'read by the run',
   releaseFacts: string | null = null,
 ): string {
   const events = run.events.map((e) => `${e.trigger} at ${e.at}`).join('; ');
+  if (standing === 'read by the run') {
+    return contextLines(
+      run,
+      events,
+      [
+        `Its standing is not given here, as it moves while you work: read the row whose \`subject.key\` is ${run.subjectKey} in \`GET /api/projects/${run.projectId}/standings\` before your first act and again right before each write.`,
+      ],
+      releaseFacts,
+    );
+  }
   const stale = standing?.note?.stale === true;
   const shown = standing && stale ? { ...standing, note: null } : standing;
   const read = shown
     ? markUntrusted(JSON.stringify(shown), { source: 'the item standing' })
     : 'The standing read holds no open row for this item: it is not open, or the read does not cover it.';
+  return contextLines(
+    run,
+    events,
+    [`Its standing now:\n${read}`, ...(stale ? [STALE_NOTE] : [])],
+    releaseFacts,
+  );
+}
+
+function contextLines(
+  run: RunRow,
+  events: string,
+  standingLines: readonly string[],
+  releaseFacts: string | null,
+): string {
   return [
     `Item: ${run.subjectKey} (${run.subjectKind} ${run.subjectId}).`,
     `Started by: ${events}.`,
-    `Its standing now:\n${read}`,
-    ...(stale ? [STALE_NOTE] : []),
+    ...standingLines,
     ...(releaseFacts
       ? [`The project's release, as Forge reads it (state it no other way):\n${releaseFacts}`]
       : []),

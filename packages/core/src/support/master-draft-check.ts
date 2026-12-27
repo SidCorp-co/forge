@@ -21,6 +21,7 @@ import { type Actor, masterReach } from './master-post.js';
 import { toldNote } from './master-post-matter.js';
 import { no, type Outcome } from './outcome.js';
 import { keyPrefixesFor } from './screen.js';
+import { untrackedInThread, untrackedTakeNote } from './untracked-take.js';
 
 export async function masterDraftCheck(
   actor: Actor,
@@ -54,8 +55,13 @@ export async function masterDraftCheck(
       : [];
   const told =
     room && input.thread ? await toldNote(actor.projectId, room.room.rid, input.thread) : '';
+  const takes =
+    room && input.thread
+      ? await untrackedInThread(actor.projectId, room.room.rid, input.thread)
+      : [];
   const found = [
     told,
+    untrackedTakeNote(takes),
     foundNote(answered, decided),
     noticeMissingNote(missing),
     input.thread ? '' : NO_THREAD_NOTE,

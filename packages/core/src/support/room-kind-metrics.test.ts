@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type RecordedMessage, roomKindMetricsOf } from './room-kind-metrics.js';
+import { DELIVERED_REPLY, type RecordedMessage, roomKindMetricsOf } from './room-kind-metrics.js';
 
 const T0 = Date.parse('2026-12-20T08:00:00Z');
 const at = (s: number) => new Date(T0 + s * 1000);
@@ -133,6 +133,36 @@ describe('room-kind metrics (ISS-1717 c29, ISS-1679)', () => {
       person('A', 'a3', 100, 'thanks'),
     ];
     expect(one(rows, 'A', 'room_session')).toMatchObject({ guesses: 3, guessesCorrected: 2 });
+  });
+
+  it('lets no later message reach back past the next one to correct a guess (the judge saw 127 of 127 corrected)', () => {
+    const rows = [
+      person('A', 'a1', 0, 'why is it slow'),
+      reply('A', 'a1', 60, 'support-reply', 'It is probably the cache.'),
+      person('A', 'a1', 120, 'ok, and the export?'),
+      reply('A', 'a1', 180, 'support-reply', 'The export ran at 09:00.'),
+      person('A', 'a1', 900, 'Kh\u00f4ng ph\u1ea3i, the export is empty'),
+      person('A', 'a2', 0, 'is the job done'),
+      reply('A', 'a2', 60, 'support-reply', 'It is probably done.'),
+      reply('A', 'a2', 120, 'support-reply', 'The log shows step 2.'),
+      reply('A', 'a2', 300, 'support-reply', 'Correction: the job failed at step 2.'),
+    ];
+    expect(one(rows, 'A', 'room_session')).toMatchObject({ guesses: 2, guessesCorrected: 0 });
+  });
+
+  it('reads no reply time where no reply of the kind ended a wait, never zero seconds', () => {
+    const rows = [reply('A', 'a1', 60, 'support-reply'), person('A', 'a2', 0, 'hello')];
+    expect(one(rows, 'A', 'room_session')).toMatchObject({
+      replies: 1,
+      timedReplies: 0,
+      medianReplySeconds: null,
+      p90ReplySeconds: null,
+    });
+  });
+
+  it('counts a reply the transcript door recorded with no door of its own as old Babo', () => {
+    const rows = [person('C', 'c1', 0, 'the label is gone'), reply('C', 'c1', 40, DELIVERED_REPLY)];
+    expect(one(rows, 'C', 'old_babo')).toMatchObject({ replies: 1, medianReplySeconds: 40 });
   });
 
   it("counts the named owner's correction after a reply, to the kind of the last reply there", () => {

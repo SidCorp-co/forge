@@ -1,0 +1,1 @@
+**The issue-flow guide names what a build and a proof cover.** A build runs its project's pre-gate checks, reruns a load-bound timing test alone, walks each named element, locale and control, and tests every state a criterion names.

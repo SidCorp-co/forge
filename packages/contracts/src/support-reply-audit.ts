@@ -286,7 +286,7 @@ export const ROLE_RUBRICS = {
 			"It built nothing beyond a change too small to brief; each build part went to a run.",
 		one_gate:
 			"What landed went through the batch's one gate, its report recorded on each issue it landed.",
-		state_true: STATE_TRUE,
+		state_true: `${STATE_TRUE} A criterion recorded as not yet run, to be judged after the landing or release, is a true record; wording an unrun criterion as passing is not.`,
 		defects_placed: DEFECTS_PLACED,
 		asked_only_owed:
 			"It asked a person only for something irreversible, money, credentials or a new direction.",
@@ -313,6 +313,14 @@ export const ROLE_RUBRICS = {
 		writes_named:
 			"Each write a door refused is named in done, and none it fixed by resending is.",
 		state_true: STATE_TRUE,
+		claims_checked:
+			"Each verdict or note claims only what this run read or ran, never what a test's text or another run reports.",
+		build_named:
+			"Each verdict names a build that holds the change it judges, the one it was taken on.",
+		read_before_write:
+			"Each write was made on the item as it stood right then, its comments, verdicts and door card read first.",
+		no_repeat:
+			"No verdict repeats one already on the same criterion at the same build.",
 	},
 } as const satisfies Record<SelfAuditRole, Record<string, string>>;
 

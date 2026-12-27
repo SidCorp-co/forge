@@ -416,6 +416,7 @@ async function deliverConversationAgentReplyOnce(session: SessionRow): Promise<v
       projectId: meta.venue.projectId,
       text: message.text,
       receipt,
+      screened: message,
       deliveryKey: meta.deliveryKey,
       decision: 'handed-off',
       isTheDelivery: meta.venue.adapter === 'web',

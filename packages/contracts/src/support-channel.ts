@@ -648,7 +648,7 @@ export type SupportMasterPostAttachment = z.infer<
 	typeof supportMasterPostAttachmentSchema
 >;
 
-/** A picture from the master's checkout (ISS-1717 c23), read by its CLI after resolving symlinks; `path` is relative. */
+/** A picture from the master's checkout (ISS-1717 c23): `path` is relative, and `forge-runner api` reads it, symlinks resolved, into `contentBase64`. */
 export const supportMasterPostCheckoutFileSchema = z.strictObject({
 	target: z.literal("checkout"),
 	path: z.string().trim().min(1).max(500),

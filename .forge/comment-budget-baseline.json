@@ -4142,7 +4142,6 @@
     "packages/core/tests/integration/suggestion-base-null-e2e.test.ts": 8,
     "packages/core/tests/integration/suggestion-rationale-e2e.test.ts": 7,
     "packages/core/tests/integration/support-account-limit-e2e.test.ts": 8,
-    "packages/core/tests/integration/support-actions-window-e2e.test.ts": 3,
     "packages/core/tests/integration/support-agent-edit-e2e.test.ts": 7,
     "packages/core/tests/integration/support-agent-results-live-e2e.test.ts": 15,
     "packages/core/tests/integration/support-agent-roles-e2e.test.ts": 16,

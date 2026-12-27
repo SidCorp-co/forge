@@ -5,10 +5,13 @@
 // @direct-test-of packages/core/drizzle/migrations/0787_a_box_write_is_recorded_with_its_tier_and_the_guides_teach_the_tier.sql
 // @direct-test-of packages/core/drizzle/migrations/0812_the_monitoring_guide_names_the_host_memory_and_cpu_pressure_rule_kinds.sql
 // @direct-test-of packages/core/drizzle/migrations/0814_the_direct_dispatch_guide_says_how_a_new_master_session_frees_a_run_an_earlier_session_left.sql
+// @direct-test-of packages/core/drizzle/migrations/0821_the_judging_guide_teaches_one_roster_call_per_shipped_release.sql
+// @direct-test-of packages/core/drizzle/migrations/0822_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept.sql
 
 import { randomUUID } from 'node:crypto';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seededTeaching } from '../../src/knowledge/teaching-seed.fixture.js';
 import { REQUIRED_TEACHING } from '../../src/knowledge/teaching-slugs.js';
 import {
   groundBefore,
@@ -25,6 +28,9 @@ const TIER_RULE = '0787_a_box_write_is_recorded_with_its_tier_and_the_guides_tea
 const HOST_KINDS = '0812_the_monitoring_guide_names_the_host_memory_and_cpu_pressure_rule_kinds';
 const LEFT_RUN =
   '0814_the_direct_dispatch_guide_says_how_a_new_master_session_frees_a_run_an_earlier_session_left';
+const DOORS_ACCEPT = '0822_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept';
+const CHECKOUT_PICTURE =
+  '0823_the_master_rooms_guide_teaches_a_checkout_picture_posted_by_its_path';
 const TIERS = { allows: { staging: { configure: true } } };
 
 type Entry = { slug: string; title: string; body: string; version: number; summary?: string };
@@ -285,5 +291,62 @@ describe('0814: the direct dispatch guide says how a new master session frees a 
     await setPlatform({ ...before, [guide]: theirs });
     await m.migrate();
     expect((await platform())[guide]).toEqual(theirs);
+  });
+});
+
+describe('0823: the master rooms guide teaches a checkout picture posted by its path', () => {
+  standingBefore(CHECKOUT_PICTURE);
+  const guide = 'guide-forge-master-rooms';
+
+  it('names the master-posts attachments act for a checkout picture, and changes no other text', async () => {
+    const before = await platform();
+    expect(before[guide]?.body).not.toContain('"target":"checkout"');
+    await m.migrate();
+    const after = await platform();
+    expect(after[guide]?.body).toContain('post by `attachments` of `master-posts`');
+    expect(after[guide]?.body).toContain('{"target":"checkout","path"}');
+    expect(after[guide]?.version).toBe((before[guide]?.version ?? 0) + 1);
+    expect({ ...after, [guide]: null }).toEqual({ ...before, [guide]: null });
+  });
+
+  it('leaves a guide an administrator has since written as theirs', async () => {
+    const before = await platform();
+    const theirs = { ...(before[guide] as Entry), body: 'ours', version: 9 };
+    await setPlatform({ ...before, [guide]: theirs });
+    await m.migrate();
+    expect((await platform())[guide]).toEqual(theirs);
+  });
+});
+
+// ISS-2285: a seed replaces an entry only at the version it names, so one naming the wrong version is
+// skipped in silence and every test reading the seed still passes; each is held on a real database.
+describe('0821 and 0822: every guide text they seed reaches a database the earlier ones built', () => {
+  standingBefore(DOORS_ACCEPT);
+  const taught = [
+    'guide-qa',
+    'guide-dispatch',
+    'guide-dispatch-direct',
+    'guide-issue-flow',
+    'guide-issue-flow-build',
+    'guide-issue-flow-land',
+    'guide-issue-flow-prove',
+  ];
+
+  it(`leaves each entry reading as ${DOORS_ACCEPT} seeds it, keeping what 0814 added`, async () => {
+    await m.migrate();
+    const after = await platform();
+    const seeded = seededTeaching();
+    for (const slug of taught) expect(after[slug]?.body, slug).toBe(seeded.get(slug)?.body);
+    expect(after['guide-dispatch-direct']?.body).toContain(
+      'A run an earlier session of this project declared',
+    );
+  });
+
+  it('leaves a guide an administrator has since written as theirs', async () => {
+    const before = await platform();
+    const theirs = { ...(before['guide-qa'] as Entry), body: 'ours', version: 40 };
+    await setPlatform({ ...before, 'guide-qa': theirs });
+    await m.migrate();
+    expect((await platform())['guide-qa']).toEqual(theirs);
   });
 });

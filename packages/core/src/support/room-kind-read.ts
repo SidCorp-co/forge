@@ -3,6 +3,7 @@ import { db } from '../db/client.js';
 import { conversationMessages, conversations } from '../db/schema-conversations.js';
 import { ownerForProject } from './owner-of-thread.js';
 import {
+  DELIVERED_REPLY,
   type RecordedMessage,
   ROOM_KIND_DEFINITIONS,
   type RoomKindMetrics,
@@ -29,7 +30,8 @@ export async function recordedRoomMessages(
       place: conversationMessages.conversationId,
       externalId: conversations.externalId,
       role: conversationMessages.role,
-      door: sql<string | null>`${conversationMessages.deliveryProof}->>'door'`,
+      door: sql<string | null>`COALESCE(${conversationMessages.deliveryProof}->>'door',
+        CASE WHEN ${conversationMessages.deliveryProof} IS NOT NULL THEN ${DELIVERED_REPLY} END)`,
       authorKey: conversationMessages.authorKey,
       authorLabel: conversationMessages.authorLabel,
       at: conversationMessages.createdAt,
@@ -46,6 +48,11 @@ export async function recordedRoomMessages(
         sql`exists (select 1 from conversation_participants cp
           where cp.conversation_id = ${conversations.id} and cp.kind = 'handle'
             and cp.removed_at is null and cp.project_id = ${projectId})`,
+        sql`(not exists (select 1 from conversation_participants o
+               where o.conversation_id = ${conversations.id} and o.kind = 'handle'
+                 and o.removed_at is null and o.project_id <> ${projectId})
+             or exists (select 1 from conversation_nodes n
+               where n.conversation_id = ${conversations.id} and n.project_id = ${projectId}))`,
       ),
     );
   return rows.flatMap((r) => {

@@ -9,7 +9,7 @@ import type { ConversationAdapter } from '../db/schema-conversations.js';
 import type { ContentBlock } from '../lib/agent-stream-parser.js';
 import { logger } from '../lib/logger.js';
 import { handleForProject } from './participants.js';
-import type { DeliveryReceipt } from './ports.js';
+import type { DeliveryReceipt, ScreenedMessage } from './ports.js';
 import { appendMessage, findConversation } from './store.js';
 
 interface DeliveredReply {
@@ -26,6 +26,7 @@ interface DeliveredReply {
    */
   blocks?: readonly ContentBlock[] | null | undefined;
   receipt: DeliveryReceipt;
+  screened?: ScreenedMessage | undefined;
   /**
    * The stable key this delivery answers, where the caller has one.
    */
@@ -68,6 +69,7 @@ export async function recordDeliveredReply(reply: DeliveredReply): Promise<void>
       externalId: reply.receipt.messageId,
       deliveryProof: {
         ...reply.receipt,
+        ...(reply.screened ? { door: reply.screened.proof?.door ?? 'code-authored' } : {}),
         ...(reply.deliveryKey ? { deliveryKey: reply.deliveryKey } : {}),
         ...(reply.deliveryKey && reply.decision ? { decision: reply.decision } : {}),
         ...(reply.askedBy ? { askedBy: reply.askedBy } : {}),

@@ -172,6 +172,15 @@ export const FORGE_AGREEMENTS: readonly ForgeAgreement[] = [
         detail:
           "A working agreement is written once, into the place it governs: the gates for a gate profile, the project document for its content language, a ruling for who agrees to an act, the agreement itself otherwise. Never append a new rule beside an old one: rewrite or retire the old text in the same change. Rewriting a governing text (VISION, a project rule, CLAUDE.md, a guide) drops nothing by default: before it lands, list each point of the owner's words and of every earlier version of the text, and beside each name where the new text carries it. A point with no place is carried, or moved out with its reason on the record; it is never dropped by being left unlisted. Read the earlier versions from history, not from the last one alone: a text rewritten twice has lost whatever the second rewrite did not copy.",
       },
+      {
+        revision: 3,
+        at: '2026-12-27',
+        reason:
+          'ISS-1496 (owner, 2026-11-29): a rewrite done by search-and-replace changed the words a direction named and left every sentence that only meant them.',
+        rule: 'Each decision has one authoritative source; a change updates it and what depends on it, and marks what is retired. A rewrite carries every earlier point, written from understanding, never by search-replace.',
+        detail:
+          "A working agreement is written once, into the place it governs: the gates for a gate profile, the project document for its content language, a ruling for who agrees to an act, the agreement itself otherwise. Never append a new rule beside an old one: rewrite or retire the old text in the same change. Rewriting a governing text (VISION, a project rule, CLAUDE.md, a guide) drops nothing by default: before it lands, list each point of the owner's words and of every earlier version of the text, and beside each name where the new text carries it. A point with no place is carried, or moved out with its reason on the record; it is never dropped by being left unlisted. Read the earlier versions from history, not from the last one alone: a text rewritten twice has lost whatever the second rewrite did not copy. A rewrite is written from understanding and analysis of the whole text, never by regex, search-replace or mechanical substitution: read it, change what the direction changed, delete what is stale and merge twins.",
+      },
     ],
   },
   {

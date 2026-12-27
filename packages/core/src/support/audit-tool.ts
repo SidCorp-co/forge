@@ -46,7 +46,7 @@ const CARDS = {
     situations: [
       {
         when: 'an issue you built or landed is closed or handed on, and your report is written',
-        do: 'audit it once with audit.self { as, output: { kind: issue, ref }, failed, missed? }; failed is [] where every line holds',
+        do: `audit it once with audit.self { as, output: { kind: issue, ref }, failed, missed? }; failed names lines of your role's rubric (master: ${rubric('master')}; run: ${rubric('run')}), [] where every line holds`,
       },
       {
         when: 'you did what a card’s red flag warns of while you worked',
@@ -64,6 +64,14 @@ const CARDS = {
     ],
     example: {
       projectId: '<project uuid>',
+      as: 'run',
+      output: { kind: 'issue', ref: 'ISS-1251' },
+      failed: [
+        { line: 'criteria_proven', why: 'criterion 3 closed on a unit test, never on the page' },
+      ],
+      missed: [{ door: 'feedback.door', why: 'a guide left me guessing and I did not say so' }],
+    },
+    restExample: {
       as: 'run',
       output: { kind: 'issue', ref: 'ISS-1251' },
       failed: [

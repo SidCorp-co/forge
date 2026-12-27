@@ -765,8 +765,8 @@
     "by": "ISS-2038"
   },
   "POST /api/projects/:id/support/master-posts": {
-    "hash": "0e6824e4fca039a5",
-    "on": "2026-12-26",
+    "hash": "88dc6079ba5d7a24",
+    "on": "2026-12-27",
     "by": "ISS-1717"
   },
   "POST /api/projects/:id/support/master-promises/:promise": {
@@ -1145,9 +1145,9 @@
     "by": "ISS-1251"
   },
   "audit.self": {
-    "hash": "59a1da3ebf3cb353",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "c7324e6b9329044c",
+    "on": "2026-12-26",
+    "by": "ISS-2285"
   },
   "bindings.get": {
     "hash": "5d586299379ea7d4",

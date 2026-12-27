@@ -1,5 +1,6 @@
 use std::io::Read;
 
+mod checkout_files;
 mod mark_paths;
 pub(crate) mod run_self;
 
@@ -33,6 +34,8 @@ pub struct Args {
     pub method: Option<String>,
 
     /// JSON request body. `-` reads stdin, and `@path` reads the file at path (`@-` is stdin too).
+    /// A room post's (`support/master-posts`) picture item `{"target":"checkout","path":"<relative>"}`
+    /// is read here from this checkout into its bytes; a path leaving the checkout is refused.
     #[arg(short = 'd', long)]
     pub data: Option<String>,
 
@@ -108,8 +111,6 @@ fn rest_credential(ctx: &Ctx) -> anyhow::Result<Result<(CoreClient, String), Str
         },
         Credential::Refused(why) => return Ok(Err(why)),
     };
-    // A pool job's pane names its job on every call, so core can refuse a release act from an
-    // attempt that no longer holds its run (ISS-1410).
     let job = std::env::var(runner_transport::JOB_ENV).ok();
     Ok(Ok((
         CoreClient::new(core_url, token).with_job(job.as_deref()),
@@ -215,12 +216,8 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
             req.headers.push((run_self::RUN_HEADER.to_string(), run));
         }
     }
-    if let (Some(Body::Json(json)), Ok(here)) = (&req.body, std::env::current_dir()) {
-        match mark_paths::attach(&req.method, &req.path, json, &here) {
-            mark_paths::Attach::Sent(with_paths) => req.body = Some(Body::Json(with_paths)),
-            mark_paths::Attach::Skipped(note) => eprintln!("{note}"),
-            mark_paths::Attach::Untouched => {}
-        }
+    if let Err(why) = read_from_checkout(&mut req) {
+        return usage(&why);
     }
 
     let resp = run_api(&client, &req).await;
@@ -244,6 +241,29 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
         tell_daemon_refused(&code, &detail).await;
     }
     std::process::exit(resp.outcome.exit_code);
+}
+
+/// What the call's body takes from this checkout: a merge mark's changed paths, and a room post's
+/// checkout pictures; the refusal of a picture that cannot go, so nothing is sent.
+fn read_from_checkout(req: &mut runner_transport::api::Request) -> Result<(), String> {
+    let Ok(here) = std::env::current_dir() else {
+        return Ok(());
+    };
+    if let Some(Body::Json(json)) = &req.body {
+        match mark_paths::attach(&req.method, &req.path, json, &here) {
+            mark_paths::Attach::Sent(with_paths) => req.body = Some(Body::Json(with_paths)),
+            mark_paths::Attach::Skipped(note) => eprintln!("{note}"),
+            mark_paths::Attach::Untouched => {}
+        }
+    }
+    if let Some(Body::Json(json)) = &req.body {
+        match checkout_files::attach(&req.method, &req.path, json, &here) {
+            checkout_files::Attach::Sent(with_bytes) => req.body = Some(Body::Json(with_bytes)),
+            checkout_files::Attach::Refused(why) => return Err(why),
+            checkout_files::Attach::Untouched => {}
+        }
+    }
+    Ok(())
 }
 
 /// [`own_project_refusal`] of what core answered `run` with.
@@ -394,8 +414,6 @@ pub(crate) async fn get_json(client: &CoreClient, path: &str) -> Result<Value, S
         .await
         .map_err(|e| format!("GET {path}: {e}"))?;
     let status = resp.status();
-    // `send` read the body whole, and a cut one failed there by name (ISS-1025); a read failing
-    // here is never an empty answer.
     let text = resp
         .text()
         .await

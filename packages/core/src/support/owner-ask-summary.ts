@@ -1,6 +1,6 @@
 // The owner's one evening message (ISS-1855, REQ-130 BC-4, BC-5): the day's asks with their record,
-// status and what each waits on, naming an ask past its due with no word since; a day with nothing
-// slipped is one line. Composed from the records alone, in plain words, and told by the sweep
+// status and what each waits on, naming an ask past its due with no word since and an ask its master
+// answered with no mark, promise or record (`untracked-take.ts`); a day with nothing slipped is one line. Composed from the records alone, in plain words, and told by the sweep
 // (`owner-summary-sweep.ts`). It asks nothing of an agent and moves no ask.
 
 import { and, eq, gte, or, sql } from 'drizzle-orm';
@@ -10,6 +10,7 @@ import { supportOwnerAsks } from '../db/schema-support-owner-asks.js';
 import { PROMISE_TOOL, type PromiseOwed, roomPromisesOwed } from './master-promise.js';
 import { type OwnerAskRow, slippedAsk } from './owner-ask-store.js';
 import { MASTER_POST } from './thread-answer.js';
+import { type UntrackedTake, untrackedTakeProjects, untrackedTakesOf } from './untracked-take.js';
 
 /** The day an evening message covers. */
 const DAY_MS = 86_400_000;
@@ -61,7 +62,13 @@ export async function projectsWithOwnerAsks(now: Date): Promise<string[]> {
         ),
       ),
     );
-  return [...new Set([...rows.map((r) => r.projectId), ...taken.map((r) => String(r.projectId))])];
+  return [
+    ...new Set([
+      ...rows.map((r) => r.projectId),
+      ...taken.map((r) => String(r.projectId)),
+      ...(await untrackedTakeProjects(now)),
+    ]),
+  ];
 }
 
 export async function projectsWithIssueMoves(now: Date): Promise<string[]> {
@@ -92,6 +99,11 @@ function lineOf(a: OwnerAskRow, now: Date): string {
 
 const promiseLine = (p: PromiseOwed) =>
   `- ${p.what} (promised in a room): past its due by ${Math.max(1, Math.round(p.sinceMs / 3_600_000))} h with no post keeping it`;
+
+const hhmm = (at: Date) => at.toISOString().slice(11, 16);
+
+const untrackedLine = (t: UntrackedTake) =>
+  `- "${t.what}" (asked in a room at ${hhmm(t.askedAt)} UTC, answered there at ${t.answeredAt ? hhmm(t.answeredAt) : 'an unknown time'} UTC) has no record: no owner, no due time`;
 
 /** Minutes within which a record beside a reply that took an ask counts as that ask's record. */
 const RECORD_WINDOW_MINUTES = 10;
@@ -141,11 +153,12 @@ export async function ownerAskSummaryOf(
     )
     .orderBy(supportOwnerAsks.createdAt);
   const unrecorded = await unrecordedTakes(projectId, now);
+  const untracked = await untrackedTakesOf(projectId, now);
   const late = await roomPromisesOwed(projectId, now);
-  if (asks.length === 0 && unrecorded.length === 0 && late.length === 0) return null;
+  if (asks.length === 0 && unrecorded.length + untracked.length + late.length === 0) return null;
   const slipped = asks.filter((a) => slippedAsk(a, now));
   const noun = asks.length === 1 ? 'ask' : 'asks';
-  const missed = unrecorded.length + late.length;
+  const missed = unrecorded.length + untracked.length + late.length;
   if (slipped.length === 0 && missed === 0) {
     return {
       projectId,
@@ -164,6 +177,7 @@ export async function ownerAskSummaryOf(
         (at) =>
           `- an ask taken at ${at.toISOString().slice(11, 16)} UTC has no record: no owner, no due time`,
       ),
+      ...untracked.map(untrackedLine),
       ...late.map(promiseLine),
     ].join('\n'),
     asks: asks.length + missed,

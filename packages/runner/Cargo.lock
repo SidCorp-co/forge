@@ -442,6 +442,7 @@ name = "forge-runner"
 version = "0.18.0"
 dependencies = [
  "anyhow",
+ "base64 0.23.1",
  "clap",
  "dirs-next",
  "reqwest",

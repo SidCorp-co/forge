@@ -1,0 +1,1 @@
+**A builder under a direct-mode master stops at a committed branch.** The issue-flow guide says it pushes nothing and reports its head, and the direct-mode brief carries the line that the master lands.

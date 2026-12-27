@@ -126,6 +126,25 @@ describe('support.audit keeps the verdict on a reply the agent posted (ISS-1250)
     }
   });
 
+  it('fails a reply in another language than the message it answers on the agent’s reading, never on the room’s', () => {
+    expect(AUDIT_RUBRIC_TEXT).toContain(
+      'language (It is in the language of the message it answers, else the one the persona names',
+    );
+    const asked = 'Anh ơi, đơn PN-0412 bị trùng phiếu nhập, kiểm tra giúp anh.'; // i18n-allow: a Vietnamese writer
+    const why = `the message it answers is Vietnamese ("${asked}") and the reply is English; the room's usual English is not the ground`;
+    const en = judgeReply(
+      { ...reply('The duplicate receipt PN-0412 is removed.'), roomKind: 'support' },
+      [{ line: 'language', why }],
+    );
+    expect(en).toMatchObject({ verdict: 'fail', failed: ['language'] });
+    expect(en.findings).toEqual([{ line: 'language', why, by: 'agent' }]);
+    const vi = judgeReply(
+      { ...reply('Dạ phiếu PN-0412 bị trùng đã được xoá ạ.'), roomKind: 'support' }, // i18n-allow: the reply in the writer's language
+      [],
+    );
+    expect(vi).toMatchObject({ verdict: 'pass', failed: [] });
+  });
+
   it('tells no API-host link where the web app is served on that host too', () => {
     expect(judgeReply({ ...reply(TURNS['16/11 03:16'] ?? ''), apiHosts: [] }, []).verdict).toBe(
       'pass',
@@ -134,7 +153,6 @@ describe('support.audit keeps the verdict on a reply the agent posted (ISS-1250)
 
   it('teaches the tool every rubric line from the one rubric, and the brief the step', () => {
     for (const line of REPLY_RUBRIC_LINES) expect(AUDIT_RUBRIC_TEXT).toContain(`${line} (`);
-    // the brief's line is support.audit's card, rendered (ISS-1251)
     expect(mapLine('audit')).toMatch(
       /^- When you posted a reply: audit it at once with support\.audit /,
     );
@@ -179,7 +197,6 @@ describe('support.audit keeps the verdict on a reply the agent posted (ISS-1250)
       ).toContain('with no read of it made in this turn');
     });
 
-    // ISS-1389 (FB-801, sidpeak): a room told its BA release 0.29.0's 16 issues were closed; the tracker showed them open
     it('holds a claim of an issue’s or release’s status to a read of its own turn, naming the read', () => {
       const FB801 = [
         'The 16 issues of release 0.29.0 are already closed.',

@@ -1,0 +1,1 @@
+**The direct-mode guide receives this release's text.** It now replaces the entry the guide currently holds, keeping the sentence on freeing a run an earlier session left, so a deploy no longer skips it in silence.

@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/drizzle/migrations/0822_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept.sql
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_GUIDE, ISSUE_FLOW_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { DIRECT_ORDER } from '../masters/pass-order.js';
@@ -154,5 +155,97 @@ describe('the step that closes work teaches the self-audit where it is taken', (
     expect(dispatch).toContain("{ as: 'master', output: { kind: 'issue', ref }, failed, missed }");
     expect(dispatch).toContain('hand the lease back, and audit the issue as `master` (Fold)');
     expect(DIRECT_ORDER).toContain('then audit each issue you landed once, as master');
+  });
+});
+
+describe('a run under a direct-mode master stops at a committed branch; the master lands', () => {
+  it('the issue-flow main page says so where every run reads it, once', () => {
+    const line =
+      'A run a direct-mode master declared stops before 6: it commits on its branch, pushes nothing, and reports its head sha and each criterion; the master lands, marks and moves.';
+    expect(prose.split(line)).toHaveLength(2);
+  });
+
+  it('the direct-mode brief carries the one line saying the master lands and the builder does not push', () => {
+    const direct = DISPATCH_GUIDE.body.split(/\s+/).join(' ');
+    expect(direct).toContain(
+      'the standing rules and one line: the master lands, and the builder commits on its branch and pushes nothing.',
+    );
+  });
+});
+
+describe('the build step names the pre-gate checks and a timing test red under load', () => {
+  const build = prose.slice(prose.indexOf('### 4. Build'), prose.indexOf('### 5.'));
+
+  it('runs the checks the project names for a card, a request field or a file size before the gate', () => {
+    expect(build).toContain(
+      "Before the gate, run the checks the project's knowledge names for what you touched (a card it stamps, a request field's door test, a file's size cap), so no limit is learned from a red.",
+    );
+  });
+
+  it('reruns a wall-clock test alone and records a red under load as debt with the load, never a plain fail', () => {
+    expect(build).toContain(
+      'A wall-clock test red only while the box is loaded is rerun alone; red only under load, it is recorded as debt with the load you read, never as a plain fail.',
+    );
+  });
+});
+
+describe('the screen step names the clauses a walk covers', () => {
+  it('each element and label, each locale with no raw key, each control as labelled, at desktop and 390', () => {
+    expect(prose).toContain(
+      'A walk covers each element and label the criterion names, each shipped locale with no raw key showing, and each control doing what its label says, at desktop and 390.',
+    );
+  });
+});
+
+describe('the prove step tests each state a criterion names', () => {
+  const line =
+    'A criterion that names states is tested in each state it names, and a state left untested is recorded as such: a test with a setting on does not cover a case the criterion names with both settings off.';
+
+  it('says it once, in the section on proving a criterion', () => {
+    expect(prose.split(line)).toHaveLength(2);
+    const prove = prose.slice(prose.indexOf('### 5. Prove it'));
+    expect(prove).toContain(line);
+  });
+});
+
+const direct = DISPATCH_GUIDE.body.split(/\s+/).join(' ');
+const ON_THE_ISSUE =
+  'Where a criterion asks for something written on the issue (a measurement, counts before and after, a file and line, a list, the reason something stays), the run puts the thing itself on the issue before the issue moves to `awaiting_release`, or names that criterion as not met and says where it goes; a summary, or the command that would produce it, does not stand in for it.';
+
+describe('the direct-mode landing step bounds its gate', () => {
+  it('times out every wait, reads the exit code, records a load-only timeout as debt and removes the landing branch', () => {
+    for (const line of [
+      'Every wait in a gate has a timeout and fails naming what it waited on',
+      "the gate's whole output is kept and its verdict is the exit code, never a tail of it",
+      'A timeout that trips only while the host is loaded is recorded as debt with its numbers and what it asks, not rerun until green.',
+      'A branch made for one landing is removed once it lands.',
+    ]) {
+      expect(direct).toContain(line);
+    }
+  });
+});
+
+describe('the direct-mode fold step waits for the report', () => {
+  it('folds a builder only once it reported, its report read against each criterion before the landing', () => {
+    expect(direct).toContain(
+      "Fold a builder's commits only once that builder has reported, and read its report against each criterion before the batch lands.",
+    );
+  });
+});
+
+describe('a criterion asking for something written on the issue gets the thing itself', () => {
+  it.each([
+    ['the landing step of the issue-flow guide', () => prose],
+    ["the direct-mode guide's fold step", () => direct],
+  ])('%s says it once', (_where, text) => {
+    expect(text().split(ON_THE_ISSUE)).toHaveLength(2);
+  });
+});
+
+describe('the prove step sends long output to an attachment', () => {
+  it('uploads it whole and has the comment name the file and its total count', () => {
+    expect(prose).toContain(
+      'Output too long to read in a comment is uploaded whole as an attachment, and the comment names the file and its total count.',
+    );
   });
 });

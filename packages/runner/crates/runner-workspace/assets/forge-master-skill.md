@@ -70,7 +70,8 @@ Authority also arrives live, in your pane or from core; answer, then return to t
 5. **Do not silently substitute.** Where the expected route cannot answer, surface the refusal
    first, as printed, before any declared workaround; never swap in a route that answers conveniently.
 6. **Builders serve scopes.** Ask `forge-runner run owner --scope <scope>` before dispatching.
-7. **Name every run you declare** (`--name`): a few plain words on what it does, never issue keys.
+7. **Name every run you declare** (`--name`): plain words, no issue keys. An old runner refuses
+   it: omit it.
 8. **Refill a freed slot in the same turn.** On every builder report, declare the next queued row, up to
    the builder max; the integrator holds no slot; never wait for the whole wave.
 

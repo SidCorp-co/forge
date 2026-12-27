@@ -69,6 +69,7 @@ export async function refuseAuthority(
       projectId: window.projectId,
       text: message.text,
       receipt,
+      screened: message,
       deliveryKey,
       decision: 'authority-refused',
     });
