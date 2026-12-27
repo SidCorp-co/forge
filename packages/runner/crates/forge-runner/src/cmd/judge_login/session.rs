@@ -25,6 +25,8 @@
 //!   each value read from the sign-in's answer (ISS-1145), and `storageOrigin`, the origin they are
 //!   written for; without it, an absolute route's origin, else the deployment's (ISS-1146,
 //!   `session/storage.rs`).
+//! - `signInOrigin`, optional: the login request's Origin; without it, the judged environment's own
+//!   web origin, and none where the deployment names no `url`.
 //! - `loginBody` and `tokenPath`, optional, for a sign-in that is no `{<account field>, password}`
 //!   POST (ISS-1141, epod's GraphQL mutation): `loginBody` is the JSON object sent as the body, each
 //!   string leaf that is exactly `$account` or `$password` replaced (a `$email` inside a string is
@@ -464,23 +466,47 @@ pub(crate) fn parse_set_cookie(header: &str, host: &str, now: i64) -> Option<Coo
     Some(cookie)
 }
 
-/// What a 403 that reads as an origin refusal (its code names an origin, or the request carried no
-/// Origin) adds to the refusal: `signInOrigin` exists, judge-login sends it, where it is set and
-/// its shape (ISS-1824, after ISS-1576). Empty for any other answer.
-fn origin_hint(status: reqwest::StatusCode, code: &str, sent: Option<&str>) -> String {
+/// The Origin a sign-in is sent with: the secret's `signInOrigin`, else the judged environment's own
+/// web origin, as a room look's sign-in sends it (ISS-1849, ISS-1967).
+enum SentOrigin {
+    Secret(String),
+    Environment(String),
+    None,
+}
+
+fn sent_origin(secret: &Secret, deployment: Option<&Deployment>) -> SentOrigin {
+    if let Some(o) = &secret.sign_in_origin {
+        return SentOrigin::Secret(o.clone());
+    }
+    deployment
+        .and_then(|d| d.url.as_deref())
+        .and_then(|u| Url::parse(u).ok())
+        .filter(|u| matches!(u.scheme(), "http" | "https"))
+        .map_or(SentOrigin::None, |u| {
+            SentOrigin::Environment(u.origin().ascii_serialization())
+        })
+}
+
+/// What a 403 that reads as an origin refusal (its code names an origin, or the secret names no
+/// `signInOrigin`) adds to the refusal: the Origin sent and where it came from, and where
+/// `signInOrigin` is set, by whom, and its shape (ISS-1824, ISS-1967, ISS-2221).
+fn origin_hint(status: reqwest::StatusCode, code: &str, sent: &SentOrigin) -> String {
     let named = code.to_ascii_lowercase().contains("origin");
-    if status != reqwest::StatusCode::FORBIDDEN || !(named || sent.is_none()) {
+    if status != reqwest::StatusCode::FORBIDDEN
+        || !(named || !matches!(sent, SentOrigin::Secret(_)))
+    {
         return String::new();
     }
     let sent_line = match sent {
-        Some(o) => format!("the secret's `signInOrigin` {o} was sent as its Origin and refused; name the origin the app admits"),
-        None => "this request carried no Origin".to_string(),
+        SentOrigin::Secret(o) => format!("the secret's `signInOrigin` {o} was sent as its Origin and refused; name the origin the app admits"),
+        SentOrigin::Environment(o) => format!("the secret names no `signInOrigin`, so the environment's origin {o} was sent as its Origin and refused"),
+        SentOrigin::None => "this request carried no Origin".to_string(),
     };
     format!(
         ". judge-login can send an Origin: {sent_line}. `signInOrigin` is a key of the actor's \
-         sign-in secret, the origin a browser signs in from: `https://<host>[:<port>]`, or \
-         `http://` to this machine alone, with no path, user part, query or fragment, such as \
-         `https://admin.example.com`"
+         sign-in secret, set by a person holding `env.manage`: the origin a browser signs in from, \
+         `https://<host>[:<port>]`, or `http://` to this machine alone, with no path, user part, \
+         query or fragment, such as `https://admin.example.com`"
     )
 }
 
@@ -500,8 +526,9 @@ pub(crate) async fn sign_in(
     let body = sign_in_body(secret);
     // forge-dev is judged at the deployment a rollover answers 503 for, like core (ISS-1022).
     let mut request = http.post(url.clone()).json(&body);
-    if let Some(origin) = &secret.sign_in_origin {
-        request = request.header("origin", origin);
+    let sent = sent_origin(secret, deployment);
+    if let SentOrigin::Secret(o) | SentOrigin::Environment(o) = &sent {
+        request = request.header("origin", o);
     }
     let resp = rollover::send_builder(request, ROLLOVER)
         .await
@@ -539,7 +566,7 @@ pub(crate) async fn sign_in(
             .and_then(shown)
             .map(|c| format!(" {c}"))
             .unwrap_or_default();
-        let hint = origin_hint(status, &code, secret.sign_in_origin.as_deref());
+        let hint = origin_hint(status, &code, &sent);
         return Err(format!(
             "the sign-in at {shown_at} was refused: {status}{code}; nothing was written{hint}"
         ));
