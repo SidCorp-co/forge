@@ -5,6 +5,7 @@
  *
  * @direct-test-of packages/core/src/issues/user-visible-routes.ts
  * @direct-test-of packages/core/src/issues/user-visible-share.ts
+ * @direct-test-of packages/core/src/issues/user-visible-master.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -73,6 +74,10 @@ beforeAll(async () => {
     [201, 'in_progress'],
     [202, 'awaiting_release'],
     [203, 'in_progress'],
+    [204, 'needs_info'],
+    [205, 'on_hold'],
+    [206, 'in_progress'],
+    [207, 'in_progress'],
   ] as const) {
     const issue = await createTestIssue(projectId, admin.id, seq, {
       status: 'in_progress',
@@ -80,7 +85,14 @@ beforeAll(async () => {
       mergedAt: status === 'awaiting_release' ? new Date() : null,
     });
     await replaceCriteria(issue.id, [{ n: 1, statement: 'The site list shows each site name' }]);
-    await seedIssueStatus(issue.id, status);
+    if (status === 'needs_info') {
+      const { withKernelMarker } = await import('../../src/db/kernel-marker.js');
+      await withKernelMarker(db, (tx) =>
+        tx.execute(
+          sql`UPDATE issues SET status = 'needs_info', waiting_kind = 'needs_decision' WHERE id = ${issue.id}`,
+        ),
+      );
+    } else await seedIssueStatus(issue.id, status);
     ids.set(seq, issue.id);
   }
   box = await boxCredential(admin.id);
@@ -155,6 +167,43 @@ describe('who may say a change is user-visible (REQ-137 BC-1)', () => {
     const res = await put(box, 202, { userVisible: true, run });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(await markOf(202)).toBe(true);
+  });
+});
+
+describe('the master marks a parked issue from its box (ISS-2325 c3)', () => {
+  it('planted: run "master" on a parked issue keeps the mark and leaves the park as it is', async () => {
+    const res = await put(box, 204, { userVisible: false, run: 'master' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await markOf(204)).toBe(false);
+    const [row] = (await db.execute(
+      sql`SELECT status FROM issues WHERE id = ${ids.get(204)}`,
+    )) as unknown as Array<{ status: string }>;
+    expect(row?.status).toBe('needs_info');
+  });
+
+  it('an unnamed box call on a parked issue is still refused, writing nothing', async () => {
+    const res = await put(box, 205, { userVisible: false });
+    const refusal = ((res.body as Doc).error?.refusals ?? [])[0] as { code: string; detail: string };
+    expect(refusal.code).toBe('USER_VISIBLE_RUN_UNKNOWN');
+    expect(refusal.detail).toContain('run: "master"');
+    expect(await markOf(205)).toBeNull();
+  });
+
+  it('run "master" on a working issue is refused: there the master declares a run', async () => {
+    const res = await put(box, 206, { userVisible: false, run: 'master' });
+    const refusal = ((res.body as Doc).error?.refusals ?? [])[0] as { code: string; detail: string };
+    expect(refusal.code).toBe('USER_VISIBLE_RUN_UNKNOWN');
+    expect(refusal.detail).toContain('only a parked issue');
+    expect(await markOf(206)).toBeNull();
+  });
+
+  it('a building run holding a parked issue on the box is refused by name, whatever run is named', async () => {
+    await declare('ISS-207', 'forge:runner');
+    await seedIssueStatus(ids.get(207) ?? '', 'on_hold');
+    const res = await put(box, 207, { userVisible: false, run: 'master' });
+    const refusal = ((res.body as Doc).error?.refusals ?? [])[0] as { code: string };
+    expect(refusal.code).toBe('USER_VISIBLE_BY_BUILDER');
+    expect(await markOf(207)).toBeNull();
   });
 });
 
