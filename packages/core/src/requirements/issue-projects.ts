@@ -10,6 +10,7 @@
 import { type OtherProject, requirementKey } from '@forge/contracts/requirements';
 import { eq, inArray } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
+import { flatRows } from '../db/flat-rows.js';
 import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { issues, projects } from '../db/schema.js';
@@ -109,21 +110,26 @@ export function linkedIssuesOf(requirementIds: readonly string[]) {
   );
 }
 
+const linkedFields = {
+  requirementId: issues.requirementId,
+  id: issues.id,
+  projectId: issues.projectId,
+  issSeq: issues.issSeq,
+  title: issues.title,
+  status: issues.status,
+  updatedAt: issues.updatedAt,
+  plan: issues.plan,
+  plannedRevision: issues.plannedRevision,
+  releaseBatchRunId: issues.releaseBatchRunId,
+};
+
 function linkedIssuesRead(requirementIds: readonly string[]) {
-  return db
-    .select({
-      requirementId: issues.requirementId,
-      id: issues.id,
-      projectId: issues.projectId,
-      issSeq: issues.issSeq,
-      title: issues.title,
-      status: issues.status,
-      updatedAt: issues.updatedAt,
-      plan: issues.plan,
-      plannedRevision: issues.plannedRevision,
-      releaseBatchRunId: issues.releaseBatchRunId,
-    })
-    .from(issues)
-    .where(inIds(issues.requirementId, requirementIds))
-    .orderBy(issues.issSeq);
+  return flatRows(
+    linkedFields,
+    db
+      .select(linkedFields)
+      .from(issues)
+      .where(inIds(issues.requirementId, requirementIds))
+      .orderBy(issues.issSeq),
+  );
 }

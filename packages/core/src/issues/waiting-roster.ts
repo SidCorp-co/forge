@@ -1,5 +1,6 @@
 import { and, asc, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { flatRows } from '../db/flat-rows.js';
 import { inIds, uuidArray } from '../db/raw-sql.js';
 import { rowsPerProject } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
@@ -22,24 +23,28 @@ export function waitingRows(projectId: string): Promise<WaitingRow[]> {
 }
 
 async function readWaiting(projectIds: readonly string[]): Promise<WaitingRow[]> {
-  const rows = await db
-    .select({
-      id: issues.id,
-      projectId: issues.projectId,
-      issSeq: issues.issSeq,
-      status: issues.status,
-      claimed: sql<boolean>`(${issues.releaseBatchRunId} IS NOT NULL)`,
-      landed: sql<boolean>`(${issues.mergedAt} IS NOT NULL)`,
-      notesOwed: sql<boolean>`(${issues.releaseNotes} IS NULL OR ${issues.releaseNotes} = 'null'::jsonb)`,
-    })
-    .from(issues)
-    .where(
-      and(
-        inIds(issues.projectId, projectIds),
-        sql`(${issues}.status = 'awaiting_release' OR ${closedMetInScopeSql(sql`${issues}`)})`,
-      ),
-    )
-    .orderBy(sql`${issues.mergedAt} ASC NULLS LAST`, asc(issues.id));
+  const fields = {
+    id: issues.id,
+    projectId: issues.projectId,
+    issSeq: issues.issSeq,
+    status: issues.status,
+    claimed: sql<boolean>`(${issues.releaseBatchRunId} IS NOT NULL)`,
+    landed: sql<boolean>`(${issues.mergedAt} IS NOT NULL)`,
+    notesOwed: sql<boolean>`(${issues.releaseNotes} IS NULL OR ${issues.releaseNotes} = 'null'::jsonb)`,
+  };
+  const rows = await flatRows(
+    fields,
+    db
+      .select(fields)
+      .from(issues)
+      .where(
+        and(
+          inIds(issues.projectId, projectIds),
+          sql`(${issues}.status = 'awaiting_release' OR ${closedMetInScopeSql(sql`${issues}`)})`,
+        ),
+      )
+      .orderBy(sql`${issues.mergedAt} ASC NULLS LAST`, asc(issues.id)),
+  );
   const closed = rows.filter((r) => r.status === 'closed').map((r) => r.id);
   if (closed.length === 0) return rows;
   const held = (await db.execute(sql`

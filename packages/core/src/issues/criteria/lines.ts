@@ -1,5 +1,6 @@
 import { and, asc, isNull } from 'drizzle-orm';
 import { db } from '../../db/client.js';
+import { flatRows } from '../../db/flat-rows.js';
 import { inIds } from '../../db/raw-sql.js';
 import { memoizedPerId } from '../../db/read-memo.js';
 import { issueCriteria } from '../../db/schema-issue-criteria.js';
@@ -14,19 +15,23 @@ export async function criteriaLinesOf(
 ): Promise<Map<string, CriterionLine[]>> {
   const held = await memoizedPerId('criteriaLines', issueIds, async (some) => {
     const out = new Map<string, CriterionLine[]>(some.map((id) => [id, []]));
-    const rows = await db
-      .select({
-        issueId: issueCriteria.issueId,
-        id: issueCriteria.id,
-        n: issueCriteria.n,
-        statement: issueCriteria.statement,
-        title: issueCriteria.title,
-        position: issueCriteria.position,
-        requirementCriterionId: issueCriteria.requirementCriterionId,
-      })
-      .from(issueCriteria)
-      .where(and(inIds(issueCriteria.issueId, some), isNull(issueCriteria.retiredAt)))
-      .orderBy(asc(issueCriteria.issueId), asc(issueCriteria.position), asc(issueCriteria.n));
+    const fields = {
+      issueId: issueCriteria.issueId,
+      id: issueCriteria.id,
+      n: issueCriteria.n,
+      statement: issueCriteria.statement,
+      title: issueCriteria.title,
+      position: issueCriteria.position,
+      requirementCriterionId: issueCriteria.requirementCriterionId,
+    };
+    const rows = await flatRows(
+      fields,
+      db
+        .select(fields)
+        .from(issueCriteria)
+        .where(and(inIds(issueCriteria.issueId, some), isNull(issueCriteria.retiredAt)))
+        .orderBy(asc(issueCriteria.issueId), asc(issueCriteria.position), asc(issueCriteria.n)),
+    );
     for (const { issueId, ...line } of rows) out.get(issueId)?.push(line);
     return out;
   });

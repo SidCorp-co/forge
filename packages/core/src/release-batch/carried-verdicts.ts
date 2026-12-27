@@ -1,6 +1,7 @@
 import type { IntegrationProof, ReleaseVerdictReading } from '@forge/contracts/release-page';
 import { and, asc, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { flatRows } from '../db/flat-rows.js';
 import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { criterionVerdicts } from '../db/schema-issue-criteria.js';
@@ -109,42 +110,47 @@ export async function carriedVerdictsOf(
   return out;
 }
 
+const carriedFields = {
+  id: criterionVerdicts.id,
+  issueId: criterionVerdicts.issueId,
+  criterionId: criterionVerdicts.criterionId,
+  verdict: criterionVerdicts.verdict,
+  reason: criterionVerdicts.reason,
+  identityKind: criterionVerdicts.identityKind,
+  commitSha: criterionVerdicts.commitSha,
+  runtimeRef: criterionVerdicts.runtimeRef,
+  releaseVersion: criterionVerdicts.releaseVersion,
+  acceptedOn: criterionVerdicts.acceptedOn,
+  evidence: criterionVerdicts.evidence,
+  agency: criterionVerdicts.authorAgency,
+  createdAt: criterionVerdicts.createdAt,
+  integrationProof: criterionVerdicts.integrationProof,
+  named: namedSql,
+  byBuilder: sql<boolean | null>`vb.by_builder`,
+  factMissing: sql<boolean>`(vb.verdict_id IS NULL)`,
+  factOwed: sql<boolean>`(vb.verdict_id IS NULL OR ${builderFactsMarkedSql(sql`${criterionVerdicts.issueId}`)})`,
+  authored: sql<boolean>`(${criterionVerdicts.authorUserId} IS NOT NULL OR ${criterionVerdicts.authorDeviceId} IS NOT NULL)`,
+};
+
 const carriedRowsOf = (ids: readonly string[]) =>
   readWithBuilderFacts(
     db,
     () =>
-      db
-        .select({
-          id: criterionVerdicts.id,
-          issueId: criterionVerdicts.issueId,
-          criterionId: criterionVerdicts.criterionId,
-          verdict: criterionVerdicts.verdict,
-          reason: criterionVerdicts.reason,
-          identityKind: criterionVerdicts.identityKind,
-          commitSha: criterionVerdicts.commitSha,
-          runtimeRef: criterionVerdicts.runtimeRef,
-          releaseVersion: criterionVerdicts.releaseVersion,
-          acceptedOn: criterionVerdicts.acceptedOn,
-          evidence: criterionVerdicts.evidence,
-          agency: criterionVerdicts.authorAgency,
-          createdAt: criterionVerdicts.createdAt,
-          integrationProof: criterionVerdicts.integrationProof,
-          named: namedSql,
-          byBuilder: sql<boolean | null>`vb.by_builder`,
-          factMissing: sql<boolean>`(vb.verdict_id IS NULL)`,
-          factOwed: sql<boolean>`(vb.verdict_id IS NULL OR ${builderFactsMarkedSql(sql`${criterionVerdicts.issueId}`)})`,
-          authored: sql<boolean>`(${criterionVerdicts.authorUserId} IS NOT NULL OR ${criterionVerdicts.authorDeviceId} IS NOT NULL)`,
-        })
-        .from(criterionVerdicts)
-        .leftJoin(sql`verdict_builder_facts vb`, sql`vb.verdict_id = ${criterionVerdicts.id}`)
-        // a close's verdict is its builder's word, never a judging of what shipped (ISS-1148)
-        .where(
-          and(
-            inIds(criterionVerdicts.criterionId, ids),
-            notCloseVerdictSql(criterionVerdicts.reason),
-          ),
-        )
-        .orderBy(asc(criterionVerdicts.createdAt), asc(criterionVerdicts.id)),
+      flatRows(
+        carriedFields,
+        db
+          .select(carriedFields)
+          .from(criterionVerdicts)
+          .leftJoin(sql`verdict_builder_facts vb`, sql`vb.verdict_id = ${criterionVerdicts.id}`)
+          // a close's verdict is its builder's word, never a judging of what shipped (ISS-1148)
+          .where(
+            and(
+              inIds(criterionVerdicts.criterionId, ids),
+              notCloseVerdictSql(criterionVerdicts.reason),
+            ),
+          )
+          .orderBy(asc(criterionVerdicts.createdAt), asc(criterionVerdicts.id)),
+      ),
     (v) => (v.factOwed ? { issueId: v.issueId, missing: v.factMissing } : null),
   );
 
