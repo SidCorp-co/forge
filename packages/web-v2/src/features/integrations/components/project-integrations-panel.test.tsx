@@ -169,7 +169,7 @@ describe("an open deploy breaker on its row (ISS-2280)", () => {
     renderWithQuery(<ProjectIntegrations projectId="p1" />);
     const [pill] = await screen.findAllByText("Breaker open");
     expect(screen.queryByText(/HTTP 500/)).toBeNull();
-    await userEvent.hover(pill as HTMLElement);
+    await userEvent.hover(pill);
     expect(await screen.findByText(/3 failed deploys.*Coolify answered HTTP 500/)).toBeInTheDocument();
   });
 });

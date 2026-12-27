@@ -1,5 +1,6 @@
 // ISS-2245 (FB-1362): a restart of a staging service on the prod cluster read as a production command.
 // @direct-test-of packages/core/src/servers/commands.ts
+// @direct-test-of packages/core/src/servers/approval.ts
 // @direct-test-of packages/core/src/servers/service.ts
 // @direct-test-of packages/core/src/servers/read.ts
 

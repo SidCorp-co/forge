@@ -136,6 +136,9 @@ beforeAll(async () => {
       environment: 'dev',
     }),
   );
+  const services = `/api/projects/${projectId}/servers/scratch-stg/services`;
+  await ok(api(owner, 'DELETE', `${services}/scratch-stg`));
+  await ok(api(owner, 'POST', services, { name: 'scratch-stg', projectId, environment: 'stg' }));
   await ok(setTierPolicy(owner, projectId, { declared: DECLARED }));
 }, 120_000);
 
