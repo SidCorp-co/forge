@@ -1,8 +1,8 @@
 // @direct-test-of packages/core/src/support/check-notice-read.ts
 // @direct-test-of packages/core/src/support/master-thread-read.ts
 // @direct-test-of packages/core/src/support/master-context.ts
-// FB-1527: a master's owed line prints the context read and the thread read for every thread it lists,
-// a check notice included, and both refused `check:<name>:<firing>` at /thread.
+
+// FB-1527: both reads an owed line prints refused a check notice at /thread.
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';

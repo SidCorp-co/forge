@@ -1,6 +1,6 @@
 // @direct-test-of packages/core/src/guides/served.ts
-// FB-1632: the card page is asked for a door by whatever name the asker holds, a route's parameters
-// spelled its own way or the group name a map prints, and answers with the card or the group's doors.
+
+// FB-1632: a door is found by whatever name the asker holds, a parameter or a printed group.
 
 import { describe, expect, it } from 'vitest';
 import { doorNames, mergedLine, provideDoorCatalog, tier0Map } from '../lib/door-catalog.js';

@@ -128,7 +128,8 @@ function inputRefusal(error: unknown, { hint, code }: Shape, bodySchema?: unknow
           .join('; ')}`
       : null;
   let message = faults === null ? (hint ?? 'Invalid input') : sentences(faults, hint);
-  if (accepted !== null) message = sentences(faults === null && !hint ? 'Invalid body' : message, accepted);
+  if (accepted !== null)
+    message = sentences(faults === null && !hint ? 'Invalid body' : message, accepted);
   return new HTTPException(400, { message, cause: { code, details: error } });
 }
 

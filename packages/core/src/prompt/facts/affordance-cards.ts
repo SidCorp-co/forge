@@ -427,12 +427,6 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
     example: {
       items: [
         {
-          kind: 'simplify',
-          where: 'packages/core/src/orders/cache.ts:readOrder',
-          detail: 'Two cache reads repeat one query; one read would do.',
-          impact: { rating: 'low', type: 'logic', reason: 'One extra query per order page.' },
-        },
-        {
           kind: 'red',
           check: 'core-integration',
           where: 'packages/core/tests/integration/orders-e2e.test.ts',

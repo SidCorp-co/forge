@@ -15,5 +15,4 @@ describe('the steward brief shows how one script makes several calls (FB-1406)',
     // the token is in the one example the brief always had, never in the script's own lines
     expect(brief.split('fpat_secret_value')).toHaveLength(2);
   });
-
 });

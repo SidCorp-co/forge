@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { masterDoors } from '../support/access.js';
 import { roomAsksLine } from './owed-room-asks.js';
 
-const SETTLE = 'POST /api/projects/:id/support/master-settles { rid, thread, messages, answer, reason }';
+const SETTLE =
+  'POST /api/projects/:id/support/master-settles { rid, thread, messages, answer, reason }';
 
 describe('a fact that changes nothing is closed by a call the master can make (FB-1473)', () => {
   const line = roomAsksLine([

@@ -17,7 +17,6 @@ import { SUPPORT_KEPT_PREFIX } from '@forge/contracts/support-keep';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { checkNoticeRead } from './check-notice-read.js';
 import { db } from '../db/client.js';
 import { knowledgeEntries } from '../db/schema-knowledge.js';
 import { supportActions } from '../db/schema-support.js';
@@ -27,6 +26,7 @@ import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { actorFor, projectResource, requireCan, requiresOnParam } from '../permissions/index.js';
 import { mountCarryRoute } from './carry-route.js';
 import { sessionChannelView } from './channel-read.js';
+import { checkNoticeRead } from './check-notice-read.js';
 import { readersOf } from './grants.js';
 import {
   asLine,

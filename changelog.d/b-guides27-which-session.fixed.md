@@ -1,1 +1,1 @@
-- **The checkout page and agent-setup say which sessions reach the project.** `forge-runner api` and `forge` use a project's credential only in a session the box started for it; both pages name what any other session uses.
+**The checkout page and agent-setup say which sessions reach the project.** `forge-runner api` and `forge` use a project's credential only in a session the box started for it; both pages name what any other session uses.

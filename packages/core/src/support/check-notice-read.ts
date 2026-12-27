@@ -1,5 +1,4 @@
-// A check notice is core's own record, no chat thread: the thread read and the context read a master's
-// owed line names answer it from that record, to the project it is owed to (FB-1527).
+// A check notice is core's record, no chat thread, read only by the project it is owed to (FB-1527).
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -18,7 +17,6 @@ interface Held {
   reminder?: { projectId?: unknown };
 }
 
-/** The notice held under `thread` in a room the project reaches; null where the record holds none there. */
 export async function checkNoticeRead<T extends Postable>(
   projectId: string,
   rooms: readonly T[],

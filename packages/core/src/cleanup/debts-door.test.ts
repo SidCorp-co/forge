@@ -1,7 +1,7 @@
 // @direct-test-of packages/core/src/cleanup/routes.ts
 // @direct-test-of packages/core/src/middleware/zod-validator.ts
-// FB-1609: a debts write refused for a red naming no check showed only the accepted shape, and the
-// card never said what a red is. The route's own body validator and its served card are read here.
+
+// FB-1609: a refused debts write showed only the accepted shape, and nothing said what a red is.
 
 import { recordDebtsRequestSchema } from '@forge/contracts/cleanup';
 import { Hono } from 'hono';

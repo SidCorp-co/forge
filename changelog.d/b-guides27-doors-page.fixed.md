@@ -1,1 +1,1 @@
-- **The card page finds a door however it is asked.** `guides/doors.md?door=` answers a route whose parameters are named or filled another way, and opens a group a map prints (`releases.*`) as the list of its doors.
+**The card page finds a door however it is asked.** `guides/doors.md?door=` answers a route whose parameters are named or filled another way, and opens a group a map prints (`releases.*`) as the list of its doors.
