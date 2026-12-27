@@ -1,1 +1,1 @@
-**A voicing master is handed the product debt.** A project's master that voices a room is handed the project's product debt once a day while it is above zero, as a room agent is, and the guide section on backfilling it speaks to the master too (ISS-2325).
+**A voicing master is handed the product debt.** While it is above zero, the master voicing a project's rooms is told once a day, and the guide says how it backfills (ISS-2325).
