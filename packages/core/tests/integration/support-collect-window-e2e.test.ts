@@ -44,6 +44,13 @@ const wakesOf = async (of: { id: string }[]) =>
        )})`)
   )[0]?.n;
 
+const placedOf = async (text: string) =>
+  (
+    await rows<{ n: number }>(sql`SELECT count(DISTINCT p.message_id)::int AS n
+      FROM conversation_placements p JOIN conversation_messages cm ON cm.id = p.message_id
+     WHERE cm.content LIKE ${`%${text}%`}`)
+  )[0]?.n ?? 0;
+
 const collectUrl = (q = '') => `/api/projects/${w.projectId}/support/collect${q}`;
 const read = async (since: string, until: string) => {
   const out = await api(
@@ -230,5 +237,45 @@ describe('a door collects a window of a room through the receiver (D1)', () => {
       sql`UPDATE support_actions SET output = ${failed('in-flight: a receiver turn runs', 5)} WHERE id = ${notStarted?.id}::uuid`,
     );
     expect(await resumeCollected()).toEqual([]);
+  });
+});
+
+describe('a collected chunk spread over a long thread (D1)', () => {
+  it('places a chunk whose unplaced messages sit more turns apart than one read shows', async () => {
+    const first = await chat.say(chat.bob, 'span probe early');
+    await expect.poll(() => placedOf('span probe early'), { timeout: 40_000 }).toBe(1);
+    await untilReceived();
+    await rows(sql`
+      INSERT INTO conversation_messages (conversation_id, seq, role, author_label, content, external_id)
+      SELECT m.conversation_id, m.seq + n, 'user', 'filler', 'filler turn ' || n, 'span-filler-' || n
+        FROM conversation_messages m, generate_series(1, 100) AS n
+       WHERE m.external_id = ${first}`);
+    await chat.say(chat.bob, 'span probe late', first);
+    await expect.poll(() => placedOf('span probe late'), { timeout: 40_000 }).toBe(1);
+    await untilReceived();
+    await rows(sql`DELETE FROM conversation_placements p USING conversation_messages cm
+                    WHERE p.message_id = cm.id AND cm.content LIKE '%span probe %'`);
+    const since = new Date(Date.now() - 3_600_000).toISOString();
+    const until = new Date(Date.now() + 60_000).toISOString();
+    const placing: string[] = [];
+    w.box.receiverModel = async (turn, tree) => {
+      placing.push(...turn.place.map((m) => m.text));
+      await placeEach(turn, tree);
+    };
+    const run = await api(w.owner, 'POST', collectUrl(), { since, until });
+    expect(run.status, JSON.stringify(run.body)).toBe(200);
+    expect(
+      await rows(sql`SELECT output->'receiver'->>'cause' AS cause FROM support_actions
+        WHERE output->'receiver'->>'state' = 'failed' AND input->>'text' LIKE 'span probe %'`),
+    ).toEqual([]);
+    await expect
+      .poll(
+        async () => (await placedOf('span probe early')) + (await placedOf('span probe late')),
+        {
+          timeout: 30_000,
+        },
+      )
+      .toBe(2);
+    expect(placing.filter((t) => t.includes('span probe'))).toHaveLength(2);
   });
 });
