@@ -5147,6 +5147,21 @@
                       "role"
                     ],
                     "type": "object"
+                  },
+                  "withdraw": {
+                    "additionalProperties": false,
+                    "description": "the seat that raised the current wait takes it back: reason says why it no longer holds, evidence is a message id, link or record id showing it; both required, and it stands alone",
+                    "properties": {
+                      "evidence": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "reason": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
                   }
                 },
                 "required": [
@@ -66440,6 +66455,21 @@
                     "required": [
                       "role"
                     ],
+                    "type": "object"
+                  },
+                  "withdraw": {
+                    "additionalProperties": false,
+                    "description": "with case: takes back the wait you raised yourself; reason says why, evidence is a message id, link or record id",
+                    "properties": {
+                      "evidence": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "reason": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      }
+                    },
                     "type": "object"
                   }
                 },

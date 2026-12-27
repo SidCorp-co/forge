@@ -56,6 +56,7 @@ export async function sweepStrandedAnswers(): Promise<number> {
         // move that waits on another seat is not the agent's to act on
         or(ne(cases.state, 'waiting'), eq(cases.waitingOnRole, 'room_agent')),
         inArray(caseMessages.authorRole, ['master', 'peer_master']),
+        ne(caseMessages.move, 'withdrawn'),
         sql`NOT EXISTS (SELECT 1 FROM support_actions a WHERE a.external_id = 'case-answer:' || ${cases.id}::text || ':' || ${caseMessages.seq}::text AND a.kind IN ('message_in', 'operation'))`,
       ),
     )

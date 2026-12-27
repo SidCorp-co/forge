@@ -76,6 +76,7 @@ const messageViewOf = (m: CaseMessageRow): CaseMessageView => ({
   options: m.options,
   recommendation: m.recommendation,
   evidence: m.evidence,
+  ...(m.reason === null ? {} : { reason: m.reason }),
   at: m.createdAt.toISOString(),
 });
 

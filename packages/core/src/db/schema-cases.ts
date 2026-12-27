@@ -114,6 +114,7 @@ export const caseMessages = pgTable(
     options: jsonb('options').$type<CaseOption[]>(),
     recommendation: text('recommendation'),
     evidence: text('evidence'),
+    reason: text('reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
@@ -121,7 +122,11 @@ export const caseMessages = pgTable(
     moveChk: check('case_messages_move_chk', sql`${t.move} IN (${inList(CASE_MOVES)})`),
     evidenceChk: check(
       'case_messages_evidence_chk',
-      sql`(${t.move} = 'overtaken') = (${t.evidence} IS NOT NULL)`,
+      sql`(${t.move} IN ('overtaken', 'withdrawn')) = (${t.evidence} IS NOT NULL)`,
+    ),
+    reasonChk: check(
+      'case_messages_reason_chk',
+      sql`(${t.move} = 'withdrawn') = (${t.reason} IS NOT NULL)`,
     ),
   }),
 );

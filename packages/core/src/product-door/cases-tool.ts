@@ -65,17 +65,18 @@ const input = z.strictObject({
   answeredIn: sayCaseRequestSchema.shape.answeredIn,
   overtaken: sayCaseRequestSchema.shape.overtaken,
   takeUp: sayCaseRequestSchema.shape.takeUp,
+  withdraw: sayCaseRequestSchema.shape.withdraw,
 });
 type Input = z.infer<typeof input>;
 
 const SHAPE =
-  '{ action, projectId?, caseId?, state?, waitingOn?, after?, as?, asProjectId?, title?, message?, body?, seats?, seat?, waitOn?, options?, recommendation?, followUpAt?, resolve?, answeredIn?, overtaken?, takeUp? }';
+  '{ action, projectId?, caseId?, state?, waitingOn?, after?, as?, asProjectId?, title?, message?, body?, seats?, seat?, waitOn?, options?, recommendation?, followUpAt?, resolve?, answeredIn?, overtaken?, takeUp?, withdraw? }';
 
 const DESCRIPTION = `A case: one need talked through inside Forge by its seats (asker, room agent, master, owner, another project's master), with an ordered log, a state and a follow-up time. The room agent works the same case with support.case_say, case_read and case_wait.
 - action=list { projectId, state?: ${CASE_STATES.join(' | ')}, waitingOn?: a seat }: the project's cases, latest moved first.
 - action=read { caseId, after? }: one case with its seats and log, only the messages past \`after\`.
 - action=open { projectId, title, as, message, seats?, waitOn?, options?, recommendation?, followUpAt? }: a new case, you speaking as a seat you hold, ${OPEN_CASE_SHAPE}.
-- action=say { caseId, as, asProjectId?, body, waitOn?, options?, recommendation?, followUpAt?, resolve?, answeredIn?, overtaken?, takeUp? }: ${SAY_CASE_SHAPE}. A case waiting on a seat is moved only by that seat; waiting on the owner carries options and a recommendation.
+- action=say { caseId, as, asProjectId?, body, waitOn?, options?, recommendation?, followUpAt?, resolve?, answeredIn?, overtaken?, takeUp?, withdraw? }: ${SAY_CASE_SHAPE}. A case waiting on a seat is moved only by that seat, save that the seat that raised the wait takes it back with withdraw; waiting on the owner carries options and a recommendation.
 - action=join { caseId, as, asProjectId?, seat }: ${JOIN_CASE_SHAPE}.
 Refusals name the rule: ${CASE_REFUSAL_CODES.join(', ')}.`;
 
@@ -145,6 +146,12 @@ const CARDS = {
         watch:
           'waiting on the owner carries at least two options and your recommendation, so he decides from them',
       },
+      {
+        when: 'a wait you raised no longer holds, as when its premise proved false',
+        do: 'say as the seat that raised it with withdraw { reason, evidence }: the wait and its follow-up end, the case stays open on you, and nobody is nagged for it',
+        watch:
+          'only the seat that raised the current wait withdraws it, and it is not the owner’s answer; say the next move (waitOn or resolve) in a later message',
+      },
     ],
     practice: [
       'Only the seat the case waits on moves it; any other say is added to the log.',
@@ -154,12 +161,11 @@ const CARDS = {
     example: {
       caseId: '<case uuid>',
       as: 'master',
-      body: 'Old files are not touched by the fix; the person re-exports from Products.',
-      resolve: {
-        outcome: 'The export keeps the size column from now on; old files are re-exported.',
-      },
+      body: 'I asked you to choose a re-export, but the export never dropped the column.',
+      withdraw: { reason: 'The premise was false.', evidence: 'ISS-41' },
     },
-    redFlag: 'Resolving a case with no outcome, or an outcome only a developer can read.',
+    redFlag:
+      'Resolving a case with no outcome, or leaving a wait you raised on a false premise to nag its seat.',
     family: 'product.ask',
     audience: ['master', 'person'],
     scenarios: ['an owner attached to a master pane to answer a case (say)'],
@@ -294,6 +300,7 @@ async function run(actor: CaseActor, i: Input): Promise<unknown> {
           answeredIn: i.answeredIn,
           overtaken: i.overtaken,
           takeUp: i.takeUp,
+          withdraw: i.withdraw,
         }),
         SAY_CASE_SHAPE,
       );

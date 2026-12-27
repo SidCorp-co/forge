@@ -80,7 +80,7 @@ export const SIGNATURES = [
   'keep_moving { thread, do: nudge|decision|replace_master|redispatch, text?, message?, job?, project? }',
   'workflow { flow?, project? }',
   'workflow_edit { thread, flow, baseRevision, document, why, issue?, project? }',
-  'case_say { case | title, body, thread?, waitOn?, options?, recommendation?, followUpAt?, resolve?, ownerMessage?, project? }',
+  'case_say { case | title, body, thread?, waitOn?, options?, recommendation?, followUpAt?, resolve?, withdraw?, ownerMessage?, project? }',
   'case_read { case?, after?, project? }',
   'case_wait { case, after, project? }',
   'secret_link { thread, why, project?, kind: variable, environment (null: every environment), key | kind: testing, profile, actor | service | kind: integration, provider; shape?: value | file | mailbox | signin | { fields }, example?, presign? }',

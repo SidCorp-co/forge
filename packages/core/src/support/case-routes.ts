@@ -24,7 +24,7 @@ export function mountCaseSessionRoutes(app: Hono<{ Variables: AuthVars }>): void
     SESSION_ONLY,
     strictBody(
       supportCaseSayRequestSchema,
-      '{ case | title, body, waitOn?, options?, recommendation?, followUpAt?, resolve?, project? }',
+      '{ case | title, body, waitOn?, options?, recommendation?, followUpAt?, resolve?, withdraw?, project? }',
     ),
     (c) => act(c, c.req.valid('param').id, { action: 'case_say', ...c.req.valid('json') }),
   );

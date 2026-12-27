@@ -39,6 +39,7 @@ export interface CaseFacts {
   ownerWord?: { ok: true } | { ok: false; gap: string } | undefined;
   answeredIn?: { ok: true } | { ok: false; gap: string } | undefined;
   overtaken?: boolean | undefined;
+  raised?: { by: Seat; withdrawn: boolean } | undefined;
 }
 
 const refusal = (code: CaseRefusal['code'], path: string, detail: string): CaseRefusal => ({
@@ -221,6 +222,83 @@ function onOwnerWait(
   };
 }
 
+function onWithdraw(
+  facts: CaseFacts,
+  as: Seat,
+  req: SayCaseRequest,
+): { move: Move } | { refusal: CaseRefusal } {
+  const beside = [
+    'waitOn',
+    'resolve',
+    'followUpAt',
+    'options',
+    'recommendation',
+    'answeredIn',
+    'overtaken',
+    'takeUp',
+  ] as const;
+  const with_ = beside.find((f) => req[f] !== undefined);
+  if (with_) {
+    return {
+      refusal: refusal(
+        'CASE_MOVE_CONFLICT',
+        `/${with_}`,
+        `withdraw stands alone: leave ${with_} out, and say the next move in a later message`,
+      ),
+    };
+  }
+  if (!req.withdraw?.reason) {
+    return {
+      refusal: refusal(
+        'CASE_WITHDRAW_REASON_REQUIRED',
+        '/withdraw/reason',
+        'withdrawing a wait says why it no longer holds: withdraw { reason, evidence }',
+      ),
+    };
+  }
+  if (!req.withdraw.evidence) {
+    return {
+      refusal: refusal(
+        'CASE_WITHDRAW_EVIDENCE_REQUIRED',
+        '/withdraw/evidence',
+        'withdrawing a wait names what shows it: a message id, a link or a record id, as withdraw { reason, evidence }',
+      ),
+    };
+  }
+  if (!facts.waitingOn || facts.raised?.withdrawn) {
+    return {
+      refusal: refusal(
+        'CASE_WITHDRAW_NO_WAIT',
+        '/withdraw',
+        facts.raised?.withdrawn
+          ? 'the last wait of this case is already withdrawn: there is no wait to take back'
+          : 'this case waits on no seat: the wait was answered or moved on, so there is nothing to take back',
+      ),
+    };
+  }
+  if (!facts.raised)
+    throw new Error('cases: a waiting case has no wait in its log, so nobody raised it');
+  if (!sameSeat(facts.raised.by, as)) {
+    return {
+      refusal: refusal(
+        'CASE_WITHDRAW_NOT_RAISER',
+        '/withdraw',
+        `the current wait was raised by the ${seatName(facts.raised.by)}: only that seat withdraws it. ${seatName(as)} can say without it to add to the log`,
+      ),
+    };
+  }
+  const back = as.role === 'owner' ? null : as;
+  return {
+    move: {
+      move: 'withdrawn',
+      state: back ? 'waiting' : 'open',
+      waitingOn: back,
+      followUpAt: null,
+      outcome: null,
+    },
+  };
+}
+
 /**
  * The guards of a say on a case that is not resolved, then the move it makes. While the case waits
  * on a seat, only that seat's say moves it; any other seat's say is appended and moves nothing.
@@ -231,6 +309,7 @@ export function sayMove(
   req: SayCaseRequest,
   now: Date,
 ): { move: Move } | { refusal: CaseRefusal } {
+  if (req.withdraw) return onWithdraw(facts, as, req);
   if (req.overtaken || req.takeUp) return onOwnerWait(facts, as, req);
   if (req.waitOn && req.resolve) {
     return {
@@ -294,7 +373,8 @@ export function sayMove(
     !answeredInLog &&
     !sameSeat(facts.waitingOn, as)
   ) {
-    const missing = notYoursWay(facts, facts.waitingOn, as);
+    const own = facts.raised && !facts.raised.withdrawn && sameSeat(facts.raised.by, as);
+    const missing = `${notYoursWay(facts, facts.waitingOn, as)}${own ? '. You raised this wait: where it no longer holds, take it back with withdraw { reason, evidence }' : ''}`;
     return {
       refusal: refusal(
         'CASE_NOT_YOURS_TO_MOVE',

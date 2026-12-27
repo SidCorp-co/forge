@@ -5412,6 +5412,13 @@
       "when": 1857081600000,
       "tag": "0858_the_product_guides_teach_what_their_doors_expect",
       "breakpoints": true
+    },
+    {
+      "idx": 859,
+      "version": "7",
+      "when": 1857168000000,
+      "tag": "0859_a_raised_wait_can_be_withdrawn_by_its_raiser",
+      "breakpoints": true
     }
   ]
 }

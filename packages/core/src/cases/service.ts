@@ -254,6 +254,24 @@ async function answerInLog(
   return { ok: true };
 }
 
+async function raisedWait(tx: Tx, caseId: string): Promise<CaseFacts['raised']> {
+  const [entry] = await tx
+    .select({
+      role: caseMessages.authorRole,
+      projectId: caseMessages.authorProjectId,
+      move: caseMessages.move,
+    })
+    .from(caseMessages)
+    .where(and(eq(caseMessages.caseId, caseId), inArray(caseMessages.move, ['wait', 'withdrawn'])))
+    .orderBy(desc(caseMessages.seq))
+    .limit(1);
+  if (!entry) return undefined;
+  return {
+    by: { role: entry.role, projectId: entry.projectId },
+    withdrawn: entry.move === 'withdrawn',
+  };
+}
+
 /** The refusal in front of every write by a seat: the voice, the seat, the grant, an open case. */
 async function seatRefusal(
   actor: CaseActor,
@@ -299,7 +317,8 @@ export async function sayInCase(
           ),
         )
       : undefined;
-    const facts = { ...locked.facts, ownerWord, answeredIn, overtaken };
+    const raised = await raisedWait(tx, caseId);
+    const facts = { ...locked.facts, ownerWord, answeredIn, overtaken, raised };
     const made = sayMove(facts, as.seat, req, new Date());
     if ('refusal' in made) return made.refusal;
     const { move } = made;
@@ -330,7 +349,8 @@ export async function sayInCase(
       body: req.body,
       options: req.options ?? null,
       recommendation: req.recommendation ?? null,
-      evidence: req.overtaken?.evidence ?? null,
+      evidence: req.overtaken?.evidence ?? req.withdraw?.evidence ?? null,
+      reason: req.withdraw?.reason ?? null,
     });
     await tx
       .update(cases)
@@ -347,12 +367,13 @@ export async function sayInCase(
       .where(eq(cases.id, caseId));
     // the wait's seat is told once, when the wait is made: a say that leaves it waiting on the same seat wakes nobody
     const was = locked.facts.waitingOn;
-    if (move.waitingOn && !(was && sameSeat(was, move.waitingOn))) {
+    if (move.move !== 'withdrawn' && move.waitingOn && !(was && sameSeat(was, move.waitingOn))) {
       await emitSeatWoken(tx, caseId, locked.facts.projectId, move.waitingOn, 'waiting');
     }
     // a master's say reaches the room agent that asked it, in the thread it asked from (ISS-1606)
     if (
       move.move !== 'overtaken' &&
+      move.move !== 'withdrawn' &&
       (as.seat.role === 'master' || as.seat.role === 'peer_master')
     ) {
       await emitEvent(tx, 'case.masterSaid', {
