@@ -121,6 +121,15 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/name that thread’s first message id/i, /chat rid/i],
   },
   {
+    name: 'a room set up in five hand steps that still went unanswered: ISS-2327',
+    card: 'rooms.setup',
+    source: 'ISS-2327: #GetContent on forge-dev, 2026-12-27, bound healthy and answered by nobody',
+    situation: 'A person asks for a chat room about the project',
+    bad: 'the group, the bot, the people and the binding were made by hand and the room called ready',
+    good: 'call rooms.setup and call the room working only where its state is working',
+    teaches: [/call rooms\.setup/i, /working only where the state is working/i],
+  },
+  {
     name: 'masters and runs closing work with no audit, their misses read nowhere',
     card: 'audit.self',
     source: 'ISS-1251 judge, 2026-11-16 at 4efa1e10: misses came only from room agents',

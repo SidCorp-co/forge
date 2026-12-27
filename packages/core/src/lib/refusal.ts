@@ -33,6 +33,15 @@ export class RefusalError extends Error {
     this.name = 'RefusalError';
   }
 
+  /** What the message opens with where something was written before the refusal. */
+  opening?: string;
+
+  /** This refusal saying it stopped part way, so no door answers "nothing written" over a half. */
+  leftPartWay(): this {
+    this.opening = 'refused part way, what was made stays: ';
+    return this;
+  }
+
   /** Data a client acts on beside the sentence, answered as the envelope's `details`. */
   details?: unknown;
 
@@ -45,11 +54,10 @@ export class RefusalError extends Error {
 
 /** The envelope a thrown refusal answers with, its own sentence kept where it carries one. */
 export function thrownEnvelope(err: RefusalError): RefusalEnvelope {
-  const envelope = refusalEnvelope(
-    err.refusals,
-    err.fallbackCode,
-    err.detail === undefined ? {} : { detail: err.detail },
-  );
+  const envelope = refusalEnvelope(err.refusals, err.fallbackCode, {
+    ...(err.detail === undefined ? {} : { detail: err.detail }),
+    ...(err.opening === undefined ? {} : { opening: err.opening }),
+  });
   return err.details === undefined ? envelope : { ...envelope, details: err.details };
 }
 
@@ -88,7 +96,7 @@ function withWay(r: Refusal): Refusal {
 export function refusalEnvelope(
   refusals: readonly Refusal[],
   fallbackCode: string,
-  fixed: { status?: RefusalStatus; detail?: string } = {},
+  fixed: { status?: RefusalStatus; detail?: string; opening?: string } = {},
 ): RefusalEnvelope {
   const ordered = ranked(refusals.map(withWay));
   const lead = ordered[0];
@@ -96,7 +104,7 @@ export function refusalEnvelope(
   const list = ordered.map((o) => o.refusal);
   const codes = [...new Set(list.map((r) => r.code))];
   const code = codes.length === 1 && codes[0] ? codes[0] : fallbackCode;
-  const message = `${WRITE_REFUSED}${list.map((r) => `${r.code} at ${r.path || '/'}: ${r.detail}`).join('; ')}`;
+  const message = `${fixed.opening ?? WRITE_REFUSED}${list.map((r) => `${r.code} at ${r.path || '/'}: ${r.detail}`).join('; ')}`;
   return {
     type: refusalType(code),
     title: refusalTitle(code),

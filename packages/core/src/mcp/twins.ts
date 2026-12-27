@@ -124,6 +124,7 @@ export const REST_TWINS: Readonly<Record<string, readonly string[]>> = {
   'cases.say': ['POST /api/cases/:caseId/messages'],
   'cases.join': ['POST /api/cases/:caseId/participants'],
   'audit.self': ['POST /api/projects/:id/self-audits'],
+  'rooms.setup': ['POST /api/projects/:id/support/room-setups'],
   // a master's seed of reference sources went over REST (16 calls on forge, 2026-11-16) and counted
   // on no card while references.add read 0 (ISS-1251 c3): each route runs what its action runs
   'references.add': ['POST /api/projects/:id/reference-sources'],

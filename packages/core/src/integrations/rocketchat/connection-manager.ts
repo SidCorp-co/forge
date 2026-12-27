@@ -31,6 +31,7 @@ import {
   roomHandlers,
   supportRoomHandler,
   takeDeciderReply,
+  takeRoomProbe,
   tellConnectionLive,
 } from './room-handlers.js';
 import { buildRoutes, type Route } from './room-routing.js';
@@ -299,6 +300,7 @@ class RocketChatConnectionManager {
   private async route(connectionId: string, m: RocketChatIncomingMessage): Promise<void> {
     const ac = this.conns.get(connectionId);
     if (!ac) return;
+    if (m.userId === ac.botUserId) await takeRoomProbe({ connectionId, ac, m });
     if (decideSkip(m, ac.botUserId)) return;
     // the bindings as they are now: a message is answered under the config saved before it arrived,
     // never under a copy taken when the socket was dialled (REQ-75 r5)

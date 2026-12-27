@@ -1,0 +1,1 @@
+**A chat room is set up and proven in one act.** `rooms.setup` (`POST /api/projects/:id/support/room-setups`) creates the group, binds it, proves a test line reaches the project before anyone is added, and refuses a failed step by name; a room with no live master answers `set_up_not_answered`, never `working` (ISS-2327).

@@ -30,6 +30,22 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
+    file: 'support/room-setup-tool.ts',
+    reason:
+      "the rooms.setup door's description and card (ISS-2327), read by the agent calling it, never posted in a room",
+  },
+  {
+    file: 'support/room-setup-routes.ts',
+    reason:
+      'the permission the setup door declares (ISS-2327), read in the API contract, not a room',
+  },
+  {
+    file: 'support/room-setup.ts',
+    phrase: 'whose rooms its own master voices',
+    reason:
+      'a refusal of the setup door (ISS-2327), answered to the admin or master calling it, never posted in a room',
+  },
+  {
     file: 'support/room-unanswered.ts',
     phrase: 'its master is ',
     reason:

@@ -120,7 +120,7 @@ async function stillOwed(rows: readonly Waiting[], now: Date): Promise<Set<strin
   return owed;
 }
 
-async function masterAbsence(projectId: string): Promise<string | null> {
+export async function masterAbsence(projectId: string): Promise<string | null> {
   const down = await readStandDown(projectId);
   if (down) return `its master is ${standDownSaid(down)}`;
   const serving = await masterServingOf(projectId);

@@ -18,6 +18,7 @@ import {
   provideBriefGrantGate,
   provideConnectionLive,
   provideDeciderReply,
+  provideRoomProbe,
   provideSupportRoomHandler,
 } from '../integrations/rocketchat/index.js';
 import { provideAccountGrants } from '../lib/authz.js';
@@ -53,6 +54,7 @@ import { registerSupportReplay } from './reply-replay-release.js';
 import { registerSupportResults, tellAllResults } from './result.js';
 import { roomAccountGrant } from './room-grant.js';
 import { hearBoundRooms, owedAfterRedial } from './room-hearing.js';
+import { takeRoomProbe } from './room-probe.js';
 import { superviseRoomSessions } from './room-session-watch.js';
 import { SUPPORT_SESSION_MARKER } from './rooms.js';
 import { tellSlotFilled } from './secret-receipts.js';
@@ -97,6 +99,7 @@ export { SUPPORT_REST_CARDS } from './rest-cards.js';
 export { roomAgentAbsence } from './room-agent-seat.js';
 export { roomConductLines } from './room-conduct.js';
 export { citedRoomDecision } from './room-decisions.js';
+export { forgeRoomsTool } from './room-setup-tool.js';
 export { unhandledRoomMessagesOwed } from './rooms-unhandled.js';
 export { supportRoutes } from './routes.js';
 export { RULE_CARD_RULE, ruleCheckOf, ruleFindingsOwed } from './rule-findings.js';
@@ -200,6 +203,7 @@ export function registerSupportRooms(): void {
     );
   });
   provideDeciderReply(takeDeciderReply);
+  provideRoomProbe(takeRoomProbe);
   provideDeciderRoomLanguage(deciderRoomLanguage);
   // a group an outside bot answers joins the channel agent only through its switch (REQ-77 BC-16)
   provideAgentSwitchGate(agentSwitchGate);
