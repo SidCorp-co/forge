@@ -1,1 +1,0 @@
-**One run covers several requirements.** Declare it with `--requirement REQ-1,REQ-2` under any role; its record, brief and run views list each, and only a judging role records verdicts and reads testing secrets.

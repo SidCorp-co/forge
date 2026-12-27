@@ -1,1 +1,0 @@
-**GitLab writes answer for what happened.** A merge request or approval GitLab took is reported as standing, and a create with no usable answer is `HOST_OUTCOME_UNKNOWN`, never nothing written (ISS-2289).

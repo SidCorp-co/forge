@@ -1,1 +1,0 @@
-**A judge runs a command with a credential or session without seeing it.** `forge-runner judge-exec` hands one service credential or signed-in session to a command, replaces it in the output and writes no file.

@@ -1,1 +1,0 @@
-**A master starts with no chat plugin it was not given.** Every Claude plugin outside forge, forge-codemap, the language servers and `[plugins]` names is off in a master; `plugins.master-plugins` adds one.

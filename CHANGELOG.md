@@ -9,6 +9,111 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1168] - 2026-12-27
+
+Release runs read container logs; rooms, deploys and release pages say where they stand
+
+### Added
+
+- **A judge runs a command with a credential or session without seeing it.** `forge-runner judge-exec` hands one service credential or signed-in session to a command, replaces it in the output and writes no file.
+- **Client seats.** A project admin can give a customer a seat that shows only that person's requests in plain statuses with expected dates, what waits on them and what was released, and nothing technical.
+- **A release run reads its target's running log.** It is read-only, only for applications the deploy binding names, with their variable values blanked; a missing binding or a write is refused by name.
+- **The integrations table shows an open breaker.** Hovering it tells how many deploys failed, when and why (ISS-2280).
+- **Request logs name the client address.** It is the one the trusted proxy saw (ISS-2292).
+- **A service's environment can now be changed.** Lowering it from prod waits for approval, an agent cannot remove a prod service, and each service shows which actions wait.
+- **A message nobody answers reaches someone.** After five minutes the owners are alarmed once, and in a master-voiced room the master is woken and a stood-down or absent one named (ISS-2327).
+- **One run covers several requirements.** Declare it with `--requirement REQ-1,REQ-2` under any role; its record, brief and run views list each, and only a judging role records verdicts and reads testing secrets.
+- **A voicing master is handed the product debt.** While it is above zero, the master voicing a project's rooms is told once a day, and the guide says how it backfills (ISS-2325).
+- **The master draft check names your earlier posts in the thread** by time and first words, and says when the thread could not be read (ISS-2287).
+- **An organization ruling holds its own rule card.** A project write can no longer copy the ruling to card it, and a rule write answers the card it left. (ISS-2286)
+- **Activate or roll back a taught text.** A project admin does both from the edit drawer, giving a reason to roll back. (ISS-2286)
+- **One judge run covers a batch.** A verdict names its recording run, and the roster judgement takes a `run`, refusing issues that run was not declared over (ISS-2329).
+- **A master asks for a credential itself.** In a room it voices, `POST .../support/master-secret-links` gives the link or one-time write address for one slot, and the master hears when it is filled.
+- **A shipped release's note can be corrected.** A project admin replaces one issue's note; the release keeps who, why and what it said before.
+- **A drafted release can be held.** By date or condition, with a lift; issues that join a held draft are named (ISS-2279).
+- **A chat room is set up in one act.** `rooms.setup` creates it, proves a message reaches the project, then adds people; a failed step is refused by name, and no room without a master reads `working` (ISS-2327).
+- **Reading a builder run, or a project's list of them, says where it stands.** `standing` is `open`, `finished` or `superseded`, by the rule the owed line counts with (ISS-2284).
+- **The project home shows what is at risk.** The Delivery stage counts stuck issues beside those running and opens that list (ISS-2291).
+- **A wait can be taken back.** The seat that raised it gives a reason and evidence: the wait and its follow-up end, and it never reads as the owner's answer (ISS-2282).
+
+### Changed
+
+- **Secrets are changed where variables are.** One table adds, edits, reveals and deletes both; `PUT`/`PATCH`/list on `/secrets` answer 308 to `/variables`, and `GET .../reveal` is audited.
+- **A person's attention and home load with fewer read waves.** Placing the draft release asks only which waiting issues hold a criterion, and criterion classes are read beside their verdicts.
+- **Room agents and direct masters are handed the room-reply skill itself**, not only the guide's name (ISS-2318).
+- **The room-reply check names each rule it finds broken**, and now reads for an outcome-first line, a question's reason, costs and reply shape; a link or status list asks nothing (ISS-2318, ISS-2287).
+- **Product guides say what their doors expect.** Held breakdown slices, reading a revision back, the goal lines an agree reads, and who cards an organization rule. (ISS-2286)
+- **Declare a batch's judge once.** The verdict refusal and the guides say to declare one run over every issue; a judge reports a missing issue to its master (ISS-2329).
+- **The issue-status guides teach the close of a reopen on its passes.** The `issue-lifecycle` design (revision 31, proposed) draws it on `reopen → closed`, and the issue machine is pinned to it (ISS-2093).
+- **A reopened issue with nothing new to land closes on later passes.** Each live criterion needs a pass recorded after the reopen; without one, every close is refused naming it.
+- **A release page reads at a glance.** Date, place, proof count and your one act sit together; unproven criteria are named, and no commit or issue key shows (ISS-2326).
+- **Released rows show their proof.** Every row of the release list carries its proof bar (ISS-2326).
+- **A second deploy beside the release job is stopped.** It is refused `RELEASE_DEPLOY_JOB_HOLDS` unless `overReleaseJob` names that job (ISS-2279).
+- **A running release says where its job stands.** Waiting for a slot or being worked, and that the cut dispatched it (ISS-2279).
+- **Every dropdown is the design kit's.** Pickers no longer open the operating system's own list, and lint refuses a raw select by file (ISS-2291).
+
+### Fixed
+
+- **An agent is served only commands it can claim.** A machine's history still lists other projects' commands; the agent's poll no longer does (ISS-2280).
+- **An open deploy breaker says why.** The binding status names the failure, time, count and what closes it, and the master is told when on-land deploys stop (ISS-2280).
+- **A declared run can read.** A master's run uses the project's declared reads by any of its ids, and each read is kept on every issue it works (ISS-2280).
+- **The metrics query door parses PromQL.** Every selector must keep the project's own label, and label-rewriting functions are refused by name (ISS-2280).
+- **A server command names its service's environment.** A staging service on a production cluster reads staging; one that declares none reads unknown (ISS-2280).
+- **An open deploy breaker closes itself.** The hourly health sweep probes it after its cooldown, keeping what opened and closed it; a connection a person turned off stays off (ISS-2280).
+- **A secret write records the real client address.** A writer can no longer choose it through `x-forwarded-for` behind the trusted proxy (ISS-2292).
+- **A prod service now holds its writes for approval, even on a staging machine.** This covers command orders and the Coolify door; a service declaring no environment follows its machine.
+- **The merge check runs a test when a file it reads by path changes.** A fixture changed alone used to select no test, or reuse an old pass.
+- **The merge check runs every test there is.** Argument-tree and ops tests now run, a focused `.only` test fails it, and a test no collection can select is refused.
+- **The upload migration misses no write made while it copies.** It re-reads until nothing is new, and a `--check-retirement` dry run keeps old storage while any attachment is unreadable.
+- **A check notice can be read where a master is told to read it.** The context read and the thread read take a `check:<name>:<firing>` thread and answer with the notice held, to the project it is owed to.
+- **The card page finds a door however it is asked.** `guides/doors.md?door=` answers a route whose parameters are named or filled another way, and opens a group a map prints (`releases.*`) as the list of its doors.
+- **A refused body says each fault first.** Every fault and its path lead the refusal, and the debts door and card say what a `red` is, with an example.
+- **A master is told how to close a fact that changes nothing.** Its owed line and the refusal it gets from a room act both name the settle call; `support.silent` stays a room agent's own act.
+- **A steward is shown how one script makes several calls without the token in the file.** The brief names a variable given on the command that runs the script.
+- **The checkout page and agent-setup say which sessions reach the project.** `forge-runner api` and `forge` use a project's credential only in a session the box started for it; both pages name what any other session uses.
+- **A later bot line no longer files a message as answered.** A message read back from chat under Forge's reply to an earlier one is handed on and alarmed like any other (ISS-2327).
+- **A bound chat room is never deaf in silence.** It is read back after a redial, a saved binding or new activity, and one that cannot be read is told to its owners with what the chat server answered (ISS-2327).
+- **GitLab writes answer for what happened.** A merge request or approval GitLab took is reported as standing, and a create with no usable answer is `HOST_OUTCOME_UNKNOWN`, never nothing written (ISS-2289).
+- **Member grants are never made permanent in silence.** A members PATCH carrying a field it does not take, such as `expiresAt`, is refused naming it (ISS-2289).
+- **Channel inbox agrees with unanswered.** `owesReply` is false once a document is answered, held by a person, or has a reply waiting at the approve gate (ISS-2289).
+- **Reporter-data deletion takes every text.** It now replaces the item's messages and repeat reports too (ISS-2289).
+- **A Rocket.Chat binding must name a group.** An active one naming none in `rids` or `outsideRids` is refused `ROCKETCHAT_BINDING_NO_ROOM` instead of reading healthy and hearing nothing (ISS-2289).
+- **One issue per feedback item.** A triage, its proposal or its accept that would file a second issue beside a standing one is refused `FEEDBACK_ISSUE_STANDING` naming it (ISS-2289).
+- **Closing a run the box already ended frees its issues.** `run close` sends its core close; where core keeps the session, the reply names it, why and who can end it.
+- **A master can edit or delete its own answer to a check**, within the same window and checks as its other room posts (ISS-2287).
+- **An expected time, a promise on approval or an approval option is no released claim**, and the draft check now says the released refusal a post would meet (ISS-2287).
+- **A refusal that asks for a record link now spells this deployment's web address**, or says none is set, never a placeholder (ISS-2287).
+- **Card examples are calls their doors take.** The triage and events cards also say the limits their doors refuse on. (ISS-2286)
+- **A master starts with no chat plugin it was not given.** Every Claude plugin outside forge, forge-codemap, the language servers and `[plugins]` names is off in a master; `plugins.master-plugins` adds one.
+- **A checkout fetches from the core that bound it.** The git helper the runner writes names that runner’s config directory, so a box paired with two cores serves each checkout its own credential. Bind an older checkout again.
+- **Every recent release is asked for its one judgement.** A release overtaken by a later ship within three days is no longer left unjudged, and a judged one is never asked for a second roster call.
+- **Drafted notes stay off release pages.** A note drafted from an issue title no longer shows as a change on a released version (ISS-2326).
+- **A finish on an ended release run is never dropped.** It records what the record lacks, or is refused `RELEASE_FINISH_STANDS` (ISS-2279).
+- **A release names who merges its requests.** Where a person merges them nothing says the agent will, and a held merge is not owed (ISS-2279).
+- **A server rollback records the image it kept.** It fails by name when another image runs, and Kubernetes restores a tagged image by the digest its pods ran (ISS-2323).
+- **Server rollback and backup records read whole.** Image ids, host-built image references and dump file names show as reported; a value under an image field that is no image says so (ISS-2323).
+- **A criterion declared judged after release no longer blocks approval.** The refusal of an unproven criterion names that lane (ISS-2276).
+- **A draft declared live takes `version: null`.** A carried issue no shipped release holds is recorded so and waits for the next release (ISS-2276).
+- **The owed live-verdict line names each release’s commit.** A verdict is not recorded at another commit and then read as none (ISS-2276).
+- **A requirement verdict list says what counts and why not.** `run` is named as a session id, and a skip keeps the commit or release it named (ISS-2276).
+- **A skip no longer takes a pass away.** A criterion passed at a commit and later skipped at a release reads earned; a fail stays a fail (ISS-2276).
+- **A master is no longer told a finished builder run is open.** A composition kept for up to 15 minutes drops runs finished since, and reads a full slot count again (ISS-2284).
+- **judge-login sends the environment's own web origin when the sign-in secret names none.** A refused sign-in says which Origin was sent, where it came from, and who may set `signInOrigin` (ISS-2284).
+- **A sign-in secret that names `loginUrl` and no `loginRoute` now signs in.** judge-login uses that URL's path, and a refusal says so and how to set `loginRoute` without reading the secret (ISS-2284).
+- **An interactive Claude pane stuck at a dialog is now reported.** After five minutes at one, the box owner is told its folder and how to resume it, and no key is sent (ISS-2284).
+- **`run owner` no longer offers a builder that cannot be reached.** Where its process has ended or the box restarted, it says the builder is gone and to dispatch a fresh one (ISS-2284).
+- **A master told its run slots are full is told what holds them.** The count is read now, and a slot no standing run accounts for is named (ISS-2284).
+- **A project's master creates script schedules (ISS-2328).** Outside strict it was refused though its card said otherwise. Other kinds, and naming project secrets, still need `project.admin`; cards and guide say so.
+- **Collecting an old window places far-apart messages.** A thread's unplaced messages are now read where each one sits, so a wide gap between them no longer fails the whole receiver turn (ISS-2109).
+- **Ask Agent lists the room of the page you are on, however old.** Its loading line reads in sentence case and no longer sits under New conversation (ISS-2291).
+
+### Security
+
+- **Calls to addresses people typed dial only public hosts.** Source hosts, chat, deploy probes and MCP relays refuse an address that resolves inside, redirects included.
+- **`forge-runner judge-login` signs in over public addresses only.** A sign-in route that resolves to a private or loopback address is refused by name, and no proxy is used.
+- **A route with no sign-in gate states why.** The contract generator refuses, by name, one that says neither that it is public nor which credential its handler checks.
+- **Core's redirected calls keep their credentials on the origin they were sent to.** A redirect to another scheme, host or port now carries no token, custom key headers included.
+
 ## [0.4.0-dev.1167] - 2026-12-27
 
 Undo reasons open in full, faster issue lists and steadier room answers

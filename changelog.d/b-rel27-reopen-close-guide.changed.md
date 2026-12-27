@@ -1,1 +1,0 @@
-**The issue-status guides teach the close of a reopen on its passes.** The `issue-lifecycle` design (revision 31, proposed) draws it on `reopen → closed`, and the issue machine is pinned to it (ISS-2093).
