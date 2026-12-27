@@ -1,1 +1,0 @@
-**The judging guide teaches one roster call per shipped release.** A judging run reads the release's head and roster, then records every verdict in one call, with a worked body and where each uncarried criterion goes.

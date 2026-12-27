@@ -9,6 +9,34 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1163] - 2026-12-27
+
+The evening message names untracked asks, and guides teach only calls Forge accepts
+
+### Added
+
+- **A steward grades its verdicts and notes on lines of their own.** Its rubric adds checks for evidence, build, current state and repeated verdicts, and its closing step lists every line the done door accepts.
+- **A master posts a picture from its checkout by naming its path.** `forge-runner api` reads it, refusing a path out of the checkout, a non-picture or an oversize file, and posts nothing.
+
+### Changed
+
+- **The issue-flow guide names what a build and a proof cover.** A build runs its project's pre-gate checks, reruns a load-bound timing test alone, walks each named element, locale and control, and tests every state a criterion names.
+- **The guides say how a gate waits and what an issue records.** Gate waits time out, a builder is folded after its report, asked evidence goes on the issue, and long output is attached (ISS-2285).
+- **A judge knows what a fail moves before writing one.** It reopens the issue at once, `awaiting_release` included; the judging guide says what to record while issues stay put (ISS-2285).
+- **The single-source-of-truth agreement says a rewrite is written from understanding.** Its rule and detail now say never by regex, search-replace or mechanical substitution, beside the rule that a rewrite carries every earlier point.
+
+### Fixed
+
+- **The audit.self card shows a REST example its door accepts.** The example over REST carries no projectId, and the card names each role's rubric lines.
+- **A steward is shown the body a requirement comment takes,** and a master's audit counts a criterion honestly recorded as not yet run as a true record (ISS-2285).
+- **The dispatch guides print every run declare as the CLI takes it.** The direct-mode declare is a whole command, `--from` is said to need `--cut` there and in `run declare --help`, and a runner refusing `--name` is answered.
+- **A builder under a direct-mode master stops at a committed branch.** The issue-flow guide says it pushes nothing and reports its head, and the direct-mode brief carries the line that the master lands.
+- **The direct-mode guide receives this release's text.** It now replaces the entry the guide currently holds, keeping the sentence on freeing a run an earlier session left, so a deploy no longer skips it in silence.
+- **The judging guide teaches one roster call per shipped release.** A judging run reads the release's head and roster, then records every verdict in one call, with a worked body and where each uncarried criterion goes.
+- **A steward reads its item again right before each write.** A runner steward also reads a door's card before its first call, and its brief sends it to the item's standing row instead of saying the item holds none.
+- **The room-kind read can compare room sessions with old Babo.** Old Babo replies now count, shared rooms read only the project's threads, and only the next message corrects a guess.
+- **The owner's evening message names an ask a master took without marking it.** An ask answered with no mark, promise or record is listed, and the master is told how to record it.
+
 ## [0.4.0-dev.1162] - 2026-12-27
 
 Store a shared secret once for the organisation; projects declare it and read it

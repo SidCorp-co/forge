@@ -1,1 +1,0 @@
-**The single-source-of-truth agreement says a rewrite is written from understanding.** Its rule and detail now say never by regex, search-replace or mechanical substitution, beside the rule that a rewrite carries every earlier point.

@@ -1,1 +1,0 @@
-**The dispatch guides print every run declare as the CLI takes it.** The direct-mode declare is a whole command, `--from` is said to need `--cut` there and in `run declare --help`, and a runner refusing `--name` is answered.
