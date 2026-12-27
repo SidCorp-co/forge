@@ -90,6 +90,12 @@ describe('ISS-1603 c6: a wait on the owner open a day after his thread was told 
     );
     const due = await owed();
     expect(due).toMatchObject([{ raisedAt: null, surfaced: { row: row.id, thread: tech } }]);
+    await rows(
+      sql`UPDATE support_actions SET external_id = 'owner-wait:' || (input->>'wait') || ':2000-01-01T00:00:00.000Z' WHERE id = ${row.id}::uuid`,
+    );
+    expect(await owed(), 'a touched record restarted the day').toMatchObject([
+      { surfaced: { row: row.id } },
+    ]);
     const early = await insertAction({
       roomId: row.room,
       projectId: w.projectId,

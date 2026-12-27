@@ -7,6 +7,7 @@ import type {
   TreeBranchView,
   TreeDecisionView,
   TreeNodeState,
+  TreeNodesView,
   TreeNodeView,
   TreePrecedentsView,
   UnplacedView,
@@ -80,36 +81,42 @@ const archivedNow = (): SQL =>
     lte(conversationNodes.lastTouchedAt, new Date(Date.now() - TREE_ARCHIVE_IDLE_MS)),
   ) as SQL;
 
-/** What a read of points leaves out by default: the archived ones, which are fetched on request. */
 const archivedFilter = (mode: 'include' | 'only' | undefined): SQL | undefined =>
   mode === 'include' ? undefined : mode === 'only' ? archivedNow() : not(archivedNow());
 
-export async function readNodes(
-  viewer: Channel,
-  opts: {
-    states?: readonly TreeNodeState[] | undefined;
-    archived?: 'include' | 'only' | undefined;
-    across?: 'room' | undefined;
-  },
-): Promise<TreeNodeView[]> {
+type NodesOptions = {
+  states?: readonly TreeNodeState[] | undefined;
+  archived?: 'include' | 'only' | undefined;
+  across?: 'room' | undefined;
+  after?: string | undefined;
+};
+
+export async function readNodePage(viewer: Channel, opts: NodesOptions): Promise<TreeNodesView> {
   const states = opts.states && opts.states.length > 0 ? [...opts.states] : ['open', 'waiting'];
-  const where =
-    opts.across === 'room'
-      ? inArray(conversationNodes.conversationId, [viewer.id, ...viewer.siblings])
-      : eq(conversationNodes.conversationId, viewer.id);
+  const threads = opts.across === 'room' ? [viewer.id, ...viewer.siblings] : [viewer.id];
+  const after = opts.after
+    ? sql`(${conversationNodes.createdAt}, ${conversationNodes.id}) > (SELECT n.created_at, n.id FROM conversation_nodes n WHERE n.id = ${opts.after} AND ${inArray(sql`n.conversation_id`, threads)})`
+    : undefined;
   const rows = await db
     .select()
     .from(conversationNodes)
     .where(
       and(
-        where,
+        inArray(conversationNodes.conversationId, threads),
         inArray(conversationNodes.state, states as TreeNodeState[]),
         archivedFilter(opts.archived),
+        after,
       ),
     )
-    .orderBy(asc(conversationNodes.createdAt))
-    .limit(TREE_LIMITS.listMax);
-  return rows.map(nodeView);
+    .orderBy(asc(conversationNodes.createdAt), asc(conversationNodes.id))
+    .limit(TREE_LIMITS.listMax + 1);
+  const nodes = rows.slice(0, TREE_LIMITS.listMax).map(nodeView);
+  const capped = rows.length > nodes.length;
+  return { nodes, capped, next: capped ? (nodes.at(-1)?.id ?? null) : null };
+}
+
+export async function readNodes(viewer: Channel, opts: NodesOptions): Promise<TreeNodeView[]> {
+  return (await readNodePage(viewer, opts)).nodes;
 }
 
 export async function readOpenAsks(viewer: Channel): Promise<TreeAskView[]> {

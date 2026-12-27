@@ -91,6 +91,7 @@ export const TREE_REFUSAL_CODES = [
 	"TREE_DECISION_HOLDS",
 	/** A reparent that would make a point its own ancestor. */
 	"TREE_PARENT_CYCLE",
+	"TREE_ROOT_SUBJECT_HELD",
 	/** The conversation's scope holds several projects and none was named, or the one named is not in it. */
 	"TREE_PROJECT_INVALID",
 	/** The person is no live person of this conversation. */
@@ -102,6 +103,7 @@ export const TREE_REFUSAL_CODES = [
 	"TREE_ASK_UNKNOWN",
 	/** The ask is settled already and takes no further move. */
 	"TREE_ASK_SETTLED",
+	"TREE_DECISION_SOURCE_MISSING",
 	/** The evidence is not an inbound message of this conversation written by the person who decided. */
 	"TREE_DECISION_EVIDENCE_INVALID",
 	/** The standing decision was made by another person, and the new one is neither theirs nor an admin's. */
@@ -122,6 +124,7 @@ export const TREE_REFUSAL_STATUSES = {
 	TREE_ASK_UNKNOWN: 404,
 	TREE_PLACEMENT_REVISION_TAKEN: 409,
 	TREE_NODE_CLOSED: 409,
+	TREE_ROOT_SUBJECT_HELD: 409,
 	TREE_DECISION_HOLDS: 409,
 	TREE_ASK_OUTSTANDING: 409,
 	TREE_ASK_DECIDED: 409,
@@ -275,7 +278,8 @@ export const recordDecisionRequestSchema = z
 						"evidence takes transcript message ids (uuid); resolve a chat's own message id with GET /api/conversations/<id>/tree/message?externalId=<chat id>",
 				}),
 			)
-			.min(1).max(TREE_LIMITS.evidenceMax),
+			.max(TREE_LIMITS.evidenceMax)
+			.default([]),
 		/** Where it holds ("project" by default): a site, an order, a release. */
 		scope: z.string().trim().min(1).max(TREE_LIMITS.subjectMax).optional(),
 		basis: z.enum(TREE_DECISION_BASES).default("stated"),
@@ -295,13 +299,14 @@ export type RecordDecisionRequest = z.infer<typeof recordDecisionRequestSchema>;
 export const TREE_ARCHIVED_READS = ["include", "only"] as const;
 
 export const TREE_NODES_SHAPE =
-	"?state=open|waiting|decided|closed|dropped (repeatable), ?archived=include|only, ?across=room";
+	"?state=open|waiting|decided|closed|dropped (repeatable), ?archived=include|only, ?across=room, ?after=<the `next` of the page before>";
 export const treeNodesQuerySchema = z.strictObject({
 	state: z
 		.union([z.enum(TREE_NODE_STATES), z.array(z.enum(TREE_NODE_STATES))])
 		.optional(),
 	archived: z.enum(TREE_ARCHIVED_READS).optional(),
 	across: z.literal("room").optional(),
+	after: z.uuid().optional(),
 });
 
 export const TREE_BRANCH_SHAPE =
@@ -386,12 +391,6 @@ export interface PlaceView {
 	/** True where this (message, revision) was placed already: nothing new was written. */
 	already: boolean;
 	placed: TreePlacedView[];
-	sameSubject?: {
-		node: string;
-		subject: string;
-		alsoOn: string[];
-		hint: string;
-	}[];
 }
 
 export interface TreeAskView {
@@ -429,6 +428,15 @@ export interface TreeDecisionView {
 	visibility: TreeVisibility;
 	supersededBy: string | null;
 	decidedAt: string;
+	recordedAt: string;
+	sourceMessage: string | null;
+	saidAt: string | null;
+}
+
+export interface TreeNodesView {
+	nodes: TreeNodeView[];
+	capped: boolean;
+	next: string | null;
 }
 
 /** A decision that stands, with how it matched the case a lookup was made for. */

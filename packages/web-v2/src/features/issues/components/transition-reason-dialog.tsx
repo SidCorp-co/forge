@@ -14,8 +14,8 @@ import type { IssueStatus, WaitingCause } from "../types";
 import { endsTheIssue, MootQuestions, useMootQuestions } from "./moot-questions";
 
 export type ReasonStatus = (typeof REASON_REQUIRED_STATUSES)[number];
-/** ISS-1257 — a close the server refused because questions on the issue are still open. */
-export type DialogMode = ReasonStatus | "void_questions";
+/** `void_questions`: a close refused over open questions (ISS-1257); `undo_drop`: a drop taken back (ISS-2314). */
+export type DialogMode = ReasonStatus | "void_questions" | "undo_drop";
 
 interface CopySpec {
   title: string;

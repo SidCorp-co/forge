@@ -7,7 +7,7 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { readProjectDocument } from '../project-config/index.js';
 import { OWNER_WAIT_TOOL, waitsOfTheOwner } from './owner-wait-surface.js';
 import { answersOfRow, MASTER_POST, postAnswersOf } from './thread-answer.js';
-import { projectWaits } from './wait-reminder-waits.js';
+import { projectWaits, type Wait } from './wait-reminder-waits.js';
 
 const OWNER_WAIT_DAY_MS = 24 * 60 * 60_000;
 const SURFACED_LOOKBACK_MS = 30 * OWNER_WAIT_DAY_MS;
@@ -30,6 +30,7 @@ export async function ownerWaitsPastADay(
     .select({
       row: supportActions.id,
       externalId: supportActions.externalId,
+      round: sql<string | null>`${supportActions.input}->>'round'`,
       wait: sql<string>`${supportActions.input}->>'wait'`,
       rid: supportRooms.rid,
       thread: supportActions.thread,
@@ -57,8 +58,12 @@ export async function ownerWaitsPastADay(
     decider,
     project.owner,
   );
-  const open = new Set(waits.map((w) => `owner-wait:${w.id}:${w.since}`));
-  const due = surfacedAll.filter((s) => s.externalId !== null && open.has(s.externalId));
+  const first = [...surfacedAll].sort((a, b) => a.at.getTime() - b.at.getTime());
+  const told = waits.flatMap((w) => {
+    const s = first.find((row) => isToldOf(w, row));
+    return s && w.since ? [{ w, since: w.since, s }] : [];
+  });
+  const due = told.map((t) => t.s);
   if (due.length === 0) return [];
   const raises = await db
     .select({ at: supportActions.createdAt, named: sql<unknown>`${postAnswersOf}` })
@@ -74,24 +79,30 @@ export async function ownerWaitsPastADay(
         )}]::text[]`,
       ),
     );
-  return due.flatMap((s) => {
-    const w = waits.find((x) => x.id === s.wait);
-    if (!w?.since) return [];
+  return told.map(({ w, since, s }) => {
     const dayMark = s.at.getTime() + OWNER_WAIT_DAY_MS;
     const raised = raises
       .filter((r) => r.at.getTime() >= dayMark && answersOfRow(r.named).includes(s.row))
       .map((r) => r.at)
       .sort((a, b) => a.getTime() - b.getTime())[0];
-    return [
-      {
-        wait: w.id,
-        ask: w.ask,
-        link: w.link,
-        since: w.since,
-        owes: w.owes.map((o) => o.name),
-        surfaced: { row: s.row, rid: s.rid, thread: s.thread, at: s.at.toISOString() },
-        raisedAt: raised ? raised.toISOString() : null,
-      },
-    ];
+    return {
+      wait: w.id,
+      ask: w.ask,
+      link: w.link,
+      since,
+      owes: w.owes.map((o) => o.name),
+      surfaced: { row: s.row, rid: s.rid, thread: s.thread, at: s.at.toISOString() },
+      raisedAt: raised ? raised.toISOString() : null,
+    };
   });
+}
+
+function isToldOf(
+  w: Wait,
+  row: { wait: string; round: string | null; externalId: string | null },
+): boolean {
+  if (row.wait !== w.id) return false;
+  if (row.round !== null) return row.round === w.round;
+  // a row from before rounds were kept: a case's wait is told apart by its start, another by its id
+  return !w.id.startsWith('case:') || row.externalId === `owner-wait:${w.id}:${w.since}`;
 }

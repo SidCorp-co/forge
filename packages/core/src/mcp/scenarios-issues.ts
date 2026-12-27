@@ -48,6 +48,15 @@ export const ISSUE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/send `act` close or reopen with the `reason`/i, /the way back is this door only/i],
   },
   {
+    name: 'a mistaken drop taken back instead of filed again: ISS-2314',
+    card: 'POST /api/issues/:id/undo',
+    source: 'ISS-2314 (FB-1396): a dropped issue had no way back but a replacement issue',
+    situation: 'An issue was dropped by mistake two days ago',
+    bad: 'a replacement issue was filed, losing the key, history and edges',
+    good: 'send the undo act drop with the reason the drop was a mistake',
+    teaches: [/send `act` drop with the `reason`/i, /file no replacement issue/i],
+  },
+  {
     name: 'a run naming the catalogued pattern its change follows',
     card: 'POST /api/issues/:id/patterns',
     source: `${USE}: 72 patterns named by runs, 1 refused`,

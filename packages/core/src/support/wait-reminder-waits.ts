@@ -12,6 +12,7 @@ import {
 } from '@forge/contracts/support-technical';
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { readNeedsYouDecisions } from '../assistant/index.js';
+import { casesWaitingOnOwner } from '../cases/index.js';
 import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import { agentQuestions } from '../db/schema-questions.js';
@@ -40,6 +41,7 @@ export interface Wait {
   recommended: string | null;
   /** When it was last touched, ISO; null where the record holds no time. */
   since: string | null;
+  round?: string;
   owes: Ower[];
   /** The Forge page that opens it, absolute. */
   link: string;
@@ -116,6 +118,11 @@ function linkOf(slug: string, d: NeedsYouDecision, issueOf: ReadonlyMap<string, 
   return `${project}/approvals`;
 }
 
+const roundOf = (d: NeedsYouDecision): string =>
+  d.id.startsWith('case:')
+    ? String(d.touchedAt)
+    : String(d.answers.map((a) => a.body?.revision).find((r) => r !== undefined) ?? '');
+
 /** The issue each question decision is asked on, by documentId. */
 async function questionIssues(keys: readonly string[]): Promise<Map<string, string>> {
   const ids = keys.filter((k) => /^[0-9a-f-]{36}$/i.test(k));
@@ -191,6 +198,9 @@ export async function projectWaits(
       else byId.set(d.id, { d, owes: [userId] });
     }
   }
+  for (const c of await casesWaitingOnOwner(projectId)) {
+    if (c.overtaken) byId.delete(`case:${c.id}`);
+  }
   const held = [...byId.values()];
   const issueOf = await questionIssues(held.map(({ d }) => d.key));
   const mentions = await mentionsOf([...people.keys()], namespace);
@@ -202,6 +212,7 @@ export async function projectWaits(
         d.entity === 'question' ? askWords(d.question, 'question') : askWords(d.title, 'decision'),
       recommended: recommendedLabel ? plainWords(recommendedLabel, 'its recommended answer') : null,
       since: d.touchedAt,
+      round: roundOf(d),
       owes: owes.map((userId) => ({
         userId,
         name: people.get(userId) ?? userId,

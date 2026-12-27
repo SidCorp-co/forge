@@ -30,8 +30,8 @@ const view: CaseView = {
   ...waiting,
   participants: [],
   log: [
-    { seq: 1, by: { role: "room_agent", projectId: PROJECT, userId: null }, move: "say", body: "The person reports a blank preview.", options: null, recommendation: null, at },
-    { seq: 2, by: { role: "master", projectId: PROJECT, userId: null }, move: "wait", body: "Which of the two?", options: [{ label: "Restart" }, { label: "Roll back" }], recommendation: "Restart", at },
+    { seq: 1, by: { role: "room_agent", projectId: PROJECT, userId: null }, move: "say", body: "The person reports a blank preview.", options: null, recommendation: null, evidence: null, at },
+    { seq: 2, by: { role: "master", projectId: PROJECT, userId: null }, move: "wait", body: "Which of the two?", options: [{ label: "Restart" }, { label: "Roll back" }], recommendation: "Restart", evidence: null, at },
   ],
 };
 const path = (route: string, key: string, id: string) => route.replace(key, id).replace(/^\/api/, "");
@@ -72,6 +72,16 @@ describe("one case", () => {
     fireEvent.click(screen.getByRole("button", { name: "Roll back" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ as: "owner", body: "Roll back" });
+  });
+
+  it("shows the evidence of an overtaken wait and lets the owner take it up", async () => {
+    const record = { seq: 3, by: { role: "master" as const, projectId: PROJECT, userId: null }, move: "overtaken" as const, body: "It shipped.", options: null, recommendation: null, evidence: "ISS-41 closed", at };
+    const calls = fakeCore((c) => ({ body: c.method === "GET" ? { ...view, log: [...view.log, record] } : view }));
+    renderWithQuery(<CaseScreen caseId={ASKED} slug="forge" canAnswer />);
+    expect((await screen.findByTestId("case-latest")).textContent).toContain("ISS-41 closed");
+    fireEvent.click(screen.getByRole("button", { name: "Keep it mine" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ as: "owner", body: "Keep it mine", takeUp: true });
   });
 
   it("shows no composer on a resolved case, only its outcome", async () => {

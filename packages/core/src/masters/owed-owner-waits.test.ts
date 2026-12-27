@@ -15,7 +15,7 @@ const none = {
   contentLanguage: 'en',
 } as unknown as Owed;
 const proxy: OwnerWaitOwed = {
-  wait: 'case:71a6',
+  wait: 'release:v0.5.0:release.approve',
   ask: 'Approve release 0.5.0',
   link: 'https://forge.test/p/proxy/releases/0.5.0',
   since: '2026-12-25T14:09:00.000Z',
@@ -36,6 +36,15 @@ describe('a wait on the owner past a day, on the master’s pass', () => {
     expect(line).toContain('"answers":["<row>"]');
     expect(line).toContain('row row-1');
     expect(masterWork([], owed, 'direct', FREE).owed).toBe(1);
+  });
+
+  it('sends the master to a case’s log first and names the call that records it overtaken', () => {
+    const line = owedLine({ ...none, ownerWaitsToRaise: [{ ...proxy, wait: 'case:4ee55f5b' }] });
+    expect(line).toContain('case 4ee55f5b, https://');
+    expect(line).toContain('read its log first (`forge-runner api cases/<caseId>`)');
+    expect(line).toContain('"overtaken":{"evidence":');
+    expect(line.indexOf('read its log first')).toBeLessThan(line.indexOf('Raise each'));
+    expect(owedLine({ ...none, ownerWaitsToRaise: [proxy] })).not.toContain('overtaken');
   });
 
   it('once raised it is held: said on every later nudge, never counted, never asked again', () => {

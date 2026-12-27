@@ -60,7 +60,6 @@ export interface Channel {
   shape: string;
   adapter: string;
   visibility: TreeVisibility;
-  /** The projects the room is about, sorted. */
   scope: string[];
   placed?: string | null;
   siblings: string[];
@@ -344,6 +343,9 @@ export function askView(row: typeof conversationAsks.$inferSelect): TreeAskView 
   };
 }
 
+export const ruledAt = (row: { saidAt: Date | null; createdAt: Date }): Date =>
+  row.saidAt ?? row.createdAt;
+
 export function decisionView(row: typeof conversationDecisions.$inferSelect): TreeDecisionView {
   return {
     id: row.id,
@@ -362,17 +364,23 @@ export function decisionView(row: typeof conversationDecisions.$inferSelect): Tr
     state: row.state,
     visibility: row.visibility,
     supersededBy: row.supersededBy,
-    decidedAt: iso(row.createdAt),
+    decidedAt: iso(ruledAt(row)),
+    recordedAt: iso(row.createdAt),
+    sourceMessage: row.sourceMessageId,
+    saidAt: row.saidAt ? iso(row.saidAt) : null,
   };
 }
 
-export async function evidenceRefusal(
+export type Evidence = { refusal: TreeRefusal } | { source: { id: string; saidAt: Date } };
+
+export async function evidenceOf(
   tx: Executor,
   conversationId: string,
   person: RoomPerson,
   evidence: string[],
   statement: string,
-): Promise<TreeRefusal | null> {
+): Promise<Evidence> {
+  let source: { id: string; saidAt: Date } | null = null;
   for (const [i, id] of evidence.entries()) {
     const m = await messageOf(tx, conversationId, id);
     const byPerson =
@@ -382,13 +390,25 @@ export async function evidenceRefusal(
         (person.externalKey && m.authorKey === person.externalKey));
     if (!m || !byPerson) {
       return {
-        code: 'TREE_DECISION_EVIDENCE_INVALID',
-        path: `/evidence/${i}`,
-        detail: `${id} is ${m ? `a message ${m.role === 'user' ? 'another person wrote' : `of the ${m.role}`}` : 'no message of this room'}: a decision stands on the transcript messages the person who decided wrote, so name those of ${person.label ?? person.key}`,
+        refusal: {
+          code: 'TREE_DECISION_EVIDENCE_INVALID',
+          path: `/evidence/${i}`,
+          detail: `${id} is ${m ? `a message ${m.role === 'user' ? 'another person wrote' : `of the ${m.role}`}` : 'no message of this room'}: a decision stands on the transcript messages the person who decided wrote, so name those of ${person.label ?? person.key}`,
+        },
       };
     }
     const copied = statementCopiesRefusal(statement, m.content, '/statement');
-    if (copied) return copied;
+    if (copied) return { refusal: copied };
+    if (!source || m.createdAt > source.saidAt) source = { id: m.id, saidAt: m.createdAt };
   }
-  return null;
+  if (!source) {
+    return {
+      refusal: {
+        code: 'TREE_DECISION_SOURCE_MISSING',
+        path: '/evidence',
+        detail: `a decision of ${person.label ?? person.key} names the message they said it in: send its transcript id in \`evidence\` (GET /api/conversations/${conversationId}/tree/message?externalId=<chat id> resolves a chat id). Its time is read from that message, never from when you record it`,
+      },
+    };
+  }
+  return { source };
 }

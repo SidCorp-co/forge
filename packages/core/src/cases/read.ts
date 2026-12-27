@@ -75,6 +75,7 @@ const messageViewOf = (m: CaseMessageRow): CaseMessageView => ({
   body: m.body,
   options: m.options,
   recommendation: m.recommendation,
+  evidence: m.evidence,
   at: m.createdAt.toISOString(),
 });
 

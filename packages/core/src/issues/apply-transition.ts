@@ -29,6 +29,7 @@ import { type MovedCriterion, postMovedOut, type UnmetInput } from './close-in-s
 import { closeRecordsVerdicts, recordCloseVerdicts } from './criteria/close-verdicts.js';
 import { expireBlocksEdgesOnDrop, type UnblockedDependent } from './drop-cascade.js';
 import { postDropUnblockNotices } from './drop-unblock.js';
+import { afterDropUndo, type DropUndo, dropUndoVerdict } from './drop-undo.js';
 import { supersedeMergeOnReopen } from './merge-record.js';
 import {
   type AwaitedDesignRef,
@@ -168,6 +169,11 @@ async function moveIssue(
     });
   }
 
+  if (fromStatus === 'dropped') {
+    const undo = await dropUndoVerdict(db, issue, options.transitionReason, { to: toStatus });
+    if ('fault' in undo)
+      throw transitionRefused(undo.fault.code, undo.fault.detail, undo.fault.details);
+  }
   if (options.recovery === true) refuseOffRecoveryEdge(fromStatus, toStatus);
   const recovering = options.recovery === true;
   if (!recovering) {
@@ -262,11 +268,16 @@ type TransitionWriteResult = {
   parkQuestion: ParkQuestion | null;
 };
 
-async function writeWorkStateOfMove(tx: TransitionTx, input: TransitionWriteInput): Promise<void> {
+async function writeWorkStateOfMove(
+  tx: TransitionTx,
+  input: TransitionWriteInput,
+  undo: DropUndo | null,
+): Promise<void> {
   const { issue, fromStatus, toStatus, step } = input;
   const enteringPark = PARK_STATUSES.includes(toStatus);
   const leavingPark = PARK_STATUSES.includes(fromStatus);
-  if (enteringPark && !leavingPark) await setLeftStatus(tx, issue.id, fromStatus);
+  const left = undo ? undo.leftOnPark : fromStatus;
+  if (enteringPark && !leavingPark) await setLeftStatus(tx, issue.id, left);
   if (!enteringPark && leavingPark) await setLeftStatus(tx, issue.id, null);
   await setWorkStep(tx, issue.id, step, new Date(), { reportedBy: 'issue.transitioned' });
 }
@@ -290,6 +301,8 @@ async function supersedeOnReopen(
 async function executeTransitionWrite(input: TransitionWriteInput): Promise<TransitionWriteResult> {
   const { issue, fromStatus, toStatus, actor, options, recovering } = input;
   const by = authorOf(actor);
+  // an undone drop puts `reopen` back as it stood: it sends no work back, so it counts and supersedes nothing
+  const newReopen = toStatus === 'reopen' && fromStatus !== 'dropped';
   let unblockedDependents: UnblockedDependent[] = [];
   const facts = await readIssueMoveFacts({
     issue,
@@ -300,6 +313,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
     unmet: options.unmet,
   });
   const failReturned: { note: string | null } = { note: null };
+  const dropUndone: { value: DropUndo | null } = { value: null };
   const closeMoves: { moves: MovedCriterion[] } = { moves: [] };
   const closeJudge = toStatus === 'closed' ? await readJudge(issue.projectId) : null;
   let movedOut: string[] = [];
@@ -311,7 +325,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
       expect: fromStatus,
       recovery: recovering,
       set: {
-        reopenCount: toStatus === 'reopen' ? sql`${issues.reopenCount} + 1` : issues.reopenCount,
+        reopenCount: newReopen ? sql`${issues.reopenCount} + 1` : issues.reopenCount,
         waitingKind: toStatus === 'needs_info' ? (options.waitingKind ?? null) : null,
         updatedAt: sql`now()`,
       } as never,
@@ -335,6 +349,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         failReturned,
         closeMoves,
         undo: options.undo,
+        dropUndone,
       }),
       beforeWrite: async (tx) => {
         const archiveRefusal = await archiveRefusalForTransition(tx, issue.id, toStatus);
@@ -390,14 +405,15 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
       afterWrite: async (tx, rows) => {
         const row = rows[0];
         if (!row) return;
-        await recordMove(tx, moveOf(input, row.reopenCount));
-        await writeWorkStateOfMove(tx, input);
+        await recordMove(tx, moveOf(input, row.reopenCount, dropUndone.value));
+        await writeWorkStateOfMove(tx, input, dropUndone.value);
+        if (dropUndone.value) await afterDropUndo(tx, issue, by, dropUndone.value);
         await stallsOfMove(tx, {
           ...{ issue, fromStatus, toStatus, parkQuestion: parked.question },
           ...{ awaitsMerge: Boolean(options.awaitsMerge), aboutItem: aboutsItem(options.about) },
           defect: input.defect ?? null,
         });
-        if (toStatus === 'reopen') await supersedeOnReopen(tx, issue.projectId, issue.id, actor);
+        if (newReopen) await supersedeOnReopen(tx, issue.projectId, issue.id, actor);
         if (failReturned.note) {
           await postIssueNotice({ issueId: issue.id, authorId: by, body: failReturned.note }, tx);
         }

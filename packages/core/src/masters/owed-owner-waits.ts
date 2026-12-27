@@ -3,15 +3,20 @@ import type { OwnerWaitOwed } from './ports.js';
 
 const HELD_NAMED_MAX = 3;
 
+const caseOf = (o: OwnerWaitOwed) =>
+  o.wait.startsWith('case:') ? o.wait.slice('case:'.length) : null;
+
+const READ_A_CASE_FIRST = ` For a wait that is a case, read its log first (\`forge-runner api cases/<caseId>\`): where later events overtook it, do not raise it but record that, which takes it off these lists with no post (\`forge-runner api cases/<caseId>/messages -X POST -d '{"as":"master","body":"<what overtook it>","overtaken":{"evidence":"<issue, release, sha or log entry>"}}'\`).`;
+
 const owesOf = (o: OwnerWaitOwed) => (o.owes.length ? o.owes.join(', ') : 'the owner');
 
 export function ownerWaitsToRaiseLine(waits: readonly OwnerWaitOwed[] | undefined): string {
   if (!waits?.length) return '';
   const named = waits.map(
     (o) =>
-      `"${o.ask}" (${o.link}), on ${owesOf(o)}, told in thread ${o.surfaced.thread} of room ${o.surfaced.rid} at ${o.surfaced.at}, row ${o.surfaced.row}`,
+      `"${o.ask}" (${caseOf(o) ? `case ${caseOf(o)}, ` : ''}${o.link}), on ${owesOf(o)}, told in thread ${o.surfaced.thread} of room ${o.surfaced.rid} at ${o.surfaced.at}, row ${o.surfaced.row}`,
   );
-  return ` ${waits.length} wait${agrees(waits.length, '', 's')} on the owner ${agrees(waits.length, 'has', 'have')} stood a day unanswered since his technical thread was told: ${named.join('; ')}. Raise each once in that thread, in your own words and his language: what is asked, your recommendation and its link (\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"thread":"<thread>","rid":"<room>","text":"…","answers":["<row>"]}'\`). Naming the row in \`answers\` records the raise; after it the wait is listed as held on him, and you do not ask a third time.`;
+  return ` ${waits.length} wait${agrees(waits.length, '', 's')} on the owner ${agrees(waits.length, 'has', 'have')} stood a day unanswered since his technical thread was told: ${named.join('; ')}.${waits.some(caseOf) ? READ_A_CASE_FIRST : ''} Raise each ${waits.some(caseOf) ? 'still standing ' : ''}once in that thread, in your own words and his language: what is asked, your recommendation and its link (\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"thread":"<thread>","rid":"<room>","text":"…","answers":["<row>"]}'\`). Naming the row in \`answers\` records the raise; after it the wait is listed as held on him, and you do not ask a third time.`;
 }
 
 export function ownerWaitsHeldLine(waits: readonly OwnerWaitOwed[] | undefined): string {

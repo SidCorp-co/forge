@@ -234,3 +234,40 @@ export function replacementRefusal(
   }
   return null;
 }
+
+export const SUBJECT_FIELDS = ['issue', 'commit'] as const;
+
+type Rooted = { id: string; projectId: string | null; fields: TreeFields };
+
+const subjectValue = (fields: TreeFields, field: string): string =>
+  String(fields[field] ?? '')
+    .trim()
+    .toLowerCase();
+
+// Refused rather than taught, like a second ask: shown-after teaching left one issue on 11 roots (ISS-2109 D4).
+export function rootSubjectRefusal(
+  node: Rooted,
+  before: Pick<Rooted, 'fields'> | null,
+  openRoots: readonly Rooted[],
+  path: string,
+): TreeRefusal | null {
+  for (const field of SUBJECT_FIELDS) {
+    const value = subjectValue(node.fields, field);
+    if (value === '' || (before && subjectValue(before.fields, field) === value)) continue;
+    const held = openRoots.filter(
+      (r) =>
+        r.id !== node.id &&
+        subjectValue(r.fields, field) === value &&
+        (r.projectId === node.projectId || r.projectId === null || node.projectId === null),
+    );
+    const [first] = held;
+    if (!first) continue;
+    const others = held.length > 1 ? ` (and ${held.length - 1} more)` : '';
+    return {
+      code: 'TREE_ROOT_SUBJECT_HELD',
+      path,
+      detail: `open root ${first.id}${others} already carries ${field} ${node.fields[field]}: one case is one tree. Put this message under it (act attach with node ${first.id}, any kind) or change it (act update); a point already open joins it by act reparent with parent ${first.id}. A point about another case does not carry this ${field}`,
+    };
+  }
+  return null;
+}

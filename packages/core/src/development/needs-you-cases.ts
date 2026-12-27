@@ -56,7 +56,12 @@ export async function caseDecisionsOf(
       opens: null,
       question: clip(c.body, 2000),
       changes: 'Your answer is recorded and the case goes on.',
-      impact: 'The case waits on you; they hold their ask.',
+      impact: c.overtaken
+        ? clip(
+            `Recorded as overtaken, so no reminder repeats it: ${c.overtaken.body} Evidence: ${c.overtaken.evidence}`,
+            600,
+          )
+        : 'The case waits on you; they hold their ask.',
       recommended:
         chosen >= 0 && recommendation
           ? { answerId: `option-${chosen + 1}`, why: clip(recommendation, 600), by: 'asker' }

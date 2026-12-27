@@ -116,6 +116,12 @@ export const issuesApi = {
       }),
     }),
 
+  undoDrop: (id: string, reason: string) =>
+    apiClient<{ id: string; status: IssueStatus }>(`/issues/${id}/undo`, {
+      method: "POST",
+      body: JSON.stringify({ act: "drop", reason }),
+    }),
+
   /** `GET /api/issues/:id/cost-summary` — usage rollup for the issue. `id` is
    *  the display key as often as the row uuid (ISS-1160); `projectId` is what
    *  lets a key resolve. */

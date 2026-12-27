@@ -2,7 +2,7 @@
 // recommendation, the answer, and the earlier rounds folded until opened. The owner's answer lands in
 // the case as a say; core refuses one he may not make, by name, and the line shows it.
 
-import type { CaseMessageView, CaseView } from "@forge/contracts/cases";
+import { type CaseMessageView, type CaseView, overtakenEntry } from "@forge/contracts/cases";
 import { useState } from "react";
 import { Button, Disclosure, ErrorState, LoadingState, PageContainer, PageTitle, StatusChip, Textarea } from "@/design";
 import { formatApiError } from "@/lib/api/error";
@@ -23,6 +23,11 @@ function Round({ m }: { m: CaseMessageView }) {
         <time dateTime={m.at} title={time.dateTime(m.at)}>{time.age(m.at)}</time>
       </p>
       <p className="m-0 whitespace-pre-wrap text-14 text-fg">{m.body}</p>
+      {m.evidence ? (
+        <p className="m-0 text-12 text-muted">
+          {t("cases.evidence")}: {m.evidence}
+        </p>
+      ) : null}
     </li>
   );
 }
@@ -34,9 +39,17 @@ function Answer({ view }: { view: CaseView }) {
   const [outcome, setOutcome] = useState("");
   const last = [...view.log].reverse().find((m) => m.options && m.options.length > 0);
   const recommended = last?.recommendation ?? null;
+  const overtaken = waitsOnOwner(view) && overtakenEntry(view.log, (m) => m.by.role) !== undefined;
   const send = (body: string) => say.mutate({ as: "owner", body }, { onSuccess: () => setText("") });
   return (
     <section aria-label={t("cases.answer")} className="flex flex-col gap-3" data-testid="case-answer">
+      {overtaken ? (
+        <div>
+          <Button size="sm" variant="secondary" loading={say.isPending} onClick={() => say.mutate({ as: "owner", body: t("cases.takeUp"), takeUp: true })}>
+            {t("cases.takeUp")}
+          </Button>
+        </div>
+      ) : null}
       {last?.options ? (
         <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
           {last.options.map((o) => {

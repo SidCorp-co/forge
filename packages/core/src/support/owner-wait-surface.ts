@@ -120,6 +120,7 @@ async function surfaceProject(
       input: {
         note: surfaceNote(wait, now),
         wait: wait.id,
+        round: wait.round,
         ...(room.projectId === project.id ? {} : { for: project.id }),
       },
       externalId: `owner-wait:${wait.id}:${wait.since}`,

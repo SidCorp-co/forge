@@ -103,6 +103,8 @@ export const ISSUE_TRANSITION_REFUSAL_CODES = [
 	"UNDO_NOT_REOPENED_FROM_CLOSE",
 	/** The edge a wrongful close's undo takes, sent through the transition door instead of the undo door. */
 	"UNDO_ONLY_BY_ACT",
+	"UNDO_WINDOW_EXPIRED",
+	"UNDO_EDGE_CYCLE",
 	/** A body key the move does not take, `note` among them: named, with the keys it does (ISS-566). */
 	"TRANSITION_FIELD_UNKNOWN",
 	/** `cause` or `evidence` on a move whose target is not `reopen`: only a reopen names a cause (ISS-927). */
@@ -170,7 +172,7 @@ export const REASON_REQUIRED_STATUSES = [
 export const PARK_STATUSES: readonly IssueStatus[] = ["needs_info", "on_hold"];
 
 /** Where a park is entered from, and so where its return may land. */
-const PARKABLE_STATUSES: readonly IssueStatus[] = [
+export const PARKABLE_STATUSES: readonly IssueStatus[] = [
 	"open",
 	"reopen",
 	"in_progress",
@@ -273,6 +275,7 @@ export const ISSUE_GUARDS = [
 	"fail_routed",
 	"filing_released",
 	"undone",
+	"drop_undone",
 ] as const;
 export type IssueGuard = (typeof ISSUE_GUARDS)[number];
 
@@ -281,6 +284,17 @@ export type IssueGuard = (typeof ISSUE_GUARDS)[number];
 export const ISSUE_ADMIT_PERMISSION = "issues.admit";
 
 const MOVE = "project.write";
+
+export const DROP_UNDO_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+export const DROP_RESTORABLE_STATUSES: readonly IssueStatus[] = [
+	"draft",
+	"open",
+	"reopen",
+	"approved",
+	"awaiting_release",
+	"on_hold",
+];
 
 /** Where a design-only issue may close from once its design revisions are approved: every live
  *  status but the two parks, which return only to the status they left, cross or drop (REQ-2 BC-9),
@@ -346,8 +360,9 @@ export const ISSUE_MACHINE = defineMachine({
 		"b65627cc",
 		"a7a32987",
 		"c32a2a12",
+		"a346678a",
 	],
-	design: { flow: "issue-lifecycle", revision: 27 },
+	design: { flow: "issue-lifecycle", revision: 28 },
 	states: ISSUE_STATUSES,
 	initial: ISSUE_INITIAL_STATUSES,
 	terminal: ISSUE_TERMINAL_STATUSES,
@@ -506,6 +521,16 @@ export const ISSUE_MACHINE = defineMachine({
 			guards: ["undone", "merged"],
 		},
 
+		...DROP_RESTORABLE_STATUSES.map(
+			(to): IssueEdge => ({
+				from: "dropped",
+				to,
+				act: "drop.undone",
+				permission: MOVE,
+				guards: ["drop_undone"],
+			}),
+		),
+
 		...fromEach(DESIGN_CLOSABLE_STATUSES, "closed", {
 			act: "design.delivered",
 			permission: MOVE,
@@ -580,8 +605,10 @@ export function issueMovesFrom(
 			(e) =>
 				!e.guards.includes("fail_routed") || (designOnly && e.to === "closed"),
 		)
-		// a wrongful close's undo is the undo door's named act (ISS-1653), never a menu's
-		.filter((e) => !e.guards.includes("undone"))
+		// an undo (ISS-1653, ISS-2314) is the undo door's named act, never a menu's
+		.filter(
+			(e) => !e.guards.includes("undone") && !e.guards.includes("drop_undone"),
+		)
 		// an owed filing's close is its release's, made by the shipped-in record and never from a menu
 		.filter(
 			(e) =>

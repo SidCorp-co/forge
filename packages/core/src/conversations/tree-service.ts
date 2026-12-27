@@ -20,7 +20,7 @@ import {
 } from '../db/schema-conversation-tree.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import type { Executor } from './db-executor.js';
-import { SUBJECT_FIELDS } from './receiver-reads.js';
+import { assertRootSubject } from './tree-root.js';
 import { fieldsRefusal, fingerprintOf, statementCopiesRefusal } from './tree-rules.js';
 import {
   abort,
@@ -31,6 +31,7 @@ import {
   nodeView,
   projectOf,
   refuse,
+  ruledAt,
   type TreeOutcome,
   treeAbort,
 } from './tree-shared.js';
@@ -82,7 +83,7 @@ async function holdsDecision(
     'TREE_DECISION_HOLDS',
     path,
     d
-      ? `node ${node.id} stands on decision ${d.id}, made by ${d.decidedByLabel ?? d.decidedByKey} at ${d.createdAt.toISOString()}; ${what} would contradict it. A later message does not replace a decision: only a new decision of ${d.decidedByLabel ?? d.decidedByKey} or a project administrator does, with POST /api/conversations/${node.conversationId}/tree/decisions on the same subject`
+      ? `node ${node.id} stands on decision ${d.id}, made by ${d.decidedByLabel ?? d.decidedByKey} at ${ruledAt(d).toISOString()}; ${what} would contradict it. A later message does not replace a decision: only a new decision of ${d.decidedByLabel ?? d.decidedByKey} or a project administrator does, with POST /api/conversations/${node.conversationId}/tree/decisions on the same subject`
       : `node ${node.id} is decided; ${what} is refused`,
   );
 }
@@ -149,6 +150,7 @@ async function applyAct(
         })
         .returning();
       if (!row) throw new Error('conversations: opening a point returned no row');
+      await assertRootSubject(tx, channel, row, null, `${at}/fields`);
       return row;
     }
     case 'attach': {
@@ -198,6 +200,7 @@ async function applyAct(
         .where(eq(conversationNodes.id, node.id))
         .returning();
       if (!row) throw new Error('conversations: updating a point returned no row');
+      await assertRootSubject(tx, channel, row, node, `${at}/fields`);
       return row;
     }
     case 'close': {
@@ -230,6 +233,9 @@ async function applyAct(
         .where(eq(conversationNodes.id, node.id))
         .returning();
       if (!row) throw new Error('conversations: reparenting a point returned no row');
+      if (node.parentId !== null) {
+        await assertRootSubject(tx, channel, row, null, `${at}/parent`);
+      }
       return row;
     }
   }
@@ -316,11 +322,6 @@ export async function placeMessage(
           placedBy: actorUserId,
         });
       }
-      const sameSubject = await sameSubjectOfOpened(
-        tx,
-        channel,
-        placed.filter((p) => p.act === 'open').map((p) => p.node),
-      );
       return {
         ok: true as const,
         value: {
@@ -328,7 +329,6 @@ export async function placeMessage(
           revision: req.revision,
           already: false,
           placed: placed.map((p) => ({ act: p.act, node: nodeView(p.node) })),
-          ...(sameSubject.length > 0 ? { sameSubject } : {}),
         },
       };
     });
@@ -337,48 +337,6 @@ export async function placeMessage(
     if (aborted) return { ok: false, refusals: aborted };
     throw err;
   }
-}
-
-async function sameSubjectOfOpened(
-  tx: Executor,
-  channel: Channel,
-  opened: readonly NodeRow[],
-): Promise<NonNullable<PlaceView['sameSubject']>> {
-  if (opened.length === 0) return [];
-  const roots = await tx
-    .select()
-    .from(conversationNodes)
-    .where(
-      and(
-        inArray(conversationNodes.conversationId, [channel.id, ...channel.siblings]),
-        inArray(conversationNodes.state, ['open', 'waiting']),
-        sql`${conversationNodes.parentId} IS NULL`,
-      ),
-    );
-  const out: NonNullable<PlaceView['sameSubject']> = [];
-  for (const node of opened) {
-    for (const field of SUBJECT_FIELDS) {
-      const value = node.fields[field];
-      if (typeof value !== 'string' || value.trim() === '') continue;
-      const alsoOn = roots
-        .filter(
-          (r) =>
-            r.id !== node.id &&
-            String(r.fields[field] ?? '')
-              .trim()
-              .toLowerCase() === value.trim().toLowerCase(),
-        )
-        .map((r) => r.id);
-      if (alsoOn.length === 0) continue;
-      out.push({
-        node: node.id,
-        subject: `${field} ${value}`,
-        alsoOn,
-        hint: `the new root and ${alsoOn.length} open root(s) carry ${field} ${value}: if it is one case, join them (act reparent on ${node.id} with parent ${alsoOn[0]}); if it is a separate point, leave it`,
-      });
-    }
-  }
-  return out;
 }
 
 async function nodesById(tx: Executor, ids: readonly string[]): Promise<Map<string, NodeRow>> {

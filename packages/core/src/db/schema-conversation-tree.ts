@@ -204,6 +204,8 @@ export const conversationDecisions = pgTable(
       onDelete: 'set null',
     }),
     evidence: uuid('evidence').array().notNull(),
+    sourceMessageId: uuid('source_message_id'),
+    saidAt: timestamp('said_at', { withTimezone: true }),
     nodeId: uuid('node_id').references(() => conversationNodes.id, { onDelete: 'set null' }),
     state: text('state', { enum: TREE_DECISION_STATES }).notNull().default('effective'),
     basis: text('basis', { enum: TREE_DECISION_BASES }).notNull().default('stated'),
@@ -235,6 +237,10 @@ export const conversationDecisions = pgTable(
     visibilityChk: check(
       'conversation_decisions_visibility_chk',
       sql`${t.visibility} IN (${inList(TREE_VISIBILITIES)})`,
+    ),
+    saidChk: check(
+      'conversation_decisions_said_chk',
+      sql`${t.basis} <> 'stated' OR (${t.saidAt} IS NOT NULL AND ${t.sourceMessageId} IS NOT NULL)`,
     ),
     evidenceChk: check('conversation_decisions_evidence_chk', sql`cardinality(${t.evidence}) >= 1`),
     supersededChk: check(

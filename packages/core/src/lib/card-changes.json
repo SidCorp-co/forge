@@ -170,9 +170,9 @@
     "by": "ISS-2040"
   },
   "POST /api/conversations/:id/tree/decisions": {
-    "hash": "bad3735e8066da67",
-    "on": "2026-12-22",
-    "by": "ISS-2052"
+    "hash": "9bc66c1993ca49c3",
+    "on": "2026-12-27",
+    "by": "ISS-2109"
   },
   "POST /api/conversations/:id/tree/nodes/:node/archive": {
     "hash": "962db2d9386e8236",
@@ -180,9 +180,9 @@
     "by": "ISS-2040"
   },
   "POST /api/conversations/:id/tree/place": {
-    "hash": "e0f607db7d56ae1a",
-    "on": "2026-12-21",
-    "by": "ISS-2040"
+    "hash": "1fc67844ba91fd33",
+    "on": "2026-12-27",
+    "by": "ISS-2109"
   },
   "POST /api/devices/me/questions": {
     "hash": "933b060effa35a0a",
@@ -340,9 +340,9 @@
     "by": "ISS-1865"
   },
   "POST /api/issues/:id/undo": {
-    "hash": "f38e6c0aae59fdbd",
-    "on": "2026-12-08",
-    "by": "ISS-1698"
+    "hash": "c85c70f2f6e15715",
+    "on": "2026-12-27",
+    "by": "ISS-2314"
   },
   "POST /api/issues/:id/verdicts": {
     "hash": "0c864300a8d0830e",
@@ -1245,9 +1245,9 @@
     "by": "ISS-1536"
   },
   "cases.say": {
-    "hash": "f3b45cfdccb65cd6",
-    "on": "2026-12-03",
-    "by": "ISS-1536"
+    "hash": "cc2b8561b0905bf1",
+    "on": "2026-12-27",
+    "by": "ISS-1603"
   },
   "channel.contracts": {
     "hash": "c06a11ebf39482e2",

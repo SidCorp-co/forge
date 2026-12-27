@@ -6,7 +6,7 @@ import { and, eq, or } from 'drizzle-orm';
 import { conversationDecisions } from '../db/schema-conversation-tree.js';
 import type { Executor } from './db-executor.js';
 import { keyOf } from './tree-rules.js';
-import { refuse, type TreeOutcome } from './tree-shared.js';
+import { refuse, ruledAt, type TreeOutcome } from './tree-shared.js';
 
 export async function askDecided(
   tx: Executor,
@@ -36,6 +36,6 @@ export async function askDecided(
   return refuse(
     'TREE_ASK_DECIDED',
     node && decided.nodeId === node ? '/node' : '/subject',
-    `decision ${decided.id} already settles this: ${decided.decidedByLabel ?? decided.decidedByKey} decided "${decided.statement}" (${decided.subject}) on ${decided.createdAt.toISOString()}; act on it and ask nothing again. Only a person who disagrees replaces it, with POST /api/conversations/${conversationId}/tree/decisions on the same subject`,
+    `decision ${decided.id} already settles this: ${decided.decidedByLabel ?? decided.decidedByKey} decided "${decided.statement}" (${decided.subject}) on ${ruledAt(decided).toISOString()}; act on it and ask nothing again. Only a person who disagrees replaces it, with POST /api/conversations/${conversationId}/tree/decisions on the same subject`,
   );
 }

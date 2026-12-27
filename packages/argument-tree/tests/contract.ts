@@ -174,6 +174,7 @@ export function runContract(name: string, factory: Factory): void {
       expect(codes(await tool('place', { message: m(1), acts: [{ act: 'open', kind: 'fact', statement: 'a different reading' }] }))).toEqual(['TREE_PLACEMENT_REVISION_TAKEN /revision']);
       expect(codes(await tool('place', { message: a(1), acts: [{ act: 'open', kind: 'fact', statement: 'an assistant message' }] }))).toEqual(['TREE_MESSAGE_UNKNOWN /message']);
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'reparent', node: root, parent: root }] }))).toEqual(['TREE_PARENT_CYCLE /acts/0/parent']);
+      expect(codes(await tool('place', { message: m(7), acts: [{ act: 'open', kind: 'fact', statement: 'the refund fix again', fields: { issue: 'iss-1' } }] }))).toEqual(['TREE_ROOT_SUBJECT_HELD /acts/0/fields']);
       const again = must(await tool('place', { message: m(1), acts: [{ act: 'open', kind: 'question', statement: 'Whether the refund fix ships today', fields: { issue: 'ISS-1' } }] })) as { already: boolean };
       expect(again.already).toBe(true);
       expect((must(await tool('nodes', {})) as unknown[]).length).toBe(nodes.length);
@@ -197,6 +198,7 @@ export function runContract(name: string, factory: Factory): void {
       expect(branch.openAsks).toHaveLength(1);
       expect(branch.decisions).toHaveLength(1);
       await expect(JSON.stringify(normalise(branch), null, 2)).toMatchFileSnapshot(expected('bc3-context.json'));
+      expect(codes(await tool('decision', { decidedBy: ANN, subject: 'another gate', statement: 'Nothing ships on a Friday either' }))).toEqual(['TREE_DECISION_SOURCE_MISSING /evidence']);
       const unplaced = must(await tool('branch', { message: m(7) })) as { path: unknown[]; message: { placed: boolean } };
       expect(unplaced.message.placed).toBe(false);
       expect(unplaced.path).toEqual([]);

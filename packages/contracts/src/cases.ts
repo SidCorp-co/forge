@@ -32,8 +32,8 @@ export const CASE_SPEAKING_ROLES = [
 export const CASE_STATES = ["open", "waiting", "resolved"] as const;
 export type CaseState = (typeof CASE_STATES)[number];
 
-/** What a message did to the case: nothing, put it waiting on a seat, or resolved it. */
-export const CASE_MOVES = ["say", "wait", "resolve"] as const;
+/** What a message did to the case. */
+export const CASE_MOVES = ["say", "wait", "resolve", "overtaken"] as const;
 export type CaseMove = (typeof CASE_MOVES)[number];
 
 /** The permission a seat's say needs, on the project the seat acts for. */
@@ -48,6 +48,7 @@ export const CASE_LIMITS = {
 	titleMax: 200,
 	bodyMax: 8_000,
 	outcomeMax: 4_000,
+	evidenceMax: 2_000,
 	optionsMin: 2,
 	optionsMax: 6,
 } as const;
@@ -79,6 +80,9 @@ export const CASE_REFUSAL_CODES = [
 	"CASE_SEAT_TAKEN",
 	/** A peer master is another project's: its seat names that project, and never the case's own. */
 	"CASE_PEER_PROJECT_INVALID",
+	"CASE_OVERTAKEN_EVIDENCE_REQUIRED",
+	"CASE_OVERTAKEN_NO_OWNER_WAIT",
+	"CASE_NOTHING_TO_TAKE_UP",
 ] as const;
 export type CaseRefusalCode = (typeof CASE_REFUSAL_CODES)[number];
 
@@ -91,12 +95,24 @@ export const CASE_REFUSAL_STATUSES = {
 	CASE_RESOLVED: 409,
 	CASE_NOT_YOURS_TO_MOVE: 409,
 	CASE_SEAT_TAKEN: 409,
+	CASE_OVERTAKEN_NO_OWNER_WAIT: 409,
+	CASE_NOTHING_TO_TAKE_UP: 409,
 } as const satisfies RefusalStatuses<CaseRefusalCode>;
 
 export interface CaseRefusal {
 	code: CaseRefusalCode;
 	path: string;
 	detail: string;
+}
+
+export function overtakenEntry<T extends { seq: number; move: CaseMove }>(
+	log: readonly T[],
+	roleOf: (entry: T) => CaseRole,
+): T | undefined {
+	const bySeq = [...log].sort((a, b) => b.seq - a.seq);
+	const record = bySeq.find((e) => e.move === "overtaken");
+	const after = bySeq.find((e) => e.move === "wait" || roleOf(e) === "owner");
+	return record && !(after && after.seq > record.seq) ? record : undefined;
 }
 
 /** A seat: a role, and for a peer master the project it acts for. */
@@ -137,7 +153,7 @@ export const openCaseRequestSchema = z.strictObject({
 export type OpenCaseRequest = z.infer<typeof openCaseRequestSchema>;
 
 export const SAY_CASE_SHAPE =
-	"{ as, projectId? (a peer master's own), body, waitOn?: { role, projectId? }, options?: [{ label, detail? }], recommendation?, followUpAt?, resolve?: { outcome }, answeredIn?: <seq> }";
+	"{ as, projectId? (a peer master's own), body, waitOn?: { role, projectId? }, options?: [{ label, detail? }], recommendation?, followUpAt?, resolve?: { outcome }, answeredIn?: <seq>, overtaken?: { evidence }, takeUp?: true }";
 export const sayCaseRequestSchema = z.strictObject({
 	as: asSchema,
 	projectId: z.uuid().optional(),
@@ -163,6 +179,20 @@ export const sayCaseRequestSchema = z.strictObject({
 		.optional()
 		.describe(
 			"the seq of this case's log entry holding the owner's answer, written after his current wait began (his say, or the room agent's say recording it): the case's own master resolves a case waiting on him citing it",
+		),
+	overtaken: z
+		.strictObject({
+			evidence: z.string().trim().max(CASE_LIMITS.evidenceMax).optional(),
+		})
+		.optional()
+		.describe(
+			"the case's own master records that later events overtook its wait on the owner: body says what did, evidence names the issue, release, sha or log entry that shows it",
+		),
+	takeUp: z
+		.literal(true)
+		.optional()
+		.describe(
+			"the owner takes up his wait recorded as overtaken: it is listed again and stays his to answer",
 		),
 });
 export type SayCaseRequest = z.infer<typeof sayCaseRequestSchema>;
@@ -203,6 +233,7 @@ export interface CaseMessageView {
 	body: string;
 	options: CaseOption[] | null;
 	recommendation: string | null;
+	evidence: string | null;
 	at: string;
 }
 

@@ -57,6 +57,7 @@ import {
   precedentMatchOf,
   precedentRank,
   replacementRefusal,
+  rootSubjectRefusal,
   statementCopiesRefusal,
   visibilityOfShape,
 } from './rules.js';
@@ -170,6 +171,8 @@ interface DecisionDoc {
   decidedByLabel: string | null;
   decidedByUserId: string | null;
   evidence: string[];
+  sourceMessageId: string | null;
+  saidAt: string | null;
   nodeId: string | null;
   state: 'effective' | 'superseded';
   visibility: TreeVisibility;
@@ -177,7 +180,6 @@ interface DecisionDoc {
   createdAt: string;
 }
 
-const SUBJECT_FIELDS = ['issue', 'commit'] as const;
 const OUTSTANDING: readonly TreeAskState[] = ['reserved', 'sent'];
 const ABORTED = Symbol('treeAbort');
 
@@ -286,7 +288,10 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
     state: d.state,
     visibility: d.visibility,
     supersededBy: d.supersededBy,
-    decidedAt: d.createdAt,
+    decidedAt: d.saidAt ?? d.createdAt,
+    recordedAt: d.createdAt,
+    sourceMessage: d.sourceMessageId ?? null,
+    saidAt: d.saidAt ?? null,
   });
 
   // ---- people, scope, visibility -------------------------------------------------------------
@@ -389,7 +394,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
       'TREE_DECISION_HOLDS',
       path,
       d
-        ? `node ${node.id} stands on decision ${d.id}, made by ${d.decidedByLabel ?? d.decidedByKey} at ${d.createdAt}; ${what} would contradict it. A later message does not replace a decision: only a new decision of ${d.decidedByLabel ?? d.decidedByKey} or a project administrator does, with POST /api/conversations/${node.conversationId}/tree/decisions on the same subject`
+        ? `node ${node.id} stands on decision ${d.id}, made by ${d.decidedByLabel ?? d.decidedByKey} at ${d.saidAt ?? d.createdAt}; ${what} would contradict it. A later message does not replace a decision: only a new decision of ${d.decidedByLabel ?? d.decidedByKey} or a project administrator does, with POST /api/conversations/${node.conversationId}/tree/decisions on the same subject`
         : `node ${node.id} is decided; ${what} is refused`,
     );
   }
@@ -452,6 +457,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
           createdAt: t,
         };
         putNode(row);
+        assertRootSubject(viewer, row, null, `${path}/fields`);
         return row;
       }
       case 'attach': {
@@ -496,6 +502,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
           lastTouchedAt: t,
         };
         putNode(row);
+        assertRootSubject(viewer, row, node, `${path}/fields`);
         return row;
       }
       case 'close': {
@@ -520,35 +527,20 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
         }
         const row: NodeDoc = { ...node, parentId: act.parent, lastTouchedAt: t };
         putNode(row);
+        if (node.parentId !== null) assertRootSubject(viewer, row, null, `${path}/parent`);
         return row;
       }
     }
   }
 
-  function sameSubjectOfOpened(viewer: TreeViewer, opened: readonly NodeDoc[]): NonNullable<PlaceView['sameSubject']> {
-    if (opened.length === 0) return [];
+  function assertRootSubject(viewer: TreeViewer, node: NodeDoc, before: NodeDoc | null, path: string): void {
+    if (node.parentId !== null || (node.state !== 'open' && node.state !== 'waiting')) return;
     const rooms = [viewer.id, ...viewer.siblings];
     const roots = nodes().filter(
       (n) => rooms.includes(n.conversationId) && (n.state === 'open' || n.state === 'waiting') && n.parentId === null,
     );
-    const out: NonNullable<PlaceView['sameSubject']> = [];
-    for (const node of opened) {
-      for (const field of SUBJECT_FIELDS) {
-        const value = node.fields[field];
-        if (typeof value !== 'string' || value.trim() === '') continue;
-        const alsoOn = roots
-          .filter((r) => r.id !== node.id && String(r.fields[field] ?? '').trim().toLowerCase() === value.trim().toLowerCase())
-          .map((r) => r.id);
-        if (alsoOn.length === 0) continue;
-        out.push({
-          node: node.id,
-          subject: `${field} ${value}`,
-          alsoOn,
-          hint: `the new root and ${alsoOn.length} open root(s) carry ${field} ${value}: if it is one case, join them (act reparent on ${node.id} with parent ${alsoOn[0]}); if it is a separate point, leave it`,
-        });
-      }
-    }
-    return out;
+    const refusal = rootSubjectRefusal(node, before, roots, path);
+    if (refusal) throw treeAbort([refusal]);
   }
 
   const unknownRoom = (conversation: string, code: TreeRefusal['code']) =>
@@ -604,16 +596,11 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
           fingerprint,
         } satisfies PlacementDoc);
       }
-      const sameSubject = sameSubjectOfOpened(
-        viewer,
-        placed.filter((p) => p.act === 'open').map((p) => p.node),
-      );
       return ok({
         message: message.id,
         revision: req.revision,
         already: false,
         placed: placed.map((p) => ({ act: p.act, node: nodeView(p.node) })),
-        ...(sameSubject.length > 0 ? { sameSubject } : {}),
       });
     });
 
@@ -656,7 +643,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
         return refuse(
           'TREE_ASK_DECIDED',
           req.node && settledBy.nodeId === req.node ? '/node' : '/subject',
-          `decision ${settledBy.id} already settles this: ${settledBy.decidedByLabel ?? settledBy.decidedByKey} decided "${settledBy.statement}" (${settledBy.subject}) on ${settledBy.createdAt}; act on it and ask nothing again. Only a person who disagrees replaces it, with POST /api/conversations/${call.conversation}/tree/decisions on the same subject`,
+          `decision ${settledBy.id} already settles this: ${settledBy.decidedByLabel ?? settledBy.decidedByKey} decided "${settledBy.statement}" (${settledBy.subject}) on ${settledBy.saidAt ?? settledBy.createdAt}; act on it and ask nothing again. Only a person who disagrees replaces it, with POST /api/conversations/${call.conversation}/tree/decisions on the same subject`,
         );
       }
       const mine = asks().filter((a) => OUTSTANDING.includes(a.state) && a.personKey === who.person.key);
@@ -780,6 +767,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
       if ('refusal' in who) return { ok: false, refusals: [who.refusal] };
       const person = who.person;
       const evidence = [...new Set(req.evidence)];
+      let source: { id: string; saidAt: string } | null = null;
       for (const [i, id] of evidence.entries()) {
         const m = messageOf(call.conversation, id);
         const byPerson =
@@ -795,7 +783,17 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
         }
         const copied = statementCopiesRefusal(req.statement, m.content, '/statement');
         if (copied) return { ok: false, refusals: [copied] };
+        const saidAt = m.createdAt ?? '';
+        if (!source || saidAt > source.saidAt) source = { id: m.id, saidAt };
       }
+      if (!source) {
+        return refuse(
+          'TREE_DECISION_SOURCE_MISSING',
+          '/evidence',
+          `a decision of ${person.label ?? person.key} names the message they said it in: send its transcript id in \`evidence\` (GET /api/conversations/${call.conversation}/tree/message?externalId=<chat id> resolves a chat id). Its time is read from that message, never from when you record it`,
+        );
+      }
+      const ruling = req.basis === 'stated' ? source : null;
       const node = req.node ? nodeIn(viewer, req.node, '/node', false) : null;
       const scope = req.scope ?? 'project';
       const scopeKey = keyOf(scope);
@@ -821,7 +819,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
           return refuse(
             'TREE_DECISION_NOT_YOURS',
             '/decidedBy',
-            `"${standing.subject}" was decided by ${standing.decidedByLabel ?? standing.decidedByKey} at ${when(standing.createdAt)}${own ? `: ${standing.statement}` : ''} (decision ${standing.id}), and ${person.label ?? person.key} is neither them nor an administrator of the project, so this does not replace it. The decision holds; a message that contradicts it is not a new decision. Ask the person who decided, or the project's owner`,
+            `"${standing.subject}" was decided by ${standing.decidedByLabel ?? standing.decidedByKey} at ${when(standing.saidAt ?? standing.createdAt)}${own ? `: ${standing.statement}` : ''} (decision ${standing.id}), and ${person.label ?? person.key} is neither them nor an administrator of the project, so this does not replace it. The decision holds; a message that contradicts it is not a new decision. Ask the person who decided, or the project's owner`,
           );
         }
       }
@@ -844,6 +842,8 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
         decidedByLabel: person.label,
         decidedByUserId: person.userId,
         evidence,
+        sourceMessageId: ruling?.id ?? null,
+        saidAt: ruling?.saidAt ?? null,
         nodeId,
         state: 'effective',
         visibility: viewer.visibility,

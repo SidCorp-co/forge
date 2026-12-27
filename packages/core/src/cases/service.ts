@@ -11,6 +11,7 @@ import {
   type CaseView,
   type JoinCaseRequest,
   type OpenCaseRequest,
+  overtakenEntry,
   type SayCaseRequest,
 } from '@forge/contracts/cases';
 import { and, desc, eq, inArray } from 'drizzle-orm';
@@ -290,7 +291,16 @@ export async function sayInCase(
     const answeredIn = req.answeredIn
       ? await answerInLog(tx, caseId, req.answeredIn, locked.facts.waitingOn)
       : undefined;
-    const made = sayMove({ ...locked.facts, ownerWord, answeredIn }, as.seat, req, new Date());
+    const overtaken = req.takeUp
+      ? Boolean(
+          overtakenEntry(
+            await tx.select().from(caseMessages).where(eq(caseMessages.caseId, caseId)),
+            (m) => m.authorRole,
+          ),
+        )
+      : undefined;
+    const facts = { ...locked.facts, ownerWord, answeredIn, overtaken };
+    const made = sayMove(facts, as.seat, req, new Date());
     if ('refusal' in made) return made.refusal;
     const { move } = made;
     if (move.waitingOn) {
@@ -320,6 +330,7 @@ export async function sayInCase(
       body: req.body,
       options: req.options ?? null,
       recommendation: req.recommendation ?? null,
+      evidence: req.overtaken?.evidence ?? null,
     });
     await tx
       .update(cases)
@@ -340,7 +351,10 @@ export async function sayInCase(
       await emitSeatWoken(tx, caseId, locked.facts.projectId, move.waitingOn, 'waiting');
     }
     // a master's say reaches the room agent that asked it, in the thread it asked from (ISS-1606)
-    if (as.seat.role === 'master' || as.seat.role === 'peer_master') {
+    if (
+      move.move !== 'overtaken' &&
+      (as.seat.role === 'master' || as.seat.role === 'peer_master')
+    ) {
       await emitEvent(tx, 'case.masterSaid', {
         caseId,
         projectId: locked.facts.projectId,
@@ -349,7 +363,7 @@ export async function sayInCase(
     }
     // his list reads again when a wait on him begins or ends
     const wasOwner = was?.role === 'owner';
-    if (wasOwner !== (move.waitingOn?.role === 'owner')) {
+    if (wasOwner !== (move.waitingOn?.role === 'owner') || req.overtaken || req.takeUp) {
       await emitOwnerWaitMoved(tx, caseId, locked.facts.projectId);
     }
     return null;

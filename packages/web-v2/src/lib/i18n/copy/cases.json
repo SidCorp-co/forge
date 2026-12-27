@@ -26,6 +26,8 @@
     "cases.send": "Send",
     "cases.resolve": "Resolve",
     "cases.outcome": "Outcome",
-    "cases.sayFailed": "Not sent"
+    "cases.sayFailed": "Not sent",
+    "cases.evidence": "Evidence",
+    "cases.takeUp": "Keep it mine"
   }
 }

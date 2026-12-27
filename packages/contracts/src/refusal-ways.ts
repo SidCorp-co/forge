@@ -392,8 +392,20 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: "the master of the case's project, or the room agent",
 	},
 	CASE_NOT_YOURS_TO_MOVE: {
-		way: "say without waitOn, resolve or followUpAt to add to the log, or wait until the seat the case waits on says; where it waits on the owner and he already answered in its thread, a room agent cites his own message (ownerMessage) with the move",
+		way: "say without waitOn, resolve or followUpAt to add to the log, or wait until the seat the case waits on says; where it waits on the owner and he already answered in its thread, a room agent cites his own message (ownerMessage) with the move; where later events overtook his wait, the case's master records it with overtaken { evidence }",
 		opens: "the seat the case waits on",
+	},
+	CASE_OVERTAKEN_EVIDENCE_REQUIRED: {
+		way: "resend with overtaken.evidence naming the issue, release, sha or log entry that shows the wait was overtaken",
+		opens: "the master of the case's project",
+	},
+	CASE_OVERTAKEN_NO_OWNER_WAIT: {
+		way: "read the case: only one waiting on the owner is recorded as overtaken; another is moved by the seat it waits on",
+		opens: "the master of the case's project",
+	},
+	CASE_NOTHING_TO_TAKE_UP: {
+		way: "say without takeUp: a wait never recorded as overtaken is still listed",
+		opens: "the owner",
 	},
 	CASE_ESCALATION_NEEDS_OPTIONS: {
 		way: "resend with at least two options (each a label) and a recommendation so the owner can decide",

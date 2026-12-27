@@ -5237,6 +5237,27 @@
       "when": 1854057600000,
       "tag": "0823_the_master_rooms_guide_teaches_a_checkout_picture_posted_by_its_path",
       "breakpoints": true
+    },
+    {
+      "idx": 824,
+      "version": "7",
+      "when": 1854144000000,
+      "tag": "0824_the_issue_status_guides_say_a_mistaken_drop_is_undone_within_seven_days",
+      "breakpoints": true
+    },
+    {
+      "idx": 825,
+      "version": "7",
+      "when": 1854230400000,
+      "tag": "0825_a_ruling_carries_when_it_was_said_and_one_issue_holds_one_open_root",
+      "breakpoints": true
+    },
+    {
+      "idx": 826,
+      "version": "7",
+      "when": 1854316800000,
+      "tag": "0826_a_case_wait_on_the_owner_is_recorded_as_overtaken_with_its_evidence",
+      "breakpoints": true
     }
   ]
 }

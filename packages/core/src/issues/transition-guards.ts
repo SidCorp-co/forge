@@ -11,6 +11,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import type { IssueStatus, WaitingKind } from '../db/schema.js';
+import { lockXact } from '../lib/advisory-lock.js';
 import { gateRefusal } from '../lib/gated.js';
 import type { Refusal } from '../lib/refusal.js';
 import { isRefusal } from '../lib/refusal.js';
@@ -35,6 +36,7 @@ import {
 import { awaitingReleaseNoCriteriaFault } from './close-live-unmet.js';
 import { designDeliveredGuard, readDesignDelivery } from './design-delivered-guard.js';
 import { designCheckOf } from './design-record.js';
+import { type DropUndo, dropUndoVerdict } from './drop-undo.js';
 import {
   asksFailReturn,
   type FailReturnFacts,
@@ -310,6 +312,7 @@ function entryGuardsOf(to: IssueStatus): readonly string[] {
 
 type IssueGuardContext = Omit<GuardContext, 'from' | 'to' | 'executor'> & {
   undo?: UndoAct | undefined;
+  dropUndone?: { value: DropUndo | null } | undefined;
   recoveringRunId?: string | null | undefined;
   failReturned?: { note: string | null } | undefined;
   closeMoves?: { moves: MovedCriterion[] } | undefined;
@@ -374,6 +377,15 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
       refusalOf(await filingReleasedGuard(ctxOf(input), base.facts.filing ?? null)),
     not_releasing: (input) => releaseClaimRefusal(input.tx, input.row.id),
     undone: async (input) => undoRefusal(ctxOf(input), 'close'),
+    drop_undone: async (input) => {
+      const row = { id: input.row.id, status: input.row.status as IssueStatus };
+      // held to the write, so no edge closes a loop between the check and the restore
+      await lockXact(input.tx, 'issueDependencies', base.issue.projectId);
+      const verdict = await dropUndoVerdict(input.tx, row, base.transitionReason, { to: input.to });
+      if ('fault' in verdict) return refusalOf(verdict.fault);
+      if (base.dropUndone) base.dropUndone.value = verdict;
+      return null;
+    },
     fail_routed: async (input) => {
       const ctx = ctxOf(input);
       // a wrongful reopen taken back to `closed` is the undo act's, whatever the design says

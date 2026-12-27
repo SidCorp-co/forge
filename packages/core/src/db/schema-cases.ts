@@ -113,11 +113,16 @@ export const caseMessages = pgTable(
     body: text('body').notNull(),
     options: jsonb('options').$type<CaseOption[]>(),
     recommendation: text('recommendation'),
+    evidence: text('evidence'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
     seqUq: uniqueIndex('case_messages_seq_uq').on(t.caseId, t.seq),
     moveChk: check('case_messages_move_chk', sql`${t.move} IN (${inList(CASE_MOVES)})`),
+    evidenceChk: check(
+      'case_messages_evidence_chk',
+      sql`(${t.move} = 'overtaken') = (${t.evidence} IS NOT NULL)`,
+    ),
   }),
 );
 

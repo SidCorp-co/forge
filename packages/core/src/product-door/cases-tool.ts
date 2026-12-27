@@ -62,17 +62,19 @@ const input = z.strictObject({
     .optional()
     .describe('open, say: when whoever holds the case looks again (ISO time)'),
   resolve: sayCaseRequestSchema.shape.resolve.describe('say: { outcome } ends the case'),
+  overtaken: sayCaseRequestSchema.shape.overtaken,
+  takeUp: sayCaseRequestSchema.shape.takeUp,
 });
 type Input = z.infer<typeof input>;
 
 const SHAPE =
-  '{ action, projectId?, caseId?, state?, waitingOn?, after?, as?, asProjectId?, title?, message?, body?, seats?, seat?, waitOn?, options?, recommendation?, followUpAt?, resolve? }';
+  '{ action, projectId?, caseId?, state?, waitingOn?, after?, as?, asProjectId?, title?, message?, body?, seats?, seat?, waitOn?, options?, recommendation?, followUpAt?, resolve?, overtaken?, takeUp? }';
 
 const DESCRIPTION = `A case: one need talked through inside Forge by its seats (asker, room agent, master, owner, another project's master), with an ordered log, a state and a follow-up time. The room agent works the same case with support.case_say, case_read and case_wait.
 - action=list { projectId, state?: ${CASE_STATES.join(' | ')}, waitingOn?: a seat }: the project's cases, latest moved first.
 - action=read { caseId, after? }: one case with its seats and log, only the messages past \`after\`.
 - action=open { projectId, title, as, message, seats?, waitOn?, options?, recommendation?, followUpAt? }: a new case, you speaking as a seat you hold, ${OPEN_CASE_SHAPE}.
-- action=say { caseId, as, asProjectId?, body, waitOn?, options?, recommendation?, followUpAt?, resolve? }: ${SAY_CASE_SHAPE}. A case waiting on a seat is moved only by that seat; waiting on the owner carries options and a recommendation.
+- action=say { caseId, as, asProjectId?, body, waitOn?, options?, recommendation?, followUpAt?, resolve?, overtaken?, takeUp? }: ${SAY_CASE_SHAPE}. A case waiting on a seat is moved only by that seat; waiting on the owner carries options and a recommendation.
 - action=join { caseId, as, asProjectId?, seat }: ${JOIN_CASE_SHAPE}.
 Refusals name the rule: ${CASE_REFUSAL_CODES.join(', ')}.`;
 
@@ -145,6 +147,7 @@ const CARDS = {
     ],
     practice: [
       'Only the seat the case waits on moves it; any other say is added to the log.',
+      'A wait on the owner that later events overtook is recorded by the master with overtaken { evidence }, not raised again.',
       'The room hears the outcome from its agent, in its own words: write it as a sentence the agent can give.',
     ],
     example: {
@@ -287,6 +290,8 @@ async function run(actor: CaseActor, i: Input): Promise<unknown> {
           recommendation: i.recommendation,
           followUpAt: i.followUpAt,
           resolve: i.resolve,
+          overtaken: i.overtaken,
+          takeUp: i.takeUp,
         }),
         SAY_CASE_SHAPE,
       );

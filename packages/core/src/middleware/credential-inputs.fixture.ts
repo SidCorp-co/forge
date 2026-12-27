@@ -129,6 +129,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:param:incident field:json:word field:query:from field:query:to`,
   'the promise a master moves or releases and the settle a person reopens: the id of a room ledger record, never a credential (ISS-2288)': words`
     field:param:promise field:param:settle`,
+  'the record that a case wait on the owner was overtaken, its evidence text, and the owner taking it up again, never a credential (ISS-1603)': words`
+    field:json:overtaken`,
   'the calendar day a master token-meter read is asked for, never a credential (ISS-2094)': words`
     field:query:day`,
   'the runner box a machine hold names, an id looked up in the devices table (ISS-1995)': words`

@@ -36,9 +36,9 @@ const view: CaseView = {
   ...(list[1] as CaseSummary),
   participants: [],
   log: [
-    { seq: 1, by: { role: "room_agent", projectId: PROJECT, userId: null }, move: "say", body: "A person reports the preview shows a blank page since this morning.", options: null, recommendation: null, at: ago(34) },
-    { seq: 2, by: { role: "master", projectId: PROJECT, userId: null }, move: "say", body: "The last deploy changed the preview build; checking its log.", options: null, recommendation: null, at: ago(20) },
-    { seq: 3, by: { role: "master", projectId: PROJECT, userId: null }, move: "wait", body: "The build itself is healthy; the preview cache is stale. Which do you want?", options: [{ label: "Restart", detail: "Clears the cache, about a minute." }, { label: "Roll back", detail: "Back to the last release." }], recommendation: "Restart", at: ago(4) },
+    { seq: 1, by: { role: "room_agent", projectId: PROJECT, userId: null }, move: "say", body: "A person reports the preview shows a blank page since this morning.", options: null, recommendation: null, evidence: null, at: ago(34) },
+    { seq: 2, by: { role: "master", projectId: PROJECT, userId: null }, move: "say", body: "The last deploy changed the preview build; checking its log.", options: null, recommendation: null, evidence: null, at: ago(20) },
+    { seq: 3, by: { role: "master", projectId: PROJECT, userId: null }, move: "wait", body: "The build itself is healthy; the preview cache is stale. Which do you want?", options: [{ label: "Restart", detail: "Clears the cache, about a minute." }, { label: "Roll back", detail: "Back to the last release." }], recommendation: "Restart", evidence: null, at: ago(4) },
   ],
 };
 

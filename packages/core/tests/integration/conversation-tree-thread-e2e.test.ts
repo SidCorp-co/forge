@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/conversations/tree-root.ts
 // @direct-test-of packages/core/src/conversations/tree-shared.ts
 // @direct-test-of packages/core/src/conversations/tree-service.ts
 // @direct-test-of packages/core/src/conversations/tree-read.ts
@@ -7,7 +8,9 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { receiverStateOf } from '../../src/conversations/receiver-reads.js';
 import { db } from '../../src/db/client.js';
+import { conversationNodes } from '../../src/db/schema-conversation-tree.js';
 import { conversationParticipants, conversations } from '../../src/db/schema-conversations.js';
+import { runMigrationStatements } from '../helpers/channel-tree-migration.js';
 import {
   call,
   code,
@@ -116,28 +119,150 @@ describe('one case may span the threads of a chat room (D3)', () => {
   });
 });
 
-describe('a second root for one issue is shown, never refused (D4)', () => {
-  it('answers a second root carrying the same issue with the root that holds it, which reparent joins', async () => {
+describe('one issue or commit holds one open root across the threads of a room (D4)', () => {
+  let root: string;
+  let loose: string;
+  const update = (message: string, node: string, fields: Record<string, string>) => ({
+    message,
+    acts: [{ act: 'update', node, fields }],
+  });
+  const line = () => say(t2, { userId: w.ownerId }, 'ISS-538 once more');
+
+  it('refuses a second root on the issue another thread holds, naming it (TREE_ROOT_SUBJECT_HELD)', async () => {
     const m4 = await say(t1, { userId: w.ownerId }, 'ISS-538 again');
-    const m5 = await say(t2, { userId: w.ownerId }, 'ISS-538 once more');
     const a = await call(w.ownerTok, 'POST', room(t1, '/place'), open(m4, { issue: 'ISS-538' }));
     expect(a.status, detail(a)).toBe(201);
-    expect(a.body.sameSubject).toBeUndefined();
-    const b = await call(w.ownerTok, 'POST', room(t2, '/place'), open(m5, { issue: 'iss-538' }));
-    expect(b.status, detail(b)).toBe(201);
-    const same = b.body.sameSubject as { node: string; alsoOn: string[]; hint: string }[];
-    expect(same).toHaveLength(1);
-    expect(same[0]?.alsoOn).toEqual([String(nodeOf(a).id)]);
-    expect(same[0]?.hint).toContain('reparent');
-    expect((await receiverStateOf(t2)).sameSubject[0]?.nodes.sort()).toEqual(
-      [String(nodeOf(a).id), String(nodeOf(b).id)].sort(),
+    root = String(nodeOf(a).id);
+    const b = await call(
+      w.ownerTok,
+      'POST',
+      room(t2, '/place'),
+      open(await line(), { issue: 'iss-538' }),
     );
-    const m6 = await say(t2, { userId: w.ownerId }, 'ISS-538 is one case');
-    const join = await call(w.ownerTok, 'POST', room(t2, '/place'), {
-      message: m6,
-      acts: [{ act: 'reparent', node: nodeOf(b).id, parent: nodeOf(a).id }],
+    expect([b.status, code(b)]).toEqual([409, 'TREE_ROOT_SUBJECT_HELD']);
+    expect(detail(b)).toContain(root);
+  });
+
+  it('refuses a root updated to carry it, and takes the same point attached under the root', async () => {
+    const free = await call(w.ownerTok, 'POST', room(t2, '/place'), open(await line()));
+    loose = String(nodeOf(free).id);
+    const taken = await call(
+      w.ownerTok,
+      'POST',
+      room(t2, '/place'),
+      update(await line(), loose, { issue: 'ISS-538' }),
+    );
+    expect([taken.status, code(taken)]).toEqual([409, 'TREE_ROOT_SUBJECT_HELD']);
+    const under = await call(w.ownerTok, 'POST', room(t2, '/place'), {
+      message: await line(),
+      acts: [
+        {
+          act: 'attach',
+          node: root,
+          kind: 'fact',
+          statement: 'Another account of that case',
+          fields: { issue: 'ISS-538' },
+        },
+      ],
     });
-    expect(join.status, detail(join)).toBeLessThan(300);
-    expect((await receiverStateOf(t2)).sameSubject).toEqual([]);
+    expect(under.status, detail(under)).toBe(201);
+    const detached = await call(w.ownerTok, 'POST', room(t2, '/place'), {
+      message: await line(),
+      acts: [{ act: 'reparent', node: nodeOf(under).id, parent: null }],
+    });
+    expect([detached.status, code(detached)]).toEqual([409, 'TREE_ROOT_SUBJECT_HELD']);
+  });
+
+  it('holds a commit the same way, and lets the holding root change its other fields', async () => {
+    const held = await call(
+      w.ownerTok,
+      'POST',
+      room(t1, '/place'),
+      update(await say(t1, { userId: w.ownerId }, 'the landing'), root, {
+        commit: 'ABC1234',
+        site: 'x',
+      }),
+    );
+    expect(held.status, detail(held)).toBeLessThan(300);
+    const second = await call(
+      w.ownerTok,
+      'POST',
+      room(t2, '/place'),
+      open(await line(), { commit: 'abc1234' }),
+    );
+    expect([second.status, code(second)]).toEqual([409, 'TREE_ROOT_SUBJECT_HELD']);
+  });
+
+  it('takes the issue again once its root is closed', async () => {
+    const closed = await call(w.ownerTok, 'POST', room(t1, '/place'), {
+      message: await say(t1, { userId: w.ownerId }, 'done'),
+      acts: [{ act: 'close', node: root, state: 'closed' }],
+    });
+    expect(closed.status, detail(closed)).toBeLessThan(300);
+    const next = await call(
+      w.ownerTok,
+      'POST',
+      room(t2, '/place'),
+      open(await line(), { issue: 'ISS-538' }),
+    );
+    expect(next.status, detail(next)).toBe(201);
+  });
+});
+
+describe('the roots already split are gathered under the oldest (0821)', () => {
+  it('leaves one open root per issue across the threads of a room', async () => {
+    const born = await say(t1, { userId: w.ownerId }, 'split long ago');
+    const rows = await db
+      .insert(conversationNodes)
+      .values(
+        [t1, t2, t2, elsewhere].map((conversationId, i) => ({
+          conversationId,
+          projectId: w.project,
+          kind: 'fact' as const,
+          statement: `split root ${i}`,
+          fields: { issue: 'ISS-9' },
+          visibility: 'group' as const,
+          bornMessageId: born,
+          createdAt: new Date(Date.UTC(2026, 0, 2, 0, 0, i)),
+        })),
+      )
+      .returning({ id: conversationNodes.id });
+    const [first, second, third, stranger] = rows.map((r) => r.id);
+    expect(await runMigrationStatements(db, 'WITH roots')).toBe(2);
+    const parents = new Map(
+      (await db.select().from(conversationNodes)).map((n) => [n.id, n.parentId]),
+    );
+    expect([first, second, third, stranger].map((id) => parents.get(String(id)))).toEqual([
+      null,
+      first,
+      first,
+      null,
+    ]);
+  });
+});
+
+describe('a read of points says when it stopped short', () => {
+  it('pages with `after` and answers `capped`', async () => {
+    const [born] = await db.select().from(conversationNodes).limit(1);
+    if (!born) throw new Error('no point');
+    const big = await thread(`big-${chat}`, 'tA', w.project);
+    await db.insert(conversationNodes).values(
+      Array.from({ length: 101 }, (_, i) => ({
+        conversationId: big,
+        projectId: w.project,
+        kind: 'fact' as const,
+        statement: `point number ${i}`,
+        visibility: 'group' as const,
+        bornMessageId: born.bornMessageId,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)),
+      })),
+    );
+    const first = await call(w.ownerTok, 'GET', room(big, '/nodes'));
+    expect([first.body.capped, (first.body.nodes as unknown[]).length]).toEqual([true, 100]);
+    const rest = await call(w.ownerTok, 'GET', `${room(big, '/nodes')}?after=${first.body.next}`);
+    expect([rest.body.capped, rest.body.next]).toEqual([false, null]);
+    expect((rest.body.nodes as { statement: string }[]).map((n) => n.statement)).toEqual([
+      'point number 100',
+    ]);
   });
 });

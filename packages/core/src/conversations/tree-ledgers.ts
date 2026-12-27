@@ -46,12 +46,13 @@ import {
   askView,
   channelOf,
   decisionView,
-  evidenceRefusal,
+  evidenceOf,
   messageOf,
   nodeView,
   projectOf,
   refuse,
   resolvePerson,
+  ruledAt,
   type TreeOutcome,
 } from './tree-shared.js';
 
@@ -334,8 +335,8 @@ export async function recordDecision(
       const person = who.person;
 
       const evidence = [...new Set(req.evidence)];
-      const unproven = await evidenceRefusal(tx, conversationId, person, evidence, req.statement);
-      if (unproven) return { ok: false as const, refusals: [unproven] };
+      const proof = await evidenceOf(tx, conversationId, person, evidence, req.statement);
+      if ('refusal' in proof) return { ok: false as const, refusals: [proof.refusal] };
       const node = req.node ? await nodeIn(tx, conversationId, req.node, '/node') : null;
       const scope = req.scope ?? 'project';
       const scopeKey = keyOf(scope);
@@ -384,7 +385,7 @@ export async function recordDecision(
           return refuse(
             'TREE_DECISION_NOT_YOURS',
             '/decidedBy',
-            `"${standing.subject}" was decided by ${standing.decidedByLabel ?? standing.decidedByKey} at ${when(standing.createdAt)}${own ? `: ${standing.statement}` : ''} (decision ${standing.id}), and ${person.label ?? person.key} is neither them nor an administrator of the project, so this does not replace it. The decision holds; a message that contradicts it is not a new decision. Ask the person who decided, or the project's owner`,
+            `"${standing.subject}" was decided by ${standing.decidedByLabel ?? standing.decidedByKey} at ${when(ruledAt(standing))}${own ? `: ${standing.statement}` : ''} (decision ${standing.id}), and ${person.label ?? person.key} is neither them nor an administrator of the project, so this does not replace it. The decision holds; a message that contradicts it is not a new decision. Ask the person who decided, or the project's owner`,
           );
         }
       }
@@ -415,6 +416,8 @@ export async function recordDecision(
           decidedByLabel: person.label,
           decidedByUserId: person.userId,
           evidence,
+          sourceMessageId: req.basis === 'stated' ? proof.source.id : null,
+          saidAt: req.basis === 'stated' ? proof.source.saidAt : null,
           nodeId,
           visibility: channel.visibility,
           recordedBy: actorUserId,

@@ -27,7 +27,9 @@ export async function technicalOwesNote(room: RoomRow, thread: string): Promise<
   const projectIds = slugs.flatMap((slug) => siblings.find((p) => p.slug === slug)?.id ?? []);
   if (projectIds.length === 0) return null;
   const asks = await waitingAsks(room.rid, thread);
-  const cases = (await Promise.all(projectIds.map((id) => casesWaitingOnOwner(id)))).flat();
+  const cases = (await Promise.all(projectIds.map((id) => casesWaitingOnOwner(id))))
+    .flat()
+    .filter((c) => !c.overtaken);
   if (asks.length === 0 && cases.length === 0) return null;
   const lines: string[] = [];
   for (const a of asks.slice(0, SHOWN)) {

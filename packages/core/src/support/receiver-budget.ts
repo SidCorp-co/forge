@@ -3,7 +3,6 @@
 
 export const POINTS_MAX_BYTES = 10_000;
 export const OTHER_THREADS_SHARE = 0.3;
-export const SAME_SUBJECT_MAX_BYTES = 1_000;
 export const ASKS_MAX_BYTES = 6_000;
 export const DECISIONS_MAX_BYTES = 8_000;
 export const TURNS_MAX_BYTES = 10_000;

@@ -357,9 +357,9 @@ describe('the effective-decisions ledger (BC-6)', () => {
     await refusedByDb(
       db.execute(sql`
         INSERT INTO conversation_decisions (conversation_id, project_id, scope, scope_key, subject, subject_key,
-          statement, decided_by_key, evidence, visibility)
+          statement, decided_by_key, evidence, source_message_id, said_at, visibility)
         SELECT conversation_id, project_id, scope, scope_key, subject, subject_key, 'a second one',
-               decided_by_key, evidence, visibility
+               decided_by_key, evidence, source_message_id, said_at, visibility
           FROM conversation_decisions WHERE state = 'effective' LIMIT 1
       `),
       /conversation_decisions_effective_uq/,

@@ -7,6 +7,7 @@
 
 import {
   CASE_SPEAKING_ROLES,
+  type CaseMove,
   type CaseRefusal,
   type CaseRole,
   type CaseSeat,
@@ -37,6 +38,7 @@ export interface CaseFacts {
    */
   ownerWord?: { ok: true } | { ok: false; gap: string } | undefined;
   answeredIn?: { ok: true } | { ok: false; gap: string } | undefined;
+  overtaken?: boolean | undefined;
 }
 
 const refusal = (code: CaseRefusal['code'], path: string, detail: string): CaseRefusal => ({
@@ -139,7 +141,7 @@ export function resolvedRefusal(facts: CaseFacts): CaseRefusal | null {
 
 /** What the case becomes when a say lands. */
 export interface Move {
-  move: 'say' | 'wait' | 'resolve';
+  move: CaseMove;
   state: CaseState;
   waitingOn: Seat | null;
   /** The new follow-up time, `null` to clear it, `undefined` to keep it. */
@@ -152,8 +154,71 @@ function notYoursWay(facts: CaseFacts, waitingOn: Seat, as: Seat): string {
   if (as.role === 'room_agent')
     return `. Where he already answered in this case's thread, cite his own message: ${facts.ownerWord && !facts.ownerWord.ok ? `${facts.ownerWord.gap}` : 'no owner message was cited; pass ownerMessage with its id, and waitOn another seat or resolve'}`;
   if (as.role === 'master' && as.projectId === facts.projectId)
-    return `. Where his answer is already in this case's log, resolve citing that entry's seq in answeredIn${facts.answeredIn && !facts.answeredIn.ok ? `: ${facts.answeredIn.gap}` : ''}`;
+    return `. Where his answer is already in this case's log, resolve citing that entry's seq in answeredIn${facts.answeredIn && !facts.answeredIn.ok ? `: ${facts.answeredIn.gap}` : ''}; where later events overtook his wait, record it with overtaken { evidence }`;
   return '';
+}
+
+function onOwnerWait(
+  facts: CaseFacts,
+  as: Seat,
+  req: SayCaseRequest,
+): { move: Move } | { refusal: CaseRefusal } {
+  const field = req.overtaken ? '/overtaken' : '/takeUp';
+  if (req.waitOn || req.resolve || req.followUpAt || (req.overtaken && req.takeUp)) {
+    return {
+      refusal: refusal(
+        'CASE_MOVE_CONFLICT',
+        field,
+        `${field.slice(1)} stands alone: leave waitOn, resolve, followUpAt and the other of overtaken and takeUp out`,
+      ),
+    };
+  }
+  const master = as.role === 'master' && as.projectId === facts.projectId;
+  if (req.overtaken ? !master : as.role !== 'owner') {
+    return {
+      refusal: refusal(
+        'CASE_NOT_YOURS_TO_MOVE',
+        field,
+        req.overtaken
+          ? "only the master of the case's project records a wait on the owner as overtaken"
+          : 'only the owner takes his wait up again',
+      ),
+    };
+  }
+  if (facts.waitingOn?.role !== 'owner') {
+    return {
+      refusal: req.overtaken
+        ? refusal('CASE_OVERTAKEN_NO_OWNER_WAIT', field, 'the case waits on no owner')
+        : refusal('CASE_NOTHING_TO_TAKE_UP', field, 'the case waits on no owner'),
+    };
+  }
+  if (req.takeUp && !facts.overtaken) {
+    return {
+      refusal: refusal(
+        'CASE_NOTHING_TO_TAKE_UP',
+        field,
+        'his wait is not recorded as overtaken: it is still listed',
+      ),
+    };
+  }
+  if (req.overtaken && !req.overtaken.evidence) {
+    return {
+      refusal: refusal(
+        'CASE_OVERTAKEN_EVIDENCE_REQUIRED',
+        '/overtaken/evidence',
+        'recording a wait as overtaken names what shows it: an issue key, a release, a sha or an entry of this log',
+      ),
+    };
+  }
+  return {
+    move: {
+      move: req.overtaken ? 'overtaken' : 'say',
+      state: facts.state,
+      waitingOn: facts.waitingOn,
+      followUpAt: undefined,
+      outcome: null,
+    },
+  };
 }
 
 /**
@@ -166,6 +231,7 @@ export function sayMove(
   req: SayCaseRequest,
   now: Date,
 ): { move: Move } | { refusal: CaseRefusal } {
+  if (req.overtaken || req.takeUp) return onOwnerWait(facts, as, req);
   if (req.waitOn && req.resolve) {
     return {
       refusal: refusal(

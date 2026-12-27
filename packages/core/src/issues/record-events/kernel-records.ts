@@ -21,7 +21,11 @@ interface MoveRecord {
   readonly needs: string | null;
 }
 
-export function moveOf(input: TransitionWriteInput, reopenCount: number): MoveRecord {
+export function moveOf(
+  input: TransitionWriteInput,
+  reopenCount: number,
+  dropUndone: { leftOnPark: IssueStatus | null } | null = null,
+): MoveRecord {
   const { actor, options, fromStatus, toStatus } = input;
   return {
     issueId: input.issue.id,
@@ -32,7 +36,11 @@ export function moveOf(input: TransitionWriteInput, reopenCount: number): MoveRe
     step: input.step,
     reason: options.transitionReason?.trim() || options.reason || null,
     recovery: input.recovering,
-    leftStatus: PARK_STATUSES.includes(fromStatus) ? input.leftStatus : fromStatus,
+    leftStatus: dropUndone
+      ? dropUndone.leftOnPark
+      : PARK_STATUSES.includes(fromStatus)
+        ? input.leftStatus
+        : fromStatus,
     waitingKind: toStatus === 'needs_info' ? (options.waitingKind ?? null) : null,
     needs: options.needs?.trim() || null,
   };

@@ -3,8 +3,8 @@
 // wait that carried options and a recommendation (`rules.ts:CASE_ESCALATION_NEEDS_OPTIONS`), so the
 // latest wait message is the question he decides from. It writes nothing.
 
-import type { CaseOption } from '@forge/contracts/cases';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { type CaseOption, overtakenEntry } from '@forge/contracts/cases';
+import { and, asc, desc, eq, inArray, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { memoizedPerProject } from '../db/read-memo.js';
 import { caseMessages, cases } from '../db/schema-cases.js';
@@ -17,6 +17,7 @@ export interface CaseWaitingOnOwner {
   options: CaseOption[];
   recommendation: string | null;
   since: Date;
+  overtaken: { body: string; evidence: string } | null;
 }
 
 /**
@@ -54,12 +55,14 @@ async function waitingOnOwnerRead(
           caseMessages.caseId,
           rows.map((r) => r.id),
         ),
-        eq(caseMessages.move, 'wait'),
+        or(inArray(caseMessages.move, ['wait', 'overtaken']), eq(caseMessages.authorRole, 'owner')),
       ),
     )
     .orderBy(desc(caseMessages.seq));
   for (const r of rows) {
-    const wait = waits.find((w) => w.caseId === r.id);
+    const log = waits.filter((w) => w.caseId === r.id);
+    const wait = log.find((w) => w.move === 'wait');
+    const record = overtakenEntry(log, (m) => m.authorRole);
     // a wait on him without options cannot be written (`CASE_ESCALATION_NEEDS_OPTIONS`): one found is
     // a broken record, named, never listed as a guess or left out
     if (!wait?.options) {
@@ -74,6 +77,7 @@ async function waitingOnOwnerRead(
       options: wait.options,
       recommendation: wait.recommendation,
       since: wait.createdAt,
+      overtaken: record ? { body: record.body, evidence: record.evidence ?? '' } : null,
     });
   }
   return out;

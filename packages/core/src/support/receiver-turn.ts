@@ -16,7 +16,6 @@ import {
   CHANGES_SECTIONS_MAX_BYTES,
   GROWN_TURN_BYTES,
   OTHER_THREADS_SHARE,
-  SAME_SUBJECT_MAX_BYTES,
   sectionCaps,
 } from './receiver-budget.js';
 import { placeFactsOf, WAITS_LINE } from './receiver-facts.js';
@@ -77,7 +76,6 @@ export {
   GROWN_TURN_BYTES,
   OTHER_THREADS_SHARE,
   POINTS_MAX_BYTES,
-  SAME_SUBJECT_MAX_BYTES,
   TURNS_MAX_BYTES,
 } from './receiver-budget.js';
 
@@ -302,27 +300,15 @@ export async function receiverTurnText(
       'tail',
       door('{"node":"<node id>"}'),
     );
-    const sameWithin = within(
-      lines(state.sameSubject, (x) => x.subject),
-      SAME_SUBJECT_MAX_BYTES,
-      'head',
-      door('{"node":"<node id>"}'),
-    );
     const other = {
       text: state.otherThreads.length
         ? `Open points of this room's other threads (a case may span threads: attach to one, or reparent):\n${otherWithin.text}`
         : '',
       bytes: state.otherThreads.length ? otherWithin.bytes : 0,
     };
-    const same = {
-      text: state.sameSubject.length
-        ? `A root already holds this issue or commit: join that root (reparent, or attach under it) before opening another:\n${sameWithin.text}`
-        : '',
-      bytes: state.sameSubject.length ? sameWithin.bytes : 0,
-    };
     const points = within(
       lines(state.points, (p) => p.node),
-      Math.max(caps.points - other.bytes - same.bytes, 1_000),
+      Math.max(caps.points - other.bytes, 1_000),
       'tail',
       door('{"node":"<node id>"}'),
     );
@@ -367,7 +353,7 @@ export async function receiverTurnText(
       .join('\n');
     sizes.place += bytes(placeText);
     sizes.messages += toPlace.length;
-    sizes.points += points.bytes + other.bytes + same.bytes;
+    sizes.points += points.bytes + other.bytes;
     sizes.asks += asks.bytes;
     sizes.decisions += decisions.bytes;
     sizes.turns += history.bytes;
@@ -381,7 +367,6 @@ export async function receiverTurnText(
         state.points.length === 0,
       ),
       ...(other.text ? [other.text] : []),
-      ...(same.text ? [same.text] : []),
       section('Asks a person has not answered', asks, state.openAsks.length === 0),
       ...(productQuestions ? [productQuestions] : []),
       section(

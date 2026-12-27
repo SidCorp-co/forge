@@ -78,7 +78,10 @@
       "state": "effective",
       "visibility": "group",
       "supersededBy": null,
-      "decidedAt": "T"
+      "decidedAt": "T",
+      "recordedAt": "T",
+      "sourceMessage": "00000001-0000-4000-8000-000000000002",
+      "saidAt": "T"
     }
   ]
 }

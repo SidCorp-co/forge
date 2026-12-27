@@ -18,6 +18,9 @@
   "visibility": "group",
   "supersededBy": null,
   "decidedAt": "T",
+  "recordedAt": "T",
+  "sourceMessage": "00000001-0000-4000-8000-000000000005",
+  "saidAt": "T",
   "already": false,
   "replaced": null
 }

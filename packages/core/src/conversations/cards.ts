@@ -26,8 +26,8 @@ export const CONVERSATION_TREE_REST_CARDS = {
     ],
     practice: [
       'Rewrite, never copy: a statement that holds the message is refused TREE_STATEMENT_COPIES_MESSAGE, and a field holding the whole message TREE_FIELD_IS_TEXT.',
-      'The same message and revision placed twice is one node; a different body at the same revision is refused TREE_PLACEMENT_REVISION_TAKEN.',
       'A point with an effective decision takes no contradicting act: TREE_DECISION_HOLDS names it; only a new decision of the right person replaces it.',
+      'A second open root for one issue or commit of the room is refused TREE_ROOT_SUBJECT_HELD naming the first: attach under it or update it.',
     ],
     example: {
       message: MESSAGE,
@@ -149,7 +149,7 @@ export const CONVERSATION_TREE_REST_CARDS = {
     ],
     practice: [
       'A `kind` is what a later precedent lookup finds the decision by: word it as the kind of choice, never the case ("layout approval", not "March layout").',
-      'Evidence is messages the decider wrote here; a contrary message of another person replaces nothing (TREE_DECISION_NOT_YOURS). A decision on a subject that has one names it in `replaces` (TREE_DECISION_REPLACES_MISSING, _MISMATCH).',
+      'Evidence is the decider’s own messages here; the newest dates the decision (none: TREE_DECISION_SOURCE_MISSING). Another’s replaces nothing (TREE_DECISION_NOT_YOURS); a standing subject is named in `replaces` (TREE_DECISION_REPLACES_MISSING, _MISMATCH).',
       'Your own precedent or assumption (`basis`) never replaces what a person stated (TREE_DECISION_HOLDS); say which it was in `conditions`, never record your choice as theirs.',
     ],
     example: {
