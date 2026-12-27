@@ -1,13 +1,13 @@
-// The capability cards of the REST doors a master and its runs reach for most (ISS-1251): each row
-// of the orientation's operating affordances is one situation of one card, and the table is rendered
-// from these cards (`registry.ts:OPERATING_AFFORDANCES_TEXT`), so the row and the card are one text.
-// A card stands or the module refuses to load, naming the card.
+// The REST doors' cards (ISS-1251), from which the orientation's affordance table is rendered.
 
 import type { CapabilityCard } from '@forge/contracts/capability-cards';
 import { card } from './card-builder.js';
 import { USER_VISIBLE_CARD } from './user-visible-card.js';
 
 export { card };
+
+const WHOLE_DOCUMENT = '<the whole document get answered, with your change>';
+const DESIGN_ID = '3d2b8c4e-1a5f-4e7d-9b6c-0f1e2d3c4b5a';
 
 /** The cards, in the order the orientation's table lists their situations. */
 export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
@@ -187,15 +187,8 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
     // GATES_WRITTEN_THROUGH_THEIR_DOOR, and the client learned the shape from a deliberately invalid write
     redFlag:
       'Sending a patch ({ base, patch } or only the keys that change), or gates changed in the document: refused CONFIG_WRITE_SHAPE and GATES_WRITTEN_THROUGH_THEIR_DOOR.',
-    example: {
-      projectId: '<project uuid>',
-      baseRevision: 7,
-      document: '<the whole document get answered, with your change>',
-    },
-    restExample: {
-      baseRevision: 7,
-      document: '<the whole document get answered, with your change>',
-    },
+    example: { projectId: '<project uuid>', baseRevision: 7, document: WHOLE_DOCUMENT },
+    restExample: { baseRevision: 7, document: WHOLE_DOCUMENT },
     family: 'setup',
     audience: ['master', 'person'],
     scenarios: ['a patch sent as { base, patch } to the project document: ISS-767, FB-596'],
@@ -343,12 +336,7 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
       'An issue that builds the design is dispatched whatever its review stands at; a build run is given the approved revision.',
       'A design resting on another one is approved only once its base is approved at the revision it names.',
     ],
-    example: {
-      projectId: '<project uuid>',
-      workflowId: '3d2b8c4e-1a5f-4e7d-9b6c-0f1e2d3c4b5a',
-      revision: 3,
-      issue: 'ISS-640',
-    },
+    example: { projectId: '<project uuid>', workflowId: DESIGN_ID, revision: 3, issue: 'ISS-640' },
     restExample: { revision: 3, issue: 'ISS-640' },
     redFlag: 'Filing the build of a design before any revision of it is proposed.',
     family: 'design',
