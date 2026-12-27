@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { fingerprintSecret, writeConnectionCredential } from '../integrations/index.js';
 import { RefusalError, refused } from '../lib/refusal.js';
 import { invalid, noQuery, rawBody, zValidator } from '../middleware/zod-validator.js';
-import { requiresNoPermission } from '../permissions/index.js';
+import { requiresOwnCredential, requiresPublic } from '../permissions/index.js';
 import { SECRET_VALUE_MAX, writeSecret, writeVariableByGrant } from '../project-config/index.js';
 import {
   type AskRow,
@@ -136,7 +136,7 @@ export const secretWriteRoutes = new Hono();
 
 secretWriteRoutes.put(
   '/:token',
-  requiresNoPermission(
+  requiresOwnCredential(
     'the write token in the path is the credential: unguessable, single use and short-lived, minted by a room agent’s secret link for one slot, which it fixes; it writes that slot and reads nothing',
   ),
   tokenParam,
@@ -183,9 +183,7 @@ secretWriteRoutes.put(
 // a write URL reads nothing: a GET (and so a HEAD) is refused by name, whatever the token
 secretWriteRoutes.get(
   '/:token',
-  requiresNoPermission(
-    'refused for every caller: a write URL takes a PUT alone and answers no read',
-  ),
+  requiresPublic('refused for every caller: a write URL takes a PUT alone and answers no read'),
   noQuery,
   (c) =>
     refuse(

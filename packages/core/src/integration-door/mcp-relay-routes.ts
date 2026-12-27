@@ -15,7 +15,7 @@ import {
 } from '../integrations/index.js';
 import { refuser } from '../lib/refusal.js';
 import { noQuery, rawBody } from '../middleware/zod-validator.js';
-import { requiresNoPermission } from '../permissions/index.js';
+import { requiresOwnCredential } from '../permissions/index.js';
 
 const refuse = refuser<IntegrationRefusalCode>('INTEGRATION_REFUSED');
 
@@ -29,7 +29,7 @@ const relayedMessage = rawBody(
 );
 
 // no sign-in sits in front: the ticket, read and matched to the binding below, is the whole gate
-const TICKET_ADMITS = requiresNoPermission(
+const TICKET_ADMITS = requiresOwnCredential(
   'the relay ticket core minted into the run’s MCP config for this binding admits the call; a missing, expired or other binding’s ticket is refused INTEGRATION_RELAY_FORBIDDEN',
 );
 

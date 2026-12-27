@@ -49,6 +49,7 @@ export {
   requiresNoPermission,
   requiresOnParam,
   requiresOnResolved,
+  requiresOwnCredential,
   requiresPublic,
   requiresSelf,
   runDeclaredTool,

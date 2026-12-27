@@ -11,7 +11,11 @@ import {
 } from '../middleware/zod-validator.js';
 import { COMPONENTS } from './components.js';
 import { answeredAt, declaredAnswers, UNDECLARED_RESPONSE } from './declared-answers.js';
-import { permissionField, undeclaredPermission } from './declared-permission-field.js';
+import {
+  permissionField,
+  undeclaredPermission,
+  unstatedNoAuth,
+} from './declared-permission-field.js';
 import {
   OPEN_QUERY_READS,
   type OpenQuery,
@@ -433,6 +437,8 @@ export function buildApiContract(
     // every route names the permission it needs where it is mounted (REQ-12 BC-20, ISS-824)
     const undeclared = undeclaredPermission(name, endpoint.permissions);
     if (undeclared) refusals.push(undeclared);
+    const unstated = unstatedNoAuth(name, endpoint.gates, endpoint.permissions);
+    if (unstated) refusals.push(unstated);
     if (endpoint.method === 'GET') {
       reads.add(name);
       const closure = queryClosure(described.operation, openQueries[name]);

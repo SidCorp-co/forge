@@ -96,9 +96,9 @@
     }
   },
   "info": {
-    "description": "Every route packages/core/src/index.ts mounts, generated from the running app. A request part is described where a zod validator holds it, and `x-forge-validated` on each operation lists which parts those are. The generator refuses a route whose handlers read a body or a query no validator declares, so a part missing from that list is one the route does not read: a path parameter with no validator is any string, a body declared with rawBody() is not JSON and carries its media type and description only, and `x-forge-input: none` marks an operation that reads no input at all. `x-forge-query-closed` marks a read whose query refuses a key it does not take; every GET carries it, or carries `x-forge-query-open` naming why a third party chooses its keys. `x-forge-refinements` on a schema names each refine() by the message it refuses with; the predicate itself is not described. `x-forge-auth` lists, in the order they run, the gate middlewares mounted on the route, each defined under `x-forge-auth-gates`; an empty list means no gate middleware, and a handler may still check a credential of its own. Every 4XX and 5XX answers `application/problem+json` (`components.responses.Problem`). A success response is undeclared, but where an operation declares one under its status: that answer names the credential it is given under, and its schema is anyOf that body and the answer to every other caller, which stays undeclared: Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers.",
+    "description": "Every route packages/core/src/index.ts mounts, generated from the running app. A request part is described where a zod validator holds it, and `x-forge-validated` on each operation lists which parts those are. The generator refuses a route whose handlers read a body or a query no validator declares, so a part missing from that list is one the route does not read: a path parameter with no validator is any string, a body declared with rawBody() is not JSON and carries its media type and description only, and `x-forge-input: none` marks an operation that reads no input at all. `x-forge-query-closed` marks a read whose query refuses a key it does not take; every GET carries it, or carries `x-forge-query-open` naming why a third party chooses its keys. `x-forge-refinements` on a schema names each refine() by the message it refuses with; the predicate itself is not described. `x-forge-auth` lists, in the order they run, the gate middlewares mounted on the route, each defined under `x-forge-auth-gates`; an empty list means no gate middleware, and the operation says why in `x-forge-permission`: `public`, `ownCredential` (the handler checks that credential) or a named `rule`; the generator refuses one that does not. Every 4XX and 5XX answers `application/problem+json` (`components.responses.Problem`). A success response is undeclared, but where an operation declares one under its status: that answer names the credential it is given under, and its schema is anyOf that body and the answer to every other caller, which stays undeclared: Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers.",
     "title": "forge-api",
-    "version": "55.0.1",
+    "version": "56.0.0",
     "x-forge-generator": "packages/core/src/contracts-generate.ts"
   },
   "openapi": "3.1.0",
@@ -9380,7 +9380,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the pairing code the box holds is its credential: approved by a signed-in person, it is consumed once for the device credential that person minted"
+          "ownCredential": "the pairing code the box holds is its credential: approved by a signed-in person, it is consumed once and answers the device credential that person minted"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -16360,7 +16360,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the invitation token, sent only to the invitee, is the credential; the answer names that invitation alone"
+          "ownCredential": "the invitation token, sent only to the invitee, is the credential; the answer names that invitation alone"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -24338,7 +24338,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "a running job’s credential, or a box’s naming a run it declared; the job or run decides the one profile and secret it reads"
+          "ownCredential": "a running job’s credential, or a box’s naming a run it declared; the job or run decides the one profile and secret it reads"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -24990,7 +24990,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the relay ticket core minted into the run’s MCP config for this binding admits the call; a missing, expired or other binding’s ticket is refused INTEGRATION_RELAY_FORBIDDEN"
+          "ownCredential": "the relay ticket core minted into the run’s MCP config for this binding admits the call; a missing, expired or other binding’s ticket is refused INTEGRATION_RELAY_FORBIDDEN"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -25030,7 +25030,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the relay ticket core minted into the run’s MCP config for this binding admits the call; a missing, expired or other binding’s ticket is refused INTEGRATION_RELAY_FORBIDDEN"
+          "ownCredential": "the relay ticket core minted into the run’s MCP config for this binding admits the call; a missing, expired or other binding’s ticket is refused INTEGRATION_RELAY_FORBIDDEN"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -25070,7 +25070,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the relay ticket core minted into the run’s MCP config for this binding admits the call; a missing, expired or other binding’s ticket is refused INTEGRATION_RELAY_FORBIDDEN"
+          "ownCredential": "the relay ticket core minted into the run’s MCP config for this binding admits the call; a missing, expired or other binding’s ticket is refused INTEGRATION_RELAY_FORBIDDEN"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -26808,7 +26808,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the connection's alerts token in Authorization admits the call; each alert files on the project its own label names, among the projects bound to that connection"
+          "ownCredential": "the connection's alerts token in Authorization admits the call; each alert files on the project its own label names, among the projects bound to that connection, and answers each alert’s outcome"
         },
         "x-forge-validated": [
           "json",
@@ -26843,7 +26843,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the connection's sd token in Authorization admits the call; it reads the rule groups of the projects bound to that connection"
+          "ownCredential": "the connection's sd token in Authorization admits the call; it answers the rule groups of the projects bound to that connection"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -26887,7 +26887,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the connection's sd token in Authorization admits the call; it reads the targets of the projects bound to that connection and nothing else"
+          "ownCredential": "the connection's sd token in Authorization admits the call; it reads the targets of the projects bound to that connection and nothing else"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -26920,7 +26920,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "a project's agent token in Authorization admits the call, and only series labelled with that project are forwarded to its connection"
+          "ownCredential": "a project's agent token in Authorization admits the call, and only series labelled with that project are forwarded to its connection; answers no body"
         },
         "x-forge-validated": []
       }
@@ -27330,7 +27330,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the invitation token, sent only to the invitee, is the credential; the answer names that invitation alone"
+          "ownCredential": "the invitation token, sent only to the invitee, is the credential; the answer names that invitation alone"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -85363,7 +85363,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "refused for every caller: a write URL takes a PUT alone and answers no read"
+          "public": "refused for every caller: a write URL takes a PUT alone and answers no read"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -85404,7 +85404,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the write token in the path is the credential: unguessable, single use and short-lived, minted by a room agent’s secret link for one slot, which it fixes; it writes that slot and reads nothing"
+          "ownCredential": "the write token in the path is the credential: unguessable, single use and short-lived, minted by a room agent’s secret link for one slot, which it fixes; it writes that slot and reads nothing"
         },
         "x-forge-validated": [
           "param"
@@ -86153,7 +86153,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the download ticket in the path is the credential: short-lived and minted for a caller who could read the attachment it names, and it answers that attachment alone"
+          "ownCredential": "the download ticket in the path is the credential: short-lived and minted for a caller who could read the attachment it names, and it answers that attachment alone"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -86198,7 +86198,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the upload ticket in the path is the credential: unguessable, single-use and short-lived, minted for a caller who could attach, and it fixes the target, name and uploader"
+          "ownCredential": "the upload ticket in the path is the credential: unguessable, single-use and short-lived, minted for a caller who could attach, and it fixes the target, name and uploader"
         },
         "x-forge-validated": [
           "param"
@@ -86334,7 +86334,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the visitor session token in Authorization admits the call, and sessionOf answers only that session and its binding"
+          "ownCredential": "the visitor session token in Authorization admits the call, and sessionOf answers only that session and its binding"
         },
         "x-forge-validated": [
           "param"
@@ -86368,7 +86368,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the visitor session token in Authorization admits the call, and sessionOf answers only that session and its binding"
+          "ownCredential": "the visitor session token in Authorization admits the call, and sessionOf answers only that session and its binding"
         },
         "x-forge-validated": [
           "param"
@@ -86391,7 +86391,7 @@
         "x-forge-auth": [],
         "x-forge-input": "none",
         "x-forge-permission": {
-          "none": "the visitor session token in Authorization admits the call, and sessionOf answers only that session and its binding"
+          "ownCredential": "the visitor session token in Authorization admits the call, and sessionOf answers only that session and its binding"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -86478,7 +86478,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the visitor session token in Authorization admits the call, and sessionOf answers only that session and its binding"
+          "ownCredential": "the visitor session token in Authorization admits the call, and sessionOf answers only that session and its binding"
         },
         "x-forge-validated": [
           "json"
@@ -86501,7 +86501,7 @@
         "x-forge-auth": [],
         "x-forge-input": "none",
         "x-forge-permission": {
-          "none": "the visitor session token in Authorization admits the call, and sessionOf answers only that session and its binding"
+          "ownCredential": "the visitor session token in Authorization admits the call, and sessionOf answers only that session and its binding"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -86536,7 +86536,7 @@
         },
         "x-forge-auth": [],
         "x-forge-permission": {
-          "none": "the status link’s token is its credential: it names one filed item, and the answer is that item’s status alone"
+          "ownCredential": "the status link’s token is its credential: it names one filed item, and the answer is that item’s status alone"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [

@@ -23,7 +23,7 @@ import {
 } from '../integrations/prometheus/index.js';
 import { RefusalError, refused } from '../lib/refusal.js';
 import { invalid, noQuery, rawBody, strictBody, zValidator } from '../middleware/zod-validator.js';
-import { requiresNoPermission } from '../permissions/index.js';
+import { requiresOwnCredential } from '../permissions/index.js';
 import { projectOfAgentToken } from './agent-tokens.js';
 import { ALERTS_WEBHOOK_SHAPE, alertsWebhookSchema, receiveAlerts } from './alerts.js';
 import {
@@ -67,7 +67,7 @@ export const monitoringDoorRoutes = new Hono();
 
 monitoringDoorRoutes.get(
   '/connections/:id/targets',
-  requiresNoPermission(
+  requiresOwnCredential(
     "the connection's sd token in Authorization admits the call; it reads the targets of the projects bound to that connection and nothing else",
   ),
   connectionParam,
@@ -94,8 +94,8 @@ monitoringDoorRoutes.get(
 
 monitoringDoorRoutes.get(
   '/connections/:id/rules',
-  requiresNoPermission(
-    "the connection's sd token in Authorization admits the call; it reads the rule groups of the projects bound to that connection",
+  requiresOwnCredential(
+    "the connection's sd token in Authorization admits the call; it answers the rule groups of the projects bound to that connection",
   ),
   connectionParam,
   noQuery,
@@ -119,8 +119,8 @@ monitoringDoorRoutes.get(
 
 monitoringDoorRoutes.post(
   '/write',
-  requiresNoPermission(
-    "a project's agent token in Authorization admits the call, and only series labelled with that project are forwarded to its connection",
+  requiresOwnCredential(
+    "a project's agent token in Authorization admits the call, and only series labelled with that project are forwarded to its connection; answers no body",
   ),
   rawBody(
     'application/x-protobuf',
@@ -175,8 +175,8 @@ monitoringDoorRoutes.post(
 
 monitoringDoorRoutes.post(
   '/connections/:id/alerts',
-  requiresNoPermission(
-    "the connection's alerts token in Authorization admits the call; each alert files on the project its own label names, among the projects bound to that connection",
+  requiresOwnCredential(
+    "the connection's alerts token in Authorization admits the call; each alert files on the project its own label names, among the projects bound to that connection, and answers each alert’s outcome",
   ),
   connectionParam,
   strictBody(alertsWebhookSchema, ALERTS_WEBHOOK_SHAPE),
