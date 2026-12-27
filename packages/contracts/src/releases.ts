@@ -1283,6 +1283,8 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_ATTEMPT_ENDED",
 	/** A release act naming a job that is no attempt of the release run it acts on (ISS-1410). */
 	"RELEASE_ATTEMPT_NOT_ON_RUN",
+	/** A deploy on a run its release job is working, asked by another caller (FB-1550). */
+	"RELEASE_DEPLOY_JOB_HOLDS",
 	/** A release act whose job header is no job id, or names no job (ISS-1410). */
 	"RELEASE_ATTEMPT_UNKNOWN",
 	/** A standing decision whose body is none of supersede, live, hold or lift, or whose fields are malformed (ISS-1768, ISS-1318). */
@@ -1342,6 +1344,7 @@ export const RELEASE_REFUSAL_STATUSES = {
 	RELEASE_ATTEMPT_SUPERSEDED: 409,
 	RELEASE_ATTEMPT_ENDED: 409,
 	RELEASE_ATTEMPT_NOT_ON_RUN: 409,
+	RELEASE_DEPLOY_JOB_HOLDS: 409,
 	RELEASE_STANDING_UNKNOWN: 404,
 	RELEASE_STANDING_DRAFT: 409,
 	RELEASE_STANDING_NOT_LANDED: 409,

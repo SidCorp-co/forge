@@ -8,7 +8,7 @@ export {
   decideApprovalOfVersionBy,
   parseDecision,
 } from './approvals.js';
-export { assertAttemptHoldsRun } from './attempt-holds.js';
+export { assertAttemptHoldsRun, assertNoOtherJobHolds } from './attempt-holds.js';
 export { RELEASE_REST_CARDS } from './cards.js';
 export { holdingReleaseOf, holdsAnAct, releaseRunsCarrying } from './carrying-release.js';
 export { endLapsedChangeRequestReleases } from './change-request-lapse.js';

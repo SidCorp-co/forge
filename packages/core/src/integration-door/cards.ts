@@ -93,6 +93,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
     ],
     practice: [
       'Confirm the target environment first; verify the live app serves the commit before calling it done.',
+      'The release job deploys its own run: anyone else’s deploy on it is refused RELEASE_DEPLOY_JOB_HOLDS until it names that job in `overReleaseJob`.',
     ],
     example: { pipelineRunId: ISSUE },
     // ISS-1096: release jobs read pendingHumanConfirm as failure, aborted and burned their versions
