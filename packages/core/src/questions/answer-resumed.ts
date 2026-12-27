@@ -9,8 +9,9 @@ import { answeredBody } from './write.js';
 export async function withResumeOutcome<
   T extends { id: string; issueId: string | null; status: string; steps: QuestionStep[] },
 >(answered: T) {
+  if (answered.status !== 'answered' || !answered.issueId) return answered;
   const round = answered.steps.at(-1);
-  if (answered.status !== 'answered' || !answered.issueId || !round?.answeredBy) return answered;
+  if (!round?.answeredBy) return answered;
   try {
     const resume = await resumeAnswered({
       issueId: answered.issueId,
