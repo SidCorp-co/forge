@@ -361,10 +361,8 @@ pub fn pane_launch() -> Result<PluginLaunch, String> {
     )
 }
 
-/// Plugins no master here uses: nonprofit-sector tooling and the store, document and meeting
-/// connectors that ride in with an account's plugin set. A master turns them off so their tool
-/// and skill lists are not part of its fixed load (ISS-1633); every plugin a project's work
-/// needs (forge, codemap, the LSPs, the project's own) is absent from this list and stays on.
+/// Plugins an account syncs into every pane. They are in no installed list, so a master names
+/// them to turn them off (ISS-1633; `claude-for-nonprofits@synced` held 59k deferred tokens).
 pub const MASTER_UNUSED_PLUGINS: &[&str] = &[
     "claude-for-nonprofits",
     "shopify",
@@ -373,27 +371,83 @@ pub const MASTER_UNUSED_PLUGINS: &[&str] = &[
     "hyperframes",
 ];
 
-/// `launch` with the registered plugins named in [`MASTER_UNUSED_PLUGINS`] turned off too:
-/// what a master pane takes, where `pane_launch` is what every pane takes.
-pub fn master_launch_from(mut launch: PluginLaunch, claude_dir: Option<&Path>) -> PluginLaunch {
-    if let Some(dir) = claude_dir {
-        launch
-            .disabled
-            .extend(registered_ids(dir, MASTER_UNUSED_PLUGINS));
-        // an account's synced plugins are in no installed list, yet load their servers and skills
-        // into every pane (measured: `claude-for-nonprofits@synced` held 59k deferred tokens)
-        launch
-            .disabled
-            .extend(MASTER_UNUSED_PLUGINS.iter().map(|n| format!("{n}@synced")));
-        launch.disabled.sort();
-        launch.disabled.dedup();
-    }
+/// The plugins every master's work needs, beside the language servers (`*-lsp`).
+pub const MASTER_PLUGINS: &[&str] = &["forge", "forge-codemap"];
+
+/// `launch` with every plugin its placement does not name turned off: what a master pane takes,
+/// where `pane_launch` is what every pane takes. A chat channel plugin is a person's or a room
+/// bot's identity, so one a user or a checkout's local settings enables never reaches a master
+/// (ISS-2095). `named` is what the box's `[plugins]` adds to [`MASTER_PLUGINS`]; a plugin
+/// installed at project scope is the project's own and is left to the checkout's settings.
+pub fn master_launch_from(
+    mut launch: PluginLaunch,
+    claude_dir: Option<&Path>,
+    named: &[String],
+) -> PluginLaunch {
+    let Some(dir) = claude_dir else {
+        return launch;
+    };
+    let kept = |id: &str| {
+        let name = id.split_once('@').map_or(id, |(name, _)| name);
+        MASTER_PLUGINS.contains(&name) || name.ends_with("-lsp") || named.iter().any(|n| n == name)
+    };
+    launch
+        .disabled
+        .extend(unnamed_candidates(dir).into_iter().filter(|id| !kept(id)));
+    launch.disabled.extend(
+        MASTER_UNUSED_PLUGINS
+            .iter()
+            .map(|n| format!("{n}@synced"))
+            .filter(|id| !kept(id)),
+    );
+    launch.disabled.sort();
+    launch.disabled.dedup();
     launch
 }
 
-/// The launch a master pane this daemon spawns takes now.
+/// Every plugin id the Claude config dir `claude` could load into a master: each one its user
+/// settings name, and each installed one that is not a project's own.
+fn unnamed_candidates(claude: &Path) -> Vec<String> {
+    let read = |path: PathBuf, field: &str| -> serde_json::Map<String, serde_json::Value> {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+            .and_then(|v| v.get(field)?.as_object().cloned())
+            .unwrap_or_default()
+    };
+    let project_only = |installs: &serde_json::Value| {
+        installs.as_array().is_some_and(|all| {
+            !all.is_empty() && all.iter().all(|e| e["scope"].as_str() == Some("project"))
+        })
+    };
+    read(
+        claude.join("plugins").join("installed_plugins.json"),
+        "plugins",
+    )
+    .into_iter()
+    .filter(|(_, installs)| !project_only(installs))
+    .map(|(id, _)| id)
+    .chain(
+        read(claude.join("settings.json"), "enabledPlugins")
+            .into_iter()
+            .map(|(id, _)| id),
+    )
+    .collect()
+}
+
+/// The launch a master pane this daemon spawns takes now. A config that does not load names
+/// nothing beyond [`MASTER_PLUGINS`].
 pub fn master_launch() -> Result<PluginLaunch, String> {
-    pane_launch().map(|l| master_launch_from(l, crate::plugin_sync::claude_config_dir().as_deref()))
+    let named = runner_platform::config::Config::load()
+        .map(|c| [c.plugins.plugin_names, c.plugins.master_plugins].concat())
+        .unwrap_or_default();
+    pane_launch().map(|l| {
+        master_launch_from(
+            l,
+            crate::plugin_sync::claude_config_dir().as_deref(),
+            &named,
+        )
+    })
 }
 
 /// One `name@checkout version head` line per plugin `source` serves, for a digest of what a pane
