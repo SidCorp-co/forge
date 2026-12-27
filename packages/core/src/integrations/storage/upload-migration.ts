@@ -89,17 +89,12 @@ function keyOf(
   return { where: 'local', key: rel.split(sep).join('/') };
 }
 
-/** How many passes a run makes before it says writes outpace the copy. */
 const MAX_PASSES = 10;
 
 /**
- * Copies to `target`, under the same key, each file under `root` that a row holds, reading each back
- * to compare its bytes, then checks the target's listing holds every key a row holds at its size.
- * The rows are read again after each pass, so a file written while the copy ran is copied by the next
- * (ISS-2292 c1). Every other file is dropped: not copied, left on disk, counted (ISS-1365, owner
- * 2026-11-21). A row whose file is not on disk is refused before anything of its pass is copied; the
- * first file that fails aborts the run naming it. A run is safe to repeat, and is repeated after the
- * driver is switched for what was written between the last pass and the switch.
+ * Copies each referenced file under `root`, reading the rows again until a pass finds nothing new, so
+ * a write made during the copy is copied too (ISS-2292 c1); unreferenced files stay on disk, counted.
+ * Refused by name at the first row without its file and the first file that fails.
  */
 export async function migrateUploads(
   root: string,
@@ -209,11 +204,7 @@ async function reportOf(
   };
 }
 
-/**
- * The dry run before the old storage is retired (ISS-2292 c2): every row's file is read from the
- * new storage, not only listed, and compared with the disk's where the disk still holds it. Copies
- * nothing; each row that cannot be read is named.
- */
+/** The dry run before the old storage goes: reads every row's file from the new one (ISS-2292 c2). */
 export async function checkRetirement(
   root: string,
   target: MigrationTarget,
