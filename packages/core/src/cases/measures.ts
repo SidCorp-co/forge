@@ -90,10 +90,7 @@ export function caseMeasuresOf(
     }
     for (const [i, ask] of log.entries()) {
       if (ask.move !== 'wait' || !ask.hasOptions) continue;
-      // a wait withdrawn by its raiser was never answered, whatever the owner says later
-      const answer = log
-        .slice(i + 1)
-        .find((x) => x.role === 'owner' || x.move === 'withdrawn');
+      const answer = log.slice(i + 1).find((x) => x.role === 'owner' || x.move === 'withdrawn');
       if (answer?.role !== 'owner' || !inWindow(answer.at, since, until)) continue;
       const age = Math.max(0, answer.at.getTime() - ask.at.getTime());
       m.escalationsAnswered += 1;

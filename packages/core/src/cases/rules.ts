@@ -39,7 +39,6 @@ export interface CaseFacts {
   ownerWord?: { ok: true } | { ok: false; gap: string } | undefined;
   answeredIn?: { ok: true } | { ok: false; gap: string } | undefined;
   overtaken?: boolean | undefined;
-  /** The log entry that last raised or withdrew a wait: who raised the wait the case holds. */
   raised?: { by: Seat; withdrawn: boolean } | undefined;
 }
 
@@ -288,8 +287,6 @@ function onWithdraw(
       ),
     };
   }
-  // left unresolved and on the raiser, so it stays owed by whoever takes the wait back and never reads
-  // as the owner's answer; the owner cannot be made to wait on himself without options, so his is open
   const back = as.role === 'owner' ? null : as;
   return {
     move: {

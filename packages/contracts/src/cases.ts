@@ -89,9 +89,7 @@ export const CASE_REFUSAL_CODES = [
 	"CASE_OVERTAKEN_EVIDENCE_REQUIRED",
 	"CASE_OVERTAKEN_NO_OWNER_WAIT",
 	"CASE_NOTHING_TO_TAKE_UP",
-	/** Only the seat that raised the current wait withdraws it. */
 	"CASE_WITHDRAW_NOT_RAISER",
-	/** No current wait to withdraw: answered, moved on, or already withdrawn. */
 	"CASE_WITHDRAW_NO_WAIT",
 	"CASE_WITHDRAW_REASON_REQUIRED",
 	"CASE_WITHDRAW_EVIDENCE_REQUIRED",
@@ -257,7 +255,6 @@ export interface CaseMessageView {
 	options: CaseOption[] | null;
 	recommendation: string | null;
 	evidence: string | null;
-	/** Why a wait was withdrawn; present on a `withdrawn` entry only. */
 	reason?: string;
 	at: string;
 }

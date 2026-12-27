@@ -40,7 +40,10 @@ afterAll(() => w.stop());
 
 const at = new Date(Date.now() + 3_600_000);
 const later = new Date(at.getTime() + 60_000);
-const withdraw = { reason: 'The premise was false: the export was never broken.', evidence: 'ISS-41' };
+const withdraw = {
+  reason: 'The premise was false: the export was never broken.',
+  evidence: 'ISS-41',
+};
 
 async function openWaiting() {
   const opened = await api(w.owner, 'POST', `/api/projects/${w.projectId}/cases`, {
@@ -72,7 +75,9 @@ const say = (id: string, as: string, extra: Record<string, unknown>) =>
 
 const wokenByFollowUp = async (id: string) =>
   (
-    await rows(sql`SELECT follow_up_woken_at FROM cases WHERE id = ${id} AND follow_up_woken_at IS NOT NULL`)
+    await rows(
+      sql`SELECT follow_up_woken_at FROM cases WHERE id = ${id} AND follow_up_woken_at IS NOT NULL`,
+    )
   ).length;
 
 describe('a seat withdraws the wait it raised', () => {

@@ -254,7 +254,6 @@ async function answerInLog(
   return { ok: true };
 }
 
-/** Who raised the wait the case holds, or withdrew it: the latest `wait` or `withdrawn` entry. */
 async function raisedWait(tx: Tx, caseId: string): Promise<CaseFacts['raised']> {
   const [entry] = await tx
     .select({
@@ -372,7 +371,6 @@ export async function sayInCase(
       await emitSeatWoken(tx, caseId, locked.facts.projectId, move.waitingOn, 'waiting');
     }
     // a master's say reaches the room agent that asked it, in the thread it asked from (ISS-1606)
-    // neither an overtaken record nor a withdrawal is an answer the asking thread is told
     if (
       move.move !== 'overtaken' &&
       move.move !== 'withdrawn' &&

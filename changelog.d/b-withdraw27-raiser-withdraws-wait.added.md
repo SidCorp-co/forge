@@ -1,1 +1,1 @@
-- The seat that raised a case's current wait can take it back with `withdraw { reason, evidence }` (the case door, `forge_cases` and `support.case_say`): the wait and its follow-up end, the log shows `withdrawn`, and the case stays with the raiser (ISS-2282).
+**A wait can be taken back.** The seat that raised it gives a reason and evidence: the wait and its follow-up end, and it never reads as the owner's answer (ISS-2282).
