@@ -94,7 +94,6 @@ describe("the verified rule every count of proof reads (REQ-35 decision 7b261fca
 		);
 	});
 
-	// ISS-2220: a skip carries no evidence the criterion does not hold, so it takes no judged verdict away
 	it("reads a judged pass or fail past a newer skip; a skip replaces a short and stands alone", () => {
 		for (const qa of [null, "self", "independent", "builder"] as const) {
 			for (const said of ["pass", "fail"] as const) {

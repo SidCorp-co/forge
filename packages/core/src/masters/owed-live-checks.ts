@@ -71,7 +71,6 @@ function ownLiveChecksLine(checks: readonly LiveCheckOwed[]): string {
   return rosterCallLine(unjudged) + judgedRosterLine(after);
 }
 
-/** The builds each release counts verdicts on: a verdict at any other commit is not read as its. */
 function namedBuilds(checks: readonly LiveCheckOwed[]): string {
   const said = [...new Set(checks.map((c) => c.version))].flatMap((version) => {
     const builds = [

@@ -182,7 +182,7 @@ export async function declareDraftLive(args: {
         closedUnder.push({
           issueId: c.issueId,
           key: keyOf(c.issueId),
-          version: c.version,
+          version: r.version,
           runId: r.runId,
         });
         runId ||= r.runId;

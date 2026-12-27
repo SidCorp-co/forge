@@ -174,7 +174,6 @@ function headOf(p: Part): string | null {
   );
 }
 
-/** The commit a release counts `issueId`'s verdicts on; null where it names none. */
 export function buildOfIssue(p: Part, issueId: string): string | null {
   const head = p.mergeSteps?.find((step) => step.issueIds.includes(issueId))?.headSha;
   return releaseBuildOf(p.state, head ?? headOf(p));

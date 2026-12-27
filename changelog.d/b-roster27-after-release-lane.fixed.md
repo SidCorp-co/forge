@@ -1,1 +1,1 @@
-- A criterion declared judged after release no longer blocks its release's approval, and an unproven one's refusal names that lane (ISS-2276).
+**A criterion declared judged after release no longer blocks approval.** The refusal of an unproven criterion names that lane (ISS-2276).

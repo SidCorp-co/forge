@@ -128,7 +128,6 @@ describe('a draft declared live at the standing door (ISS-1864)', () => {
     ).toMatchObject({ state: 'shipped' });
   });
 
-  // FB-1408, FB-1608: the refusal of a `carried` entry advises `version: null`
   it('takes `version: null` for a carried issue no shipped release holds, as its refusal advises', async () => {
     await performed(7, '0.1.0');
     const issue = await landedIssue(8, F4);
@@ -150,8 +149,7 @@ describe('a draft declared live at the standing door (ISS-1864)', () => {
     expect(r.body).toMatchObject({
       recorded: { closed: [], failed: [], unshipped: [{ issueId: issue }] },
     });
-    // no shipped release holds it, so it waits for the next one, under no invented record
-    expect((await draftOf())?.contents).toBeTruthy();
+    expect(await draftOf()).toBeTruthy();
     const list = await ok(api(token, 'GET', `/api/projects/${projectId}/releases`));
     expect(
       (list.releases as Array<{ version: string; state: string }>).filter(

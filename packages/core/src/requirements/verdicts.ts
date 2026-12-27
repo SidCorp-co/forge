@@ -284,7 +284,6 @@ const notKeptWarnings = (bc: string, why: string | undefined): RequirementVerdic
         },
       ];
 
-/** Whether a verdict counts toward its criterion now, and why not, off the coverage line it reads as. */
 function countingOfLine(line: RequirementCoverage['verdicts'][number] | undefined): {
   counts: boolean;
   notCounted: string | null;

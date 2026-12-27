@@ -367,7 +367,6 @@ describe('a skip at a release build after an earned landing pass (ISS-1355)', ()
     expect(after, `${r.status} ${JSON.stringify(after)}`).toMatchObject({ earned: true });
   });
 
-  // ISS-2220 (adminhub-fe ISS-173): skips recorded at a release before the door refused them
   it('a skip already on the record takes no landing pass away', async () => {
     await seedLandedWorld({ verdictsRequired: true });
     const issueId = await landedIssue(5, F4);

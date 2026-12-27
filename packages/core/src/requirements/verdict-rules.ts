@@ -38,8 +38,7 @@ const SHARED_PATH: Record<string, string> = {
 
 /**
  * The live criterion the verdict judges, and the release version it names in the stored shape (null
- * where it names a commit or nothing), or the refusals that stop it, in the order they are asked. A
- * skip keeps the identity it names; `notKept` says why one could not be.
+ * where it names none), or the refusals that stop it. `notKept`: why a skip's release was not kept.
  * `line` is the project's release line (`release-batch/released-line.ts:releasedLineOf`), null where
  * its production reads the commit it serves or it declares none; `versionOf` reads a version as the
  * record stores it.
@@ -118,7 +117,6 @@ export function requirementVerdictRefusals(input: {
   return 'refusal' in refused ? { refusals: [refused.refusal] } : { criterion, ...refused };
 }
 
-/** A release a skip names is stored where it reads as one; a skip is never refused over it, so one that does not is said. */
 function skipRelease(
   code: string,
   input: {

@@ -66,7 +66,6 @@ describe('each release cut is judged once for its roster (ISS-1682 c1)', () => {
   });
 });
 
-// ISS-2261: three skips at another commit left the line saying nothing had judged, naming no sha
 describe('the owed line names the commit each release counts verdicts on', () => {
   it('names the build in the roster call and in the per-issue ask', () => {
     const builds = new Map([['i-1', '6cf687c4'.padEnd(40, '0')]]);

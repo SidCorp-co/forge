@@ -98,7 +98,6 @@ export function approvalAnswersOf(f: ApprovalFacts): RecordAnswers {
               .slice(0, 2000),
           };
         })();
-  // declared only production can show: no gap before approval, and unproven until judged there (ISS-2276)
   const owed = f.unproven.filter((u) => !u.afterRelease);
   const later = f.unproven.filter((u) => u.afterRelease);
   const afterwards =

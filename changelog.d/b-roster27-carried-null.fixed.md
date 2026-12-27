@@ -1,1 +1,1 @@
-- Declaring a draft live takes `carried` with `version: null` for an issue no shipped release holds, as its refusals advise; it waits for the next release (ISS-2276).
+**A draft declared live takes `version: null`.** A carried issue no shipped release holds is recorded so and waits for the next release (ISS-2276).

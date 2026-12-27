@@ -194,7 +194,6 @@ export interface ReleaseStandingResult {
     failed: { id: string; reason: string }[];
     /** Each issue the declaration closed, the version it was recorded under, and the release run that holds it. */
     closedUnder: { issueId: string; key: string; version: string; runId: string }[];
-    /** Each issue `carried` named under `version: null`: recorded as held by no shipped release, and left for the next one. */
     unshipped: { issueId: string; key: string }[];
     /** What the roster carried that the caller should read: a recorded hold, a criterion failing or short, one never judged, or no criterion to close on (information, never a refusal). */
     notes: {

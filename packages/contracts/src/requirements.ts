@@ -729,11 +729,8 @@ export interface RequirementVerdictRow {
 	release: string | null;
 	/** The session of the run that recorded it, not the run id the call sent; null for a call naming none. */
 	run: string | null;
-	/** What `run` identifies; null where there is none. */
 	runIs: "session" | null;
-	/** Whether it counts toward its criterion now, as the requirement's coverage reads it. */
 	counts: boolean;
-	/** Why it does not count, in the coverage's words; null where it counts. */
 	notCounted: string | null;
 	/** Who wrote it: a person or an agent account; null where the account is gone. */
 	by: { id: string; name: string | null; agency: "human" | "agent" } | null;

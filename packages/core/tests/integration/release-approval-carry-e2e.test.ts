@@ -133,7 +133,6 @@ async function release() {
   };
 }
 
-// ISS-2276 (ISS-2186): a criterion only production shows is declared on its issue before approval
 describe('a release with a criterion declared judged after release', () => {
   const approve = (path: string) =>
     call('owner', 'POST', path, { decision: 'approve', reason: 'the rest ran on beta' });
@@ -167,7 +166,6 @@ describe('a release with a criterion declared judged after release', () => {
     const named = refusalsOf(owed.body)
       .map((r) => r.detail)
       .join(' ');
-    // a recorded short or fail is no declaration's to take; the criterion nobody judged is declared
     expect(named).toContain(`${w.keyA} criterion 2`);
     expect(named).toContain(`${w.keyB} criterion 2`);
     expect(named).not.toContain(`${w.keyB} criterion 1`);
