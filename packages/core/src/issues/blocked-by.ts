@@ -3,6 +3,7 @@ import { ISSUE_STATUS_LABELS, type WorkStep } from '@forge/contracts/issue-vocab
 import type { IssueTakeRefusalCode } from '@forge/contracts/issues';
 import { type SQL, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
+import { uuidArray } from '../db/raw-sql.js';
 import type { IssueStatus } from '../db/schema.js';
 import { saidByGate, underGate } from '../lib/gated.js';
 import { canonicalIssueKey, formatIssueRef } from '../lib/issue-ref.js';
@@ -131,10 +132,7 @@ async function edgesTouching(
   inProjects: (ids: SQL) => SQL,
 ): Promise<(BlockingEdge & { projectId: string })[]> {
   if (issueIds.length === 0) return [];
-  const ids = sql.join(
-    [...new Set(issueIds)].map((id) => sql`${id}::uuid`),
-    sql`, `,
-  );
+  const ids = sql`SELECT unnest(${uuidArray([...new Set(issueIds)])})`;
   const rows = (await executor.execute(sql`
     SELECT d.id AS edge_id, d.project_id, d.from_issue_id AS from_id, d.to_issue_id AS to_id,
            b.iss_seq AS from_seq, t.iss_seq AS to_seq, b.title AS from_title, t.title AS to_title,

@@ -11,5 +11,5 @@ export {
   holdingsLines,
   indexGaps,
 } from './index-text.js';
-export { provideCapabilityPorts } from './ports.js';
+export { type DeployRoute, provideCapabilityPorts } from './ports.js';
 export { capabilityRoutes } from './routes.js';

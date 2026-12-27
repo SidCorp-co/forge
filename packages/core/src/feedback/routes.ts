@@ -103,6 +103,7 @@ function answer(c: Context, outcome: FeedbackOutcome) {
   if (!outcome.ok) return refused(c, outcome.refusals, 'FEEDBACK_REFUSED');
   const body: FeedbackResponse & { effect?: unknown } = {
     feedback: outcome.feedback,
+    ...(outcome.repeat && { repeat: true }),
     ...(outcome.effect ? { effect: outcome.effect } : {}),
   };
   return c.json(body, outcome.created ? 201 : 200);
@@ -147,8 +148,7 @@ feedbackRoutes.post(
     ),
 );
 
-// one sentence and a screenshot from any page (REQ-66 BC-1): before `/:fb`, which would read
-// `report` as an item key
+// one sentence and a screenshot from any page (REQ-66 BC-1), before `/:fb` reads `report` as a key
 feedbackRoutes.post(
   '/:id/feedback/report',
   projectParam,

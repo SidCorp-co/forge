@@ -366,4 +366,31 @@ describe('a skip at a release build after an earned landing pass (ISS-1355)', ()
     const after = await weighingOf(issueId);
     expect(after, `${r.status} ${JSON.stringify(after)}`).toMatchObject({ earned: true });
   });
+
+  it('is taken where the project judges releases on its testing environment', async () => {
+    await seedLandedWorld({ verdictsRequired: true });
+    const issueId = await landedIssue(5, F4);
+    await verdict(issueId, 1, 'pass', F4);
+    await seedProjectDocument(world.projectId, world.ownerId, {
+      environments: {
+        dev: {
+          tier: 'dev',
+          deploysFrom: 'main',
+          deployment: { mode: 'external' },
+          url: 'https://dev.example.test',
+        },
+      },
+      extra: { delivery: { verdictsRequired: true, judgedOn: 'dev' } as never },
+    });
+    await shipped('0.29.0', LATER, [issueId], world.projectId);
+
+    const r = await api(world.token, 'POST', `/api/issues/${issueId}/verdicts`, {
+      criterion: 1,
+      verdict: 'skipped',
+      reason: 'No route on the release build: the credential lapsed.',
+      identity: { kind: 'runtime', ref: LATER },
+    });
+
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+  });
 });

@@ -10,6 +10,7 @@ import type { IssueStatus } from '@forge/contracts/issue-machine';
 import { TERMINAL_PIPELINE_RUN_STATUSES } from '@forge/contracts/run-machine';
 import { type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { uuidArray } from '../db/raw-sql.js';
 import { memoizedPerItem } from '../db/read-memo.js';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { masterLastBeatSql } from '../devices/index.js';
@@ -35,11 +36,7 @@ export const must = (v: unknown): Date => new Date(String(v));
 export const date = (v: unknown): Date | null =>
   v === null || v === undefined ? null : new Date(String(v));
 
-const uuids = (ids: readonly string[]) =>
-  sql.join(
-    ids.map((id) => sql`${id}::uuid`),
-    sql`, `,
-  );
+const uuids = (ids: readonly string[]) => sql`SELECT unnest(${uuidArray(ids)})`;
 const texts = (values: readonly string[]) =>
   sql.join(
     values.map((v) => sql`${v}`),

@@ -156,6 +156,8 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'PATCH /api/projects/:id/runners/:runnerId',
     'POST /api/projects/:id/runners/:runnerId/clear-error',
     'DELETE /api/orgs/:orgId/secrets/:scope/:name',
+    'POST /api/orgs/:orgId/token-exposure/lookup',
+    'POST /api/orgs/:orgId/token-exposure/revoke',
     'PUT /api/orgs/:orgId/secrets/:scope/:name',
     'DELETE /api/projects/:id/org-secrets/:scope/:name',
     'PUT /api/projects/:id/org-secrets/:scope/:name',

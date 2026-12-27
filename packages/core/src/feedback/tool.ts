@@ -34,6 +34,7 @@ const {
   endpoint: _endpoint,
   mockup: _mockup,
   screen: _screen,
+  submitKey: _submitKey,
   ...requestFields
 } = createFeedbackRequestSchema.shape;
 /** The one thing an item is about, as one field: every door a model fills takes it so (FB-598). */

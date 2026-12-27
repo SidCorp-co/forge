@@ -4,6 +4,7 @@
 // otherwise derive a second time from every statement of the standing read (ISS-1070).
 
 import type { RequirementStanding } from '@forge/contracts/requirements';
+import { frozen } from '../db/frozen.js';
 import { heldRead, offerRead } from '../db/read-memo.js';
 import { type StandingRow, standingsOf } from './standing-read.js';
 
@@ -44,8 +45,8 @@ export async function completionStandingsOf(
   return new Map(
     rows.flatMap((r) => {
       const s = held?.get(r.id) ?? read.get(r.id);
-      // each reader gets its own copy, as a memoized read hands one (`db/read-memo.ts`)
-      return s ? [[r.id, structuredClone(s)] as const] : [];
+      // read-only, as a memoized read hands its answer (`db/read-memo.ts`): a copy per reader cost more than it guarded
+      return s ? [[r.id, frozen(s)] as const] : [];
     }),
   );
 }

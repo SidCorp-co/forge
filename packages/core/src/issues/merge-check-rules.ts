@@ -261,9 +261,10 @@ function standingFault(
   verdict: string,
   criterion: MergeCriterion | undefined,
   head: string,
+  moved: string | undefined,
 ): string | null {
   const lead = `criterion ${n}: the report reads it standing`;
-  if (!criterion) return `${lead}, and the issue has no live criterion ${n}`;
+  if (!criterion) return `${lead}, and ${moved ?? `the issue has no live criterion ${n}`}`;
   const latest = criterion.latest ?? null;
   if (!latest) return `${lead}, and it has no verdict`;
   if (latest.id !== verdict)
@@ -295,6 +296,7 @@ function standingFault(
 export function probeRefusals(
   report: MergeCheckReport,
   criteria: readonly MergeCriterion[],
+  moved: ReadonlyMap<number, string> = new Map(),
 ): CheckRefusal[] {
   if (report.lane === 'fast') return [];
   const bindings = report.probes ?? [];
@@ -307,6 +309,7 @@ export function probeRefusals(
       s.verdict,
       criteria.find((c) => c.n === s.criterion),
       report.head,
+      moved.get(s.criterion),
     );
     if (fault) missing.push(fault);
     else standing.add(s.criterion);

@@ -78,6 +78,13 @@ describe("refusal-ways: every refusal of the release, merge, transition and case
 		}
 	});
 
+	it("sends an approver refused RELEASE_DRAFT_NOT_APPROVABLE to the pending approval, never to the release master's ask door (ISS-2095 c23)", () => {
+		const said = refusalWaySentence("RELEASE_DRAFT_NOT_APPROVABLE") ?? "";
+		expect(said).toContain("pendingApproval.decide");
+		expect(said).toContain("releases.approve");
+		expect(said).not.toContain("POST /api/projects/:id/release-batches");
+	});
+
 	it("advises no gate for a code several gates list", () => {
 		const way = refusalWayOf("PERMISSION_FORBIDDEN")?.way ?? "";
 		expect(way).not.toContain("gates.overrides");

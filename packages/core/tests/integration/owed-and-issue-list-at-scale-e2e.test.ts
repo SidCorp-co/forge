@@ -139,11 +139,11 @@ describe('the board list and the owed read at forge-dev size', () => {
   it('reads what waits for a release once a read, not once for each part that asks', async () => {
     const m = await measured(`/api/projects/${projectId}/masters/owed`);
     expect(m.status, m.text.slice(0, 600)).toBe(200);
-    // a statement testing each closed issue against the releases of its project: the waiting predicate.
-    // The release holds' reads join only the few held issues and ask it of those alone
+    // a statement weighing each issue's close: the waiting predicate. The release holds' reads join
+    // only the few held issues and ask it of those alone
     const asked = m.sent.filter(
       (t) =>
-        t.includes('rosterSuperseded') && t.includes('merged_at') && !t.includes('release_holds'),
+        t.includes('machine_version') && t.includes('merged_at') && !t.includes('release_holds'),
     );
     expect(
       asked.map((t) => fingerprintOf(t)),

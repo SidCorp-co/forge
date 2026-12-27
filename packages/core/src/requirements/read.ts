@@ -11,8 +11,9 @@ import {
   requirementKey,
 } from '@forge/contracts/requirements';
 import { KERNEL_DECIDER_NAME } from '@forge/contracts/workflows';
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 import {
@@ -187,7 +188,7 @@ async function listAs(viewer: RequirementActor, projectId: string): Promise<Requ
           // a withdrawn draft is not the revision that stands, so the newest one is the one before it
           .where(
             and(
-              inArray(requirementRevisions.requirementId, [...some]),
+              inIds(requirementRevisions.requirementId, some),
               ne(requirementRevisions.state, 'withdrawn'),
             ),
           )

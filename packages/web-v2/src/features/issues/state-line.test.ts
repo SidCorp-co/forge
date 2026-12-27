@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stateLineOf } from "./held-line";
 import { isDesignItem, readsReadyToReview, stateLineKey } from "./state-line";
 
 const standing = (state: string, group: string, kind = "master") => ({ state, attentionGroup: group, waitingOn: { kind } }) as never;
@@ -24,5 +25,33 @@ describe("what a person reads of where an item stands", () => {
     expect(isDesignItem({ title: "Fix a bug", labels: [{ name: "Design" }] as never, proposesWorkflows: [] })).toBe(true);
     expect(isDesignItem({ title: "Fix a bug", labels: [], proposesWorkflows: [{}] as never })).toBe(true);
     expect(isDesignItem({ title: "Redesign the footer", labels: [], proposesWorkflows: [] })).toBe(false);
+  });
+});
+
+describe("a hold's line names what is needed and from whom (ISS-2096 c18, c19)", () => {
+  const held = (kind: string, who: object, rule: object) =>
+    ({ state: "needs_info", attentionGroup: "queued", waitingOn: { kind, says: { who, rule } } }) as never;
+  const supply = { key: "issues.standing.who.supply" };
+  const answered = {
+    key: "issues.rule.answered",
+    vars: { reason: { key: "issues.blocker.stillWaits", vars: { why: "a payment gateway key" } }, who: supply },
+  };
+  const owner = { key: "standing.who.named", vars: { name: "the owner" } };
+  const open = { key: "issues.rule.parked" };
+
+  it("an answered resource hold says what is needed and who supplies it", () => {
+    expect(stateLineOf(held("answer", supply, answered), false, false, false, "en")).toEqual({
+      key: "issues.stateLine.needs",
+      vars: { need: "a payment gateway key", who: "a person" },
+    });
+    expect(stateLineOf(held("person", owner, answered), false, false, false, "en").vars?.who).toBe("the owner");
+  });
+
+  it("an unanswered question still says it waits for an answer, from whom core names", () => {
+    expect(stateLineOf(held("person", owner, open), false, false, false, "en")).toEqual({
+      key: "issues.stateLine.answerFrom",
+      vars: { who: "the owner" },
+    });
+    expect(stateLineOf(held("answer", supply, open), false, false, false, "en")).toEqual({ key: "issues.stateLine.answer" });
   });
 });

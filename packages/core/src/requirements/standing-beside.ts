@@ -3,9 +3,10 @@
  * need only the requirements' ids: so they are asked with its first wave (ISS-1070 r17).
  */
 
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { suggestions } from '../db/schema-suggestions.js';
 import { followReadsAcross } from './follow-reads.js';
@@ -31,7 +32,7 @@ async function uncoveredOf(ids: readonly string[]): Promise<Map<string, Map<stri
         .from(suggestions)
         .where(
           and(
-            inArray(suggestions.requirementId, [...some]),
+            inIds(suggestions.requirementId, some),
             eq(suggestions.kind, 'breakdown'),
             eq(suggestions.status, 'accepted'),
           ),

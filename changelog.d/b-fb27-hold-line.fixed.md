@@ -1,0 +1,1 @@
+**A held issue says what it needs.** On an issue page, an answered resource hold names what is needed and who supplies it, not that it waits for an answer; a question asked of one member names them (ISS-2096).

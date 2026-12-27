@@ -25,13 +25,16 @@ import type {
   DeliveryGap,
   RequirementDeliveryCheck,
 } from '@forge/contracts/delivery-check';
+import { QUESTION_MACHINE } from '@forge/contracts/question-machine';
 import { REQUIREMENT_LIFECYCLE, requirementKey } from '@forge/contracts/requirements';
 import { STEWARD_CHECK_ACTS } from '@forge/contracts/steward';
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { rowsOf } from '../db/raw-sql.js';
 import { memoizedPerId } from '../db/read-memo.js';
+import { agentQuestions } from '../db/schema-questions.js';
 import { sqlTimestamp } from '../db/sql-timestamp.js';
+import { type KernelActor, transition } from '../lifecycle/index.js';
 import { gateOf, readProjectDocument } from '../project-config/index.js';
 import type { RequirementRefusal } from './rules.js';
 import type { DeliveryHold } from './standing-held.js';
@@ -58,6 +61,48 @@ const idList = (ids: readonly string[]) =>
     ids.map((id) => sql`${id}::uuid`),
     sql`, `,
   );
+
+const listedAt = sql`(
+  SELECT max(rv.revision)
+    FROM requirement_revisions rv
+    CROSS JOIN LATERAL jsonb_array_elements(coalesce(rv.spec -> 'openQuestions', '[]'::jsonb)) e
+   WHERE rv.requirement_id = r.id AND e ->> 'questionId' = q.id::text)`;
+
+const openAbout = sql`q.project_id = r.project_id
+         AND q.status = 'open'
+         AND q.blocker_kind IN ('human', 'master_or_peer')
+         AND q.batch_id IS NULL
+         AND (q.requirement_id = r.id
+              OR (q.about ->> 'kind' = 'requirement' AND q.about ->> 'requirementId' = r.id::text))`;
+
+export async function settleDroppedQuestionsIn(
+  tx: Tx,
+  row: CheckedRow,
+  actor: KernelActor,
+): Promise<void> {
+  const dropped = rowsOf<{ id: string }>(
+    await tx.execute(sql`
+      SELECT q.id
+        FROM requirements r
+        JOIN agent_questions q ON ${openAbout}
+       WHERE r.id = ${row.id} AND ${listedAt} < r.current_revision`),
+  );
+  if (dropped.length === 0) return;
+  const why = `${requirementKey(row.reqSeq)} revision ${row.currentRevision} no longer asks it`;
+  await transition(tx, QUESTION_MACHINE, {
+    to: 'void',
+    from: 'open',
+    set: { voidReason: why, endedBy: 'requirements', endedReason: why, updatedAt: new Date() },
+    where: inArray(
+      agentQuestions.id,
+      dropped.map((q) => q.id),
+    ),
+    reason: why,
+    actor,
+    source: 'requirements',
+    returning: ['id'],
+  });
+}
 
 /**
  * The questions open about each of `ids`, oldest first: each asked of it or about it that a person or
@@ -94,14 +139,9 @@ async function openQuestionsRead(
       SELECT r.id AS rid, q.id, q.steps -> -1 ->> 'prompt' AS prompt, q.created_at AS asked_at,
              q.blocker_kind
         FROM requirements r
-        JOIN agent_questions q
-          ON q.project_id = r.project_id
-         AND q.status = 'open'
-         AND q.blocker_kind IN ('human', 'master_or_peer')
-         AND q.batch_id IS NULL
-         AND (q.requirement_id = r.id
-              OR (q.about ->> 'kind' = 'requirement' AND q.about ->> 'requirementId' = r.id::text))
+        JOIN agent_questions q ON ${openAbout}
        WHERE r.id IN (${idList(ids)})
+         AND coalesce(${listedAt} >= r.current_revision, true)
          AND coalesce((
            SELECT (e ->> 'blocking')::boolean
              FROM requirement_revisions rv

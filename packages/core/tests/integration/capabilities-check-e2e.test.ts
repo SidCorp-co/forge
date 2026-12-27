@@ -6,6 +6,7 @@
  * live test account. Fake secret values only. Against real Postgres.
  *
  * @direct-test-of packages/core/src/capabilities/check.ts
+ * @direct-test-of packages/core/src/capability-ports.ts
  * @direct-test-of packages/core/src/capabilities/holdings.ts
  * @direct-test-of packages/core/src/capabilities/held-asks.ts
  * @direct-test-of packages/core/src/capabilities/routes.ts
@@ -149,6 +150,52 @@ describe('the capability check answers what Forge holds, and counts the asks tha
       `/api/projects/${world.projectId}/boxes`,
     );
     expect(stranger.status, JSON.stringify(stranger.body)).toBe(sibling.status);
+  });
+});
+
+describe('a deploy want names the route the project holds (ISS-2095 c18, FB-1365)', () => {
+  const declare = async (
+    machine: string,
+    environment: string,
+    service: string,
+    project: string,
+  ) => {
+    const token = await userToken(world.ownerId);
+    const made = await api(token, 'POST', `/api/projects/${world.projectId}/servers`, {
+      name: machine,
+      approverIds: [world.ownerId],
+      role: 'api',
+      kind: 'k8s',
+      mode: 'in_cluster',
+      environment,
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const added = await api(token, 'POST', `/api/projects/${project}/servers/${machine}/services`, {
+      name: service,
+      projectId: project,
+    });
+    return added;
+  };
+
+  it('names its own service and cluster, the ordering door and the wait, and no other project’s service', async () => {
+    const added = await declare('rke2-probe', 'prod', 'stg-hub-frontend', world.projectId);
+    expect(added.status, JSON.stringify(added.body)).toBeLessThan(300);
+    await rows(sql`INSERT INTO server_services (server_id, project_id, name)
+      SELECT id, ${world.otherId}::uuid, 'other-api' FROM servers WHERE name = 'rke2-probe'`);
+    const res = await check(world.projectId, { want: 'a staging deploy' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const c = (res.body as { check: Check }).check;
+    const route = c.held.find((h) => h.name === 'service://rke2-probe/stg-hub-frontend');
+    expect(route?.door).toContain(`POST /api/projects/${world.projectId}/servers/commands`);
+    expect(c.say).toContain('restart waits for an approval');
+    expect(JSON.stringify(res.body)).not.toContain('other-api');
+  });
+
+  it('says no deploy route is held where there is none, never only the environment addresses', async () => {
+    const res = await check(world.projectId, { want: 'a staging deploy' });
+    const c = (res.body as { check: Check }).check;
+    expect(c.say).toContain('Forge holds no deploy route for this project');
+    expect(c.counted).toBe(false);
   });
 });
 

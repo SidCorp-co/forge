@@ -22,8 +22,9 @@ import {
 } from '@forge/contracts/issue-design';
 import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import type { ActorAgency } from '@forge/contracts/permissions';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { memoizedPerId } from '../db/read-memo.js';
 import { issueDesignCriteria, issueDesigns } from '../db/schema-issue-designs.js';
 import { labels } from '../db/schema-labels.js';
@@ -269,7 +270,7 @@ async function criterionRoutesRead(
       criterionClass: issueDesignCriteria.criterionClass,
     })
     .from(issueDesignCriteria)
-    .where(inArray(issueDesignCriteria.criterionId, [...criterionIds]));
+    .where(inIds(issueDesignCriteria.criterionId, criterionIds));
   return new Map(
     rows.map((r) => [
       r.criterionId,

@@ -203,6 +203,7 @@ export interface SourceHost {
     body: string;
   }): Promise<SubmittedReview>;
   merge(args: HostMergeArgs): Promise<HostMergeResult>;
+  mergeGrantGap?(): Promise<string | null>;
   tagCommit(args: { name: string; sha: string }): Promise<HostTagResult>;
 
   readChecks(sha: string, opts?: { named?: string }): Promise<HostCheck[]>;

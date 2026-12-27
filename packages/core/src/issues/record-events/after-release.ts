@@ -7,8 +7,9 @@ import {
   afterReleaseNumbers,
   recordAction,
 } from '@forge/contracts/record-events';
-import { and, inArray, sql } from 'drizzle-orm';
+import { and, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
+import { inIds } from '../../db/raw-sql.js';
 import { rowsPerId } from '../../db/read-memo.js';
 import { activityLog } from '../../db/schema-activity.js';
 import { notWithdrawnSql } from './withdrawn.js';
@@ -29,7 +30,7 @@ export async function afterReleaseOf(
         .from(activityLog)
         .where(
           and(
-            inArray(activityLog.issueId, [...some]),
+            inIds(activityLog.issueId, some),
             sql`${activityLog.action} = ${recordAction('decision')}`,
             sql`${activityLog.payload} -> 'fields' @> ${JSON.stringify([{ key: AFTER_RELEASE_FIELD }])}::jsonb`,
             notWithdrawnSql,

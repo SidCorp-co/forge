@@ -241,3 +241,32 @@ describe("the capabilities page counts every agent kind's misses from the one st
     expect(view.totals.misses).toBe(4);
   });
 });
+
+describe('an unrun criterion is stated as unrun (ISS-2093 c14)', () => {
+  it('names the criteria no verdict has run, and none once each has one', async () => {
+    const issue = await createTestIssue(w.project, w.owner, 77, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    });
+    await rows(sql`
+      INSERT INTO issue_criteria (issue_id, n, statement, position)
+      VALUES (${issue.id}, 1, 'the field is listed', 0), (${issue.id}, 2, 'the field is sortable', 1)`);
+    await rows(sql`
+      INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency)
+      SELECT id, issue_id, 'fail', 'not sortable on the build', 'agent'
+        FROM issue_criteria WHERE issue_id = ${issue.id} AND n = 2`);
+    const body = { as: 'master', output: { kind: 'issue', ref: issue.key }, failed: [] };
+
+    const first = await audit(body);
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    expect(first.body.unrun).toMatchObject({ criteria: [1] });
+    expect(JSON.stringify(first.body.unrun)).toContain('state it as unrun');
+
+    await rows(sql`
+      INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha)
+      SELECT id, issue_id, 'pass', 'listed', 'agent', 'commit', ${'ab12'.repeat(10)}
+        FROM issue_criteria WHERE issue_id = ${issue.id} AND n = 1`);
+    const again = await audit(body);
+    expect(again.body.unrun).toBeUndefined();
+  });
+});

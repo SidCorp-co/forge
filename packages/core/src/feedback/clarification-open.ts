@@ -5,8 +5,9 @@
  * (`standing.ts`, ISS-1382), both by this one predicate, so the pass and the read cannot disagree.
  */
 
-import { and, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, eq, type SQL } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
 
 /** The questions `on` names that are still open: an answer, or a void, closes one. */
@@ -32,7 +33,7 @@ export function openClarificationRows(feedbackIds: readonly string[]) {
       steps: agentQuestions.steps,
     })
     .from(agentQuestions)
-    .where(clarificationOpenOn(inArray(agentQuestions.feedbackId, [...feedbackIds])));
+    .where(clarificationOpenOn(inIds(agentQuestions.feedbackId, feedbackIds)));
 }
 
 /** Each item's oldest open clarification, by item id, from the rows {@link openClarificationRows} reads. */

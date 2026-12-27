@@ -12,8 +12,8 @@ import type {
 } from '@forge/contracts/releases';
 import { RELEASE_VERSION_DECISIONS } from '@forge/contracts/releases';
 import { type Said, say } from '@forge/contracts/said';
-import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 import { activeIssuePrefix } from '../issues/index.js';
@@ -233,7 +233,7 @@ async function rosterIssues(
             title: issues.title,
           })
           .from(issues)
-          .where(inArray(issues.id, [...some])),
+          .where(inIds(issues.id, some)),
       (r) => r.id,
     ),
     activeIssuePrefix(projectId),

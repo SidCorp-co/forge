@@ -115,3 +115,20 @@ describe("an issue that waits on a person's answer names no person and no act (I
     expect(chip.textContent).not.toMatch(/person/i);
   });
 });
+
+describe("the person's line on an answered resource hold (ISS-2096 c18)", () => {
+  it("names what is needed and who supplies it, never that it waits for an answer", () => {
+    const answered = waitingOn("answer", {
+      who: say("issues.standing.who.supply"),
+      act: say("standing.act.none"),
+      rule: say("issues.rule.answered", {
+        reason: say("issues.blocker.stillWaits", { why: "a payment gateway key" }),
+        who: say("issues.blocker.whoOrchestratorSupplies"),
+      }),
+    });
+    draw(<IssueStateHead standing={standing(answered, false)} forecast={undefined} developer={false} design={false} hasFiles={false} />);
+    const line = screen.getByTestId("issue-state-line");
+    expect(line).toHaveTextContent("Needs a payment gateway key (from a person)");
+    expect(line.textContent).not.toContain("Waiting for an answer");
+  });
+});

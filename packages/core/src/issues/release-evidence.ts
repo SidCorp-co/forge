@@ -1,6 +1,6 @@
 import { type SQL, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
-import { idList, uuidArray } from '../db/raw-sql.js';
+import { uuidArray } from '../db/raw-sql.js';
 import { memoizedPerId } from '../db/read-memo.js';
 import { issueCoresOf } from './display-ids.js';
 import { leftClosedAfterSql } from './left-closed.js';
@@ -111,11 +111,11 @@ export function releaseRunsHoldingSql(issueIds: readonly string[], projectId: SQ
       SELECT DISTINCT a.issue_id, r.id
         FROM pipeline_runs r
         CROSS JOIN LATERAL (${named('issueIds')} UNION ALL ${named('rosterClosed')}) AS n(issue_id)
-        JOIN unnest(ARRAY[${idList(issueIds)}]::text[]) AS a(issue_id) ON a.issue_id = n.issue_id
+        JOIN unnest(${sql.param([...issueIds])}::text[]) AS a(issue_id) ON a.issue_id = n.issue_id
        WHERE r.project_id = ${projectId}
          AND r.release_version IS NOT NULL
          AND r.release_released_at IS NOT NULL)
-    SELECT h.issue_id, r.id, r.release_version, r.release_released_at
+    SELECT h.issue_id, r.project_id, r.id, r.release_version, r.release_released_at
       FROM named h JOIN pipeline_runs r ON r.id = h.id
      WHERE ${holdsWorkSql(sql`h.issue_id`)}`;
 }

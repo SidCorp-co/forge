@@ -44,6 +44,7 @@ import {
   revokeOrgInvitation,
   updateOrg,
 } from './service.js';
+import { tokenExposureRoutes } from './token-exposure-routes.js';
 
 const notFound = (message = 'not found', code = 'NOT_FOUND') =>
   new HTTPException(404, { message, cause: { code } });
@@ -401,6 +402,7 @@ orgRoutes.delete(
 );
 
 orgRoutes.route('/', agentAccountRoutes);
+orgRoutes.route('/', tokenExposureRoutes);
 
 export { orgInvitationRoutes } from './invitations-routes.js';
 

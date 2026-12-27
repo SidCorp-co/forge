@@ -5,8 +5,9 @@
 // before anything is cut, naming each issue and the one door that ends it: the one criteria add after
 // landing (`issues/criteria/late-add.ts:lockReading`, ISS-1080).
 
-import { inArray, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 import { issueDisplayIds, listCriteriaOf, releasedSql } from '../issues/index.js';
@@ -19,10 +20,7 @@ export async function issuesWithoutCriteria(issueIds: readonly string[]): Promis
     'issuesWithoutCriteria',
     issueIds,
     (ids) =>
-      db
-        .select({ id: issues.id, status: issues.status })
-        .from(issues)
-        .where(inArray(issues.id, [...ids])),
+      db.select({ id: issues.id, status: issues.status }).from(issues).where(inIds(issues.id, ids)),
     (r) => r.id,
   );
   // one already `closed` is carried as it stands, never closed again

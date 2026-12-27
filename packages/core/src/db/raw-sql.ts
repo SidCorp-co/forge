@@ -1,4 +1,4 @@
-import { type SQL, sql } from 'drizzle-orm';
+import { type SQL, type SQLWrapper, sql } from 'drizzle-orm';
 
 /** The rows of a raw `db.execute`, typed by the caller. */
 export const rowsOf = <T>(result: unknown): T[] => [...(result as Iterable<T>)];
@@ -18,4 +18,9 @@ export function idList(ids: readonly string[]): SQL {
  */
 export function uuidArray(ids: readonly string[]): SQL {
   return sql`${sql.param([...ids])}::uuid[]`;
+}
+
+/** `column` among `ids`, as {@link uuidArray} sends them: drizzle's `inArray` for a list that grows. */
+export function inIds(column: SQLWrapper, ids: readonly string[]): SQL {
+  return sql`${column} = ANY(${uuidArray(ids)})`;
 }

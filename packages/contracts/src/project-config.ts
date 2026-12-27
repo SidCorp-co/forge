@@ -158,6 +158,7 @@ export const PROJECT_CONFIG_REFUSAL_CODES = [
 	"SECRET_IN_USE",
 	/** A testing profile's actor secret whose environment answered its sign-in with no session (ISS-937). */
 	"SECRET_DOES_NOT_SIGN_IN",
+	"SECRET_VALUE_BLANK",
 	"SECRET_NAME_SHARED",
 	/** A merge into a stored secret names no key in `set` (ISS-1140). */
 	"SECRET_MERGE_EMPTY",

@@ -16,7 +16,12 @@ import type { ForgeGuide } from './types.js';
  * The catalog door a guide or a reader names: an MCP action, a REST write, a REST twin of one, or the
  * capability name a Tier-0 map gives it (`issues.merge`).
  */
-export function doorNamed(catalog: DoorCatalog, id: string) {
+const ALSO_NAMED: Readonly<Record<string, string>> = {
+  'feedback.triage': 'project_feedback.triage',
+};
+
+export function doorNamed(catalog: DoorCatalog, asked: string) {
+  const id = ALSO_NAMED[asked] ?? asked;
   const names = doorNames(catalog.doors);
   return catalog.doors.find(
     (d) => d.id === id || d.twins?.includes(id) || d.card?.id === id || names.get(d.id) === id,

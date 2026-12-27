@@ -46,11 +46,18 @@ import {
   targetCountRefusal,
 } from './rules.js';
 import { shippedFailingIn } from './shipped-held.js';
+import { submitDedupKey, submitKeyRefusal } from './submit-key.js';
 import { agentEvidenceRefusal } from './verb-rules.js';
 import { verifyAskRefusal, verifyRefusal } from './verify-rules.js';
 
 export type FeedbackOutcome =
-  | { ok: true; feedback: FeedbackView; created?: boolean; effect?: FeedbackTriageEffect }
+  | {
+      ok: true;
+      feedback: FeedbackView;
+      created?: boolean;
+      repeat?: boolean;
+      effect?: FeedbackTriageEffect;
+    }
   | { ok: false; refusals: Refusal[] };
 
 /** The transport a write came through, recorded on an issue a triage files. */
@@ -80,7 +87,7 @@ export async function answer(
   projectId: string,
   id: string,
   viewer: FeedbackActor,
-  extra: { created?: boolean; effect?: FeedbackTriageEffect } = {},
+  extra: { created?: boolean; repeat?: boolean; effect?: FeedbackTriageEffect } = {},
 ): Promise<FeedbackOutcome> {
   return { ok: true, feedback: await detailAs(viewer, projectId, id), ...extra };
 }
@@ -282,7 +289,10 @@ export async function createFeedback(input: {
   await requireDeclaredOn(input.projectId, input.actor.userId, 'project.write');
   const filed = await fileFeedback(input);
   if (!filed.ok) return filed;
-  return answer(input.projectId, filed.id, input.actor, { created: filed.created });
+  return answer(input.projectId, filed.id, input.actor, {
+    created: filed.created,
+    ...(!filed.created && input.request.submitKey ? { repeat: true } : {}),
+  });
 }
 
 /**
@@ -299,22 +309,27 @@ export async function fileFeedback(input: {
   const { projectId, actor, request } = input;
   const prepared = await preparedFeedback(projectId, actor, request);
   if (!prepared.ok) return prepared;
+  const { submitKey } = request;
+  const dedupKey =
+    input.dedupKey ?? (submitKey ? submitDedupKey(actor.userId, submitKey) : undefined);
   let id = '';
   let created = true;
   const refusals = await inTx(async (tx) => {
     await lockFeedback(tx, projectId);
-    if (input.dedupKey) {
+    if (dedupKey) {
       const [twin] = await tx
-        .select({ id: feedback.id })
+        .select()
         .from(feedback)
-        .where(and(eq(feedback.projectId, projectId), eq(feedback.dedupKey, input.dedupKey)));
+        .where(and(eq(feedback.projectId, projectId), eq(feedback.dedupKey, dedupKey)));
       if (twin) {
+        const reused = submitKey ? submitKeyRefusal(submitKey, twin, prepared.values) : null;
+        if (reused) return [reused];
         id = twin.id;
         created = false;
         return null;
       }
     }
-    id = await insertFeedbackIn(tx, { ...prepared.values, dedupKey: input.dedupKey ?? null });
+    id = await insertFeedbackIn(tx, { ...prepared.values, dedupKey: dedupKey ?? null });
     return null;
   });
   if (refusals) return { ok: false, refusals };

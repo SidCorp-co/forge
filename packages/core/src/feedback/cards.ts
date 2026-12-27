@@ -47,6 +47,14 @@ export const FEEDBACK_REST_CARDS = {
         watch: 'a bare yes or no as reproduced is refused FEEDBACK_REPRODUCTION_EMPTY',
       },
       {
+        when: 'the item is a change_request or an idea asking for what no agreed requirement holds',
+        do: 'route new_requirement with a title, which drafts the requirement its reporter reads and agrees; file no issue until it is agreed, then link the issue to it',
+      },
+      {
+        when: 'the item changes what an agreed requirement says',
+        do: 'route revision with a revision_diff suggestion of that requirement; a bug breaking it routes issue',
+      },
+      {
         when: 'an open issue already does the work the item asks for',
         do: 'route it to issue naming that issue, never a new draft beside it',
       },
@@ -60,9 +68,9 @@ export const FEEDBACK_REST_CARDS = {
       },
     ],
     practice: [
+      'answers: criterion (REQ-n BC-m, or none), severity, reproduced; route: issue, revision, new_requirement, answer or duplicate.',
       'One item, as few issues as do the whole job, often one.',
-      'An answer to a reopened item names the reopen it answers in inReplyTo.',
-      'A decline is triage with route decline and a note the reporter reads.',
+      'An answer to a reopened item names its reopen in inReplyTo; a decline is route decline with a note the reporter reads.',
     ],
     example: {
       route: 'issue',

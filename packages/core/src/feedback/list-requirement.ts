@@ -6,8 +6,9 @@
  */
 
 import type { FeedbackCarrierView } from '@forge/contracts/feedback';
-import { asc, inArray } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 import { carrierRunOf } from './list-carriers.js';
@@ -30,7 +31,7 @@ export async function requirementIssuesOf(
       db
         .select({ requirementId: issues.requirementId, issueId: issues.id })
         .from(issues)
-        .where(inArray(issues.requirementId, [...some]))
+        .where(inIds(issues.requirementId, some))
         .orderBy(asc(issues.issSeq)),
     (l) => l.requirementId as string,
   );

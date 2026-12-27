@@ -380,3 +380,68 @@ describe('a check finishes on its own, and one owed is taken (FB-548)', () => {
     expect(raised).toEqual([]);
   });
 });
+
+describe('a question the agreed revision no longer asks (ISS-2096)', () => {
+  const asked = async (key: string) =>
+    ok(await say('GET', `/requirements/${key}`)).questions as { id: string; status: string }[];
+
+  async function askingAt2(title: string) {
+    const req = await agreedWithIssue(title);
+    const [criterion] = await rows<{ code: string; body: string }>(
+      sql`SELECT 'BC-' || substring(code from '[0-9]+') AS code, body FROM requirement_criteria
+           WHERE requirement_id = ${req.id} AND retired_revision IS NULL`,
+    );
+    const [head] = await rows<{ spec: Record<string, unknown> }>(
+      sql`SELECT spec FROM requirement_revisions WHERE requirement_id = ${req.id} AND revision = 1`,
+    );
+    const revise = async (openQuestions: unknown[]) =>
+      ok(
+        await say('POST', `/requirements/${req.key}/revisions`, {
+          baseRevision: 1,
+          reason: 'what is still unsettled',
+          criteria: [{ code: criterion?.code, body: criterion?.body }],
+          spec: { ...head?.spec, openQuestions },
+        }),
+      );
+    await revise([{ question: 'Which board is kept?', whoAnswers: 'owner', blocking: true }]);
+    const [open] = (await asked(req.key)).filter((q) => q.status === 'open');
+    await stewardChecked(projectId, req.key);
+    const drop = async () => {
+      ok(
+        await say('POST', `/requirements/${req.key}/revisions/2/withdraw`, {
+          reason: 'the board was settled',
+        }),
+      );
+      await revise([]);
+      ok(await say('POST', `/requirements/${req.key}/revisions/3/propose`, {}));
+      ok(await say('POST', `/requirements/${req.key}/revisions/3/accept`, { reason: 'BA review' }));
+      await settleOutbox();
+      await stewardChecked(projectId, req.key);
+    };
+    return { ...req, question: open?.id ?? '', drop };
+  }
+
+  it('(c11) still holds the move while the newest revision asking it is not behind the agreed one', async () => {
+    seq += 1;
+    const req = await askingAt2(`Asked still ${seq}`);
+    const refused = await say('POST', `/requirements/${req.key}/start-delivery`, {});
+    expect(refusalsOf(refused).map((r) => [r.code, r.path])).toContainEqual([
+      'REQUIREMENT_QUESTION_OPEN',
+      `/questions/${req.question}`,
+    ]);
+  });
+
+  it('(c12) holds it no longer once a later agreed revision drops it, and records why', async () => {
+    seq += 1;
+    const req = await askingAt2(`Dropped question ${seq}`);
+    await req.drop();
+    expect((await checkOf(req.key)).questions).toEqual([]);
+    ok(await say('POST', `/requirements/${req.key}/start-delivery`, {}));
+    const read = ok(await say('GET', `/api/questions/${req.question}`));
+    expect(read.status).toBe('void');
+    const [stored] = await rows<{ void_reason: string }>(
+      sql`SELECT void_reason FROM agent_questions WHERE id = ${req.question}`,
+    );
+    expect(stored?.void_reason).toBe(`${req.key} revision 3 no longer asks it`);
+  });
+});

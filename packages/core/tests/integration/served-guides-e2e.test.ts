@@ -48,6 +48,13 @@ describe('the judging guide, read with no credential', () => {
     expect(String(res.body.text)).toContain('## Judging an issue');
   });
 
+  it('says a skip over a pass is refused, and where delivery.judgedOn takes it', async () => {
+    const res = await api(null, 'GET', '/api/guides/qa-held-to.md');
+    expect(res.status).toBe(200);
+    expect(String(res.body.text)).toContain('VERDICT_SKIP_OVER_PASS');
+    expect(String(res.body.text)).toContain('on a project naming `delivery.judgedOn`');
+  });
+
   it('answers not found for an address no guide holds', async () => {
     expect((await api(null, 'GET', '/api/guides/qa-judging.md')).status).toBe(404);
   });

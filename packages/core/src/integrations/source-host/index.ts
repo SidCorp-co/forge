@@ -67,7 +67,12 @@ export {
   pullRequestNumbered,
   readPullRequestsForIssues,
 } from './repo-projection.js';
-export { changeRequestLabelOf, hostOfRepository, resolveSourceHost } from './resolve.js';
+export {
+  changeRequestLabelOf,
+  hostOfRepository,
+  resolveSourceHost,
+  sourceHostForBinding,
+} from './resolve.js';
 export type * from './types.js';
 export type {
   HostRange,

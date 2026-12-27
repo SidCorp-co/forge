@@ -131,6 +131,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:param:promise field:param:settle`,
   'the record that a case wait on the owner was overtaken, its evidence text, and the owner taking it up again, never a credential (ISS-1603)': words`
     field:json:overtaken`,
+  'the first characters of a token an org admin looks up, too short to authenticate and refused past what is stored (ISS-2095)': words`
+    field:json:prefix`,
   'the calendar day a master token-meter read is asked for, never a credential (ISS-2094)': words`
     field:query:day`,
   'the runner box a machine hold names, an id looked up in the devices table (ISS-1995)': words`
@@ -238,7 +240,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:intro field:json:message field:json:narrative field:json:note
     field:json:observedSteps field:json:plan field:json:plain field:json:prompt field:json:reason
     field:json:releaseNotes field:json:soul field:json:summary field:json:text
-    field:json:textContent field:json:title field:json:tldr field:json:flow field:json:why field:json:whereSeen field:json:product
+    field:json:textContent field:json:title field:json:tldr field:json:flow field:json:why field:json:whereSeen field:json:product field:json:submitKey
     field:json:recommendation
     field:json:raw field:json:localGuide field:json:skillMd field:json:decision field:json:recheckWhen
     field:json:suggestion field:json:evidence field:json:emoji field:json:name field:json:role

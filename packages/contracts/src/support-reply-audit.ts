@@ -275,7 +275,7 @@ export const SELF_AUDIT_ROLES = ["master", "run", "steward"] as const;
 export type SelfAuditRole = (typeof SELF_AUDIT_ROLES)[number];
 
 const STATE_TRUE =
-	"Every status, mark and comment it left says what is true: fixed, released and live told apart.";
+	"Every status, mark and comment it left says what is true: fixed, released and live told apart, and an unrun criterion is stated as unrun, never as passing or ready.";
 const DEFECTS_PLACED =
 	"Every defect it saw went to one place: fixed, recorded as debt, or routed to its owner.";
 
@@ -435,4 +435,5 @@ export interface SelfAuditView {
 	correctionId: string | null;
 	/** This output was audited before in this role; this is that verdict, unchanged. */
 	already: boolean;
+	unrun?: { criteria: number[]; say: string };
 }

@@ -3,14 +3,17 @@
 // @direct-test-of packages/core/src/release-batch/promotion-standing.ts
 
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { and, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { issues } from '../../src/db/schema.js';
 import { closeWorld, testEnv } from '../helpers/ecosystem-world.js';
 import { createTestUser } from '../helpers/factories.js';
 import { seedAtScale } from '../helpers/scale-world.js';
 
 const PROMOTION_BUFFERS_CEILING = 5_000;
+// read once a closed issue it touched 10,935 buffers; once a read, 3,286
+const ROSTER_BUFFERS_CEILING = 5_000;
 
 type Sent = { text: string; params: unknown[] };
 type Client = {
@@ -76,6 +79,10 @@ beforeAll(async () => {
            CASE WHEN g % 40 = 0 THEN NULL ELSE now() - make_interval(hours => g) END,
            CASE WHEN g % 40 = 0 THEN NULL ELSE md5('m' || g) || 'abcdef01' END
       FROM generate_series(1, 1500) g`);
+  await db.execute(sql`ALTER TABLE kernel_transitions DISABLE TRIGGER USER`);
+  await db.execute(sql`UPDATE kernel_transitions SET machine_version = 999
+    WHERE entity = 'issue' AND to_status = 'closed'`);
+  await db.execute(sql`ALTER TABLE kernel_transitions ENABLE TRIGGER USER`);
   await db.execute(sql`ANALYZE`);
 }, 600_000);
 
@@ -83,8 +90,13 @@ afterAll(closeWorld);
 
 describe('the reads of what a shipped release holds and of a promotion', () => {
   it("asks whether a shipped release holds an issue through the roster's index, in the plan a prepared statement keeps", async () => {
-    const { waitingIssueIds } = await import('../../src/issues/waiting-roster.js');
-    const sent = await sentBy(() => waitingIssueIds(projectId));
+    const { waitingForReleaseSql } = await import('../../src/issues/index.js');
+    const sent = await sentBy(async () =>
+      db
+        .select({ id: issues.id })
+        .from(issues)
+        .where(and(inArray(issues.projectId, [projectId]), waitingForReleaseSql(sql`${issues}`))),
+    );
     const roster = sent.filter((s) => s.text.includes('release_roster'));
     expect(roster, 'the roster read sent no statement over release rosters').toHaveLength(1);
     const rows = (await (
@@ -97,6 +109,28 @@ describe('the reads of what a shipped release holds and of a promotion', () => {
       indexesOf(plan),
       'each closed issue read every shipped release of its project: no plan node uses the roster index',
     ).toContain('pipeline_runs_roster_issue_ids_idx');
+  }, 120_000);
+
+  it('reads the rosters once for every closed issue a project waits on, never once a row', async () => {
+    const { waitingIssueIds } = await import('../../src/issues/waiting-roster.js');
+    let waiting: string[] = [];
+    const sent = await sentBy(async () => {
+      waiting = await waitingIssueIds(projectId);
+    });
+    let buffers = 0;
+    for (const s of sent.filter((s) => s.text.includes('release_roster'))) {
+      const [row] = (await client().unsafe(
+        `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${s.text}`,
+        s.params,
+      )) as { 'QUERY PLAN': { Plan: Record<string, number> }[] }[];
+      const top = row?.['QUERY PLAN'][0]?.Plan ?? {};
+      buffers += (top['Shared Hit Blocks'] ?? 0) + (top['Shared Read Blocks'] ?? 0);
+    }
+    expect(waiting.length, 'the seed held nothing waiting for a release').toBeGreaterThan(0);
+    expect(
+      buffers,
+      `the release rosters were read in ${buffers} buffers: once a closed issue, not once a read`,
+    ).toBeLessThanOrEqual(ROSTER_BUFFERS_CEILING);
   }, 120_000);
 
   it("reads a promotion's requests over this project's runs once, not every project's runs once a request", async () => {

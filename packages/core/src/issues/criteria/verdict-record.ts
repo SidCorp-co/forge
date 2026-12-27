@@ -24,6 +24,7 @@ import type { RecordEventField } from '../record-events/store.js';
 import { writeKernelRecord } from '../record-events/store.js';
 import { releasedLineOf, releaseVersionOf } from '../released-line-reads.js';
 import { clipFault } from './clip-citation.js';
+import { goneNumberSaid } from './moved.js';
 import { probeNote } from './probe-rules.js';
 import { probeOfVerdict } from './probes.js';
 import { recordingSessionOf } from './recording-session.js';
@@ -36,7 +37,6 @@ import {
   readSourceDrafts,
   sourceAdmissionFault,
 } from './storefront-draft.js';
-import { supersededVerdictDetail } from './supersede.js';
 import { unobservedRuntimeFault } from './unobserved-runtime.js';
 import { acceptanceShapeFault, acceptedOnOf } from './verdict-acceptance.js';
 import { keepFailAsCorrection } from './verdict-correction.js';
@@ -343,11 +343,11 @@ export async function recordVerdict(
     const live = await liveRows(tx, issue.id);
     // a criterion a later issue superseded is named with that issue's, so a re-judge on a later
     // build never reopens the issue for it (REQ-48 BC-18, ISS-1240)
-    const superseded = await supersededVerdictDetail(tx, issue.id, draft.criterion);
+    const gone = await goneNumberSaid(tx, issue.id, draft.criterion);
     throw verdictRefused({
       code: 'VERDICT_CRITERION_UNKNOWN',
       criterion: draft.criterion,
-      detail: `${superseded ? `${superseded} ` : ''}this issue has no criterion ${draft.criterion}; its criteria are ${
+      detail: `${gone ? `${gone} ` : ''}this issue has no criterion ${draft.criterion}; its criteria are ${
         live.length === 0
           ? 'none — write them first (`PUT /api/issues/:id/criteria`, or numbered `acceptanceCriteria`)'
           : live

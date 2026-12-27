@@ -42,7 +42,12 @@ import {
 } from './acceptance-rules.js';
 import { postWaivedDecisionIn, waivedOf } from './acceptance-waived.js';
 import { acceptanceAnswersOf, uncitedVerdictsIn } from './checklist-record.js';
-import { deliveryCheckIn, deliveryCheckRefusals, stewardOn } from './delivery-check.js';
+import {
+  deliveryCheckIn,
+  deliveryCheckRefusals,
+  settleDroppedQuestionsIn,
+  stewardOn,
+} from './delivery-check.js';
 import { issueNamingOf, namedIssue } from './issue-projects.js';
 import { PLACEMENT_WITHDRAWN } from './placement.js';
 import { type RequirementActor, type Row, rowIn, signerRefusal } from './read.js';
@@ -327,6 +332,9 @@ export async function moveDelivery(input: {
       },
     });
     movedRow(moved);
+    if (input.to === 'in_delivery') {
+      await settleDroppedQuestionsIn(tx, current, requirementKernelActor(actor));
+    }
     if (told && current.currentRevision !== null) {
       await emitEvent(tx, 'requirement.delivered', {
         projectId,

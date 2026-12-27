@@ -93,6 +93,13 @@ export async function writeOrgSecret(input: {
       '/scope',
     );
   }
+  if (input.value.trim() === '') {
+    throw refuse(
+      'ORG_SECRET_BLANK',
+      `${ref} was given a value of blanks alone, which is no secret; send the value itself. Nothing was written.`,
+      '/value',
+    );
+  }
   if (input.value.length < SCRUB_MIN_SECRET_LENGTH) {
     throw refuse(
       'ORG_SECRET_TOO_SHORT',

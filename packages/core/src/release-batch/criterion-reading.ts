@@ -11,13 +11,16 @@ import {
   identityPhraseOf,
 } from '@forge/contracts/verdict-identity';
 import { countedUnderCutover, verifiedOf } from '@forge/contracts/verified-rule';
-import { type CriterionWithVerdict, carriageKey } from '../issues/index.js';
+import { type CriterionWithVerdict, carriageKey, type LatestVerdict } from '../issues/index.js';
 import { voidedStillRead } from './judged-before-reopen.js';
 import type { CarriedVerdict, IssueFact, ReleaseProof } from './release-facts.js';
 
+export type LatestReading = Parameters<typeof identityPhraseOf>[0] &
+  Pick<LatestVerdict, 'reason' | 'createdAt' | 'authorAgency'>;
+
 /** A criterion as its issue's own latest verdict reads it, before any release weighs it (`criterionReadingsAt`). */
 export function criterionView(
-  c: CriterionWithVerdict,
+  c: Pick<CriterionWithVerdict, 'n' | 'statement'> & { latest: LatestReading | null },
   voidedBy: Date | undefined,
 ): ReleaseCriterionView {
   const stale =

@@ -11,8 +11,8 @@ import {
 import { requirementKey } from '@forge/contracts/requirements';
 import type { SuggestionStatus } from '@forge/contracts/suggestions';
 import { whoOwes } from '@forge/contracts/who-owes';
-import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { memoizedPerId } from '../db/read-memo.js';
 import { requirements } from '../db/schema-requirements.js';
 import { activeIssuePrefix } from '../issues/index.js';
@@ -173,7 +173,7 @@ async function requirementRowsOf(ids: readonly string[]) {
         status: requirements.status,
       })
       .from(requirements)
-      .where(inArray(requirements.id, [...some]));
+      .where(inIds(requirements.id, some));
     return new Map(rows.map((r) => [r.id, r]));
   });
   return [...held.values()];

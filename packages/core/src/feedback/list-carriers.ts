@@ -9,6 +9,7 @@ import type { FeedbackCarrierView, FeedbackRouteView } from '@forge/contracts/fe
 import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { memoizedPerId, rowsPerId } from '../db/read-memo.js';
 import { issues, pipelineRuns } from '../db/schema.js';
 import { issueCriteria } from '../db/schema-issue-criteria.js';
@@ -58,7 +59,7 @@ const carrierRowsOf = async (issueIds: readonly string[]) => {
     })
     .from(issues)
     .leftJoin(pipelineRuns, eq(pipelineRuns.id, issues.releaseBatchRunId))
-    .where(inArray(issues.id, [...issueIds]));
+    .where(inIds(issues.id, issueIds));
   const unreleased = await unreleasedAmong(rows.filter((r) => r.status === 'closed'));
   return rows.map((r) => ({ ...r, unreleased: unreleased.has(r.id) }));
 };
@@ -156,7 +157,7 @@ export function heldCriteriaOf(issueIds: readonly string[]) {
       .from(issueCriteria)
       .where(
         and(
-          inArray(issueCriteria.issueId, [...some]),
+          inIds(issueCriteria.issueId, some),
           isNull(issueCriteria.retiredAt),
           sql`${latest} IN ('fail', 'skipped')`,
         ),

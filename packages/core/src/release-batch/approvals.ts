@@ -32,6 +32,7 @@ import {
   draftNotApprovableWhy,
   type ReleaseDecider,
 } from './draft-approval.js';
+import { mergeGrantNotice } from './merge-grant-notice.js';
 import { runCutAs } from './naming.js';
 import { refuseRelease } from './refuse.js';
 import { recordUnapproved } from './unapproved.js';
@@ -279,7 +280,7 @@ async function decideApprovalBy(input: {
   approvalId: string;
   by: ReleaseDecider;
   decision: Decision;
-}): Promise<ApprovalView> {
+}): Promise<RequestedApproval> {
   const { projectId, runId, approvalId, by, decision } = input;
   await deciderRefusal(projectId, by);
   const carried =
@@ -335,7 +336,8 @@ async function decideApprovalBy(input: {
     );
   }
   const [view] = await approvalViews([row]);
-  return view as ApprovalView;
+  const notice = decision.decision === 'approve' ? await mergeGrantNotice(runId) : null;
+  return { ...(view as ApprovalView), notice };
 }
 
 /**

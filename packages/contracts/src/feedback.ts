@@ -290,6 +290,7 @@ export const FEEDBACK_LIMITS = {
 	confirmWaitDays: 30,
 	/** A confirm wait's reason: one line a person reads on the item, not an essay. */
 	confirmWaitReason: 500,
+	submitKey: 200,
 } as const;
 
 /**
@@ -307,6 +308,7 @@ export const FEEDBACK_REFUSAL_CODES = [
 	"FEEDBACK_TARGET_NOT_IN_PROJECT",
 	"FEEDBACK_TARGET_NOT_ONE",
 	"FEEDBACK_SCREEN_TWICE",
+	"FEEDBACK_SUBMIT_KEY_REUSED",
 	"FEEDBACK_TARGET_UNCHANGED",
 	"FEEDBACK_TARGET_CORE_FILED",
 	"FEEDBACK_ROUTE_TARGET_MISMATCH",
@@ -451,10 +453,11 @@ export const createFeedbackRequestSchema = z.strictObject({
 	whereSeen: z.string().trim().max(FEEDBACK_LIMITS.whereSeen).optional(),
 	/** The language the title and body are written in; absent, the writer's own (`@forge/contracts/written-lang`). */
 	writtenLang: writtenLangSchema.optional(),
+	submitKey: z.string().trim().min(1).max(FEEDBACK_LIMITS.submitKey).optional(),
 	...feedbackTargetFields,
 });
 export type CreateFeedbackRequest = z.infer<typeof createFeedbackRequestSchema>;
-export const CREATE_FEEDBACK_SHAPE = `{ kind: ${FEEDBACK_REPORT_KINDS.join(" | ")}, title, body?, severity?: ${FEEDBACK_SEVERITIES.join(" | ")}, whereSeen?, exactly one of requirement | issue | release | workflow | endpoint | mockup | screen, node?: { step } | { edge: { from, to, label? } } (with workflow only), ${WRITTEN_LANG_SHAPE} }`;
+export const CREATE_FEEDBACK_SHAPE = `{ kind: ${FEEDBACK_REPORT_KINDS.join(" | ")}, title, body?, severity?: ${FEEDBACK_SEVERITIES.join(" | ")}, whereSeen?, submitKey?, exactly one of requirement | issue | release | workflow | endpoint | mockup | screen, node?: { step } | { edge: { from, to, label? } } (with workflow only), ${WRITTEN_LANG_SHAPE} }`;
 
 /**
  * A screenshot taken on the page a report was made from. `redacted` is the reporter's word that
@@ -1165,6 +1168,7 @@ export interface FeedbackView extends FeedbackSummary {
 
 export interface FeedbackResponse {
 	feedback: FeedbackView;
+	repeat?: boolean;
 }
 
 /** `POST …/feedback/:fb/attachments`: the item as it reads next, and the id of the file just attached. */

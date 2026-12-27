@@ -14,6 +14,7 @@ import { useFactOnce } from "@/lib/facts-once";
 import { useEtaClock } from "@/lib/i18n/eta-clock";
 import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
 import { saidView } from "@/lib/i18n/said";
+import { stateLineOf } from "../../held-line";
 import { stateLineKey } from "../../state-line";
 import { IssueSteps, stuckStateKey } from "../issue-standing-bits";
 
@@ -77,10 +78,11 @@ export function IssueStateHead({
     </Line>
   );
   if (!developer) {
+    const line = stateLineOf(standing, design, hasFiles, failing, language);
     return (
       <div className="grid gap-1.5 border-b border-line-divider pb-4" data-testid="issue-state-head">
         <Line label={t("issues.now.now")} testId="issue-state-line">
-          {t(stateLineKey(standing, design, hasFiles, failing))}
+          {t(line.key, line.vars)}
         </Line>
         {doneBy}
         {panels}

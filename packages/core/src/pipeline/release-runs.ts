@@ -208,7 +208,7 @@ async function readShippedReleases(keys: readonly string[]): Promise<Map<string,
   const issueIds = [...new Set(pairs.map(([, i]) => i as string))];
   const rows = rowsOf<{ issue_id: string; project_id: string; version: string; at: string | Date }>(
     await db.execute(sql`
-      SELECT DISTINCT ON (h.issue_id, p.project_id) h.issue_id, p.project_id,
+      SELECT DISTINCT ON (h.issue_id, h.project_id) h.issue_id, h.project_id,
              h.release_version AS version, h.release_released_at AS at
         FROM (${releaseRunsHoldingSql(
           issueIds,
@@ -217,8 +217,7 @@ async function readShippedReleases(keys: readonly string[]): Promise<Map<string,
             sql`, `,
           )}]::uuid[])`,
         )}) h
-        JOIN pipeline_runs p ON p.id = h.id
-       ORDER BY h.issue_id, p.project_id, h.release_released_at DESC`),
+       ORDER BY h.issue_id, h.project_id, h.release_released_at DESC`),
   );
   const asked = new Set(keys);
   return new Map(

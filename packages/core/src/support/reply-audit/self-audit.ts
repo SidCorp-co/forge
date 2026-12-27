@@ -22,7 +22,12 @@ import {
   supportReplyVerdicts,
   type VERDICT_OUTPUT_KINDS,
 } from '../../db/schema-support-verdicts.js';
-import { findIssueById, issueDisplayIds, issueIdOfKey } from '../../issues/index.js';
+import {
+  findIssueById,
+  issueDisplayIds,
+  issueIdOfKey,
+  standingCriteriaOf,
+} from '../../issues/index.js';
 import { recordCorrection } from '../../lessons/index.js';
 import { doorCatalog } from '../../lib/door-catalog.js';
 import { no, type Outcome } from '../outcome.js';
@@ -199,6 +204,21 @@ async function issueOfOutput(projectId: string, ref: string): Promise<AuditedIte
   return { kind: 'issue', id: issue.id, key, title: issue.title };
 }
 
+async function unrunOf(issueId: string): Promise<SelfAuditView['unrun']> {
+  const criteria = (await standingCriteriaOf([issueId])).get(issueId)?.criteria ?? [];
+  const unrun = criteria
+    .filter((c) => c.class !== 'code_property')
+    .filter((c) => !c.verdict || c.verdict.verdict === 'skipped')
+    .map((c) => c.criterion)
+    .sort((a, b) => a - b);
+  if (unrun.length === 0) return undefined;
+  const named = `criteri${unrun.length === 1 ? 'on' : 'a'} ${unrun.join(', ')}`;
+  return {
+    criteria: unrun,
+    say: `No verdict has run ${named}: state ${unrun.length === 1 ? 'it' : 'them'} as unrun. Never word this issue as passing or ready while ${unrun.length === 1 ? 'it is' : 'they are'}; where you already did, correct what you wrote.`,
+  };
+}
+
 /**
  * A master's or run's audit of its own output (`audit.self`, `POST /api/projects/:id/self-audits`):
  * its doors read against the catalog, its output named in the project, then kept. A refusal keeps
@@ -219,16 +239,15 @@ export async function auditOwnWork(
       `${input.output.ref} names no issue in this project: audit the issue you worked by its key (ISS-n) or uuid. Nothing was kept.`,
     );
   }
-  return {
-    ok: true,
-    value: await keepSelfAudit({
-      projectId,
-      agent: input.as,
-      output: { kind: 'issue', ref: item.id },
-      byUserId: by.userId,
-      agency: by.agency,
-      judged: judged.value,
-      item,
-    }),
-  };
+  const kept = await keepSelfAudit({
+    projectId,
+    agent: input.as,
+    output: { kind: 'issue', ref: item.id },
+    byUserId: by.userId,
+    agency: by.agency,
+    judged: judged.value,
+    item,
+  });
+  const unrun = await unrunOf(item.id);
+  return { ok: true, value: unrun ? { ...kept, unrun } : kept };
 }

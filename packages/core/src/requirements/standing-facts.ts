@@ -10,7 +10,7 @@ import { conditionPast, conditionsIn } from '@forge/contracts/steward';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type ItemDecision, itemDecisionOf } from '../comments/index.js';
 import { db, type Tx } from '../db/client.js';
-import { uuidArray } from '../db/raw-sql.js';
+import { inIds, uuidArray } from '../db/raw-sql.js';
 import { memoizedPerId, rowsPerId } from '../db/read-memo.js';
 import { issues } from '../db/schema-issues.js';
 import { requirementCriterionVerdicts } from '../db/schema-requirement-verdicts.js';
@@ -138,7 +138,7 @@ export async function requirementStatusesOf(ids: readonly string[]) {
         status: requirements.status,
       })
       .from(requirements)
-      .where(inArray(requirements.id, [...some]));
+      .where(inIds(requirements.id, some));
     return new Map(rows.map((r) => [r.id, r]));
   });
   return [...held.values()];

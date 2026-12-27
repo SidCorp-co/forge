@@ -84,7 +84,7 @@ const {
   ...submitFields
 } = createFeedbackRequestSchema.shape;
 
-const SUBMIT_SHAPE = `{ kind: ${FEEDBACK_KINDS.join(' | ')}, title, target: { kind: requirement | issue | release | workflow | endpoint | mockup | screen, ref }, body?, severity?: ${FEEDBACK_SEVERITIES.join(' | ')}, whereSeen?, node?: { step } | { edge: { from, to, label? } } (with a workflow target only), writtenLang? }`;
+const SUBMIT_SHAPE = `{ kind: ${FEEDBACK_KINDS.join(' | ')}, title, target: { kind: requirement | issue | release | workflow | endpoint | mockup | screen, ref }, body?, severity?: ${FEEDBACK_SEVERITIES.join(' | ')}, whereSeen?, submitKey?, node?: { step } | { edge: { from, to, label? } } (with a workflow target only), writtenLang? }`;
 
 const inputSchema = z.strictObject({
   action: z.enum(ACTIONS),
@@ -119,7 +119,7 @@ const DESCRIPTION = [
   'get {feedback}: one in full — body, where seen, route and carriers, decisions, the open clarification and its answer, progress. NOT_FOUND when the project holds no such key.',
   'progress {feedback}: the progress block alone.',
   'similar {feedback}: the items nearest it, to spot a duplicate; not_embedded, provider_not_configured, failed or withheld_by_policy does not mean none is similar.',
-  `submit ${SUBMIT_SHAPE}: file it as the person you speak for, at phase new. target is the one thing it is about: a requirement it touches is best (find it with requirements.similar; ref REQ-n), else an issue (ISS-n), a release (its version), a workflow (its flow slug), an endpoint (METHOD /path, a tool or a command the project serves), a mockup (MK-n) or a screen. A remark that fits none of them, about the product as a whole, names the screen it was met on in words ({ kind: screen, ref: "checkout page" }); a screen is where it was seen, so leave whereSeen out beside it.`,
+  `submit ${SUBMIT_SHAPE}: file it as the person you speak for, at phase new. target is the one thing it is about: a requirement it touches is best (find it with requirements.similar; ref REQ-n), else an issue (ISS-n), a release (its version), a workflow (its flow slug), an endpoint (METHOD /path, a tool or a command the project serves), a mockup (MK-n) or a screen. A remark that fits none of them, about the product as a whole, names the screen it was met on in words ({ kind: screen, ref: "checkout page" }); a screen is where it was seen, so leave whereSeen out beside it. Send submitKey, a name of your own for this send: where the answer is lost (a timeout, a 500, 502 or 504), resend the same call and it answers the item already filed, repeat:true; the same key with other words is refused FEEDBACK_SUBMIT_KEY_REUSED.`,
   `attach {feedback, ${FEEDBACK_ATTACHMENT_SHAPE.slice(2, -2)}}: attach a file to an existing item, as anyone who may comment on it may; label approved_design marks a mockup a person approved. The bytes are base64; the type and size limits are an issue attachment's. Answers the new attachmentId; get lists every attachment, and uploads.fetch {data:{target:"feedback", attachmentId}} reads one.`,
   'detach {feedback, attachment, reason}: delete one attachment and its bytes, keeping the item’s other attachments and text; why is written on the item’s record. The item’s writer may, and anyone holding feedback.redact (project admin).',
   'clarify {feedback, prompt, needed, recommended}: ask the reporter one question; `needed` says what would settle it, `recommended` is the answer you recommend, which they send by one click. Ask every question you need; refused only when the item is past triage.',
@@ -281,7 +281,11 @@ async function written(
   if (!outcome.ok) return refusedAnswer(outcome.refusals, 'FEEDBACK_REFUSED');
   const one = await readOne(ctx, projectId, outcome.feedback.key);
   if ('refused' in one) return one.refused;
-  return { ...(outcome.created ? { created: true } : {}), feedback: one.item };
+  return {
+    ...(outcome.created ? { created: true } : {}),
+    ...(outcome.repeat ? { repeat: true } : {}),
+    feedback: one.item,
+  };
 }
 
 async function submit(ctx: McpContext, projectId: string, input: Input) {

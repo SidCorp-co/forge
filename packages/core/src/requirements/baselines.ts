@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, inArray, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, lte } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { projects } from '../db/schema.js';
 import { mockups } from '../db/schema-mockups.js';
@@ -139,7 +140,7 @@ async function linkedContractsRead(
     })
     .from(requirementContracts)
     .innerJoin(projects, eq(projects.id, requirementContracts.providerProjectId))
-    .where(inArray(requirementContracts.requirementId, [...requirementIds]))
+    .where(inIds(requirementContracts.requirementId, requirementIds))
     .orderBy(asc(projects.slug), asc(requirementContracts.contractSlug));
   if (links.length === 0) return [];
   const approved = await contractVersionReads().currentVersionsOf(tx, [

@@ -103,11 +103,15 @@ async function readAnchorOnce(projectId: string, now: Date): Promise<Anchor> {
       -- each project's newest event by its own ordered walk, as its read alone takes it
       SELECT p.id AS project_id, e.* FROM unnest(${uuidArray(ids)}) AS p(id)
       CROSS JOIN LATERAL (SELECT * FROM (
-        SELECT 'transition' AS kind, al.created_at AS at, i.iss_seq AS seq,
-               NULL::int AS other, al.payload ->> 'to' AS status
-          FROM activity_log al JOIN issues i ON i.id = al.issue_id
-         WHERE i.project_id = p.id AND al.action = 'issue.statusChanged'
-           AND al.created_at <= ${at}::timestamptz
+        -- each issue's newest move off its own index: joined the other way round, the whole activity
+        -- log was read once a project
+        SELECT 'transition' AS kind, al.at, i.iss_seq AS seq, NULL::int AS other, al.status
+          FROM issues i CROSS JOIN LATERAL (
+            SELECT a.created_at AS at, a.payload ->> 'to' AS status FROM activity_log a
+             WHERE a.issue_id = i.id AND a.action = 'issue.statusChanged'
+               AND a.created_at <= ${at}::timestamptz
+             ORDER BY a.created_at DESC LIMIT 1) al
+         WHERE i.project_id = p.id
         UNION ALL
         SELECT 'filed', i.created_at, i.iss_seq, NULL, NULL
           FROM issues i WHERE i.project_id = p.id AND i.created_at <= ${at}::timestamptz

@@ -57,6 +57,7 @@ export const STEWARD_TURN_MENU: readonly PatPermission[] = [
   'questions:read',
   'questions:write',
   'pipeline:read',
+  'forge-feedback:write',
 ];
 
 /** What a session on a paired box reaches: every permission a project-fenced token may hold. */

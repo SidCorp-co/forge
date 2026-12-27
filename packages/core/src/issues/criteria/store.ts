@@ -21,6 +21,7 @@ import type {
 } from '@forge/contracts/verdict-identity';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db, type Tx } from '../../db/client.js';
+import { uuidArray } from '../../db/raw-sql.js';
 import { memoizedPerId } from '../../db/read-memo.js';
 import { issues } from '../../db/schema.js';
 import {
@@ -408,10 +409,7 @@ const LIST_SQL = (issueIds: readonly string[], judged = false) => sql`
        LIMIT 1
     ) v ON true
     LEFT JOIN project_workflows w ON w.id = v.design_workflow_id
-   WHERE c.issue_id IN (${sql.join(
-     issueIds.map((id) => sql`${id}::uuid`),
-     sql`, `,
-   )}) AND c.retired_at IS NULL
+   WHERE c.issue_id = ANY(${uuidArray(issueIds)}) AND c.retired_at IS NULL
    ORDER BY c.issue_id, c.position, c.n`;
 
 export type ListRow = {

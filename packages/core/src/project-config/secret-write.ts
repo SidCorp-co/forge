@@ -169,6 +169,10 @@ export async function writeSecret(input: {
   if (!isVaultConfigured()) return { ok: false, code: 'VAULT_NOT_CONFIGURED' };
   const { projectId } = input;
   const ref = secretRefOf(input.scope, input.name);
+  if (input.value.trim() === '') {
+    const detail = `${ref} was given a value of blanks alone, which is no secret; send the value itself. Nothing was written.`;
+    return { ok: false, refusals: [{ code: 'SECRET_VALUE_BLANK', path: '/value', detail }] };
+  }
   const signIn = await checksOf(
     { projectId, scope: input.scope, name: input.name, ref },
     input.value,

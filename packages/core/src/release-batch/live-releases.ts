@@ -6,8 +6,8 @@
 // requests): about 67 statements a project to name two releases, which the home threw away.
 
 import type { ReleaseProduction, ReleaseState } from '@forge/contracts/releases';
-import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 import { activeIssuePrefix } from '../issues/index.js';
@@ -98,7 +98,7 @@ async function issueKeysOf(
       db
         .select({ id: issues.id, projectId: issues.projectId, seq: issues.issSeq })
         .from(issues)
-        .where(inArray(issues.id, [...some])),
+        .where(inIds(issues.id, some)),
     (r) => r.id,
   );
   return new Map(

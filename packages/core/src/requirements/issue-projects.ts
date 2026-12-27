@@ -10,6 +10,7 @@
 import { type OtherProject, requirementKey } from '@forge/contracts/requirements';
 import { eq, inArray } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { issues, projects } from '../db/schema.js';
 import { requirements } from '../db/schema-requirements.js';
@@ -123,6 +124,6 @@ function linkedIssuesRead(requirementIds: readonly string[]) {
       releaseBatchRunId: issues.releaseBatchRunId,
     })
     .from(issues)
-    .where(inArray(issues.requirementId, [...requirementIds]))
+    .where(inIds(issues.requirementId, requirementIds))
     .orderBy(issues.issSeq);
 }

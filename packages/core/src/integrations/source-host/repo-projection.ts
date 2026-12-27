@@ -1,5 +1,6 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
+import { inIds } from '../../db/raw-sql.js';
 import {
   type ChangeRequestLinkKind,
   type ChangeRequestReading,
@@ -48,7 +49,7 @@ export async function readPullRequestsForIssues(
     .select({ row: repoPullRequests, issueId: repoPullRequestIssues.issueId })
     .from(repoPullRequestIssues)
     .innerJoin(repoPullRequests, eq(repoPullRequests.id, repoPullRequestIssues.pullRequestId))
-    .where(inArray(repoPullRequestIssues.issueId, issueIds))
+    .where(inIds(repoPullRequestIssues.issueId, issueIds))
     .orderBy(ORDER);
 
   for (const { row, issueId } of rows) {

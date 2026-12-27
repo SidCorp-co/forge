@@ -1,6 +1,7 @@
 import { type FeedbackRoute, type FeedbackStatus, feedbackKey } from '@forge/contracts/feedback';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 import { feedback, feedbackRouteIssues } from '../db/schema-feedback.js';
@@ -33,7 +34,7 @@ export async function routeIssuesOf(
         })
         .from(feedbackRouteIssues)
         .innerJoin(issues, eq(issues.id, feedbackRouteIssues.issueId))
-        .where(inArray(feedbackRouteIssues.feedbackId, [...some]))
+        .where(inIds(feedbackRouteIssues.feedbackId, some))
         .orderBy(asc(issues.issSeq)),
     (l) => l.feedbackId,
   );

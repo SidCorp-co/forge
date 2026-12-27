@@ -8,6 +8,7 @@
 import { countedUnderCutover, type NotCounted, notCountedOf } from '@forge/contracts/verified-rule';
 import { sql } from 'drizzle-orm';
 import { db, type Tx } from '../../db/client.js';
+import { uuidArray } from '../../db/raw-sql.js';
 import { rowsPerId } from '../../db/read-memo.js';
 import {
   builderFactColumnsSql,
@@ -69,10 +70,6 @@ export async function countingOf(
 }
 
 async function countingRows(executor: Pick<Tx, 'execute'>, verdictIds: readonly string[]) {
-  const ids = sql.join(
-    verdictIds.map((id) => sql`${id}::uuid`),
-    sql`, `,
-  );
   // the builder rule is read from the model each write keeps (`builder-facts.ts`), never computed here
   return readWithBuilderFacts(
     executor,
@@ -82,7 +79,7 @@ async function countingRows(executor: Pick<Tx, 'execute'>, verdictIds: readonly 
            ${builderFactColumnsSql(sql`v.issue_id`)}
       FROM criterion_verdicts v
       ${builderFactJoinSql(sql`v.id`)}
-     WHERE v.id IN (${ids})`)) as unknown as {
+     WHERE v.id = ANY(${uuidArray(verdictIds)})`)) as unknown as {
         id: string;
         issue_id: string;
         verdict: string;

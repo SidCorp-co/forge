@@ -26,6 +26,7 @@ import { buildRepoClient, GitHubReadError, type GitHubRepoClient } from './clien
 import { readCompareCommits } from './compare-commits.js';
 import { type CompareFile, readCompareFiles } from './compare-pages.js';
 import { MERGE_METHODS, mergeGitHubPullRequest } from './merge.js';
+import { githubMergeGrantGap } from './merge-grant.js';
 import { tagGitHubCommit } from './tags.js';
 import { GITHUB_API_BASE, type GitHubConfig, type GitHubSecrets } from './types.js';
 import { readLastWorkflowRun } from './workflow-runs.js';
@@ -251,7 +252,7 @@ export const githubSourceHost: SourceHostFactory = {
     const args = { bindingId, config: config as GitHubConfig, secrets: secrets as GitHubSecrets };
     const client = buildRepoClient(args);
     let agent: GitHubAgentClient | null = null;
-    return githubSourceHostOf(
+    const host = githubSourceHostOf(
       client,
       () => {
         agent ??= buildGitHubAgentClient(args);
@@ -259,5 +260,18 @@ export const githubSourceHost: SourceHostFactory = {
       },
       githubHostOf(config),
     );
+    const { installationId, apiBaseUrl } = args.config;
+    const { appId, privateKey } = args.secrets;
+    return {
+      ...host,
+      mergeGrantGap: () =>
+        githubMergeGrantGap({
+          appId: appId as string,
+          privateKey: privateKey as string,
+          installationId: installationId as number,
+          repository: client.fullName,
+          ...(apiBaseUrl ? { apiBaseUrl } : {}),
+        }),
+    };
   },
 };

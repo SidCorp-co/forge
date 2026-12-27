@@ -12,6 +12,7 @@ import type {
 import { logger } from '../lib/logger.js';
 import { countHeldAsk } from './held-asks.js';
 import { type Holdings, readHoldings } from './holdings.js';
+import { capabilityPorts, type DeployRoute } from './ports.js';
 
 /** What each kind's words look like; a plain reading of the agent's own sentence, reported back as read. */
 const WORDS: Readonly<Record<Exclude<CapabilityKind, 'other'>, RegExp>> = {
@@ -36,6 +37,71 @@ function valueReaderLine(projectId: string): string {
 const ONE_TIME =
   /\b(totp|mfa|2fa|otp|one[- ]time (code|password|passcode)|authenticator|two[- ]factor|verification code|sign[- ]?in code)\b/i;
 const ONE_TIME_HELD = /totp|mfa|2fa|otp|authenticator/i;
+
+const DEPLOY = /\b(re-?deploy\w*|deploy(s|ed|ing|ment|ments)?|restart\w*|roll ?out)\b/i;
+
+export function wantsDeploy(want: string): boolean {
+  return DEPLOY.test(want);
+}
+
+function heldRoute(
+  r: DeployRoute,
+  projectId: string,
+  audience: CapabilityAudience,
+): CapabilityHeld {
+  const room = 'support.ask_master to order it: a room orders no deploy';
+  if (r.via === 'connection') {
+    return {
+      kind: 'environment',
+      name: `deploy://${r.provider}${r.label ? `/${r.label}` : ''}`,
+      what: `this project's ${r.provider} deploy connection: no server approval is asked; a release run that reaches production checks its release approval first`,
+      door:
+        audience !== 'master'
+          ? room
+          : r.deployDoor
+            ? `${r.deployDoor.replace(':projectId', projectId)} (deploys.run); GET .../integrations/${r.provider}/targets lists what it deploys`
+            : `GET /api/projects/${projectId}/config names the environment deployed through it`,
+    };
+  }
+  const acts = r.acts.map(
+    (a) =>
+      `${a.action} ${a.needsApproval ? 'waits for an approval unless an Auto grant covers it' : 'runs at once'}`,
+  );
+  return {
+    kind: 'environment',
+    name: `service://${r.server}/${r.service}`,
+    what: `this project's service ${r.service} on ${r.server} (${r.environment}): ${acts.length > 0 ? acts.join(', ') : 'the machine offers no deploy or restart'}`,
+    door:
+      audience !== 'master'
+        ? room
+        : `POST /api/projects/${projectId}/servers/commands { "server": "${r.server}", "service": "${r.service}", "action": "${r.acts[0]?.action ?? 'status'}" } (servers.command)`,
+  };
+}
+
+function withRoutes(
+  answer: Omit<CapabilityCheckAnswer, 'counted'>,
+  routes: readonly DeployRoute[],
+  audience: CapabilityAudience,
+): Omit<CapabilityCheckAnswer, 'counted'> {
+  const held = routes.map((r) => heldRoute(r, answer.projectId, audience));
+  const say =
+    held.length > 0
+      ? `Forge holds ${held.length} deploy route${held.length === 1 ? '' : 's'} for this project: ${held.map((h) => `${h.name} (${h.what})`).join('; ')}. Order it through the door named on each.`
+      : 'Forge holds no deploy route for this project: no service of it on any machine and no deploy connection. An environment address is not a route; say no route is held, and that a project admin adds one.';
+  const kinds: CapabilityKind[] = answer.kinds.filter((k) => k !== 'other');
+  if (!kinds.includes('environment')) kinds.push('environment');
+  const all = [
+    ...held,
+    ...answer.held.filter((h) => h.kind !== 'environment' || held.length === 0),
+  ];
+  return {
+    ...answer,
+    kinds,
+    held: all,
+    heldNone: kinds.filter((k) => !all.some((h) => h.kind === k)),
+    say,
+  };
+}
 
 /** Whether the want is for a report-scope intake key. */
 export function wantsIntakeKey(want: string): boolean {
@@ -367,11 +433,20 @@ export async function checkHoldings(input: {
   audience: CapabilityAudience;
 }): Promise<CapabilityCheckAnswer> {
   const holdings = await readHoldings(input.projectId);
-  const answer = answerOf(input.projectId, input.want, holdings, input.audience, input.kind);
+  const read = answerOf(input.projectId, input.want, holdings, input.audience, input.kind);
+  const routes = wantsDeploy(input.want)
+    ? await capabilityPorts().deployRoutesOf(input.projectId)
+    : null;
+  const answer = routes === null ? read : withRoutes(read, routes, input.audience);
   // only a kind the agent named, or the words did, is an ask for it: a sentence that names none is told
   // everything held and counted as none, so a vague ask never inflates a kind
   const notByName = notHeldByName(input.want, answer.held, answer.kinds).length > 0;
-  const found = notByName ? [] : answer.kinds.filter((k) => answer.held.some((h) => h.kind === k));
+  const found = notByName
+    ? []
+    : answer.kinds.filter(
+        (k) =>
+          answer.held.some((h) => h.kind === k) && !(k === 'environment' && routes?.length === 0),
+      );
   let counted = false;
   try {
     for (const kind of found) await countHeldAsk(input.projectId, kind);

@@ -333,6 +333,15 @@ export function touchPatUsage(tokenId: string, ip: string | undefined): void {
   );
 }
 
+/** Every token whose stored prefix starts with `prefix`, live or revoked; the caller bounds whose it may see. */
+export async function patsByPrefix(prefix: string): Promise<Pat[]> {
+  return db
+    .select()
+    .from(personalAccessTokens)
+    .where(sql`starts_with(${personalAccessTokens.tokenPrefix}, ${prefix})`)
+    .orderBy(personalAccessTokens.createdAt);
+}
+
 // idempotent; null when no (id, userId) matched, so the caller surfaces 404 without an existence leak
 export async function revokePat(id: string, userId: string): Promise<Pat | null> {
   const [existing] = await db

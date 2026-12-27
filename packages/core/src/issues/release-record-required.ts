@@ -1,6 +1,6 @@
 import { type ReleaseNotes, ReleaseNotesSectionSchema } from '@forge/contracts/release-notes';
-import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { memoizedPerId } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 
@@ -26,7 +26,7 @@ export function releaseNotesOf(
       const read = await db
         .select({ id: issues.id, releaseNotes: issues.releaseNotes })
         .from(issues)
-        .where(inArray(issues.id, [...some]));
+        .where(inIds(issues.id, some));
       return new Map(read.map((r) => [r.id.toLowerCase(), r]));
     },
   );

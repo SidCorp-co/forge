@@ -37,6 +37,7 @@ import { RefusalError, refuser } from '../lib/refusal.js';
 import type { Actor } from './activity.js';
 import { checkRunSessionOf, writeCheckRuns } from './check-runs.js';
 import { cleanupOwesLandingCheck } from './cleanup-landing-port.js';
+import { movedOf, movedSaid } from './criteria/moved.js';
 import { readCriteriaWithDrafts } from './criteria/service.js';
 import { issueDisplayIds } from './display-ids.js';
 import { readIssueGates } from './gates.js';
@@ -80,7 +81,8 @@ export async function recordMergeCheck(args: {
   if (own.refusal) throw refuse(own.refusal.code, own.refusal.detail, own.refusal.path);
   const report = own.report;
   const criteria = await readCriteriaWithDrafts(issue);
-  const probes = probeRefusals(report, criteria);
+  const moved = [...(await movedOf(db, issue.id)).values()];
+  const probes = probeRefusals(report, criteria, new Map(moved.map((m) => [m.n, movedSaid(m)])));
   if (probes.length) throw new RefusalError(probes, 'MERGE_CHECK_REFUSED');
   if (report.lane === 'fast') {
     const lane = await fastLaneMergeRefusal({

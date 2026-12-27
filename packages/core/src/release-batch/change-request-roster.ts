@@ -5,6 +5,7 @@
 import type { ChangeRequestState, ReleaseChangeRequest } from '@forge/contracts/releases';
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { memoizedInProject, rowsPerId } from '../db/read-memo.js';
 import {
   type ChangeRequestHost,
@@ -101,7 +102,7 @@ async function openRequestsRead(
       and(
         eq(repoPullRequests.projectId, projectId),
         eq(repoPullRequests.state, 'open'),
-        inArray(repoPullRequestIssues.issueId, [...issueIds]),
+        inIds(repoPullRequestIssues.issueId, issueIds),
       ),
     );
   const links = await linksOf([...new Set(rows.map((r) => r.id))]);
@@ -302,7 +303,7 @@ const changeRequestLinksOf = (issueIds: readonly string[]) =>
     })
     .from(repoPullRequestIssues)
     .innerJoin(repoPullRequests, eq(repoPullRequests.id, repoPullRequestIssues.pullRequestId))
-    .where(inArray(repoPullRequestIssues.issueId, [...issueIds]));
+    .where(inIds(repoPullRequestIssues.issueId, issueIds));
 
 /**
  * The one change request a release shows beside each issue (REQ-63 BC-5): the one the release

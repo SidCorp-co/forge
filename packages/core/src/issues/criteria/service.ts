@@ -17,6 +17,7 @@ import {
   verdictsAcrossPut,
 } from './criterion-reword.js';
 import type { CriteriaWriter } from './late-add.js';
+import { movedOf } from './moved.js';
 import { keptProbesOf } from './probes.js';
 import {
   type CriterionInput,
@@ -70,16 +71,21 @@ export async function readCriteriaWithDrafts(issue: { id: string; projectId: str
  * (`criteria-weighing.ts`), and beside them the retired ones with every verdict each earned.
  */
 export async function readCriteriaAndRetired(issue: { id: string; projectId: string }) {
-  const [criteria, retired, weighing, superseded] = await Promise.all([
+  const [criteria, retired, weighing, superseded, moved] = await Promise.all([
     readCriteriaWithDrafts(issue),
     listRetiredCriteria(db, issue.id),
     criteriaWeighingOf(issue),
     supersessionsOf(db, issue.id),
+    movedOf(db, issue.id),
   ]);
   return {
     criteria: criteria.map((c) => ({ ...c, weighing: weighingOf(weighing, c.n) })),
-    // a retired criterion a later issue superseded names that issue's criterion and why (ISS-1240)
-    retired: retired.map((r) => ({ ...r, supersededBy: superseded.get(r.id) ?? null })),
+    // a superseded one names the superseding criterion and why (ISS-1240), a moved one where it went
+    retired: retired.map((r) => ({
+      ...r,
+      supersededBy: superseded.get(r.id) ?? null,
+      movedTo: moved.get(r.id)?.to ?? null,
+    })),
   };
 }
 

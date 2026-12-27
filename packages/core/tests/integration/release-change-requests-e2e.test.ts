@@ -27,6 +27,7 @@ import { seedProjectDocument } from '../helpers/release-world.js';
 
 const merged = new Map<number, string>();
 const merges: number[] = [];
+const grant: { gap: string | null } = { gap: null };
 
 vi.mock('../../src/integrations/source-host/resolve.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/integrations/source-host/resolve.js')>()),
@@ -46,6 +47,7 @@ vi.mock('../../src/integrations/source-host/resolve.js', async (importOriginal) 
       };
     },
     sameTree: async () => true,
+    mergeGrantGap: async () => grant.gap,
     readChangeRequest: async (number: number) =>
       (await import('../helpers/projected-request.js')).readProjectedRequest(number),
     branchContains: async () => false,
@@ -187,6 +189,7 @@ async function approve(runId: string) {
     { decision: 'approve', reason: 'the owner read both merge requests and accepts them' },
   );
   expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+  return res.body as { notice: string | null };
 }
 
 describe('BC-4: one change request delivers every issue its branch and description name', () => {
@@ -322,6 +325,22 @@ describe('BC-2: the master merges in declared order, only after approval', () =>
     const [run] = await rows<{ status: string; shipped: boolean }>(sql`
       SELECT status, release_released_at IS NOT NULL AS shipped FROM pipeline_runs WHERE id = ${runId}`);
     expect(run).toEqual({ status: 'completed', shipped: true });
+  });
+
+  it('names at the accept a grant the merges lack, and nothing where the host holds it', async () => {
+    const { one, two, three, four } = await stack();
+    const runId = String((await cut([one, two, three, four], [10, 11])).body.runId);
+    grant.gap = 'The GitHub App on acme/canawan-api lacks `administration: read`.';
+    const accepted = await approve(runId);
+    grant.gap = null;
+    expect(accepted.notice).toContain('lacks `administration: read`');
+    expect(accepted.notice).toContain('This blocks the merge of !10, !11.');
+  });
+
+  it('says nothing at the accept where the grant is held', async () => {
+    const { one, two, three, four } = await stack();
+    const runId = String((await cut([one, two, three, four], [10, 11])).body.runId);
+    expect((await approve(runId)).notice).toBeNull();
   });
 
   it('leaves a project that does not release through change requests merging as before', async () => {

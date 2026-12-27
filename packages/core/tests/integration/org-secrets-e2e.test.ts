@@ -331,4 +331,15 @@ describe('refused by name, never shadowed', () => {
     );
     await refusedAs(store('short'), 422, 'ORG_SECRET_TOO_SHORT');
   });
+
+  it('refuses a value of blanks alone at the shared write and at the project write (ISS-2315)', async () => {
+    const blanks = ' \t\n     ';
+    await refusedAs(store(blanks), 422, 'ORG_SECRET_BLANK');
+    const own = `/api/projects/${world.a}/secrets/${SCOPE}/${NAME}`;
+    await refusedAs(
+      api(world.projectAdmin, 'PUT', own, { value: blanks }),
+      422,
+      'SECRET_VALUE_BLANK',
+    );
+  });
 });

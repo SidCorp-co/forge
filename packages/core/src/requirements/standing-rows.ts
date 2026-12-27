@@ -5,6 +5,7 @@
 
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { rowsPerId, rowsPerProject } from '../db/read-memo.js';
 import {
   requirementBaselines,
@@ -33,7 +34,7 @@ export const revisionRowsOf = (ids: readonly string[]) =>
           decidedAt: requirementRevisions.decidedAt,
         })
         .from(requirementRevisions)
-        .where(inArray(requirementRevisions.requirementId, [...some]))
+        .where(inIds(requirementRevisions.requirementId, some))
         .orderBy(desc(requirementRevisions.revision)),
     (r) => r.requirementId,
   );
@@ -54,7 +55,7 @@ export const criteriaRowsOf = (ids: readonly string[]) =>
           retiredRevision: requirementCriteria.retiredRevision,
         })
         .from(requirementCriteria)
-        .where(inArray(requirementCriteria.requirementId, [...some])),
+        .where(inIds(requirementCriteria.requirementId, some)),
     (r) => r.requirementId,
   );
 
@@ -72,7 +73,7 @@ export const baselineRowsOf = (ids: readonly string[]) =>
           agreedAt: requirementBaselines.agreedAt,
         })
         .from(requirementBaselines)
-        .where(inArray(requirementBaselines.requirementId, [...some])),
+        .where(inIds(requirementBaselines.requirementId, some)),
     (r) => r.requirementId,
   );
 
@@ -85,9 +86,7 @@ export const proposedSuggestionsOf = (ids: readonly string[]) =>
       db
         .select({ requirementId: suggestions.requirementId, kind: suggestions.kind })
         .from(suggestions)
-        .where(
-          and(inArray(suggestions.requirementId, [...some]), eq(suggestions.status, 'proposed')),
-        ),
+        .where(and(inIds(suggestions.requirementId, some), eq(suggestions.status, 'proposed'))),
     (r) => r.requirementId as string,
   );
 

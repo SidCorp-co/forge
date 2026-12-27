@@ -71,6 +71,10 @@ export function outsideGitMarkSql(i: SQL): SQL {
  * `releasedSql`. Never NULL.
  */
 export function closedUnreleasedSql(i: SQL): SQL {
+  return sql`(${closedMetInScopeSql(i)} AND NOT ${releasedSql(sql`${i}.id`, sql`${i}.project_id`)})`;
+}
+
+export function closedMetInScopeSql(i: SQL): SQL {
   return sql`(${i}.status = 'closed'
     AND ${i}.merged_at IS NOT NULL
     AND NOT ${designOnlyMarkSql(i)}
@@ -80,8 +84,7 @@ export function closedUnreleasedSql(i: SQL): SQL {
       SELECT c.from_status = 'awaiting_release' AND coalesce(c.machine_version, 0) >= ${IN_SCOPE_CLOSE_SINCE}
         FROM kernel_transitions c
        WHERE c.entity = 'issue' AND c.entity_id = ${i}.id AND c.to_status = 'closed'
-       ORDER BY c.created_at DESC, c.id DESC LIMIT 1), false)
-    AND NOT ${releasedSql(sql`${i}.id`, sql`${i}.project_id`)})`;
+       ORDER BY c.created_at DESC, c.id DESC LIMIT 1), false))`;
 }
 
 /**

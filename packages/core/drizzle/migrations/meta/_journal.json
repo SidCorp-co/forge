@@ -5258,6 +5258,27 @@
       "when": 1854316800000,
       "tag": "0826_a_case_wait_on_the_owner_is_recorded_as_overtaken_with_its_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 827,
+      "version": "7",
+      "when": 1854403200000,
+      "tag": "0827_the_judging_guide_says_when_a_skip_over_a_landing_pass_is_taken",
+      "breakpoints": true
+    },
+    {
+      "idx": 828,
+      "version": "7",
+      "when": 1854489600000,
+      "tag": "0828_an_org_admins_token_lookup_and_revoke_are_recorded",
+      "breakpoints": true
+    },
+    {
+      "idx": 829,
+      "version": "7",
+      "when": 1854576000000,
+      "tag": "0829_the_feedback_guides_teach_a_resend_key_and_that_a_request_is_agreed_before_it_is_built",
+      "breakpoints": true
     }
   ]
 }

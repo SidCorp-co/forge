@@ -2,7 +2,6 @@ import { judgedOnOf } from '@forge/contracts/delivery-policy';
 import type { CriterionClass } from '@forge/contracts/issue-design';
 import type { LandingArtifact, ReadPaths } from '@forge/contracts/landing-artifacts';
 import type { ReleaseNotes } from '@forge/contracts/release-notes';
-import type { IntegrationProof, ReleaseVerdictReading } from '@forge/contracts/release-page';
 import type { ReleasedLine } from '@forge/contracts/released-line';
 import type { ReleaseCriterionView, ReleasePerson } from '@forge/contracts/releases';
 import type { RequirementState } from '@forge/contracts/requirements';
@@ -10,27 +9,27 @@ import { requirementKey } from '@forge/contracts/requirements';
 import type { VerifiedJudge } from '@forge/contracts/verified-rule';
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { issues, jobs, pipelineRuns } from '../db/schema.js';
-import { criterionVerdicts } from '../db/schema-issue-criteria.js';
 import { requirements } from '../db/schema-requirements.js';
 import {
   activeIssuePrefix,
   afterReleaseOf,
-  builderFactMissingSql,
-  builderFactOwedSql,
-  builderFactSql,
+  criteriaLinesOf,
   criterionRoutesOf,
-  listCriteriaOf,
-  notCloseVerdictSql,
-  readWithBuilderFacts,
   reopenedMovesOf,
-  voidedUpTo,
 } from '../issues/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { peopleOf } from '../lib/people.js';
 import { readProjectDocument, readVerifiedJudge } from '../project-config/index.js';
 import { completionStandingsOf, issueNamingOf, namedIssue } from '../requirements/index.js';
+import {
+  type CarriedVerdict,
+  carriedVerdictsOf,
+  latestCarried,
+  splitAtReopen,
+} from './carried-verdicts.js';
 import {
   criteriaBasisOf,
   type LandingCriteriaReport,
@@ -40,6 +39,8 @@ import { criterionView } from './criterion-reading.js';
 import type { CompletionFacts } from './release-view.js';
 import { type ProductionReleases, productionReleasesOf, releasedLineOf } from './released-line.js';
 import { type ServedCarriages, servedCarriagesOf } from './served-carriage.js';
+
+export type { CarriedVerdict };
 
 export interface IssueFact {
   id: string;
@@ -168,102 +169,6 @@ function earnedByJudge(
 export type ReleaseProof = Pick<ReleaseFacts, 'judge' | 'judgedOn'> &
   Partial<Pick<ReleaseFacts, 'released' | 'landing' | 'served'>>;
 
-/** One verdict a carried criterion earned, as a release reads it. */
-export interface CarriedVerdict extends ReleaseVerdictReading {
-  id: string;
-  criterionId: string;
-  reason: string | null;
-  evidence: readonly string[];
-  agency: 'human' | 'agent';
-  /** Recorded by the issue's builder (`issues/built-by.ts`): the verified rule reads it (contracts `verified-rule.ts:unverifiedWhy`). */
-  byBuilder: boolean;
-  /** Names who recorded it, an account or a box. */
-  authored: boolean;
-  /** When it was recorded (`at`), as the verified rule reads it. */
-  recordedAt: string;
-  /** How its outside call was proven (ISS-1329), null where it said none; the release page's line reads it. */
-  integrationProof?: IntegrationProof | null;
-}
-
-/**
- * Every verdict on `criterionIds`, by criterion, each oldest first: what a release reads a criterion
- * it carries by, and what its page lists from the same reading (`criterionReadingsAt`). Keyed so a reader takes one criterion's own verdicts, never a scan of all of them per
- * criterion: across a project's releases that scan grew with the square of its release count.
- */
-async function carriedVerdictsOf(
-  criterionIds: readonly string[],
-): Promise<Map<string, CarriedVerdict[]>> {
-  const out = new Map<string, CarriedVerdict[]>();
-  if (criterionIds.length === 0) return out;
-  const ids = [...new Set(criterionIds)];
-  // the builder rule is read from the model each write keeps (`issues/builder-facts.ts`)
-  // every project's asks before the quiet point are one read (ISS-1070 r6)
-  const rows = await rowsPerId('carriedVerdicts', ids, carriedRowsOf, (v) => v.criterionId);
-  for (const v of rows) {
-    const held = out.get(v.criterionId) ?? [];
-    held.push({
-      id: v.id,
-      criterionId: v.criterionId,
-      verdict: v.verdict as CarriedVerdict['verdict'],
-      identityKind: v.identityKind,
-      commitSha: v.commitSha,
-      runtimeRef: v.runtimeRef,
-      releaseVersion: v.releaseVersion,
-      acceptedOn: v.acceptedOn,
-      at: v.createdAt.toISOString(),
-      reason: v.reason,
-      evidence: v.evidence ?? [],
-      agency: v.agency,
-      byBuilder: v.byBuilder === true,
-      authored: v.authored === true,
-      recordedAt: v.createdAt.toISOString(),
-      integrationProof: v.integrationProof,
-    });
-    out.set(v.criterionId, held);
-  }
-  return out;
-}
-
-const carriedRowsOf = (ids: readonly string[]) =>
-  readWithBuilderFacts(
-    db,
-    () =>
-      db
-        .select({
-          id: criterionVerdicts.id,
-          issueId: criterionVerdicts.issueId,
-          criterionId: criterionVerdicts.criterionId,
-          verdict: criterionVerdicts.verdict,
-          reason: criterionVerdicts.reason,
-          identityKind: criterionVerdicts.identityKind,
-          commitSha: criterionVerdicts.commitSha,
-          runtimeRef: criterionVerdicts.runtimeRef,
-          releaseVersion: criterionVerdicts.releaseVersion,
-          acceptedOn: criterionVerdicts.acceptedOn,
-          evidence: criterionVerdicts.evidence,
-          agency: criterionVerdicts.authorAgency,
-          createdAt: criterionVerdicts.createdAt,
-          integrationProof: criterionVerdicts.integrationProof,
-          byBuilder: builderFactSql(sql`${criterionVerdicts.id}`),
-          factOwed: builderFactOwedSql(
-            sql`${criterionVerdicts.issueId}`,
-            sql`${criterionVerdicts.id}`,
-          ),
-          factMissing: builderFactMissingSql(sql`${criterionVerdicts.id}`),
-          authored: sql<boolean>`(${criterionVerdicts.authorUserId} IS NOT NULL OR ${criterionVerdicts.authorDeviceId} IS NOT NULL)`,
-        })
-        .from(criterionVerdicts)
-        // a close's verdict is its builder's word, never a judging of what shipped (ISS-1148)
-        .where(
-          and(
-            inArray(criterionVerdicts.criterionId, [...ids]),
-            notCloseVerdictSql(criterionVerdicts.reason),
-          ),
-        )
-        .orderBy(asc(criterionVerdicts.createdAt)),
-    (v) => (v.factOwed ? { issueId: v.issueId, missing: v.factMissing } : null),
-  );
-
 async function requirementFacts(
   projectId: string,
   ids: readonly string[],
@@ -287,7 +192,7 @@ async function requirementFacts(
             title: requirements.title,
           })
           .from(requirements)
-          .where(inArray(requirements.id, [...some])),
+          .where(inIds(requirements.id, some)),
       (r) => r.id,
     )
   ).filter((r) => r.projectId === projectId);
@@ -307,7 +212,7 @@ async function requirementFacts(
             requirementId: issues.requirementId,
           })
           .from(issues)
-          .where(and(inArray(issues.requirementId, [...some]), ne(issues.status, 'dropped'))),
+          .where(and(inIds(issues.requirementId, some), ne(issues.status, 'dropped'))),
       (i) => i.requirementId as string,
     ),
   ]);
@@ -370,25 +275,6 @@ async function cuttersOf(runIds: readonly string[]): Promise<Map<string, Release
   return out;
 }
 
-/**
- * One criterion's verdicts, oldest first, split at the instant its issue's last reopen voids them
- * (`voidedUpTo`, ISS-845): those after it, which it earned since, and those it voided, which a
- * release shipped before the reopen still reads (ISS-900); `voidedBy` is that instant, or undefined
- * where the reopen voids none of them.
- */
-function splitAtReopen(
-  own: readonly CarriedVerdict[],
-  reopenedAt: Date | undefined,
-): { voidedBy: Date | undefined; kept: CarriedVerdict[]; voided: CarriedVerdict[] } {
-  const newestFirst = [...own].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-  const voidedBy = voidedUpTo(newestFirst, reopenedAt) ?? undefined;
-  const cut = voidedBy?.getTime() ?? Number.NEGATIVE_INFINITY;
-  const kept: CarriedVerdict[] = [];
-  const voided: CarriedVerdict[] = [];
-  for (const v of own) (new Date(v.at).getTime() > cut ? kept : voided).push(v);
-  return { voidedBy, kept, voided };
-}
-
 export async function loadReleaseFacts(
   projectId: string,
   issueIds: readonly string[],
@@ -431,15 +317,15 @@ export async function loadReleaseFacts(
             mergedPaths: issues.mergedPaths,
           })
           .from(issues)
-          .where(inArray(issues.id, [...some])),
+          .where(inIds(issues.id, some)),
       (r) => r.id,
     ).then((all) => all.filter((r) => r.projectId === projectId)),
     activeIssuePrefix(projectId),
     cuttersOf(runIds),
     readVerifiedJudge(projectId),
     readProjectDocument(projectId),
-    // a criterion reads its newest verdict but a close's, as its carried verdicts do (ISS-1148)
-    listCriteriaOf(db, ids, true),
+    // no verdict read here: each criterion's latest is its newest carried one, a close's left out of both (ISS-1148)
+    criteriaLinesOf(ids),
   ]);
   const criterionIds = [...criteria.values()].flatMap((list) => list.map((c) => c.id));
   const [reqs, verdicts, routes, reopened, afterRelease] = await Promise.all([
@@ -458,6 +344,7 @@ export async function loadReleaseFacts(
     rows.map((r) => {
       const read = (criteria.get(r.id) ?? []).map((c) => ({
         c,
+        latest: latestCarried(verdicts.get(c.id) ?? []),
         ...splitAtReopen(verdicts.get(c.id) ?? [], reopened.get(r.id)?.at),
       }));
       return [
@@ -470,7 +357,9 @@ export async function loadReleaseFacts(
           updatedAt: r.updatedAt,
           releaseNotes: r.releaseNotes ?? null,
           requirementId: r.requirementId,
-          criteria: read.map(({ c, voidedBy }) => criterionView(c, voidedBy)),
+          criteria: read.map(({ c, latest, voidedBy }) =>
+            criterionView({ ...c, latest }, voidedBy),
+          ),
           afterRelease: afterRelease.get(r.id) ?? new Set<number>(),
           classes: new Map(
             read.flatMap(({ c }) => {

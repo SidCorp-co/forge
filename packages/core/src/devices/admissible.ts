@@ -17,6 +17,8 @@ import { TAKEABLE_STATUSES } from '@forge/contracts/issue-machine';
 import type { PolicyRefusalCode } from '@forge/contracts/project-config';
 import { type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { uuidArray } from '../db/raw-sql.js';
+import { readAcross } from '../db/read-memo.js';
 import { scopeHeldSql } from '../db/schema-issue-designs.js';
 import {
   blockedByUnsettledSql,
@@ -25,20 +27,12 @@ import {
   issueWorkInFlightSql,
   patternReviewPendingSql,
 } from '../issues/index.js';
-import { createLimiter } from '../lib/bounded-concurrency.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { AUTONOMOUS_ENTRY_STATUS } from '../pipeline/index.js';
 import { type PoolRelation, relationsFor } from './pool.js';
 import { devicesPorts } from './ports.js';
 
 const DEFAULT_ADMISSIBLE_LIMIT = 20;
-
-/**
- * How many projects' admissible reads run at once, of the pool's ten connections: enough that a
- * workspace's projects are not read one round trip after another, few enough to leave the rest of
- * the pool to every other request.
- */
-const ADMISSIBLE_READS = createLimiter(4);
 
 export type AdmissibleIssue = {
   issueId: string;
@@ -122,40 +116,36 @@ export function admissionOf(
   };
 }
 
-/** Each project's admission under its policy, and the refusals of the projects that admit nothing. */
 /**
- * Each project's admission, read for every project at once and answered in the order named: a
- * workspace's thirteen projects read one after another sent their policy reads one round trip at a
- * time (ISS-951 round 3).
+ * Each project's admission under its policy, and the refusals of the projects that admit nothing, in
+ * the order named. Their documents and policies are read once for all of them (`readAcross`), never
+ * a statement a project.
  */
 async function admissionsOf(
   projectIds: readonly string[],
 ): Promise<{ admissions: Admission[]; refused: AdmissionRefusal[] }> {
-  const read = await Promise.all(
-    projectIds.map((projectId) =>
-      ADMISSIBLE_READS.run(async () => {
-        const held = await devicesPorts().readEffectivePolicy(projectId);
-        if (held) {
-          const { admission, refused } = admissionOf(
-            projectId,
-            held,
-            await devicesPorts().readGateModes(projectId),
-          );
-          return { admission: admission.statuses.length > 0 ? admission : null, refused };
-        }
-        const [refusal] = devicesPorts().policyRefusal(
-          'POLICY_UNDECLARED',
+  const read = await readAcross(
+    projectIds,
+    (id) => id,
+    async (projectId) => {
+      const held = await devicesPorts().readEffectivePolicy(projectId);
+      if (held) {
+        const { admission, refused } = admissionOf(
           projectId,
-          null,
-        ).refusals;
-        const undeclared: AdmissionRefusal = {
-          projectId,
-          code: 'POLICY_UNDECLARED',
-          message: refusal?.detail ?? '',
-        };
-        return { admission: null, refused: [undeclared] };
-      }),
-    ),
+          held,
+          await devicesPorts().readGateModes(projectId),
+        );
+        return { admission: admission.statuses.length > 0 ? admission : null, refused };
+      }
+      const [refusal] = devicesPorts().policyRefusal('POLICY_UNDECLARED', projectId, null).refusals;
+      const undeclared: AdmissionRefusal = {
+        projectId,
+        code: 'POLICY_UNDECLARED',
+        message: refusal?.detail ?? '',
+      };
+      return { admission: null, refused: [undeclared] };
+    },
+    'admissions',
   );
   return {
     admissions: read.flatMap((r) => (r.admission ? [r.admission] : [])),
@@ -187,9 +177,12 @@ export async function readAdmissions(args: {
 /**
  * The admissible issues for one device, across every project it serves.
  *
- * `limit` is per project, so this is one query per admitting project rather than one windowed
- * query: a device serves a handful of projects, and a per-project SQL window buys nothing.
+ * `limit` is per project: projects whose admission withholds alike are one statement, each project
+ * taking its own `limit` rows in a lateral.
  */
+/** The gates {@link admissibleRows} withholds by. */
+const ADMISSIBLE_GATES = ['take_blocked', 'contract_wait', 'patterns', 'scope_hold'] as const;
+
 /** `filter` where the project's profile enforces `gate`, nothing where it turns it off. */
 const enforced = (a: Admission, gate: GateId, filter: SQL): SQL =>
   a.gates[gate].mode === 'enforce' ? filter : sql``;
@@ -226,15 +219,25 @@ async function admissibleIn(
   holdOff?: HoldOff,
   side: 'line' | 'held' = 'line',
 ): Promise<{ items: AdmissibleIssue[]; totals: Map<string, number> }> {
-  // each project's own read, at once, then one read of the change requests for every issue listed
-  const perProject = await Promise.all(
-    admissions.map((a) => ADMISSIBLE_READS.run(() => admissibleRows(a, holdOff, side))),
-  );
+  // one statement for each way of withholding, then one read of the change requests for every issue listed
+  const alike = new Map<string, Admission[]>();
+  for (const a of admissions) {
+    const { projectId: _, gates, ...rest } = a;
+    const key = JSON.stringify([rest, ADMISSIBLE_GATES.map((g) => gates[g].mode)]);
+    alike.set(key, [...(alike.get(key) ?? []), a]);
+  }
+  const read = (
+    await Promise.all([...alike.values()].map((group) => admissibleRows(group, holdOff, side)))
+  ).flat();
+  const byProject = new Map<string, Array<Record<string, unknown>>>();
+  for (const row of read) {
+    const id = String(row.project_id);
+    byProject.set(id, [...(byProject.get(id) ?? []), row]);
+  }
   const totals = new Map<string, number>();
-  admissions.forEach((a, i) => {
-    totals.set(a.projectId, Number(perProject[i]?.[0]?.admissible_total ?? 0));
-  });
-  const rows = perProject.flat();
+  for (const a of admissions)
+    totals.set(a.projectId, Number(byProject.get(a.projectId)?.[0]?.admissible_total ?? 0));
+  const rows = admissions.flatMap((a) => byProject.get(a.projectId) ?? []);
   const byIssue =
     rows.length === 0
       ? new Map()
@@ -260,12 +263,17 @@ async function admissibleIn(
   return { items: out, totals };
 }
 
-/** One project's admissible issues, in the order its master takes them, up to its limit. */
+/**
+ * The admissible issues of projects that withhold alike, each project's in the order its master takes
+ * them, up to the limit, read off the first one's admission.
+ */
 async function admissibleRows(
-  a: Admission,
+  group: readonly Admission[],
   holdOff: HoldOff | undefined,
   side: 'line' | 'held',
 ): Promise<Array<Record<string, unknown>>> {
+  const [a] = group as [Admission, ...Admission[]];
+  const project = sql`asked.project_id`;
   // `held`: the admissible rows a decision of the master holds, read beside the limited line (ISS-1893)
   const holdFilter = holdOff
     ? side === 'held'
@@ -277,21 +285,24 @@ async function admissibleRows(
     sql`, `,
   );
   return (await db.execute(sql`
+    SELECT listed.* FROM unnest(${uuidArray(group.map((g) => g.projectId))}) AS asked(project_id)
+    CROSS JOIN LATERAL (
     SELECT i.id, i.iss_seq, i.project_id, i.title, i.description, i.priority,
            i.category, i.status, i.merged_at,
            (SELECT w.branch FROM issue_work_state w WHERE w.issue_id = i.id) AS branch,
            EXTRACT(EPOCH FROM (now() - i.created_at)) / 60 AS age_minutes,
            count(*) OVER () AS admissible_total,
            ip.issue_prefix,
+           row_number() OVER (ORDER BY ${dispatchOrderSql('i')}) AS rank,
            ${relationsFor(sql.raw('i.id'))}
     FROM issues i
     JOIN projects ip ON ip.id = i.project_id
-    WHERE i.project_id = ${a.projectId}
+    WHERE i.project_id = ${project}
       AND i.status IN (${takeableList})
       ${a.entryOnRelease ? sql`AND (i.status <> ${AUTONOMOUS_ENTRY_STATUS} OR i.session_context ? 'runRelease')` : sql``}
       -- each withholding below is a gate the project's profile may turn off (REQ-76): an issue a
       -- door would take is never withheld from the list a master reads
-      ${enforced(a, 'take_blocked', sql`AND NOT ${blockedByUnsettledSql({ issueId: sql`i.id`, projectId: a.projectId })}`)}
+      ${enforced(a, 'take_blocked', sql`AND NOT ${blockedByUnsettledSql({ issueId: sql`i.id`, projectId: project })}`)}
       -- an issue that waits on a contract version no approved version settles, or names a new
       -- pattern no reviewer has decided, is withheld; Issues > Stuck names the refusal
       -- (issues/standing.ts:withheldTurn). A design's approval is no part of it (ISS-1546).
@@ -312,5 +323,7 @@ async function admissibleRows(
     -- priority first, then oldest (issues/dispatch-order.ts), the order a master takes it top-down
     ORDER BY ${dispatchOrderSql('i')}
     ${side === 'held' ? sql`` : sql`LIMIT ${a.limit}`}
+    ) listed
+    ORDER BY listed.project_id, listed.rank
   `)) as unknown as Array<Record<string, unknown>>;
 }

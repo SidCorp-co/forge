@@ -85,6 +85,10 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		way: `answer the reason the approver returned it with, then ${ASK_APPROVAL} again, or abort the run naming that reason`,
 		opens: `${APPROVER} decides the new request`,
 	},
+	RELEASE_DRAFT_NOT_APPROVABLE: {
+		way: "a cut release is decided on its pending request: read GET /api/projects/:id/releases/:version and call the path its pendingApproval.decide names; where the sentence above names no cut release, there is no decision to take yet",
+		opens: `${APPROVER} decides the waiting request`,
+	},
 	RELEASE_APPROVAL_NOT_PENDING: {
 		way: "the request was decided already: read it (releases.get) and, if a new decision is needed, ask a new approval for the run",
 		opens: `the run's release master asks; ${APPROVER} decides`,

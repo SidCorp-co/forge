@@ -9,7 +9,7 @@
 
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
-import { idList, rowsOf } from '../db/raw-sql.js';
+import { idList, inIds, rowsOf } from '../db/raw-sql.js';
 import { memoizedPerId, rowsPerId } from '../db/read-memo.js';
 import { requirementCriteria, requirementCriterionSteps } from '../db/schema-requirements.js';
 import { projectWorkflowDesigns, projectWorkflows } from '../db/schema-workflows.js';
@@ -218,7 +218,7 @@ async function liveTracesOf(
         isNull(requirementCriteria.retiredRevision),
       ),
     )
-    .where(inArray(requirementCriterionSteps.requirementId, [...ids]));
+    .where(inIds(requirementCriterionSteps.requirementId, ids));
   const by = new Map<
     string,
     { code: string; steps: string[]; edges: CriterionTrace['edges'][number][] }

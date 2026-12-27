@@ -1,7 +1,8 @@
 import type { VersionStatus } from '@forge/contracts/releases';
 import { LIVE_PIPELINE_RUN_STATUSES, type PipelineRunStatus } from '@forge/contracts/run-machine';
-import { asc, inArray } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { type ReleaseAttemptRow, releaseAttempts } from '../db/schema-release-ledger.js';
 import { type ReleaseRunRow, releaseRunsByVersion, supersededIdsIn } from '../pipeline/index.js';
@@ -37,7 +38,7 @@ export async function attemptsOf(runIds: readonly string[]): Promise<ReleaseAtte
       db
         .select()
         .from(releaseAttempts)
-        .where(inArray(releaseAttempts.runId, [...some]))
+        .where(inIds(releaseAttempts.runId, some))
         .orderBy(asc(releaseAttempts.startedAt), asc(releaseAttempts.id)),
     (r) => r.runId,
   );

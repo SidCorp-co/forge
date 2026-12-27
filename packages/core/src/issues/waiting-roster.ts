@@ -1,12 +1,10 @@
-// The roster of what waits for a release on a project (`waiting-for-release.ts:waitingForReleaseSql`,
-// unclaimed by any release run): what a cut, the draft and the sweep carry, and what a feedback item's
-// release leg reads who owes its cut over (ISS-1244), one read for all of them.
-
-import { and, asc, inArray, sql } from 'drizzle-orm';
+import { and, asc, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds, uuidArray } from '../db/raw-sql.js';
 import { rowsPerProject } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
-import { waitingForReleaseSql } from './waiting-for-release.js';
+import { releaseRunsHoldingSql } from './release-evidence.js';
+import { closedMetInScopeSql } from './waiting-for-release.js';
 
 export interface WaitingRow {
   id: string;
@@ -18,31 +16,40 @@ export interface WaitingRow {
   notesOwed: boolean;
 }
 
-/**
- * Every issue of this project waiting for a release, oldest merge first. The predicate reads each
- * closed issue's releases, the costliest read of a master's owed work, so the roster, the release
- * notes owed, the landed rows and the feedback carriers all take it from this one read (ISS-2304).
- */
+/** Read once a request for every reader; asked a row at a time, which rosters hold each closed issue was the costliest read of a master's owed work (ISS-2304). */
 export function waitingRows(projectId: string): Promise<WaitingRow[]> {
-  return rowsPerProject(
-    'waitingRows',
-    projectId,
-    (ids) =>
-      db
-        .select({
-          id: issues.id,
-          projectId: issues.projectId,
-          issSeq: issues.issSeq,
-          status: issues.status,
-          claimed: sql<boolean>`(${issues.releaseBatchRunId} IS NOT NULL)`,
-          landed: sql<boolean>`(${issues.mergedAt} IS NOT NULL)`,
-          notesOwed: sql<boolean>`(${issues.releaseNotes} IS NULL OR ${issues.releaseNotes} = 'null'::jsonb)`,
-        })
-        .from(issues)
-        .where(and(inArray(issues.projectId, [...ids]), waitingForReleaseSql(sql`${issues}`)))
-        .orderBy(sql`${issues.mergedAt} ASC NULLS LAST`, asc(issues.id)),
-    (r) => r.projectId,
-  );
+  return rowsPerProject('waitingRows', projectId, readWaiting, (r) => r.projectId);
+}
+
+async function readWaiting(projectIds: readonly string[]): Promise<WaitingRow[]> {
+  const rows = await db
+    .select({
+      id: issues.id,
+      projectId: issues.projectId,
+      issSeq: issues.issSeq,
+      status: issues.status,
+      claimed: sql<boolean>`(${issues.releaseBatchRunId} IS NOT NULL)`,
+      landed: sql<boolean>`(${issues.mergedAt} IS NOT NULL)`,
+      notesOwed: sql<boolean>`(${issues.releaseNotes} IS NULL OR ${issues.releaseNotes} = 'null'::jsonb)`,
+    })
+    .from(issues)
+    .where(
+      and(
+        inIds(issues.projectId, projectIds),
+        sql`(${issues}.status = 'awaiting_release' OR ${closedMetInScopeSql(sql`${issues}`)})`,
+      ),
+    )
+    .orderBy(sql`${issues.mergedAt} ASC NULLS LAST`, asc(issues.id));
+  const closed = rows.filter((r) => r.status === 'closed').map((r) => r.id);
+  if (closed.length === 0) return rows;
+  const held = (await db.execute(sql`
+    SELECT h.issue_id, h.project_id
+      FROM (${releaseRunsHoldingSql(closed, sql`ANY(${uuidArray(projectIds)})`)}) h`)) as unknown as {
+    issue_id: string;
+    project_id: string;
+  }[];
+  const shipped = new Set([...held].map((h) => `${h.issue_id}|${h.project_id}`));
+  return rows.filter((r) => !shipped.has(`${r.id}|${r.projectId}`));
 }
 
 export async function waitingIssueIds(projectId: string): Promise<string[]> {

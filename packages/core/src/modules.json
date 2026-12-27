@@ -1053,7 +1053,7 @@
     "orgs": {
       "kind": "domain",
       "context": "access",
-      "owns": ["agentSelves", "orgInvitations", "organizations"],
+      "owns": ["agentSelves", "orgInvitations", "organizations", "tokenExposureEvents"],
       "serves": ["personal-data-flow#ds-users", "REQ-27"]
     },
     "outbox": {

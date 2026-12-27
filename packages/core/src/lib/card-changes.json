@@ -490,9 +490,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/feedback/:fb/triage": {
-    "hash": "af555e658bdc6970",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "f846a60682bf46bf",
+    "on": "2026-12-27",
+    "by": "ISS-2096"
   },
   "POST /api/projects/:id/feedback/:fb/verify": {
     "hash": "3eb102341acb3b94",
