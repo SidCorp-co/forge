@@ -1,5 +1,6 @@
 // @direct-test-of packages/runner/crates/runner-workspace/assets/forge-master-skill.md
 // @direct-test-of packages/core/drizzle/migrations/0822_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept.sql
+// @direct-test-of packages/core/drizzle/migrations/0850_a_batch_judge_is_declared_once_over_every_issue_it_judges.sql
 import { readFileSync } from 'node:fs';
 import { RUN_NAME_MAX } from '@forge/contracts/run-work';
 import { describe, expect, it } from 'vitest';
@@ -182,7 +183,7 @@ describe('the dispatch guide teaches batches by default', () => {
       expect(declare).toContain(code);
     }
     const calls = prose.match(/`forge-runner run declare --project [^`]*`/g) ?? [];
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(5);
     for (const call of calls) expect(call).toContain('--name "<what it does>"');
     expect(prose.slice(prose.indexOf('### Direct mode'))).toContain(
       'with a `--name` in plain words',
@@ -399,5 +400,23 @@ describe('a master is taught to cut builders by scope (ISS-1637)', () => {
 
   it('keeps no forge-integrator text beside it', () => {
     expect(`${prose} ${skill}`.toLowerCase()).not.toContain('forge-integrator');
+  });
+});
+
+// ISS-2329 (FB-1629): a judge told of no multi-issue declare declared one run per issue it was refused
+describe('a batch judge is declared once over every issue it judges', () => {
+  const example =
+    '`forge-runner run declare --project <slug> --issue <key>,<key> --name "<what it does>" --worktree <tree> --role qa`';
+  const direct = prose.slice(prose.indexOf('### Direct mode'));
+  const declareStep = prose.slice(prose.indexOf('### 6. Declare'), prose.indexOf('### 7. Fold'));
+
+  it.each([
+    ['direct mode’s live judge step', direct.slice(direct.indexOf('Release the batch once'))],
+    ['the dispatch declare step', declareStep],
+  ])('%s declares it once over several issues', (_, text) => {
+    expect(text).toContain(example);
+    expect(text).toMatch(/once,? over every issue it will judge/);
+    expect(text).toMatch(/records( verdicts)? only on the issues it was declared over/);
+    expect(text).toContain('declares no run of its own');
   });
 });

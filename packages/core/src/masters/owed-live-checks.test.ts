@@ -11,6 +11,7 @@ import { liveChecksLine, liveChecksOf, liveChecksReach } from './owed-live-check
 import { type MasterJudged, masterVerdict } from './verdict.js';
 
 // @direct-test-of packages/core/drizzle/migrations/0821_the_judging_guide_teaches_one_roster_call_per_shipped_release.sql
+// @direct-test-of packages/core/drizzle/migrations/0850_a_batch_judge_is_declared_once_over_every_issue_it_judges.sql
 // ISS-1200: the live verdicts the latest shipped release owes are master work, bounded to the issues
 // it closed that nothing judged on production; where no pane can declare their judge, the verdict
 // says they wait. The route through the app is `tests/integration/master-owed-live-check-e2e.test.ts`.
@@ -59,7 +60,7 @@ describe('the live verdicts a shipped release owes', () => {
     expect(line).toContain(
       '1 issue the shipped release 1.48.0 carried owes its live verdict (ISS-1 i-1)',
     );
-    expect(line).toContain('`--role qa`');
+    expect(line).toContain('`forge-runner run declare --issue <key>,<key> --role qa`');
     expect(line).toContain('A release is judged once for its whole roster');
     expect(line).toContain('`POST /api/projects/:id/releases/1.48.0/roster-judgement`');
     expect(line).toContain('never issue by issue');
@@ -100,7 +101,7 @@ describe('the judging guide the line points at teaches the one roster call (ISS-
 
   it('names the roster door, the read its commit and roster come from, once per release', () => {
     expect(flat).toContain('`POST /api/projects/:id/releases/:version/roster-judgement`');
-    expect(flat).toContain('`{ commit, verdicts: [{ issue, criterion, verdict, reason }] }`');
+    expect(flat).toContain('`{ commit, run, verdicts: [{ issue, criterion, verdict, reason }] }`');
     expect(flat).toContain('`GET /api/projects/:id/releases/:version` answers `release.head`');
     expect(flat).toContain('records them all in one call, never issue by issue');
   });

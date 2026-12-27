@@ -5328,6 +5328,13 @@
       "when": 1855353600000,
       "tag": "0838_an_html_upload_stored_as_plain_text_reads_as_html",
       "breakpoints": true
+    },
+    {
+      "idx": 850,
+      "version": "7",
+      "when": 1856390400000,
+      "tag": "0850_a_batch_judge_is_declared_once_over_every_issue_it_judges",
+      "breakpoints": true
     }
   ]
 }
