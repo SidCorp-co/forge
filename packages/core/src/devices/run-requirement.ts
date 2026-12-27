@@ -1,61 +1,63 @@
 // What a run declared over a requirement rather than an issue is, and when it is refused (ISS-735).
 
-import { judgesOnly } from '../issues/index.js';
 import { RefusalError } from '../lib/refusal.js';
 import { devicesPorts } from './ports.js';
 
 /**
- * A run over a requirement rather than an issue (ISS-735): a judge of a shipped requirement at the
- * requirement, which owes no verifying issue (`requirement-lifecycle` guide). It takes no issue, so
- * it holds no lease and moves no step; it must be a judge's, name no issue beside it, and name a
- * requirement its project holds. Refused by name otherwise.
+ * A run over requirements rather than issues (ISS-735, ISS-2094): the standing acts of shipped
+ * requirements, under the role that does the work, or a judge of them. It takes no issue, so it
+ * holds no lease and moves no step; it must name its role, no issue beside them, and only
+ * requirements its project holds. Refused by name otherwise. Answers the keys, none for a run
+ * over issues.
  */
 export async function requirementSubject(args: {
   projectId: string;
   issueKeys: string[];
   requirement?: string;
+  requirements?: string[];
   role?: string;
-}): Promise<string | null> {
-  if (args.requirement === undefined) {
+}): Promise<string[]> {
+  const asked = args.requirements ?? (args.requirement === undefined ? [] : [args.requirement]);
+  if (asked.length === 0) {
     if (args.issueKeys.length === 0) {
-      throw new RefusalError(
-        [
-          {
-            code: 'RUN_SESSION_REFUSED',
-            path: '/issueKeys',
-            detail:
-              'a run carries at least one issue, or the requirement a judge run judges (`requirement`)',
-          },
-        ],
+      throw refused(
         'RUN_SESSION_REFUSED',
+        '/issueKeys',
+        'a run carries at least one issue, or the requirements it works (`requirements`)',
       );
     }
-    return null;
+    return [];
   }
-  const key = args.requirement.toUpperCase();
-  if (args.issueKeys.length > 0 || args.role === undefined || !judgesOnly(args.role)) {
-    throw new RefusalError(
-      [
-        {
-          code: 'RUN_REQUIREMENT_NOT_JUDGED',
-          path: '/requirement',
-          detail: `a run over ${key} judges it and does nothing else: declare it with a judging role (\`--role qa\` or \`reviewer\`) and no issue. Declared with role ${args.role ?? 'none'} and ${args.issueKeys.length} issue(s)`,
-        },
-      ],
-      'RUN_SESSION_REFUSED',
+  const keys = [...new Set(asked.map((k) => k.toUpperCase()))];
+  const named = keys.join(', ');
+  if (args.requirement !== undefined && args.requirements !== undefined) {
+    throw refused(
+      'RUN_REQUIREMENT_MISDECLARED',
+      '/requirement',
+      'name the requirements once, in `requirements`; `requirement` carries one key from an older box',
     );
   }
-  if (!(await devicesPorts().requirementIdOf(args.projectId, key))) {
-    throw new RefusalError(
-      [
-        {
-          code: 'RUN_REQUIREMENT_UNKNOWN',
-          path: '/requirement',
-          detail: `this project holds no ${key}, so no run can judge it`,
-        },
-      ],
-      'RUN_SESSION_REFUSED',
+  if (args.issueKeys.length > 0 || args.role === undefined) {
+    throw refused(
+      'RUN_REQUIREMENT_MISDECLARED',
+      '/requirements',
+      `a run over ${named} takes no issue and names the role that does its work (\`--role\`; \`qa\` or \`reviewer\` to judge them). Declared with role ${args.role ?? 'none'} and ${args.issueKeys.length} issue(s)`,
     );
   }
-  return key;
+  const unknown: string[] = [];
+  for (const key of keys) {
+    if (!(await devicesPorts().requirementIdOf(args.projectId, key))) unknown.push(key);
+  }
+  if (unknown.length > 0) {
+    throw refused(
+      'RUN_REQUIREMENT_UNKNOWN',
+      '/requirements',
+      `this project holds no ${unknown.join(', ')}, so no run can work it. Nothing was recorded`,
+    );
+  }
+  return keys;
+}
+
+function refused(code: string, path: string, detail: string): RefusalError {
+  return new RefusalError([{ code, path, detail }], 'RUN_SESSION_REFUSED');
 }

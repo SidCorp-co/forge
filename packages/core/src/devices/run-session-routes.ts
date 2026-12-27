@@ -52,21 +52,32 @@ const runRoleSchema = z
   .max(60);
 
 /**
- * A run judging a shipped requirement at the requirement carries its key instead of an issue
- * (ISS-735); one carrying neither is refused by name (`run-requirement.ts:requirementSubject`).
+ * A run over shipped requirements carries their keys instead of an issue (ISS-735, ISS-2094); one
+ * carrying neither is refused by name (`run-requirement.ts:requirementSubject`). `requirement` is
+ * the one key an installed runner sends.
  */
-const requirementSchema = z
+const requirementKeySchema = z
   .string()
-  .regex(/^REQ-[1-9][0-9]{0,9}$/i, 'a requirement key such as `REQ-76`')
-  .optional();
+  .regex(/^REQ-[1-9][0-9]{0,9}$/i, 'a requirement key such as `REQ-76`');
+const requirementSchema = requirementKeySchema.optional();
+const requirementsSchema = z.array(requirementKeySchema).min(1).max(32).optional();
 
 const runNameSchema = z.string().optional();
+
+const requirementsOf = (body: {
+  requirement?: string | undefined;
+  requirements?: string[] | undefined;
+}) => ({
+  ...(body.requirement ? { requirement: body.requirement } : {}),
+  ...(body.requirements ? { requirements: body.requirements } : {}),
+});
 
 const runSessionBodySchema = z.object({
   projectId: z.string().uuid(),
   runId: z.string().uuid(),
   issueKeys: z.array(z.string().min(1)).max(16),
   requirement: requirementSchema,
+  requirements: requirementsSchema,
   name: utf16String(60).min(1),
   runName: runNameSchema,
   // Validated here rather than absorbed: a run is kernel, and a gate condition
@@ -89,7 +100,7 @@ deviceRunSessionRoutes.post(
       deviceId: c.get('device').id,
       projectId: body.projectId,
       issueKeys: body.issueKeys,
-      ...(body.requirement ? { requirement: body.requirement } : {}),
+      ...requirementsOf(body),
       name: body.name,
       ...(body.runName === undefined ? {} : { runName: body.runName }),
       boxRunId: body.runId,
@@ -105,6 +116,7 @@ const preflightBodySchema = z.object({
   projectId: z.string().uuid(),
   issueKeys: z.array(z.string().min(1)).max(16),
   requirement: requirementSchema,
+  requirements: requirementsSchema,
   runName: runNameSchema,
   role: runRoleSchema.optional(),
 });
@@ -124,7 +136,7 @@ deviceRunSessionRoutes.post(
     const issueSeqs = await preflightRunSession({
       projectId: body.projectId,
       issueKeys: body.issueKeys,
-      ...(body.requirement ? { requirement: body.requirement } : {}),
+      ...requirementsOf(body),
       ...(body.runName === undefined ? {} : { runName: body.runName }),
       ...(body.role ? { role: body.role } : {}),
     });
@@ -136,7 +148,7 @@ deviceRunSessionRoutes.post(
       projectId: body.projectId,
       issueKeys: body.issueKeys,
       issueSeqs,
-      ...(body.requirement ? { requirement: body.requirement } : {}),
+      ...requirementsOf(body),
       ...(body.role ? { role: body.role } : {}),
     });
     return c.json({ ok: true as const, ...(lent ? { lent } : {}) });

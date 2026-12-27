@@ -58,7 +58,7 @@ export function RunLine({ r, slug }: { r: RunStanding; slug: string }) {
   const reason = [w.kind === "none" ? null : w.kind === "run" ? w.act : `${w.who} · ${w.act}`, formatAge(at, language)].filter(Boolean).join(" · ");
   return (
     <>
-      <RunWorkLine name={r.name} work={r.work} slug={slug} otherwise={said(r.says.title, language)} className={cn("flex-1", isFinal(r.state) && "text-muted")} />
+      <RunWorkLine name={r.name} work={r.work} requirements={r.requirements} slug={slug} otherwise={said(r.says.title, language)} className={cn("flex-1", isFinal(r.state) && "text-muted")} />
       <StatusChip family="runStanding" value={r.state} reason={reason} />
     </>
   );
@@ -352,7 +352,7 @@ export function RunDetail({ r, slug, canWrite, href }: { r: RunStanding; slug: s
           {t("agents.openPage")}
         </Link>
       </div>
-      <RunWorkList work={r.work} slug={slug} />
+      <RunWorkList work={r.work} requirements={r.requirements} slug={slug} />
       <RunPath r={r} />
       <RunBanner r={r} />
       <div className="grid gap-x-8 md:grid-cols-2">

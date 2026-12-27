@@ -64,8 +64,8 @@ export const DEVICE_REFUSAL_CODES = [
 	"REVIEW_RUN_ISSUE_NOT_IN_PROJECT",
 	/** A run declared over a requirement named one its project does not hold (ISS-735). */
 	"RUN_REQUIREMENT_UNKNOWN",
-	/** A run declared over a requirement is not a judge's, or names issues beside it (ISS-735). */
-	"RUN_REQUIREMENT_NOT_JUDGED",
+	/** A run declared over requirements names no role, names issues beside them, or names them in both fields (ISS-735, ISS-2094). */
+	"RUN_REQUIREMENT_MISDECLARED",
 	"RUN_NAME_EMPTY",
 	"RUN_NAME_TOO_LONG",
 	"RUN_NAME_ONLY_KEYS",

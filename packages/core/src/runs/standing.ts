@@ -196,6 +196,7 @@ export function runStandingOf(f: RunFacts, ctx: StandingContext): RunStanding {
     says: { rule: derived.rule, title },
     issue: f.issue ? { key: f.issue.key, title: f.issue.title, status: f.issue.status } : null,
     issues: f.issues,
+    requirements: f.run.about?.requirements ?? [],
     work: f.work,
     name: f.session?.runName ?? null,
     sessionId: rootSessionOf(f),

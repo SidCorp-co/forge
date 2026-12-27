@@ -29,6 +29,6 @@ export async function slotOwedTo(deviceId: string, projectId: string): Promise<s
   if (queued) return `a run declaration queued for a slot on this box (run ${queued})`;
   const wait = await freshSlotWait(deviceId, projectId);
   if (!wait) return null;
-  const over = [...wait.issueKeys, ...(wait.requirement ? [wait.requirement] : [])].join(', ');
+  const over = [...wait.issueKeys, ...wait.requirements].join(', ');
   return `a master refused a slot on this box at ${wait.at}${over ? ` over ${over}` : ''}, waiting for its next declare`;
 }

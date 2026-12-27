@@ -124,11 +124,12 @@ export async function preflightRunSession(args: {
   projectId: string;
   issueKeys: string[];
   requirement?: string;
+  requirements?: string[];
   runName?: string;
   role?: string;
 }): Promise<number[]> {
   declaredRunName(args.runName);
-  if (await requirementSubject(args)) return [];
+  if ((await requirementSubject(args)).length > 0) return [];
   const canonical = await canonicaliseIssueKeys(args.projectId, args.issueKeys);
   const statuses = await readIssueStatuses(args.projectId, canonical.seqs);
   const taken = takenBy(canonical, statuses, args.role);
@@ -145,8 +146,9 @@ export async function openRunSession(args: {
   gate?: GateCondition;
   /** The role the run is dispatched as, where its box said: `qa` and `reviewer` judge, any other builds. */
   role?: string;
-  /** The requirement a judge run judges at the requirement, in place of any issue (ISS-735). */
+  /** The requirements the run works in place of any issue; `requirement` is an older box's one key (ISS-735, ISS-2094). */
   requirement?: string;
+  requirements?: string[];
 }): Promise<RunSession> {
   if (args.boxRunId) {
     const existing = await openSessionForBoxRun(db, {
@@ -174,7 +176,7 @@ export async function openRunSession(args: {
   // a run works issues the policy says how to run; a project with none is refused here by
   // the same name the job claim uses, before any run, session or lease is written.
   await devicesPorts().requirePolicy(args.projectId);
-  const requirement = await requirementSubject(args);
+  const requirements = await requirementSubject(args);
   // Core issues the owner edge. The box is authenticated as a device and says
   // which project it is running for; which master that is, core already knows.
   // No master registered yet leaves a root rather than a guess.
@@ -237,7 +239,7 @@ export async function openRunSession(args: {
     [RUN_GIVEN_METADATA_KEY]: given,
     ...(args.gate ? { [RUN_GATE_METADATA_KEY]: args.gate } : {}),
     ...(args.role ? { role: args.role } : {}),
-    ...(requirement ? { [RUN_REQUIREMENT_METADATA_KEY]: requirement } : {}),
+    ...(requirements.length > 0 ? { [RUN_REQUIREMENT_METADATA_KEY]: requirements } : {}),
   };
   const spec: OneShotRunSpec = { projectId: args.projectId, kind: 'system', metadata };
   const claimed = await db

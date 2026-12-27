@@ -331,6 +331,7 @@ export async function refuseDeclarationWithoutSlot(args: {
   issueKeys: readonly string[];
   issueSeqs: readonly number[];
   requirement?: string;
+  requirements?: string[];
   role?: string;
 }): Promise<string | null> {
   try {

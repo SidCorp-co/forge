@@ -118,12 +118,12 @@ struct OpenReply {
 }
 
 /// What a declaration says of its run beside its issues: the role it is dispatched as, the
-/// requirement a judge run judges in place of any issue (ISS-735), and the plain-words name its
+/// requirements it works in place of any issue (ISS-735, ISS-2094), and the plain-words name its
 /// master gave it (ISS-2094), which core refuses by name where it says nothing.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Said<'a> {
     pub role: Option<&'a str>,
-    pub requirement: Option<&'a str>,
+    pub requirements: &'a [String],
     pub run_name: Option<&'a str>,
 }
 
@@ -131,11 +131,10 @@ impl Said<'_> {
     /// Each part that was said, under the field core's routes take it by. The run's name is
     /// `runName`: `name` is this box's own label, its issue keys, on every box in the field.
     fn onto(&self, body: &mut serde_json::Value) {
-        for (field, said) in [
-            ("role", self.role),
-            ("requirement", self.requirement),
-            ("runName", self.run_name),
-        ] {
+        if !self.requirements.is_empty() {
+            body["requirements"] = serde_json::json!(self.requirements);
+        }
+        for (field, said) in [("role", self.role), ("runName", self.run_name)] {
             if let Some(said) = said {
                 body[field] = serde_json::json!(said);
             }

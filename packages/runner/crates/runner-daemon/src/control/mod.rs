@@ -111,9 +111,9 @@ enum Request {
         /// The shipped role the master will dispatch for this run. Absent from an older client.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         role: Option<String>,
-        /// The requirement a judge run judges at the requirement, with no issue (ISS-735).
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        requirement: Option<String>,
+        /// The requirements the run works, with no issue (ISS-735, ISS-2094).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        requirements: Vec<String>,
         /// The run's plain-words name (`--name`, ISS-2094).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         name: Option<String>,
@@ -476,7 +476,7 @@ async fn serve_request(
             issue_keys,
             worktree_path,
             role,
-            requirement,
+            requirements,
             name,
             cut,
             from,
@@ -492,7 +492,7 @@ async fn serve_request(
                     issue_keys: &issue_keys,
                     worktree_path: &worktree_path,
                     role: role.as_deref(),
-                    requirement: requirement.as_deref(),
+                    requirements: &requirements,
                     name: name.as_deref(),
                     cut: cut.as_deref().map(|branch| cut::Cut {
                         branch,

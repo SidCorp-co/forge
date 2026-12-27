@@ -3,6 +3,7 @@
 // issue walk that names a run's environment found nothing, and every requirement judge was refused
 // TESTING_SECRETS_NOT_LANDED claiming it named no issue (REQ-35 BC-3 and BC-7, run b2bd9ecb).
 
+import { judgesOnly } from '../issues/index.js';
 import type { PatPrincipal } from '../middleware/require-pat.js';
 import {
   judgedEnvironment,
@@ -96,25 +97,25 @@ async function requirementEnvironment(args: {
 }
 
 /**
- * A judge run declared at a requirement: it reads the testing secrets of the environment the
- * requirement is weighed on, and the read is audited on the requirement, naming the run, the box
- * that declared it and the person its credential acts for. Its values are scrubbed from what the
- * run's session posts, as a run over issues' are.
+ * A judge run declared over requirements: it reads the testing secrets of the environment they are
+ * weighed on, and the read is audited on each requirement whose environment names the profile,
+ * naming the run, the box that declared it and the person its credential acts for. A run under a
+ * role that does not judge is no judge and reads none. Its values are scrubbed from what the run's
+ * session posts, as a run over issues' are.
  */
 export async function resolveForRequirementRun(args: {
   principal: PatPrincipal;
   profileId: string;
   asked: SecretChoice | null;
-  run: DeclaredRun & { requirement: string };
+  run: DeclaredRun;
 }): Promise<TestingSecretsOutcome> {
   const { principal, profileId, run } = args;
   const judge = `run ${run.boxRunId ?? run.runId}`;
-  const subject = await projectConfigPorts().requirementJudgedBy(run.projectId, run.requirement);
-  if (!subject) {
+  if (!run.role || !judgesOnly(run.role)) {
     return refuse(
       422,
-      'TESTING_SECRETS_NO_JUDGED_ENVIRONMENT',
-      `${judge} was declared at ${run.requirement}, which project ${run.projectId} no longer holds, so no environment it judges can be named. Declare the judge over the requirement or issue it judges now. Nothing was read.`,
+      'TESTING_SECRETS_RUN_NOT_JUDGE',
+      `${judge} was declared over ${run.requirements.join(', ')} as ${run.role ?? 'no role'}, which does not judge, so it reads no testing secrets. To judge them on the running build, declare a run over them with \`--role qa\` or \`--role reviewer\`. Nothing was read.`,
     );
   }
   const project = await readProjectConfig(run.projectId);
@@ -125,15 +126,33 @@ export async function resolveForRequirementRun(args: {
       `project ${run.projectId} declares no project document, so no environment names a testing profile.`,
     );
   }
-  const named = await requirementEnvironment({
-    judge,
-    requirement: run.requirement,
-    issueIds: subject.issueIds,
-    document: project.document,
-    profileId,
-  });
-  if (!named.ok) return named;
-  const { environment } = named;
+  const weighed: { requirementId: string; named: Extract<Named, { ok: true }> }[] = [];
+  let first: Refused | null = null;
+  for (const requirement of run.requirements) {
+    const subject = await projectConfigPorts().requirementJudgedBy(run.projectId, requirement);
+    if (!subject) {
+      return refuse(
+        422,
+        'TESTING_SECRETS_NO_JUDGED_ENVIRONMENT',
+        `${judge} was declared at ${requirement}, which project ${run.projectId} no longer holds, so no environment it judges can be named. Declare the judge over the requirement or issue it judges now. Nothing was read.`,
+      );
+    }
+    const named = await requirementEnvironment({
+      judge,
+      requirement,
+      issueIds: subject.issueIds,
+      document: project.document,
+      profileId,
+    });
+    if (named.ok) weighed.push({ requirementId: subject.requirementId, named });
+    else first ??= named;
+  }
+  const [lead] = weighed;
+  if (!lead) {
+    if (!first) throw new Error(`requirement-run-secrets: ${judge} was declared over no requirement`);
+    return first;
+  }
+  const { environment } = lead.named;
 
   const refs = await profileRefs(
     run.projectId,
@@ -145,20 +164,22 @@ export async function resolveForRequirementRun(args: {
   const values = await decryptedValues(run.projectId, profileId, refs.wanted, environment);
   if (!values.ok) return values;
 
-  await projectConfigPorts().recordRequirementSecretRead({
-    requirementId: subject.requirementId,
-    sessionId: run.sessionId,
-    runId: run.runId,
-    boxRunId: run.boxRunId,
-    deviceId: principal.deviceId ?? '',
-    declaredBy: principal.userId,
-    issueId: named.issueId,
-    basis: named.basis,
-    environment,
-    profile: profileId,
-    refs: refs.wanted,
-    tokenId: principal.tokenId,
-  });
+  for (const { requirementId, named } of weighed) {
+    await projectConfigPorts().recordRequirementSecretRead({
+      requirementId,
+      sessionId: run.sessionId,
+      runId: run.runId,
+      boxRunId: run.boxRunId,
+      deviceId: principal.deviceId ?? '',
+      declaredBy: principal.userId,
+      issueId: named.issueId,
+      basis: named.basis,
+      environment: named.environment,
+      profile: profileId,
+      refs: refs.wanted,
+      tokenId: principal.tokenId,
+    });
+  }
   projectConfigPorts().rememberHandedOut(
     run.sessionId,
     values.secrets.map((v) => v.value),

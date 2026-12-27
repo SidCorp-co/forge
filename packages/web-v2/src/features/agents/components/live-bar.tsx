@@ -48,6 +48,7 @@ interface Row {
   text: string;
   name?: string | null;
   work?: readonly RunWorkIssue[];
+  requirements?: readonly string[];
   href: string;
   tip: string;
   since: string | null;
@@ -65,6 +66,7 @@ function runRow(r: RunStanding, t: Copy, label: Label, language: Language, slug:
     text: step ? t("agents.now.run", { step, title }) : title,
     name: r.name,
     work: r.work,
+    requirements: r.requirements,
     href: named ? issueHref(slug, named.key) : runHref(slug, r.id),
     tip: tipOf(r.step.step, r.device?.name),
     since: r.startedAt,
@@ -175,8 +177,8 @@ function RowLine({ row, at, slug }: { row: Row; at: number; slug: string }) {
   );
   return (
     <>
-      {row.work && row.work.length > 0 ? (
-        <RunWorkLine name={row.name} work={row.work} slug={slug} otherwise={row.text} note={row.tip}>
+      {row.work?.length || row.requirements?.length ? (
+        <RunWorkLine name={row.name} work={row.work} requirements={row.requirements} slug={slug} otherwise={row.text} note={row.tip}>
           {() => link}
         </RunWorkLine>
       ) : row.tip ? (

@@ -1,6 +1,8 @@
 import {
   RUN_ISSUE_STATUSES_METADATA_KEY,
   RUN_LENT_METADATA_KEY,
+  RUN_REQUIREMENT_METADATA_KEY,
+  runRequirementsOf,
   RUN_SESSION_KIND,
   readReviewRun,
 } from '@forge/contracts/agent-sessions';
@@ -254,7 +256,12 @@ function runPart(b: BaseRun, lane: RunFacts['run']['rawLane'], t: Tables): RunFa
 function aboutOf(b: BaseRun): NonNullable<RunFacts['run']['about']> {
   const m = metadataObject(b.metadata);
   const acts = m.source === 'steward' && Array.isArray(m.acts) ? m.acts : [];
-  return { role: str(m.role), stewardActs: acts.map(String), schedule: str(b.schedule_title) };
+  return {
+    role: str(m.role),
+    stewardActs: acts.map(String),
+    schedule: str(b.schedule_title),
+    requirements: runRequirementsOf(m[RUN_REQUIREMENT_METADATA_KEY]),
+  };
 }
 
 function reviewOf(metadata: unknown): NonNullable<RunFacts['run']['review']> | null {

@@ -49,7 +49,12 @@ export interface RunFacts {
     failure?: { code: string; detail: string } | null;
     /** Why the run was lent past its project's slots (`runLent`, ISS-1420); null where it took its own. */
     lent?: string | null;
-    about?: { role: string | null; stewardActs: string[]; schedule: string | null };
+    about?: {
+      role: string | null;
+      stewardActs: string[];
+      schedule: string | null;
+      requirements?: string[];
+    };
     /** The take refusal a box's declaration is queued behind, until core admits it. */
     declarationRefusal: {
       code: string;

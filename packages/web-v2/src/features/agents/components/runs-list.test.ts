@@ -5,7 +5,7 @@ import type { RunStanding } from "@forge/contracts/run-standing";
 import { describe, expect, it } from "vitest";
 import { runSearchText } from "./runs-list";
 
-const run = (over: Partial<RunStanding>) => ({ id: "0f6c1e2a-0000-4000-8000-000000000001", boxRunId: null, title: "Build", issue: null, device: null, release: null, issues: [], work: [], ...over }) as RunStanding;
+const run = (over: Partial<RunStanding>) => ({ id: "0f6c1e2a-0000-4000-8000-000000000001", boxRunId: null, title: "Build", issue: null, device: null, release: null, issues: [], requirements: [], work: [], ...over }) as RunStanding;
 
 describe("the Runs search", () => {
   it("finds a run by the box run id a refusal names", () => {

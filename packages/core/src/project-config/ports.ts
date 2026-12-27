@@ -32,8 +32,10 @@ export type DeclaredRunRead =
       /** The run id the box declared it under; null where it declared none. */
       boxRunId: string | null;
       issueIds: string[];
-      /** The requirement a judge run was declared at in place of any issue (ISS-735); null otherwise. */
-      requirement: string | null;
+      /** The requirements the run was declared over in place of any issue (ISS-735, ISS-2094). */
+      requirements: string[];
+      /** The role the run was declared as; null where it named none. */
+      role: string | null;
       /** Where a person declared it for review: who, the one profile it reads, its end. */
       review: ReviewRunDeclaration | null;
     };

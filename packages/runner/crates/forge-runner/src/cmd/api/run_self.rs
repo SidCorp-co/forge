@@ -151,7 +151,7 @@ mod tests {
             boot_id: "b".into(),
             issue_keys: vec!["ISS-49".into()],
             role: Some("qa".into()),
-            requirement: None,
+            requirements: Vec::new(),
             name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,

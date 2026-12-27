@@ -55,6 +55,7 @@ const run = (over: Partial<RunStanding>): RunStanding => {
     state: "running",
     issue,
     issues: issue ? [issue.key] : [],
+    requirements: [],
     work: issue ? [{ key: issue.key, title: issue.title, parent: null }] : [],
     title: "Fix it",
     says: { title: { key: "verbatim", text: "Fix it" }, rule: { key: "verbatim", text: "" } },

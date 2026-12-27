@@ -52,7 +52,7 @@ const MODE_KEY: Record<GroupMode, ProductCopyKey> = { attention: "agents.mode.at
 const SCOPE_KEY: Record<RunStandingScope, ProductCopyKey> = { live: "agents.scope.live", finished: "agents.scope.finished", all: "agents.scope.all" };
 
 /** What the list search reads on a run: core's id and the id its box declared it under (a refusal names that one, FB-122), its name, title, issues with their parents, box and release. */
-export const runSearchText = (r: RunStanding) => [r.id, r.boxRunId, r.name, r.title, r.issue?.key, r.device?.name, r.release?.version, ...r.issues, ...r.work.flatMap((w) => [w.title, w.parent?.key, w.parent?.title])].join(" ");
+export const runSearchText = (r: RunStanding) => [r.id, r.boxRunId, r.name, r.title, r.issue?.key, r.device?.name, r.release?.version, ...r.issues, ...r.requirements, ...r.work.flatMap((w) => [w.title, w.parent?.key, w.parent?.title])].join(" ");
 
 /** The one act the screen leads with: the run waiting on the viewer (its answer is on its issue), else the first run stuck. */
 function NextRun({ d, slug }: { d: RunStandingList; slug: string }) {

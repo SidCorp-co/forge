@@ -144,8 +144,8 @@ pub(crate) struct Declaration<'a> {
     pub issue_keys: &'a [String],
     pub worktree_path: &'a str,
     pub role: Option<&'a str>,
-    /// The requirement a judge run judges at the requirement, in place of any issue (ISS-735).
-    pub requirement: Option<&'a str>,
+    /// The requirements the run works, in place of any issue (ISS-735, ISS-2094).
+    pub requirements: &'a [String],
     /// The run's name in plain words (`--name`), which core's own door reads.
     pub name: Option<&'a str>,
     /// The branch to cut the tree on, where the box is to cut it for the run (`--cut`). `None`
@@ -168,46 +168,42 @@ fn draining_refusal(ctl: &Control, project_id: &str) -> Option<String> {
     ))
 }
 
-/// The roles that judge and move nothing, which alone may declare a run over a requirement.
-const JUDGING_ROLES: [&str; 2] = ["qa", "reviewer"];
-
-/// Why a run over `requirement` cannot be declared, or `None` (ISS-735): a judge of a shipped
-/// requirement at the requirement takes no issue, so it names none beside it and is declared
-/// under a judging role.
+/// Why a run over `requirements` cannot be declared, or `None` (ISS-735, ISS-2094): a run over
+/// requirements takes no issue, so it names none beside them, and it names the role that does the
+/// work. What that role may do on them is core's to hold.
 pub(crate) fn requirement_refusal(
-    requirement: Option<&str>,
+    requirements: &[String],
     issue_keys: &[String],
     role: Option<&str>,
 ) -> Option<String> {
-    let Some(req) = requirement else {
+    if requirements.is_empty() {
         return issue_keys.is_empty().then(|| {
-            "a run is declared over at least one issue (`--issue`), or a judge run over the requirement it judges (`--requirement REQ-n --role qa`). Nothing was recorded".to_string()
+            "a run is declared over at least one issue (`--issue`), or over the requirements it works (`--requirement REQ-n --role <role>`). Nothing was recorded".to_string()
         });
-    };
-    let shaped = req
-        .to_ascii_uppercase()
-        .strip_prefix("REQ-")
-        .is_some_and(|n| {
-            !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) && !n.starts_with('0')
-        });
-    if !shaped {
+    }
+    let misshapen = requirements.iter().find(|req| {
+        !req.to_ascii_uppercase()
+            .strip_prefix("REQ-")
+            .is_some_and(|n| {
+                !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) && !n.starts_with('0')
+            })
+    });
+    if let Some(req) = misshapen {
         return Some(format!(
-            "`{req}` is not a requirement reference — `--requirement` takes one key such as `REQ-76`. Nothing was recorded"
+            "`{req}` is not a requirement reference — `--requirement` takes keys such as `REQ-76`. Nothing was recorded"
         ));
     }
+    let named = requirements.join(", ");
     if !issue_keys.is_empty() {
         return Some(format!(
-            "a run over {req} judges that requirement and takes no issue; declare the issues as a run of their own. Nothing was recorded"
+            "a run over {named} works those requirements and takes no issue; declare the issues as a run of their own. Nothing was recorded"
         ));
     }
-    let bare = role.map(|r| r.rsplit(':').next().unwrap_or(r));
-    if !bare.is_some_and(|r| JUDGING_ROLES.contains(&r)) {
-        return Some(format!(
-            "a run over {req} judges it and moves nothing, so it is declared `--role qa` or `--role reviewer`; declared with {}. Nothing was recorded",
-            role.map_or("no role".to_string(), |r| format!("`{r}`"))
-        ));
-    }
-    None
+    role.is_none().then(|| {
+        format!(
+            "a run over {named} names the role that does its work (`--role`; `qa` or `reviewer` to judge them). Nothing was recorded"
+        )
+    })
 }
 
 /// Why these issue references cannot be declared as one run, or `None`.
@@ -243,7 +239,7 @@ pub(crate) async fn run_declare_as(
         issue_keys,
         worktree_path,
         role,
-        requirement,
+        requirements,
         name,
         cut,
         scope,
@@ -274,7 +270,7 @@ pub(crate) async fn run_declare_as(
         return ClaimReply::refused(refused);
     }
     if let Some(refused) =
-        requirement_refusal(requirement, issue_keys, role).or_else(|| keys_refusal(issue_keys))
+        requirement_refusal(requirements, issue_keys, role).or_else(|| keys_refusal(issue_keys))
     {
         return ClaimReply::refused(refused);
     }
@@ -295,7 +291,7 @@ pub(crate) async fn run_declare_as(
     }
     let said = Said {
         role,
-        requirement,
+        requirements,
         run_name: name,
     };
     if let Some(refused) =
@@ -321,7 +317,7 @@ pub(crate) async fn run_declare_as(
         boot_id: ctl.boot_id.clone(),
         issue_keys: issue_keys.to_vec(),
         role: role.map(str::to_string),
-        requirement: requirement.map(str::to_string),
+        requirements: requirements.to_vec(),
         name: name.map(str::to_string),
         worktree_origin: match cut_from {
             Some(_) => TreeOrigin::Created,
@@ -966,7 +962,7 @@ mod preflight_tests {
                 &keys(),
                 Said {
                     role: Some("qa"),
-                    requirement: None,
+                    requirements: &[],
                     run_name: Some("Room chat goes through the receiver")
                 }
             )
@@ -1002,7 +998,7 @@ mod preflight_tests {
             None,
             runner_transport::run_sessions::Said {
                 role: Some("qa"),
-                requirement: None,
+                requirements: &[],
                 run_name: Some("Room chat goes through the receiver"),
             },
         )
@@ -1171,7 +1167,7 @@ mod tree_tests {
                 issue_keys: &["ISS-1".to_string()],
                 worktree_path: &tree.to_string_lossy(),
                 role: None,
-                requirement: None,
+                requirements: &[],
                 name: None,
                 cut: None,
                 scope: None,
@@ -1318,7 +1314,7 @@ mod tree_tests {
                 issue_keys: &["ISS-1".to_string()],
                 worktree_path: &tree.to_string_lossy(),
                 role: None,
-                requirement: None,
+                requirements: &[],
                 name: None,
                 cut: None,
                 scope: None,
@@ -1488,24 +1484,26 @@ mod tree_tests {
     /// requirement, with no issue, under a judging role; anything else naming a
     /// requirement, and a declaration with neither, is refused by name.
     #[test]
-    fn a_requirement_run_is_a_judges_and_takes_no_issue() {
+    fn a_run_over_requirements_names_its_role_and_takes_no_issue() {
+        let keys = || vec!["ISS-46".to_string()];
         let none: Vec<String> = Vec::new();
-        let keys = || vec!["ISS-1".to_string()];
-        assert_eq!(requirement_refusal(Some("REQ-76"), &none, Some("qa")), None);
-        assert_eq!(
-            requirement_refusal(Some("req-76"), &none, Some("forge:reviewer")),
-            None
-        );
-        assert_eq!(requirement_refusal(None, &keys(), None), None);
-        let why = |r: Option<&str>, k: &[String], role: Option<&str>| {
-            requirement_refusal(r, k, role).expect("refused")
+        let reqs = |r: &[&str]| r.iter().map(|k| k.to_string()).collect::<Vec<_>>();
+        for role in ["qa", "forge:reviewer", "general-purpose"] {
+            assert_eq!(
+                requirement_refusal(&reqs(&["REQ-76", "req-77"]), &none, Some(role)),
+                None,
+                "{role}"
+            );
+        }
+        assert_eq!(requirement_refusal(&none, &keys(), None), None);
+        let why = |r: &[&str], k: &[String], role: Option<&str>| {
+            requirement_refusal(&reqs(r), k, role).expect("refused")
         };
-        assert!(why(Some("REQ-76"), &none, Some("runner")).contains("`--role qa`"));
-        assert!(why(Some("REQ-76"), &none, None).contains("no role"));
-        assert!(why(Some("REQ-76"), &keys(), Some("qa")).contains("takes no issue"));
-        assert!(why(Some("ISS-76"), &none, Some("qa")).contains("not a requirement reference"));
-        assert!(why(Some("REQ-0"), &none, Some("qa")).contains("not a requirement reference"));
-        assert!(why(None, &none, Some("qa")).contains("--requirement REQ-n"));
+        assert!(why(&["REQ-76"], &none, None).contains("`--role`"));
+        assert!(why(&["REQ-76"], &keys(), Some("qa")).contains("takes no issue"));
+        assert!(why(&["REQ-76", "ISS-7"], &none, Some("qa")).contains("`ISS-7` is not"));
+        assert!(why(&["REQ-0"], &none, Some("qa")).contains("not a requirement reference"));
+        assert!(why(&[], &none, Some("qa")).contains("--requirement REQ-n"));
     }
 
     /// A core that answers every close with `answer`, counting them.
@@ -1771,7 +1769,7 @@ mod tree_tests {
                 issue_keys: &["ISS-1315".to_string()],
                 worktree_path: &tree.to_string_lossy(),
                 role: None,
-                requirement: None,
+                requirements: &[],
                 name: None,
                 cut: None,
                 scope: None,

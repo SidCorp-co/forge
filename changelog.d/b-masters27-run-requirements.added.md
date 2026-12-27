@@ -1,0 +1,1 @@
+One run can be declared over several requirements under any role (`--requirement REQ-1,REQ-2`), listing each on its record, brief and run views; only a judging role records verdicts and reads testing secrets on them.

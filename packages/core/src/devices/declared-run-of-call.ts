@@ -9,6 +9,7 @@ import {
   type ReviewRunDeclaration,
   RUN_GROUP_METADATA_KEY,
   RUN_REQUIREMENT_METADATA_KEY,
+  runRequirementsOf,
   RUN_SESSION_KIND,
   readReviewRun,
 } from '@forge/contracts/agent-sessions';
@@ -30,8 +31,10 @@ export type DeclaredRunRead =
       boxRunId: string | null;
       /** The issues the run was declared over, in its project. */
       issueIds: string[];
-      /** The requirement a judge run was declared at in place of any issue (ISS-735); null otherwise. */
-      requirement: string | null;
+      /** The requirements the run was declared over in place of any issue (ISS-735, ISS-2094). */
+      requirements: string[];
+      /** The role the run was declared as; null where it named none. */
+      role: string | null;
       /** Where a person declared it for review (`devices/review-run.ts`): who, its profile, its end. */
       review: ReviewRunDeclaration | null;
     };
@@ -44,7 +47,8 @@ interface Row {
   run_group: unknown;
   review: unknown;
   box_run_id: string | null;
-  requirement: string | null;
+  requirements: unknown;
+  role: string | null;
 }
 
 /** The projects a credential reaches, where it is fenced to some; null where it names none. */
@@ -82,7 +86,8 @@ export async function declaredRunOfCall(
     SELECT s.id AS session_id, s.status, s.project_id, r.id AS run_id,
            r.metadata -> ${RUN_GROUP_METADATA_KEY} AS run_group,
            r.metadata ->> 'boxRunId' AS box_run_id,
-           r.metadata ->> ${RUN_REQUIREMENT_METADATA_KEY} AS requirement,
+           r.metadata -> ${RUN_REQUIREMENT_METADATA_KEY} AS requirements,
+           r.metadata ->> 'role' AS role,
            jsonb_build_object(${REVIEW_RUN_METADATA_KEY}::text, r.metadata -> ${REVIEW_RUN_METADATA_KEY}) AS review
       FROM agent_sessions s
       JOIN pipeline_runs r ON r.id = s.pipeline_run_id
@@ -154,7 +159,8 @@ export async function declaredRunOfCall(
     projectId: row.project_id,
     boxRunId: row.box_run_id,
     issueIds: issues.map((i) => i.id),
-    requirement: row.requirement,
+    requirements: runRequirementsOf(row.requirements),
+    role: row.role,
     review,
   };
 }

@@ -66,7 +66,7 @@ fn a_closed_run(
         boot_id: "boot-1".into(),
         issue_keys: vec![format!("ISS-{run_id}")],
         role: None,
-        requirement: None,
+        requirements: Vec::new(),
         name: None,
         worktree_origin: origin,
         worktree_base: None,

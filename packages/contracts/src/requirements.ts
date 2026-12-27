@@ -870,6 +870,8 @@ export const REQUIREMENT_REFUSAL_CODES = [
 	// the run a verdict names, held by the issue door's rule (`issues/pattern-runs.ts:runOfCall`)
 	"VERDICT_RUN_UNKNOWN",
 	"VERDICT_SESSION_NOT_ADMITTED",
+	/** The run named was declared over requirements under a role that does not judge (ISS-2094). */
+	"VERDICT_RUN_NOT_JUDGE",
 	"REQUIREMENT_PINS_CURRENT",
 	"REQUIREMENT_CONTRACT_UNKNOWN",
 	"REQUIREMENT_SIGNOFF_FORBIDDEN",

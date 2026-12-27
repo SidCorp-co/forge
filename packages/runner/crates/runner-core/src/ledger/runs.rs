@@ -16,15 +16,16 @@ impl Ledger {
         scope: Option<&str>,
         agent_id: Option<&str>,
     ) -> Result<Run> {
-        match (new.issue_keys.is_empty(), new.requirement.is_some()) {
+        match (new.issue_keys.is_empty(), !new.requirements.is_empty()) {
             (true, false) => {
                 return Err(Error::Other(
-                    "ledger: a run must carry at least one issue, or the requirement a judge run judges".into(),
+                    "ledger: a run must carry at least one issue, or the requirements it works"
+                        .into(),
                 ))
             }
             (false, true) => {
                 return Err(Error::Other(
-                    "ledger: a run over a requirement carries no issue beside it".into(),
+                    "ledger: a run over requirements carries no issue beside them".into(),
                 ))
             }
             _ => {}
@@ -99,7 +100,7 @@ impl Ledger {
                 Work::Runnable.wire(),
                 now(),
                 new.role,
-                new.requirement,
+                (!new.requirements.is_empty()).then(|| new.requirements.join(",")),
                 new.worktree_origin.wire(),
                 new.worktree_base,
                 new.name
@@ -706,7 +707,7 @@ mod role_tests {
             boot_id: "boot-1".into(),
             issue_keys: vec![format!("ISS-{id}")],
             role: role.map(str::to_string),
-            requirement: None,
+            requirements: Vec::new(),
             name: None,
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
@@ -772,7 +773,7 @@ mod role_tests {
             boot_id: "boot-1".into(),
             issue_keys,
             role: Some("qa".into()),
-            requirement: requirement.map(str::to_string),
+            requirements: requirement.into_iter().map(str::to_string).collect(),
             name: Some("Judge the room chat requirement".into()),
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
@@ -780,18 +781,27 @@ mod role_tests {
         let run = led
             .create_run_group(req(Vec::new(), Some("REQ-76")))
             .unwrap();
-        assert_eq!(run.requirement.as_deref(), Some("REQ-76"));
+        assert_eq!(run.requirements, ["REQ-76"]);
         // the name its master gave it stays on the row, which a later sweep's open reads (ISS-2094)
         assert_eq!(run.name.as_deref(), Some("Judge the room chat requirement"));
         assert!(led.issues(&run.run_id).unwrap().is_empty());
         let neither = led.create_run_group(req(Vec::new(), None)).unwrap_err();
         assert!(neither
             .to_string()
-            .contains("at least one issue, or the requirement"));
+            .contains("at least one issue, or the requirements"));
         let both = led
             .create_run_group(req(vec!["ISS-9".into()], Some("REQ-76")))
             .unwrap_err();
-        assert!(both.to_string().contains("no issue beside it"));
+        assert!(both.to_string().contains("no issue beside them"));
+        let several = NewRun {
+            run_id: "req-many".into(),
+            master_session_id: "master-many".into(),
+            worktree_path: "/w/req-many".into(),
+            requirements: vec!["REQ-1".into(), "REQ-2".into()],
+            ..req(Vec::new(), None)
+        };
+        let run = led.create_run_group(several).unwrap();
+        assert_eq!(run.requirements, ["REQ-1", "REQ-2"]);
         let _ = std::fs::remove_dir_all(dir);
     }
 }
@@ -809,7 +819,7 @@ mod shared_issue_tests {
             boot_id: "boot-1".into(),
             issue_keys: vec!["ISS-7".into()],
             role: None,
-            requirement: None,
+            requirements: Vec::new(),
             name: None,
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
