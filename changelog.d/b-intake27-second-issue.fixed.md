@@ -1,0 +1,1 @@
+- A feedback item routed to an issue that still stands, a draft included, gets no second issue: the triage, its proposal and its accept are refused `FEEDBACK_ISSUE_STANDING` naming the issue (ISS-2289).

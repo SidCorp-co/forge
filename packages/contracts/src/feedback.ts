@@ -318,6 +318,8 @@ export const FEEDBACK_REFUSAL_CODES = [
 	"FEEDBACK_CARRIER_REPEATED",
 	/** A triage naming the route and carriers the item already stands on writes nothing (ISS-833). */
 	"FEEDBACK_TRIAGE_UNCHANGED",
+	/** A triage that files an issue for an item already routed to one that still stands (ISS-2289). */
+	"FEEDBACK_ISSUE_STANDING",
 	"FEEDBACK_ANSWER_MISSING",
 	"FEEDBACK_DECLINE_REASON_REQUIRED",
 	"FEEDBACK_REOPEN_REASON_REQUIRED",

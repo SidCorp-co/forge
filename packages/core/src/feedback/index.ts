@@ -88,5 +88,5 @@ export { toldOf } from './told.js';
 export { feedbackTargetSchema, targetFieldsOf } from './tool.js';
 export { triageFeedback, triageIn } from './triage.js';
 export { personIssueActsOf } from './triage-person-gate.js';
-export { unchangedTriageRefusal } from './triage-unchanged.js';
+export { secondIssueRefusal, unchangedTriageRefusal } from './triage-unchanged.js';
 export { type TriagedSince, triagedSince } from './triaged-since.js';
