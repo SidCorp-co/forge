@@ -25,7 +25,9 @@ export async function threadConversation(roomId: string, thread: string): Promis
       ),
     )
     .orderBy(asc(supportActions.createdAt));
-  return rows.find((r) => r.venue.endsWith(supportVenueId('', room.rid, thread)))?.conversationId ?? null;
+  return (
+    rows.find((r) => r.venue.endsWith(supportVenueId('', room.rid, thread)))?.conversationId ?? null
+  );
 }
 
 export async function memberWroteIn(roomId: string, thread: string): Promise<boolean> {

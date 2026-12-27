@@ -1,8 +1,5 @@
--- ISS-2109 c4. A shared room's thread held a second record per project, its venue followed by the
--- project id, and each message both bindings took was stored in both. Each is folded into the venue's
--- own conversation: one row per transport id, every reference moved to it, seq redrawn in time order.
--- The search passages of a folded conversation are derived from its messages and are rebuilt.
--- ROLLBACK: none; restore the conversation tables from before the deploy.
+-- ISS-2109: folds each per-project thread record into its venue's conversation, one row per transport id.
+-- ROLLBACK: none; restore the conversation tables from before the deploy. Search passages rebuild.
 SET LOCAL lock_timeout = '10s';--> statement-breakpoint
 DO $merge$
 DECLARE
@@ -16,7 +13,6 @@ BEGIN
     WHERE c."adapter" = 'rocketchat'
       AND c."external_id" ~ '^[^ ]+ [^ ]+ [^ ]+ [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 
-  -- a venue with no conversation of its own takes its oldest per-project record as that one
   UPDATE "conversations" AS c SET "external_id" = k.venue
   FROM (
     SELECT DISTINCT ON (q.venue) q."id", q.venue FROM m0834_conv q
@@ -37,7 +33,6 @@ BEGIN
     JOIN (SELECT from_id, to_id FROM m0834_merge UNION SELECT to_id, to_id FROM m0834_merge) g
       ON g.from_id = m."conversation_id";
 
-  -- one transport id of one venue is one message: the venue's own copy is kept, else the oldest
   UPDATE m0834_msg AS m SET kept = k."id"
   FROM (
     SELECT DISTINCT ON (to_id, "external_id") "id", to_id, "external_id", from_id FROM m0834_msg
@@ -62,9 +57,9 @@ BEGIN
   END IF;
 
   CREATE TEMP TABLE m0834_dup ON COMMIT DROP AS SELECT "id", kept FROM m0834_msg WHERE "id" <> kept;
+  RAISE NOTICE '0834: % per-project conversations fold into their venue, % duplicate messages dropped', (SELECT count(*) FROM m0834_merge), (SELECT count(*) FROM m0834_dup);
 
   UPDATE "conversation_nodes" AS n SET "born_message_id" = d.kept FROM m0834_dup d WHERE n."born_message_id" = d."id";
-  -- a message placed from both records keeps both placements, the folded one's after the kept one's
   UPDATE "conversation_placements" AS p
   SET "message_id" = d.kept,
       "ord" = p."ord" + 1 + coalesce((SELECT max(x."ord") FROM "conversation_placements" x
@@ -80,7 +75,6 @@ BEGIN
   UPDATE "questionnaire_batches" AS q SET "answers_message_id" = d.kept FROM m0834_dup d WHERE q."answers_message_id" = d."id";
   UPDATE "suggestions" AS s SET "conversation_message_id" = d.kept FROM m0834_dup d WHERE s."conversation_message_id" = d."id";
 
-  -- where every old (record, seq) lands: windows are ranges of seq
   CREATE TEMP TABLE m0834_seq ON COMMIT DROP AS
     SELECT "id", to_id, row_number() OVER (PARTITION BY to_id ORDER BY "created_at", (from_id <> to_id), "seq", "id")::int AS seq
     FROM m0834_msg WHERE "id" = kept;
@@ -119,7 +113,6 @@ BEGIN
   UPDATE "widget_sessions" AS x SET "conversation_id" = g.to_id FROM m0834_merge g WHERE x."conversation_id" = g.from_id;
   UPDATE "support_reply_verdicts" AS x SET "conversation_id" = g.to_id FROM m0834_merge g WHERE x."conversation_id" = g.from_id;
 
-  -- a project the folded record names and the kept one does not moves over; a repeat goes with its record
   FOR bad IN
     SELECT p."id", g.to_id, p."user_id", p."external_key"
     FROM "conversation_participants" p JOIN m0834_merge g ON g.from_id = p."conversation_id"
@@ -140,7 +133,6 @@ BEGIN
   DELETE FROM "conversation_passages" WHERE "conversation_id" IN (SELECT from_id FROM m0834_merge UNION SELECT to_id FROM m0834_merge);
   DELETE FROM "conversation_index_state" WHERE "conversation_id" IN (SELECT from_id FROM m0834_merge UNION SELECT to_id FROM m0834_merge);
 
-  -- the delete below cascades, so a table this file does not move aborts it by name
   FOR col IN
     SELECT c."table_name" AS name FROM information_schema.columns c
     WHERE c."table_schema" = 'public' AND c."column_name" = 'conversation_id'
