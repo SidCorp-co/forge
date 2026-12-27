@@ -36,7 +36,6 @@ async function declare(server: string, environment: string) {
   expect(res.status, JSON.stringify(res.body)).toBe(201);
 }
 
-/** A machine's own service declares no environment until someone names one. */
 async function declareServiceEnvironment(server: string, environment: string) {
   const services = `/api/projects/${projectId}/servers/${server}/services`;
   await api(owner, 'DELETE', `${services}/${server}`);

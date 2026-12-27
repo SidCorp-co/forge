@@ -36,7 +36,7 @@
     "integrations.coolify.appsUnread": "Coolify apps unreadable",
     "integrations.coolify.bindingN": "binding {id}",
     "integrations.coolify.breakerOpen": "Breaker open",
-    "integrations.coolify.breakerWhy": "{failures} failed deploys, last {opened}: {failure}. Retried hourly; Test connection retries now.",
+    "integrations.coolify.breakerWhy": "{failures} failed deploys, last {opened}: {failure}",
     "integrations.coolify.confirmDelete": "Delete the Coolify integration {name}?",
     "integrations.coolify.confirmLive": "Confirm live deploy",
     "integrations.coolify.envWhere.as": "as",

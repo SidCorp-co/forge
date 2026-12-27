@@ -317,7 +317,6 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
       code: 'SUPPORT_SECRET_WRITE_TOO_LONG',
     });
     // a file's closing newline is the file's: the empty PUT gave its claim back, and this one sets it
-    // the writer's own x-forwarded-for is not who wrote: the trusted proxy's address is recorded
     const set = await hit(url, 'PUT', `${VALUE}\n`, {
       'x-forwarded-for': '6.6.6.6',
       'cf-connecting-ip': '203.0.113.7',

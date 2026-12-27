@@ -325,7 +325,6 @@ export async function updateConnection(
   if (patch.breakerOpenedAt !== undefined) set.breakerOpenedAt = patch.breakerOpenedAt;
   else if (patch.active === true) set.breakerOpenedAt = null;
   if (patch.breakerRecord !== undefined) set.breakerRecord = patch.breakerRecord;
-  // a person turning it off takes the record with it, so the health sweep never turns it back on
   else if (set.breakerOpenedAt === null || patch.active === false) set.breakerRecord = null;
   const [row] = await exec
     .update(integrationConnections)

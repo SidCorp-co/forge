@@ -1,6 +1,4 @@
-// A box's polls of /api/devices/me/* log at debug when answered, so a 1000-line tail of an info
-// log covers minutes of everything else rather than 30 seconds of polls; a refusal or a failure on
-// them still logs at warn or error, and every other path is unchanged.
+// A box's polls of /api/devices/me/* log at debug when answered; refusals and failures still warn or error.
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

@@ -1,1 +1,1 @@
-- The project's Integrations table says a breaker is open and, on hover, how many deploys failed, when, why and how it closes.
+**The integrations table shows an open breaker.** Hovering it tells how many deploys failed, when and why (ISS-2280).

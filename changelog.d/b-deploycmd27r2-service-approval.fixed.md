@@ -1,1 +1,1 @@
-- A write to a service declared prod, or to a service of no declared environment on a machine that is not dev, now waits for approval even where the machine's own tier would let it run at once.
+**Approval follows the service's environment.** A write to a prod service, or to one of no declared environment off a dev machine, now waits for approval (ISS-2280).

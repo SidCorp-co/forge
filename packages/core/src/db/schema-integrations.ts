@@ -72,7 +72,6 @@ export type BreakerRecord = {
   openedAt: string;
   failures: number;
   failure: string;
-  /** Set when the breaker closed; the record of an open one carries neither. */
   closedAt?: string;
   closedWhy?: string;
 };

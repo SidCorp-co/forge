@@ -78,7 +78,6 @@ beforeAll(async () => {
   await declare(projectId, name('prod-k8s'), 'k8s', 'prod');
   await declare(projectId, name('prod-host'), 'host', 'prod');
   await declare(otherProjectId, name('hub-api'), 'k8s', 'prod');
-  // the machine's own service declares no environment until someone names one (ISS-2280)
   const stg = name('stg-k8s');
   const services = `/api/projects/${projectId}/servers/${stg}/services`;
   await api(owner, 'DELETE', `${services}/${stg}`);

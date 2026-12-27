@@ -35,11 +35,7 @@ async function listActivePairs(): Promise<BindingWithConnection[]> {
     .orderBy(asc(integrationBindings.createdAt));
 }
 
-/**
- * The pairs of a connection an open breaker took out, past its cooldown: the half-open probe is how
- * it closes with nobody there, since nothing deploys through an inactive connection to try it.
- */
-async function listHalfOpenPairs(): Promise<BindingWithConnection[]> {
+async function listBreakerHalfOpenPairs(): Promise<BindingWithConnection[]> {
   return db
     .select({ binding: integrationBindings, connection: integrationConnections })
     .from(integrationBindings)
@@ -52,7 +48,6 @@ async function listHalfOpenPairs(): Promise<BindingWithConnection[]> {
         eq(integrationBindings.active, true),
         eq(integrationConnections.active, false),
         isNotNull(integrationConnections.secretsEnc),
-        // only the breaker's own stop: a person's disable drops the record
         isNotNull(integrationConnections.breakerRecord),
         lte(integrationConnections.breakerOpenedAt, new Date(Date.now() - BREAKER_COOLDOWN_MS)),
       ),
@@ -98,8 +93,7 @@ export async function runIntegrationsHealthSweep(): Promise<{
     toProbe.push(pair);
   }
 
-  // never skipped as fresh: the failure that opened it is what was probed last
-  toProbe.push(...(await withBindingHealth(await listHalfOpenPairs())));
+  toProbe.push(...(await withBindingHealth(await listBreakerHalfOpenPairs())));
 
   let probed = 0;
   let failed = 0;
