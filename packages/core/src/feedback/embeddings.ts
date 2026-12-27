@@ -11,7 +11,7 @@ import {
   type SimilarFeedbackDraft,
   type SimilarFeedbackResponse,
 } from '@forge/contracts/feedback';
-import { say, sayEn } from '@forge/contracts/said';
+import { type Said, say, sayEn } from '@forge/contracts/said';
 import { eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { feedback } from '../db/schema-feedback.js';
@@ -51,24 +51,59 @@ export async function embedFeedback(feedbackId: string) {
 /** After the write committed: embed, logging what did not land. */
 const embeddings = background();
 
-export function embedFeedbackLater(feedbackId: string): void {
-  embeddings.start(
-    async () => {
-      const status = await embedFeedback(feedbackId);
-      if (status && status !== 'embedded') {
-        logger.warn(
-          { code: 'FEEDBACK_NOT_EMBEDDED', feedbackId, status },
-          'item_embeddings: the feedback item was not embedded; it stays stored',
+export function embedFeedbackLater(feedbackId: string): Promise<void> {
+  return new Promise((done) => {
+    embeddings.start(
+      async () => {
+        const status = await embedFeedback(feedbackId);
+        if (status && status !== 'embedded') {
+          logger.warn(
+            { code: 'FEEDBACK_NOT_EMBEDDED', feedbackId, status },
+            'item_embeddings: the feedback item was not embedded; it stays stored',
+          );
+        }
+        done();
+      },
+      (err: unknown) => {
+        logger.error(
+          { err, feedbackId },
+          'item_embeddings: the feedback embedding row was not written',
         );
-      }
-    },
-    (err: unknown) =>
-      logger.error(
-        { err, feedbackId },
-        'item_embeddings: the feedback embedding row was not written',
-      ),
-  );
+        done();
+      },
+    );
+  });
 }
+
+const FILING_CHECK_MS = 8_000;
+
+export async function filingDuplicateCheck(
+  projectId: string,
+  feedbackId: string,
+  embedding: Promise<void>,
+): Promise<FeedbackDedup> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<'late'>((resolve) => {
+    timer = setTimeout(() => resolve('late'), FILING_CHECK_MS);
+  });
+  const first = await Promise.race([embedding.then(() => 'done' as const), late]);
+  clearTimeout(timer);
+  if (first === 'late') return notChecked(say('feedback.notice.duplicateCheckPending'));
+  const own = await itemEmbeddingOf({ feedbackId });
+  if (own?.status !== 'embedded') {
+    return notChecked(
+      say('feedback.notice.duplicateCheckNotRun', { status: own?.status ?? 'failed' }),
+    );
+  }
+  return nearestFeedbackOf(projectId, feedbackId);
+}
+
+const notChecked = (why: Said): FeedbackDedup => ({
+  ran: false,
+  nearest: null,
+  why: sayEn(why),
+  says: { why },
+});
 
 /** The nearest other item by stored vector, keys only, or why it could not be compared. */
 export async function nearestFeedbackOf(

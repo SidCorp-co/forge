@@ -138,6 +138,13 @@ export const SAID = {
 		en: "triage without dedup: the item's vector is {status}",
 		vars: { status: "code" },
 	},
+	"feedback.notice.duplicateCheckNotRun": {
+		en: "the duplicate check did not run: vector {status}",
+		vars: { status: "code" },
+	},
+	"feedback.notice.duplicateCheckPending": {
+		en: "the duplicate check has not finished",
+	},
 	"feedback.notice.noRelease": {
 		en: "No release",
 	},

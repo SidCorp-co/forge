@@ -61,6 +61,7 @@ export interface GalleryItem {
   row: DeliverableRow;
   option: string | null;
   side: Side | null;
+  before?: boolean;
 }
 
 export interface GalleryGroup {
@@ -78,10 +79,27 @@ export interface Gallery {
 
 const newestFirst = (a: DeliverableRow, b: DeliverableRow) => b.createdAt.localeCompare(a.createdAt);
 
+const ROUND_GAP_MS = 6 * 60 * 60_000;
+
+function inRounds(items: GalleryItem[]): GalleryItem[] {
+  const at = (i: GalleryItem) => Date.parse(i.row.createdAt);
+  const options = items.filter((i) => i.option);
+  let start = 0;
+  if (options.length > 0) start = Math.min(...options.map(at)) - ROUND_GAP_MS;
+  else {
+    const times = items.map(at).sort((a, b) => b - a);
+    start = times[0] ?? 0;
+    for (const t of times) if (start - t <= ROUND_GAP_MS) start = t;
+  }
+  const current = items.filter((i) => i.option || at(i) >= start);
+  const before = items.filter((i) => !current.includes(i)).sort((a, b) => newestFirst(a.row, b.row));
+  return [...current, ...before.map((i) => ({ ...i, before: true }))];
+}
+
 export function galleryOf(images: DeliverableRow[]): Gallery {
   const items: GalleryItem[] = images.map((row) => ({ row, option: optionOf(row.name), side: sideOf(row.name) }));
   const placed = items.filter((i) => i.option || i.side);
-  if (placed.length === 0) return { groups: [{ side: null, items: [...items].sort((a, b) => newestFirst(a.row, b.row)) }], earlier: [], grouped: false };
+  if (placed.length === 0) return { groups: [{ side: null, items: inRounds([...items].sort((a, b) => newestFirst(a.row, b.row))) }], earlier: [], grouped: false };
 
   // a picture naming no group is superseded only by a newer one: when it is newer than every placed one it
   // leads (the old, placed files no longer hide the new work, ISS-1569), else it folds as before
@@ -106,7 +124,7 @@ export function galleryOf(images: DeliverableRow[]): Gallery {
   sides.sort((a, b) => newest(b).localeCompare(newest(a)) || rank(a) - rank(b));
   const groups = sides.map((side) => ({
     side,
-    items: current.filter((i) => i.side === side).sort((a, b) => (a.option ?? a.row.name).localeCompare(b.option ?? b.row.name)),
+    items: inRounds(current.filter((i) => i.side === side).sort((a, b) => (a.option ?? a.row.name).localeCompare(b.option ?? b.row.name))),
   }));
   return { groups, earlier: earlier.sort((a, b) => newestFirst(a.row, b.row)), grouped: true };
 }

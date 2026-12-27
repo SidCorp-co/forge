@@ -32,13 +32,15 @@ function wordBag(text: string): number[] {
   return v.map((x) => x / norm);
 }
 
+const gateway = vi.hoisted(() => ({ down: false }));
+
 vi.mock('../../src/integrations/llm/embeddings.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   embeddingsConfigured: () => true,
-  embedWithModel: async (_scope: unknown, text: string) => ({
-    vector: wordBag(text),
-    model: 'word-bag',
-  }),
+  embedWithModel: async (_scope: unknown, text: string) => {
+    if (gateway.down) throw new Error('embeddings model word-bag refused by the service (401)');
+    return { vector: wordBag(text), model: 'word-bag' };
+  },
 }));
 
 let say: (method: string, path: string, body?: unknown) => Promise<Reply>;
@@ -166,5 +168,29 @@ describe('where a likely duplicate routes (ISS-1402)', () => {
         answers: TRIAGE_ANSWERS,
       }),
     );
+  });
+});
+
+describe('what a filing says of its duplicate check (ISS-2096 c6)', () => {
+  const submit = async (title: string) =>
+    ok(await say('POST', at('/feedback'), { kind: 'bug', title, screen: 'The board' }), 201);
+
+  it('names the nearest item where the check ran', async () => {
+    const first = await file('Printing the roster cuts the last column off');
+    await embedded(first);
+    const made = await submit('Printing the roster cuts off the last column');
+    expect(made.duplicateCheck).toMatchObject({ ran: true, nearest: first });
+  });
+
+  it('creates the item while the service is down and says the check did not run, never that there is no duplicate', async () => {
+    gateway.down = true;
+    try {
+      const made = await submit('Exporting the roster fails on a long list');
+      expect(made.feedback.key).toMatch(/^FB-/);
+      expect(made.duplicateCheck).toMatchObject({ ran: false, nearest: null });
+      expect(made.duplicateCheck.why).toContain('did not run');
+    } finally {
+      gateway.down = false;
+    }
   });
 });

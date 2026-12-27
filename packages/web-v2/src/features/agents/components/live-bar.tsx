@@ -22,7 +22,7 @@ import { issueHref } from "@/lib/routes/issues";
 import { releaseHref } from "@/lib/routes/releases";
 import { projectRoom } from "@/lib/ws/rooms";
 import { useRoom } from "@/lib/ws/use-room";
-import { type NowItem, type ProjectNow, projectNowOf, type Read } from "../now";
+import { type ItemScope, itemNow, type NowItem, type ProjectNow, projectNowOf, type Read } from "../now";
 import { nowQueries } from "../queries";
 import type { RunLeasedBuild, RunStanding } from "../types";
 
@@ -191,7 +191,7 @@ function RowLine({ row, at, slug }: { row: Row; at: number; slug: string }) {
   );
 }
 
-export function LiveBar({ projectId, slug }: { projectId: string; slug: string }) {
+export function LiveBar({ projectId, slug, item }: { projectId: string; slug: string; item?: ItemScope | null }) {
   const t = useCopy();
   const language = useInterfaceLanguage();
   const [open, setOpen] = useState(false);
@@ -200,12 +200,14 @@ export function LiveBar({ projectId, slug }: { projectId: string; slug: string }
   const live = useQuery(nowQueries.live(projectId));
   const recent = useQuery(nowQueries.recent(projectId));
   const rooms = useQuery(nowQueries.rooms(projectId));
-  const now = projectNowOf(readOfQuery(live), readOfQuery(recent), readOfQuery(rooms));
+  const whole = projectNowOf(readOfQuery(live), readOfQuery(recent), readOfQuery(rooms));
+  const now = item ? itemNow(whole, item) : whole;
   const label = useLabel();
   const rows = rowsOf(now, t, label, language, slug);
   const quiet = !now.busy && !now.loading && now.unreadable.length === 0;
   const line = rows.slice(0, LINE_ITEMS);
   const rest = rows.length - line.length;
+  if (item === null || (item && rows.length === 0 && now.unreadable.length === 0)) return null;
   return (
     <section
       aria-label={t("agents.now.region")}

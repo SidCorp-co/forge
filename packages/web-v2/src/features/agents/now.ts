@@ -55,6 +55,33 @@ const newest = (instants: (string | null | undefined)[]): string | null =>
 const oldest = (instants: (string | null)[]): string | null =>
   instants.reduce<string | null>((best, at) => (at && (!best || Date.parse(at) < Date.parse(best)) ? at : best), null);
 
+export interface ItemScope {
+  key: string;
+  releaseRunId: string | null;
+  version: string | null;
+}
+
+function ofItem(i: NowItem, item: ItemScope): boolean {
+  switch (i.kind) {
+    case "master":
+      return i.issue?.key === item.key;
+    case "run":
+    case "deploy":
+      return i.run.issue?.key === item.key || i.run.issues.includes(item.key);
+    case "release":
+      return i.run.id === item.releaseRunId || (item.version !== null && i.run.release?.version === item.version) || i.run.issues.includes(item.key);
+    case "leased":
+      return i.build.issue.key === item.key;
+    default:
+      return false;
+  }
+}
+
+export function itemNow(now: ProjectNow, item: ItemScope): ProjectNow {
+  const items = now.items.filter((i) => ofItem(i, item));
+  return { ...now, items, busy: items.some((i) => i.kind !== "master" || i.word === "working" || i.word === "waiting") };
+}
+
 export function projectNowOf(live: Read<RunStandingList>, recent: Read<RunStandingList>, rooms: Read<SupportTurnsView>): ProjectNow {
   const items: NowItem[] = [];
   const unreadable: NowSource[] = [];

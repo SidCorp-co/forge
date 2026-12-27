@@ -104,6 +104,7 @@ function answer(c: Context, outcome: FeedbackOutcome) {
   const body: FeedbackResponse & { effect?: unknown } = {
     feedback: outcome.feedback,
     ...(outcome.repeat && { repeat: true }),
+    ...(outcome.duplicateCheck ? { duplicateCheck: outcome.duplicateCheck } : {}),
     ...(outcome.effect ? { effect: outcome.effect } : {}),
   };
   return c.json(body, outcome.created ? 201 : 200);
@@ -433,8 +434,7 @@ feedbackRoutes.post(
   },
 );
 
-// a file onto an existing item (ISS-879): whoever may comment on it may attach, and the answer
-// names the new attachment's id beside the item as it reads next
+// a file onto an existing item (ISS-879): whoever may comment may attach; the answer names its id
 feedbackRoutes.post(
   '/:id/feedback/:fb/attachments',
   itemParam,

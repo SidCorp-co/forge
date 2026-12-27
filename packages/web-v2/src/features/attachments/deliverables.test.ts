@@ -88,3 +88,25 @@ describe("the viewer's files", () => {
     expect(names).toEqual(["p-mobile.html", "p-desktop.html", "x.pdf"]);
   });
 });
+
+describe("earlier work in a group (ISS-2096 c20)", () => {
+  const dec = "2026-12-01T03:00:00Z";
+  const later = "2026-12-04T05:00:00Z";
+
+  it("marks frames from before the options, and puts them after the options", () => {
+    const g = galleryOf([row("frame-login-desktop.png", dec), row("option-b-desktop.png", later), row("option-a-desktop.png", later), row("sketch-desktop.png", later)]);
+    expect(g.groups[0]?.items.map((i) => [i.row.name, i.before === true])).toEqual([
+      ["option-a-desktop.png", false],
+      ["option-b-desktop.png", false],
+      ["sketch-desktop.png", false],
+      ["frame-login-desktop.png", true],
+    ]);
+  });
+
+  it("marks the older round of pictures that name nothing, and never an option", () => {
+    const plain = galleryOf([row("frame-1.png", dec), row("frame-2.png", later)]);
+    expect(plain.groups[0]?.items.map((i) => i.before === true)).toEqual([false, true]);
+    const options = galleryOf([row("option-a-mobile.png", dec), row("option-b-mobile.png", later)]);
+    expect(options.groups[0]?.items.map((i) => i.before === true)).toEqual([false, false]);
+  });
+});

@@ -47,6 +47,7 @@ import { readServerKeyBearer, serverKeyScopeRefusal } from '../middleware/bearer
 import { declaredResponse } from '../middleware/declared-response.js';
 import { consumeRateLimit } from '../middleware/rate-limit.js';
 import { strictBody } from '../middleware/zod-validator.js';
+import { filingDuplicateCheck } from './embeddings.js';
 import { filedReadOf, rowIn } from './read.js';
 import { fileFeedbackReportByKey } from './report.js';
 import { filedFeedbackKey, serverKeyClosed, serverKeyOf, touchServerKey } from './server-keys.js';
@@ -135,8 +136,10 @@ async function fileWithServerKey(c: Context, token: string): Promise<Response> {
   });
   if (!filed.ok) return refused(c, filed.refusals, 'FEEDBACK_REFUSED');
   await touchServerKey(key.id, now);
+  const { ran, why } = await filingDuplicateCheck(key.projectId, filed.id, filed.embedding);
   const body: FeedbackServerKeyFiledResponse = {
     feedback: { key: await filedFeedbackKey(filed.id), created: filed.created },
+    duplicateCheck: { ran, ...(why ? { why } : {}) },
     reporter: { kind: 'product', product: key.product },
   };
   return c.json(body, filed.created ? 201 : 200);

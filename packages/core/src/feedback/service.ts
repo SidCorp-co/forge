@@ -8,6 +8,7 @@
 
 import {
   type CreateFeedbackRequest,
+  type FeedbackDedup,
   type FeedbackRoute,
   type FeedbackTriageEffect,
   type FeedbackView,
@@ -30,7 +31,7 @@ import { emitEvent } from '../outbox/index.js';
 import { masterFactsOf, requireDeclaredOn } from '../permissions/index.js';
 import { designNodesIn, nodeRefRefusal } from '../workflows/index.js';
 import { keepDeclineAsCorrection } from './correction.js';
-import { embedFeedbackLater } from './embeddings.js';
+import { embedFeedbackLater, filingDuplicateCheck } from './embeddings.js';
 import { voidQuestionsOnDecline } from './leave-questions.js';
 import { linkedOf, phaseIn, phaseOfRow } from './list-read.js';
 import { detailAs, type FeedbackActor, type Row, rowIn } from './read.js';
@@ -56,6 +57,7 @@ export type FeedbackOutcome =
       feedback: FeedbackView;
       created?: boolean;
       repeat?: boolean;
+      duplicateCheck?: FeedbackDedup;
       effect?: FeedbackTriageEffect;
     }
   | { ok: false; refusals: Refusal[] };
@@ -87,7 +89,12 @@ export async function answer(
   projectId: string,
   id: string,
   viewer: FeedbackActor,
-  extra: { created?: boolean; repeat?: boolean; effect?: FeedbackTriageEffect } = {},
+  extra: {
+    created?: boolean;
+    repeat?: boolean;
+    duplicateCheck?: FeedbackDedup;
+    effect?: FeedbackTriageEffect;
+  } = {},
 ): Promise<FeedbackOutcome> {
   return { ok: true, feedback: await detailAs(viewer, projectId, id), ...extra };
 }
@@ -289,8 +296,10 @@ export async function createFeedback(input: {
   await requireDeclaredOn(input.projectId, input.actor.userId, 'project.write');
   const filed = await fileFeedback(input);
   if (!filed.ok) return filed;
+  const duplicateCheck = await filingDuplicateCheck(input.projectId, filed.id, filed.embedding);
   return answer(input.projectId, filed.id, input.actor, {
     created: filed.created,
+    duplicateCheck,
     ...(!filed.created && input.request.submitKey ? { repeat: true } : {}),
   });
 }
@@ -305,7 +314,10 @@ export async function fileFeedback(input: {
   actor: FeedbackActor;
   request: CreateFeedbackRequest;
   dedupKey?: string | undefined;
-}): Promise<{ ok: true; id: string; created: boolean } | { ok: false; refusals: Refusal[] }> {
+}): Promise<
+  | { ok: true; id: string; created: boolean; embedding: Promise<void> }
+  | { ok: false; refusals: Refusal[] }
+> {
   const { projectId, actor, request } = input;
   const prepared = await preparedFeedback(projectId, actor, request);
   if (!prepared.ok) return prepared;
@@ -333,8 +345,8 @@ export async function fileFeedback(input: {
     return null;
   });
   if (refusals) return { ok: false, refusals };
-  if (created) embedFeedbackLater(id);
-  return { ok: true, id, created };
+  const embedding = created ? embedFeedbackLater(id) : Promise.resolve();
+  return { ok: true, id, created, embedding };
 }
 
 /** The decline act, reached from triage's decline route: the reason the reporter reads, a decision row. */

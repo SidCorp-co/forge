@@ -20,7 +20,8 @@ const sideWord = (t: Copy, side: Side) => t(`attachments.side.${side}`);
 /** A picture's caption: what it is (its option, else a readable name from the file name), then its group. */
 function captionOf(t: Copy, item: GalleryItem): string {
   const what = item.option ? t("attachments.option", { letter: item.option }) : plainName(item.row.name) || t("attachments.picture");
-  return item.side ? `${what} · ${sideWord(t, item.side)}` : what;
+  const said = item.side ? `${what} · ${sideWord(t, item.side)}` : what;
+  return item.before ? `${said} · ${t("attachments.earlier")}` : said;
 }
 
 function Tile({ item: named, onOpen, t }: { item: GalleryItem; onOpen: () => void; t: Copy }) {
@@ -31,10 +32,15 @@ function Tile({ item: named, onOpen, t }: { item: GalleryItem; onOpen: () => voi
   return (
     <li className="min-w-0">
       <button type="button" onClick={onOpen} title={item.row.name} className="group block w-full min-w-0 text-left focus-visible:outline-none">
-        <span className={`block overflow-hidden rounded-md border border-line bg-sunken transition-colors group-hover:border-line-strong group-focus-visible:shadow-focus ${portrait ? "aspect-3/5" : "aspect-16/10"}`}>
+        <span className={`relative block overflow-hidden rounded-md border border-line bg-sunken transition-colors group-hover:border-line-strong group-focus-visible:shadow-focus ${portrait ? "aspect-3/5" : "aspect-16/10"}`}>
           <AttachedImage src={coreFileUrl(item.row.url)} alt={captionOf(t, item)} name={item.row.name} className="size-full object-cover object-top" lazy onSize={(w, h) => setShape([w, h])} />
+          {item.before ? (
+            <span className="absolute left-1 top-1 rounded border border-line bg-surface px-1.5 text-12 font-medium text-muted" data-testid="files-before">
+              {t("attachments.earlier")}
+            </span>
+          ) : null}
         </span>
-        <span className="mt-1 line-clamp-2 block text-12 text-muted">{captionOf(t, item)}</span>
+        <span className="mt-1 line-clamp-2 block text-12 text-muted">{captionOf(t, { ...item, before: false })}</span>
       </button>
     </li>
   );

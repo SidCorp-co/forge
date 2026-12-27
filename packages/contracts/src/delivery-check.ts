@@ -36,6 +36,7 @@ export interface DeliveryCheckQuestion {
 	prompt: string;
 	askedAt: string;
 	owedBy: "master" | "person";
+	askedOf: string | null;
 }
 
 /** Where the steward's check of it stands while none has finished since its head was agreed. */

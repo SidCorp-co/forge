@@ -145,6 +145,7 @@ export const projectFeedbackTool: ContextScopedMcpToolFactory = (ctx) => ({
         phase: filed.feedback.phase,
         target: filed.feedback.target,
       },
+      ...(filed.duplicateCheck ? { duplicateCheck: filed.duplicateCheck } : {}),
       ...(attached.length > 0 ? { attached } : {}),
       ...(notAttached.length > 0 ? { notAttached } : {}),
     };

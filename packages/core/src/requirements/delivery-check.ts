@@ -34,6 +34,7 @@ import { rowsOf } from '../db/raw-sql.js';
 import { memoizedPerId } from '../db/read-memo.js';
 import { agentQuestions } from '../db/schema-questions.js';
 import { sqlTimestamp } from '../db/sql-timestamp.js';
+import { userNames } from '../lib/people.js';
 import { type KernelActor, transition } from '../lifecycle/index.js';
 import { gateOf, readProjectDocument } from '../project-config/index.js';
 import type { RequirementRefusal } from './rules.js';
@@ -134,10 +135,11 @@ async function openQuestionsRead(
     prompt: string | null;
     asked_at: string | Date;
     blocker_kind: string;
+    asked_of: string | null;
   }>(
     await tx.execute(sql`
       SELECT r.id AS rid, q.id, q.steps -> -1 ->> 'prompt' AS prompt, q.created_at AS asked_at,
-             q.blocker_kind
+             q.blocker_kind, coalesce(q.asked_of_user_id, q.addressed_to_user_id) AS asked_of
         FROM requirements r
         JOIN agent_questions q ON ${openAbout}
        WHERE r.id IN (${idList(ids)})
@@ -151,6 +153,7 @@ async function openQuestionsRead(
             LIMIT 1), true)
        ORDER BY q.created_at, q.id`),
   );
+  const names = await userNames(rows.map((r) => r.asked_of));
   for (const r of rows) {
     const list = out.get(r.rid) ?? [];
     list.push({
@@ -158,6 +161,7 @@ async function openQuestionsRead(
       prompt: r.prompt ?? '',
       askedAt: new Date(r.asked_at).toISOString(),
       owedBy: r.blocker_kind === 'human' ? 'person' : 'master',
+      askedOf: r.asked_of ? (names.get(r.asked_of) ?? null) : null,
     });
     out.set(r.rid, list);
   }
@@ -424,6 +428,13 @@ function uncheckedDetail(attempt: DeliveryCheckAttempt | null, runs: string, now
   return `the steward's last check of it ended ${attempt.state} at ${attempt.at} (${attempt.why ?? 'no reason recorded'}); the standing sweep queues it again from ${again.toISOString()} (${read}).`;
 }
 
+function whoOwes(q: DeliveryCheckQuestion): string {
+  if (q.owedBy === 'master') return "the project's master";
+  return q.askedOf
+    ? `${q.askedOf}, who answers it in Needs you`
+    : 'a person who may write to this project, who answers it in Needs you';
+}
+
 /**
  * Every refusal the check holds the move into delivery with, at once; empty where it holds none. A
  * gap is never one (owner rulings 2026-10-31, 2026-11-01): it goes back as a question on the
@@ -440,7 +451,7 @@ export function deliveryCheckRefusals(
     ...check.questions.map((q) => ({
       code: 'REQUIREMENT_QUESTION_OPEN' as const,
       path: `/questions/${q.id}`,
-      detail: `delivery waits on the answer to: ${q.prompt} It is owed by ${q.owedBy === 'master' ? "the project's master" : 'a person'}, and answered at POST /api/questions/${q.id}/answer.`,
+      detail: `delivery waits on the answer to: ${q.prompt} It is owed by ${whoOwes(q)}, and answered at POST /api/questions/${q.id}/answer.`,
     })),
     ...(check.owed && check.checkedAt === null
       ? [

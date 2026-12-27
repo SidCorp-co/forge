@@ -338,3 +338,32 @@ describe("the project bar counts a leased build (ISS-1102)", () => {
     expect(bar().textContent).toContain("34m");
   });
 });
+
+describe("the bar above one issue (ISS-2096 c21)", () => {
+  it("names that issue's work and release alone, and is absent where it has none", async () => {
+    const world = () => ({
+      live: list([
+        run({}),
+        run({ id: "r2", lane: "release", issue: null, issues: ["ISS-5"], release: { version: "1.4.0", stage: "deploy", verdict: null, attemptAt: null } }),
+        run({ id: "r3", lane: "release", issue: null, issues: ["ISS-8"], release: { version: "0.82.0", stage: "deploy", verdict: null, attemptAt: null } }),
+        run({ id: "r4", issue: { key: "ISS-8", title: "Someone else's", status: "in_progress" } }),
+      ]),
+      recent: list([]),
+      rooms: turns([{ roomId: "room-1", rid: "GENERAL", kind: "support" as const, sessionId: null, state: "answering" as const, waiting: 0, waitingSince: null, lastActivityAt: minutesAgo(0) }]),
+    });
+    const above = (key: string) =>
+      renderWithQuery(within(<LiveBar projectId={P} slug="forge" item={{ key, releaseRunId: null, version: null }} />), client());
+    core(world());
+    above("ISS-5");
+    await waitFor(() => expect(screen.getAllByTestId("live-bar-item")).toHaveLength(2));
+    expect(bar().textContent).toContain("Releasing 1.4.0");
+    expect(bar().textContent).not.toContain("0.82.0");
+    expect(bar().textContent).not.toContain("Someone else's");
+    expect(bar().textContent).not.toContain("Bot answering");
+    cleanup();
+    const calls = core(world());
+    above("ISS-9");
+    await waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(3));
+    await waitFor(() => expect(screen.queryByTestId("live-bar")).toBeNull());
+  });
+});

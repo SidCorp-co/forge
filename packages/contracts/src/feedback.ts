@@ -1169,6 +1169,7 @@ export interface FeedbackView extends FeedbackSummary {
 export interface FeedbackResponse {
 	feedback: FeedbackView;
 	repeat?: boolean;
+	duplicateCheck?: FeedbackDedup;
 }
 
 /** `POST …/feedback/:fb/attachments`: the item as it reads next, and the id of the file just attached. */

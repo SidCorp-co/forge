@@ -284,6 +284,7 @@ async function written(
   return {
     ...(outcome.created ? { created: true } : {}),
     ...(outcome.repeat ? { repeat: true } : {}),
+    ...(outcome.duplicateCheck ? { duplicateCheck: outcome.duplicateCheck } : {}),
     feedback: one.item,
   };
 }

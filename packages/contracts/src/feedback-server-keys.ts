@@ -80,6 +80,7 @@ export interface FeedbackServerKeyRevokeResponse {
  */
 export interface FeedbackServerKeyFiledResponse {
 	feedback: { key: string; created: boolean };
+	duplicateCheck: { ran: boolean; why?: string };
 	reporter: { kind: "product"; product: string };
 }
 
