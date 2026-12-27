@@ -780,6 +780,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.scoped == 'true'
     runs-on: ubuntu-latest
+    env:
+      # as `core-integration`: on the 4-CPU runner the integration config's own count reads one,
+      # which made a 254-file batch spend 3185 of its 4306 s there (run 52085160667)
+      VITEST_MAX_WORKERS: '4'
     steps:
       # fetch-depth: 0 — the check fetches the base and diffs the change against it, and `pnpm verify`
       # compares baselines with the base revision.
