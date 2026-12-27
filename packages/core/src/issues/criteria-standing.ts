@@ -12,7 +12,7 @@ import { issues } from '../db/schema.js';
 import { recognisableIdentity } from '../messaging/verdict-identity.js';
 import { listCriteria } from './criteria/store.js';
 import { type CriterionVerdict, latestByNumber } from './criteria-verdicts.js';
-import { criterionRoutesOf } from './design-record.js';
+import { criterionRoutesOfIssues } from './design-record.js';
 import { issueCoresOf } from './display-ids.js';
 import { readJudge, readProjectDocument } from './ports.js';
 import { releasedLineOf } from './released-line-reads.js';
@@ -80,14 +80,14 @@ export async function standingCriteriaOf(
     ),
   );
   const projectOf = (id: string) => projects.get(rows.find((r) => r.id === id)?.projectId ?? '');
-  const standings = await standingsOn(
-    rows.map((r) => r.id),
-    (id) => projectOf(id)?.judge ?? null,
-    (id) => projectOf(id)?.production ?? true,
-  );
-  const routes = await criterionRoutesOf(
-    [...standings.values()].flatMap((s) => s.criteria.map((c) => c.id)),
-  );
+  const [standings, routes] = await Promise.all([
+    standingsOn(
+      rows.map((r) => r.id),
+      (id) => projectOf(id)?.judge ?? null,
+      (id) => projectOf(id)?.production ?? true,
+    ),
+    criterionRoutesOfIssues(rows.map((r) => r.id)),
+  ]);
   const released = new Map(
     await Promise.all(ids.map(async (id) => [id, await releasedOf.get(id)] as const)),
   );

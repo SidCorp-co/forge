@@ -7,6 +7,7 @@ import type {
 import { releaseThroughChangeRequests } from '@forge/contracts/releases';
 import type { ReleaseAttemptRow } from '../db/schema-release-ledger.js';
 import { feedbackAnsweredBy } from '../feedback/index.js';
+import { waitingRows } from '../issues/index.js';
 import { notFound } from '../middleware/route-errors.js';
 import { holderNames } from '../permissions/index.js';
 import { type ReleaseRunRow, releaseRunsByIds } from '../pipeline/index.js';
@@ -44,8 +45,7 @@ import { readLandingReadings } from './landing-surfaces.js';
 import { draftNaming, readReleaseNaming } from './naming.js';
 import { RECORDED_VERIFICATIONS } from './plan.js';
 import { draftPromotionViewOf, promotionViewOf } from './promotion-release.js';
-import { waitingIssueIds } from './queries.js';
-import { recordedButBare } from './record-no-criteria.js';
+import { recordedButBareAmong } from './record-no-criteria.js';
 import { refuseRelease } from './refuse.js';
 import { continuationOf, fillCuts, type ReleaseLines, releaseLinesOf } from './release-cuts.js';
 import { releaseDecidersOf } from './release-deciders.js';
@@ -89,9 +89,9 @@ export interface DraftPart {
  * the newest shipped, places it, since the release it re-cuts folds into it, and weighs nothing more.
  */
 export async function placeDraft(projectId: string): Promise<DraftPart | null> {
-  const waiting = await waitingIssueIds(projectId);
-  const owed = new Set(await recordedButBare(projectId, waiting));
-  const ids = waiting.filter((id) => !owed.has(id));
+  const waiting = (await waitingRows(projectId)).filter((r) => !r.claimed);
+  const owed = new Set(await recordedButBareAmong(projectId, waiting));
+  const ids = waiting.flatMap((r) => (owed.has(r.id) ? [] : [r.id]));
   if (ids.length === 0) return null;
   const decision = await decideRosterVersion(projectId, ids);
   return {

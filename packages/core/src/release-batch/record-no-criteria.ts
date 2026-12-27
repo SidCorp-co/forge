@@ -24,7 +24,10 @@ export async function issuesWithoutCriteria(issueIds: readonly string[]): Promis
     (r) => r.id,
   );
   // one already `closed` is carried as it stands, never closed again
-  const open = rows.filter((r) => r.status !== 'closed').map((r) => r.id);
+  return bareAmong(rows.filter((r) => r.status !== 'closed').map((r) => r.id));
+}
+
+async function bareAmong(open: readonly string[]): Promise<string[]> {
   const held = await listCriteriaOf(db, open);
   return open.filter((id) => (held.get(id) ?? []).length === 0);
 }
@@ -53,7 +56,19 @@ export async function recordedButBare(
   projectId: string,
   issueIds: readonly string[],
 ): Promise<string[]> {
-  const bare = await issuesWithoutCriteria(issueIds);
+  return recordedOf(projectId, await issuesWithoutCriteria(issueIds));
+}
+
+/** {@link recordedButBare} of rows a read holds with their status, which it need not ask again (ISS-2304). */
+export async function recordedButBareAmong(
+  projectId: string,
+  rows: readonly { id: string; status: string }[],
+): Promise<string[]> {
+  const open = rows.filter((r) => r.status !== 'closed').map((r) => r.id);
+  return recordedOf(projectId, await bareAmong(open));
+}
+
+async function recordedOf(projectId: string, bare: readonly string[]): Promise<string[]> {
   if (bare.length === 0) return [];
   const rows = (await db.execute(sql`
     SELECT i.id::text AS id FROM issues i
