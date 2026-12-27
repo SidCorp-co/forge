@@ -240,7 +240,7 @@ export const conversationDecisions = pgTable(
     ),
     saidChk: check(
       'conversation_decisions_said_chk',
-      sql`${t.basis} <> 'stated' OR (${t.saidAt} IS NOT NULL AND ${t.sourceMessageId} IS NOT NULL)`,
+      sql`${t.saidAt} IS NOT NULL AND ${t.sourceMessageId} IS NOT NULL`,
     ),
     evidenceChk: check('conversation_decisions_evidence_chk', sql`cardinality(${t.evidence}) >= 1`),
     supersededChk: check(

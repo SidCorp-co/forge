@@ -6,11 +6,6 @@ import { conversations } from '../db/schema-conversations.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportVenueId } from './rules.js';
 
-function isVenueOfThread(venue: string, rid: string, thread: string): boolean {
-  const tail = supportVenueId('', rid, thread);
-  return venue.endsWith(tail) || venue.includes(`${tail} `);
-}
-
 export async function threadConversation(roomId: string, thread: string): Promise<string | null> {
   const [room] = await db
     .select({ rid: supportRooms.rid })
@@ -30,7 +25,7 @@ export async function threadConversation(roomId: string, thread: string): Promis
       ),
     )
     .orderBy(asc(supportActions.createdAt));
-  return rows.find((r) => isVenueOfThread(r.venue, room.rid, thread))?.conversationId ?? null;
+  return rows.find((r) => r.venue.endsWith(supportVenueId('', room.rid, thread)))?.conversationId ?? null;
 }
 
 export async function memberWroteIn(roomId: string, thread: string): Promise<boolean> {

@@ -794,7 +794,6 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
           `a decision of ${person.label ?? person.key} names the message they said it in: send its transcript id in \`evidence\` (GET /api/conversations/${call.conversation}/tree/message?externalId=<chat id> resolves a chat id). Its time is read from that message, never from when you record it`,
         );
       }
-      const ruling = req.basis === 'stated' ? source : null;
       const node = req.node ? nodeIn(viewer, req.node, '/node', false) : null;
       const scope = req.scope ?? 'project';
       const scopeKey = keyOf(scope);
@@ -843,8 +842,8 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
         decidedByLabel: person.label,
         decidedByUserId: person.userId,
         evidence,
-        sourceMessageId: ruling?.id ?? null,
-        saidAt: ruling?.saidAt ?? null,
+        sourceMessageId: source.id,
+        saidAt: source.saidAt,
         nodeId,
         state: 'effective',
         visibility: viewer.visibility,

@@ -58,8 +58,6 @@ export async function threadConversationOf(
   thread: string,
 ): Promise<ConversationRow> {
   const venue = supportVenueId(namespace, room.rid, thread);
-  const own = await findConversation('rocketchat', `${venue} ${room.projectId}`);
-  if (own) return own;
   const standing = await findConversation('rocketchat', venue);
   if (standing) {
     if (!(await derivedScope(standing.id)).includes(room.projectId)) {

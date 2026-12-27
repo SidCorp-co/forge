@@ -5293,6 +5293,20 @@
       "when": 1854748800000,
       "tag": "0831_the_needs_info_guide_teaches_keeping_a_question_open",
       "breakpoints": true
+    },
+    {
+      "idx": 834,
+      "version": "7",
+      "when": 1855008000000,
+      "tag": "0834_a_chat_thread_two_projects_share_is_one_conversation",
+      "breakpoints": true
+    },
+    {
+      "idx": 835,
+      "version": "7",
+      "when": 1855094400000,
+      "tag": "0835_a_ruling_on_any_basis_carries_the_message_it_stands_on",
+      "breakpoints": true
     }
   ]
 }

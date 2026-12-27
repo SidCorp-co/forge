@@ -1,7 +1,9 @@
 // @direct-test-of packages/core/src/conversations/tree-ledgers.ts
 // @direct-test-of packages/core/src/conversations/tree-shared.ts
+// @direct-test-of packages/core/drizzle/migrations/0835_a_ruling_on_any_basis_carries_the_message_it_stands_on.sql
 // @direct-test-of packages/core/drizzle/migrations/0825_a_ruling_carries_when_it_was_said_and_one_issue_holds_one_open_root.sql
 
+import { readFileSync } from 'node:fs';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -89,7 +91,7 @@ describe('a ruling is dated by when the person said it (c5)', () => {
         .where(eq(conversationDecisions.id, id));
       expect([row?.sourceMessageId, row?.saidAt?.toISOString()]).toEqual([newer, SAID]);
       await tx.execute(
-        sql`ALTER TABLE conversation_decisions ADD CONSTRAINT conversation_decisions_said_chk CHECK (basis <> 'stated' OR (said_at IS NOT NULL AND source_message_id IS NOT NULL))`,
+        sql`ALTER TABLE conversation_decisions ADD CONSTRAINT conversation_decisions_said_chk CHECK (said_at IS NOT NULL AND source_message_id IS NOT NULL)`,
       );
     });
   });
@@ -106,8 +108,12 @@ describe('a ruling is dated by when the person said it (c5)', () => {
     }
   });
 
-  it('gives the agent’s own assumption no said time', async () => {
+  it('dates an assumption that cites a person’s message by that message, and 0835 dates the old ones', async () => {
     const m = await say(w.groupB, { userId: w.ownerId }, 'whatever you think');
+    await db
+      .update(conversationMessages)
+      .set({ createdAt: new Date(SAID) })
+      .where(eq(conversationMessages.id, m));
     const made = await call(
       w.ownerTok,
       'POST',
@@ -120,7 +126,38 @@ describe('a ruling is dated by when the person said it (c5)', () => {
       }),
     );
     expect(made.status, detail(made)).toBe(201);
-    expect([made.body.saidAt, made.body.sourceMessage]).toEqual([null, null]);
-    expect(made.body.decidedAt).toBe(made.body.recordedAt);
+    expect([made.body.saidAt, made.body.sourceMessage, made.body.decidedAt]).toEqual([
+      SAID,
+      m,
+      SAID,
+    ]);
+    const id = String(made.body.id);
+    const file = readFileSync(
+      new URL(
+        '../../drizzle/migrations/0835_a_ruling_on_any_basis_carries_the_message_it_stands_on.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`ALTER TABLE conversation_decisions DROP CONSTRAINT conversation_decisions_said_chk`,
+      );
+      await tx.execute(
+        sql`UPDATE conversation_decisions SET said_at = NULL, source_message_id = NULL WHERE id = ${id}::uuid`,
+      );
+      // the check as it stood before 0835, which the file drops and widens
+      await tx.execute(
+        sql`ALTER TABLE conversation_decisions ADD CONSTRAINT conversation_decisions_said_chk CHECK (basis <> 'stated' OR (said_at IS NOT NULL AND source_message_id IS NOT NULL))`,
+      );
+      for (const statement of file.split('--> statement-breakpoint')) {
+        await tx.execute(sql.raw(statement));
+      }
+      const [row] = await tx
+        .select()
+        .from(conversationDecisions)
+        .where(eq(conversationDecisions.id, id));
+      expect([row?.sourceMessageId, row?.saidAt?.toISOString()]).toEqual([m, SAID]);
+    });
   });
 });
