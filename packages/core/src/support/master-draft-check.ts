@@ -12,6 +12,7 @@ import {
   foundNote,
   NO_THREAD_NOTE,
 } from './master-draft-answered.js';
+import { earlierNote } from './master-draft-earlier.js';
 import {
   noticeLinesMissing,
   noticeLinesOfThread,
@@ -71,7 +72,10 @@ export async function masterDraftCheck(
     room && input.thread
       ? await untrackedInThread(actor.projectId, room.room.rid, input.thread)
       : [];
+  const earlier =
+    room && input.thread ? await earlierNote(actor.projectId, room.room.rid, input.thread) : '';
   const found = [
+    earlier,
     told,
     untrackedTakeNote(takes),
     foundNote(answered, decided),
