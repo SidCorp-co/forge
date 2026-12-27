@@ -3,7 +3,7 @@ import type { IssueStandingRow } from '@forge/contracts/issue-standing';
 import { WAITING_KIND_MARKS, type WaitingKind } from '@forge/contracts/standing';
 import { portSlot } from '../lib/port-slot.js';
 
-export const WAITING_ON_FILTERS = ['me', 'person', 'agent', 'issue', 'release'] as const;
+export const WAITING_ON_FILTERS = ['me', 'person', 'agent', 'running', 'issue', 'release'] as const;
 export type WaitingOnFilter = (typeof WAITING_ON_FILTERS)[number];
 
 /** What needs a look. `quiet` is no write for 24 hours on unfinished work. */
@@ -28,7 +28,8 @@ const CLASS_OF_MARK = {
 } as const satisfies Record<(typeof WAITING_KIND_MARKS)[WaitingKind], WaitingClass>;
 
 export function waitingClassOf(kind: WaitingKind): WaitingClass {
-  return kind === 'answer' ? 'person' : CLASS_OF_MARK[WAITING_KIND_MARKS[kind]];
+  if (kind === 'answer') return 'person';
+  return kind === 'run' ? 'running' : CLASS_OF_MARK[WAITING_KIND_MARKS[kind]];
 }
 
 export interface StandingFacts {

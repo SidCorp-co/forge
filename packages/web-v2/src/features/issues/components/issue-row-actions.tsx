@@ -1,4 +1,3 @@
-
 // Calmer issue row renderers for the Issues list (ISS-293 redesign).
 
 import {
@@ -115,7 +114,11 @@ export function StatusCell({ row, part = "all" }: { row: IssueRow; part?: "all" 
   const tone = useStatusTone(row.status);
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {part !== "live" && <StatusBadge family="issue" value={row.status} step={workStepOf(row)} tone={tone} size="sm" />}
+      {part !== "live" && (
+        <span className="whitespace-nowrap" data-testid="issue-status">
+          <StatusBadge family="issue" value={row.status} step={workStepOf(row)} tone={tone} size="sm" />
+        </span>
+      )}
       {part !== "lifecycle" && <AgentChip agentStatus={row.agentStatus} failureInfo={row.failureInfo} />}
       {part !== "lifecycle" && queuedStep && <QueuedChip step={queuedStep} />}
     </div>
@@ -297,7 +300,7 @@ export function IssueTableLine({
       }}
     >
       {selection && (
-        <TD className="w-9 pr-0">
+        <TD className="w-9 pr-0 max-md:w-7 max-md:pl-3">
           {/* the row ignores a click that lands on a button, so the checkbox needs no wrapper */}
           <Checkbox
             checked={selection.selected}
@@ -307,17 +310,14 @@ export function IssueTableLine({
           />
         </TD>
       )}
-      <TD className="min-w-70 max-w-140 max-md:w-full max-md:max-w-0" data-testid="issue-id-cell">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="flex-none md:hidden" data-testid="issue-status-lead">
-              <StatusCell row={row} part="lifecycle" />
-            </span>
+      <TD className="w-full max-w-0 max-md:px-2 md:min-w-70" data-testid="issue-id-cell">
+        <div className="flex min-w-0 flex-col gap-0.5 max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-x-2">
+          <div className="flex min-w-0 items-center gap-2 max-md:contents">
             <button
               type="button"
               onClick={open}
               aria-label={t("issues.row.openKey", { key: row.displayId })}
-              className="flex-none cursor-pointer rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:shadow-focus"
+              className="flex-none cursor-pointer rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:shadow-focus max-md:order-3"
             >
               <MonoTag hue="cobalt">{row.displayId}</MonoTag>
             </button>
@@ -325,31 +325,42 @@ export function IssueTableLine({
               type="button"
               onClick={open}
               aria-label={t("issues.row.openTitled", { key: row.displayId, title: row.title })}
-              className="group/title min-w-0 cursor-pointer rounded-sm text-left focus-visible:outline-none focus-visible:shadow-focus"
+              className="group/title min-w-0 cursor-pointer rounded-sm text-left focus-visible:outline-none focus-visible:shadow-focus max-md:order-1 max-md:basis-full"
             >
-              <span className="fg-body-sm block truncate text-fg group-hover/title:text-accent-text group-hover/title:underline">{row.title}</span>
+              <span data-testid="issue-title" className="fg-body-sm block truncate text-fg group-hover/title:text-accent-text group-hover/title:underline max-md:line-clamp-2 max-md:whitespace-normal">{row.title}</span>
             </button>
-            {pending && <Spinner size={14} />}
-            {row.priority !== "none" && <EnumBadge family="priority" value={row.priority} />}
-            <WaitingOnPersonChip since={row.waitingOnPersonSince} now={now} />
+            {pending && <Spinner size={14} className="max-md:order-3" />}
+            {row.priority !== "none" && (
+              <span className="flex-none max-md:order-3" data-testid="issue-priority">
+                <EnumBadge family="priority" value={row.priority} />
+              </span>
+            )}
+            <span className="contents max-md:[&>*]:order-3">
+              <WaitingOnPersonChip since={row.waitingOnPersonSince} now={now} />
+            </span>
           </div>
           {next ? (
-            <span className={eta?.overdue && next === eta.text ? "fg-caption truncate text-danger" : "fg-caption truncate text-muted"} data-testid="issue-next-line">
+            <span className={`fg-caption truncate max-md:order-2 max-md:basis-full ${eta?.overdue && next === eta.text ? "text-danger" : "text-muted"}`} data-testid="issue-next-line">
               {next}
             </span>
           ) : waiting ? (
-            <span className="min-w-0 md:hidden" data-testid="issue-waiting-line">
+            <span className="min-w-0 max-md:order-2 max-md:basis-full md:hidden" data-testid="issue-waiting-line">
               <WaitingCell w={waiting} />
             </span>
           ) : null}
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 md:hidden" data-testid="issue-phone-line">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 max-md:order-4 md:hidden" data-testid="issue-phone-line">
             <StatusCell row={row} part="live" />
             <LastWriteCell ms={msSinceWrite(row, now)} stuck={stuck} exact={row.updatedAt} />
           </span>
         </div>
       </TD>
-      <TD className="max-md:hidden">
-        <StatusCell row={row} />
+      <TD className="max-md:px-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusCell row={row} part="lifecycle" />
+          <span className="max-md:hidden">
+            <StatusCell row={row} part="live" />
+          </span>
+        </div>
       </TD>
       <TD className="max-w-60 max-md:hidden" data-testid="issue-waiting-cell">
         {waiting ? <WaitingCell w={waiting} /> : <span className="fg-caption text-subtle">—</span>}
@@ -369,7 +380,7 @@ export function IssueTableLine({
       <TD className="whitespace-nowrap max-md:hidden">
         <LastWriteCell ms={msSinceWrite(row, now)} stuck={stuck} exact={row.updatedAt} />
       </TD>
-      <TD className="w-px text-right">
+      <TD className="w-px text-right max-md:px-1">
         <div className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-lg:opacity-100">
           <RowMenu row={row} actions={actions} open={open} />
         </div>

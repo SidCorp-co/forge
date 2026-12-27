@@ -453,7 +453,7 @@ export const UI_ACTIONS = {
 		version: UI_ACTION_VERSION,
 		params: filterParams,
 		describe:
-			'Open the Issues list and set its filter. mode "merge" keeps the filter the person sees and changes only the named fields; mode "replace" drops every field it does not set. set lists one {field, value} for each filter the person asked for and nothing else: a field you leave out is left as it is, so never fill a field to be complete. createdBy and assignee take only "me" (the signed-in person). waitingOn is "you", "agent" or "running", and shows the grouped view, which reads whom each issue waits on.',
+			'Open the Issues list and set its filter. mode "merge" keeps the filter the person sees and changes only the named fields; mode "replace" drops every field it does not set. set lists one {field, value} for each filter the person asked for and nothing else: a field you leave out is left as it is, so never fill a field to be complete. createdBy and assignee take only "me" (the signed-in person). waitingOn is "you", "agent" or "running", and running lists the issues waiting on a run.',
 	},
 	"ui.requirements.filter": requirementsFilter,
 	"ui.feedback.filter": feedbackFilter,

@@ -1,4 +1,3 @@
-
 import { Badge, Button, ChoiceChips, FilterChip, Icon, Input, ListToolbar, Popover, SlideOver, useMediaQuery } from "@/design";
 import { useAssistantSetFilter } from "@/features/chat-dock";
 import { useCopy, useLabel } from "@/lib/i18n/interface-language";
@@ -53,7 +52,7 @@ function StatusChips({ status }: { status: IssuesToolbarProps["status"] }) {
   const L = useLabel();
   const { selection, counts } = status;
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label={t("issues.field.status")} data-testid="issues-status-chips">
+    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 *:flex-none *:whitespace-nowrap" role="group" aria-label={t("issues.field.status")} data-testid="issues-status-chips">
       {PRESETS.map((p) => (
         <FilterChip key={p} on={selection.preset === p} onToggle={() => status.onPreset(p)} count={counts ? presetCount(counts, p) : null} testId={`status-preset-${p}`}>
           {t(`issues.preset.${p}`)}

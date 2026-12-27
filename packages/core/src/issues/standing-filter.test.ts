@@ -39,7 +39,7 @@ describe('waitingClassOf', () => {
     expect(waitingClassOf('person')).toBe('person');
     expect(waitingClassOf('answer')).toBe('person');
     expect(waitingClassOf('admins')).toBe('person');
-    expect(waitingClassOf('run')).toBe('agent');
+    expect(waitingClassOf('run')).toBe('running');
     expect(waitingClassOf('master')).toBe('agent');
     expect(waitingClassOf('judge')).toBe('agent');
     expect(waitingClassOf('issue')).toBe('issue');
@@ -94,8 +94,9 @@ describe('idsMatching', () => {
 
   it('Waiting on lists exactly the issues of that party (the count is the rows)', () => {
     expect(idsMatching(facts, { waiting: ['person'] })).toEqual(['a', 'c']);
-    expect(idsMatching(facts, { waiting: ['agent'] })).toEqual(['b']);
-    expect(idsMatching(facts, { waiting: ['release', 'agent'] })).toEqual(['b', 'd']);
+    expect(idsMatching(facts, { waiting: ['running'] })).toEqual(['b']);
+    expect(idsMatching(facts, { waiting: ['agent'] })).toEqual([]);
+    expect(idsMatching(facts, { waiting: ['release', 'running'] })).toEqual(['b', 'd']);
   });
 
   it('Needs attention is a union: each flag alone lists its own rows', () => {

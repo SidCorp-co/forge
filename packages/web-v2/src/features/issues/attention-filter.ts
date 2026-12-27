@@ -2,7 +2,7 @@
 // (`core/src/issues/standing-filter.ts`), read from and written to the URL. An unknown value in a
 // saved link is dropped here and said on the page, never read as a broader result.
 
-export const WAITING_ON = ["me", "person", "agent", "issue", "release"] as const;
+export const WAITING_ON = ["me", "person", "agent", "running", "issue", "release"] as const;
 export type WaitingOn = (typeof WAITING_ON)[number];
 
 export const ATTENTION = ["blocked", "blocking", "stuck", "overdue", "quiet"] as const;
