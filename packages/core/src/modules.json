@@ -227,7 +227,7 @@
       "kind": "domain",
       "context": "work",
       "owns": ["caseMessages", "caseParticipants", "cases"],
-      "serves": ["REQ-110"]
+      "serves": ["REQ-120"]
     },
     "cleanup": {
       "kind": "domain",
@@ -1218,7 +1218,6 @@
         "issue-delivery#case-release",
         "issue-delivery#task-release",
         "issue-delivery#act-release",
-        "issue-delivery#rule-replay",
         "requirement-to-delivery#release-requested",
         "requirement-to-delivery#release-gate"
       ]
@@ -1730,7 +1729,7 @@
       "serves": ["REQ-15", "personal-data-flow#ds-transcripts"]
     },
     "cases": {
-      "serves": ["REQ-110"]
+      "serves": ["REQ-120"]
     },
     "servers": {
       "serves": ["REQ-126"]

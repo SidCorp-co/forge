@@ -23,7 +23,7 @@
   },
   "REQ-5": {
    "title": "A project can agree an interface with itself before building both sides",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-6": {
    "title": "Verdicts are typed records, not comment prose",
@@ -51,7 +51,7 @@
   },
   "REQ-12": {
    "title": "Every Forge screen and entity is built to one set of conventions",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-13": {
    "title": "What an agent writes for a project follows that project's rules, not Forge's",
@@ -71,7 +71,7 @@
   },
   "REQ-17": {
    "title": "A workflow design shows which steps and lines are outdated, need an update, have a problem or are proposed for removal, each derived from its evidence",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-18": {
    "title": "Design is the root; code is reconciled to it, by observation, marking, decision and rewrite",
@@ -147,7 +147,7 @@
   },
   "REQ-36": {
    "title": "Delivery: each role designs and tests only its own scope",
-   "status": "agreed"
+   "status": "in_delivery"
   },
   "REQ-37": {
    "title": "Scripts read Forge with GET only, under a short-lived token of their owner",
@@ -163,11 +163,11 @@
   },
   "REQ-40": {
    "title": "Every release is a readable page, led by the Product",
-   "status": "accepted"
+   "status": "in_delivery"
   },
   "REQ-41": {
    "title": "Chat is the way in: it answers what needs you and drives the page beside it",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-42": {
    "title": "Throwaway for the ISS-460 judge: dropped at the end of its run",
@@ -175,7 +175,7 @@
   },
   "REQ-43": {
    "title": "Pages read as state, not prose",
-   "status": "accepted"
+   "status": "in_delivery"
   },
   "REQ-44": {
    "title": "POC rooms: build live with the owner, deliver only what is settled",
@@ -183,7 +183,7 @@
   },
   "REQ-45": {
    "title": "An issue moves on when its work lands",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-46": {
    "title": "Connect an outside system",
@@ -191,11 +191,11 @@
   },
   "REQ-47": {
    "title": "Feedback to Forge is filed by whoever reports it, from any project",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-48": {
    "title": "An agent stands at every Product and Delivery handoff",
-   "status": "accepted"
+   "status": "in_delivery"
   },
   "REQ-49": {
    "title": "A mockup is proposed, tried and discussed on the item it shapes",
@@ -255,7 +255,7 @@
   },
   "REQ-63": {
    "title": "A release can be the owner's go to merge a project's merge requests, in order",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-64": {
    "title": "A run is refused at rest and a reclaim never publishes or destroys live work",
@@ -263,87 +263,371 @@
   },
   "REQ-65": {
    "title": "Value is agreed with the assistant before a requirement exists",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-66": {
    "title": "Feedback is clarified and filtered before it reaches a person",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-67": {
    "title": "Requirements and feedback are clear enough that delivery does not stall",
-   "status": "agreed"
+   "status": "in_delivery"
   },
   "REQ-68": {
    "title": "A person decides once, clearly, and never works an issue",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-69": {
    "title": "Chat operates the page beside it",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-70": {
    "title": "Every release is rewritten clearly, with pictures or a clip",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-71": {
    "title": "Each project releases automatically or on the owner's accept",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-72": {
    "title": "People and agents work in a project with the same permissions",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-73": {
    "title": "A project connects its repository, runner and outside systems in one flow",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-74": {
    "title": "Delivery moves on by itself and shows where each item stands",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-75": {
    "title": "A project's Rocket.Chat group has an assistant that supports users and resolves their problems",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-76": {
    "title": "Each project chooses how tightly Forge gates its agents: strict, standard or yolo",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-77": {
    "title": "A Forge channel agent answers each bound channel with full session power, replacing the outside bots one channel at a time",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-78": {
    "title": "ChatGPT and other MCP clients connect to Forge and work a project",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-79": {
    "title": "Fast delivery: issues ship app-alive; cleanup runs apart, on its own capacity",
-   "status": "agreed"
+   "status": "in_delivery"
   },
   "REQ-80": {
    "title": "Forge holds and applies each project's environment variables, per environment, with audit and drift",
-   "status": "agreed"
+   "status": "in_delivery"
+  },
+  "REQ-81": {
+   "title": "JUDGE PROBE ISS-766 scratch, withdraw me",
+   "status": "refused"
+  },
+  "REQ-82": {
+   "title": "JUDGE-PROBE ISS-688 scratch requirement (to be dropped)",
+   "status": "refused"
+  },
+  "REQ-83": {
+   "title": "JUDGE PROBE ISS-776 scratch X, to be dropped: a marmalade jar label printer reads each jar batch code and prints a shelf label",
+   "status": "dropped"
+  },
+  "REQ-84": {
+   "title": "JUDGE PROBE ISS-776 scratch Y, to be dropped: a marmalade jar label printer reads each jar batch code and prints a shelf label",
+   "status": "dropped"
+  },
+  "REQ-85": {
+   "title": "A support room acts in a bound product as its owner, with his consent and a credential Forge keeps",
+   "status": "accepted"
+  },
+  "REQ-86": {
+   "title": "A support room can promise to tell a person when an issue they asked about reaches a named environment",
+   "status": "accepted"
+  },
+  "REQ-87": {
+   "title": "A scheduled script watches a project's production through read-only calls and files feedback on a confirmed breach, with no agent session",
+   "status": "accepted"
+  },
+  "REQ-88": {
+   "title": "A project secret declared for acting is readable by the project master or a declared run working an issue, without a merge mark, each read audited",
+   "status": "accepted"
+  },
+  "REQ-89": {
+   "title": "Memory and knowledge are curated: one current, typed, scoped entry per subject, re-checked when the system changes",
+   "status": "in_delivery"
   },
   "REQ-90": {
    "title": "Working Agreements: see which rules a project inherits, overrides and gives its agents",
-   "status": "agreed"
+   "status": "in_delivery"
+  },
+  "REQ-91": {
+   "title": "Converse with the existing Forge bot from MCP in a persistent project thread",
+   "status": "accepted"
+  },
+  "REQ-92": {
+   "title": "A binding's owner can see what its room agent read, called and said, and the brief and grants that govern it",
+   "status": "accepted"
+  },
+  "REQ-93": {
+   "title": "A rule requirement is agreed on its examples, without a workflow design",
+   "status": "accepted"
+  },
+  "REQ-94": {
+   "title": "A person installs the forge plugin on a machine with one command Forge serves, without the plugin repo",
+   "status": "dropped"
+  },
+  "REQ-95": {
+   "title": "FORGE-TEST: judge probe — export a project's releases (format and audience open)",
+   "status": "dropped"
+  },
+  "REQ-96": {
+   "title": "FORGE-TEST: judge probe — a question reaches its author",
+   "status": "dropped"
+  },
+  "REQ-97": {
+   "title": "FORGE-TEST: judge probe — dev.651 author question",
+   "status": "dropped"
+  },
+  "REQ-98": {
+   "title": "FORGE-TEST: judge probe — a drop withdraws the question",
+   "status": "dropped"
+  },
+  "REQ-99": {
+   "title": "FORGE-TEST: judge probe — an agree keeps the question",
+   "status": "dropped"
+  },
+  "REQ-100": {
+   "title": "FORGE-TEST BC-22 box-side draft (judge fixture, dropped after the verdict)",
+   "status": "dropped"
+  },
+  "REQ-101": {
+   "title": "FORGE-TEST BC-22 QA-side draft",
+   "status": "dropped"
+  },
+  "REQ-102": {
+   "title": "A master hands a finding to another project's intake, recorded on both",
+   "status": "accepted"
+  },
+  "REQ-103": {
+   "title": "A channel assistant shows a person the screen it describes",
+   "status": "accepted"
   },
   "REQ-104": {
    "title": "A project names the sources it learns from first, and agents consult them before researching from zero",
-   "status": "agreed"
+   "status": "in_delivery"
+  },
+  "REQ-105": {
+   "title": "A product's feedback server key reads the progress of the feedback it filed",
+   "status": "in_delivery"
+  },
+  "REQ-106": {
+   "title": "Awaiting release means merged: what a user may expect it to mean, and when a batch is released",
+   "status": "draft"
+  },
+  "REQ-107": {
+   "title": "A room agent owns each case with its master and learns the owner's technical decisions",
+   "status": "in_delivery"
+  },
+  "REQ-108": {
+   "title": "The owner can amend an org rule from the operations room as his own ruling",
+   "status": "accepted"
+  },
+  "REQ-109": {
+   "title": "An owner's plain word in a room reaches a project master as the owner's ruling for a non-production act",
+   "status": "accepted"
   },
   "REQ-110": {
    "title": "A master works a case with the room agent, the owner and outside clients in one conversation",
-   "status": "draft"
+   "status": "dropped"
+  },
+  "REQ-111": {
+   "title": "Agents reuse settled experience before reasoning anew",
+   "status": "in_delivery"
+  },
+  "REQ-112": {
+   "title": "The room agent answers short, visually, and only once per matter",
+   "status": "in_delivery"
+  },
+  "REQ-113": {
+   "title": "An idea or problem discussed in chat is kept as a draft requirement or feedback while it is discussed",
+   "status": "dropped"
+  },
+  "REQ-114": {
+   "title": "A user's change request or idea starts as a draft requirement the decider agrees, never as an issue an agent files",
+   "status": "in_delivery"
+  },
+  "REQ-115": {
+   "title": "Work may start before the product phase, and the room agent backfills each project's requirements, feedback and workflows until they are complete",
+   "status": "in_delivery"
+  },
+  "REQ-116": {
+   "title": "The room agent edits a workflow as soon as a change touches its logic, and Forge keeps a commit-like log of each edit instead of gating it",
+   "status": "in_delivery"
+  },
+  "REQ-117": {
+   "title": "A rule that matters is held by the harness (a kernel transition, a check, or a measured close gate), not by a reminder in memory, chat or a prompt line",
+   "status": "in_delivery"
+  },
+  "REQ-118": {
+   "title": "A release run reads the target's running container log, read-only, through the deploy integration",
+   "status": "agreed"
+  },
+  "REQ-119": {
+   "title": "A shipped release's notes and roster can be corrected, and a cut records only issues landed since the previous release tag",
+   "status": "in_delivery"
+  },
+  "REQ-120": {
+   "title": "A room agent answers like a capable colleague: it gets the answer it waited for, the context it needs, the strongest model, a way out of refusals, and room to investigate",
+   "status": "in_delivery"
+  },
+  "REQ-121": {
+   "title": "A room has one long-running Claude session as its only voice, asking the project master directly for facts",
+   "status": "dropped"
+  },
+  "REQ-122": {
+   "title": "Masters spend tokens only on change, and hold full capability for their project",
+   "status": "in_delivery"
+  },
+  "REQ-123": {
+   "title": "A client user works their project on forge dev without meeting the technical side, piloted with two SidGrowth users",
+   "status": "agreed"
+  },
+  "REQ-124": {
+   "title": "The owner adds a server once and then asks for a service on it by request; Forge reads servers and their load through Coolify and Prometheus instead of managing them itself",
+   "status": "dropped"
+  },
+  "REQ-125": {
+   "title": "The owner's go given in chat promotes a landed release through one named act reachable from an operations room",
+   "status": "accepted"
   },
   "REQ-126": {
    "title": "Server và hạ tầng do Forge quản lý, thay forge-ops: danh mục, Grafana, quyền cho master và bot, lịch sử đầy đủ",
    "status": "in_delivery"
   },
+  "REQ-127": {
+   "title": "Một cổng từ chối luôn chỉ ra lối qua và ai mở được, để agent tự gỡ thay vì đứng chờ",
+   "status": "in_delivery"
+  },
+  "REQ-128": {
+   "title": "Master của dự án là giọng nói trong phòng chat: bỏ lớp bot phòng đứng giữa người và master",
+   "status": "in_delivery"
+  },
+  "REQ-129": {
+   "title": "Bots get the access they need, or reach a master that has it, before saying 'can't'",
+   "status": "accepted"
+  },
+  "REQ-130": {
+   "title": "Unblocked work never sits more than 12 hours, and nothing the owner asked is lost in silence",
+   "status": "in_delivery"
+  },
+  "REQ-131": {
+   "title": "An org admin finds and revokes an exposed personal access token by its prefix",
+   "status": "in_delivery"
+  },
+  "REQ-132": {
+   "title": "One compromised box or infra agent cannot reach another project's machines or cluster",
+   "status": "in_delivery"
+  },
+  "REQ-133": {
+   "title": "Master tự kiểm, tự quyết điều làm lại được; chỉ hỏi người điều chỉ người có",
+   "status": "accepted"
+  },
+  "REQ-134": {
+   "title": "A client app's own server files its users' feedback into its Forge project with a key that can do nothing else",
+   "status": "in_delivery"
+  },
+  "REQ-135": {
+   "title": "A UI problem or a UI result is shown to a person as marked, masked screenshots, not described in text and pixel numbers",
+   "status": "in_delivery"
+  },
+  "REQ-136": {
+   "title": "A project names its product decider and questions of that kind reach them through a room or DM",
+   "status": "accepted"
+  },
+  "REQ-137": {
+   "title": "Forge is simplified: one path per act, an identity per agent, evidence checked by Forge, heavy work off the request path",
+   "status": "in_delivery"
+  },
+  "REQ-138": {
+   "title": "Forge reads each bound room for a person's frustration or a question asked again, stops the agent's posts there and tells the binding owner",
+   "status": "in_delivery"
+  },
+  "REQ-139": {
+   "title": "A scheduled or repeated agent run is woken by a change a script read, and ends in a conclusion and an action, never a status printout",
+   "status": "in_delivery"
+  },
+  "REQ-140": {
+   "title": "What teaches the AI changes without a core release, and the codebase takes one path with comments kept to the few that earn their place",
+   "status": "in_delivery"
+  },
+  "REQ-141": {
+   "title": "An agent's authority follows the tier of the resource it acts on, so safety comes from scope and not from prohibition prose",
+   "status": "in_delivery"
+  },
+  "REQ-142": {
+   "title": "Which MCP connectors an agent session loads is set for the whole runner, with a project override, so a session carries only the tools it can use",
+   "status": "in_delivery"
+  },
+  "REQ-143": {
+   "title": "A channel receiver places every message in an argument tree of the agent's own understanding, so it never re-asks a person or flips a decision, and old context stays out of its prompt",
+   "status": "in_delivery"
+  },
+  "REQ-144": {
+   "title": "The receiver and argument-tree tools are one configurable toolset with a storage port, so any agent can run them against Forge's database or a local store with the same doors",
+   "status": "in_delivery"
+  },
+  "REQ-145": {
+   "title": "An org holds one Cloudflare connection, each project binds its own zones, and agents and schedules purge cache and edit DNS through Forge doors under the project's grant",
+   "status": "draft"
+  },
+  "REQ-146": {
+   "title": "A project's secrets and variables are one kind of value with one page, one API and one reveal rule, so a person with the admin role can read back what they stored",
+   "status": "in_delivery"
+  },
+  "REQ-147": {
+   "title": "The Delivery Issues page is one shared table with filters, whose status values and counts come from the same query as the status bar",
+   "status": "in_delivery"
+  },
+  "REQ-148": {
+   "title": "A master keeps its builder slots full: a slot freed by a finished builder is refilled in the same pass while the queue has dispatchable rows",
+   "status": "in_delivery"
+  },
   "REQ-149": {
    "title": "A project opts into periodic security checks that run as scripts and wake its master only on a new finding",
+   "status": "in_delivery"
+  },
+  "REQ-150": {
+   "title": "An agent may place any exec argv: a read-only shape runs at once, anything that can write waits for a person who sees the exact argv, every run is logged, and a short denylist never runs",
    "status": "agreed"
+  },
+  "REQ-151": {
+   "title": "A criterion whose only gap is a past timing can be closed as accepted-missed, with its reason, instead of being refused CLOSE_CRITERION_UNPLACED",
+   "status": "in_delivery"
+  },
+  "REQ-152": {
+   "title": "A project's master runs a declared, scrubbed, read-only app-level read (a named artisan or ops read) on its own production services, and can list the reads that are declared",
+   "status": "in_delivery"
+  },
+  "REQ-153": {
+   "title": "A judge signs in to an app whose sign-in needs a TOTP code or a CSRF header, from the testing secret alone",
+   "status": "in_delivery"
+  },
+  "REQ-154": {
+   "title": "A drop made by mistake can be undone within a window, with a reason, keeping the issue's key, history and edges",
+   "status": "accepted"
+  },
+  "REQ-155": {
+   "title": "An org-scoped secret is set once by an org admin and read by any declaring project of the org, each reveal audited per project",
+   "status": "accepted"
+  },
+  "REQ-156": {
+   "title": "A judge can run a command with a testing service's credential or a signed-in session, without the value being shown or written to a file",
+   "status": "draft"
   }
  },
  "workflows": {
@@ -539,6 +823,7 @@
     "agent-propose",
     "agent-read",
     "audit",
+    "compose-sync",
     "decide",
     "decide-check",
     "door-resolve",
@@ -550,6 +835,7 @@
     "proposal-held",
     "reveal",
     "reveal-check",
+    "rule",
     "run-ask",
     "run-check",
     "run-deliver",
@@ -611,11 +897,14 @@
    "title": "Change request merged to merge evidence",
    "steps": [
     "f-route",
+    "m-app-door",
     "m-delivery",
     "m-host-merge",
     "m-kernel",
     "m-mark",
     "m-project",
+    "m-release-gate",
+    "m-settle",
     "m-stamp",
     "m-verify",
     "m-webhook",
@@ -624,6 +913,26 @@
     "p-github",
     "p-integrations",
     "p-run"
+   ]
+  },
+  "install-runner-and-plugin": {
+   "title": "Install the runner and the plugin with one command",
+   "steps": [
+    "copy",
+    "designate",
+    "github-tarball",
+    "plugin-archive",
+    "plugin-claude",
+    "plugin-doctor",
+    "plugin-done",
+    "plugin-place",
+    "plugin-preflight",
+    "run-plugin",
+    "run-runner",
+    "runner-done",
+    "runner-serve",
+    "runner-target",
+    "runner-verify"
    ]
   },
   "issue-delivery": {
@@ -655,7 +964,7 @@
     "rule-close",
     "rule-dispatch",
     "rule-merge",
-    "rule-replay",
+    "rule-record",
     "rule-return",
     "rule-scope",
     "rule-suite",
@@ -685,6 +994,18 @@
     "ready-check",
     "reopen",
     "start"
+   ]
+  },
+  "knowledge-upkeep": {
+   "title": "Knowledge upkeep: save once, keep current, recall what applies",
+   "steps": [
+    "answer-three",
+    "audit",
+    "history-apart",
+    "learn",
+    "match",
+    "recall",
+    "recheck"
    ]
   },
   "personal-data-flow": {
@@ -907,6 +1228,8 @@
     "not-asker",
     "offline",
     "progress",
+    "promise",
+    "promise-kept",
     "propose",
     "read-in-forge",
     "record",
@@ -922,10 +1245,32 @@
     "wait"
    ]
   },
+  "support-owner-acts": {
+   "title": "Owner acts: a support room acts in its product as the owner",
+   "steps": [
+    "act-refused",
+    "approval-gate",
+    "ask-act",
+    "call-product",
+    "check-act",
+    "check-consent",
+    "consent-recorded",
+    "consent-refused",
+    "keep-credential",
+    "marked",
+    "owner-asks",
+    "owner-withdraws",
+    "product-acts",
+    "read-consent",
+    "tell-owner",
+    "withdrawn"
+   ]
+  },
   "system-context": {
    "title": "Forge in context",
    "steps": [
     "claude",
+    "client-site",
     "core",
     "deploy",
     "email",
@@ -939,8 +1284,11 @@
     "operator",
     "operator-errors",
     "postgres",
+    "preview",
+    "product-api",
     "rocketchat",
     "runner",
+    "site-visitor",
     "storefront",
     "uploads",
     "web"
