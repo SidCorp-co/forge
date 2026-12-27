@@ -126,7 +126,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: `${HOLDER} marks its own landing`,
 	},
 	RELEASE_ROSTER_EMPTY: {
-		way: "land and mark work first; a release carries issues waiting at awaiting_release with a recorded merge, or a cleanup run's landings named by `cleanupRun` with `name` and `summary`",
+		way: "land and mark work first; a release carries an issue once its merge is recorded, or a cleanup run's landings named by `cleanupRun` with `name` and `summary`",
 		opens: "the master that lands the work",
 	},
 	RELEASE_ROSTER_OVERSIZE: {
@@ -261,7 +261,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: `a reviewer or judge run that is not the builder; ${ADMIN} turns gate landing_evidence off where the project's profile allows it`,
 	},
 	MERGE_NOT_RECORDED: {
-		way: "mark the issue's merge first (POST /api/issues/:id/merge naming the commit), then move it to awaiting_release",
+		way: "mark the issue's merge first (POST /api/issues/:id/merge naming the commit), then release it",
 		opens: HOLDER,
 	},
 	MARK_ALREADY_STANDS: {
@@ -298,11 +298,11 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: `${HOLDER}`,
 	},
 	REOPEN_NOT_BY_REQUIREMENT_FAIL: {
-		way: "take the issue's lease (the claim named above), move it to in_progress, and where every criterion passes on to awaiting_release; this move is refused the same way from reopen",
+		way: "take the issue's lease (the claim named above), move it to in_progress, and where every criterion passes land it for the release that moves it to awaiting_release; this move is refused the same way from reopen",
 		opens: `the run that takes the lease; ${APPROVER} moves it with no holder`,
 	},
 	REOPEN_CRITERIA_NOT_PASSING: {
-		way: "take the issue's lease (the claim named above), correct what the criteria named above lack, move it to in_progress, and on to awaiting_release once they pass; this move is refused the same way from reopen",
+		way: "take the issue's lease (the claim named above), correct what the criteria named above lack, move it to in_progress, and once they pass land it for the release that moves it to awaiting_release; this move is refused the same way from reopen",
 		opens: `the run that takes the lease; ${APPROVER} moves it with no holder`,
 	},
 	ISSUE_BLOCKED: {
@@ -319,7 +319,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: `${HOLDER}; the approver the project names approves the plan`,
 	},
 	CLOSE_REQUIRES_SHIPPED: {
-		way: "let a release close it: mark the merge, move it to awaiting_release and write the release record; close by hand only where no record closes it, with its merge recorded",
+		way: "let a release close it: mark the merge and write the release record, which moves it to awaiting_release and closes it",
 		opens: `${HOLDER}, or ${APPROVER}`,
 	},
 	CLOSE_ONLY_BY_RELEASE: {
@@ -338,8 +338,16 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		way: RELEASE_NOTE_WAY,
 		opens: HOLDER,
 	},
+	AWAITING_RELEASE_BY_RELEASE_ONLY: {
+		way: "do not move it: mark the merge (POST /api/issues/:id/merge), then cut or record the release naming the issue, which moves it",
+		opens: "the project's release master",
+	},
+	AWAITING_RELEASE_NOTE_MISSING: {
+		way: RELEASE_NOTE_WAY,
+		opens: HOLDER,
+	},
 	AWAITING_RELEASE_NO_CRITERIA: {
-		way: "record the issue's criteria (PUT /api/issues/:id/criteria with [{ n, statement }]), then move it to awaiting_release",
+		way: "record the issue's criteria (PUT /api/issues/:id/criteria with [{ n, statement }]), then release it again",
 		opens: HOLDER,
 	},
 	CLOSE_NO_CRITERIA: {
@@ -351,7 +359,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: HOLDER,
 	},
 	DESIGN_NOT_DELIVERED: {
-		way: "get the issue's design revisions approved; a design-only issue closes once they are, and delivered work of any other kind is marked, moved to `awaiting_release` and closed",
+		way: "get the issue's design revisions approved; a design-only issue closes once they are, and delivered work of any other kind is marked and closed by its release",
 		opens: "the approver of the workflow design",
 	},
 	OPEN_QUESTIONS: {

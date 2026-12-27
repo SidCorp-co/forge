@@ -119,7 +119,7 @@ interface IssueMoveFacts {
 
 type HoldOverride = (typeof HOLD_OVERRIDES)[number];
 
-const ASKS_FOR_HOLDER: readonly IssueStatus[] = ['in_progress', 'closed'];
+const ASKS_FOR_HOLDER: readonly IssueStatus[] = ['in_progress', 'awaiting_release', 'closed'];
 
 async function holdOverrideOf(
   actorUserId: string,
@@ -327,15 +327,7 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
       const held = ops ? null : notTheHolder(ctx, holders);
       return refusalOf(await inScopeGuard(ctx, held, base.closeMoves, input.tx));
     },
-    ops_delivery: async (input) => {
-      const ctx = ctxOf(input);
-      return refusalOf(
-        await opsDeliveryGuard(ctx, async () => {
-          const holders = await runHoldersOf(ctx.executor, ctx.issue);
-          return holders.length > 0 ? notTheHolder(ctx, holders) : null;
-        }),
-      );
-    },
+    ops_delivery: async (input) => refusalOf(await opsDeliveryGuard(ctxOf(input))),
     design_delivered: async (input) => refusalOf(await designDeliveredGuard(ctxOf(input))),
     filing_released: async (input) =>
       refusalOf(await filingReleasedGuard(ctxOf(input), base.facts.filing ?? null)),

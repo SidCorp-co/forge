@@ -50,12 +50,9 @@ export function closeRouteFrom(issueId: string, from: IssueStatus, delivery: Ops
     : `From ${quote(from)}: ${take}; ${mark}, then ${release}.`;
 }
 
-export async function opsDeliveryGuard(
-  ctx: GuardContext,
-  held: () => Promise<GuardFault | null>,
-): Promise<GuardFault | null> {
+export async function opsDeliveryGuard(ctx: GuardContext): Promise<GuardFault | null> {
   const delivery = await readOpsDelivery(ctx.executor, ctx.issue.id);
-  if (delivery.noRepository && !delivery.code) return held();
+  if (delivery.noRepository && !delivery.code) return null;
   const why = delivery.noRepository
     ? 'its mark names code (a commit or read paths)'
     : 'this project lands in a repository';

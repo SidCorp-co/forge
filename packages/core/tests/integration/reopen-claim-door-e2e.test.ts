@@ -19,6 +19,7 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 import { plantLiveBuild } from '../helpers/live-build.js';
+import { releaseMove } from '../helpers/release-move.js';
 
 const NEW = '2222222222222222222222222222222222222222';
 const LIVE = '9999999999999999999999999999999999999999';
@@ -116,6 +117,7 @@ describe('a criterion fail reopened it and every criterion passes again', () => 
     }
   });
 
+<<<<<<< HEAD
   it('closes from reopen on those passes, nothing new having landed (ISS-2093 c10)', async () => {
     await reopenedAllPassing();
     const res = await move('closed');
@@ -123,6 +125,9 @@ describe('a criterion fail reopened it and every criterion passes again', () => 
   });
 
   it('reaches awaiting_release by following the advice: claim, move to in_progress, then on', async () => {
+=======
+  it('reaches awaiting_release by following the advice: claim, move to in_progress, then release', async () => {
+>>>>>>> 5f31410a0a (fix(issues,release): a release moves an ops delivery whoever holds it, the undo and park returns keep the holder rule, and each refusal names the release as the way on (ISS-2324))
     await reopenedAllPassing();
     const lease = {
       holder: 'judge-run',
@@ -135,7 +140,9 @@ describe('a criterion fail reopened it and every criterion passes again', () => 
     expect(claim.status, JSON.stringify(claim.body)).toBeLessThan(300);
     const working = await move('in_progress');
     expect(working.status, JSON.stringify(working.body)).toBeLessThan(300);
-    const landed = await move('awaiting_release');
+    await rows(sql`
+      UPDATE issues SET merged_at = now(), merged_commit_sha = ${NEW} WHERE id = ${issueId}`);
+    const landed = await releaseMove(issueId);
     expect(landed.status, JSON.stringify(landed.body)).toBeLessThan(300);
   });
 });

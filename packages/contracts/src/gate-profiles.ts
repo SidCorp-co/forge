@@ -430,7 +430,7 @@ export const isGateId = (id: string): id is GateId => (GATE_IDS as readonly stri
 /** What no profile, override or raise relaxes (BC-10, VISION kernel-hard-policy-soft). */
 export const KERNEL_RULES = [
 	{ id: "transition_evidence", holds: "A move needs a legal edge, its reason and waiting kind.", codes: ["ILLEGAL_TRANSITION", "TRANSITION_REASON_REQUIRED", "WAITING_KIND_REQUIRED"] },
-	{ id: "merged", holds: "Awaiting release needs a recorded merge and a live criterion.", codes: ["MERGE_NOT_RECORDED", "MERGE_DESIGN_ONLY", "AWAITING_RELEASE_NO_CRITERIA"] },
+	{ id: "merged", holds: "Only a release moves an issue to awaiting release.", codes: ["AWAITING_RELEASE_BY_RELEASE_ONLY", "AWAITING_RELEASE_NOTE_MISSING", "MERGE_NOT_RECORDED", "MERGE_DESIGN_ONLY", "AWAITING_RELEASE_NO_CRITERIA"] },
 	{ id: "close_in_scope", holds: "A close needs its merge and every criterion passed or moved out.", codes: ["CLOSE_CRITERION_UNPLACED", "CLOSE_LIVE_CRITERION_UNMET", "CLOSE_CRITERIA_TEXT_UNREAD", "CLOSE_NO_CRITERIA", "CLOSE_RELEASE_NOTE_MISSING", "CLOSE_REQUIRES_SHIPPED", "CLOSE_ONLY_BY_RELEASE", "DESIGN_NOT_DELIVERED"] },
 	{ id: "run_holder", holds: "Only the holding run or a releaser moves an issue forward.", codes: ["NOT_THE_HOLDER", "NO_HOLDER"] },
 	{ id: "review_by_builder", holds: "a recorded review is never the builder's own", codes: ["REVIEW_BY_BUILDER"] },

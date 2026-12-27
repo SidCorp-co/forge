@@ -168,23 +168,16 @@ describe('ISS-2281 a project with no repository records an ops delivery and clos
     ] as const) {
       const refused = refusalOf(await move(id, to));
       expect(refused.code).toBe(code);
-      expect(refused.detail).toContain('from `open` to `awaiting_release`');
+      expect(refused.detail).toContain('record its release');
       expect(refused.detail).toContain('no claim is needed');
     }
   });
 
-  it('asks an open issue for its mark, and leaves one a run holds to that run', async () => {
+  it('asks an open issue for its mark before a release moves it', async () => {
     const id = await opsIssue('open');
     expect(refusalOf(await releaseMove(id)).code).toBe('MERGE_NOT_RECORDED');
     ok(await call('box', 'POST', `/api/issues/${id}/merge`, { landing: DELIVERY }));
-    ok(
-      await call('owner', 'PATCH', `/api/issues/${id}`, {
-        sessionContext: {
-          lease: { holder: 'another-run', renewedAt: new Date().toISOString(), minutes: 60 },
-        },
-      }),
-    );
-    expect(refusalOf(await releaseMove(id)).code).toBe('NOT_THE_HOLDER');
+    ok(await releaseMove(id));
   });
 
   it('a project that lands in a repository is refused open to awaiting_release, naming the claim', async () => {

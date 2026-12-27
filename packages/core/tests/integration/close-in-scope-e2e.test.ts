@@ -394,7 +394,7 @@ describe('a release carries an issue its holder closed (ISS-1062)', () => {
     for (const said of [
       `${key} is already \`closed\`, and no release can carry it`,
       'Send the release again without it',
-      'reopen it, bring it back to `awaiting_release` and send it again',
+      'reopen it, land the fix, mark it and send it again',
       'write the release record before any close by hand',
     ]) {
       expect(first?.detail).toContain(said);
