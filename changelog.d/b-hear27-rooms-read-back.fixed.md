@@ -1,0 +1,1 @@
+**A bound chat room is never deaf in silence.** It is read back after a redial, a saved binding or new activity, and one that cannot be read is told to its owners with what the chat server answered (ISS-2327).

@@ -25,9 +25,11 @@ import type {
   RocketChatSecrets,
 } from '../../integrations/rocketchat/index.js';
 import {
+  describeHistoryFailure,
   FIXED_REPLY_CONSTANT,
   fetchRoomHistory,
   fetchThreadMessages,
+  isHistoryFailure,
   type LiveConnection,
   liveConnectionFor,
   namespaceFromServerUrl,
@@ -312,9 +314,13 @@ export const rocketChatConversationPorts: ConversationAdapterPorts<RocketChatFra
     if (!parts) return [];
     const auth = await authForVenue(parts.namespace, parts.rid, venue.projectId);
     if (!auth) return [];
-    const messages = parts.tmid
-      ? ((await fetchThreadMessages(auth, parts.tmid, limit)) ?? [])
-      : await fetchRoomHistory(auth, parts.rid, { count: limit });
-    return toHistory(messages, auth.userId);
+    if (parts.tmid) {
+      return toHistory((await fetchThreadMessages(auth, parts.tmid, limit)) ?? [], auth.userId);
+    }
+    const read = await fetchRoomHistory(auth, parts.rid, { count: limit });
+    if (isHistoryFailure(read)) {
+      throw new Error(`the room's history could not be read: ${describeHistoryFailure(read)}`);
+    }
+    return toHistory(read, auth.userId);
   },
 };

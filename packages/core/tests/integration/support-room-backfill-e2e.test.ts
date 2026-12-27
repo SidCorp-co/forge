@@ -6,8 +6,9 @@ vi.hoisted(() => {
 });
 
 import { readMasterWork } from '../../src/masters/owed-compose.js';
-import { backfillBoundRooms, resetBackfillForTest } from '../../src/support/backfill.js';
+import { resetBackfillForTest } from '../../src/support/backfill.js';
 import { warmColdRooms } from '../../src/support/index.js';
+import { hearBoundRooms, resetHearingForTest } from '../../src/support/room-hearing.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { rows } from '../helpers/factories.js';
@@ -16,6 +17,13 @@ import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/backfill.ts
 // @direct-test-of packages/core/src/support/warm.ts
+// @direct-test-of packages/core/src/support/room-hearing.ts
+
+/** A restart of core: nothing is held of what was read. */
+function restarted(): void {
+  resetBackfillForTest();
+  resetHearingForTest();
+}
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
@@ -68,12 +76,12 @@ describe('a bound room is read for what its group said while core was down (ISS-
     );
     // before: the stream never carried it and nothing read the history, so the record holds none
     expect(await copies(asked)).toBe(0);
-    resetBackfillForTest();
+    restarted();
     await warmColdRooms();
     expect(await copies(asked)).toBe(1);
     expect((await operations()).at(-1)?.input.missed).toBe(1);
-    resetBackfillForTest();
-    await backfillBoundRooms();
+    restarted();
+    await hearBoundRooms();
     expect(await copies(asked)).toBe(1);
     expect((await operations()).at(-1)?.input.missed).toBe(0);
   });
@@ -84,8 +92,8 @@ describe('a bound room is read for what its group said while core was down (ISS-
       'Tin nhắn mới hơn đã có',
       new Date(Date.now() - 20 * 60_000),
     );
-    resetBackfillForTest();
-    await backfillBoundRooms();
+    restarted();
+    await hearBoundRooms();
     expect(await copies(newer)).toBe(1);
     const lost = chat.wroteWhileAway(
       chat.rid,
@@ -94,8 +102,8 @@ describe('a bound room is read for what its group said while core was down (ISS-
       new Date(Date.now() - 30 * 60_000),
     );
     expect(await copies(lost)).toBe(0);
-    resetBackfillForTest();
-    await backfillBoundRooms();
+    restarted();
+    await hearBoundRooms();
     expect(await copies(lost)).toBe(1);
     expect(await copies(newer)).toBe(1);
     await w.settleMoving();
@@ -114,8 +122,8 @@ describe('a bound room is read for what its group said while core was down (ISS-
       new Date(Date.now() - 35 * 60_000),
       { tmid: asked },
     );
-    resetBackfillForTest();
-    await backfillBoundRooms();
+    restarted();
+    await hearBoundRooms();
     expect(await copies(asked)).toBe(1);
     const [kept] = await rows<{ context: boolean; settled: number }>(sql`
       SELECT (a.input->>'context')::boolean AS context,
@@ -125,8 +133,8 @@ describe('a bound room is read for what its group said while core was down (ISS-
        WHERE r.rid = ${chat.rid} AND a.kind = 'message_in' AND a.external_id = ${asked}`);
     expect(kept).toEqual({ context: true, settled: 1 });
     expect((await operations()).at(-1)?.input).toMatchObject({ missed: 1, answered: 1 });
-    resetBackfillForTest();
-    await backfillBoundRooms();
+    restarted();
+    await hearBoundRooms();
     expect(await copies(asked)).toBe(1);
   });
 
@@ -142,8 +150,8 @@ describe('a bound room is read for what its group said while core was down (ISS-
       (await readMasterWork(String(runner?.device_id), w.projectId)).work.owedLine;
 
     chat.historyRefusedWith = 401;
-    resetBackfillForTest();
-    await backfillBoundRooms();
+    restarted();
+    await hearBoundRooms();
     const refused = await brief();
     expect(refused).toContain('could not run');
     expect(refused).toContain(`room ${room?.id}`);
@@ -155,7 +163,7 @@ describe('a bound room is read for what its group said while core was down (ISS-
     expect(refused).not.toContain('could not take member messages');
 
     chat.historyRefusedWith = null;
-    await backfillBoundRooms();
+    await hearBoundRooms();
     expect((await operations()).at(-1)?.input.missed).toBe(0);
     const after = await brief();
     expect(after).not.toContain(`room ${room?.id}`);

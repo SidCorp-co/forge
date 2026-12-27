@@ -57,6 +57,7 @@ export function registerRoomChat(): void {
         );
         return;
       }
+      if (outcome.kind === 'already-collected') return;
       logger.debug(
         { ...logCtx, windowId: outcome.windowId, seq: outcome.seq },
         'rocketchat: collected',

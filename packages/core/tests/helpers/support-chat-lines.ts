@@ -88,3 +88,19 @@ export function confirmMedia(
   } as BotLine);
   return [200, { success: true, message: { _id: id } }];
 }
+
+export function serveHistory(
+  history: readonly Record<string, unknown>[],
+  url: URL,
+  notFound: string | null,
+): [number, Record<string, unknown>] {
+  const rid = url.searchParams.get('roomId') ?? '';
+  if (rid === notFound) return [400, { success: false, errorType: 'error-room-not-found' }];
+  const oldest = url.searchParams.get('oldest') ?? '';
+  const latest = url.searchParams.get('latest');
+  const messages = history
+    .filter((m) => m.rid === rid && String(m.ts) > oldest && (!latest || String(m.ts) < latest))
+    .sort((a, b) => String(b.ts).localeCompare(String(a.ts)))
+    .slice(0, Number(url.searchParams.get('count') ?? '50'));
+  return [200, { success: true, messages }];
+}

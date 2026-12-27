@@ -1,7 +1,7 @@
 import { db } from '../db/client.js';
 import type { Executor } from './db-executor.js';
 import type { ConversationAdapterPorts } from './ports.js';
-import { appendMessagesIn, type ConversationImage, openConversation } from './store.js';
+import { appendMessagesInOnce, type ConversationImage, openConversation } from './store.js';
 import { openOrExtendWindow } from './windows.js';
 
 interface InboundCollection<Frame> {
@@ -42,7 +42,8 @@ type CollectOutcome =
       /** The row this message became, so a caller can name it before the turn runs (ISS-1078). */
       messageId: string;
     }
-  | { kind: 'venue-unresolved' };
+  | { kind: 'venue-unresolved' }
+  | { kind: 'already-collected' };
 
 /**
  * Take one inbound frame into its conversation and its window.
@@ -59,7 +60,7 @@ export async function collectInboundMessage<Frame>(
   const authorUserId = speaker.linked ? speaker.userId : null;
 
   return db.transaction(async (tx) => {
-    const [row] = await appendMessagesIn(tx, {
+    const [row] = await appendMessagesInOnce(tx, {
       conversationId: conversation.id,
       messages: [
         {
@@ -75,6 +76,7 @@ export async function collectInboundMessage<Frame>(
         },
       ],
     });
+    if (!row && inbound.externalMessageId) return { kind: 'already-collected' as const };
     if (!row) throw new Error('conversations: collecting a message returned no row');
 
     const window = await openOrExtendWindow(

@@ -52,6 +52,12 @@ const supportSlot = portSlot<SupportRoomHandler>('rocketchat', 'provideSupportRo
 export const provideSupportRoomHandler = supportSlot.provide;
 export const supportRoomHandler = supportSlot.get;
 
+let connectionLive: ((connectionId: string) => void) | null = null;
+export const provideConnectionLive = (heard: (connectionId: string) => void) => {
+  connectionLive = heard;
+};
+export const tellConnectionLive = (connectionId: string): void => connectionLive?.(connectionId);
+
 let deciderReply: ((m: RocketChatIncomingMessage) => Promise<boolean>) | null = null;
 export const provideDeciderReply = (take: (m: RocketChatIncomingMessage) => Promise<boolean>) => {
   deciderReply = take;

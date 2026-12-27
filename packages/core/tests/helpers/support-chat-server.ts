@@ -9,7 +9,13 @@ import type { AddressInfo } from 'node:net';
 import { expect } from 'vitest';
 import type WebSocket from 'ws';
 import { WebSocketServer } from 'ws';
-import { changeLine, confirmMedia, serveUpload, stageMedia } from './support-chat-lines.js';
+import {
+  changeLine,
+  confirmMedia,
+  serveHistory,
+  serveUpload,
+  stageMedia,
+} from './support-chat-lines.js';
 import { RealRocketChat } from './support-real-chat-server.js';
 
 export type { BotLine, ChatServer, Member } from './support-chat-types.js';
@@ -93,6 +99,10 @@ export class StandInRocketChat implements ChatServer {
   readonly changesRefusedFor = new Set<string>();
 
   historyRefusedWith: number | null = null;
+  dropSockets(): void {
+    for (const socket of this.wss.clients) socket.terminate();
+  }
+  historyNotFound: string | null = null;
   historyReads = 0;
   private seq = 0;
 
@@ -212,21 +222,10 @@ export class StandInRocketChat implements ChatServer {
       case '/api/v1/im.create':
         // the direct room between the bot and one account, named for it (ISS-1243's technical channel)
         return json(200, { success: true, room: { _id: `D-${String(body.username)}` } });
-      case '/api/v1/groups.history': {
+      case '/api/v1/groups.history':
         this.historyReads += 1;
         if (this.historyRefusedWith) return json(this.historyRefusedWith, { success: false });
-        const rid = url.searchParams.get('roomId') ?? '';
-        const oldest = url.searchParams.get('oldest') ?? '';
-        const latest = url.searchParams.get('latest');
-        const count = Number(url.searchParams.get('count') ?? '50');
-        const messages = this.history
-          .filter(
-            (m) => m.rid === rid && String(m.ts) > oldest && (!latest || String(m.ts) < latest),
-          )
-          .sort((a, b) => String(b.ts).localeCompare(String(a.ts)))
-          .slice(0, count);
-        return json(200, { success: true, messages });
-      }
+        return json(...serveHistory(this.history, url, this.historyNotFound));
       case '/api/v1/chat.getMessage': {
         // any message a group holds, the bot's own and an app's included, with the room it is in
         const found = this.history.find((m) => m._id === url.searchParams.get('msgId'));

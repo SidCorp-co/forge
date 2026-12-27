@@ -30,6 +30,24 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
+    file: 'support/room-unanswered.ts',
+    phrase: 'its master is ',
+    reason:
+      "a fact of the owners' alarm (ISS-2327), read on their bell and in the technical channel, never relayed to a users' room: the owner acts on which master is absent",
+  },
+  {
+    file: 'support/room-unanswered.ts',
+    phrase: 'no master is placed for it',
+    reason:
+      "a fact of the owners' alarm (ISS-2327), read on their bell and in the technical channel, never relayed to a users' room: the owner acts on which master is absent",
+  },
+  {
+    file: 'support/room-unanswered.ts',
+    phrase: "its master's box has gone silent",
+    reason:
+      "a fact of the owners' alarm (ISS-2327), read on their bell and in the technical channel, never relayed to a users' room: the owner acts on which master is absent",
+  },
+  {
     file: 'support/health.ts',
     phrase: 'message(s) placed for a master have waited over',
     reason:

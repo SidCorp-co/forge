@@ -416,7 +416,7 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     integrations/peer-forge/comments.ts URL handed to @types/node:fetch in readPeerAttachmentBytes
     integrations/rocketchat/attachment-fetch.ts URL.toString in fetchAttachment
     integrations/rocketchat/rest-client.ts URLSearchParams.toString in fetchBotMembership
-    integrations/rocketchat/rest-client.ts URLSearchParams.toString in rcGet
+    integrations/rocketchat/rest-get.ts URLSearchParams.toString in rcGetAnswer
     integrations/sentry/endpoints.ts URLSearchParams.toString in sentryOrgIssuesUrl
     integrations/support-api/call.ts URL handed to @types/node:fetchImpl in callGranted
     sandbox/run.ts URL handed to @types/node:Worker in runScript

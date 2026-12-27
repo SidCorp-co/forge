@@ -12,27 +12,31 @@ const state = {
   knownIds: new Set<string>(),
   results: new Map<string, Date>(),
   writtenAt: new Map<string, Date | undefined>(),
+  unread: [] as unknown[],
   serve: null as null | ((o: { oldest: string; latest?: string }) => unknown[]),
 };
-vi.mock('../db/client.js', () => ({
-  db: {
-    select: () => ({
-      from: () => ({
-        innerJoin: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [] }) }) }),
-      }),
-    }),
-  },
+vi.mock('./room-unread.js', () => ({
+  noteReadRoom: () => {},
+  noteUnreadRoom: async (_r: unknown, f: unknown) => void state.unread.push(f),
 }));
 vi.mock('../integrations/rocketchat/index.js', () => ({
   buildRoutes: async () => new Map([['G', { bindingId: 'b', shared: [] }]]),
   decideSkip: (m: { userId?: string }, bot: string) => (m.userId === bot ? 'own-message' : null),
+  isHistoryFailure: (r: { failed?: boolean }) => r.failed === true,
   fetchRoomMessagesSince: async (
     _a: unknown,
     _r: string,
     o: { oldest: string; latest?: string },
   ) => {
     state.asked.push(o);
-    return state.serve ? state.serve(o) : state.history;
+    if (state.serve) return state.serve(o);
+    return (
+      state.history ?? {
+        failed: true,
+        kind: 'not-in-room',
+        refusals: [{ status: 400, errorType: 'error-room-not-found' }],
+      }
+    );
   },
   resolveRoomShape: async () => 'group',
 }));
@@ -56,7 +60,6 @@ vi.mock('./replay-store.js', () => ({
   recordedInRoom: async (_r: string, ids: string[]) =>
     new Set(ids.filter((i) => state.knownIds.has(i))),
 }));
-vi.mock('./rooms.js', () => ({ roomIsBound: async () => true }));
 vi.mock('./case-events.js', () => ({
   recordCaseEvent: async (a: Record<string, unknown>) => void state.cased.push(a),
 }));
@@ -73,6 +76,7 @@ beforeEach(() => {
   state.writtenAt.clear();
   state.late.clear();
   state.cased.length = 0;
+  state.unread.length = 0;
   state.recorded = new Set();
   state.knownIds = new Set();
   state.results = new Map();
@@ -89,8 +93,12 @@ describe('backfillRoom', () => {
     expect(state.inserted[0]).toMatchObject({
       kind: 'refused',
       tool: 'message_unhandled',
-      output: { code: BACKFILL_UNREADABLE },
+      output: {
+        code: BACKFILL_UNREADABLE,
+        answered: expect.stringContaining('error-room-not-found'),
+      },
     });
+    expect(state.unread).toHaveLength(2);
   });
   it('tells a down server, a missing room and a refused account apart, with who puts each right (ISS-2283 c97)', () => {
     const notFound = { status: 400, errorType: 'error-room-not-found' };

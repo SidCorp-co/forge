@@ -5,14 +5,20 @@ export interface RocketChatRestAuth {
   userId: string;
 }
 
+import { apiBase, FETCH_TIMEOUT_MS, rcGet } from './rest-get.js';
 import {
   mapMessage,
   mapMessages,
   type RawRestMessage,
   type RocketChatRestMessage,
 } from './rest-message.js';
-import { type ChatReadRefusal, unread } from './rest-refusal.js';
 
+export {
+  fetchBotRoomActivity,
+  fetchMessagesBeside,
+  fetchRawRoomHistory,
+  fetchRoomHistory,
+} from './rest-history.js';
 export {
   extractMessageFiles,
   extractMessageImages,
@@ -22,10 +28,6 @@ export {
   type RocketChatImageRef,
   type RocketChatRestMessage,
 } from './rest-message.js';
-
-const FETCH_TIMEOUT_MS = 8000;
-
-const apiBase = (auth: RocketChatRestAuth) => `${auth.serverUrl.replace(/\/+$/, '')}/api/v1`;
 
 /** POST JSON as the bot. `body` is undefined where the answer is not JSON. */
 async function rcPost(
@@ -57,34 +59,6 @@ async function rcPost(
   }
 }
 
-async function rcGet(
-  auth: RocketChatRestAuth,
-  path: string,
-  params: Record<string, string>,
-  refused?: (r: ChatReadRefusal) => void,
-): Promise<Record<string, unknown> | null> {
-  const qs = new URLSearchParams(params).toString();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(`${apiBase(auth)}/${path}?${qs}`, {
-      headers: {
-        'X-Auth-Token': auth.authToken,
-        'X-User-Id': auth.userId,
-        Accept: 'application/json',
-      },
-      signal: controller.signal,
-    });
-    if (!res.ok) return unread(refused, res.status, await res.json().catch(() => undefined));
-    const body = (await res.json()) as Record<string, unknown>;
-    return body?.success === false ? unread(refused, res.status, body) : body;
-  } catch {
-    return unread(refused, null);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /**
  * The chat server's own upload limit in bytes (`FileUpload_MaxFileSize`, ISS-1568), read as the bot
  * through `settings.public`; null where the server names none (-1 or 0 mean unlimited) or the read
@@ -99,98 +73,6 @@ export async function roomUploadLimit(auth: RocketChatRestAuth): Promise<number 
     : [];
   const value = rows.find((r) => r._id === 'FileUpload_MaxFileSize')?.value;
   return typeof value === 'number' && value > 0 ? value : null;
-}
-
-type RoomEndpoints = readonly [string, string, string];
-const HISTORY_ENDPOINTS: RoomEndpoints = ['channels.history', 'groups.history', 'im.history'];
-const MESSAGES_ENDPOINTS: RoomEndpoints = ['channels.messages', 'groups.messages', 'im.messages'];
-/** endpoint family + rid → the endpoint that worked last time. A room's type never changes, and
- *  probing costs a failed round-trip per fetch on private rooms (channels.* 404s), so remember the
- *  winner. Bounded by the rooms the bot is in. */
-const endpointByRoom = new Map<string, string>();
-
-/** Read a room's messages from whichever of the channel/group/direct endpoints answers, oldest-first. */
-async function readRoomMessages(
-  auth: RocketChatRestAuth,
-  endpoints: RoomEndpoints,
-  params: Record<string, string> & { roomId: string },
-): Promise<RocketChatRestMessage[] | null> {
-  const key = `${endpoints[0]} ${params.roomId}`;
-  const cached = endpointByRoom.get(key);
-  const order = cached ? [cached, ...endpoints.filter((e) => e !== cached)] : endpoints;
-  for (const endpoint of order) {
-    const raw = (await rcGet(auth, endpoint, params))?.messages;
-    if (Array.isArray(raw)) {
-      endpointByRoom.set(key, endpoint);
-      return mapMessages(raw, auth.serverUrl);
-    }
-  }
-  return null;
-}
-
-/**
- * Fetch up to `count` most-recent messages in a room, optionally older than
- * `before` (ISO timestamp). Returns messages OLDEST-FIRST. Empty array when the
- * room is unreachable (bad credential / bot not a member) — callers degrade to
- * no context rather than failing the turn.
- */
-export async function fetchRoomHistory(
-  auth: RocketChatRestAuth,
-  rid: string,
-  opts: { count: number; before?: string | undefined },
-): Promise<RocketChatRestMessage[]> {
-  const params = {
-    roomId: rid,
-    count: String(opts.count),
-    ...(opts.before ? { latest: opts.before } : {}),
-  };
-  return (await readRoomMessages(auth, HISTORY_ENDPOINTS, params)) ?? [];
-}
-
-/**
- * Up to `count` most recent messages of a room newer than `oldest` (ISO), as the server sends them,
- * unmapped; null where the room cannot be read. `missed-messages.ts` reads them in the stream's shape.
- */
-export async function fetchRawRoomHistory(
-  auth: RocketChatRestAuth,
-  rid: string,
-  opts: { count: number; oldest: string; latest?: string },
-  refused?: (r: ChatReadRefusal) => void,
-): Promise<unknown[] | null> {
-  const params: Record<string, string> = {
-    roomId: rid,
-    count: String(opts.count),
-    oldest: opts.oldest,
-    ...(opts.latest ? { latest: opts.latest } : {}),
-  };
-  const key = `${HISTORY_ENDPOINTS[0]} ${rid}`;
-  const cached = endpointByRoom.get(key);
-  const order = cached
-    ? [cached, ...HISTORY_ENDPOINTS.filter((e) => e !== cached)]
-    : HISTORY_ENDPOINTS;
-  for (const endpoint of order) {
-    const raw = (await rcGet(auth, endpoint, params, refused))?.messages;
-    if (!Array.isArray(raw)) continue;
-    endpointByRoom.set(key, endpoint);
-    return raw;
-  }
-  return null;
-}
-
-/** The `count` messages nearest to `ts` on one side of it, oldest-first. */
-export async function fetchMessagesBeside(
-  auth: RocketChatRestAuth,
-  rid: string,
-  ts: string,
-  side: 'before' | 'after',
-  count: number,
-): Promise<RocketChatRestMessage[] | null> {
-  return readRoomMessages(auth, MESSAGES_ENDPOINTS, {
-    roomId: rid,
-    count: String(count),
-    query: JSON.stringify({ ts: { [side === 'after' ? '$gt' : '$lt']: { $date: ts } } }),
-    sort: JSON.stringify({ ts: side === 'after' ? 1 : -1 }),
-  });
 }
 
 interface RocketChatRoomInfo {
