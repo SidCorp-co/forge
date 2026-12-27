@@ -76,6 +76,14 @@ export const pipelineRuns = pgTable(
       .where(
         sql`(metadata ->> 'source') = 'release-batch' AND release_version IS NOT NULL AND release_released_at IS NOT NULL`,
       ),
+    rosterIssueIdsIdx: index('pipeline_runs_roster_issue_ids_idx').using(
+      'gin',
+      sql`(release_roster -> 'issueIds')`,
+    ),
+    rosterClosedIdx: index('pipeline_runs_roster_closed_idx').using(
+      'gin',
+      sql`(release_roster -> 'rosterClosed')`,
+    ),
     issueOpenUq: uniqueIndex('pipeline_runs_issue_open_uq')
       .on(t.issueId)
       .where(sql`kind = 'issue' AND status IN ('running','paused')`),

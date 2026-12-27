@@ -1,0 +1,1 @@
+**A master's owed work answers faster.** What waits for a release is evaluated once a read, shared by the roster, the release notes, the landed rows and the feedback carriers, instead of once for each (ISS-2304).

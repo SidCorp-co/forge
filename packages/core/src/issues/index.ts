@@ -399,7 +399,7 @@ export {
   waitingAtSql,
   waitingForReleaseSql,
 } from './waiting-for-release.js';
-export { waitingIssueIds } from './waiting-roster.js';
+export { type WaitingRow, waitingIssueIds, waitingRows } from './waiting-roster.js';
 export { settleWatches, unwitnessedWatchLine } from './watches/watch-settle.js';
 export {
   type Carriage,

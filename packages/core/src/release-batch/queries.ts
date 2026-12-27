@@ -6,7 +6,7 @@ import type {
   ReleasePendingApproval,
   ReleaseVersionCarrier,
 } from '@forge/contracts/releases';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { rowsOf, uuidArray } from '../db/raw-sql.js';
 import { rowsPerProject } from '../db/read-memo.js';
@@ -15,7 +15,7 @@ import {
   activeIssuePrefix,
   designOnlyMarkSql,
   waitingAtSql,
-  waitingForReleaseSql,
+  waitingRows,
 } from '../issues/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { readReleasePath } from '../project-config/index.js';
@@ -382,22 +382,10 @@ export async function loadReleaseBatchContext(runId: string): Promise<ReleaseBat
 export async function owedReleaseNotes(
   projectId: string,
 ): Promise<{ issueId: string; key: string }[]> {
-  const [rows, prefix] = await Promise.all([
-    db
-      .select({ id: issues.id, seq: issues.issSeq })
-      .from(issues)
-      .where(
-        and(
-          eq(issues.projectId, projectId),
-          waitingForReleaseSql(sql`${issues}`),
-          isNull(issues.releaseBatchRunId),
-          sql`(${issues.releaseNotes} IS NULL OR ${issues.releaseNotes} = 'null'::jsonb)`,
-        ),
-      )
-      .orderBy(sql`${issues.mergedAt} ASC NULLS LAST`, asc(issues.id)),
-    activeIssuePrefix(projectId),
-  ]);
-  return rows.map((r) => ({ issueId: r.id, key: formatIssueRef(prefix, r.seq) }));
+  const [rows, prefix] = await Promise.all([waitingRows(projectId), activeIssuePrefix(projectId)]);
+  return rows
+    .filter((r) => !r.claimed && r.notesOwed)
+    .map((r) => ({ issueId: r.id, key: formatIssueRef(prefix, r.issSeq) }));
 }
 
 const ENDED_RUN_STATUSES = ['completed', 'failed', 'cancelled'];
@@ -406,6 +394,8 @@ export async function warnedReleaseNotes(
   projectId: string,
   language: string,
 ): Promise<{ issueId: string; key: string; release: string | null; problems: string[] }[]> {
+  const noted = (await waitingRows(projectId)).filter((r) => !r.notesOwed).map((r) => r.id);
+  if (noted.length === 0) return [];
   const [rows, prefix] = await Promise.all([
     db
       .select({
@@ -418,13 +408,7 @@ export async function warnedReleaseNotes(
       })
       .from(issues)
       .leftJoin(pipelineRuns, eq(pipelineRuns.id, issues.releaseBatchRunId))
-      .where(
-        and(
-          eq(issues.projectId, projectId),
-          waitingForReleaseSql(sql`${issues}`),
-          sql`${issues.releaseNotes} IS NOT NULL AND ${issues.releaseNotes} <> 'null'::jsonb`,
-        ),
-      )
+      .where(inArray(issues.id, noted))
       .orderBy(sql`${issues.mergedAt} ASC NULLS LAST`, asc(issues.id)),
     activeIssuePrefix(projectId),
   ]);

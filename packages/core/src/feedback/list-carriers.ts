@@ -12,7 +12,7 @@ import { db } from '../db/client.js';
 import { memoizedPerId, rowsPerId } from '../db/read-memo.js';
 import { issues, pipelineRuns } from '../db/schema.js';
 import { issueCriteria } from '../db/schema-issue-criteria.js';
-import { closedUnreleasedSql } from '../issues/index.js';
+import { closedUnreleasedSql, waitingRows } from '../issues/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { isSpecCategory } from '../lib/spec-issue.js';
 import type { CarryingRelease } from './dependents.js';
@@ -43,20 +43,48 @@ export function carrierIssueRows(issueIds: readonly string[]) {
   return rowsPerId('carrierIssueRows', issueIds, carrierRowsOf, (r) => r.id);
 }
 
-const carrierRowsOf = (issueIds: readonly string[]) =>
-  db
+const SHARED_WAITING_FROM = 40;
+
+const carrierRowsOf = async (issueIds: readonly string[]) => {
+  const rows = await db
     .select({
       id: issues.id,
+      projectId: issues.projectId,
       seq: issues.issSeq,
       title: issues.title,
       status: issues.status,
       category: issues.category,
       releaseVersion: pipelineRuns.releaseVersion,
-      unreleased: sql<boolean>`${closedUnreleasedSql(sql`${issues}`)}`,
     })
     .from(issues)
     .leftJoin(pipelineRuns, eq(pipelineRuns.id, issues.releaseBatchRunId))
     .where(inArray(issues.id, [...issueIds]));
+  const unreleased = await unreleasedAmong(rows.filter((r) => r.status === 'closed'));
+  return rows.map((r) => ({ ...r, unreleased: unreleased.has(r.id) }));
+};
+
+async function unreleasedAmong(
+  closed: readonly { id: string; projectId: string }[],
+): Promise<ReadonlySet<string>> {
+  if (closed.length === 0) return new Set();
+  if (closed.length < SHARED_WAITING_FROM) {
+    const rows = await db
+      .select({ id: issues.id })
+      .from(issues)
+      .where(
+        and(
+          inArray(
+            issues.id,
+            closed.map((r) => r.id),
+          ),
+          closedUnreleasedSql(sql`${issues}`),
+        ),
+      );
+    return new Set(rows.map((r) => r.id));
+  }
+  const waiting = await Promise.all([...new Set(closed.map((r) => r.projectId))].map(waitingRows));
+  return new Set(waiting.flat().flatMap((r) => (r.status === 'closed' ? [r.id] : [])));
+}
 
 /** The keys of an issue route's carriers closed met in scope that no shipped release holds yet. */
 export function unreleasedCarrierKeys(

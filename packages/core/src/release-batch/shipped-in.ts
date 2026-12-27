@@ -21,6 +21,7 @@ import {
   returnTakenClaims,
   type TransitionActor,
   waitingForReleaseSql,
+  waitingRows,
 } from '../issues/index.js';
 import { emitEvent } from '../outbox/index.js';
 import { blocker } from './blocker-kit.js';
@@ -108,8 +109,11 @@ interface Landed {
   commit: MarkedCommit | null;
 }
 
-const landedWaitingRead = async (projectIds: readonly string[]): Promise<LandedRow[]> =>
-  rowsOf<LandedRow>(
+const landedWaitingRead = async (projectIds: readonly string[]): Promise<LandedRow[]> => {
+  const waiting = await Promise.all(projectIds.map((id) => waitingRows(id)));
+  const ids = waiting.flat().flatMap((r) => (r.landed && !r.claimed ? [r.id] : []));
+  if (ids.length === 0) return [];
+  return rowsOf<LandedRow>(
     await db.execute(sql`
       SELECT i.id::text AS id, i.project_id::text AS project_id, i.merged_at AS landed_at,
              lower(nullif(i.merged_commit_sha, '')) AS observed,
@@ -118,10 +122,10 @@ const landedWaitingRead = async (projectIds: readonly string[]): Promise<LandedR
                WHERE a.issue_id = i.id AND a.action = ${SHIPPED_IN_NONE}) AS none_at
         FROM issues i
         LEFT JOIN ${currentTrailRecordSql(sql`i`)} m ON true
-       WHERE i.project_id = ANY(${uuidArray(projectIds)}) AND i.merged_at IS NOT NULL
-         AND ${waitingForReleaseSql(sql`i`)} AND i.release_batch_run_id IS NULL
+       WHERE i.id = ANY(${uuidArray(ids)})
        ORDER BY i.merged_at, i.id`),
   );
+};
 
 function landedOf(r: LandedRow): Landed {
   const claim = r.marked ? (r.claim?.toLowerCase() ?? null) : null;

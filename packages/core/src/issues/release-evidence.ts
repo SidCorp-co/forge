@@ -90,8 +90,11 @@ export function holdingReleaseRunsSql(issueId: SQL, projectId: SQL): SQL {
        AND ${holdsWorkSql(issueId)}`;
 }
 
+type RosterKey = 'issueIds' | 'rosterUnclosed' | 'rosterClosed' | 'rosterSuperseded';
+
 function holdsWorkSql(issueId: SQL): SQL {
-  const listed = (key: string) => sql`(r.release_roster -> ${key}) @> to_jsonb(${issueId}::text)`;
+  const listed = (key: RosterKey) =>
+    sql`(r.release_roster -> ${sql.raw(`'${key}'`)}) @> to_jsonb(${issueId}::text)`;
   return sql`((${listed('issueIds')} AND NOT ${listed('rosterUnclosed')}) OR ${listed('rosterClosed')})
        AND NOT ${listed('rosterSuperseded')}
        AND NOT ${leftClosedAfterSql(issueId, sql`r.release_released_at`)}`;

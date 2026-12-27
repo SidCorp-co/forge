@@ -70,6 +70,7 @@ async function measured(path: string) {
       statements: sent.length,
       timing,
       text,
+      sent,
       most: repeated[0] ?? null,
     };
   } finally {
@@ -133,6 +134,21 @@ describe('the board list and the owed read at forge-dev size', () => {
     expect(m.status, m.text.slice(0, 600)).toBe(200);
     const sent = Number(/owed-breakdowns;dur=[\d.]+;desc="(\d+) quer/.exec(m.timing)?.[1] ?? NaN);
     expect(sent, m.timing).toBe(0);
+  }, 600_000);
+
+  it('reads what waits for a release once a read, not once for each part that asks', async () => {
+    const m = await measured(`/api/projects/${projectId}/masters/owed`);
+    expect(m.status, m.text.slice(0, 600)).toBe(200);
+    // a statement testing each closed issue against the releases of its project: the waiting predicate.
+    // The release holds' reads join only the few held issues and ask it of those alone
+    const asked = m.sent.filter(
+      (t) =>
+        t.includes('rosterSuperseded') && t.includes('merged_at') && !t.includes('release_holds'),
+    );
+    expect(
+      asked.map((t) => fingerprintOf(t)),
+      'the waiting predicate was evaluated once for the roster, the notes owed, the landed rows and the carriers each',
+    ).toHaveLength(1);
   }, 600_000);
 
   it('sends no further statement once its caller drops it, whichever part asks', async () => {
