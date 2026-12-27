@@ -289,6 +289,24 @@ async function briefRefusals(args: VerifyBindingTargetArgs): Promise<BindingTarg
 }
 
 /**
+ * The room map is built from `rids` alone (`room-routing.ts:buildRoutes`), so an active binding naming
+ * no group, answered here or outside, is one nobody is ever heard through.
+ */
+function roomlessRefusals(args: VerifyBindingTargetArgs): BindingTargetRefusal[] {
+  const named = (key: 'rids' | 'outsideRids') =>
+    Array.isArray(args.config[key]) && (args.config[key] as unknown[]).length > 0;
+  if (!args.active || named('rids') || named('outsideRids')) return [];
+  return [
+    {
+      code: 'ROCKETCHAT_BINDING_NO_ROOM',
+      path: '/rids',
+      detail:
+        'this Rocket.Chat binding names no group, so no message in any room would reach this project. Name the groups Forge answers in `rids`, or the groups an agent outside Forge answers in `outsideRids`; to stop listening, write the binding with `active: false`.',
+    },
+  ];
+}
+
+/**
  * A support group's grant names deploy targets by the project's own deploy bindings (REQ-75 r5
  * BC-27): one that is not an active Coolify binding of this project is refused by name at bind, so
  * a grant never names what nobody can deploy. A group an outside bot answered joins the master's voice
@@ -297,6 +315,8 @@ async function briefRefusals(args: VerifyBindingTargetArgs): Promise<BindingTarg
 export async function verifySupportGrant(
   args: VerifyBindingTargetArgs,
 ): Promise<BindingTargetRefusal[]> {
+  const roomless = roomlessRefusals(args);
+  if (roomless.length > 0) return roomless;
   const twice = await answeredTwiceRefusals(args);
   if (twice.length > 0) return twice;
   const voiced = await masterVoiceRefusals(args);
