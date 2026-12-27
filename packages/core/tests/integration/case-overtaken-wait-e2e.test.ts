@@ -131,6 +131,20 @@ describe('ISS-1603 c7: a case wait the master records as overtaken leaves the pa
     expect(JSON.stringify(mine.body)).toContain('release 1.34.0 shipped; ISS-41 closed');
   });
 
+  it('keeps the owner Needs you readable when the overtaken note and evidence run long', async () => {
+    const r = await say({
+      as: 'master',
+      body: `The fix shipped under the closed issue. ${'Nothing is left to decide here. '.repeat(8)}`,
+      overtaken: {
+        evidence: `release 1.34.0 shipped; ${'the owner chose (a) on 18/12. '.repeat(6)}`,
+      },
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const mine = await api(w.owner, 'GET', `/api/projects/${w.projectId}/needs-you/decisions`);
+    expect(mine.status, JSON.stringify(mine.body)).toBe(200);
+    expect(JSON.stringify(mine.body)).toContain('Recorded as overtaken');
+  });
+
   it('is listed again once the owner takes it up', async () => {
     const forHim = await api(master, 'POST', `/api/cases/${caseId}/messages`, {
       as: 'owner',

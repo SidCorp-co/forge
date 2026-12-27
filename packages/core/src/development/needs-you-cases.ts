@@ -59,7 +59,7 @@ export async function caseDecisionsOf(
       impact: c.overtaken
         ? clip(
             `Recorded as overtaken, so no reminder repeats it: ${c.overtaken.body} Evidence: ${c.overtaken.evidence}`,
-            600,
+            300,
           )
         : 'The case waits on you; they hold their ask.',
       recommended:
