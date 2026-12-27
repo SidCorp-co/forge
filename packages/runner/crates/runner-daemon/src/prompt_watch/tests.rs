@@ -219,22 +219,30 @@ async fn a_dialog_one_key_does_not_clear_is_told_stuck_and_keyed_no_more() {
 
 #[tokio::test]
 async fn an_account_dialog_gets_no_key_and_is_told_stuck() {
-    const ACCOUNT: &str = "────────────────────────────────────────\n This session belongs to another account\n ❯ 1. Exit\n   2. Change login\n   3. Continue\n";
-    let mut watch = PromptWatch::default();
-    let told = Told::default();
-    let mut screens = Drawn {
-        before: HashMap::from([("a1".to_string(), ACCOUNT.to_string())]),
-        after: "❯ ".into(),
-        ..Default::default()
-    };
-    let roster = [session("a1", "forge-master-p", Some("dialog open"))];
-    for _ in 0..3 {
-        watch.over(&roster, &on(None), &mut screens, &told).await;
+    // Both screens as Claude Code 2.1.354 drew them on a box on 2026-12-27; the second defaults to Go Back.
+    const SWITCHED: &str = " This session belongs to another account\n Started as    a@x.co (Org)\n Logged in as  b@x.co (Org)\n ❯ Exit Claude Code\n   Change login\n   Copy to b@x.co (Org) and continue\n enter to confirm · esc to exit\n";
+    const COPY: &str = " Copy this session to b@x.co (Org)?\n Continuing this conversation in a new account shares its history, including the files that Claude read, with that account.\n   Continue\n ❯ Go Back\n enter to confirm · esc to cancel\n";
+    for account in [SWITCHED, COPY] {
+        let mut watch = PromptWatch::default();
+        let told = Told::default();
+        let mut screens = Drawn {
+            before: HashMap::from([("a1".to_string(), account.to_string())]),
+            after: "❯ ".into(),
+            ..Default::default()
+        };
+        let roster = [session("a1", "forge-master-p", Some("dialog open"))];
+        for _ in 0..3 {
+            watch.over(&roster, &on(None), &mut screens, &told).await;
+        }
+        assert!(
+            screens.pressed.is_empty(),
+            "keyed {:?} on {account}",
+            screens.pressed
+        );
+        let raised = told.raised.borrow();
+        assert_eq!(raised.len(), 1, "{raised:?}");
+        assert_eq!(raised[0].3, "stuck");
     }
-    assert!(screens.pressed.is_empty(), "keyed: {:?}", screens.pressed);
-    let raised = told.raised.borrow();
-    assert_eq!(raised.len(), 1, "{raised:?}");
-    assert_eq!(raised[0].3, "stuck");
 }
 
 #[tokio::test]

@@ -221,6 +221,8 @@ fn account_dialog(text: &str) -> bool {
     [
         "session belongs to another",
         "change login",
+        "copy this session to",
+        "conversation in a new account",
         "select login method",
         "please run /login",
         "oauth token has expired",
