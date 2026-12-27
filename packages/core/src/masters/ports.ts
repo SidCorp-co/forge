@@ -140,7 +140,6 @@ export interface RoomAskOwed {
     asked?: { at: string; messageId: string | null; sinceMs: number; noAnswer?: true };
     answeredBy?: { project: string; at: string };
     claimedBy?: string[];
-    /** Why nothing can be posted for it: no binding names its room. */
     undeliverable?: string;
   };
 }
