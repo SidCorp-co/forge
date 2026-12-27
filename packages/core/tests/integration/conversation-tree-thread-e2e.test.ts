@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { receiverStateOf } from '../../src/conversations/receiver-reads.js';
 import { db } from '../../src/db/client.js';
-import { conversationNodes } from '../../src/db/schema-conversation-tree.js';
+import { conversationDecisions, conversationNodes } from '../../src/db/schema-conversation-tree.js';
 import { conversationParticipants, conversations } from '../../src/db/schema-conversations.js';
 import { runMigrationStatements } from '../helpers/channel-tree-migration.js';
 import {
@@ -264,5 +264,48 @@ describe('a read of points says when it stopped short', () => {
     expect((rest.body.nodes as { statement: string }[]).map((n) => n.statement)).toEqual([
       'point number 100',
     ]);
+  });
+});
+
+describe('the receiver reads the newest of a thread past one page (ISS-2288)', () => {
+  it('hands the newest points and decisions of 130, and says how many older ones are left out', async () => {
+    const long = await thread(`long-${chat}`, 'tA', w.project);
+    const born = await say(long, { userId: w.ownerId }, 'a long thread begins');
+    const at = (i: number) => new Date(Date.UTC(2026, 1, 1, 0, 0, i));
+    const many = Array.from({ length: 130 }, (_, i) => i);
+    await db.insert(conversationNodes).values(
+      many.map((i) => ({
+        conversationId: long,
+        projectId: w.project,
+        kind: 'wait' as const,
+        statement: `long point ${i}`,
+        visibility: 'group' as const,
+        bornMessageId: born,
+        createdAt: at(i),
+        lastTouchedAt: at(i),
+      })),
+    );
+    await db.insert(conversationDecisions).values(
+      many.map((i) => ({
+        conversationId: long,
+        projectId: w.project,
+        scopeKey: 'project',
+        subject: `long subject ${i}`,
+        subjectKey: `long subject ${i}`,
+        statement: `long ruling ${i}`,
+        decidedByKey: `user:${w.ownerId}`,
+        decidedByUserId: w.ownerId,
+        evidence: [born],
+        sourceMessageId: born,
+        saidAt: at(i),
+        visibility: 'group' as const,
+        createdAt: at(i),
+      })),
+    );
+    const state = await receiverStateOf(long);
+    expect(state.points.map((p) => p.statement)).toContain('long point 129');
+    expect(state.decisions[0]?.decided).toBe('long ruling 129');
+    expect(state.leftOut?.points).toBe(90);
+    expect(state.leftOut?.decisions).toBeGreaterThanOrEqual(90);
   });
 });

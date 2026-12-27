@@ -9,7 +9,8 @@ import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/index.js';
 import { readRoomIncidents, roomIncidentsLine } from '../../src/masters/owed-room-incidents.js';
 import { api } from '../helpers/api.js';
-import { createTestDevice, createTestUser, rows } from '../helpers/factories.js';
+import { createTestDevice, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { placeMessage } from '../helpers/placed-message.js';
 import { boxToken } from '../helpers/preview-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
@@ -293,6 +294,44 @@ describe('ISS-2288 c47 (ISS-2248): a complaint the thread’s own master already
     expect(answered.status, JSON.stringify(answered.body)).toBe(201);
     // red before: the master's every pass was told CARE in that thread though its post already answered it
     expect(await line()).not.toContain(care);
+  });
+});
+
+describe('FB-1459: in a room a binding shares between projects, a complaint is told to its thread’s own project', () => {
+  it('tells the home project while nothing places the thread, then only the project it is placed on', async () => {
+    const [home] = await rows<{ org_id: string }>(
+      sql`SELECT org_id FROM projects WHERE id = ${w.projectId}::uuid`,
+    );
+    const other = await createTestProject(w.ownerId, {
+      orgId: String(home?.org_id),
+      name: 'Shared Room Other',
+    });
+    const [binding] = await rows<{ id: string; config: unknown }>(
+      sql`SELECT id, config FROM integration_bindings WHERE project_id = ${w.projectId}::uuid AND config ? 'masterVoice'`,
+    );
+    await rows(
+      sql`UPDATE integration_bindings SET config = jsonb_set(config, '{masterVoice,projects}', config->'masterVoice'->'projects' || to_jsonb((SELECT slug FROM projects WHERE id = ${other.id}::uuid))) WHERE id = ${binding?.id}::uuid`,
+    );
+    try {
+      const thread = await chat.say(chat.bob, 'Phản hồi kiểu này chán thật');
+      await recorded(thread);
+      expect((await record('complaint', [thread])).status).toBe(201);
+      await raised(thread);
+      const care = `CARE IN THREAD ${thread} OF ROOM ${chat.rid}`;
+      const told = async (project: string) =>
+        roomIncidentsLine(await readRoomIncidents(project)).includes(care);
+      // red before: every project the binding names was told of every thread
+      expect([await told(w.projectId), await told(other.id)]).toEqual([true, false]);
+      const [message] = await rows<{ id: string }>(
+        sql`SELECT id FROM support_actions WHERE external_id = ${thread} AND kind = 'message_in'`,
+      );
+      await placeMessage(String(message?.id), [other.id]);
+      expect([await told(w.projectId), await told(other.id)]).toEqual([false, true]);
+    } finally {
+      await rows(
+        sql`UPDATE integration_bindings SET config = ${JSON.stringify(binding?.config)}::jsonb WHERE id = ${binding?.id}::uuid`,
+      );
+    }
   });
 });
 

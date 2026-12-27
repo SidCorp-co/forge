@@ -3,7 +3,7 @@
 // A closed issue's landing is replaced by the correction door instead (`merge-correction.ts`).
 
 import type { MergeRefusalCode } from '@forge/contracts/issues';
-import type { FileChange } from '@forge/contracts/landing-artifacts';
+import type { FileChange, MergedHead } from '@forge/contracts/landing-artifacts';
 import type { OutboxActor } from '@forge/contracts/outbox-events';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
@@ -55,9 +55,17 @@ export interface Forwarded {
   to: string;
 }
 
+interface ForwardArgs {
+  issueId: string;
+  actor: OutboxActor;
+  mergedAt: Date | null;
+  target: string | null;
+  head: MergedHead | null;
+}
+
 export async function forwardMark(
   tx: Tx,
-  args: { issueId: string; actor: OutboxActor; mergedAt: Date | null; target: string | null },
+  args: ForwardArgs,
   later: LaterLanding,
 ): Promise<{ result: MergeRecord; forwarded: Forwarded } | null> {
   const { held, named, placement } = later;
@@ -81,11 +89,7 @@ export async function forwardMark(
   return { result: await writeForward(tx, args, later), forwarded: { from: held, to: named } };
 }
 
-async function writeForward(
-  tx: Tx,
-  args: { issueId: string; actor: OutboxActor; mergedAt: Date | null; target: string | null },
-  later: LaterLanding,
-): Promise<MergeRecord> {
+async function writeForward(tx: Tx, args: ForwardArgs, later: LaterLanding): Promise<MergeRecord> {
   const { issueId, actor } = args;
   const [prior] = await tx
     .select({
@@ -106,6 +110,7 @@ async function writeForward(
     named: later.named,
     mergedAt: args.mergedAt,
     target: args.target,
+    head: args.head,
   });
   if (!prior || !wrote) {
     throw refuse(
@@ -124,7 +129,7 @@ async function writeForward(
   const after = {
     mergedAt: wrote.mergedAt,
     mergedCommitSha: wrote.mergedCommitSha,
-    mergedHead: null,
+    mergedHead: args.head,
     mergedPaths: null,
     mergedTarget: wrote.mergedTarget,
   };
@@ -165,6 +170,7 @@ export async function forwardStamp(
     actor: { hookActor: OutboxActor };
     mergedAt?: Date | null;
     target?: string;
+    head?: MergedHead | null;
     changedPaths?: { commit: string; changes: FileChange[] } | undefined;
   },
   preflight: {
@@ -180,7 +186,7 @@ export async function forwardStamp(
   const target = args.target ?? null;
   const moved = await forwardMark(
     tx,
-    { issueId: args.issue.id, actor, mergedAt: at, target },
+    { issueId: args.issue.id, actor, mergedAt: at, target, head: args.head ?? null },
     later,
   );
   if (!moved) return null;

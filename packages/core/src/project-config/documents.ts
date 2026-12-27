@@ -145,3 +145,18 @@ export function staleBase(baseRevision: number | null, storedRevision: number | 
     detail: `this write was based on ${base}, and the store holds ${stored}. Read it again and reapply the change; nothing was written.`,
   };
 }
+
+export function withDocumentlessAct(
+  refused: { ok: false; refusals: ApiRefusal[] },
+  raw: unknown,
+): { ok: false; refusals: ApiRefusal[] } {
+  if (!isRecord(raw) || !isRecord(raw.source) || raw.source.type !== 'none') return refused;
+  const act: ApiRefusal = {
+    code: 'SCHEMA_VIOLATION',
+    path: '',
+    detail:
+      'a project document is written whole (every part listed below), and a project with no repository records a delivery with no document at all: ' +
+      'POST /api/issues/:id/merge naming the delivery in `landing` (or `note`), then move the issue to `awaiting_release` and close it',
+  };
+  return { ok: false, refusals: [act, ...refused.refusals] };
+}

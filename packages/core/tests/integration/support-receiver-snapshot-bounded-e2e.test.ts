@@ -152,6 +152,9 @@ describe('a snapshot of a real-size thread stays under its stated bound and name
     expect(text, 'the points left out are named, with the door that reads them').toMatch(
       /\[\d+ more left out to keep this turn short \(.*\): read with support\.tree/,
     );
+    expect(text, 'points past the newest 40 are counted, not dropped in silence').toMatch(
+      /This thread's record is cut short: \d+ older points of this thread.* are not listed above/,
+    );
   });
 
   it('a busy thread, several 14 KB messages arriving while a turn runs, stays bounded per turn and says why it is large', async () => {

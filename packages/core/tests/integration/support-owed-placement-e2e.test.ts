@@ -22,7 +22,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-voice-person.ts
 // @direct-test-of packages/core/src/support/master-thread-read.ts
 // @direct-test-of packages/core/src/masters/owed-room-asks.ts
-// ISS-2288 c103 and ISS-2193 c1, c4, c5: what is owed follows the room's answers mode and the receiver's placement,
+// ISS-2288 c103, FB-1458 and ISS-2193 c1, c4, c5: what is owed follows the room's answers mode and the receiver's placement,
 // and every owed message is shown to its master.
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 180_000 });
@@ -190,6 +190,21 @@ describe('ISS-2288 c103: in a room its binding answers by mention only, an untag
       expect(line).not.toContain(toJarvis);
       expect(line).not.toContain(toNobody);
       expect(line).toContain(tagged);
+
+      await db.execute(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, external_id, created_at)
+        VALUES (${epodRoom}::uuid, ${epod}::uuid, ${T}, 'routed', 'session', 'master_post',
+                ${JSON.stringify({ text: 'rồi ạ', answers: [tagged] })}::jsonb, 'sent-followup', ${new Date(now - 150 * MIN).toISOString()}::timestamptz)`);
+      const followUp = await message({
+        roomId: epodRoom,
+        projectId: epod,
+        thread: T,
+        text: 'thế bao giờ có số',
+        voiced: [epod],
+        min: 140,
+        addressed: 'nobody',
+      });
+      const after = (await roomMessagesOwed(epod)).filter((m) => m.thread === T).map((m) => m.id);
+      expect(after, 'the follow-up in an answered thread is left out').toEqual([followUp]);
     } finally {
       await db.execute(
         sql`UPDATE integration_bindings SET config = ${JSON.stringify(binding?.config)}::jsonb WHERE id = ${String(binding?.id)}::uuid`,

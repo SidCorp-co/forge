@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   type ReceiverPlan,
+  type ReceiverState,
   readMessages,
   readMessagesInRange,
   receiverStateOf,
@@ -112,6 +113,19 @@ function within(
     ...(keep === 'head' && note ? [note] : []),
   ].join('\n');
   return { text, bytes: bytes(text) };
+}
+
+function cutShort(left: ReceiverState['leftOut'], readAt: string): string[] {
+  if (!left) return [];
+  const named = [
+    [left.points, 'older points of this thread'],
+    [left.otherThreads, "older points of the room's other threads"],
+    [left.openAsks, 'older open asks'],
+    [left.decisions, 'older decisions'],
+  ]
+    .flatMap(([n, what]) => (n ? [`${n} ${what}`] : []))
+    .join(', ');
+  return [`This thread's record is cut short: ${named} are not listed above. ${readAt}.`];
 }
 
 const section = (title: string, f: Within, empty: boolean): string =>
@@ -377,6 +391,7 @@ export async function receiverTurnText(
       `${since ? 'Turns of the thread since your last turn' : 'Earlier turns of the thread'}:\n${
         shown.length ? history.text : '(none)'
       }`,
+      ...cutShort(state.leftOut, door('{"node":"<node id>"}')),
       ...facts.lines,
       `Place now (thread ${t.thread}):\n${placeText}`,
     );

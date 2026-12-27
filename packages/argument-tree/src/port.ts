@@ -12,6 +12,7 @@ import type {
   TreeBranchView,
   TreeDecisionView,
   TreeNodeState,
+  TreeNodesView,
   TreeNodeView,
   TreePrecedentsView,
   TreeRefusal,
@@ -42,6 +43,7 @@ export interface NodesQuery {
   states?: readonly TreeNodeState[] | undefined;
   archived?: 'include' | 'only' | undefined;
   across?: 'room' | undefined;
+  after?: string | undefined;
 }
 
 export type BranchBy = { message: string } | { node: string };
@@ -60,7 +62,7 @@ export interface TreePort {
   settleAsk(call: TreeCall, askId: string, req: SettleAskRequest): Promise<TreeOutcome<TreeAskView>>;
   recordDecision(call: TreeCall, req: RecordDecisionRequest): Promise<TreeOutcome<DecisionRecorded>>;
   markArchive(call: TreeCall, nodeId: string, req: ArchiveRequest): Promise<TreeOutcome<TreeNodeView>>;
-  readNodes(call: TreeCall, q: NodesQuery): Promise<TreeOutcome<TreeNodeView[]>>;
+  readNodes(call: TreeCall, q: NodesQuery): Promise<TreeOutcome<TreeNodesView>>;
   readOpenAsks(call: TreeCall): Promise<TreeOutcome<TreeAskView[]>>;
   readDecisions(call: TreeCall): Promise<TreeOutcome<TreeDecisionView[]>>;
   readUnplaced(call: TreeCall): Promise<TreeOutcome<UnplacedView>>;

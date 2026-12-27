@@ -7,6 +7,7 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import type { RoomIncidentOwed } from '../masters/index.js';
 import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
+import { placedProjectsOf } from './placed-owner.js';
 import { threadDecisionLines } from './room-incident-careful.js';
 import { type IncidentRow, shownIncidents } from './room-incident-store.js';
 import type { PostRead } from './room-incident-watch.js';
@@ -93,7 +94,7 @@ async function deliveredMasterAnswerSinceComplaint(
 interface RoomReading {
   room: RoomRow;
   voiced: boolean;
-  projectOf: (thread: string) => string;
+  tells: (thread: string) => Promise<boolean>;
 }
 
 async function roomReading(roomId: string, projectId: string): Promise<RoomReading | null> {
@@ -104,7 +105,29 @@ async function roomReading(roomId: string, projectId: string): Promise<RoomReadi
     mastersOfVoicedRoom(room, voice),
     threadProjectsOf(room),
   ]);
-  return { room, voiced: masters.includes(projectId), projectOf };
+  const tells = async (thread: string): Promise<boolean> => {
+    if (room.kind === 'operations' && room.scope === 'forge')
+      return projectOf(thread) === projectId;
+    if (masters.length < 2) return true;
+    const placed = await placedOnThread(room.rid, thread);
+    return placed.size > 0 ? placed.has(projectId) : room.projectId === projectId;
+  };
+  return { room, voiced: masters.includes(projectId), tells };
+}
+
+async function placedOnThread(rid: string, thread: string): Promise<Set<string>> {
+  const messages = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+    .where(
+      and(
+        eq(supportRooms.rid, rid),
+        eq(supportActions.thread, thread),
+        eq(supportActions.kind, 'message_in'),
+      ),
+    );
+  return new Set([...(await placedProjectsOf(messages)).values()].flat());
 }
 
 export async function incidentsOwedTo(projectId: string): Promise<RoomIncidentOwed[]> {
@@ -124,10 +147,7 @@ async function owedOf(
 ): Promise<RoomIncidentOwed | null> {
   const read = await reading;
   if (!read?.voiced) return null;
-  const { room } = read;
-  if (room.kind === 'operations' && room.scope === 'forge') {
-    if (read.projectOf(i.thread) !== projectId) return null;
-  }
+  if (!(await read.tells(i.thread))) return null;
   const careful = i.state === 'standing' && !i.stoppedAt && i.signal === ROOM_INCIDENT_CAREFUL;
   if (careful && (await deliveredMasterAnswerSinceComplaint(i, projectId))) return null;
   return {

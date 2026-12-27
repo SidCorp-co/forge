@@ -78,6 +78,7 @@ const host = {
   files: new Map<string, string>(),
   /** The files each commit changed against its parent. */
   commits: new Map<string, string[]>(),
+  contains: new Map<string, string[]>(),
 };
 const branchesAsked: string[] = [];
 
@@ -103,6 +104,9 @@ vi.mock('../../src/release-batch/ancestry-source.js', async (importOriginal) => 
         const files = host.commits.get(sha);
         if (!files) return { why: `no commit ${sha}` };
         return { files, changes: files.map((path) => ({ path, change: 'changed' })) };
+      },
+      async compare(base: string, head: string) {
+        return host.contains.get(head)?.includes(base) ? 'ahead' : 'diverged';
       },
       async compareFiles() {
         return { why: 'no merge check base is planted' };
@@ -184,6 +188,7 @@ beforeEach(() => {
     [`${PATH}@${NEVER_LANDED}`, V2],
   ]);
   host.commits = new Map();
+  host.contains = new Map();
   branchesAsked.length = 0;
 });
 
@@ -410,6 +415,23 @@ describe('ISS-1437 a batch issue is marked on the version recorded from its batc
     const unrecorded = await mark(issue, OWN);
     expect(refusal(unrecorded)).toEqual(['CONTRACT_VERSION_UNRECORDED /commit']);
     expect(detailOf(unrecorded)).toContain(`sourceRef: "${PATH}@${OWN}"`);
+  });
+
+  it('marks an intermediate head once a decided version of a later head contains it (ISS-1573)', async () => {
+    const [mid, end] = ['80c32ab59c'.repeat(4), '4b26acf85e'.repeat(4)];
+    const V6 = schemaOf({ mid: { type: 'string' } });
+    const V7 = schemaOf({ mid: { type: 'string' }, end: { type: 'string' } });
+    host.onMain.add(mid).add(end);
+    host.files.set(`${PATH}@${mid}`, V6).set(`${PATH}@${end}`, V7);
+    host.commits.set(mid, [PATH]);
+    const issue = await issueAt(15731);
+    const recorded = ok(await upload(V7, `${PATH}@${end}`), 201);
+    ok(await decide(recorded.version.contractVersion));
+
+    expect(refusal(await mark(issue, mid))).toEqual(['CONTRACT_VERSION_UNRECORDED /commit']);
+
+    host.contains.set(end, [mid]);
+    ok(await mark(issue, mid));
   });
 });
 

@@ -166,7 +166,7 @@ export function runContract(name: string, factory: Factory): void {
       const root = first.placed[0]?.node.id as string;
       must(await tool('place', { message: m(2), acts: [{ act: 'attach', node: root, kind: 'proposal', statement: 'Ship once the invoice export is checked' }] }));
       const wait = must(await tool('place', { message: m(3), acts: [{ act: 'open', kind: 'wait', statement: 'Legal owes the refund policy wording' }, { act: 'reparent', node: root, parent: null }] }));
-      const nodes = must(await tool('nodes', {})) as unknown[];
+      const { nodes } = must(await tool('nodes', {})) as { nodes: unknown[] };
       await expect(JSON.stringify(normalise(nodes), null, 2)).toMatchFileSnapshot(expected('bc2-nodes.json'));
       await expect(JSON.stringify(normalise(wait), null, 2)).toMatchFileSnapshot(expected('bc2-two-act-placement.json'));
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'open', kind: 'fact', statement: text[7] }] }))).toEqual(['TREE_STATEMENT_COPIES_MESSAGE /acts/0/statement']);
@@ -177,7 +177,7 @@ export function runContract(name: string, factory: Factory): void {
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'open', kind: 'fact', statement: 'the refund fix again', fields: { issue: 'iss-1' } }] }))).toEqual(['TREE_ROOT_SUBJECT_HELD /acts/0/fields']);
       const again = must(await tool('place', { message: m(1), acts: [{ act: 'open', kind: 'question', statement: 'Whether the refund fix ships today', fields: { issue: 'ISS-1' } }] })) as { already: boolean };
       expect(again.already).toBe(true);
-      expect((must(await tool('nodes', {})) as unknown[]).length).toBe(nodes.length);
+      expect((must(await tool('nodes', {})) as { nodes: unknown[] }).nodes.length).toBe(nodes.length);
       const before = JSON.stringify(normalise(must(await tool('nodes', { state: ['open', 'waiting', 'closed'] }))));
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'open', kind: 'fact', statement: 'a good first act' }, { act: 'close', node: UNKNOWN, state: 'closed' }] }))).toEqual(['TREE_NODE_UNKNOWN /acts/1/node']);
       expect(JSON.stringify(normalise(must(await tool('nodes', { state: ['open', 'waiting', 'closed'] }))))).toBe(before);
@@ -237,10 +237,10 @@ export function runContract(name: string, factory: Factory): void {
       expect(pre.precedents.map((p) => [p.subject, p.matchedOn])).toEqual([['refund approval limit', ['kind']]]);
       const root = ((must(await tool('place', { message: m(1), acts: [{ act: 'open', kind: 'question', statement: 'Whether the refund fix ships today' }] })) as { placed: { node: { id: string } }[] }).placed[0]?.node.id) as string;
       const ask2 = must(await tool('ask', { person: ANN, subject: 'ship timing', statement: 'When does it ship?', node: root })) as { id: string };
-      expect((must(await tool('nodes', { state: 'waiting' })) as { id: string }[]).length).toBe(1);
+      expect((must(await tool('nodes', { state: 'waiting' })) as { nodes: { id: string }[] }).nodes.length).toBe(1);
       expect(codes(await tool('archive', { marked: true }, { node: root }))).toEqual(['TREE_ARCHIVE_NOT_CLOSED /node']);
       must(await tool('settle', { state: 'expired' }, { askId: ask2.id }));
-      expect((must(await tool('nodes', { state: 'waiting' })) as unknown[]).length).toBe(0);
+      expect((must(await tool('nodes', { state: 'waiting' })) as { nodes: unknown[] }).nodes.length).toBe(0);
       must(await tool('decision', { decidedBy: ANN, subject: 'ship timing', statement: 'It ships after the export check', evidence: [m(2)], node: root }));
       expect(codes(await tool('place', { message: m(7), acts: [{ act: 'close', node: root, state: 'closed' }] }))).toEqual(['TREE_DECISION_HOLDS /acts/0/node']);
       expect(codes(await tool('decision', { decidedBy: `user:${ANN}`, subject: 'printed key rule', statement: 'A decision may name its person by the printed key', evidence: [m(2)] }))).toEqual(['ok']);
@@ -255,8 +255,8 @@ export function runContract(name: string, factory: Factory): void {
       expect(codes(await tool('place', { message: m(1), acts: [{ act: 'open', kind: 'bogus', statement: 'a statement' }] })).join()).toContain('SUPPORT_REFUSED /body/acts/0');
       const dm: TreeCall = { conversation: DIRECT, actor: 'agent' };
       must(await tools.call(dm, { door: 'place', payload: { message: m(20), acts: [{ act: 'open', kind: 'fact', statement: 'Ann has a note on the export' }] } }));
-      expect(((must(await tool('nodes', {})) as unknown[]).length)).toBe(0);
-      expect(((must(await tools.call(dm, { door: 'nodes', payload: {} })) as unknown[]).length)).toBe(1);
+      expect(((must(await tool('nodes', {})) as { nodes: unknown[] }).nodes.length)).toBe(0);
+      expect(((must(await tools.call(dm, { door: 'nodes', payload: {} })) as { nodes: unknown[] }).nodes.length)).toBe(1);
       const gone = await tools.call({ conversation: UNKNOWN, actor: 'agent' }, { door: 'nodes', payload: {} });
       expect(codes(gone)).toEqual(['TREE_NODE_UNKNOWN /conversation']);
       close();

@@ -119,8 +119,22 @@ export async function readNodes(viewer: Channel, opts: NodesOptions): Promise<Tr
   return (await readNodePage(viewer, opts)).nodes;
 }
 
-export async function readOpenAsks(viewer: Channel): Promise<TreeAskView[]> {
-  const rows = await db
+export async function readEveryNode(viewer: Channel, opts: NodesOptions): Promise<TreeNodeView[]> {
+  const all: TreeNodeView[] = [];
+  let after: string | undefined;
+  do {
+    const page = await readNodePage(viewer, { ...opts, after });
+    all.push(...page.nodes);
+    after = page.next ?? undefined;
+  } while (after);
+  return all;
+}
+
+export async function readOpenAsks(
+  viewer: Channel,
+  opts: { every?: boolean } = {},
+): Promise<TreeAskView[]> {
+  const query = db
     .select()
     .from(conversationAsks)
     .where(
@@ -130,14 +144,15 @@ export async function readOpenAsks(viewer: Channel): Promise<TreeAskView[]> {
         visibleIn(viewer, conversationAsks, projectWideAsk),
       ),
     )
-    .orderBy(asc(conversationAsks.reservedAt))
-    .limit(TREE_LIMITS.listMax);
+    .orderBy(asc(conversationAsks.reservedAt));
+  const rows = await (opts.every ? query : query.limit(TREE_LIMITS.listMax));
   return rows.map(askView);
 }
 
 export async function readEffectiveDecisions(
   viewer: Channel,
   cited: readonly string[] = [],
+  opts: { every?: boolean } = {},
 ): Promise<TreeDecisionView[]> {
   const citing =
     cited.length === 0
@@ -149,7 +164,7 @@ export async function readEffectiveDecisions(
             sql`, `,
           )}]::uuid[]`,
         );
-  const rows = await db
+  const query = db
     .select()
     .from(conversationDecisions)
     .where(
@@ -164,8 +179,8 @@ export async function readEffectiveDecisions(
         ),
       ),
     )
-    .orderBy(asc(conversationDecisions.createdAt))
-    .limit(TREE_LIMITS.listMax);
+    .orderBy(asc(conversationDecisions.createdAt));
+  const rows = await (opts.every ? query : query.limit(TREE_LIMITS.listMax));
   return rows.map(decisionView);
 }
 

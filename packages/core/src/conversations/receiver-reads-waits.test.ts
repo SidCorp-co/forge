@@ -16,7 +16,7 @@ const node = (id: string, kind: string, state: string, at: string) => ({
 vi.mock('../db/client.js', () => ({ db: {} }));
 vi.mock('./tree-shared.js', () => ({ channelOf: async () => ({ id: 'c1', siblings: [] }) }));
 vi.mock('./tree-read.js', () => ({
-  readNodes: async () => [
+  readEveryNode: async () => [
     node('wait-open', 'wait', 'open', '2026-12-24T01:00:00Z'),
     node('wait-done', 'wait', 'closed', '2026-12-24T02:00:00Z'),
     node('wait-dropped', 'wait', 'dropped', '2026-12-24T02:30:00Z'),

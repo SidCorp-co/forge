@@ -26,7 +26,7 @@ runContract('postgres sink (over an in-memory fake of core\'s service)', async (
     settleAsk: (conv, ask, req) => engine.settleAsk(call(conv), ask, req),
     recordDecision: (actor, conv, req) => engine.recordDecision(call(conv, actor), req),
     markArchive: (conv, node, req) => engine.markArchive(call(conv), node, req),
-    readNodes: async (v, q) => value(await engine.readNodes(call(v.id), q)),
+    readNodePage: async (v, q) => value(await engine.readNodes(call(v.id), q)),
     readOpenAsks: async (v) => value(await engine.readOpenAsks(call(v.id))),
     readEffectiveDecisions: async (v) => value(await engine.readDecisions(call(v.id))),
     readUnplaced: async (v) => value(await engine.readUnplaced(call(v.id))),

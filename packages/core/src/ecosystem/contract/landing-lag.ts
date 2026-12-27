@@ -174,6 +174,29 @@ async function heldAt(
 
 const decided = (v: Recorded | null): v is Recorded => v !== null && v.approval !== 'proposed';
 
+const LATER_VERSIONS_ASKED = 8;
+
+async function heldByLaterHead(
+  host: Host,
+  versions: readonly Recorded[],
+  s: ContractSource,
+  commit: string,
+): Promise<Recorded | null> {
+  const later = versions
+    .filter((v) => v.contractSlug === s.contract && decided(v))
+    .flatMap((v) => {
+      const ref = sourceRefOf(v);
+      const at = ref ? splitRef(ref) : null;
+      return at && at.path === s.path && !sameCommit(at.commit, commit) ? [{ v, at }] : [];
+    })
+    .slice(0, LATER_VERSIONS_ASKED);
+  for (const { v, at } of later) {
+    const read = await host.compare(commit, at.commit).catch(() => null);
+    if (read === 'ahead') return v;
+  }
+  return null;
+}
+
 /**
  * The mark's refusal where the landing at `commit` changed a published contract's source file and
  * no decided version holds that file as the commit left it, or as the head of the batch it landed
@@ -213,7 +236,8 @@ export async function landingLagRefusal(
       if (own === 'unread') continue;
       const atHead = batchHead && !decided(own) ? await heldAt(host, versions, s, batchHead) : null;
       const later = atHead === 'unread' ? null : atHead;
-      const held = decided(own) ? own : decided(later) ? later : (own ?? later);
+      const recorded = decided(own) ? own : decided(later) ? later : null;
+      const held = recorded ?? (await heldByLaterHead(host, versions, s, commit)) ?? own ?? later;
       landed.push({ ...s, held: held ? { version: held.version, approval: held.approval } : null });
     }
   } catch {

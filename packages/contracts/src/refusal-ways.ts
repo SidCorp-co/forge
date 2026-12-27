@@ -350,7 +350,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: HOLDER,
 	},
 	DESIGN_NOT_DELIVERED: {
-		way: "get the issue's design revisions approved; a design-only issue closes once they are",
+		way: "get the issue's design revisions approved; a design-only issue closes once they are, and delivered work of any other kind is marked, moved to `awaiting_release` and closed",
 		opens: "the approver of the workflow design",
 	},
 	OPEN_QUESTIONS: {

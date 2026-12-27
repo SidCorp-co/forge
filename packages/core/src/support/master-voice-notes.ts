@@ -24,9 +24,12 @@ import { closesCarriedNote } from './thread-answer.js';
  */
 const droppedByAgeBound = sql`${supportActions.output}->'dropped'->>'why' LIKE 'it waited more than % with no turn answering it'`;
 
-const noticeProject = sql<
-  string | null
->`COALESCE(${supportActions.input}->'ownerNotice'->>'projectId', ${supportActions.input}->'reminder'->>'projectId')`;
+const noticeProject = sql<string | null>`COALESCE(
+  ${supportActions.input}->'ownerNotice'->>'projectId',
+  ${supportActions.input}->'reminder'->>'projectId',
+  (SELECT min(p.id::text) FROM projects p
+    WHERE ${supportActions.input}->>'check' = (${supportActions.input}->'ownerNotice'->>'kind') || '-' || p.slug
+    HAVING count(*) = 1))`;
 
 export async function moveCheckNoticesToTheirProjects(): Promise<string[]> {
   const moved = await db

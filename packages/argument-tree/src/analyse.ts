@@ -2,6 +2,7 @@
 
 import { cuesOf, labelledSecret } from './meaning.js';
 import { subjectCovers } from './rules.js';
+import type { TreeNodeView } from '@forge/contracts/conversation-tree';
 import type { TreeCall, TreeOutcome, TreePort } from './port.js';
 
 export const ANALYSIS_KINDS = ['secret', 'ruling', 'follow-up', 'question', 'routing-hint'] as const;
@@ -57,9 +58,15 @@ export async function analyseMessage(
     .map((d) => d.id);
   let routeTo: { node: string; statement: string }[] = [];
   if (!m.placed) {
-    const open = await port.readNodes(call, {});
-    if (!open.ok) return open;
-    routeTo = open.value
+    const open: TreeNodeView[] = [];
+    let after: string | undefined;
+    do {
+      const page = await port.readNodes(call, { after });
+      if (!page.ok) return page;
+      open.push(...page.value.nodes);
+      after = page.value.next ?? undefined;
+    } while (after);
+    routeTo = open
       .filter((n) => subjectCovers({ subject: n.statement, kind: null }, m.content))
       .slice(0, 3)
       .map((n) => ({ node: n.id, statement: n.statement }));

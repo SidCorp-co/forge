@@ -120,9 +120,9 @@ export function createToolset(port: TreePort) {
         case 'nodes': {
           const r = refusedShape(door, payload, treeNodesQuerySchema);
           if (!r.ok) return r.out;
-          const { state, archived, across } = r.value;
+          const { state, archived, across, after } = r.value;
           const states = state === undefined ? undefined : Array.isArray(state) ? state : [state];
-          return port.readNodes(call, { states, archived, across });
+          return port.readNodes(call, { states, archived, across, after });
         }
         case 'asks':
           return port.readOpenAsks(call);

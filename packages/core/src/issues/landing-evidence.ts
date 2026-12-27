@@ -65,6 +65,27 @@ const SHAPE_OF_SOURCE: Readonly<Record<SourceType, LandingShape>> = {
 export const SOURCE_UNDECLARED =
   'this project declares no project document, so its `source.type` — whether its work lands in git — is unknown and nothing says how to read the evidence a mark names. Declare it with PUT /api/projects/:id/config (`source.type` `git`, `storefront` or `none`)';
 
+export function undeclaredLandingShape(mark: {
+  landing?: string | undefined;
+  note?: string | undefined;
+  commit?: string | undefined;
+  changedPaths?: unknown;
+  adoptions?: readonly string[] | undefined;
+  contracts?: readonly string[] | undefined;
+}): LandingShape | null {
+  const delivery = Boolean(mark.landing?.trim() || mark.note?.trim());
+  const code = mark.commit || mark.changedPaths || mark.adoptions || mark.contracts?.length;
+  return delivery && !code ? 'outside_git' : null;
+}
+
+export function sourceUndeclaredFor(issueId: string): string {
+  return (
+    `${SOURCE_UNDECLARED}. Where this project has no repository and the issue was delivered as an act ` +
+    `outside one, no document is needed: POST /api/issues/${issueId}/merge naming the delivery in ` +
+    '`landing` (or `note`), with no `commit`, `changedPaths`, `contracts` or `adoptions`'
+  );
+}
+
 /** `null` where the project declares no document. A stored type no schema admits is refused by name. */
 export function landingShapeOf(sourceType: string | null): LandingShape | null {
   if (sourceType === null) return null;

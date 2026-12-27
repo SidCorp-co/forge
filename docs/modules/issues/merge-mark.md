@@ -157,6 +157,10 @@ evidence out). The columns alone cannot tell `{}` from a mark at a commit the re
 vouch for, since no column holds an asserted claim, so the trail is read: a mark whose commit claim
 stands there is never written over by another.
 
+On a project that releases through change requests the landing is the host's merge
+(`packages/core/src/issues/host-mark.ts:hostMergeOfMark`). One that holds the marked commit moves the mark forward by the same
+rule, carrying its request's head (`packages/core/src/issues/merge-marker.ts:applyMergeMarker`).
+
 ## A merge stamps only the issues it landed
 
 A link is what a change request says it delivers; the commit is what landed. Every stamp a change
@@ -585,8 +589,10 @@ source of truth) and `none` (no managed source) land `outside_git`; any other st
 by name. On `git` a named commit is read from the repository and a release reads a landing commit's
 changed paths; `changedPaths` describe a commit, so outside git they are refused
 `CHANGED_PATHS_NOT_THIS_SHAPE`. A project with no project document has no shape (`null`), and the mark
-writer refuses its marks `PROJECT_DOCUMENT_NOT_FOUND`, naming the document to declare; the issue
-detail answers `landingShape: null`. Nothing defaults an undeclared project to `git`. The release chain
+writer takes only a mark naming the delivery alone (`landing` or `note`, no commit, paths, contracts
+or adoptions), read as outside git, since Forge knows no repository there
+(`packages/core/src/issues/landing-evidence.ts:undeclaredLandingShape`). Any other mark is refused
+`PROJECT_DOCUMENT_NOT_FOUND`, naming both acts; the issue detail answers `landingShape: null`. Nothing defaults an undeclared project to `git`. The release chain
 is NOT the discriminator: a one-entry chain (`publish`) says how a release is deployed, and forge-dev
 is such a project and lands every change in git.
 

@@ -9,13 +9,15 @@
 // (`thread-answer.ts:postSettlesOwed`): a later answer of ITS thread that is to it (the room agent's reply; a master's
 // post that is no report, a stated silence), settles it by time (ISS-2193). A row of another thread settles nothing.
 
-import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, min, ne, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportChannelSwitches } from '../db/schema-support-switches.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { roomsOnRid } from './store.js';
 import {
+  answersThread,
+  MASTER_SETTLE,
   postAnswersOf,
   postProjectOf,
   postPromisedOf,
@@ -75,11 +77,35 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
 }
 
 /**
- * Whether a message of a room whose binding answers only mentions is a wait (ISS-2288 c103): only one that mentions
- * the room's bot, the master's voice (`inbound.ts:addressedOf` recorded `you`). A message addressed to someone else
- * (`others`: an @jarvis question) or to nobody is the room's talk, never owed, overdue or briefed.
+ * In a mention-only room a wait mentions the bot (ISS-2288 c103), or mentions nobody in a thread the bot has
+ * answered in (ISS-985); a message to others (an @jarvis question) is the room's talk, never owed.
  */
-const heardByMention = (addressed: unknown): boolean => addressed === 'you';
+const heardByMention = (r: HeardRow, answeredFrom: ReadonlyMap<string, number>): boolean => {
+  const { addressed } = inputOf(r);
+  if (addressed === 'you') return true;
+  const since = answeredFrom.get(r.thread);
+  return addressed === 'nobody' && since !== undefined && since < r.createdAt.getTime();
+};
+
+async function botAnsweredFrom(
+  roomIds: readonly string[],
+  threads: readonly string[],
+): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ thread: supportActions.thread, at: min(supportActions.createdAt) })
+    .from(supportActions)
+    .where(
+      and(
+        inArray(supportActions.roomId, [...roomIds]),
+        inArray(supportActions.thread, [...threads]),
+        isNotNull(supportActions.externalId),
+        answersThread,
+        ne(supportActions.tool, MASTER_SETTLE),
+      ),
+    )
+    .groupBy(supportActions.thread);
+  return new Map(rows.flatMap((r) => (r.at ? [[r.thread, r.at.getTime()]] : [])));
+}
 
 /**
  * The person's messages among `rows`, and which of them nothing has settled. `forProject` reads which room answers by
@@ -111,16 +137,18 @@ export async function personsReading(
     );
   const bots = new Set([...outside, ...flagged].flatMap((b) => (b.key ? [b.key] : [])));
   const records = await roomsOnRid(rid);
-  // a room whose binding answers only mentions owes a message only where it mentions the room's bot (c103)
   const mentionsOnly = new Map<string, boolean>();
   for (const rec of records)
     mentionsOnly.set(rec.id, answersOfConfig({ rid }, await supportConfigOf(rec)) === 'mentions');
   const own = forProject ? records.find((rec) => rec.projectId === forProject) : undefined;
+  const answeredFrom = [...mentionsOnly.values()].some(Boolean)
+    ? await botAnsweredFrom(roomIds, [...new Set(rows.map((r) => r.thread))])
+    : new Map<string, number>();
   const persons = rows.filter((r) => {
     const i = inputOf(r);
     if (i.bot === true) return false; // the chat server's own flag on the account, a recorded fact
     if (i.context === true) return false; // kept as the thread's context, handed to no turn
-    if (mentionsOnly.get(own?.id ?? r.roomId) && !heardByMention(i.addressed)) return false;
+    if (mentionsOnly.get(own?.id ?? r.roomId) && !heardByMention(r, answeredFrom)) return false;
     if (r.actorKey && bots.has(r.actorKey)) return false;
     return true;
   });

@@ -22,6 +22,7 @@ import {
   type TreeFields,
   type TreeNodeKind,
   type TreeNodeState,
+  type TreeNodesView,
   type TreeNodeView,
   type TreePlaceAct,
   type TreePlaceActRequest,
@@ -904,15 +905,24 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
   const effectiveOf = (v: TreeViewer): DecisionDoc[] =>
     decisions().filter((d) => d.state === 'effective' && inScope(v, d.projectId) && visibleIn(v, d, decisionWide(d)));
 
-  const readNodes = (call: TreeCall, q: NodesQuery): TreeOutcome<TreeNodeView[]> =>
+  const readNodes = (call: TreeCall, q: NodesQuery): TreeOutcome<TreeNodesView> =>
     withViewer(call, (v) => {
       const states: readonly TreeNodeState[] = q.states && q.states.length > 0 ? q.states : ['open', 'waiting'];
       const rooms = q.across === 'room' ? [v.id, ...v.siblings] : [v.id];
       const rows = nodes()
         .filter((n) => rooms.includes(n.conversationId) && states.includes(n.state))
         .filter((n) => (q.archived === 'include' ? true : q.archived === 'only' ? archivedNow(n) : !archivedNow(n)))
-        .slice(0, TREE_LIMITS.listMax);
-      return ok(rows.map(nodeView));
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+      const after = q.after ? nodes().find((n) => n.id === q.after && rooms.includes(n.conversationId)) : null;
+      const rest =
+        after === null
+          ? rows
+          : after === undefined
+            ? []
+            : rows.filter((n) => (n.createdAt.localeCompare(after.createdAt) || n.id.localeCompare(after.id)) > 0);
+      const page = rest.slice(0, TREE_LIMITS.listMax).map(nodeView);
+      const capped = rest.length > page.length;
+      return ok({ nodes: page, capped, next: capped ? (page.at(-1)?.id ?? null) : null });
     });
 
   const readUnplaced = (call: TreeCall): TreeOutcome<UnplacedView> =>

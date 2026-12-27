@@ -5,7 +5,7 @@ import type {
 } from '@forge/contracts/conversation-tree';
 import { TREE_NODE_STATES } from '@forge/contracts/conversation-tree';
 import { db } from '../db/client.js';
-import { readBranch, readEffectiveDecisions, readNodes, readOpenAsks } from './tree-read.js';
+import { readBranch, readEffectiveDecisions, readEveryNode, readOpenAsks } from './tree-read.js';
 import { channelOf } from './tree-shared.js';
 
 const ENDED: ReadonlySet<string> = new Set(['decided', 'closed', 'dropped']);
@@ -97,8 +97,8 @@ export async function messageReadsOf(
   if (!read.ok || !read.value.message?.placed) return null;
   const { path, details, openAsks, decisions } = read.value;
   const on = new Set([...path, ...details].map((n) => n.id));
-  const asks = [...openAsks].sort(nearFirst(conversationId, on));
-  const standing = [...decisions].sort(nearFirst(conversationId, on));
+  const asks = [...openAsks].reverse().sort(nearFirst(conversationId, on));
+  const standing = [...decisions].reverse().sort(nearFirst(conversationId, on));
   const left = {
     openAsks: Math.max(0, asks.length - READS_LISTED_MAX),
     decisions: Math.max(0, standing.length - READS_LISTED_MAX),
@@ -118,6 +118,8 @@ export interface ReceiverState {
   otherThreads: (HandedPoint & { parent: string | null; thread: string })[];
   openAsks: HandedAsk[];
   decisions: HandedDecision[];
+  /** What stands but is not listed here, past the newest of each list. */
+  leftOut?: { points: number; otherThreads: number; openAsks: number; decisions: number };
 }
 
 /** `since`: only the points touched and the decisions made after that instant; the open asks stay whole. */
@@ -129,32 +131,40 @@ export async function receiverStateOf(
   if (!channel)
     throw new Error(`conversations: ${conversationId} is gone; its tree cannot be read`);
   const [nodes, roomOpen, asks, decisions] = await Promise.all([
-    readNodes(channel, { states: TREE_NODE_STATES }),
+    readEveryNode(channel, { states: TREE_NODE_STATES }),
     channel.siblings.length
-      ? readNodes(channel, { states: ['open', 'waiting'], across: 'room' })
+      ? readEveryNode(channel, { states: ['open', 'waiting'], across: 'room' })
       : Promise.resolve([] as TreeNodeView[]),
-    readOpenAsks(channel),
-    readEffectiveDecisions(channel),
+    readOpenAsks(channel, { every: true }),
+    readEffectiveDecisions(channel, [], { every: true }),
   ]);
   // a wait whose work is done reads settled: only the live waits of the thread are listed (ISS-2111)
   const listed = nodes.filter((n) => !(n.kind === 'wait' && ENDED.has(n.state)));
-  const newest = [...listed]
+  const touched = listed
     .filter((n) => since === null || n.lastTouchedAt > since)
-    .sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt))
-    .slice(-STATE_LISTED_MAX);
+    .sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt));
+  const newest = touched.slice(-STATE_LISTED_MAX);
   const near = new Set(newest.map((n) => n.id));
-  const others = roomOpen
+  const elsewhere = roomOpen
     .filter((n) => n.conversation !== conversationId)
-    .sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt))
-    .slice(-STATE_LISTED_MAX);
+    .sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt));
+  const others = elsewhere.slice(-STATE_LISTED_MAX);
+  const rank = nearFirst(conversationId, near);
+  const standing = decisions.filter((d) => since === null || d.recordedAt > since);
+  const openAsks = [...asks].reverse().sort(rank);
+  const decided = [...standing].reverse().sort(rank);
+  const past = (n: number) => Math.max(0, n - STATE_LISTED_MAX);
+  const leftOut = {
+    points: past(touched.length),
+    otherThreads: past(elsewhere.length),
+    openAsks: past(openAsks.length),
+    decisions: past(decided.length),
+  };
   return {
     points: newest.map((n) => ({ ...pointOf(n), parent: n.parent })),
     otherThreads: others.map((n) => ({ ...pointOf(n), parent: n.parent, thread: n.conversation })),
-    openAsks: [...asks].sort(nearFirst(conversationId, near)).slice(0, STATE_LISTED_MAX).map(askOf),
-    decisions: [...decisions]
-      .filter((d) => since === null || d.recordedAt > since)
-      .sort(nearFirst(conversationId, near))
-      .slice(0, STATE_LISTED_MAX)
-      .map(decisionOf),
+    openAsks: openAsks.slice(0, STATE_LISTED_MAX).map(askOf),
+    decisions: decided.slice(0, STATE_LISTED_MAX).map(decisionOf),
+    ...(Object.values(leftOut).some((n) => n > 0) ? { leftOut } : {}),
   };
 }

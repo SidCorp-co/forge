@@ -15,6 +15,7 @@ import {
   parseVersionedDocument,
   pointer,
   staleBase,
+  withDocumentlessAct,
 } from './documents.js';
 import {
   type PolicyDocument,
@@ -227,11 +228,6 @@ export function writeProjectConfig(input: {
 const gatesJson = (doc: unknown): string =>
   stableStringify(isRecord(doc) && doc.gates !== undefined ? doc.gates : null);
 
-/**
- * A project document write. Only the gates door (`gates.ts:writeGates`) passes `gates`, whose `also`
- * records the change in the write's transaction; any other write that changes `gates` is refused
- * GATES_WRITTEN_THROUGH_THEIR_DOOR, so no change to a project's gates goes unrecorded (REQ-76 BC-12).
- */
 export async function writeProjectDocument(input: {
   projectId: string;
   /** Null is Forge itself. */
@@ -250,7 +246,7 @@ export async function writeProjectDocument(input: {
   }
   const claimedId = isRecord(raw) && isRecord(raw.project) ? raw.project.id : undefined;
   const current = await drizzleConfigStore.readProject(projectId);
-  return writeDocument({
+  const written = await writeDocument({
     current,
     baseRevision,
     raw,
@@ -318,6 +314,7 @@ export async function writeProjectDocument(input: {
           : {}),
       }),
   });
+  return written.ok || current ? written : withDocumentlessAct(written, raw);
 }
 
 export async function writePolicy(input: {

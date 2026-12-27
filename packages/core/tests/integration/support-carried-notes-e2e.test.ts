@@ -439,4 +439,25 @@ describe('ISS-2288 (FB-1526): a check notice is owed to the master of the projec
     expect(moved[0]?.voiced.movedFrom).toEqual([A]);
     expect(new Date(String(moved[0]?.created_at)).getTime()).toBe(at.getTime());
   });
+
+  it('moves a notice recorded before notices held a project by the check it names, and leaves one naming no project', async () => {
+    await clear();
+    const [c] = await rows<{ slug: string }>(sql`SELECT slug FROM projects WHERE id = ${C}::uuid`);
+    const old = async (slug: string, thread: string) => {
+      const id = await notice(
+        thread,
+        { check: `stale-issues-${slug}`, ownerNotice: { kind: 'stale-issues', lines: ['x'] } },
+        ago(60 * MIN),
+      );
+      await db.execute(
+        sql`UPDATE support_actions SET delivered_at = now(), output = ${JSON.stringify({ voiced: { projects: [A], basis: 'clarifier' } })}::jsonb WHERE id = ${id}::uuid`,
+      );
+      return id;
+    };
+    const named = await old(String(c?.slug), 'check:stale-issues-old:cbb1');
+    await old('no-such-project', 'check:stale-issues-gone:cbb2');
+    expect(await moveCheckNoticesToTheirProjects()).toEqual([named]);
+    expect((await owedTexts(C)).length).toBe(1);
+    expect((await owedTexts(A)).length).toBe(1);
+  });
 });

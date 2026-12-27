@@ -22,9 +22,10 @@ import {
   markArtifacts,
   markReadPaths,
   readLandingShape,
-  SOURCE_UNDECLARED,
+  sourceUndeclaredFor,
   standingArtifactsRefusal,
   standingMarkRefusal,
+  undeclaredLandingShape,
   wholeCommitRefusal,
 } from './landing-evidence.js';
 import { type AmendedAsserted, markDetailOf } from './mark-detail.js';
@@ -148,8 +149,8 @@ async function preflightMark(
   hostMerge: HostMerge | null,
 ): Promise<Preflight> {
   const issueId = args.issue.id;
-  const shape = await readLandingShape(args.issue.projectId, db);
-  if (shape === null) throw refuse('PROJECT_DOCUMENT_NOT_FOUND', SOURCE_UNDECLARED);
+  const shape = (await readLandingShape(args.issue.projectId, db)) ?? undeclaredLandingShape(args);
+  if (shape === null) throw refuse('PROJECT_DOCUMENT_NOT_FOUND', sourceUndeclaredFor(issueId));
   if (args.adoptions)
     return { shape, fromRepository: null, ...(await adoptionPreflight(args, prior)) };
   const drift = await contractDrift(prior, args.contracts ?? []);
@@ -464,7 +465,8 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
       : null);
   // a merge Forge observed is code, which the mark stamps over the designs: it owes the check
   if (preflight?.designs && observed) await refuseUncheckedMerge(args, prior, preflight.shape);
-  const later = preflight && !hostMerge ? await laterLandingOf(args, prior) : null;
+  const landed = hostMerge ? { ...args, ...hostMerge, commit: hostMerge.commitSha } : args;
+  const later = preflight ? await laterLandingOf(landed, prior) : null;
 
   // The stamp, its audit comment and their events commit together or not at all.
   const { stamp, mark, markDetail, said, by } = await db.transaction(async (tx) => {
@@ -483,7 +485,7 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
     if (preflight) {
       const stale = { issueId: args.issue.id, actor: args.actor.hookActor, commit: args.commit };
       const cleared = !holdsTheMark(later) && (await supersedeStaleRoundMerge(tx, stale));
-      const forward = !cleared && later ? await forwardStamp(tx, args, preflight, later) : null;
+      const forward = !cleared && later ? await forwardStamp(tx, landed, preflight, later) : null;
       stamp = forward ?? (await stampMark(tx, args, preflight, observed));
     } else await clearMark(tx, args.issue.id);
     return { stamp, ...(await writeMarkTrail(tx, args, prior, stamp)) };

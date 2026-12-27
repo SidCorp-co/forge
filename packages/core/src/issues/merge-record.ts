@@ -515,6 +515,7 @@ export async function writeMarkForward(
     named: string;
     mergedAt: Date | null;
     target: string | null;
+    head: MergedHead | null;
   },
 ) {
   const [wrote] = await tx
@@ -522,7 +523,7 @@ export async function writeMarkForward(
     .set({
       mergedCommitSha: args.named,
       mergedAt: args.mergedAt ? sqlTimestamp(args.mergedAt) : sql`now()`,
-      mergedHead: null,
+      mergedHead: args.head,
       mergedPaths: null,
       ...(args.target ? { mergedTarget: args.target } : {}),
       updatedAt: sql`now()`,

@@ -64,6 +64,7 @@ export async function projectRequestSlips(
 
 type Asked = HeardRow & {
   rid: string;
+  retracted: boolean;
   actorKind: string;
   handed: string | null;
   createdAt: Date;
@@ -85,6 +86,7 @@ async function owedOnce(scope: SQL, now: Date, windowMs: number, forProject?: st
       voiced: sql<unknown>`${supportActions.output}->'voiced'->'projects'`,
       handed: sql<string | null>`${supportActions.output}->'receiver'->>'at'`,
       createdAt: supportActions.createdAt,
+      retracted: sql<boolean>`NOT ${stillVoiced(forProject)}`,
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
@@ -95,7 +97,6 @@ async function owedOnce(scope: SQL, now: Date, windowMs: number, forProject?: st
         eq(supportActions.actorKind, 'member'),
         isNotNull(sql`${supportActions.output}->'voiced'`),
         sql`NOT ${placedAsExchange}`,
-        stillVoiced(forProject),
         lt(supportActions.createdAt, new Date(now.getTime() - STATUS_DUE_AFTER_MS)),
         gt(supportActions.createdAt, new Date(now.getTime() - windowMs)),
       ),
@@ -176,6 +177,7 @@ async function slipsWhere(
       const settled = answers.filter(
         (p) => p.rid === a.rid && p.thread === a.thread && postSettlesOwed(postReadOf(p), a),
       );
+      if (a.retracted && settled.length === 0) return null;
       const results = settled.filter((p) => p.tool === MASTER_POST && p.delivered).map((p) => p.id);
       const heard = [reactedAt, ...settled.map((p) => p.at)].some((t) => t && t.getTime() <= due);
       const slips: RequestSlip[] = [];
@@ -193,5 +195,5 @@ async function slipsWhere(
         slips,
       };
     })
-    .filter((r) => r.slips.length > 0);
+    .filter((r): r is RequestSlipRow => r !== null && r.slips.length > 0);
 }

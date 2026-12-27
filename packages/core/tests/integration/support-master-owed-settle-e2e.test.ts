@@ -10,6 +10,7 @@ import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { casesOwedPorts } from '../../src/execution-ports-cases.js';
 import { recordPromise, roomPromisesOwed } from '../../src/support/master-promise.js';
+import { retractBacklogBlocks } from '../../src/support/master-voice-backlog.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { knownThread } from '../../src/support/outcome.js';
 import { reactAct } from '../../src/support/react-act.js';
@@ -324,6 +325,31 @@ describe('ISS-2288 c9: a request gets a reaction within 10 minutes, then exactly
 });
 
 describe('ISS-2288 c9: a slip names only what is or was owed to this master', () => {
+  it('still names two results and a late reaction after the boot sweep took the answered request’s wait mark (ISS-1963)', async () => {
+    await clear();
+    const thread = 'dMRrXhkebxBc3DpQK';
+    const asked = await seedPlaced({
+      text: 'Nhờ xem giúp đơn hôm nay',
+      created: new Date(Date.now() - 30 * MIN),
+      projects: [w.projectId],
+      points: ['wait:open'],
+      thread,
+    });
+    await masterPost(new Date(Date.now() - 13 * MIN), { answers: [asked], thread });
+    await masterPost(new Date(Date.now() - 2 * MIN), { answers: [asked], thread });
+    await db.execute(
+      sql`UPDATE support_actions SET external_id = 'sent-' || id::text WHERE room_id = ${roomId}::uuid AND tool = 'master_post'`,
+    );
+    const both = { [asked]: ['no-reaction-in-10-min', 'more-than-one-result'] };
+    const read = async () =>
+      Object.fromEntries(
+        ((await casesOwedPorts.requestSlipsOwed?.(w.projectId)) ?? []).map((r) => [r.id, r.slips]),
+      );
+    expect(await read()).toEqual(both);
+    expect(await retractBacklogBlocks()).toBeGreaterThan(0);
+    expect(await read()).toEqual(both);
+  });
+
   it("leaves out a core notice, a retracted placement, a bot's reply, talk between others, a quick answer and a settle", async () => {
     await clear();
     const thread = 'XQHEiGjSv8HTytmpY';
