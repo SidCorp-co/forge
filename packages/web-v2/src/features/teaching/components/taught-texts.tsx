@@ -49,7 +49,7 @@ function Edits({ d, open, onOpen, t }: { d: TeachingOverview; open: string | nul
             testId="teaching-edit"
             title={changed?.join(", ") || t("teaching.edit")}
             facts={[editorOf(e, t), time.shortDateTime(e.createdAt)]}
-            note={e.reason}
+            note={standing === "rolledBack" ? (e.endedReason ?? e.reason) : e.reason}
             trailing={<StatusChip tone={STANDING_TONE[standing]} label={t(`teaching.standing.${standing}`)} value={standing} />}
             selected={open === e.id}
             onClick={() => onOpen(e.id)}
@@ -103,7 +103,7 @@ function Heading({ children }: { children: string }) {
   return <h3 className="px-5 pt-5 pb-2 text-14 font-semibold text-fg max-md:px-3">{children}</h3>;
 }
 
-export function TaughtTexts({ projectId }: { projectId: string }) {
+export function TaughtTexts({ projectId, canManage }: { projectId: string; canManage: boolean }) {
   const t = useCopy();
   const [params, setParams] = useUrlParams();
   const q = useTeaching(projectId);
@@ -122,7 +122,7 @@ export function TaughtTexts({ projectId }: { projectId: string }) {
             <Edits d={d} open={edit} onOpen={(id) => setParams({ edit: id })} t={t} />
             <Heading>{t("teaching.bySource")}</Heading>
             <Texts texts={d.effective} open={text} onOpen={(slug) => setParams({ text: slug })} t={t} />
-            <EditDrawer projectId={projectId} id={edit} active={activeIdOf(d.snapshots)} onClose={() => setParams({ edit: null })} />
+            <EditDrawer projectId={projectId} id={edit} active={activeIdOf(d.snapshots)} canManage={canManage} onClose={() => setParams({ edit: null })} />
             <TextDrawer projectId={projectId} slug={text} title={d.effective.find((x) => x.slug === text)?.title ?? ""} onClose={() => setParams({ text: null })} />
           </>
         )}

@@ -8,4 +8,6 @@ export const teachingApi = {
   overview: (projectId: string) => apiClient<TeachingOverview>(`${projectPath(projectId)}/teaching`),
   text: (projectId: string, slug: string) => apiClient<TeachingText>(`${projectPath(projectId)}/teaching/${encodeURIComponent(slug)}`),
   edit: (projectId: string, id: string) => apiClient<TeachingEditRead>(`${projectPath(projectId)}/teaching-snapshots/${encodeURIComponent(id)}`),
+  activate: (projectId: string, id: string) => apiClient(`${projectPath(projectId)}/teaching-snapshots/${encodeURIComponent(id)}/activate`, { method: "POST" }),
+  rollback: (projectId: string, reason: string) => apiClient(`${projectPath(projectId)}/teaching-snapshots/rollback`, { method: "POST", body: JSON.stringify({ reason }) }),
 };

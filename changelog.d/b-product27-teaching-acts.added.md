@@ -1,0 +1,1 @@
+- On a taught-text edit, a project admin can activate the waiting one or roll back the one in force with a reason, from its drawer. (ISS-2286)
