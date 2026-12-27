@@ -491,3 +491,16 @@ export async function setBuildSteps(
 ) {
   await tx.update(workflowBuilds).set(set).where(eq(workflowBuilds.issueId, issueId));
 }
+
+/** Removes an issue's link to the workflow it builds; answers the link removed, or null where it held none to that workflow. */
+export async function unlinkBuild(
+  tx: Tx,
+  issueId: string,
+  workflowId: string,
+): Promise<{ linkedAt: Date; linkedByUser: string } | null> {
+  const [row] = await tx
+    .delete(workflowBuilds)
+    .where(and(eq(workflowBuilds.issueId, issueId), eq(workflowBuilds.workflowId, workflowId)))
+    .returning({ linkedAt: workflowBuilds.linkedAt, linkedByUser: workflowBuilds.linkedByUser });
+  return row ?? null;
+}

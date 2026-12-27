@@ -18,6 +18,7 @@ import { DESIGN_DECISIONS } from './design.js';
 import { readDesignAs } from './design-read.js';
 import { readRepinPlanAs, repinAs } from './design-repin-service.js';
 import { decideDesignAs, linkBuildAs, proposeDesign, withdrawDesignAs } from './design-service.js';
+import { unlinkBuildAs } from './build-unlink.js';
 import { answerDesign, writeView } from './design-write-answer.js';
 import { readWorkflowHealthAs } from './health-read.js';
 import { listWorkflowsWithHealthAs } from './listed.js';
@@ -389,6 +390,37 @@ workflowRoutes.post(
         observedSteps: body.observedSteps,
       }),
       'link_build',
+      c.req.valid('query').view,
+    );
+  },
+);
+
+// A build link made by mistake is removed with its reason, kept as a decision on the issue (ISS-2335).
+workflowRoutes.delete(
+  '/:id/workflows/:workflow/builds',
+  workflowParam,
+  writeView,
+  WRITE,
+  strictBody(
+    z.strictObject({
+      issue: z.string().trim().min(1).max(200),
+      reason: z.string().trim().min(1).max(500),
+    }),
+    '{ issue, reason } names the issue whose build link to this workflow was a mistake, by uuid or key, and why the link is removed',
+  ),
+  async (c) => {
+    const { id, workflow } = c.req.valid('param');
+    const body = c.req.valid('json');
+    return answerDesign(
+      c,
+      await unlinkBuildAs({
+        projectId: id,
+        id: workflow,
+        actor: writerOf(c),
+        issue: body.issue,
+        reason: body.reason,
+      }),
+      'unlink_build',
       c.req.valid('query').view,
     );
   },

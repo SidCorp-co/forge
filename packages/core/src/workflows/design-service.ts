@@ -27,6 +27,7 @@ import {
 import { revisionChangesOf } from './design-changes.js';
 import { type DesignIssueOutcome, handBack, redrawWaitingDesign } from './design-issue.js';
 import { workflowLogOf } from './design-log.js';
+import { alreadyLinkedHint } from './build-unlink-hint.js';
 import { recordDecision, recordWithdrawal } from './design-record.js';
 import { pinOnlyOf } from './design-repin.js';
 import { designRequirementsOf, matchingRequirementOf } from './design-requirements.js';
@@ -486,7 +487,7 @@ export async function linkBuildAs(input: {
       return {
         code: 'WORKFLOW_BUILD_ALREADY_LINKED',
         path: '/issue',
-        detail: `${input.issue} already builds workflow ${other?.flow ?? held.workflowId}; an issue builds one workflow, and a link is not undone here: name another issue for ${row.flow}.`,
+        detail: alreadyLinkedHint(input.issue, other?.flow ?? held.workflowId, held.workflowId),
       };
     }
     await linkBuild(tx, {

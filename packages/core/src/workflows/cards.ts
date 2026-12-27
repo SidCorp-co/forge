@@ -26,6 +26,25 @@ export const WORKFLOW_REST_CARDS = {
     audience: ['master', 'run'],
     scenarios: ['an issue linked twice to the design it builds: WORKFLOW_BUILD_ALREADY_LINKED'],
   },
+  'DELETE /api/projects/:id/workflows/:workflow/builds': {
+    purpose:
+      'Removes a build link made by mistake, with why: the design’s builds, its health, the issue’s runs and product debt stop reading it at once.',
+    situations: [
+      {
+        when: 'an issue is linked as a build of a design it never changed, or of the wrong one',
+        do: 'remove the link naming the issue and the reason, then link it to the design it builds, if any',
+      },
+    ],
+    practice: [
+      'The removal is kept as a decision on the issue: who removed it, when, from which design and why.',
+    ],
+    example: { issue: 'ISS-104', reason: 'It builds the site screens, not this design.' },
+    // FB-1650: a mistaken link kept a design in product debt, cleared only by a revision nobody needed
+    redFlag: 'Revising a design or recording an observation only to clear a link that was a mistake.',
+    family: 'design',
+    audience: ['master', 'run'],
+    scenarios: ['a mistaken build link kept a design in product debt: FB-1650'],
+  },
   'POST /api/projects/:id/workflows/:workflow/observations': {
     purpose:
       'Records what the code at a landed commit actually does, step by step, beside the approved design.',

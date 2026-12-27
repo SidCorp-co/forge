@@ -164,7 +164,7 @@ export function designReadOf(
   return design;
 }
 
-export type DesignAct = 'propose' | 'decide' | 'withdraw' | 'link_build';
+export type DesignAct = 'propose' | 'decide' | 'withdraw' | 'link_build' | 'unlink_build';
 
 export function designWriteAnswerOf(
   design: DesignView,
