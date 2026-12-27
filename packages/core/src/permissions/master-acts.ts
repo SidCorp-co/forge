@@ -4,12 +4,8 @@
  * admin or an approver are its master's too, unless the project asked for control. The approvals it
  * holds are a grant on its facts (`MASTER_GRANTS`), read wherever the facts are; the release cut and
  * record, which ask project.admin, it holds by that one act (`requireMasterAct`), never project.admin. The master is
- * the project's placed master session (`middleware/caller-seat.ts`), read off the request's credential
- * and never a user id; writing the project does not make a token one, a run's or a job's included.
- * A person's token holds only what its role and grant hold.
- *
- * Under strict nothing is added: the act asks its own permission exactly as it did. Who acted stays
- * recorded as an agent's by each door, from the same agency.
+ * the placed master session (`permissions/caller-seat.ts`), never a user id; a person's token holds
+ * only what its role and grant hold. Under strict nothing is added.
  */
 
 import type { GateProfile } from '@forge/contracts/gate-profiles';
@@ -40,19 +36,16 @@ export const MASTER_GRANTS: readonly ProjectPermission[] = [
 export interface MasterAsk {
   agency: ActorAgency;
   profile: GateProfile;
-  /** The seat to judge; left out, the request's own. Null judges the account, on no request's behalf. */
   seat?: CallerSeat | null;
 }
 
-/** The seat a master act is judged on: core acting with no request token is bound by none. */
 function seatOf(asked: CallerSeat | null | undefined): CallerSeat | null {
   return asked === undefined ? (currentPatScope()?.seat ?? null) : asked;
 }
 
 /**
- * Whether the credential is the project's master, whatever the project's profile: an agent's that
- * writes it from the master's seat, or core's steward. What it holds beyond its role is
- * `actsAsMaster`'s; who it acts for is the caller's.
+ * Whether the credential is the project's master, whatever its profile: an agent's that writes it
+ * from the master's seat, or core's steward.
  */
 export function isMasterCredential(
   facts: PermissionFacts,
@@ -92,7 +85,6 @@ export function masterActRefusal(
   return { ...refusal, detail: `${refusal.detail} ${why}` };
 }
 
-/** A release job cuts and records its release (project.admin); it holds no approval. */
 function releaseJobActs(
   facts: PermissionFacts,
   permission: ProjectPermission,
@@ -141,6 +133,9 @@ export async function masterFactsOf(
   if (agency !== 'agent' || facts.role === null) return facts;
   const profile = await permissionsPort('gateProfileOf')(projectId);
   const scope = currentPatScope();
-  // another account's facts are read on no request's behalf, so this request's seat is not theirs
-  return masterFacts(facts, { agency, profile, seat: scope && scope.userId === userId ? (scope.seat ?? null) : null });
+  return masterFacts(facts, {
+    agency,
+    profile,
+    seat: scope && scope.userId === userId ? (scope.seat ?? null) : null,
+  });
 }

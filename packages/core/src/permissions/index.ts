@@ -1,4 +1,3 @@
-export { callerSeatOf, type SeatCaller } from './caller-seat.js';
 export type { ProjectPermission } from '@forge/contracts/permissions';
 export { actorFor } from './actor.js';
 export {
@@ -8,6 +7,7 @@ export {
   regrantAgentCredentials,
   withAgentFenceLock,
 } from './agent-fence.js';
+export { callerSeatOf, type SeatCaller } from './caller-seat.js';
 export {
   can,
   heldPermissions,

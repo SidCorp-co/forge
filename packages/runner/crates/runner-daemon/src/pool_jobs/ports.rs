@@ -430,8 +430,6 @@ pub(crate) fn job_pane_argv(
     ))
 }
 
-/// What a run this box does not confine is still started inside: other sessions' chat channel
-/// tokens hidden (ISS-2095). A box that cannot do it says so and starts the run as before.
 fn channel_mask(name: &str) -> Vec<String> {
     use runner_platform::confine::{availability, run, Availability};
     let Ok(view) = run::RunView::current() else {

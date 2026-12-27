@@ -389,9 +389,6 @@ pub fn launch_identity(
     argv
 }
 
-/// A master reads no chat channel's token file (ISS-2095). A background session is started by
-/// Claude Code's own service, so this box cannot hide the directory from it: the rule refuses its
-/// file tools, and not every shell command.
 fn deny_channel_reads(doc: &mut serde_json::Value) {
     doc["permissions"]["deny"] = serde_json::json!(["Read(~/.claude/channels/**)"]);
 }

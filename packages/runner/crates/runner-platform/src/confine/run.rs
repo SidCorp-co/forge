@@ -256,7 +256,6 @@ pub fn run_sandbox(view: &RunView, handed: &RunHanded<'_>) -> Sandbox {
     for p in writes.into_iter().filter(present) {
         mounts.push(Mount::Write(p));
     }
-    // after the config dir is bound back, so its channel tokens stay out of it
     mounts.extend(channel_state(view).map(Mount::Empty));
     mounts.push(Mount::Write(handed.cwd.to_path_buf()));
     for dir in handed.git_dirs.iter().filter(|d| present(d)) {
@@ -285,8 +284,6 @@ pub fn run_sandbox(view: &RunView, handed: &RunHanded<'_>) -> Sandbox {
     }
 }
 
-/// The box user's chat channel state under the Claude config dir: each directory holds one bot's
-/// token, so no placed session other than that channel's own has a reason to read it (ISS-2095).
 pub fn channel_state(view: &RunView) -> Option<PathBuf> {
     let claude_dir = view
         .var("CLAUDE_CONFIG_DIR")
@@ -294,8 +291,6 @@ pub fn channel_state(view: &RunView) -> Option<PathBuf> {
     Some(claude_dir.join("channels")).filter(|p| p.is_dir())
 }
 
-/// What a run this box does not confine still `exec`s in front of the agent: the box as it is,
-/// with [`channel_state`] empty. `None` where there is none to hide.
 #[cfg(target_os = "linux")]
 pub fn mask_prefix(view: &RunView) -> Option<Vec<String>> {
     let hidden = channel_state(view)?;
@@ -473,8 +468,6 @@ mod tests {
         );
     }
 
-    /// ISS-2095: another session's channel token, planted under the Claude config dir, which a
-    /// run reads and writes for its own login and transcripts.
     #[test]
     fn a_placed_run_reads_no_other_sessions_channel_token() {
         if !can_confine() {

@@ -99,7 +99,6 @@ describe('BC-17: outside strict the master records the release that closes a lan
     expect(await statusOf(issue)).toBe('closed');
   });
 
-  // ISS-2095 r2: a run shares the checkout credential, and an agent's own token is no seat
   it('refuses a run’s call and an unplaced agent token at the record door, saying what it is', async () => {
     const issue = await judgedLanding(9);
     const asRun = await api(

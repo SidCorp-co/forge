@@ -17,6 +17,7 @@ vi.hoisted(() => {
 
 import { mintPat } from '../../src/credentials/pat.js';
 import { deviceTokenNameFor, workspaceTokenNameFor } from '../../src/credentials/pat-format.js';
+import { ensureMasterSession } from '../../src/devices/index.js';
 import { api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
@@ -29,7 +30,6 @@ import {
 } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import { setTierPolicy } from '../helpers/tier-policy.js';
-import { ensureMasterSession } from '../../src/devices/index.js';
 
 const world = {
   ownerId: '',
@@ -121,13 +121,11 @@ beforeEach(async () => {
         testing: 'stg',
       },
       production: { tier: 'production', deploysFrom: 'main', deployment: { mode: 'external' } },
-      // forge-dev's shape: the environment named dev is declared tier production (ISS-1831)
       dev: { tier: 'production', deploysFrom: 'dev', deployment: { mode: 'external' } },
       sandbox: { tier: 'dev', deploysFrom: 'dev', deployment: { mode: 'external' } },
       live: { tier: 'production', deploysFrom: 'main', deployment: { mode: 'external' } },
     },
   });
-  // forge-dev's shape: its dev target is declared tier production, so the project declares which tier it is
   const declared = await setTiers({ declared: { 'environment:dev': 'development' } });
   expect(declared.status, JSON.stringify(declared.body)).toBeLessThan(300);
 });

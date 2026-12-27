@@ -20,8 +20,8 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
-import { setTierPolicy, writeTierPolicy } from '../helpers/tier-policy.js';
 import { placedMasterToken } from '../helpers/support-master.js';
+import { setTierPolicy, writeTierPolicy } from '../helpers/tier-policy.js';
 
 const CODE = 'TIER_LOOSENING_NEEDS_PERSON';
 const w = { projectId: '', person: '', agent: '', ownerId: '' };

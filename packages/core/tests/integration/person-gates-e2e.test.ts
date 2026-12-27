@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { api, patToken, userToken } from '../helpers/api.js';
+import { api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
   createTestFeedback,

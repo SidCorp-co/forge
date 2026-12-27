@@ -7,6 +7,7 @@ export { type HoldState, holdReleasesItself, readHoldState, releaseHeldJobs } fr
 export { countInFlightByRunner } from './in-flight.js';
 export { insertInterventionEvent } from './intervention-event.js';
 export { extractStageStatus, resolveJobPolicy } from './job-policy.js';
+export { readJob } from './job-queries.js';
 export {
   jobsOfSession,
   recordSecretResolve,
@@ -72,4 +73,3 @@ export { heartbeatBeatSql, heartbeatReapedSql } from './session-kinds.js';
 export { runStaleSweep } from './stale-detector.js';
 export { insertJobRow } from './writes.js';
 export { reapZombieSessions } from './zombie-session-reaper.js';
-export { readJob } from './job-queries.js';

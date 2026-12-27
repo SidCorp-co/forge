@@ -86,7 +86,6 @@ export type McpContext = {
   requestId?: string;
   ip?: string | null;
   userAgent?: string | null;
-  /** The seat an agent's token arrived from (`middleware/caller-seat.ts`). */
   seat?: CallerSeat;
 };
 

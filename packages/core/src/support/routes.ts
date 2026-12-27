@@ -83,13 +83,11 @@ import { supportTurnsOf } from './turns.js';
  */
 export const supportRoutes = new Hono<{ Variables: AuthVars }>();
 
-// what every support door was held to while other project routers' `use('*')` gates ran ahead of
-// these (ISS-925): a credential, and a verified email for a person; `agent-roles` and a run's
-// `ops-reads` (ISS-707) are this router's too, and a master's or run's `self-audits` (ISS-1251)
+// every support door's floor while other routers' `use('*')` gates ran ahead (ISS-925), `agent-roles`,
+// a run's `ops-reads` (ISS-707) and `self-audits` (ISS-1251) among them
 for (const path of ['/:id/support/*', '/:id/agent-roles', '/:id/ops-reads/*', '/:id/self-audits']) {
-  supportRoutes.use(path, requireAuth(), assertEmailVerified());
+  supportRoutes.use(path, requireAuth(), assertEmailVerified(), masterDoorsSeat());
 }
-supportRoutes.use('/:id/support/*', masterDoorsSeat());
 
 const projectParam = zValidator(
   'param',

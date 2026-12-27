@@ -1,1 +1,1 @@
-**A run the box places reads no other session's chat channel token.** A job pane starts with `~/.claude/channels` empty, confined or not, and a master's settings refuse its file tools there. A box that cannot run bubblewrap says so in the runner log and starts the run as before.
+**A placed run cannot read other chat channels' tokens.** Job panes start with them hidden; a master's file tools are refused there.

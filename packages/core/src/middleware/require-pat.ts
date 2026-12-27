@@ -25,7 +25,6 @@ export type PatPrincipal = {
   agentUserId: string | null;
   userId: string;
   tokenId: string;
-  /** The token row's name, which says what core minted it as (`credentials/pat-format.ts`). */
   name: string;
   scopes: readonly string[];
   projectIds: readonly string[] | null;

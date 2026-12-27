@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mintPat } from '../../src/credentials/pat.js';
 import { api } from '../helpers/api.js';
 import {
   closeWorld,

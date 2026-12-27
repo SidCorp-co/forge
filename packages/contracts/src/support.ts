@@ -2174,7 +2174,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_RELAY_CLOSED",
 	/** A master's declared act in a room its project does not voice (ISS-2091). */
 	"SUPPORT_FIX_ROOM_NOT_VOICED",
-	/** An agent's token at a master door from anywhere but the placed master's seat (ISS-2095). */
 	"SUPPORT_MASTER_SEAT_REQUIRED",
 	"SUPPORT_SECRET_NOT_A_MASTER",
 	"SUPPORT_SECRET_PROJECT_NOT_ALLOWED",

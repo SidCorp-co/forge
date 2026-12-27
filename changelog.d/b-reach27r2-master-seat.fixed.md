@@ -1,1 +1,1 @@
-**Only the project's placed master acts as its master.** An agent token at a room's master doors, a master's approvals and the release record outside strict is refused by name unless it is the checkout credential of a box holding a live master session, on a call that names no run or job. A release job still records its release. A person's token is unchanged.
+**Only the project's placed master acts as its master.** A run's, job's or unplaced agent's token is refused by name at master doors, approvals and release records.

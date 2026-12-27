@@ -1,8 +1,4 @@
-// Which seat an agent's token arrived from (ISS-2095). One checkout credential serves a box's master
-// and everything it starts, and any agent token may write a project, so writing it never says
-// "master". The master is the checkout credential of a box holding a live master session of that
-// project, on a call that names no run and no job: the runner names those on every call a run or a
-// job pane makes (`x-forge-run`, `x-forge-job`).
+// Which seat an agent's token arrived from (ISS-2095): writing a project never says "master".
 
 import { JOB_ACT_HEADER } from '@forge/contracts/jobs';
 import { RUN_CONTEXT_RUN_HEADER } from '@forge/contracts/run-context';
@@ -23,7 +19,6 @@ export type SeatCaller = Pick<
   'agency' | 'name' | 'projectIds' | 'boundProjectId' | 'deviceId'
 >;
 
-/** The seat of an agent's token; undefined for a person's, which no seat narrows. */
 export async function callerSeatOf(
   caller: SeatCaller,
   header: (name: string) => string | undefined,
@@ -44,10 +39,11 @@ export async function callerSeatOf(
   const job = header(JOB_ACT_HEADER)?.trim();
   if (job) return jobSeat(job, projectId);
   const run = header(RUN_CONTEXT_RUN_HEADER)?.trim();
-  if (run) return other(`a run's call (it names run ${run.slice(0, 64)} in ${RUN_CONTEXT_RUN_HEADER})`);
+  if (run)
+    return other(`a run's call (it names run ${run.slice(0, 64)} in ${RUN_CONTEXT_RUN_HEADER})`);
   return (await permissionsPort('liveMasterSessionOf')({ deviceId, projectId }))
     ? { kind: 'master', projectId, what: "the project's placed master" }
-    : other("the checkout token of a box holding no live master session of this project");
+    : other('the checkout token of a box holding no live master session of this project');
 }
 
 async function jobSeat(jobId: string, projectId: string): Promise<CallerSeat> {
