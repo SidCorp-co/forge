@@ -9,6 +9,46 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1167] - 2026-12-27
+
+Undo reasons open in full, faster issue lists and steadier room answers
+
+### Added
+
+- **Room answers are grounded.** The agent and master are taught to say what they did not read, check for an open issue, and promise results only where they can post.
+- **Filing says if duplicates were checked.** The answer names the nearest item, or says the check did not run while embeddings are down. (ISS-2096)
+
+### Changed
+
+- **Earlier work is marked.** An issue's older pictures follow the current round in their group, marked Earlier; HTML files stored as plain text open as pages. (ISS-2096)
+- **A blocked delivery names who answers.** The refusal for an open question names the person asked, who answers it in Needs you. (ISS-2096)
+- **The issue guides teach the ops delivery move.** With no repository and nothing holding it, an open issue goes to awaiting release and closed with no claim.
+- **Held drafts.** The master's draft-issue lines say a draft held by a person's decision or open question stays at draft, with a comment saying what ends the hold (ISS-2283).
+- **A person's attention decodes its largest reads faster.** Verdicts, criteria, waiting issues and requirement issues are mapped by one decoder a column (ISS-2304).
+- **A person's attention reads a requirement's issues once**, for their standings, releases and feedback alike (ISS-2304).
+- **Release lineage and verdict weighing do less repeated work.** Each release's roster is keyed once, and each verdict's time formatted once (ISS-2304).
+- **Shipped releases are read from the release runs a read already holds**, not by a second read of the runs (ISS-2304).
+
+### Fixed
+
+- **A correction now blames the right party.** Answering the agent's own question is no correction, and a relayed master's mistake is charged to that master's project.
+- **The owner gets only his decisions.** A reversible case with a recommendation is settled and reported, even on a project with no low-impact list.
+- **The bar above an issue is that issue's.** It names only its own work and release, and is absent where it has none. (ISS-2096)
+- **A long drop or undo reason opens on tap.** In the issue history, a declared chat speaker's own reason now comes before the generated citation (ISS-2314).
+- **A release that shipped failing says so first.** The release page lists shipped failing criteria ahead of every other item under Needs attention, on the shared page too.
+- **An ops delivery closes from open.** With no repository, an open issue whose mark names the delivery closes with no claim, and refusals name the next move.
+- **Release-approval line.** The master is asked for an evidence environment only where one is declared before production, and is told the reading's 500-character cap (ISS-2283).
+- **Unreadable rooms.** A failed room history read reaches the master as a check that could not run, naming the chat server's answer and who fixes it, until a read succeeds (ISS-2283).
+- **A chat thread two projects share is one conversation.** The per-project records kept from before are folded into it, each message stored once (ISS-2109).
+- **A ruling on any basis is dated by when the person said it.** An assumption or a precedent carries the message it stands on, and earlier ones are filled in from their evidence (ISS-2109).
+- **A room backfill no longer treats an answered request as unanswered.** A recorded result makes the thread context, and the late-message note says to read the record first (ISS-2288).
+- **A branch read holds every standing decision, ask and child point.** It took the oldest 100 of each without saying so, so the newest decision could be missed and its question asked again (ISS-2288).
+- **A room agent records the decider's own words outside a question's options.** It cites their message and sends the words verbatim with no option, and they are kept as the decision the answer carries (ISS-2282).
+- **A waiting room message is owed only to a project that can post there.** A room leaving a binding hands its messages to the binding naming it, else they are listed as undeliverable (ISS-2288).
+- **An answer's response names what became of the parked issue.** A resume that was refused is read at the top level of the response, not only inside the question's round (ISS-2282).
+- **A reply's language is judged against the message it answers.** The reply audit's judge reads the rubric's language line with that message's words, never the room's usual language, and no code tells a language (ISS-1717).
+- **The room-kind read covers the asking project's bound rooms only.** A conversation carrying the project's handle in a room it is bound to nowhere is no longer counted as its room (ISS-1717).
+
 ## [0.4.0-dev.1166] - 2026-12-27
 
 Undo a mistaken drop, steadier runner panes and clearer question ownership
