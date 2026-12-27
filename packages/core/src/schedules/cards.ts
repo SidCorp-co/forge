@@ -16,7 +16,7 @@ export const SCHEDULE_REST_CARDS = {
     situations: [
       {
         when: 'a business read no standard tool does must run on a clock (orders stuck past their window)',
-        do: 'create a script schedule, declaring each read-only ops call it makes: outside strict the project’s master creates a script schedule; under strict it needs project.admin',
+        do: 'create a script schedule, declaring each read-only ops call it makes: outside strict the project’s master creates a script schedule; under strict it needs project.admin; naming project secrets in ops.secrets, which every ops.calls does, needs project.admin',
       },
       {
         when: 'a project wants a daily or weekly summary of how it stands',

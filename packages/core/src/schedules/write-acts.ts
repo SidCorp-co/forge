@@ -3,6 +3,7 @@
 // moves a schedule to another kind meets the same rule, so no kind is reached by editing into it.
 
 import type { ActorAgency, ProjectPermission } from '@forge/contracts/permissions';
+import type { ScriptDoorsDeclaration } from '@forge/contracts/script-sandbox';
 import type { ScheduleKind } from '../db/schema.js';
 import {
   holds,
@@ -28,4 +29,16 @@ export async function requireScheduleKind(
     { agency, profile: await readGateProfile(access.projectId) },
     act,
   );
+}
+
+// A safety bar: an unattended schedule hands each named secret to a program on a box, so naming one
+// is never part of the master's act, which carries reads only.
+export function requireSecretNamer(
+  access: PermissionFacts,
+  ops: ScriptDoorsDeclaration | null | undefined,
+  act: string,
+): void {
+  if (!ops?.secrets?.length) return;
+  const named = ops.secrets.map((s) => s.secret).join(', ');
+  requireHeld(access, MAKES, `${act} naming project secrets in ops.secrets (${named})`);
 }

@@ -148,3 +148,51 @@ describe('changing a schedule follows the same rule (criterion 4)', () => {
     refusedNamingAdmin(await change(master, id, { kind: 'script', script: 'return 1;' }));
   });
 });
+
+const OPS = {
+  program: '/home/dev/.local/bin/forge-ops',
+  secrets: [{ env: 'OPS_TOKEN', secret: 'secret://integration/ops-token' }],
+  calls: [{ name: 'status', tool: 'status' }],
+};
+
+const withOps = (token: string) =>
+  api(token, 'POST', '/api/schedules', {
+    projectId,
+    name: 'a read with a credential',
+    cron: '30 7 * * *',
+    enabled: false,
+    ...BODIES.script,
+    ops: OPS,
+  });
+
+const stored = async () =>
+  (await db.execute(
+    sql`SELECT ops FROM schedules WHERE project_id = ${projectId}`,
+  )) as unknown as Array<{ ops: unknown }>;
+
+function refusedNamingSecret(res: { status: number; body: unknown }) {
+  const said = refusedNamingAdmin(res);
+  expect(said).toContain('naming project secrets in ops.secrets');
+  expect(said).toContain('secret://integration/ops-token');
+}
+
+describe('naming project secrets takes project.admin, never the master act', () => {
+  it('a master create naming ops.secrets is refused by name and writes nothing', async () => {
+    refusedNamingSecret(await withOps(master));
+    expect(await stored()).toEqual([]);
+  });
+
+  it('a master change naming ops.secrets is refused by name and writes nothing', async () => {
+    const id = await seeded('script', masterId);
+
+    refusedNamingSecret(await change(master, id, { ops: OPS }));
+    expect(await stored()).toEqual([{ ops: null }]);
+  });
+
+  it('a project.admin caller names ops.secrets as before', async () => {
+    const res = await withOps(owner);
+
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body).toMatchObject({ ops: { secrets: OPS.secrets } });
+  });
+});

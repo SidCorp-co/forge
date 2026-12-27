@@ -16,7 +16,7 @@ import { dispatchScheduleRun } from './dispatch.js';
 import { type LastFire, lastFires } from './fires.js';
 import { doorsRefusals, forgeOpsOf } from './script-ops.js';
 import { statusReportParamsOf } from './status-report-params.js';
-import { requireScheduleKind } from './write-acts.js';
+import { requireScheduleKind, requireSecretNamer } from './write-acts.js';
 
 const refuse = refuser<ScheduleRefusalCode>('SCHEDULE_REFUSED');
 
@@ -161,6 +161,7 @@ export async function createSchedule(
   const kind: ScheduleKind = input.kind ?? 'prompt';
   const access = await loadProjectAccess(input.projectId, actorUserId);
   await requireScheduleKind(access, agency, kind, `creating a ${kind} schedule`);
+  requireSecretNamer(access, input.ops, 'creating a schedule');
 
   assertTimeZone(input.timeZone);
   const validation = validateCron(input.cron, input.timeZone, kind);
@@ -266,6 +267,7 @@ export async function updateSchedule(
     const act = `turning a ${row.kind} schedule into a ${patch.kind} schedule`;
     await requireScheduleKind(access, agency, patch.kind, act);
   }
+  requireSecretNamer(access, patch.ops, 'changing a schedule');
 
   if (patch.targetProjectSlug !== undefined && patch.targetProjectSlug !== null) {
     await assertTargetProjectAccess(patch.targetProjectSlug, actorUserId);

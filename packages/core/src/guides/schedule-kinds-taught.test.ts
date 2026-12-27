@@ -41,4 +41,13 @@ describe('who may make a schedule is taught for each kind (ISS-2328)', () => {
     expect(text).toContain('`prompt`, `daily_review`, `cleanup`, `status_report`');
     expect(text).not.toContain("as the project's master: the save");
   });
+
+  it('card and guide: naming project secrets takes project.admin', () => {
+    expect(card('POST /api/schedules')).toContain(
+      'naming project secrets in ops.secrets, which every ops.calls does, needs project.admin',
+    );
+    expect(flat(guideAsRead('script-schedules')?.body ?? '')).toContain(
+      'Naming project secrets in `ops.secrets`, which every `ops.calls` does, needs `project.admin`',
+    );
+  });
 });
