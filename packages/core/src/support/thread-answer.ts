@@ -37,7 +37,6 @@ export const answersThread: SQL =
     ),
   ) ?? sql`false`;
 
-/** An answer said in the thread: any but a master's settle; null-safe, as a room agent's reply has no tool. */
 export const postedAnswer: SQL =
   and(answersThread, sql`${supportActions.tool} IS DISTINCT FROM ${MASTER_SETTLE}`) ?? sql`false`;
 
