@@ -1,10 +1,11 @@
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
 import { ChatPostFailed } from '../integrations/rocketchat/index.js';
 import { reportFailure } from '../lib/error-tracking.js';
-import { type Actor, masterReach, postAsMaster } from './master-post.js';
+import { type Actor, postAsMaster } from './master-post.js';
 import { askShapeNote, type OwedInRoom, owedAfterPost } from './master-voice-asked.js';
 import { roomMessagesOwed } from './master-voice-owed.js';
 import { no, type Outcome } from './outcome.js';
+import { masterReach } from './post-reach.js';
 import { postShapeNote, roomReplyMaxLines, shapeFindingsIn } from './reply-shape.js';
 import { keepingSent, type SentPost } from './sent-posts.js';
 import { untrackedInThread, untrackedTakeNote } from './untracked-take.js';

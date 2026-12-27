@@ -15,9 +15,9 @@ vi.mock('../db/client.js', () => ({
     }),
   },
 }));
-vi.mock('./master-post.js', () => ({
+vi.mock('./master-post.js', () => ({ TOOL: 'master_post' }));
+vi.mock('./post-reach.js', () => ({
   masterReach: async () => ({ rooms: [{ room: { rid: 'OPS', kind: 'operations' } }] }),
-  TOOL: 'master_post',
 }));
 vi.mock('./released-claim.js', () => ({ postClaimRefusal: async () => null }));
 vi.mock('./screen.js', () => ({ keyPrefixesFor: async () => ['ISS'] }));
