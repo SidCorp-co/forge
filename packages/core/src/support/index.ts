@@ -85,6 +85,7 @@ export { ownerWaitsPastADay } from './owner-wait-day.js';
 export { debtLine, type ProductDebt } from './product-debt.js';
 export { readProductDebt } from './product-debt-read.js';
 export { deliverToDecider } from './product-decider-delivery.js';
+export { type RelayedWords, relayedInto } from './relayed-read.js';
 export { judgeSelfAudit, keepSelfAudit } from './reply-audit/self-audit.js';
 export { replyMetricsLineOf } from './reply-metrics.js';
 export { provideSupportReplayPorts } from './reply-replay-ports.js';

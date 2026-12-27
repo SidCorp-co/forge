@@ -10,13 +10,14 @@ import { cardPaths, doorCatalog } from './lib/door-catalog.js';
 import { cardTextOf } from './mcp/index.js';
 import { memoryIssueSide } from './memory-issue-reads.js';
 import { getMockupAs } from './mockups/index.js';
-import { roomWriterUserId } from './support/index.js';
+import { relayedInto, roomWriterUserId } from './support/index.js';
 
 export function provideLessonDomainPorts(): void {
   provideLessonsPorts({
     mockupOf: async (projectId, mockupId, viewer) =>
       (await getMockupAs(viewer, projectId, mockupId)) ?? null,
     roomWriterOf: roomWriterUserId,
+    relayedInto,
     landedChange: memoryIssueSide.landedChange,
     cardOf: async (cardId) => {
       const card = doorCatalog().doors.find((d) => d.card?.id === cardId)?.card;

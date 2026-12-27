@@ -19,6 +19,12 @@ interface LessonsPorts {
     roomId: string,
     writer: { key: string; label: string | null },
   ): Promise<string | null>;
+  /** What a master said that reached the thread after `after` and by `upTo`, so a room agent passed it on. */
+  relayedInto(
+    conversationId: string,
+    after: Date | null,
+    upTo: Date,
+  ): Promise<{ projectId: string; caseId: string | null; text: string } | null>;
   /**
    * What an issue's landing changed: its key, its words and its paths, or why none were read; and of
    * its paths, those read as reformatted alone (ISS-1251), where the box read them so.

@@ -10,7 +10,7 @@
 
 import { CHAT_CORRECTION_THRESHOLD } from '@forge/contracts/lessons';
 import { scrubLogText } from '@forge/observability';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/client.js';
 import { conversationMessages, conversations } from '../db/schema-conversations.js';
@@ -32,6 +32,10 @@ const chatVerdict = z.object({
   what: z.string().max(240),
   // the thread leaves more than one reading of what the reply corrects; said on the correction, never guessed away
   ambiguous: z.boolean().optional(),
+  // the reply only answers a question the assistant asked, so it says nothing was wrong
+  answersQuestion: z.boolean().optional(),
+  // what is wrong is what a master said and the assistant passed on, not the assistant's own work
+  relayed: z.boolean().optional(),
 });
 export type ChatVerdict = z.infer<typeof chatVerdict>;
 
@@ -39,10 +43,17 @@ export function chatClassifyPrompt(
   assistant: string,
   person: string,
   thread: readonly ThreadPost[] = [],
+  relayedWords?: string,
 ): string {
   return [
     'An assistant answered a person, and the person replied. Decide whether the reply corrects the assistant: it says the assistant got something wrong, misunderstood, missed a rule, or should do it another way.',
     'A new question, thanks, agreement or more detail is not a correction.',
+    'An answer to a question the assistant asked is not a correction, even where it picks another choice than the ones offered: set `answersQuestion` and leave `correction` false unless the reply also says the assistant got something wrong.',
+    ...(relayedWords
+      ? [
+          `The assistant passed on what a master said:\n${relayedWords.slice(0, TEXT_CHARS)}\nSet \`relayed\` when what the reply says is wrong is in those words of the master, not in how the assistant passed them on.`,
+        ]
+      : []),
     "Read the thread first. The reply answers the posts before it, so what it corrects is what those posts are about: a product, a record, a step the assistant took, or the assistant's own wording. Never assume it is about the assistant's own reply when the thread is about something else.",
     'Answer `correction`, your `confidence` from 0 to 1, and in `what` one sentence saying what the assistant got wrong, naming the subject the thread shows (empty when it is not a correction). Set `ambiguous` when the thread leaves more than one reading of what is corrected, and say both readings in `what`.',
     ...(thread.length > 0 ? [`Thread, oldest first:\n${threadLines(thread)}`] : []),
@@ -57,6 +68,7 @@ export type ChatClassifier = (
   assistant: string,
   person: string,
   thread: readonly ThreadPost[],
+  relayedWords?: string,
 ) => Promise<ChatVerdict | null>;
 
 /**
@@ -67,10 +79,16 @@ export const correctionReason = (v: ChatVerdict): string =>
   `${v.what.trim()}${v.ambiguous ? ' (The thread leaves this reading open.)' : ''}`;
 
 /** The fast model's reading of one reply, or null on a gateway miss. */
-export const classifyChatReply: ChatClassifier = async (projectId, assistant, person, thread) => {
+export const classifyChatReply: ChatClassifier = async (
+  projectId,
+  assistant,
+  person,
+  thread,
+  relayedWords,
+) => {
   const answer = await callFastModelObject(
     { surface: 'lessons', projectId, what: 'a chat reply read for a correction' },
-    chatClassifyPrompt(assistant, person, thread),
+    chatClassifyPrompt(assistant, person, thread, relayedWords),
     chatVerdict,
     { maxTokens: CLASSIFY_MAX_TOKENS },
   );
@@ -84,10 +102,30 @@ export const classifyChatReply: ChatClassifier = async (projectId, assistant, pe
 
 /** Whether a verdict keeps the reply as a correction. */
 export const keepsCorrection = (v: ChatVerdict | null): v is ChatVerdict =>
-  v?.correction === true && v.confidence >= CHAT_CORRECTION_THRESHOLD && v.what.trim() !== '';
+  v?.correction === true &&
+  v.answersQuestion !== true &&
+  v.confidence >= CHAT_CORRECTION_THRESHOLD &&
+  v.what.trim() !== '';
 
 /** Where a reply was said: a project chat, or a bound room's thread (the room its route resolved). */
 type ReplyVenue = { source: 'chat' } | { source: 'room'; room: { id: string; rid: string } };
+
+/** The master's words the assistant's post passed on: those that reached the thread since its post before. */
+async function relayedBy(conversationId: string, post: { createdAt: Date }) {
+  const [before] = await db
+    .select({ at: conversationMessages.createdAt })
+    .from(conversationMessages)
+    .where(
+      and(
+        eq(conversationMessages.conversationId, conversationId),
+        eq(conversationMessages.role, 'assistant'),
+        lt(conversationMessages.createdAt, post.createdAt),
+      ),
+    )
+    .orderBy(desc(conversationMessages.createdAt))
+    .limit(1);
+  return lessonsPorts().relayedInto(conversationId, before?.at ?? null, post.createdAt);
+}
 
 /**
  * One person's reply to an assistant message, read for a correction: a chat's and a room's alike,
@@ -113,6 +151,7 @@ export async function correctionFromReply(
       author: conversationMessages.authorUserId,
       authorKey: conversationMessages.authorKey,
       authorLabel: conversationMessages.authorLabel,
+      createdAt: conversationMessages.createdAt,
     })
     .from(conversationMessages)
     .where(
@@ -125,13 +164,17 @@ export async function correctionFromReply(
   const person = rows.find((r) => r.id === p.personMessageId && r.role === 'user');
   if (!assistant || !person) return null;
   const posts = await threadBefore(p.conversationId, { id: p.personMessageId });
+  const relayed = venue.source === 'room' ? await relayedBy(p.conversationId, assistant) : null;
   const verdict = await classify(
     p.projectId,
     scrubLogText(assistant.content),
     scrubLogText(person.content),
     posts.map((post) => ({ ...post, text: scrubLogText(post.text) })),
+    relayed ? scrubLogText(relayed.text) : undefined,
   );
   if (!keepsCorrection(verdict)) return null;
+  // a master's mistake passed on is that master's project's, never the room agent's (ISS-2092 c13)
+  const source = verdict.relayed === true ? relayed : null;
   const [thread] = await db
     .select({ title: conversations.title })
     .from(conversations)
@@ -147,7 +190,7 @@ export async function correctionFromReply(
         : null;
   return db.transaction((tx) =>
     recordCorrection(tx, {
-      projectId: p.projectId,
+      projectId: source?.projectId ?? p.projectId,
       source: venue.source,
       sourceRef: person.id,
       item: {
@@ -156,7 +199,9 @@ export async function correctionFromReply(
         key: venue.source === 'chat' ? 'Chat' : `Room ${venue.room.rid}`,
         title: thread?.title ?? null,
       },
-      reason: correctionReason(verdict),
+      reason: source?.caseId
+        ? `${correctionReason(verdict)} (Said by the master in case ${source.caseId}.)`
+        : correctionReason(verdict),
       by: { userId, agency: 'human' },
       score: verdict.confidence,
     }),

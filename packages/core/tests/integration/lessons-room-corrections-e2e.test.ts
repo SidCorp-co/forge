@@ -9,7 +9,7 @@ vi.hoisted(() => {
 
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
-import { rows } from '../helpers/factories.js';
+import { createTestProject, rows } from '../helpers/factories.js';
 import type { Member, StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -23,6 +23,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/lessons/routes.ts
 // @direct-test-of packages/core/src/lessons/ports.ts
 // @direct-test-of packages/core/src/support/room-replies.ts
+// @direct-test-of packages/core/src/support/relayed-read.ts
 // @direct-test-of packages/core/src/steward-ports.ts
 // @direct-test-of packages/core/tests/helpers/support-chat-server.ts
 //
@@ -37,7 +38,13 @@ const classify = vi.hoisted(() => ({
     correction: true,
     confidence: 0.9,
     what: 'It sent the member to Products when the export is under Reports.',
-  } as { correction: boolean; confidence: number; what: string } | null,
+  } as {
+    correction: boolean;
+    confidence: number;
+    what: string;
+    answersQuestion?: boolean;
+    relayed?: boolean;
+  } | null,
   calls: 0,
   prompts: [] as string[],
 }));
@@ -257,6 +264,64 @@ describe('a room reply to the bot is a correction, as a chat reply is (REQ-50 BC
     );
     expect(count?.n).toBe(1);
   }, 60_000);
+
+  // ISS-2092 c13 (FB-1179, forge L-356): an answer to the agent's own question is no correction, and a
+  // master's mistake the agent passed on is charged to the project whose master said it
+  it('keeps no correction for an answer to the agent’s own question, whatever its confidence', async () => {
+    const thread = await answered(chat.bob, 'Which host should gwork use?');
+    const before = (await kept()).length;
+    classify.answer = {
+      correction: true,
+      confidence: 0.99,
+      what: 'It asked which host.',
+      answersQuestion: true,
+    };
+    await says(chat.bob, 'Either host works.', thread);
+    expect(classify.calls).toBe(1);
+    expect(classify.prompts[0]).toContain('An answer to a question the assistant asked');
+    expect(await kept()).toHaveLength(before);
+  }, 60_000);
+
+  it('charges a relayed master’s mistake to that master’s project, naming its case, and the agent’s own to the room’s', async () => {
+    const other = await createTestProject(w.ownerId);
+    const thread = await answered(chat.bob, 'Can we close public connect on the database?');
+    const [bot] = await rows<{ conversation_id: string; created_at: string }>(sql`
+      SELECT conversation_id, created_at FROM conversation_messages
+       WHERE content = ${ANSWER} AND role = 'assistant' ORDER BY created_at DESC LIMIT 1`);
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE project_id = ${w.projectId}::uuid AND rid = ${chat.rid}`,
+    );
+    const [held] = await rows<{ id: string }>(sql`
+      INSERT INTO cases (project_id, title, opened_by_role)
+      VALUES (${other.id}::uuid, 'public connect', 'room_agent') RETURNING id`);
+    await rows(sql`
+      INSERT INTO case_messages (case_id, seq, author_role, author_project_id, move, body)
+      VALUES (${held?.id}::uuid, 1, 'master', ${other.id}::uuid, 'say',
+        'Revoke public connect on hphome and every other database.')`);
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, conversation_id, thread, kind, actor_kind, tool, input, created_at)
+      VALUES (${room?.id}::uuid, ${w.projectId}::uuid, ${bot?.conversation_id}::uuid, ${thread},
+        'message_in', 'core', 'case_answered', ${JSON.stringify({ case: held?.id })}::jsonb,
+        ${bot?.created_at}::timestamptz - interval '1 second')`);
+    classify.answer = {
+      correction: true,
+      confidence: 0.99,
+      what: 'It said to revoke every database.',
+      relayed: true,
+    };
+    const reply = await says(chat.bob, 'No, only hphome, not every database.', thread);
+    expect(classify.prompts[0]).toContain('every other database');
+    const [row] = await rows<{ project_id: string; reason: string }>(
+      sql`SELECT project_id, reason FROM corrections WHERE source_ref = ${reply.id}`,
+    );
+    expect(row?.project_id, 'the master’s project, not the room agent’s').toBe(other.id);
+    expect(row?.reason).toContain(String(held?.id));
+
+    classify.answer = { correction: true, confidence: 0.9, what: 'It used the wrong page.' };
+    const next = await answered(chat.bob, 'Which page holds the invoices?');
+    const own = await says(chat.bob, 'No, the page you named is wrong.', next);
+    expect((await kept()).map((k) => k.source_ref)).toContain(own.id);
+  }, 90_000);
 
   // forge-core-61 (2026-11-03): no route read a correction, so a kept room correction could be
   // witnessed only in the database; an agent now reads the window's corrections over REST

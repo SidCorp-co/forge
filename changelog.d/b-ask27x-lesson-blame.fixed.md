@@ -1,0 +1,1 @@
+- A room reply that only answers the agent's own question is no longer kept as a correction, and a mistake the agent passed on from a master is charged to that master's project, naming the case.
