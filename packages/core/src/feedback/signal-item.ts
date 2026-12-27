@@ -1,4 +1,4 @@
-// The open item a signal key names in a project (REQ-47 BC-5): every door that joins a filing by its key reads it here.
+// A filing's signal key (REQ-47 BC-5): it joins the open item carrying the key as an occurrence, or files one.
 
 import { and, desc, eq } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
@@ -7,10 +7,8 @@ import { linkedOf, phaseIn } from './list-read.js';
 import { addOccurrenceIn } from './occurrences.js';
 import type { FeedbackActor, Row } from './read.js';
 
-/** The phases an item is closed at: a report of its signal key after them files a new item. */
 const CLOSED: readonly string[] = ['verified', 'declined'];
 
-/** The open item `signalKey` names in the project, a duplicate read as its root; null where none is. */
 export async function openItemOf(
   tx: Tx,
   projectId: string,
@@ -35,7 +33,6 @@ export async function openItemOf(
   return null;
 }
 
-/** A filing naming `signalKey` joins its open item, else inserts one carrying it; either way one occurrence. */
 export async function signalItemIn(
   tx: Tx,
   projectId: string,
