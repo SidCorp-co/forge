@@ -64,7 +64,10 @@ export function turnFor(p: Part, s: Shared, criteria: Weighed) {
     servedBy: laterCarrierOf(p, s.facts),
     required: s.required,
     approvalEnforced: s.approvalEnforced !== false,
-    standing: readReleaseStanding(p.runMetadata),
+    standing: p.draftHold
+      ? { settled: null, hold: p.draftHold.hold, promoted: null }
+      : readReleaseStanding(p.runMetadata),
+    joinedSinceHold: p.draftHold?.joined ?? [],
     production: s.production === true,
     approval: approvalFacts(p),
     approvers: s.approvers,

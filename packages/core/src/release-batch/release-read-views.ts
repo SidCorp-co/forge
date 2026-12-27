@@ -35,9 +35,11 @@ import {
 } from './change-request-roster.js';
 import type { RecordedVerification } from './channel.js';
 import { type CriterionReading, criterionReadingsAt } from './criterion-reading.js';
+import type { DraftHold } from './draft-hold.js';
 import { gapOf, releaseChangesOf, surfacesOf } from './landing-surfaces.js';
 import { pendingApprovalOf } from './pending-approval.js';
 import type { IssueFact, ReleaseFacts } from './release-facts.js';
+import type { ReleaseJob } from './release-job.js';
 import { noteSections } from './release-notes-view.js';
 import { releaseOwesOf } from './release-owes.js';
 import { releaseOwnerOf } from './release-owner.js';
@@ -54,7 +56,6 @@ import {
   viewerDecides,
 } from './release-view.js';
 import { runAccountOf } from './run-account.js';
-import type { ReleaseJob } from './release-job.js';
 
 const NOBODY = nobodyWaits(say('releases.rule.issueShipped'));
 
@@ -94,8 +95,10 @@ export interface Part {
   draftDecidable: boolean;
   /** The production deploy its run parked for a person's confirm (`coolify-prod-gate.ts`, ISS-1096); null or absent where none waits. */
   prodConfirm?: { bindingId: string } | null;
+  /** A draft's standing hold (`draft-hold.ts`). */
+  draftHold?: DraftHold | null;
   /** A cut run's release job (`release-job.ts`). */
-  job?: ReleaseJob;
+  job?: ReleaseJob | undefined;
   /** Its run's metadata, which its production sites are read off (`release-sites.ts`, ISS-1077); absent on a draft. */
   runMetadata?: unknown;
 }

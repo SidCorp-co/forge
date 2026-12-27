@@ -301,7 +301,7 @@ export const RELEASE_REST_CARDS = {
     practice: [
       'The answer names each issue closed and the version it was recorded under (`recorded.closedUnder`), and `recorded.notes` names each roster issue that carries a recorded hold or no criterion, read before the write: read it, no declaration is refused for it.',
       'An issue whose work an earlier shipped release carried goes in `carried: [{ issueId, version }]` and is recorded under that release, never the draft’s version; write the carrying release first (release-records with the issues it carried) where it has none.',
-      'A record written under the wrong version is moved by POST releases/:version/roster-corrections with `from`.',
+      'A draft takes `hold`, `lift` and `live`; a dated hold ends early when an issue joins it. A record under the wrong version is moved by POST releases/:version/roster-corrections with `from`.',
     ],
     example: {
       decision: 'live',

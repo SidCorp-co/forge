@@ -1975,6 +1975,10 @@ export const SAID = {
 	"releases.rule.inProgress": {
 		en: "the release run is working on production",
 	},
+	"releases.rule.joinedSinceHold": {
+		en: "{issues} joined after the hold ({why}), so the wait is back",
+		vars: { issues: "text", why: "text" },
+	},
 	"releases.rule.jobCarriesRun": {
 		en: "the cut dispatched the release job, which carries this run; send no release run of your own",
 	},

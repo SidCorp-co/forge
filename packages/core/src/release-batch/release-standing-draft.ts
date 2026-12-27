@@ -101,16 +101,12 @@ export async function declareDraftLive(args: {
   const { projectId, version, userId, body } = args;
   const owed = args.production ? null : await draftOwesCriteria(projectId, args.issueIds);
   if (body.decision !== 'live') {
-    if (owed) {
-      throw refuseRelease(
-        'RELEASE_STANDING_DRAFT',
-        `Release ${version} is a draft with no cut and no run, so a \`${body.decision}\` decision has nothing to be written on. ${await criteriaOwedSentence(owed)}`,
-        '/decision',
-      );
-    }
+    const way = owed
+      ? await criteriaOwedSentence(owed)
+      : `A draft whose work production already serves is declared \`live\` (${STANDING_BODY_HINT}); one with work still to ship is cut, or held.`;
     throw refuseRelease(
       'RELEASE_STANDING_DRAFT',
-      `Release ${version} is a draft with no cut and no run, so a \`${body.decision}\` decision has nothing to be written on: a draft whose work production already serves is declared \`live\` (${STANDING_BODY_HINT}), and one with work still to ship is cut.`,
+      `Release ${version} is a draft with no cut and no run, so a \`${body.decision}\` decision has nothing to be written on. A draft takes \`hold\`, \`lift\` and \`live\`. ${way}`,
       '/decision',
     );
   }
@@ -125,7 +121,7 @@ export async function declareDraftLive(args: {
         : '';
     throw refuseRelease(
       'RELEASE_LIVE_NO_PRODUCTION',
-      `This project declares no production environment, so no release of it is declared live there: nothing is served that a live declaration could name. Declare production in the project document, or record the release (POST /api/projects/${projectId}/release-records), which reads it as released, not deployed.${way}`,
+      `This project declares no production environment, so no release of it is declared live there: nothing is served that a live declaration could name. Declare production in the project document, or record the release (POST /api/projects/${projectId}/release-records), which reads it as released, not deployed. Where some or all of its issues shipped under another version, record each under the one that shipped it (POST /api/projects/${projectId}/shipped-in-records with its issueId, version and evidence).${way}`,
     );
   }
   const notes = await rosterNotes(args.issueIds);

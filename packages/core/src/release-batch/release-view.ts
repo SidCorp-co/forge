@@ -21,7 +21,7 @@ import type { VerifiedJudge } from '@forge/contracts/verified-rule';
 import { agrees } from '../lib/plural.js';
 import { type ReleaseJob, releaseJobAct } from './release-job.js';
 import type { ReleaseOwes } from './release-owes.js';
-import { heldOver, type ReleaseStandingRecord } from './release-standing.js';
+import { heldDraft, heldOver, type ReleaseStandingRecord } from './release-standing.js';
 
 export { type CompletionFacts, completionOf } from './release-completion.js';
 
@@ -63,6 +63,8 @@ interface TurnFacts {
   approvalEnforced?: boolean;
   standing?: ReleaseStandingRecord | null;
   now?: Date;
+  /** The keys that joined a held draft after its hold was given (`draft-hold.ts`). */
+  joinedSinceHold?: readonly string[];
   production?: boolean;
   approval: {
     decision: 'approved' | 'returned' | null;
@@ -449,7 +451,11 @@ function baseTurnOf(f: TurnFacts): Turn {
 }
 
 export function turnOf(f: TurnFacts): Turn {
-  return heldOver(baseTurnOf(f), f.standing?.hold ?? null, f.now ?? new Date());
+  const hold = f.standing?.hold ?? null;
+  const now = f.now ?? new Date();
+  return f.state === 'draft'
+    ? heldDraft(baseTurnOf(f), hold, f.joinedSinceHold ?? [], now)
+    : heldOver(baseTurnOf(f), hold, now);
 }
 
 export {

@@ -12,6 +12,7 @@ import { readReleaseOwes } from './release-owes.js';
 
 /** The rule a release's standing names where a decision of the master holds its wait (`release-view.ts:turnOf`). */
 const HELD_RULE = 'releases.rule.heldByDecision';
+const JOINED_RULE = 'releases.rule.joinedSinceHold';
 
 export interface ReleaseActOwed {
   version: string;
@@ -49,6 +50,8 @@ export async function releaseActsOwed(projectId: string): Promise<ReleaseActOwed
     const w = r.waitingOn;
     // a wait the master recorded why it keeps, by a date to come or a condition, is not owed again (ISS-1318)
     if (!waitNamesMaster(w) || w.says.rule.key === HELD_RULE) return [];
-    return [{ version: r.version, key: innermostAct(w.says.act).key, act: w.act }];
+    // an issue that joined a dated hold's draft brought this wait back, and is named in it
+    const act = w.says.rule.key === JOINED_RULE ? `${w.act}; ${w.rule}` : w.act;
+    return [{ version: r.version, key: innermostAct(w.says.act).key, act }];
   });
 }

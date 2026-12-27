@@ -141,6 +141,7 @@ export const ROOM_PLAIN: ReadonlySet<string> = new Set([
   'releases.rule.noneLeft',
   'releases.rule.personMerges',
   'releases.rule.jobCarriesRun',
+  'releases.rule.joinedSinceHold',
   'releases.rule.queuedBehindRun',
   'standing.act.abortEndedRun',
   'standing.act.acceptByRule',

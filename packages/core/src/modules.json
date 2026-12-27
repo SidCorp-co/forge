@@ -1209,6 +1209,7 @@
         "releaseApprovals",
         "releaseAttempts",
         "releaseDraftApprovals",
+        "releaseDraftHolds",
         "releaseDraftNamings",
         "releaseHolds",
         "servedAncestry",

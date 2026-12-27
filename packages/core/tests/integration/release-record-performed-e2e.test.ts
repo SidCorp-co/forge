@@ -20,7 +20,7 @@ import {
   seedLandedWorld,
   world,
 } from '../helpers/landed-world.js';
-import { seedProduction } from '../helpers/release-world.js';
+import { releaseWorld, seedProduction } from '../helpers/release-world.js';
 
 let projectId: string;
 let token: string;
@@ -128,20 +128,74 @@ describe('a draft declared live at the standing door (ISS-1864)', () => {
     ).toMatchObject({ state: 'shipped' });
   });
 
-  it('refuses a supersede, a hold and a lift on a draft by name, writing nothing', async () => {
+  it('refuses a supersede on a draft by name, and a lift of a hold it does not carry', async () => {
     await landedIssue(8, F4);
     const version = (await draftOf())?.version as string;
-    for (const body of [
-      { decision: 'supersede', by: '0.0.1', why: 'x' },
-      { decision: 'hold', why: 'x', condition: 'c' },
-      { decision: 'lift', why: 'x' },
-    ]) {
+    for (const [body, code] of [
+      [{ decision: 'supersede', by: '0.0.1', why: 'x' }, 'RELEASE_STANDING_DRAFT'],
+      [{ decision: 'lift', why: 'x' }, 'RELEASE_HOLD_NONE'],
+    ] as const) {
       const r = await standing(version, body);
-      expect([r.status, JSON.stringify(r.body)]).toEqual([
-        409,
-        expect.stringContaining('RELEASE_STANDING_DRAFT'),
-      ]);
+      expect([r.status, JSON.stringify(r.body)]).toEqual([409, expect.stringContaining(code)]);
     }
     expect((await draftOf())?.version).toBe(version);
+  });
+
+  // ISS-2156, ISS-2262 (FB-1276, FB-1522): the master's line said to hold a draft that waits on
+  // someone else, and every hold on a draft was refused, so the only way off the line was `live`
+  const owed = async () => {
+    const { releaseActsOwed } = await import('../../src/release-batch/master-owed-acts.js');
+    return releaseActsOwed(projectId);
+  };
+  const pageOf = async (version: string) => {
+    const read = await ok(api(token, 'GET', `/api/projects/${projectId}/releases/${version}`));
+    return (read as unknown as { release: { waitingOn: { rule: string } } }).release.waitingOn;
+  };
+
+  // the draft waits on the master only where a box could run its cut
+  beforeEach(async () => {
+    await releaseWorld(() => ({ projectId, ownerId: world.ownerId })).seedReleaseRunner();
+  });
+
+  it('takes a condition hold, off the master’s line until lifted, naming who joins after it', async () => {
+    await judgedAll(await landedIssue(8, F4), F4);
+    const version = (await draftOf())?.version as string;
+    expect(await owed(), JSON.stringify(await pageOf(version))).toMatchObject([{ version }]);
+
+    const held = await standing(version, {
+      decision: 'hold',
+      why: 'the owner cuts it',
+      condition: 'the owner says cut',
+    });
+
+    expect(held.status, JSON.stringify(held.body)).toBeLessThan(300);
+    expect(await owed()).toEqual([]);
+    expect((await draftOf())?.version, 'the roster is not closed').toBe(version);
+    expect((await pageOf(version)).rule).toContain('while the owner says cut');
+
+    await judgedAll(await landedIssue(9, F4), F4);
+    expect(await owed()).toEqual([]);
+    expect((await pageOf(version)).rule).toMatch(/joined since: \S+-9/);
+
+    const lifted = await standing(version, { decision: 'lift', why: 'the owner said' });
+    expect(lifted.status, JSON.stringify(lifted.body)).toBeLessThan(300);
+    expect(await owed()).toMatchObject([{ version }]);
+  });
+
+  it('gives a dated hold’s reminder back when an issue joins, naming it', async () => {
+    await judgedAll(await landedIssue(8, F4), F4);
+    const version = (await draftOf())?.version as string;
+    await standing(version, {
+      decision: 'hold',
+      why: 'after the freeze',
+      until: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    });
+    expect(await owed()).toEqual([]);
+
+    await judgedAll(await landedIssue(9, F4), F4);
+
+    const back = await owed();
+    expect(back).toHaveLength(1);
+    expect(back[0]?.act).toMatch(/-9 joined after the hold \(after the freeze\)/);
   });
 });
