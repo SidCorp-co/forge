@@ -341,6 +341,32 @@ export const RELEASE_REST_CARDS = {
       'an issue the release head held, left off its roster and recorded with no evidence',
     ],
   },
+  'POST /api/projects/:projectId/releases/:version/note-corrections': {
+    purpose:
+      'Corrects what a shipped release says of one issue it carries, keeping who, why and the old note.',
+    situations: [
+      {
+        when: 'a shipped release’s note of a change is wrong or misleading',
+        do: 'send the issue, the whole corrected note and why, as a project admin',
+        watch:
+          'a release not shipped, or one not carrying the issue, is refused by name; before the ship, edit the note on the issue',
+      },
+    ],
+    practice: ['The note is replaced whole: send every field it should keep.'],
+    example: {
+      issueId: ISSUE,
+      releaseNotes: {
+        section: 'Fixed',
+        title: 'Orders name their store',
+        userFacing: 'Orders list the store that sold them.',
+      },
+      reason: 'The note named the wrong change.',
+    },
+    redFlag: 'Editing a shipped note on the issue, which records no reason.',
+    family: 'release',
+    audience: ['master'],
+    scenarios: ['a shipped release’s notes could not be corrected: ISS-2093 c7'],
+  },
   'POST /api/projects/:projectId/release-batches/:runId/finish': {
     purpose: 'Records that a release run released its roster, naming the commit production serves.',
     situations: [
