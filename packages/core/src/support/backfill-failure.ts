@@ -13,9 +13,7 @@ const PROJECT_ADMIN = "a project admin, on the project's Rocket.Chat integration
 /** The history read tries one endpoint per room type, so the answers are read together. */
 export function refusedByChat(refusals: readonly ChatReadRefusal[]): CheckFailure {
   const saying = (r: ChatReadRefusal | undefined) =>
-    r?.status
-      ? `HTTP ${r.status}${r.errorType ? ` ${r.errorType}` : ''}`
-      : 'no answer to the read';
+    r?.status ? `HTTP ${r.status}${r.errorType ? ` ${r.errorType}` : ''}` : 'no answer to the read';
   const unauthorized = refusals.find((r) => r.status === 401);
   if (unauthorized) {
     return {

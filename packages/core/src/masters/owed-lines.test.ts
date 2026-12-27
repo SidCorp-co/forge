@@ -356,6 +356,7 @@ describe('the release-approval line: the evidence names an environment only wher
     expect(asked(false)).toContain('"environment":"<the environment before production');
   });
   it('states the cap on the reading', () => {
-    for (const line of [asked(true), asked(false)]) expect(line).toContain('at most 500 characters');
+    for (const line of [asked(true), asked(false)])
+      expect(line).toContain('at most 500 characters');
   });
 });

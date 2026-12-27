@@ -25,7 +25,6 @@ export { directRoomFor, openDirectRoom } from './direct-room.js';
 export { decideSkip, versionedKey } from './inbound-gate.js';
 export { type LiveConnection, liveConnectionFor } from './live-connections.js';
 export { fetchRoomMessagesSince } from './missed-messages.js';
-export type { ChatReadRefusal } from './rest-refusal.js';
 export { namespaceFromServerUrl } from './namespace.js';
 export {
   editProvenReply,
@@ -59,6 +58,7 @@ export {
   reactToMessage,
   roomUploadLimit,
 } from './rest-client.js';
+export type { ChatReadRefusal } from './rest-refusal.js';
 export { resolveRoomPostAuth, roomStillBoundTo } from './room-auth.js';
 export {
   type AgentProjectsGate,

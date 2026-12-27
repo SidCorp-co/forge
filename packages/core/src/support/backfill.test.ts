@@ -94,7 +94,9 @@ describe('backfillRoom', () => {
   });
   it('tells a down server, a missing room and a refused account apart, with who puts each right (ISS-2283 c97)', () => {
     const notFound = { status: 400, errorType: 'error-room-not-found' };
-    expect(refusedByChat([{ status: 401 }, notFound]).answered).toContain('refused the bot account');
+    expect(refusedByChat([{ status: 401 }, notFound]).answered).toContain(
+      'refused the bot account',
+    );
     expect(refusedByChat([notFound, { status: null }]).answered).toContain('down or unreachable');
     expect(refusedByChat([{ status: 503 }]).answered).toContain('HTTP 503');
     const gone = refusedByChat([notFound, notFound]);

@@ -64,8 +64,7 @@ export async function recentThreadsNamed(
 
 /**
  * The member messages each of a project's rooms could not take in the last day (ISS-1046), one row
- * per room and cause, with how many and the newest: what the project's master is told once. A history
- * read that failed is no member's message; `unrunRoomChecksOf` reads those.
+ * per room and cause, with how many and the newest: what the project's master is told once.
  */
 export async function unhandledMessagesOf(
   projectId: string,
@@ -95,10 +94,6 @@ export async function unhandledMessagesOf(
   }));
 }
 
-/**
- * Each of a project's rooms whose history read failed since `since` with no read of it succeeding
- * after (ISS-2283): the newest failure, with what answered and who can put it right.
- */
 export async function unrunRoomChecksOf(projectId: string, since: Date) {
   const rows = (await db.execute(sql`
     SELECT DISTINCT ON (a.room_id) a.room_id, r.rid, a.output->>'code' AS code,

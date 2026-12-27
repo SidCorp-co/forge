@@ -47,7 +47,6 @@ export class StandInRocketChat implements ChatServer {
   private subs = new Set<{ ws: WebSocket; id: string }>();
   /** Every subscription core has made to the message stream: one more each time it redials. */
   subscriptions = 0;
-  /** Every message the groups hold, as `groups.history` serves it: members', the bot's and apps'. */
   private readonly history: Record<string, unknown>[] = [];
 
   /**
@@ -93,9 +92,7 @@ export class StandInRocketChat implements ChatServer {
   /** The messages `chat.update` and `chat.delete` refuse alone, the others changed as asked. */
   readonly changesRefusedFor = new Set<string>();
 
-  /** The status `groups.history` refuses the bot with, as a deactivated account is answered 401 (ISS-2283). */
   historyRefusedWith: number | null = null;
-  /** How many times a group's history was read. */
   historyReads = 0;
   private seq = 0;
 

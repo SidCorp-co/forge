@@ -27,7 +27,6 @@ export interface ReleaseMergeOwed {
 export interface ReleaseApprovalOwed {
   runId: string;
   version: string | null;
-  /** Set where the release path reads, so the line asks for the evidence the door takes. */
   namesNoEnvironment?: boolean;
 }
 

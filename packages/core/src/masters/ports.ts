@@ -34,7 +34,6 @@ export interface EventWatched {
 }
 
 export interface UnhandledRoomMessages {
-  /** The room's id, the one `support/rooms/<roomId>/actions` takes. */
   roomId: string;
   rid: string;
   code: string;

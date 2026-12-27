@@ -11,7 +11,7 @@ import {
   type RawRestMessage,
   type RocketChatRestMessage,
 } from './rest-message.js';
-import { type ChatReadRefusal, refusalOf } from './rest-refusal.js';
+import { type ChatReadRefusal, unread } from './rest-refusal.js';
 
 export {
   extractMessageFiles,
@@ -75,17 +75,11 @@ async function rcGet(
       },
       signal: controller.signal,
     });
-    if (!res.ok) {
-      refused?.(refusalOf(res.status, await res.json().catch(() => undefined)));
-      return null;
-    }
+    if (!res.ok) return unread(refused, res.status, await res.json().catch(() => undefined));
     const body = (await res.json()) as Record<string, unknown>;
-    if (body?.success !== false) return body;
-    refused?.(refusalOf(res.status, body));
-    return null;
+    return body?.success === false ? unread(refused, res.status, body) : body;
   } catch {
-    refused?.(refusalOf(null));
-    return null;
+    return unread(refused, null);
   } finally {
     clearTimeout(timer);
   }
@@ -155,8 +149,7 @@ export async function fetchRoomHistory(
 
 /**
  * Up to `count` most recent messages of a room newer than `oldest` (ISO), as the server sends them,
- * unmapped; null where the room cannot be read, `refused` then told each endpoint's answer.
- * `missed-messages.ts` reads them in the stream's shape.
+ * unmapped; null where the room cannot be read. `missed-messages.ts` reads them in the stream's shape.
  */
 export async function fetchRawRoomHistory(
   auth: RocketChatRestAuth,

@@ -53,7 +53,6 @@ export function evidenceEnvironmentOf(path: ReleasePath, name: string | undefine
   return name;
 }
 
-/** Whether an approval on this path is asked with no environment in its evidence. */
 export function namesNoEnvironment(path: ReleasePath): boolean {
   try {
     return evidenceEnvironmentOf(path, undefined) === null;
