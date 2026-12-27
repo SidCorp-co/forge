@@ -33,10 +33,8 @@ export class RefusalError extends Error {
     this.name = 'RefusalError';
   }
 
-  /** What the message opens with where something was written before the refusal. */
   opening?: string;
 
-  /** This refusal saying it stopped part way, so no door answers "nothing written" over a half. */
   leftPartWay(): this {
     this.opening = 'refused part way, what was made stays: ';
     return this;

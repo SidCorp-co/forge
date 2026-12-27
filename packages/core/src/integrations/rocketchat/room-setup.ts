@@ -1,5 +1,4 @@
-// The chat server calls a room is set up with (ISS-2327). The probe line is a marker and an id, no
-// words: it proves the bot's own stream hands a room's messages to core.
+// A room setup's chat calls (ISS-2327). The probe line is a marker and an id: core words nothing.
 
 import { describeHistoryFailure, historyFailureOf } from './history-failure.js';
 import type { RocketChatRestAuth } from './rest-client.js';
@@ -9,7 +8,6 @@ import { rcSend } from './room-media.js';
 const PROBE_MARK = 'forge-probe:';
 const PROBE_LINE = /^forge-probe:([0-9a-f-]{36})$/;
 
-/** The id a probe line carries, or null for any other text. */
 export const probeIdOf = (text: string): string | null => PROBE_LINE.exec(text)?.[1] ?? null;
 
 export type ChatStep<T> = ({ ok: true } & T) | { ok: false; why: string };
@@ -42,7 +40,6 @@ export async function findChatAccount(
   return typeof id === 'string' ? { ok: true, userId: id } : { ok: false, why: 'no such account' };
 }
 
-/** A private group holding the bot alone, its creator. */
 export async function createPrivateGroup(
   auth: RocketChatRestAuth,
   name: string,

@@ -1,9 +1,7 @@
-// The groups the stand-in chat server (`support-chat-server.ts`) is asked to make (ISS-2327):
-// `groups.create`, `groups.invite`, and the knobs a room setup is planted with.
+// The stand-in chat server's group making and the knobs a room setup is planted with (ISS-2327).
 
 import type { Member } from './support-chat-types.js';
 
-/** `users.info` of one of `people`, by `userId` or by `username`. */
 export function userInfo(
   url: URL,
   people: readonly Member[],
@@ -21,7 +19,6 @@ export function userInfo(
   ];
 }
 
-/** The stand-in's bot and its three people. */
 export interface ServedAccounts {
   bot: { userId: string };
   alice: Member;
@@ -41,22 +38,17 @@ export interface MadeGroup {
 
 export class StandInGroups {
   readonly made = new Map<string, MadeGroup>();
-  /** Runs after `groups.create` made a group and before it answers. */
   onCreated: (() => Promise<void>) | null = null;
   inviteRefused: string | null = null;
-  /** Whether the stream hands the bot its own posts, as Rocket.Chat does. */
   echoOwnPosts = true;
-  /** What was done, in order: `post <rid>`, `delete <rid>`, `invite <rid> <username>`. */
   readonly log: string[] = [];
   private seq = 0;
 
-  /** `groups.members`: a made group's own members, else the bot and the three people. */
   members(rid: string, server: ServedAccounts) {
     const members = this.made.get(rid)?.members ?? listed(server);
     return { success: true, members, count: members.length, offset: 0, total: members.length };
   }
 
-  /** Logs a line posted; true where the stream is to hand the bot nothing of it. */
   posted(rid: string): boolean {
     this.log.push(`post ${rid}`);
     return !this.echoOwnPosts;

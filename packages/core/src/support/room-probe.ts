@@ -1,7 +1,4 @@
-// The round trip a room is proven by (ISS-2327): the bot writes a marker line into a group holding
-// no one else, its own stream hands it back to core, core finds the project's route for the room and
-// acknowledges it with a reaction, and the line is removed. The line is recorded as core's operation,
-// never as a message in, so no owed list, alarm or turn ever reads it.
+// The probe (ISS-2327): written only where no person reads it, never recorded as a message in.
 
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
@@ -64,7 +61,6 @@ export async function takeRoomProbe(input: {
   await db.update(supportActions).set({ output: heard }).where(eq(supportActions.id, row.id));
 }
 
-/** When the room's round trip last passed for its project, or null. */
 export async function provenAtOf(room: RoomRow): Promise<string | null> {
   const [row] = await db
     .select({ at: supportActions.createdAt })

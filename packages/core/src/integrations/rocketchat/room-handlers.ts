@@ -58,7 +58,6 @@ export const provideConnectionLive = (heard: (connectionId: string) => void) => 
 };
 export const tellConnectionLive = (connectionId: string): void => connectionLive?.(connectionId);
 
-// the bot's own line on its stream: a room setup's probe (ISS-2327)
 type RoomProbeTake = (input: {
   connectionId: string;
   ac: ActiveConnection;

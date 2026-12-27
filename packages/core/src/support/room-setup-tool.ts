@@ -1,5 +1,4 @@
-// forge_rooms: the MCP action `rooms.setup`, one chat room set up for a project and proven
-// (ISS-2327). It calls what `POST /api/projects/:id/support/room-setups` calls (`room-setup.ts`).
+// `rooms.setup` (ISS-2327), the MCP twin of `POST /api/projects/:id/support/room-setups`.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import {
@@ -57,7 +56,6 @@ const CARDS = {
       readers: 'users',
     },
     restExample: { name: 'shop-support', people: ['alice'], readers: 'users' },
-    // ISS-2327: #GetContent was set up in five hand steps on 2026-12-27 and still went unanswered
     redFlag: 'Telling a person a room is ready before its setup answered working.',
     family: 'setup',
     audience: ['master'],

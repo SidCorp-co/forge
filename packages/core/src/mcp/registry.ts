@@ -72,6 +72,5 @@ export const MCP_TOOLS = {
   // A case, one need talked through inside Forge by a room agent, a master and the owner (ISS-1536): the
   // same record the room agent's support.case_* acts work, from an MCP client.
   forge_cases: (ctx) => forgeCasesTool(ctx),
-  // One chat room set up for a project and proven by a round trip (ISS-2327).
   forge_rooms: (ctx) => forgeRoomsTool(ctx),
 } satisfies Record<McpToolName, ContextScopedMcpToolFactory>;

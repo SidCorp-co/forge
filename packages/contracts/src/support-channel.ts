@@ -1229,7 +1229,6 @@ export interface ChannelSwitchView {
 export const ROOM_SETUP_SHAPE =
 	"{ name | rid, people: [<chat username>, ...], readers: users | team, connectionId? }";
 
-/** One Rocket.Chat room set up and proven in one call (ISS-2327). */
 export const roomSetupRequestShape = {
 	name: z
 		.string()
@@ -1238,7 +1237,6 @@ export const roomSetupRequestShape = {
 			"a group name is 1 to 80 letters, digits, `.`, `_` or `-`, with no space",
 		)
 		.optional(),
-	/** A group a setup left half made, to finish. */
 	rid: z.string().min(1).max(200).optional(),
 	people: z.array(chatUsernameSchema).min(1).max(20),
 	readers: z.enum(SUPPORT_READERS),

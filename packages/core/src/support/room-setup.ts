@@ -1,7 +1,4 @@
-// One act that sets a Rocket.Chat room up for a project and proves it (ISS-2327): the group, the bot,
-// the binding through its own door, a round trip, then the named people. A step that fails is refused
-// by name with what was made before it, and a room is `working` only with its round trip passed and a
-// master there to answer it.
+// Room setup (ISS-2327): `working` only after a round trip, with a master there to answer.
 
 import { randomUUID } from 'node:crypto';
 import type { ActorAgency } from '@forge/contracts/permissions';
@@ -42,7 +39,6 @@ const SECOND_LABEL = 'voiced-rooms';
 
 export interface RoomSetup {
   state: 'working' | 'set_up_not_answered';
-  /** Why a room set up and proven is not answered; null where it works. */
   why: string | null;
   rid: string;
   name: string;
@@ -76,7 +72,6 @@ function refusal(
   return half ? err.leftPartWay() : err;
 }
 
-/** The project's binding whose rooms its master voices and that this room can join, or none. */
 async function voicedBindingOf(
   projectId: string,
   slug: string,
@@ -99,7 +94,6 @@ async function voicedBindingOf(
   return { voiced: holding ?? usable[0] ?? null, any: pairs.length > 0 };
 }
 
-/** The binding document that puts `rid` in the project's voiced rooms; null `raw` where it is already there. */
 async function bindingWriteFor(args: {
   projectId: string;
   slug: string;
