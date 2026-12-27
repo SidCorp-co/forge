@@ -133,25 +133,29 @@ projectSecretRoutes.get('/:id/test-credentials', paramOf(idParam), READ, noQuery
 
 // the writes moved to the variables door (ISS-2321): the old path answers 308, which keeps the method
 // and body, so a client that follows it writes what it meant to and one that does not reads where.
-for (const method of ['put', 'patch'] as const) {
-  projectSecretRoutes[method]('/:id/secrets/:scope/:name', paramOf(secretParam), ADMIN, (c) => {
+projectSecretRoutes.on(
+  ['PUT', 'PATCH'],
+  '/:id/secrets/:scope/:name',
+  paramOf(secretParam),
+  ADMIN,
+  (c) => {
     const { id, scope, name } = c.req.valid('param');
+    const method = c.req.method;
     const to = `${variablesDoor(id)}/secrets/${scope}/${name}`;
-    const asked = `${method.toUpperCase()} /api/projects/${id}/secrets/${scope}/${name}`;
     successorHeader(c, id);
     c.header('Location', to);
     c.header('Cache-Control', 'no-store');
     return c.json(
       {
         code: 'SECRET_MOVED',
-        moved: asked,
-        writeAt: `${method.toUpperCase()} ${to}`,
-        says: `${secretRefOf(scope, name)} is written at ${method.toUpperCase()} ${to} with the same body. Nothing was written here.`,
+        moved: `${method} /api/projects/${id}/secrets/${scope}/${name}`,
+        writeAt: `${method} ${to}`,
+        says: `${secretRefOf(scope, name)} is written at ${method} ${to} with the same body. Nothing was written here.`,
       },
       308,
     );
-  });
-}
+  },
+);
 
 // remove one secret (ISS-847), retired onto the variables door (ISS-2143): nothing calls this route
 // (the web, the runner and the plugin remove no secret), and the variables door now holds what it

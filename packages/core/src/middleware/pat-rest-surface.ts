@@ -59,11 +59,14 @@ export function scopeForMethod(method: string): 'read' | 'write' {
   return READ_METHODS.has(method.toUpperCase()) ? 'read' : 'write';
 }
 
+const VALUE_READ = /^\/api\/projects\/[^/]+\/variables\/[^/]+\/reveal$/;
+
 /**
  * The level a token request is gated at, for the grant it wants and the scope it needs: its method's,
- * except a POST the reads list names (`lib/reads-sent-as-post.ts`), which is a read (ISS-1400).
+ * except a POST on the reads list (`lib/reads-sent-as-post.ts`), a read (ISS-1400), and a reveal, a write by any method.
  */
 export function patLevelFor(method: string, path: string): PatPermissionLevel {
+  if (VALUE_READ.test(path)) return 'write';
   return isReadSentAsPost(method, path) ? 'read' : scopeForMethod(method);
 }
 

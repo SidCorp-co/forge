@@ -44,6 +44,7 @@ app.post('/api/memory/search', (c: Context) => c.json({ ok: true }));
 app.post('/api/memory', (c: Context) => c.json({ ok: true }));
 app.post('/api/projects/:id/knowledge/search', (c: Context) => c.json({ ok: true }));
 app.post('/api/projects/:id/report-queries/:q/runs', (c: Context) => c.json({ ok: true }));
+app.get('/api/projects/:id/variables/:variable/reveal', (c: Context) => c.json({ ok: true }));
 app.onError(errorHandler);
 
 describe('a token on an unknown route under /api', () => {
@@ -135,5 +136,17 @@ describe('a search sent as a POST, at the token gate (ISS-1400)', () => {
     }
     expect(patLevelFor('POST', '/api/memory')).toBe('write');
     expect(patLevelFor('POST', '/api/projects//knowledge/search')).toBe('write');
+  });
+});
+
+describe('a reveal at the token gate, by either method (ISS-2321)', () => {
+  const path = `/api/projects/${PROJECT}/variables/${PROJECT}/reveal`;
+
+  it('refuses a read-only token the reveal sent as a GET, wanting the write level', async () => {
+    held.scopes = ['read'];
+    held.permissions = ['projects:read', 'projects:write'];
+    const res = await app.request(path);
+    expect((await refusal(res)).code, 'REVEAL_OPEN_TO_READ_ONLY').toBe('INSUFFICIENT_SCOPE');
+    for (const method of ['GET', 'HEAD', 'POST']) expect(patLevelFor(method, path)).toBe('write');
   });
 });

@@ -196,8 +196,6 @@ function registerCommandRoutes(routes: Routes): void {
   );
 }
 
-const RUNTIME_LOG_PATH = '/:projectId/integrations/coolify/runtime-logs';
-
 const refuseLogAct = (asked: string) =>
   refuseCoolify(
     'COOLIFY_LOG_READ_ONLY',
@@ -225,9 +223,9 @@ function registerLogRoutes(routes: Routes): void {
     zValidator('query', logsQuerySchema),
     (c) => answer(c, () => coolifyDeploymentLogs(c.req.param('projectId'), c.req.valid('query'))),
   );
-  routes.all(`${RUNTIME_LOG_PATH}/*`, readOnlyLog);
+  routes.all('/:projectId/integrations/coolify/runtime-logs/*', readOnlyLog);
   routes.get(
-    RUNTIME_LOG_PATH,
+    '/:projectId/integrations/coolify/runtime-logs',
     projectMember,
     zValidator('query', runtimeLogsQuerySchema, (r) => {
       const asked = r.success

@@ -195,19 +195,18 @@ const fromOf = (c: Context): string =>
     200,
   );
 
-for (const method of ['get', 'post'] as const) {
-  variableRoutes[method](
-    '/:id/variables/:variable/reveal',
-    variableParam,
-    MANAGE,
-    noQuery,
-    async (c) => {
-      const { id, variable } = c.req.valid('param');
-      c.header('Cache-Control', 'no-store');
-      return c.json(await revealVariable(id, c.get('userId'), variable, fromOf(c)));
-    },
-  );
-}
+variableRoutes.on(
+  ['GET', 'POST'],
+  '/:id/variables/:variable/reveal',
+  variableParam,
+  MANAGE,
+  noQuery,
+  async (c) => {
+    const { id, variable } = c.req.valid('param');
+    c.header('Cache-Control', 'no-store');
+    return c.json(await revealVariable(id, c.get('userId'), variable, fromOf(c)));
+  },
+);
 
 variableRoutes.post('/:id/variables/:variable/copy', variableParam, MANAGE, noQuery, async (c) => {
   const { id, variable } = c.req.valid('param');
