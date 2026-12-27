@@ -65,7 +65,9 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // a reply before it posts; it ends with the same trim of the cards' purposes
     // ISS-2016 trades 10 more (to 15_620) for `project?` on the move_issue signature, so a key several followed
     // projects share can be named; the cost is a map 0.06% longer on every turn; it ends with the same trim
-    expect(tool.description.length).toBeLessThan(15_750);
+    // ISS-2282 trades 11 more (to 15_761) for `withdraw?` on the case_say signature, so the seat that raised a
+    // wait can take it back; the cost is a map 0.07% longer on every turn; it ends with the same trim
+    expect(tool.description.length).toBeLessThan(15_761);
   });
 });
 
