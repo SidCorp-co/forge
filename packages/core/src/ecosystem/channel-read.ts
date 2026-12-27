@@ -65,41 +65,41 @@ export async function outbox(projectId: string): Promise<PartyView[]> {
 }
 
 export interface InboxEntry extends PartyView {
+  /** This side owes a reply now: the documents `unanswered` lists, and no other. */
   owesReply: boolean;
+  /** A published reply of this side answers it. */
   answered: boolean;
+  /** Its due date passed with no published reply, whoever acts next. */
   overdue: boolean;
 }
 
-// answered and overdue are derived on every read and never stored, so a lapsed due date reads as overdue rather than closing itself
+// answered and overdue are derived on every read and never stored, so a lapsed due date reads as overdue rather than closing itself. A reply waiting at the approve gate, or a thread a person holds, leaves this side nothing to write: the next act is a person's
 export async function inbox(projectId: string): Promise<InboxEntry[]> {
   const views = (
     await viewsOf(projectId, await documentsWhere(db, { to: projectId, published: true }))
   ).filter((v) => v.document.state === 'published');
   const numbers = views.flatMap((v) => (v.document.number ? [v.document.number] : []));
   const answered = await repliesFrom(db, projectId, numbers);
-  return views.map((v) => {
-    const d = v.document;
-    const owed = owesReply(d);
-    const done = d.number ? answered.has(d.number) : false;
-    return {
-      ...v,
-      owesReply: owed,
-      answered: done,
-      overdue: owed && !done && d.dueBy !== undefined && d.dueBy < today(),
-    };
-  });
-}
-
-// unanswered is the work a side's master owes: published to it, owing a reply, not yet answered by a published one, on no thread a person holds, and with no reply of its own already waiting at the approve gate, where the next act is a person's
-export async function unanswered(projectId: string): Promise<InboxEntry[]> {
-  const owed = (await inbox(projectId)).filter((e) => e.owesReply && !e.answered && !e.hold);
-  if (owed.length === 0) return [];
   const atGate = new Set(
     (await documentsWhere(db, { from: projectId }))
       .filter((r) => r.state === 'submitted' && r.inReplyTo)
       .map((r) => r.inReplyTo),
   );
-  return owed.filter((e) => !atGate.has(e.document.number ?? null));
+  return views.map((v) => {
+    const d = v.document;
+    const asks = owesReply(d);
+    const done = d.number ? answered.has(d.number) : false;
+    return {
+      ...v,
+      owesReply: asks && !done && !v.hold && !atGate.has(d.number ?? null),
+      answered: done,
+      overdue: asks && !done && d.dueBy !== undefined && d.dueBy < today(),
+    };
+  });
+}
+
+export async function unanswered(projectId: string): Promise<InboxEntry[]> {
+  return (await inbox(projectId)).filter((e) => e.owesReply);
 }
 
 export async function threadAs(
