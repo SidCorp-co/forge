@@ -53,7 +53,6 @@ const OWED_KEYS: OwedKeys = {
   unaskedWaits: (u) => `unasked-wait:${u.issueId}|${u.since}`,
   staleWork: (s) => `stale-work:${s.issueId}|${s.lastActivityAt}`,
   ruleFindings: (r) => `rule-card:${r.slug}`,
-  // the day alone: a count that moves within a day says nothing again
   productDebt: (d) => `product-debt:${d.day}`,
   reviews: (r) => `review:${r.issueId}|${r.status}|${r.criteria.join(',')}`,
   liveChecks: (c) => `live-check:${c.version}|${c.issueId}`,

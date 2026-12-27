@@ -54,7 +54,6 @@ export async function mastersOfVoicedRoom(
   return [...new Set([room.projectId, ...named])];
 }
 
-/** Whether `projectId`'s master voices a room: an active chat binding of its organization carries `masterVoice` and reaches it, by `mastersOfVoicedRoom`'s rule. */
 export async function voicesARoom(projectId: string): Promise<boolean> {
   const siblings = new Set((await orgSiblingProjects(projectId)).map((p) => p.id));
   for (const { binding } of await listActiveBindingsForProvider('rocketchat')) {

@@ -152,7 +152,6 @@ export interface RequestSlipOwed {
   slips: ('no-reaction-in-10-min' | 'no-result-yet' | 'more-than-one-result')[];
 }
 
-/** A voicing master's share of the product debt, one per UTC day (ISS-2325). */
 export interface ProductDebtOwed {
   day: string;
   total: number;

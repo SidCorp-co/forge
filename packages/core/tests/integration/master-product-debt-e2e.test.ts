@@ -1,11 +1,7 @@
-/**
- * ISS-2325 (REQ-117 BC-4): a master that voices a room is handed its project's product debt once a day
- * while it is above zero, by the same count the room agent's note reads.
- *
- * @direct-test-of packages/core/src/support/master-product-debt.ts
- * @direct-test-of packages/core/src/masters/owed-product-debt.ts
- * @direct-test-of packages/core/src/masters/work-lines.ts
- */
+// ISS-2325 (REQ-117 BC-4): a voicing master is handed the product debt once a day while above zero.
+// @direct-test-of packages/core/src/support/master-product-debt.ts
+// @direct-test-of packages/core/src/masters/owed-product-debt.ts
+// @direct-test-of packages/core/src/masters/work-lines.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -58,7 +54,6 @@ const read = async (lastDigest: string | null = null) => {
   return readMasterWork(deviceId, projectId, lastDigest);
 };
 
-/** A pass as the box runs it: the read, then what the verdict records of it. */
 async function pass(lastDigest: string | null) {
   const got = await read(lastDigest);
   await rememberWorkLines(projectId, got.work.digest, got.lines);
@@ -75,7 +70,6 @@ describe('a master that voices a room is handed the product debt daily (ISS-2325
     expect(first.work.nudge).toContain(`${LINE} 1,`);
     expect(first.work.nudge).toContain('guides/room-agent-record.md');
 
-    // the count moves and new work arrives the same day: the pass says the work, not the debt again
     vi.setSystemTime(new Date('2026-12-10T15:00:00Z'));
     await unlinkedIssue(2);
     const next = await pass(first.work.digest);
