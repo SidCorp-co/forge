@@ -9,6 +9,41 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1165] - 2026-12-27
+
+Owner's Needs you no longer fails on long notes, answered asks stay answered, faster reads
+
+### Added
+
+- **The capability check names deploy routes.** Asked about a deploy, it lists the project's services and deploy connections, each with its door and any approval wait, or says none is held.
+- **Exposed tokens can be revoked.** An organization admin finds the account holding a token by its first characters and revokes it; each lookup and revoke is recorded.
+- **Resend a filing safely.** A feedback filing takes a `submitKey`: a resend answers the item the first send made, and other words under that key are refused `FEEDBACK_SUBMIT_KEY_REUSED` (ISS-2096).
+
+### Changed
+
+- **Requests are agreed before they are built.** Triage is taught that a request or idea becomes a draft requirement and a bug an issue, and `feedback.triage` opens its card (ISS-2096).
+- **A workspace's next work is read for all its projects at once.** It was three statements a project (ISS-2304).
+- **A release reads who built each verdict with the verdict.** It was three subqueries each (ISS-2304).
+- **A forecast finds its last event without reading the whole activity log.** It read the log once a project (ISS-2304).
+- **A person's attention and home build smaller statements.** Lists of ids travel as one array parameter, so a statement no longer grows with its list (ISS-2304).
+- **What waits for a release asks the release rosters once.** Once for all closed issues, not once an issue (ISS-2304).
+- **A release reads each criterion's verdicts once.** The latest is taken from the verdicts already read (ISS-2304).
+
+### Fixed
+
+- **Blank secrets are refused.** A value of blanks alone is no longer stored as a project or shared secret.
+- **An approver is pointed at the pending approval.** A draft decision refused because the release is already cut now names that approval, not the release run's ask door.
+- **A steward can report a failed door.** Its report was refused, and its run then read as failed.
+- **An answered ask stays answered.** A master post or tell repeating it, or an agent asking the same question again, is refused by name with the answer and where it was given (ISS-2092).
+- **A master cannot edit a post into a placeholder.** An edit leaving it empty or one short token repeated is refused by name (ISS-2092).
+- **A question reaches only its addressee.** A record question naming a member is owed by them alone; a name nobody here carries is refused (ISS-2092).
+- **A dropped question no longer holds delivery.** A requirement question the agreed revision no longer asks is voided, naming that revision, as delivery starts (ISS-2096).
+- **A held issue says what it needs.** On an issue page, an answered resource hold names what is needed and who supplies it, not that it waits for an answer; a question asked of one member names them (ISS-2096).
+- **A missing GitHub grant is named at accept.** Accepting a release whose App lacks `administration: read` says so, with the merges it will block; with the grant held, nothing is added.
+- **A moved criterion says where it went.** The criteria read names its destination, and a verdict or merge check naming its number is told it moved, never that it passed.
+- **The judging guide states the skip rule whole.** A skip over a landing-earned pass is taken where the project names `delivery.judgedOn`, and is otherwise refused.
+- **A self-audit names what was never run.** It answers the criteria no verdict has run, to be stated as unrun, never as passing or ready.
+
 ## [0.4.0-dev.1164] - 2026-12-27
 
 Undo mistaken drops, one conversation thread per issue, and a clearer Issues list
