@@ -5293,6 +5293,13 @@
       "when": 1854748800000,
       "tag": "0831_the_needs_info_guide_teaches_keeping_a_question_open",
       "breakpoints": true
+    },
+    {
+      "idx": 842,
+      "version": "7",
+      "when": 1855699200000,
+      "tag": "0842_the_issue_status_guides_teach_the_close_of_a_reopen_on_its_passes",
+      "breakpoints": true
     }
   ]
 }
