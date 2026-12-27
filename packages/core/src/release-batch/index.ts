@@ -57,7 +57,7 @@ export { heldFromUnattendedCut, releaseHoldsOf } from './hold.js';
 export { judgedBuildOf, liveBuildHolds, unobservedBuildOf } from './judged-build.js';
 export { deliveryHeadsOf, landedBuildsOf } from './landed-build.js';
 export { landedBuildHolds } from './landed-build-holds.js';
-export { registerLandingDeploy } from './landing-deploy.js';
+export { registerLandingDeploy, stoppedLandingDeploys } from './landing-deploy.js';
 export {
   type IssueLanding,
   landedRecordOf,

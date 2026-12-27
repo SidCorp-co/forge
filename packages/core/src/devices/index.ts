@@ -9,6 +9,7 @@ export {
   type DeclaredRunRead,
   declaredRunElsewhere,
   declaredRunOfCall,
+  runWorkInProject,
 } from './declared-run-of-call.js';
 export { assertDeviceBoundToProject } from './device-project.js';
 export { readDialogsAnswered, readRunGate } from './gate-report.js';

@@ -15,6 +15,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { fingerprintSecret, writeConnectionCredential } from '../integrations/index.js';
 import { RefusalError, refused } from '../lib/refusal.js';
+import { getClientIp } from '../middleware/rate-limit.js';
 import { invalid, noQuery, rawBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOwnCredential, requiresPublic } from '../permissions/index.js';
 import { SECRET_VALUE_MAX, writeSecret, writeVariableByGrant } from '../project-config/index.js';
@@ -48,7 +49,7 @@ const tooLong = (c: Context) =>
 
 /** Where a write came from, as the request says it: its address and its client, never its body. */
 function fromOf(c: Context): string {
-  const address = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'direct';
+  const address = getClientIp(c) ?? 'direct';
   const client = c.req.header('user-agent')?.split(' ')[0] ?? 'unknown client';
   return `${address} ${client}`.slice(0, 200);
 }

@@ -7,8 +7,8 @@ import { z } from "zod";
 import type { RefusalStatuses } from "./refusal.js";
 import {
 	ORG_TIER_ALLOWS,
-	SERVER_ENVIRONMENT_TIER,
 	type ResourceTier,
+	SERVER_ENVIRONMENT_TIER,
 	STRICTEST_TIER,
 	type TierAct,
 	type TierReach,
@@ -75,7 +75,7 @@ export type ServerAction =
 
 /**
  * The history rows a scoped access grant leaves (BC-27, BC-28): one when a credential is issued,
- * one when it is revoked, one when a shell session under it ends (BC-15), and one when a machine's approver set changes (BC-6), and one per call a grantee makes through core's broker relay (`broker_deploy`, `broker_logs`, ISS-1960), and one per kind of call core refused before queueing it (`broker_denied`, ISS-1964: a record, never claimed). They are not orderable commands: the command door refuses them.
+ * one when it is revoked, one when a shell session under it ends (BC-15), and one when a machine's approver set changes (BC-6), one when a service's environment is set (lowering it from prod waits for approval, ISS-2280), and one per call a grantee makes through core's broker relay (`broker_deploy`, `broker_logs`, ISS-1960), and one per kind of call core refused before queueing it (`broker_denied`, ISS-1964: a record, never claimed). They are not orderable commands: the command door refuses them.
  */
 export const SERVER_ACCESS_ACTIONS = [
 	"grant_access",
@@ -83,6 +83,7 @@ export const SERVER_ACCESS_ACTIONS = [
 	"session",
 	"set_approvers",
 	"set_standing",
+	"set_service_environment",
 	"broker_deploy",
 	"broker_logs",
 	"broker_denied",
@@ -231,6 +232,7 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_SERVICE_REQUIRED",
 	"SERVER_SERVICE_NAME_TAKEN",
 	"SERVER_SERVICE_PROJECT_UNKNOWN",
+	"SERVER_SERVICE_PROD_HELD",
 	"AGENT_BROKER_GRANT_UNKNOWN",
 	"AGENT_BROKER_GRANT_NOT_APP_TOKEN",
 	"AGENT_BROKER_GRANT_NOT_YOURS",
@@ -288,6 +290,7 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_SERVICE_OF_OTHER_PROJECT: 403,
 	SERVER_SERVICE_NAME_TAKEN: 409,
 	SERVER_SERVICE_PROJECT_UNKNOWN: 404,
+	SERVER_SERVICE_PROD_HELD: 403,
 	AGENT_BROKER_GRANT_UNKNOWN: 404,
 	AGENT_BROKER_GRANT_NOT_APP_TOKEN: 409,
 	AGENT_BROKER_GRANT_NOT_YOURS: 403,
@@ -356,17 +359,28 @@ export type ServerServiceView = {
 	name: string;
 	projectId: string;
 	projectSlug: string;
+	environment: ServerEnvironment | null;
+	actions: ServerActionEntry[];
 };
 
 /** `POST /api/projects/:id/servers/:server/services`: `:id` is the machine's responsible project; `projectId` owns the service. */
 export const serverServiceCreateSchema = z.strictObject({
 	name: nameField,
 	projectId: z.uuid(),
+	environment: z.enum(SERVER_ENVIRONMENTS).optional(),
 });
 export type ServerServiceCreateRequest = z.infer<
 	typeof serverServiceCreateSchema
 >;
-export const SERVER_SERVICE_CREATE_SHAPE = `{ name: the service's lower-case name on this machine, projectId: the project that owns it }`;
+export const SERVER_SERVICE_CREATE_SHAPE = `{ name: the service's lower-case name on this machine, projectId: the project that owns it, environment?: ${SERVER_ENVIRONMENTS.join(" | ")}, what the service serves (left out, its commands read the environment as unknown and take the machine's tier) }`;
+
+export const serverServiceUpdateSchema = z.strictObject({
+	environment: z.enum(SERVER_ENVIRONMENTS),
+});
+export type ServerServiceUpdateRequest = z.infer<
+	typeof serverServiceUpdateSchema
+>;
+export const SERVER_SERVICE_UPDATE_SHAPE = `{ environment: ${SERVER_ENVIRONMENTS.join(" | ")} } (lowering a prod service waits for a holder of servers.approve: the answer is 202 with the waiting command)`;
 
 export type ServerView = {
 	id: string;
@@ -518,6 +532,7 @@ export type ServerCommandView = {
 	/** The service the command was ordered for; null for a command that predates services or a machine-level one. */
 	service: string | null;
 	environment: ServerEnvironment;
+	serviceEnvironment: ServerEnvironment | "unknown";
 	action: ServerAction | ServerAccessAction;
 	params: Record<string, unknown>;
 	state: ServerCommandState;

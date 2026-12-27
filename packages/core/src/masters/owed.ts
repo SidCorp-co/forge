@@ -37,6 +37,7 @@ import { ruleFindingsLine } from './owed-rules.js';
 import { personQuestionsLine, staleWorkLine, unaskedWaitLine } from './owed-stale.js';
 import { standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
+import { stoppedDeploysLine } from './owed-stopped-deploys.js';
 import { type TriageOwed, triagesLine } from './owed-triages.js';
 import { wedgedWorkLine } from './owed-wedge.js';
 import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
@@ -65,6 +66,7 @@ import type {
   StaleWorkOwed,
   StandingActOwed,
   StewardAsk,
+  StoppedDeployOwed,
   UnaskedWaitOwed,
   UnhandledRoomMessages,
   WaitingRequest,
@@ -165,6 +167,7 @@ export interface Owed {
   parkAnswers?: ParkAnswerOwed[];
   ruleFindings?: RuleFindingOwed[];
   productDebt?: ProductDebtOwed[];
+  stoppedDeploys?: StoppedDeployOwed[];
   reviews: ReviewOwed[];
   /** Issues the latest shipped release closed, each owing its live verdict (ISS-1200). */
   liveChecks: LiveCheckOwed[];
@@ -203,6 +206,7 @@ export function owedLine(owed: Owed): string {
     personQuestionsLine(owed.personQuestions) +
     staleWorkLine(owed.staleWork) +
     ruleFindingsLine(owed.ruleFindings) +
+    stoppedDeploysLine(owed.stoppedDeploys) +
     returnedLine(owed) +
     approvalsLine(owed.designApprovals) +
     answersLine(owed.answers) +

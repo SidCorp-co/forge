@@ -7,6 +7,15 @@ import type { ReleaseEndedRunHold } from '@forge/contracts/releases';
 import type { StandingSubject, StandingSubjectKind } from '@forge/contracts/steward';
 import { portSlot } from '../lib/port-slot.js';
 
+export interface StoppedDeployOwed {
+  environment: string;
+  bindingId: string;
+  openedAt: string;
+  failures: number;
+  failure: string;
+  closes: string;
+}
+
 export interface IssueHold {
   decision: string | null;
   why: string;
@@ -390,6 +399,7 @@ export interface MastersPorts {
   unaskedWaitsOwed?(projectId: string): Promise<UnaskedWaitOwed[]>;
   idleStretch?(projectId: string): Promise<Pick<IdleOwed, 'idleSince' | 'minutes'> | null>;
   ruleFindingsOwed?(projectId: string): Promise<RuleFindingOwed[]>;
+  stoppedDeploysOwed?(projectId: string): Promise<StoppedDeployOwed[]>;
   reviewsOwed(projectId: string): Promise<ReviewOwed[]>;
   liveChecksOwed(projectId: string): Promise<{
     checks: LiveCheckOwed[];

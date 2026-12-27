@@ -79,6 +79,12 @@ export {
   relayUrlFor,
 } from './mcp-relay.js';
 export { applyGrantedMcpServers } from './mcp-resolver.js';
+export {
+  breakerLastClosed,
+  breakerStanding,
+  type OpenBreaker,
+  openDeployBreakers,
+} from './open-breakers.js';
 export { raceWithTimeout } from './probe.js';
 export {
   applySecretsPatch,

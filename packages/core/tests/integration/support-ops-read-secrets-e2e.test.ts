@@ -192,3 +192,70 @@ describe('ISS-707: a pipeline run takes the same declared read, audited on its i
     w.box.readAnswer = (d) => ({ exitCode: 0, stdout: `read ${JSON.stringify(d.argv)}` });
   });
 });
+
+describe("a master's declared run reads by any of its ids, kept on each issue it was declared over", () => {
+  const read = (run: string) =>
+    api(w.owner, 'POST', `/api/projects/${w.projectId}/ops-reads/epod-logs`, {
+      run,
+      args: { text: 'ORD9' },
+    });
+
+  it('runs for the core run id, the session id and the box run id, and names why another cannot', async () => {
+    w.box.readAnswer = () => ({ exitCode: 0, stdout: 'seen', stderr: '' });
+    const made: { id: string }[] = [];
+    for (const seq of [911, 912]) {
+      made.push(
+        await createTestIssue(w.projectId, w.ownerId, seq, {
+          status: 'open',
+          createdAt: new Date(),
+        }),
+      );
+    }
+    const box = w.box.token;
+    const master = await api(box, 'POST', '/api/devices/me/master-session', {
+      projectId: w.projectId,
+      name: 'forge-master-reads',
+      maxJobPanes: 4,
+    });
+    expect(master.status, JSON.stringify(master.body)).toBe(200);
+    const boxRunId = randomUUID();
+    const opened = await api(box, 'POST', '/api/devices/me/run-sessions', {
+      projectId: w.projectId,
+      runId: boxRunId,
+      name: 'ISS-911+ISS-912',
+      runName: 'Read the order log',
+      issueKeys: ['ISS-911', 'ISS-912'],
+    });
+    expect(opened.status, JSON.stringify(opened.body)).toBe(200);
+    const [run] = await rows<{ id: string; session: string }>(sql`
+      SELECT r.id, s.id AS session FROM pipeline_runs r JOIN agent_sessions s ON s.pipeline_run_id = r.id
+       WHERE r.metadata->>'boxRunId' = ${boxRunId}`);
+
+    for (const asked of [String(run?.id), String(run?.session), boxRunId]) {
+      const got = await read(asked);
+      expect(got.status, JSON.stringify(got.body)).toBe(200);
+    }
+    for (const issue of made) {
+      const kept = await rows(
+        sql`SELECT 1 FROM activity_log WHERE issue_id = ${issue.id} AND action = 'ops.read'`,
+      );
+      expect(kept).toHaveLength(3);
+    }
+
+    const asked = reads().length;
+    const unknown = await read(randomUUID());
+    expect(JSON.stringify(unknown.body)).toContain('no run of this project answers');
+    const path = `/api/devices/me/run-sessions/${run?.session}/close`;
+    const closed = await api(box, 'POST', path, { outcome: 'ended' });
+    expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+    const ended = await read(boxRunId);
+    expect(JSON.stringify(ended.body)).toContain('has ended');
+    const bare = randomUUID();
+    await db.execute(sql`
+      INSERT INTO pipeline_runs (id, project_id, kind, status, started_at)
+      VALUES (${bare}, ${w.projectId}, 'system', 'running', now())`);
+    const noIssue = await read(bare);
+    expect(JSON.stringify(noIssue.body)).toContain('works no issue');
+    expect(reads()).toHaveLength(asked);
+  });
+});

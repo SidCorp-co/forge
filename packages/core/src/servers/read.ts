@@ -9,6 +9,7 @@ import { users } from '../db/schema-auth.js';
 import { projects } from '../db/schema-projects.js';
 import { serverServices, servers } from '../db/schema-servers.js';
 import { readTierFacts } from '../project-config/index.js';
+import { serviceActions } from './approval.js';
 import { agentHeld } from './rules.js';
 
 const selection = {
@@ -49,11 +50,14 @@ type Row = {
   updatedAt: Date;
 };
 
+type HeldService = Omit<ServerServiceView, 'actions'>;
+
 export function serverView(
   row: Row,
-  services: ServerServiceView[] = [],
+  services: HeldService[] = [],
   approvers: ServerView['approvers'] = [],
   facts?: TierFacts,
+  serviceFacts: Map<string, TierFacts> = new Map(),
 ): ServerView {
   const read = tierOfResource(
     { kind: 'server', name: row.name, serverEnvironment: row.environment },
@@ -63,7 +67,11 @@ export function serverView(
     id: row.id,
     projectId: row.projectId,
     projectSlug: row.projectSlug,
-    services,
+    services: services.map((s) => {
+      const theirs = serviceFacts.get(s.projectId);
+      if (!theirs) throw new Error(`no tier facts were read for service ${s.name} of ${row.name}`);
+      return { ...s, actions: serviceActions(theirs, row, s.environment) };
+    }),
     name: row.name,
     role: row.role,
     kind: row.kind,
@@ -93,15 +101,15 @@ function base(exec: Pick<Db, 'select'>) {
     .leftJoin(users, eq(users.id, servers.holderId));
 }
 
-type ServiceRow = ServerServiceView & { serverId: string };
+type ServiceRow = HeldService & { serverId: string };
 
 /** The services of these machines, by machine; `only` limits them to one project's own. */
 async function servicesOf(
   serverIds: string[],
   only: string | null,
   exec: Pick<Db, 'select'> = db,
-): Promise<Map<string, ServerServiceView[]>> {
-  const out = new Map<string, ServerServiceView[]>();
+): Promise<Map<string, HeldService[]>> {
+  const out = new Map<string, HeldService[]>();
   if (serverIds.length === 0) return out;
   const rows: ServiceRow[] = await exec
     .select({
@@ -110,6 +118,7 @@ async function servicesOf(
       name: serverServices.name,
       projectId: serverServices.projectId,
       projectSlug: projects.slug,
+      environment: serverServices.environment,
     })
     .from(serverServices)
     .innerJoin(projects, eq(projects.id, serverServices.projectId))
@@ -159,13 +168,10 @@ export async function serversOfProject(projectId: string): Promise<ServerView[]>
     null,
   );
   const approvers = await approversOf(rows);
-  const facts = new Map(
-    await Promise.all(
-      [...new Set(rows.map((r) => r.projectId))].map(
-        async (id) => [id, await readTierFacts(id)] as const,
-      ),
-    ),
-  );
+  const facts = await factsOf([
+    ...rows.map((r) => r.projectId),
+    ...[...services.values()].flat().map((v) => v.projectId),
+  ]);
   return rows.map((r) =>
     serverView(
       r,
@@ -175,6 +181,15 @@ export async function serversOfProject(projectId: string): Promise<ServerView[]>
       // another project's service on the machine does not read who may decide it
       r.projectId === projectId ? (approvers.get(r.id) ?? []) : null,
       facts.get(r.projectId),
+      facts,
+    ),
+  );
+}
+
+async function factsOf(projectIds: string[]): Promise<Map<string, TierFacts>> {
+  return new Map(
+    await Promise.all(
+      [...new Set(projectIds)].map(async (id) => [id, await readTierFacts(id)] as const),
     ),
   );
 }
@@ -188,12 +203,9 @@ export async function serverNamed(
   if (!row) return null;
   const services = await servicesOf([row.id], null, exec);
   const approvers = await approversOf([row], exec);
-  return serverView(
-    row,
-    services.get(row.id) ?? [],
-    approvers.get(row.id) ?? [],
-    await readTierFacts(row.projectId),
-  );
+  const own = services.get(row.id) ?? [];
+  const facts = await factsOf([row.projectId, ...own.map((v) => v.projectId)]);
+  return serverView(row, own, approvers.get(row.id) ?? [], facts.get(row.projectId), facts);
 }
 
 /** The project responsible for the machine of that name: where an alert naming only the machine is filed. */

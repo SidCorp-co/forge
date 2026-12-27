@@ -7,6 +7,8 @@ import {
   type BindingWithHealth,
   bindingHealth,
   bindingNames,
+  breakerLastClosed,
+  breakerStanding,
   connectionHealthStatus,
   effectiveConfig,
   getIntegration,
@@ -85,6 +87,8 @@ interface ProviderRow {
   lastHealthSays?: Said | null;
   lastHealthAt: Date | null;
   breakerOpenedAt: Date | null;
+  breaker?: ReturnType<typeof breakerStanding>;
+  breakerClosed?: ReturnType<typeof breakerLastClosed>;
 }
 
 /** One provider's cards; providers differ only in env-keying, the never-checked wording and their meta. */
@@ -141,6 +145,8 @@ function buildProviderCards(opts: {
       environment: row.environment,
       name: row.name,
       breakerOpen: row.breakerOpenedAt !== null,
+      breaker: row.breaker ?? null,
+      breakerClosed: row.breakerClosed ?? null,
       lastHealthStatus: row.lastHealthStatus,
       capabilities: caps,
       ...(opts.extraMeta?.(row) ?? {}),
@@ -297,6 +303,8 @@ async function providerCards(
       lastHealthSays: standing ?? health.says,
       lastHealthAt: health.at,
       breakerOpenedAt: pair.connection.breakerOpenedAt,
+      breaker: breakerStanding(pair.connection.breakerRecord),
+      breakerClosed: breakerLastClosed(pair.connection.breakerRecord),
     };
   });
   return listIntegrations().flatMap((decl) => {

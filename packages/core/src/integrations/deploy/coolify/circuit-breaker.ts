@@ -6,11 +6,12 @@ import {
   recentOutboundDeliveries,
   updateConnection,
 } from '../../index.js';
+import { BREAKER_COOLDOWN_MS } from '../../open-breakers.js';
 
 /** Per the issue's AC: 3 consecutive failed outbound deliveries within 5 minutes trips the breaker. */
 const BREAKER_FAILURE_THRESHOLD = 3;
 const BREAKER_WINDOW_MS = 5 * 60_000;
-const BREAKER_COOLDOWN_MS = 10 * 60_000;
+const FAILURE_CHARS = 500;
 
 interface BreakerEvaluation {
   tripped: boolean;
@@ -54,6 +55,7 @@ async function evaluateBreaker(bindingId: string): Promise<BreakerEvaluation> {
 export async function maybeTripBreaker(args: {
   bindingId: string;
   connectionId: string;
+  failure: string;
 }): Promise<boolean> {
   const evaluation = await evaluateBreaker(args.bindingId);
   if (!evaluation.tripped) return false;
@@ -63,9 +65,15 @@ export async function maybeTripBreaker(args: {
     return false;
   }
 
+  const openedAt = new Date();
   await updateConnection(args.connectionId, {
     active: false,
-    breakerOpenedAt: new Date(),
+    breakerOpenedAt: openedAt,
+    breakerRecord: {
+      openedAt: openedAt.toISOString(),
+      failures: evaluation.consecutiveFailures,
+      failure: args.failure.slice(0, FAILURE_CHARS),
+    },
   });
 
   const binding = await findBindingById(args.bindingId);
@@ -117,12 +125,16 @@ export async function breakerAllowsDispatch(connection: {
   return { allow: false, halfOpen: false };
 }
 
-export async function maybeResetBreaker(connectionId: string): Promise<void> {
+export async function maybeResetBreaker(connectionId: string, why: string): Promise<void> {
   const connection = await findConnectionById(connectionId);
   if (!connection || (connection.active && connection.breakerOpenedAt === null)) return;
+  const record = connection.breakerRecord;
   await updateConnection(connectionId, {
     active: true,
     breakerOpenedAt: null,
+    breakerRecord: record
+      ? { ...record, closedAt: new Date().toISOString(), closedWhy: why }
+      : null,
   });
-  logger.info({ connectionId }, 'integration: circuit breaker reset');
+  logger.info({ connectionId, why }, 'integration: circuit breaker reset');
 }

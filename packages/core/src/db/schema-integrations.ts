@@ -68,6 +68,14 @@ export const integrationDeliveriesRelations = relations(integrationDeliveries, (
 // using project_integrations until the REST cutover issue flips them. Owner is a
 // generic principal so org-level sharing arrives without a data migration.
 
+export type BreakerRecord = {
+  openedAt: string;
+  failures: number;
+  failure: string;
+  closedAt?: string;
+  closedWhy?: string;
+};
+
 export const integrationConnections = pgTable(
   'integration_connections',
   {
@@ -87,6 +95,7 @@ export const integrationConnections = pgTable(
     secretsEnc: bytea('secrets_enc'),
     active: boolean('active').notNull().default(true),
     breakerOpenedAt: timestamp('breaker_opened_at', { withTimezone: true }),
+    breakerRecord: jsonb('breaker_record').$type<BreakerRecord>(),
     // What the last health check learned of the CREDENTIAL, which every binding of it reads alike;
     // what it learned of one binding's own target is in `integration_binding_health` (ISS-983).
     lastHealthStatus: text('last_health_status'),

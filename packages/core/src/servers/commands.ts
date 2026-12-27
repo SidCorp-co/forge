@@ -5,7 +5,6 @@
 
 import {
   SERVER_APPROVAL_ACTIONS,
-  SERVER_COMMAND_LIMITS,
   type ServerCommandClaimResponse,
   type ServerCommandReport,
   type ServerCommandRequest,
@@ -14,21 +13,20 @@ import {
   serverActionsOf,
 } from '@forge/contracts/servers';
 import { tierOfResource } from '@forge/contracts/tiers';
-import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { users } from '../db/schema-auth.js';
 import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
-import type { Refusal } from '../lib/refusal.js';
-import { readTierFacts, tierActRefusal, tierDecisionFrom } from '../project-config/index.js';
+import { readTierFacts, tierDecisionFrom } from '../project-config/index.js';
 import { rowOf as accessRowOf } from './access-rows.js';
+import { orderReach } from './approval.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
+import { kindsOf, viewsOf } from './command-views.js';
 import { dataReadFault } from './data-read-shape.js';
 import { grantFor } from './grant-cover.js';
 import { machineStanding } from './machine-standing.js';
-import { maskedByOrderRules, maskedObject } from './masking.js';
 import { orderParamsFault } from './order-shapes.js';
 import { withheldFailure, withheldObject, withheldText } from './report-shapes.js';
 import {
@@ -42,6 +40,7 @@ import {
   notReadyRefusal,
   notRunningRefusal,
   notWaitingRefusal,
+  paramsSizeFault,
   routeOf,
   selfApprovalRefusal,
   signatureMismatchRefusal,
@@ -51,77 +50,12 @@ import {
   unsupportedActionRefusal,
 } from './rules.js';
 import { resolveServer, type ServerOutcome } from './service.js';
+import { applyServiceEnvironment } from './service-environment.js';
 import { type SignedCommand, signatureMatches, signCommand } from './signature.js';
 
 export type CommandActor = { id: string; agency: 'human' | 'agent' };
 
 type Row = typeof serverCommands.$inferSelect;
-
-async function namesOf(ids: (string | null)[]): Promise<Map<string, string>> {
-  const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
-  if (wanted.length === 0) return new Map();
-  const rows = await db
-    .select({ id: users.id, name: users.displayName, email: users.email })
-    .from(users)
-    .where(inArray(users.id, wanted));
-  return new Map(rows.map((r) => [r.id, r.name ?? r.email ?? r.id]));
-}
-
-/** The kind of each named machine, for the placeholder a withheld value is replaced by. */
-async function kindsOf(names: string[]): Promise<Map<string, string>> {
-  const wanted = [...new Set(names)];
-  if (wanted.length === 0) return new Map();
-  const rows = await db
-    .select({ name: servers.name, kind: servers.kind })
-    .from(servers)
-    .where(inArray(servers.name, wanted));
-  return new Map(rows.map((r) => [r.name, r.kind]));
-}
-
-function viewOf(
-  row: Row,
-  names: Map<string, string>,
-  kinds: Map<string, string> = new Map(),
-): ServerCommandView {
-  const at = (field: string) => ({ kind: kinds.get(row.serverName), action: row.action, field });
-  return {
-    id: row.id,
-    projectId: row.projectId,
-    server: row.serverName,
-    service: row.serviceName,
-    environment: row.environment,
-    action: row.action,
-    params: maskedObject(row.params, at('params')),
-    state: row.state,
-    mode: row.mode,
-    actor: {
-      id: row.actorId,
-      name: row.actorId ? (names.get(row.actorId) ?? null) : null,
-      agency: row.actorAgency,
-    },
-    approver: row.approverId
-      ? { id: row.approverId, name: names.get(row.approverId) ?? row.approverId }
-      : null,
-    decisionNote:
-      row.decisionNote === null ? null : maskedByOrderRules(row.decisionNote, at('note')),
-    grantId: row.grantId,
-    before: row.before === null ? null : withheldObject(row.before, at('before')),
-    after: row.after === null ? null : withheldObject(row.after, at('after')),
-    result:
-      row.result === null
-        ? null
-        : (row.state === 'failed' ? withheldFailure : withheldText)(row.result, at('result')),
-    createdAt: row.createdAt.toISOString(),
-    decidedAt: row.decidedAt?.toISOString() ?? null,
-    finishedAt: row.finishedAt?.toISOString() ?? null,
-  };
-}
-
-async function viewsOf(rows: Row[]): Promise<ServerCommandView[]> {
-  const names = await namesOf(rows.flatMap((r) => [r.actorId, r.approverId]));
-  const kinds = await kindsOf(rows.map((r) => r.serverName));
-  return rows.map((r) => viewOf(r, names, kinds));
-}
 
 function signedOf(row: Row): SignedCommand {
   return {
@@ -146,6 +80,7 @@ export async function commandsOfProject(
     state?: ServerCommandState | undefined;
     limit?: number | undefined;
     before?: string | undefined;
+    ownOnly?: boolean;
   } = {},
   now: Date = new Date(),
 ): Promise<{ commands: ServerCommandView[]; nextCursor: string | null }> {
@@ -161,7 +96,9 @@ export async function commandsOfProject(
       and(
         or(
           eq(serverCommands.projectId, projectId),
-          sql`${serverCommands.serverName} IN (SELECT ${servers.name} FROM ${servers} WHERE ${servers.projectId} = ${projectId})`,
+          filter.ownOnly
+            ? undefined
+            : sql`${serverCommands.serverName} IN (SELECT ${servers.name} FROM ${servers} WHERE ${servers.projectId} = ${projectId})`,
         ),
         filter.server ? eq(serverCommands.serverName, filter.server) : undefined,
         filter.state ? eq(serverCommands.state, filter.state) : undefined,
@@ -224,18 +161,6 @@ async function rowOf(projectId: string, id: string): Promise<Row | null> {
   return row ?? null;
 }
 
-/** An order's params by the allowlist of its (kind, action); a reported before or after is host output and reads structure only. */
-function paramsSizeFault(params: Record<string, unknown>, label: string): Refusal | null {
-  if (JSON.stringify(params).length > SERVER_COMMAND_LIMITS.paramsBytes) {
-    return {
-      code: 'SERVER_COMMAND_PARAM_SHAPE',
-      path: `/${label}`,
-      detail: `${label} is over ${SERVER_COMMAND_LIMITS.paramsBytes} characters; a command carries the names and values to change, not a payload`,
-    };
-  }
-  return null;
-}
-
 /** Order a command: resolved against the project's machines, routed, and written as one ledger row. */
 export async function orderCommand(
   projectId: string,
@@ -252,8 +177,8 @@ export async function orderCommand(
     facts,
   ).tier;
   const offered = serverActionsOf(server.kind, server.environment, facts.allows[tier]);
-  const entry = offered.find((a) => a.action === request.action);
-  if (!entry) {
+  const offeredEntry = offered.find((a) => a.action === request.action);
+  if (!offeredEntry) {
     return {
       ok: false,
       refusals: [
@@ -269,11 +194,11 @@ export async function orderCommand(
   const decision = tierDecisionFrom(
     facts,
     { kind: 'server', name: server.name, serverEnvironment: server.environment },
-    entry.writes ? 'write' : 'read',
+    offeredEntry.writes ? 'write' : 'read',
   );
-  if (decision.reach === 'refuse') {
-    return { ok: false, refusals: [tierActRefusal(decision, 'a holder of servers.approve')] };
-  }
+  const reached = orderReach(facts, decision, offeredEntry, service.environment);
+  if ('refusal' in reached) return { ok: false, refusals: [reached.refusal] };
+  const { entry } = reached;
   const isApprovalAct = (SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action);
   const params = request.params ?? {};
   const versionFault = deployVersionRefusal(server.kind, request.action, params);
@@ -309,6 +234,7 @@ export async function orderCommand(
       serverName: server.name,
       serviceName: service.name,
       environment: server.environment,
+      serviceEnvironment: service.environment,
       action: request.action,
       params,
       state: route.state,
@@ -345,6 +271,10 @@ async function decide(
   }
   const outside = await approverFault([row.serverId], approver.id);
   if (outside) return { ok: false, refusals: [outside] };
+  // no machine runs a service environment change: the approval is what applies it
+  if (row.action === 'set_service_environment' && decision === 'approved') {
+    return applyServiceEnvironment(row, approver.id, note, now);
+  }
   const [done] = await db
     .update(serverCommands)
     .set({

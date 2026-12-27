@@ -30,17 +30,17 @@ beforeEach(() => {
 describe('a re-enabled connection reads healthy (ISS-2095 c8)', () => {
   it('clears a breaker stamp a re-enabled connection still carries once a deploy succeeds', async () => {
     conn = { id: 'c1', active: true, breakerOpenedAt: tripped };
-    await maybeResetBreaker('c1');
-    expect(patches).toEqual([{ active: true, breakerOpenedAt: null }]);
+    await maybeResetBreaker('c1', 'a deploy was accepted');
+    expect(patches).toEqual([{ active: true, breakerOpenedAt: null, breakerRecord: null }]);
   });
 
   it('leaves a healthy active connection alone, and resets one the breaker tripped', async () => {
     conn = { id: 'c1', active: true, breakerOpenedAt: null };
-    await maybeResetBreaker('c1');
+    await maybeResetBreaker('c1', 'a deploy was accepted');
     expect(patches).toEqual([]);
     conn = { id: 'c1', active: false, breakerOpenedAt: tripped };
-    await maybeResetBreaker('c1');
-    expect(patches).toEqual([{ active: true, breakerOpenedAt: null }]);
+    await maybeResetBreaker('c1', 'a deploy was accepted');
+    expect(patches).toEqual([{ active: true, breakerOpenedAt: null, breakerRecord: null }]);
   });
 
   it('closes the breaker when a person re-enables the connection, and keeps it when one disables it', async () => {

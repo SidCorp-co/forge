@@ -14,6 +14,7 @@ export interface HistoryRow {
   what: string;
   kind: "command" | "grant";
   service: string | null;
+  environment: { service: ServerCommandView["serviceEnvironment"]; machine: string } | null;
   state: string;
   tone: LegendTone;
   result: string | null;
@@ -99,6 +100,7 @@ function commandRow(c: ServerCommandView, grants: ServerAccessGrantView[]): Hist
     what: c.action,
     kind: "command",
     service: c.service,
+    environment: { service: c.serviceEnvironment, machine: c.environment },
     state: c.state,
     tone: COMMAND_TONES[c.state],
     result: c.result,
@@ -124,6 +126,7 @@ function grantRow(g: ServerAccessGrantView): HistoryRow {
     what: g.kind,
     kind: "grant",
     service: null,
+    environment: null,
     state: g.state,
     tone: GRANT_TONES[g.state],
     result: g.result,

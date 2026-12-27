@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 import { currentQueryTiming } from '../db/query-timing.js';
 import { getLogger } from '../lib/logger.js';
+import { getClientIp } from './rate-limit.js';
 import type { RequestIdVars } from './request-id.js';
 
 /**
@@ -26,9 +27,11 @@ export const requestLogger = (): MiddlewareHandler<{ Variables: RequestIdVars }>
     const status = c.res.status;
     const durationMs = Date.now() - start;
     const timing = currentQueryTiming();
+    const ip = getClientIp(c);
     const payload = {
       method,
       path,
+      ...(ip ? { ip } : {}),
       status,
       durationMs,
       ...(timing ? { queries: timing.queries, dbMs: Math.round(timing.dbMs) } : {}),

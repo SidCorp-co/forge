@@ -20,6 +20,8 @@ const machine = (
     name: s,
     projectId: s,
     projectSlug: s.endsWith('frontend') ? 'fe' : 'api',
+    environment: null,
+    actions: [],
   })),
   name,
   approvers: [],

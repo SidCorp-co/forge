@@ -20,6 +20,7 @@ import {
   effectiveConfig,
   findLastOutboundForTarget,
   listActiveDeployBindingsForProvider,
+  openDeployBreakers,
   withBindingHealth,
 } from '../integrations/index.js';
 import { refuser } from '../lib/refusal.js';
@@ -343,7 +344,7 @@ export async function coolifyDeliveryStatus(input: {
       }),
     )
   ).flat();
-  return { deliveries };
+  return { deliveries, breakers: await openDeployBreakers(input.projectId) };
 }
 
 async function resolveLatestIssueRunId(issueId: string): Promise<string | null> {

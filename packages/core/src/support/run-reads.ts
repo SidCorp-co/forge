@@ -2,18 +2,17 @@
 // through whatever credential its box held; it now names a read its project declares, and the read
 // runs by the one declared-read path a room takes (`declared-read.ts`): on any online box of the
 // project, with its credential a project secret handed to that process alone. Each read is kept on
-// the run's issue as an `ops.read` activity: the run, the token's holder, the read, its arguments,
+// each of the run's issues as an `ops.read` activity: the run, the token's holder, the read, its arguments,
 // its exit, and what it printed, cut of every secret and scrubbed, as a room's read is kept by session
 // and turn. A run that is not live in this project, and a read the project does not declare, are
 // refused by name with nothing asked of a box.
 
 import type { SupportRead, SupportReadResult } from '@forge/contracts/support';
 import { scrubLogText } from '@forge/observability';
-import { and, eq } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { db } from '../db/client.js';
-import { pipelineRuns } from '../db/schema.js';
+import { runWorkInProject } from '../devices/index.js';
 import { listActiveBindingsForProjectProvider } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { supportApiSecretsOf } from '../integrations/support-api/index.js';
@@ -54,16 +53,6 @@ async function declaredReadsOf(projectId: string): Promise<SupportRead[]> {
   return [...out.values()];
 }
 
-/** The run's issue, where the run is live in this project and works one. */
-async function liveRunIssue(projectId: string, runId: string): Promise<string | null> {
-  const [run] = await db
-    .select({ issueId: pipelineRuns.issueId, status: pipelineRuns.status })
-    .from(pipelineRuns)
-    .where(and(eq(pipelineRuns.id, runId), eq(pipelineRuns.projectId, projectId)))
-    .limit(1);
-  return run?.issueId && run.status === 'running' ? run.issueId : null;
-}
-
 async function scrubbedForProject(projectId: string, text: string): Promise<string> {
   const [apis, owner] = await Promise.all([
     supportApiSecretsOf(projectId).catch(() => []),
@@ -72,38 +61,28 @@ async function scrubbedForProject(projectId: string, text: string): Promise<stri
   return scrubLogText(text, [...apis, ...owner]);
 }
 
-/**
- * Run the project's declared read `name` for the live run `runId`: the outcome and the run's issue,
- * or null where the run is not a running run of this project working an issue.
- */
-export async function runReadForRun(input: {
-  projectId: string;
-  runId: string;
-  name: string;
-  args: ReadArgs;
-}): Promise<{ issueId: string; out: Outcome<SupportReadResult> } | null> {
-  const issueId = await liveRunIssue(input.projectId, input.runId);
-  if (!issueId) return null;
-  const declared = await declaredReadsOf(input.projectId);
-  const read = declared.find((r) => r.name === input.name);
+/** The project's declared read `name`, run as a room's is. */
+async function runNamedRead(
+  projectId: string,
+  name: string,
+  args: ReadArgs,
+): Promise<Outcome<SupportReadResult>> {
+  const declared = await declaredReadsOf(projectId);
+  const read = declared.find((r) => r.name === name);
   if (!read) {
-    return {
-      issueId,
-      out: no(
-        'SUPPORT_READ_UNDECLARED',
-        '/name',
-        `this project declares no read ${input.name}; it declares ${declared.map((r) => r.name).join(', ') || 'none'}. Nothing ran.`,
-      ),
-    };
+    return no(
+      'SUPPORT_READ_UNDECLARED',
+      '/name',
+      `this project declares no read ${name}; it declares ${declared.map((r) => r.name).join(', ') || 'none'}. Nothing ran.`,
+    );
   }
-  const out = await runDeclaredRead({
-    projectId: input.projectId,
+  return runDeclaredRead({
+    projectId,
     read,
-    args: input.args,
-    box: () => projectReadBox(input.projectId),
-    scrub: (text) => scrubbedForProject(input.projectId, text),
+    args,
+    box: () => projectReadBox(projectId),
+    scrub: (text) => scrubbedForProject(projectId, text),
   });
-  return { issueId, out };
 }
 
 const cut = (text: string) => (text.length > AUDIT_CHARS ? text.slice(0, AUDIT_CHARS) : text);
@@ -119,41 +98,39 @@ export function mountRunReadRoutes(routes: Hono<{ Variables: AuthVars }>): void 
     async (c) => {
       const { id, name } = c.req.valid('param');
       const { run, args } = c.req.valid('json');
-      const asked = await runReadForRun({ projectId: id, runId: run, name, args: args ?? {} });
-      if (!asked) {
+      const work = await runWorkInProject(id, run);
+      if (work.kind === 'refused') {
+        const detail = `${work.detail}; a read is asked for the run you are, while it runs. Nothing ran.`;
         return refused(
           c,
-          [
-            {
-              code: 'PIPELINE_RUN_NOT_FOUND',
-              path: '/run',
-              detail: `run ${run} is not a running run of this project working an issue; a read is asked for the run you are`,
-            },
-          ],
+          [{ code: 'PIPELINE_RUN_NOT_FOUND', path: '/run', detail }],
           'SUPPORT_REFUSED',
         );
       }
-      const { issueId, out } = asked;
-      // kept on the run's issue whether it ran or was refused: who asked, for which run, what came back
-      await recordActivityTx(db, {
-        issueId,
-        actor: resolveActor(c),
-        action: 'ops.read',
-        payload: {
-          run,
-          name,
-          args: args ?? {},
-          ...(out.ok
-            ? {
-                exitCode: out.value.exitCode,
-                timedOut: out.value.timedOut,
-                durationMs: out.value.durationMs,
-                stdout: cut(out.value.stdout),
-                stderr: cut(out.value.stderr),
-              }
-            : { refusals: out.refusals }),
-        },
-      });
+      const out = await runNamedRead(id, name, args ?? {});
+      const payload = {
+        run: work.runId,
+        name,
+        args: args ?? {},
+        ...(out.ok
+          ? {
+              exitCode: out.value.exitCode,
+              timedOut: out.value.timedOut,
+              durationMs: out.value.durationMs,
+              stdout: cut(out.value.stdout),
+              stderr: cut(out.value.stderr),
+            }
+          : { refusals: out.refusals }),
+      };
+      // kept on each issue of the run whether it ran or was refused: who asked, what came back
+      for (const issueId of work.issueIds) {
+        await recordActivityTx(db, {
+          issueId,
+          actor: resolveActor(c),
+          action: 'ops.read',
+          payload,
+        });
+      }
       if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
       return c.json({ read: out.value });
     },

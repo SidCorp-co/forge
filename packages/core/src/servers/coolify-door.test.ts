@@ -1,9 +1,11 @@
 // The Coolify door passes a call only for the project's own applications (ISS-1847, REQ-126).
 
+import { ORG_TIER_ALLOWS } from '@forge/contracts/tiers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  environment: 'dev' as 'dev' | 'prod',
+  environment: 'dev' as 'dev' | 'stg' | 'prod',
+  serviceEnvironment: null as 'stg' | 'prod' | null,
   calls: [] as string[],
   owner: 'other-project' as string | null,
 }));
@@ -12,8 +14,12 @@ vi.mock('./service.js', () => ({
   resolveServer: async () => ({
     ok: true,
     server: { id: 's1', name: 'coolify-1', kind: 'coolify', environment: state.environment },
-    service: { name: 'x' },
+    service: { name: 'x', environment: state.serviceEnvironment },
   }),
+}));
+vi.mock('../project-config/index.js', async (original) => ({
+  ...(await original<object>()),
+  readTierFacts: async () => ({ environments: {}, declared: {}, allows: ORG_TIER_ALLOWS }),
 }));
 vi.mock('../release-batch/index.js', () => ({
   activeCoolifyIntegrations: async () => [
@@ -62,6 +68,7 @@ const call = (method: 'GET' | 'POST', path: string, query?: Record<string, strin
 
 beforeEach(() => {
   state.environment = 'dev';
+  state.serviceEnvironment = null;
   state.calls = [];
   state.owner = 'other-project';
 });
@@ -113,5 +120,23 @@ describe('the door', () => {
     const out = await call('POST', '/applications/own-app-1/restart');
     expect(JSON.stringify(out)).toContain('SERVER_COOLIFY_WRITE_NOT_PASSED');
     expect(state.calls).toEqual([]);
+  });
+
+  it('passes neither a restart nor a deploy of a declared prod service on a staging machine', async () => {
+    state.environment = 'stg';
+    state.serviceEnvironment = 'prod';
+    for (const out of [
+      await call('POST', '/applications/own-app-1/restart'),
+      await call('POST', '/deploy', { uuid: 'own-app-1' }),
+    ]) {
+      expect(JSON.stringify(out)).toContain('SERVER_COOLIFY_WRITE_NOT_PASSED');
+    }
+    expect(state.calls).toEqual([]);
+  });
+
+  it('runs a restart of a service of no declared environment on a staging machine', async () => {
+    state.environment = 'stg';
+    expect(await call('POST', '/applications/own-app-1/restart')).toMatchObject({ ok: true });
+    expect(state.calls).toEqual(['restart own-app-1']);
   });
 });

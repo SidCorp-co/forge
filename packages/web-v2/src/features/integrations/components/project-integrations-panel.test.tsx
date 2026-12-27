@@ -151,3 +151,25 @@ describe("ProjectIntegrations", () => {
   });
 });
 
+
+describe("an open deploy breaker on its row (ISS-2280)", () => {
+  it("says so in two words and gives why on hover, never inline", async () => {
+    const card = coolify("coolify:b1", "b1", "hub", "dev");
+    serve([
+      {
+        ...card,
+        status: "disabled",
+        meta: {
+          ...card.meta,
+          breakerOpen: true,
+          breaker: { openedAt: "2026-12-27T10:00:00Z", failures: 3, failure: "Coolify answered HTTP 500", closes: "x" },
+        },
+      },
+    ]);
+    renderWithQuery(<ProjectIntegrations projectId="p1" />);
+    const [pill] = await screen.findAllByText("Breaker open");
+    expect(screen.queryByText(/HTTP 500/)).toBeNull();
+    await userEvent.hover(pill);
+    expect(await screen.findByText(/3 failed deploys.*Coolify answered HTTP 500/)).toBeInTheDocument();
+  });
+});

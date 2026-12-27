@@ -18,6 +18,7 @@ import {
   SERVER_PARITY_SHAPE,
   SERVER_RESOLVE_SHAPE,
   SERVER_SERVICE_CREATE_SHAPE,
+  SERVER_SERVICE_UPDATE_SHAPE,
   SERVER_UPDATE_SHAPE,
   serverAccessDroppedSchema,
   serverAccessListQuerySchema,
@@ -33,6 +34,7 @@ import {
   serverParityRequestSchema,
   serverResolveRequestSchema,
   serverServiceCreateSchema,
+  serverServiceUpdateSchema,
   serverUpdateRequestSchema,
 } from '@forge/contracts/servers';
 import { Hono } from 'hono';
@@ -76,6 +78,7 @@ import {
   removeService,
   resolveServer,
 } from './service.js';
+import { setServiceEnvironment } from './service-environment.js';
 import { registerSessionRoutes } from './session-routes.js';
 
 export const projectServerRoutes = new Hono<{ Variables: AuthVars }>();
@@ -206,6 +209,20 @@ projectServerRoutes.post(
   },
 );
 
+projectServerRoutes.patch(
+  '/:id/servers/:server/services/:service',
+  serviceParam,
+  requiresOnParam('project.admin', 'id'),
+  strictBody(serverServiceUpdateSchema, SERVER_SERVICE_UPDATE_SHAPE),
+  async (c) => {
+    const { id, server, service } = c.req.valid('param');
+    const { environment } = c.req.valid('json');
+    const out = await setServiceEnvironment(id, server, service, environment, restActor(c));
+    if (!out.ok) return refused(c, out.refusals, 'SERVER_REFUSED');
+    return c.json(out, 'command' in out ? 202 : 200);
+  },
+);
+
 projectServerRoutes.delete(
   '/:id/servers/:server/services/:service',
   serviceParam,
@@ -213,7 +230,7 @@ projectServerRoutes.delete(
   noQuery,
   async (c) => {
     const { id, server, service } = c.req.valid('param');
-    const out = await removeService(id, server, service);
+    const out = await removeService(id, server, service, restActor(c));
     return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
   },
 );
@@ -236,8 +253,9 @@ projectServerRoutes.get(
     const bad = commandCursorRefusal(query.before);
     if (bad) return refused(c, [bad], 'SERVER_REFUSED');
     const projectId = c.req.valid('param').id;
-    if (isAgentPass(query, restActor(c).agency)) await recordAgentPass(projectId);
-    return c.json(await commandsOfProject(projectId, query));
+    const pass = isAgentPass(query, restActor(c).agency);
+    if (pass) await recordAgentPass(projectId);
+    return c.json(await commandsOfProject(projectId, { ...query, ownOnly: pass }));
   },
 );
 

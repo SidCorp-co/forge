@@ -23,6 +23,7 @@ const command = (id: string, over: Record<string, unknown>) => ({
   server: "hub",
   service: "api",
   environment: "prod",
+  serviceEnvironment: "unknown",
   action: "restart",
   params: {},
   state: "succeeded",
@@ -275,5 +276,16 @@ describe("what a drawer shows of a change (ISS-1847 c7)", () => {
     renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
     fireEvent.click(await screen.findByRole("button", { name: /Deploy/ }));
     expect((await screen.findByTestId("not-recorded")).textContent).toBe("Not recorded");
+  });
+});
+
+describe("the environment a command names (ISS-2245)", () => {
+  it("labels each command with its service's environment, and says by name when nobody declared one", async () => {
+    core([command("c1", { service: "stg-hub-api", serviceEnvironment: "stg" }), command("c2", { createdAt: "2026-12-01T09:00:00.000Z" })], []);
+    renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    const rows = await screen.findAllByTestId("server-event");
+    expect(rows[0]?.textContent).toContain("stg-hub-api · stg");
+    expect(rows[0]?.textContent).not.toContain("prod");
+    expect(rows[1]?.textContent).toContain("api · Unknown (machine prod)");
   });
 });
