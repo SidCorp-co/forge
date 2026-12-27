@@ -248,6 +248,17 @@ export class CoolifyClient {
     });
   }
 
+  async listApplicationEnvSecrets(resourceUuid: string): Promise<{ key: string; value: string }[]> {
+    const list = await withoutBody(this.request<unknown>('GET', envsPath(resourceUuid)));
+    return (Array.isArray(list) ? list : []).flatMap((raw) => {
+      const e = raw as { key?: unknown; value?: unknown; real_value?: unknown };
+      const key = typeof e.key === 'string' ? e.key : '';
+      return [e.value, e.real_value].flatMap((value) =>
+        typeof value === 'string' && value ? [{ key, value }] : [],
+      );
+    });
+  }
+
   /** Create a production (non-preview) variable. Nothing of Coolify's answer is handed on. */
   async createApplicationEnv(resourceUuid: string, env: EnvWrite): Promise<void> {
     await withoutBody(this.request<unknown>('POST', envsPath(resourceUuid), envBody(env)));

@@ -3,6 +3,7 @@
 
 import { JOB_ACT_HEADER } from '@forge/contracts/jobs';
 import { OWNER_ASK_LIST } from '../guides/index.js';
+import { runtimeLogHint } from '../integrations/deploy/index.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { describeCrossings, type ReleasePath } from '../project-config/index.js';
 import { FINISH_ACCOUNT_KEY } from './finish-body.js';
@@ -106,7 +107,7 @@ ${channelLines}
 
 ### Issues in this batch (${issues.length})
 ${roster}
-${renderMarkedCommits(issues)}${args.runnerAutorelease ? `\n${args.runnerAutorelease}\n` : ''}${renderReach(projectId, runId)}${ATTEMPT_IDENTITY}${renderMethod()}${renderProcedure(plan)}
+${renderMarkedCommits(issues)}${args.runnerAutorelease ? `\n${args.runnerAutorelease}\n` : ''}${renderReach(projectId, runId)}${ATTEMPT_IDENTITY}${renderMethod()}${renderProcedure(plan, projectId)}
 Start by reading the batch context: \`forge-runner api ${releaseBatchPath(projectId, runId)}\`.
 `;
 }
@@ -168,7 +169,7 @@ If it will not load, announce THAT — \`loaded: false\` with a detail saying wh
  * ever declared, refused the release for every provider that declared none, and threw the whole
  * composition away for every project that HAD declared a procedure.
  */
-function renderProcedure(plan: ReleasePlan): string {
+function renderProcedure(plan: ReleasePlan, projectId: string): string {
   const blocks: string[] = [
     plan.procedure
       ? `### This project's release procedure\n${plan.procedure}`
@@ -180,7 +181,7 @@ function renderProcedure(plan: ReleasePlan): string {
     blocks.push(`### Deploy channel notes (${named})\n${channel.instructions}`);
   }
   if (plan.channels.length > 0) blocks.push(`${RECORD_CLOSES}${renderSites(plan)}`);
-  blocks.push(renderRepairForward(plan));
+  blocks.push(renderRepairForward(plan, projectId));
   return `\n${blocks.join('\n\n')}\n`;
 }
 
@@ -196,9 +197,9 @@ The method is where this project keeps it. Read it there:
 - what this session already knows about this project.
 Say which of those you read and what you took from each in your account, \`${FINISH_ACCOUNT_KEY}\` on \`finish\`.`;
 
-function renderRepairForward(_plan: ReleasePlan): string {
+function renderRepairForward(plan: ReleasePlan, projectId: string): string {
   return `### If the deploy comes up dead
-REPAIR FORWARD. You may push a fix and deploy again. You may NOT \`git revert\`, \`reset --hard\` or force-push a shared branch, and you may NOT restore an earlier build — not by hand, not through Coolify, not by redeploying an older tag. From inside this session you cannot tell an outage you caused from one that was already there, and undoing reviewed work does not end an outage that survives it. A deploy that breaks health, smoke or Sentry within about ten minutes opens an urgent hotfix issue by itself (it goes first in the queue), so the repair is filed even where you cannot make it here. Before shipping, read only for harm that cannot be undone (\`POST /api/projects/:projectId/releases/harm-check\` with the changed files: a leaked secret, a movement of money, destroyed data; a destructive migration is run first against a copy). Do NOT judge the roster from this session: \`POST /api/projects/:projectId/releases/:version/roster-judgement\` is refused \`ROSTER_RELEASE_NOT_SHIPPED\` until your \`finish\` has stamped the release shipped, and \`finish\` ends this session. Put what you read on the served build in your finish account; the live judge judges the whole roster once at the commit you finished with, after the finish. A criterion that needs live traffic becomes a watch (\`POST /api/issues/:id/watches\`), never a hold. A red CI check unrelated to the build and the deploy's health holds nothing: it is recorded as cleanup debt.
+${runtimeLogHint(plan.channels, projectId)}REPAIR FORWARD. You may push a fix and deploy again. You may NOT \`git revert\`, \`reset --hard\` or force-push a shared branch, and you may NOT restore an earlier build — not by hand, not through Coolify, not by redeploying an older tag. From inside this session you cannot tell an outage you caused from one that was already there, and undoing reviewed work does not end an outage that survives it. A deploy that breaks health, smoke or Sentry within about ten minutes opens an urgent hotfix issue by itself (it goes first in the queue), so the repair is filed even where you cannot make it here. Before shipping, read only for harm that cannot be undone (\`POST /api/projects/:projectId/releases/harm-check\` with the changed files: a leaked secret, a movement of money, destroyed data; a destructive migration is run first against a copy). Do NOT judge the roster from this session: \`POST /api/projects/:projectId/releases/:version/roster-judgement\` is refused \`ROSTER_RELEASE_NOT_SHIPPED\` until your \`finish\` has stamped the release shipped, and \`finish\` ends this session. Put what you read on the served build in your finish account; the live judge judges the whole roster once at the commit you finished with, after the finish. A criterion that needs live traffic becomes a watch (\`POST /api/issues/:id/watches\`), never a hold. A red CI check unrelated to the build and the deploy's health holds nothing: it is recorded as cleanup debt.
 
 Where you cannot repair forward inside this run: \`abort\` with the reason, and comment on each issue with what failed and what state production is in. The abort closes nothing, and its answer says where each issue now is.
 

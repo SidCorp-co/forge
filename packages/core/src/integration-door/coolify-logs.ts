@@ -41,20 +41,55 @@ export async function coolifyDeploymentLogs(projectId: string, input: LogsInput)
   };
 }
 
+export const RUNTIME_LOG_KEYS = ['integrationId', 'environment', 'resourceUuid', 'lines'] as const;
+
+const ADD_BINDING =
+  'add one: connect Coolify and bind it to the project as a deploy binding (Integrations, or POST /api/projects/:projectId/integrations)';
+const ADD_TARGET =
+  "add the Coolify application it deploys to that binding's targets (GET /api/projects/:projectId/integrations/coolify/applications lists them)";
+
+async function logBindings(projectId: string, environment: string | undefined) {
+  const rows = await activeCoolifyIntegrations(projectId);
+  const inEnvironment = environment ? rows.filter((r) => r.environment === environment) : rows;
+  if (inEnvironment.length > 0) return inEnvironment;
+  const which = environment ? `environment \`${environment}\`` : 'this project';
+  const held = rows.length
+    ? `; the bound environments are ${rows.map((r) => r.environment ?? `none (binding ${r.id})`).join(', ')}, and the project document's environments name the binding that deploys each`
+    : '';
+  throw refuseCoolify(
+    'COOLIFY_LOG_BINDING_MISSING',
+    `${which} has no Coolify deploy binding, so there is no container log to read; ${ADD_BINDING}${held}`,
+    environment ? '/environment' : '',
+  );
+}
+
 /**
- * The live container log of one target: the named resourceUuid, else the integration's sole target.
+ * The live container log of one application the project's binding deploys, and of no other.
  * For a docker-compose application Coolify returns one container's log, whichever target is named.
  */
-export async function coolifyRuntimeLogs(projectId: string, input: LogsInput) {
-  const row = resolveIntegrationRow(await activeCoolifyIntegrations(projectId), input);
-  if (!row)
-    return { integrationId: null, resourceUuid: null, logs: null, reason: 'no-integration' };
+export async function coolifyRuntimeLogs(
+  projectId: string,
+  input: LogsInput & { environment?: string | undefined },
+) {
+  const rows = await logBindings(projectId, input.environment);
+  const row = resolveIntegrationRow(rows, input) as (typeof rows)[number];
   const targets = (row.config as CoolifyConfig | null)?.targets ?? [];
-  const resourceUuid =
-    input.resourceUuid ?? (targets.length === 1 ? targets[0]?.resourceUuid : undefined);
+  if (targets.length === 0) {
+    throw refuseCoolify(
+      'COOLIFY_LOG_BINDING_MISSING',
+      `deploy binding ${row.id} names no target, so there is no container log to read; ${ADD_TARGET}`,
+    );
+  }
+  const bound = targets.map((t) => t.resourceUuid);
+  if (input.resourceUuid && !bound.includes(input.resourceUuid)) {
+    throw refuseCoolify(
+      'COOLIFY_LOG_TARGET_NOT_BOUND',
+      `${input.resourceUuid} is no target of deploy binding ${row.id}; this door reads only the applications the project's binding deploys: ${bound.join(', ')}`,
+      '/resourceUuid',
+    );
+  }
+  const resourceUuid = input.resourceUuid ?? (bound.length === 1 ? bound[0] : undefined);
   if (!resourceUuid) {
-    if (targets.length === 0)
-      return { integrationId: row.id, resourceUuid: null, logs: null, reason: 'no-target' };
     throw refuseCoolify(
       'COOLIFY_TARGET_UNRESOLVED',
       'this integration has several targets — pass resourceUuid, as GET /integrations/coolify lists them',
