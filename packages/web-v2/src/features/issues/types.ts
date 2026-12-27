@@ -308,6 +308,7 @@ export interface IssueDetail extends IssueRow {
   workState?: IssueWorkState | null;
   /** What a `needs_info` park waits on (ISS-631); null when it is not parked or names no kind. */
   waitingKind?: NeedsInfoKind | null;
+  dropUndoable?: boolean;
   /** The release that shipped it (FB-102); null while none has, absent from an older core. */
   shippedIn?: { version: string; at: string } | null;
   /** On a project with no production environment, the landing that closed it: no version, nothing

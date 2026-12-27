@@ -14,6 +14,7 @@ export { hydrateAgentSessionsForIssues } from './agent-sessions-hydrator.js';
 export {
   applyStatusTransition,
   transitionIssueStatus,
+  transitionRefused,
 } from './apply-transition.js';
 export { issueArchiveSide } from './archive.js';
 export { discardIssueAttachments, persistIssueAttachment } from './attachment-service.js';
@@ -130,6 +131,7 @@ export {
 } from './display-ids.js';
 export { draftMissingReleaseNotes } from './draft-release-notes.js';
 export { registerIssueMoveReactions } from './drop-unblock.js';
+export { dropUndoVerdict } from './drop-undo.js';
 export { registerFailReopen, reopenOnCheckFail } from './fail-reopen.js';
 export {
   type FailReturnAsk,

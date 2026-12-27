@@ -182,6 +182,23 @@ describe('an undo inside the window returns the same issue', () => {
     const undone = items.find((i) => i.payload.from === 'dropped');
     expect(undone?.actorId).toBe(memberId);
     expect(undone?.payload.reason).toBe('dropped the wrong issue');
+    const notes = await rows<{ body: string }>(
+      sql`SELECT body FROM comments WHERE issue_id = ${id} AND body LIKE 'The drop was undone%'`,
+    );
+    expect(notes[0]?.body).toContain('Reason: dropped the wrong issue');
+  });
+
+  it('the issue read offers the undo only while core would allow it', async () => {
+    const id = await issueAt('open');
+    const offered = async () => {
+      const res = await api(memberToken, 'GET', `/api/issues/${id}`);
+      return (res.body as { dropUndoable: boolean }).dropUndoable;
+    };
+    expect(await offered()).toBe(false);
+    await drop(id);
+    expect(await offered()).toBe(true);
+    await ageDrop(id, DROP_UNDO_WINDOW_MS);
+    expect(await offered()).toBe(false);
   });
 
   it('keeps incoming and outgoing edges by type, direction and linked issue, none lost or doubled (c3)', async () => {

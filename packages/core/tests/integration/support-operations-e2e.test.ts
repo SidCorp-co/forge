@@ -490,6 +490,15 @@ describe('ISS-1432: a speaker declared by chat identity has an issue moved at th
     expect(moved?.reason).toContain('knowledge:catalog-moves');
     expect(moved?.actor_agency).toBe('agent');
   });
+
+  it('refuses her undo of a drop with no reason of her own (ISS-2314 c8)', async () => {
+    const over = { status: 'open', createdAt: new Date() } as const;
+    const { id } = await createTestIssue(home.catalog, ids.alice, 8, over);
+    const drop = { toStatus: 'dropped', reason: 'a duplicate, I thought' };
+    await api(owner, 'POST', `/api/issues/${id}/transition`, drop);
+    const out = await ask('carol', 'group', { ...move(8), to: 'open', reason: undefined });
+    expect(refusal(out)?.code, JSON.stringify(out)).toBe('TRANSITION_REASON_REQUIRED');
+  });
 });
 it('ISS-1497: the room’s move takes the voidQuestions its own refusal advises', async () => {
   await issueWithOpenQuestion(home.catalog, ids.alice, 7);

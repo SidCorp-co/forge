@@ -89,7 +89,7 @@ export function IssuePageMain(props: {
             <div data-highlight="waiting question">
               {standing ? <IssueStateHead standing={standing} forecast={forecast} panels={panels} developer={developer} design={design} hasFiles={files.length > 0} failing={failing} /> : panels}
             </div>
-            {canWrite && issue.status === "dropped" ? <div className="mt-3"><UndoDrop issueId={issue.id} /></div> : null}
+            {canWrite ? <UndoDrop issueId={issue.id} offered={issue.dropUndoable === true} /> : null}
             {/* a stuck issue says why (REQ-48 BC-5); the steward's note follows it, cut to plain words in a person's view (REQ-43 BC-9) */}
             {standing ? <IssueStuckBanner standing={standing} developer={developer} className="mt-3 rounded-md" /> : null}
             <StewardNoteLines note={note} slug={slug} plain={!developer} lead={!(standing?.attentionGroup === "stuck" && note?.claims.stuck && (developer || personStuckEffect(standing, language)))} />

@@ -407,7 +407,9 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         if (!row) return;
         await recordMove(tx, moveOf(input, row.reopenCount, dropUndone.value));
         await writeWorkStateOfMove(tx, input, dropUndone.value);
-        if (dropUndone.value) await afterDropUndo(tx, issue, by, dropUndone.value);
+        if (dropUndone.value) {
+          await afterDropUndo(tx, issue, by, dropUndone.value, options.transitionReason);
+        }
         await stallsOfMove(tx, {
           ...{ issue, fromStatus, toStatus, parkQuestion: parked.question },
           ...{ awaitsMerge: Boolean(options.awaitsMerge), aboutItem: aboutsItem(options.about) },

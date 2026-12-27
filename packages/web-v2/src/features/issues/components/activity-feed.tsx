@@ -29,13 +29,17 @@ function describe(item: ActivityItem, t: Copy, developer: boolean): Node {
   const to = typeof p.to === "string" ? p.to : undefined;
   switch (item.action) {
     case "issue.statusChanged":
+      const reason = (from === "dropped" || to === "dropped") && typeof p.reason === "string" ? p.reason : null;
       return {
         icon: "pipeline",
         text: (
-          <span className="inline-flex flex-wrap items-center gap-1.5">
-            {t("issues.field.status")} {from && <StatusBadge family="issue" value={from} />} <Icon name="arrowRight" size={12} />{" "}
-            {to && <StatusBadge family="issue" value={to} />}
-          </span>
+          <>
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              {t("issues.field.status")} {from && <StatusBadge family="issue" value={from} />} <Icon name="arrowRight" size={12} />{" "}
+              {to && <StatusBadge family="issue" value={to} />}
+            </span>
+            {reason ? <p className="fg-caption mt-0.5 line-clamp-2 break-words text-subtle" title={reason}>{reason}</p> : null}
+          </>
         ),
       };
     case "issue.created":

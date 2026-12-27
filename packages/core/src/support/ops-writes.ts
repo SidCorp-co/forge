@@ -7,8 +7,14 @@
 
 import type { IssueStatus } from '@forge/contracts/issue-machine';
 import { currentPatScope, runWithPatScope } from '../credentials/pat-scope.js';
+import { db } from '../db/client.js';
 import { createFeedback } from '../feedback/index.js';
-import { listIssues, transitionIssueStatus } from '../issues/index.js';
+import {
+  dropUndoVerdict,
+  listIssues,
+  transitionIssueStatus,
+  transitionRefused,
+} from '../issues/index.js';
 import { isRefusal } from '../lib/refusal.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { draftRequirement } from '../requirements/index.js';
@@ -183,6 +189,12 @@ async function moveAsDeclared(
   const sessionUserId = turn.userId;
   const why = `At ${mover.who}'s word (message ${input.message} in thread ${input.thread}), whom the project declares by chat identity to decide ${actsWords(['reopen'])} [knowledge:${mover.declaration.ruling}]${input.reason ? `: ${input.reason}` : ''}`;
   return refusalsOf(async () => {
+    if (issue.status === 'dropped' && !input.reason?.trim()) {
+      const undo = await dropUndoVerdict(db, issue, input.reason);
+      if ('fault' in undo) {
+        throw transitionRefused(undo.fault.code, undo.fault.detail, undo.fault.details);
+      }
+    }
     const moved = await transitionIssueStatus(
       { id: issue.id, projectId: project.id, status: issue.status, reopenCount: issue.reopenCount },
       input.to,

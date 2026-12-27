@@ -77,24 +77,35 @@ async function targetOf(
   return { target: earlier, leftOnPark: null };
 }
 
+type Asked = { id: string; status: IssueStatus };
+type Options = { to?: IssueStatus; now?: Date };
+
 export async function dropUndoVerdict(
   executor: Executor,
-  issue: { id: string; status: IssueStatus },
+  issue: Asked,
   reason: string | undefined,
-  options: { to?: IssueStatus; now?: Date } = {},
+  options: Options = {},
+): Promise<DropUndo | { fault: GuardFault }> {
+  if (issue.status === 'dropped' && !reason?.trim()) {
+    return fault(
+      'TRANSITION_REASON_REQUIRED',
+      'the undo of a drop carries why the drop was a mistake, as `reason`: a reason is required, and it is kept on the issue with who undid it and when. The issue stays `dropped`.',
+      { act: 'drop', from: issue.status },
+    );
+  }
+  return dropUndoStanding(executor, issue, options);
+}
+
+export async function dropUndoStanding(
+  executor: Executor,
+  issue: Asked,
+  options: Options = {},
 ): Promise<DropUndo | { fault: GuardFault }> {
   if (issue.status !== 'dropped') {
     return fault(
       'UNDO_NOT_APPLICABLE',
       `the undo of a drop takes a \`dropped\` issue back, and this one is at ${q(issue.status)}. Nothing is undone.`,
       { act: 'drop', from: issue.status, expected: 'dropped' },
-    );
-  }
-  if (!reason?.trim()) {
-    return fault(
-      'TRANSITION_REASON_REQUIRED',
-      'the undo of a drop carries why the drop was a mistake, as `reason`: a reason is required, and it is kept on the issue with who undid it and when. The issue stays `dropped`.',
-      { act: 'drop', from: issue.status },
     );
   }
   const drop = await latestDrop(executor, issue.id);
@@ -176,9 +187,10 @@ export async function afterDropUndo(
   issue: { id: string; projectId: string },
   authorId: string,
   undo: DropUndo,
+  reason: string | undefined,
 ): Promise<void> {
   const dependents = await restoreBlocksEdgesOnUndo(tx, issue.projectId, issue.id);
-  await postIssueNotice({ issueId: issue.id, authorId, body: dropUndoNote(undo) }, tx);
+  await postIssueNotice({ issueId: issue.id, authorId, body: dropUndoNote(undo, reason) }, tx);
   for (const dependent of dependents) {
     await postIssueNotice(
       {
@@ -191,5 +203,5 @@ export async function afterDropUndo(
   }
 }
 
-const dropUndoNote = (undo: DropUndo): string =>
-  `The drop was undone: the issue is back at ${q(undo.target)}${undo.target === undo.earlier ? ', the status it was dropped from' : ` for review, dropped from ${q(undo.earlier)}`}, with its key, history and edges.`;
+const dropUndoNote = (undo: DropUndo, reason: string | undefined): string =>
+  `The drop was undone: the issue is back at ${q(undo.target)}${undo.target === undo.earlier ? ', the status it was dropped from' : ` for review, dropped from ${q(undo.earlier)}`}, with its key, history and edges.${reason?.trim() ? `\n\nReason: ${reason.trim()}` : ''}`;

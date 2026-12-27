@@ -1,5 +1,6 @@
 // The issue routes under a project: create, look up by display id, and list.
 
+import { db } from '../db/client.js';
 import type { IssueStatus } from '../db/schema.js';
 import { egressForRequest } from '../lib/data-egress.js';
 import { listResponse } from '../lib/pagination.js';
@@ -17,6 +18,7 @@ import { servedCriteriaText } from './criteria/served-text.js';
 import { deliveryHeads, withDeliveryHead, withDeliveryHeads } from './delivery-head.js';
 import { loadIssueRelations } from './dependency-read.js';
 import { serializeIssue } from './detail-projection.js';
+import { dropUndoStanding } from './drop-undo.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
 import { assertAssigneeIsMember, toHttpCreateError } from './issue-write-refusals.js';
 import { listIssueLabels } from './label-service.js';
@@ -63,6 +65,7 @@ export async function issueDetailOf(issue: IssueRow) {
     pipelineHealth: healthMap.get(issue.id) ?? pipelineHealthUnderived(issue.status),
     liveReach: await liveReachForIssue(issue),
     buildsWorkflow: await buildsWorkflowOf(issue.id),
+    dropUndoable: issue.status === 'dropped' && !('fault' in (await dropUndoStanding(db, issue))),
     contractWait: await contractWaitHoldOf(issue.projectId, issue.id),
     patterns: await issuePatternsOf(issue.projectId, issue.id),
     proposesWorkflows: await proposesWorkflowsOf(issue.id),

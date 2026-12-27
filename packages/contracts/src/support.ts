@@ -1566,7 +1566,12 @@ export const supportMoveIssueRequestSchema = z.strictObject({
 			"the issue's project, by slug: send it where the key's prefix is shared by projects you follow and more than one holds that number; a key only one project holds needs none",
 		),
 	to: z.enum(ISSUE_STATUSES).describe("the status to move it to"),
-	reason: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX).optional(),
+	reason: z
+		.string()
+		.trim()
+		.min(1, "`reason` is blank: a reason is required, in the words of who asked")
+		.max(REASON_PARAGRAPH_MAX)
+		.optional(),
 	voidQuestions: z
 		.string()
 		.max(2000)

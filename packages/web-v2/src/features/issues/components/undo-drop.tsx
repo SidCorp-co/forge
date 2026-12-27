@@ -11,7 +11,7 @@ import { issuesApi } from "../api";
 import { issueKeys } from "../queries";
 import { TransitionReasonDialog } from "./transition-reason-dialog";
 
-export function UndoDrop({ issueId }: { issueId: string }) {
+export function UndoDrop({ issueId, offered }: { issueId: string; offered: boolean }) {
   const t = useCopy();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -27,8 +27,9 @@ export function UndoDrop({ issueId }: { issueId: string }) {
     },
     onError: (err) => toast({ title: t("issues.toast.updateFailed"), description: formatApiError(err), tone: "error" }),
   });
+  if (!offered) return null;
   return (
-    <div>
+    <div className="mt-3">
       <Button type="button" variant="ghost" onClick={() => setOpen(true)}>
         {t("issues.reason.undo_drop.confirm")}
       </Button>

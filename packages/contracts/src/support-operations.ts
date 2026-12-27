@@ -214,7 +214,12 @@ export const operationsMoveRequestSchema = z.strictObject({
 	/** Named only where two projects of the scope share the key's prefix. */
 	project: projectRef.optional(),
 	to: z.enum(ISSUE_STATUSES),
-	reason: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX).optional(),
+	reason: z
+		.string()
+		.trim()
+		.min(1, "`reason` is blank: a reason is required, in the words of who asked")
+		.max(REASON_PARAGRAPH_MAX)
+		.optional(),
 	/** The sentence each open question on the issue is voided with, in the same write as the move. */
 	voidQuestions: z
 		.string()
