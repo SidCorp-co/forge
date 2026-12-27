@@ -1,5 +1,4 @@
-// The module-shape lint, run by scripts/check-module-shape.mjs.
-// The bulk-suppressions file is its only amnesty, so inline disable comments are not read.
+// The module-shape lint; its suppressions file is the only amnesty, so inline disables are not read.
 
 import tseslint from 'typescript-eslint';
 import { ROOT } from './declaration.mjs';
@@ -29,8 +28,6 @@ export default [
       'module-shape/table-writer': [
         'error',
         {
-          // A file named here may write a table whose type does not carry its name; a write to a
-          // concrete table in it is still judged against modules.json.
           generic: [
             {
               file: 'packages/core/src/lifecycle/transition.ts',

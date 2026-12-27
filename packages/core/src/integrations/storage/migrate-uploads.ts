@@ -1,13 +1,4 @@
-/**
- * `pnpm --filter @forge/core storage:migrate-uploads`, or `node dist/integrations/storage/migrate-uploads.js`
- * in the image: copies each file under UPLOADS_DIR that a row still references
- * (`upload-references.ts:UPLOAD_REFERENCE_COLUMNS`) into S3_BUCKET under S3_PREFIX with the same key,
- * verifies count and bytes, and drops every other file, counted and left on disk (ISS-1365). It exits
- * 1 naming the first file that fails, or a row whose file is not on disk. `--list-dropped` also prints
- * each dropped key. Run it again after the switch, then with `--check-retirement`, which copies
- * nothing and exits 1 while any row is unreadable from the bucket. It reads the S3_* settings whatever STORAGE_DRIVER says, so it runs before the
- * driver is switched; keep UPLOADS_DIR the same after the switch, since the rows resolve through it.
- */
+// Copies what rows reference from UPLOADS_DIR to the bucket; rerun after the driver switch, then `--check-retirement`.
 import { resolve } from 'node:path';
 import { closeDb } from '../../db/client.js';
 import { env } from '../../lib/env.js';
@@ -17,7 +8,6 @@ import { uploadReferences } from './upload-references.js';
 
 const FLAGS = ['--list-dropped', '--check-retirement'];
 
-/** Reads the environment only when run, so importing this file does no work (ISS-1067). */
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const unknown = args.filter((a) => !FLAGS.includes(a));
