@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { masterWork, owedLine, workDigest } from './owed.js';
 import { carriersLine, requestsLine } from './owed-drafts.js';
+import { releasesLine } from './owed-release-gate.js';
 import type { AgentConfirmOwed } from './ports.js';
 
 /** A project with a run slot free: the admissible line asks for a build (ISS-1297). */
@@ -340,5 +341,21 @@ describe('the draft-issue lines: a draft under a person’s hold is left at draf
     const carried = carriersLine([{ key: 'ISS-1' }]);
     const filed = requestsLine([{ kind: 'issue', key: 'ISS-2' }]);
     for (const line of [carried, filed]) expect(line).toContain(HELD);
+  });
+});
+
+describe('the release-approval line: the evidence names an environment only where one is declared (ISS-2283 c15-c18)', () => {
+  const asked = (namesNoEnvironment: boolean) =>
+    releasesLine([], [{ runId: 'r1', version: '1.2.0', namesNoEnvironment }], []);
+
+  it('sends no environment for a project with none before production, and says so', () => {
+    expect(asked(true)).toContain('names no environment');
+    expect(asked(true)).not.toContain('"environment"');
+  });
+  it('still tells a project that declares one to name the one read on', () => {
+    expect(asked(false)).toContain('"environment":"<the environment before production');
+  });
+  it('states the cap on the reading', () => {
+    for (const line of [asked(true), asked(false)]) expect(line).toContain('at most 500 characters');
   });
 });

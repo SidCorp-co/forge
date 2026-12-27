@@ -104,18 +104,31 @@ function releaseActsLine(acts: readonly ReleaseActOwed[]): string {
   return ` ${acts.length} release${agrees(acts.length, ' waits', 's wait')} on an act that is yours (${named}): read each release's page (\`forge-runner api projects/<projectId>/releases/<version>\`, its \`waitingOn\` and gates name the act and its door) and take it; a release whose changes cannot be undone names a person instead, and is not on this line. A release a later shipped release carries, or that production already serves, is settled at its own door, \`forge-runner api projects/<projectId>/releases/<version>/standing -X POST\` with \`{"decision":"supersede","by":"<later shipped version>","why":"…"}\` or \`{"decision":"live","why":"…","evidence":"<what you read>"}\` (on a draft, \`live\` is not an acknowledgement: it records the performed release under the version the draft wears and closes every issue of its roster; the answer names each issue and its version, and a roster issue whose work an earlier release carried goes in \`carried\`; to acknowledge a reminder, hold it); an act you keep waiting is recorded at the same door as \`{"decision":"hold","why":"…","until":"<ISO date>"}\` or \`"condition":"…"\` (\`{"decision":"lift","why":"…"}\` ends it), and a release so held is off this line until the date passes or the condition is lifted. ${method('issue-flow')} (Land, mark, move) is how.`;
 }
 
+type ReleaseApprovalAsk = {
+  runId: string;
+  version: string | null;
+  namesNoEnvironment?: boolean;
+};
+
 const releaseName = (r: { runId: string; version: string | null }) =>
   r.version ? `${r.version} (run ${r.runId})` : `run ${r.runId}`;
 
 /** The acts a running release owes the master: its approval request, then its merges in order. */
 export function releasesLine(
   acts: readonly ReleaseActOwed[],
-  releaseApprovals: readonly { runId: string; version: string | null }[],
+  releaseApprovals: readonly ReleaseApprovalAsk[],
   releaseMerges: readonly ReleaseMergeOwed[],
 ): string {
   let line = releaseActsLine(acts);
   if (releaseApprovals.length > 0) {
-    line += ` ${releaseApprovals.length} running release${agrees(releaseApprovals.length, ' waits', 's wait')} for an approval request, which this project requires before any production act (${releaseApprovals.map(releaseName).join(', ')}): ask for each with \`forge-runner api projects/<projectId>/release-batches/<runId>/approvals -X POST -d '{"evidence":{"environment":"<where the reading was taken, omitted on a release that merges change requests>","commit":"<the full sha read>","reading":"<what was read there>"}}'\`, and someone holding releases.approve accepts or returns it.`;
+    const none = releaseApprovals[0]?.namesNoEnvironment === true;
+    const environment = none
+      ? ''
+      : '"environment":"<the environment before production the reading was taken on>",';
+    const why = none
+      ? " This project's evidence names no environment: the approval rests on the commit and the reading."
+      : '';
+    line += ` ${releaseApprovals.length} running release${agrees(releaseApprovals.length, ' waits', 's wait')} for an approval request, which this project requires before any production act (${releaseApprovals.map(releaseName).join(', ')}): ask for each with \`forge-runner api projects/<projectId>/release-batches/<runId>/approvals -X POST -d '{"evidence":{${environment}"commit":"<the full sha read>","reading":"<what was read there, at most 500 characters>"}}'\`, and someone holding releases.approve accepts or returns it.${why}`;
   }
   if (releaseMerges.length > 0) {
     const steps = releaseMerges.map(

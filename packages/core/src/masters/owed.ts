@@ -106,7 +106,7 @@ export interface Owed {
   /** Accepted change-request releases waiting on their next merge, which only the master makes (REQ-71 BC-4). */
   releaseMerges: ReleaseMergeOwed[];
   /** Running releases the project requires approval for, with no request asked (ISS-591). */
-  releaseApprovals: { runId: string; version: string | null }[];
+  releaseApprovals: { runId: string; version: string | null; namesNoEnvironment?: boolean }[];
   /** Every act a release's standing names the master for, read from the release page (ISS-1058, ISS-1278). */
   releaseActs: ReleaseActOwed[];
   /** Every act an open issue's, requirement's, feedback item's or workflow's standing names the master for (ISS-1278). */

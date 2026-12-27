@@ -338,7 +338,9 @@ export interface MastersPorts {
     heldIssues: ReadonlySet<string>;
     holds: ReadonlyMap<string, IssueHold>;
   }>;
-  releaseApprovalsOwed(projectId: string): Promise<{ runId: string; version: string | null }[]>;
+  releaseApprovalsOwed(
+    projectId: string,
+  ): Promise<{ runId: string; version: string | null; namesNoEnvironment?: boolean }[]>;
   releasesNamed?(projectId: string, versions: readonly string[]): Promise<ReleaseWatched[]>;
   eventsNamed?(projectId: string, named: HeldEvents, now: Date): Promise<EventWatched[]>;
   answersSince(

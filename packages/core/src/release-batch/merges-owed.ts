@@ -8,7 +8,8 @@ import { desc, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { releaseApprovals } from '../db/schema-release-ledger.js';
 import { issueDisplayIds } from '../issues/index.js';
-import { approvalRequired, readOwedPolicy } from '../project-config/index.js';
+import { approvalRequired, readOwedPolicy, readReleasePath } from '../project-config/index.js';
+import { namesNoEnvironment } from './approval-evidence.js';
 import { changeRequestStates, label, mergeStepsOf } from './change-request-roster.js';
 import { tagOwedOf } from './release-tag-record.js';
 
@@ -26,6 +27,8 @@ export interface ReleaseMergeOwed {
 export interface ReleaseApprovalOwed {
   runId: string;
   version: string | null;
+  /** Set where the release path reads, so the line asks for the evidence the door takes. */
+  namesNoEnvironment?: boolean;
 }
 
 interface RunRow {
@@ -118,8 +121,12 @@ export async function releaseMergesOwed(projectId: string): Promise<ReleaseMerge
 export async function releaseApprovalsOwed(projectId: string): Promise<ReleaseApprovalOwed[]> {
   const runs = await runningReleases(projectId);
   if (runs.length === 0 || !(await approvalRequired(projectId))) return [];
-  const decisions = await latestDecisions(runs.map((r) => r.id));
+  const [decisions, read] = await Promise.all([
+    latestDecisions(runs.map((r) => r.id)),
+    readReleasePath(projectId),
+  ]);
+  const environment = read.ok ? { namesNoEnvironment: namesNoEnvironment(read.path) } : {};
   return runs
     .filter((r) => !decisions.has(r.id))
-    .map((r) => ({ runId: r.id, version: r.release_version }));
+    .map((r) => ({ runId: r.id, version: r.release_version, ...environment }));
 }

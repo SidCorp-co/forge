@@ -4,6 +4,7 @@
 // merges change requests does); naming an environment there is refused by name, with what to declare.
 
 import { releaseThroughChangeRequests } from '@forge/contracts/releases';
+import { RefusalError } from '../lib/refusal.js';
 import { bindingOf, environmentsOf, type ReleasePath } from '../project-config/index.js';
 import { refuseRelease } from './refuse.js';
 
@@ -50,4 +51,14 @@ export function evidenceEnvironmentOf(path: ReleasePath, name: string | undefine
     );
   }
   return name;
+}
+
+/** Whether an approval on this path is asked with no environment in its evidence. */
+export function namesNoEnvironment(path: ReleasePath): boolean {
+  try {
+    return evidenceEnvironmentOf(path, undefined) === null;
+  } catch (err) {
+    if (err instanceof RefusalError) return false;
+    throw err;
+  }
 }

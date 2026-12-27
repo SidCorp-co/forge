@@ -1,0 +1,1 @@
+- The master's release-approval line asks for an evidence environment only on a project that declares one before production, says when the evidence names none, and states the 500-character cap on the reading (ISS-2283).
