@@ -83,6 +83,7 @@ export interface LatestVerdict {
   readonly covers?: readonly string[] | null;
   /** The kept probe this verdict rests on (ISS-469), or null. */
   readonly probeId: string | null;
+  readonly run: string | null;
   readonly authorAgency: ActorAgency;
   readonly backfilled: boolean;
   readonly createdAt: string;
@@ -400,7 +401,7 @@ const LIST_SQL = (issueIds: readonly string[], judged = false) => sql`
          v.id AS v_id, v.verdict, v.reason, v.identity_kind, v.commit_sha, v.runtime_ref,
          v.design_workflow_id, w.flow AS design_flow, v.design_revision, v.contract_ref,
          v.contract_version, v.release_version, v.storefront_drafts,
-         v.storefront_environment, v.corroboration, v.corroboration_note, v.evidence, v.covers, v.probe_id, v.author_agency, v.backfilled, v.created_at AS v_created_at
+         v.storefront_environment, v.corroboration, v.corroboration_note, v.evidence, v.covers, v.probe_id, v.author_agency, v.backfilled, v.created_at AS v_created_at, COALESCE(rr.metadata->>'boxRunId', v.run_session_id::text) AS run
     FROM issue_criteria c
     LEFT JOIN LATERAL (
       SELECT * FROM criterion_verdicts cv
@@ -408,7 +409,7 @@ const LIST_SQL = (issueIds: readonly string[], judged = false) => sql`
        ORDER BY cv.created_at DESC, cv.id DESC
        LIMIT 1
     ) v ON true
-    LEFT JOIN project_workflows w ON w.id = v.design_workflow_id
+    LEFT JOIN project_workflows w ON w.id = v.design_workflow_id LEFT JOIN agent_sessions rs ON rs.id = v.run_session_id LEFT JOIN pipeline_runs rr ON rr.id = rs.pipeline_run_id
    WHERE c.issue_id = ANY(${uuidArray(issueIds)}) AND c.retired_at IS NULL
    ORDER BY c.issue_id, c.position, c.n`;
 
@@ -444,7 +445,7 @@ export type ListRow = {
   v_created_at: Date | string | null;
 };
 
-export function latestOf(row: ListRow): LatestVerdict | null {
+export function latestOf(row: ListRow & { run?: string | null }): LatestVerdict | null {
   if (row.v_id === null || row.verdict === null) return null;
   return {
     id: row.v_id,
@@ -466,6 +467,7 @@ export function latestOf(row: ListRow): LatestVerdict | null {
     evidence: row.evidence ?? [],
     covers: row.covers ?? null,
     probeId: row.probe_id ?? null,
+    run: row.run ?? null,
     authorAgency: row.author_agency ?? 'human',
     backfilled: row.backfilled === true,
     createdAt: new Date(row.v_created_at ?? 0).toISOString(),

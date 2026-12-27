@@ -220,4 +220,27 @@ mod tests {
             "waiting"
         );
     }
+
+    #[test]
+    fn one_judge_run_over_a_batch_leaves_nothing_behind_to_block_the_next_builder() {
+        let mut led = ledger();
+        let batch: Vec<String> = (1..=7).map(|n| format!("ISS-{n}")).collect();
+        let judge = NewRun {
+            issue_keys: batch.clone(),
+            role: Some("qa".into()),
+            ..run("judge", "ISS-1")
+        };
+        assert_eq!(led.create_run_group(judge).unwrap().run_id, "judge");
+        assert_eq!(led.run("judge").unwrap().unwrap().run_id, "judge");
+        led.bind_agent("judge", "judge-agent").unwrap();
+        led.end_run("judge", "master", "judged").unwrap();
+        led.create_run_group(run("next", "ISS-8")).unwrap();
+        assert_eq!(
+            led.unbound_run_for_master("master-a", "boot-1")
+                .unwrap()
+                .unwrap()
+                .run_id,
+            "next"
+        );
+    }
 }

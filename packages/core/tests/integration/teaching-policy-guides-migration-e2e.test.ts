@@ -7,6 +7,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0814_the_direct_dispatch_guide_says_how_a_new_master_session_frees_a_run_an_earlier_session_left.sql
 // @direct-test-of packages/core/drizzle/migrations/0821_the_judging_guide_teaches_one_roster_call_per_shipped_release.sql
 // @direct-test-of packages/core/drizzle/migrations/0822_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept.sql
+// @direct-test-of packages/core/drizzle/migrations/0850_a_batch_judge_is_declared_once_over_every_issue_it_judges.sql
 
 import { randomUUID } from 'node:crypto';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
@@ -29,6 +30,7 @@ const HOST_KINDS = '0812_the_monitoring_guide_names_the_host_memory_and_cpu_pres
 const LEFT_RUN =
   '0814_the_direct_dispatch_guide_says_how_a_new_master_session_frees_a_run_an_earlier_session_left';
 const DOORS_ACCEPT = '0822_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept';
+const ONE_JUDGE = '0850_a_batch_judge_is_declared_once_over_every_issue_it_judges';
 const CHECKOUT_PICTURE =
   '0823_the_master_rooms_guide_teaches_a_checkout_picture_posted_by_its_path';
 const TIERS = { allows: { staging: { configure: true } } };
@@ -335,7 +337,7 @@ describe('0821 and 0822: every guide text they seed reaches a database the earli
   it(`leaves each entry reading as ${DOORS_ACCEPT} seeds it, keeping what 0814 added`, async () => {
     await m.migrate();
     const after = await platform();
-    const seeded = seededTeaching();
+    const seeded = seededTeaching(DOORS_ACCEPT);
     for (const slug of taught) expect(after[slug]?.body, slug).toBe(seeded.get(slug)?.body);
     expect(after['guide-dispatch-direct']?.body).toContain(
       'A run an earlier session of this project declared',
@@ -348,5 +350,18 @@ describe('0821 and 0822: every guide text they seed reaches a database the earli
     await setPlatform({ ...before, 'guide-qa': theirs });
     await m.migrate();
     expect((await platform())['guide-qa']).toEqual(theirs);
+  });
+});
+
+describe('0850: the three guides that teach a batch judge reach a database built before it', () => {
+  standingBefore(ONE_JUDGE);
+
+  it('leaves each reading as it seeds it', async () => {
+    await m.migrate();
+    const after = await platform();
+    const seeded = seededTeaching(ONE_JUDGE);
+    for (const slug of ['guide-qa', 'guide-dispatch', 'guide-dispatch-direct']) {
+      expect(after[slug]?.body, slug).toBe(seeded.get(slug)?.body);
+    }
   });
 });

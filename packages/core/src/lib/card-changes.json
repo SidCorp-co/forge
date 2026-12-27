@@ -1000,9 +1000,9 @@
     "by": "ISS-2204"
   },
   "POST /api/projects/:projectId/releases/:version/roster-judgement": {
-    "hash": "ba01510bf474db00",
-    "on": "2026-12-06",
-    "by": "ISS-1638"
+    "hash": "eba22a0d2a36eb44",
+    "on": "2026-12-27",
+    "by": "ISS-2329"
   },
   "POST /api/projects/:projectId/releases/:version/standing": {
     "hash": "2f5f99d93cb27f14",

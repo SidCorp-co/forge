@@ -36,6 +36,7 @@ export interface RosterJudgementInput {
   /** The commit the release shipped and its build serves. */
   commit: string;
   verdicts: readonly RosterVerdict[];
+  run?: string | undefined;
   author: { userId: string; deviceId: string | null; agency: 'human' | 'agent' };
 }
 
@@ -163,6 +164,7 @@ export async function judgeRoster(input: RosterJudgementInput) {
           evidence: [],
           judge: 'qa',
         } as never,
+        run: input.run,
         author: {
           userId: input.author.userId,
           deviceId: input.author.deviceId,

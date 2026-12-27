@@ -15,16 +15,18 @@ export const RELEASE_REST_CARDS = {
     situations: [
       {
         when: 'a release is live and its roster is to be judged',
-        do: 'send the commit it shipped and one verdict per issue criterion you sampled, once',
+        do: 'send the commit it shipped, your `run` and one verdict per issue criterion you sampled, once',
         watch: 'a commit that is not the release’s own, or a second call, is refused by name',
       },
     ],
     practice: [
       'Each verdict is the ordinary verdict door’s: a fail reopens its issue.',
+      'One judging run is declared over every issue of the roster; an issue outside its declaration refuses the whole call.',
       'Nothing waits for dev to stop moving: the judgement is on this release’s build, never a later one.',
     ],
     example: {
       commit: 'c82e7d7c3a339c5035efea3bcbb8b6f45c9510ee',
+      run: 'f5dc2591-870e-428f-b386-d1c6007bfd9c',
       verdicts: [
         { issue: 'ISS-1', criterion: 1, verdict: 'pass', reason: 'seen on the served build' },
       ],
