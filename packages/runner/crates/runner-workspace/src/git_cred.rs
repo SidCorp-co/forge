@@ -83,7 +83,12 @@ pub fn credential_helper_git_args(host: &str) -> Vec<String> {
     let Some(exe) = helper_program() else {
         return Vec::new();
     };
-    let helper = format!("!{} git-credential", shell_quote(&exe));
+    let config = runner_platform::config::base_dir()
+        .ok()
+        .and_then(|dir| dir.to_str().map(shell_quote))
+        .map(|dir| format!("{}={dir} ", runner_platform::config::CONFIG_DIR_ENV))
+        .unwrap_or_default();
+    let helper = format!("!{config}{} git-credential", shell_quote(&exe));
     vec![
         "-c".into(),
         format!("credential.https://{host}.helper="),
@@ -286,6 +291,31 @@ mod tests {
         // already the relay: nothing to move
         assert_eq!(point_origin_at_relay(&dir, Some(RELAY), RELAY), Ok(false));
         assert_eq!(point_origin_at_relay(&dir, None, RELAY), Ok(false));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_checkouts_helper_names_the_config_of_the_runner_that_wrote_it() {
+        let dir = std::env::temp_dir().join(format!("forge-helper-dir-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let git = |args: &[&str]| {
+            let o = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&dir)
+                .args(args)
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&o.stdout).trim().to_string()
+        };
+        git(&["init", "-q"]);
+        set_repo_credential_helper(&dir, "forge.example").unwrap();
+        let helper = git(&["config", "--get", "credential.https://forge.example.helper"]);
+        let base = runner_platform::config::base_dir().unwrap();
+        let named = format!(
+            "!FORGE_RUNNER_CONFIG_DIR={} '",
+            shell_quote(base.to_str().unwrap())
+        );
+        assert!(helper.starts_with(&named), "{helper}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

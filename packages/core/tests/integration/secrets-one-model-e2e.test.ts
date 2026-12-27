@@ -11,6 +11,7 @@ vi.hoisted(() => {
 
 import { mintPat } from '../../src/credentials/pat.js';
 import { workspaceTokenNameFor } from '../../src/credentials/pat-format.js';
+import { logger } from '../../src/lib/logger.js';
 import { listVariables } from '../../src/project-config/index.js';
 import { readProjectSecrets } from '../../src/project-config/secret-read.js';
 import { api, userToken } from '../helpers/api.js';
@@ -43,6 +44,7 @@ interface Listed {
     type: string;
     value: string | null;
     version: number;
+    valueAt?: string[];
   }[];
 }
 
@@ -50,7 +52,7 @@ async function stored(token = w.owner, value = VALUE) {
   const res = await api(
     token,
     'PUT',
-    `/api/projects/${w.projectId}/secrets/cloudflare/epod-token`,
+    `/api/projects/${w.projectId}/variables/secrets/cloudflare/epod-token`,
     {
       value,
     },
@@ -196,12 +198,70 @@ describe('BC-5: the old routes answer naming the new door', () => {
     expect(JSON.stringify(res.body)).not.toContain(VALUE);
   });
 
-  it('keeps the list answering, with the successor named in a header and the body', async () => {
+  it('redirects the old list (308) to the variables door, which names where each value is read', async () => {
     await stored();
     const res = await api(w.owner, 'GET', `/api/projects/${w.projectId}/secrets`);
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(308);
+    expect(res.headers.get('location')).toBe(base());
     expect(res.headers.get('link')).toContain('rel="successor-version"');
-    expect(JSON.stringify(res.body)).toContain('/variables');
+    expect((await theVariable()).valueAt).toEqual([]);
+  });
+
+  it('redirects the old write (308) to the variables secret door, and writes nothing itself', async () => {
+    const old = `/api/projects/${w.projectId}/secrets/cloudflare/epod-token`;
+    for (const method of ['PUT', 'PATCH'] as const) {
+      const res = await api(w.owner, method, old, { value: VALUE });
+      expect(res.status, method).toBe(308);
+      expect(res.headers.get('location')).toBe(`${base()}/secrets/cloudflare/epod-token`);
+      expect(res.body).toMatchObject({ code: 'SECRET_MOVED' });
+      expect(JSON.stringify(res.body)).not.toContain(VALUE);
+    }
+    const read = await readProjectSecrets(w.projectId, [REF]);
+    expect(read.ok).toBe(false);
+  });
+});
+
+describe('BC-2: GET .../reveal is the same audited door', () => {
+  it('answers an admin, records the read, and refuses a member and an agent by name', async () => {
+    await stored();
+    const v = await theVariable();
+    const at = `${base()}/${v.id}/reveal`;
+    const res = await api(w.owner, 'GET', at);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({ value: VALUE });
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(codeOf((await api(w.member, 'GET', at)).body)).toBe('PERMISSION_FORBIDDEN');
+    const agent = await api(w.agent, 'GET', at);
+    expect(codeOf(agent.body)).toBe('VARIABLE_VALUE_AGENT_REFUSED');
+    expect(JSON.stringify(agent.body)).toContain('/acting-secrets/');
+    const n = await rows<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM project_variable_events WHERE act = 'revealed'`,
+    );
+    expect(n[0]?.n).toBe('1');
+  });
+});
+
+describe('BC-1: no log line holds a sensitive value', () => {
+  it('through a write, a rewrite, a reveal, a copy and a refused read', async () => {
+    const lines: string[] = [];
+    const keep = (...args: unknown[]) => {
+      lines.push(JSON.stringify(args));
+    };
+    const spies = (['info', 'warn', 'error', 'debug'] as const).map((level) =>
+      vi.spyOn(logger, level).mockImplementation(keep as never),
+    );
+    try {
+      await stored();
+      await stored(w.owner, `${VALUE}-rotated`);
+      const v = await theVariable();
+      await api(w.owner, 'GET', `${base()}/${v.id}/reveal`);
+      await api(w.owner, 'POST', `${base()}/${v.id}/copy`);
+      await api(w.member, 'GET', `${base()}/${v.id}/reveal`);
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join('\n')).not.toContain(VALUE);
   });
 });
 

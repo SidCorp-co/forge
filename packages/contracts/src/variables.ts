@@ -175,6 +175,7 @@ export interface VariableView {
 	/** A keyed digest of the value: equal values read equal, and no value can be read back from it. */
 	fingerprint: string;
 	version: number;
+	valueAt?: string[];
 	/** The value, for a plain or file variable read by a person holding env.manage; null otherwise. */
 	value: string | null;
 	updatedAt: string;

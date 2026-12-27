@@ -13,6 +13,7 @@ import {
 	supportProjectSlugSchema,
 	supportRoomConfigSchema,
 	supportThreadIdSchema,
+	supportSecretLinkRequestSchema,
 } from "./support.js";
 import { operationsRoomConfigSchema } from "./support-operations.js";
 
@@ -803,6 +804,14 @@ export const supportMasterSettleReopenRequestSchema = z.strictObject({
 });
 export type SupportMasterSettleReopenRequest = z.infer<
 	typeof supportMasterSettleReopenRequestSchema
+>;
+
+export const supportMasterSecretLinkRequestSchema =
+	supportSecretLinkRequestSchema.extend({
+		rid: z.string().trim().min(1).max(200),
+	});
+export type SupportMasterSecretLinkRequest = z.infer<
+	typeof supportMasterSecretLinkRequestSchema
 >;
 
 export const supportMasterFixRequestSchema = z.strictObject({

@@ -29,7 +29,7 @@ async function readValueFor(
   if (caller.agency === 'agent') {
     throw refuse(
       'VARIABLE_VALUE_AGENT_REFUSED',
-      `an agent credential reads no variable value outside a run, whatever it holds: a run reads the variables of the environment it targets at ${RUN_DOOR}. Nothing was answered.`,
+      `an agent credential reads no variable value outside a run, whatever it holds: a run reads the variables of the environment it targets at ${RUN_DOOR}, and the project's master or a declared run reads a secret the project declares for acting at GET /api/projects/${projectId}/acting-secrets/<scope>/<name> (a testing profile's secret at GET /api/jobs/<run id>/testing-profiles/<profile>/secrets). Nothing was answered.`,
     );
   }
   requireVault();

@@ -312,11 +312,12 @@ describe('a judge looking for a testing secret is pointed at the one door by eve
     expect([moved?.status, codeOf(moved?.body)]).toEqual([308, 'SECRET_MOVED']);
     expect((moved?.body as { valueAt?: string[] } | undefined)?.valueAt).toContain(`GET ${BY_REF}`);
     expect(codeOf(byPath.get('/test-credentials')?.body)).toBe('TESTING_SECRET_READ_ELSEWHERE');
-    const list = byPath.get('/secrets')?.body as {
-      secrets: Array<{ ref: string; valueAt: string[] }>;
+    expect(codeOf(byPath.get('/secrets')?.body)).toBe('SECRET_MOVED');
+    const list = (await at('/variables')).body as unknown as {
+      variables: Array<{ ref: string | null; valueAt?: string[] }>;
     };
-    expect(list.secrets).toEqual([
-      expect.objectContaining({ ref: REF, valueAt: [`GET ${BY_REF}`] }),
+    expect(list.variables).toEqual([
+      expect.objectContaining({ ref: 'test/stg-admin', valueAt: [`GET ${BY_REF}`] }),
     ]);
   });
 
@@ -347,7 +348,9 @@ describe('a run receives only the one secret it names', () => {
       ['dev', 'epod-store', STORE],
     ] as const) {
       await ok(
-        api(token, 'PUT', `/api/projects/${world.projectId}/secrets/${scope}/${name}`, { value }),
+        api(token, 'PUT', `/api/projects/${world.projectId}/variables/secrets/${scope}/${name}`, {
+          value,
+        }),
       );
     }
     await ok(

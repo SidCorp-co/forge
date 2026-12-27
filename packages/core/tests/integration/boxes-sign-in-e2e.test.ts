@@ -167,7 +167,7 @@ beforeAll(async () => {
     const r = await w.say('person', 'PUT', `/api/projects/${w.projectId}/${path}`, body);
     expect(r.status, JSON.stringify(r.json)).toBeLessThan(300);
   };
-  await put('secrets/qa/member', {
+  await put('variables/secrets/qa/member', {
     value: JSON.stringify({
       email: 'member@contacts.test',
       password: PASSWORD,

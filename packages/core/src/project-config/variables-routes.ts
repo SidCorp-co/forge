@@ -30,6 +30,7 @@ import {
 } from './variables-proposals.js';
 import { copyVariable, revealVariable } from './variables-read.js';
 import { deliverRunVariables } from './variables-run-door.js';
+import { variableSecretRoutes } from './variables-secret-routes.js';
 import {
   changeVariable,
   createVariable,
@@ -194,17 +195,19 @@ const fromOf = (c: Context): string =>
     200,
   );
 
-variableRoutes.post(
-  '/:id/variables/:variable/reveal',
-  variableParam,
-  MANAGE,
-  noQuery,
-  async (c) => {
-    const { id, variable } = c.req.valid('param');
-    c.header('Cache-Control', 'no-store');
-    return c.json(await revealVariable(id, c.get('userId'), variable, fromOf(c)));
-  },
-);
+for (const method of ['get', 'post'] as const) {
+  variableRoutes[method](
+    '/:id/variables/:variable/reveal',
+    variableParam,
+    MANAGE,
+    noQuery,
+    async (c) => {
+      const { id, variable } = c.req.valid('param');
+      c.header('Cache-Control', 'no-store');
+      return c.json(await revealVariable(id, c.get('userId'), variable, fromOf(c)));
+    },
+  );
+}
 
 variableRoutes.post('/:id/variables/:variable/copy', variableParam, MANAGE, noQuery, async (c) => {
   const { id, variable } = c.req.valid('param');
@@ -258,6 +261,7 @@ environmentVariableRoutes.post(
 );
 
 variableRoutes.route('/', environmentVariableRoutes);
+variableRoutes.route('/', variableSecretRoutes);
 
 /** `GET /api/jobs/:id/variables/:environment`: the run door (BC-8), under the run's own credential. */
 export const jobVariableRoutes = new Hono();

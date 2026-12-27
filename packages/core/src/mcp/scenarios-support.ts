@@ -48,6 +48,16 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/declared fix acts/i, /SUPPORT_TOOL_UNDECLARED/, /never invent an act/i],
   },
   {
+    name: 'a master needing a test login another agent holds, with no door to ask (FB-1492)',
+    card: 'POST /api/projects/:id/support/master-secret-links',
+    source:
+      'FB-1492: a master speaking in a room had no door to ask for a value to be entered safely',
+    situation: 'A master needs a login to finish work a member of a voiced room asked for',
+    bad: 'the master asked the person to carry the value, or waited for another agent to pass it',
+    good: 'ask for the one slot with its reason, give the link or write address in the thread, and go on when the pass says it arrived',
+    teaches: [/presign: true/i, /SUPPORT_SECRET_PROJECT_NOT_ALLOWED/, /next pass/i],
+  },
+  {
     name: 'a master citing the asker’s own request as a fix act’s agreement (ISS-2091)',
     card: 'POST /api/projects/:id/support/master-fixes/agree',
     source:

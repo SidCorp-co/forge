@@ -42,7 +42,7 @@ export async function tellSlotFilled(p: OutboxEventPayload<'secret.slotFilled'>)
   const fill = { fingerprint: p.fingerprint, via: p.via, by: p.by, at: new Date(p.at) };
   const threads = new Map<string, AskRow[]>();
   for (const ask of await openAsksOfSlot(p.slot)) {
-    const where = `${ask.roomId}\u0000${ask.thread}`;
+    const where = `${ask.roomId}\u0000${ask.thread}\u0000${ask.askedByProjectId ?? ''}`;
     threads.set(where, [...(threads.get(where) ?? []), ask]);
   }
   for (const [first, ...rest] of threads.values()) {
@@ -71,7 +71,10 @@ export async function tellSlotFilled(p: OutboxEventPayload<'secret.slotFilled'>)
             thread: ask.thread,
             kind: 'message_in',
             actorKind: 'core',
-            input: { note: filledNote(ask, p.fingerprint, p.via) },
+            input: {
+              note: filledNote(ask, p.fingerprint, p.via),
+              ...(ask.askedByProjectId ? { askedBy: { projectId: ask.askedByProjectId } } : {}),
+            },
             externalId: `secret-filled:${ask.id}`,
           },
           tx,

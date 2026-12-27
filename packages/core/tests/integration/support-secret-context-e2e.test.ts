@@ -30,7 +30,9 @@ describe('ISS-1328: support.secret_link answers the link of one declared slot', 
       api(w.owner, 'PUT', `/api/projects/${w.projectId}${path}`, body);
     // a profile names only stored values: the master declares a slot before its value is given
     for (const name of ['supplier', 'pgprints']) {
-      const stored = await put(`/secrets/stg/${name}`, { value: 'placeholder-not-a-key' });
+      const stored = await put(`/variables/secrets/stg/${name}`, {
+        value: 'placeholder-not-a-key',
+      });
       expect(stored.status, JSON.stringify(stored.body)).toBe(200);
     }
     const variable = await api(w.owner, 'POST', `/api/projects/${w.projectId}/variables`, {

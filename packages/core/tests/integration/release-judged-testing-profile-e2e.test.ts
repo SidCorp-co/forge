@@ -41,7 +41,7 @@ const PROD_REF = 'secret://test/prod-ops';
 async function sidDesk(): Promise<void> {
   const token = await userToken(world.ownerId);
   await ok(
-    api(token, 'PUT', `/api/projects/${world.projectId}/secrets/test/prod-ops`, {
+    api(token, 'PUT', `/api/projects/${world.projectId}/variables/secrets/test/prod-ops`, {
       value: PROD_VALUE,
     }),
   );

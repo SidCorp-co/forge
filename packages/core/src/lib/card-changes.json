@@ -104,11 +104,6 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
-  "PATCH /api/projects/:id/secrets/:scope/:name": {
-    "hash": "a44843763e276d3f",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
-  },
   "PATCH /api/projects/:id/servers/:server": {
     "hash": "5b64e45cdd0a7b4c",
     "on": "2026-12-23",
@@ -123,6 +118,11 @@
     "hash": "04e5c906b815bb03",
     "on": "2026-12-16",
     "by": "ISS-1855"
+  },
+  "PATCH /api/projects/:id/variables/secrets/:scope/:name": {
+    "hash": "a44843763e276d3f",
+    "on": "2026-12-27",
+    "by": "ISS-2321"
   },
   "PATCH /api/projects/:projectId/integrations/:id": {
     "hash": "fa54380c26a7d84a",
@@ -778,6 +778,11 @@
     "hash": "b5c9b059db078900",
     "on": "2026-12-25",
     "by": "ISS-2199"
+  },
+  "POST /api/projects/:id/support/master-secret-links": {
+    "hash": "0a9e6da2c251e8b8",
+    "on": "2026-12-27",
+    "by": "ISS-2095"
   },
   "POST /api/projects/:id/support/master-settles": {
     "hash": "80d17195859e0075",

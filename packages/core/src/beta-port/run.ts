@@ -118,7 +118,7 @@ export async function startBetaPort(args: {
     return {
       kind: 'refused',
       code: 'BETA_PORT_SECRET_MISSING',
-      detail: `${secrets.refs.join(' and ')} ${secrets.code === 'SECRET_VALUE_MISSING' ? 'is not set' : 'does not decrypt under this core'} on this project: PUT /api/projects/${args.projectId}/secrets/${BETA_PORT_SECRET_SCOPE}/<name> for each. Nothing was read from forge-beta and nothing was created.`,
+      detail: `${secrets.refs.join(' and ')} ${secrets.code === 'SECRET_VALUE_MISSING' ? 'is not set' : 'does not decrypt under this core'} on this project: PUT /api/projects/${args.projectId}/variables/secrets/${BETA_PORT_SECRET_SCOPE}/<name> for each. Nothing was read from forge-beta and nothing was created.`,
     };
   }
   const cutoff = await rulingCutoff(args.projectId);
@@ -451,7 +451,7 @@ async function portOne(ctx: FireContext, beta: PeerIssue, twin: DevTwin): Promis
   if (link === null && !ctx.report.refused.some((l) => l.includes(webSecret))) {
     // named by scope and name: the report is scrubbed, and a secret:// ref does not survive it
     ctx.report.refused.push(
-      `beta links: the project secret ${webSecret} is not set, so a ported item names its beta key and carries no link; PUT /api/projects/<id>/secrets/${webSecret} with beta's web origin`,
+      `beta links: the project secret ${webSecret} is not set, so a ported item names its beta key and carries no link; PUT /api/projects/<id>/variables/secrets/${webSecret} with beta's web origin`,
     );
   }
   const filed = await createFeedback({

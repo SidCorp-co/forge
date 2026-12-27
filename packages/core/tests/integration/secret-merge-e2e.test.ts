@@ -89,9 +89,9 @@ const spy = vi.spyOn as unknown as (
 let seen: { url: string; body: Record<string, unknown> }[] = [];
 
 const put = (scope: string, name: string, value: string) =>
-  api(w.token, 'PUT', `/api/projects/${w.projectId}/secrets/${scope}/${name}`, { value });
+  api(w.token, 'PUT', `/api/projects/${w.projectId}/variables/secrets/${scope}/${name}`, { value });
 const patch = (scope: string, name: string, body: unknown) =>
-  api(w.token, 'PATCH', `/api/projects/${w.projectId}/secrets/${scope}/${name}`, body);
+  api(w.token, 'PATCH', `/api/projects/${w.projectId}/variables/secrets/${scope}/${name}`, body);
 
 async function ok(r: Promise<ApiResponse>): Promise<Record<string, unknown>> {
   const res = await r;
@@ -179,7 +179,7 @@ describe('a secret gains loginRoute without its value being read or retyped (ISS
   it('the route-less secret names the PATCH door, and the merge keeps every other key and signs in', async () => {
     const before = await ok(put('dev', 'judge', JSON.stringify(STORED)));
     expect(JSON.stringify(before.signIn)).toContain(
-      `PATCH /api/projects/${w.projectId}/secrets/dev/judge {\\"set\\":{\\"loginRoute\\":`,
+      `PATCH /api/projects/${w.projectId}/variables/secrets/dev/judge {\\"set\\":{\\"loginRoute\\":`,
     );
     expect(seen).toEqual([]);
 

@@ -181,7 +181,9 @@ describe('the tier policy text', () => {
       declared: { 'secret:app-key': 'sandbox' },
     });
     expect(text(secret)).toContain('secret `app-key`');
-    const put = await api(w.agent, 'PUT', at('/secrets/app/app-key'), { value: 'v-123456' });
+    const put = await api(w.agent, 'PUT', at('/variables/secrets/app/app-key'), {
+      value: 'v-123456',
+    });
     expect(put.status).toBe(403);
 
     // tightening is the agent's own to make; taking it back is not

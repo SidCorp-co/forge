@@ -88,7 +88,7 @@ export function useWriteSecret(id: string | undefined) {
 	return useToastedMutation({
 		mutationFn: (write: { scope: string; name: string; value: string }) =>
 			configApi.putSecret(id as string, write.scope, write.name, write.value),
-		invalidates: [keys.secrets(id)],
+		invalidates: [keys.secrets(id), ["project", id, "variables"]],
 		saved: t("settings.project.toast.secretStored"),
 	});
 }

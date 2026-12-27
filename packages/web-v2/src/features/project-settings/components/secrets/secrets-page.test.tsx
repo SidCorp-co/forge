@@ -123,7 +123,7 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 		fireEvent.click(within(box).getByRole("button", { name: "Save" }));
 		await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1));
 		const put = calls.find((c) => c.method === "PUT");
-		expect(put?.path).toBe(`/projects/${P}/secrets/stg/mail-support`);
+		expect(put?.path).toBe(`/projects/${P}/variables/secrets/stg/mail-support`);
 		expect(JSON.parse((put?.body as { value: string }).value)).toEqual({
 			username: "support@example.test",
 			password: "fake-mailbox-pass-0004",

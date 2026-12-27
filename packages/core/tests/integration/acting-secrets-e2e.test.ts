@@ -74,14 +74,24 @@ async function liveMaster(projectId: string, box = world.box): Promise<string> {
 async function seedActing(): Promise<void> {
   const token = await userToken(world.ownerId);
   await ok(
-    api(token, 'PUT', `/api/projects/${world.projectId}/secrets/test-store/docs-epodsystem-key`, {
-      value: ACTING_VALUE,
-    }),
+    api(
+      token,
+      'PUT',
+      `/api/projects/${world.projectId}/variables/secrets/test-store/docs-epodsystem-key`,
+      {
+        value: ACTING_VALUE,
+      },
+    ),
   );
   await ok(
-    api(token, 'PUT', `/api/projects/${world.projectId}/secrets/test-store/runs-only-key`, {
-      value: RUNS_VALUE,
-    }),
+    api(
+      token,
+      'PUT',
+      `/api/projects/${world.projectId}/variables/secrets/test-store/runs-only-key`,
+      {
+        value: RUNS_VALUE,
+      },
+    ),
   );
   await ok(
     declareActing(world.projectId, [
@@ -212,9 +222,14 @@ describe('BC-2: the master reads an acting secret with its box credential', () =
     await liveMaster(world.projectId);
     const token = await userToken(world.ownerId);
     await ok(
-      api(token, 'PUT', `/api/projects/${world.projectId}/secrets/test-store/undeclared`, {
-        value: 'undeclared-value-123456',
-      }),
+      api(
+        token,
+        'PUT',
+        `/api/projects/${world.projectId}/variables/secrets/test-store/undeclared`,
+        {
+          value: 'undeclared-value-123456',
+        },
+      ),
     );
     const res = await door(world.boxToken, 'secret://test-store/undeclared');
     expect(res.status, JSON.stringify(res.body)).toBe(404);
@@ -372,7 +387,7 @@ describe('BC-4: every read is recorded, and the value leaves only in the read', 
 
   it('points the secrets list and the old value path at the acting and reveal doors, and serves no value there', async () => {
     const token = await userToken(world.ownerId);
-    const list = await ok(api(token, 'GET', `/api/projects/${world.projectId}/secrets`));
+    const list = await ok(api(token, 'GET', `/api/projects/${world.projectId}/variables`));
     expect(JSON.stringify(list)).toContain(
       `GET /api/projects/${world.projectId}/acting-secrets/test-store/docs-epodsystem-key`,
     );

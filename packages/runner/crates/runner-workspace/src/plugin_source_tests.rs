@@ -324,7 +324,7 @@ fn a_master_turns_off_the_plugins_nothing_on_the_box_uses_and_keeps_the_ones_its
         dirs: vec![],
         disabled: vec!["forge@forge-local".to_string()],
     };
-    let master = master_launch_from(base.clone(), Some(&claude));
+    let master = master_launch_from(base.clone(), Some(&claude), &[]);
     assert_eq!(
         master.disabled,
         vec![
@@ -340,5 +340,36 @@ fn a_master_turns_off_the_plugins_nothing_on_the_box_uses_and_keeps_the_ones_its
         ]
     );
     // a pane that is not a master is not touched, and no config dir leaves the launch as it was
-    assert_eq!(master_launch_from(base.clone(), None), base);
+    assert_eq!(master_launch_from(base.clone(), None, &[]), base);
+}
+
+#[test]
+fn a_master_loads_no_user_scope_channel_plugin_its_placement_does_not_name() {
+    let s = Scratch::new();
+    let claude = s.0.join("claude");
+    write(
+        &claude.join("plugins").join("installed_plugins.json"),
+        r#"{"version":2,"plugins":{"rocketchat@chat":[{"scope":"local"}],"sidchat@sidcorp":[{"scope":"user"}],"forge-codemap@forge":[{"scope":"user"}],"rust-analyzer-lsp@official":[{"scope":"user"}],"own-tool@repo":[{"scope":"project"}]}}"#,
+    );
+    write(
+        &claude.join("settings.json"),
+        r#"{"enabledPlugins":{"rocketchat@chat":true,"sidchat@sidcorp":true,"forge@forge-local":true}}"#,
+    );
+    let off = master_launch_from(PluginLaunch::default(), Some(&claude), &[]).disabled;
+    for id in ["rocketchat@chat", "sidchat@sidcorp"] {
+        assert!(off.iter().any(|d| d == id), "{id} stays on: {off:?}");
+    }
+    for id in [
+        "forge@forge-local",
+        "forge-codemap@forge",
+        "rust-analyzer-lsp@official",
+        "own-tool@repo",
+    ] {
+        assert!(!off.iter().any(|d| d == id), "{id} turned off: {off:?}");
+    }
+    // the placement gives one by naming it
+    let named = ["sidchat".to_string()];
+    let off = master_launch_from(PluginLaunch::default(), Some(&claude), &named).disabled;
+    assert!(!off.iter().any(|d| d == "sidchat@sidcorp"), "{off:?}");
+    assert!(off.iter().any(|d| d == "rocketchat@chat"), "{off:?}");
 }

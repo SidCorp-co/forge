@@ -139,6 +139,8 @@ pub struct PluginSettings {
     /// Absent, the sweep leaves the checkout where its owner put it. Needs `checkout`.
     #[serde(rename = "ref", default, skip_serializing_if = "Option::is_none")]
     pub git_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub master_plugins: Vec<String>,
 }
 
 fn default_plugin_auto_update() -> bool {
@@ -203,6 +205,7 @@ impl Default for PluginSettings {
             poll_interval_secs: default_plugin_poll_interval_secs(),
             checkout: None,
             git_ref: None,
+            master_plugins: Vec::new(),
         }
     }
 }

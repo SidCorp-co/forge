@@ -41,6 +41,9 @@ const RELEASE_DOOR =
   "records a declared decider's go or hold on a release, said in a room it voices, with POST /api/projects/:id/support/master-release-decisions { rid, thread, message, project, version, decision }";
 const NEEDS_DOOR = 'puts a need to the owner with POST /api/projects/:id/support/technical-needs';
 
+const SECRET_DOOR =
+  'asks for a credential in a room it voices, with no person carrying it, with POST /api/projects/:id/support/master-secret-links { rid, thread, why, kind, the slot, presign? }';
+
 export type RoomVoicing = 'converted' | 'relayed' | 'either';
 
 /** What a project's master, which holds no room session, uses in place of a room act: the door its room accepts (ISS-1977, ISS-2049). */
@@ -51,7 +54,7 @@ export const masterDoors = (voicing: RoomVoicing): string => {
       : voicing === 'relayed'
         ? `, ${TELLS_DOOR}`
         : `, ${TELLS_DOOR} in a room still relayed, and in a room its binding converted ${POSTS_DOOR}`;
-  const fixes = voicing === 'relayed' ? '' : ` ${FIXES_DOOR}, ${RELEASE_DOOR},`;
+  const fixes = voicing === 'relayed' ? '' : ` ${FIXES_DOOR}, ${SECRET_DOOR}, ${RELEASE_DOOR},`;
   return `${ANSWER_DOOR}${room},${fixes} ${READS_DOOR}, ${DRAFT_DOOR}, and ${NEEDS_DOOR}.`;
 };
 

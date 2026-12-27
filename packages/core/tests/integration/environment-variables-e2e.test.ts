@@ -309,7 +309,7 @@ describe('a holder of env.manage holds the variables; everyone else reads names 
     const res = await api(
       world.owner,
       'PUT',
-      `/api/projects/${world.projectId}/secrets/var/anything`,
+      `/api/projects/${world.projectId}/variables/secrets/var/anything`,
       {
         value: 'some-secret-value',
       },

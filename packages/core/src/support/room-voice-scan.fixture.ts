@@ -62,6 +62,31 @@ export const ALLOWED: readonly Allowed[] = [
       "a refusal or next step read by the master at a room act it cannot make (ISS-2199): it names the master's own door for a release decision, no sentence a room reader reads",
   },
   {
+    file: 'support/access.ts',
+    phrase:
+      'asks for a credential in a room it voices, with no person carrying it, with POST /api/projects/:id/support/master-secret-links { rid, thread, why, kind, the slot, presign? }',
+    reason:
+      "a refusal or next step read by the master at the master-secret-links door (ISS-2095): it names the master's own door for a credential, no sentence a room reader reads",
+  },
+  {
+    file: 'support/master-secret-link.ts',
+    phrase: "this door is a project master's (an agent's credential).",
+    reason:
+      "a refusal or next step read by the master at the master-secret-links door (ISS-2095): it names the master's own door for a credential, no sentence a room reader reads",
+  },
+  {
+    file: 'support/master-secret-link.ts',
+    phrase: "is not a room this project's master voices",
+    reason:
+      "a refusal or next step read by the master at the master-secret-links door (ISS-2095): it names the master's own door for a credential, no sentence a room reader reads",
+  },
+  {
+    file: 'support/master-secret-link.ts',
+    phrase: 'a master asks for a slot of its own project',
+    reason:
+      "a refusal or next step read by the master at the master-secret-links door (ISS-2095): it names the master's own door for a credential, no sentence a room reader reads",
+  },
+  {
     file: 'support/master-fix.ts',
     phrase:
       "is not a room this project's master voices (its binding carries no `masterVoice`), so no declared act runs from it. A room with its own session proposes with propose_fix; a master runs an act only in a room it voices.",

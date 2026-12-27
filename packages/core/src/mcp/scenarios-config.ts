@@ -215,7 +215,7 @@ export const CONFIG_SCENARIOS: readonly CardScenario[] = [
   },
   {
     name: 'a password asked again to add a sign-in route to a secret: ISS-1140',
-    card: 'PATCH /api/projects/:id/secrets/:scope/:name',
+    card: 'PATCH /api/projects/:id/variables/secrets/:scope/:name',
     source:
       'ISS-1140: judge-login’s refusal named a fix no door took, so masters asked for it again',
     situation: 'judge-login is refused because a testing actor’s secret lacks its sign-in route',

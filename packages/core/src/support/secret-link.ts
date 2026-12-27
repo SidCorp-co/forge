@@ -15,7 +15,7 @@ import { containsSecret } from '@forge/observability';
 import { webBaseUrl } from '../lib/web-base-url.js';
 import { RULING_ON_PAGE, RULING_ROOM_ACT } from '../project-config/index.js';
 import { askerOf } from './channel.js';
-import { namedProject } from './ops-scope.js';
+import { namedProject, type ScopedProject } from './ops-scope.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { recordAsk, SECRET_WRITE_TTL_MINUTES } from './secret-asks.js';
 import { resolveSlot } from './secret-slots.js';
@@ -89,6 +89,7 @@ export function slotSays(write: boolean, held: boolean, readBy: string | undefin
 export async function secretLink(
   room: RoomRow,
   input: SupportSecretLinkRequest,
+  master?: { projectId: string; project: ScopedProject },
 ): Promise<Outcome<SecretLink>> {
   if (!(await knownThread(room, input.thread))) return threadUnknown(input.thread);
   const leaked = (['why', 'example'] as const).find((f) => containsSecret(input[f] ?? ''));
@@ -99,7 +100,9 @@ export async function secretLink(
       `the ${leaked} reads as holding a secret itself, and a person reads it on the page: say what the value is for and its form in plain words (e.g. "starts with GOCSPX-"), never a value. No link was made.`,
     );
   }
-  const project = await namedProject(room, input.project);
+  const project = master
+    ? { ok: true as const, value: master.project }
+    : await namedProject(room, input.project);
   if (!project.ok) return project;
   const slot = await resolveSlot(project.value, input);
   if (!slot.ok) return slot;
@@ -127,6 +130,7 @@ export async function secretLink(
       shape: input.shape ?? null,
       example: input.example ?? null,
       askedFor: (await askerOf(room, input.thread)).username,
+      askedByProjectId: master?.projectId ?? null,
     },
     input.presign === true,
   );

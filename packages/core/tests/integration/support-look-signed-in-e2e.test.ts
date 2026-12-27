@@ -142,10 +142,10 @@ async function seedProfile(): Promise<void> {
     expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
   };
   const route = `${appOrigin}/api/auth/local`;
-  await put('secrets/qa/viewer', {
+  await put('variables/secrets/qa/viewer', {
     value: JSON.stringify({ email: 'viewer@shop.test', password: PASSWORD, loginRoute: route }),
   });
-  await put('secrets/qa/admin', {
+  await put('variables/secrets/qa/admin', {
     value: JSON.stringify({
       email: 'admin@shop.test',
       password: ADMIN_PASSWORD,

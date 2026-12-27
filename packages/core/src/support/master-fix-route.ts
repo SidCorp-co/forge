@@ -1,14 +1,16 @@
 import {
   supportMasterFixAgreeRequestSchema,
   supportMasterFixRequestSchema,
+  supportMasterSecretLinkRequestSchema,
 } from '@forge/contracts/support-channel';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { refused } from '../lib/refusal.js';
-import type { AuthVars } from '../middleware/auth.js';
+import { type AuthVars, restActor } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { agreeAsMaster, declaredFixesOf, proposeAsMaster } from './master-fix.js';
+import { secretLinkAsMaster } from './master-secret-link.js';
 
 const param = zValidator(
   'param',
@@ -67,6 +69,27 @@ export function mountMasterFixRoutes(routes: Hono<{ Variables: AuthVars }>): voi
       );
       if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
       return c.json(out.value);
+    },
+  );
+  routes.post(
+    '/:id/support/master-secret-links',
+    param,
+    requiresOnParam('project.write', 'id'),
+    strictBody(
+      supportMasterSecretLinkRequestSchema,
+      '{ rid: the voiced room, thread, why, project?, kind: variable, environment, key | kind: testing, profile, actor | service | kind: integration, provider; shape?, example?, presign? }',
+    ),
+    async (c) => {
+      const out = await secretLinkAsMaster(
+        {
+          userId: c.get('userId'),
+          projectId: c.req.valid('param').id,
+          agency: restActor(c).agency,
+        },
+        c.req.valid('json'),
+      );
+      if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
+      return c.json(out.value, 201);
     },
   );
 }

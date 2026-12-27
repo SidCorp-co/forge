@@ -144,7 +144,7 @@ describe("the Variables section", () => {
 		expect(calls.find((c) => c.path.endsWith("/decision"))?.body).toEqual({ decision: "reject", reason: "not on prod" });
 	});
 
-	it("lists a named secret by its scope and name, masked, with reveal and no edit or delete", async () => {
+	it("lists a named secret by its scope and name, masked, with reveal, copy, edit and delete like any value (ISS-2321)", async () => {
 		const calls = core(true, [], true);
 		mount();
 		const rows = await screen.findAllByTestId("variable-row");
@@ -153,12 +153,23 @@ describe("the Variables section", () => {
 		expect(within(named).getByText("epod/cloudflare")).toBeInTheDocument();
 		expect(screen.queryByText("secret:epod/cloudflare")).toBeNull();
 		expect(within(named).getByRole("button", { name: "Reveal" })).toBeInTheDocument();
-		expect(within(named).queryByRole("button", { name: /^Edit / })).toBeNull();
-		expect(within(named).queryByRole("button", { name: /^Delete / })).toBeNull();
-		expect(within(named).getByTestId("secret-door-note")).toBeInTheDocument();
-		expect(within(rows[1]).getByRole("button", { name: "Edit LOG_LEVEL" })).toBeInTheDocument();
+		expect(within(named).getByRole("button", { name: "Edit epod/cloudflare" })).toBeInTheDocument();
+		expect(within(named).getByRole("button", { name: "Delete epod/cloudflare" })).toBeInTheDocument();
 		expect(document.body.textContent).not.toContain(PLANTED);
 		expect(calls.filter((c) => c.method !== "GET")).toHaveLength(0);
+	});
+
+	it("adds a secret named scope/name from the one form, to the secret door (ISS-2321)", async () => {
+		const calls = core(true, [], true);
+		mount();
+		fireEvent.click(await screen.findByRole("button", { name: "Add variable" }));
+		const form = screen.getByTestId("variable-form");
+		fireEvent.change(within(form).getByRole("textbox", { name: "Key" }), { target: { value: "epod/token" } });
+		expect(within(form).queryByRole("combobox")).toBeNull();
+		fireEvent.change(form.querySelector('input[type="password"]') as HTMLInputElement, { target: { value: "v".repeat(20) } });
+		fireEvent.click(within(form).getByRole("button", { name: "Add variable" }));
+		await waitFor(() => expect(calls.find((c) => c.method === "PUT")).toBeDefined());
+		expect(calls.find((c) => c.method === "PUT")?.path).toMatch(/\/variables\/secrets\/epod\/token$/);
 	});
 
 	it("offers Reveal only on a sensitive row, and no value to a reader without env.manage", async () => {
