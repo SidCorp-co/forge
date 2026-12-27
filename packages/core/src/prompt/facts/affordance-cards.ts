@@ -218,13 +218,13 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
     situations: [
       {
         when: 'A fix made by hand, outside the pipeline',
-        do: 'mark it merged (`issues/<id>/merge -X POST`, naming where it landed), move it to `awaiting_release`, then write its release record, which closes it (with no production environment, `projects/<projectId>/release-records`); close it by hand while you hold it only where no record closes it, each criterion it did not meet named in `unmet` with where it goes',
+        do: 'mark it merged (`issues/<id>/merge -X POST`, naming where it landed), then write its release record, which moves it to `awaiting_release` and closes it (with no production environment, `projects/<projectId>/release-records`); no move to `awaiting_release` is made by hand',
         watch:
-          'a close by hand before the record can leave the record refused `CLAIM_CONFLICT`; an unmet criterion with nowhere to go is refused `CLOSE_CRITERION_UNPLACED`',
+          'a hand move to `awaiting_release` is refused `AWAITING_RELEASE_BY_RELEASE_ONLY`; an unmet criterion with nowhere to go is refused `CLOSE_CRITERION_UNPLACED` at the close',
       },
       {
         when: 'your change landed on the branch it was cut for',
-        do: 'stamp `{"target":"base","commit":"<whole sha>"}`; the stamp is the landing and moves no status; `awaiting_release` follows a stamp that stands (refused `MERGE_NOT_RECORDED` without one), by the holder\'s move after it, never as a landing of its own',
+        do: 'stamp `{"target":"base","commit":"<whole sha>"}`; the stamp is the landing and moves no status; only the release that carries it moves the issue to `awaiting_release`',
         for: ['run'],
       },
       {

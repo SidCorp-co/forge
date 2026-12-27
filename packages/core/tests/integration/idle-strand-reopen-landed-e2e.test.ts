@@ -88,7 +88,7 @@ describe('the strand on a reopened issue that carries a merge', () => {
     const strand = await strandOf(id);
     expect(strand, JSON.stringify(strand)).toMatchObject({
       status: 'reopen',
-      waitingFor: 'the master to move it on to awaiting_release',
+      waitingFor: 'the master to release it',
       owes: 'agent',
       evidence: { merged: true, mergedSinceReopen: true },
     });

@@ -156,7 +156,7 @@ export function withDocumentlessAct(
     path: '',
     detail:
       'a project document is written whole (every part listed below), and a project with no repository records a delivery with no document at all: ' +
-      'POST /api/issues/:id/merge naming the delivery in `landing` (or `note`), then move the issue to `awaiting_release` and close it',
+      'POST /api/issues/:id/merge naming the delivery in `landing` (or `note`), then record its release (POST /api/projects/:id/release-records), which closes it',
   };
   return { ok: false, refusals: [act, ...refused.refusals] };
 }

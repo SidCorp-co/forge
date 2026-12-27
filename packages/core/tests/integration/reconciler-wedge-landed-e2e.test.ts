@@ -38,6 +38,7 @@ import {
   rows,
   truncateAll,
 } from '../helpers/factories.js';
+import { releaseMove } from '../helpers/release-move.js';
 
 // the reconciler wakes boxes directly for an unheld wedge; none is reached here, each wake is counted
 const woken = vi.hoisted(() => [] as Array<{ issueId: string | null; status: string }>);
@@ -160,19 +161,12 @@ describe('the wedge reset leaves landed work for its agent', () => {
     expect(await thread(id), 'one notice per mark, not one per pass').toHaveLength(1);
   });
 
-  it('leaves it ready for release: the agent move to awaiting_release passes', async () => {
+  it('leaves it ready for release: a release moves it to awaiting_release', async () => {
     const id = await wedged({ mergedAt: minutesAgo(20), commit: COMMIT });
     await tick();
-
-    const person = { type: 'user' as const, id: ownerId, agency: 'human' as const };
     // a live criterion stands before awaiting_release (ISS-1748); unjudged, it is a watch and holds no close
     await replaceCriteria(id, [{ n: 1, statement: 'the change holds on the running build' }]);
-    await transitionIssueStatus(
-      { id, projectId, status: 'in_progress', reopenCount: 0 },
-      'awaiting_release',
-      person,
-      {},
-    );
+    expect((await releaseMove(id)).status).toBe(200);
 
     expect(await statusOf(id)).toBe('awaiting_release');
   });
@@ -305,16 +299,9 @@ describe('left landed work is told once per mark, and wakes its master', () => {
     expect(await landedWorkOwed(projectId), 'a run holds it again').toEqual([]);
     await db.execute(sql`DELETE FROM issue_work_state WHERE issue_id = ${id}`);
     expect(await landedWorkOwed(projectId)).toHaveLength(1);
-
-    const agent = { type: 'user' as const, id: ownerId, agency: 'human' as const };
     // a live criterion stands before awaiting_release (ISS-1748); unjudged, it is a watch and holds no close
     await replaceCriteria(id, [{ n: 1, statement: 'the change holds on the running build' }]);
-    await transitionIssueStatus(
-      { id, projectId, status: 'in_progress', reopenCount: 0 },
-      'awaiting_release',
-      agent,
-      {},
-    );
+    expect((await releaseMove(id)).status).toBe(200);
     expect(await landedWorkOwed(projectId), 'moved: owed no more').toEqual([]);
   });
 
@@ -399,7 +386,6 @@ describe('the wedge net moves no status: what did not land is left, told once, a
     expect(await wedgedWorkOwed(projectId), 'a run holds it again').toEqual([]);
     await db.execute(sql`DELETE FROM issue_work_state WHERE issue_id = ${id}`);
     expect(await wedgedWorkOwed(projectId)).toHaveLength(1);
-
     const person = { type: 'user' as const, id: ownerId, agency: 'human' as const };
     await transitionIssueStatus(
       { id, projectId, status: 'in_progress', reopenCount: 0 },

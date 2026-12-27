@@ -95,7 +95,7 @@ describe('a merged, reopened issue on a project with no independent judge', () =
 });
 
 describe('a merged open issue on a project with no independent judge', () => {
-  it('waits on the master to move it on to awaiting_release', () => {
+  it('waits on the master to release it', () => {
     const s = deriveIssueStanding(input('open', 'self'));
     expect(s.waitingOn.kind).toBe('master');
     expect(s.waitingOn.act).toBe('move it on');
@@ -131,7 +131,7 @@ describe('a merged, reopened issue where the policy declares an independent judg
 });
 
 describe('a landed in_progress issue nothing holds (ISS-2164)', () => {
-  it('waits on the master to move it on to its release, not stuck with no holder', () => {
+  it('waits on the master to release it, not stuck with no holder', () => {
     const fresh = { touchedAt: now, statusSince: now };
     const s = deriveIssueStanding(input('in_progress', 'self', fresh));
     expect(s.attentionGroup).toBe('queued');
@@ -143,7 +143,7 @@ describe('a landed in_progress issue nothing holds (ISS-2164)', () => {
   it('is swept with the same reason', () => {
     const evidence = { merged: true, mergedSinceReopen: false, judge: 'self' as const };
     expect(landedWait('in_progress', evidence)?.waitingFor).toBe(
-      'the master to move it on to awaiting_release',
+      'the master to release it',
     );
   });
 

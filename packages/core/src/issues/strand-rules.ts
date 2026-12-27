@@ -205,7 +205,7 @@ export function heldReleaseWait(
 // independent judge, a landed row a run may take waits on the run that claims it and judges what
 // landed, never on the expired claim of the run that landed it. Where it declares none (`self`, or
 // the builder's own pass), nobody judges between the landing and the release (ISS-1068): a landed
-// open or approved row is the master's to move on to `awaiting_release`, and so is a `reopen` whose
+// open or approved row is the master's to release, and so is a `reopen` whose
 // merge is recorded since that reopen, the fix round having landed (issue-delivery `rule-wedge`,
 // ISS-1104). A reopen whose mark predates it is a fix round the master runs again, read by the rules
 // below as any other reopen. The sweep's reason and the board's standing (`issues/standing.ts`) read it.
@@ -243,7 +243,7 @@ export function landedWait(
   const rule = say('issues.rule.landedMaster', { status });
   return {
     on: 'master',
-    waitingFor: 'the master to move it on to awaiting_release',
+    waitingFor: 'the master to release it',
     owes: 'agent',
     reason: sayEn(rule),
     says: { who: say('standing.who.master'), act: say('issues.standing.act.moveOn'), rule },

@@ -89,7 +89,7 @@ const REMEDY: Record<ReleaseBlockerCode, string> = {
   CLAIM_CONFLICT:
     '{named} {are} not at the release gate, {are} not on this project, or {are} already claimed by a batch. Read the roster and send the issues it lists.',
   RELEASE_ROSTER_EMPTY:
-    "Nothing is waiting at the release gate, so there is no release to cut. An issue reaches it by moving to `awaiting_release`, which is an act of its own; a cleanup run's landings are cut by naming the run in `cleanupRun`.",
+    'Nothing is waiting for a release, so there is no release to cut. An issue waits once its landing is recorded (POST /api/issues/:id/merge); the release itself moves it to `awaiting_release`. A cleanup run\'s landings are cut by naming the run in `cleanupRun`.',
   RELEASE_ROSTER_OVERSIZE: `More issues are waiting than one release may carry. A release names at most ${RELEASE_ROSTER_LIMIT} issues, so split this into smaller releases, oldest merge first.`,
   RELEASE_RECORD_MISSING:
     '{named} {have} no release note, and closing {them} would claim a ship ' +
@@ -288,16 +288,16 @@ function owedCriteria(h: HeldIssueRef): string {
 }
 
 const NEAR_GATE_ACT =
-  'An issue moves there once its merge is recorded, with the release note where one is owed; ' +
-  'no verdict is asked, since verdicts are judged on the release that carries the work. With ' +
-  "those written, the issue's own status control makes the move.";
+  'An issue waits for a release once its merge is recorded, with the release note where one is owed; ' +
+  'no verdict is asked, since verdicts are judged on the release that carries the work. The release ' +
+  'that claims it moves it to `awaiting_release`; no one moves it there by hand.';
 
 function nearGateSentence(nearGate: number): string {
   if (nearGate === 0) {
-    return `Nothing is waiting at the release gate, and nothing stands one move short of it: no issue on this project is \`in_progress\` at its test step. An issue reaches the gate at \`awaiting_release\`. ${NEAR_GATE_ACT}`;
+    return `Nothing is waiting at the release gate, and nothing stands one landing short of it: no issue on this project is \`in_progress\` at its test step. ${NEAR_GATE_ACT}`;
   }
   const issues = counted(nearGate, 'issue');
-  return `Nothing is waiting at the release gate, so there is no release to cut. ${issues} on this project ${agrees(nearGate, 'stands', 'stand')} one move short of it, \`in_progress\` at ${agrees(nearGate, 'its', 'their')} test step: a release carries an issue only once its status is \`awaiting_release\`. ${NEAR_GATE_ACT}`;
+  return `Nothing is waiting at the release gate, so there is no release to cut. ${issues} on this project ${agrees(nearGate, 'stands', 'stand')} one landing short of it, \`in_progress\` at ${agrees(nearGate, 'its', 'their')} test step: a release carries an issue only once its landing is recorded. ${NEAR_GATE_ACT}`;
 }
 
 /**
@@ -422,7 +422,7 @@ function carriesUnreleasedSentence(list: unknown[]): string {
     .join('; ');
   return (
     `${each}, which this release does not carry, so merging it would ship work nobody was asked ` +
-    'to accept. Bring each such issue to `awaiting_release` and name it in this release, or take ' +
+    'to accept. Record each such issue\'s landing and name it in this release, or take ' +
     "its key out of the request's branch or description, then cut again."
   );
 }

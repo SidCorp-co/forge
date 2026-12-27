@@ -261,8 +261,8 @@ async function noticeAuthor(projectId: string) {
 }
 
 /**
- * Landed work nothing holds stays at `in_progress` (ISS-564): no status moves by itself, so the
- * agent owing it moves it to `awaiting_release` (REQ-45 BC-1, BC-7). Once per mark, one notice says
+ * Landed work nothing holds stays at `in_progress` (ISS-564): no status moves by itself, and only
+ * the release that carries it moves it to `awaiting_release` (REQ-137 BC-2). Once per mark, one notice says
  * so on the issue and one `issue.landedWorkLeft` wakes the project's master, which the sweep then
  * names the move to (`masters/owed.ts`); both commit together, and a later pass over the same mark
  * writes neither. A new mark (a round landed again after a reopen) is told anew.
@@ -293,7 +293,7 @@ async function leaveLandedWork(row: WedgeCandidate, landed: LandedWork): Promise
   if (!told) return false;
   logger.warn(
     { issueId: row.id, mergedAt: landed.mergedAt, commit: landed.commit },
-    'reconciler: left landed work at in_progress and woke its master to move it to awaiting_release',
+    'reconciler: left landed work at in_progress and woke its master to release it',
   );
   traceStep({
     category: 'pipeline.reconciler.autonomous_wedge_left_landed',

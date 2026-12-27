@@ -121,8 +121,8 @@ async function seedNearGate(w: World, step: 'build' | 'test'): Promise<string> {
   const id = randomUUID();
   seq += 1;
   await db.execute(sql`
-    INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id, merged_at)
-    VALUES (${id}, ${w.projectId}, ${seq}, ${`near ${seq}`}, 'in_progress', ${w.userId}, now())
+    INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id)
+    VALUES (${id}, ${w.projectId}, ${seq}, ${`near ${seq}`}, 'in_progress', ${w.userId})
   `);
   await db.execute(
     sql`INSERT INTO issue_work_state (issue_id, step, step_started_at) VALUES (${id}, ${step}, now())`,

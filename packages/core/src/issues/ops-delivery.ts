@@ -37,18 +37,17 @@ export async function readOpsDelivery(
 export const isOpsDelivery = (d: OpsDelivery): boolean => d.noRepository && d.marked && !d.code;
 
 export function closeRouteFrom(issueId: string, from: IssueStatus, delivery: OpsDelivery): string {
-  const move = `\`POST /api/issues/${issueId}/transition\` { "toStatus": … }`;
+  const release =
+    'record its release (`POST /api/projects/:id/release-records`), which moves it to `awaiting_release` and closes it';
   if (from === 'open' && isOpsDelivery(delivery)) {
-    return `This is an ops delivery on a project with no repository: move it from \`open\` to \`awaiting_release\`, then to \`closed\` (${move}); no claim is needed.`;
+    return `This is an ops delivery on a project with no repository: ${release}; no claim is needed.`;
   }
   const mark = `mark what landed (\`POST /api/issues/${issueId}/merge\`, naming the \`commit\` or, for an act outside a repository, the \`landing\`)`;
-  const onward =
-    'move it to `awaiting_release`, then `closed` by the run holding it or its release';
-  if (from === 'in_progress') return `From \`in_progress\`: ${mark}, ${onward} (${move}).`;
+  if (from === 'in_progress') return `From \`in_progress\`: ${mark}, then ${release}.`;
   const take = claimDoor(issueId, 'move it to `in_progress`');
   return delivery.noRepository && from === 'open'
-    ? `From \`open\` on a project with no repository: ${mark}, then move it to \`awaiting_release\` and \`closed\` (${move}); no claim is needed.`
-    : `From ${quote(from)}: ${take}; ${mark}, ${onward} (${move}).`;
+    ? `From \`open\` on a project with no repository: ${mark}, then ${release}; no claim is needed.`
+    : `From ${quote(from)}: ${take}; ${mark}, then ${release}.`;
 }
 
 export async function opsDeliveryGuard(

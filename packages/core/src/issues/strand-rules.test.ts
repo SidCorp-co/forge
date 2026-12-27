@@ -31,7 +31,7 @@ describe('landedWait on a reopen whose merge is recorded since that reopen', () 
     it(`reads a fix round that landed: the master's to move on (${judge})`, () => {
       const evidence = { merged: true, mergedSinceReopen: true, judge };
       const wait = landedWait('reopen', evidence);
-      expect(wait?.waitingFor).toBe('the master to move it on to awaiting_release');
+      expect(wait?.waitingFor).toBe('the master to release it');
       expect(wait?.on).toBe('master');
       const { reason } = strandReason({
         status: 'reopen',

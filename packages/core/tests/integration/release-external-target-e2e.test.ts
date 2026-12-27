@@ -185,11 +185,11 @@ describe('a production deployed outside Forge by a door it names (ISS-851)', () 
     expect(await statusOf(issue)).toBe('awaiting_release');
   });
 
-  it('refuses an issue not at awaiting_release, or of another project, and closes none', async () => {
+  it('refuses an issue not waiting for a release, or of another project, and closes none', async () => {
     await production({ mode: 'external', target: 'forge-ops' });
     const ready = await closableIssue(1, F4);
     const early = await closableIssue(2, F4);
-    await seedIssueStatus(early, 'in_progress');
+    await seedIssueStatus(early, 'approved');
     const res = await record([ready, early], { version: 'v1.31.1' });
     expect(res.status, JSON.stringify(res.body)).toBe(409);
     expect(codes(res.body)).toContain('CLAIM_CONFLICT');

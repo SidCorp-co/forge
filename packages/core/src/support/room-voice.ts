@@ -100,8 +100,8 @@ export const ROOM_SAID: Partial<Record<SaidKey, string>> = {
   'issues.rule.blockedLanded': 'blocked by {key}, landed but not yet judged and passed',
   'issues.rule.draft': 'a draft is not work until it is taken on',
   'issues.rule.landed':
-    'landed at `{status}`: it is waiting to be judged, then moves to `awaiting_release`',
-  'issues.rule.landedMaster': 'landed at `{status}`: it moves on to `awaiting_release`',
+    'landed at `{status}`: it is waiting to be judged, then for a release',
+  'issues.rule.landedMaster': 'landed at `{status}`: it is waiting for a release',
   'issues.rule.needsInfo': 'parked at needs_info: asked in Needs you; the answer resumes it',
   'issues.rule.noNote': 'no release note yet: it is written next',
   'issues.rule.markOwed': 'a merged change is not yet recorded on the issue',

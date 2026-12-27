@@ -190,7 +190,7 @@ export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
     situation: 'A run’s change landed on dev as a squash commit',
     bad: 'the mark named the branch head the squash replaced',
     good: 'verify the commit on the target branch and stamp the squash commit, then move the issue on',
-    teaches: [/squash/i, /`awaiting_release` follows a stamp that stands/i],
+    teaches: [/squash/i, /only the release that carries it moves the issue/i],
   },
   {
     name: 'a report from a branch behind its base: MERGE_BEHIND_BASE',

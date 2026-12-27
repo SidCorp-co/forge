@@ -237,7 +237,7 @@ function statusSentence(
   if (status === 'draft') {
     return `${subject}, not \`${gateStatus}\`: a release carries an issue only once it reaches the release gate. A draft filed for a merge its project owed a filing for, marked merged at that merge, is recorded on the shipped release that already holds it instead: POST /api/projects/${projectId}/shipped-in-records { issueId, version, evidence }, which closes it from \`draft\`.`;
   }
-  return `${subject}, not \`${gateStatus}\`: a release carries an issue only once it reaches the release gate.`;
+  return `${subject} with no recorded landing: a release carries an issue only once its merge is recorded (POST /api/issues/:id/merge).`;
 }
 
 /**
@@ -260,7 +260,7 @@ function closedSentences(list: ClaimConflict[]): string {
     const it = agrees(rest.length, 'it', 'them');
     const its = agrees(rest.length, 'its', 'their');
     out.push(
-      `${keys(rest)} ${isAre(rest)} already \`closed\`, and no release can carry ${it}: a design-only, adoption-only or outside-git close was ${its} delivery, and a close with no merge recorded, or before its holder could close it met in scope, keeps what it holds. Send the release again without ${it}; where this release must carry ${its} work, reopen ${it}, bring ${it} back to \`awaiting_release\` and send ${it} again. A release closes what it carries, so write the release record before any close by hand.`,
+      `${keys(rest)} ${isAre(rest)} already \`closed\`, and no release can carry ${it}: a design-only, adoption-only or outside-git close was ${its} delivery, and a close with no merge recorded, or before its holder could close it met in scope, keeps what it holds. Send the release again without ${it}; where this release must carry ${its} work, reopen ${it}, land the fix, mark it and send ${it} again. A release closes what it carries, so write the release record before any close by hand.`,
     );
   }
   return out.join(' ');

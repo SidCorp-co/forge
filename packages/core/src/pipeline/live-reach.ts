@@ -120,7 +120,7 @@ function nextReleaseOwed(status: string, waiting: boolean): string {
   if (status === 'closed') {
     return 'a release naming it: it was closed outside one, before a release could carry an issue closed met in scope, so only reopening it brings it back to a release';
   }
-  return `its release, once it is at \`awaiting_release\`: it is \`${status}\``;
+  return `its release, once its landing is recorded: it is \`${status}\``;
 }
 
 /** Who owes the record of which shipped release holds a landing no release names, by status. */
