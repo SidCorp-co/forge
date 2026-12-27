@@ -6,6 +6,11 @@
  * take is refused naming `note` as where the prose goes. Through the app's own doors, against real
  * Postgres, Coolify stubbed (`http://coolify.invalid`).
  *
+ * ISS-1352 (ISS-2279): a finish on a run that already ended answered success and wrote nothing, so the
+ * note and commit were dropped; it now records what the stored record lacks, or is refused naming the
+ * finish that stands.
+ *
+ * @direct-test-of packages/core/src/release-batch/ended-finish.ts
  * @direct-test-of packages/core/src/release-batch/finish-body.ts
  * @direct-test-of packages/core/src/release-batch/run-account.ts
  * @direct-test-of packages/core/src/release-batch/routes.ts
@@ -141,5 +146,81 @@ describe('a release run’s account goes on its finish and shows on its page (IS
     });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(await accountOf('1.4.0')).toBe(account);
+  });
+});
+
+/** A finish taken at the door and carried out by the registered worker, until its record reads `finished`. */
+async function finished(body: Record<string, unknown>) {
+  const { registerReleaseBatchFinish } = await import('../../src/release-batch/finish-job.js');
+  await registerReleaseBatchFinish();
+  const { runId, version } = await cut();
+  const res = await send('POST', `/release-batches/${runId}/finish`, body);
+  expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+  await vi.waitFor(
+    async () => {
+      const state = await send('GET', `/release-batches/${runId}/state`);
+      expect(state.body).toMatchObject({ runStatus: 'completed', finish: { state: 'finished' } });
+    },
+    { timeout: 30_000, interval: 250 },
+  );
+  return { runId, version };
+}
+
+const finish = (runId: string, body: unknown) =>
+  send('POST', `/release-batches/${runId}/finish`, body);
+const codeOf = (res: { body: unknown }) => JSON.stringify(res.body);
+
+describe('a finish on a run that already ended is never a silent success (ISS-1352)', () => {
+  it('records the note the finished run lacks', async () => {
+    const { runId, version } = await finished({ commit: COMMIT });
+
+    const res = await finish(runId, { note: ACCOUNT });
+
+    expect(res.status, codeOf(res)).toBe(200);
+    expect(await accountOf(version)).toBe(ACCOUNT);
+  });
+
+  it('attaches the commit the finished record lacks', async () => {
+    const { runId } = await finished({});
+
+    const res = await finish(runId, { commit: COMMIT });
+
+    expect(res.status, codeOf(res)).toBe(200);
+    expect((res.body as { finish: { commit: string } }).finish.commit).toBe(COMMIT);
+  });
+
+  it('refuses a second, different note or commit, naming the finish that stands', async () => {
+    const { runId, version } = await finished({ commit: COMMIT, note: ACCOUNT });
+
+    const note = await finish(runId, { note: 'Another account.' });
+    const commit = await finish(runId, { commit: 'b'.repeat(40) });
+
+    for (const res of [note, commit]) {
+      expect(res.status, codeOf(res)).toBe(409);
+      expect(codeOf(res)).toContain('RELEASE_FINISH_STANDS');
+      expect(codeOf(res)).toContain(COMMIT);
+    }
+    expect(await accountOf(version)).toBe(ACCOUNT);
+  });
+
+  it('answers the same finish sent again, the record already holding all of it', async () => {
+    const { runId } = await finished({ commit: COMMIT, note: ACCOUNT });
+
+    const res = await finish(runId, { commit: COMMIT.slice(0, 12), note: ACCOUNT });
+
+    expect(res.status, codeOf(res)).toBe(200);
+  });
+
+  it('refuses a finish on a run that ended failed with no finish, writing nothing', async () => {
+    const { runId, version } = await cut();
+    const { closeRunIfOneShot } = await import('../../src/pipeline/index.js');
+    await closeRunIfOneShot(runId, 'failed', { code: 'job_failed', detail: 'its job died' });
+
+    const res = await finish(runId, { commit: COMMIT, note: ACCOUNT });
+
+    expect(res.status, codeOf(res)).toBe(409);
+    expect(codeOf(res)).toContain('RELEASE_FINISH_STANDS');
+    expect(codeOf(res)).toContain('job_failed');
+    expect(await accountOf(version)).toBeNull();
   });
 });

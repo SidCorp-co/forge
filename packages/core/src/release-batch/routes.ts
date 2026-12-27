@@ -291,7 +291,7 @@ releaseBatchRoutes.post(
 
     const body = c.req.valid('json');
     const accepted = await acceptReleaseBatchFinish(runId, restActor(c), body);
-    // the account is kept once the finish is taken: a refused finish records nothing (ISS-1334)
+    // the account is kept once the finish is taken: a refused finish records nothing (ISS-1334, ISS-1352)
     if (body.note) await writeRunAccount(runId, body.note);
     return c.json(
       { runId, finish: accepted.finish },

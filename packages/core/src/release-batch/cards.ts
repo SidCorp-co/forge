@@ -386,6 +386,7 @@ export const RELEASE_REST_CARDS = {
     practice: [
       'It answers accepted at once; the outcome is finish.state on the run’s state read.',
       'A second finish naming another commit while one runs is refused RELEASE_FINISH_IN_FLIGHT.',
+      'On an ended run it records only what the record lacks, else it is refused RELEASE_FINISH_STANDS naming the finish that stands.',
     ],
     example: { commit: 'c82e7d7c3a339c5035efea3bcbb8b6f45c9510ee' },
     // forge, 2026-10-17..11-16: 129 of 548 finishes refused, most while the batch still waited on
