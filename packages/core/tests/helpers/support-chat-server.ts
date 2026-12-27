@@ -93,6 +93,8 @@ export class StandInRocketChat implements ChatServer {
   /** The messages `chat.update` and `chat.delete` refuse alone, the others changed as asked. */
   readonly changesRefusedFor = new Set<string>();
 
+  /** The status `groups.history` refuses the bot with, as a deactivated account is answered 401 (ISS-2283). */
+  historyRefusedWith: number | null = null;
   /** How many times a group's history was read. */
   historyReads = 0;
   private seq = 0;
@@ -215,6 +217,7 @@ export class StandInRocketChat implements ChatServer {
         return json(200, { success: true, room: { _id: `D-${String(body.username)}` } });
       case '/api/v1/groups.history': {
         this.historyReads += 1;
+        if (this.historyRefusedWith) return json(this.historyRefusedWith, { success: false });
         const rid = url.searchParams.get('roomId') ?? '';
         const oldest = url.searchParams.get('oldest') ?? '';
         const latest = url.searchParams.get('latest');

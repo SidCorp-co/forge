@@ -1,0 +1,1 @@
+- A room whose chat history Forge cannot read is briefed to the master as a check that could not run, naming what the chat server answered and who can put it right, never as member messages nobody answered; it leaves the brief once a later read succeeds, and the brief names rooms by the id the room's actions read takes (ISS-2283).

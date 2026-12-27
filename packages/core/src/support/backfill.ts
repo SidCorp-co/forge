@@ -4,11 +4,13 @@ import { db } from '../db/client.js';
 import { supportRooms } from '../db/schema-support.js';
 import {
   buildRoutes,
+  type ChatReadRefusal,
   decideSkip,
   fetchRoomMessagesSince,
   resolveRoomShape,
 } from '../integrations/rocketchat/index.js';
 import { logger } from '../lib/logger.js';
+import { type CheckFailure, failedHere, refusedByChat } from './backfill-failure.js';
 import { recordCaseEvent } from './case-events.js';
 import { handleSupportMessage, UNHANDLED_TOOL } from './inbound.js';
 import { recordedInRoom, recordedMessageIdsOn, recordedResultsOn } from './replay-store.js';
@@ -28,22 +30,25 @@ export const BACKFILL_PAGES = 10;
 export const BACKFILL_TOOL = 'room_backfill';
 export const BACKFILL_UNREADABLE = 'ROOM_BACKFILL_UNREADABLE';
 const BACKFILL_THREAD = 'room_backfill';
+// a room still failing is recorded again inside the day the brief reads back
+const RECORD_AGAIN_MS = 12 * 60 * 60_000;
 
 const done = new Set<string>();
-const failing = new Set<string>();
+const failing = new Map<string, { answered: string; at: number }>();
 
 export function resetBackfillForTest(): void {
   done.clear();
   failing.clear();
 }
 
-async function recordFailure(room: RoomRow, since: Date, detail: string): Promise<void> {
+async function recordFailure(room: RoomRow, since: Date, why: CheckFailure): Promise<void> {
   logger.error(
     { roomId: room.id, rid: room.rid, since: since.toISOString() },
     'support: a bound room could not be read for its backfill; tried again at the next sweep',
   );
-  if (failing.has(room.id)) return;
-  failing.add(room.id);
+  const last = failing.get(room.id);
+  if (last?.answered === why.answered && Date.now() - last.at < RECORD_AGAIN_MS) return;
+  failing.set(room.id, { answered: why.answered, at: Date.now() });
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -53,7 +58,7 @@ async function recordFailure(room: RoomRow, since: Date, detail: string): Promis
     actorKind: 'core',
     tool: UNHANDLED_TOOL,
     input: { backfill: true, since: since.toISOString() },
-    output: { code: BACKFILL_UNREADABLE, detail },
+    output: { code: BACKFILL_UNREADABLE, detail: `${why.answered}; ${why.putRight}`, ...why },
   });
 }
 
@@ -140,15 +145,18 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
   let read: NonNullable<Awaited<ReturnType<typeof fetchRoomMessagesSince>>> | null = [];
   let truncated = false;
   let auth: Awaited<ReturnType<typeof roomAuth>>['auth'];
+  const refusals: ChatReadRefusal[] = [];
   try {
     auth = (await roomAuth(room)).auth;
     let latest: string | undefined;
     for (let page = 0; page < BACKFILL_PAGES; page += 1) {
-      const got = await fetchRoomMessagesSince(auth, room.rid, {
-        count: BACKFILL_COUNT,
-        oldest: since.toISOString(),
-        ...(latest ? { latest } : {}),
-      });
+      refusals.length = 0;
+      const got = await fetchRoomMessagesSince(
+        auth,
+        room.rid,
+        { count: BACKFILL_COUNT, oldest: since.toISOString(), ...(latest ? { latest } : {}) },
+        (r) => refusals.push(r),
+      );
       if (!got) {
         read = null;
         break;
@@ -160,11 +168,11 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
       if (page === BACKFILL_PAGES - 1) truncated = true;
     }
   } catch (err) {
-    await recordFailure(room, since, err instanceof Error ? err.message : String(err));
+    await recordFailure(room, since, failedHere(err instanceof Error ? err.message : String(err)));
     return null;
   }
   if (!read) {
-    await recordFailure(room, since, 'the chat server returned no history for the group');
+    await recordFailure(room, since, refusedByChat(refusals));
     return null;
   }
   failing.delete(room.id);
@@ -193,7 +201,7 @@ export async function backfillRoom(room: RoomRow, now = new Date()): Promise<num
     : undefined;
   const shape = missed.length > 0 ? await resolveRoomShape(auth, room.rid) : null;
   if (missed.length > 0 && (!route || !shape)) {
-    await recordFailure(room, since, 'the room is bound to no route this connection serves now');
+    await recordFailure(room, since, failedHere('no route of this connection serves the room now'));
     return null;
   }
   const lateBefore = new Date(now.getTime() - LATE_AFTER_MS).toISOString();

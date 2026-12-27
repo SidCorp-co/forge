@@ -239,7 +239,7 @@ describe("ISS-1417: an owner's message no turn took is listed for the master", (
     // ISS-1421: a judge reads the same owed line with its checkout's credential, with no master
     // verdict call and writing nothing; [OWED_UNREADABLE] before the fix: no such read answered
     const judged = await owedLineAsAJudge();
-    expect(judged.owedLine).toContain(`room ${chat.rid}, HELD_TOO_LONG`);
+    expect(judged.owedLine).toContain(`room ${id}, HELD_TOO_LONG`);
     expect(judged.owedLine).toContain('owner-thread-1417');
     expect(judged.owedLine).toContain('owner-elsewhere-1422');
     expect(judged.owedLine).not.toContain('chatter-thread-1417');

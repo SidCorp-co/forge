@@ -5,6 +5,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { readMasterWork } from '../../src/masters/owed-compose.js';
 import { backfillBoundRooms, resetBackfillForTest } from '../../src/support/backfill.js';
 import { warmColdRooms } from '../../src/support/index.js';
 import { api } from '../helpers/api.js';
@@ -127,5 +128,37 @@ describe('a bound room is read for what its group said while core was down (ISS-
     resetBackfillForTest();
     await backfillBoundRooms();
     expect(await copies(asked)).toBe(1);
+  });
+
+  it('briefs a history read the chat server refused as a check that could not run, and drops it once a read succeeds (ISS-2283 c97)', async () => {
+    await w.settleMoving();
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,
+    );
+    const [runner] = await rows<{ device_id: string }>(
+      sql`SELECT device_id FROM runners WHERE project_id = ${w.projectId}::uuid LIMIT 1`,
+    );
+    const brief = async () =>
+      (await readMasterWork(String(runner?.device_id), w.projectId)).work.owedLine;
+
+    chat.historyRefusedWith = 401;
+    resetBackfillForTest();
+    await backfillBoundRooms();
+    const refused = await brief();
+    expect(refused).toContain('could not run');
+    expect(refused).toContain(`room ${room?.id}`);
+    expect(refused).not.toContain(chat.rid);
+    expect(refused).toContain('HTTP 401');
+    expect(refused).toContain('bot account');
+    expect(refused).toContain('tries the read again by itself');
+    expect(refused).not.toContain('nothing answered them');
+    expect(refused).not.toContain('could not take member messages');
+
+    chat.historyRefusedWith = null;
+    await backfillBoundRooms();
+    expect((await operations()).at(-1)?.input.missed).toBe(0);
+    const after = await brief();
+    expect(after).not.toContain(`room ${room?.id}`);
+    expect(after).not.toContain('could not run');
   });
 });

@@ -11,17 +11,33 @@ export function carriersLine(carriers: { key: string }[]): string {
   return ` ${keys.length} draft issue${agrees(keys.length, '', 's')} ${agrees(keys.length, 'carries', 'carry')} triaged feedback and ${agrees(keys.length, 'waits', 'wait')} to be taken on (${keys.join(', ')}): nothing takes a draft on by itself, so admit each to open (\`forge-runner api issues/<id>/transition -X POST -d '{"toStatus":"open","reason":"<why>"}'\`) and work it, or drop it saying why; ${method('issue-flow')} (Take it) is how.`;
 }
 
+const ROOM_ACTIONS = '`forge-runner api projects/<projectId>/support/rooms/<roomId>/actions`';
+
 /**
  * Member messages a room could not take in the last day, per room and cause (ISS-1046), and those it
- * dropped with no turn taking them, named by thread until one is answered there (ISS-1417).
+ * dropped with no turn taking them, named by thread until one is answered there (ISS-1417). A history
+ * read that could not run is said apart, as a check, until one of that room succeeds (ISS-2283).
  */
 export function unhandledRoomLine(unhandled: readonly UnhandledRoomMessages[] | undefined): string {
   if (!unhandled || unhandled.length === 0) return '';
-  const causes = unhandled.map(
-    (u) =>
-      `${u.count} in room ${u.rid}, ${u.code}${u.threads?.length ? ` (thread ${u.threads.join(', ')})` : ''}`,
-  );
-  return ` A room of this project could not take member messages in the last day (${causes.join('; ')}): nothing answered them. Read each room's refused message_unhandled and held_too_long actions (\`forge-runner api projects/<projectId>/support/rooms/<roomId>/actions\`), fix or route the cause, and answer the people they came from in their threads.`;
+  const causes: string[] = [];
+  const checks: string[] = [];
+  for (const u of unhandled) {
+    if (u.check) {
+      const who = u.check.putRight ? `; to put right: ${u.check.putRight}` : '';
+      checks.push(`room ${u.roomId}: ${u.check.answered}${who}`);
+    } else {
+      const threads = u.threads?.length ? ` (thread ${u.threads.join(', ')})` : '';
+      causes.push(`${u.count} in room ${u.roomId}, ${u.code}${threads}`);
+    }
+  }
+  const messages = causes.length
+    ? ` A room of this project could not take member messages in the last day (${causes.join('; ')}): nothing answered them. Read each room's refused message_unhandled and held_too_long actions (${ROOM_ACTIONS}), fix or route the cause, and answer the people they came from in their threads.`
+    : '';
+  const unrun = checks.length
+    ? ` A check of a room's chat history could not run (${checks.join('. ')}). This names no unanswered message. Forge tries the read again by itself and hands on any message it then finds missed; route what needs putting right.`
+    : '';
+  return messages + unrun;
 }
 
 /** Draft requirements the intake assistant could not draft (ISS-772): the master drafts each, or drops it. */

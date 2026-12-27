@@ -11,6 +11,7 @@ import {
   type RawRestMessage,
   type RocketChatRestMessage,
 } from './rest-message.js';
+import { type ChatReadRefusal, refusalOf } from './rest-refusal.js';
 
 export {
   extractMessageFiles,
@@ -60,6 +61,7 @@ async function rcGet(
   auth: RocketChatRestAuth,
   path: string,
   params: Record<string, string>,
+  refused?: (r: ChatReadRefusal) => void,
 ): Promise<Record<string, unknown> | null> {
   const qs = new URLSearchParams(params).toString();
   const controller = new AbortController();
@@ -73,10 +75,16 @@ async function rcGet(
       },
       signal: controller.signal,
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      refused?.(refusalOf(res.status, await res.json().catch(() => undefined)));
+      return null;
+    }
     const body = (await res.json()) as Record<string, unknown>;
-    return body?.success === false ? null : body;
+    if (body?.success !== false) return body;
+    refused?.(refusalOf(res.status, body));
+    return null;
   } catch {
+    refused?.(refusalOf(null));
     return null;
   } finally {
     clearTimeout(timer);
@@ -147,12 +155,14 @@ export async function fetchRoomHistory(
 
 /**
  * Up to `count` most recent messages of a room newer than `oldest` (ISO), as the server sends them,
- * unmapped; null where the room cannot be read. `missed-messages.ts` reads them in the stream's shape.
+ * unmapped; null where the room cannot be read, `refused` then told each endpoint's answer.
+ * `missed-messages.ts` reads them in the stream's shape.
  */
 export async function fetchRawRoomHistory(
   auth: RocketChatRestAuth,
   rid: string,
   opts: { count: number; oldest: string; latest?: string },
+  refused?: (r: ChatReadRefusal) => void,
 ): Promise<unknown[] | null> {
   const params: Record<string, string> = {
     roomId: rid,
@@ -166,7 +176,7 @@ export async function fetchRawRoomHistory(
     ? [cached, ...HISTORY_ENDPOINTS.filter((e) => e !== cached)]
     : HISTORY_ENDPOINTS;
   for (const endpoint of order) {
-    const raw = (await rcGet(auth, endpoint, params))?.messages;
+    const raw = (await rcGet(auth, endpoint, params, refused))?.messages;
     if (!Array.isArray(raw)) continue;
     endpointByRoom.set(key, endpoint);
     return raw;

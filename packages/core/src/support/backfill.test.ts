@@ -63,6 +63,7 @@ vi.mock('./case-events.js', () => ({
 vi.mock('../lib/logger.js', () => ({ logger: { error() {}, info() {}, warn() {} } }));
 
 const { backfillRoom, resetBackfillForTest, BACKFILL_UNREADABLE } = await import('./backfill.js');
+const { refusedByChat } = await import('./backfill-failure.js');
 const room = { id: 'r1', rid: 'G', projectId: 'p', connectionId: 'c', bindingId: 'b' } as never;
 
 beforeEach(() => {
@@ -90,6 +91,16 @@ describe('backfillRoom', () => {
       tool: 'message_unhandled',
       output: { code: BACKFILL_UNREADABLE },
     });
+  });
+  it('tells a down server, a missing room and a refused account apart, with who puts each right (ISS-2283 c97)', () => {
+    const notFound = { status: 400, errorType: 'error-room-not-found' };
+    expect(refusedByChat([{ status: 401 }, notFound]).answered).toContain('refused the bot account');
+    expect(refusedByChat([notFound, { status: null }]).answered).toContain('down or unreachable');
+    expect(refusedByChat([{ status: 503 }]).answered).toContain('HTTP 503');
+    const gone = refusedByChat([notFound, notFound]);
+    expect(gone.answered).toContain('no such room');
+    expect(gone.putRight).toContain('project admin');
+    expect(refusedByChat([{ status: 429 }]).answered).toContain('HTTP 429');
   });
   it('says a read that found nothing found nothing', async () => {
     state.history = [];

@@ -34,11 +34,15 @@ export interface EventWatched {
 }
 
 export interface UnhandledRoomMessages {
+  /** The room's id, the one `support/rooms/<roomId>/actions` takes. */
+  roomId: string;
   rid: string;
   code: string;
   count: number;
   lastAt: string;
   threads?: string[];
+  /** Set where this is a history read that could not run, never a message nobody answered. */
+  check?: { answered: string; putRight?: string };
 }
 
 export interface CaseOwed {

@@ -64,7 +64,8 @@ export async function recentThreadsNamed(
 
 /**
  * The member messages each of a project's rooms could not take in the last day (ISS-1046), one row
- * per room and cause, with how many and the newest: what the project's master is told once.
+ * per room and cause, with how many and the newest: what the project's master is told once. A history
+ * read that failed is no member's message; `unrunRoomChecksOf` reads those.
  */
 export async function unhandledMessagesOf(
   projectId: string,
@@ -75,6 +76,7 @@ export async function unhandledMessagesOf(
       FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
      WHERE a.project_id = ${projectId} AND a.kind = 'refused' AND a.tool = 'message_unhandled'
        AND a.created_at >= ${since.toISOString()}::timestamptz
+       AND a.input->>'backfill' IS DISTINCT FROM 'true'
      GROUP BY a.room_id, r.rid, a.output->>'code'
      ORDER BY max(a.created_at) DESC
   `)) as unknown as {
@@ -90,5 +92,40 @@ export async function unhandledMessagesOf(
     code: r.code ?? 'UNKNOWN',
     count: r.n,
     lastAt: new Date(r.last_at).toISOString(),
+  }));
+}
+
+/**
+ * Each of a project's rooms whose history read failed since `since` with no read of it succeeding
+ * after (ISS-2283): the newest failure, with what answered and who can put it right.
+ */
+export async function unrunRoomChecksOf(projectId: string, since: Date) {
+  const rows = (await db.execute(sql`
+    SELECT DISTINCT ON (a.room_id) a.room_id, r.rid, a.output->>'code' AS code,
+           COALESCE(a.output->>'answered', a.output->>'detail') AS answered,
+           a.output->>'putRight' AS put_right, a.created_at
+      FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
+     WHERE a.project_id = ${projectId} AND a.kind = 'refused' AND a.tool = 'message_unhandled'
+       AND a.input->>'backfill' = 'true' AND a.created_at >= ${since.toISOString()}::timestamptz
+       AND NOT EXISTS (
+         SELECT 1 FROM support_actions s
+          WHERE s.room_id = a.room_id AND s.kind = 'operation' AND s.tool = 'room_backfill'
+            AND s.created_at > a.created_at)
+     ORDER BY a.room_id, a.created_at DESC
+  `)) as unknown as {
+    room_id: string;
+    rid: string;
+    code: string;
+    answered: string;
+    put_right: string | null;
+    created_at: Date | string;
+  }[];
+  return rows.map((r) => ({
+    roomId: r.room_id,
+    rid: r.rid,
+    code: r.code,
+    count: 1,
+    lastAt: new Date(r.created_at).toISOString(),
+    check: { answered: r.answered, ...(r.put_right ? { putRight: r.put_right } : {}) },
   }));
 }

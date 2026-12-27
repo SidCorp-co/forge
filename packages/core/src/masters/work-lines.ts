@@ -40,7 +40,8 @@ const OWED_KEYS: OwedKeys = {
   requests: (r) => `request:${r.kind}:${r.key}`,
   carriers: (c) => `carrier:${c.key}`,
   intakeFailures: (f) => `intake-failed:${f.key}|${f.code}`,
-  unhandledRoomMessages: (u) => `room-unhandled:${u.rid}|${u.code}`,
+  unhandledRoomMessages: (u) =>
+    `room-unhandled:${u.roomId}|${u.code}${u.check ? `|${u.check.answered}` : ''}`,
   cases: (c) => `case:${c.id}|${c.why}|${c.messages}`,
   roomAsks: (a) => (a.heard?.answeredBy ? [] : `room-ask:${a.id}`),
   ownerWaitsToRaise: (o) => `owner-wait-raise:${o.wait}`,

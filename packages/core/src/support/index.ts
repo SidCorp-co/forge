@@ -96,7 +96,7 @@ export { SUPPORT_REST_CARDS } from './rest-cards.js';
 export { roomAgentAbsence } from './room-agent-seat.js';
 export { roomConductLines } from './room-conduct.js';
 export { citedRoomDecision } from './room-decisions.js';
-export { unhandledMessagesOf } from './room-reads.js';
+export { unhandledMessagesOf, unrunRoomChecksOf } from './room-reads.js';
 export { supportRoutes } from './routes.js';
 export { RULE_CARD_RULE, ruleCheckOf, ruleFindingsOwed } from './rule-findings.js';
 export { forgeSupportTool, SUPPORT_TOOL_READS } from './tool.js';
