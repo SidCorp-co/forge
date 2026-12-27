@@ -1,3 +1,7 @@
+// @direct-test-of packages/web-v2/src/features/teaching/api.ts
+// @direct-test-of packages/web-v2/src/features/teaching/hooks.ts
+// @direct-test-of packages/web-v2/src/features/teaching/components/edit-drawer.tsx
+// @direct-test-of packages/web-v2/src/routes/_workspace/projects/$slug/agreements/index.tsx
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
