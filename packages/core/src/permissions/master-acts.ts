@@ -123,11 +123,22 @@ export function masterFacts(facts: PermissionFacts, ask: MasterAsk): PermissionF
   return { ...facts, grants: [...new Set([...facts.grants, ...MASTER_GRANTS])] };
 }
 
-/** `permissionFactsOf` for an actor of this agency, the master's grant read in. */
+/** The seat of the project's placed master: what an account is read at when the question is the master's own. */
+export const placedMasterSeat = (projectId: string): CallerSeat => ({
+  kind: 'master',
+  projectId,
+  what: "the project's placed master",
+});
+
+/**
+ * `permissionFactsOf` for an actor of this agency, the master's grant read in: at `seat` where the
+ * caller names one, else at the seat this request's token arrived from.
+ */
 export async function masterFactsOf(
   userId: string | null | undefined,
   projectId: string,
   agency: ActorAgency,
+  seat?: CallerSeat,
 ): Promise<PermissionFacts> {
   const facts = await permissionFactsOf(userId, projectId);
   if (agency !== 'agent' || facts.role === null) return facts;
@@ -136,6 +147,6 @@ export async function masterFactsOf(
   return masterFacts(facts, {
     agency,
     profile,
-    seat: scope && scope.userId === userId ? (scope.seat ?? null) : null,
+    seat: seat ?? (scope && scope.userId === userId ? (scope.seat ?? null) : null),
   });
 }

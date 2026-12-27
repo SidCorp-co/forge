@@ -71,6 +71,7 @@ export {
   masterActRefusal,
   masterFacts,
   masterFactsOf,
+  placedMasterSeat,
   requireMasterAct,
 } from './master-acts.js';
 export {
