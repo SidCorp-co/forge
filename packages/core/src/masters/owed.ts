@@ -33,10 +33,10 @@ import { reviewsLine } from './owed-reviews.js';
 import { roomAsksLine } from './owed-room-asks.js';
 import { type RoomIncidentOwed, roomIncidentsLine } from './owed-room-incidents.js';
 import { ruleFindingsLine } from './owed-rules.js';
-import { stoppedDeploysLine } from './owed-stopped-deploys.js';
 import { personQuestionsLine, staleWorkLine, unaskedWaitLine } from './owed-stale.js';
 import { standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
+import { stoppedDeploysLine } from './owed-stopped-deploys.js';
 import { type TriageOwed, triagesLine } from './owed-triages.js';
 import { wedgedWorkLine } from './owed-wedge.js';
 import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
@@ -64,10 +64,10 @@ import type {
   StaleWorkOwed,
   StandingActOwed,
   StewardAsk,
+  StoppedDeployOwed,
   UnaskedWaitOwed,
   UnhandledRoomMessages,
   WaitingRequest,
-  StoppedDeployOwed,
 } from './ports.js';
 import {
   addedSince,

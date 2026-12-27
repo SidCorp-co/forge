@@ -7,7 +7,6 @@ import type { ReleaseEndedRunHold } from '@forge/contracts/releases';
 import type { StandingSubject, StandingSubjectKind } from '@forge/contracts/steward';
 import { portSlot } from '../lib/port-slot.js';
 
-/** An `on-land` environment an open circuit breaker has stopped deploying (ISS-2247). */
 export interface StoppedDeployOwed {
   environment: string;
   bindingId: string;

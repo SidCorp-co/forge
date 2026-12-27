@@ -89,7 +89,6 @@ export const integrationConnections = pgTable(
     secretsEnc: bytea('secrets_enc'),
     active: boolean('active').notNull().default(true),
     breakerOpenedAt: timestamp('breaker_opened_at', { withTimezone: true }),
-    /** Why the breaker opened, when and after how many failures; `openedAt` keeps over a trial's restamp. */
     breakerRecord: jsonb('breaker_record').$type<BreakerRecord>(),
     // What the last health check learned of the CREDENTIAL, which every binding of it reads alike;
     // what it learned of one binding's own target is in `integration_binding_health` (ISS-983).

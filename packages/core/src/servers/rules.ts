@@ -1,7 +1,7 @@
 // Pure guards of a project's server catalogue (ISS-1847, REQ-126): which machine a command may
 // address. Each returns a refusal naming the rule, or null. No database, no throwing.
 
-import { isServerDeployTag } from '@forge/contracts/servers';
+import { isServerDeployTag, SERVER_COMMAND_LIMITS } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
 import { proseFault } from './order-shapes.js';
 
@@ -406,3 +406,14 @@ export const UNCLAIMED_COMMAND_RESULT = `no infra agent claimed this command wit
 export const LEASE_COMMAND_RESULT = `the infra agent claimed this command and did not report within ${CLAIM_LEASE_MS / 60_000} minutes; what ran on the host is unknown, so read its state before ordering it again`;
 
 export const LEASE_ACCESS_RESULT = `the infra agent claimed this grant and did not report within ${CLAIM_LEASE_MS / 60_000} minutes; no credential is recorded for it, so check the host before asking again`;
+
+export function paramsSizeFault(params: Record<string, unknown>, label: string): Refusal | null {
+  if (JSON.stringify(params).length > SERVER_COMMAND_LIMITS.paramsBytes) {
+    return {
+      code: 'SERVER_COMMAND_PARAM_SHAPE',
+      path: `/${label}`,
+      detail: `${label} is over ${SERVER_COMMAND_LIMITS.paramsBytes} characters; a command carries the names and values to change, not a payload`,
+    };
+  }
+  return null;
+}

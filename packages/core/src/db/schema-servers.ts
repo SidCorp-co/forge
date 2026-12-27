@@ -94,7 +94,6 @@ export const serverServices = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
-    /** What the service serves; null where nobody declared it, never the machine's. */
     environment: text('environment', { enum: SERVER_ENVIRONMENTS }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -134,7 +133,6 @@ export const serverCommands = pgTable(
     /** The service the command was ordered for (BC-29); null on a row that predates services. */
     serviceName: text('service_name'),
     environment: text('environment', { enum: SERVER_ENVIRONMENTS }).notNull(),
-    /** The service's declared environment at order time; null reads as unknown. */
     serviceEnvironment: text('service_environment', { enum: SERVER_ENVIRONMENTS }),
     action: text('action', { enum: ALL_ACTIONS }).notNull(),
     params: jsonb('params').$type<Record<string, unknown>>().notNull().default({}),

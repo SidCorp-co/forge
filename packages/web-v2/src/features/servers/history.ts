@@ -14,7 +14,6 @@ export interface HistoryRow {
   what: string;
   kind: "command" | "grant";
   service: string | null;
-  /** What the command's service serves, else the machine's environment marked as such; null for a credential. */
   environment: { service: ServerCommandView["serviceEnvironment"]; machine: string } | null;
   state: string;
   tone: LegendTone;

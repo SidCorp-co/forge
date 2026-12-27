@@ -193,8 +193,6 @@ describe('ISS-707: a pipeline run takes the same declared read, audited on its i
   });
 });
 
-// ISS-2280 (FB-1433): the runs a box declares carry no issue on their own row, so every one was
-// refused PIPELINE_RUN_NOT_FOUND while running. Opened here as a box opens one.
 describe("a master's declared run reads by any of its ids, kept on each issue it was declared over", () => {
   const read = (run: string) =>
     api(w.owner, 'POST', `/api/projects/${w.projectId}/ops-reads/epod-logs`, {

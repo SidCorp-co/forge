@@ -7,6 +7,7 @@ import {
   type BindingWithHealth,
   bindingHealth,
   bindingNames,
+  breakerStanding,
   connectionHealthStatus,
   effectiveConfig,
   getIntegration,
@@ -18,7 +19,6 @@ import {
   reportedBindingIdentities,
   toIso,
   withBindingHealth,
-  breakerStanding,
 } from '../integrations/index.js';
 import { hostOfRepository } from '../integrations/source-host/index.js';
 import { readDeclaredSource, readDeployMap, webUrlOf } from '../project-config/index.js';

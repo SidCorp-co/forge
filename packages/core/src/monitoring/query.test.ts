@@ -79,7 +79,7 @@ describe('a query keeps the project matcher on every selector (ISS-2239)', () =>
     return r.ok ? null : r.fault.detail;
   };
 
-  it("refuses the functions that rewrite or borrow labels, naming each, however well scoped", () => {
+  it('refuses the functions that rewrite or borrow labels, naming each, however well scoped', () => {
     for (const [fn, query] of [
       ['label_replace', `label_replace(up{${mine}}, "forge_project", "forge", "job", ".*")`],
       ['label_join', `label_join(up{${mine}}, "forge_project", "", "job")`],

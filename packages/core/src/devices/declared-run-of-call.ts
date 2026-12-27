@@ -145,7 +145,6 @@ export async function declaredRunOfCall(
   };
 }
 
-/** The issues a run's stored group names, in its project, by number. */
 async function declaredIssueIds(projectId: string, runGroup: unknown): Promise<string[]> {
   const keys = Array.isArray(runGroup)
     ? runGroup.filter((k): k is string => typeof k === 'string')
@@ -167,10 +166,6 @@ export type ProjectRunWork =
   | { kind: 'run'; runId: string; issueIds: string[] }
   | { kind: 'refused'; detail: string };
 
-/**
- * The running run of this project that `asked` names (core's run id, its session id or the box's
- * run id) and the issues it works: its own row's, else those it was declared over (FB-1433).
- */
 export async function runWorkInProject(projectId: string, asked: string): Promise<ProjectRunWork> {
   const [row] = (await db.execute(sql`
     SELECT r.id, r.issue_id, r.status, s.status AS session_status,
@@ -199,7 +194,8 @@ export async function runWorkInProject(projectId: string, asked: string): Promis
   }
   if (row.status !== 'running') return refused(`run ${asked} has ended (\`${row.status}\`)`);
   const issueIds = row.issue_id ? [row.issue_id] : await declaredIssueIds(projectId, row.run_group);
-  if (issueIds.length === 0) return refused(`run ${asked} works no issue, so nothing keeps the read`);
+  if (issueIds.length === 0)
+    return refused(`run ${asked} works no issue, so nothing keeps the read`);
   return { kind: 'run', runId: row.id, issueIds };
 }
 

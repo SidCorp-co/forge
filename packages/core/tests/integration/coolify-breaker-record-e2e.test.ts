@@ -1,5 +1,4 @@
-// ISS-2247: a breaker opened with no reason, time or count, and an on-land environment then
-// stopped deploying with nobody told.
+// ISS-2247: an open breaker stopped on-land deploys with no reason kept and nobody told.
 // @direct-test-of packages/core/src/integrations/deploy/coolify/circuit-breaker.ts
 // @direct-test-of packages/core/src/release-batch/landing-deploy.ts
 // @direct-test-of packages/core/src/masters/owed.ts
@@ -54,7 +53,11 @@ beforeAll(async () => {
   await seedProjectDocument(projectId, user.id, {
     defaultBranch: 'dev',
     environments: {
-      dev: { tier: 'dev', deploysFrom: 'dev', deployment: { binding: bindingId, trigger: 'on-land' } },
+      dev: {
+        tier: 'dev',
+        deploysFrom: 'dev',
+        deployment: { binding: bindingId, trigger: 'on-land' },
+      },
     },
   });
   const [binding] = await rows<{ connection_id: string }>(

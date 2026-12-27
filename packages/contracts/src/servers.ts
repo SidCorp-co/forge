@@ -7,8 +7,8 @@ import { z } from "zod";
 import type { RefusalStatuses } from "./refusal.js";
 import {
 	ORG_TIER_ALLOWS,
-	SERVER_ENVIRONMENT_TIER,
 	type ResourceTier,
+	SERVER_ENVIRONMENT_TIER,
 	STRICTEST_TIER,
 	type TierAct,
 	type TierReach,
@@ -356,7 +356,6 @@ export type ServerServiceView = {
 	name: string;
 	projectId: string;
 	projectSlug: string;
-	/** What this service serves; null where nobody declared it. */
 	environment: ServerEnvironment | null;
 };
 
@@ -520,9 +519,7 @@ export type ServerCommandView = {
 	server: string;
 	/** The service the command was ordered for; null for a command that predates services or a machine-level one. */
 	service: string | null;
-	/** The machine's environment: what approval and the infra agent's config go by. */
 	environment: ServerEnvironment;
-	/** What the service serves, as declared on it when the command was ordered. */
 	serviceEnvironment: ServerEnvironment | "unknown";
 	action: ServerAction | ServerAccessAction;
 	params: Record<string, unknown>;

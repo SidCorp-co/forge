@@ -87,7 +87,7 @@ export async function deployLanding(p: {
         ? `binding ${d.binding}'s circuit breaker is open since ${broken.openedAt} after ${broken.failures} failed deploys (${broken.failure}); it closes on ${broken.closes}`
         : outcome.pendingHumanConfirm
           ? `binding ${d.binding} reaches production's box, which deploys only through a release or a person's confirm`
-        : `binding ${d.binding} is no active Coolify binding of this project, and no other provider deploys on a landing`;
+          : `binding ${d.binding} is no active Coolify binding of this project, and no other provider deploys on a landing`;
     if (why) {
       logger.warn(
         { projectId: p.projectId, environment: name, branch: p.branch, commit: p.commit },
@@ -99,7 +99,6 @@ export async function deployLanding(p: {
   return out;
 }
 
-/** The `on-land` environments that deploy nothing now because their binding's breaker is open. */
 export async function stoppedLandingDeploys(projectId: string) {
   const open = await openDeployBreakers(projectId);
   if (open.length === 0) return [];

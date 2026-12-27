@@ -55,7 +55,6 @@ async function evaluateBreaker(bindingId: string): Promise<BreakerEvaluation> {
 export async function maybeTripBreaker(args: {
   bindingId: string;
   connectionId: string;
-  /** What the deploy that opened it failed with. */
   failure: string;
 }): Promise<boolean> {
   const evaluation = await evaluateBreaker(args.bindingId);

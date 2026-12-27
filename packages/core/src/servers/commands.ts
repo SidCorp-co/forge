@@ -5,7 +5,6 @@
 
 import {
   SERVER_APPROVAL_ACTIONS,
-  SERVER_COMMAND_LIMITS,
   type ServerCommandClaimResponse,
   type ServerCommandReport,
   type ServerCommandRequest,
@@ -19,7 +18,6 @@ import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
-import type { Refusal } from '../lib/refusal.js';
 import { readTierFacts, tierActRefusal, tierDecisionFrom } from '../project-config/index.js';
 import { rowOf as accessRowOf } from './access-rows.js';
 import { approverFault } from './approvers.js';
@@ -42,6 +40,7 @@ import {
   notReadyRefusal,
   notRunningRefusal,
   notWaitingRefusal,
+  paramsSizeFault,
   routeOf,
   selfApprovalRefusal,
   signatureMismatchRefusal,
@@ -147,7 +146,6 @@ export async function commandsOfProject(
     state?: ServerCommandState | undefined;
     limit?: number | undefined;
     before?: string | undefined;
-    /** The infra agent's pass: it claims under its own project, so it is served that project's alone. */
     ownOnly?: boolean;
   } = {},
   now: Date = new Date(),
@@ -227,18 +225,6 @@ async function rowOf(projectId: string, id: string): Promise<Row | null> {
     .from(serverCommands)
     .where(and(eq(serverCommands.projectId, projectId), eq(serverCommands.id, id)));
   return row ?? null;
-}
-
-/** An order's params by the allowlist of its (kind, action); a reported before or after is host output and reads structure only. */
-function paramsSizeFault(params: Record<string, unknown>, label: string): Refusal | null {
-  if (JSON.stringify(params).length > SERVER_COMMAND_LIMITS.paramsBytes) {
-    return {
-      code: 'SERVER_COMMAND_PARAM_SHAPE',
-      path: `/${label}`,
-      detail: `${label} is over ${SERVER_COMMAND_LIMITS.paramsBytes} characters; a command carries the names and values to change, not a payload`,
-    };
-  }
-  return null;
 }
 
 /** Order a command: resolved against the project's machines, routed, and written as one ledger row. */

@@ -10,6 +10,7 @@ const command = (over: Partial<ServerCommandView>): ServerCommandView => ({
   server: "hub",
   service: "api",
   environment: "prod",
+  serviceEnvironment: "unknown",
   action: "restart",
   params: {},
   state: "succeeded",

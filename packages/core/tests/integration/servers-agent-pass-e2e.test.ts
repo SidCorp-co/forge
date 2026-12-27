@@ -1,5 +1,4 @@
-// ISS-2280 (roto 12-25): sidcorp-mail's agent was served another project's command on a machine it
-// is responsible for, and claiming it was refused SERVER_COMMAND_UNKNOWN about 4,300 times.
+// ISS-2280: an agent was served another project's command and refused it about 4,300 times.
 // @direct-test-of packages/core/src/servers/commands.ts
 // @direct-test-of packages/core/src/servers/routes.ts
 
