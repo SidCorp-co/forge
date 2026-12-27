@@ -37,7 +37,6 @@ pub(super) fn answer(o: &OwnerArgs) -> anyhow::Result<String> {
     ))
 }
 
-// a builder lives in its master's process: once that has ended nothing reaches it (ISS-2284)
 fn gone(b: &ScopeBuilder, boot: Option<&str>, root: Option<&Path>) -> Option<&'static str> {
     if boot.is_some_and(|now| now != b.run.boot_id) {
         return Some("the box restarted since");
