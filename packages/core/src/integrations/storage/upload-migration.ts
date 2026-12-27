@@ -89,61 +89,87 @@ function keyOf(
   return { where: 'local', key: rel.split(sep).join('/') };
 }
 
+/** How many passes a run makes before it says writes outpace the copy. */
+const MAX_PASSES = 10;
+
 /**
- * Copies to `target`, under the same key, each file under `root` that a row in `references` holds,
- * reading each back to compare its bytes, then checks the target's listing holds every key a row
- * holds at its size. Every other file is dropped: not copied, left on disk, counted (ISS-1365, owner
- * 2026-11-21: migrate only the files still needed). A row whose file is not on disk is refused before
- * anything is copied; the first file that fails aborts the run naming it. A run is safe to repeat.
+ * Copies to `target`, under the same key, each file under `root` that a row holds, reading each back
+ * to compare its bytes, then checks the target's listing holds every key a row holds at its size.
+ * The rows are read again after each pass, so a file written while the copy ran is copied by the next
+ * (ISS-2292 c1). Every other file is dropped: not copied, left on disk, counted (ISS-1365, owner
+ * 2026-11-21). A row whose file is not on disk is refused before anything of its pass is copied; the
+ * first file that fails aborts the run naming it. A run is safe to repeat, and is repeated after the
+ * driver is switched for what was written between the last pass and the switch.
  */
 export async function migrateUploads(
   root: string,
   target: MigrationTarget,
-  references: StoredReference[],
+  readReferences: () => Promise<StoredReference[]>,
 ): Promise<MigrationReport> {
   const abs = resolve(root);
-  const files = await listUploads(abs);
-  const onDisk = new Map(files.map((f) => [f.key, f]));
-  const needed = new Set<string>();
-  const inBucket: { ref: StoredReference; key: string }[] = [];
-  for (const ref of references) {
-    const { where, key } = keyOf(ref, abs, target.describe());
-    if (where === 'bucket') {
-      inBucket.push({ ref, key });
-    } else if (onDisk.has(key)) {
-      needed.add(key);
-    } else {
-      throw new UploadMigrationAborted(
-        ref.path,
-        `${ref.column} of row ${ref.id} references ${key}, which has no file under UPLOADS_DIR ${abs}`,
-      );
-    }
-  }
-
   const sizes = new Map<string, number>();
-  const toCopy = files.filter((f) => needed.has(f.key));
-  for (const file of toCopy) {
-    let data: Buffer;
-    try {
-      data = await readFile(file.path);
-      const { path } = await target.put(file.key, data, 'application/octet-stream');
-      const back = await target.get(path);
-      if (!back.equals(data)) {
-        throw new Error(
-          `read back ${back.length} bytes that differ from the ${data.length} on disk`,
+  for (let pass = 1; ; pass += 1) {
+    const references = await readReferences();
+    const files = await listUploads(abs);
+    const onDisk = new Map(files.map((f) => [f.key, f]));
+    const needed = new Set<string>();
+    const inBucket: { ref: StoredReference; key: string }[] = [];
+    for (const ref of references) {
+      const { where, key } = keyOf(ref, abs, target.describe());
+      if (where === 'bucket') {
+        inBucket.push({ ref, key });
+      } else if (onDisk.has(key)) {
+        needed.add(key);
+      } else {
+        throw new UploadMigrationAborted(
+          ref.path,
+          `${ref.column} of row ${ref.id} references ${key}, which has no file under UPLOADS_DIR ${abs}`,
         );
       }
-    } catch (err) {
+    }
+
+    const toCopy = files.filter((f) => needed.has(f.key) && !sizes.has(f.key));
+    if (pass > 1 && toCopy.length === 0) {
+      await verifyListing(target, files, sizes, needed, inBucket);
+      return reportOf(files, needed, sizes, references.length);
+    }
+    if (pass > MAX_PASSES) {
       throw new UploadMigrationAborted(
-        file.path,
-        `${reasonOf(err)} (${sizes.size} of ${toCopy.length} files copied before it)`,
+        abs,
+        `new uploads were still arriving after ${MAX_PASSES} passes; stop writes and run it again`,
       );
     }
-    sizes.set(file.key, data.length);
+    for (const file of toCopy) {
+      let data: Buffer;
+      try {
+        data = await readFile(file.path);
+        const { path } = await target.put(file.key, data, 'application/octet-stream');
+        const back = await target.get(path);
+        if (!back.equals(data)) {
+          throw new Error(
+            `read back ${back.length} bytes that differ from the ${data.length} on disk`,
+          );
+        }
+      } catch (err) {
+        throw new UploadMigrationAborted(
+          file.path,
+          `${reasonOf(err)} (${sizes.size} of ${needed.size} files copied before it)`,
+        );
+      }
+      sizes.set(file.key, data.length);
+    }
   }
+}
 
+async function verifyListing(
+  target: MigrationTarget,
+  files: UploadFile[],
+  sizes: Map<string, number>,
+  needed: Set<string>,
+  inBucket: { ref: StoredReference; key: string }[],
+): Promise<void> {
   const listed = await target.sizes();
-  for (const file of toCopy) {
+  for (const file of files.filter((f) => needed.has(f.key))) {
     const want = sizes.get(file.key);
     const got = listed.get(file.key);
     if (got !== want) {
@@ -163,7 +189,14 @@ export async function migrateUploads(
       );
     }
   }
+}
 
+async function reportOf(
+  files: UploadFile[],
+  needed: Set<string>,
+  sizes: Map<string, number>,
+  resolved: number,
+): Promise<MigrationReport> {
   const dropped = files.filter((f) => !needed.has(f.key));
   let droppedBytes = 0;
   for (const file of dropped) droppedBytes += (await stat(file.path)).size;
@@ -172,8 +205,37 @@ export async function migrateUploads(
   return {
     migrated: { files: sizes.size, bytes },
     dropped: { files: dropped.length, bytes: droppedBytes, keys: dropped.map((f) => f.key) },
-    resolved: references.length,
+    resolved,
   };
+}
+
+/**
+ * The dry run before the old storage is retired (ISS-2292 c2): every row's file is read from the
+ * new storage, not only listed, and compared with the disk's where the disk still holds it. Copies
+ * nothing; each row that cannot be read is named.
+ */
+export async function checkRetirement(
+  root: string,
+  target: MigrationTarget,
+  references: StoredReference[],
+): Promise<{ checked: number; unreadable: string[] }> {
+  const abs = resolve(root);
+  const unreadable: string[] = [];
+  for (const ref of references) {
+    const row = `${ref.column} of row ${ref.id} (${ref.path})`;
+    try {
+      const { where, key } = keyOf(ref, abs, target.describe());
+      const data = await target.get(`${target.describe()}${key}`);
+      if (where === 'local') {
+        const disk = await readFile(ref.path).catch(() => null);
+        if (disk && !disk.equals(data))
+          unreadable.push(`${row}: the new storage holds other bytes`);
+      }
+    } catch (err) {
+      unreadable.push(`${row}: ${reasonOf(err)}`);
+    }
+  }
+  return { checked: references.length, unreadable };
 }
 
 /** The one line a run prints (`migrate-uploads.ts`), which the record quotes. */
