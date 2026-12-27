@@ -20,7 +20,13 @@ export const releaseStandingBodySchema = z.discriminatedUnion('decision', [
     why: reason,
     evidence: z.string().trim().min(10).max(WHY_MAX),
     carried: z
-      .array(z.strictObject({ issueId: z.uuid(), version: z.string().trim().min(1).max(40) }))
+      .array(
+        z.strictObject({
+          issueId: z.uuid(),
+          // null: no shipped release holds it, the way out the refusals of a version advise
+          version: z.string().trim().min(1).max(40).nullable(),
+        }),
+      )
       .max(200)
       .optional(),
   }),
@@ -35,4 +41,4 @@ export const releaseStandingBodySchema = z.discriminatedUnion('decision', [
 export type ReleaseStandingBody = z.infer<typeof releaseStandingBodySchema>;
 
 export const STANDING_BODY_HINT =
-  'the body is { decision: "supersede", by: <a later shipped version>, why } | { decision: "live", why, evidence: <what was read showing production serves it>, carried?: [{ issueId, version }] for an issue whose work an earlier shipped release carried } | { decision: "hold", why, until: <ISO 8601 date to come> | condition: <text> } (exactly one of until and condition) | { decision: "lift", why }';
+  'the body is { decision: "supersede", by: <a later shipped version>, why } | { decision: "live", why, evidence: <what was read showing production serves it>, carried?: [{ issueId, version }] for an issue whose work an earlier shipped release carried, `version: null` for one no shipped release holds } | { decision: "hold", why, until: <ISO 8601 date to come> | condition: <text> } (exactly one of until and condition) | { decision: "lift", why }';

@@ -128,6 +128,38 @@ describe('a draft declared live at the standing door (ISS-1864)', () => {
     ).toMatchObject({ state: 'shipped' });
   });
 
+  // FB-1408, FB-1608: the refusal of a `carried` entry advises `version: null`
+  it('takes `version: null` for a carried issue no shipped release holds, as its refusal advises', async () => {
+    await performed(7, '0.1.0');
+    const issue = await landedIssue(8, F4);
+    const version = (await draftOf())?.version as string;
+    const live = (carried: string | null) =>
+      standing(version, {
+        decision: 'live',
+        why: 'declared to settle the draft',
+        evidence: 'curl /api/version answered its commit',
+        carried: [{ issueId: issue, version: carried }],
+      });
+
+    const early = await live('0.1.0');
+    expect(JSON.stringify(early.body)).toContain('or `version: null`');
+
+    const r = await live(null);
+
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body).toMatchObject({
+      recorded: { closed: [], failed: [], unshipped: [{ issueId: issue }] },
+    });
+    // no shipped release holds it, so it waits for the next one, under no invented record
+    expect((await draftOf())?.contents).toBeTruthy();
+    const list = await ok(api(token, 'GET', `/api/projects/${projectId}/releases`));
+    expect(
+      (list.releases as Array<{ version: string; state: string }>).filter(
+        (x) => x.state === 'shipped',
+      ),
+    ).toHaveLength(1);
+  });
+
   it('refuses a supersede on a draft by name, and a lift of a hold it does not carry', async () => {
     await landedIssue(8, F4);
     const version = (await draftOf())?.version as string;

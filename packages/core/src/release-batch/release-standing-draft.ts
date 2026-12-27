@@ -134,7 +134,7 @@ export async function declareDraftLive(args: {
         '/carried',
       );
     }
-    if ((await shippedVersions(projectId, c.version)).length === 0) {
+    if (c.version !== null && (await shippedVersions(projectId, c.version)).length === 0) {
       throw refuseRelease(
         'RELEASE_SHIPPED_IN_UNKNOWN',
         `No release ${c.version} shipped on this project, so ${c.issueId} cannot be recorded under it. Write that release first (POST /api/projects/${projectId}/release-records with its version and the issues it carried), then declare again; nothing was written.`,
@@ -150,6 +150,7 @@ export async function declareDraftLive(args: {
   const keyOf = (id: string) => keys.get(id) ?? id;
   const closed: string[] = [];
   const failed: { id: string; reason: string }[] = [];
+  const unshipped: { issueId: string; key: string }[] = [];
   let runId = '';
   if (rest.length > 0) {
     const done = await recordPerformedRelease({
@@ -172,10 +173,11 @@ export async function declareDraftLive(args: {
         projectId,
         issueId: c.issueId,
         version: c.version,
-        evidence: `declared live under ${version} and carried by ${c.version}: ${body.why}; ${body.evidence}`,
+        evidence: `declared live under ${version} and ${c.version === null ? 'held by no shipped release' : `carried by ${c.version}`}: ${body.why}; ${body.evidence}`,
         userId,
       });
-      if (r.closed) {
+      if (r.version === null) unshipped.push({ issueId: c.issueId, key: keyOf(c.issueId) });
+      else if (r.closed) {
         closed.push(c.issueId);
         closedUnder.push({
           issueId: c.issueId,
@@ -193,6 +195,6 @@ export async function declareDraftLive(args: {
   return {
     version,
     standing: { settled: null, hold: null, promoted: null },
-    recorded: { runId, closed, failed, closedUnder, notes },
+    recorded: { runId, closed, failed, closedUnder, unshipped, notes },
   };
 }
