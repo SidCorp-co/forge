@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as WorkspaceRouteRouteImport } from './routes/_workspace/route'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
+import { Route as ClientRouteRouteImport } from './routes/client/route'
 import { Route as WorkspaceIndexRouteImport } from './routes/_workspace/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as GuidesIndexRouteImport } from './routes/guides/index'
@@ -31,6 +32,7 @@ import { Route as WorkspaceProjectsIndexRouteImport } from './routes/_workspace/
 import { Route as WorkspaceProjectsSlugRouteRouteImport } from './routes/_workspace/projects/$slug/route'
 import { Route as WorkspaceRunnersIndexRouteImport } from './routes/_workspace/runners/index'
 import { Route as WorkspaceSettingsIndexRouteImport } from './routes/_workspace/settings/index'
+import { Route as ClientSlugIndexRouteImport } from './routes/client/$slug/index'
 import { Route as GuidesSlugIndexRouteImport } from './routes/guides/$slug/index'
 import { Route as InviteAcceptIndexRouteImport } from './routes/invite/accept/index'
 import { Route as OauthAuthorizeIndexRouteImport } from './routes/oauth/authorize/index'
@@ -101,6 +103,11 @@ const WorkspaceRouteRoute = WorkspaceRouteRouteImport.update({
 const AdminRouteRoute = AdminRouteRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientRouteRoute = ClientRouteRouteImport.update({
+  id: '/client',
+  path: '/client',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WorkspaceIndexRoute = WorkspaceIndexRouteImport.update({
@@ -201,6 +208,11 @@ const WorkspaceSettingsIndexRoute = WorkspaceSettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
   getParentRoute: () => WorkspaceRouteRoute,
+} as any)
+const ClientSlugIndexRoute = ClientSlugIndexRouteImport.update({
+  id: '/$slug/',
+  path: '/$slug/',
+  getParentRoute: () => ClientRouteRoute,
 } as any)
 const GuidesSlugIndexRoute = GuidesSlugIndexRouteImport.update({
   id: '/guides/$slug/',
@@ -547,6 +559,7 @@ const WorkspaceProjectsSlugEcosystemChannelNewIndexRoute =
 export interface FileRoutesByFullPath {
   '/': typeof WorkspaceIndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
+  '/client': typeof ClientRouteRouteWithChildren
   '/admin/': typeof AdminIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/link-chat/': typeof LinkChatIndexRoute
@@ -565,6 +578,7 @@ export interface FileRoutesByFullPath {
   '/projects/': typeof WorkspaceProjectsIndexRoute
   '/runners/': typeof WorkspaceRunnersIndexRoute
   '/settings/': typeof WorkspaceSettingsIndexRoute
+  '/client/$slug/': typeof ClientSlugIndexRoute
   '/guides/$slug/': typeof GuidesSlugIndexRoute
   '/invite/accept/': typeof InviteAcceptIndexRoute
   '/oauth/authorize/': typeof OauthAuthorizeIndexRoute
@@ -626,6 +640,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof WorkspaceIndexRoute
+  '/client': typeof ClientRouteRouteWithChildren
   '/admin': typeof AdminIndexRoute
   '/guides': typeof GuidesIndexRoute
   '/link-chat': typeof LinkChatIndexRoute
@@ -643,6 +658,7 @@ export interface FileRoutesByTo {
   '/projects': typeof WorkspaceProjectsIndexRoute
   '/runners': typeof WorkspaceRunnersIndexRoute
   '/settings': typeof WorkspaceSettingsIndexRoute
+  '/client/$slug': typeof ClientSlugIndexRoute
   '/guides/$slug': typeof GuidesSlugIndexRoute
   '/invite/accept': typeof InviteAcceptIndexRoute
   '/oauth/authorize': typeof OauthAuthorizeIndexRoute
@@ -707,6 +723,7 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteRouteWithChildren
   '/_workspace': typeof WorkspaceRouteRouteWithChildren
   '/admin': typeof AdminRouteRouteWithChildren
+  '/client': typeof ClientRouteRouteWithChildren
   '/_workspace/': typeof WorkspaceIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/guides/': typeof GuidesIndexRoute
@@ -726,6 +743,7 @@ export interface FileRoutesById {
   '/_workspace/projects/': typeof WorkspaceProjectsIndexRoute
   '/_workspace/runners/': typeof WorkspaceRunnersIndexRoute
   '/_workspace/settings/': typeof WorkspaceSettingsIndexRoute
+  '/client/$slug/': typeof ClientSlugIndexRoute
   '/guides/$slug/': typeof GuidesSlugIndexRoute
   '/invite/accept/': typeof InviteAcceptIndexRoute
   '/oauth/authorize/': typeof OauthAuthorizeIndexRoute
@@ -790,6 +808,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/client'
     | '/admin/'
     | '/guides/'
     | '/link-chat/'
@@ -808,6 +827,7 @@ export interface FileRouteTypes {
     | '/projects/'
     | '/runners/'
     | '/settings/'
+    | '/client/$slug/'
     | '/guides/$slug/'
     | '/invite/accept/'
     | '/oauth/authorize/'
@@ -869,6 +889,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/client'
     | '/admin'
     | '/guides'
     | '/link-chat'
@@ -886,6 +907,7 @@ export interface FileRouteTypes {
     | '/projects'
     | '/runners'
     | '/settings'
+    | '/client/$slug'
     | '/guides/$slug'
     | '/invite/accept'
     | '/oauth/authorize'
@@ -949,6 +971,7 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/_workspace'
     | '/admin'
+    | '/client'
     | '/_workspace/'
     | '/admin/'
     | '/guides/'
@@ -968,6 +991,7 @@ export interface FileRouteTypes {
     | '/_workspace/projects/'
     | '/_workspace/runners/'
     | '/_workspace/settings/'
+    | '/client/$slug/'
     | '/guides/$slug/'
     | '/invite/accept/'
     | '/oauth/authorize/'
@@ -1032,6 +1056,7 @@ export interface RootRouteChildren {
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
   WorkspaceRouteRoute: typeof WorkspaceRouteRouteWithChildren
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
+  ClientRouteRoute: typeof ClientRouteRouteWithChildren
   GuidesIndexRoute: typeof GuidesIndexRoute
   LinkChatIndexRoute: typeof LinkChatIndexRoute
   GuidesSlugIndexRoute: typeof GuidesSlugIndexRoute
@@ -1063,6 +1088,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/client': {
+      id: '/client'
+      path: '/client'
+      fullPath: '/client'
+      preLoaderRoute: typeof ClientRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_workspace/': {
@@ -1197,6 +1229,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/'
       preLoaderRoute: typeof WorkspaceSettingsIndexRouteImport
       parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/client/$slug/': {
+      id: '/client/$slug/'
+      path: '/$slug'
+      fullPath: '/client/$slug/'
+      preLoaderRoute: typeof ClientSlugIndexRouteImport
+      parentRoute: typeof ClientRouteRoute
     }
     '/guides/$slug/': {
       id: '/guides/$slug/'
@@ -1832,10 +1871,23 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
   AdminRouteRouteChildren,
 )
 
+interface ClientRouteRouteChildren {
+  ClientSlugIndexRoute: typeof ClientSlugIndexRoute
+}
+
+const ClientRouteRouteChildren: ClientRouteRouteChildren = {
+  ClientSlugIndexRoute: ClientSlugIndexRoute,
+}
+
+const ClientRouteRouteWithChildren = ClientRouteRoute._addFileChildren(
+  ClientRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   AuthRouteRoute: AuthRouteRouteWithChildren,
   WorkspaceRouteRoute: WorkspaceRouteRouteWithChildren,
   AdminRouteRoute: AdminRouteRouteWithChildren,
+  ClientRouteRoute: ClientRouteRouteWithChildren,
   GuidesIndexRoute: GuidesIndexRoute,
   LinkChatIndexRoute: LinkChatIndexRoute,
   GuidesSlugIndexRoute: GuidesSlugIndexRoute,

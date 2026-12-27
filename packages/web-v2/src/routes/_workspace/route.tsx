@@ -1,5 +1,6 @@
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 import { WorkspaceLoading } from "./-loading";
+import { useClientSeatOnly } from "./-client-seat";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "@/lib/navigation/router";
 import {
@@ -67,13 +68,21 @@ import { useShippedReleases } from "@/features/releases";
 import { TourLauncher } from "@/features/tours/components/tour-launcher";
 import { WORKSPACE_MAIN, WORKSPACE_PAGE_COLUMN } from "@/design/templates/workspace-frame";
 
+/** The shell, except for a client seat, which sees none of it (REQ-123), not even before it leaves. */
+function ClientSeatGate({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  return useClientSeatOnly(!!user) ? <WorkspaceLoading /> : children;
+}
+
 function WorkspaceLayout() {
   return (
     <ActiveOrgProvider>
       <SidebarProvider>
-        <WorkspaceShell>
-          <Outlet />
-        </WorkspaceShell>
+        <ClientSeatGate>
+          <WorkspaceShell>
+            <Outlet />
+          </WorkspaceShell>
+        </ClientSeatGate>
       </SidebarProvider>
     </ActiveOrgProvider>
   );
@@ -266,7 +275,6 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
   // the previous navigation already bounced to /login and came back: stop and say why, never again
   if (signInStopped) return <SignInStopped />;
-
   return (
     <ShellContext project={railProject} projectRef={railRef} tourRelease={tourRelease} dock={dock} openPalette={openPalette} searchPalette={searchPalette}>
     <div className="flex h-dvh overflow-hidden bg-shell" data-print="frame" data-shell>

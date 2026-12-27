@@ -1,0 +1,30 @@
+{
+  "en": {
+    "clientSeat.answer": "Your answer",
+    "clientSeat.expected": "Expected {date}",
+    "clientSeat.failed": "Could not load",
+    "clientSeat.latest": "Latest {date}",
+    "clientSeat.loading": "Loading",
+    "clientSeat.news": "What's new",
+    "clientSeat.noDate": "No date yet",
+    "clientSeat.noNews": "Nothing new",
+    "clientSeat.noRequests": "No requests yet",
+    "clientSeat.noSeat": "No project here",
+    "clientSeat.notYet": "Not yet",
+    "clientSeat.nothingWaiting": "Nothing right now",
+    "clientSeat.requests": "My requests",
+    "clientSeat.send": "Send",
+    "clientSeat.signOut": "Sign out",
+    "clientSeat.since": "Since {date}",
+    "clientSeat.status.answered": "Answered",
+    "clientSeat.status.declined": "Not planned",
+    "clientSeat.status.in_progress": "In progress",
+    "clientSeat.status.live": "Live",
+    "clientSeat.status.received": "Received",
+    "clientSeat.status.testing": "Ready to test",
+    "clientSeat.test": "Please test",
+    "clientSeat.waiting": "Waiting on you",
+    "clientSeat.whatIsWrong": "What is wrong",
+    "clientSeat.works": "Works"
+  }
+}
