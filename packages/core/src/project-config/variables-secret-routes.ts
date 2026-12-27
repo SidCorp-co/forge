@@ -1,7 +1,4 @@
-// A sensitive value named `secret://<scope>/<name>` is written at the variables door (ISS-2321):
-// PUT stores it, PATCH merges the sign-in keys into the object it holds. A testing profile's actor
-// secret is tried at the environment naming that profile before it is kept (ISS-937,
-// `secret-write.ts`); `signIn` says which. Neither answer carries the value.
+// Writes of a `secret://<scope>/<name>` value (ISS-2321); neither answer carries the value.
 
 import { secretRefOf } from '@forge/contracts/project-config';
 import { SUPPORT_OWNER_CREDENTIAL_SCOPE } from '@forge/contracts/support';
@@ -33,7 +30,6 @@ const secretParam = zValidator(
   ),
 );
 const secretBody = z.strictObject({ value: z.string().min(1).max(SECRET_VALUE_MAX) });
-// the keys in `set` are judged by name in the handler (`mergeSetRefusals`), never echoed
 const mergeBody = z.strictObject({ set: z.record(z.string(), z.unknown()) });
 const ADMIN = requiresOnParam('project.admin', 'id');
 
@@ -48,11 +44,9 @@ const reserved = (detail: string) => [
   { code: 'SECRET_SCOPE_RESERVED' as const, path: '/scope', detail },
 ];
 
-/** The owner's credential for a product is kept at its own door, which checks its shape (ISS-1013). */
 const ownerScopeSays = (id: string, done: 'written' | 'removed') =>
   `\`${SUPPORT_OWNER_CREDENTIAL_SCOPE}\` holds the owner's credential a support room acts in a product with, and it is ${done} only at ${done === 'written' ? 'PUT' : 'DELETE'} /api/projects/${id}/support/owner-credentials/<support-api binding id>.`;
 
-/** The scopes no secret door writes, refused naming the door that does; null for any other. */
 function reservedScope(c: Context, id: string, scope: string) {
   if (scope === VARIABLE_SECRET_SCOPE) {
     return refused(
@@ -76,9 +70,6 @@ const vaultUnset = (code: string) =>
     cause: { code },
   });
 
-// a testing profile's actor secret is tried at the environment naming that profile before it is
-// kept: refused SECRET_DOES_NOT_SIGN_IN where the environment answers no session, stored and
-// flagged on the profile where it cannot answer (ISS-937, `secret-write.ts`); `signIn` says which
 variableSecretRoutes.put(
   '/:id/variables/secrets/:scope/:name',
   secretParam,
@@ -119,10 +110,6 @@ variableSecretRoutes.put(
   },
 );
 
-// a stored secret gains keys without its value being read or retyped (ISS-1140): core merges `set`
-// (`loginRoute`, `loginBody`, `tokenPath`, `signInOrigin`, `storageKey`, `storage`, `storageOrigin`; ISS-1140, ISS-1141,
-// ISS-1145, ISS-1146, ISS-1576) into the JSON object it holds, then writes and checks it as the PUT does,
-// answering what the PUT answers and never the value, its keys' values or its length
 variableSecretRoutes.patch(
   '/:id/variables/secrets/:scope/:name',
   secretParam,

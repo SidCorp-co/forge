@@ -39,7 +39,7 @@ export function profileValueDoor(profileId: string, profile: TestingProfile) {
   return {
     route,
     doors,
-    says: `a value is read one actor or service at a time, at ${route} (or service=<service>), by the running job or declared run that judges with it; ${RUN_ID_IS}. No other route serves a value.`,
+    says: `a value is read one actor or service at a time, at ${route} (or service=<service>), by the running job or declared run that judges with it; ${RUN_ID_IS}. No other route serves a value. \`forge-runner judge-exec\` runs a command with one without showing it.`,
   };
 }
 

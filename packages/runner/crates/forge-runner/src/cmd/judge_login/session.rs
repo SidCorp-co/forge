@@ -590,7 +590,6 @@ pub(crate) fn header_line(session: &Session) -> String {
     }
 }
 
-/// The session's bearer token, or else its cookies as a `Cookie:` value.
 pub(crate) fn parts_of(session: &Session) -> (Option<String>, Option<String>) {
     let cookie = (!session.cookies.is_empty()).then(|| {
         session
@@ -603,7 +602,6 @@ pub(crate) fn parts_of(session: &Session) -> (Option<String>, Option<String>) {
     (session.bearer.clone(), cookie)
 }
 
-/// Every value of the session that signs a request in, for a caller that replaces them in output.
 pub(crate) fn values_of(session: &Session) -> Vec<String> {
     let (token, cookie) = parts_of(session);
     token

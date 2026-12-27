@@ -31,7 +31,6 @@ enum Command {
     /// storage state); prints their paths, never a value.
     #[command(name = "judge-login")]
     JudgeLogin(cmd::judge_login::Args),
-    /// Run one command with a testing service's credential or an actor's session, never shown.
     #[command(name = "judge-exec")]
     JudgeExec(cmd::judge_login::exec::Args),
     /// Pair this device with Forge via browser approval (OAuth device flow).

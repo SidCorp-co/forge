@@ -12,7 +12,7 @@
 //!
 //! A `--service` is refused by name: a service's credential (an API key, a database login) is the
 //! key itself, not a sign-in, and cannot be narrowed to a session; writing it to a file is the defect
-//! this command was rebuilt to remove. [`exec`] hands it to one command instead (ISS-2322).
+//! this command was rebuilt to remove.
 
 pub mod exec;
 mod session;
@@ -108,14 +108,12 @@ pub(crate) fn named(
     Ok(actor.to_string())
 }
 
-/// The one actor or service a read names.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Choice {
     Actor(String),
     Service(String),
 }
 
-/// `judge-exec`'s choice: an actor or a service, held to the same names as [`named`].
 pub(crate) fn named_choice(
     profile: &str,
     actor: Option<&str>,
@@ -261,8 +259,7 @@ fn record_on(run: &str, dir: &Path) -> Result<PathBuf, String> {
     judge_dir::record(&led, run, dir)
 }
 
-/// Read the one secret `choice` names as the run declared over this checkout, and the run read as.
-/// A refusal from core names the profile's actors and services, never a value, so it is said whole.
+/// Core's refusal names actors and services, never a value, so it is said whole.
 pub(crate) async fn read(
     ctx: &Ctx,
     profile: &str,

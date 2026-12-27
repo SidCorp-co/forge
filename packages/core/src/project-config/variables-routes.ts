@@ -195,7 +195,6 @@ const fromOf = (c: Context): string =>
     200,
   );
 
-// GET is the door the requirement names (REQ-146 BC-2); POST is what the page's Reveal action sends.
 for (const method of ['get', 'post'] as const) {
   variableRoutes[method](
     '/:id/variables/:variable/reveal',

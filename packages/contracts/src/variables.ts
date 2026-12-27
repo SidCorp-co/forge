@@ -175,7 +175,6 @@ export interface VariableView {
 	/** A keyed digest of the value: equal values read equal, and no value can be read back from it. */
 	fingerprint: string;
 	version: number;
-	/** On a named secret: the doors a run or the master reads its value at; empty where none does. */
 	valueAt?: string[];
 	/** The value, for a plain or file variable read by a person holding env.manage; null otherwise. */
 	value: string | null;

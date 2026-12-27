@@ -1,8 +1,4 @@
-// Adding a value, or changing one (REQ-80 BC-2, REQ-146 BC-6): an environment variable by its key, or
-// a secret by `scope/name`, which is always sensitive and on every environment. Key and scope are
-// fixed once it exists; a value
-// left blank on an edit keeps the stored one. Core refuses what the scope cannot hold (a protected
-// variable on a non-production environment, a short secret) and the refusal is shown as it says it.
+// Adding or changing a value: a variable by key, a secret by `scope/name` (REQ-146 BC-6).
 import { VARIABLE_KEY, type VariableType, type VariableView } from "@forge/contracts/variables";
 import { useState } from "react";
 import { Banner, Button, Checkbox, Field, Input, NativeSelect, Textarea } from "@/design";
@@ -17,7 +13,6 @@ import { TYPE_LABEL, variableLabel } from "./variable-labels";
 
 const ALL = "";
 
-/** Why a new key cannot be added: a secret is `scope/name` and not already held, a variable a shell name. */
 function keyProblem(key: string, rows: VariableView[]): ProductCopyKey | null {
 	if (key === "") return null;
 	if (!key.includes("/")) return VARIABLE_KEY.test(key) ? null : "settings.project.variables.keyRule";
@@ -48,7 +43,6 @@ export function VariableForm({
 	const [type, setType] = useState<VariableType>(editing?.type ?? "secret");
 	const [isProtected, setIsProtected] = useState(editing?.protected ?? false);
 	const [value, setValue] = useState("");
-	// a named secret: `scope/name` when adding, the row's ref when changing
 	const named = editing ? editing.ref !== null : key.includes("/");
 	const write = editing ? update : named ? writeSecret : create;
 	const problem = editing ? null : keyProblem(key, rows);

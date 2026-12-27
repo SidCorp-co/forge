@@ -1,11 +1,5 @@
-//! `forge-runner judge-exec <profile> --actor <a> | --service <s> -- <command>`: run one command
-//! with a testing secret or a signed-in session, without the judge holding the value (ISS-2322).
-//!
-//! The one secret is read as `judge-login` reads it (same door, same declared run, same audit) and
-//! is spent inside this process: a service's credential goes to the child's environment as it is, an
-//! actor's signs in first and only the session does. Nothing is written to a file, the value is never
-//! an argument of the command, and what the child prints is passed on with every form of the value
-//! replaced by [`REDACTED`].
+//! One command run with a testing secret or session the judge never holds (ISS-2322): the value
+//! goes by environment or stdin, never argv or a file, and is replaced in what the command prints.
 
 use std::collections::BTreeSet;
 use std::process::Stdio;
@@ -19,9 +13,7 @@ use super::{environment_named, named_choice, secret_of, session, Choice};
 use crate::cmd::Ctx;
 
 pub(crate) const REDACTED: &str = "[redacted]";
-/// A part of a secret shorter than this is not replaced: it would blank ordinary output.
 const MIN_NEEDLE: usize = 4;
-/// The keys of a secret's object that say where and how to sign in, never a credential.
 const NOT_SECRET: [&str; 10] = [
     "kind",
     "host",
@@ -35,40 +27,50 @@ const NOT_SECRET: [&str; 10] = [
     "storageOrigin",
 ];
 
-/// Run one command with a testing service's credential or an actor's signed-in session. A service
-/// sets `FORGE_SECRET` (and `FORGE_SECRET_<KEY>` per key of an object); an actor sets
-/// `FORGE_SESSION_HEADER`, `FORGE_SESSION_TOKEN` or `FORGE_SESSION_COOKIE`, and
-/// `FORGE_SESSION_ORIGIN`. Read them inside the command (`sh -c '… "$FORGE_SECRET"'`). What the
-/// command prints has the value replaced.
 #[derive(ClapArgs)]
+#[command(
+    about = "Run one command with a testing service's credential or an actor's session, never shown",
+    long_about = "Run one command with a testing service's credential or an actor's signed-in session. \
+A service sets FORGE_SECRET (and FORGE_SECRET_<KEY> per key of an object); an actor sets \
+FORGE_SESSION_HEADER, FORGE_SESSION_TOKEN or FORGE_SESSION_COOKIE, and FORGE_SESSION_ORIGIN. Read \
+them inside the command (sh -c '... \"$FORGE_SECRET\"'). What the command prints has the value \
+replaced."
+)]
 pub struct Args {
-    /// The testing profile the environment you judge names.
+    #[arg(help = "The testing profile the environment you judge names")]
     pub profile: String,
-    /// Sign in as this actor and hand the command the session.
-    #[arg(long, conflicts_with = "service", required_unless_present = "service")]
+    #[arg(
+        long,
+        conflicts_with = "service",
+        required_unless_present = "service",
+        help = "Sign in as this actor and hand the command the session"
+    )]
     pub actor: Option<String>,
-    /// Hand the command this service's credential.
-    #[arg(long)]
+    #[arg(long, help = "Hand the command this service's credential")]
     pub service: Option<String>,
-    /// Also set NAME to the value (or token or cookie), or NAME=KEY to one key of it. Repeatable.
-    #[arg(long = "as", value_name = "NAME[=KEY]")]
+    #[arg(
+        long = "as",
+        value_name = "NAME[=KEY]",
+        help = "Also set NAME to the value (or token or cookie), or NAME=KEY to one key of it"
+    )]
     pub as_vars: Vec<String>,
-    /// Write the value (an actor's: the header line) to the command's standard input, as
-    /// `curl -H @-` reads it, so it is never an argument.
-    #[arg(long)]
+    #[arg(
+        long,
+        help = "Write the value (an actor's: the header line) to the command's standard input, as `curl -H @-` reads it"
+    )]
     pub stdin: bool,
-    /// The run to read as; default `self`, the run declared over this checkout.
-    #[arg(long, default_value = "self")]
+    #[arg(long, default_value = "self", help = "The run to read as")]
     pub run: String,
-    /// The environment to read, for a run over an issue whose work has not landed.
-    #[arg(long)]
+    #[arg(long, help = "The environment to read, for a run over unlanded work")]
     pub environment: Option<String>,
-    /// The command and its arguments, after `--`.
-    #[arg(last = true, required = true)]
+    #[arg(
+        last = true,
+        required = true,
+        help = "The command and its arguments, after `--`"
+    )]
     pub command: Vec<String>,
 }
 
-/// What the child is given, and what is replaced in what it prints.
 pub(crate) struct Handoff {
     env: Vec<(String, String)>,
     stdin: Option<String>,
@@ -83,7 +85,6 @@ fn env_name(s: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// `--as` as (variable, key), refused by name where the variable is no environment name.
 pub(crate) fn as_vars(given: &[String]) -> Result<Vec<(String, Option<String>)>, String> {
     given
         .iter()
@@ -102,7 +103,6 @@ pub(crate) fn as_vars(given: &[String]) -> Result<Vec<(String, Option<String>)>,
         .collect()
 }
 
-/// Every string of `v` under a key that is not in [`NOT_SECRET`].
 fn leaves(v: &Value, key: &str, into: &mut BTreeSet<String>) {
     match v {
         Value::String(s) if !NOT_SECRET.contains(&key) => {
@@ -114,8 +114,6 @@ fn leaves(v: &Value, key: &str, into: &mut BTreeSet<String>) {
     }
 }
 
-/// Every form of each secret string a command is likely to print it in: as it is, line by line,
-/// JSON-escaped, percent-encoded and base64 (alone, and `account:password` as Basic sends it).
 fn needles_of(values: impl IntoIterator<Item = String>) -> Vec<Vec<u8>> {
     let mut all = BTreeSet::new();
     for v in values {
@@ -130,7 +128,6 @@ fn needles_of(values: impl IntoIterator<Item = String>) -> Vec<Vec<u8>> {
             all.insert(base64::engine::general_purpose::STANDARD.encode(part));
             all.insert(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(part));
         }
-        // the password inside a connection string
         if let Some(pass) = reqwest::Url::parse(&v).ok().and_then(|u| {
             u.password()
                 .filter(|p| p.len() >= MIN_NEEDLE)
@@ -154,7 +151,6 @@ fn percent(s: &str) -> String {
         .collect()
 }
 
-/// A service's credential handed over as it is stored.
 pub(crate) fn service_handoff(
     value: &str,
     wanted: &[(String, Option<String>)],
@@ -208,7 +204,6 @@ pub(crate) fn service_handoff(
     })
 }
 
-/// A session handed over; the password that made it is only ever a needle.
 pub(crate) fn session_handoff(
     stored: &str,
     signed_in: &session::Session,
@@ -249,7 +244,6 @@ pub(crate) fn session_handoff(
     let mut secret: BTreeSet<String> = session::values_of(signed_in).into_iter().collect();
     secret.insert(stored.to_string());
     if let Ok(o) = serde_json::from_str::<Value>(stored) {
-        // the account is named in ordinary results and is no credential
         if let Some(p) = o.get("password").and_then(Value::as_str) {
             secret.insert(p.to_string());
             for k in ["email", "username", "login", "identifier"] {
@@ -320,7 +314,6 @@ async fn relay(
     }
 }
 
-/// Run `command` with what `handoff` holds; its exit code, or 128 + the signal that ended it.
 pub(crate) async fn spawn(
     command: &[String],
     handoff: Handoff,
@@ -351,7 +344,6 @@ pub(crate) async fn spawn(
     let pipe = child.stdin.take();
     let feed = async {
         if let (Some(mut pipe), Some(value)) = (pipe, handoff.stdin.as_ref()) {
-            // a command that exits without reading closes the pipe, which is its own business
             let _ = pipe.write_all(value.as_bytes()).await;
         }
     };
@@ -377,7 +369,6 @@ pub(crate) async fn spawn(
     Ok(status.code().unwrap_or(1))
 }
 
-/// The handoff for core's answer to the read: a service's value, or the session an actor's signs in.
 pub(crate) async fn handoff_of(
     answer: &Value,
     choice: &Choice,
