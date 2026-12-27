@@ -82,6 +82,7 @@ export function deliveryOf(list: Pick<IssueStandingList, 'issues' | 'counts'>): 
       tallyOf(list.issues, (i) => i.status),
     ),
     running: list.issues.filter((i) => i.standing.inFlight).length,
+    atRisk: list.issues.filter((i) => i.standing.times.stuck !== null).length,
     issues: newest.slice(0, PROJECT_HOME_ISSUES).map((i) => ({
       key: i.key,
       title: i.title,

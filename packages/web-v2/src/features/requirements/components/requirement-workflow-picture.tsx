@@ -10,7 +10,7 @@
 
 import { Link } from "@/lib/navigation/router";
 import { type ReactNode, useMemo, useState } from "react";
-import { Disclosure, NativeSelect } from "@/design";
+import { Disclosure, Select } from "@/design";
 import { templateFor } from "@/features/workflows";
 import { presentTrace } from "@/features/workflows";
 import { WorkflowCanvas } from "@/features/workflows";
@@ -69,10 +69,10 @@ export function WorkflowPicture({ projectId, slug, traced }: { projectId: string
     <Figure alt={alt} kind="workflow" by={head}>
       {traced.length > 1 ? (
         <div className="w-full max-w-80">
-          <NativeSelect
+          <Select
             aria-label={t("requirements.picture.workflow.choose")}
             value={w.workflowId}
-            onChange={(e) => setChosen(e.target.value)}
+            onChange={(v) => setChosen(v)}
             options={traced.map((x) => ({ value: x.workflowId, label: x.title }))}
           />
         </div>

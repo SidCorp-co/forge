@@ -5,7 +5,7 @@
 // template's default or runs the query unfiltered; a value of the wrong type is core's to refuse.
 
 import { builtinReportTemplate } from "@forge/contracts/report-template-builtins";
-import { Checkbox, Field, Input, NativeSelect } from "@/design";
+import { Checkbox, Field, Input, Select } from "@/design";
 import type { TemplateListing } from "../api";
 
 export type TemplateParamValues = Record<string, string | boolean>;
@@ -46,10 +46,10 @@ export function TemplatePicker({
 }) {
   return (
     <Field label={label} htmlFor={id}>
-      <NativeSelect
+      <Select
         id={id}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(v) => onChange(v)}
         options={[...extra, ...templates.map((t) => ({ value: t.id, label: t.title }))]}
       />
     </Field>

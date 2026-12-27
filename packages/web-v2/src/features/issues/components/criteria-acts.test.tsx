@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import { type Call, fakeCore, renderWithQuery } from "@/test/render";
 import type { IssueDetail } from "../types";
 import { IssueCriteria } from "./issue-criteria";
+import { pick } from "@/test/pick";
 
 const LIVE = "0d91ae7c74f70295ede115463b17559e650b5207";
 const SHIPPED = "33637c612ef15be6f924520c0d201a0889d8ed7e";
@@ -226,7 +227,7 @@ describe("recording a verdict from a criterion row", () => {
     renderWithQuery(<IssueCriteria issue={issue()} checklist={[]} canWrite />);
     const { user, form } = await openJudge(1);
     await within(form).findByDisplayValue(LIVE);
-    await user.selectOptions(await within(form).findByRole("combobox", { name: "Attached to this issue" }), "report-1440.png");
+    await pick(await within(form).findByRole("combobox", { name: "Attached to this issue" }), "report-1440.png");
     await user.click(screen.getByRole("button", { name: "Record verdict" }));
     await waitFor(() => expect(verdictPosted(calls)).toMatchObject({ verdict: "pass", evidence: ["report-1440.png"] }));
     expect(calls.some((c) => c.method === "POST" && c.path === "/issues/i1/attachments")).toBe(false);

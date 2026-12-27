@@ -9,6 +9,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CanvasHighlight } from "@/features/workflows";
 import { BOARD, CHART, core, detail, FLOW, PROJECT, page, picture, sentPictures, TABLE } from "@/test/requirement-pictures";
+import { pick } from "@/test/pick";
 
 vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/projects/hop/requirements/REQ-1", useParams: () => ({ slug: "hop" }) }));
 
@@ -131,7 +132,7 @@ describe("a project.write holder sets the kind and draws the picture on the page
     page(detail({}));
     expect(await screen.findByTestId("picture-empty")).toHaveTextContent("No picture");
     fireEvent.click(await screen.findByRole("button", { name: "Set up" }));
-    fireEvent.change(await screen.findByRole("combobox", { name: "What this requirement is" }), { target: { value: "rule" } });
+    await pick(await screen.findByRole("combobox", { name: "What this requirement is" }), "Rule");
     await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toEqual([{ method: "PUT", path: `/projects/${PROJECT}/requirements/REQ-1/revisions/1/kind`, body: { kind: "rule" } }]));
     expect(await screen.findByText("No table")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Draw the example table" })).toBeInTheDocument();

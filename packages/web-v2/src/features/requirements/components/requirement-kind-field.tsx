@@ -8,7 +8,7 @@
 
 import { kindTakesPicture, type RequirementKind, type RequirementPictureView } from "@forge/contracts/requirement-pictures";
 import { useState } from "react";
-import { ConfirmDialog, Field, NativeSelect } from "@/design";
+import { ConfirmDialog, Field, Select } from "@/design";
 import { formatApiError } from "@/lib/api/error";
 import { namedRefusals } from "@/lib/api/refusals";
 import { useCopy } from "@/lib/i18n/interface-language";
@@ -55,11 +55,11 @@ export function KindField({
   return (
     <div className="w-55">
       <Field label={t("requirements.picture.edit.kind")} hint={held ? t("requirements.picture.edit.kindHeld") : undefined} error={plainRefusal(write.error) ?? refused}>
-        <NativeSelect
+        <Select
           value={kind ?? ""}
           disabled={write.isPending || held}
-          onChange={(e) => {
-            const next = KINDS.find((k) => k === e.target.value) ?? null;
+          onChange={(v) => {
+            const next = KINDS.find((k) => k === v) ?? null;
             if (next === kind) return;
             if (dropsPicture(picture, next)) setAsked(next);
             else send(next);

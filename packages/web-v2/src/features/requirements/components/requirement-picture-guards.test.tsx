@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CanvasHighlight } from "@/features/workflows";
 import { BOARD, CHECKOUT_LINK, core, detail, FLOW, page, picture, puts, refusing, TABLE } from "@/test/requirement-pictures";
 import type { Call } from "@/test/render";
+import { pick } from "@/test/pick";
 
 vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/projects/hop/requirements/REQ-1", useParams: () => ({ slug: "hop" }) }));
 
@@ -77,7 +78,7 @@ describe("a kind change that would drop a drawn picture asks first (criteria 14,
     const k = kindWriter();
     const calls = core("member", k.write);
     page(k.now());
-    fireEvent.change(await screen.findByRole("combobox", { name: "What this requirement is" }), { target: { value: "screen" } });
+    await pick(await screen.findByRole("combobox", { name: "What this requirement is" }), "Screen");
     const ask = await screen.findByRole("alertdialog");
     expect(ask).toHaveTextContent("Make this a screen requirement?");
     expect(ask).toHaveTextContent("Removes the example table Lan drew");
@@ -85,14 +86,14 @@ describe("a kind change that would drop a drawn picture asks first (criteria 14,
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(puts(calls)).toEqual([]);
     expect(screen.getByRole("figure", { name: TABLE.alt })).toBeInTheDocument();
-    expect(kindField()).toHaveValue("rule");
+    expect(kindField()).toHaveTextContent("Rule");
   });
 
   it("sends the kind only on the dialog's change, and the picture then leaves as core says", async () => {
     const k = kindWriter();
     const calls = core("member", k.write);
     page(k.now());
-    fireEvent.change(await screen.findByRole("combobox", { name: "What this requirement is" }), { target: { value: "screen" } });
+    await pick(await screen.findByRole("combobox", { name: "What this requirement is" }), "Screen");
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Change it and remove the picture" }));
     await waitFor(() => expect(puts(calls)).toEqual([{ path: "revisions/1/kind", body: { kind: "screen" } }]));
     expect(await screen.findByText("No wireframe")).toBeInTheDocument();
@@ -103,7 +104,7 @@ describe("a kind change that would drop a drawn picture asks first (criteria 14,
     picture(detail({ kind: "screen" }));
     // no picture: what it is opens on demand, beside the one line saying none is drawn (ISS-1109)
     fireEvent.click(await screen.findByRole("button", { name: "Set up" }));
-    fireEvent.change(await screen.findByRole("combobox", { name: "What this requirement is" }), { target: { value: "rule" } });
+    await pick(await screen.findByRole("combobox", { name: "What this requirement is" }), "Rule");
     await waitFor(() => expect(puts(calls)).toEqual([{ path: "revisions/1/kind", body: { kind: "rule" } }]));
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });

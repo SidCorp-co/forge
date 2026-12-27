@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import { safeAttachmentName } from "@forge/contracts/attachments";
 import type { JudgedBuild } from "@forge/contracts/verdict-identity";
-import { Button, ConfirmDialog, Field, Input, NativeSelect, SegmentedControl, Textarea } from "@/design";
+import { Button, ConfirmDialog, Field, Input, Select, SegmentedControl, Textarea } from "@/design";
 import { formatApiError } from "@/lib/api/error";
 import { RefusalLine } from "@/lib/api/refusal-line";
 import { useCopy } from "@/lib/i18n/interface-language";
@@ -120,10 +120,10 @@ export function RecordVerdict({ issueId, row }: { issueId: string; row: Criterio
             </Field>
             {taken.length > 0 ? (
               <Field label={t("issues.verdictAct.attached")}>
-                <NativeSelect
+                <Select
                   value={cited}
-                  onChange={(e) => {
-                    setCited(e.target.value);
+                  onChange={(v) => {
+                    setCited(v);
                     setScreenshot(null);
                     setPicker((k) => k + 1);
                   }}

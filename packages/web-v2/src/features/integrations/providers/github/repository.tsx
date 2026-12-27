@@ -1,5 +1,5 @@
 
-import { Banner, Button, PageSection, PageSectionBody, PageSectionHeader, PageSectionTitle, Field, NativeSelect, Spinner } from "@/design";
+import { Banner, Button, PageSection, PageSectionBody, PageSectionHeader, PageSectionTitle, Field, Select, Spinner } from "@/design";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { useMemo, useState } from "react";
@@ -97,9 +97,9 @@ function RepositoryField({
   return (
     <>
       <Field label={t("integrations.github.repository")}>
-        <NativeSelect
+        <Select
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(v) => onChange(v)}
           aria-label={t("integrations.github.repository")}
           options={[{ value: "", label: t("integrations.github.chooseRepo") }, ...options]}
         />

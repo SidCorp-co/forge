@@ -19,14 +19,7 @@ import { useCopy } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
 import { cn } from "@/lib/utils/cn";
 import { dockSections } from "../grouping";
-import {
-  type ListedConversation,
-  useArchiveConversation,
-  useConversationsAcrossProjects,
-  useDeleteConversation,
-  usePinConversation,
-  useRenameConversation,
-} from "../hooks";
+import { type ListedConversation, useArchiveConversation, useConversationsAcrossProjects, useDeleteConversation, usePinConversation, useRenameConversation, usePageRooms, withPageRooms } from "../hooks";
 import type { ChatTarget } from "@/features/chat-dock";
 import { conversationTitle } from "../types";
 import { ConversationListItem } from "./conversation-row";
@@ -237,7 +230,8 @@ export function ConversationList({
   const pin = usePinConversation();
 
   const byId = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
-  const rows = filterConversations(list.rows, { filter, search, untitled });
+  const pageRooms = usePageRooms(current?.id ?? null, pageKey, archived);
+  const rows = filterConversations(withPageRooms(list.rows, pageRooms.rows), { filter, search, untitled });
   const filtered = picked !== null || archived;
   const leave = (id: string) => {
     if (id === conversationId) onSelect(current ? { kind: "draft", projectId: current.id } : { kind: "people" });

@@ -1,6 +1,6 @@
 
 import { type FormEvent, useState } from "react";
-import { Button, Field, Input, NativeSelect, Textarea } from "@/design";
+import { Button, Field, Input, Select, Textarea } from "@/design";
 import { enumLabel } from "@/design/vocabulary";
 import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
 import type { ScheduleInput, ScheduleKind, ScheduleRow } from "@/features/automation/schedule-types";
@@ -59,12 +59,12 @@ export function ScheduleForm({
         <Input id={`${testId}-cron`} className="font-mono" placeholder={t("schedules.form.whenPlaceholder")} value={cron} onChange={(e) => setCron(e.target.value)} required />
       </Field>
       <Field label={t("schedules.form.kind")} htmlFor={`${testId}-kind`}>
-        <NativeSelect
+        <Select
           id={`${testId}-kind`}
           options={kindOptions}
           value={kind}
           disabled={!!initial}
-          onChange={(e) => setKind(e.target.value as ScheduleKind)}
+          onChange={(v) => setKind(v as ScheduleKind)}
         />
       </Field>
       {carriesBody ? (

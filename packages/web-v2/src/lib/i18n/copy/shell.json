@@ -88,7 +88,7 @@
     "shell.bell.stillOpen": "{open} of {total} still open",
     "shell.bell.unread": "Couldn't load notifications.",
     "shell.chat.emptyTitle": "New conversation",
-    "shell.chat.loading": "loading conversation…",
+    "shell.chat.loading": "Loading conversation…",
     "shell.chat.members": "Who is in this room",
     "shell.chat.onboardingPlaceholder": "Message the onboarding job…",
     "shell.chat.sees": "Sees {what}",

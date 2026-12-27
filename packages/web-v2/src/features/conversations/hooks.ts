@@ -51,6 +51,27 @@ export function useConversationsAcrossProjects(projectIds: string[], archived = 
   };
 }
 
+const ROOMED_PAGE = /^REQ-[1-9]\d*$/;
+
+export function usePageRooms(projectId: string | null, pageKey: string | null, archived = false) {
+  const about = pageKey !== null && ROOMED_PAGE.test(pageKey) ? pageKey : null;
+  const q = useQuery({
+    queryKey: ["conversations", "list", projectId, "about", about, archived],
+    queryFn: () => conversationsApi.about(projectId as string, about as string, archived),
+    enabled: !!projectId && !!about,
+    retry: false,
+  });
+  return {
+    rows: (q.data?.items ?? []).map((row): ListedConversation => ({ ...row, projectId: projectId as string })),
+    settled: !projectId || !about || !q.isLoading,
+  };
+}
+
+export function withPageRooms(rows: readonly ListedConversation[], page: readonly ListedConversation[]): ListedConversation[] {
+  const listed = new Set(rows.map((r) => r.id));
+  return [...rows, ...page.filter((r) => !listed.has(r.id))].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
 /**
  * One project's live rooms, newest first: the read `useConversationsAcrossProjects` makes for that
  * project, under its key, so the dock choosing a room and the list showing it share one cache.

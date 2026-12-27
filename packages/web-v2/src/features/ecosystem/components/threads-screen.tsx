@@ -1,6 +1,6 @@
 
 import { Link } from "@/lib/navigation/router";
-import { Badge, type BadgeProps, Button, NativeSelect, PageTitle, ProjectMark, SegmentedControl, Tooltip } from "@/design";
+import { Badge, type BadgeProps, Button, Select, PageTitle, ProjectMark, SegmentedControl, Tooltip } from "@/design";
 import { readingOf, refusalsOf } from "@/lib/api/refusals";
 import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
 import { type Copy, copyLocale } from "@/lib/i18n/product-copy";
@@ -184,7 +184,7 @@ function Row({ row, ctx }: { row: InboxRow; ctx: Ctx }) {
   );
 }
 
-function Select({
+function ThreadFilter({
   label,
   value,
   options,
@@ -198,11 +198,12 @@ function Select({
   const t = useCopy();
   return (
     <span className="w-37.5">
-      <NativeSelect
+      <Select
         aria-label={label}
-        className="py-1 pl-2.5 text-12 font-semibold"
+        compact
+        className="font-semibold"
         value={value}
-        onChange={(e) => onChange(e.target.value || null)}
+        onChange={(v) => onChange(v || null)}
         options={[{ value: "", label: t("ecosystem.threads.filterAll", { label }) }, ...options]}
       />
     </span>
@@ -241,14 +242,14 @@ function ViewBar({
         options={INBOX_VIEWS.map((v) => ({ value: v, label: inboxLabel(v, t), title: inboxTip(v, t), ...(COUNTED.has(v) ? { count: count(v) } : {}) }))}
       />
       <span className="ml-auto flex flex-wrap gap-2">
-        <Select label={t("ecosystem.threads.filter.type")} value={filters.type ?? ""} onChange={(v) => onParam("type", v)} options={DOCUMENT_TYPES.map((d) => ({ value: d, label: typeLabel(d, t) }))} />
-        <Select
+        <ThreadFilter label={t("ecosystem.threads.filter.type")} value={filters.type ?? ""} onChange={(v) => onParam("type", v)} options={DOCUMENT_TYPES.map((d) => ({ value: d, label: typeLabel(d, t) }))} />
+        <ThreadFilter
           label={t("ecosystem.threads.filter.ecosystem")}
           value={filters.ecosystem ?? ""}
           onChange={(v) => onParam("ecosystem", v)}
           options={read.ecosystems.map((e) => ({ value: e.id, label: e.name }))}
         />
-        <Select
+        <ThreadFilter
           label={t("ecosystem.threads.filter.project")}
           value={filters.project ?? ""}
           onChange={(v) => onParam("project", v)}

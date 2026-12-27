@@ -1,7 +1,7 @@
 
 import { FEEDBACK_TARGET_TYPES, type FeedbackEndpointContractType } from "@forge/contracts/feedback";
 import { useEffect, useId, useState } from "react";
-import { enumLabel, Input, NativeSelect } from "@/design";
+import { enumLabel, Input, Select } from "@/design";
 import { type IssuePick, IssuePicker } from "@/features/issue-picker";
 import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
 import type { ProductCopyKey } from "@/lib/i18n/product-copy";
@@ -91,10 +91,10 @@ export function TargetPicker({
   return (
     <span className="grid gap-1">
       <span className="flex gap-2">
-        <NativeSelect
+        <Select
           aria-label={t("feedback.target.typeAria")}
           value={type}
-          onChange={(e) => onType(e.target.value as PickableTarget)}
+          onChange={(v) => onType(v as PickableTarget)}
           options={kinds.map((k) => ({ value: k, label: enumLabel("feedbackTarget", k, language) }))}
         />
         {type === "issue" ? (

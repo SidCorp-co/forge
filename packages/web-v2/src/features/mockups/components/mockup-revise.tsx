@@ -1,6 +1,6 @@
 import { mockupKindOfFile } from "@forge/contracts/mockups";
 import { useRef, useState } from "react";
-import { Button, Input, NativeSelect } from "@/design";
+import { Button, Input, Select } from "@/design";
 import { RefusalLine } from "@/lib/api/refusal-line";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { fileBase64 } from "../api";
@@ -70,10 +70,10 @@ export function ReviseMockup({ projectId, m, onDone }: { projectId: string; m: M
                 {c.body}
                 <span className="block text-12 text-subtle">{pinWords(c.pin, t)}</span>
               </span>
-              <NativeSelect
+              <Select
                 aria-label={t("common.mockups.reviseSettle", { body: c.body })}
                 value={choice(c.id)}
-                onChange={(e) => setSettle((s) => ({ ...s, [c.id]: e.target.value as Settle }))}
+                onChange={(v) => setSettle((s) => ({ ...s, [c.id]: v as Settle }))}
                 options={[
                   { value: "answered", label: t("common.mockups.settleAnswered") },
                   { value: "resolved", label: t("common.mockups.settleResolved") },

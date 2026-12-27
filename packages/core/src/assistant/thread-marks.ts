@@ -183,6 +183,16 @@ async function roomsWithLiveAgentTurn(conversationIds: readonly string[]): Promi
   return live;
 }
 
+export async function requirementIdOfKey(projectId: string, key: string): Promise<string | null> {
+  const seq = Number(key.slice('REQ-'.length));
+  const [row] = await db
+    .select({ id: requirements.id })
+    .from(requirements)
+    .where(and(eq(requirements.projectId, projectId), eq(requirements.reqSeq, seq)))
+    .limit(1);
+  return row?.id ?? null;
+}
+
 /** What the conversation list and detail show the viewer beside each room: its kind, status and subject. */
 export async function threadMarks(
   rooms: readonly { id: string; requirementId: string | null; externalId: string | null }[],

@@ -33,7 +33,7 @@ function prematched(): string[] {
   const f = flow();
   if (!f) return ["no bind flow is drawn"];
   const wrong = sideways();
-  const selects = [...f.querySelectorAll<HTMLSelectElement>("select")].map((s) => s.value);
+  const selects = [...f.querySelectorAll<HTMLElement>("[role=combobox] [data-slot=select-value]")].map((s) => s.textContent);
   // projects are listed by name: Autoflow, Forge, Musetools
   if (JSON.stringify(selects) !== JSON.stringify(["SidCorp-co/autoflow", "SidCorp-co/forge"])) {
     wrong.push(`the drawer opens on ${JSON.stringify(selects)}, not Forge's and Autoflow's matches`);
@@ -52,6 +52,6 @@ window.__witness = {
     { name: "desktop-1440", width: 1440 },
     { name: "phone-390", width: 390 },
   ],
-  ready: () => Boolean(flow()?.querySelector("select")),
+  ready: () => Boolean(flow()?.querySelector("[role=combobox]")),
   stages: [{ name: "prematched", run: prematched }],
 };

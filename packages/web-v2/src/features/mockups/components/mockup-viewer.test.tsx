@@ -10,6 +10,7 @@ import { type Call, fakeCore, renderWithQuery } from "@/test/render";
 import type { MockupCommentView, MockupView } from "../types";
 import { MockupList } from "./mockups-panel";
 import { RequirementMockups } from "./requirement-mockups";
+import { pick } from "@/test/pick";
 
 const PAGE = "<!doctype html><button>0</button>";
 
@@ -285,7 +286,7 @@ describe("revisions (BC-3)", () => {
       },
     });
     const [, second] = within(form).getAllByRole("combobox");
-    fireEvent.change(second, { target: { value: "resolved" } });
+    await pick(second, "Resolved without a change");
     const notes = within(form).getAllByRole("textbox", {
       name: "Note (optional)",
     });

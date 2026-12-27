@@ -7,7 +7,7 @@
 import { FEEDBACK_LIMITS, FEEDBACK_REPORT_KINDS, type FeedbackReportResponse } from "@forge/contracts/feedback";
 import { SENSITIVE_DATA_LEVELS, type SensitiveDataLevel } from "@forge/contracts/data-policy";
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Checkbox, Dialog, enumLabel, Field, focusOnMount, NativeSelect, SegmentedControl, Textarea } from "@/design";
+import { Button, Checkbox, Dialog, enumLabel, Field, focusOnMount, Select, SegmentedControl, Textarea } from "@/design";
 import { useProjectDocument } from "@/features/project-config";
 import { type ProjectListItem, useCurrentProject } from "@/features/projects";
 import { placeRefusals } from "@/lib/api/field-refusals";
@@ -170,9 +170,9 @@ function ReportForm({
       </Field>
       {kindNeeded ? (
         <Field label={t("feedback.report.kind")} error={refused.at("kind")} required>
-          <NativeSelect
+          <Select
             value={kind}
-            onChange={(e) => setKind(FEEDBACK_REPORT_KINDS.find((k) => k === e.target.value) ?? "")}
+            onChange={(v) => setKind(FEEDBACK_REPORT_KINDS.find((k) => k === v) ?? "")}
             options={[{ value: "", label: t("feedback.report.kindPick") }, ...FEEDBACK_REPORT_KINDS.map((k) => ({ value: k, label: enumLabel("feedbackKind", k, language) }))]}
           />
         </Field>

@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { fakeCore, renderWithQuery } from "@/test/render";
 import { ReportSchedule } from "./report-schedule";
+import { pick } from "@/test/pick";
 
 const P = "p1";
 const ME = "11111111-1111-4111-8111-111111111111";
@@ -51,8 +52,7 @@ describe("scheduling a report template", () => {
     const calls = core();
     const user = userEvent.setup();
     renderWithQuery(<ReportSchedule projectId={P} />);
-    await screen.findByRole("option", { name: "Progress" });
-    await user.selectOptions(screen.getByLabelText("Report"), "progress");
+    await pick(screen.getByLabelText("Report"), "Progress");
     await user.type(screen.getByLabelText("Period, in days (compared with the period before)"), "7");
     await user.click(await screen.findByRole("checkbox", { name: "Me" }));
     await user.click(screen.getByRole("button", { name: "Send it every week" }));

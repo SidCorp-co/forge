@@ -55,7 +55,7 @@ import {
 import { decisionOutcomeRoutes } from './decision-outcome-routes.js';
 import { pinnedBy, roomTail } from './read.js';
 import { openWebConversation } from './service.js';
-import { threadMarks } from './thread-marks.js';
+import { requirementIdOfKey, threadMarks } from './thread-marks.js';
 
 const archivedQuery = z
   .union([z.literal('1'), z.literal('true'), z.literal('0'), z.literal('false')], {
@@ -71,6 +71,10 @@ const listQuerySchema = z
     pageSize: z.coerce.number().int().min(1).max(100).default(50),
     /** `1`/`true` lists ONLY the archived rooms; anything else lists only the live ones. */
     archived: archivedQuery,
+    subject: z
+      .string()
+      .regex(/^REQ-[1-9]\d{0,8}$/, 'subject names a requirement by its key, REQ-n')
+      .optional(),
   })
   .strict();
 
@@ -125,12 +129,17 @@ conversationRoutes.get(
   zValidator('query', listQuerySchema),
   requiresOnResolved('project.read', 'the project the query names as projectId'),
   async (c) => {
-    const { projectId, page, pageSize, archived } = c.req.valid('query');
+    const { projectId, page, pageSize, archived, subject } = c.req.valid('query');
     const userId = c.get('userId');
 
     requireDeclared(await loadProjectAccess(projectId, userId));
 
-    const rows = await listConversationsInProject(projectId, { archived });
+    let rows = await listConversationsInProject(projectId, { archived });
+    if (subject !== undefined) {
+      const requirementId = await requirementIdOfKey(projectId, subject);
+      if (!requirementId) throw notFound(`${subject} names no requirement of this project`);
+      rows = rows.filter((r) => r.requirementId === requirementId);
+    }
     // which rooms the caller sees is read for all of them at once, never room by room (ISS-1006)
     const [pinned, listable] = await Promise.all([
       pinnedBy(

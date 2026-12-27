@@ -1,7 +1,7 @@
 
 import { FEEDBACK_LIMITS, FEEDBACK_REPORT_KINDS, FEEDBACK_SEVERITIES } from "@forge/contracts/feedback";
 import { useState } from "react";
-import { Button, enumLabel, Field, Input, NativeSelect, statusReading, Textarea, focusOnMount } from "@/design";
+import { Button, enumLabel, Field, Input, Select, statusReading, Textarea, focusOnMount } from "@/design";
 import { placeRefusals } from "@/lib/api/field-refusals";
 import { RefusalLine } from "@/lib/api/refusal-line";
 import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
@@ -90,18 +90,18 @@ export function FeedbackForm({
       <div className="grid gap-3 sm:flex">
         <div className="sm:w-40 sm:flex-none">
           <Field label={t("feedback.form.kind")} error={refused.at("kind")}>
-            <NativeSelect
+            <Select
               value={kind}
-              onChange={(e) => setKind(e.target.value as FeedbackReportKind)}
+              onChange={(v) => setKind(v as FeedbackReportKind)}
               options={FEEDBACK_REPORT_KINDS.map((k) => ({ value: k, label: enumLabel("feedbackKind", k, language) }))}
             />
           </Field>
         </div>
         <div className="sm:w-40 sm:flex-none">
           <Field label={t("feedback.form.severity")} error={refused.at("severity")}>
-            <NativeSelect
+            <Select
               value={severity}
-              onChange={(e) => setSeverity(e.target.value as FeedbackSeverity)}
+              onChange={(v) => setSeverity(v as FeedbackSeverity)}
               options={FEEDBACK_SEVERITIES.map((v) => ({ value: v, label: statusReading("severity", v, language).label }))}
             />
           </Field>

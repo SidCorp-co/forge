@@ -16,6 +16,7 @@ import { BoxesScreen } from "@/features/boxes";
 import { ShellTopBar } from "@/features/shell/components/shell-top-bar";
 import { buildActiveKey, projectMenu, workspaceNavItems } from "@/features/shell/nav-model";
 import { androidActs, androidSpans, BOX, heldActs, ISSUE_LABELS, PROJECT_ID, projectBoxes } from "@/test/boxes";
+import { open } from "./connect-flow.fixture";
 import "./entry";
 import { firstScreenWords } from "./first-screen";
 import { InRouter } from "./router";
@@ -163,6 +164,22 @@ window.__witness = {
   stages: [
     { name: "light", run: async () => (theme("light"), await settle(), [...drawn(), ...says(true)]) },
     { name: "dark", run: async () => (theme("dark"), await settle(), [...drawn(), ...says(true)]) },
+    {
+      name: "picker",
+      run: async () => {
+        theme("light");
+        const trigger = q("[data-testid=box-controls] [role=combobox]") ?? q("[role=combobox]");
+        if (!trigger) return ["the page draws no picker"];
+        trigger.scrollIntoView({ block: "center" });
+        const options = await open(trigger);
+        const wrong = options.length > 1 ? [] : [`the picker lists ${options.length} option(s)`];
+        for (const o of options) {
+          const box = o.getBoundingClientRect();
+          if (!o.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) wrong.push(`the option "${o.textContent}" is covered or off the page`);
+        }
+        return wrong;
+      },
+    },
     {
       name: "stopped",
       run: async () => {

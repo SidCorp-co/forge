@@ -1,7 +1,7 @@
 // Adding or changing a value: a variable by key, a secret by `scope/name` (REQ-146 BC-6).
 import { VARIABLE_KEY, type VariableType, type VariableView } from "@forge/contracts/variables";
 import { useState } from "react";
-import { Banner, Button, Checkbox, Field, Input, NativeSelect, Textarea } from "@/design";
+import { Banner, Button, Checkbox, Field, Input, Select, Textarea } from "@/design";
 import { formatApiError } from "@/lib/api/error";
 import { noAutofill, newSecret } from "@/lib/no-autofill";
 import { useCopy } from "@/lib/i18n/interface-language";
@@ -124,10 +124,10 @@ function ScopeAndType({
 		<>
 			<div className="w-48 max-w-full">
 				<Field label={t("settings.project.variables.environment")}>
-					<NativeSelect
+					<Select
 						value={environment}
 						disabled={fixedScope}
-						onChange={(e) => onEnvironment(e.target.value)}
+						onChange={(v) => onEnvironment(v)}
 						options={[
 							{ value: ALL, label: t("settings.project.variables.allEnvironments") },
 							...environments.map((e) => ({ value: e.name, label: `${e.name} (${e.tier})` })),
@@ -137,9 +137,9 @@ function ScopeAndType({
 			</div>
 			<div className="w-40 max-w-full">
 				<Field label={t("settings.project.variables.type")}>
-					<NativeSelect
+					<Select
 						value={type}
-						onChange={(e) => onType(e.target.value as VariableType)}
+						onChange={(v) => onType(v as VariableType)}
 						options={(Object.keys(TYPE_LABEL) as VariableType[]).map((v) => ({ value: v, label: t(TYPE_LABEL[v]) }))}
 					/>
 				</Field>

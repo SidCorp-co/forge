@@ -126,13 +126,26 @@ export function stubCore(): void {
   };
 }
 
-/** Set a native select the way a person's pick does, so React's onChange hears it. */
-export function pick(select: HTMLSelectElement, value: string): void {
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, value);
-  select.dispatchEvent(new Event("change", { bubbles: true }));
+export const settle = (ms = 150) => new Promise((ok) => setTimeout(ok, ms));
+
+const press = (el: HTMLElement) => {
+  for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+    el.dispatchEvent(new (type.startsWith("pointer") ? PointerEvent : MouseEvent)(type, { bubbles: true, cancelable: true, button: 0 }));
+  }
+};
+
+/** Open a kit Select as a person does and answer the options its list draws. */
+export async function open(trigger: HTMLElement): Promise<HTMLElement[]> {
+  press(trigger);
+  await settle();
+  return [...document.querySelectorAll<HTMLElement>("[role=option]")];
 }
 
-export const settle = (ms = 150) => new Promise((ok) => setTimeout(ok, ms));
+export async function pick(trigger: HTMLElement, label: string): Promise<void> {
+  const option = (await open(trigger)).find((o) => o.textContent === label);
+  if (option) press(option);
+  await settle();
+}
 
 /** The window's own width: a phone's layout viewport widens to whatever overflows it, so `innerWidth` cannot see the overflow. */
 export const windowWidth = () => window.visualViewport?.width ?? window.innerWidth;

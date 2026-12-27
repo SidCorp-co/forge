@@ -1,5 +1,5 @@
 
-import { Badge, Button, Input, keyedRows, NativeSelect, useListKeys } from "@/design";
+import { Badge, Button, Input, keyedRows, Select, useListKeys } from "@/design";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { useCoolifyApplications, useCoolifyTargets } from "../../hooks";
 import type { CoolifyApplication, CoolifyTargetInput } from "../../types";
@@ -117,11 +117,11 @@ function TargetItem({
         <div className="min-w-0 flex-1">
           <Caption show={first}>{c("integrations.coolify.app")}</Caption>
           {options.length > 0 ? (
-            <NativeSelect
+            <Select
               aria-label={c("integrations.coolify.app")}
               value={t.resourceUuid}
               options={[{ value: "", label: c("integrations.coolify.selectApp") }, ...options]}
-              onChange={(e) => onPatch({ resourceUuid: e.target.value })}
+              onChange={(v) => onPatch({ resourceUuid: v })}
             />
           ) : (
             <Input

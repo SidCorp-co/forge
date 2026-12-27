@@ -7,7 +7,7 @@
 import { FEEDBACK_TRIAGE_CHECKLIST } from "@forge/contracts/checklist-registry";
 import { checklistFormOf } from "@forge/contracts/checklists";
 import { TRIAGE_ROUTE_QUESTION, type TriageAnswers } from "@forge/contracts/feedback-triage";
-import { Field, Input, NativeSelect, Textarea } from "@/design";
+import { Field, Input, Select, Textarea } from "@/design";
 import { namedRefusals } from "@/lib/api/refusals";
 import { useCopy } from "@/lib/i18n/interface-language";
 
@@ -47,10 +47,10 @@ export function TriageAnswerFields({
         return (
           <Field key={f.name} label={f.label} error={fieldError}>
             {f.control === "choice" ? (
-              <NativeSelect
+              <Select
                 aria-label={f.label}
                 value={current}
-                onChange={(e) => set(f.name, e.target.value)}
+                onChange={(v) => set(f.name, v)}
                 options={[{ value: "", label: t("feedback.answers.pick") }, ...f.options]}
               />
             ) : (f.maxLength ?? 0) > 200 ? (

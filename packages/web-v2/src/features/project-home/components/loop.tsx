@@ -5,6 +5,7 @@
 
 import type { ProjectHome } from "@forge/contracts/project-home";
 import { CoverageBar, Ring, shareOf } from "@/design";
+import { Link } from "@/lib/navigation/router";
 import { useCopy } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
 import { type Part, type StageId, stageParts } from "../model";
@@ -15,11 +16,12 @@ export interface StageView {
   unit: string;
   sub: string;
   parts: Part[];
+  risk?: { label: string; href: string };
   /** The share a ring draws beside the figure; null where the figure is a count. */
   ring: number | null;
 }
 
-export function stageViews(home: ProjectHome, t: Copy): StageView[] {
+export function stageViews(home: ProjectHome, t: Copy, slug: string): StageView[] {
   const parts = stageParts(home);
   const { proven, total } = home.product.criteria;
   const share = shareOf(proven, total);
@@ -32,7 +34,7 @@ export function stageViews(home: ProjectHome, t: Copy): StageView[] {
       parts: parts.product,
       ring: share,
     },
-    { id: "delivery", big: String(home.delivery.open), unit: t("home.unit.inFlight"), sub: t("home.sub.delivery", { n: home.delivery.running }), parts: parts.delivery, ring: null },
+    { id: "delivery", big: String(home.delivery.open), unit: t("home.unit.inFlight"), sub: t("home.sub.delivery", { n: home.delivery.running }), risk: { label: t("home.sub.atRisk", { n: home.delivery.atRisk }), href: `/projects/${slug}/issues?attention=stuck` }, parts: parts.delivery, ring: null },
     { id: "release", big: String(home.release.shipped), unit: t("home.unit.releases"), sub: t("home.sub.release", { n: home.release.issues }), parts: parts.release, ring: null },
     { id: "audit", big: String(home.audit.open), unit: t("home.unit.findings"), sub: t("home.sub.audit", { n: home.audit.cleared }), parts: parts.audit, ring: null },
   ];
@@ -99,7 +101,17 @@ export function Loop({ stages, open, onOpen }: { stages: readonly StageView[]; o
                 </span>
               </p>
               <StageBar parts={s.parts} />
-              <p className="m-0 text-12 text-subtle">{s.sub}</p>
+              <p className="m-0 text-12 text-subtle">
+                {s.sub}
+                {s.risk ? (
+                  <>
+                    {" · "}
+                    <Link href={s.risk.href} className="relative z-10 text-link" data-testid={`home-stage-${s.id}-risk`}>
+                      {s.risk.label}
+                    </Link>
+                  </>
+                ) : null}
+              </p>
             </section>
             {i < stages.length - 1 ? <Arrow /> : null}
           </li>

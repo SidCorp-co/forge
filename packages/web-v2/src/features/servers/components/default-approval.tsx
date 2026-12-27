@@ -4,7 +4,7 @@
 
 import { SERVER_WRITE_ACTIONS } from "@forge/contracts/servers";
 import { useState } from "react";
-import { Banner, Button, Field, NativeSelect, RowItem, RowList, ToneBadge } from "@/design";
+import { Banner, Button, Field, Select, RowItem, RowList, ToneBadge } from "@/design";
 import { ApiError } from "@/lib/api/client";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy } from "@/lib/i18n/interface-language";
@@ -75,16 +75,16 @@ export function DefaultApproval({ projectId }: { projectId: string }) {
         }}
       >
         <Field label={t("servers.auto.who")}>
-          <NativeSelect value={who} onChange={(e) => setWho(e.target.value)} aria-label={t("servers.auto.who")} options={[{ value: "", label: "" }, ...[...people].map(([value, label]) => ({ value, label }))]} />
+          <Select value={who} onChange={(v) => setWho(v)} aria-label={t("servers.auto.who")} options={[...people].map(([value, label]) => ({ value, label }))} />
         </Field>
         <Field label={t("servers.auto.action")}>
-          <NativeSelect value={action} onChange={(e) => setAction(e.target.value)} aria-label={t("servers.auto.action")} options={SERVER_WRITE_ACTIONS.map((value) => ({ value, label: value }))} />
+          <Select value={action} onChange={(v) => setAction(v)} aria-label={t("servers.auto.action")} options={SERVER_WRITE_ACTIONS.map((value) => ({ value, label: value }))} />
         </Field>
         <Field label={t("servers.auto.where")}>
-          <NativeSelect value={where} onChange={(e) => setWhere(e.target.value)} aria-label={t("servers.auto.where")} options={[{ value: "", label: t("servers.auto.everywhere") }, ...places.map(({ value, label }) => ({ value, label }))]} />
+          <Select value={where} onChange={(v) => setWhere(v)} aria-label={t("servers.auto.where")} options={[{ value: "", label: t("servers.auto.everywhere") }, ...places.map(({ value, label }) => ({ value, label }))]} />
         </Field>
         <Field label={t("servers.auto.days")}>
-          <NativeSelect value={days} onChange={(e) => setDays(e.target.value)} aria-label={t("servers.auto.days")} options={DAYS.map((d) => ({ value: String(d), label: String(d) }))} />
+          <Select value={days} onChange={(v) => setDays(v)} aria-label={t("servers.auto.days")} options={DAYS.map((d) => ({ value: String(d), label: String(d) }))} />
         </Field>
         <Field label={t("servers.auto.cell")}>
           <span className="flex items-center gap-1.5" data-testid="auto-cells">

@@ -24,7 +24,7 @@ export function useFieldControl(): Partial<FieldControl> {
 }
 
 /** Form field wrapper — owns the label↔control association, required marker,
-    and helper/error text. The design controls inside it (Input, Textarea, Select, NativeSelect,
+    and helper/error text. The design controls inside it (Input, Textarea, Select,
     ChipPicker) take its `id`, `aria-describedby` and `aria-invalid` from context. */
 export function Field({ label, htmlFor, hint, error, required, children }: FieldProps) {
   const autoId = useId();

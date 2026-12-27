@@ -57,8 +57,7 @@ describe("feedback about a mockup (BC-4)", () => {
     );
     const viewer = await screen.findByTestId("mockup-viewer");
     fireEvent.click(within(viewer).getByTestId("mockup-feedback-open"));
-    const kinds = await screen.findByLabelText<HTMLSelectElement>("Target type");
-    expect(kinds.value).toBe("mockup");
+    expect(await screen.findByRole("combobox", { name: "Target type" })).toHaveTextContent("Mockup");
     fireEvent.change(screen.getByRole("textbox", { name: /Title/ }), { target: { value: "Approve all acts at once" } });
     fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
     const filed = () => calls.find((c) => c.method === "POST" && c.path === "/projects/p1/feedback");

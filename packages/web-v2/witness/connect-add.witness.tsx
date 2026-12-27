@@ -45,14 +45,14 @@ async function addGithub(): Promise<string[]> {
   await settle();
   const f = flow();
   if (!f) return ["Add connection opened no flow"];
-  const app = f.querySelector<HTMLSelectElement>("select[aria-label=App]");
+  const app = f.querySelector<HTMLElement>("[role=combobox][aria-label=App]");
   if (!app) return ["the flow has no app picker"];
-  pick(app, "github");
+  await pick(app, "GitHub");
   await settle(600);
   const wrong = sideways();
   if (!buttonNamed(f, "Connect GitHub")) wrong.push("GitHub's step draws no Connect GitHub button");
   if (f.querySelector("[role=checkbox], input[type=checkbox]")) wrong.push("GitHub's step asks for projects to tick");
-  if (f.querySelector("input:not([type=checkbox]), textarea")) wrong.push("GitHub's step draws a field to fill");
+  if (f.querySelector("input:not([type=checkbox]):not([aria-hidden=true]), textarea")) wrong.push("GitHub's step draws a field to fill");
   return wrong;
 }
 

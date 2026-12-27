@@ -9,6 +9,8 @@
 // @direct-test-of packages/core/src/conversations/scope.ts
 // @direct-test-of packages/core/src/assistant/conversation-routes.ts
 
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const { db } = await import('../../src/db/client.js');
@@ -98,6 +100,32 @@ describe('which rooms a caller sees is read for all of them at once', () => {
       expect(mine.has(id)).toBe(true);
       expect(theirs.has(id)).toBe(false);
     }
+  });
+
+  it("answers the page's requirement rooms whatever their age among the project's rooms (ISS-2291)", async () => {
+    const { withKernelMarker } = await import('../../src/db/kernel-marker.js');
+    const id = randomUUID();
+    const oldest = group[0] as string;
+    await withKernelMarker(db, async (tx) => {
+      await tx.execute(sql`INSERT INTO requirements (id, project_id, req_seq, title, status, owner_id)
+        VALUES (${id}, ${projectId}, 74, 'the page', 'draft', ${owner})`);
+    });
+    await db.execute(sql`UPDATE conversations SET requirement_id = ${id} WHERE id = ${oldest}`);
+    const newest = await api(token, 'GET', `/api/conversations?projectId=${projectId}&pageSize=50`);
+    expect((newest.body.items as { id: string }[]).map((r) => r.id)).not.toContain(oldest);
+    const page = await api(
+      token,
+      'GET',
+      `/api/conversations?projectId=${projectId}&subject=REQ-74`,
+    );
+    expect(page.status, JSON.stringify(page.body)).toBe(200);
+    expect(page.body.items).toMatchObject([{ id: oldest, subjectKey: 'REQ-74' }]);
+    const none = await api(
+      token,
+      'GET',
+      `/api/conversations?projectId=${projectId}&subject=REQ-75`,
+    );
+    expect(none.status).toBe(404);
   });
 
   it('answers the dock its list, and says how long the read took', async () => {
