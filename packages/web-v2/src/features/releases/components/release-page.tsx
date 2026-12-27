@@ -20,6 +20,7 @@ import { changeRequestItems, ReleaseMerges, ReleasePromotionBlock } from "./rele
 import { ReleaseJobLine } from "./release-job";
 import { VisualsOwed } from "./release-lines";
 import { ReleaseActions } from "./release-actions";
+import { ReleaseCleanupLandings } from "./release-cleanup";
 import { ReleasePageActions } from "./release-page-actions";
 import { ReleaseHeld, ReleaseHeldRefusals } from "./release-held";
 import { ReleaseRecord, ReleaseTagLine } from "./release-record";
@@ -170,6 +171,7 @@ function TechnicalFold({ projectId, r, slug }: { projectId: string; r: ReleaseDe
             <WhereItStands r={r} approvers={approvers} />
             {r.head ? <p className="font-mono text-12 text-muted">{t("releases.technical.build", { sha: shortSha(r.head) })}</p> : null}
             <ReleaseTagLine r={r} />
+            <ReleaseCleanupLandings r={r} />
             <ShippedFailingBanner r={r} />
             <ReleaseHeldRefusals r={r} />
             <EndedAttempt r={r} slug={slug} />
