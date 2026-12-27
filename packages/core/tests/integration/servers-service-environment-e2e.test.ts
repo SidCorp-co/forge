@@ -210,6 +210,22 @@ describe("an existing service's environment is set through its own door", () => 
     expect((await order('side-api', staging)).body.command).toMatchObject({ state: 'approved' });
   });
 
+  it('leaves the order waiting where the service is gone by the approval', async () => {
+    const url = `/api/projects/${projectId}/servers/${staging}/services`;
+    await api(owner, 'POST', url, { name: 'brief-api', projectId, environment: 'prod' });
+    const res = await api(agent, 'PATCH', serviceUrl(staging, 'brief-api'), { environment: 'dev' });
+    const id = (res.body.command as { id: string }).id;
+    await api(owner, 'DELETE', serviceUrl(staging, 'brief-api'));
+    const gone = await api(
+      owner,
+      'POST',
+      `/api/projects/${projectId}/servers/commands/${id}/approve`,
+      {},
+    );
+    expect(JSON.stringify(gone.body)).toContain('SERVER_SERVICE_UNKNOWN');
+    expect(await history('brief-api')).toMatchObject([{ state: 'waiting_approval' }]);
+  });
+
   it('refuses a change to what the service already declares', async () => {
     const res = await api(owner, 'PATCH', serviceUrl(staging, 'web-api'), { environment: 'stg' });
     expect(JSON.stringify(res.body)).toContain('SERVER_UPDATE_EMPTY');

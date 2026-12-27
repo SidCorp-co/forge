@@ -8,12 +8,15 @@ import type {
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { serverCommands, serverServices } from '../db/schema-servers.js';
-import type { Refusal } from '../lib/refusal.js';
 import { readTierFacts } from '../project-config/index.js';
 import { listProjectHeads } from '../projects/index.js';
 import { serviceActions } from './approval.js';
 import { viewsOf } from './command-views.js';
-import { sameServiceEnvironmentRefusal, serviceUnknownRefusal } from './rules.js';
+import {
+  notWaitingRefusal,
+  sameServiceEnvironmentRefusal,
+  serviceUnknownRefusal,
+} from './rules.js';
 import { resolveOwnMachine, type ServerOutcome } from './service.js';
 
 async function recordServiceEnvironment(
@@ -92,23 +95,48 @@ export async function setServiceEnvironment(
   };
 }
 
+/** Claim the waiting row and lower the service in one transaction, so a reject beside it changes neither. */
 export async function applyServiceEnvironment(
   row: typeof serverCommands.$inferSelect,
-): Promise<{ refusal: Refusal } | { set: { after: Record<string, unknown>; result: string } }> {
+  approverId: string,
+  note: string | undefined,
+  now: Date,
+): Promise<ServerOutcome<{ command: ServerCommandView }>> {
   const environment = row.params.environment as ServerEnvironment;
-  const [held] = await db
-    .update(serverServices)
-    .set({ environment })
-    .where(
-      and(
-        eq(serverServices.serverId, row.serverId as string),
-        eq(serverServices.name, row.serviceName as string),
-      ),
-    )
-    .returning({ id: serverServices.id });
-  if (!held) {
-    const gone = serviceUnknownRefusal(row.serviceName ?? '', row.serverName, row.projectId);
-    return { refusal: gone };
-  }
-  return { set: { after: { environment }, result: `service environment is now ${environment}` } };
+  const out = await db.transaction(async (tx) => {
+    const [held] = await tx
+      .select({ id: serverServices.id })
+      .from(serverServices)
+      .where(
+        and(
+          eq(serverServices.serverId, row.serverId as string),
+          eq(serverServices.name, row.serviceName as string),
+        ),
+      )
+      .for('update');
+    if (!held) {
+      return {
+        refusal: serviceUnknownRefusal(row.serviceName ?? '', row.serverName, row.projectId),
+      };
+    }
+    const [done] = await tx
+      .update(serverCommands)
+      .set({
+        state: 'succeeded',
+        mode: 'approved',
+        approverId,
+        decisionNote: note ?? null,
+        decidedAt: now,
+        finishedAt: now,
+        after: { environment },
+        result: `service environment is now ${environment}`,
+      })
+      .where(and(eq(serverCommands.id, row.id), eq(serverCommands.state, 'waiting_approval')))
+      .returning();
+    if (!done) return { refusal: notWaitingRefusal(row.id, 'decided') };
+    await tx.update(serverServices).set({ environment }).where(eq(serverServices.id, held.id));
+    return { done };
+  });
+  if ('refusal' in out) return { ok: false, refusals: [out.refusal] };
+  return { ok: true, command: (await viewsOf([out.done]))[0] as ServerCommandView };
 }

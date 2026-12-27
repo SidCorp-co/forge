@@ -272,19 +272,18 @@ async function decide(
   const outside = await approverFault([row.serverId], approver.id);
   if (outside) return { ok: false, refusals: [outside] };
   // no machine runs a service environment change: the approval is what applies it
-  const applies = row.action === 'set_service_environment' && decision === 'approved';
-  const applied = applies ? await applyServiceEnvironment(row) : null;
-  if (applied && 'refusal' in applied) return { ok: false, refusals: [applied.refusal] };
+  if (row.action === 'set_service_environment' && decision === 'approved') {
+    return applyServiceEnvironment(row, approver.id, note, now);
+  }
   const [done] = await db
     .update(serverCommands)
     .set({
-      state: applied ? 'succeeded' : decision,
+      state: decision,
       mode: 'approved',
       approverId: approver.id,
       decisionNote: note ?? null,
       decidedAt: now,
-      finishedAt: decision === 'rejected' || applied ? now : null,
-      ...applied?.set,
+      finishedAt: decision === 'rejected' ? now : null,
     })
     .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'waiting_approval')))
     .returning();
