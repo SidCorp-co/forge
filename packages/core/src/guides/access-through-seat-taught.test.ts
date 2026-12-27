@@ -48,7 +48,7 @@ describe('an access you lack is tried through its seat, and the raise names the 
     expect(main).toContain('only after that seat refused, saying exactly what it refused');
     for (const pass of [NUDGE, DIRECT_NUDGE]) {
       expect(flat(pass)).toContain(
-        'a need for an access, key or setting you lack goes first to the seat that holds it',
+        'lacking an access, key or setting, go to the seat holding it before any person',
       );
     }
   });
