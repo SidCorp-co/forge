@@ -10,6 +10,7 @@ import { invalid, noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { actingDeclarations } from './acting-secret-door.js';
 import { actingSecretRoutes } from './acting-secret-routes.js';
+import { projectOrgSecretRoutes } from './org-secret-routes.js';
 import {
   actingSecretDoor,
   actingSecretElsewhere,
@@ -32,6 +33,7 @@ export const projectSecretRoutes = new Hono<{ Variables: AuthVars }>();
 
 // the one door a secret declared for acting is read at, and the record of its reads (REQ-88)
 projectSecretRoutes.route('/', actingSecretRoutes);
+projectSecretRoutes.route('/', projectOrgSecretRoutes);
 
 for (const path of ['/:id/secrets', '/:id/secrets/*', '/:id/test-credentials']) {
   projectSecretRoutes.use(path, requireAuth(), assertEmailVerified());

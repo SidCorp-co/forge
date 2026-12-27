@@ -3,8 +3,10 @@ import { db } from '../db/client.js';
 import { fingerprintSecret } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
 import { requireDeclaredOn } from '../permissions/index.js';
+import { declaredSharedById } from './org-secrets-store.js';
 import {
   callerOf,
+  decrypted,
   eventOf,
   heldOrRefuse,
   heldValue,
@@ -32,6 +34,19 @@ async function readValueFor(
   }
   requireVault();
   const read = await db.transaction(async (tx) => {
+    const shared = await declaredSharedById(projectId, id, tx);
+    if (shared) {
+      const key = `secret://${shared.scope}/${shared.name}`;
+      const value = decrypted({ key }, shared.valueEnc);
+      await insertEvents(tx, [
+        eventOf(caller, { projectId, key, environment: null }, act, {
+          variableId: id,
+          newFingerprint: shared.fingerprint,
+          detail: { from, shared: { orgSecretId: shared.id } },
+        }),
+      ]);
+      return { id, key, environment: null, value };
+    }
     const held = await heldOrRefuse(tx, projectId, id);
     const value = await heldValue(held, tx);
     const fingerprint =

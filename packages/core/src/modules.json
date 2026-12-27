@@ -1135,6 +1135,9 @@
       "context": "project-config",
       "owns": [
         "integrationBindings",
+        "orgSecretDeclarations",
+        "orgSecretEvents",
+        "orgSecrets",
         "projectConfigChanges",
         "projectConfigDocuments",
         "projectGateChanges",
@@ -1145,7 +1148,13 @@
         "projectVariableProposals",
         "projectVariables"
       ],
-      "serves": ["issue-delivery#policy", "REQ-13", "personal-data-flow#ds-vault", "REQ-80"]
+      "serves": [
+        "issue-delivery#policy",
+        "REQ-13",
+        "personal-data-flow#ds-vault",
+        "REQ-80",
+        "REQ-155"
+      ]
     },
     "project-status": {
       "kind": "read-model",

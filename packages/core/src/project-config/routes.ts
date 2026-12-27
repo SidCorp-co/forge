@@ -365,12 +365,12 @@ projectConfigRoutes.delete(
 
 export { contentLanguageRoutes } from './content-language-routes.js';
 export { environmentStateRoutes } from './environment-state-routes.js';
+export { orgSecretRoutes } from './org-secret-routes.js';
 export { reviewRunRoutes } from './review-run-routes.js';
 export { projectConfigSchemaRoutes } from './schema-routes.js';
 export { projectSecretRoutes } from './secret-routes.js';
 export { jobTestingSecretsRoutes } from './testing-secrets-routes.js';
 export {
-  environmentVariableRoutes,
   jobVariableRoutes,
   variableRoutes,
 } from './variables-routes.js';

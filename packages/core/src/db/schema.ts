@@ -46,6 +46,7 @@ export * from './schema-memory.js';
 export * from './schema-monitoring.js';
 export * from './schema-notifications.js';
 export * from './schema-org-agent-accounts.js';
+export * from './schema-org-secrets.js';
 export * from './schema-orgs.js';
 export * from './schema-permissions.js';
 export * from './schema-pipeline.js';

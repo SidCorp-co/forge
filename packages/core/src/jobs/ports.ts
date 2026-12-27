@@ -129,6 +129,7 @@ interface JobsPorts {
   dispatchPolicy: DispatchPolicyPort;
   jobContext: JobContextPort;
   vault: { isVaultConfigured(): boolean; decryptSecret(enc: Buffer): string };
+  orgSecretValues(projectId: string, refs: ReadonlySet<string>): Promise<Buffer[]>;
   mcpServers: {
     applyGrantedMcpServers(
       projectId: string,

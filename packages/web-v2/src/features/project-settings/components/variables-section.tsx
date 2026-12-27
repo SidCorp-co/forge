@@ -136,7 +136,7 @@ function VariableTable({
 							<TD className="whitespace-nowrap text-right">
 								{v.ref !== null ? (
 									<span className="text-13 text-muted" data-testid="secret-door-note">
-										{t("settings.project.variables.viaSecrets")}
+										{t(v.shared ? "settings.project.variables.shared" : "settings.project.variables.viaSecrets")}
 									</span>
 								) : (
 									<>

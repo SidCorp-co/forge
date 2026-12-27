@@ -61,6 +61,7 @@ export const VARIABLE_REFUSAL_CODES = [
 	/** A run asked for a protected key it is not given (BC-8). */
 	"VARIABLE_PROTECTED_WITHHELD",
 	"VARIABLE_NAMED_SECRET",
+	"VARIABLE_SHARED_SECRET",
 	/** A stored value does not decrypt under this core's key. */
 	"VARIABLE_VALUE_UNREADABLE",
 	/** The vault key is not set, so nothing can be encrypted or decrypted. */
@@ -88,6 +89,7 @@ export const VARIABLE_REFUSAL_STATUSES = {
 	VARIABLE_EXISTS: 409,
 	VARIABLE_STALE: 409,
 	VARIABLE_NAMED_SECRET: 409,
+	VARIABLE_SHARED_SECRET: 409,
 	VARIABLE_NOT_FOUND: 404,
 	VARIABLE_AGENT_PROPOSES: 403,
 	VARIABLE_VALUE_AGENT_REFUSED: 403,
@@ -166,6 +168,7 @@ export interface VariableView {
 	key: string;
 	ref: string | null;
 	sensitive: boolean;
+	shared?: true;
 	environment: string | null;
 	type: VariableType;
 	protected: boolean;

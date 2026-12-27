@@ -5209,6 +5209,13 @@
       "when": 1853712000000,
       "tag": "0819_a_release_finds_the_issues_its_roster_holds_through_an_index",
       "breakpoints": true
+    },
+    {
+      "idx": 820,
+      "version": "7",
+      "when": 1853798400000,
+      "tag": "0820_an_org_admin_stores_a_secret_once_and_a_project_of_the_org_declares_it",
+      "breakpoints": true
     }
   ]
 }

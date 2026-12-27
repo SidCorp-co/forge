@@ -380,6 +380,7 @@
     "settings.project.variables.title": "Variables",
     "settings.project.variables.readers": "Admins read values.",
     "settings.project.variables.viaSecrets": "Edit in Secrets",
+    "settings.project.variables.shared": "Org secret",
     "settings.project.variables.add": "Add variable",
     "settings.project.variables.save": "Save variable",
     "settings.project.variables.none": "No variables",

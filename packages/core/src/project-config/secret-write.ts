@@ -43,6 +43,7 @@ import {
   tokenPathRefusal,
 } from './actor-sign-in.js';
 import { type ApiRefusal, pointer } from './documents.js';
+import { declaredSharedByName, lockSecretRef } from './org-secrets-store.js';
 import type { TestingProfile } from './policy-schema.js';
 import { environmentsOf } from './promotion-path.js';
 import { readProjectSecrets } from './secret-read.js';
@@ -184,6 +185,8 @@ export async function writeSecret(input: {
     };
   }
   const row = await db.transaction(async (tx) => {
+    await lockSecretRef(tx, projectId, ref);
+    if (await declaredSharedByName(projectId, input.scope, input.name, tx)) return null;
     const stored = await drizzleConfigStore.putSecret(tx, {
       projectId,
       scope: input.scope,
@@ -215,6 +218,18 @@ export async function writeSecret(input: {
     ]);
     return stored;
   });
+  if (!row) {
+    return {
+      ok: false,
+      refusals: [
+        {
+          code: 'SECRET_NAME_SHARED',
+          path: '/name',
+          detail: `this project declares the organization's shared secret ${ref}, which a value of its own would shadow; an org admin replaces the shared value, or remove the declaration first with DELETE /api/projects/${projectId}/org-secrets/${input.scope}/${input.name}. Nothing was written.`,
+        },
+      ],
+    };
+  }
   return {
     ok: true,
     secret: { scope: row.scope, name: row.name, updatedAt: row.updatedAt, ref },

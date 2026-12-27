@@ -218,7 +218,7 @@ variableRoutes.post('/:id/variables/:variable/copy', variableParam, MANAGE, noQu
  * `deploys.run`, as every act that changes what a target runs does, and answers keys and fingerprints,
  * never a value: an agent triggers the write and no value passes through its call or its output.
  */
-export const environmentVariableRoutes = new Hono<{ Variables: AuthVars }>();
+const environmentVariableRoutes = new Hono<{ Variables: AuthVars }>();
 environmentVariableRoutes.use(
   '/:id/environments/:environment/*',
   requireAuth(),
@@ -256,6 +256,8 @@ environmentVariableRoutes.post(
     return c.json(await deployThroughTarget(id, c.get('userId'), environment, c.req.valid('json')));
   },
 );
+
+variableRoutes.route('/', environmentVariableRoutes);
 
 /** `GET /api/jobs/:id/variables/:environment`: the run door (BC-8), under the run's own credential. */
 export const jobVariableRoutes = new Hono();

@@ -17,16 +17,17 @@ import {
   type ActingSecretRefusalCode,
   type ActingSecretsView,
 } from '@forge/contracts/acting-secrets';
-import { secretRefOf } from '@forge/contracts/project-config';
+import { parseSecretRef, secretRefOf } from '@forge/contracts/project-config';
 import { SCRUB_MIN_SECRET_LENGTH } from '@forge/observability';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projectVariableEvents } from '../db/schema-project-variables.js';
-import { isVaultConfigured } from '../integrations/index.js';
+import { decryptSecret, isVaultConfigured } from '../integrations/index.js';
 import { refuser } from '../lib/refusal.js';
 import type { PatPrincipal } from '../middleware/require-pat.js';
 import type { ActingSecretDeclaration } from './acting-secrets-schema.js';
 import { projectTestingSecretRefsOfSession } from './master-testing-secrets.js';
+import { declaredSharedByName } from './org-secrets-store.js';
 import { type DeclaredRunRead, projectConfigPorts } from './ports.js';
 import { readProjectSecrets } from './secret-read.js';
 import { actingSecretDoor } from './secret-value-door.js';
@@ -165,8 +166,25 @@ async function declarationFor(
   return found;
 }
 
+async function sharedValueOf(projectId: string, ref: string) {
+  const named = parseSecretRef(ref);
+  const shared = named && (await declaredSharedByName(projectId, named.scope, named.name));
+  if (!shared) return null;
+  try {
+    return { value: decryptSecret(shared.valueEnc), orgSecretId: shared.id };
+  } catch {
+    throw refuse(
+      'ACTING_SECRET_VALUE_UNREADABLE',
+      `shared secret ${ref} is stored but does not decrypt under this core's INTEGRATION_MASTER_KEY; an org admin writes it again.`,
+    );
+  }
+}
+
 /** The decrypted value of `ref`, refused by name where it cannot be handed out. */
-async function storedValueOf(projectId: string, ref: string): Promise<string> {
+async function storedValueOf(
+  projectId: string,
+  ref: string,
+): Promise<{ value: string; orgSecretId: string | null }> {
   if (!isVaultConfigured()) {
     throw refuse(
       'ACTING_SECRET_VAULT_NOT_CONFIGURED',
@@ -174,26 +192,28 @@ async function storedValueOf(projectId: string, ref: string): Promise<string> {
     );
   }
   const read = await readProjectSecrets(projectId, [ref]);
-  if (!read.ok && read.code === 'SECRET_VALUE_MISSING') {
+  const shared =
+    !read.ok && read.code === 'SECRET_VALUE_MISSING' ? await sharedValueOf(projectId, ref) : null;
+  if (!read.ok && !shared && read.code === 'SECRET_VALUE_MISSING') {
     throw refuse(
       'ACTING_SECRET_VALUE_MISSING',
-      `${ref} is declared for acting, and this project stores no value for it; PUT /api/projects/${projectId}/secrets/<scope>/<name> first.`,
+      `${ref} is declared for acting, and this project stores no value for it and declares no shared secret of that name; PUT /api/projects/${projectId}/secrets/<scope>/<name>, or declare the org's with PUT /api/projects/${projectId}/org-secrets/<scope>/<name>.`,
     );
   }
-  if (!read.ok) {
+  if (!read.ok && !shared) {
     throw refuse(
       'ACTING_SECRET_VALUE_UNREADABLE',
       `${ref} is stored but does not decrypt under this core's INTEGRATION_MASTER_KEY; write it again.`,
     );
   }
-  const value = read.values.get(ref) as string;
+  const value = shared?.value ?? (read.ok ? (read.values.get(ref) as string) : '');
   if (value.length < SCRUB_MIN_SECRET_LENGTH) {
     throw refuse(
       'ACTING_SECRET_TOO_SHORT_TO_SCRUB',
       `${ref} holds a value shorter than ${SCRUB_MIN_SECRET_LENGTH} characters, which the secret scrubber does not replace, so it would reach the reader's output in plain text; store a longer one.`,
     );
   }
-  return value;
+  return { value, orgSecretId: shared?.orgSecretId ?? null };
 }
 
 /**
@@ -211,7 +231,7 @@ export async function readActingSecret(args: {
   const ref = secretRefOf(args.scope, args.name);
   const reader = await readerOf(principal, projectId, args.run);
   await declarationFor(projectId, ref, reader);
-  const value = await storedValueOf(projectId, ref);
+  const { value, orgSecretId } = await storedValueOf(projectId, ref);
   const view = reader.view;
   await insertEvents(db, [
     {
@@ -224,6 +244,7 @@ export async function readActingSecret(args: {
       actorTokenId: principal.tokenId,
       agency: principal.agency,
       detail: {
+        ...(orgSecretId ? { shared: { orgSecretId } } : {}),
         acting: {
           reader: reader.kind,
           box: reader.box,

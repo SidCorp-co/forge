@@ -1,0 +1,1 @@
+**An org admin stores a shared secret once.** A project of that org declares it by name and reads it, without a copy, through its own Variables list and Reveal; every reveal is recorded on that project.

@@ -166,9 +166,9 @@ import { meHomeRoutes } from './product-progress/index.js';
 import {
   contentLanguageRoutes,
   environmentStateRoutes,
-  environmentVariableRoutes,
   jobTestingSecretsRoutes,
   jobVariableRoutes,
+  orgSecretRoutes,
   projectConfigRoutes,
   projectConfigSchemaRoutes,
   projectSecretRoutes,
@@ -307,7 +307,6 @@ function mountProjectDocumentRoutes(app: Hono<{ Variables: RequestIdVars }>): vo
   app.route('/api/projects', projectConfigRoutes);
   app.route('/api/projects', projectSecretRoutes);
   app.route('/api/projects', variableRoutes);
-  app.route('/api/projects', environmentVariableRoutes);
   app.route('/api/projects', reviewRunRoutes);
   app.route('/api/projects', environmentStateRoutes);
   app.route('/api/projects', workflowRoutes);
@@ -357,6 +356,7 @@ function mountProjectAndOrgRoutes(app: Hono<{ Variables: RequestIdVars }>): void
   app.route('/api/projects', projectRoutes);
   app.route('/api/projects', projectRunnerRoutes);
   app.route('/api/orgs', orgRoutes);
+  app.route('/api/orgs', orgSecretRoutes);
   app.route('/api/orgs', orgActivityRoutes);
   app.route('/api/orgs', deviceOrgRoutes);
   app.route('/api/orgs', orgKnowledgeRoutes);

@@ -84,9 +84,11 @@ async function currentValues(projectId: string, refs: ReadonlySet<string>): Prom
       ),
     );
   const names = new Set(wanted.map((w) => `${w.scope}/${w.name}`));
-  return rows
-    .filter((r) => names.has(`${r.scope}/${r.name}`))
-    .map((r) => jobsPorts().vault.decryptSecret(r.enc));
+  const shared = await jobsPorts().orgSecretValues(projectId, refs);
+  return [
+    ...rows.filter((r) => names.has(`${r.scope}/${r.name}`)).map((r) => r.enc),
+    ...shared,
+  ].map((enc) => jobsPorts().vault.decryptSecret(enc));
 }
 
 // testing-secrets/scrub after:audit — the values a job was handed are taken back out of

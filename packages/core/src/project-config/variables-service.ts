@@ -38,6 +38,7 @@ import { tierActExceeds, tierDecisionOf } from './tiers.js';
 import { issueOf, noteOnIssue } from './variables-issue.js';
 import { refuseNamedSecretRemoval, writeNamedSecret } from './variables-named-secret.js';
 import { type DeclaredEnvironment, writeRefusals } from './variables-rules.js';
+import { refuseSharedSecretWrite, sharedSecretViews } from './variables-shared.js';
 import {
   deleteVariable,
   type EventInput,
@@ -232,9 +233,12 @@ export async function readVariables(projectId: string, userId: string) {
   );
   const proposals = await listProposals(projectId);
   return {
-    variables: rows.map((r) =>
-      view(r, seesPlain && r.type === 'plain' ? decrypted(r, values.get(r.secretName)) : null),
-    ),
+    variables: [
+      ...rows.map((r) =>
+        view(r, seesPlain && r.type === 'plain' ? decrypted(r, values.get(r.secretName)) : null),
+      ),
+      ...(await sharedSecretViews(projectId)),
+    ],
     environments: await declaredEnvironments(projectId),
     canManage: holds(caller.access, ENV_MANAGE) && caller.agency === 'human',
     proposalsWaiting: proposals.filter((p) => p.status === 'proposed').length,
@@ -346,6 +350,7 @@ export async function createVariable(
 
 export async function heldOrRefuse(tx: Tx, projectId: string, id: string): Promise<VariableRow> {
   const row = await variableById(tx, projectId, id, true);
+  if (!row) await refuseSharedSecretWrite(projectId, id, tx);
   if (!row) throw refuse('VARIABLE_NOT_FOUND', `this project holds no variable ${id}.`);
   return row;
 }

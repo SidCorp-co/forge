@@ -45,6 +45,7 @@ import { PLUGIN_ARCHIVE_REFUSAL_STATUSES } from "./plugins.js";
 import { ROOM_REFUSAL_STATUSES } from "./poc-room.js";
 import { PREVIEW_REFUSAL_STATUSES } from "./preview.js";
 import { PRODUCT_STATE_REFUSAL_STATUSES } from "./product-state.js";
+import { ORG_SECRET_REFUSAL_STATUSES } from "./org-secrets.js";
 import { PROJECT_CONFIG_REFUSAL_STATUSES } from "./project-config.js";
 import { PROJECT_REFUSAL_STATUSES } from "./projects.js";
 import { QUESTION_REFUSAL_STATUSES } from "./questions.js";
@@ -126,6 +127,7 @@ const DECLARED: ReadonlyArray<
 	RECORD_EVENT_REFUSAL_STATUSES,
 	ROOM_REFUSAL_STATUSES,
 	PRODUCT_STATE_REFUSAL_STATUSES,
+	ORG_SECRET_REFUSAL_STATUSES,
 	PROJECT_CONFIG_REFUSAL_STATUSES,
 	ORG_REFUSAL_STATUSES,
 	PROJECT_REFUSAL_STATUSES,
