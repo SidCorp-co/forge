@@ -3,10 +3,10 @@
 // finish named it, its deploy reported it or its agent attached it (`shipped-commit.ts`, ISS-1079).
 // Read from Forge's own rows only; no source host is asked.
 
-import { and, asc, eq, inArray, isNotNull, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { rowsPerProject } from '../db/read-memo.js';
 import { pipelineRuns } from '../db/schema.js';
+import { type ReleaseReadRun, releaseReadRuns } from '../pipeline/index.js';
 import { reportedCommit } from './verify.js';
 import { issueIdsOf } from './versions.js';
 
@@ -29,9 +29,8 @@ export interface ShippedReleaseRun extends ShippedRelease {
  * Releases that shipped, oldest first, each with the issues it carries. With `built`, only those
  * whose commit a deployment reporting `built` confirms (`verify.ts:deploymentConfirms`), asked of
  * the database, so a read of the one release a build is never reads every release's record. Without
- * it, every project's ask before a read's quiet point is one statement (`db/read-memo.ts:
- * rowsPerProject`): each project's requirement coverage asked its own wherever a verdict named a
- * runtime (ISS-1070 r8).
+ * it, they are read out of the project's release runs, which one statement answers for every project
+ * of a read (ISS-1070 r8, ISS-2304).
  */
 export async function shippedReleaseRuns(
   projectId: string,
@@ -46,12 +45,7 @@ export async function shippedReleaseRuns(
           sql`lower(btrim(${pipelineRuns.metadata} -> 'finish' ->> 'commit')) LIKE ${`${reading}%`}`,
         ) as SQL,
       )
-    : await rowsPerProject(
-        'shippedReleaseRuns',
-        projectId,
-        (ids) => shippedRows(inArray(pipelineRuns.projectId, [...ids])),
-        (r) => r.projectId,
-      );
+    : shippedOf(await releaseReadRuns(projectId));
   return rows.flatMap((r) =>
     r.version && r.commit && /^[0-9a-f]{40}$/i.test(r.commit)
       ? [
@@ -66,6 +60,37 @@ export async function shippedReleaseRuns(
         ]
       : [],
   );
+}
+
+/**
+ * {@link shippedRows} of one project, out of the release runs a read already holds of it
+ * (`pipeline/release-read-runs.ts:releaseReadRuns`): the same runs, asked once (ISS-2304).
+ */
+function shippedOf(runs: readonly ReleaseReadRun[]) {
+  return runs
+    .flatMap((r) => {
+      const finish = r.metadata.finish as { state?: unknown; commit?: unknown } | undefined;
+      if (r.metadata.source !== 'release-batch' || finish?.state !== 'finished') return [];
+      if (!r.releasedAt) return [];
+      const { tag, tagOwed } = r.metadata;
+      return [
+        {
+          releasedAt: r.releasedAt,
+          runId: r.id,
+          version: r.version,
+          commit: typeof finish.commit === 'string' ? finish.commit : null,
+          roster: r.roster,
+          tagRecord: {
+            ...(tag == null ? {} : { tag }),
+            ...(tagOwed == null ? {} : { tagOwed }),
+          },
+          cutAt: r.createdAt,
+        },
+      ];
+    })
+    .sort(
+      (a, b) => a.releasedAt.getTime() - b.releasedAt.getTime() || (a.runId < b.runId ? -1 : 1),
+    );
 }
 
 /** The shipped release-batch runs `scope` admits, oldest shipped first. */

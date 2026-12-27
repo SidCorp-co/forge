@@ -116,6 +116,9 @@ export interface ReleaseReadRun {
   endedAt: Date | null;
   releasedAt: Date | null;
   metadata: Record<string, unknown>;
+  /** The `release_roster` column: the issues the run carries, as it is stored. */
+  roster: unknown;
+  createdAt: Date;
   reachedBox: boolean;
   hasJob: boolean;
 }
@@ -129,6 +132,8 @@ type Row = {
   finished_at: Date | string | null;
   release_released_at: Date | string | null;
   metadata: Record<string, unknown> | null;
+  release_roster: unknown;
+  created_at: Date | string;
   reached_box: boolean;
   has_job: boolean;
 };
@@ -138,6 +143,7 @@ async function readRows(executor: Pick<Tx, 'execute'>, where: SQL): Promise<Row[
     ...(await executor.execute<Row>(sql`
       SELECT r.id, r.project_id, r.release_version, r.status, r.started_at, r.finished_at,
              r.release_released_at, ${releaseReadMetadataSql(sql`r.metadata`)} AS metadata,
+             r.release_roster, r.created_at,
              EXISTS (SELECT 1 FROM jobs j WHERE j.pipeline_run_id = r.id
                        AND (j.dispatched_at IS NOT NULL OR j.held_by IS NOT NULL)) AS reached_box,
              EXISTS (SELECT 1 FROM jobs j WHERE j.pipeline_run_id = r.id) AS has_job
@@ -160,6 +166,8 @@ function runOf(r: Row): ReleaseReadRun {
     endedAt: date(r.finished_at),
     releasedAt: date(r.release_released_at),
     metadata: releaseReadMetadata(r.metadata),
+    roster: r.release_roster,
+    createdAt: new Date(r.created_at),
     reachedBox: r.reached_box,
     hasJob: r.has_job,
   };
