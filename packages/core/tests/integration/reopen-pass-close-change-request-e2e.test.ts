@@ -1,10 +1,5 @@
-/**
- * ISS-2093 c10 on a project that releases through change requests: the reopen cleared the merge mark
- * (REQ-63 BC-3), nothing new landed, and the close on the reopened round's passes writes the host's
- * merge back instead of being refused for having none.
- *
- * @direct-test-of packages/core/src/issues/reopen-close.ts
- */
+// ISS-2093 c10 where the reopen cleared the merge mark (REQ-63 BC-3).
+// @direct-test-of packages/core/src/issues/reopen-close.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';

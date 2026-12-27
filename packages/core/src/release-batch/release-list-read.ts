@@ -177,21 +177,15 @@ export async function listShippedReleases(
   return { releases };
 }
 
-/** How far back a shipped release is still asked for its one roster judgement, and at most how many. */
 const OWES_JUDGEMENT_WITHIN_MS = 72 * 60 * 60_000;
 const OWES_JUDGEMENT_AT_MOST = 5;
 
-/** A shipped release, with when its roster was judged once; null where it has not been. */
 export interface ShippedForJudging {
   release: ReleaseSummary;
   judgedAt: string | null;
 }
 
-/**
- * The releases a live verdict may still be owed on (ISS-1200, `masters/owed-live-checks.ts`), newest
- * first: the newest shipped to production, and those shipped in the last three days that a newer
- * ship overtook, each cut being judged once for its roster (ISS-1682).
- */
+/** The newest shipped release, and those of three days a newer ship overtook (ISS-1682). */
 export async function shippedForJudging(
   projectId: string,
   now: Date = new Date(),

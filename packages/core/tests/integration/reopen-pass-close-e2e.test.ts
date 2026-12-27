@@ -1,12 +1,7 @@
-/**
- * ISS-2093 c10 (ruled 2026-12-27): after a reopen with nothing landed since, a close needs a pass
- * recorded after the reopen for every live criterion, and with them the issue closes from `reopen`.
- * A reopen followed by a new landing keeps the ISS-1638 rule.
- *
- * @direct-test-of packages/core/src/issues/reopen-close.ts
- * @direct-test-of packages/core/src/issues/reopen-standing.ts
- * @direct-test-of packages/core/src/issues/close-live-unmet.ts
- */
+// ISS-2093 c10: with nothing landed since a reopen, only a later pass closes.
+// @direct-test-of packages/core/src/issues/reopen-close.ts
+// @direct-test-of packages/core/src/issues/reopen-standing.ts
+// @direct-test-of packages/core/src/issues/close-live-unmet.ts
 
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';

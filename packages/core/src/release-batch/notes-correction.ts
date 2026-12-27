@@ -1,7 +1,4 @@
-// A shipped release's notes corrected by an authorized person (ISS-2093 c7): the note of one issue it
-// carries is replaced, and the run keeps who, why and what it said before
-// (`metadata.noteCorrections`). A release not shipped has no record to correct: its notes are the
-// issues' own, written before the cut.
+// ISS-2093 c7: the run keeps who, why and the old note (`metadata.noteCorrections`).
 
 import type { ReleaseNotes } from '@forge/contracts/release-notes';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';

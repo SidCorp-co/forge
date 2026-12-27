@@ -334,7 +334,6 @@ const noteCorrectionSchema = z.strictObject({
   reason: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX),
 });
 
-// A shipped release's note of one issue corrected, by a project admin, who and why kept (ISS-2093 c7).
 releaseVersionRoutes.post(
   '/:projectId/releases/:version/note-corrections',
   versionParam,

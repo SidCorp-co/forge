@@ -5,9 +5,6 @@
 // stored on the issue (`watches/watch-store.ts`), settled later by what Forge already logs; a
 // criterion nobody watches is still not a hold. A close is permitted unless
 //
-// One stated exception (ISS-2093): after a reopen with nothing landed since, each live criterion
-// needs a pass recorded after that reopen (`reopen-standing.ts`).
-//
 //   (a) a LIVE criterion's newest verdict is a `fail` or a `short` recorded after the issue's latest reopen (one
 //       at or before it is void, whatever its kind), and the holder's own close did not move it out in
 //       `unmet` (`movedOut`, never by a release); a criterion is live unless its design class is
@@ -21,7 +18,7 @@
 // 0.4.0-dev.972 stayed `awaiting_release` on such notes, each of them a live criterion that is a
 // watch.
 //
-// Everything else is refused by name; an unjudged criterion is no fault.
+// An unjudged criterion is no fault, but after a reopen with nothing landed (`reopen-standing.ts`).
 
 import { sql } from 'drizzle-orm';
 import { readAdoptionDelivery } from './adoption-delivery.js';
@@ -136,7 +133,6 @@ export async function liveUnmetFault(
   };
 }
 
-/** Why a criterion holds no pass of the reopened round, or null where it does. */
 function unprovenSince(
   latest: { verdict?: unknown; createdAt?: Date | string | null } | null,
   reopenedAt: Date,

@@ -2,9 +2,8 @@
 // by it, whose criteria the release reads open, judged on nothing production serves
 // (`release-batch/release-view.ts:proofOf`). It is master work (`masters/owed.ts`), so an outdated
 // pane owing only these is replaced rather than drained with nothing placed: drained, the box refuses
-// the run declaration the live judge needs. The newest shipped release counts, and those of the last
-// three days a newer ship overtook (`release-list-read.ts:shippedForJudging`); an issue leaves the
-// count once its criteria are judged or moved out, so the count reaches zero.
+// the run declaration the live judge needs. An issue leaves the count once its criteria are judged or
+// moved out (which releases count: `release-list-read.ts:shippedForJudging`).
 // A check counts only where a judge can get in (FB-611): the environment judged on names a testing
 // profile and no person owes an open question on the issue. Otherwise it waits on a person, said in
 // the nudge as that wait, and keeps or replaces no pane. So is an issue whose every criterion still
@@ -23,10 +22,7 @@ import {
   mastersPorts,
 } from './ports.js';
 
-/**
- * Of the shipped releases, newest first, the issues each closed that still wait for their live
- * verdict, an issue counted on the newest release carrying it. Pure.
- */
+/** An issue counts on the newest release carrying it. Pure. */
 export function liveChecksOf(
   releases: ReadonlyArray<{ release: ReleaseSummary; judgedAt: string | null }>,
 ): LiveCheckOwed[] {
@@ -80,7 +76,6 @@ function rosterCallLine(checks: readonly LiveCheckOwed[]): string {
   return ` ${checks.length} issue${agrees(checks.length, '', 's')} the shipped release ${versions} carried ${agrees(checks.length, 'owes its', 'owe their')} live verdict (${keys}): nothing has judged ${agrees(checks.length, 'its', 'their')} criteria on what production serves. A release is judged once for its whole roster (ISS-1682): declare one judging run, \`--role qa\`, per release, to judge every criterion of its roster on the build it shipped and record them all in one call, \`POST /api/projects/:id/releases/${versions.includes(',') ? ':version' : versions}/roster-judgement\` { commit: <the commit the release shipped>, verdicts: [{ issue, criterion, verdict, reason }] }, never issue by issue; or move a criterion that cannot be judged there out on the record without unearning it, through the verdict door (\`POST /api/issues/:id/verdicts\`): \`skipped\` at the release build naming what is missing, which never displaces a pass there, or a commit pass naming the owner's accepting \`decision\` in \`acceptedOn\`; \`${guideCall('qa')}\` is how.`;
 }
 
-/** What a release's one judgement left open: the door takes no second, so each goes on its issue. */
 function judgedRosterLine(checks: readonly LiveCheckOwed[]): string {
   if (checks.length === 0) return '';
   const { versions, keys } = namedChecks(checks);

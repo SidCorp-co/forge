@@ -1,1 +1,1 @@
-- A master is asked for the one roster judgement of each release shipped in the last three days, not of the newest alone, so a release a later ship overtook is no longer left unjudged; a release already judged once is asked for its leftover criteria on each issue, never for a second roster call the door refuses. (ISS-1682)
+**Every recent release is asked for its one judgement.** A release overtaken by a later ship within three days is no longer left unjudged, and a judged one is never asked for a second roster call.

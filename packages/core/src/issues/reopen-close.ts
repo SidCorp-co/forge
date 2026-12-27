@@ -1,10 +1,4 @@
-// `reopen` → `closed` on the reopened round's own passes (ISS-2093 c10): a reopened issue whose
-// criteria all pass on a later build, with nothing new to land, closes on those verdicts. The
-// requirement-fail way back (`fail-return.ts`) is judged first and is not changed by this.
-//
-// On a project that releases through change requests the reopen cleared the merge mark
-// (`merge-record.ts:supersedeMergeOnReopen`), and nothing new landing means the host's merge before
-// the reopen is still the issue's landing: the close writes it back from the projection.
+// ISS-2093 c10. A change-request reopen cleared the mark, so the host merge before it is written back.
 
 import type { OutboxActor } from '@forge/contracts/outbox-events';
 import { releaseThroughChangeRequests } from '@forge/contracts/releases';
@@ -21,7 +15,6 @@ import { readProjectDocument } from './ports.js';
 import { standingReopenOf } from './reopen-standing.js';
 import type { GuardContext, GuardFault } from './transition-guards.js';
 
-/** The host's merge a change-request project's reopen cleared, read before the move's lock. */
 export async function readClearedLanding(
   issue: { id: string; projectId: string },
   actor: OutboxActor,
@@ -43,10 +36,6 @@ export async function readClearedLanding(
   return unmarked && unmarked >= merge.mergedAt ? null : merge;
 }
 
-/**
- * The close's fault, null where the passes close it, or undefined where this is not that close: a
- * landing since the reopen is a fix round, which goes on by the claim.
- */
 export async function reopenPassFault(
   ctx: GuardContext,
   holderFault: () => Promise<GuardFault | null>,
@@ -61,10 +50,6 @@ export async function reopenPassFault(
   );
 }
 
-/**
- * The way back's own refusal, naming too why the passes do not close it: nothing has landed since
- * the reopen, so it would close once each live criterion holds a pass recorded after it.
- */
 export function withPassRoute(back: GuardFault, passed: GuardFault): GuardFault {
   const { unmet, pending } = passed.details as {
     unmet?: { criterion: number; why: string }[];
@@ -83,7 +68,6 @@ export function withPassRoute(back: GuardFault, passed: GuardFault): GuardFault 
   };
 }
 
-/** The cleared stamp written back, in the close's transaction and before its status write. */
 export async function restoreClearedLanding(
   tx: Tx,
   issueId: string,

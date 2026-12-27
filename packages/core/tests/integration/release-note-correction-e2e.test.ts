@@ -1,11 +1,6 @@
-/**
- * ISS-2093 c7: a shipped release's note of one issue is corrected by a project admin, and the change
- * records who, why and what it said before. A member below admin, a release not shipped and an issue
- * the release does not carry are each refused by name with nothing written.
- *
- * @direct-test-of packages/core/src/release-batch/notes-correction.ts
- * @direct-test-of packages/core/src/issues/release-notes-correction.ts
- */
+// ISS-2093 c7: who, why and the old note are kept; each refusal writes nothing.
+// @direct-test-of packages/core/src/release-batch/notes-correction.ts
+// @direct-test-of packages/core/src/issues/release-notes-correction.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';

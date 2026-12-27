@@ -1,1 +1,1 @@
-- A reopened issue with nothing landed since now closes, from `reopen` too, once every live criterion holds a pass recorded after the reopen; until then every close of it is refused naming each criterion without one. A reopen followed by a new landing closes as before. (ISS-2093)
+**A reopened issue with nothing new to land closes on later passes.** Each live criterion needs a pass recorded after the reopen; without one, every close is refused naming it.

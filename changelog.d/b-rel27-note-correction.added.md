@@ -1,1 +1,1 @@
-- A project admin corrects a shipped release's note of one issue (`POST /api/projects/:id/releases/:version/note-corrections`); the release run keeps who, why and what the note said before, and the issue carries a notice. (ISS-2093)
+**A shipped release's note can be corrected.** A project admin replaces one issue's note; the release keeps who, why and what it said before.

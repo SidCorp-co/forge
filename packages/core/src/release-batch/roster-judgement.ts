@@ -39,7 +39,6 @@ export interface RosterJudgementInput {
   author: { userId: string; deviceId: string | null; agency: 'human' | 'agent' };
 }
 
-/** When each of these shipped releases had its roster judged once; absent where it has not. */
 export async function rosterJudgedAt(
   projectId: string,
   versions: readonly string[],
