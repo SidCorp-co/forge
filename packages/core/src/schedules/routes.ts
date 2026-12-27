@@ -3,10 +3,10 @@ import { scriptDoorsSchema } from '@forge/contracts/script-sandbox';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { scheduleKinds } from '../db/schema.js';
-import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
+import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { idParamSchema } from '../middleware/route-errors.js';
 import { strictBody, zValidator } from '../middleware/zod-validator.js';
-import { requiresOnResolved } from '../permissions/index.js';
+import { requiresByRule, requiresOnResolved } from '../permissions/index.js';
 import { postRunRecord } from './run-record.js';
 import {
   createSchedule,
@@ -127,7 +127,10 @@ export const scheduleRoutes = new Hono<{ Variables: AuthVars }>();
 scheduleRoutes.use('*', requireAuth(), assertEmailVerified());
 
 const QUERY_PROJECT = 'the project `?projectId=` names';
-const BODY_PROJECT = 'the project the body’s `projectId` names';
+const CREATES_BY_KIND = requiresByRule(
+  'schedules/write-acts.ts:requireScheduleKind',
+  "project.admin on the project the body’s `projectId` names, which outside strict the project's master holds for a script schedule",
+);
 const SCHEDULE_PROJECT = 'the project of the schedule `:id` names';
 const FIRE_PROJECT = 'the project of the fire `:fire` names';
 
@@ -146,16 +149,11 @@ scheduleRoutes.get(
   },
 );
 
-scheduleRoutes.post(
-  '/',
-  requiresOnResolved('project.admin', BODY_PROJECT),
-  zValidator('json', createSchema),
-  async (c) => {
-    const input = c.req.valid('json');
-    const inserted = await createSchedule(input, c.get('userId'));
-    return c.json(inserted, 201);
-  },
-);
+scheduleRoutes.post('/', CREATES_BY_KIND, zValidator('json', createSchema), async (c) => {
+  const input = c.req.valid('json');
+  const inserted = await createSchedule(input, c.get('userId'), restActor(c).agency);
+  return c.json(inserted, 201);
+});
 
 scheduleRoutes.put(
   '/:id',
@@ -166,7 +164,7 @@ scheduleRoutes.put(
   async (c) => {
     const { id } = c.req.valid('param');
     const patch = c.req.valid('json');
-    const updated = await updateSchedule(id, patch, c.get('userId'));
+    const updated = await updateSchedule(id, patch, c.get('userId'), restActor(c).agency);
     return c.json(updated);
   },
 );

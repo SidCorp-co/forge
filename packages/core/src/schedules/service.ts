@@ -1,3 +1,4 @@
+import type { ActorAgency } from '@forge/contracts/permissions';
 import { type ScheduleRefusalCode, scheduleWritePermission } from '@forge/contracts/schedules';
 import type { ScriptDoorsDeclaration } from '@forge/contracts/script-sandbox';
 import { and, asc, eq } from 'drizzle-orm';
@@ -15,6 +16,7 @@ import { dispatchScheduleRun } from './dispatch.js';
 import { type LastFire, lastFires } from './fires.js';
 import { doorsRefusals, forgeOpsOf } from './script-ops.js';
 import { statusReportParamsOf } from './status-report-params.js';
+import { requireScheduleKind } from './write-acts.js';
 
 const refuse = refuser<ScheduleRefusalCode>('SCHEDULE_REFUSED');
 
@@ -151,11 +153,17 @@ interface CreateScheduleInput {
   ops?: ScriptDoorsDeclaration | null | undefined;
 }
 
-export async function createSchedule(input: CreateScheduleInput, actorUserId: string) {
-  requireDeclared(await loadProjectAccess(input.projectId, actorUserId));
+export async function createSchedule(
+  input: CreateScheduleInput,
+  actorUserId: string,
+  agency: ActorAgency,
+) {
+  const kind: ScheduleKind = input.kind ?? 'prompt';
+  const access = await loadProjectAccess(input.projectId, actorUserId);
+  await requireScheduleKind(access, agency, kind, `creating a ${kind} schedule`);
 
   assertTimeZone(input.timeZone);
-  const validation = validateCron(input.cron, input.timeZone, input.kind ?? 'prompt');
+  const validation = validateCron(input.cron, input.timeZone, kind);
   if (!validation.ok) {
     throw new HTTPException(400, {
       message: validation.error ?? 'invalid cron',
@@ -167,7 +175,6 @@ export async function createSchedule(input: CreateScheduleInput, actorUserId: st
     await assertTargetProjectAccess(input.targetProjectSlug, actorUserId);
   }
 
-  const kind: ScheduleKind = input.kind ?? 'prompt';
   if (kind === 'script' && !input.script) {
     throw badRequest('script is required when kind is "script"');
   }
@@ -243,13 +250,22 @@ interface UpdateSchedulePatch {
   ops?: ScriptDoorsDeclaration | null | undefined;
 }
 
-export async function updateSchedule(id: string, patch: UpdateSchedulePatch, actorUserId: string) {
+export async function updateSchedule(
+  id: string,
+  patch: UpdateSchedulePatch,
+  actorUserId: string,
+  agency: ActorAgency,
+) {
   const [row] = await db.select().from(schedules).where(eq(schedules.id, id)).limit(1);
   if (!row) throw notFound('schedule not found');
 
   const access = await loadProjectAccess(row.projectId, actorUserId);
   requireDeclared(access, 'changing a schedule');
   ownersScheduleOrAdmin(access, row.ownerId, actorUserId, 'changing a schedule');
+  if (patch.kind !== undefined && patch.kind !== row.kind) {
+    const act = `turning a ${row.kind} schedule into a ${patch.kind} schedule`;
+    await requireScheduleKind(access, agency, patch.kind, act);
+  }
 
   if (patch.targetProjectSlug !== undefined && patch.targetProjectSlug !== null) {
     await assertTargetProjectAccess(patch.targetProjectSlug, actorUserId);
