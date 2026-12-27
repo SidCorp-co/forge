@@ -9,6 +9,26 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1164] - 2026-12-27
+
+Undo mistaken drops, one conversation thread per issue, and a clearer Issues list
+
+### Added
+
+- **A mistaken drop can be undone.** Within 7 days, with a reason, the issue page's Undo drop returns the same issue, its history and links kept, to where it was, or on hold.
+- **A case wait that later events overtook leaves the reminders.** The project's master records it with its evidence; no answer is written as the owner's, and he can take it up again (ISS-1603, ISS-2282).
+- **Issues can be filtered by Running**: the Waiting on filter lists the issues waiting on a run, apart from those waiting on an agent, and the assistant sets the same value.
+
+### Changed
+
+- **The room tree holds one open root per issue and commit.** A second is refused `TREE_ROOT_SUBJECT_HELD`, roots already split are gathered under the oldest, and a capped read of points says so and pages (ISS-2109).
+
+### Fixed
+
+- **A ruling the room tree records is dated by when the person said it.** It names that message, and a decision attributed to a person with no message is refused `TREE_DECISION_SOURCE_MISSING` (ISS-2109).
+- **A wait on the owner that was touched again is still raised after a day.** The day runs from when his thread was first told, not from the record's latest change (ISS-1603).
+- **The Issues table on a phone**: each title has its own line, status is its own column, and nothing scrolls sideways.
+
 ## [0.4.0-dev.1163] - 2026-12-27
 
 The evening message names untracked asks, and guides teach only calls Forge accepts

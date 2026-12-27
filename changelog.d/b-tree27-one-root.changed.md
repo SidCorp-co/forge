@@ -1,1 +1,0 @@
-**The room tree holds one open root per issue and commit.** A second is refused `TREE_ROOT_SUBJECT_HELD`, roots already split are gathered under the oldest, and a capped read of points says so and pages (ISS-2109).

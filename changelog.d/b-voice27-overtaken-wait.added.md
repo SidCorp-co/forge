@@ -1,1 +1,0 @@
-**A case wait that later events overtook leaves the reminders.** The project's master records it with its evidence; no answer is written as the owner's, and he can take it up again (ISS-1603, ISS-2282).

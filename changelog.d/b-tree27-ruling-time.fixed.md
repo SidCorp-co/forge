@@ -1,1 +1,0 @@
-**A ruling the room tree records is dated by when the person said it.** It names that message, and a decision attributed to a person with no message is refused `TREE_DECISION_SOURCE_MISSING` (ISS-2109).
