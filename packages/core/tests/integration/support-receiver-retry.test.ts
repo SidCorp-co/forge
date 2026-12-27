@@ -60,6 +60,24 @@ const free = () =>
        AND metadata -> ${CONVERSATION_AGENT_MARKER}::text -> 'receiver' IS NOT NULL`);
   });
 
+// A turn's end receives the channel again 250 ms later (`receiver.ts:onReceiverEnded`). `receiveOwed` run at
+// a later clock beside it reads its claim as overdue and starts a second turn on the one session.
+async function quiet(): Promise<void> {
+  const busy = async () =>
+    (
+      await rows<{ n: number }>(sql`
+        SELECT (SELECT count(*) FROM agent_sessions s,
+                  jsonb_array_elements(s.metadata -> ${CONVERSATION_AGENT_MARKER}::text -> 'receiver' -> 'log') t
+                 WHERE s.project_id = ${w.projectId}::uuid AND t ->> 'endedAt' IS NULL)::int
+             + (SELECT count(*) FROM support_actions
+                 WHERE project_id = ${w.projectId}::uuid
+                   AND output -> 'receiver' ->> 'state' = 'receiving')::int AS n`)
+    )[0]?.n;
+  await expect.poll(busy, { timeout: 20_000 }).toBe(0);
+  await new Promise((done) => setTimeout(done, 500));
+  await expect.poll(busy, { timeout: 20_000 }).toBe(0);
+}
+
 const owedAt = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 const WAIT_MIN = RECEIVER_WAIT_MS / 60_000;
 
@@ -89,6 +107,7 @@ beforeEach(async () => {
       .poll(async () => (await stateOf(first, 'prime the receiver'))?.state, { timeout: 20_000 })
       .toBe('placed');
   }
+  await quiet();
   await free();
 });
 
@@ -121,6 +140,16 @@ describe('a message whose receiver did not start (ISS-2190)', () => {
   it('is not held by a session still marked running whose beat is long dead', async () => {
     await plantRunning(30 * 60);
     const thread = await chat.say(chat.bob, 'dead session message');
+    await expect
+      .poll(
+        async () => {
+          const row = await stateOf(thread, 'dead session');
+          return row?.state === 'placed' || Boolean(row?.cause);
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(true);
+    await quiet();
     await receiveOwed(owedAt(WAIT_MIN + 1));
     await expect
       .poll(async () => (await stateOf(thread, 'dead session'))?.state, { timeout: 20_000 })
