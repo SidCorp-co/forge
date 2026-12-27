@@ -47,7 +47,6 @@ describe('a case is decided by its impact, against a written list and the ownerâ
     expect(MASTER).toContain('only the ownerâ€™s agreement writes either');
   });
 
-  // ISS-2092 c11 (FB: SidGrowth view-only account, mail-vault key rotation): no list is not "ask the owner"
   it('settles a reversible case with a recommendation where there is no list, and keeps the irreversible for him', () => {
     for (const taught of [AGENT, MASTER, actCard('case_read').practice.join(' ')]) {
       expect(taught).toContain('can be undone and has');
@@ -57,7 +56,6 @@ describe('a case is decided by its impact, against a written list and the ownerâ
     expect(MASTER).not.toContain('any other goes to the owner');
   });
 
-  // ISS-2092 c10 (FB-1223, FB-1068): each correction of a room reply is taught to both who answer
   it('teaches the agent and the master to ground what they answer', () => {
     for (const taught of [AGENT, MASTER]) {
       expect(taught).toContain('where you read none, you say you did not read them');

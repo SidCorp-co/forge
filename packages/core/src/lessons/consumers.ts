@@ -32,9 +32,7 @@ const chatVerdict = z.object({
   what: z.string().max(240),
   // the thread leaves more than one reading of what the reply corrects; said on the correction, never guessed away
   ambiguous: z.boolean().optional(),
-  // the reply only answers a question the assistant asked, so it says nothing was wrong
   answersQuestion: z.boolean().optional(),
-  // what is wrong is what a master said and the assistant passed on, not the assistant's own work
   relayed: z.boolean().optional(),
 });
 export type ChatVerdict = z.infer<typeof chatVerdict>;
@@ -110,7 +108,6 @@ export const keepsCorrection = (v: ChatVerdict | null): v is ChatVerdict =>
 /** Where a reply was said: a project chat, or a bound room's thread (the room its route resolved). */
 type ReplyVenue = { source: 'chat' } | { source: 'room'; room: { id: string; rid: string } };
 
-/** The master's words the assistant's post passed on: those that reached the thread since its post before. */
 async function relayedBy(conversationId: string, post: { createdAt: Date }) {
   const [before] = await db
     .select({ at: conversationMessages.createdAt })
@@ -173,7 +170,6 @@ export async function correctionFromReply(
     relayed ? scrubLogText(relayed.text) : undefined,
   );
   if (!keepsCorrection(verdict)) return null;
-  // a master's mistake passed on is that master's project's, never the room agent's (ISS-2092 c13)
   const source = verdict.relayed === true ? relayed : null;
   const [thread] = await db
     .select({ title: conversations.title })

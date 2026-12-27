@@ -1,5 +1,4 @@
-// What a room agent's post passed on from a master (ISS-2092, FB-1179): the case answer or the hand-over
-// recorded in the thread after the agent's previous post, and the project whose master said it.
+// ISS-2092 (FB-1179): the case answer or hand-over a room agent's post passed on, and whose master said it.
 
 import { and, desc, eq, gt, inArray, lte } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -10,7 +9,6 @@ import { TELL_TOOL } from './master-tell.js';
 
 export interface RelayedWords {
   projectId: string;
-  /** The case it was said in, or null for a hand-over outside a case. */
   caseId: string | null;
   text: string;
 }
@@ -48,7 +46,12 @@ export async function relayedInto(
   const [said] = await db
     .select({ projectId: caseMessages.authorProjectId, body: caseMessages.body })
     .from(caseMessages)
-    .where(and(eq(caseMessages.caseId, input.case), inArray(caseMessages.authorRole, ['master', 'peer_master'])))
+    .where(
+      and(
+        eq(caseMessages.caseId, input.case),
+        inArray(caseMessages.authorRole, ['master', 'peer_master']),
+      ),
+    )
     .orderBy(desc(caseMessages.seq))
     .limit(1);
   return said ? { projectId: said.projectId, caseId: input.case, text: said.body } : null;

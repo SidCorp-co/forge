@@ -19,7 +19,6 @@ interface LessonsPorts {
     roomId: string,
     writer: { key: string; label: string | null },
   ): Promise<string | null>;
-  /** What a master said that reached the thread after `after` and by `upTo`, so a room agent passed it on. */
   relayedInto(
     conversationId: string,
     after: Date | null,
