@@ -7,7 +7,7 @@ pub struct Declare<'a> {
     pub issue_keys: &'a [String],
     pub worktree_path: &'a str,
     pub role: Option<&'a str>,
-    pub requirement: Option<&'a str>,
+    pub requirements: &'a [String],
     /// The run's plain-words name (`--name`); core says what it may be.
     pub name: Option<&'a str>,
     /// The branch the box is to cut the tree on (`--cut`); `None` adopts a tree that stands.
@@ -31,9 +31,11 @@ pub async fn request_run_declare(
         "op": "run_declare", "token": token, "projectId": d.project_id,
         "issueKeys": d.issue_keys, "worktreePath": d.worktree_path
     });
+    if !d.requirements.is_empty() {
+        request["requirements"] = serde_json::json!(d.requirements);
+    }
     for (key, value) in [
         ("role", d.role),
-        ("requirement", d.requirement),
         ("name", d.name),
         ("cut", d.cut),
         ("from", d.from),

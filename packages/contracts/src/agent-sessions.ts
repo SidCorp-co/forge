@@ -107,8 +107,13 @@ export const RUN_DECLARATION_REFUSAL_METADATA_KEY = "declarationRefusal";
 export const RUN_GIVEN_METADATA_KEY = "runGiven";
 /** On a run lent past its project's subagent slots, why it was lent, as core's slot rule said it (ISS-1420). */
 export const RUN_LENT_METADATA_KEY = "runLent";
-/** On a run judging a shipped requirement at the requirement rather than an issue, its key (`REQ-76`, ISS-735). */
+/** On a run over requirements rather than issues, their keys (`["REQ-76"]`, ISS-735, ISS-2094). */
 export const RUN_REQUIREMENT_METADATA_KEY = "runRequirement";
+
+export function runRequirementsOf(value: unknown): string[] {
+	const said = Array.isArray(value) ? value : [value];
+	return said.filter((k): k is string => typeof k === "string" && k !== "");
+}
 /**
  * On a run a PERSON declared for review (`POST /api/projects/:id/review-runs`), who declared it, the
  * one testing profile it reads and when it ends (`ReviewRunDeclaration`). A run a master declared

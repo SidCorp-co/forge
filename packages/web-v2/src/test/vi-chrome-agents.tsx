@@ -43,6 +43,7 @@ const run = (n: number, over: Record<string, unknown> = {}): RunStanding =>
     says: { rule: RULE, title: verbatim(`Viec ${n}`) },
     issue: { key: `ISS-${n}`, title: `Viec ${n}`, status: "in_progress" },
     issues: [`ISS-${n}`],
+    requirements: [],
     work: [{ key: `ISS-${n}`, title: `Viec ${n}`, parent: null }],
     sessionId: `s-${n}`,
     step: { source: "work_state", step: "build", since: AT },

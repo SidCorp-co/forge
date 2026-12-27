@@ -670,7 +670,7 @@ mod orientation_tests {
             boot_id: "b".into(),
             issue_keys: vec!["ISS-71".into()],
             role: None,
-            requirement: None,
+            requirements: Vec::new(),
             name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,

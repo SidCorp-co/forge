@@ -48,7 +48,7 @@ pub struct Facts {
     pub run_id: String,
     pub issues: Vec<(String, String)>,
     /// The requirement a judge run judges at the requirement, in place of any issue (ISS-735).
-    pub requirement: Option<String>,
+    pub requirements: Vec<String>,
     pub project_slug: String,
     pub project_id: String,
     pub base: String,
@@ -115,9 +115,9 @@ pub fn compose(f: &Facts) -> String {
     for (key, id) in &f.issues {
         lines.push(format!("{key} · issue {id}"));
     }
-    if let Some(req) = &f.requirement {
+    for req in &f.requirements {
         lines.push(format!(
-            "{req} · judged at the requirement: no issue is taken, and verdicts go on its criteria"
+            "{req} · worked at the requirement: no issue is taken; verdicts on its criteria are a `qa` or `reviewer` run's"
         ));
     }
     lines.push(format!("Project: {} · {}", f.project_slug, f.project_id));
@@ -393,7 +393,7 @@ pub fn no_base_branch(project_id: &str, config: Option<&Value>) -> String {
 }
 
 /// What a declared run is briefed over: its tree, project, issue keys and any requirement it judges.
-pub type Declared = (PathBuf, String, Vec<String>, Option<String>, TreeOrigin);
+pub type Declared = (PathBuf, String, Vec<String>, Vec<String>, TreeOrigin);
 
 /// The refusal for a run this box cannot brief, or the run with its project, issue keys and the
 /// requirement a judge run judges.
@@ -421,7 +421,7 @@ pub fn declared(led: &Ledger, run_id: &str) -> anyhow::Result<Declared> {
         run.worktree_path,
         project_id,
         keys,
-        run.requirement,
+        run.requirements,
         run.worktree_origin,
     ))
 }
@@ -429,7 +429,7 @@ pub fn declared(led: &Ledger, run_id: &str) -> anyhow::Result<Declared> {
 pub async fn brief(client: &CoreClient, run_id: &str) -> anyhow::Result<String> {
     let led = Ledger::open_read_only(&Ledger::default_path()?)?;
     let run_id = &super::full_id(&led, run_id)?;
-    let (worktree, project_id, keys, requirement, tree_origin) = declared(&led, run_id)?;
+    let (worktree, project_id, keys, requirements, tree_origin) = declared(&led, run_id)?;
 
     let project_path = format!("/api/projects/{project_id}");
     let project = get_json(client, &project_path)
@@ -469,7 +469,7 @@ pub async fn brief(client: &CoreClient, run_id: &str) -> anyhow::Result<String> 
     Ok(compose(&Facts {
         run_id: run_id.to_string(),
         issues,
-        requirement,
+        requirements,
         project_slug,
         project_id,
         base,
@@ -514,7 +514,7 @@ mod tests {
         let text = compose(&Facts {
             run_id: "70d69d6e".into(),
             issues: vec![("ISS-294".into(), "6d86898e".into())],
-            requirement: None,
+            requirements: Vec::new(),
             project_slug: "forge".into(),
             project_id: "d1bb4907".into(),
             base: "dev".into(),
@@ -777,7 +777,7 @@ mod tests {
         let text = compose(&Facts {
             run_id: "r".into(),
             issues: vec![],
-            requirement: None,
+            requirements: Vec::new(),
             project_slug: "p".into(),
             project_id: "i".into(),
             base: "release".into(),
@@ -828,7 +828,7 @@ mod tests {
                 boot_id: "b".into(),
                 issue_keys: vec!["ISS-9".into()],
                 role: None,
-                requirement: None,
+                requirements: Vec::new(),
                 name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Created,
                 worktree_base: None,

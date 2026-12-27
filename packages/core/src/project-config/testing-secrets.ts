@@ -253,7 +253,8 @@ async function resolveForDeclaredRun(args: {
 }): Promise<TestingSecretsOutcome> {
   const { principal, profileId, run } = args;
   const judge = `run ${run.runId}`;
-  if (run.issueIds.length === 0 && !run.requirement && !run.review) {
+  const over = run.issueIds.length === 0 ? run.requirements : [];
+  if (run.issueIds.length === 0 && over.length === 0 && !run.review) {
     const master = await resolveForMaster({
       principal: { ...principal, deviceId: principal.deviceId ?? '' },
       profileId,
@@ -264,10 +265,10 @@ async function resolveForDeclaredRun(args: {
     });
     if (master) return master;
   }
-  if (args.environment && (run.review || (run.issueIds.length === 0 && run.requirement))) {
+  if (args.environment && (run.review || over.length > 0)) {
     const at = run.review
       ? 'for review, with the one profile its declaration names'
-      : `at ${run.requirement}, where its delivering issues' landing names it`;
+      : `at ${over.join(', ')}, where its delivering issues' landing names it`;
     return refuse(
       422,
       'TESTING_ENVIRONMENT_NOT_JUDGED',
@@ -276,10 +277,8 @@ async function resolveForDeclaredRun(args: {
     );
   }
   if (run.review) return resolveForReviewRun({ ...args, review: run.review });
-  // a judge declared at a requirement names no issue by design (ISS-735), so no issue walk names it
-  if (run.issueIds.length === 0 && run.requirement) {
-    return resolveForRequirementRun({ ...args, run: { ...run, requirement: run.requirement } });
-  }
+  // a run declared over requirements names no issue by design (ISS-735), so no issue walk names it
+  if (over.length > 0) return resolveForRequirementRun(args);
   const project = await readProjectConfig(run.projectId);
   if (!project) {
     return refuse(

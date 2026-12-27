@@ -875,6 +875,7 @@ export const REQUIREMENT_REFUSAL_CODES = [
 	// the run a verdict names, held by the issue door's rule (`issues/pattern-runs.ts:runOfCall`)
 	"VERDICT_RUN_UNKNOWN",
 	"VERDICT_SESSION_NOT_ADMITTED",
+	"VERDICT_RUN_NOT_JUDGE",
 	"REQUIREMENT_PINS_CURRENT",
 	"REQUIREMENT_CONTRACT_UNKNOWN",
 	"REQUIREMENT_SIGNOFF_FORBIDDEN",

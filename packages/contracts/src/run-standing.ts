@@ -410,6 +410,7 @@ export interface RunStanding
 	title: string;
 	issue: RunIssueRef | null;
 	issues: string[];
+	requirements: string[];
 	work: RunWorkIssue[];
 	name: string | null;
 	sessionId: string | null;

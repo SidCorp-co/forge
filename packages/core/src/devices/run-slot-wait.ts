@@ -39,7 +39,7 @@ export const SLOT_WAIT_WINDOW_S = SESSION_SILENCE_TIMEOUT_S;
 export interface SlotWait {
   masterSessionId: string;
   issueKeys: string[];
-  requirement: string | null;
+  requirements: string[];
   at: string;
 }
 
@@ -57,10 +57,11 @@ export async function recordSlotWait(args: {
   projectId: string;
   issueKeys: readonly string[];
   requirement?: string;
+  requirements?: string[];
 }): Promise<boolean> {
   const wait = {
     issueKeys: [...args.issueKeys],
-    ...(args.requirement ? { requirement: args.requirement } : {}),
+    requirements: args.requirements ?? (args.requirement ? [args.requirement] : []),
     at: new Date().toISOString(),
   };
   const master = await liveMasterSessionId(args);
@@ -86,13 +87,13 @@ export async function freshSlotWait(deviceId: string, projectId: string): Promis
            >= now() - make_interval(secs => ${SLOT_WAIT_WINDOW_S})
      LIMIT 1`)) as unknown as Array<{
     id: string;
-    wait: { issueKeys?: string[]; requirement?: string; at: string };
+    wait: { issueKeys?: string[]; requirements?: string[]; at: string };
   }>;
   if (!row) return null;
   return {
     masterSessionId: row.id,
     issueKeys: row.wait.issueKeys ?? [],
-    requirement: row.wait.requirement ?? null,
+    requirements: row.wait.requirements ?? [],
     at: row.wait.at,
   };
 }

@@ -52,4 +52,11 @@ describe("a run's line", () => {
     render(<RunWorkLine work={[]} slug="hop" otherwise="Judge" />);
     expect(screen.getByText("Judge")).toBeInTheDocument();
   });
+
+  it("lists every requirement a run over requirements carries, each a link (criterion 22)", async () => {
+    render(<RunWorkLine work={[]} requirements={["REQ-1", "REQ-2"]} slug="hop" otherwise="Run" />);
+    await userEvent.setup().hover(screen.getByText("Run"));
+    const card = await screen.findByTestId("run-work-issues");
+    expect([...card.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["REQ-1", "REQ-2"]);
+  });
 });

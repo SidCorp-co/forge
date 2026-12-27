@@ -118,7 +118,7 @@ fn ledger_with_one_run() -> (Ledger, PathBuf) {
             boot_id: BOOT.into(),
             issue_keys: vec!["ISS-1".into()],
             role: None,
-            requirement: None,
+            requirements: Vec::new(),
             name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,

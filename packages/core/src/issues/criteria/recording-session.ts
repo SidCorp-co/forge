@@ -7,11 +7,14 @@
 import {
   RUN_DECLARATION_REFUSAL_METADATA_KEY,
   RUN_GROUP_METADATA_KEY,
+  RUN_REQUIREMENT_METADATA_KEY,
   RUN_SESSION_KIND,
+  runRequirementsOf,
 } from '@forge/contracts/agent-sessions';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../db/client.js';
 import { liveIssueLeasesSql } from '../../db/schema-issue-leases.js';
+import { judgesOnly } from '../issue-resting.js';
 import { runOfCall, runOverOtherIssues } from '../pattern-runs.js';
 import type { VerdictRefusal } from './verdict-input.js';
 import type { VerdictAuthor } from './verdict-record.js';
@@ -90,7 +93,7 @@ type Recording = { ok: true; session: string | null } | { ok: false; refusal: Ve
 
 /** Why a verdict at a requirement may not name its run, in the issue door's codes. */
 export interface RunRefusal {
-  code: 'VERDICT_RUN_UNKNOWN' | 'VERDICT_SESSION_NOT_ADMITTED';
+  code: 'VERDICT_RUN_UNKNOWN' | 'VERDICT_SESSION_NOT_ADMITTED' | 'VERDICT_RUN_NOT_JUDGE';
   path: '/run';
   detail: string;
 }
@@ -122,7 +125,26 @@ export async function requirementRecordingSessionOf(
       refusal: { code: 'VERDICT_SESSION_NOT_ADMITTED', path: '/run', detail: unadmitted },
     };
   }
+  const builder = session ? await notAJudge(tx, session, args.judged) : null;
+  if (builder) {
+    return { ok: false, refusal: { code: 'VERDICT_RUN_NOT_JUDGE', path: '/run', detail: builder } };
+  }
   return { ok: true, session };
+}
+
+async function notAJudge(
+  tx: Pick<Tx, 'execute'>,
+  session: string,
+  judged: string,
+): Promise<string | null> {
+  const [row] = (await tx.execute(sql`
+    SELECT r.metadata -> ${RUN_REQUIREMENT_METADATA_KEY} AS requirements, r.metadata ->> 'role' AS role
+      FROM agent_sessions s JOIN pipeline_runs r ON r.id = s.pipeline_run_id
+     WHERE s.id = ${session}
+  `)) as unknown as Array<{ requirements: unknown; role: string | null }>;
+  const keys = runRequirementsOf(row?.requirements);
+  if (keys.length === 0 || (row?.role && judgesOnly(row.role))) return null;
+  return `${judged} is recorded by a run declared over ${keys.join(', ')} as ${row?.role ?? 'no role'}, which does not judge, so it is no independent judge of them. Declare a run over them with \`--role qa\` or \`--role reviewer\` to judge. Nothing was written.`;
 }
 
 /**

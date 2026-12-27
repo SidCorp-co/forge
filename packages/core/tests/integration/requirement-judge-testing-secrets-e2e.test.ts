@@ -71,6 +71,20 @@ async function judgeAtRequirement(): Promise<{ boxRunId: string; session: string
   return { boxRunId, session: String((opened.body as Doc).sessionId) };
 }
 
+async function declaredOver(requirements: string[], role: string): Promise<{ boxRunId: string }> {
+  const boxRunId = randomUUID();
+  const opened = await api(world.boxToken, 'POST', '/api/devices/me/run-sessions', {
+    projectId: world.projectId,
+    runId: boxRunId,
+    issueKeys: [],
+    requirements,
+    name: 'standings',
+    role,
+  });
+  expect(opened.status, JSON.stringify(opened.body)).toBe(200);
+  return { boxRunId };
+}
+
 /** ISS-`seq` delivering REQ-35. */
 async function delivering(issueId: string): Promise<void> {
   await db.execute(sql`UPDATE issues SET requirement_id = ${requirement.id} WHERE id = ${issueId}`);
@@ -161,6 +175,30 @@ describe('ISS-975 a judge run declared at a requirement signs in on the environm
     expect(await requirementSecretRefsOfSession(run.session)).toEqual([
       { projectId: world.projectId, refs: [REF] },
     ]);
+  });
+
+  it('audits one read on every requirement a judge run was declared over (ISS-2094)', async () => {
+    const second = await createTestRequirement(world.projectId, 36, 'The list page');
+    const issueId = await landedIssue(world.projectId, 462);
+    await delivering(issueId);
+    await environments({}, 'stg');
+    const run = await declaredOver([requirement.key, second.key], 'qa');
+
+    const res = await secrets(world.boxToken, run.boxRunId);
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await reads()).map((r) => r.requirement_id).sort()).toEqual(
+      [requirement.id, second.id].sort(),
+    );
+  });
+
+  it('refuses the secrets to a requirement run whose role does not judge (ISS-2094)', async () => {
+    const run = await declaredOver([requirement.key], 'general-purpose');
+
+    const res = await secrets(world.boxToken, run.boxRunId);
+
+    expect(codeOf(res.body), JSON.stringify(res.body)).toBe('TESTING_SECRETS_RUN_NOT_JUDGE');
+    expect(await reads()).toHaveLength(0);
   });
 
   it('reads the environment `delivery.judgedOn` names where no delivering issue has landed', async () => {

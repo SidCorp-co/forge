@@ -689,7 +689,7 @@ mod resumed_brief_tests {
                 boot_id: "boot-1".into(),
                 issue_keys: vec![format!("ISS-{n}")],
                 role: None,
-                requirement: None,
+                requirements: Vec::new(),
                 name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Created,
                 worktree_base: None,

@@ -61,10 +61,11 @@ pub struct DeclareArgs {
     /// The issues the subagent is being given, repeated or comma-separated.
     #[arg(long, value_delimiter = ',', required_unless_present = "requirement")]
     pub issue: Vec<String>,
-    /// The requirement a judge run judges at the requirement, in place of any issue (a shipped
-    /// requirement owes no verifying issue). Only with `--role qa` or `--role reviewer`.
-    #[arg(long, conflicts_with = "issue")]
-    pub requirement: Option<String>,
+    /// The requirements the run works in place of any issue, repeated or comma-separated: their
+    /// standing acts (trace, retie, judge on the running build). Takes `--role`, the role that does
+    /// the work; only a `qa` or `reviewer` run judges them and reads testing secrets.
+    #[arg(long, value_delimiter = ',', conflicts_with = "issue")]
+    pub requirement: Vec<String>,
     /// What this run does, in a few plain words of the project's language ("Room chat goes through
     /// the receiver"), at most 80 characters: the name every screen shows it by. Never its issue
     /// keys, which it already carries: core refuses an empty name, a longer one and a list of keys.
@@ -147,11 +148,7 @@ pub struct ReleaseArgs {
 /// The way back from a release this box decided it could not make.
 ///
 /// A release refused for longer than the grace window is not retried: its
-/// leases go back, its run ends, and its checkout stays where it is. Before
-/// ISS-1188 there was nothing to do about the state that left — and nothing to
-/// do about the loop it replaced either, which is why the only routes out were
-/// editing `ledger.sqlite` or editing git state by hand, both of them somebody
-/// working around a safety check.
+/// leases go back, its run ends, and its checkout stays where it is.
 ///
 /// This verb does not release anything itself. The sweep is the one writer of a
 /// release, and a second process removing the same checkout is the race the
@@ -310,7 +307,7 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
                     issue_keys: &o.issue,
                     worktree_path: &o.worktree,
                     role: o.role.as_deref(),
-                    requirement: o.requirement.as_deref(),
+                    requirements: &o.requirement,
                     name: o.name.as_deref(),
                     cut: o.cut.as_deref(),
                     from: o.from.as_deref(),
@@ -562,7 +559,7 @@ mod tests {
                 boot_id: "b".into(),
                 issue_keys: vec![format!("ISS-{n}")],
                 role: None,
-                requirement: None,
+                requirements: Vec::new(),
                 name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Adopted,
                 worktree_base: None,
@@ -787,5 +784,24 @@ mod tests {
         );
         assert!(!created.contains("left in place"), "{created}");
         assert!(tree_said(Err("locked".into())).contains("could not be read (locked)"));
+    }
+
+    #[test]
+    fn one_declare_takes_several_requirements() {
+        use clap::{Args as _, FromArgMatches as _};
+        let parse = |args: &[&str]| {
+            let cmd = DeclareArgs::augment_args(clap::Command::new("declare"));
+            let base = ["declare", "--project", "forge", "--worktree", "/w"];
+            let matches = cmd
+                .try_get_matches_from([&base[..], args].concat())
+                .unwrap_or_else(|e| panic!("`run declare` refused {args:?}: {e}"));
+            DeclareArgs::from_arg_matches(&matches).unwrap().requirement
+        };
+        let two = ["REQ-1", "REQ-2"];
+        assert_eq!(
+            parse(&["--requirement", "REQ-1", "--requirement", "REQ-2"]),
+            two
+        );
+        assert_eq!(parse(&["--requirement", "REQ-1,REQ-2"]), two);
     }
 }

@@ -160,7 +160,7 @@ async fn declare_for(
             issue_keys: &[key.to_string()],
             worktree_path: &tree.to_string_lossy(),
             role: None,
-            requirement: None,
+            requirements: &[],
             name: None,
             cut,
             scope,

@@ -248,9 +248,9 @@ pub struct Run {
     pub session_retry_at: Option<i64>,
     /// The shipped role this run was declared for (`--role`), if the master said.
     pub role: Option<String>,
-    /// The requirement a judge run judges at the requirement, in place of any
-    /// issue (ISS-735). `None` for a run over issues.
-    pub requirement: Option<String>,
+    /// The requirements the run works, in place of any issue (ISS-735, ISS-2094). Empty for a
+    /// run over issues.
+    pub requirements: Vec<String>,
     /// The plain-words name its master declared it with (`--name`, ISS-2094). `None` where it gave
     /// none, and core names the run by its work.
     pub name: Option<String>,
@@ -559,9 +559,9 @@ pub struct NewRun {
     pub issue_keys: Vec<String>,
     /// The shipped role the master declared this run for, if it said.
     pub role: Option<String>,
-    /// The requirement a judge run judges at the requirement, in place of any
-    /// issue (ISS-735). `None` for a run over issues.
-    pub requirement: Option<String>,
+    /// The requirements the run works, in place of any issue (ISS-735, ISS-2094). Empty for a
+    /// run over issues.
+    pub requirements: Vec<String>,
     /// The plain-words name its master declared it with (`--name`), if it gave one.
     pub name: Option<String>,
     /// Whether the checkout already stood when the run was declared, or was cut for it.
@@ -717,7 +717,10 @@ fn map_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<Run> {
         session_refusal: row.get(36)?,
         session_retry_at: row.get(37)?,
         role: row.get(38)?,
-        requirement: row.get(39)?,
+        requirements: row
+            .get::<_, Option<String>>(39)?
+            .map(|keys| keys.split(',').map(str::to_string).collect())
+            .unwrap_or_default(),
         claim_holder: row.get(40)?,
         worktree_origin: TreeOrigin::from_wire(row.get::<_, Option<String>>(41)?.as_deref()),
         worktree_base: row.get(42)?,

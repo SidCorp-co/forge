@@ -103,7 +103,7 @@ mod tests {
             boot_id: "boot-1".into(),
             issue_keys: vec![issue.into()],
             role: None,
-            requirement: None,
+            requirements: Vec::new(),
             name: None,
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
