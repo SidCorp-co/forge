@@ -2,6 +2,7 @@ import { CHECKLIST_GUARD } from '@forge/contracts/checklists';
 import { gateSays, projectGates, type ResolvedGate } from '@forge/contracts/gate-profiles';
 import type { IssueTransitionRefusalCode } from '@forge/contracts/issue-machine';
 import { ISSUE_MACHINE, type IssueGuard, PARK_STATUSES } from '@forge/contracts/issue-machine';
+import type { OutboxActor } from '@forge/contracts/outbox-events';
 import type { ActorAgency, ProjectPermission } from '@forge/contracts/permissions';
 import {
   effectiveApprovals,
@@ -47,12 +48,14 @@ import {
 import { filingReleasedGuard } from './filing-close-guard.js';
 import type { IssueGates } from './gates.js';
 import { mergeNotRecorded } from './merged-at.js';
+import type { ObservedMerge } from './observed-merges.js';
 import { filingAnsweredBy, type OwedFiling } from './owed-merges.js';
 import { type MoveEntryFacts, moveEntryRefusal, readMoveEntryFacts } from './pattern-entry.js';
 import type { CatalogReading } from './pattern-rules.js';
 import { catalogOf, patternReleaseRefusal } from './patterns.js';
 import { readProjectDocument } from './ports.js';
 import { releaseClaimRefusal } from './release-claim-guard.js';
+import { readClearedLanding, reopenPassFault, withPassRoute } from './reopen-close.js';
 import {
   callerHolds,
   holderSentence,
@@ -110,6 +113,8 @@ interface IssueMoveFacts {
   failReturn: FailReturnFacts | null;
   filing?: OwedFiling | null;
   closeScope?: CloseScopeFacts | null;
+  /** The host's merge a reopen cleared, which a close on the reopened round's passes writes back. */
+  clearedLanding?: ObservedMerge | null;
 }
 
 const HOLD_OVERRIDES = ['releases.approve', 'project.admin'] as const;
@@ -135,6 +140,7 @@ export async function readIssueMoveFacts(args: {
   from: IssueStatus;
   to: IssueStatus;
   unmet?: readonly UnmetInput[] | undefined;
+  actor?: OutboxActor | undefined;
 }): Promise<IssueMoveFacts> {
   const { issue } = args;
   const document = (await readProjectDocument(issue.projectId))?.document;
@@ -156,6 +162,10 @@ export async function readIssueMoveFacts(args: {
     catalog: args.to === 'approved' ? await catalogOf(issue.projectId) : null,
     failReturn: asksFailReturn(args.from, args.to) ? await readFailReturn(db, issue) : null,
     filing: args.from === 'draft' && args.to === 'closed' ? await filingAnsweredBy(issue.id) : null,
+    clearedLanding:
+      args.from === 'reopen' && args.to === 'closed' && args.actor
+        ? await readClearedLanding(issue, args.actor)
+        : null,
     closeScope:
       args.to === 'closed'
         ? await readCloseScopeFacts(db, issue.projectId, args.unmet ?? [])
@@ -316,6 +326,8 @@ type IssueGuardContext = Omit<GuardContext, 'from' | 'to' | 'executor'> & {
   recoveringRunId?: string | null | undefined;
   failReturned?: { note: string | null } | undefined;
   closeMoves?: { moves: MovedCriterion[] } | undefined;
+  /** Set by the guard that closes a reopened issue on its passes, for the close to write back. */
+  restoreLanding?: { merge: ObservedMerge | null } | undefined;
 };
 
 export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'issue'>> {
@@ -349,6 +361,8 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
     design: async (input) => refusalOf(await designGuard(ctxOf(input))),
     run_holder: async (input) => refusalOf(await runHolderGuard(ctxOf(input))),
     merged: async (input) => {
+      // the cleared stamp is written before the status is, so the mark stands when the row closes
+      if (base.restoreLanding?.merge) return null;
       const missing = await mergeNotRecorded(input.tx, { issueId: input.row.id, to: input.to });
       return missing
         ? ({
@@ -394,13 +408,24 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
         return refusalOf(await designDeliveredGuard(ctx));
       }
       const facts = base.facts.failReturn;
-      const fault = facts
+      const fault: GuardFault | null = facts
         ? failReturnFault(facts, { from: input.row.status, to: input.to, issueId: input.row.id })
         : {
             code: 'REOPEN_NOT_BY_REQUIREMENT_FAIL' as const,
             detail: `the move back from \`reopen\` was not read for this move to ${quote(input.to)}`,
             details: { from: input.row.status, to: input.to },
           };
+      if (fault?.code === 'REOPEN_NOT_BY_REQUIREMENT_FAIL' && input.to === 'closed') {
+        const passed = await reopenPassFault(ctx, async () => {
+          const holders = await runHoldersOf(ctx.executor, ctx.issue);
+          return holders.length > 0 ? notTheHolder(ctx, holders) : null;
+        });
+        if (passed === null) {
+          if (base.restoreLanding) base.restoreLanding.merge = base.facts.clearedLanding ?? null;
+          return null;
+        }
+        if (passed) return refusalOf(withPassRoute(fault, passed));
+      }
       if (!fault && facts && base.failReturned) {
         base.failReturned.note = failReturnNote(facts, input.to);
       }

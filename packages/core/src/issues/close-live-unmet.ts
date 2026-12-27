@@ -5,6 +5,9 @@
 // stored on the issue (`watches/watch-store.ts`), settled later by what Forge already logs; a
 // criterion nobody watches is still not a hold. A close is permitted unless
 //
+// One stated exception (ISS-2093): after a reopen with nothing landed since, each live criterion
+// needs a pass recorded after that reopen (`reopen-standing.ts`).
+//
 //   (a) a LIVE criterion's newest verdict is a `fail` or a `short` recorded after the issue's latest reopen (one
 //       at or before it is void, whatever its kind), and the holder's own close did not move it out in
 //       `unmet` (`movedOut`, never by a release); a criterion is live unless its design class is
@@ -25,6 +28,7 @@ import { readAdoptionDelivery } from './adoption-delivery.js';
 import { listCriteria } from './criteria/store.js';
 import { criterionRoutesOf } from './design-record.js';
 import { reopenedAtOf } from './release-evidence.js';
+import { standingReopenOf } from './reopen-standing.js';
 import type { GuardContext, GuardFault } from './transition-guards.js';
 
 /** The verdicts that hold a live criterion's close: a fail, or a short (judged and not met, ISS-1742); a criterion not judged yet is a watch, not a hold. */
@@ -53,10 +57,21 @@ export async function liveUnmetFault(
   const reopenedAt = (await reopenedAtOf(ctx.executor, [ctx.issue.id]))
     .get(ctx.issue.id)
     ?.getTime();
+  const standing = await standingReopenOf(ctx.executor, ctx.issue.id);
+  const rejected = standing.landedSince ? null : standing.reopenedAt;
   const unmet = new Map<number, string>();
+  let unproven = false;
   for (const c of live) {
     if (movedOut.has(c.n) || routes.get(c.id)?.class === 'code_property') continue;
     const latest = c.latest;
+    if (rejected) {
+      const why = unprovenSince(latest, rejected);
+      if (why) {
+        unmet.set(c.n, why);
+        unproven = true;
+      }
+      continue;
+    }
     if (latest === null) continue;
     // a verdict at or before the reopen judged the build the reopen rejected: it holds nothing
     if (reopenedAt !== undefined && new Date(latest.createdAt ?? 0).getTime() <= reopenedAt)
@@ -104,9 +119,13 @@ export async function liveUnmetFault(
   const who = byRelease
     ? 'this release does not close it, and it waits at `awaiting_release`'
     : 'this close is refused';
+  const lead =
+    unproven && rejected
+      ? `this issue was reopened at ${rejected.toISOString()} and nothing has landed since, so each live criterion needs a pass recorded after that reopen. `
+      : '';
   return {
     code: 'CLOSE_LIVE_CRITERION_UNMET',
-    detail: `an issue closes unless a live criterion fails on a build it shipped or something is pending on it, and ${list.length + pending.length} still ${list.length + pending.length === 1 ? 'stands' : 'stand'} in the way (${each}): ${who}, from every actor. The way on: fix a failing criterion and judge it again to a pass (\`POST /api/issues/${ctx.issue.id}/verdicts\`), settle what is pending (answer the question; record the issue's own test green at the build that ships), or move a criterion out on the record by closing from \`awaiting_release\` as the run holding it (or a holder of \`releases.approve\` or \`project.admin\`) with \`unmet\` naming where it goes: an issue the next batch works (\`{"criterion":<n>,"to":{"issue":"<its key>"}}\`), a new issue filed for it first, or the requirement it serves (\`{"criterion":<n>,"to":"requirement"}\`). A criterion that cannot be judged before the ship is not a hold: store it as a watch (\`POST /api/issues/${ctx.issue.id}/watches\`).`,
+    detail: `${lead}an issue closes unless a live criterion fails on a build it shipped or something is pending on it, and ${list.length + pending.length} still ${list.length + pending.length === 1 ? 'stands' : 'stand'} in the way (${each}): ${who}, from every actor. The way on: fix a failing criterion and judge it again to a pass (\`POST /api/issues/${ctx.issue.id}/verdicts\`), settle what is pending (answer the question; record the issue's own test green at the build that ships), or move a criterion out on the record by closing from \`awaiting_release\` as the run holding it (or a holder of \`releases.approve\` or \`project.admin\`) with \`unmet\` naming where it goes: an issue the next batch works (\`{"criterion":<n>,"to":{"issue":"<its key>"}}\`), a new issue filed for it first, or the requirement it serves (\`{"criterion":<n>,"to":"requirement"}\`). A criterion that cannot be judged before the ship is not a hold: store it as a watch (\`POST /api/issues/${ctx.issue.id}/watches\`).`,
     details: {
       from: ctx.from,
       to: ctx.to,
@@ -115,6 +134,17 @@ export async function liveUnmetFault(
       byRelease,
     },
   };
+}
+
+/** Why a criterion holds no pass of the reopened round, or null where it does. */
+function unprovenSince(
+  latest: { verdict?: unknown; createdAt?: Date | string | null } | null,
+  reopenedAt: Date,
+): string | null {
+  if (latest === null) return 'it has no verdict since the reopen';
+  if (new Date(latest.createdAt ?? 0).getTime() <= reopenedAt.getTime())
+    return `its newest verdict (\`${String(latest.verdict)}\`) was recorded before the reopen`;
+  return latest.verdict === 'pass' ? null : `its newest verdict is \`${String(latest.verdict)}\``;
 }
 
 /**
