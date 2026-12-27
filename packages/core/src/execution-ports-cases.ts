@@ -10,6 +10,7 @@ import { readRuleLedgerCheck } from './knowledge/index.js';
 import { heldEventsOf, type MastersPorts } from './masters/index.js';
 import { questionsOwedToPerson } from './questions/index.js';
 import {
+  masterProductDebtOwed,
   ownerWaitsPastADay,
   projectRequestSlips,
   roomPromisesOwed,
@@ -21,6 +22,7 @@ export const casesOwedPorts: Pick<
   | 'casesOwed'
   | 'roomAsksOwed'
   | 'requestSlipsOwed'
+  | 'productDebtOwed'
   | 'ownerWaitsOwed'
   | 'ruleFindingsOwed'
   | 'staleWorkOwed'
@@ -54,6 +56,7 @@ export const casesOwedPorts: Pick<
       slips: r.slips,
     })),
   ownerWaitsOwed: (projectId) => ownerWaitsPastADay(projectId),
+  productDebtOwed: (projectId) => masterProductDebtOwed(projectId),
   parkAnswersOwed: (projectId) => parksAnsweredByComment(projectId),
   idleStretch: (projectId) => idleStretchOf(projectId),
   staleWorkOwed: async (projectId) =>

@@ -27,6 +27,7 @@ import { liveChecksLine } from './owed-live-checks.js';
 import { landedWorkLine, mergesLine } from './owed-merges.js';
 import { ownerWaitsHeldLine, ownerWaitsToRaiseLine } from './owed-owner-waits.js';
 import { parkAnswersLine } from './owed-parks.js';
+import { productDebtLine } from './owed-product-debt.js';
 import { recordingsLine, releaseHoldsLine, releasesLine } from './owed-release-gate.js';
 import { requestSlipsLine } from './owed-request-slips.js';
 import { reviewsLine } from './owed-reviews.js';
@@ -53,6 +54,7 @@ import type {
   OwnerWaitOwed,
   ParkAnswerOwed,
   PersonQuestionOwed,
+  ProductDebtOwed,
   ReleaseActOwed,
   ReleaseHoldOwed,
   ReleaseMergeOwed,
@@ -162,6 +164,7 @@ export interface Owed {
   /** Parks whose question has a comment since they began (REQ-130 BC-3). */
   parkAnswers?: ParkAnswerOwed[];
   ruleFindings?: RuleFindingOwed[];
+  productDebt?: ProductDebtOwed[];
   reviews: ReviewOwed[];
   /** Issues the latest shipped release closed, each owing its live verdict (ISS-1200). */
   liveChecks: LiveCheckOwed[];
@@ -217,7 +220,8 @@ export function owedLine(owed: Owed): string {
     unhandledRoomLine(owed.unhandledRoomMessages) +
     reviewsLine(owed.reviews) +
     liveChecksLine(owed.liveChecks, owed.liveChecksWaiting) +
-    standingActsLine(owed.standingActs);
+    standingActsLine(owed.standingActs) +
+    productDebtLine(owed.productDebt);
   const {
     breakdowns,
     triages,
