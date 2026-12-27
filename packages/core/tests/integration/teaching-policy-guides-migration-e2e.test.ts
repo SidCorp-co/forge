@@ -7,6 +7,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0814_the_direct_dispatch_guide_says_how_a_new_master_session_frees_a_run_an_earlier_session_left.sql
 // @direct-test-of packages/core/drizzle/migrations/0821_the_judging_guide_teaches_one_roster_call_per_shipped_release.sql
 // @direct-test-of packages/core/drizzle/migrations/0822_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept.sql
+// @direct-test-of packages/core/drizzle/migrations/0853_the_agent_setup_guide_says_which_sessions_reach_the_project_over_rest.sql
 
 import { randomUUID } from 'node:crypto';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
@@ -31,6 +32,7 @@ const LEFT_RUN =
 const DOORS_ACCEPT = '0822_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept';
 const CHECKOUT_PICTURE =
   '0823_the_master_rooms_guide_teaches_a_checkout_picture_posted_by_its_path';
+const WHICH_SESSION = '0853_the_agent_setup_guide_says_which_sessions_reach_the_project_over_rest';
 const TIERS = { allows: { staging: { configure: true } } };
 
 type Entry = { slug: string; title: string; body: string; version: number; summary?: string };
@@ -348,5 +350,19 @@ describe('0821 and 0822: every guide text they seed reaches a database the earli
     await setPlatform({ ...before, 'guide-qa': theirs });
     await m.migrate();
     expect((await platform())['guide-qa']).toEqual(theirs);
+  });
+});
+
+describe('0853: the agent-setup text reaches a database the earlier seeds built (ISS-2285)', () => {
+  standingBefore(WHICH_SESSION);
+  const guide = 'guide-agent-setup';
+
+  it('replaces the entry one version behind with the seeded text, and no other', async () => {
+    const before = await platform();
+    await m.migrate();
+    const after = await platform();
+    expect(after[guide]?.body).toBe(seededTeaching().get(guide)?.body);
+    expect(after[guide]?.version).toBe((before[guide]?.version ?? 0) + 1);
+    expect(after[guide]?.body).not.toBe(before[guide]?.body);
   });
 });

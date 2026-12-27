@@ -122,6 +122,10 @@ ${ORIENTATION_GENERATED_LINE}
 This repo is managed by **Forge** — the control plane for its issues, pipeline, and durable
 memory. Reach it through the REST API (\`forge-runner api <path>\`) or the \`forge\` CLI; the Forge MCP
 server in \`.mcp.json\` carries only what neither covers, and its instructions name those tools.
+Those two use this project's credential only in a session the box started for it. From any other
+session (another project's, or one started by hand) they use the box's shared token, which may not
+reach this project: name this checkout's \`forge-cli.json\` in \`$FORGE_BORROW_FROM\`, or use the Forge
+connection in \`.mcp.json\`.
 
 - **projectId:** \`${projectId}\`  ·  **slug:** \`${slug}\`
 - **Before you design or fix, recall what earlier work settled** — memory is not loaded for you:
