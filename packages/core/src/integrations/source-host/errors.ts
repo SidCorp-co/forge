@@ -49,6 +49,13 @@ export class SourceHostCallError extends Error {
   }
 }
 
+export class SourceHostOutcomeUnknown extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SourceHostOutcomeUnknown';
+  }
+}
+
 const refuseHostInput = refuser<IntegrationRefusalCode>('SOURCE_HOST_INPUT_REFUSED');
 
 /** The caller asked the host for something it does not have — a verb or a shape. Refused by name. */

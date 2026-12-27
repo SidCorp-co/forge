@@ -15,6 +15,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { db } from '../../src/db/client.js';
 import { getStorage } from '../../src/integrations/index.js';
 import { api, type Body, patToken, userToken } from '../helpers/api.js';
 import {
@@ -168,5 +169,27 @@ describe('one attachment of a feedback item deleted by its id (ISS-1327)', () =>
     const result = (called.body as { result: { isError?: boolean } }).result;
     expect(result.isError ?? false, JSON.stringify(result)).toBe(false);
     expect(await names('FB-1')).not.toContain('twin.png');
+  });
+});
+
+describe('a reporter-data deletion takes every text the item holds about them', () => {
+  it('leaves no message body and no repeat report’s words', async () => {
+    const reporter = await createTestUser({ kind: 'agent' });
+    const fb = await createTestFeedback(w.projectId, reporter.id, 41);
+    const noted = await api(w.token, 'POST', `${base()}/${fb}/messages`, {
+      audience: 'internal',
+      text: 'Call Lan on 0900000000 about it.',
+    });
+    expect(noted.status, JSON.stringify(noted.body)).toBeLessThan(300);
+    const item = sql`SELECT id FROM feedback WHERE project_id = ${w.projectId}::uuid AND fb_seq = 41`;
+    await db.execute(sql`
+      INSERT INTO feedback_occurrences (feedback_id, reported_by, reporter_agency, said)
+      VALUES ((${item}), ${reporter.id}, 'agent', 'Lan saw it again.')`);
+    const gone = await api(w.token, 'DELETE', `${base()}/${fb}/reporter-data`);
+    expect(gone.status, JSON.stringify(gone.body)).toBe(200);
+    const held = await rows<{ said: string }>(sql`
+      SELECT body AS said FROM feedback_messages WHERE feedback_id = (${item})
+      UNION ALL SELECT said FROM feedback_occurrences WHERE feedback_id = (${item})`);
+    expect(held.map((h) => h.said)).toEqual(['reporter data deleted', 'reporter data deleted']);
   });
 });

@@ -101,6 +101,22 @@ describe('REQ-75 r6: a group an outside agent answers keeps its channel record (
     await none('support_channels', sql`project_id = ${w.projectId}::uuid`);
   });
 
+  it('refuses an active Rocket.Chat binding that names no group, and writes none', async () => {
+    const spare = (await createTestProject(w.ownerId)).id;
+    await addProjectMember(spare, w.ownerId, 'owner');
+    const bare = newBinding({});
+    const put = await api(w.owner, 'PUT', `${BINDINGS(spare)}/${bare.id}`, bare.body);
+    expect(put.status, JSON.stringify(put.body)).toBe(422);
+    expect(codeOf(put.body)).toContain('ROCKETCHAT_BINDING_NO_ROOM');
+    expect(codeOf(put.body)).toContain('outsideRids');
+    await none('integration_bindings', sql`id = ${bare.id}::uuid`);
+    const off = await api(w.owner, 'PUT', `${BINDINGS(spare)}/${bare.id}`, {
+      ...bare.body,
+      document: { ...bare.body.document, active: false },
+    });
+    expect(off.status, JSON.stringify(off.body)).toBe(200);
+  });
+
   it('holds one binding naming another group, switched off, as #webmail’s project does', async () => {
     const team = newBinding({ rids: [TEAM] });
     const put = await api(w.owner, 'PUT', `${BINDINGS(w.projectId)}/${team.id}`, team.body);

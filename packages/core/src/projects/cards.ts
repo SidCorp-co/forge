@@ -43,6 +43,7 @@ export const PROJECT_REST_CARDS = {
     practice: [
       'The answer names `added` and `removed`; read it against what you meant to change.',
       '`grants` with `addGrants` or `removeGrants` is refused; an unknown grant is refused naming its path.',
+      'No grant ends on its own, and a field asking for that is refused: lend one with `addGrants`, take it back with `removeGrants`.',
     ],
     example: { addGrants: ['project.admin'] },
     redFlag:

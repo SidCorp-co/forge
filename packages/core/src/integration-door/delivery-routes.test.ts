@@ -73,10 +73,10 @@ vi.mock('../integrations/source-host/index.js', async (importOriginal) => {
       if (state.hostError) throw state.hostError;
       return state.host;
     },
-    recordOpenedChangeRequest: async (args: { opened: unknown }) => ({
-      opened: args.opened,
-      projection: { outcome: 'recorded', issueId: null },
-    }),
+    recordOpenedChangeRequest: async (args: { opened: unknown }) => {
+      if (state.projectError) throw state.projectError;
+      return { opened: args.opened, projection: { outcome: 'recorded', issueId: null } };
+    },
     projectReadChangeRequest: async (args: { read: unknown }) => {
       if (state.projectError) throw state.projectError;
       state.projected.push(args.read);
@@ -364,6 +364,19 @@ describe('the source door with no webhook: checks, edit, close and refresh', () 
     expect(body.projection.outcome).toBe('not-recorded');
     expect(body.projection.reason).toContain('STANDS');
     expect(body.projection.reason).toContain('/refresh');
+  });
+
+  it('answers an opened request it could not record with who refreshes it (ISS-2289)', async () => {
+    state.projectError = new Error('the row would not write');
+    const res = await post(`${base}/change-requests`, { head: 'feat/x', base: 'main', title: 't' });
+    expect(res.status).toBe(200);
+    const { number, projection } = (await res.json()) as {
+      number: number;
+      projection: { outcome: string; reason: string };
+    };
+    expect([number, projection.outcome]).toEqual([7, 'not-recorded']);
+    expect(projection.reason).toContain('Do NOT open it again');
+    expect(projection.reason).toMatch(/project\.write refreshes.*change-requests\/7\/refresh/);
   });
 
   it('refuses a refresh whose projection cannot be written, since nothing else happened', async () => {

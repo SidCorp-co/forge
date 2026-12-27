@@ -6,10 +6,12 @@
 import type { IntegrationRefusalCode } from '@forge/contracts/integrations';
 import { scrubLogText } from '@forge/observability';
 import type { Hono, MiddlewareHandler } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import {
   resolveSourceHost,
   type SourceHost,
   SourceHostCallError,
+  SourceHostOutcomeUnknown,
   SourceHostUnavailable,
 } from '../integrations/source-host/index.js';
 import { refuser } from '../lib/refusal.js';
@@ -35,7 +37,7 @@ export function hostCallRefused(err: SourceHostCallError, now = Date.now()) {
   const retryAfterSeconds = Math.max(1, Math.ceil((retryAt.getTime() - now) / 1000));
   return refuse(
     'HOST_UNAVAILABLE',
-    `${scrubLogText(err.message)}.${said} Ask again at ${retryAt.toISOString()} (in ${retryAfterSeconds} s).`,
+    `${scrubLogText(err.message)}.${said} Ask again at ${retryAt.toISOString()} (in ${retryAfterSeconds} s): the same caller may, with the same call.`,
   ).withDetails({ retryAt: retryAt.toISOString(), retryAfterSeconds });
 }
 
@@ -55,6 +57,12 @@ export async function onHost<T>(
       throw refuse('SOURCE_HOST_UNAVAILABLE', `${err.message} (${err.reason})`);
     }
     if (err instanceof SourceHostCallError) throw hostCallRefused(err);
+    if (err instanceof SourceHostOutcomeUnknown) {
+      throw new HTTPException(502, {
+        message: err.message,
+        cause: { code: 'HOST_OUTCOME_UNKNOWN' },
+      });
+    }
     throw err;
   }
 }

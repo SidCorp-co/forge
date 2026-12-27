@@ -123,7 +123,8 @@ export interface RequestedReview {
 export type ReviewEvent = 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
 
 export interface SubmittedReview {
-  reviewId: number;
+  reviewId: number | null;
+  note?: { outcome: 'not-written'; reason: string };
   state: string;
   url: string | null;
   submittedAt: string | null;

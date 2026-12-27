@@ -168,6 +168,15 @@ describe('the conversation protocol holds at submit', () => {
     expect(cn).toMatchObject({ answered: true });
   });
 
+  // ISS-2289 (FB-1451): the inbox said a reply was owed where `unanswered` listed no work
+  it('reads an answered document as owing no reply in the inbox, as unanswered does (ISS-2289)', async () => {
+    const inbox = ok(await say('masterPlugin', 'GET', `${plugin()}/inbox`));
+    const cn = inbox.documents.find((d: Doc) => d.document.number === 'FP-CN-1');
+    expect(cn).toMatchObject({ owesReply: false, answered: true, overdue: false });
+    const work = ok(await say('masterPlugin', 'GET', `${plugin()}/unanswered`));
+    expect(work.documents.map((d: Doc) => d.number)).not.toContain('FP-CN-1');
+  });
+
   it('refuses a reply of the wrong type, from a non-recipient, or to nothing', async () => {
     const wrongType = { ...acknowledgement(w, 'FP-RFI-1'), to: [w.project.forge] };
     const made = ok(await say('masterPlugin', 'POST', `${plugin()}/drafts`, wrongType));
@@ -212,7 +221,7 @@ describe('a published document is changed only by withdrawing or superseding it'
     ]);
     const inbox = ok(await say('masterPlugin', 'GET', `${plugin()}/inbox`));
     const cn = inbox.documents.find((d: Doc) => d.document.number === 'FP-CN-1');
-    expect(cn).toMatchObject({ answered: false });
+    expect(cn).toMatchObject({ answered: false, owesReply: true });
   });
 
   it('supersedes an acknowledgement with a later one, and keeps both numbers', async () => {

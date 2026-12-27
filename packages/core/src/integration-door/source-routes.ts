@@ -215,7 +215,7 @@ async function openAndProject(
       projection: {
         outcome: 'not-recorded',
         issueId: null,
-        reason: `${why} Do NOT open it again — that would put a second ${host.words.changeRequest} on the repository.`,
+        reason: `${why} Do NOT open it again — that would put a second ${host.words.changeRequest} on the repository. Whoever holds project.write refreshes Forge's record of it with \`POST /api/projects/${projectId}/integrations/source/change-requests/${opened.number}/refresh\`.`,
       },
     };
   }
@@ -252,7 +252,7 @@ async function submitAndNote(
       repository: review.repository,
       number: review.number,
       review: {
-        id: String(review.reviewId),
+        id: String(review.reviewId ?? `approval-${review.number}`),
         reviewer: review.reviewer,
         state: review.state,
         submittedAt: review.submittedAt,
@@ -271,7 +271,7 @@ async function submitAndNote(
       issueComment: {
         outcome: 'not-recorded',
         reason:
-          `the review was accepted by ${host.provider} as ${review.reviewId} and the comment on the Forge ` +
+          `the review was accepted by ${host.provider} (${review.reviewId ?? 'an approval with no note'}) and the comment on the Forge ` +
           `issue could not be written: ${err instanceof Error ? err.message : String(err)}. Do NOT ` +
           `submit the verdict again — that would put a second review on the ${host.words.changeRequest}. ` +
           'Say what you decided in a comment on the issue instead.',

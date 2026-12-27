@@ -12,6 +12,7 @@
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { withKernelMarker } from '../../src/db/kernel-marker.js';
 import { api, userToken } from '../helpers/api.js';
 import type { Doc } from '../helpers/ecosystem-world.js';
 import { createTestProject, createTestUser, truncateAll } from '../helpers/factories.js';
@@ -101,9 +102,14 @@ describe('a triage retires the item’s pending triage proposals (ISS-832)', () 
 
   it('refuses at accept a proposal made before the item’s triage, which the write did not retire', async () => {
     const fb = await fileBug('Cards vanish on save');
-    await ok(on('POST', `/feedback/${fb}/triage`, route));
     // a proposal that stands from before the triage: proposed, and older than the item's decision
     const proposed = await propose(fb);
+    await ok(on('POST', `/feedback/${fb}/triage`, route));
+    await withKernelMarker(db, (tx) =>
+      tx.execute(
+        sql`UPDATE suggestions SET status = 'proposed', decided_at = NULL, reason = NULL WHERE id = ${proposed}`,
+      ),
+    );
     await db.execute(
       sql`UPDATE suggestions SET created_at = now() - interval '1 hour' WHERE id = ${proposed}`,
     );

@@ -113,4 +113,13 @@ describe('a members PATCH and the grants a member holds', () => {
     expect(res.body.removed).toEqual([]);
     expect(await heldGrants(id)).toEqual(['deploys.run']);
   });
+
+  it('refuses a grant asked for a time by name, and writes nothing', async () => {
+    const id = await memberWith(['shares.public']);
+    const res = await patch(id, { addGrants: ['deploys.run'], expiresAt: '2030-01-01T00:00:00Z' });
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).toContain('expiresAt');
+    expect(JSON.stringify(res.body)).toContain('A grant has no end here');
+    expect(await heldGrants(id)).toEqual(['shares.public']);
+  });
 });

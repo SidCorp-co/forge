@@ -89,7 +89,7 @@ import {
   reproductionRefusal,
   shortFormRouteRefusal,
 } from './triage-checklist.js';
-import { unchangedTriageRefusal } from './triage-unchanged.js';
+import { secondIssueRefusal, unchangedTriageRefusal } from './triage-unchanged.js';
 
 /**
  * Who may take the triage `t` sends on `projectId`: a decline asks feedback.approve, and a route what
@@ -361,6 +361,8 @@ export async function triageIn(
   // the route and carriers the item already stands on move nothing and would move its `since` (ISS-833)
   const unchanged = await unchangedTriageRefusal(tx, input.row, { ...t, kind });
   if (unchanged) return { refusals: [unchanged] };
+  const second = await secondIssueRefusal(tx, input.row, { ...t, kind });
+  if (second) return { refusals: [second] };
   // an answer to a reopened item names the reopen or reply it answers, read under this lock (REQ-47 BC-13)
   const standing = await standingReplyOf(tx, input.row);
   const unaddressed = answerAddressRefusal(

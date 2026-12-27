@@ -48,7 +48,9 @@ export const CARDS = {
         do: 'read inbox and answer with each document’s number, type and subject',
       },
     ],
-    practice: ['Work unanswered first: the inbox adds only what owes no reply yet.'],
+    practice: [
+      'Work unanswered first: it is the list of work owed. An entry reads owesReply true exactly where unanswered lists it; answered means a published reply of yours stands, and overdue that its due date passed with none.',
+    ],
     example: { projectId: '<project uuid>' },
     redFlag:
       'Answering a non-binding change notice that owes nothing, ahead of what unanswered lists.',

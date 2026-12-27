@@ -9,6 +9,7 @@ export {
   refuseCheckIdKind,
   refuseSourceHostInput,
   SourceHostCallError,
+  SourceHostOutcomeUnknown,
   SourceHostUnavailable,
 } from './errors.js';
 export {

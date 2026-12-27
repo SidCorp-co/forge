@@ -16,6 +16,7 @@ import {
   rowIn as feedbackRowIn,
   nearestFeedbackOf,
   proposedTriageRefusal,
+  secondIssueRefusal,
   unchangedTriageRefusal,
 } from '../feedback/index.js';
 import type { Refusal } from '../lib/refusal.js';
@@ -132,12 +133,11 @@ async function proposeIn(
     const triage = SUGGESTION_PAYLOADS.feedback_triage.schema.parse(p.payload);
     const incomplete = proposedTriageRefusal(triage);
     if (incomplete) return { refusals: [incomplete] };
-    const unchanged = await unchangedTriageRefusal(
-      tx,
-      await feedbackRowIn(tx, p.projectId, p.target.id),
-      triage,
-    );
-    if (unchanged) return { refusals: [unchanged] };
+    const item = await feedbackRowIn(tx, p.projectId, p.target.id);
+    const standing =
+      (await unchangedTriageRefusal(tx, item, triage)) ??
+      (await secondIssueRefusal(tx, item, triage));
+    if (standing) return { refusals: [standing] };
   }
   const open = await tx
     .select({ id: suggestions.id, kind: suggestions.kind, fingerprint: suggestions.fingerprint })

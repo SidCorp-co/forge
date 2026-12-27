@@ -108,3 +108,30 @@ export async function unchangedTriageRefusal(
     `${feedbackKey(row.fbSeq)} already stands on route ${route}, carried by ${carriers.join(', ')}; this triage names the same route and carriers, so nothing was written. Name another carrier or route to move it.`,
   );
 }
+
+export async function secondIssueRefusal(
+  tx: Tx,
+  row: Row,
+  triage: FeedbackTriage,
+): Promise<FeedbackRefusal | null> {
+  if (triage.route === 'decline') return null;
+  const route = triageRouteOf({
+    kind: triage.kind ?? row.kind,
+    route: triage.route,
+    answers: triage.answers,
+  });
+  if (route !== 'issue' || (triage.issue?.length && !triage.createIssue)) return null;
+  const standing = (await tx.execute(sql`
+    SELECT i.iss_seq, i.status FROM feedback_route_issues r JOIN issues i ON i.id = r.issue_id
+     WHERE r.feedback_id = ${row.id} AND i.status NOT IN ('dropped', 'closed') ORDER BY i.iss_seq
+  `)) as unknown as { iss_seq: number; status: string }[];
+  if (standing.length === 0) return null;
+  const prefix = await activeIssuePrefix(row.projectId);
+  const keys = standing.map((s) => formatIssueRef(prefix, s.iss_seq));
+  const item = feedbackKey(row.fbSeq);
+  return refusal(
+    'FEEDBACK_ISSUE_STANDING',
+    '/createIssue',
+    `${item} already stands on ${standing.map((s, i) => `${keys[i]} (${s.status})`).join(', ')}, so this triage files no second issue and nothing was written. Improve ${keys.join(', ')}; or drop it and route ${item} again. To move ${item} onto another existing issue, name it in \`issue\`.`,
+  );
+}

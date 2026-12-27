@@ -207,3 +207,56 @@ describe('a triage that changes something is still taken (ISS-833)', () => {
     expect(await decisionCount(fb)).toBe(2);
   });
 });
+
+describe('an item standing on an issue gets no second one (ISS-2289, FB-1524)', () => {
+  const filing = {
+    route: 'issue',
+    createIssue: {},
+    note: 'the save bug',
+    answers: ANSWERS,
+  };
+  const issuesHeld = async () =>
+    (
+      (await db.execute(
+        sql`SELECT count(*)::int AS n FROM issues WHERE project_id = ${projectId}`,
+      )) as unknown as { n: number }[]
+    )[0]?.n;
+
+  it('refuses the direct triage, the proposal and the accept by name, filing nothing', async () => {
+    const fb = await fileBug('Cards vanish on save');
+    const id = (await ok(propose(fb, filing), 201)).suggestion.id as string;
+    const first = (await ok(triage(fb, filing))).effect.carriers[0] as string;
+    const held = await issuesHeld();
+
+    const direct = await refused(triage(fb, filing));
+    expect(direct.map((r) => r.code)).toEqual(['FEEDBACK_ISSUE_STANDING']);
+    expect(direct[0]?.detail).toContain(first);
+    expect(direct[0]?.detail).toContain('drop it and route');
+
+    const proposed = await refused(propose(fb, filing));
+    expect(proposed.map((r) => r.code)).toEqual(['FEEDBACK_ISSUE_STANDING']);
+
+    await withKernelMarker(db, (tx) =>
+      tx.execute(
+        sql`UPDATE suggestions SET status = 'proposed', decided_at = NULL, reason = NULL WHERE id = ${id}`,
+      ),
+    );
+    await db.execute(
+      sql`UPDATE suggestions SET created_at = now() + interval '1 hour' WHERE id = ${id}`,
+    );
+    const accepted = await refused(on('POST', `/suggestions/${id}/accept`, { reason: 'ok' }));
+    expect(accepted.map((r) => r.code)).toEqual(['FEEDBACK_ISSUE_STANDING']);
+    expect(await issuesHeld()).toBe(held);
+    expect(await decisionCount(fb)).toBe(1);
+  });
+
+  it('files a new one once the first was dropped', async () => {
+    const fb = await fileBug('Cards vanish on save');
+    await ok(triage(fb, filing));
+    await withKernelMarker(db, (tx) =>
+      tx.execute(sql`UPDATE issues SET status = 'dropped' WHERE project_id = ${projectId}`),
+    );
+    await ok(triage(fb, filing));
+    expect(await decisionCount(fb)).toBe(2);
+  });
+});
