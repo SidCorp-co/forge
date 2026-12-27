@@ -132,7 +132,11 @@ export function missingGrantsOf(
 
 /** The kinds a sentence names, in the order of `CAPABILITY_KINDS`; empty where it names none. */
 export function kindsOfWords(want: string): Exclude<CapabilityKind, 'other'>[] {
-  return (['account', 'browser', 'key', 'environment'] as const).filter((k) => WORDS[k].test(want));
+  // an identifier's parts are words too: SENTRY_AUTH_TOKEN asks a key
+  const words = want.replace(/_/g, ' ');
+  return (['account', 'browser', 'key', 'environment'] as const).filter((k) =>
+    WORDS[k].test(words),
+  );
 }
 
 /** What Forge holds of each kind, with the door that serves it for the agent that asked. */
@@ -265,22 +269,18 @@ const STOP = new Set([
 
 /**
  * The specific thing a want names, minus the kind words and filler: what no held item's name may match,
- * which the check then says out loud. It is read in either word order: after "for/of" ("an API key for
- * Sentry") and before a key or account word; an identifier ("SENTRY_AUTH_TOKEN") is a name whole.
+ * which the check then says out loud. It is read in any word order: after "for/of" ("an API key for
+ * Sentry"), the words just before a key or account word ("the Sentry auth token"), a proper noun
+ * anywhere ("a token to call Sentry's API"); an identifier ("SENTRY_AUTH_TOKEN") is a name whole.
  * Empty where the want names a kind and nothing more.
  */
 export function namedThingsOf(want: string): string[] {
   const isKind = (w: string) => Object.values(WORDS).some((re) => re.test(w));
   const plain = (w: string) => w.length > 1 && /[a-z0-9]/.test(w) && !STOP.has(w) && !isKind(w);
+  const split = (s: string) => s.toLowerCase().split(/[^a-z0-9._-]+/);
   const after = /\b(?:for|of)\s+(.+)$/i.exec(want)?.[1] ?? '';
-  const things = after
-    .toLowerCase()
-    .split(/[^a-z0-9._-]+/)
-    .filter(plain);
-  const words = want
-    .toLowerCase()
-    .split(/[^a-z0-9._-]+/)
-    .filter(Boolean);
+  const things = split(after).filter(plain);
+  const words = split(want).filter(Boolean);
   const add = (w: string | undefined) => {
     if (w && plain(w) && !things.includes(w)) things.push(w);
   };
@@ -290,17 +290,34 @@ export function namedThingsOf(want: string): string[] {
     if (!leads(w)) return;
     let j = i - 1;
     while (j >= 0 && (STOP.has(words[j] ?? '') || leads(words[j] ?? ''))) j--;
-    add(words[j]);
+    const compound: string[] = [];
+    for (; j >= 0 && plain(words[j] ?? ''); j--) compound.unshift(words[j] ?? '');
+    compound.forEach(add);
   });
+  for (const w of want.trim().split(/\s+/).slice(1)) if (/^[A-Z]/.test(w)) add(split(w)[0]);
   if (kindsOfWords(want).length === 0) for (const w of words) add(w);
   return things;
 }
 
 const squeeze = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+const partsOf = (s: string) =>
+  s
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+const sameWord = (a: string, b: string) => a === b || a === `${b}s` || b === `${a}s`;
+
+/** Whether `text` names `thing`: one word matches a whole word of it (auth is not authorization), several their run. */
+function names(text: string, thing: string): boolean {
+  const parts = partsOf(thing);
+  const [one] = parts;
+  if (!one) return false;
+  if (parts.length > 1) return squeeze(text).includes(parts.join(''));
+  return partsOf(text).some((w) => sameWord(w, one));
+}
 
 function carries(h: CapabilityHeld, thing: string): boolean {
-  if (squeeze(h.name).includes(squeeze(thing))) return true;
-  return h.kind !== 'key' && h.what.toLowerCase().includes(thing);
+  return names(h.name, thing) || (h.kind !== 'key' && names(h.what, thing));
 }
 
 /**
@@ -372,7 +389,7 @@ export function answerOf(
     unnamed.length > 0 && variablesHeld.length > 0
       ? `Forge holds ${held.length} ${items} for this project, and none is named for ${unnamed.join(' ')}; the project does hold secret-typed variables (${variablesHeld.join(', ')}). Read those through the door named on each before you ask anyone: the one you want may be among them under another name.`
       : unnamed.length > 0
-        ? `Forge holds ${held.length} ${items} for this project, but none is named for ${unnamed.join(' ')}: nothing found matching it by name. Read each door's name before you decide.${lookup} If none is it, say it is not held and the owner's to supply.`
+        ? `Forge holds nothing named for ${unnamed.join(' ')} in this project: none of the ${held.length} ${items} it holds carries that name, so offer none of them instead.${lookup} Where none does, it is not held, and the owner supplies it: say so in one line.`
         : held.length === 0
           ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project.${lookup} Where nothing holds it, that is the one case where it is missing, and the owner's to supply; say so in one line.`
           : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}${lookupLine(projectId, asked, audience, 'If none of them is the one you named')}`;
@@ -380,13 +397,15 @@ export function answerOf(
     kinds.includes('key') && VALUE_READ.test(want) ? `${said}${valueReaderLine(projectId)}` : said;
   const missingGrants = missingGrantsOf(want, holdings, projectId);
   const missing = missingGrants[0];
+  // a named thing nothing carries is not held, as a one-time code is: no list to pick from, the kind counted missing
+  const notHeld = unnamed.length > 0 && variablesHeld.length === 0;
   return {
     projectId,
     asked: want,
     kinds,
     read: named ? 'named' : 'from-words',
-    held,
-    heldNone,
+    held: notHeld ? [] : held,
+    heldNone: notHeld ? kinds : heldNone,
     ...(missing
       ? {
           missingGrants,

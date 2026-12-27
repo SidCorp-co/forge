@@ -415,8 +415,8 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/capabilities/check": {
-    "hash": "7339e0fbafff136a",
-    "on": "2026-12-26",
+    "hash": "d7c71643f070a243",
+    "on": "2026-12-27",
     "by": "ISS-2092"
   },
   "POST /api/projects/:id/channel/handoffs": {

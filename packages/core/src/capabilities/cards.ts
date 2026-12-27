@@ -9,7 +9,7 @@ export const CAPABILITY_REST_CARDS = {
     situations: [
       {
         when: 'you are about to say there is no browser, test account, key or environment, or to ask a person for one',
-        do: 'post `{ want }` in your own words first, and use the door each held item names; say it is missing only where the answer says Forge holds none of that kind',
+        do: 'post `{ want }` in your own words first, and use the door each held item names; say it is missing only where the answer says it is not held (none of that kind, or nothing named for the thing you asked), and then that the owner supplies it',
         watch:
           'it blocks nothing and reads no value: an ask for what was held is counted for the project and day, so the check is the one place that count falls',
       },
