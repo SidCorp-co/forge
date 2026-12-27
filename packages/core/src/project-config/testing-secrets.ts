@@ -10,6 +10,7 @@ import { projectConfigPorts } from './ports.js';
 import { resolveForRequirementRun } from './requirement-run-secrets.js';
 import { resolveForReviewRun } from './review-run-secrets.js';
 import { readProjectConfig } from './service.js';
+import { insertEvents } from './variables-store.js';
 import {
   type DeclaredRun,
   decryptedValues,
@@ -79,7 +80,7 @@ async function judgingJob(jobId: string) {
 // testing-secrets/resolve — a job credential reads the value behind the one actor, service or ref it
 // names of the one testing profile its environment names, and nothing else (ISS-868). A run a master declared reads
 // them the same way under its box's credential, naming itself (`resolveForDeclaredRun`).
-export async function resolveTestingSecrets(args: {
+interface TestingRead {
   principal: PatPrincipal;
   jobId: string;
   profileId: string;
@@ -88,7 +89,43 @@ export async function resolveTestingSecrets(args: {
   environment?: string | null;
   /** The project a master reads for, where its credential names none (ISS-1659). */
   project?: string | null;
-}): Promise<TestingSecretsOutcome> {
+}
+
+/**
+ * The read, and the audit row a person's reveal writes, one `delivered` per value handed out,
+ * whichever reader took it (ISS-2321): `GET /api/projects/:id/variables/events` names every read.
+ */
+export async function resolveTestingSecrets(args: TestingRead): Promise<TestingSecretsOutcome> {
+  const outcome = await resolveRead(args);
+  if (!outcome.ok) return outcome;
+  const { principal } = args;
+  const { resolved, reader } = outcome;
+  const { projectId, ...who } = reader;
+  await insertEvents(
+    db,
+    resolved.secrets.map(({ ref }) => ({
+      projectId,
+      variableId: null,
+      act: 'delivered' as const,
+      key: ref,
+      environment: resolved.environment,
+      actorId: principal.userId,
+      actorTokenId: principal.tokenId,
+      agency: principal.agency,
+      detail: {
+        testingRead: {
+          ...who,
+          box: principal.deviceId,
+          profile: resolved.profileId,
+          environment: resolved.environment,
+        },
+      },
+    })),
+  );
+  return outcome;
+}
+
+async function resolveRead(args: TestingRead): Promise<TestingSecretsOutcome> {
   const { principal, profileId } = args;
   if (args.jobId !== SELF_JOB && principal.deviceId) {
     const declared = await projectConfigPorts().declaredRunOfCall(principal, args.jobId);
@@ -174,6 +211,13 @@ export async function resolveTestingSecrets(args: {
   );
   return {
     ok: true,
+    reader: {
+      projectId: job.projectId,
+      reader: 'job',
+      session: null,
+      job: jobId,
+      ...(job.issueId ? { issue: job.issueId } : {}),
+    },
     resolved: {
       jobId,
       environment,
@@ -352,6 +396,13 @@ async function resolveForDeclaredRun(args: {
   );
   return {
     ok: true,
+    reader: {
+      projectId: run.projectId,
+      reader: 'run',
+      session: run.sessionId,
+      run: run.runId,
+      issue: issueId,
+    },
     resolved: {
       jobId: null,
       run: { session: run.sessionId, id: run.runId },

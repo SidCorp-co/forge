@@ -75,6 +75,13 @@ export async function resolveForReviewRun(args: {
   );
   return {
     ok: true,
+    reader: {
+      projectId: run.projectId,
+      reader: 'run',
+      session: run.sessionId,
+      run: run.runId,
+      issue: issueId,
+    },
     resolved: {
       jobId: null,
       run: { session: run.sessionId, id: run.runId },

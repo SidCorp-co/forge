@@ -185,6 +185,7 @@ export async function resolveForRequirementRun(args: {
   );
   return {
     ok: true,
+    reader: { projectId: run.projectId, reader: 'run', session: run.sessionId, run: run.runId },
     resolved: {
       jobId: null,
       run: { session: run.sessionId, id: run.runId },
