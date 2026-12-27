@@ -1,12 +1,7 @@
 // @direct-test-of packages/core/src/schedules/write-acts.ts
 // @direct-test-of packages/core/src/schedules/service.ts
 // @direct-test-of packages/core/src/schedules/routes.ts
-/**
- * ISS-2328 (FB-1624): outside strict a project's master creates a read-only script schedule by that
- * one act (REQ-79 r6 BC-11), never holding project.admin. Every other kind, and every kind under
- * strict, is refused naming project.admin and who holds it, on create and on a change of kind.
- * Over REST, real Postgres.
- */
+// ISS-2328 (FB-1624): outside strict the master makes script schedules by that one act, no other kind.
 
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -58,7 +53,7 @@ const create = (token: string, kind: keyof typeof BODIES) =>
     ...BODIES[kind],
   });
 
-/** A schedule an admin made, handed to `userId` where one is named: a master's own, before it could make any. */
+// an admin's schedule, handed to `userId` to stand for one a master already owns
 async function seeded(kind: 'script' | 'prompt', userId?: string): Promise<string> {
   const res = await create(owner, kind);
   expect(res.status, JSON.stringify(res.body)).toBe(201);
