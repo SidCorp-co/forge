@@ -68,7 +68,7 @@ export function liveChecksLine(
 function ownLiveChecksLine(checks: readonly LiveCheckOwed[]): string {
   const unjudged = checks.filter((c) => !c.judgedAt);
   const after = checks.filter((c) => c.judgedAt);
-  return rosterCallLine(unjudged) + judgedRosterLine(after);
+  return rosterCallLine(unjudged) + judgedRosterLine(after) + namedBuilds(checks);
 }
 
 function namedBuilds(checks: readonly LiveCheckOwed[]): string {
@@ -93,13 +93,13 @@ const namedChecks = (checks: readonly LiveCheckOwed[]) => ({
 function rosterCallLine(checks: readonly LiveCheckOwed[]): string {
   if (checks.length === 0) return '';
   const { versions, keys } = namedChecks(checks);
-  return ` ${checks.length} issue${agrees(checks.length, '', 's')} the shipped release ${versions} carried ${agrees(checks.length, 'owes its', 'owe their')} live verdict (${keys}): nothing has judged ${agrees(checks.length, 'its', 'their')} criteria on what production serves. A release is judged once for its whole roster (ISS-1682): declare one judging run, \`--role qa\`, per release, to judge every criterion of its roster on the build it shipped and record them all in one call, \`POST /api/projects/:id/releases/${versions.includes(',') ? ':version' : versions}/roster-judgement\` { commit: <the commit the release shipped>, verdicts: [{ issue, criterion, verdict, reason }] }, never issue by issue; or move a criterion that cannot be judged there out on the record without unearning it, through the verdict door (\`POST /api/issues/:id/verdicts\`): \`skipped\` at the release build naming what is missing, which never displaces a pass there, or a commit pass naming the owner's accepting \`decision\` in \`acceptedOn\`; \`${guideCall('qa')}\` is how.${namedBuilds(checks)}`;
+  return ` ${checks.length} issue${agrees(checks.length, '', 's')} the shipped release ${versions} carried ${agrees(checks.length, 'owes its', 'owe their')} live verdict (${keys}): nothing has judged ${agrees(checks.length, 'its', 'their')} criteria on what production serves. A release is judged once for its whole roster (ISS-1682): declare one judging run, \`--role qa\`, per release, to judge every criterion of its roster on the build it shipped and record them all in one call, \`POST /api/projects/:id/releases/${versions.includes(',') ? ':version' : versions}/roster-judgement\` { commit: <the commit the release shipped>, verdicts: [{ issue, criterion, verdict, reason }] }, never issue by issue; or move a criterion that cannot be judged there out on the record without unearning it, through the verdict door (\`POST /api/issues/:id/verdicts\`): \`skipped\` at the release build naming what is missing, which never displaces a pass there, or a commit pass naming the owner's accepting \`decision\` in \`acceptedOn\`; \`${guideCall('qa')}\` is how.`;
 }
 
 function judgedRosterLine(checks: readonly LiveCheckOwed[]): string {
   if (checks.length === 0) return '';
   const { versions, keys } = namedChecks(checks);
-  return ` ${checks.length} issue${agrees(checks.length, '', 's')} of release ${versions}, already judged once for its whole roster, still ${agrees(checks.length, 'owes', 'owe')} a live verdict (${keys}): a second roster call is refused, so record each on its issue with \`POST /api/issues/:id/verdicts\` at the release's build.${namedBuilds(checks)}`;
+  return ` ${checks.length} issue${agrees(checks.length, '', 's')} of release ${versions}, already judged once for its whole roster, still ${agrees(checks.length, 'owes', 'owe')} a live verdict (${keys}): a second roster call is refused, so record each on its issue with \`POST /api/issues/:id/verdicts\` at the release's build.`;
 }
 
 /**

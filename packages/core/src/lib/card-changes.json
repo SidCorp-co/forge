@@ -1000,9 +1000,9 @@
     "by": "ISS-1638"
   },
   "POST /api/projects/:projectId/releases/:version/standing": {
-    "hash": "9120850a3db125df",
+    "hash": "2f5f99d93cb27f14",
     "on": "2026-12-27",
-    "by": "ISS-2279"
+    "by": "ISS-2276"
   },
   "POST /api/projects/:projectId/releases/harm-check": {
     "hash": "45532fb2c6c59924",
