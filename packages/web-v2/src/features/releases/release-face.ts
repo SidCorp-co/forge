@@ -37,7 +37,6 @@ export function nextStepWordsOf(r: ReleaseDetail, t: Copy, date: (iso: string) =
   return r.state === "shipped" ? shippedNextOf(r.criteria, t) : standing.status;
 }
 
-/** What a shipped release still owes its criteria: judged on the running build, then a fix for a fail; none only where neither waits (ISS-2326). */
 function shippedNextOf(c: ReleaseDetail["criteria"] | undefined, t: Copy): string {
   if (c && c.open > 0) return t("releaseFace.next.judge", { n: c.open });
   if (c && c.failing > 0) return t("releaseFace.next.fix", { n: c.failing });

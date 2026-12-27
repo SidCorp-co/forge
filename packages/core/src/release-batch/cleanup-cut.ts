@@ -1,7 +1,3 @@
-// A release cut naming a cleanup run (REQ-158, ISS-2334): the run read and refused by name before
-// anything is claimed, and whether issues wait at the gate, which a cut carrying only its landings
-// may not leave behind.
-
 import { and, eq, sql } from 'drizzle-orm';
 import { cleanupRunHead } from '../cleanup/index.js';
 import { db } from '../db/client.js';
@@ -12,7 +8,6 @@ import type { CleanupCarried } from './prompt.js';
 import { refuseRelease } from './refuse.js';
 import { releasesAt, shippedReleaseRuns } from './shipped-releases.js';
 
-/** Whether any issue waits at the release gate, claimed or not. */
 export async function issuesWaiting(projectId: string): Promise<boolean> {
   const [row] = await db
     .select({ id: issues.id })
@@ -22,11 +17,7 @@ export async function issuesWaiting(projectId: string): Promise<boolean> {
   return row !== undefined;
 }
 
-/**
- * The cleanup run a cut names, read before anything is claimed (REQ-158, ISS-2334): a fire of this
- * project's cleanup schedule whose current report left a head no shipped release serves. A cut
- * carrying only its landings names what users see change, as no issue's note can.
- */
+/** The cleanup run a cut names (REQ-158), refused by name before anything is claimed. */
 export async function cleanupCarriedOf(
   projectId: string,
   args: { cleanupRun?: string | undefined; issueIds: readonly string[]; naming?: unknown },

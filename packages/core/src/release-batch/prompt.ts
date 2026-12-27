@@ -17,7 +17,6 @@ interface IssueSummary {
   markedCommit: string | null;
 }
 
-/** The cleanup run whose landings a release carries, and the head its report left (ISS-2334). */
 export interface CleanupCarried {
   run: string;
   branch: string;
@@ -57,12 +56,11 @@ Each issue above names the commit its mark claims. Cut this release from a head 
 `;
 }
 
-/** What the run is told of the cleanup landings its release carries (REQ-158). */
 function renderCleanup(c: CleanupCarried | null | undefined): string {
   if (!c) return '';
   return `
 ### Cleanup landings in this batch
-This release carries the landings of cleanup run \`${c.run}\`, whose report left \`${c.head}\` on \`${c.branch}\`. Cut it from a head that holds that commit: \`git merge-base --is-ancestor ${c.head} <head>\` exits 0. Report its range as every release does; the release page lists the cleanup landings from it, past the commit the release before this one shipped. Name what users see change in your account on \`finish\`.
+Cleanup run \`${c.run}\` reported \`${c.head}\` on \`${c.branch}\`: cut from a head that holds it (\`git merge-base --is-ancestor ${c.head} <head>\`). The release page lists its landings from your range report.
 `;
 }
 

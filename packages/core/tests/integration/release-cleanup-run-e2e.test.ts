@@ -1,12 +1,5 @@
 /**
- * A cleanup window's landings reach production with no issue waiting (REQ-158, ISS-2334): a cut naming
- * the cleanup run, by the schedule fire that started it, is taken where the release gate is empty,
- * under the same checks and approval as any cut; no carrier issue is filed or moved; a cut naming
- * neither an issue nor a cleanup run is still refused by name. Its record names its version and tag
- * and lists the cleanup landings past the commit the release before it shipped. Shaped on agenfold's
- * 2026-12-27 cleanup run: seven landings, 5a6b126f..9bcff6a7, with production on an earlier release.
- * Against real Postgres.
- *
+ * ISS-2334: agenfold's cleanup landings 5a6b126f..9bcff6a7 release with no issue waiting, on real Postgres.
  * @direct-test-of packages/core/src/release-batch/create.ts
  * @direct-test-of packages/core/src/release-batch/cleanup-cut.ts
  * @direct-test-of packages/core/src/release-batch/blockers.ts
@@ -32,9 +25,7 @@ let windowId = '';
 const fx = releaseWorld(() => ({ projectId, ownerId }));
 const actor = (): TransitionActor => ({ type: 'user', id: ownerId, agency: 'agent' });
 
-/** What production served before the cleanup window: the commit the earlier release shipped. */
 const PREVIOUS = 'e1'.repeat(20);
-/** agenfold's seven cleanup landings, oldest first: 5a6b126f..9bcff6a7. */
 const LANDINGS = [
   `5a6b126f${'0'.repeat(32)}`,
   ...[1, 2, 3, 4, 5].map((n) => `${n}`.repeat(40)),
@@ -81,7 +72,6 @@ async function refusalOf(act: Promise<unknown>): Promise<string> {
   );
 }
 
-/** A fire of the project's cleanup window, reported leaving `head` on `main` where given. */
 async function cleanupFire(head: string | null): Promise<string> {
   const [run] = await rows<{ id: string }>(sql`
     INSERT INTO schedule_runs (schedule_id, project_id, trigger, status, started_at, finished_at)
@@ -109,7 +99,6 @@ async function issueCount(): Promise<{ all: number; atGate: number }> {
   return { all: r?.all ?? 0, atGate: r?.at_gate ?? 0 };
 }
 
-/** The release run finished and stamped shipped at `commit`, as its finish would name it. */
 async function ship(runId: string, commit: string): Promise<void> {
   const { finishReleaseBatch } = await import('../../src/release-batch/finish.js');
   await finishReleaseBatch(runId, actor());
@@ -238,7 +227,6 @@ describe("agenfold's cleanup landings 5a6b126f..9bcff6a7 release on their own (I
       since: PREVIOUS,
       commits: LANDINGS.map((sha, i) => ({ sha, subject: `cleanup landing ${i + 1}` })),
     });
-    // it carries no issue, so it claims no criterion
     expect(detail.issues).toEqual([]);
     expect(detail.issueCriteria).toEqual([]);
     expect({ name: detail.name, summary: detail.summary }).toEqual(NAMING);

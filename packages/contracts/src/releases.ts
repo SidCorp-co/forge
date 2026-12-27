@@ -1040,25 +1040,16 @@ export interface ReleaseDetail extends ReleaseSummary {
 	head: string | null;
 	/** Its tag on the source host; null until the commit its version names is known, and on a release before releases were tagged. */
 	tag: ReleaseTag | null;
-	/** The cleanup run whose landings this release carries (ISS-2334); null on a release whose cut named none. */
 	cleanup?: ReleaseCleanupCarried | null;
 }
 
-/**
- * A cleanup run's landings a release carries (REQ-158): the run its cut named, the head its report
- * left, and the commits of the release's range, which starts at the commit the release before it
- * shipped, so nothing an earlier release shipped is listed.
- */
 export interface ReleaseCleanupCarried {
-	/** The cleanup run, by the schedule fire that started it. */
 	run: string;
 	branch: string;
-	/** The head the run's report left on `branch`. */
 	head: string;
 	landings:
 		| {
 				state: "read";
-				/** The commit the release before this one shipped: the range starts past it. */
 				since: string;
 				commits: { sha: string; subject: string }[];
 		  }
@@ -1187,13 +1178,9 @@ export const RELEASE_REFUSAL_CODES = [
 	...RELEASE_BLOCKER_CODES,
 	...RELEASE_APPROVAL_REFUSAL_CODES,
 	"RELEASE_ISSUES_UNNAMED",
-	/** `cleanupRun` names no cleanup fire of this project (ISS-2334). */
 	"RELEASE_CLEANUP_RUN_UNKNOWN",
-	/** The cleanup run named has filed no report, so the head its landings reach is unknown (ISS-2334). */
 	"RELEASE_CLEANUP_UNREPORTED",
-	/** The head the cleanup run's report left is the commit a shipped release already serves (ISS-2334). */
 	"RELEASE_CLEANUP_NOTHING_NEW",
-	/** A cut carrying only a cleanup run's landings, with no `name` and `summary` to say what users see change (ISS-2334). */
 	"RELEASE_CLEANUP_UNNAMED",
 	"CONTRACT_PROVIDER_NOT_LIVE",
 	"RELEASE_VERDICT_NOT_YOURS",

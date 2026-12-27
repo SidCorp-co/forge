@@ -78,7 +78,6 @@ export interface CollectReleaseBlockersOptions {
   weighing?: Weighing | string | undefined;
   /** The request a promotion cut names, read from the host by the CALLER where unheld (ISS-1281). */
   promotion?: NamedPromotionRead | null | undefined;
-  /** The cut names a cleanup run, whose landings are its roster where no issue waits (ISS-2334). */
   cleanupRun?: boolean | undefined;
 }
 

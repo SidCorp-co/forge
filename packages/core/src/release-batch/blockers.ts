@@ -110,7 +110,6 @@ async function resolveRoster(
   );
   if (!rows) return undefined;
   const ids = rows.map((r) => r.id);
-  // a cut naming a cleanup run carries its landings where no issue waits (ISS-2334)
   if (ids.length === 0 && !cleanupRun) {
     const nearGate = await countNearGate(projectId, out);
     out.push(

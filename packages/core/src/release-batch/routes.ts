@@ -83,7 +83,6 @@ const createBodySchema = z
      * project claimed. Absent, the version rule decides (ISS-1034).
      */
     version: z.string().optional(),
-    /** The cleanup run, by the schedule fire that started it, whose landings the release carries (REQ-158). */
     cleanupRun: z.uuid().optional(),
   })
   .strict()

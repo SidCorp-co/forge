@@ -345,7 +345,6 @@ export async function fireProjectOf(fireId: string): Promise<string | null> {
   return row?.projectId ?? null;
 }
 
-/** The project a fire belongs to and the kind of the schedule that fired it; null where no fire has the id. */
 export async function fireKindOf(
   fireId: string,
 ): Promise<{ projectId: string; kind: string } | null> {

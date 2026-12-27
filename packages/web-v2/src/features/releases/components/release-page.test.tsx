@@ -223,7 +223,6 @@ describe("the release page in the report shape (ISS-1001)", () => {
     expect(screen.queryByTestId("standing-next")).toBeNull();
   });
 
-  // ISS-2326 c2: 0.4.0-dev.1165 read "Next: none." over 3 of 8 criteria skipped, and 0.4.0-dev.1160 at 0/31 passed
   it.each([
     ["criteria still to judge", { total: 8, proven: 5, failing: 0, open: 3, unproven: 0 }, "Next: the live judge reads the open criteria (3)."],
     ["none judged yet", { total: 31, proven: 0, failing: 0, open: 31, unproven: 0 }, "Next: the live judge reads the open criteria (31)."],

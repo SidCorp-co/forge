@@ -61,7 +61,6 @@ interface CreateReleaseBatchArgs {
   /** The version the release wears, as the agent names it (`v1.15.0` or `1.15.0`); absent, the
    *  version rule decides (ISS-1034). */
   version?: string | undefined;
-  /** The cleanup run, by its schedule fire, whose landings this release carries (REQ-158, ISS-2334). */
   cleanupRun?: string | undefined;
 }
 
@@ -92,8 +91,7 @@ async function admitBatch(
 ) {
   const admitted = await admitRoster(projectId, named, 'batch', promotion, cleanup !== null);
   // After the report, so every project reason outranks it. An empty gate is already
-  // `RELEASE_ROSTER_EMPTY` there, unless a cleanup run is named: its landings are the release where
-  // no issue waits, and a head carrying waiting issues' work ships them named (ISS-2334).
+  // `RELEASE_ROSTER_EMPTY` there unless a cleanup run is named; issues waiting are named (ISS-2334).
   if (admitted.issueIds.length === 0 && (cleanup === null || (await issuesWaiting(projectId)))) {
     throw refuseRelease(
       'RELEASE_ISSUES_UNNAMED',
