@@ -5351,6 +5351,13 @@
       "breakpoints": true
     },
     {
+      "idx": 847,
+      "version": "7",
+      "when": 1856131200000,
+      "tag": "0847_the_script_schedules_guide_says_who_makes_each_kind",
+      "breakpoints": true
+    },
+    {
       "idx": 855,
       "version": "7",
       "when": 1856822400000,

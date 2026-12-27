@@ -7,6 +7,8 @@ import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
 const PROJECT = '0b8e6f4a-2c1d-4e3f-9a5b-7c6d8e9f0a1b';
 
+const ADMIN_HOLDERS = 'held by the admin role, a grant naming it, or an org owner or admin';
+
 export const SCHEDULE_REST_CARDS = {
   'POST /api/schedules': {
     purpose:
@@ -14,11 +16,11 @@ export const SCHEDULE_REST_CARDS = {
     situations: [
       {
         when: 'a business read no standard tool does must run on a clock (orders stuck past their window)',
-        do: 'create a script schedule as the project’s master, declaring each read-only ops call it makes',
+        do: 'create a script schedule, declaring each read-only ops call it makes: outside strict the project’s master creates a script schedule; under strict it needs project.admin; naming project secrets in ops.secrets, which every ops.calls does, needs project.admin',
       },
       {
         when: 'a project wants a daily or weekly summary of how it stands',
-        do: 'create a status_report or prompt schedule on the cron it asks for',
+        do: `ask a holder of project.admin to create a status_report or prompt schedule on the cron it asks for (${ADMIN_HOLDERS}): status_report, prompt, daily_review, cleanup and every other kind need project.admin`,
       },
       {
         when: 'a prompt schedule would only re-read the same state on most runs',
@@ -85,6 +87,8 @@ export const SCHEDULE_REST_CARDS = {
     ],
     practice: [
       'A declaration that stops reading fails each firing by name before the script runs.',
+      'You change the schedules you own, and turning it into another kind asks what creating that kind asks.',
+      `Changing a schedule another account owns, one an admin created for you among them, needs project.admin, ${ADMIN_HOLDERS}; the save takes it over.`,
     ],
     example: { enabled: false },
     redFlag: 'Deleting a schedule to pause it, losing its state, where enabled false stops it.',
