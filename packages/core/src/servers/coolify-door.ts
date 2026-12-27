@@ -2,16 +2,18 @@
 // Coolify machine's API through Forge. Every call is passed only for an application that is one of
 // THIS project's own (the resource uuids of its active Coolify deploy bindings); another project's
 // application is refused by name with the project that owns it, and a route outside the passed set is
-// refused naming the set. A read runs at once; a write on dev or stg runs and leaves a history row;
-// a write on prod is never passed here, it waits for approval through the command door. The door
-// holds the project's Coolify credential inside core only: the answer is typed, so a secret value of
+// refused naming the set. A read runs at once; a write `orderReach` lets run leaves a history row, and
+// one it holds for approval is never passed here, it waits through the command door. The door holds
+// the project's Coolify credential inside core only: the answer is typed, so a secret value of
 // an application (env values, build log secrets) never comes back.
 
-import type {
-  ServerCoolifyCall,
-  ServerCoolifyResponse,
-  ServerEnvironment,
+import {
+  type ServerCoolifyCall,
+  type ServerCoolifyResponse,
+  type ServerEnvironment,
+  serverActionsOf,
 } from '@forge/contracts/servers';
+import { tierOfResource } from '@forge/contracts/tiers';
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { integrationBindings } from '../db/schema-project-config.js';
@@ -27,7 +29,9 @@ import {
 } from '../integrations/deploy/index.js';
 import { buildContextFromBinding } from '../integrations/index.js';
 import type { Refusal } from '../lib/refusal.js';
+import { readTierFacts, tierDecisionFrom } from '../project-config/index.js';
 import { activeCoolifyIntegrations } from '../release-batch/index.js';
+import { orderReach } from './approval.js';
 import type { CommandActor } from './commands.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 
@@ -42,9 +46,9 @@ const PASSED = [
   'GET /applications/<uuid>',
   'GET /applications/<uuid>/logs',
   'GET /applications/<uuid>/envs (names only)',
-  'POST /applications/<uuid>/restart (dev and stg)',
+  'POST /applications/<uuid>/restart (where no approval is needed)',
   'GET /deployments/applications/<uuid>',
-  'POST /deploy?uuid=<uuid> (dev and stg)',
+  'POST /deploy?uuid=<uuid> (where no approval is needed)',
 ];
 
 type Parsed =
@@ -151,6 +155,39 @@ async function deploymentsOf(
   };
 }
 
+/** Why a restart or a deploy is not passed here, by the rule a command order follows; null where it runs at once. */
+async function writeFault(
+  projectId: string,
+  server: { name: string; environment: ServerEnvironment },
+  service: { name: string; environment: ServerEnvironment | null },
+  action: 'restart' | 'deploy',
+): Promise<Refusal | null> {
+  const facts = await readTierFacts(projectId);
+  const resource = {
+    kind: 'server' as const,
+    name: server.name,
+    serverEnvironment: server.environment,
+  };
+  const { tier } = tierOfResource(resource, facts);
+  const entry = serverActionsOf('coolify', server.environment, facts.allows[tier]).find(
+    (a) => a.action === action,
+  );
+  if (!entry) throw new Error(`a coolify machine offers no ${action}`);
+  const reached = orderReach(
+    facts,
+    tierDecisionFrom(facts, resource, 'write'),
+    entry,
+    service.environment,
+  );
+  if ('refusal' in reached) return reached.refusal;
+  if (!reached.entry.needsApproval) return null;
+  return refusal(
+    'SERVER_COOLIFY_WRITE_NOT_PASSED',
+    '/path',
+    `a ${action} of service ${service.name} (${service.environment ?? 'unknown'}) on ${server.name} (${server.environment}) waits for the project's approval permission holder and is not passed here; order it with POST /api/projects/<id>/servers/commands (action ${action}) to wait for the approval`,
+  );
+}
+
 /** One Coolify call for the project's own applications, or a refusal naming what is wrong. */
 export async function callCoolify(
   projectId: string,
@@ -212,14 +249,9 @@ export async function callCoolify(
     }
   }
   const writes = parsed.route === 'restart' || parsed.route === 'deploy';
-  if (writes && server.environment === 'prod') {
-    return fail(
-      refusal(
-        'SERVER_COOLIFY_WRITE_NOT_PASSED',
-        '/path',
-        `a write on ${server.name} (prod) waits for the project's approval permission holder and is not passed here; order it with POST /api/projects/<id>/servers/commands (action ${parsed.route}) to wait for the approval`,
-      ),
-    );
+  if (parsed.route === 'restart' || parsed.route === 'deploy') {
+    const held = await writeFault(projectId, server, found.service, parsed.route);
+    if (held) return fail(held);
   }
   const client = buildClient(buildContextFromBinding<CoolifyConfig, CoolifySecrets>(row.pair));
   try {

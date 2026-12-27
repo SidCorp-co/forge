@@ -1,1 +1,1 @@
-**Approval follows the service's environment.** A write to a prod service, or to one of no declared environment off a dev machine, now waits for approval (ISS-2280).
+- A write to a service declared prod now waits for approval even where its machine would let it run at once, through a command order and through the Coolify door alike; a service that declares no environment takes its machine's tier.
