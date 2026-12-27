@@ -82,7 +82,9 @@ describe('a feedback item is a correction (ISS-867)', () => {
       },
     ]);
     // a re-route of an item already triaged keeps nothing again
-    ok(await triage(fb, { route: 'answer', answer: 'Fixed by a reload.', answers: TRIAGE_ANSWERS }));
+    ok(
+      await triage(fb, { route: 'answer', answer: 'Fixed by a reload.', answers: TRIAGE_ANSWERS }),
+    );
     expect(await correctionsOf(fb)).toHaveLength(1);
   });
 
