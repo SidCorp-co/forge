@@ -238,6 +238,10 @@ export class SessionBox {
     }
   }
 
+  beat(): Promise<void> {
+    return this.post('/api/devices/heartbeat', {});
+  }
+
   /** No turn of any session is running on this box. */
   idle(): boolean {
     return this.running.size === 0;

@@ -182,6 +182,7 @@ async function settleWarm(ms = 30_000): Promise<void> {
   let quiet = 0;
   while (quiet < 3) {
     if (Date.now() > until) throw new Error(`the rooms were still warming after ${ms}ms`);
+    await box.beat();
     await settleOutbox();
     await warmColdRooms();
     const all = await rooms();
