@@ -11,11 +11,12 @@ const REASON = "an issue closes only when every live criterion has a `pass` (cri
 const held = (key: string, reason = REASON) => ({ key, title: `Title of ${key}`, code: "CLOSE_LIVE_CRITERION_UNMET", reason });
 
 describe("the issues a release cut held", () => {
-  it("names each by key and title, the criteria it waits on short, the reason on demand", () => {
+  it("names each by title with no issue key on the face (REQ-40 BC-15), the criteria it waits on short, the reason on demand", () => {
     render(<ReleaseHeld r={{ held: [held("ISS-1535"), held("ISS-1538", "criterion 1: skipped")] }} />);
     const rows = screen.getAllByTestId("release-held-row");
     expect(rows.map((r) => r.getAttribute("data-key"))).toEqual(["ISS-1535", "ISS-1538"]);
     expect(within(rows[0]).getByText("Title of ISS-1535")).toBeTruthy();
+    expect(rows[0].textContent?.replace("Title of ISS-1535", "")).not.toContain("ISS-1535");
     expect(within(rows[0]).getByText("Criteria 3, 4")).toBeTruthy();
     expect(within(rows[1]).getByText("Criterion 1")).toBeTruthy();
     expect(screen.queryByTestId("release-held-reason")).toBeNull();

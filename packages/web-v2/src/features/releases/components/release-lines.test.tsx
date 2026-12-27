@@ -7,7 +7,6 @@
 // ISS-1368: a row's sentence opens on demand in a card over the page, never on hover alone and never in place
 // @direct-test-of packages/web-v2/src/features/releases/components/release-report.tsx
 // @direct-test-of packages/web-v2/src/features/releases/components/release-bits.tsx
-// ISS-1368 re-run: the release's summary opens from its name the same way
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,23 +23,28 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("a release opens on its hero (ISS-1308)", () => {
-  it("names the release and counts its lines, clips and shots, leaving its criteria to the page's one proof bar", () => {
+  it("names the release, its date and place, and counts its lines, clips, shots and the record's criteria passed (REQ-40 BC-1, BC-3, BC-5)", () => {
     render(<ReleaseHero page={releasePage()} authed />);
     const hero = screen.getByTestId("release-hero");
     expect(hero).toHaveTextContent("Readable releases");
     expect(screen.getByTestId("hero-new")).toHaveTextContent("1New");
     expect(screen.getByTestId("hero-fixed")).toHaveTextContent("1Fixed");
-    expect(screen.queryByTestId("hero-criteria")).toBeNull();
-    expect(hero).not.toHaveTextContent("2/3");
+    const { proven, total } = releasePage().header.verified;
+    expect(screen.getByTestId("hero-criteria")).toHaveTextContent(`${proven}/${total}Criteria passed`);
+    expect(screen.getByTestId("hero-summary")).toHaveTextContent("Every release now opens as a page you can read in a minute.");
+    expect(screen.getByTestId("hero-meta").textContent).not.toMatch(/[0-9a-f]{7}/);
     expect(screen.getByTestId("hero-media")).toHaveTextContent("1 · 1Clips · shots");
     // the cover is the line's clip, on its still, with its length
     expect(within(screen.getByTestId("hero-cover")).getByTestId("visual-play")).toHaveTextContent("Watch 0:20");
   });
 
-  it("draws no cover where no line shows anything", () => {
+  it("says why it has no cover where no line shows anything, and draws the reader's act", () => {
     const page = releasePage();
-    render(<ReleaseHero page={{ ...page, improvements: page.improvements.map((c) => ({ ...c, visual: null })) }} authed />);
+    const bare = { ...page, improvements: page.improvements.map((c) => ({ ...c, visual: null, ui: true })) };
+    render(<ReleaseHero page={bare} authed act={<button type="button">Approve</button>} />);
     expect(screen.queryByTestId("hero-cover")).toBeNull();
+    expect(screen.getByTestId("hero-cover-none")).toHaveTextContent("No clip yet");
+    expect(within(screen.getByTestId("release-hero")).getByRole("button", { name: "Approve" })).toBeTruthy();
     expect(screen.queryByTestId("hero-media")).toBeNull();
   });
 });
@@ -67,23 +71,39 @@ describe("each What's new line shows its judge's clip and shots (ISS-1308)", () 
     expect(rawKeysOnFace(container)).toEqual([]);
   });
 
-  it("shows a line with nothing marked as its words alone", () => {
+  it("says why a line with nothing marked shows nothing (REQ-40 BC-3)", () => {
     const page = releasePage();
-    render(<WhatsNew page={{ ...page, improvements: page.improvements.map((c) => ({ ...c, visual: null })) }} authed />);
+    render(<WhatsNew page={{ ...page, improvements: page.improvements.map((c) => ({ ...c, visual: null, ui: null })) }} authed />);
     expect(screen.getByTestId("whats-new-row")).toHaveAttribute("data-visual", "none");
     expect(screen.queryByTestId("visual-frame")).toBeNull();
+    expect(screen.getByTestId("line-no-visual")).toHaveTextContent("None marked");
+  });
+
+  it("groups the lines under the screen each is met on (REQ-40 BC-15)", () => {
+    const page = releasePage();
+    const [first] = page.improvements;
+    if (!first) throw new Error("no line");
+    const lines = [
+      { ...first, issueKey: "ISS-7", screen: "Releases" },
+      { ...first, issueKey: "ISS-8", screen: null },
+      { ...first, issueKey: "ISS-9", screen: "Releases" },
+    ];
+    render(<WhatsNew page={{ ...page, improvements: lines }} authed />);
+    const groups = screen.getAllByTestId("screen-group");
+    expect(groups.map((g) => [g.dataset.screen, within(g).getAllByTestId("whats-new-row").length])).toEqual([["Releases", 2], ["", 1]]);
+    expect(screen.getAllByTestId("screen-name").map((h) => h.textContent)).toEqual(["Releases", "Other"]);
   });
 });
 
 describe("Fixed reads as compact rows (ISS-1308)", () => {
-  it("says No UI for a line whose landing touched no screen, and leaves a ui line's slot blank", () => {
+  it("says No UI for a line whose landing touched no screen, and says a ui line's visual is not there yet", () => {
     const page = releasePage();
     const fixes = [page.fixes[0], { ...page.fixes[0], issueKey: "ISS-3", line: "Menus line up.", ui: true }].filter((c) => c !== undefined);
     render(<FixedRows page={{ ...page, fixes }} authed />);
     const slots = screen.getAllByTestId("fixed-thumb-none");
     expect(slots.map((s) => [s.dataset.ui, s.textContent])).toEqual([
       ["false", "No UI"],
-      ["true", "—"],
+      ["true", "Not shot"],
     ]);
   });
 });
@@ -173,39 +193,25 @@ describe("a row's sentence opens on demand in a card over the page, never on hov
     expect(screen.queryByTestId("fixed-toggle")).toBeNull();
   });
 
-  it("shows the release's name shut, and opens its summary whole in a card over the page by a click, Enter and Space", async () => {
+  it("shows the summary's first sentence whole on the hero and the whole summary on demand (REQ-40 BC-3)", async () => {
     const user = userEvent.setup();
     const page = servedReleasePage();
-    const { container } = render(<ReleaseHero page={page} authed />);
-    const toggle = screen.getByRole("button", { name: "One Secrets page for every secret" });
-    expect(within(screen.getByRole("heading", { level: 2 })).getByRole("button")).toBe(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText(SERVED_SUMMARY)).toBeNull();
-    expect(onHover(container, SERVED_SUMMARY)).toEqual([]);
-    await user.click(toggle);
-    expect(screen.getByTestId("hero-summary-detail")).toHaveTextContent(SERVED_SUMMARY);
-    expect(toggle).toHaveAttribute("aria-controls", screen.getByTestId("hero-summary-detail").id);
-    expect(container.contains(screen.getByTestId("hero-summary-detail"))).toBe(false);
-    await user.keyboard(" ");
-    expect(screen.queryByTestId("hero-summary-detail")).toBeNull();
-    await user.keyboard("{Enter}");
-    expect(screen.getByTestId("hero-summary-detail")).toHaveTextContent(SERVED_SUMMARY);
-  });
-
-  it("names a release with a summary and no name by its version, and draws a name with no summary alone", () => {
-    const page = servedReleasePage();
-    const { unmount } = render(<ReleaseHero page={{ ...page, header: { ...page.header, name: null } }} authed />);
-    expect(screen.getByRole("button", { name: page.header.version })).toHaveAttribute("aria-expanded", "false");
-    unmount();
-    render(<ReleaseHero page={{ ...page, header: { ...page.header, summary: null } }} authed />);
+    const first = SERVED_SUMMARY.slice(0, SERVED_SUMMARY.indexOf(".") + 1);
+    const { unmount } = render(<ReleaseHero page={page} authed />);
+    expect(screen.getByTestId("hero-summary").textContent).toBe(first);
     expect(screen.getByRole("heading", { level: 2, name: "One Secrets page for every secret" })).toBeTruthy();
+    await user.click(screen.getByTestId("hero-summary-toggle"));
+    expect(screen.getByTestId("hero-summary-detail")).toHaveTextContent(SERVED_SUMMARY);
+    unmount();
+    render(<ReleaseHero page={{ ...page, header: { ...page.header, summary: "One sentence." } }} authed />);
+    expect(screen.getByTestId("hero-summary").textContent).toBe("One sentence.");
     expect(screen.queryByTestId("hero-summary-toggle")).toBeNull();
   });
 
   it("opens a Needs attention line's reason the same way, never on hover", async () => {
     const user = userEvent.setup();
     const page = releasePage();
-    const { container } = render(<NeedsAttention page={{ ...page, header: { ...page.header, recordedNotCut: true } }} />);
+    const { container } = render(<NeedsAttention page={{ ...page, knownIssues: [], header: { ...page.header, recordedNotCut: true } }} />);
     expect(container.querySelectorAll("[title]")).toHaveLength(0);
     const toggle = screen.getByTestId("page-attention-toggle");
     expect(toggle).toHaveAttribute("aria-expanded", "false");

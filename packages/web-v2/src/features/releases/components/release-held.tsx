@@ -1,6 +1,6 @@
 // The issues a release cut claimed and could not close (ISS-1538, REQ-117 BC-2): each left at
-// awaiting_release, named on the overview by key and title with the criteria it waits on in a few
-// words. "Why" opens one plain line; the refusal's own words (routes, ids, bodies) live only in the
+// awaiting_release, named on the overview by title with the criteria it waits on in a few
+// words; its key reads in Technical (REQ-40 BC-15). "Why" opens one plain line; the refusal's own words (routes, ids, bodies) live only in the
 // Technical drawer (`ReleaseHeldRefusals`), never on the overview.
 
 import { useState } from "react";
@@ -66,7 +66,6 @@ export function ReleaseHeld({ r }: { r: HeldRead }) {
           return (
             <li key={h.key} className="grid min-w-0 gap-1 border-t border-line-subtle py-2 text-14" data-testid="release-held-row" data-key={h.key}>
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                <span className="font-medium text-fg">{h.key}</span>
                 <span className="min-w-0 shrink grow basis-56 break-words text-fg line-clamp-2" title={h.title}>
                   {h.title}
                 </span>

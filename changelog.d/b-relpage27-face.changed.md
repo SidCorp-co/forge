@@ -1,0 +1,1 @@
+- A release page reads at a glance: the hero carries the date, where it runs, the summary, the criteria passed and the reader's one act or next step; a line with no clip says why, changes are grouped by screen, Needs attention names failing, unproven and unjudged criteria, and no commit or issue key is on its face (ISS-2326).

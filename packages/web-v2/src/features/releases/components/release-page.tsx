@@ -11,16 +11,16 @@ import { Property, PropertyList, SlideOver, StepBar, statusReading } from "@/des
 import { QueryBoundary } from "@/lib/api/query-boundary";
 import { useCopy, useInterfaceLanguage, useTimeFormat } from "@/lib/i18n/interface-language";
 import { useRelease, useReleasePage } from "../hooks";
-import { releaseProofOf } from "../proof";
+import { nextStepWordsOf } from "../release-face";
 import { releaseStandingOf } from "../release-standing";
 import type { ReleaseDetail } from "../types";
 import { ContinuedAs, EndedAttempt } from "./release-attempts";
 import { ShippedFailingBanner, shortSha } from "./release-bits";
 import { changeRequestItems, ReleaseMerges, ReleasePromotionBlock } from "./release-merges";
 import { VisualsOwed } from "./release-lines";
+import { ReleaseActions } from "./release-actions";
 import { ReleasePageActions } from "./release-page-actions";
 import { ReleaseHeld, ReleaseHeldRefusals } from "./release-held";
-import { ReleaseProofBar } from "./release-proof";
 import { ReleaseRecord, ReleaseTagLine } from "./release-record";
 import { ReleaseReport } from "./release-report";
 import { ReleaseSites } from "./release-sites";
@@ -86,24 +86,28 @@ export function WhereItStands({ r, approvers }: { r: ReleaseDetail; approvers?: 
       <Property label={t("releases.standing.label.goesTo")} testId="standing-goes-to">
         {s.goesTo}
       </Property>
+      {(r.sites ?? []).map((site) =>
+        site.serves ? (
+          <Property key={site.name} label={site.name} testId="standing-serves">
+            <span className="break-all">{t("releases.sites.serves", { what: site.serves })}</span>
+          </Property>
+        ) : null,
+      )}
     </PropertyList>
   );
 }
 
 /**
- * The next step, said once at the top where the reader has no act of their own to take on it
- * (judged on the testing environment first, a production environment to name, the agent merging):
- * where the reader has one, the header's act is that step and this says nothing.
+ * The next step, in words, where the reader has no act of their own to take; where they have one, the
+ * act beside it is that step and this says nothing (REQ-40 BC-2).
  */
 function NextStep({ r }: { r: ReleaseDetail }) {
   const t = useCopy();
   const time = useTimeFormat();
   if (r.can.cut || r.can.decide || r.can.split) return null;
-  const next = releaseStandingOf(r, t, time.date).next;
-  if (!next) return null;
   return (
     <p className="text-13 font-medium text-warn-11" data-testid="standing-next">
-      {t("releases.peek.next", { step: next })}
+      {nextStepWordsOf(r, t, time.date)}
     </p>
   );
 }
@@ -191,14 +195,23 @@ export function ReleasePage({ projectId, slug, version }: { projectId: string; s
           <div className="grid max-w-4xl gap-6 px-8 py-5 max-md:px-4" data-testid="release-detail" data-key={r.key}>
             <div className="grid gap-2">
               <ReleaseSteps r={r} />
-              <ReleaseProofBar proof={releaseProofOf(r.verified)} />
-              <NextStep r={r} />
               <ReleaseSites r={r} />
               <ReleaseHeld r={r} />
               {r.continuedAs ? <ContinuedAs to={r.continuedAs} slug={slug} /> : null}
             </div>
             <QueryBoundary query={pageQ} loadingLabel={t("releases.page.loading")}>
-              {(page) => <ReleaseReport page={page} />}
+              {(page) => (
+                <ReleaseReport
+                  page={page}
+                  record={r}
+                  act={
+                    <>
+                      <ReleaseActions projectId={projectId} r={r} />
+                      <NextStep r={r} />
+                    </>
+                  }
+                />
+              )}
             </QueryBoundary>
             <TechnicalFold projectId={projectId} r={r} slug={slug} />
             {pageQ.data ? <ReleasePageActions projectId={projectId} page={pageQ.data} /> : null}

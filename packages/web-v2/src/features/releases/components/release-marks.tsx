@@ -1,11 +1,10 @@
 // A release's criteria as marks (ISS-496, REQ-43 BC-10): one mark per criterion, hover is its text,
-// and the one count lives in a filter pill that shows only the unproven marks. No sentence says it.
+// and a toggle shows only the unproven ones. The one count is the hero's (REQ-40 BC-5).
 
 import type { ReleasePage } from "@forge/contracts/release-page";
 import { useState } from "react";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { cn } from "@/lib/utils/cn";
-import { releaseProofOf } from "../proof";
 import { withoutCriterionCode } from "@/lib/utils/criterion-code";
 
 export interface CriterionMark {
@@ -36,7 +35,6 @@ export function CriterionMarks({ page }: { page: ReleasePage }) {
   const marks = criterionMarksOf(page);
   if (marks.length === 0) return null;
   const open = marks.filter((m) => !m.proven).length;
-  const proof = releaseProofOf(page.header.verified);
   const shown = onlyOpen ? marks.filter((m) => !m.proven) : marks;
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="criterion-marks">
@@ -51,7 +49,7 @@ export function CriterionMarks({ page }: { page: ReleasePage }) {
         )}
         data-testid="criterion-filter"
       >
-        {t("releases.marks.pill", { proven: proof?.proven ?? marks.length - open, total: proof?.total ?? marks.length })}
+        {t("releaseFace.marks.open")}
       </button>
       <ul className="flex flex-wrap gap-1" aria-label={t("releases.marks.label")}>
         {shown.map((m) => (
