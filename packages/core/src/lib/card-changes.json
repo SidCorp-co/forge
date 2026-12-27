@@ -905,9 +905,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:projectId/integrations/coolify/deploy": {
-    "hash": "299459319ef9b3ee",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "493eada8cd4e7885",
+    "on": "2026-12-27",
+    "by": "ISS-2279"
   },
   "POST /api/projects/:projectId/integrations/google/sheet-reads": {
     "hash": "72df0c2e91869935",
@@ -920,9 +920,9 @@
     "by": "ISS-1869"
   },
   "POST /api/projects/:projectId/release-batches": {
-    "hash": "07fb33b18dac55fc",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "2fbf0ef3f29734f4",
+    "on": "2026-12-27",
+    "by": "ISS-2279"
   },
   "POST /api/projects/:projectId/release-batches/:runId/abort": {
     "hash": "48aaaf620a399433",
@@ -940,9 +940,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:projectId/release-batches/:runId/finish": {
-    "hash": "189deeb4a6e854f7",
-    "on": "2026-11-18",
-    "by": "ISS-1334"
+    "hash": "c3bd8d61d737cd41",
+    "on": "2026-12-27",
+    "by": "ISS-2279"
   },
   "POST /api/projects/:projectId/release-batches/:runId/method": {
     "hash": "fa58a8c2d72248ee",
@@ -1000,9 +1000,9 @@
     "by": "ISS-1638"
   },
   "POST /api/projects/:projectId/releases/:version/standing": {
-    "hash": "a4578a5141f0fe3e",
-    "on": "2026-12-24",
-    "by": "ISS-2204"
+    "hash": "9120850a3db125df",
+    "on": "2026-12-27",
+    "by": "ISS-2279"
   },
   "POST /api/projects/:projectId/releases/harm-check": {
     "hash": "45532fb2c6c59924",

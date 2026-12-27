@@ -2,6 +2,8 @@
 
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { inIds } from '../db/raw-sql.js';
+import { rowsPerProject } from '../db/read-memo.js';
 import { releaseDraftHolds } from '../db/schema-release-ledger.js';
 import { issueDisplayIds } from '../issues/index.js';
 import { refuseRelease } from './refuse.js';
@@ -19,7 +21,16 @@ export async function readDraftHold(
   projectId: string,
   roster: readonly string[],
 ): Promise<DraftHold | null> {
-  const [row] = await db.select().from(releaseDraftHolds).where(standingOf(projectId)).limit(1);
+  const [row] = await rowsPerProject(
+    'draftHold',
+    projectId,
+    (ids) =>
+      db
+        .select()
+        .from(releaseDraftHolds)
+        .where(and(inIds(releaseDraftHolds.projectId, ids), isNull(releaseDraftHolds.liftedAt))),
+    (r) => r.projectId,
+  );
   if (!row) return null;
   const given = new Set(row.issueIds);
   const added = roster.filter((id) => !given.has(id));
