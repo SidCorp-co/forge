@@ -68,7 +68,6 @@ import { useShippedReleases } from "@/features/releases";
 import { TourLauncher } from "@/features/tours/components/tour-launcher";
 import { WORKSPACE_MAIN, WORKSPACE_PAGE_COLUMN } from "@/design/templates/workspace-frame";
 
-/** The shell, except for a client seat, which sees none of it (REQ-123), not even before it leaves. */
 function ClientSeatGate({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   return useClientSeatOnly(!!user) ? <WorkspaceLoading /> : children;

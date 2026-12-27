@@ -1,43 +1,38 @@
-/**
- * `/api/client/*`, the only doors a client seat opens (REQ-123), and the members admin's grant of
- * one. Every door a role opens stays closed to the seat, because a seat is no membership.
- */
-
 import {
+  type ClientSeatRefusalCode,
   clientAnswerRequestSchema,
   clientSeatGrantSchema,
   clientSettleRequestSchema,
-  type ClientSeatRefusalCode,
 } from '@forge/contracts/client-seat';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { addSeat, holdsSeat, removeSeat, seatHolders } from '../client-seat/index.js';
+import { fencedProjectIds } from '../credentials/pat-scope.js';
+import { fenceReaches } from '../credentials/token-fence.js';
 import { openClarificationsOf, reporterItems, reporterSettles } from '../feedback/index.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import { RefusalError, refuser } from '../lib/refusal.js';
-import {
-  type AuthVars,
-  assertEmailVerified,
-  requireAuth,
-} from '../middleware/auth.js';
+import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam, requiresSelf } from '../permissions/index.js';
 import { accountIdByEmail, findProjectIdBySlug } from '../projects/index.js';
 import { answerQuestion } from '../questions/index.js';
-import { fenceReaches } from '../credentials/token-fence.js';
-import { fencedProjectIds } from '../credentials/pat-scope.js';
 import { readClientHome, readSeatProjects } from './read.js';
-import { addSeat, holdsSeat, removeSeat, seatHolders } from './store.js';
 
+// the seat is no membership, so these are the only doors its holder passes
 const refuse = refuser<ClientSeatRefusalCode>('CLIENT_SEAT_REFUSED');
 
 const SELF = requiresSelf(
   'only the projects the caller holds a client seat on, and on them only what the caller reported',
 );
 
-/** The project a slug names, only where the caller's seat is on it: the same words whether it exists or not. */
 async function seatProject(slug: string, userId: string): Promise<string> {
   const projectId = await findProjectIdBySlug(slug);
-  if (!projectId || !fenceReaches(fencedProjectIds(), projectId) || !(await holdsSeat(userId, projectId))) {
+  if (
+    !projectId ||
+    !fenceReaches(fencedProjectIds(), projectId) ||
+    !(await holdsSeat(userId, projectId))
+  ) {
     throw refuse(
       'CLIENT_SEAT_REQUIRED',
       `you hold no client seat on a project named ${slug}; GET /api/client/projects lists the ones you hold`,
@@ -56,21 +51,21 @@ const viewerOf = (c: { get(key: 'userId'): string; get(key: 'agency'): AuthVars[
 const itemParam = z.strictObject({ slug: z.string().min(1), id: z.uuid() });
 
 export const clientSeatRoutes = new Hono<{ Variables: AuthVars }>();
-clientSeatRoutes.use('/projects', requireAuth(), assertEmailVerified());
+clientSeatRoutes.use('/client/projects', requireAuth(), assertEmailVerified());
 clientSeatRoutes.use('/projects/*', requireAuth(), assertEmailVerified());
 
-clientSeatRoutes.get('/projects', SELF, noQuery, async (c) =>
+clientSeatRoutes.get('/client/projects', SELF, noQuery, async (c) =>
   c.json(await readSeatProjects(c.get('userId'))),
 );
 
-clientSeatRoutes.get('/projects/:slug', SELF, noQuery, async (c) => {
+clientSeatRoutes.get('/client/projects/:slug', SELF, noQuery, async (c) => {
   const viewer = viewerOf(c);
   const projectId = await seatProject(c.req.param('slug'), viewer.userId);
   return c.json(await readClientHome(projectId, viewer));
 });
 
 clientSeatRoutes.post(
-  '/projects/:slug/requests/:id/verdict',
+  '/client/projects/:slug/requests/:id/verdict',
   SELF,
   zValidator('param', itemParam),
   zValidator('json', clientSettleRequestSchema),
@@ -93,7 +88,7 @@ clientSeatRoutes.post(
 );
 
 clientSeatRoutes.post(
-  '/projects/:slug/questions/:id/answer',
+  '/client/projects/:slug/questions/:id/answer',
   SELF,
   zValidator('param', itemParam),
   zValidator('json', clientAnswerRequestSchema),
@@ -122,18 +117,17 @@ clientSeatRoutes.post(
 const unknownItem = (id: string) =>
   refuse('CLIENT_SEAT_ITEM_UNKNOWN', `nothing of yours here has the id ${id}`, '/id');
 
-export const clientSeatGrantRoutes = new Hono<{ Variables: AuthVars }>();
-clientSeatGrantRoutes.use('/:projectId/client-seats', requireAuth(), assertEmailVerified());
-clientSeatGrantRoutes.use('/:projectId/client-seats/*', requireAuth(), assertEmailVerified());
+clientSeatRoutes.use('/projects/:projectId/client-seats', requireAuth(), assertEmailVerified());
+clientSeatRoutes.use('/projects/:projectId/client-seats/*', requireAuth(), assertEmailVerified());
 
 const ADMINS = requiresOnParam('members.admin', 'projectId');
 
-clientSeatGrantRoutes.get('/:projectId/client-seats', ADMINS, noQuery, async (c) =>
+clientSeatRoutes.get('/projects/:projectId/client-seats', ADMINS, noQuery, async (c) =>
   c.json({ seats: await seatHolders(c.req.param('projectId')) }),
 );
 
-clientSeatGrantRoutes.post(
-  '/:projectId/client-seats',
+clientSeatRoutes.post(
+  '/projects/:projectId/client-seats',
   ADMINS,
   zValidator('json', clientSeatGrantSchema),
   async (c) => {
@@ -147,7 +141,6 @@ clientSeatGrantRoutes.post(
         '/email',
       );
     }
-    // the org's owners and admins hold admin here with no membership row, so the effective role decides
     const role = (await effectiveProjectRole(userId, projectId))?.role;
     if (role) {
       throw refuse(
@@ -161,10 +154,15 @@ clientSeatGrantRoutes.post(
   },
 );
 
-clientSeatGrantRoutes.delete('/:projectId/client-seats/:userId', ADMINS, noQuery, async (c) => {
-  const { projectId, userId } = c.req.param();
+clientSeatRoutes.delete('/projects/:projectId/client-seats/:userId', ADMINS, noQuery, async (c) => {
+  const projectId = c.req.param('projectId');
+  const userId = c.req.param('userId');
   if (!z.uuid().safeParse(userId).success || !(await removeSeat(projectId, userId))) {
-    throw refuse('CLIENT_SEAT_NOT_FOUND', `no client seat for ${userId} on this project`, '/userId');
+    throw refuse(
+      'CLIENT_SEAT_NOT_FOUND',
+      `no client seat for ${userId} on this project`,
+      '/userId',
+    );
   }
   return c.json({ seats: await seatHolders(projectId) });
 });

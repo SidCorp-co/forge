@@ -1,8 +1,3 @@
-/**
- * The client seat's one read (REQ-123): what waits on the person, their own requests with the date
- * the delivery record holds, and what the project released. Nothing else of the project is read into it.
- */
-
 import type {
   ClientHome,
   ClientNews,
@@ -13,13 +8,13 @@ import type {
 } from '@forge/contracts/client-seat';
 import { deliveryDatesOf } from '@forge/contracts/forecast';
 import type { ActorAgency } from '@forge/contracts/permissions';
-import { openClarificationsOf, type OwnItem, reporterItems } from '../feedback/index.js';
+import { seatProjectIds } from '../client-seat/index.js';
+import { type OwnItem, openClarificationsOf, reporterItems } from '../feedback/index.js';
 import { readFeedbackForecastsOver } from '../forecast/index.js';
 import { listProjectHeads } from '../projects/index.js';
 import { shippedReleaseRuns } from '../release-batch/index.js';
 import { readReleasePage, refreshInBackground } from '../release-page/index.js';
 import { clientStatusOf, plainText, readsPlain } from './rules.js';
-import { seatProjectIds } from './store.js';
 
 const NEWS_RELEASES = 3;
 const NEWS_LINES = 3;
@@ -48,7 +43,6 @@ export async function readClientHome(
     : null;
   const lines = new Map(forecasts?.items.map((f) => [f.key, f]) ?? []);
   const requests = own.map((o) => requestOf(o, lines.get(o.summary.key)?.delivery ?? null));
-  // a clarification asks the person who filed, never one who only met the same thing
   const titles = new Map(
     own.filter((o) => o.filed).map((o) => [o.summary.id, plainText(o.summary.title)]),
   );
@@ -60,10 +54,7 @@ export async function readClientHome(
   };
 }
 
-function requestOf(
-  o: OwnItem,
-  delivery: Parameters<typeof clientStatusOf>[1],
-): ClientRequest {
+function requestOf(o: OwnItem, delivery: Parameters<typeof clientStatusOf>[1]): ClientRequest {
   const status = clientStatusOf(o.summary, delivery);
   const dates = status === 'declined' ? null : deliveryDatesOf(delivery);
   return {
@@ -77,7 +68,6 @@ function requestOf(
   };
 }
 
-/** What the person is asked to try: an item they filed whose work shipped and they have not answered for. */
 const testsOf = (own: readonly OwnItem[]): ClientTest[] =>
   own
     .filter((o) => o.filed && o.summary.phase === 'resolved' && o.summary.route?.route !== 'answer')

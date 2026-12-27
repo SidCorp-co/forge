@@ -1,11 +1,9 @@
-// The client seat (REQ-123): a customer of a project who reads their own requests and nothing else.
-// It is its own membership, never a project role, so no door that asks for a role or a permission
-// admits its holder; the seat's doors are the only ones that read it.
+// A client seat (REQ-123) is its own membership, never a role: only its doors admit the holder.
 
 import { z } from "zod";
+import { REASON_NOTE_MAX } from "./comments.js";
 import type { RefusalStatuses } from "./refusal.js";
 
-/** A request in the words a client reads; no record status or phase reaches the seat. */
 export const CLIENT_REQUEST_STATUSES = [
 	"received",
 	"in_progress",
@@ -20,12 +18,9 @@ export interface ClientRequest {
 	id: string;
 	title: string;
 	status: ClientRequestStatus;
-	/** The delivery record's likely date (`deliveryDatesOf` p50); null where it holds none. */
 	expectedAt: string | null;
-	/** Its latest date (p85); null with `expectedAt`. */
 	latestAt: string | null;
 	liveAt: string | null;
-	/** What was answered, where the request was answered rather than built. */
 	answer: string | null;
 }
 
@@ -67,7 +62,7 @@ export const clientSettleRequestSchema = z.discriminatedUnion("verdict", [
 	z.strictObject({ verdict: z.literal("works") }),
 	z.strictObject({
 		verdict: z.literal("not_yet"),
-		note: z.string().trim().min(1).max(2000),
+		note: z.string().trim().min(1).max(REASON_NOTE_MAX),
 	}),
 ]);
 export type ClientSettleRequest = z.infer<typeof clientSettleRequestSchema>;

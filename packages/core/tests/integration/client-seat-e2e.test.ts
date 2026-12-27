@@ -1,5 +1,5 @@
-// @direct-test-of src/client-seat/routes.ts
-// @direct-test-of src/client-seat/read.ts
+// @direct-test-of packages/core/src/client-door/routes.ts
+// @direct-test-of packages/core/src/client-door/read.ts
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -28,8 +28,8 @@ describe('a client seat', () => {
   let carrier = { id: '', key: '' };
 
   const slugOf = async (projectId: string) =>
-    (await rows<{ slug: string }>(sql`SELECT slug FROM projects WHERE id = ${projectId}`))[0]?.slug ??
-    '';
+    (await rows<{ slug: string }>(sql`SELECT slug FROM projects WHERE id = ${projectId}`))[0]
+      ?.slug ?? '';
   const home = () => api(seat.token, 'GET', `/api/client/projects/${slug}`);
   const recordDate = async (): Promise<string> => {
     const res = await api(w.token, 'GET', `/api/projects/${w.projectId}/forecast/feedback`);
@@ -76,13 +76,16 @@ describe('a client seat', () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ title: 'Export stops halfway', status: 'received' });
     const text = JSON.stringify(res.body);
-    expect(text).not.toMatch(/ISS-|FB-\d|3f9ab12cd|awaiting_release|in_progress:|sessions?|agents?/i);
+    expect(text).not.toMatch(
+      /ISS-|FB-\d|3f9ab12cd|awaiting_release|in_progress:|sessions?|agents?/i,
+    );
   });
 
   it('shows the date the delivery record holds, and follows it when it moves', async () => {
     const first = ((await home()).body.requests as Body[])[0] as Body;
     expect(first.expectedAt).toBe(await recordDate());
-    for (let i = 0; i < 12; i++) await issue(w, { status: 'open', priority: 'critical', createdAt: ago(2) });
+    for (let i = 0; i < 12; i++)
+      await issue(w, { status: 'open', priority: 'critical', createdAt: ago(2) });
     const moved = ((await home()).body.requests as Body[])[0] as Body;
     expect(moved.expectedAt).toBe(await recordDate());
     expect(moved.expectedAt).not.toBe(first.expectedAt);
@@ -110,11 +113,16 @@ describe('a client seat', () => {
   it('lets the person answer what they are asked and say their request works or not', async () => {
     // a clarification is asked before an item is routed
     await createTestFeedback(w.projectId, seat.id, 4);
-    const asked = await api(w.token, 'POST', `/api/projects/${w.projectId}/feedback/FB-4/clarification`, {
-      prompt: 'Does it stop on every export or only large ones?',
-      needed: 'Which exports stop',
-      recommended: 'Only large ones',
-    });
+    const asked = await api(
+      w.token,
+      'POST',
+      `/api/projects/${w.projectId}/feedback/FB-4/clarification`,
+      {
+        prompt: 'Does it stop on every export or only large ones?',
+        needed: 'Which exports stop',
+        recommended: 'Only large ones',
+      },
+    );
     expect(asked.status, JSON.stringify(asked.body)).toBe(200);
     const question = (((await home()).body.waiting as Body).questions as Body[])[0] as Body;
     expect(question).toMatchObject({ request: 'feedback 4' });
@@ -154,7 +162,11 @@ describe('a client seat', () => {
       email: own[0]?.email,
     });
     expect(refused.body.code).toBe('CLIENT_SEAT_IS_MEMBER');
-    const gone = await api(w.token, 'DELETE', `/api/projects/${w.projectId}/client-seats/${seat.id}`);
+    const gone = await api(
+      w.token,
+      'DELETE',
+      `/api/projects/${w.projectId}/client-seats/${seat.id}`,
+    );
     expect(gone.status, JSON.stringify(gone.body)).toBe(200);
     expect((await home()).body.code).toBe('CLIENT_SEAT_REQUIRED');
   });

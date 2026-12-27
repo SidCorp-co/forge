@@ -1,1 +1,7 @@
-export { clientSeatGrantRoutes, clientSeatRoutes } from './routes.js';
+export {
+  addSeat,
+  holdsSeat,
+  removeSeat,
+  seatHolders,
+  seatProjectIds,
+} from './store.js';

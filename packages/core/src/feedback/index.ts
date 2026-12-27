@@ -9,6 +9,7 @@ export {
 export { FEEDBACK_REST_CARDS } from './cards.js';
 export { carryFeedbackFilesToIssues } from './carry-files.js';
 export { feedbackTriageRecord } from './checklist-record.js';
+export { openClarificationsOf } from './clarification-open.js';
 export { meetRoomConfirmWaits, type RoomMessage, setConfirmWait } from './confirm-wait.js';
 export type { ConfirmWaitRequest } from './confirm-wait-facts.js';
 export { confirmWaitMetsOf, confirmWaitsOf } from './confirm-wait-read.js';
@@ -59,8 +60,6 @@ export { addOccurrenceIn } from './occurrences.js';
 export { owedTriages } from './owed-triage.js';
 export { confirmsOwedByShip, type OwedAgentConfirm, owedAgentConfirms } from './owed-verify.js';
 export { detailAs, rowIn } from './read.js';
-export { type OwnItem, reporterItems, reporterSettles } from './reporter-items.js';
-export { openClarificationsOf } from './clarification-open.js';
 export { forgeRecordingTool } from './recording-tool.js';
 export { feedbackRefIn, issueRefIn, requirementRefIn } from './refs.js';
 export {
@@ -71,6 +70,7 @@ export {
 } from './relations.js';
 export { feedbackAnsweredBy } from './release-feedback.js';
 export { replyOwnForgeFeedback } from './reply.js';
+export { type OwnItem, reporterItems, reporterSettles } from './reporter-items.js';
 export { reporterLanguagesOf } from './reporter-language.js';
 export { reporterMasterProject } from './reporter-master.js';
 export { shippedNotice, verifyAskNotice } from './reporter-notices.js';

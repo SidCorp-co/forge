@@ -1,18 +1,14 @@
-/**
- * A reporter's own items on a project, read and settled without membership of it: the client seat's
- * door (REQ-123). The caller has decided who the person is; only their own reports are answered.
- */
-
 import type { FeedbackSummary } from '@forge/contracts/feedback';
 import type { ActorAgency } from '@forge/contracts/permissions';
 import { and, eq, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { feedback, feedbackOccurrences } from '../db/schema-feedback.js';
+import type { Refusal } from '../lib/refusal.js';
 import { listFeedbackIn } from './list-page-read.js';
 import { rowIn } from './read.js';
-import type { Refusal } from '../lib/refusal.js';
 import { inTx, lockFeedback, personalActIn } from './service.js';
 
+// no membership is asked: the caller decided who the person is
 const ownOf = (projectId: string, userId: string) =>
   and(
     eq(feedback.projectId, projectId),
@@ -25,7 +21,6 @@ const ownOf = (projectId: string, userId: string) =>
 export interface OwnItem {
   summary: FeedbackSummary;
   answer: string | null;
-  /** Whether the person filed it, so they alone confirm it works or does not. */
   filed: boolean;
 }
 
@@ -50,7 +45,6 @@ export async function reporterItems(
   }));
 }
 
-/** The reporter's own word on an item they filed: it works, or it does not yet. */
 export async function reporterSettles(input: {
   projectId: string;
   id: string;

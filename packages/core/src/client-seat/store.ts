@@ -1,5 +1,3 @@
-/** The one writer and reader of `client_seats`. */
-
 import type { ClientSeatHolder } from '@forge/contracts/client-seat';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -26,7 +24,6 @@ export async function addSeat(projectId: string, userId: string, grantedBy: stri
   await db.insert(clientSeats).values({ projectId, userId, grantedBy }).onConflictDoNothing();
 }
 
-/** False where the person held no seat there. */
 export async function removeSeat(projectId: string, userId: string): Promise<boolean> {
   const gone = await db
     .delete(clientSeats)

@@ -1466,6 +1466,11 @@
       "context": "platform",
       "serves": ["core-components#door-rest", "REQ-23", "REQ-39"]
     },
+    "client-door": {
+      "kind": "door",
+      "context": "platform",
+      "serves": ["REQ-123"]
+    },
     "client-seat": {
       "kind": "domain",
       "context": "access",
@@ -1579,6 +1584,9 @@
     },
     "board": {
       "serves": ["via:conversations", "via:mockups"]
+    },
+    "client-seat": {
+      "serves": ["REQ-123"]
     },
     "channels": {
       "serves": ["REQ-75"]
