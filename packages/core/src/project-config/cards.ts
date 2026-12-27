@@ -10,7 +10,7 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
 export const PROJECT_CONFIG_REST_CARDS = {
-  'PATCH /api/projects/:id/secrets/:scope/:name': {
+  'PATCH /api/projects/:id/variables/secrets/:scope/:name': {
     purpose:
       'Adds named non-secret keys to a stored secret’s value without the value leaving core.',
     situations: [

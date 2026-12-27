@@ -29,7 +29,7 @@ export async function betaPortScheduleOn(say: Say, projectId: string): Promise<s
 /** One of the beta port's secrets put on `projectId`. */
 export async function putBetaSecret(say: Say, projectId: string, name: string, value: string) {
   ok(
-    await say('owner', 'PUT', `/api/projects/${projectId}/secrets/integration/${name}`, { value }),
+    await say('owner', 'PUT', `/api/projects/${projectId}/variables/secrets/integration/${name}`, { value }),
   );
 }
 

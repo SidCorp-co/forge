@@ -68,7 +68,7 @@ beforeAll(async () => {
   ).plaintext;
   // the master declared the slot with a placeholder before any value was given
   await ok(
-    api(world.token, 'PUT', `/api/projects/${project.id}/secrets/stg/pgprints`, {
+    api(world.token, 'PUT', `/api/projects/${project.id}/variables/secrets/stg/pgprints`, {
       value: 'placeholder',
     }),
   );
@@ -127,7 +127,7 @@ describe('a credential given through the secret link (ISS-1328)', () => {
     expect(service?.held).not.toBeNull();
     const { scope, name } = service?.door ?? { scope: '', name: '' };
     await ok(
-      api(world.token, 'PUT', `/api/projects/${world.projectId}/secrets/${scope}/${name}`, {
+      api(world.token, 'PUT', `/api/projects/${world.projectId}/variables/secrets/${scope}/${name}`, {
         value: GIVEN,
       }),
     );

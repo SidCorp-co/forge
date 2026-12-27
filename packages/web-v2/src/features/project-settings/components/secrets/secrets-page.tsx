@@ -6,11 +6,10 @@
 // Testing rows (`?tab=testing&profile=&actor|service=`, ISS-1328) lands on that account's row here.
 import type { SecretSlotsRead } from "@forge/contracts/secret-slots";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CONTENTS_LABEL, Disclosure, ErrorState, Skeleton } from "@/design";
+import { CONTENTS_LABEL, ErrorState, Skeleton } from "@/design";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { useSecretSlots } from "../../secret-slots";
-import { SecretForm } from "../secrets-section";
 import { RequestBlock } from "./request-block";
 import { SecretVariables } from "./secret-variables";
 import { SlotGroups } from "./slot-groups";
@@ -73,11 +72,9 @@ export function SecretsSettings({ projectId, canWrite, canEdit }: { projectId: s
 				<h3 className="fg-h3 mb-4">{t("settings.project.secrets.all")}</h3>
 				<SlotGroups projectId={projectId} groups={read.groups} requested={requested} linked={landed?.slot ?? null} canWrite={canWrite} />
 				{canEdit ? (
-					<div className="mt-6">
-						<Disclosure title={t("settings.project.testing.storeAnother")}>
-							<SecretForm projectId={projectId} />
-						</Disclosure>
-					</div>
+					<a href="?tab=variables" className="mt-6 inline-flex min-h-11 items-center text-accent-text underline-offset-2 hover:underline">
+						{t("settings.project.testing.storeAnother")}
+					</a>
 				) : null}
 			</section>
 		</div>

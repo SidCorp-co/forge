@@ -98,7 +98,7 @@ describe("ISS-707: a read is the project repo's code, and its credential a proje
     const set = await api(
       w.owner,
       'PUT',
-      `/api/projects/${w.projectId}/secrets/ops/forge-ops-token`,
+      `/api/projects/${w.projectId}/variables/secrets/ops/forge-ops-token`,
       {
         value: TOKEN,
       },
@@ -149,7 +149,7 @@ describe('ISS-707: a pipeline run takes the same declared read, audited on its i
     const set = await api(
       w.owner,
       'PUT',
-      `/api/projects/${w.projectId}/secrets/ops/forge-ops-token`,
+      `/api/projects/${w.projectId}/variables/secrets/ops/forge-ops-token`,
       {
         value: TOKEN,
       },

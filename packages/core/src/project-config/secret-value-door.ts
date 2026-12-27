@@ -54,7 +54,7 @@ export function secretValueDoors(
 }
 
 /** The line a project's secrets list carries: names here, values only at the door. */
-export const SECRETS_LIST_SAYS = `this lists names only. A value is read one at a time at GET /api/jobs/<run id>/testing-profiles/<profile>/secrets?ref=<ref>, by the running job or declared run judging with a profile that names the ref (each secret's \`valueAt\`); ${RUN_ID_IS}. A secret declared for acting is read at GET /api/projects/<id>/acting-secrets/<scope>/<name>, ${ACTING_READERS_ARE}. No other route serves a value.`;
+export const SECRETS_LIST_SAYS = `the list moved to GET /api/projects/<id>/variables, which names each secret (its ref) and, as \`valueAt\`, where it is read. A value is read one at a time at GET /api/jobs/<run id>/testing-profiles/<profile>/secrets?ref=<ref>, by the running job or declared run judging with a profile that names the ref; ${RUN_ID_IS}. A secret declared for acting is read at GET /api/projects/<id>/acting-secrets/<scope>/<name>, ${ACTING_READERS_ARE}. No other route serves a value.`;
 
 /** The door an acting secret's value is read at (REQ-88, `acting-secret-door.ts`). */
 export function actingSecretDoor(projectId: string, ref: string): string {

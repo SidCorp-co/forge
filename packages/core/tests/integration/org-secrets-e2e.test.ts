@@ -312,14 +312,14 @@ describe('refused by name, never shadowed', () => {
       await refusedAs(api(world.orgAdmin, 'DELETE', orgDoor()), 409, 'ORG_SECRET_DECLARED'),
     ).toContain(world.a);
     await refusedAs(
-      api(world.projectAdmin, 'PUT', `/api/projects/${world.a}/secrets/${SCOPE}/${NAME}`, {
+      api(world.projectAdmin, 'PUT', `/api/projects/${world.a}/variables/secrets/${SCOPE}/${NAME}`, {
         value: SECOND,
       }),
       422,
       'SECRET_NAME_SHARED',
     );
     await ok(
-      api(world.projectAdmin, 'PUT', `/api/projects/${world.undeclared}/secrets/${SCOPE}/${NAME}`, {
+      api(world.projectAdmin, 'PUT', `/api/projects/${world.undeclared}/variables/secrets/${SCOPE}/${NAME}`, {
         value: 'this-project-keeps-its-own-value',
       }),
     );
@@ -335,7 +335,7 @@ describe('refused by name, never shadowed', () => {
   it('refuses a value of blanks alone at the shared write and at the project write (ISS-2315)', async () => {
     const blanks = ' \t\n     ';
     await refusedAs(store(blanks), 422, 'ORG_SECRET_BLANK');
-    const own = `/api/projects/${world.a}/secrets/${SCOPE}/${NAME}`;
+    const own = `/api/projects/${world.a}/variables/secrets/${SCOPE}/${NAME}`;
     await refusedAs(
       api(world.projectAdmin, 'PUT', own, { value: blanks }),
       422,

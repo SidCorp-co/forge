@@ -131,7 +131,7 @@ describe('where is X stored, across the projects the caller reads (ISS-2092 c16)
   });
 
   it('names a project secret over MCP by its scope and name, its ref split so no scrubber reads it as a credential', async () => {
-    const put = await api(w.session, 'PUT', `/api/projects/${w.a}/secrets/hphome/admin-password`, {
+    const put = await api(w.session, 'PUT', `/api/projects/${w.a}/variables/secrets/hphome/admin-password`, {
       value: VALUE_A,
     });
     expect(put.status, JSON.stringify(put.body)).toBeLessThan(300);

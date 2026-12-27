@@ -5,7 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { VARIABLE_SECRET_SCOPE } from '../db/schema-project-variables.js';
 import { refused } from '../lib/refusal.js';
-import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
+import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { invalid, noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { actingDeclarations } from './acting-secret-door.js';
@@ -19,14 +19,7 @@ import {
   secretValueDoors,
   secretValueElsewhere,
 } from './secret-value-door.js';
-import {
-  MERGEABLE_SECRET_KEYS,
-  mergeSecret,
-  mergeSetRefusals,
-  writeSecret,
-} from './secret-write.js';
-import { listSecretNames, listTestingProfiles, SECRET_VALUE_MAX } from './service.js';
-import { requireAgentTier } from './tiers.js';
+import { listTestingProfiles } from './service.js';
 import { namedSecretRow } from './variables-store.js';
 
 export const projectSecretRoutes = new Hono<{ Variables: AuthVars }>();
@@ -46,9 +39,6 @@ const secretParam = z.object({
   scope: z.string().regex(NAME),
   name: z.string().regex(NAME),
 });
-const secretBody = z.strictObject({ value: z.string().min(1).max(SECRET_VALUE_MAX) });
-// the keys in `set` are judged by name in the handler (`mergeSetRefusals`), never echoed
-const mergeBody = z.strictObject({ set: z.record(z.string(), z.unknown()) });
 
 const paramOf = <T extends z.ZodType>(schema: T) =>
   zValidator(
@@ -59,17 +49,10 @@ const paramOf = <T extends z.ZodType>(schema: T) =>
     ),
   );
 
-const secretView = (s: { ref: string; scope: string; name: string; updatedAt: Date }) => ({
-  ref: s.ref,
-  scope: s.scope,
-  name: s.name,
-  updatedAt: s.updatedAt.toISOString(),
-});
-
 const variablesDoor = (id: string) => `/api/projects/${id}/variables`;
-const revealDoor = (id: string, variable: string) => `POST ${variablesDoor(id)}/${variable}/reveal`;
+const revealDoor = (id: string, variable: string) => `GET ${variablesDoor(id)}/${variable}/reveal`;
 const MOVED_SAYS =
-  'a project secret is a sensitive value of the one store project variables live in: it is listed at GET /api/projects/<id>/variables (with its ref) and revealed by a project admin at POST /api/projects/<id>/variables/<variable>/reveal, audited with who, when and from where. This route keeps answering until clients have moved.';
+  'a project secret is a sensitive value of the one store project variables live in: it is listed at GET /api/projects/<id>/variables (with its ref and the doors its value is read at), written at PUT /api/projects/<id>/variables/secrets/<scope>/<name>, and revealed by a project admin at GET /api/projects/<id>/variables/<variable>/reveal, audited with who, when and from where.';
 const successorHeader = (c: Context, id: string) => {
   c.header('Deprecation', 'true');
   c.header('Link', `<${variablesDoor(id)}>; rel="successor-version"`);
@@ -86,25 +69,19 @@ const reserved = (detail: string) => [
   { code: 'SECRET_SCOPE_RESERVED' as const, path: '/scope', detail },
 ];
 
-projectSecretRoutes.get('/:id/secrets', paramOf(idParam), READ, noQuery, async (c) => {
+projectSecretRoutes.get('/:id/secrets', paramOf(idParam), READ, noQuery, (c) => {
   const { id } = c.req.valid('param');
   successorHeader(c, id);
-  const [secrets, profiles, acting] = await Promise.all([
-    listSecretNames(id),
-    listTestingProfiles(id),
-    actingDeclarations(id),
-  ]);
-  const actingDoors = (ref: string) =>
-    acting.some((a) => a.secret === ref) ? [actingSecretDoor(id, ref)] : [];
-  return c.json({
-    secrets: secrets.map((s) => ({
-      ...secretView(s),
-      valueAt: [...secretValueDoors(profiles, s.ref), ...actingDoors(s.ref)],
-    })),
-    returned: secrets.length,
-    says: SECRETS_LIST_SAYS,
-    movedTo: { list: `GET ${variablesDoor(id)}`, says: MOVED_SAYS },
-  });
+  c.header('Location', variablesDoor(id));
+  return c.json(
+    {
+      code: 'SECRET_MOVED',
+      moved: `GET /api/projects/${id}/secrets`,
+      listAt: `GET ${variablesDoor(id)}`,
+      says: `${MOVED_SAYS} ${SECRETS_LIST_SAYS}`,
+    },
+    308,
+  );
 });
 
 projectSecretRoutes.get(
@@ -154,125 +131,27 @@ projectSecretRoutes.get('/:id/test-credentials', paramOf(idParam), READ, noQuery
   );
 });
 
-/** The scopes no secret door writes, refused naming the door that does; null for any other. */
-function reservedScope(c: Context, id: string, scope: string) {
-  if (scope === VARIABLE_SECRET_SCOPE) {
-    return refused(
-      c,
-      reserved(
-        `\`${VARIABLE_SECRET_SCOPE}\` holds the project's variable values and is written only as a variable: POST /api/projects/${id}/variables. Store this secret under another scope.`,
-      ),
-      'CONFIG_REFUSED',
+// the writes moved to the variables door (ISS-2321): the old path answers 308, which keeps the method
+// and body, so a client that follows it writes what it meant to and one that does not reads where.
+for (const method of ['put', 'patch'] as const) {
+  projectSecretRoutes[method]('/:id/secrets/:scope/:name', paramOf(secretParam), ADMIN, (c) => {
+    const { id, scope, name } = c.req.valid('param');
+    const to = `${variablesDoor(id)}/secrets/${scope}/${name}`;
+    const asked = `${method.toUpperCase()} /api/projects/${id}/secrets/${scope}/${name}`;
+    successorHeader(c, id);
+    c.header('Location', to);
+    c.header('Cache-Control', 'no-store');
+    return c.json(
+      {
+        code: 'SECRET_MOVED',
+        moved: asked,
+        writeAt: `${method.toUpperCase()} ${to}`,
+        says: `${secretRefOf(scope, name)} is written at ${method.toUpperCase()} ${to} with the same body. Nothing was written here.`,
+      },
+      308,
     );
-  }
-  if (scope === SUPPORT_OWNER_CREDENTIAL_SCOPE) {
-    return refused(c, reserved(ownerScopeSays(id, 'written')), 'CONFIG_REFUSED');
-  }
-  return null;
-}
-
-const vaultUnset = (code: string) =>
-  new HTTPException(503, {
-    message:
-      'INTEGRATION_MASTER_KEY is not set on this core, so a secret cannot be encrypted; nothing was written.',
-    cause: { code },
   });
-
-// a testing profile's actor secret is tried at the environment naming that profile before it is
-// kept: refused SECRET_DOES_NOT_SIGN_IN where the environment answers no session, stored and
-// flagged on the profile where it cannot answer (ISS-937, `secret-write.ts`); `signIn` says which
-projectSecretRoutes.put(
-  '/:id/secrets/:scope/:name',
-  paramOf(secretParam),
-  ADMIN,
-  zValidator(
-    'json',
-    secretBody,
-    invalid(
-      `the body is { "value": string }, 1 to ${SECRET_VALUE_MAX} characters, and nothing else`,
-      'SECRET_WRITE_SHAPE',
-    ),
-  ),
-  async (c) => {
-    const { id, scope, name } = c.req.valid('param');
-    const reservedAnswer = reservedScope(c, id, scope);
-    if (reservedAnswer) return reservedAnswer;
-    await requireAgentTier(
-      id,
-      restActor(c).agency,
-      { kind: 'secret', name },
-      'configure',
-      'a project admin who is a person',
-      'A person writes this secret, or declares it in a tier the project lets an agent configure (`declared` in the `tier-policy` text, PUT /api/projects/:id/teaching/tier-policy).',
-    );
-    const actor = restActor(c);
-    const outcome = await writeSecret({
-      projectId: id,
-      scope,
-      name,
-      value: c.req.valid('json').value,
-      actor: { id: actor.id, tokenId: actor.tokenId, agency: actor.agency },
-    });
-    if (!outcome.ok && 'refusals' in outcome) {
-      return refused(c, outcome.refusals, 'CONFIG_REFUSED');
-    }
-    if (!outcome.ok) throw vaultUnset(outcome.code);
-    return c.json({ ...secretView(outcome.secret), signIn: outcome.signIn });
-  },
-);
-
-// a stored secret gains keys without its value being read or retyped (ISS-1140): core merges `set`
-// (`loginRoute`, `loginBody`, `tokenPath`, `signInOrigin`, `storageKey`, `storage`, `storageOrigin`; ISS-1140, ISS-1141,
-// ISS-1145, ISS-1146, ISS-1576) into the JSON object it holds, then writes and checks it as the PUT does,
-// answering what the PUT answers and never the value, its keys' values or its length
-projectSecretRoutes.patch(
-  '/:id/secrets/:scope/:name',
-  paramOf(secretParam),
-  ADMIN,
-  zValidator(
-    'json',
-    mergeBody,
-    invalid(
-      `the body is { "set": { ${MERGEABLE_SECRET_KEYS.map((k) => `"${k}": ${k === 'loginBody' || k === 'storage' ? 'object' : 'string'}`).join(', ')} } }, any of them, and nothing else`,
-      'SECRET_MERGE_SHAPE',
-    ),
-  ),
-  async (c) => {
-    const { id, scope, name } = c.req.valid('param');
-    const reservedAnswer = reservedScope(c, id, scope);
-    if (reservedAnswer) return reservedAnswer;
-    await requireAgentTier(
-      id,
-      restActor(c).agency,
-      { kind: 'secret', name },
-      'configure',
-      'a project admin who is a person',
-      'A person writes this secret, or declares it in a tier the project lets an agent configure (`declared` in the `tier-policy` text, PUT /api/projects/:id/teaching/tier-policy).',
-    );
-    const { set } = c.req.valid('json');
-    const bad = mergeSetRefusals(set);
-    if (bad.length > 0) return refused(c, bad, 'CONFIG_REFUSED');
-    const actor = restActor(c);
-    const outcome = await mergeSecret({
-      projectId: id,
-      scope,
-      name,
-      set,
-      actor: { id: actor.id, tokenId: actor.tokenId, agency: actor.agency },
-    });
-    if (!outcome.ok && 'refusals' in outcome) {
-      return refused(c, outcome.refusals, 'CONFIG_REFUSED');
-    }
-    if (!outcome.ok && outcome.code === 'SECRET_NOT_FOUND') {
-      throw new HTTPException(404, {
-        message: `this project holds no secret ${secretRefOf(scope, name)} to merge into; GET /api/projects/${id}/secrets lists the ones it holds, and PUT writes a new one`,
-        cause: { code: 'SECRET_NOT_FOUND' },
-      });
-    }
-    if (!outcome.ok) throw vaultUnset(outcome.code);
-    return c.json({ ...secretView(outcome.secret), signIn: outcome.signIn });
-  },
-);
+}
 
 // remove one secret (ISS-847), retired onto the variables door (ISS-2143): nothing calls this route
 // (the web, the runner and the plugin remove no secret), and the variables door now holds what it

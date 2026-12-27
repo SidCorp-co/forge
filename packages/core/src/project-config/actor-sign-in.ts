@@ -260,7 +260,7 @@ export interface SecretAt {
  */
 export function loginRouteDoor(at?: SecretAt): string {
   const [id, scope, name] = at ? [at.projectId, at.scope, at.name] : ['<id>', '<scope>', '<name>'];
-  const door = `PATCH /api/projects/${id}/secrets/${scope}/${name}`;
+  const door = `PATCH /api/projects/${id}/variables/secrets/${scope}/${name}`;
   return `${door} {"set":{"loginRoute":"<https URL or /path>"}}; a sign-in that is no \`{<account field>, password}\` POST also sets \`loginBody\` and \`tokenPath\`, a GraphQL one as ${door} ${GRAPHQL_SET}`;
 }
 

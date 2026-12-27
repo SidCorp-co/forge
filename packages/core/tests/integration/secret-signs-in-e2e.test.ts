@@ -61,7 +61,7 @@ let environment: 'up' | 'down' | 'busy' = 'up';
 let seen: { url: string; body: Record<string, unknown> }[] = [];
 
 const put = (scope: string, name: string, value: string) =>
-  api(w.token, 'PUT', `/api/projects/${w.projectId}/secrets/${scope}/${name}`, { value });
+  api(w.token, 'PUT', `/api/projects/${w.projectId}/variables/secrets/${scope}/${name}`, { value });
 
 async function ok(r: Promise<ApiResponse>): Promise<Record<string, unknown>> {
   const res = await r;

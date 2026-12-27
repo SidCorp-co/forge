@@ -1,3 +1,4 @@
+import type { VariableView } from "@forge/contracts/variables";
 import { apiClient } from "@/lib/api/client";
 import type {
 	BindingList,
@@ -35,11 +36,20 @@ export const configApi = {
 			{ method: "DELETE" },
 		),
 
-	listSecretNames: (id: string) => apiClient<SecretNameList>(`/projects/${id}/secrets`),
+	/** The project's own named secrets, read off the variables list (ISS-2321). */
+	listSecretNames: (id: string): Promise<SecretNameList> =>
+		apiClient<{ variables: VariableView[] }>(`/projects/${id}/variables`).then((read) => ({
+			secrets: read.variables.flatMap((v) => {
+				const [scope, name] = v.ref?.split("/") ?? [];
+				return v.ref === null || v.shared || !scope || !name
+					? []
+					: [{ ref: `secret://${v.ref}`, scope, name, updatedAt: v.updatedAt }];
+			}),
+		})),
 
 	putSecret: (id: string, scope: string, name: string, value: string) =>
 		apiClient<SecretName>(
-			`/projects/${id}/secrets/${encodeURIComponent(scope)}/${encodeURIComponent(name)}`,
+			`/projects/${id}/variables/secrets/${encodeURIComponent(scope)}/${encodeURIComponent(name)}`,
 			{ method: "PUT", body: JSON.stringify({ value }) },
 		),
 

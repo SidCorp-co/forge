@@ -44,7 +44,7 @@ beforeEach(async () => {
   const put = await api(
     token,
     'PUT',
-    `/api/projects/${world.projectId}/secrets/test/growth-stray`,
+    `/api/projects/${world.projectId}/variables/secrets/test/growth-stray`,
     {
       value: 'stray-account@growth.test:Corr3ct-H0rse-Battery',
     },

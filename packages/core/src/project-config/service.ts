@@ -404,7 +404,7 @@ export async function writeTestingProfile(input: {
           refusals.push({
             code: 'SECRET_NOT_FOUND',
             path,
-            detail: `${ref} is not a secret of this project; PUT /api/projects/${projectId}/secrets/<scope>/<name> first.`,
+            detail: `${ref} is not a secret of this project; PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> first.`,
           });
         }
       }

@@ -32,8 +32,10 @@ import {
   requireDeclaredOn,
 } from '../permissions/index.js';
 import { readGateProfile } from './gates.js';
+import { actingDeclarations } from './acting-secret-door.js';
 import { environmentsOf } from './release-path.js';
-import { readProjectConfig } from './service.js';
+import { actingSecretDoor, secretValueDoors } from './secret-value-door.js';
+import { listTestingProfiles, readProjectConfig } from './service.js';
 import { tierActExceeds, tierDecisionOf } from './tiers.js';
 import { issueOf, noteOnIssue } from './variables-issue.js';
 import { refuseNamedSecretRemoval, writeNamedSecret } from './variables-named-secret.js';
@@ -219,6 +221,27 @@ function view(row: VariableRow, value: string | null): VariableView {
   };
 }
 
+/** Where each named secret's value is read by an agent: its testing profiles' doors and the acting one. */
+async function withValueDoors(projectId: string, views: VariableView[]): Promise<VariableView[]> {
+  if (!views.some((v) => v.ref !== null)) return views;
+  const [profiles, acting] = await Promise.all([
+    listTestingProfiles(projectId),
+    actingDeclarations(projectId),
+  ]);
+  return views.map((v) => {
+    if (v.ref === null) return v;
+    const ref = `secret://${v.ref}`;
+    const acts = acting.some((a) => a.secret === ref);
+    return {
+      ...v,
+      valueAt: [
+        ...secretValueDoors(profiles, ref),
+        ...(acts ? [actingSecretDoor(projectId, ref)] : []),
+      ],
+    };
+  });
+}
+
 /** Every variable of the project: names to any reader, plain values to a person holding env.manage (BC-1, BC-6). */
 export async function readVariables(projectId: string, userId: string) {
   const caller = await callerOf(projectId, userId);
@@ -234,15 +257,17 @@ export async function readVariables(projectId: string, userId: string) {
   const proposals = await listProposals(projectId);
   return {
     variables: [
-      ...rows.map((r) =>
-        view(r, seesPlain && r.type === 'plain' ? decrypted(r, values.get(r.secretName)) : null),
-      ),
-      ...(await sharedSecretViews(projectId)),
+      ...(await withValueDoors(projectId, [
+        ...rows.map((r) =>
+          view(r, seesPlain && r.type === 'plain' ? decrypted(r, values.get(r.secretName)) : null),
+        ),
+        ...(await sharedSecretViews(projectId)),
+      ])),
     ],
     environments: await declaredEnvironments(projectId),
     canManage: holds(caller.access, ENV_MANAGE) && caller.agency === 'human',
     proposalsWaiting: proposals.filter((p) => p.status === 'proposed').length,
-    says: `a sensitive value (type secret or file, and every project secret, listed with its ref) is never listed: a person holding ${ENV_MANAGE} reveals one with POST /api/projects/${projectId}/variables/<variable>/reveal, and a run reads the variables of the environment it targets at ${RUN_DOOR}. The project's own master writes the variables of an environment whose tier its policy lets an agent configure (the org's starting policy: sandbox and development) directly with POST /api/projects/${projectId}/variables { key, value, environment, type, protected, issue: <the issue that needs it> } (PUT and DELETE take issue too), and the write is noted on that issue by core; any other agent, or a master on another environment, proposes a change at POST /api/projects/${projectId}/variables/proposals. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand. A key not listed here may be stored in another project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name> looks across them before you call it missing.`,
+    says: `a sensitive value (type secret or file, and every project secret, listed with its ref) is never listed: a person holding ${ENV_MANAGE} reveals one with GET /api/projects/${projectId}/variables/<variable>/reveal; a named secret is written at PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> and lists in \`valueAt\` the doors its value is read at; a run reads the variables of the environment it targets at ${RUN_DOOR}. The project's own master writes the variables of an environment whose tier its policy lets an agent configure (the org's starting policy: sandbox and development) directly with POST /api/projects/${projectId}/variables { key, value, environment, type, protected, issue: <the issue that needs it> } (PUT and DELETE take issue too), and the write is noted on that issue by core; any other agent, or a master on another environment, proposes a change at POST /api/projects/${projectId}/variables/proposals. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand. A key not listed here may be stored in another project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name> looks across them before you call it missing.`,
   };
 }
 

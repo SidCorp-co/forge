@@ -30,7 +30,7 @@ const unauthenticated = (message: string, code = 'UNAUTHENTICATED') =>
 
 const sessionRefused = () =>
   forbidden(
-    'a browser or desktop session is a person signed in, and this route hands a testing secret only to the running job whose credential asks for it. A person reads a secret’s name at GET /api/projects/:id/secrets and its value nowhere.',
+    'a browser or desktop session is a person signed in, and this route hands a testing secret only to the running job whose credential asks for it. A person reads a secret’s name at GET /api/projects/:id/variables; only a project admin reveals its value, audited.',
   );
 
 async function isSession(token: string): Promise<boolean> {

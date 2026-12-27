@@ -32,7 +32,7 @@ export const secretSlotsApi = {
 					});
 		}
 		if (door.kind === "secret") {
-			return apiClient(`/projects/${id}/secrets/${encodeURIComponent(door.scope)}/${encodeURIComponent(door.name)}`, {
+			return apiClient(`/projects/${id}/variables/secrets/${encodeURIComponent(door.scope)}/${encodeURIComponent(door.name)}`, {
 				method: "PUT",
 				body: JSON.stringify({ value }),
 			});

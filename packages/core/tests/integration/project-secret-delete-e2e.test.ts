@@ -31,9 +31,11 @@ const remove = async (token: string, scope: string, name: string) => {
   return api(token, 'DELETE', to as string);
 };
 const listed = async () => {
-  const got = await api(w.owner, 'GET', `/api/projects/${w.projectId}/secrets`);
+  const got = await api(w.owner, 'GET', `/api/projects/${w.projectId}/variables`);
   expect(got.status).toBe(200);
-  return (got.body.secrets as { ref: string }[]).map((s) => s.ref);
+  return (got.body.variables as { ref: string | null }[]).flatMap((v) =>
+    v.ref === null ? [] : [`secret://${v.ref}`],
+  );
 };
 
 beforeAll(async () => {
@@ -49,7 +51,7 @@ beforeAll(async () => {
     const put = await api(
       w.owner,
       'PUT',
-      path(name === 'stg-admin' ? 'test' : 'production', name),
+      `/api/projects/${w.projectId}/variables/secrets/${name === 'stg-admin' ? 'test' : 'production'}/${name}`,
       { value: VALUE },
     );
     expect(put.status, JSON.stringify(put.body)).toBe(200);

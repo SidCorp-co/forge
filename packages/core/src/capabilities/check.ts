@@ -179,7 +179,7 @@ export function heldOf(
       name: `secret://${s}`,
       what: 'a stored project secret: held, its value is handed only to what a testing profile or a granted request names',
       door: master
-        ? `GET /api/projects/${projectId}/secrets lists names; a value is read through the testing profile that names it`
+        ? `GET /api/projects/${projectId}/variables lists names; a value is read through the testing profile that names it`
         : 'a room never holds a value: support.ask_master for what it needs done with it',
     });
   }

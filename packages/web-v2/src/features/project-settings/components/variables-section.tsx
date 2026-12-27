@@ -56,7 +56,14 @@ export function VariablesSettings({ projectId }: { projectId: string }) {
 				) : read ? (
 					<>
 						{editing !== null && (
-							<VariableForm projectId={projectId} environments={read.environments} editing={editing === "new" ? null : editing} onDone={() => setEditing(null)} />
+							<VariableForm
+								key={editing === "new" ? "new" : editing.id}
+								projectId={projectId}
+								environments={read.environments}
+								rows={read.variables}
+								editing={editing === "new" ? null : editing}
+								onDone={() => setEditing(null)}
+							/>
 						)}
 						{read.variables.length > 0 && <p className="mb-2 text-13 text-muted">{t("settings.project.variables.readers")}</p>}
 						{read.variables.length === 0 ? (
@@ -70,7 +77,7 @@ export function VariablesSettings({ projectId }: { projectId: string }) {
 				) : null}
 				<ConfirmDialog
 					open={deleting !== null}
-					title={t("settings.project.variables.deleteTitle", { key: deleting?.key ?? "" })}
+					title={t("settings.project.variables.deleteTitle", { key: deleting ? variableLabel(deleting) : "" })}
 					message={t("settings.project.variables.deleteBody")}
 					confirmLabel={t("settings.project.variables.delete")}
 					tone="danger"
@@ -134,14 +141,14 @@ function VariableTable({
 						</TD>
 						{canManage && (
 							<TD className="whitespace-nowrap text-right">
-								{v.ref !== null ? (
+								{v.shared ? (
 									<span className="text-13 text-muted" data-testid="secret-door-note">
-										{t(v.shared ? "settings.project.variables.shared" : "settings.project.variables.viaSecrets")}
+										{t("settings.project.variables.shared")}
 									</span>
 								) : (
 									<>
-										<IconButton icon="rename" aria-label={t("settings.project.variables.editNamed", { key: v.key })} onClick={() => onEdit(v)} />
-										<IconButton icon="trash" aria-label={t("settings.project.variables.deleteNamed", { key: v.key })} onClick={() => onDelete(v)} />
+										<IconButton icon="rename" aria-label={t("settings.project.variables.editNamed", { key: variableLabel(v) })} onClick={() => onEdit(v)} />
+										<IconButton icon="trash" aria-label={t("settings.project.variables.deleteNamed", { key: variableLabel(v) })} onClick={() => onDelete(v)} />
 									</>
 								)}
 							</TD>

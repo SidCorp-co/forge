@@ -72,9 +72,9 @@ async function ok(r: Promise<{ status: number; body: unknown }>) {
 /** The forge `dev` profile on dev core: two actors, each behind a secret. */
 async function devProfile(projectId: string): Promise<void> {
   const token = await userToken(world.adminId);
-  await ok(api(token, 'PUT', `/api/projects/${projectId}/secrets/dev/qa`, { value: MEMBER }));
+  await ok(api(token, 'PUT', `/api/projects/${projectId}/variables/secrets/dev/qa`, { value: MEMBER }));
   await ok(
-    api(token, 'PUT', `/api/projects/${projectId}/secrets/dev/orchestrator`, { value: OWNER }),
+    api(token, 'PUT', `/api/projects/${projectId}/variables/secrets/dev/orchestrator`, { value: OWNER }),
   );
   await ok(
     api(token, 'PUT', `/api/projects/${projectId}/testing-profiles/dev`, {

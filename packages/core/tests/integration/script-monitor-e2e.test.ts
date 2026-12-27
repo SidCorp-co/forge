@@ -79,7 +79,7 @@ beforeAll(async () => {
     sql`UPDATE devices SET capabilities = ${SUPPORT_BOX_CAPS}::jsonb WHERE id = ${deviceId}`,
   );
   // the forge-ops credential the declaration names, set as that project secret (ISS-707)
-  const cred = await api(owner, 'PUT', `/api/projects/${projectId}/secrets/ops/forge-ops-token`, {
+  const cred = await api(owner, 'PUT', `/api/projects/${projectId}/variables/secrets/ops/forge-ops-token`, {
     value: 'fo_watch_token',
   });
   expect(cred.status, JSON.stringify(cred.body)).toBeLessThan(300);
@@ -415,7 +415,7 @@ describe("ISS-707: a script's ops call takes its credential from a project secre
     ]);
     expect(String(unset.output)).toContain('ops/script-ops-token');
     expect(opsReads().length).toBe(before);
-    const set = await api(owner, 'PUT', `/api/projects/${projectId}/secrets/ops/script-ops-token`, {
+    const set = await api(owner, 'PUT', `/api/projects/${projectId}/variables/secrets/ops/script-ops-token`, {
       value: TOKEN,
     });
     expect(set.status, JSON.stringify(set.body)).toBeLessThan(300);
