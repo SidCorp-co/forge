@@ -119,7 +119,7 @@ describe('Coolify rollback runs the image Coolify kept', () => {
     expect(post.slice(0, 2)).toEqual(['POST', `/applications/${MINE}/rollback`]);
     expect(JSON.parse(post[2])).toEqual({ commit: 'def456' });
     expect(r.before).toMatchObject({ commit: 'old', imageId: 'sha256:aaa' });
-    expect(r.after).toMatchObject({ commit: 'def456', imageId: 'sha256:bbb' });
+    expect(r.after).toMatchObject({ commit: 'def456', imageId: 'sha256:bbb', kept: { tag: 'def456', imageId: 'sha256:bbb' } });
   });
 
   it('records the mismatch by name when the container runs another image than the kept one', async () => {

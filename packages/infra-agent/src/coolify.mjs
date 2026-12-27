@@ -280,7 +280,7 @@ export const coolifyActions = {
       await api(ctx, 'POST', `/applications/${p.target}/rollback`, { commit: back.tag });
     }
     const ran = await imageAfter(ctx, p.target, runningId, back.id);
-    const after = { ...before, [image ? 'tag' : 'commit']: back.tag, imageId: ran };
+    const after = { ...before, [image ? 'tag' : 'commit']: back.tag, imageId: ran, kept: { tag: back.tag, imageId: back.id } };
     if (ran === back.id) {
       return { ok: true, before, after, result: `${p.target} runs kept image ${back.tag} (${back.id.slice(0, 19)}), read back from its container` };
     }

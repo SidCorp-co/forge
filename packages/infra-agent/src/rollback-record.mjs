@@ -36,11 +36,11 @@ function put(path, text) {
  * function that puts the earlier record back, for a change that then did not happen. An unwritable
  * state dir refuses the change by name, so nothing is altered that could not be undone.
  */
-export function recordSpec(ctx, target, template) {
+export function recordSpec(ctx, target, template, imageIds = {}) {
   const path = pathOf(ctx.server, target);
   const earlier = readRecord(path);
   try {
-    put(path, `${JSON.stringify({ target, server: ctx.server.name, recordedAt: (ctx.now?.() ?? new Date()).toISOString(), template })}\n`);
+    put(path, `${JSON.stringify({ target, server: ctx.server.name, recordedAt: (ctx.now?.() ?? new Date()).toISOString(), template, imageIds })}\n`);
   } catch (e) {
     throw new AgentRefusal(
       'AGENT_ROLLBACK_RECORD_UNWRITABLE',
@@ -72,6 +72,33 @@ export function recordedSpec(ctx, target) {
     throw new AgentRefusal('AGENT_ROLLBACK_NO_RECORD', `the record ${path} of ${target} holds no pod template, so there is nothing to restore; rollback does not fall back to kubectl rollout undo`);
   }
   return record;
+}
+
+const DIGEST = /@(sha256:[0-9a-f]{64})$/;
+const repoOf = (ref) => (ref.includes('@') ? ref.slice(0, ref.indexOf('@')) : ref.replace(/:[^:/]*$/, ''));
+
+export function keptOf(record) {
+  const template = structuredClone(record.template);
+  const digests = {};
+  const byTagOnly = [];
+  for (const c of template.spec?.containers ?? []) {
+    const digest = DIGEST.exec(c.image)?.[1] ?? DIGEST.exec(record.imageIds?.[c.name] ?? '')?.[1];
+    if (!digest) byTagOnly.push(c.name);
+    else {
+      digests[c.name] = digest;
+      if (!c.image.includes('@')) c.image = `${repoOf(c.image)}@${digest}`;
+    }
+  }
+  const images = Object.fromEntries((template.spec?.containers ?? []).map((c) => [c.name, c.image]));
+  return { template, images, digests, byTagOnly };
+}
+
+export function mismatchOf(kept, running) {
+  for (const [name, digest] of Object.entries(kept.digests)) {
+    const ran = running?.[name];
+    if (ran && !ran.endsWith(digest)) return `container ${name} was to run the kept image ${digest} and its pods run ${ran}`;
+  }
+  return null;
 }
 
 /** What the template holds, as names only: the image per container and the env names that are not secret-named. */

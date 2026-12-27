@@ -10,7 +10,7 @@ import { dataRead } from './data-reads.mjs';
 import { childEnv } from './exec.mjs';
 import { ownedPodNames, podAt, requireOwnerApproval } from './k8s-guard.mjs';
 import { AgentRefusal, envChangeOf, paramsOf, SECRET_NAME, targetAllowed } from './params.mjs';
-import { describeTemplate, recordedSpec, recordSpec } from './rollback-record.mjs';
+import { describeTemplate, keptOf, mismatchOf, recordedSpec, recordSpec } from './rollback-record.mjs';
 import { tailChars, tailMarked } from './scrub.mjs';
 
 const W = { target: ['workload', true] };
@@ -69,6 +69,16 @@ export async function podsOf(ctx, target) {
   return ownedPodNames(target, await json(ctx, ['get', 'pods', '-l', sel], `get pods of ${target}`));
 }
 
+function runningImageIds(pods) {
+  const seen = new Map();
+  for (const s of pods.flatMap((pod) => pod.status?.containerStatuses ?? [])) {
+    if (!s.name || !s.imageID) continue;
+    const id = s.imageID.replace(/^[a-z-]+:\/\//, '');
+    seen.set(s.name, (seen.get(s.name) ?? new Set()).add(id));
+  }
+  return Object.fromEntries([...seen].filter(([, ids]) => ids.size === 1).map(([name, ids]) => [name, [...ids][0]]));
+}
+
 /** The workload as the ledger reads it: replicas, image per container, and the restart count of the pods serving it now, from its own selector (BC-12). */
 async function snapshot(ctx, target) {
   const w = await json(ctx, ['get', target], `get ${target}`);
@@ -87,6 +97,7 @@ async function snapshot(ctx, target) {
       restarts,
       pods: serving.length,
       images: Object.fromEntries(containers.map((c) => [c.name, c.image])),
+      imageIds: runningImageIds(serving),
       commands: Object.fromEntries(containers.map((c) => [c.name, c.command ?? null])),
       generation: w.metadata?.generation ?? null,
     },
@@ -175,7 +186,7 @@ export const k8sActions = {
     requireOwnerApproval(ctx, 'patch', p.target);
     const found = await snapshot(ctx, p.target);
     const container = containerOf(found, p.container, p.target);
-    const undoRecord = recordSpec(ctx, p.target, found.template);
+    const undoRecord = recordSpec(ctx, p.target, found.template, found.snapshot.imageIds);
     const r = await kubectl(ctx, [
       'set', 'env', p.target, '-c', container, ...Object.entries(change.set).map(([k, v]) => `${k}=${v}`), ...change.unset.map((k) => `${k}-`),
     ]);
@@ -197,7 +208,7 @@ export const k8sActions = {
     const patch = JSON.stringify([
       { op: 'add', path: `/spec/template/spec/containers/${index}/command`, value: p.command },
     ]);
-    const undoRecord = recordSpec(ctx, p.target, found.template);
+    const undoRecord = recordSpec(ctx, p.target, found.template, found.snapshot.imageIds);
     const r = await kubectl(ctx, ['patch', p.target, '--type=json', '-p', patch]);
     if (r.code !== 0) undoRecord();
     return rolled(ctx, p.target, found.snapshot, r, `${container} command set to ${JSON.stringify(p.command)}`, 'kubectl patch');
@@ -208,7 +219,7 @@ export const k8sActions = {
     requireOwnerApproval(ctx, 'patch', p.target);
     const found = await snapshot(ctx, p.target);
     const container = containerOf(found, p.container, p.target);
-    const undoRecord = recordSpec(ctx, p.target, found.template);
+    const undoRecord = recordSpec(ctx, p.target, found.template, found.snapshot.imageIds);
     const r = await kubectl(ctx, ['set', 'image', p.target, `${container}=${p.image}`]);
     if (r.code !== 0) undoRecord();
     return rolled(ctx, p.target, found.snapshot, r, `${container} image set to ${p.image}`, 'kubectl set image');
@@ -223,7 +234,8 @@ export const k8sActions = {
     // never in an argv. Not /dev/stdin: a child spawned with a piped stdin hands kubectl a socket, which
     // it cannot open (ENXIO). The directory is unique and 0700, the file 0600, both gone on any exit,
     // and nothing here prints the body.
-    const patch = JSON.stringify([{ op: 'replace', path: '/spec/template', value: record.template }]);
+    const kept = keptOf(record);
+    const patch = JSON.stringify([{ op: 'replace', path: '/spec/template', value: kept.template }]);
     const dir = mkdtempSync(join(tmpdir(), 'forge-infra-patch-'));
     let r;
     try {
@@ -234,8 +246,12 @@ export const k8sActions = {
       rmSync(dir, { recursive: true, force: true });
     }
     // The spec this replaces becomes the record, so a second rollback goes forward again.
-    if (r.code === 0 && found.template) recordSpec(ctx, p.target, found.template);
-    return rolled(ctx, p.target, found.snapshot, r, `${p.target} rolled back to the spec recorded ${record.recordedAt} (${describeTemplate(record.template)})`, 'kubectl patch');
+    if (r.code === 0 && found.template) recordSpec(ctx, p.target, found.template, found.snapshot.imageIds);
+    const tagOnly = kept.byTagOnly.length ? `; kept by tag only: ${kept.byTagOnly.join(', ')}` : '';
+    const out = await rolled(ctx, p.target, found.snapshot, r, `${p.target} rolled back to the spec recorded ${record.recordedAt} (${describeTemplate(kept.template)}${tagOnly})`, 'kubectl patch');
+    const after = { ...out.after, kept: { images: kept.images, recordedAt: record.recordedAt, byTagOnly: kept.byTagOnly } };
+    const off = out.ok ? mismatchOf(kept, out.after.imageIds) : null;
+    return off ? { ...out, ok: false, after, result: `AGENT_ROLLBACK_IMAGE_MISMATCH: ${off}; the rollback is not recorded as done. ${out.result}` } : { ...out, after };
   },
   async scale(ctx) {
     const p = paramsOf('scale', ctx.params, { ...W, replicas: ['replicas', true] });

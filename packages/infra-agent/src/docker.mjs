@@ -36,7 +36,7 @@ async function inspect(ctx, target) {
     startedAt: c.State?.StartedAt ?? null,
     health: c.State?.Health?.Status ?? null,
     image: c.Config?.Image ?? null,
-    imageId: (c.Image ?? '').slice(0, 19),
+    imageId: c.Image ?? '',
   };
 }
 
@@ -265,7 +265,7 @@ const dockerActionsRaw = {
       undo();
       return { ok: false, before, result: `docker compose up ${service} exited ${up.code}: ${up.stderr.trim()}` };
     }
-    const after = await inspect(ctx, p.target);
+    const after = { ...(await inspect(ctx, p.target)), kept: { image: retainedTag(project, service), imageId: held.id } };
     return { ok: after.running, before, after, result: `${service} of compose project ${project} pulled and brought up${p.version ? ` at ${p.version}` : ''}: image ${before.imageId} -> ${after.imageId}` };
   },
   async exec(ctx) {
@@ -298,9 +298,12 @@ const dockerActionsRaw = {
     if (back.code !== 0) return { ok: false, before, result: `docker tag of the retained image as ${held.ref} exited ${back.code}: ${back.stderr.trim()}` };
     const up = await docker(ctx, [...compose, 'up', '-d', '--no-deps', '--pull', 'never', service], { timeoutMs: 300_000 });
     if (up.code !== 0) return { ok: false, before, result: `docker compose up ${service} exited ${up.code}: ${up.stderr.trim()}` };
+    const after = { ...(await inspect(ctx, p.target)), kept: { image: tag, imageId: retainedId } };
+    if (after.imageId !== retainedId) {
+      return { ok: false, before, after, result: `AGENT_ROLLBACK_IMAGE_MISMATCH: ${p.target} was asked to run the kept image ${retainedId} and its container runs ${after.imageId || 'none that could be read'}; the rollback is not recorded as done` };
+    }
     // the image just left becomes the retained one, so a second rollback goes forward again
     await docker(ctx, ['tag', held.id, tag]);
-    const after = await inspect(ctx, p.target);
     return { ok: after.running, before, after, result: `${service} of compose project ${project} rolled back to the retained image: ${before.imageId} -> ${after.imageId}` };
   },
 };

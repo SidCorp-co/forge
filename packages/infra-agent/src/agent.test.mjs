@@ -408,6 +408,55 @@ describe('kubernetes: namespace and cluster are the config’s, never a paramete
       expect(JSON.stringify(back)).not.toContain('DB_PASSWORD');
     });
 
+    describe('ISS-2323: a moving tag does not prove the same image ran, so the pods’ image ids are kept', () => {
+      const KEPT = `sha256:${'a1'.repeat(32)}`;
+      const NEWER = `sha256:${'b2'.repeat(32)}`;
+      /** Pods run `ran()`; the workload names the tag `catalog/w:1` whatever image that tag points at. */
+      const cluster = (log, ran) => {
+        const inner = scoped(log);
+        return async (f, args, o) => {
+          if (args.includes('pods')) return { code: 0, stdout: JSON.stringify({ items: [{ status: { containerStatuses: [{ name: 'w', restartCount: 0, imageID: `docker-pullable://docker.io/catalog/w@${ran()}` }] } }] }), stderr: '' };
+          return inner(f, args, o);
+        };
+      };
+      const run = async (lands) => {
+        let now = KEPT;
+        await order('set_env', { env: { MODE: 'green' } }, cluster([], () => now));
+        now = NEWER;
+        const log = [];
+        let patched = false;
+        const inner = cluster(log, () => (patched ? lands : now));
+        const back = await order('rollback', {}, async (f, args, o) => {
+          if (args.includes('patch')) patched = true;
+          return inner(f, args, o);
+        });
+        return { back, patch: log.find((c) => c.args.includes('patch')) };
+      };
+
+      it('restores the recorded image pinned by the digest it ran as, and the record carries it', async () => {
+        const { back, patch } = await run(KEPT);
+        expect(JSON.parse(patch.patchBody)[0].value.spec.containers[0].image).toBe(`catalog/w@${KEPT}`);
+        expect(back.ok).toBe(true);
+        expect(back.after.kept).toMatchObject({ images: { w: `catalog/w@${KEPT}` } });
+        expect(back.after.imageIds).toEqual({ w: `docker.io/catalog/w@${KEPT}` });
+        expect(back.before.imageIds).toEqual({ w: `docker.io/catalog/w@${NEWER}` });
+      });
+
+      it('fails by name when the pods run another image than the one kept', async () => {
+        const { back } = await run(NEWER);
+        expect(back.ok).toBe(false);
+        expect(back.result).toMatch(/^AGENT_ROLLBACK_IMAGE_MISMATCH: container w /);
+      });
+
+      it('says which image is known by tag only, where the record holds no image id', async () => {
+        await order('set_env', { env: { MODE: 'green' } }, scoped([]));
+        const back = await order('rollback', {}, scoped([]));
+        expect(back.ok).toBe(true);
+        expect(back.after.kept).toMatchObject({ images: { w: 'catalog/w:1' }, byTagOnly: ['w'] });
+        expect(back.result).toContain('kept by tag only: w');
+      });
+    });
+
     it('refuses a rollback with no recorded spec by name, and does not fall back to rollout undo', async () => {
       const other = mkdtempSync(join(tmpdir(), 'forge-infra-k8s-empty-'));
       const log = [];
