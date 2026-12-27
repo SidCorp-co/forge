@@ -1,3 +1,5 @@
+// @direct-test-of packages/web-v2/src/features/project-status/components/product-debt-part.tsx
+// @direct-test-of packages/web-v2/src/lib/routes/status.ts
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithQuery } from "@/test/render";

@@ -59,7 +59,13 @@ function paged<T extends ProductDebtItem>(
 
 /** One group's page of rows, oldest first, from its count's own condition. */
 function rowsOf(
-  t: { id: AnyPgColumn; seq: AnyPgColumn; title: AnyPgColumn; createdAt: AnyPgColumn; table: PgTable },
+  t: {
+    id: AnyPgColumn;
+    seq: AnyPgColumn;
+    title: AnyPgColumn;
+    createdAt: AnyPgColumn;
+    table: PgTable;
+  },
   where: SQL,
   page: ProductDebtPage,
 ) {
@@ -69,11 +75,25 @@ function rowsOf(
     .where(where)
     .orderBy(asc(t.createdAt), asc(t.id))
     .offset(page.offset)
-    .limit(page.limit) as unknown as Promise<Array<{ id: string; seq: number; title: string; at: Date }>>;
+    .limit(page.limit) as unknown as Promise<
+    Array<{ id: string; seq: number; title: string; at: Date }>
+  >;
 }
 
-const FEEDBACK_ROW = { table: feedback, id: feedback.id, seq: feedback.fbSeq, title: feedback.title, createdAt: feedback.createdAt };
-const ISSUE_ROW = { table: issues, id: issues.id, seq: issues.issSeq, title: issues.title, createdAt: issues.createdAt };
+const FEEDBACK_ROW = {
+  table: feedback,
+  id: feedback.id,
+  seq: feedback.fbSeq,
+  title: feedback.title,
+  createdAt: feedback.createdAt,
+};
+const ISSUE_ROW = {
+  table: issues,
+  id: issues.id,
+  seq: issues.issSeq,
+  title: issues.title,
+  createdAt: issues.createdAt,
+};
 const REQUIREMENT_ROW = {
   table: requirements,
   id: requirements.id,
@@ -152,18 +172,42 @@ export async function readProductDebtList(
     });
   if (wanted.has('feedback')) {
     const rows = await rowsOf(FEEDBACK_ROW, unlinkedFeedback(projectId), at);
-    groups.feedback = paged(projectId, 'feedback', facts.feedbackUnlinked, rows.map(keyed(feedbackKey)), at);
+    groups.feedback = paged(
+      projectId,
+      'feedback',
+      facts.feedbackUnlinked,
+      rows.map(keyed(feedbackKey)),
+      at,
+    );
   }
   if (wanted.has('issues')) {
     const rows = await rowsOf(ISSUE_ROW, unlinkedIssues(projectId), at);
-    groups.issues = paged(projectId, 'issues', facts.issuesUnlinked, rows.map(keyed((s) => `ISS-${s}`)), at);
+    groups.issues = paged(
+      projectId,
+      'issues',
+      facts.issuesUnlinked,
+      rows.map(keyed((s) => `ISS-${s}`)),
+      at,
+    );
   }
   if (wanted.has('requirements')) {
     const rows = await rowsOf(REQUIREMENT_ROW, draftRequirements(projectId), at);
-    groups.requirements = paged(projectId, 'requirements', facts.requirementsDraft, rows.map(keyed(requirementKey)), at);
+    groups.requirements = paged(
+      projectId,
+      'requirements',
+      facts.requirementsDraft,
+      rows.map(keyed(requirementKey)),
+      at,
+    );
   }
   if (wanted.has('designs')) {
-    groups.designs = paged(projectId, 'designs', facts.workflowsNotUpdated, await designsPage(projectId, at), at);
+    groups.designs = paged(
+      projectId,
+      'designs',
+      facts.workflowsNotUpdated,
+      await designsPage(projectId, at),
+      at,
+    );
   }
   return { asOf: now.toISOString(), total: productDebtOf(facts).total, groups };
 }

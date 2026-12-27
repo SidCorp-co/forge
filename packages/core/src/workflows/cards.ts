@@ -40,7 +40,8 @@ export const WORKFLOW_REST_CARDS = {
     ],
     example: { issue: 'ISS-104', reason: 'It builds the site screens, not this design.' },
     // FB-1650: a mistaken link kept a design in product debt, cleared only by a revision nobody needed
-    redFlag: 'Revising a design or recording an observation only to clear a link that was a mistake.',
+    redFlag:
+      'Revising a design or recording an observation only to clear a link that was a mistake.',
     family: 'design',
     audience: ['master', 'run'],
     scenarios: ['a mistaken build link kept a design in product debt: FB-1650'],

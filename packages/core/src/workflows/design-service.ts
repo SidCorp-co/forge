@@ -9,6 +9,7 @@ import { RefusalError } from '../lib/refusal.js';
 import { notFound } from '../middleware/route-errors.js';
 import { masterFactsOf, requireDeclaredOn } from '../permissions/index.js';
 import { personGateOf } from '../project-config/index.js';
+import { alreadyLinkedHint } from './build-unlink-hint.js';
 import {
   type DesignDecision,
   type DesignRefusal,
@@ -27,7 +28,6 @@ import {
 import { revisionChangesOf } from './design-changes.js';
 import { type DesignIssueOutcome, handBack, redrawWaitingDesign } from './design-issue.js';
 import { workflowLogOf } from './design-log.js';
-import { alreadyLinkedHint } from './build-unlink-hint.js';
 import { recordDecision, recordWithdrawal } from './design-record.js';
 import { pinOnlyOf } from './design-repin.js';
 import { designRequirementsOf, matchingRequirementOf } from './design-requirements.js';

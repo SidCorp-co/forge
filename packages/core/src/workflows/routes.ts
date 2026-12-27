@@ -1,4 +1,4 @@
-import { REASON_LINE_MAX, REASON_TEXT_MAX } from '@forge/contracts/comments';
+import { REASON_TEXT_MAX } from '@forge/contracts/comments';
 import { ANSWER_VIEWS } from '@forge/contracts/projection';
 import { WORKFLOW_STEP_ID } from '@forge/contracts/workflow-health';
 import { DESIGN_VIEWS } from '@forge/contracts/workflows';
@@ -14,11 +14,11 @@ import {
   strictBody,
   zValidator,
 } from '../middleware/zod-validator.js';
+import { buildUnlinkRoutes } from './build-unlink-routes.js';
 import { DESIGN_DECISIONS } from './design.js';
 import { readDesignAs } from './design-read.js';
 import { readRepinPlanAs, repinAs } from './design-repin-service.js';
 import { decideDesignAs, linkBuildAs, proposeDesign, withdrawDesignAs } from './design-service.js';
-import { unlinkBuildAs } from './build-unlink.js';
 import { answerDesign, writeView } from './design-write-answer.js';
 import { readWorkflowHealthAs } from './health-read.js';
 import { listWorkflowsWithHealthAs } from './listed.js';
@@ -52,6 +52,7 @@ for (const path of [
 
 // a project's own templates, merged with the built-ins, behind its access (template-routes.ts)
 workflowRoutes.route('/', projectTemplateRoutes);
+workflowRoutes.route('/', buildUnlinkRoutes);
 
 const idParam = zValidator(
   'param',
@@ -390,37 +391,6 @@ workflowRoutes.post(
         observedSteps: body.observedSteps,
       }),
       'link_build',
-      c.req.valid('query').view,
-    );
-  },
-);
-
-// A build link made by mistake is removed with its reason, kept as a decision on the issue (ISS-2335).
-workflowRoutes.delete(
-  '/:id/workflows/:workflow/builds',
-  workflowParam,
-  writeView,
-  WRITE,
-  strictBody(
-    z.strictObject({
-      issue: z.string().trim().min(1).max(200),
-      reason: z.string().trim().min(1).max(REASON_LINE_MAX),
-    }),
-    '{ issue, reason } names the issue whose build link to this workflow was a mistake, by uuid or key, and why the link is removed',
-  ),
-  async (c) => {
-    const { id, workflow } = c.req.valid('param');
-    const body = c.req.valid('json');
-    return answerDesign(
-      c,
-      await unlinkBuildAs({
-        projectId: id,
-        id: workflow,
-        actor: writerOf(c),
-        issue: body.issue,
-        reason: body.reason,
-      }),
-      'unlink_build',
       c.req.valid('query').view,
     );
   },

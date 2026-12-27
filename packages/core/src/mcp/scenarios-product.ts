@@ -11,20 +11,28 @@ export const PRODUCT_SCENARIOS: readonly CardScenario[] = [
   {
     name: 'the debt cleared by guessing its items: FB-1651',
     card: 'project.product_debt',
-    source: 'FB-1651 (Catalog API agent, 2026-12-27): it matched each design’s update time against its code history',
+    source:
+      'FB-1651 (Catalog API agent, 2026-12-27): it matched each design’s update time against its code history',
     situation: 'A master is handed its project’s product debt as owed work and starts clearing it',
     bad: 'it searched feedback, issues, requirements and designs by hand and guessed the rule',
     good: 'read product_debt and take the oldest item of a group, one at a time',
-    teaches: [/take the oldest item of a group/i, /Searching feedback, issues, requirements and designs by hand/i],
+    teaches: [
+      /take the oldest item of a group/i,
+      /Searching feedback, issues, requirements and designs by hand/i,
+    ],
   },
   {
     name: 'a mistaken build link kept a design in product debt: FB-1650',
     card: 'DELETE /api/projects/:id/workflows/:workflow/builds',
-    source: 'FB-1650 (adminhub-fe ISS-104, 2026-12-27): linked to a design it never touched, cleared only by a revision',
+    source:
+      'FB-1650 (adminhub-fe ISS-104, 2026-12-27): linked to a design it never touched, cleared only by a revision',
     situation: 'An issue is linked as a build of a design it never changed',
     bad: 'a revision nobody needed was written to clear the count',
     good: 'remove the link naming the issue and the reason, then link it to the design it builds',
-    teaches: [/remove the link naming the issue and the reason/i, /Revising a design or recording an observation/i],
+    teaches: [
+      /remove the link naming the issue and the reason/i,
+      /Revising a design or recording an observation/i,
+    ],
   },
   {
     name: 'REQ-75 revised with only the reworded BC-12, which would retire 37 criteria',

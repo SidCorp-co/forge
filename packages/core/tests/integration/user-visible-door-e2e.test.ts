@@ -183,7 +183,10 @@ describe('the master marks a parked issue from its box (ISS-2325 c3)', () => {
 
   it('an unnamed box call on a parked issue is still refused, writing nothing', async () => {
     const res = await put(box, 205, { userVisible: false });
-    const refusal = ((res.body as Doc).error?.refusals ?? [])[0] as { code: string; detail: string };
+    const refusal = ((res.body as Doc).error?.refusals ?? [])[0] as {
+      code: string;
+      detail: string;
+    };
     expect(refusal.code).toBe('USER_VISIBLE_RUN_UNKNOWN');
     expect(refusal.detail).toContain('run: "master"');
     expect(await markOf(205)).toBeNull();
@@ -191,7 +194,10 @@ describe('the master marks a parked issue from its box (ISS-2325 c3)', () => {
 
   it('run "master" on a working issue is refused: there the master declares a run', async () => {
     const res = await put(box, 206, { userVisible: false, run: 'master' });
-    const refusal = ((res.body as Doc).error?.refusals ?? [])[0] as { code: string; detail: string };
+    const refusal = ((res.body as Doc).error?.refusals ?? [])[0] as {
+      code: string;
+      detail: string;
+    };
     expect(refusal.code).toBe('USER_VISIBLE_RUN_UNKNOWN');
     expect(refusal.detail).toContain('only a parked issue');
     expect(await markOf(206)).toBeNull();

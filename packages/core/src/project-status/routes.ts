@@ -1,15 +1,15 @@
-import { isTimeZone, PROJECT_HOME_QUERY_SHAPE } from '@forge/contracts/project-home';
-import {
-  PROJECT_STATUS_DAYS_DEFAULT,
-  PROJECT_STATUS_DAYS_MAX,
-  PROJECT_STATUS_QUERY_SHAPE,
-} from '@forge/contracts/project-status';
 import {
   PRODUCT_DEBT_GROUPS,
   PRODUCT_DEBT_LIMIT_DEFAULT,
   PRODUCT_DEBT_LIMIT_MAX,
   PRODUCT_DEBT_QUERY_SHAPE,
 } from '@forge/contracts/product-debt';
+import { isTimeZone, PROJECT_HOME_QUERY_SHAPE } from '@forge/contracts/project-home';
+import {
+  PROJECT_STATUS_DAYS_DEFAULT,
+  PROJECT_STATUS_DAYS_MAX,
+  PROJECT_STATUS_QUERY_SHAPE,
+} from '@forge/contracts/project-status';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { loadProjectAccess } from '../lib/authz.js';
@@ -103,12 +103,15 @@ projectStatusRoutes.get(
     const { id: projectId } = c.req.valid('param');
     const q = c.req.valid('query');
     const agency = c.get('agency');
-    if (!agency) throw new Error('product debt: a request reached its handler without an auth gate');
+    if (!agency)
+      throw new Error('product debt: a request reached its handler without an auth gate');
     const read = await readProductDebtList(projectId, {
       ...(q.group ? { group: q.group } : {}),
       offset: q.offset ?? 0,
       limit: q.limit ?? PRODUCT_DEBT_LIMIT_DEFAULT,
     });
-    return c.json(await egressForRequest(agency, projectId, 'issue', read, 'the product debt list'));
+    return c.json(
+      await egressForRequest(agency, projectId, 'issue', read, 'the product debt list'),
+    );
   },
 );

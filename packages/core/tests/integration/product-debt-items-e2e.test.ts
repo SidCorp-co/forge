@@ -15,6 +15,7 @@
  * @direct-test-of packages/core/src/project-status/routes.ts
  * @direct-test-of packages/core/src/workflows/build-unlink.ts
  * @direct-test-of packages/core/src/workflows/build-unlink-hint.ts
+ * @direct-test-of packages/core/src/workflows/build-unlink-routes.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -49,7 +50,8 @@ beforeAll(async () => {
 
 const debt = async (project: string, query = '') =>
   ok(await say('owner', 'GET', at(project, `/product-debt${query}`)));
-const flows = async () => ((await debt(gitProject)).groups.designs.items as Doc[]).map((d) => d.key);
+const flows = async () =>
+  ((await debt(gitProject)).groups.designs.items as Doc[]).map((d) => d.key);
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
 
 async function updatedAt(design: string, when: Date) {
@@ -98,7 +100,12 @@ describe('which designs count as touched and not updated (FB-1653)', () => {
       (d) => d.key === 'debt-requirement-landings',
     );
     expect(listed?.touchedBy).toEqual([
-      expect.objectContaining({ id: issue.id, key: issue.key, via: 'requirement', requirement: 'REQ-7101' }),
+      expect.objectContaining({
+        id: issue.id,
+        key: issue.key,
+        via: 'requirement',
+        requirement: 'REQ-7101',
+      }),
     ]);
     expect(listed?.touchedBy[0].linkedAt).toEqual(expect.any(String));
     await updatedAt(design, new Date());
@@ -136,7 +143,9 @@ describe('a mistaken build link is removed with a reason (ISS-2335)', () => {
       sql`SELECT revision, updated_at FROM project_workflows WHERE id = ${wrong}::uuid`,
     )) as unknown as Array<{ revision: number; updated_at: string }>;
 
-    const removed = ok(await unlink(wrong, issue.key, 'It builds the site screens, not this design.'));
+    const removed = ok(
+      await unlink(wrong, issue.key, 'It builds the site screens, not this design.'),
+    );
     expect(removed.act).toBe('unlink_build');
     expect(await flows()).not.toContain('debt-wrong-design');
     const [after] = (await db.execute(
@@ -158,7 +167,7 @@ describe('a mistaken build link is removed with a reason (ISS-2335)', () => {
       (e.fields as Doc[]).some((f) => f.key === 'workflow' && f.value === 'debt-wrong-design'),
     );
     expect(record).toBeDefined();
-    const field = (k: string) => (record?.fields as Doc[]).find((f) => f.key === k)?.value;
+    const field = (k: string) => ((record?.fields ?? []) as Doc[]).find((f) => f.key === k)?.value;
     expect(field('reason')).toBe('It builds the site screens, not this design.');
     expect(field('workflow-id')).toBe(wrong);
     expect(record?.actorId).toEqual(expect.any(String));
@@ -169,7 +178,9 @@ describe('a mistaken build link is removed with a reason (ISS-2335)', () => {
     ok(await link(right, issue.key));
     const twice = await link(wrong, issue.key);
     expect(codesOf(twice)).toEqual(['WORKFLOW_BUILD_ALREADY_LINKED']);
-    expect(JSON.stringify(twice.json)).toContain(`DELETE /api/projects/:id/workflows/${right}/builds`);
+    expect(JSON.stringify(twice.json)).toContain(
+      `DELETE /api/projects/:id/workflows/${right}/builds`,
+    );
   });
 
   it('removing a link that is not there is refused by name and changes nothing', async () => {
@@ -202,7 +213,11 @@ describe('the list of what product debt counts (ISS-2336)', () => {
     for (const g of ['feedback', 'issues', 'requirements', 'designs']) {
       for (const item of read.groups[g].items as Doc[]) {
         expect(item).toEqual(
-          expect.objectContaining({ id: expect.any(String), title: expect.any(String), at: expect.any(String) }),
+          expect.objectContaining({
+            id: expect.any(String),
+            title: expect.any(String),
+            at: expect.any(String),
+          }),
         );
       }
       const dates = (read.groups[g].items as Doc[]).map((i) => i.at as string);
@@ -264,6 +279,8 @@ describe('the list of what product debt counts (ISS-2336)', () => {
   });
 
   it('a random id reads as no project', async () => {
-    expect((await say('owner', 'GET', at(randomUUID(), '/product-debt'))).status).toBeGreaterThanOrEqual(400);
+    expect(
+      (await say('owner', 'GET', at(randomUUID(), '/product-debt'))).status,
+    ).toBeGreaterThanOrEqual(400);
   });
 });

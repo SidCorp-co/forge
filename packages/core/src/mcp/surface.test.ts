@@ -165,8 +165,12 @@ describe('forge_find and forge_describe', () => {
     expect(said).toContain('Accepting a breakdown opens every complete slice at once.');
     expect(said).toContain('Words in a slice’s description or the rationale hold nothing');
     expect(said).toMatch(/blockedBy or contractWaits, written by the accept itself/);
-    const outside = CARDS.suggestion_create.situations.find((x) => x.when.includes('outside the project'));
-    expect(outside?.do).toContain('leave that slice out, list its BCs in uncovered with the reason');
+    const outside = CARDS.suggestion_create.situations.find((x) =>
+      x.when.includes('outside the project'),
+    );
+    expect(outside?.do).toContain(
+      'leave that slice out, list its BCs in uncovered with the reason',
+    );
     expect(outside?.do).toContain('propose it once the wait is over');
   });
 

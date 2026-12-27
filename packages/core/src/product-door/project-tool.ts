@@ -214,12 +214,29 @@ export const forgeProjectTool: ContextScopedMcpToolFactory = (ctx) => {
           SHAPE,
         );
       }
-      const { action, projectId, days, limit, link, spreadsheetId, tab, range, rows, group, offset } =
-        parsed.data;
+      const {
+        action,
+        projectId,
+        days,
+        limit,
+        link,
+        spreadsheetId,
+        tab,
+        range,
+        rows,
+        group,
+        offset,
+      } = parsed.data;
       if (action === 'product_debt') {
         if (offset !== undefined && !group) {
           throw new RefusalError(
-            [{ code: 'BAD_REQUEST', path: '/offset', detail: 'offset pages one group: name it with group' }],
+            [
+              {
+                code: 'BAD_REQUEST',
+                path: '/offset',
+                detail: 'offset pages one group: name it with group',
+              },
+            ],
             'BAD_REQUEST',
             SHAPE,
           );

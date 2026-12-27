@@ -22,7 +22,9 @@ describe('the product debt section of the room agent guide', () => {
     expect(p).toContain('Never draft a requirement only to clear the count.');
   });
   it('clears a mistaken build link by removing it, never by a revision', () => {
-    expect(p).toContain('`DELETE /api/projects/:id/workflows/:workflow/builds` `{ issue, reason }`');
+    expect(p).toContain(
+      '`DELETE /api/projects/:id/workflows/:workflow/builds` `{ issue, reason }`',
+    );
   });
 });
 
