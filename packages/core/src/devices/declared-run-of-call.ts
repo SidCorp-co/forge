@@ -132,31 +132,75 @@ export async function declaredRunOfCall(
       detail: `${named} is declared and queued: core has not admitted it, so it runs nothing yet. Read the secrets once the run is admitted.`,
     };
   }
-  const keys = Array.isArray(row.run_group)
-    ? row.run_group.filter((k): k is string => typeof k === 'string')
-    : [];
-  const issues =
-    keys.length === 0
-      ? []
-      : ((await db.execute(sql`
-          SELECT id FROM issues
-           WHERE project_id = ${row.project_id}
-             AND ${canonicalIssueKeySql(sql`iss_seq`)} IN (${sql.join(
-               keys.map((k) => sql`${k}`),
-               sql`, `,
-             )})
-           ORDER BY iss_seq
-        `)) as unknown as Array<{ id: string }>);
+  const issueIds = await declaredIssueIds(row.project_id, row.run_group);
   return {
     kind: 'run',
     sessionId: row.session_id,
     runId: row.run_id,
     projectId: row.project_id,
     boxRunId: row.box_run_id,
-    issueIds: issues.map((i) => i.id),
+    issueIds,
     requirement: row.requirement,
     review,
   };
+}
+
+/** The issues a run's stored group names, in its project, by number. */
+async function declaredIssueIds(projectId: string, runGroup: unknown): Promise<string[]> {
+  const keys = Array.isArray(runGroup)
+    ? runGroup.filter((k): k is string => typeof k === 'string')
+    : [];
+  if (keys.length === 0) return [];
+  const issues = (await db.execute(sql`
+    SELECT id FROM issues
+     WHERE project_id = ${projectId}
+       AND ${canonicalIssueKeySql(sql`iss_seq`)} IN (${sql.join(
+         keys.map((k) => sql`${k}`),
+         sql`, `,
+       )})
+     ORDER BY iss_seq
+  `)) as unknown as Array<{ id: string }>;
+  return issues.map((i) => i.id);
+}
+
+export type ProjectRunWork =
+  | { kind: 'run'; runId: string; issueIds: string[] }
+  | { kind: 'refused'; detail: string };
+
+/**
+ * The running run of this project that `asked` names (core's run id, its session id or the box's
+ * run id) and the issues it works: its own row's, else those it was declared over (FB-1433).
+ */
+export async function runWorkInProject(projectId: string, asked: string): Promise<ProjectRunWork> {
+  const [row] = (await db.execute(sql`
+    SELECT r.id, r.issue_id, r.status, s.status AS session_status,
+           r.metadata -> ${RUN_GROUP_METADATA_KEY} AS run_group
+      FROM pipeline_runs r
+      LEFT JOIN agent_sessions s ON s.pipeline_run_id = r.id AND s.kind = ${RUN_SESSION_KIND}
+     WHERE r.project_id = ${projectId}
+       AND (r.id::text = ${asked} OR s.id::text = ${asked} OR r.metadata->>'boxRunId' = ${asked})
+     ORDER BY r.started_at DESC, s.created_at DESC
+     LIMIT 1
+  `)) as unknown as Array<{
+    id: string;
+    issue_id: string | null;
+    status: string;
+    session_status: string | null;
+    run_group: unknown;
+  }>;
+  const refused = (detail: string): ProjectRunWork => ({ kind: 'refused', detail });
+  if (!row) return refused(`no run of this project answers to ${asked}`);
+  const session = row.session_status;
+  if (session && (terminalAgentSessionStatuses as readonly string[]).includes(session)) {
+    return refused(`run ${asked} has ended (its session is \`${session}\`)`);
+  }
+  if (session === 'queued') {
+    return refused(`run ${asked} is declared and queued, so core has not admitted it`);
+  }
+  if (row.status !== 'running') return refused(`run ${asked} has ended (\`${row.status}\`)`);
+  const issueIds = row.issue_id ? [row.issue_id] : await declaredIssueIds(projectId, row.run_group);
+  if (issueIds.length === 0) return refused(`run ${asked} works no issue, so nothing keeps the read`);
+  return { kind: 'run', runId: row.id, issueIds };
 }
 
 /** A live run a master declared on some box, as told to a credential that carries no box. */
