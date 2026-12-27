@@ -1,7 +1,7 @@
 
 import { Link, useRouter } from "@/lib/navigation/router";
 import { useState } from "react";
-import { Button, Input, NativeSelect, Select } from "@/design";
+import { Button, Input, Select } from "@/design";
 import { useOrgs } from "@/features/orgs";
 import { useProjects } from "@/features/projects";
 import { isOrgAdmin } from "@/features/projects";
@@ -200,9 +200,9 @@ function Form({ held }: { held: HeldEcosystem | null }) {
             />
           </Field>
           <Field label={t("ecosystem.form.visibility")}>
-            <NativeSelect
+            <Select
               value={doc.visibility.members}
-              onChange={(e) => set((d) => ({ ...d, visibility: { members: e.target.value as "counterparties" | "all" } }))}
+              onChange={(v) => set((d) => ({ ...d, visibility: { members: v as "counterparties" | "all" } }))}
               options={[
                 { value: "counterparties", label: t("ecosystem.form.visibilityCounterparties") },
                 { value: "all", label: t("ecosystem.form.visibilityAll") },
@@ -212,9 +212,9 @@ function Form({ held }: { held: HeldEcosystem | null }) {
         </div>
         {stewards.length > 1 && !held ? (
           <Field label={t("ecosystem.form.steward")}>
-            <NativeSelect
+            <Select
               value={steward}
-              onChange={(e) => set((d) => ({ ...d, ecosystem: { ...d.ecosystem, steward: e.target.value } }))}
+              onChange={(v) => set((d) => ({ ...d, ecosystem: { ...d.ecosystem, steward: v } }))}
               options={stewards.map((o) => ({ value: o.id, label: o.name }))}
             />
           </Field>

@@ -9,22 +9,9 @@
       "count": 1
     }
   },
-  "src/features/conversations/ui-actions/issues-waiting.test.tsx": {
-    "@typescript-eslint/require-await": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
-    }
-  },
   "src/features/feedback/components/feedback-accept.test.tsx": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
-    }
-  },
-  "src/features/integrations/components/integrations-screen.test.tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
     }
   },
   "src/features/issues/components/new-issue-dialog.test.tsx": {

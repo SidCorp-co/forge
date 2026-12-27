@@ -8,6 +8,7 @@ import type { ConnectionDirectoryItem } from "@forge/contracts/integrations";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeCore, renderWithQuery } from "@/test/render";
 import { IntegrationsScreen } from "./integrations-screen";
+import { pick } from "@/test/pick";
 
 vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/integrations" }));
 
@@ -124,7 +125,7 @@ describe("IntegrationsScreen", () => {
     renderWithQuery(<IntegrationsScreen />);
     const flow = await screen.findByTestId("bind-connection-flow");
     await userEvent.click(await within(flow).findByRole("checkbox", { name: "Forge" }));
-    await userEvent.selectOptions(within(flow).getByRole("combobox", { name: "Repository for Forge" }), "SidCorp-co/forge");
+    await pick(within(flow).getByRole("combobox", { name: "Repository for Forge" }), "SidCorp-co/forge");
     await userEvent.click(within(flow).getByRole("button", { name: "Bind (1)" }));
     await vi.waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const writes = calls.filter((c) => c.method !== "GET");

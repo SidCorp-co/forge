@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CurrentProjectProvider, type ProjectListItem } from "@/features/projects";
 import { type Call, fakeCore, renderWithQuery } from "@/test/render";
 import { FeedbackButton } from "./report-dialog";
+import { pick } from "@/test/pick";
 
 vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble());
 vi.mock("../capture", () => ({
@@ -113,7 +114,7 @@ describe("Feedback from a project's page", () => {
     await user.type(screen.getByLabelText(/^What happened\?/), "The ward list will not load");
     await user.click(screen.getByRole("button", { name: "Send" }));
     const kind = await screen.findByLabelText(/^What is it\?/);
-    await user.selectOptions(kind, "bug");
+    await pick(kind, "Bug");
     await user.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByText("FB-14 filed.");
     const posts = calls.filter((c) => c.method === "POST");

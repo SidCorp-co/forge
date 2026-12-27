@@ -10,6 +10,7 @@ import { fakeCore, renderWithQuery } from "@/test/render";
 import type { FeedbackView } from "../types";
 import { PageCommandsProvider, usePageCommandList } from "@/design";
 import { FeedbackPaletteActs } from "./feedback-acts";
+import { pick } from "@/test/pick";
 
 const NONE = { triage: false, drop: false, verify: false, reopen: false, askVerify: false, redact: false, retarget: false, snooze: false, message: false, tellShipped: false, note: false, attach: false, clarify: false, answerClarification: false };
 
@@ -126,7 +127,7 @@ describe("changing what a feedback item is about", () => {
     core((c) => (c.path.endsWith("/endpoints") ? { body: { endpoints: [] } } : undefined));
     acts(view());
     fireEvent.click(screen.getByRole("button", { name: "Change what it is about…" }));
-    fireEvent.change(screen.getByLabelText("Target type"), { target: { value: "endpoint" } });
+    await pick(screen.getByRole("combobox", { name: "Target type" }), "Route, tool or command");
     expect(await screen.findByTestId("feedback-endpoints-none")).toHaveTextContent("Nothing served");
   });
 

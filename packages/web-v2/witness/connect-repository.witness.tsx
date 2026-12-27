@@ -7,7 +7,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { ProjectIntegrations } from "@/features/integrations";
-import { buttonNamed, lineStarts, settle, sideways, stubCore } from "./connect-flow.fixture";
+import { buttonNamed, lineStarts, settle, sideways, stubCore, open } from "./connect-flow.fixture";
 import "./entry";
 import { InRouter } from "./router";
 
@@ -52,7 +52,8 @@ async function opened(): Promise<string[]> {
   const wrong = sideways();
   const body = [...dialog.querySelectorAll<HTMLElement>("*")].find((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible");
   if (body) wrong.push(`the drawer scrolls sideways: ${body.scrollWidth} px in ${body.clientWidth}`);
-  const options = [...dialog.querySelectorAll<HTMLOptionElement>("select option")].map((o) => o.value).filter(Boolean);
+  const picker = dialog.querySelector<HTMLElement>("[role=combobox]");
+  const options = picker ? (await open(picker)).map((o) => o.textContent) : [];
   if (!options.includes("SidCorp-co/autoflow")) wrong.push(`the picker lists ${JSON.stringify(options)}`);
   if (!buttonNamed(dialog, "Add a repository on GitHub")) wrong.push("there is no way to add a repository on GitHub");
   if (dialog.textContent?.includes("separate App")) wrong.push("a second App is still offered");

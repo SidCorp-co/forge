@@ -14,6 +14,13 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 import uiGrammar from "./eslint/ui-grammar.mjs";
 
+// ISS-2291: one select in web-v2, the design kit's; the browser's own dropdown ignores it.
+const KIT_SELECT = "the OS dropdown is not used in web-v2: use Select from @/design.";
+const SELECT_BANS = [
+  { selector: "JSXOpeningElement[name.name='select']", message: `No raw <select>, ${KIT_SELECT}` },
+  { selector: "ImportSpecifier[imported.name='NativeSelect']", message: `No NativeSelect, ${KIT_SELECT}` },
+];
+
 const DESIGN_ONLY =
   "is a behaviour library web-v2 keeps behind its own design system (ISS-1172). Import it only inside src/design/**, and give features a component or hook from @/design.";
 const SENTRY =
@@ -59,7 +66,7 @@ const FEATURE_SYNTAX_BANS = [
   ...textMatches(SHADOW, "No shadow on a feature surface: surfaces are flat; only overlays (from @/design) cast one."),
   ...textMatches(ROUNDED_LG, "No rounded-lg or larger: surfaces are radius 0, controls rounded-sm/rounded-md."),
   { selector: "JSXOpeningElement[name.name='table']", message: "No raw <table> in a feature: use Table from @/design (TanStack Table)." },
-  { selector: "JSXOpeningElement[name.name='select']", message: "No raw <select> in a feature: use Select from @/design." },
+  ...SELECT_BANS,
 ];
 
 /** A component or hook reads server state through a query, never fetch (api.ts and server/ modules are where fetch lives). */
@@ -146,6 +153,7 @@ const configs = tseslint.config(
     ignores: ["**/*.test.{ts,tsx}"],
     rules: { "no-restricted-syntax": ["error", ...FEATURE_SYNTAX_BANS, NO_FETCH] },
   },
+  { files: ["src/**/*.{ts,tsx}"], ignores: ["src/features/**"], rules: { "no-restricted-syntax": ["error", ...SELECT_BANS] } },
   { files: ["src/design/**"], rules: { "no-restricted-imports": "off" } },
   { files: ["src/lib/sentry.ts"], rules: { "no-restricted-imports": "off" } },
 );

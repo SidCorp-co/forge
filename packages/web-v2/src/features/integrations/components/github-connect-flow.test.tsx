@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActiveOrgProvider } from "@/features/orgs";
 import { fakeCore, renderWithQuery } from "@/test/render";
 import { IntegrationsScreen } from "./integrations-screen";
+import { pick } from "@/test/pick";
 
 vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/integrations" }));
 
@@ -90,7 +91,7 @@ describe("Connect GitHub is one button for the active org", () => {
     render();
     await userEvent.click(await screen.findByRole("button", { name: "Add connection" }));
     const flow = await screen.findByTestId("add-connection-flow");
-    await userEvent.selectOptions(within(flow).getByRole("combobox", { name: "App" }), "github");
+    await pick(within(flow).getByRole("combobox", { name: "App" }), "GitHub");
 
     const connect = await within(flow).findByRole("button", { name: "Connect GitHub" });
     expect(within(flow).queryAllByRole("checkbox")).toEqual([]);
@@ -130,7 +131,7 @@ describe("Connect GitHub is one button for the active org", () => {
     render();
     await userEvent.click(await screen.findByRole("button", { name: "Add connection" }));
     const flow = await screen.findByTestId("add-connection-flow");
-    await userEvent.selectOptions(within(flow).getByRole("combobox", { name: "App" }), "github");
+    await pick(within(flow).getByRole("combobox", { name: "App" }), "GitHub");
     await userEvent.click(await within(flow).findByRole("button", { name: "Connect GitHub" }));
 
     const complete = await within(flow).findByTestId("github-complete-app");
@@ -175,7 +176,7 @@ describe("the bind drawer opens on what core matched", () => {
 
     const forge = await within(flow).findByRole("checkbox", { name: "Forge" });
     expect(forge).toBeChecked();
-    expect(within(flow).getByRole("combobox", { name: "Repository for Forge" })).toHaveValue("SidCorp-co/forge");
+    expect(within(flow).getByRole("combobox", { name: "Repository for Forge" })).toHaveTextContent("SidCorp-co/forge");
     expect(within(flow).getByRole("checkbox", { name: "Shop" })).not.toBeChecked();
     expect(flow.textContent).toContain("Several repositories match: SidCorp-co/shop, chuongld/shop");
     expect(within(flow).getByRole("checkbox", { name: "Notes" })).not.toBeChecked();

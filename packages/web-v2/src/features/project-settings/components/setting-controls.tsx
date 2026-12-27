@@ -2,18 +2,18 @@
 // The pieces every settings section is built from: a group heading, a field bound to one place in a
 // document the section holds, and the one save bar a section has.
 import { type ComponentProps, type ReactNode, useId } from "react";
-import { Button, Input, NativeSelect, type SelectOption, SettingRow, Textarea, Toggle } from "@/design";
+import { Button, Input, Select, type SelectOption, SettingRow, Textarea, Toggle } from "@/design";
 import { cn } from "@/lib/utils/cn";
 import type { DocumentDraft, sectionOf } from "@/features/project-config";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { formatApiError } from "@/lib/api/error";
 import { readRefusal, type Refusal } from "@/lib/api/refusals";
 
-/** A native picker as wide as `width` says, its chevron at its own edge rather than the column's. */
-export function Picker({ width, ...props }: ComponentProps<typeof NativeSelect> & { width?: string }) {
+/** A picker as wide as `width` says, its chevron at its own edge rather than the column's. */
+export function Picker({ width, ...props }: ComponentProps<typeof Select> & { width?: string }) {
 	return (
 		<div className={cn("w-full", width)}>
-			<NativeSelect {...props} />
+			<Select {...props} />
 		</div>
 	);
 }
@@ -100,7 +100,7 @@ export function ChoiceSetting({
 					disabled={disabled}
 					options={options}
 					width="sm:max-w-md"
-					onChange={(e) => draft.set(path, unset !== undefined && e.target.value === unset ? undefined : e.target.value)}
+					onChange={(v) => draft.set(path, unset !== undefined && v === unset ? undefined : v)}
 				/>
 			}
 		/>

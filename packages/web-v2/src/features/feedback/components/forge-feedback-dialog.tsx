@@ -4,7 +4,7 @@
 
 import { FEEDBACK_LIMITS, FEEDBACK_REPORT_KINDS } from "@forge/contracts/feedback";
 import { useState } from "react";
-import { Button, Dialog, enumLabel, Field, Input, NativeSelect, Textarea, focusOnMount } from "@/design";
+import { Button, Dialog, enumLabel, Field, Input, Select, Textarea, focusOnMount } from "@/design";
 import { useCurrentProject } from "@/features/projects";
 import { placeRefusals } from "@/lib/api/field-refusals";
 import { RefusalLine } from "@/lib/api/refusal-line";
@@ -52,9 +52,9 @@ export function ForgeFeedbackForm({ clientVersion, onFiled, onCancel }: { client
       }}
     >
       <Field label={t("feedback.form.kind")} error={refused.at("kind")}>
-        <NativeSelect
+        <Select
           value={kind}
-          onChange={(e) => setKind(e.target.value as FeedbackReportKind)}
+          onChange={(v) => setKind(v as FeedbackReportKind)}
           options={FEEDBACK_REPORT_KINDS.map((k) => ({ value: k, label: enumLabel("feedbackKind", k, language) }))}
         />
       </Field>

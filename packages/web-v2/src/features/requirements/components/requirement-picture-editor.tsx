@@ -11,7 +11,7 @@
 import type { ExampleTableContent, RequirementPictureView, WritePictureRequest } from "@forge/contracts/requirement-pictures";
 import { parseWireframe, type WireframeDoc } from "@forge/contracts/wireframe";
 import { type ReactNode, useRef, useState } from "react";
-import { Button, Field, IconButton, Input, NativeSelect, Textarea, keyedRows, useListKeys } from "@/design";
+import { Button, Field, IconButton, Input, Select, Textarea, keyedRows, useListKeys } from "@/design";
 import { type SceneElement, sceneToWireframe, BoardEditor } from "@/features/board";
 import { namedRefusals } from "@/lib/api/refusals";
 import { useCopy } from "@/lib/i18n/interface-language";
@@ -255,9 +255,9 @@ function ChartFields({ chart, onChart, at, other, t }: { chart: ChartDraft; onCh
       {other ? <p className="text-13 text-muted">{t("requirements.picture.edit.chartOther")}</p> : null}
       <div className="grid gap-3 md:grid-cols-3">
         <Field label={t("requirements.picture.edit.chart")}>
-          <NativeSelect
+          <Select
             value={chart.variant}
-            onChange={(e) => onChart({ ...chart, variant: e.target.value === "line" ? "line" : "bar" })}
+            onChange={(v) => onChart({ ...chart, variant: v === "line" ? "line" : "bar" })}
             options={[
               { value: "bar", label: t("requirements.picture.edit.bar") },
               { value: "line", label: t("requirements.picture.edit.line") },

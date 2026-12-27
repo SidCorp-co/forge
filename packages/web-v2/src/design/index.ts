@@ -41,7 +41,7 @@ export { Checkbox } from "./primitives/checkbox";
 export { ClampedText } from "./primitives/clamped-text";
 export { HollowCheck } from "./primitives/hollow-check";
 export { Radio, RadioGroup } from "./primitives/radio";
-export { Select, NativeSelect, type SelectOption } from "./primitives/select";
+export { Select, type SelectOption } from "./primitives/select";
 export { ChipPicker, type ChipPickerProps } from "./primitives/chip-picker";
 export { MediaOverlay, type MediaOverlayProps } from "./primitives/media-overlay";
 export { DeviceFrame, DeviceFrames, type DeviceFrameKind, PhoneStage, PlayMark, ThumbSlot } from "./patterns/device-frame";

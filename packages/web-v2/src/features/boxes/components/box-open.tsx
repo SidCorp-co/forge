@@ -4,7 +4,7 @@
 
 import { BOX_MODES, type BoxMode, type BoxRecord } from "@forge/contracts/boxes";
 import { useState } from "react";
-import { Button, Checkbox, Input, NativeSelect } from "@/design";
+import { Button, Checkbox, Input, Select } from "@/design";
 import { RefusedLine } from "@/lib/api/refusal-line";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { useOpenBox } from "../hooks";
@@ -45,11 +45,11 @@ export function BoxOpen({ projectId, issueId, label, onOpened }: OpenProps) {
       }}
     >
       <div className="w-32 flex-none">
-        <NativeSelect
+        <Select
           aria-label={t("boxes.open.mode")}
-          className="py-1.5 text-13"
+          compact
           value={mode}
-          onChange={(e) => setMode(e.target.value as BoxMode)}
+          onChange={(v) => setMode(v as BoxMode)}
           options={BOX_MODES.map((m) => ({ value: m, label: t(`boxes.mode.${m}`) }))}
         />
       </div>

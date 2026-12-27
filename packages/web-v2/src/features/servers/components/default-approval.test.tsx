@@ -9,6 +9,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { fakeCore, renderWithQuery } from "@/test/render";
 import { ServersScreen } from "./servers-screen";
+import { optionsOf, pick } from "@/test/pick";
 
 vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble());
 
@@ -28,8 +29,7 @@ describe("the default approval switch", () => {
     expect(await screen.findByText("Default approval")).toBeTruthy();
     expect(await screen.findByTestId("auto-grant-row")).toBeTruthy();
     const who = await screen.findByRole("combobox", { name: "Who" });
-    await screen.findByRole("option", { name: "Ana" });
-    fireEvent.change(who, { target: { value: ANA } });
+    await pick(who, "Ana");
     fireEvent.click(screen.getByRole("button", { name: "Grant" }));
     await screen.findByTestId("auto-grants");
     const post = await vi.waitFor(() => {
@@ -51,8 +51,7 @@ describe("the default approval switch", () => {
       return { status: 200, body: { grants: [] } };
     });
     renderWithQuery(<ServersScreen projectId={P} slug="forge" />);
-    await screen.findByRole("option", { name: "Ana" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Who" }), { target: { value: ANA } });
+    await pick(screen.getByRole("combobox", { name: "Who" }), "Ana");
     fireEvent.click(screen.getByRole("button", { name: "Grant" }));
     expect(await screen.findByText(/never Auto/)).toBeTruthy();
   });
@@ -70,8 +69,8 @@ describe("the default approval switch", () => {
     // the form's cells: this cell is Waiting until a grant makes it Auto
     const cells = await screen.findByTestId("auto-cells");
     expect(cells.textContent).toBe("WaitingAuto");
-    fireEvent.change(await screen.findByRole("combobox", { name: "Who" }), { target: { value: ANA } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Action" }), { target: { value: "restart" } });
+    await pick(await screen.findByRole("combobox", { name: "Who" }), "Ana");
+    await pick(screen.getByRole("combobox", { name: "Action" }), "restart");
     expect(screen.getByText("Auto").getAttribute("data-tone") ?? screen.getByText("Auto").className).toBeTruthy();
     expect(calls.length).toBeGreaterThan(0);
   });
@@ -87,18 +86,17 @@ describe("the default approval switch", () => {
     });
     renderWithQuery(<ServersScreen projectId={P} slug="forge" />);
     expect((await screen.findByTestId("auto-grant-row")).textContent).toContain("prod, rke2 · hub-lsm");
-    await screen.findByRole("option", { name: "rke2 · hub-cnw" });
-    expect(screen.queryByRole("option", { name: /stg-box/ })).toBeNull();
-    await screen.findByRole("option", { name: "Ana" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Who" }), { target: { value: ANA } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Action" }), { target: { value: "restart" } });
+    expect(await optionsOf(screen.getByRole("combobox", { name: "Where" }))).toEqual(expect.arrayContaining(["rke2 · hub-cnw"]));
+    expect((await optionsOf(screen.getByRole("combobox", { name: "Where" }))).join()).not.toContain("stg-box");
+    await pick(screen.getByRole("combobox", { name: "Who" }), "Ana");
+    await pick(screen.getByRole("combobox", { name: "Action" }), "restart");
     const tones = () => screen.getByTestId("auto-cells").innerHTML;
     const everywhere = tones();
-    fireEvent.change(screen.getByRole("combobox", { name: "Where" }), { target: { value: "s1" } });
+    await pick(screen.getByRole("combobox", { name: "Where" }), "rke2 · hub-cnw");
     expect(tones()).toBe(everywhere);
-    fireEvent.change(screen.getByRole("combobox", { name: "Where" }), { target: { value: "s2" } });
+    await pick(screen.getByRole("combobox", { name: "Where" }), "rke2 · hub-lsm");
     expect(tones()).not.toBe(everywhere);
-    fireEvent.change(screen.getByRole("combobox", { name: "Where" }), { target: { value: "s1" } });
+    await pick(screen.getByRole("combobox", { name: "Where" }), "rke2 · hub-cnw");
     fireEvent.click(screen.getByRole("button", { name: "Grant" }));
     const post = await vi.waitFor(() => {
       const hit = calls.find((c) => c.method === "POST");
@@ -117,8 +115,7 @@ describe("the default approval switch", () => {
     });
     renderWithQuery(<ServersScreen projectId={P} slug="forge" />);
     expect((await screen.findByText("None")).textContent).toBeTruthy();
-    await screen.findByRole("option", { name: "Ana" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Who" }), { target: { value: ANA } });
+    await pick(screen.getByRole("combobox", { name: "Who" }), "Ana");
     fireEvent.click(screen.getByRole("button", { name: "Grant" }));
     const line = await screen.findByTestId("auto-denied");
     expect(line.textContent).toBe("Only approvers change this");

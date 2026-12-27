@@ -1,5 +1,4 @@
 
-import type { SelectHTMLAttributes } from "react";
 import {
   Select as ShadcnSelect,
   SelectContent,
@@ -33,11 +32,13 @@ interface SelectProps {
   className?: string;
   /** An edit in place (a facts rail, a table cell): the value reads as text, the control shows on hover and focus. */
   quiet?: boolean;
+  /** A toolbar control beside small buttons: the shorter trigger. */
+  compact?: boolean;
 }
 
 export function Select({
   options, value, onChange, placeholder = "Select…", disabled, id, invalid,
-  className, quiet, ...aria
+  className, quiet, compact, ...aria
 }: SelectProps) {
   const field = useFieldControl();
   const selected = options.find((o) => o.value === value);
@@ -46,6 +47,7 @@ export function Select({
     <div className={cn("relative", className)}>
       <ShadcnSelect
         value={selected ? value : null}
+        autoComplete="off"
         disabled={disabled}
         items={options.map((o) => ({ value: o.value, label: o.label }))}
         onValueChange={(next) => {
@@ -62,6 +64,7 @@ export function Select({
             quiet
               ? "h-auto! w-full gap-1.5 rounded-sm border-transparent bg-transparent py-1 pl-1.5 pr-1 text-left text-13 transition-colors hover:bg-hover"
               : "h-auto! w-full gap-2 rounded-md bg-surface py-2 pl-3 pr-2.5 text-left text-sm transition-shadow",
+            compact && "gap-1.5 py-1 pl-2.5 pr-2 text-12",
             "focus-visible:ring-0 focus-visible:shadow-focus",
             isInvalid
               ? "border-danger-9 focus-visible:border-danger-9"
@@ -94,37 +97,6 @@ export function Select({
           ))}
         </SelectContent>
       </ShadcnSelect>
-    </div>
-  );
-}
-
-interface NativeSelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "children"> {
-  options: SelectOption[];
-}
-
-/** Plain OS-native select, styled to match Input — preferred where the native
-    mobile picker / minimal JS is wanted. */
-export function NativeSelect({ options, className, ...props }: NativeSelectProps) {
-  const field = useFieldControl();
-  return (
-    <div className="relative inline-flex w-full items-center">
-      <select
-        className={cn(
-          "w-full appearance-none rounded-md border border-line-strong bg-surface py-2 pl-3 pr-9 text-sm text-fg",
-          "transition-shadow focus-visible:border-link focus-visible:shadow-focus focus-visible:outline-none",
-          "disabled:cursor-not-allowed disabled:opacity-50",
-          className,
-        )}
-        {...field}
-        {...props}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value} disabled={o.disabled}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <Icon name="chevronDown" size={16} className="pointer-events-none absolute right-3 text-subtle" />
     </div>
   );
 }

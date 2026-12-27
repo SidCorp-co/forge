@@ -3,7 +3,7 @@
 // rate, and Take control or Hand back, each through the same doors as everywhere else.
 
 import { BOX_LIMITS, type BoxRecord } from "@forge/contracts/boxes";
-import { Button, NativeSelect, useNow } from "@/design";
+import { Button, Select, useNow } from "@/design";
 import { RefusedLine } from "@/lib/api/refusal-line";
 import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
 import { useBoxActs, useReleaseBox, useTakeBox } from "../hooks";
@@ -41,11 +41,11 @@ export function FpsSelect({ fps, onFps }: { fps: number; onFps: (n: number) => v
   const t = useCopy();
   return (
     <div className="w-24 flex-none">
-      <NativeSelect
+      <Select
         aria-label={t("boxes.live.fpsLabel")}
-        className="py-1 text-12"
+        compact
         value={String(fps)}
-        onChange={(e) => onFps(Number(e.target.value))}
+        onChange={(v) => onFps(Number(v))}
         options={FPS_CHOICES.map((n) => ({ value: String(n), label: t("boxes.live.fps", { n }) }))}
       />
     </div>

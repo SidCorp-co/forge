@@ -11,6 +11,7 @@ import { createQueryClient } from "@/providers/query-provider";
 import { NeedsYouCounts } from "@/test/needs-you-counts";
 import { fakeCore, HANG, renderWithQuery } from "@/test/render";
 import { FeedbackForm } from "./feedback-form";
+import { optionsOf, pick } from "@/test/pick";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -48,8 +49,7 @@ describe("the feedback About picker", () => {
   it("offers a route or tool beside the other targets, and an issue only to a member of the Development space", async () => {
     core(() => undefined);
     renderWithQuery(<FeedbackForm projectId="p1" slug="hop" onDone={() => {}} />);
-    const options = () => [...screen.getByLabelText<HTMLSelectElement>("Target type").options].map((o) => o.textContent);
-    await waitFor(() => expect(options()).toEqual(["Requirement", "Issue", "Release", "Workflow", "Route, tool or command", "Screen"]));
+    await waitFor(async () => expect(await optionsOf(screen.getByRole("combobox", { name: "Target type" }))).toEqual(["Requirement", "Issue", "Release", "Workflow", "Route, tool or command", "Screen"]));
   });
 
   it("holds the title to the length core keeps, so a pasted title never reaches the refusal (FB-118)", () => {
@@ -62,7 +62,7 @@ describe("the feedback About picker", () => {
     core((c) => (c.path === "/projects" ? { body: [{ id: "p1", role: "viewer" }] } : undefined));
     renderWithQuery(<FeedbackForm projectId="p1" slug="hop" onDone={() => {}} />);
     await screen.findByTestId("feedback-choices");
-    const options = [...screen.getByLabelText<HTMLSelectElement>("Target type").options].map((o) => o.textContent);
+    const options = await optionsOf(screen.getByRole("combobox", { name: "Target type" }));
     expect(options).toEqual(["Requirement", "Release", "Workflow", "Route, tool or command", "Screen"]);
   });
 
@@ -92,10 +92,8 @@ describe("the feedback About picker", () => {
           : undefined,
     );
     renderWithQuery(<FeedbackForm projectId="p1" slug="hop" onDone={() => {}} />);
-    await waitFor(() =>
-      expect([...screen.getByLabelText<HTMLSelectElement>("Target type").options].map((o) => o.value)).toContain("issue"),
-    );
-    fireEvent.change(screen.getByLabelText("Target type"), { target: { value: "issue" } });
+    await waitFor(async () => expect(await optionsOf(screen.getByRole("combobox", { name: "Target type" }))).toContain("Issue"));
+    await pick(screen.getByRole("combobox", { name: "Target type" }), "Issue");
     fireEvent.change(screen.getByRole("textbox", { name: /Title/ }), { target: { value: "Snooze ends early" } });
     expect(screen.queryByPlaceholderText("ISS-12")).toBeNull();
     expect(screen.getByRole("button", { name: "Send feedback" })).toBeDisabled();
@@ -110,7 +108,7 @@ describe("the feedback About picker", () => {
     const calls = core((c) => (c.path === "/projects/p1/feedback/endpoints" ? { body: SERVED } : undefined));
     renderWithQuery(<FeedbackForm projectId="p1" slug="hop" onDone={() => {}} />);
     expect(calls.filter((c) => c.path.endsWith("/endpoints"))).toHaveLength(0);
-    fireEvent.change(screen.getByLabelText("Target type"), { target: { value: "endpoint" } });
+    await pick(screen.getByRole("combobox", { name: "Target type" }), "Route, tool or command");
     const list = await screen.findByTestId("feedback-endpoints");
     expect([...list.querySelectorAll("option")].map((o) => [o.getAttribute("value"), o.textContent])).toEqual([
       ["shop-api:GET /pets", "Route GET /pets · shop-api 3.0.0"],
@@ -124,7 +122,7 @@ describe("the feedback About picker", () => {
   it("says before Send that a project serving nothing has no route or tool to name", async () => {
     const calls = core((c) => (c.path.endsWith("/endpoints") ? { body: { endpoints: [] } } : undefined));
     renderWithQuery(<FeedbackForm projectId="p1" slug="hop" onDone={() => {}} />);
-    fireEvent.change(screen.getByLabelText("Target type"), { target: { value: "endpoint" } });
+    await pick(screen.getByRole("combobox", { name: "Target type" }), "Route, tool or command");
     const note = await screen.findByTestId("feedback-endpoints-none");
     expect(note).toHaveTextContent("Nothing served");
     expect(note.textContent).not.toMatch(/\/api|interface|endpoint/i);
@@ -134,7 +132,7 @@ describe("the feedback About picker", () => {
   it("says nothing of the kind where the project serves routes or tools", async () => {
     core((c) => (c.path.endsWith("/endpoints") ? { body: SERVED } : undefined));
     renderWithQuery(<FeedbackForm projectId="p1" slug="hop" onDone={() => {}} />);
-    fireEvent.change(screen.getByLabelText("Target type"), { target: { value: "endpoint" } });
+    await pick(screen.getByRole("combobox", { name: "Target type" }), "Route, tool or command");
     await screen.findByTestId("feedback-endpoints");
     expect(screen.queryByTestId("feedback-endpoints-none")).toBeNull();
   });
@@ -146,7 +144,7 @@ describe("the feedback About picker", () => {
     });
     const onDone = vi.fn();
     renderWithQuery(<FeedbackForm projectId="p1" slug="hop" onDone={onDone} />);
-    fireEvent.change(screen.getByLabelText("Target type"), { target: { value: "endpoint" } });
+    await pick(screen.getByRole("combobox", { name: "Target type" }), "Route, tool or command");
     fireEvent.change(screen.getByLabelText("Target"), { target: { value: " save_backend_workflow " } });
     fireEvent.change(screen.getByRole("textbox", { name: /Title/ }), { target: { value: "Takes the graph only inline" } });
     fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));

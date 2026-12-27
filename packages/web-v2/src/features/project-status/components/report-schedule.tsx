@@ -7,7 +7,7 @@
 
 import { STATUS_REPORT_DEFAULT_CRON } from "@forge/contracts/status-reports";
 import { type FormEvent, useMemo, useState } from "react";
-import { Button, Checkbox, ConfirmDialog, Field, Input, NativeSelect, ViewHeading } from "@/design";
+import { Button, Checkbox, ConfirmDialog, Field, Input, Select, ViewHeading } from "@/design";
 import { useCreateSchedule, useDeleteSchedule, useRunSchedule, useSchedules, useUpdateSchedule } from "@/features/automation";
 import type { ScheduleRow } from "@/features/automation";
 import { useProjectMembers } from "@/features/issues";
@@ -136,10 +136,10 @@ function NewSchedule({ projectId }: { projectId: string }) {
       {template ? <TemplateParamFields template={template} values={values} onChange={setValues} idPrefix="status-schedule-param" /> : null}
       <div className="flex flex-wrap gap-4">
         <Field label={t("status.schedule.day")} htmlFor="status-schedule-day">
-          <NativeSelect
+          <Select
             id="status-schedule-day"
             value={String(day)}
-            onChange={(e) => setDay(Number(e.target.value))}
+            onChange={(v) => setDay(Number(v))}
             options={DAYS.map((d) => ({ value: String(d), label: dayName(d, lang) }))}
           />
         </Field>

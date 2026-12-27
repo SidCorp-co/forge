@@ -5,7 +5,7 @@
 // several candidates stays unticked with them named, and one with none stays unticked.
 
 import { useState } from "react";
-import { Banner, Button, Checkbox, NativeSelect, SlideOver, Spinner } from "@/design";
+import { Banner, Button, Checkbox, Select, SlideOver, Spinner } from "@/design";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { useBindConnectionInto, useConnectionTargets, useConnections } from "../hooks";
 import { bindingRefusalText } from "../bind-actions";
@@ -90,9 +90,9 @@ export function BindConnectionDrawer({
                   </div>
                   {ticked && (
                     <div className="w-full sm:w-64">
-                      <NativeSelect
+                      <Select
                         value={picked[p.id] ?? ""}
-                        onChange={(e) => setChosen({ ...picked, [p.id]: e.target.value })}
+                        onChange={(v) => setChosen({ ...picked, [p.id]: v })}
                         aria-label={t("integrations.bindFlow.repoFor", { project: p.name })}
                         options={[
                           { value: "", label: t("integrations.github.chooseRepo") },

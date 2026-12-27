@@ -91,7 +91,7 @@ const theme = (t: "light" | "dark") => {
 
 function reads(): string[] {
 	const rows = document.querySelectorAll("[data-testid^=gate-]").length;
-	const switches = document.querySelectorAll("[data-witness=page] select, [data-witness=page] [role=switch]").length;
+	const switches = document.querySelectorAll("[data-witness=page] [role=combobox], [data-witness=page] [role=switch]").length;
 	return [
 		...has("Forge raised this project from Yolo to Standard after a failed deploy"),
 		...has("Only a person lowers it again."),

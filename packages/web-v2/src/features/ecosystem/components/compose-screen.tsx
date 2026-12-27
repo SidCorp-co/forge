@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { Button, Checkbox, Field, Input, NativeSelect, Textarea } from "@/design";
+import { Button, Checkbox, Field, Input, Select, Textarea } from "@/design";
 import { ecosystemApi } from "../api";
 import { useApiPage, useChannelWrite, useDocument, useProjectEcosystems } from "../hooks";
 import { type Refusal, readingOf, refusalsOf } from "@/lib/api/refusals";
@@ -160,12 +160,12 @@ function ComposeForm(props: ComposeProps) {
       }}
     >
       <Field label={t("ecosystem.compose.type")} htmlFor="doc-type">
-        <NativeSelect
+        <Select
           id="doc-type"
           value={form.type}
           disabled={types.length < 2}
-          onChange={(e) => {
-            const type = e.target.value as DocumentType;
+          onChange={(v) => {
+            const type = v as DocumentType;
             set({ type, body: pretty(BODY_TEMPLATES[type]) });
           }}
           options={types.map((type) => ({ value: type, label: typeLabel(type, t) }))}

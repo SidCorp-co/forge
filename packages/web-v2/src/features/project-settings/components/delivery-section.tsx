@@ -98,7 +98,7 @@ function RepositoryGroup({ draft, off }: { draft: DocumentDraft; off: boolean })
 							disabled={off}
 							width="sm:max-w-xs"
 							options={optionsOf(t, "settings.project.delivery.gateType", GATES)}
-							onChange={(e) => draft.set(["validation", "gate"], e.target.value === "none" ? { type: "none" } : { type: e.target.value, name: "" })}
+							onChange={(v) => draft.set(["validation", "gate"], v === "none" ? { type: "none" } : { type: v, name: "" })}
 						/>
 						{gateType !== "none" && (
 							<Input
@@ -154,7 +154,7 @@ function Probes({ draft, base, off }: { draft: DocumentDraft; base: string[]; of
 									disabled={off}
 									width="sm:max-w-44"
 									options={optionsOf(t, "settings.project.delivery.identifies", ["source", "artifact"])}
-									onChange={(e) => draft.set([...at, "identifies"], e.target.value)}
+									onChange={(v) => draft.set([...at, "identifies"], v)}
 								/>
 								{!off && <IconButton icon="trash" aria-label={t("settings.project.delivery.probeRemove")} onClick={() => {
 									setProbes(probes.filter((_, n) => n !== i));
@@ -247,10 +247,10 @@ function EnvironmentFields({ draft, base, bound, deployment, options, off }: { d
 						disabled={off}
 						width="sm:max-w-md"
 						options={options.some((o) => o.value === bound) ? options : [{ value: bound, label: bound }, ...options]}
-						onChange={(e) =>
+						onChange={(v) =>
 							draft.set(
 								[...base, "deployment"],
-								e.target.value === EXTERNAL ? { mode: EXTERNAL } : { binding: e.target.value, trigger: str(deployment.trigger) || "on-request" },
+								v === EXTERNAL ? { mode: EXTERNAL } : { binding: v, trigger: str(deployment.trigger) || "on-request" },
 							)
 						}
 					/>
@@ -362,7 +362,7 @@ function ReleasePathGroup({ draft, off }: { draft: DocumentDraft; off: boolean }
 										disabled={off}
 										width="sm:max-w-44"
 										options={optionsOf(t, "settings.project.delivery.via", VIA)}
-										onChange={(e) => draft.set([...at, "via"], e.target.value)}
+										onChange={(v) => draft.set([...at, "via"], v)}
 									/>
 									{!off && (
 										<IconButton icon="trash" aria-label={t("settings.project.delivery.promotionRemove")} onClick={() => {
@@ -404,7 +404,7 @@ function AutomationGroup({ policy, off }: { policy: DocumentDraft; off: boolean 
 						disabled={off}
 						width="sm:max-w-md"
 						options={optionsOf(t, "settings.project.delivery.intakeMode", ["auto", "manual"])}
-						onChange={(e) => policy.set(["intake", "mode"], e.target.value)}
+						onChange={(v) => policy.set(["intake", "mode"], v)}
 					/>
 				}
 			/>

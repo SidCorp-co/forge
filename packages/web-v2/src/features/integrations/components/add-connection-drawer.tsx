@@ -7,7 +7,7 @@
 // `BindConnectionDrawer` binds it.
 
 import { createElement, lazy, Suspense, useState } from "react";
-import { Checkbox, Field, NativeSelect, Skeleton, SlideOver } from "@/design";
+import { Checkbox, Field, Select, Skeleton, SlideOver } from "@/design";
 import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
 import { AlsoBindProvider } from "../also-bind";
 import { PROVIDER_MODULES, providerLabel } from "../providers/registry";
@@ -48,9 +48,9 @@ export function AddConnectionDrawer({
     <SlideOver open={open} onClose={onClose} title={t("integrations.addFlow.title")} width={560}>
       <div className="flex flex-col gap-5" data-testid="add-connection-flow">
         <Field label={t("integrations.addFlow.app")}>
-          <NativeSelect
+          <Select
             value={provider}
-            onChange={(e) => setProvider(e.target.value)}
+            onChange={(v) => setProvider(v)}
             aria-label={t("integrations.addFlow.app")}
             options={[
               { value: "", label: t("integrations.addFlow.chooseApp") },

@@ -3,7 +3,7 @@
 // variable on a non-production environment, a short secret) and the refusal is shown as it says it.
 import { VARIABLE_KEY, type VariableType, type VariableView } from "@forge/contracts/variables";
 import { useState } from "react";
-import { Banner, Button, Checkbox, Field, Input, NativeSelect, Textarea } from "@/design";
+import { Banner, Button, Checkbox, Field, Input, Select, Textarea } from "@/design";
 import { formatApiError } from "@/lib/api/error";
 import { noAutofill, newSecret } from "@/lib/no-autofill";
 import { useCopy } from "@/lib/i18n/interface-language";
@@ -57,10 +57,10 @@ export function VariableForm({
 				</div>
 				<div className="w-48 max-w-full">
 					<Field label={t("settings.project.variables.environment")}>
-						<NativeSelect
+						<Select
 							value={environment}
 							disabled={editing !== null}
-							onChange={(e) => setEnvironment(e.target.value)}
+							onChange={(v) => setEnvironment(v)}
 							options={[
 								{ value: ALL, label: t("settings.project.variables.allEnvironments") },
 								...environments.map((e) => ({ value: e.name, label: `${e.name} (${e.tier})` })),
@@ -70,9 +70,9 @@ export function VariableForm({
 				</div>
 				<div className="w-40 max-w-full">
 					<Field label={t("settings.project.variables.type")}>
-						<NativeSelect
+						<Select
 							value={type}
-							onChange={(e) => setType(e.target.value as VariableType)}
+							onChange={(v) => setType(v as VariableType)}
 							options={(Object.keys(TYPE_LABEL) as VariableType[]).map((v) => ({ value: v, label: t(TYPE_LABEL[v]) }))}
 						/>
 					</Field>
