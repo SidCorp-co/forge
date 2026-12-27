@@ -1,0 +1,1 @@
+- The master's owed-live-verdict line names the commit each release counts verdicts on, so a verdict is not recorded at another commit and read as none (ISS-2276).

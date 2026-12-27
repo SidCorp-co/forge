@@ -24,18 +24,24 @@ import {
 
 /** An issue counts on the newest release carrying it. Pure. */
 export function liveChecksOf(
-  releases: ReadonlyArray<{ release: ReleaseSummary; judgedAt: string | null }>,
+  releases: ReadonlyArray<{
+    release: ReleaseSummary;
+    judgedAt: string | null;
+    builds?: ReadonlyMap<string, string>;
+  }>,
 ): LiveCheckOwed[] {
   const seen = new Set<string>();
-  return releases.flatMap(({ release, judgedAt }) => {
+  return releases.flatMap(({ release, judgedAt, builds }) => {
     if (release.state !== 'shipped') return [];
     return release.contents.flatMap((group) =>
       group.issues.flatMap((i) => {
         if (seen.has(i.id)) return [];
         seen.add(i.id);
         if (i.status !== 'closed' || i.proof !== 'open') return [];
+        const build = builds?.get(i.id);
         return [
           {
+            ...(build ? { build } : {}),
             version: release.version,
             issueId: i.id,
             key: i.key,
@@ -65,6 +71,21 @@ function ownLiveChecksLine(checks: readonly LiveCheckOwed[]): string {
   return rosterCallLine(unjudged) + judgedRosterLine(after);
 }
 
+/** The builds each release counts verdicts on: a verdict at any other commit is not read as its. */
+function namedBuilds(checks: readonly LiveCheckOwed[]): string {
+  const said = [...new Set(checks.map((c) => c.version))].flatMap((version) => {
+    const builds = [
+      ...new Set(checks.flatMap((c) => (c.version === version && c.build ? [c.build] : []))),
+    ];
+    return builds.length > 0
+      ? [`${version} counts ${builds.map((b) => `\`${b}\``).join(', ')}`]
+      : [];
+  });
+  return said.length > 0
+    ? ` A verdict counts on the build its release counts, never another commit: ${said.join('; ')}.`
+    : '';
+}
+
 const namedChecks = (checks: readonly LiveCheckOwed[]) => ({
   versions: [...new Set(checks.map((c) => c.version))].join(', '),
   keys: checks.map((c) => `${c.key} ${c.issueId}`).join(', '),
@@ -73,13 +94,13 @@ const namedChecks = (checks: readonly LiveCheckOwed[]) => ({
 function rosterCallLine(checks: readonly LiveCheckOwed[]): string {
   if (checks.length === 0) return '';
   const { versions, keys } = namedChecks(checks);
-  return ` ${checks.length} issue${agrees(checks.length, '', 's')} the shipped release ${versions} carried ${agrees(checks.length, 'owes its', 'owe their')} live verdict (${keys}): nothing has judged ${agrees(checks.length, 'its', 'their')} criteria on what production serves. A release is judged once for its whole roster (ISS-1682): declare one judging run, \`--role qa\`, per release, to judge every criterion of its roster on the build it shipped and record them all in one call, \`POST /api/projects/:id/releases/${versions.includes(',') ? ':version' : versions}/roster-judgement\` { commit: <the commit the release shipped>, verdicts: [{ issue, criterion, verdict, reason }] }, never issue by issue; or move a criterion that cannot be judged there out on the record without unearning it, through the verdict door (\`POST /api/issues/:id/verdicts\`): \`skipped\` at the release build naming what is missing, which never displaces a pass there, or a commit pass naming the owner's accepting \`decision\` in \`acceptedOn\`; \`${guideCall('qa')}\` is how.`;
+  return ` ${checks.length} issue${agrees(checks.length, '', 's')} the shipped release ${versions} carried ${agrees(checks.length, 'owes its', 'owe their')} live verdict (${keys}): nothing has judged ${agrees(checks.length, 'its', 'their')} criteria on what production serves. A release is judged once for its whole roster (ISS-1682): declare one judging run, \`--role qa\`, per release, to judge every criterion of its roster on the build it shipped and record them all in one call, \`POST /api/projects/:id/releases/${versions.includes(',') ? ':version' : versions}/roster-judgement\` { commit: <the commit the release shipped>, verdicts: [{ issue, criterion, verdict, reason }] }, never issue by issue; or move a criterion that cannot be judged there out on the record without unearning it, through the verdict door (\`POST /api/issues/:id/verdicts\`): \`skipped\` at the release build naming what is missing, which never displaces a pass there, or a commit pass naming the owner's accepting \`decision\` in \`acceptedOn\`; \`${guideCall('qa')}\` is how.${namedBuilds(checks)}`;
 }
 
 function judgedRosterLine(checks: readonly LiveCheckOwed[]): string {
   if (checks.length === 0) return '';
   const { versions, keys } = namedChecks(checks);
-  return ` ${checks.length} issue${agrees(checks.length, '', 's')} of release ${versions}, already judged once for its whole roster, still ${agrees(checks.length, 'owes', 'owe')} a live verdict (${keys}): a second roster call is refused, so record each on its issue with \`POST /api/issues/:id/verdicts\` at the release's build.`;
+  return ` ${checks.length} issue${agrees(checks.length, '', 's')} of release ${versions}, already judged once for its whole roster, still ${agrees(checks.length, 'owes', 'owe')} a live verdict (${keys}): a second roster call is refused, so record each on its issue with \`POST /api/issues/:id/verdicts\` at the release's build.${namedBuilds(checks)}`;
 }
 
 /**

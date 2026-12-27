@@ -66,6 +66,19 @@ describe('each release cut is judged once for its roster (ISS-1682 c1)', () => {
   });
 });
 
+// ISS-2261: three skips at another commit left the line saying nothing had judged, naming no sha
+describe('the owed line names the commit each release counts verdicts on', () => {
+  it('names the build in the roster call and in the per-issue ask', () => {
+    const builds = new Map([['i-1', '6cf687c4'.padEnd(40, '0')]]);
+    for (const judgedAt of [null, '2026-12-27T00:00:00.000Z']) {
+      const line = liveChecksLine(
+        liveChecksOf([{ release: release('shipped', [issue({})]), judgedAt, builds }]),
+      );
+      expect(line).toContain(`1.48.0 counts \`${'6cf687c4'.padEnd(40, '0')}\``);
+    }
+  });
+});
+
 describe('the live verdicts a shipped release owes', () => {
   it('counts only the closed issues a shipped release reads open', () => {
     const owed = liveChecksOf(

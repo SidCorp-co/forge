@@ -225,6 +225,8 @@ export interface LiveCheckOwed {
   unreached?: string[];
   /** When the release's roster was judged once, which the door takes no second time. */
   judgedAt?: string;
+  /** The commit the release counts this issue's verdicts on. */
+  build?: string;
 }
 
 export type LiveCheckWait =

@@ -174,11 +174,16 @@ function headOf(p: Part): string | null {
   );
 }
 
+/** The commit a release counts `issueId`'s verdicts on; null where it names none. */
+export function buildOfIssue(p: Part, issueId: string): string | null {
+  const head = p.mergeSteps?.find((step) => step.issueIds.includes(issueId))?.headSha;
+  return releaseBuildOf(p.state, head ?? headOf(p));
+}
+
 /** Each issue's criteria as this release counts them: on its build (`criterionReadingsAt`), which
  *  on a release that merges change requests is the head of the request delivering it. */
 function readingsOf(p: Part, s: Shared, issue: IssueFact): CriterionReading[] {
-  const head = p.mergeSteps?.find((step) => step.issueIds.includes(issue.id))?.headSha;
-  const build = releaseBuildOf(p.state, head ?? headOf(p));
+  const build = buildOfIssue(p, issue.id);
   // when it shipped: a reopen's void holds from the release that ships the fix (`judged-before-reopen.ts`)
   return criterionReadingsAt(issue, build, s.facts, p.version, p.releasedAt);
 }
