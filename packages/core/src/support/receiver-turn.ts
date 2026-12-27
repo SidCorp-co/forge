@@ -146,16 +146,34 @@ export interface ChannelProject {
   name: string | null;
 }
 
-// the last turns of a thread; a collected chunk older than them is read where it sits
+const OWED_LEAD_TURNS = 3;
+
+/** The seq ranges one turn reads: one while it fits a read, else each owed message with the turns leading to it. */
+function rangesOf(owed: readonly number[]): { firstSeq: number; lastSeq: number }[] {
+  const [first = 0] = owed;
+  const from = Math.max(0, first - TURNS_SHOWN / 2);
+  const to = owed[owed.length - 1] ?? first;
+  if (to - from < COLLECT_TURNS_SHOWN) return [{ firstSeq: from, lastSeq: to }];
+  const ranges = [{ firstSeq: from, lastSeq: first }];
+  for (const seq of owed.slice(1)) {
+    const lead = Math.max(0, seq - OWED_LEAD_TURNS);
+    const open = ranges[ranges.length - 1];
+    if (open && lead <= open.lastSeq + 1) open.lastSeq = seq;
+    else ranges.push({ firstSeq: lead, lastSeq: seq });
+  }
+  return ranges;
+}
+
+// the last turns of a thread; a collected chunk older than them is read where each of its messages sits
 async function turnsOf(
   conversation: string,
   rows: readonly ActionRow[],
-): Promise<StoredConversationMessage[]> {
+): Promise<{ turns: StoredConversationMessage[]; apart: boolean }> {
   const last = await readMessages(conversation, TURNS_SHOWN);
   const externals = rows.flatMap((r) => (r.externalId ? [r.externalId] : []));
   const isOwed = (m: StoredConversationMessage) =>
     m.role === 'user' && externals.includes(m.externalId ?? '');
-  if (last.filter(isOwed).length >= rows.length) return last;
+  if (last.filter(isOwed).length >= rows.length) return { turns: last, apart: false };
   const seqs = await db
     .select({ seq: conversationMessages.seq })
     .from(conversationMessages)
@@ -167,15 +185,18 @@ async function turnsOf(
       ),
     )
     .orderBy(asc(conversationMessages.seq));
-  const first = seqs[0];
-  const lastOwed = seqs[seqs.length - 1];
-  if (!first || !lastOwed) return last;
-  return readMessagesInRange(conversation, {
-    firstSeq: Math.max(0, first.seq - TURNS_SHOWN / 2),
-    lastSeq: lastOwed.seq,
-    limit: COLLECT_TURNS_SHOWN,
-    order: 'oldest-first',
-  });
+  if (seqs.length === 0) return { turns: last, apart: false };
+  const ranges = rangesOf(seqs.map((s) => s.seq));
+  const read = await Promise.all(
+    ranges.map((r) =>
+      readMessagesInRange(conversation, {
+        ...r,
+        limit: r.lastSeq - r.firstSeq + 1,
+        order: 'oldest-first',
+      }),
+    ),
+  );
+  return { turns: read.flat(), apart: ranges.length > 1 };
 }
 
 /** The project each thread of the room is recorded as, from the binding: the fact the master side reads (`thread.ts:projectThreadOfRoom`). */
@@ -291,7 +312,7 @@ export async function receiverTurnText(
   for (const t of threads) {
     const since = delta(t.conversation);
     const caps = sectionCaps(since !== null, threads.length);
-    const [state, turns] = await Promise.all([
+    const [state, { turns, apart }] = await Promise.all([
       receiverStateOf(t.conversation, since),
       turnsOf(t.conversation, t.rows),
     ]);
@@ -299,7 +320,7 @@ export async function receiverTurnText(
     const toPlace = turns.filter((m) => m.role === 'user' && externals.has(m.externalId));
     if (toPlace.length < t.rows.length) {
       throw new Error(
-        `support: ${t.rows.length - toPlace.length} of ${t.rows.length} messages are not in thread ${t.thread}'s last ${TURNS_SHOWN} turns`,
+        `support: ${t.rows.length - toPlace.length} of ${t.rows.length} messages to place are not recorded in thread ${t.thread}`,
       );
     }
     const placing = new Set(toPlace.map((m) => m.id));
@@ -390,7 +411,7 @@ export async function receiverTurnText(
       ),
       `${since ? 'Turns of the thread since your last turn' : 'Earlier turns of the thread'}:\n${
         shown.length ? history.text : '(none)'
-      }`,
+      }${apart ? `\n[these messages sit far apart: the turns between them are left out, ${door('{"message":"<message id>"}')}]` : ''}`,
       ...cutShort(state.leftOut, door('{"node":"<node id>"}')),
       ...facts.lines,
       `Place now (thread ${t.thread}):\n${placeText}`,

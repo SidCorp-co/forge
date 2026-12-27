@@ -1,0 +1,1 @@
+- Collecting a window of room history now places a thread's unplaced messages however far apart they sit, instead of failing the whole receiver turn (ISS-2109).
