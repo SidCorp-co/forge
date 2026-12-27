@@ -180,9 +180,9 @@ describe("ISS-2227: the access follows the placement (tonight's case)", () => {
       sql`SELECT conversation_id FROM support_actions WHERE id = ${id}::uuid`,
     );
     await db.execute(sql`
-      INSERT INTO conversation_decisions (conversation_id, project_id, scope_key, subject, subject_key, statement, decided_by_key, evidence, basis, visibility)
+      INSERT INTO conversation_decisions (conversation_id, project_id, scope_key, subject, subject_key, statement, decided_by_key, evidence, basis, visibility, source_message_id, said_at)
       VALUES (${conv?.conversation_id}::uuid, ${mail}::uuid, 'project', 'who owes the token fix', 'who-owes', 'sidcorp-mail owes it (assumed)',
-              'receiver', ARRAY[${msg?.id}::uuid], 'assumption', 'group')`);
+              'receiver', ARRAY[${msg?.id}::uuid], 'assumption', 'group', ${msg?.id}::uuid, now())`);
 
     const read = await readThreadAsMaster(
       { userId: w.ownerId, projectId: mail },

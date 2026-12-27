@@ -206,9 +206,9 @@ describe('ISS-2227 c1: the tree doors answer the placed project by its own crede
     const placedMsg = await msgOf(id);
     const otherMsg = await msgOf(other);
     await db.execute(sql`
-      INSERT INTO conversation_decisions (conversation_id, project_id, scope_key, subject, subject_key, statement, decided_by_key, evidence, basis, visibility)
+      INSERT INTO conversation_decisions (conversation_id, project_id, scope_key, subject, subject_key, statement, decided_by_key, evidence, basis, visibility, source_message_id, said_at)
       VALUES (${conv}::uuid, ${epod}::uuid, 'project', 'who owes the mail fix', 'who-owes-mail', 'mail owes the fix (assumed)',
-              'receiver', ARRAY[${placedMsg.id}::uuid], 'assumption', 'group')`);
+              'receiver', ARRAY[${placedMsg.id}::uuid], 'assumption', 'group', ${placedMsg.id}::uuid, now())`);
     const mailToken = (
       await mintPat({
         permissions: ['*'],
