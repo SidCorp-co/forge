@@ -236,8 +236,9 @@ projectServerRoutes.get(
     const bad = commandCursorRefusal(query.before);
     if (bad) return refused(c, [bad], 'SERVER_REFUSED');
     const projectId = c.req.valid('param').id;
-    if (isAgentPass(query, restActor(c).agency)) await recordAgentPass(projectId);
-    return c.json(await commandsOfProject(projectId, query));
+    const pass = isAgentPass(query, restActor(c).agency);
+    if (pass) await recordAgentPass(projectId);
+    return c.json(await commandsOfProject(projectId, { ...query, ownOnly: pass }));
   },
 );
 

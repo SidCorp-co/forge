@@ -147,6 +147,8 @@ export async function commandsOfProject(
     state?: ServerCommandState | undefined;
     limit?: number | undefined;
     before?: string | undefined;
+    /** The infra agent's pass: it claims under its own project, so it is served that project's alone. */
+    ownOnly?: boolean;
   } = {},
   now: Date = new Date(),
 ): Promise<{ commands: ServerCommandView[]; nextCursor: string | null }> {
@@ -162,7 +164,9 @@ export async function commandsOfProject(
       and(
         or(
           eq(serverCommands.projectId, projectId),
-          sql`${serverCommands.serverName} IN (SELECT ${servers.name} FROM ${servers} WHERE ${servers.projectId} = ${projectId})`,
+          filter.ownOnly
+            ? undefined
+            : sql`${serverCommands.serverName} IN (SELECT ${servers.name} FROM ${servers} WHERE ${servers.projectId} = ${projectId})`,
         ),
         filter.server ? eq(serverCommands.serverName, filter.server) : undefined,
         filter.state ? eq(serverCommands.state, filter.state) : undefined,
