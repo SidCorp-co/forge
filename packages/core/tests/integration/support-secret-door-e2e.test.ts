@@ -86,11 +86,15 @@ async function threadOf(text: string): Promise<string> {
 }
 
 /** A PUT, GET or other request to a write URL, as curl sends a file's bytes. */
-async function hit(url: string, method: string, body?: string) {
+async function hit(url: string, method: string, body?: string, extra?: Record<string, string>) {
   const res = await app.fetch(
     new Request(`http://forge.test${new URL(url).pathname}`, {
       method,
-      headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'curl/8.5.0' },
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        'user-agent': 'curl/8.5.0',
+        ...extra,
+      },
       ...(body === undefined ? {} : { body }),
     }),
   );
@@ -313,7 +317,11 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
       code: 'SUPPORT_SECRET_WRITE_TOO_LONG',
     });
     // a file's closing newline is the file's: the empty PUT gave its claim back, and this one sets it
-    const set = await hit(url, 'PUT', `${VALUE}\n`);
+    // the writer's own x-forwarded-for is not who wrote: the trusted proxy's address is recorded
+    const set = await hit(url, 'PUT', `${VALUE}\n`, {
+      'x-forwarded-for': '6.6.6.6',
+      'cf-connecting-ip': '203.0.113.7',
+    });
     expect(set.status, JSON.stringify(set.body)).toBe(200);
     expect(JSON.stringify(set.body)).not.toContain(VALUE);
     expect(await hit(url, 'PUT', VALUE)).toMatchObject({
@@ -346,12 +354,12 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
     expect(event).toMatchObject({
       actor_id: null,
       new_fingerprint: set.body.fingerprint,
-      detail: { via: 'presigned', from: 'direct curl/8.5.0' },
+      detail: { via: 'presigned', from: '203.0.113.7 curl/8.5.0' },
     });
     const [use] = await rows<{ write_used_at: Date | null; write_used_from: string }>(sql`
       SELECT write_used_at, write_used_from FROM support_secret_asks WHERE thread = ${thread} AND write_hash IS NOT NULL`);
     expect(use?.write_used_at).not.toBeNull();
-    expect(use?.write_used_from).toBe('direct curl/8.5.0');
+    expect(use?.write_used_from).toBe('203.0.113.7 curl/8.5.0');
 
     const late = linkOf(
       await secretLink(room, {

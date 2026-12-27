@@ -1,0 +1,1 @@
+- The record of where a secret was written from names the client address the trusted proxy saw, not the first `x-forwarded-for` hop, which the writer could choose.
