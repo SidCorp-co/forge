@@ -272,7 +272,7 @@ fn relay_host_mismatch(core_url: &str, host: &str, path: &str) -> Option<String>
     Some(format!(
         "REFUSED git asked about the Forge relay on {asked} (path {path}), but this helper's core_url is {core_url} (host {core_host}), read from {config}; \
          nothing was sent, so no device credential left this box. Run git with the config of the box whose core serves {asked}: \
-         point XDG_CONFIG_HOME (or FORGE_RUNNER_CONFIG_DIR) at that runner's config directory, or set core_url in {config} to https://{asked}"
+         `forge-runner bind` this checkout again with that runner, which writes its config directory into the checkout's helper, or point FORGE_RUNNER_CONFIG_DIR at it for one command"
     ))
 }
 
@@ -321,7 +321,7 @@ mod tests {
         )
         .expect("refused");
         assert!(m.contains("forge-dev-api.sidcorp.co") && m.contains("forge-beta-api.sidcorp.co"));
-        assert!(m.contains("XDG_CONFIG_HOME") && m.contains("config.toml"));
+        assert!(m.contains("forge-runner bind") && m.contains("config.toml"));
     }
 
     #[test]

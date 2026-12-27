@@ -1,0 +1,1 @@
+**A checkout fetches from the core that bound it.** The git helper the runner writes names that runner’s config directory, so a box paired with two cores serves each checkout its own credential. Bind an older checkout again.
