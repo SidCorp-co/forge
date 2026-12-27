@@ -1,13 +1,14 @@
 /**
  * The read-only metrics door a project's agent reads its own series back through (ISS-1712): the
- * request is checked here (which parameters, how wide a window, whether it names the project's
- * label), passed to the connection's Prometheus by `queryThrough`, and the connection's answer is
+ * request is checked here (which parameters, how wide a window, whether every selector keeps the
+ * project's label), passed to the connection's Prometheus by `queryThrough`, and the connection's answer is
  * returned as it was. Nothing is stored and no series is interpreted: the answer is read only for
  * its series' labels, so one that carries another project's (or none) is refused instead of served,
  * the same label rule remote write enforces (`remote-write.ts:foreignProjects`).
  */
 
 import { MONITORING_PROJECT_LABEL } from '@forge/contracts/monitoring';
+import { scopeFault } from './query-scope.js';
 import { foreignProjects } from './remote-write.js';
 
 /** The widest window, the finest step, the most points a range may ask, the most series and bytes an answer may hold. */
@@ -47,13 +48,8 @@ export function readAsk(raw: Partial<Record<string, string>>, slug: string): Que
       `query is over ${QUERY_LIMITS.maxQueryChars} characters`,
     );
   }
-  const scoped = new RegExp(`${MONITORING_PROJECT_LABEL}\\s*=\\s*(["'\`])${slug}\\1`);
-  if (!scoped.test(promql)) {
-    return fault(
-      'MONITORING_QUERY_NOT_SCOPED',
-      `a query reads this project's series only: put ${MONITORING_PROJECT_LABEL}="${slug}" in every selector, e.g. node_load1{${MONITORING_PROJECT_LABEL}="${slug}"}`,
-    );
-  }
+  const unscoped = scopeFault(promql, slug);
+  if (unscoped) return fault('MONITORING_QUERY_NOT_SCOPED', unscoped);
   const given = ['start', 'end', 'step'].filter((k) => raw[k] !== undefined);
   if (given.length === 0) return { ok: true, promql };
   if (given.length < 3) {

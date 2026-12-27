@@ -71,3 +71,52 @@ describe('metrics read answer', () => {
     );
   });
 });
+
+describe('a query keeps the project matcher on every selector (ISS-2239)', () => {
+  const mine = 'forge_project="forge"';
+  const detailOf = (query: string) => {
+    const r = readAsk({ query }, slug);
+    return r.ok ? null : r.fault.detail;
+  };
+
+  it("refuses the functions that rewrite or borrow labels, naming each, however well scoped", () => {
+    for (const [fn, query] of [
+      ['label_replace', `label_replace(up{${mine}}, "forge_project", "forge", "job", ".*")`],
+      ['label_join', `label_join(up{${mine}}, "forge_project", "", "job")`],
+      ['info', `info(up{${mine}}, {k8s_cluster_name=~".+"})`],
+    ] as const) {
+      expect(faultOf({ query }), fn).toBe('MONITORING_QUERY_NOT_SCOPED');
+      expect(detailOf(query), fn).toContain(fn);
+    }
+  });
+
+  it('refuses a selector without the matcher beside one that has it, in every form', () => {
+    for (const query of [
+      `up{${mine}} or up{forge_project="sid-desk"}`,
+      `up{${mine}} or up`,
+      `max_over_time(rate(up{job="x"}[5m])[1h:1m]) + up{${mine}}`,
+      `up{${mine}} - up offset 1h`,
+      `{__name__=~"node_.*"} or up{${mine}}`,
+      `up{forge_project=~"forge"}`,
+      `up{forge_project!="forge"}`,
+      `up # {${mine}}`,
+      `label_count{note='${mine}'}`,
+      `up{${mine} or job="x"}`,
+      `up{${mine}} or`,
+      'vector(1)',
+    ]) {
+      expect(faultOf({ query }), query).toBe('MONITORING_QUERY_NOT_SCOPED');
+    }
+  });
+
+  it('answers a plain scoped query in the same forms', () => {
+    for (const query of [
+      `up{${mine}}`,
+      `{__name__=~"node_.*", forge_project='forge'}`,
+      `sum by (job) (rate(up{${mine}}[5m] offset 1h)) or up{job="a",forge_project=\`forge\`} @ 5`,
+      `max_over_time(rate(up{${mine}}[5m])[1h:1m])`,
+    ]) {
+      expect(detailOf(query), query).toBeNull();
+    }
+  });
+});
