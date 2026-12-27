@@ -33,29 +33,76 @@ const release = (state: ReleaseSummary['state'], issues: ReleaseContentIssue[]) 
     contents: [{ requirement: null, issues }],
   }) as unknown as ReleaseSummary;
 
+const shippedOf = (r: ReleaseSummary, judgedAt: string | null = null) => [{ release: r, judgedAt }];
+
+describe('each release cut is judged once for its roster (ISS-1682 c1)', () => {
+  const cut = (version: string, ids: string[]) =>
+    ({
+      ...release(
+        'shipped',
+        ids.map((id) => issue({ id: `i-${id}`, key: `ISS-${id}` })),
+      ),
+      version,
+    }) as ReleaseSummary;
+
+  it('still asks the roster call of a release a newer ship overtook before it was judged', () => {
+    const owed = liveChecksOf([
+      { release: cut('1.49.0', ['2']), judgedAt: null },
+      { release: cut('1.48.0', ['1', '2']), judgedAt: null },
+    ]);
+    expect(owed.map((c) => `${c.key}@${c.version}`)).toEqual(['ISS-2@1.49.0', 'ISS-1@1.48.0']);
+    const line = liveChecksLine(owed);
+    expect(line).toContain('the shipped release 1.49.0, 1.48.0 carried');
+    expect(line).toContain('`POST /api/projects/:id/releases/:version/roster-judgement`');
+  });
+
+  it('never asks the roster call of a release already judged once: the door refuses a second', () => {
+    const line = liveChecksLine(
+      liveChecksOf(shippedOf(cut('1.48.0', ['1']), '2026-12-27T00:00:00.000Z')),
+    );
+    expect(line).toContain('release 1.48.0, already judged once for its whole roster');
+    expect(line).toContain('`POST /api/issues/:id/verdicts`');
+    expect(line).not.toContain('roster-judgement');
+  });
+});
+
+describe('the owed line names the commit each release counts verdicts on', () => {
+  it('names the build in the roster call and in the per-issue ask', () => {
+    const builds = new Map([['i-1', '6cf687c4'.padEnd(40, '0')]]);
+    for (const judgedAt of [null, '2026-12-27T00:00:00.000Z']) {
+      const line = liveChecksLine(
+        liveChecksOf([{ release: release('shipped', [issue({})]), judgedAt, builds }]),
+      );
+      expect(line).toContain(`1.48.0 counts \`${'6cf687c4'.padEnd(40, '0')}\``);
+    }
+  });
+});
+
 describe('the live verdicts a shipped release owes', () => {
   it('counts only the closed issues a shipped release reads open', () => {
     const owed = liveChecksOf(
-      release('shipped', [
-        issue({}),
-        issue({ id: 'i-2', key: 'ISS-2', proof: 'proven' }),
-        issue({ id: 'i-3', key: 'ISS-3', proof: 'failing' }),
-        issue({ id: 'i-4', key: 'ISS-4', proof: 'unrecorded' }),
-        // reopened after the release: back in work, not waiting on this release's judge
-        issue({ id: 'i-5', key: 'ISS-5', status: 'open' }),
-      ]),
+      shippedOf(
+        release('shipped', [
+          issue({}),
+          issue({ id: 'i-2', key: 'ISS-2', proof: 'proven' }),
+          issue({ id: 'i-3', key: 'ISS-3', proof: 'failing' }),
+          issue({ id: 'i-4', key: 'ISS-4', proof: 'unrecorded' }),
+          // reopened after the release: back in work, not waiting on this release's judge
+          issue({ id: 'i-5', key: 'ISS-5', status: 'open' }),
+        ]),
+      ),
     );
     expect(owed).toEqual([{ version: '1.48.0', issueId: 'i-1', key: 'ISS-1' }]);
   });
 
   it('owes nothing where no release shipped to production', () => {
-    expect(liveChecksOf(null)).toEqual([]);
-    expect(liveChecksOf(release('landed', [issue({})]))).toEqual([]);
+    expect(liveChecksOf([])).toEqual([]);
+    expect(liveChecksOf(shippedOf(release('landed', [issue({})])))).toEqual([]);
   });
 
   it('names each issue and the release, and says nothing where none is owed', () => {
     expect(liveChecksLine([])).toBe('');
-    const line = liveChecksLine(liveChecksOf(release('shipped', [issue({})])));
+    const line = liveChecksLine(liveChecksOf(shippedOf(release('shipped', [issue({})]))));
     expect(line).toContain(
       '1 issue the shipped release 1.48.0 carried owes its live verdict (ISS-1 i-1)',
     );
@@ -153,7 +200,11 @@ describe('a closed issue skipped for want of a route waits on what is missing (I
   ]);
 
   it('owes no judging run on it, and says what each skip names missing', () => {
-    const reach = liveChecksReach(liveChecksOf(shipped), { name: 'dev', testing: 'qa' }, new Set());
+    const reach = liveChecksReach(
+      liveChecksOf(shippedOf(shipped)),
+      { name: 'dev', testing: 'qa' },
+      new Set(),
+    );
     expect(reach.liveChecks.map((c) => c.key)).toEqual(['ISS-2']);
     expect(reach.liveChecksWaiting).toEqual([
       expect.objectContaining({ key: 'ISS-1', waits: { kind: 'skipped', missing } }),
@@ -167,7 +218,7 @@ describe('a closed issue skipped for want of a route waits on what is missing (I
   });
 
   it('still owes an issue with any criterion carrying no verdict at the build', () => {
-    expect(liveChecksOf(release('shipped', [issue({ unreached: null })]))).toEqual([
+    expect(liveChecksOf(shippedOf(release('shipped', [issue({ unreached: null })])))).toEqual([
       { version: '1.48.0', issueId: 'i-1', key: 'ISS-1' },
     ]);
   });

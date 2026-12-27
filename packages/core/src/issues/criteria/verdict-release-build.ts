@@ -10,10 +10,9 @@
 //
 // The first reads the one rule every count of a release's proof reads, so the door and the release
 // never disagree; a verdict at a landing, before any release ships at its commit, is never asked. The
-// second is refused rather than kept beside the pass: every count of proof reads a criterion by its
-// newest judge's verdict (`verified-rule.ts:judgesVerdict`), so a skip kept there would take the pass
-// away from the release page, the requirement's coverage and the owed-verdict nudge alike, and a skip
-// carries no evidence that the criterion does not hold.
+// second is refused rather than kept beside the pass: every count of proof reads past a skip to a
+// judge's pass (`verified-rule.ts:judgesVerdict`, ISS-2220), so a skip kept there would count for
+// nothing while its recorder was answered that it stands.
 
 import { judgedOnOf } from '@forge/contracts/delivery-policy';
 import type { CriterionClass } from '@forge/contracts/issue-design';
@@ -122,14 +121,14 @@ async function passAtSameBuild(
   return stands?.verdict === 'pass' ? stands : null;
 }
 
-const KEEP = `a skip names only what this judge could not reach: kept, it would take that pass away. The criterion stays earned; send nothing, or a \`fail\` naming what you saw where it no longer holds. Nothing was written.`;
+const KEEP = `a skip names only what this judge could not reach: it takes no pass away, so beside this one it would count for nothing. The criterion stays earned; send nothing, or a \`fail\` naming what you saw where it no longer holds. Nothing was written.`;
 
 /**
  * Why a `skipped` verdict may not be kept: the criterion stands on a pass at the same build that
  * counts (the newest verdict there a builder's barred pass does not hide, as `judgesVerdict` reads
  * it), or its landing earned it where the issue's own weighing is the gate (basis `landing` or
- * `delivered`), which reads the newest verdict whatever build it names. Either way the skip would
- * take the pass away. Null for any other verdict or standing. On a `landing` basis a release reads a
+ * `delivered`), which reads that pass whatever build a skip names. Either way the skip would
+ * count for nothing. Null for any other verdict or standing. On a `landing` basis a release reads a
  * criterion its landing earned as proven (`criterion-reading.ts`), so the refused skip leaves no
  * release asking for it; on a `served` basis, or where the project names `delivery.judgedOn`, a
  * release counts only a verdict at its own build, so the skip is that release's record, and taken.
@@ -161,6 +160,6 @@ export async function skipOverPassFault(
     return null;
   }
   return refuse(
-    `criterion ${args.criterion} is earned at this issue's landing (${weighed.reason}), and its landing weighs the newest verdict whatever build it names`,
+    `criterion ${args.criterion} is earned at this issue's landing (${weighed.reason}), and its landing weighs that pass whatever build a skip names`,
   );
 }

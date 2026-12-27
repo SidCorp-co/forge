@@ -94,6 +94,21 @@ describe("the verified rule every count of proof reads (REQ-35 decision 7b261fca
 		);
 	});
 
+	it("reads a judged pass or fail past a newer skip; a skip replaces a short and stands alone", () => {
+		for (const qa of [null, "self", "independent", "builder"] as const) {
+			for (const said of ["pass", "fail"] as const) {
+				const judged = v(said);
+				expect(judgesVerdict([v("skipped"), judged], qa)).toBe(judged);
+			}
+			const skip = v("skipped");
+			expect(judgesVerdict([skip], qa)).toBe(skip);
+			expect(judgesVerdict([skip, v("short"), v("pass")], qa)).toBe(skip);
+			expect(verifiedOf([v("skipped"), v("pass")], qa).proven).toBe(true);
+		}
+		const skip = v("skipped");
+		expect(judgesVerdict([skip, v("pass", true)], "independent")).toBe(skip);
+	});
+
 	// ISS-1223 (catalog-api 0.6.0): the owner accepted criteria as proven by the suite at a named
 	// commit, which is never proof on the environment (REQ-36 BC-22)
 	it("never proves a pass accepted on an owner's decision, under any judge, and names the decision", () => {

@@ -115,7 +115,6 @@ import {
   agentOwedHolds,
   createReleaseBatch,
   heldFromUnattendedCut,
-  latestShippedRelease,
   loadReleaseRoster,
   owedReleaseNotes,
   provideReleaseBatchPorts,
@@ -124,6 +123,7 @@ import {
   releaseApprovalsOwed,
   releaseMergesOwed,
   releasesNamed,
+  shippedForJudging,
   shippedReleaseRuns,
   unnamedReleases,
   warnedReleaseNotes,
@@ -280,12 +280,12 @@ async function fileScriptFeedback({
 }
 
 /**
- * The live checks the latest shipped release owes (ISS-1200), with what decides whether a judge can
+ * The live checks the recent shipped releases owe (ISS-1200), with what decides whether a judge can
  * get in to take them (FB-611): the environment the project judges on and its testing profile, and
  * which of their issues a person owes an open question on. Nothing more is read where none is owed.
  */
 async function liveChecksOwed(projectId: string) {
-  const checks = liveChecksOf(await latestShippedRelease(projectId));
+  const checks = liveChecksOf(await shippedForJudging(projectId));
   if (checks.length === 0) return { checks, judging: null, questioned: [] };
   const [project, questioned] = await Promise.all([
     readProjectDocument(projectId),

@@ -81,6 +81,7 @@ export const NOTE = JSON.stringify({
 export async function landed(
   criteria: string[],
   status = 'awaiting_release',
+  { live = false }: { live?: boolean } = {},
 ): Promise<{ id: string; key: string }> {
   seq += 1;
   const id = randomUUID();
@@ -92,7 +93,7 @@ export async function landed(
       INSERT INTO issue_criteria (issue_id, n, statement, position)
       VALUES (${id}, ${i + 1}, ${statement}, ${i})`);
   }
-  await classAsCodeProperty(projectId, ownerId, id);
+  if (!live) await classAsCodeProperty(projectId, ownerId, id);
   return { id, key: `ISS-${seq}` };
 }
 

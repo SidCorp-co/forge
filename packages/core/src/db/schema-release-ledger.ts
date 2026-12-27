@@ -188,6 +188,37 @@ export const releaseDraftApprovals = pgTable(
 
 export type ReleaseDraftApprovalRow = InferSelectModel<typeof releaseDraftApprovals>;
 
+export const releaseDraftHolds = pgTable(
+  'release_draft_holds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    act: text('act').notNull(),
+    why: text('why').notNull(),
+    until: timestamp('until', { withTimezone: true }),
+    condition: text('condition'),
+    issueIds: jsonb('issue_ids').$type<string[]>().notNull(),
+    heldByUser: uuid('held_by_user')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    heldAt: timestamp('held_at', { withTimezone: true }).notNull().defaultNow(),
+    liftedByUser: uuid('lifted_by_user').references(() => users.id, { onDelete: 'restrict' }),
+    liftedWhy: text('lifted_why'),
+    liftedAt: timestamp('lifted_at', { withTimezone: true }),
+  },
+  (t) => ({
+    oneStandingUq: uniqueIndex('release_draft_holds_standing_uq')
+      .on(t.projectId)
+      .where(sql`${t.liftedAt} IS NULL`),
+    boundChk: check(
+      'release_draft_holds_bound_chk',
+      sql`(${t.until} IS NULL) <> (${t.condition} IS NULL)`,
+    ),
+  }),
+);
+
 /**
  * Why the automatic release is not taking an issue waiting at its gate. One standing row per
  * issue (`cleared_at IS NULL`); a changed reason clears the standing row and adds its successor,

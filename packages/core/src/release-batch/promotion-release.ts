@@ -15,6 +15,7 @@ import { approvalsOfRuns, assertApprovalAllowsAttempt, requestApproval } from '.
 import { label, type ReleaseMergeStep } from './change-request-roster.js';
 import { assertDeclaredGate } from './declared-gate.js';
 import { RELEASE_GATE_STATUS, resolveReleaseDeclaration } from './gate.js';
+import { mergerOf } from './merges-owed.js';
 import { type NamedPromotionRead, namedPromotionSentence } from './promotion-named.js';
 import {
   type Across,
@@ -138,7 +139,7 @@ export async function cutPromotionRelease(
   const reading =
     request.state === 'merged'
       ? `${me} (${across}) merged at ${request.mergeCommitSha ?? 'a commit the host has not reported'}; the operator deploys production and records it.`
-      : `Merges ${me} (${across}) at ${request.headSha.slice(0, 12)} once approved; the operator then deploys production and records it.`;
+      : `Merges ${me} (${across}) at ${request.headSha.slice(0, 12)} once approved: ${await mergerOf(projectId)}. The operator then deploys production and records it.`;
   if (request.state !== 'merged')
     await requestApproval({
       projectId,

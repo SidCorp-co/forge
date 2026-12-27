@@ -1,4 +1,4 @@
-// The issue machine: workflow `issue-lifecycle`, revision 30. A status answers only "who is
+// The issue machine: workflow `issue-lifecycle`, revision 31. A status answers only "who is
 // it waiting on"; a run's step is progress inside `in_progress`, kept in `issue_work_state`. A
 // landing moves no status: it records the merge, and the agent holding the issue moves it on. Work
 // that landed moves to `awaiting_release` without verdicts, which are judged on the release that
@@ -8,11 +8,11 @@
 // design, once its design revisions are approved (REQ-45 BC-4). Whether its work is live is the
 // release record's to say, never `closed`'s. A draft opens through the issue-ready checklist
 // (`checklist-registry.ts:ISSUE_READY_CHECKLIST`). A reopen a requirement-level fail made goes back
-// to the status it came from once that fail is routed past the issue (ISS-760). A draft filed for a
-// merge its project owed a filing for closes on the release that already shipped that merge, straight
-// from `draft`: its code landed before it was filed (ISS-774). The draft's own holder takes it
-// straight to `in_progress`, through the same checklist, never passing through `open`, where a pool
-// run could claim it first, and goes back to `draft` when its run ends (ISS-834).
+// to the status it came from once that fail is routed past the issue (ISS-760); any other with nothing
+// landed since closes on the passes recorded after it (ISS-2093). A draft filed for a merge its project
+// owed a filing for closes straight from `draft` on the release that already shipped that merge
+// (ISS-774). The draft's own holder takes it straight to `in_progress`, through the same checklist,
+// never through `open`, where a pool run could claim it first; its run ending returns it (ISS-834).
 
 import { ISSUE_READY_CHECKLIST } from "./checklist-registry.js";
 import { CHECKLIST_GUARD } from "./checklists.js";
@@ -364,7 +364,7 @@ export const ISSUE_MACHINE = defineMachine({
 		"a346678a",
 		"eed0b72c",
 	],
-	design: { flow: "issue-lifecycle", revision: 30 },
+	design: { flow: "issue-lifecycle", revision: 31 },
 	states: ISSUE_STATUSES,
 	initial: ISSUE_INITIAL_STATUSES,
 	terminal: ISSUE_TERMINAL_STATUSES,

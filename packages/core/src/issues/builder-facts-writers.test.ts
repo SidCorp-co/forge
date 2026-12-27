@@ -57,6 +57,7 @@ const WRITERS: Record<(typeof BUILDER_INPUT_TABLES)[number]['table'], readonly s
     'issues/merged-head-backfill.ts',
     'issues/park-repoint.ts',
     'issues/release-claim.ts',
+    'issues/release-notes-correction.ts',
     'issues/requirement-link.ts',
     'issues/run-claim-release.ts',
     'issues/service.ts',

@@ -17,6 +17,7 @@ import type { ReleaseDetail } from "../types";
 import { ContinuedAs, EndedAttempt } from "./release-attempts";
 import { ShippedFailingBanner, shortSha } from "./release-bits";
 import { changeRequestItems, ReleaseMerges, ReleasePromotionBlock } from "./release-merges";
+import { ReleaseJobLine } from "./release-job";
 import { VisualsOwed } from "./release-lines";
 import { ReleasePageActions } from "./release-page-actions";
 import { ReleaseHeld, ReleaseHeldRefusals } from "./release-held";
@@ -193,6 +194,7 @@ export function ReleasePage({ projectId, slug, version }: { projectId: string; s
               <ReleaseSteps r={r} />
               <ReleaseProofBar proof={releaseProofOf(r.verified)} />
               <NextStep r={r} />
+              <ReleaseJobLine r={r} />
               <ReleaseSites r={r} />
               <ReleaseHeld r={r} />
               {r.continuedAs ? <ContinuedAs to={r.continuedAs} slug={slug} /> : null}

@@ -22,6 +22,7 @@ import { sql } from 'drizzle-orm';
 import { pipelineRuns } from '../db/schema.js';
 import { innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { releaseRunsByVersion, writeRunMetadata } from '../pipeline/index.js';
+import { liftDraftHold, writeDraftHold } from './draft-hold.js';
 import { refuseRelease } from './refuse.js';
 import { listReleases } from './release-list-read.js';
 import type { ReleaseStandingBody } from './release-standing-body.js';
@@ -159,6 +160,28 @@ export function heldOver<T extends { waitingOn: WaitingOn }>(
   return { ...base, waitingOn: { ...w, rule: sayEn(rule), says: { ...w.says, rule } } };
 }
 
+export function heldDraft<T extends { waitingOn: WaitingOn }>(
+  base: T,
+  hold: HeldStanding | null,
+  joined: readonly string[],
+  now: Date,
+): T {
+  const w = base.waitingOn;
+  if (!hold || innermostAct(w.says.act).key !== hold.act) return base;
+  const held = holdingAt(hold, now);
+  if (!held) return base;
+  const issues = joined.join(', ');
+  const rule =
+    joined.length > 0 && hold.until
+      ? say('releases.rule.joinedSinceHold', { issues, why: held.why })
+      : say('releases.rule.heldByDecision', {
+          rule: w.says.rule,
+          until: held.until,
+          why: joined.length > 0 ? `${held.why}; joined since: ${issues}` : held.why,
+        });
+  return { ...base, waitingOn: { ...w, rule: sayEn(rule), says: { ...w.says, rule } } };
+}
+
 const ENDED: ReadonlySet<ReleaseState> = new Set(['shipped', 'failed', 'aborted']);
 
 export interface ReleaseStandingResult {
@@ -171,6 +194,7 @@ export interface ReleaseStandingResult {
     failed: { id: string; reason: string }[];
     /** Each issue the declaration closed, the version it was recorded under, and the release run that holds it. */
     closedUnder: { issueId: string; key: string; version: string; runId: string }[];
+    unshipped: { issueId: string; key: string }[];
     /** What the roster carried that the caller should read: a recorded hold, a criterion failing or short, one never judged, or no criterion to close on (information, never a refusal). */
     notes: {
       issueId: string;
@@ -178,6 +202,45 @@ export interface ReleaseStandingResult {
       kind: 'hold' | 'no-criteria' | 'unmet' | 'unjudged';
       says: string;
     }[];
+  };
+}
+
+const nothingOwed = (version: string, reads: string) =>
+  refuseRelease(
+    'RELEASE_HOLD_NOTHING_OWED',
+    `Release ${version} waits on nobody (it reads \`${reads}\`): there is no act to hold.`,
+  );
+
+function heldStandingOf(
+  release: { waitingOn: WaitingOn },
+  body: Extract<ReleaseStandingBody, { decision: 'hold' }>,
+  userId: string,
+  now: Date,
+): HeldStanding {
+  if ((body.until === undefined) === (body.condition === undefined)) {
+    throw refuseRelease(
+      'RELEASE_STANDING_SHAPE',
+      'a hold names exactly one of `until` (an ISO 8601 date to come, such as 2026-11-01) and `condition` (what must stand true for it to hold)',
+      '/until',
+    );
+  }
+  if (body.until !== undefined) {
+    const date = new Date(body.until);
+    if (Number.isNaN(date.getTime()) || date.getTime() <= now.getTime()) {
+      throw refuseRelease(
+        'RELEASE_STANDING_SHAPE',
+        `until ${JSON.stringify(body.until)} is not an ISO 8601 date to come: a hold that has already lapsed holds nothing`,
+        '/until',
+      );
+    }
+  }
+  return {
+    act: innermostAct(release.waitingOn.says.act).key,
+    why: body.why,
+    until: body.until === undefined ? null : new Date(body.until).toISOString(),
+    condition: body.condition ?? null,
+    actor: userId,
+    at: now.toISOString(),
   };
 }
 
@@ -195,14 +258,18 @@ export async function decideReleaseStanding(args: {
   const { releases, production } = await listReleasesWithProduction(projectId);
   const release = releases.find((r) => r.version === version);
   if (!run && release?.state === 'draft') {
-    return declareDraftLive({
-      projectId,
-      version,
-      userId,
-      body,
-      issueIds: release.contents.flatMap((g) => g.issues.map((i) => i.id)),
-      production,
-    });
+    const issueIds = release.contents.flatMap((g) => g.issues.map((i) => i.id));
+    if (body.decision === 'hold') {
+      if (release.attentionGroup === 'done') throw nothingOwed(version, release.state);
+      const hold = heldStandingOf(release, body, userId, now);
+      await writeDraftHold(projectId, hold, issueIds);
+      return { version, standing: { settled: null, hold, promoted: null } };
+    }
+    if (body.decision === 'lift') {
+      await liftDraftHold({ projectId, version, userId, why: body.why });
+      return { version, standing: { settled: null, hold: null, promoted: null } };
+    }
+    return declareDraftLive({ projectId, version, userId, body, issueIds, production });
   }
   if (!run || !release) {
     throw refuseRelease(
@@ -266,36 +333,12 @@ export async function decideReleaseStanding(args: {
     }
   } else if (body.decision === 'hold') {
     if (ENDED.has(release.state) || current.settled || release.attentionGroup === 'done') {
-      throw refuseRelease(
-        'RELEASE_HOLD_NOTHING_OWED',
-        `Release ${version} waits on nobody (it reads \`${release.state}\`${current.settled ? `, ${current.settled.kind}` : ''}): there is no act to hold.`,
+      throw nothingOwed(
+        version,
+        `${release.state}${current.settled ? `, ${current.settled.kind}` : ''}`,
       );
     }
-    if ((body.until === undefined) === (body.condition === undefined)) {
-      throw refuseRelease(
-        'RELEASE_STANDING_SHAPE',
-        'a hold names exactly one of `until` (an ISO 8601 date to come, such as 2026-11-01) and `condition` (what must stand true for it to hold)',
-        '/until',
-      );
-    }
-    if (body.until !== undefined) {
-      const date = new Date(body.until);
-      if (Number.isNaN(date.getTime()) || date.getTime() <= now.getTime()) {
-        throw refuseRelease(
-          'RELEASE_STANDING_SHAPE',
-          `until ${JSON.stringify(body.until)} is not an ISO 8601 date to come: a hold that has already lapsed holds nothing`,
-          '/until',
-        );
-      }
-    }
-    next.hold = {
-      act: innermostAct(release.waitingOn.says.act).key,
-      why: body.why,
-      until: body.until === undefined ? null : new Date(body.until).toISOString(),
-      condition: body.condition ?? null,
-      actor: userId,
-      at,
-    };
+    next.hold = heldStandingOf(release, body, userId, now);
   } else {
     if (!current.hold) {
       throw refuseRelease('RELEASE_HOLD_NONE', `Release ${version} carries no hold to lift.`);

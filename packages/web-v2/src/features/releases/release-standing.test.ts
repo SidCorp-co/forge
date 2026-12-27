@@ -14,7 +14,8 @@ const base = {
   landedOn: null,
   deployed: true,
   verified: { level: "none", proven: 0, total: 0, check: null, provider: null, judgedOn: null },
-} as const;
+  waitingOn: { says: { rule: { key: "releases.rule.acceptedMerges" } } },
+} as unknown as Omit<Parameters<typeof releaseStandingOf>[0], "state" | "production" | "ownerDeploys">;
 
 type Facts = Parameters<typeof releaseStandingOf>[0];
 
@@ -37,6 +38,13 @@ describe("a release whose owner deploys", () => {
     const out = standing({ ownerDeploys: true, state: "shipped", releasedAt: "2026-10-25T09:00:00Z" });
     expect(out.status).toBe("Merged 2026-10-25");
     expect(out.next).toBeNull();
+  });
+});
+
+describe("a release whose requests a person merges", () => {
+  it("never says the agent merges it", () => {
+    const waitingOn = { says: { rule: { key: "releases.rule.personMerges" } } } as unknown as Facts["waitingOn"];
+    expect(standing({ ownerDeploys: true, state: "in_progress", waitingOn }).next).toBe("A person merges it on the host");
   });
 });
 

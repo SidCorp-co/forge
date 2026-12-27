@@ -133,6 +133,56 @@ async function release() {
   };
 }
 
+describe('a release with a criterion declared judged after release', () => {
+  const approve = (path: string) =>
+    call('owner', 'POST', path, { decision: 'approve', reason: 'the rest ran on beta' });
+  const declare = (issueId: string, numbers: string) =>
+    api(tokens.owner, 'POST', `/api/issues/${issueId}/events`, {
+      kind: 'decision',
+      contract: 1,
+      fields: [
+        { key: 'why', value: 'only production serves the webhook' },
+        { key: 'judged-after-release', value: numbers },
+      ],
+    });
+
+  it('names that lane in the refusal of a criterion with no proof', async () => {
+    const w = await waiting();
+    const res = await approve(w.path);
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(
+      refusalsOf(res.body)
+        .map((r) => r.detail)
+        .join(' '),
+    ).toContain('judged after release');
+  });
+
+  it('asks no proof of it before approval, and leaves it unproven on the release', async () => {
+    const w = await waiting();
+    expect((await declare(w.a, '2')).status).toBe(201);
+    expect((await declare(w.b, '1')).status).toBe(201);
+
+    const owed = await approve(w.path);
+    const named = refusalsOf(owed.body)
+      .map((r) => r.detail)
+      .join(' ');
+    expect(named).toContain(`${w.keyA} criterion 2`);
+    expect(named).toContain(`${w.keyB} criterion 2`);
+    expect(named).not.toContain(`${w.keyB} criterion 1`);
+
+    const res = await call('owner', 'POST', w.path, {
+      decision: 'approve',
+      reason: 'the rest ran on beta',
+      carry: [
+        { issue: w.keyA, n: 2, why: 'short on the phone only' },
+        { issue: w.keyB, n: 2, why: 'flag off on beta' },
+      ],
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await release()).criteria).toMatchObject({ proven: 1, total: 4 });
+  });
+});
+
 describe('ISS-914: an approval carries its unproven criteria by name', () => {
   it('takes a carry of all, records each carried criterion with its why, and leaves each unproven on the release', async () => {
     const w = await waiting();

@@ -953,7 +953,18 @@ export interface ReleaseHeldIssue {
 	reason: string;
 }
 
+export type ReleaseJobView =
+	| { state: "none" }
+	| {
+			state: "queued" | "working" | "held" | "ended";
+			jobId: string;
+			status: string;
+			sessionId: string | null;
+			since: string;
+	  };
+
 export interface ReleaseDetail extends ReleaseSummary {
+	releaseJob?: ReleaseJobView;
 	/** Every shipped-in correction moving an issue onto or off this release, oldest first (ISS-846). */
 	corrections: ReleaseShippedInCorrection[];
 	/** The feedback this release answers, by key: what the people who asked are waiting to hear. */
@@ -1203,6 +1214,7 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_BATCH_ABORTED",
 	"RELEASE_FINISH_IN_FLIGHT",
 	"RELEASE_FINISHED_FOR_OTHER_COMMIT",
+	"RELEASE_FINISH_STANDS",
 	"RELEASE_CLAIM_LOST",
 	"RELEASE_FINISH_LEASE_LOST",
 	"RELEASE_VERSION_MISSING",
@@ -1281,6 +1293,7 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_ATTEMPT_ENDED",
 	/** A release act naming a job that is no attempt of the release run it acts on (ISS-1410). */
 	"RELEASE_ATTEMPT_NOT_ON_RUN",
+	"RELEASE_DEPLOY_JOB_HOLDS",
 	/** A release act whose job header is no job id, or names no job (ISS-1410). */
 	"RELEASE_ATTEMPT_UNKNOWN",
 	/** A standing decision whose body is none of supersede, live, hold or lift, or whose fields are malformed (ISS-1768, ISS-1318). */
@@ -1313,6 +1326,7 @@ export type ReleaseRefusalCode = (typeof RELEASE_REFUSAL_CODES)[number];
 export const RELEASE_REFUSAL_STATUSES = {
 	RELEASE_CLAIM_LOST: 409,
 	RELEASE_FINISH_LEASE_LOST: 409,
+	RELEASE_FINISH_STANDS: 409,
 	RELEASE_VERSION_CONFLICT: 409,
 	RELEASE_VERSION_UNDECIDED: 409,
 	RELEASE_HELD_BY_ENDED_RUN: 409,
@@ -1339,6 +1353,7 @@ export const RELEASE_REFUSAL_STATUSES = {
 	RELEASE_ATTEMPT_SUPERSEDED: 409,
 	RELEASE_ATTEMPT_ENDED: 409,
 	RELEASE_ATTEMPT_NOT_ON_RUN: 409,
+	RELEASE_DEPLOY_JOB_HOLDS: 409,
 	RELEASE_STANDING_UNKNOWN: 404,
 	RELEASE_STANDING_DRAFT: 409,
 	RELEASE_STANDING_NOT_LANDED: 409,

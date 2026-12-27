@@ -79,6 +79,13 @@ export const INTERNAL_WORDS =
  * after "waits to"; a rule or a reason reads as a clause. The page keeps its own text.
  */
 export const ROOM_SAID: Partial<Record<SaidKey, string>> = {
+  'standing.act.releaseJobDispatched': 'start the release',
+  'standing.act.releaseJobEnded': 'finish the release',
+  'standing.act.releaseJobHeld': 'start the release',
+  'standing.act.releaseJobNone': 'start the release',
+  'standing.act.releaseJobQueued': 'start the release when its turn comes',
+  'standing.act.releaseJobWorking': 'put the release out',
+  'releases.rule.jobCarriesRun': 'the release has been started',
   'issues.blocker.landedMany': 'Blocked by {keys}, which have landed and are waiting to be judged.',
   'issues.blocker.landedOne': 'Blocked by {keys}, which has landed and is waiting to be judged.',
   'issues.blocker.whoLandedMany': 'Each criterion of {keys} has to be judged and passed.',

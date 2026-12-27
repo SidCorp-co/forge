@@ -5328,6 +5328,27 @@
       "when": 1855353600000,
       "tag": "0838_an_html_upload_stored_as_plain_text_reads_as_html",
       "breakpoints": true
+    },
+    {
+      "idx": 842,
+      "version": "7",
+      "when": 1855699200000,
+      "tag": "0842_the_issue_status_guides_teach_the_close_of_a_reopen_on_its_passes",
+      "breakpoints": true
+    },
+    {
+      "idx": 846,
+      "version": "7",
+      "when": 1856044800000,
+      "tag": "0846_a_drafted_release_keeps_its_own_hold",
+      "breakpoints": true
+    },
+    {
+      "idx": 855,
+      "version": "7",
+      "when": 1856822400000,
+      "tag": "0855_a_skipped_requirement_verdict_keeps_the_identity_it_named",
+      "breakpoints": true
     }
   ]
 }

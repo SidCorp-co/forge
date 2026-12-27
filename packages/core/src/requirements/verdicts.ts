@@ -150,10 +150,9 @@ export function routeFail(
   });
 }
 
-/** The whole commit a judgement names, lower case; null for a skip and for one judged on a release. */
+/** The commit a verdict names, lower case (`verdict-rules.ts` refuses one not whole); null where it names none. */
 function commitOf(body: RecordRequirementVerdictRequest): string | null {
-  if (body.verdict === 'skipped' || body.identity?.kind !== 'commit') return null;
-  return body.identity.sha.toLowerCase();
+  return body.identity?.kind === 'commit' ? body.identity.sha.toLowerCase() : null;
 }
 
 /**
@@ -269,8 +268,39 @@ export async function recordRequirementVerdict(input: {
     coverage,
     routed,
     counts: line !== undefined && counted(line),
-    warnings: line ? countsNowhere(bc, line) : [],
+    warnings: [...notKeptWarnings(bc, judged.notKept), ...(line ? countsNowhere(bc, line) : [])],
   };
+}
+
+const notKeptWarnings = (bc: string, why: string | undefined): RequirementVerdictWarning[] =>
+  why === undefined
+    ? []
+    : [
+        {
+          code: 'REQUIREMENT_VERDICT_IDENTITY_NOT_KEPT',
+          path: '/identity',
+          detail: `${bc}'s skip is recorded without the identity it named, which was not kept: ${why}`,
+          countsAt: null,
+        },
+      ];
+
+function countingOfLine(line: RequirementCoverage['verdicts'][number] | undefined): {
+  counts: boolean;
+  notCounted: string | null;
+} {
+  if (!line) {
+    return {
+      counts: false,
+      notCounted: 'its criterion has no wording live at the head revision, so coverage reads none',
+    };
+  }
+  if (counted(line)) return { counts: true, notCounted: null };
+  const why =
+    line.notCounted ??
+    (line.stale
+      ? 'it judged an earlier wording of the criterion'
+      : 'a skipped verdict judges nothing: it says what was not reached');
+  return { counts: false, notCounted: why };
 }
 
 const identityOf = (i: RequirementVerdictIdentity) =>
@@ -316,7 +346,15 @@ export async function listRequirementVerdicts(input: {
       .from(requirementCriteria)
       .where(eq(requirementCriteria.requirementId, row.id)),
   ]);
-  const people = await peopleOf(verdicts.map((v) => v.authorUserId));
+  const [people, standings] = await Promise.all([
+    peopleOf(verdicts.map((v) => v.authorUserId)),
+    standingsOf(projectId, [row], null),
+  ]);
+  const lines = new Map(
+    (standings.get(row.id)?.coverage ?? []).flatMap((c) =>
+      c.verdicts.map((l) => [l.verdictId, l] as const),
+    ),
+  );
   const codes = new Map(criteria.map((c) => [c.id, c.code]));
   return verdicts.map((v) => ({
     id: v.id,
@@ -327,6 +365,8 @@ export async function listRequirementVerdicts(input: {
     commit: v.commit,
     release: v.release ?? null,
     run: v.runSession,
+    runIs: v.runSession ? ('session' as const) : null,
+    ...countingOfLine(lines.get(v.id)),
     by: v.authorUserId
       ? {
           id: v.authorUserId,

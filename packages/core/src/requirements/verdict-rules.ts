@@ -38,7 +38,7 @@ const SHARED_PATH: Record<string, string> = {
 
 /**
  * The live criterion the verdict judges, and the release version it names in the stored shape (null
- * where it names a commit, or is a skip), or the refusals that stop it, in the order they are asked.
+ * where it names none), or the refusals that stop it. `notKept`: why a skip's release was not kept.
  * `line` is the project's release line (`release-batch/released-line.ts:releasedLineOf`), null where
  * its production reads the commit it serves or it declares none; `versionOf` reads a version as the
  * record stores it.
@@ -51,7 +51,7 @@ export function requirementVerdictRefusals(input: {
   line: ReleasedLine | null;
   versionOf: (text: string) => string | null;
 }):
-  | { criterion: { id: string; code: string }; release: string | null }
+  | { criterion: { id: string; code: string }; release: string | null; notKept?: string }
   | { refusals: RequirementRefusal[] } {
   const { key, status, live, body } = input;
   if (!isDeliveringStatus(status)) {
@@ -111,9 +111,24 @@ export function requirementVerdictRefusals(input: {
       ],
     };
   }
-  if (!release || body.verdict === 'skipped') return { criterion, release: null };
+  if (body.verdict === 'skipped') return { criterion, ...skipRelease(criterion.code, input) };
+  if (!release) return { criterion, release: null };
   const refused = releaseRefusal(criterion.code, release.version, input);
   return 'refusal' in refused ? { refusals: [refused.refusal] } : { criterion, ...refused };
+}
+
+function skipRelease(
+  code: string,
+  input: {
+    body: RecordRequirementVerdictRequest;
+    line: ReleasedLine | null;
+    versionOf: (text: string) => string | null;
+  },
+): { release: string | null; notKept?: string } {
+  const named = input.body.identity ?? null;
+  if (named?.kind !== 'release') return { release: null };
+  const read = releaseRefusal(code, named.version, input);
+  return 'release' in read ? read : { release: null, notKept: read.refusal.detail };
 }
 
 // this door's name for each fault the shared rule reads; keyed on its declared type, so a fault the

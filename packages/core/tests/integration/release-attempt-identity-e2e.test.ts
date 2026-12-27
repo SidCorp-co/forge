@@ -35,66 +35,63 @@ const setStatus = (jobId: string, status: 'dispatched' | 'failed') =>
     `),
   );
 
+const codeOf = (body: unknown): string | undefined =>
+  (body as { error?: { refusals?: Array<{ code: string }> } }).error?.refusals?.[0]?.code;
+
+const detailOf = (body: unknown): string =>
+  (body as { error?: { refusals?: Array<{ detail: string }> } }).error?.refusals?.[0]?.detail ?? '';
+
+let projectId: string;
+let ownerId: string;
+let token: string;
+const fx = releaseWorld(() => ({ projectId, ownerId }));
+
+beforeEach(async () => {
+  await truncateAll();
+  ownerId = (await createTestUser({ verified: true })).id;
+  projectId = (await createTestProject(ownerId)).id;
+  token = await userToken(ownerId);
+  await fx.seedReleaseRunner();
+  const bindingId = await fx.declareProduction({}, 'none');
+  await declareProductionDocument({ projectId, ownerId, bindingId, probes: 'none' });
+});
+
+async function cut(): Promise<{ runId: string; first: string }> {
+  const issueIds = [await fx.insertIssue()];
+  const r = await api(token, 'POST', `/api/projects/${projectId}/release-batches`, { issueIds });
+  expect(r.status, JSON.stringify(r.body)).toBe(201);
+  const runId = String(r.body.runId);
+  const [job] = await rows<{ id: string }>(sql`
+    SELECT id FROM jobs WHERE pipeline_run_id = ${runId} AND type = 'release_batch'
+  `);
+  if (!job) throw new Error('the cut minted no release job');
+  await setStatus(job.id, 'dispatched');
+  return { runId, first: job.id };
+}
+
+async function retried(first: string): Promise<string> {
+  const second = randomUUID();
+  await setStatus(first, 'failed');
+  await db.execute(sql`
+    INSERT INTO jobs (id, project_id, pipeline_run_id, created_by, type, status, payload,
+                      attempts, retry_of, queued_at, dispatched_at)
+    SELECT ${second}, project_id, pipeline_run_id, created_by, type, 'dispatched', payload,
+           attempts + 1, id, now() + interval '1 second', now() + interval '1 second'
+      FROM jobs WHERE id = ${first}
+  `);
+  return second;
+}
+
+const method = (runId: string, job?: string) =>
+  api(
+    token,
+    'POST',
+    `/api/projects/${projectId}/release-batches/${runId}/method`,
+    METHOD,
+    job === undefined ? {} : { [JOB_ACT_HEADER]: job },
+  );
+
 describe('a release act names the attempt making it', () => {
-  let projectId: string;
-  let ownerId: string;
-  let token: string;
-  const fx = releaseWorld(() => ({ projectId, ownerId }));
-
-  beforeEach(async () => {
-    await truncateAll();
-    ownerId = (await createTestUser({ verified: true })).id;
-    projectId = (await createTestProject(ownerId)).id;
-    token = await userToken(ownerId);
-    await fx.seedReleaseRunner();
-    const bindingId = await fx.declareProduction({}, 'none');
-    await declareProductionDocument({ projectId, ownerId, bindingId, probes: 'none' });
-  });
-
-  /** A cut release run and the release job it minted, out on a box. */
-  async function cut(): Promise<{ runId: string; first: string }> {
-    const issueIds = [await fx.insertIssue()];
-    const r = await api(token, 'POST', `/api/projects/${projectId}/release-batches`, { issueIds });
-    expect(r.status, JSON.stringify(r.body)).toBe(201);
-    const runId = String(r.body.runId);
-    const [job] = await rows<{ id: string }>(sql`
-      SELECT id FROM jobs WHERE pipeline_run_id = ${runId} AND type = 'release_batch'
-    `);
-    if (!job) throw new Error('the cut minted no release job');
-    await setStatus(job.id, 'dispatched');
-    return { runId, first: job.id };
-  }
-
-  /** The box failed `first` on a false reading while its pane stood, and the run was retried. */
-  async function retried(first: string): Promise<string> {
-    const second = randomUUID();
-    await setStatus(first, 'failed');
-    await db.execute(sql`
-      INSERT INTO jobs (id, project_id, pipeline_run_id, created_by, type, status, payload,
-                        attempts, retry_of, queued_at, dispatched_at)
-      SELECT ${second}, project_id, pipeline_run_id, created_by, type, 'dispatched', payload,
-             attempts + 1, id, now() + interval '1 second', now() + interval '1 second'
-        FROM jobs WHERE id = ${first}
-    `);
-    return second;
-  }
-
-  const method = (runId: string, job?: string) =>
-    api(
-      token,
-      'POST',
-      `/api/projects/${projectId}/release-batches/${runId}/method`,
-      METHOD,
-      job === undefined ? {} : { [JOB_ACT_HEADER]: job },
-    );
-
-  const codeOf = (body: unknown): string | undefined =>
-    (body as { error?: { refusals?: Array<{ code: string }> } }).error?.refusals?.[0]?.code;
-
-  const detailOf = (body: unknown): string =>
-    (body as { error?: { refusals?: Array<{ detail: string }> } }).error?.refusals?.[0]?.detail ??
-    '';
-
   it("refuses the earlier attempt's act on a run a later attempt holds, naming the later one", async () => {
     const { runId, first } = await cut();
     const second = await retried(first);
@@ -223,6 +220,34 @@ describe('a release act names the attempt making it', () => {
     // an old runner fails live jobs on a false "lost its pane" (ISS-1411): failed alone stops nothing
     await setStatus(first, 'failed');
     expect((await method(runId, first)).status).toBe(200);
+  });
+
+  it('sends no deploy beside the job working the run until the caller names that job', async () => {
+    const { runId, first } = await cut();
+    const deploy = (body: object = {}, headers: Record<string, string> = {}) =>
+      api(
+        token,
+        'POST',
+        `/api/projects/${projectId}/integrations/coolify/deploy`,
+        { pipelineRunId: runId, ...body },
+        headers,
+      );
+
+    const refused = await deploy();
+    expect(refused.status, JSON.stringify(refused.body)).toBe(409);
+    expect(codeOf(refused.body)).toBe('RELEASE_DEPLOY_JOB_HOLDS');
+    expect(detailOf(refused.body)).toContain(first);
+    expect(detailOf(refused.body)).toContain('"overReleaseJob"');
+
+    for (const sent of [
+      await deploy({ overReleaseJob: first }),
+      await deploy({}, { [JOB_ACT_HEADER]: first }),
+    ]) {
+      expect(codeOf(sent.body)).not.toBe('RELEASE_DEPLOY_JOB_HOLDS');
+    }
+
+    await db.execute(sql`UPDATE jobs SET cancellation_requested = true WHERE id = ${first}`);
+    expect(codeOf((await deploy()).body)).not.toBe('RELEASE_DEPLOY_JOB_HOLDS');
   });
 
   it('refuses an attempt whose cancel was requested, and a job that is no attempt of this run', async () => {

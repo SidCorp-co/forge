@@ -116,6 +116,7 @@ export const RELEASE_REST_CARDS = {
     ],
     practice: [
       'Adding or dropping an issue makes a new release, never a changed one.',
+      'The cut dispatches the release job, which carries the run: send no release run of your own.',
       'A release cut by hand names you as its cutter; the sweep’s cut names no person.',
     ],
     example: { issueIds: [ISSUE], version: '0.27.0', name: 'Reorder in one tap' },
@@ -299,8 +300,8 @@ export const RELEASE_REST_CARDS = {
     ],
     practice: [
       'The answer names each issue closed and the version it was recorded under (`recorded.closedUnder`), and `recorded.notes` names each roster issue that carries a recorded hold or no criterion, read before the write: read it, no declaration is refused for it.',
-      'An issue whose work an earlier shipped release carried goes in `carried: [{ issueId, version }]` and is recorded under that release, never the draft’s version; write the carrying release first (release-records with the issues it carried) where it has none.',
-      'A record written under the wrong version is moved by POST releases/:version/roster-corrections with `from`.',
+      'An issue an earlier shipped release carried goes in `carried: [{ issueId, version }]`, recorded there, never under the draft’s version (write that release first where none exists). `version: null`: no shipped release holds it, it waits for the next (`recorded.unshipped`).',
+      'A draft takes `hold`, `lift` and `live`; a dated hold ends early when an issue joins it. A record under the wrong version is moved by POST releases/:version/roster-corrections with `from`.',
     ],
     example: {
       decision: 'live',
@@ -341,6 +342,32 @@ export const RELEASE_REST_CARDS = {
       'an issue the release head held, left off its roster and recorded with no evidence',
     ],
   },
+  'POST /api/projects/:projectId/releases/:version/note-corrections': {
+    purpose:
+      'Corrects what a shipped release says of one issue it carries, keeping who, why and the old note.',
+    situations: [
+      {
+        when: 'a shipped release’s note of a change is wrong or misleading',
+        do: 'send the issue, the whole corrected note and why, as a project admin',
+        watch:
+          'a release not shipped, or one not carrying the issue, is refused by name; before the ship, edit the note on the issue',
+      },
+    ],
+    practice: ['The note is replaced whole: send every field it should keep.'],
+    example: {
+      issueId: ISSUE,
+      releaseNotes: {
+        section: 'Fixed',
+        title: 'Orders name their store',
+        userFacing: 'Orders list the store that sold them.',
+      },
+      reason: 'The note named the wrong change.',
+    },
+    redFlag: 'Editing a shipped note on the issue, which records no reason.',
+    family: 'release',
+    audience: ['master'],
+    scenarios: ['a shipped release’s note was wrong and could not be corrected: ISS-2093 c7'],
+  },
   'POST /api/projects/:projectId/release-batches/:runId/finish': {
     purpose: 'Records that a release run released its roster, naming the commit production serves.',
     situations: [
@@ -360,6 +387,7 @@ export const RELEASE_REST_CARDS = {
     practice: [
       'It answers accepted at once; the outcome is finish.state on the run’s state read.',
       'A second finish naming another commit while one runs is refused RELEASE_FINISH_IN_FLIGHT.',
+      'On an ended run it records only what the record lacks, else it is refused RELEASE_FINISH_STANDS naming the finish that stands.',
     ],
     example: { commit: 'c82e7d7c3a339c5035efea3bcbb8b6f45c9510ee' },
     // forge, 2026-10-17..11-16: 129 of 548 finishes refused, most while the batch still waited on

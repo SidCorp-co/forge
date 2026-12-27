@@ -35,9 +35,11 @@ import {
 } from './change-request-roster.js';
 import type { RecordedVerification } from './channel.js';
 import { type CriterionReading, criterionReadingsAt } from './criterion-reading.js';
+import type { DraftHold } from './draft-hold.js';
 import { gapOf, releaseChangesOf, surfacesOf } from './landing-surfaces.js';
 import { pendingApprovalOf } from './pending-approval.js';
 import type { IssueFact, ReleaseFacts } from './release-facts.js';
+import type { ReleaseJob } from './release-job.js';
 import { noteSections } from './release-notes-view.js';
 import { releaseOwesOf } from './release-owes.js';
 import { releaseOwnerOf } from './release-owner.js';
@@ -93,6 +95,8 @@ export interface Part {
   draftDecidable: boolean;
   /** The production deploy its run parked for a person's confirm (`coolify-prod-gate.ts`, ISS-1096); null or absent where none waits. */
   prodConfirm?: { bindingId: string } | null;
+  draftHold?: DraftHold | null;
+  job?: ReleaseJob | undefined;
   /** Its run's metadata, which its production sites are read off (`release-sites.ts`, ISS-1077); absent on a draft. */
   runMetadata?: unknown;
 }
@@ -170,11 +174,15 @@ function headOf(p: Part): string | null {
   );
 }
 
+export function buildOfIssue(p: Part, issueId: string): string | null {
+  const head = p.mergeSteps?.find((step) => step.issueIds.includes(issueId))?.headSha;
+  return releaseBuildOf(p.state, head ?? headOf(p));
+}
+
 /** Each issue's criteria as this release counts them: on its build (`criterionReadingsAt`), which
  *  on a release that merges change requests is the head of the request delivering it. */
 function readingsOf(p: Part, s: Shared, issue: IssueFact): CriterionReading[] {
-  const head = p.mergeSteps?.find((step) => step.issueIds.includes(issue.id))?.headSha;
-  const build = releaseBuildOf(p.state, head ?? headOf(p));
+  const build = buildOfIssue(p, issue.id);
   // when it shipped: a reopen's void holds from the release that ships the fix (`judged-before-reopen.ts`)
   return criterionReadingsAt(issue, build, s.facts, p.version, p.releasedAt);
 }
@@ -476,6 +484,7 @@ export function detailOf(
     approvalRequired: s.required,
     unapproved: p.unapproved,
     attempts: p.attempts.map(attemptView),
+    ...(p.state === 'in_progress' ? { releaseJob: p.job ?? { state: 'none' as const } } : {}),
     // the run's own account: its finish's note, else what the record door took (ISS-1334)
     account: runAccountOf(p.runMetadata) ?? p.attempts.find((a) => a.account)?.account ?? null,
     cuts: p.cuts,

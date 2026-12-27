@@ -100,7 +100,7 @@ async function reopenedAllPassing() {
 describe('a criterion fail reopened it and every criterion passes again', () => {
   it('names the claim door, with the exact call, on each refused move', async () => {
     await reopenedAllPassing();
-    for (const to of ['closed', 'awaiting_release', 'in_progress']) {
+    for (const to of ['awaiting_release', 'in_progress']) {
       const why = refusal(await move(to));
       expect(why.detail, `${to}: ${why.code}`).toContain(`PATCH /api/issues/${issueId}`);
       expect(why.detail).toContain('`lease`');
@@ -114,6 +114,12 @@ describe('a criterion fail reopened it and every criterion passes again', () => 
         );
       }
     }
+  });
+
+  it('closes from reopen on those passes, nothing new having landed (ISS-2093 c10)', async () => {
+    await reopenedAllPassing();
+    const res = await move('closed');
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
   });
 
   it('reaches awaiting_release by following the advice: claim, move to in_progress, then on', async () => {

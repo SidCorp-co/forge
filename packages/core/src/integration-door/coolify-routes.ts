@@ -40,6 +40,7 @@ import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import {
   assertAttemptHoldsRun,
+  assertNoOtherJobHolds,
   coolifyDeliveryStatus,
   listApplicationsForIntegration,
   listCoolifyIntegrations,
@@ -61,6 +62,7 @@ const deployBodySchema = z
     targets: z.array(z.string().min(1).max(100)).min(1).max(5).optional(),
     /** Send it although the same run, binding and commit was already sent (ISS-1116). */
     redeploy: z.boolean().optional(),
+    overReleaseJob: z.uuid().optional(),
   })
   .strict()
   .refine((b) => !(b.targets && b.pipelineRunId), {
@@ -161,10 +163,16 @@ function registerCommandRoutes(routes: Routes): void {
     coolifyRun,
     zValidator('json', deployBodySchema),
     async (c) => {
-      const { targets, ...body } = c.req.valid('json');
+      const { targets, overReleaseJob, ...body } = c.req.valid('json');
       const projectId = c.req.param('projectId');
       // a release attempt a later one superseded deploys nothing (ISS-1410)
       await assertAttemptHoldsRun(c.req.header(JOB_ACT_HEADER), body.pipelineRunId ?? null);
+      await assertNoOtherJobHolds({
+        header: c.req.header(JOB_ACT_HEADER),
+        projectId,
+        runId: body.pipelineRunId ?? null,
+        overReleaseJob,
+      });
       return answer(c, () =>
         targets
           ? deployWebOnly({

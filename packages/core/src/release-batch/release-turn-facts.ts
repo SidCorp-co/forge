@@ -64,7 +64,10 @@ export function turnFor(p: Part, s: Shared, criteria: Weighed) {
     servedBy: laterCarrierOf(p, s.facts),
     required: s.required,
     approvalEnforced: s.approvalEnforced !== false,
-    standing: readReleaseStanding(p.runMetadata),
+    standing: p.draftHold
+      ? { settled: null, hold: p.draftHold.hold, promoted: null }
+      : readReleaseStanding(p.runMetadata),
+    joinedSinceHold: p.draftHold?.joined ?? [],
     production: s.production === true,
     approval: approvalFacts(p),
     approvers: s.approvers,
@@ -78,6 +81,7 @@ export function turnFor(p: Part, s: Shared, criteria: Weighed) {
     viewer: s.viewer,
     gates: p.gates.filter((g) => g.kind === 'blocker'),
     inFlight: inFlightStage(p.attempts),
+    job: p.job ?? null,
     prodConfirm: p.prodConfirm ?? null,
     confirmsProduction: s.confirmsProduction === true,
     testing: s.facts.judgedOn

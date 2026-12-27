@@ -11,6 +11,7 @@ import { issueDisplayIds } from '../issues/index.js';
 import { approvalRequired, readOwedPolicy, readReleasePath } from '../project-config/index.js';
 import { namesNoEnvironment } from './approval-evidence.js';
 import { changeRequestStates, label, mergeStepsOf } from './change-request-roster.js';
+import { holdingAt, readReleaseStanding } from './release-standing.js';
 import { tagOwedOf } from './release-tag-record.js';
 
 /** The next merge an accepted change-request release waits on. */
@@ -62,6 +63,17 @@ async function latestDecisions(runIds: readonly string[]) {
   return out;
 }
 
+export async function mergerOf(projectId: string): Promise<string> {
+  return whoOwes('release.merge', await readOwedPolicy(projectId)).by === 'person'
+    ? 'a person merges them on the host (release.mergedBy)'
+    : 'the project’s master merges them';
+}
+
+function mergeHeld(metadata: unknown, now: Date): boolean {
+  const { hold } = readReleaseStanding(metadata);
+  return hold?.act === 'standing.act.mergeInOrder' && holdingAt(hold, now) !== null;
+}
+
 /**
  * The accepted change-request releases of a project with a merge still to make, each naming the next
  * request in its declared order. A release is accepted when its latest approval is approved, or where
@@ -74,7 +86,10 @@ async function latestDecisions(runIds: readonly string[]) {
 export async function releaseMergesOwed(projectId: string): Promise<ReleaseMergeOwed[]> {
   // a person merges this project's requests on the host (`release.mergedBy`, ISS-1090): none is the master's
   if (whoOwes('release.merge', await readOwedPolicy(projectId)).by === 'person') return [];
-  const runs = (await runningReleases(projectId)).filter((r) => mergeStepsOf(r.metadata));
+  const now = new Date();
+  const runs = (await runningReleases(projectId)).filter(
+    (r) => mergeStepsOf(r.metadata) && !mergeHeld(r.metadata, now),
+  );
   if (runs.length === 0) return [];
   const [decisions, required] = await Promise.all([
     latestDecisions(runs.map((r) => r.id)),

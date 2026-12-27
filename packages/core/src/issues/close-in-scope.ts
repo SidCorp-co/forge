@@ -428,7 +428,7 @@ export async function inScopeGuard(
  * would say met in scope over none. Refused by name, naming the one add after landing
  * (`late-add.ts:lockReading`) as the way on; once it writes the rows, the close reads them as before.
  */
-async function criteriaTextUnread(ctx: GuardContext): Promise<GuardFault | null> {
+export async function criteriaTextUnread(ctx: GuardContext): Promise<GuardFault | null> {
   const [row] = (await ctx.executor.execute(sql`
     SELECT i.acceptance_criteria AS text,
            (SELECT count(*)::int FROM issue_criteria c
@@ -455,7 +455,7 @@ async function criteriaTextUnread(ctx: GuardContext): Promise<GuardFault | null>
  * A close that needs no scope read moves no criterion out, so an `unmet` sent with it would leave
  * every criterion live behind a 200; it is refused by name instead, and the close goes on without it.
  */
-function unmetUnread(ctx: GuardContext, because: string): GuardFault | null {
+export function unmetUnread(ctx: GuardContext, because: string): GuardFault | null {
   const sent = ctx.facts.closeScope?.unmet.length ?? 0;
   if (sent === 0) return null;
   return {

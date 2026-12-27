@@ -23,6 +23,7 @@ import { closeRunIfOneShot } from '../pipeline/index.js';
 import { abortedError, batchAborted, rewordStoredAbort } from './abort-stamp.js';
 import { assertApprovalAllowsAttempt } from './approvals.js';
 import { resolveReleaseSites } from './channel.js';
+import { assertEndedRunTakes } from './ended-finish.js';
 import { assertFinishable, finishReleaseBatch, readReleaseRun } from './finish.js';
 import {
   compareAndSet,
@@ -59,6 +60,7 @@ interface AcceptFinishOptions {
    * serving (ISS-1077). Required on a production of several sites; a production of one may leave it out.
    */
   sites?: SiteRecord[] | undefined;
+  note?: string | undefined;
 }
 
 interface AcceptFinishResult {
@@ -89,6 +91,8 @@ export async function acceptReleaseBatchFinish(
     // Before any record is answered: an aborted batch answers as aborted whatever its last
     // attempt wrote, so a record cannot stand in for the abort.
     if (batchAborted(run)) throw await abortedError(runId);
+    const sent = { commit, note: options.note, sites: options.sites };
+    if (await assertEndedRunTakes(runId, run, sent, actor)) continue;
     const current = readFinishRecord(run.metadata);
 
     if (current && isInFlight(current)) {
@@ -102,7 +106,6 @@ export async function acceptReleaseBatchFinish(
     }
     if (current?.state === 'finished') {
       if (run.status === 'running' || run.status === 'paused') await enqueue(runId);
-      // a finished batch is its record: a later commit named is evidence, compared with nothing
       return { runId, finish: current, started: false };
     }
 

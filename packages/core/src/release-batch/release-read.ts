@@ -18,7 +18,6 @@ import {
   readReleasePath,
 } from '../project-config/index.js';
 import { type ApprovalView, approvalsOfRuns, approvalViews } from './approvals.js';
-import { collectReleaseBlockers } from './blockers.js';
 import {
   changeRequestStates,
   mergeStepsOf,
@@ -32,27 +31,19 @@ import {
   resolveReleaseSites,
 } from './channel.js';
 import { pendingProdConfirmOf, productionAsksConfirm } from './coolify-prod-gate.js';
-import { draftGates } from './criteria-owed-gate.js';
-import { draftDecisionRefusal, standingDraftApproval } from './draft-approval.js';
-import { draftVersionOf } from './draft-version.js';
-import { shippedFailingOf, unapprovedOf } from './release-run-facts.js';
-
-// the Needs you read lists each project's releases: it primes their claimed gate rows at once
-
 import { readFinishRecord } from './finish-record.js';
 import { readLandingReadings } from './landing-surfaces.js';
-import { draftNaming, readReleaseNaming } from './naming.js';
+import { readReleaseNaming } from './naming.js';
 import { RECORDED_VERIFICATIONS } from './plan.js';
 import { draftPromotionViewOf, promotionViewOf } from './promotion-release.js';
-import { waitingIssueIds } from './queries.js';
-import { recordedButBare } from './record-no-criteria.js';
 import { refuseRelease } from './refuse.js';
 import { continuationOf, fillCuts, type ReleaseLines, releaseLinesOf } from './release-cuts.js';
 import { releaseDecidersOf } from './release-deciders.js';
 import { loadReleaseFacts } from './release-facts.js';
 import { heldViewsOf } from './release-held.js';
 import { deploysFromOf, heldFactsOf, productionDeclared } from './release-held-facts.js';
-import { readReleaseOwes } from './release-owes.js';
+import { releaseJobsOf } from './release-job.js';
+import { type DraftPart, placeDraft, weighDraft } from './release-read-draft.js';
 import {
   detailOf,
   type Part,
@@ -62,12 +53,16 @@ import {
   type WeighedIssue,
   weighedOf,
 } from './release-read-views.js';
+import { shippedFailingOf, unapprovedOf } from './release-run-facts.js';
+
+// the Needs you read lists each project's releases: it primes their claimed gate rows at once
+
 import { releaseTagOf } from './release-tag-record.js';
 import type { ViewerFacts } from './release-view.js';
 import { type CorrectionEntry, correctionsIn, correctionViews } from './shipped-in-correct.js';
 import { parseReleaseVersion, RELEASE_VERSION_SHAPE } from './version.js';
 import type { LineageRun } from './version-rule.js';
-import { currentReleaseVersion, decideRosterVersion, readLineage } from './version-store.js';
+import { currentReleaseVersion, readLineage } from './version-store.js';
 import {
   attemptsOf,
   issueIdsOf,
@@ -76,68 +71,6 @@ import {
   versionRuns,
   versionStatus,
 } from './versions.js';
-
-export interface DraftPart {
-  part: Part;
-  /** The attempt the next cut re-cuts, where it re-cuts one. */
-  recutOf: string | null;
-}
-
-/**
- * The draft placed among the releases: its roster and the version it would wear, its gates, naming
- * and approval left unread until `weighDraft` (ISS-1070). A read that never shows the draft, such as
- * the newest shipped, places it, since the release it re-cuts folds into it, and weighs nothing more.
- */
-export async function placeDraft(projectId: string): Promise<DraftPart | null> {
-  const waiting = await waitingIssueIds(projectId);
-  const owed = new Set(await recordedButBare(projectId, waiting));
-  const ids = waiting.filter((id) => !owed.has(id));
-  if (ids.length === 0) return null;
-  const decision = await decideRosterVersion(projectId, ids);
-  return {
-    recutOf: 'recutOf' in decision ? decision.recutOf.id : null,
-    part: {
-      version: draftVersionOf(decision),
-      runId: null,
-      state: 'draft',
-      issueIds: ids,
-      openedAt: null,
-      releasedAt: null,
-      attempts: [],
-      approvals: [],
-      gates: [],
-      verification: null,
-      commit: null,
-      cuts: [],
-      continuedAs: null,
-      naming: null,
-      mergeSteps: null,
-      landedOn: null,
-      shippedFailing: null,
-      unapproved: null,
-      tag: null,
-      draftApproval: null,
-      draftDecidable: false,
-    },
-  };
-}
-
-/** A placed draft's gates, naming and approval, read onto its part. */
-export async function weighDraft(projectId: string, part: Part): Promise<void> {
-  const ids = part.issueIds;
-  const [report, admins, owes, naming, draftApproval, refused] = await Promise.all([
-    collectReleaseBlockers(projectId, { issueIds: ids, door: 'batch' }),
-    holderNames('project.admin', projectId),
-    readReleaseOwes(projectId, ids),
-    draftNaming(projectId, part.version),
-    standingDraftApproval(projectId, part.version, ids),
-    draftDecisionRefusal(projectId, part.version),
-  ]);
-  part.gates = await draftGates(projectId, ids, report, admins, owes);
-  part.naming = naming;
-  part.draftApproval = draftApproval;
-  part.draftDecidable = refused === null;
-}
 
 /** The draft placed and weighed: what one release's record reads. */
 async function draftPart(projectId: string): Promise<DraftPart | null> {
@@ -345,11 +278,12 @@ export async function weighWentOut(
   required: boolean,
 ): Promise<Part[]> {
   const ids = placed.flatMap((p) => (p.runId ? [p.runId] : []));
-  const [runs, deploysFrom, attempts, rows] = await Promise.all([
+  const [runs, deploysFrom, attempts, rows, jobsBy] = await Promise.all([
     releaseRunsByIds(projectId, ids),
     deploysFromOf(projectId),
     attemptsOf(ids),
     approvalsOfRuns(ids),
+    releaseJobsOf(ids),
   ]);
   const approvals = await approvalViews(rows);
   const byId = new Map(runs.map((r) => [r.id, r]));
@@ -364,6 +298,7 @@ export async function weighWentOut(
         required,
         deploysFrom,
       ),
+      job: jobsBy.get(run.id),
       continuedAs: p.continuedAs,
     };
   });
@@ -381,17 +316,22 @@ export async function runParts(
     requiredRead,
   ]);
   const ids = runs.map((r) => r.id);
-  const [attempts, rows] = await Promise.all([attemptsOf(ids), approvalsOfRuns(ids)]);
+  const [attempts, rows, jobsBy] = await Promise.all([
+    attemptsOf(ids),
+    approvalsOfRuns(ids),
+    releaseJobsOf(ids),
+  ]);
   const approvals = await approvalViews(rows);
-  return runs.map((run) =>
-    runPart(
+  return runs.map((run) => ({
+    ...runPart(
       run,
       attempts.filter((a) => a.runId === run.id),
       approvals.filter((a) => a.runId === run.id),
       required,
       deploysFrom,
     ),
-  );
+    job: jobsBy.get(run.id),
+  }));
 }
 
 const REWORKED: IssueLandingReading = {

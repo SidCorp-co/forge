@@ -251,7 +251,7 @@ describe('a release of a project that names its testing environment', () => {
       judgedOn: 'dev',
     });
     expect(both.verdicts).toMatchObject({
-      fix: "Deploy the commit it ships to dev, and have the project's judge pass each there, on the build dev serves. Have a reviewer run pass each code property on the diff.",
+      fix: "Deploy the commit it ships to dev, and have the project's judge pass each there, on the build dev serves. Where only production can show a criterion, record a decision on its issue that it is judged after release, with why. Have a reviewer run pass each code property on the diff.",
     });
   });
 
@@ -264,7 +264,7 @@ describe('a release of a project that names its testing environment', () => {
     });
     expect(answers.verdicts).toMatchObject({
       gap: 'Not proven: ISS-1 criterion 1 (Not judged on dev).',
-      fix: "Deploy the commit it ships to dev, and have the project's judge pass each there, on the build dev serves.",
+      fix: "Deploy the commit it ships to dev, and have the project's judge pass each there, on the build dev serves. Where only production can show a criterion, record a decision on its issue that it is judged after release, with why.",
     });
   });
 });

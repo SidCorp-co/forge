@@ -29,6 +29,7 @@ import { assertDeclaredGate, gateAtProduction } from './declared-gate.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import { assertHeadNotTagged } from './head-already-tagged.js';
 import { landedOnTargetOf } from './landed-on-target.js';
+import { mergerOf } from './merges-owed.js';
 import { carryNaming } from './naming.js';
 import { RELEASE_BATCH_SKILL, releaseBranches } from './plan.js';
 import type { NamedPromotionRead } from './promotion-named.js';
@@ -414,7 +415,7 @@ async function cutChangeRequestRelease(
       evidence: {
         commit: evidenceCommit,
         reading: (steps.length > 0
-          ? `Merges ${order} into ${into}, in this order, once approved.${onBranch}`
+          ? `Merges ${order} into ${into}, in this order, once approved: ${await mergerOf(projectId)}.${onBranch}`
           : `Nothing to merge: every issue is already on ${into}. Approving closes them.`
         ).slice(0, 500),
       },

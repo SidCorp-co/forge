@@ -14,17 +14,17 @@ import { readEndedRunHolds } from './ended-claims.js';
 import { landingRecordsOf } from './landing-records.js';
 import { fillCuts, readCuts, releaseLinesOf } from './release-cuts.js';
 import {
-  placeDraft,
   placeParts,
   productionOf,
   runParts,
   sharedFor,
-  weighDraft,
   weighWentOut,
   wentOutParts,
 } from './release-read.js';
-import { type Part, summaryOf } from './release-read-views.js';
+import { placeDraft, weighDraft } from './release-read-draft.js';
+import { buildOfIssue, type Part, summaryOf } from './release-read-views.js';
 import type { ViewerFacts } from './release-view.js';
+import { rosterJudgedAt } from './roster-judgement.js';
 import { currentReleaseVersion, readLineage } from './version-store.js';
 
 export async function listReleases(
@@ -140,7 +140,7 @@ async function summariseWentOut(
   projectId: string,
   viewer: ViewerFacts | null,
   pick: (wentOut: Part[]) => Part[],
-): Promise<{ releases: ReleaseSummary[]; current: string | null }> {
+): Promise<{ releases: ReleaseSummary[]; current: string | null; parts: Part[] }> {
   const [required, current] = await Promise.all([
     approvalRequired(projectId),
     currentReleaseVersion(projectId),
@@ -163,7 +163,7 @@ async function summariseWentOut(
     true,
   );
   await fillCuts(projectId, parts, placed.groupOf, shared.facts.cutters);
-  return { releases: parts.map((p) => summaryOf(p, shared)), current };
+  return { releases: parts.map((p) => summaryOf(p, shared)), current, parts };
 }
 
 /** The newest `limit` releases that went out, newest first: `GET releases/shipped?limit=n`. */
@@ -176,16 +176,47 @@ export async function listShippedReleases(
   return { releases };
 }
 
-/**
- * The newest release that shipped to production, weighed as the list weighs it, or null where none
- * has: what its master owes a live verdict on (ISS-1200, `masters/owed-live-checks.ts`).
- */
-export async function latestShippedRelease(projectId: string): Promise<ReleaseSummary | null> {
-  const { releases } = await summariseWentOut(projectId, null, (out) => {
-    const shipped = out.find((p) => p.state === 'shipped');
-    return shipped ? [shipped] : [];
-  });
-  return releases[0] ?? null;
+const OWES_JUDGEMENT_WITHIN_MS = 72 * 60 * 60_000;
+const OWES_JUDGEMENT_AT_MOST = 5;
+
+export interface ShippedForJudging {
+  release: ReleaseSummary;
+  judgedAt: string | null;
+  /** The commit this release counts each issue's verdicts on, by issue id; absent where it names none. */
+  builds: ReadonlyMap<string, string>;
+}
+
+function buildsOf(release: ReleaseSummary, part: Part): Map<string, string> {
+  const ids = release.contents.flatMap((g) => g.issues.map((i) => i.id));
+  return new Map(
+    ids.flatMap((id) => {
+      const sha = buildOfIssue(part, id);
+      return sha ? [[id, sha] as const] : [];
+    }),
+  );
+}
+
+/** The newest shipped release, and those of three days a newer ship overtook (ISS-1682). */
+export async function shippedForJudging(
+  projectId: string,
+  now: Date = new Date(),
+): Promise<ShippedForJudging[]> {
+  const since = now.getTime() - OWES_JUDGEMENT_WITHIN_MS;
+  const { releases, parts } = await summariseWentOut(projectId, null, (out) =>
+    out
+      .filter((p) => p.state === 'shipped')
+      .filter((p, n) => n === 0 || (p.releasedAt?.getTime() ?? 0) >= since)
+      .slice(0, OWES_JUDGEMENT_AT_MOST),
+  );
+  const judged = await rosterJudgedAt(
+    projectId,
+    releases.map((r) => r.version),
+  );
+  return releases.map((release, i) => ({
+    release,
+    judgedAt: judged.get(release.version) ?? null,
+    builds: buildsOf(release, parts[i] as Part),
+  }));
 }
 
 /**

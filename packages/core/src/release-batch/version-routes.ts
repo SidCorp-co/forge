@@ -1,5 +1,5 @@
 import { REASON_PARAGRAPH_MAX } from '@forge/contracts/comments';
-import { ReleaseNamingSchema } from '@forge/contracts/release-notes';
+import { ReleaseNamingSchema, ReleaseNotesWriteSchema } from '@forge/contracts/release-notes';
 import { ReleaseRangeDryRunBodySchema } from '@forge/contracts/release-range-dry-run';
 import { RELEASES_SHIPPED_MAX } from '@forge/contracts/releases';
 import { Hono } from 'hono';
@@ -22,6 +22,7 @@ import { releaseViewerOf, requireReleaseActAs } from './cut-as.js';
 import { SETTLES_BY_MASTER_ACT } from './declarations.js';
 import { harmBlocks, irreversibleHarmIn } from './irreversible-harm.js';
 import { nameReleaseAs } from './naming.js';
+import { correctReleaseNote } from './notes-correction.js';
 import { findReleaseBatchRun } from './queries.js';
 import { rangeDryRun } from './range-dry-run.js';
 import { listReleases, listShippedReleases } from './release-list-read.js';
@@ -325,6 +326,43 @@ releaseVersionRoutes.post(
     ),
   ),
   (c) => c.json(rangeDryRun(c.req.valid('json').changes)),
+);
+
+const noteCorrectionSchema = z.strictObject({
+  issueId: z.uuid(),
+  releaseNotes: ReleaseNotesWriteSchema,
+  reason: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX),
+});
+
+releaseVersionRoutes.post(
+  '/:projectId/releases/:version/note-corrections',
+  versionParam,
+  requiresOnParam('project.admin', 'projectId'),
+  zValidator(
+    'json',
+    noteCorrectionSchema,
+    invalid(
+      'the correction is { issueId, releaseNotes: { section, title?, userFacing, technical? }, reason }',
+      'RELEASE_NOTE_CORRECTION_SHAPE',
+    ),
+  ),
+  async (c) => {
+    const { projectId, version } = c.req.valid('param');
+    try {
+      const out = await correctReleaseNote({
+        projectId,
+        version,
+        ...c.req.valid('json'),
+        userId: c.get('userId'),
+        agency: restActor(c).agency,
+      });
+      return c.json(out, 201);
+    } catch (err) {
+      if (err instanceof RefusalError)
+        return refused(c, err.refusals, 'RELEASE_NOTE_CORRECTION_REFUSED');
+      throw err;
+    }
+  },
 );
 
 const rosterJudgementSchema = z.strictObject({

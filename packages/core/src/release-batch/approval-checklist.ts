@@ -45,7 +45,7 @@ export interface ApprovalFacts {
   /** Each carried issue by its key, the requirement it serves at that requirement's revision. */
   carried: { issue: string; requirement: { key: string; revision: number | null } | null }[];
   /** Every carried criterion not proven, with its standing's words, or why its pass or short does not count. */
-  unproven: { issue: string; n: number; standing: string }[];
+  unproven: { issue: string; n: number; standing: string; afterRelease?: true }[];
   verdictsRequired: boolean;
   /** The testing environment a carried criterion is proven on (REQ-36 BC-18); null where a commit verdict counts. */
   judgedOn: string | null;
@@ -63,7 +63,10 @@ function verdictsFix(f: Pick<ApprovalFacts, 'unproven' | 'judgedOn'>): string {
       ? "Have the project's judge pass each on the commit it ships."
       : `Deploy the commit it ships to ${f.judgedOn}, and have the project's judge pass each there, on the build ${f.judgedOn} serves.`;
   const review = 'Have a reviewer run pass each code property on the diff.';
-  return [judgeOwed ? judge : null, reviewOwed ? review : null].filter(Boolean).join(' ');
+  const later = judgeOwed
+    ? 'Where only production can show a criterion, record a decision on its issue that it is judged after release, with why.'
+    : null;
+  return [judgeOwed ? judge : null, later, reviewOwed ? review : null].filter(Boolean).join(' ');
 }
 
 /** The record answers of the release approval checklist, from what the release carries. */
@@ -95,17 +98,29 @@ export function approvalAnswersOf(f: ApprovalFacts): RecordAnswers {
               .slice(0, 2000),
           };
         })();
+  const owed = f.unproven.filter((u) => !u.afterRelease);
+  const later = f.unproven.filter((u) => u.afterRelease);
+  const afterwards =
+    later.length === 0
+      ? ''
+      : ` Judged after release, on what production serves: ${later.map((u) => `${u.issue} criterion ${u.n}`).join('; ')}.`;
   const verdicts: RecordAnswer = !f.verdictsRequired
     ? { value: 'Not asked: this project judges criteria on the running build after release.' }
-    : f.unproven.length > 0
+    : owed.length > 0
       ? {
-          gap: `Not proven: ${f.unproven.map((u) => `${u.issue} criterion ${u.n} (${u.standing})`).join('; ')}.`.slice(
+          gap: `Not proven: ${owed.map((u) => `${u.issue} criterion ${u.n} (${u.standing})`).join('; ')}.`.slice(
             0,
             2000,
           ),
-          fix: verdictsFix(f),
+          fix: verdictsFix({ ...f, unproven: owed }),
         }
-      : { value: 'Every carried criterion is proven.' };
+      : {
+          value:
+            `${later.length === 0 ? 'Every carried criterion is proven.' : 'Every other carried criterion is proven.'}${afterwards}`.slice(
+              0,
+              2000,
+            ),
+        };
   return { carried, verdicts };
 }
 
@@ -185,6 +200,7 @@ export async function approvalFactsOf(
           issue: i.key,
           n: c.n,
           standing: c.unverified ?? CRITERION_STANDING_LABELS[c.standing].toLowerCase(),
+          ...(c.afterRelease ? { afterRelease: true as const } : {}),
         }));
     }),
     criteria: ordered.flatMap((i) => i.criteria.map((c) => ({ issue: i.key, n: c.n }))),
@@ -247,12 +263,13 @@ export async function approvalChecklistRefusals(
     return { refusals: given.refusals.map((r) => ({ ...r, path: '/reason' })), carried: [] };
   const carriedKeys = new Set(resolved.carried.map(keyOf));
   const owed = facts.unproven.filter((u) => !carriedKeys.has(keyOf(u)));
+  const gapOwed = owed.some((u) => !u.afterRelease);
   const evaluated = evaluateChecklist(RELEASE_APPROVAL_CHECKLIST, {
     given: given.answers,
     // what is still owed names the gap; where nothing is, the full list reads as the gap the carry waives
-    record: approvalAnswersOf(owed.length > 0 ? { ...facts, unproven: owed } : facts),
+    record: approvalAnswersOf(gapOwed ? { ...facts, unproven: owed } : facts),
   });
-  const judged = owed.length > 0 ? evaluated : carriedEvaluation(evaluated, resolved.carried);
+  const judged = gapOwed ? evaluated : carriedEvaluation(evaluated, resolved.carried);
   const refusals: ChecklistRefusal[] = checklistRefusals(judged).map((r) =>
     r.question === 'reason' ? { ...r, path: '/reason' } : r,
   );

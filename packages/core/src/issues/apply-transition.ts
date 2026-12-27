@@ -6,6 +6,7 @@ import {
   type IssueTransitionRefusalCode,
   PARK_STATUSES,
 } from '@forge/contracts/issue-machine';
+import type { OutboxActor } from '@forge/contracts/outbox-events';
 import type { QuestionAboutRequest, WaitsOnParty } from '@forge/contracts/questions';
 import { releaseThroughChangeRequests } from '@forge/contracts/releases';
 import type { DefectEvidence, ReopenCause } from '@forge/contracts/stalls';
@@ -31,6 +32,7 @@ import { expireBlocksEdgesOnDrop, type UnblockedDependent } from './drop-cascade
 import { postDropUnblockNotices } from './drop-unblock.js';
 import { afterDropUndo, type DropUndo, dropUndoVerdict } from './drop-undo.js';
 import { supersedeMergeOnReopen } from './merge-record.js';
+import type { ObservedMerge } from './observed-merges.js';
 import {
   type AwaitedDesignRef,
   mintParkQuestion,
@@ -50,6 +52,7 @@ import {
 import { moveOf, recordMove } from './record-events/kernel-records.js';
 import { refuseOffRecoveryEdge } from './recovery-move.js';
 import { reopenCauseOf } from './reopen-cause.js';
+import { restoreClearedLanding } from './reopen-close.js';
 import { aboutsItem, stallsOfMove } from './stalls.js';
 import { stepAfter } from './step-after.js';
 import { edgeFault, reasonFault } from './transition-faults.js';
@@ -289,14 +292,13 @@ async function supersedeOnReopen(
   actor: TransitionActor,
 ): Promise<void> {
   if (!releaseThroughChangeRequests((await readProjectDocument(projectId))?.document)) return;
-  await supersedeMergeOnReopen(tx, {
-    issueId,
-    actor:
-      actor.type === 'user'
-        ? { type: 'user', id: actor.id, agency: actorAgency(actor) }
-        : { type: 'device', id: actor.id, agency: 'agent' },
-  });
+  await supersedeMergeOnReopen(tx, { issueId, actor: outboxActorOf(actor) });
 }
+
+const outboxActorOf = (actor: TransitionWriteInput['actor']): OutboxActor =>
+  actor.type === 'user'
+    ? { type: 'user', id: actor.id, agency: actorAgency(actor) }
+    : { type: 'device', id: actor.id, agency: 'agent' };
 
 async function executeTransitionWrite(input: TransitionWriteInput): Promise<TransitionWriteResult> {
   const { issue, fromStatus, toStatus, actor, options, recovering } = input;
@@ -311,12 +313,14 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
     from: fromStatus,
     to: toStatus,
     unmet: options.unmet,
+    actor: outboxActorOf(actor),
   });
   const failReturned: { note: string | null } = { note: null };
   const dropUndone: { value: DropUndo | null } = { value: null };
   const closeMoves: { moves: MovedCriterion[] } = { moves: [] };
   const closeJudge = toStatus === 'closed' ? await readJudge(issue.projectId) : null;
   let movedOut: string[] = [];
+  const restoreLanding: { merge: ObservedMerge | null } = { merge: null };
   const parked: { question: ParkQuestion | null } = { question: null };
   const write = (exec: KernelExecutor) =>
     transition(exec, ISSUE_MACHINE, {
@@ -348,6 +352,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         recoveringRunId: options.recoveringRunId,
         failReturned,
         closeMoves,
+        restoreLanding,
         undo: options.undo,
         dropUndone,
       }),
@@ -357,6 +362,9 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
           throw transitionRefused('ISSUE_ARCHIVED', archiveRefusal, { to: toStatus });
         }
         await options.beforeStatusWrite?.(tx);
+        if (restoreLanding.merge) {
+          await restoreClearedLanding(tx, issue.id, restoreLanding.merge, outboxActorOf(actor));
+        }
         if (requiresAuthoredReason(fromStatus, toStatus)) {
           await postTransitionReasonComment(
             {

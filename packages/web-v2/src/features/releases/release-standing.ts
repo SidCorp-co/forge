@@ -15,7 +15,7 @@ export interface ReleaseStanding {
   next: string | null;
 }
 
-type Standing = Pick<ReleaseDetail, "state" | "releasedAt" | "approval" | "approvalRequired" | "production" | "ownerDeploys" | "deployed" | "verified" | "landedOn">;
+type Standing = Pick<ReleaseDetail, "state" | "releasedAt" | "approval" | "approvalRequired" | "production" | "ownerDeploys" | "deployed" | "verified" | "landedOn" | "waitingOn">;
 
 function statusOf(r: Standing, t: Copy, date: (iso: string) => string): string {
   if (r.state === "shipped" && r.ownerDeploys) {
@@ -53,7 +53,9 @@ function nextOf(r: Standing, t: Copy, goesSomewhere: boolean): string | null {
   if (ENDED.includes(r.state)) return t("releases.standing.next.cutAgain");
   if (r.state === "returned") return t("releases.standing.next.returned");
   // a release the owner deploys ends at its last merge: once accepted, the agent merges it
-  if (r.ownerDeploys && r.state === "in_progress") return t("releases.standing.next.merging");
+  if (r.ownerDeploys && r.state === "in_progress") {
+    return t(r.waitingOn.says.rule.key === "releases.rule.personMerges" ? "releases.standing.next.personMerges" : "releases.standing.next.merging");
+  }
   // a release with nowhere to go is refused at its cut and at its approval alike, so that comes first
   if (!goesSomewhere) return t(r.state === "draft" ? "releases.standing.next.environmentThenCut" : "releases.standing.next.environment");
   if (r.state === "draft") return t("releases.standing.next.cut");

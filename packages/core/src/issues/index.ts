@@ -312,6 +312,7 @@ export {
   voidedUpTo,
 } from './release-evidence.js';
 export { releaseHoldWords, WORDED_RELEASE_HOLDS } from './release-hold-words.js';
+export { replaceReleaseNote } from './release-notes-correction.js';
 export { releaseNotesOf, releaseRecordGaps } from './release-record-required.js';
 export { provideReleasedLineReads } from './released-line-reads.js';
 export { provideRequestHeadPort } from './request-head-port.js';

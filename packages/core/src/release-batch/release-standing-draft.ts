@@ -101,16 +101,12 @@ export async function declareDraftLive(args: {
   const { projectId, version, userId, body } = args;
   const owed = args.production ? null : await draftOwesCriteria(projectId, args.issueIds);
   if (body.decision !== 'live') {
-    if (owed) {
-      throw refuseRelease(
-        'RELEASE_STANDING_DRAFT',
-        `Release ${version} is a draft with no cut and no run, so a \`${body.decision}\` decision has nothing to be written on. ${await criteriaOwedSentence(owed)}`,
-        '/decision',
-      );
-    }
+    const way = owed
+      ? await criteriaOwedSentence(owed)
+      : `A draft whose work production already serves is declared \`live\` (${STANDING_BODY_HINT}); one with work still to ship is cut, or held.`;
     throw refuseRelease(
       'RELEASE_STANDING_DRAFT',
-      `Release ${version} is a draft with no cut and no run, so a \`${body.decision}\` decision has nothing to be written on: a draft whose work production already serves is declared \`live\` (${STANDING_BODY_HINT}), and one with work still to ship is cut.`,
+      `Release ${version} is a draft with no cut and no run, so a \`${body.decision}\` decision has nothing to be written on. A draft takes \`hold\`, \`lift\` and \`live\`. ${way}`,
       '/decision',
     );
   }
@@ -125,7 +121,7 @@ export async function declareDraftLive(args: {
         : '';
     throw refuseRelease(
       'RELEASE_LIVE_NO_PRODUCTION',
-      `This project declares no production environment, so no release of it is declared live there: nothing is served that a live declaration could name. Declare production in the project document, or record the release (POST /api/projects/${projectId}/release-records), which reads it as released, not deployed.${way}`,
+      `This project declares no production environment, so no release of it is declared live there: nothing is served that a live declaration could name. Declare production in the project document, or record the release (POST /api/projects/${projectId}/release-records), which reads it as released, not deployed. Where some or all of its issues shipped under another version, record each under the one that shipped it (POST /api/projects/${projectId}/shipped-in-records with its issueId, version and evidence).${way}`,
     );
   }
   const notes = await rosterNotes(args.issueIds);
@@ -138,7 +134,7 @@ export async function declareDraftLive(args: {
         '/carried',
       );
     }
-    if ((await shippedVersions(projectId, c.version)).length === 0) {
+    if (c.version !== null && (await shippedVersions(projectId, c.version)).length === 0) {
       throw refuseRelease(
         'RELEASE_SHIPPED_IN_UNKNOWN',
         `No release ${c.version} shipped on this project, so ${c.issueId} cannot be recorded under it. Write that release first (POST /api/projects/${projectId}/release-records with its version and the issues it carried), then declare again; nothing was written.`,
@@ -154,6 +150,7 @@ export async function declareDraftLive(args: {
   const keyOf = (id: string) => keys.get(id) ?? id;
   const closed: string[] = [];
   const failed: { id: string; reason: string }[] = [];
+  const unshipped: { issueId: string; key: string }[] = [];
   let runId = '';
   if (rest.length > 0) {
     const done = await recordPerformedRelease({
@@ -176,15 +173,16 @@ export async function declareDraftLive(args: {
         projectId,
         issueId: c.issueId,
         version: c.version,
-        evidence: `declared live under ${version} and carried by ${c.version}: ${body.why}; ${body.evidence}`,
+        evidence: `declared live under ${version} and ${c.version === null ? 'held by no shipped release' : `carried by ${c.version}`}: ${body.why}; ${body.evidence}`,
         userId,
       });
-      if (r.closed) {
+      if (r.version === null) unshipped.push({ issueId: c.issueId, key: keyOf(c.issueId) });
+      else if (r.closed) {
         closed.push(c.issueId);
         closedUnder.push({
           issueId: c.issueId,
           key: keyOf(c.issueId),
-          version: c.version,
+          version: r.version,
           runId: r.runId,
         });
         runId ||= r.runId;
@@ -197,6 +195,6 @@ export async function declareDraftLive(args: {
   return {
     version,
     standing: { settled: null, hold: null, promoted: null },
-    recorded: { runId, closed, failed, closedUnder, notes },
+    recorded: { runId, closed, failed, closedUnder, unshipped, notes },
   };
 }

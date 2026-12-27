@@ -224,6 +224,7 @@ describe('a close still holds on what fails or is pending (ISS-1638)', () => {
       const id = await landed(['orders list the store']);
       await judged(id, 1, 'fail');
       await reopened(id);
+      await rows(sql`UPDATE issues SET merged_at = clock_timestamp() WHERE id = ${id}`);
       return id;
     }));
 

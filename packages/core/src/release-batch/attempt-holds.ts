@@ -11,7 +11,7 @@
 // cancelled before it started never ran, and the live earlier attempt still holds the run.
 
 import { JOB_ACT_HEADER } from '@forge/contracts/jobs';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { jobs } from '../db/schema.js';
 import { refuseRelease } from './refuse.js';
@@ -152,7 +152,10 @@ export async function assertAttemptHoldsRun(
 }
 
 /** Every release job on `runId`, newest first. */
-async function releaseJobsOn(runId: string): Promise<ReleaseAttempt[]> {
+async function releaseJobsOn(
+  runId: string,
+  projectId?: string,
+): Promise<Array<ReleaseAttempt & { sessionId: string | null }>> {
   const rows = await db
     .select({
       id: jobs.id,
@@ -161,11 +164,32 @@ async function releaseJobsOn(runId: string): Promise<ReleaseAttempt[]> {
       cancellationRequested: jobs.cancellationRequested,
       attempts: jobs.attempts,
       dispatchedAt: jobs.dispatchedAt,
+      sessionId: jobs.agentSessionId,
     })
     .from(jobs)
-    .where(eq(jobs.pipelineRunId, runId))
+    .where(
+      and(eq(jobs.pipelineRunId, runId), projectId ? eq(jobs.projectId, projectId) : undefined),
+    )
     .orderBy(desc(jobs.queuedAt), desc(jobs.createdAt));
   return rows
     .filter((r) => r.type === 'release_batch')
     .map(({ type: _type, ...attempt }) => attempt);
+}
+
+export async function assertNoOtherJobHolds(args: {
+  header: string | undefined;
+  projectId: string;
+  runId: string | null;
+  overReleaseJob: string | undefined;
+}): Promise<void> {
+  const { runId, overReleaseJob } = args;
+  if (!runId) return;
+  const [holder] = (await releaseJobsOn(runId, args.projectId)).filter(started);
+  if (!holder || !holds(holder) || holder.status === 'done') return;
+  if (args.header?.trim() === holder.id || overReleaseJob === holder.id) return;
+  throw refuseRelease(
+    'RELEASE_DEPLOY_JOB_HOLDS',
+    `Nothing was deployed. Release run ${runId} is being worked by its release ${named(holder)}${holder.sessionId ? `, session ${holder.sessionId},` : ''} since ${holder.dispatchedAt?.toISOString()}, which deploys its own run. Leave the deploy to it; to deploy beside it on purpose, send this again with "overReleaseJob": "${holder.id}".`,
+    '/pipelineRunId',
+  );
 }

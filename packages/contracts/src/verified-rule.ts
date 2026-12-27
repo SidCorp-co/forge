@@ -151,13 +151,15 @@ const notTheJudges = (v: JudgedVerdict, judge: VerifiedJudge | null) =>
 
 /**
  * Of verdicts newest first, the one a criterion stands on: the newest, unless it is not a judge's
- * (`notTheJudges`), then the newest judge's where there is one. A newer verdict that is not a judge's
- * does not take a judge's older one away; a fail is everyone's, so it is never read past.
+ * (`notTheJudges`), then the newest judge's where there is one; a fail is everyone's, never read past.
+ * A `skipped` takes no judge's `pass` or `fail` away (ISS-2220).
  */
 export function judgesVerdict<V extends JudgedVerdict>(
 	newestFirst: readonly V[],
 	judge: VerifiedJudge | null,
 ): V | undefined {
+	const said = newestFirst.find((v) => v.verdict !== "skipped" && !notTheJudges(v, judge));
+	if (said?.verdict === "pass" || said?.verdict === "fail") return said;
 	const [latest, ...earlier] = newestFirst;
 	if (!latest || !notTheJudges(latest, judge)) return latest;
 	return earlier.find((v) => !notTheJudges(v, judge)) ?? latest;
