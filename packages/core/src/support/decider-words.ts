@@ -1,6 +1,4 @@
-// The decider's own words where they pick none of a question's options (ISS-2282, ISS-2217 c2): the
-// room agent cites their message, and the words are recorded as a decision for that question, which
-// is the evidence an answer outside the options carries (`questions/answer-source.ts`).
+// Words outside a question's options are answered only with the person's own, recorded (ISS-2282).
 
 import { isStewardDecisionQuestion } from '@forge/contracts/steward';
 import { eq } from 'drizzle-orm';
@@ -9,7 +7,6 @@ import { users } from '../db/schema-auth.js';
 import { agentQuestions, isChoiceStep, type QuestionStep } from '../db/schema-questions.js';
 import { supportRoomDecisions } from '../db/schema-support-decisions.js';
 
-/** Whether a round takes words outside its options: gates, permission prompts and steward decisions take a listed one. */
 export function takesWordsOutside(step: QuestionStep, originKind: string | undefined): boolean {
   return (
     isChoiceStep(step) &&

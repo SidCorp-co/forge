@@ -21,8 +21,6 @@ import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/owed-reach.ts
 // @direct-test-of packages/core/src/support/post-reach.ts
-// ISS-2288 c106 (FB-1434): a waiting room message is owed only to a project that can post in its room
-// now, by the rule the post door refuses on.
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 180_000 });
 
@@ -83,8 +81,7 @@ beforeAll(async () => {
   await addProjectMember(second, w.ownerId, 'owner');
   await bindTestRunner(second, w.box.deviceId);
   await bindOps(first, chat.rid3);
-  // two bindings on one group, as sid-email had: the write door refuses a second answerer, so the
-  // second is bound elsewhere and pointed at the group after
+  // the write door refuses a second answerer, so the second binding is pointed here after
   await bindOps(second, 'GRPspare');
   await db.execute(
     sql`UPDATE integration_bindings SET config = jsonb_set(config, '{rids}', ${JSON.stringify([chat.rid3])}::jsonb) WHERE id = ${bindings.get(second)}::uuid`,

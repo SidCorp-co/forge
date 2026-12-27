@@ -179,7 +179,6 @@ describe('ISS-916: an owner’s answer reaches a question he owes, wherever he w
     expect(code(outs[1])).toBe('SUPPORT_ANSWER_SOURCE');
   });
 
-  // ISS-2217 c2: the person who owes a choice answers in words that pick none of its options
   it('records the decider’s cited words outside the options, and clears the wait', async () => {
     const { askQuestion } = await import('../../src/questions/index.js');
     const issue = await createTestIssue(w.projectId, w.ownerId, ++seq, {

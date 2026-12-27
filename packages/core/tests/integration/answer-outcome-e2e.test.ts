@@ -478,7 +478,6 @@ describe('an answer leaves its record on the issue it stopped', () => {
   });
 });
 
-// ISS-2153 c1: the answer's own response names what became of the park, a refusal included
 describe('the answer response names the resume', () => {
   it('returns a park left at reopen to it, and names a refused resume at its top level', async () => {
     const { db } = await import('../../src/db/client.js');

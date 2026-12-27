@@ -18,7 +18,6 @@ export async function answeredHoldOf(questionId: string): Promise<AnswerHold | n
   return row?.steps.at(-1)?.hold ?? null;
 }
 
-/** What the answer on this question's last round already did to its issue; null until recorded. */
 export async function answeredResumeOf(questionId: string): Promise<AnswerResume | null> {
   const [row] = await db
     .select({ steps: agentQuestions.steps })

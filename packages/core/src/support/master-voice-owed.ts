@@ -91,7 +91,6 @@ export interface HeardMessage {
    * beside the claimer, and a post of this project answers it as one of the claimer's does.
    */
   claimedBy?: string[];
-  /** Why nothing can be posted for it: no binding names its room (`owed-reach.ts`). */
   undeliverable?: string;
 }
 

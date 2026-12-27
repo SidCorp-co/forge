@@ -1,7 +1,4 @@
-// Who a waiting room message is owed to (ISS-2288 c106): only a project that can post in its room
-// now, by the post door's own rule (`post-reach.ts`). A room taken out of a project's binding hands
-// its waiting messages to the project whose binding names it; where none does, the message stays
-// listed as undeliverable, naming the room.
+// A waiting message is owed only to a project the post door would take it from (ISS-2288).
 
 import { placedProjectsOf } from './placed-owner.js';
 import { masterReach, type Postable, postsIn } from './post-reach.js';
@@ -17,7 +14,6 @@ interface ReachRow {
   projects: unknown;
 }
 
-/** The chat rooms an active binding of `projectId` names: what it takes over from a binding that let one go. */
 export async function boundRidsOf(projectId: string): Promise<string[]> {
   const rids = new Set<string>();
   for (const room of await heldRoomsOfProject(projectId)) {
@@ -38,10 +34,6 @@ function memo<T>(read: (key: string) => Promise<T>): (key: string) => Promise<T>
   };
 }
 
-/**
- * Keeps in `rows` what `forProject` is owed, each row's projects set to those it is owed by: where
- * the receiver placed it, else where it was voiced. Returns why each undeliverable row is one.
- */
 export async function owedByReach(
   rows: ReachRow[],
   forProject: string,
@@ -64,7 +56,6 @@ export async function owedByReach(
   const undeliverable = new Map<string, string>();
   const kept: ReachRow[] = [];
   for (const r of rows) {
-    // a fact core recorded is answered through the record as well as by a post: it stays with its projects
     if (r.actorKind === 'core') {
       kept.push(r);
       continue;

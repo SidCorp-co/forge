@@ -89,7 +89,6 @@ interface QuestionPorts {
       via: PersonVia;
     },
   ) => Promise<void>;
-  /** Resume the park an answer stopped and name what it did; null where nothing was parked on it. */
   resumeAnswered: (p: {
     issueId: string;
     questionId: string;

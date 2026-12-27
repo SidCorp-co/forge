@@ -129,11 +129,6 @@ async function answerThePark(
   return resumeUnasked(issue, target, p);
 }
 
-/**
- * Resume the park an answer stopped, once, recording what it did. The answer's own request and the
- * outbox both call it: the request so its response names the outcome (ISS-2153), the outbox so a
- * crash between the two loses nothing. The lock makes the second read the first's record.
- */
 export async function resumeAnswered(p: {
   issueId: string;
   questionId: string;

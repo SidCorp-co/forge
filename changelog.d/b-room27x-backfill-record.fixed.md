@@ -1,1 +1,1 @@
-**A room backfill no longer treats an answered request as unanswered.** A thread with a recorded result is taken as context, and the note about late messages tells its reader to read the record and post nothing where a result stands (ISS-2288).
+**A room backfill no longer treats an answered request as unanswered.** A recorded result makes the thread context, and the late-message note says to read the record first (ISS-2288).

@@ -45,7 +45,6 @@ export async function recordedMessageIdsOn(
   return new Set(rows.flatMap((r) => (r.id ? [r.id] : [])));
 }
 
-/** When each of `threads` of group `rid` last had an answer recorded, in any project's room (FB-1611). */
 export async function recordedResultsOn(
   rid: string,
   threads: readonly string[],

@@ -226,7 +226,6 @@ async function answerAsOwner(
     step && isChoiceStep(step) ? step.options.find((o) => o.id === input.option) : null;
   // an option answered in words carries them: the agent's `answer`, else the owner's own message (FB-606)
   const optionWords = chosen?.takesText ? input.answer?.trim() || words.trim() : '';
-  // no option picked and `answer` sent: the words pick none of them, and are the answer themselves
   const outside = Boolean(
     step && !input.option && input.answer && takesWordsOutside(step, q?.origin?.kind),
   );

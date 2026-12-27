@@ -278,7 +278,6 @@ export async function readBranch(
     }
     nodeId = row.id;
   }
-  // every one: a cut list hides the newest decision, and the person it names is asked again
   const [asks, decisions] = await Promise.all([
     readOpenAsks(viewer, { every: true }),
     readEffectiveDecisions(viewer, opts.cited, { every: true }),
