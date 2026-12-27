@@ -44,7 +44,6 @@ describe("the Releases list's face (REQ-11 BC-19, ISS-1001)", () => {
     expect(within(draft).queryByTestId("release-tags")).toBeNull();
     expect(within(draft).getAllByTestId("release-row-act")).toHaveLength(1);
     expect(within(shipped).queryByTestId("release-row-act")).toBeNull();
-    // every row carries its one bar, a released one too (REQ-40 BC-18)
     expect(within(shipped).getAllByTestId("release-proof")).toHaveLength(1);
   });
 
