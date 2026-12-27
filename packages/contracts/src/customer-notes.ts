@@ -4,7 +4,7 @@
 // writer to rewrite, never cut into a broken sentence. On a release still to ship, a note with no
 // short title, or one saying more or less than one sentence, is held the same way until its writer
 // fixes it (REQ-70 BC-3); a release that ended reads its notes as they were when it ended, a note
-// written before titles shown as its whole sentence. An issue whose title names another issue of
+// written before titles shown as its whole sentence, but never one drafted from its issue's title. An issue whose title names another issue of
 // the same release ships that issue's change (a publish or a carrier), so its line folds into the
 // change it ships; two notes that say the same thing keep one line. Read by the release page
 // (`packages/core/src/release-page/sections.ts`), which gathers its improvements and fixes from it.
@@ -96,7 +96,10 @@ export function customerNotes(
 				folded.push({ key: e.key, why: "carries", into: carried });
 				continue;
 			}
-			const owed = release.ended
+			// a note drafted from its issue's title (core `draft-release-notes.ts`) was written by nobody,
+			// so it stays off the page even on a release that ended (REQ-40 BC-6, BC-17)
+			const drafted = !e.heading && e.userFacing.trim() === e.title.trim();
+			const owed = release.ended && !drafted
 				? null
 				: releaseNoteUnwritten({ title: e.heading, userFacing: e.userFacing });
 			if (owed) {

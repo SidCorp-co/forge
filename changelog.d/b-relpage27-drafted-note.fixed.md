@@ -1,0 +1,1 @@
+- A release note drafted from its issue's title no longer shows as a change on a released version's page; it is counted as having no note yet (ISS-2326).
