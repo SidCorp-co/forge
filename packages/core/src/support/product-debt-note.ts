@@ -14,7 +14,7 @@ import type { RoomRow } from './store.js';
 export const DEBT_TOLD_KEY = 'productDebtTold';
 
 const LEAD =
-  'Owed work, as facts (the guide section "Product debt" says how to backfill and when to ask the decider): your project holds product debt, work that went on before its requirement was written. It is yours to bring to zero, in the gaps between answers, and it blocks nothing: the fast route stays open.';
+  'Owed work, as facts (the guide section "Product debt" says how to backfill and when to ask the decider): your project holds product debt, work that went on before its requirement was written. It is yours to bring to zero, in the gaps between answers, and it blocks nothing: the fast route stays open. project.product_debt { projectId } lists each item it counts, oldest first.';
 
 /** The note for a project's debt, or null at zero. */
 export function productDebtNoteOf(d: ProductDebt): string | null {

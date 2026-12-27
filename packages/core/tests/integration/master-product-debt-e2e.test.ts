@@ -2,6 +2,7 @@
 // @direct-test-of packages/core/src/support/master-product-debt.ts
 // @direct-test-of packages/core/src/masters/owed-product-debt.ts
 // @direct-test-of packages/core/src/masters/work-lines.ts
+// @direct-test-of packages/core/src/masters/owed-read.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -92,5 +93,19 @@ describe('a master that voices a room is handed the product debt daily (ISS-2325
   it('nothing to a master that voices no room, whatever the debt', async () => {
     await unlinkedIssue(1);
     expect((await read()).work.nudge).not.toContain(LINE);
+  });
+
+  it('a judge reads the hand-off without a pass: GET …/masters/owed carries the line and names the list read', async () => {
+    await voiceARoom();
+    await unlinkedIssue(1);
+    const { app } = await import('../../src/index.js');
+    const { signUserToken } = await import('../../src/credentials/jwt.js');
+    const res = await app.request(`/api/projects/${projectId}/masters/owed`, {
+      headers: { Authorization: `Bearer ${await signUserToken(ownerId)}` },
+    });
+    expect(res.status).toBe(200);
+    const owedLine = ((await res.json()) as { work: { owedLine: string } }).work.owedLine;
+    expect(owedLine).toContain(`${LINE} 1,`);
+    expect(owedLine).toContain('projects/<projectId>/product-debt');
   });
 });

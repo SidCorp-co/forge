@@ -103,7 +103,7 @@ describe('product debt over the real records', () => {
     expect((await run()).breaches).toEqual([]);
   });
 
-  it('linking the issue to a requirement takes it off the count; a workflow touched after its design is debt', async () => {
+  it('linking the issue to a requirement takes it off the count; a workflow changed by a landing after its design is debt', async () => {
     await db.execute(
       sql`UPDATE issues SET requirement_id = ${requirementId}::uuid WHERE id = ${issueId}::uuid`,
     );
@@ -114,9 +114,35 @@ describe('product debt over the real records', () => {
       VALUES (${wf}::uuid, ${projectId}::uuid, 'checkout', 'flow', 1, '{}'::jsonb, ${userId}::uuid, now() - interval '2 days')`);
     await db.execute(sql`INSERT INTO workflow_builds (issue_id, workflow_id, project_id, linked_by_user)
       VALUES (${issueId}::uuid, ${wf}::uuid, ${projectId}::uuid, ${userId}::uuid)`);
+    // a build linked before it landed built the design as it stood: no debt (FB-1653)
+    expect(await readProductDebt(projectId)).toMatchObject({ workflowsNotUpdated: 0, total: 2 });
+    await db.execute(
+      sql`UPDATE issues SET merged_at = now() - interval '1 day' WHERE id = ${issueId}::uuid`,
+    );
+    // landed a day ago, linked now: the link was made after the landing, a change the design never drew
     expect(await readProductDebt(projectId)).toMatchObject({ workflowsNotUpdated: 1, total: 3 });
     await db.execute(
       sql`UPDATE project_workflows SET updated_at = now() + interval '1 minute' WHERE id = ${wf}::uuid`,
+    );
+    expect((await readProductDebt(projectId)).workflowsNotUpdated).toBe(0);
+  });
+
+  it("planted: a requirement's issue landed after the design's last update, with no build link, makes the design debt (FB-1653)", async () => {
+    const wf = randomUUID();
+    await db.execute(sql`INSERT INTO project_workflows
+      (id, project_id, flow, kind, revision, document, written_by_user, updated_at)
+      VALUES (${wf}::uuid, ${projectId}::uuid, 'stock-moves', 'flow', 1, '{}'::jsonb, ${userId}::uuid, now() - interval '5 days')`);
+    await db.execute(sql`INSERT INTO requirement_workflows (requirement_id, workflow_id, linked_by)
+      VALUES (${requirementId}::uuid, ${wf}::uuid, ${userId}::uuid)`);
+    const landed = await createTestIssue(projectId, userId, 9002, {
+      status: 'closed',
+      createdAt: new Date(Date.now() - 3 * 86_400_000),
+      mergedAt: new Date(Date.now() - 86_400_000),
+      requirementId,
+    });
+    expect((await readProductDebt(projectId)).workflowsNotUpdated).toBe(1);
+    await db.execute(
+      sql`UPDATE issues SET merged_at = now() - interval '6 days' WHERE id = ${landed.id}::uuid`,
     );
     expect((await readProductDebt(projectId)).workflowsNotUpdated).toBe(0);
   });

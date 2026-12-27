@@ -87,6 +87,7 @@ export { roomWriterUserId } from './ops-asker.js';
 export { STALE_DIGEST_WINDOW_MS } from './owner-notice-window.js';
 export { ownerWaitsPastADay } from './owner-wait-day.js';
 export { debtLine, type ProductDebt } from './product-debt.js';
+export { type ProductDebtPage, readProductDebtList } from './product-debt-list.js';
 export { readProductDebt } from './product-debt-read.js';
 export { deliverToDecider } from './product-decider-delivery.js';
 export { type RelayedWords, relayedInto } from './relayed-read.js';
