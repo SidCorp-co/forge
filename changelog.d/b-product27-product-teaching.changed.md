@@ -1,0 +1,1 @@
+- The product guides and the BA assistant say how a waiting breakdown slice is held, to read a requirement revision back before proposing it, which goal lines the agree reads, and the rule card's shape and owner. (ISS-2286)

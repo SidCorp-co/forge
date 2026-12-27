@@ -8,5 +8,5 @@ import type { RuleFindingOwed } from './ports.js';
 export function ruleFindingsLine(rules: readonly RuleFindingOwed[] | undefined): string {
   if (!rules || rules.length === 0) return '';
   const named = rules.map((r) => `${r.slug} since ${r.firstSeen}`);
-  return ` The daily check found ${rules.length} rule${agrees(rules.length, '', 's')} with no spec card (${named.join('; ')}): only a prompt line or a memory holds ${agrees(rules.length, 'it', 'them')}. Write each one's card (violation, sensor, level, threshold, red test, owner) on its rule entry (\`forge-runner api projects/<projectId>/knowledge/<slug> -X PUT\` with \`ruleCard\`), or archive a rule nobody holds; the rule stays in force meanwhile.`;
+  return ` The daily check found ${rules.length} rule${agrees(rules.length, '', 's')} with no spec card (${named.join('; ')}): only a prompt line or a memory holds ${agrees(rules.length, 'it', 'them')}. Write each one's card (violation, sensor, level, threshold, red test, owner) on its rule entry (\`forge-runner api projects/<projectId>/knowledge/<slug> -X PUT\` with \`ruleCard\`), or archive a rule nobody holds; the rule stays in force meanwhile. The card's shape, and who cards an organization's rule: GET /api/guides/memory-and-knowledge.md.`;
 }
