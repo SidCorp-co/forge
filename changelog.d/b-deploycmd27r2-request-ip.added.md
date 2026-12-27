@@ -1,0 +1,1 @@
+- Each request's closing log line carries the client address the trusted proxy saw.

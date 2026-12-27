@@ -39,6 +39,20 @@ describe('the request log', () => {
     expect(levelsOf('request.end')).toEqual(['warn', 'error']);
   });
 
+  it("names the trusted proxy's client IP on request.end, never a client-written hop or header", async () => {
+    await app(200).request('/api/projects/p/issues', {
+      headers: {
+        'x-forwarded-for': '6.6.6.6',
+        'cf-connecting-ip': '203.0.113.7',
+        authorization: 'Bearer not-for-the-log',
+      },
+    });
+    const ended = log.info.mock.calls.find((call) => call[1] === 'request.end')?.[0];
+    expect(ended).toMatchObject({ ip: '203.0.113.7' });
+    expect(JSON.stringify(ended)).not.toContain('6.6.6.6');
+    expect(JSON.stringify(ended)).not.toContain('not-for-the-log');
+  });
+
   it('logs every other path at info, a near-miss prefix included', async () => {
     await app(200).request('/api/devices/meter');
     await app(200).request('/api/projects/p/issues');
