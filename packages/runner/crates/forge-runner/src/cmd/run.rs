@@ -510,10 +510,7 @@ mod tests {
         ];
         let listed = declared(&[&base[..], &["--issue", &joined]].concat());
         assert_eq!(listed.issue, batch);
-        let repeated: Vec<&str> = batch
-            .iter()
-            .flat_map(|k| ["--issue", k.as_str()])
-            .collect();
+        let repeated: Vec<&str> = batch.iter().flat_map(|k| ["--issue", k.as_str()]).collect();
         assert_eq!(declared(&[&base[..], &repeated].concat()).issue, batch);
     }
 
