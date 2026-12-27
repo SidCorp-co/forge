@@ -10,7 +10,7 @@ import { db } from '../db/client.js';
 import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
-import { issueDisplayIds, listCriteriaOf, releasedSql } from '../issues/index.js';
+import { issueDisplayIds, issuesHoldingCriteria, releasedSql } from '../issues/index.js';
 import { refuseRelease } from './refuse.js';
 
 /** The issues of `issueIds` that are not closed and hold no live criterion: what a release cannot close. */
@@ -24,9 +24,12 @@ export async function issuesWithoutCriteria(issueIds: readonly string[]): Promis
     (r) => r.id,
   );
   // one already `closed` is carried as it stands, never closed again
-  const open = rows.filter((r) => r.status !== 'closed').map((r) => r.id);
-  const held = await listCriteriaOf(db, open);
-  return open.filter((id) => (held.get(id) ?? []).length === 0);
+  return bareAmong(rows.filter((r) => r.status !== 'closed').map((r) => r.id));
+}
+
+async function bareAmong(open: readonly string[]): Promise<string[]> {
+  const held = await issuesHoldingCriteria(open);
+  return open.filter((id) => !held.has(id));
 }
 
 /** True where a non-empty roster is held entirely by shipped releases already. */
@@ -53,7 +56,18 @@ export async function recordedButBare(
   projectId: string,
   issueIds: readonly string[],
 ): Promise<string[]> {
-  const bare = await issuesWithoutCriteria(issueIds);
+  return recordedOf(projectId, await issuesWithoutCriteria(issueIds));
+}
+
+export async function recordedButBareAmong(
+  projectId: string,
+  rows: readonly { id: string; status: string }[],
+): Promise<string[]> {
+  const open = rows.filter((r) => r.status !== 'closed').map((r) => r.id);
+  return recordedOf(projectId, await bareAmong(open));
+}
+
+async function recordedOf(projectId: string, bare: readonly string[]): Promise<string[]> {
   if (bare.length === 0) return [];
   const rows = (await db.execute(sql`
     SELECT i.id::text AS id FROM issues i

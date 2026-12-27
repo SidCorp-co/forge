@@ -1,5 +1,6 @@
 // The draft placed among the releases, then weighed only where a read shows it (ISS-1070).
 
+import { waitingRows } from '../issues/index.js';
 import { holderNames } from '../permissions/index.js';
 import { collectReleaseBlockers } from './blockers.js';
 import { draftGates } from './criteria-owed-gate.js';
@@ -7,8 +8,7 @@ import { draftDecisionRefusal, standingDraftApproval } from './draft-approval.js
 import { readDraftHold } from './draft-hold.js';
 import { draftVersionOf } from './draft-version.js';
 import { draftNaming } from './naming.js';
-import { waitingIssueIds } from './queries.js';
-import { recordedButBare } from './record-no-criteria.js';
+import { recordedButBareAmong } from './record-no-criteria.js';
 import { readReleaseOwes } from './release-owes.js';
 import type { Part } from './release-read-views.js';
 import { decideRosterVersion } from './version-store.js';
@@ -19,9 +19,9 @@ export interface DraftPart {
 }
 
 export async function placeDraft(projectId: string): Promise<DraftPart | null> {
-  const waiting = await waitingIssueIds(projectId);
-  const owed = new Set(await recordedButBare(projectId, waiting));
-  const ids = waiting.filter((id) => !owed.has(id));
+  const waiting = (await waitingRows(projectId)).filter((r) => !r.claimed);
+  const owed = new Set(await recordedButBareAmong(projectId, waiting));
+  const ids = waiting.flatMap((r) => (owed.has(r.id) ? [] : [r.id]));
   if (ids.length === 0) return null;
   const decision = await decideRosterVersion(projectId, ids);
   return {

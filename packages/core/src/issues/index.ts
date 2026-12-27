@@ -77,7 +77,11 @@ export {
   withdrawDisplacingCloseVerdicts,
 } from './criteria/close-verdicts.js';
 export { namedCriteriaOf } from './criteria/criterion-names.js';
-export { type CriterionLine, criteriaLinesOf } from './criteria/lines.js';
+export {
+  type CriterionLine,
+  criteriaLinesOf,
+  issuesHoldingCriteria,
+} from './criteria/lines.js';
 export { liveVerdictsOfIssues } from './criteria/live-verdicts.js';
 export { requirementRecordingSessionOf } from './criteria/recording-session.js';
 export { retieTracedCriteria } from './criteria/retie.js';

@@ -41,6 +41,12 @@
 // @direct-test-of packages/core/src/runs/facts-read.ts
 // @direct-test-of packages/core/src/release-batch/served-builds.ts
 // @direct-test-of packages/core/src/release-batch/shipped-in.ts
+// @direct-test-of packages/core/src/release-batch/record-no-criteria.ts
+// @direct-test-of packages/core/src/release-batch/release-read.ts
+// @direct-test-of packages/core/src/release-batch/live-releases.ts
+// @direct-test-of packages/core/src/release-batch/version-store.ts
+// @direct-test-of packages/core/src/release-batch/versions.ts
+// @direct-test-of packages/core/src/issues/criteria-standing.ts
 // @direct-test-of packages/core/src/release-batch/landed-on-target.ts
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -330,6 +336,14 @@ describe("a person's reads of fourteen projects of forge-dev's kinds", () => {
       ...(await overWaves('/api/me/attention')),
       ...(await overWaves('/api/me/home')),
     ]).toEqual([]);
+  });
+
+  it("places the draft for home's live releases without reading any criterion's verdict", async () => {
+    await sentBy('/api/me/home');
+    const live = (await sentBy('/api/me/home')).areas.get('home-live');
+    const texts = [...(live?.keys() ?? [])].map((fp) => shapeTextOf(fp) ?? '');
+    expect(texts.length).toBeGreaterThan(0);
+    expect(texts.filter((t) => t.includes('criterion_verdicts'))).toEqual([]);
   });
 
   it('takes no lock, opens no transaction and asks no platform on a warm read', async () => {
