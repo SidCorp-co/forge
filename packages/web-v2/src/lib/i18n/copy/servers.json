@@ -105,6 +105,7 @@
     "servers.what.broker_denied": "Call refused",
     "servers.what.set_approvers": "Approvers changed",
     "servers.what.set_standing": "Standing changed",
+    "servers.what.set_service_environment": "Environment set",
     "servers.what.grant_access": "Grant access",
     "servers.what.revoke_access": "Revoke access",
     "servers.what.session": "Shell session",
