@@ -30,7 +30,9 @@ function ctxOf(action, params, { fail = null, server = {}, retained = 'sha256:bb
   const run = async (file, args) => {
     log.push([file, ...args]);
     if (args[0] === 'inspect' && args.includes('--format')) return { code: 0, stdout: JSON.stringify(labels), stderr: '' };
-    if (args[0] === 'inspect') return { code: 0, stdout: inspectJson, stderr: '' };
+    // once a rollback brought the service up, the container runs the retained image
+    const up = args[0] === 'inspect' && log.some((a) => a.includes('up') && a.includes('never'));
+    if (args[0] === 'inspect') return { code: 0, stdout: up ? inspectJson.replace('sha256:aaaaaaaaaaaaaaaaaaaaaaaa', retained) : inspectJson, stderr: '' };
     if (args[0] === 'image') return { code: 0, stdout: `${retained}\n`, stderr: '' };
     if (fail && args.includes(fail)) return { code: 1, stdout: '', stderr: `${fail} broke` };
     return { code: 0, stdout: '', stderr: '' };

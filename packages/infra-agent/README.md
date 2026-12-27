@@ -255,6 +255,9 @@ history carries names only). `rollback` patches the recorded template back with 
 no ReplicaSet, so a service account that cannot list them still rolls back. `AGENT_ROLLBACK_NO_RECORD` is refused when
 nothing is recorded (there is no fall back to `kubectl rollout undo`), and `AGENT_ROLLBACK_RECORD_UNWRITABLE` refuses the
 change itself when it cannot be recorded. A failed command's result opens with `FAILED:` and what failed.
+The record also holds the image id the pods ran. `rollback` pins a container named by a tag to that digest, reports
+the kept images in `after.kept`, and fails `AGENT_ROLLBACK_IMAGE_MISMATCH` when the pods run another one; a container
+whose record holds no repository digest is applied as named and listed in `after.kept.byTagOnly`.
 
 ## Docker: deploy keeps the image it replaces, rollback runs it
 
@@ -264,6 +267,8 @@ tags the retained image back as the reference the container was started from and
 `--pull never`; the image it leaves becomes the retained one, so a second rollback goes forward again.
 `AGENT_NO_RETAINED_IMAGE` (no deploy through this agent has kept one) and `AGENT_NOTHING_TO_ROLL_BACK` (the container
 already runs it) are refused before anything changes.
+Both report the kept image in `after.kept`, and a rollback reads the container back: another image than the kept one is
+`AGENT_ROLLBACK_IMAGE_MISMATCH`, and the retained tag stays where it was.
 
 ## A Coolify host
 

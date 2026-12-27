@@ -251,6 +251,7 @@ describe('a compose or plain docker host is scoped by compose project or label',
     expect(log[keep]).toEqual(['docker', 'tag', 'sha256:abcdef0123456789abcdef', 'forge-retained/hub-api:previous']);
     expect(keep).toBeGreaterThan(-1);
     expect(keep).toBeLessThan(pull);
+    expect(report.after.kept).toEqual({ image: 'forge-retained/hub-api:previous', imageId: 'sha256:abcdef0123456789abcdef' });
   });
 
   it('deploy pulls nothing when the old image cannot be kept', async () => {
@@ -262,10 +263,27 @@ describe('a compose or plain docker host is scoped by compose project or label',
   });
 
   describe('rollback runs the retained image', () => {
-    const rollRun = (id) => (log) => async (file, args) => {
-      if (args[0] === 'image' && args[1] === 'inspect') return (log.push([file, ...args]), id ? { code: 0, stdout: `${id}\n`, stderr: '' } : { code: 1, stdout: '', stderr: 'No such image' });
-      return dockerRun(log)(file, args);
+    const rollRun = (id, { stays = false } = {}) => (log) => {
+      let up = false;
+      return async (file, args) => {
+        if (args[0] === 'image' && args[1] === 'inspect') return (log.push([file, ...args]), id ? { code: 0, stdout: `${id}\n`, stderr: '' } : { code: 1, stdout: '', stderr: 'No such image' });
+        if (args.includes('up')) up = true;
+        const out = await dockerRun(log)(file, args);
+        if (up && !stays && args[0] === 'inspect' && !args.includes('--format')) return { ...out, stdout: out.stdout.replace('sha256:abcdef0123456789abcdef', id) };
+        return out;
+      };
     };
+    it('ISS-2323: the record carries the image kept and the image running, read back', async () => {
+      const { report } = await order(dc('rollback', { target: 'hub-api' }), docker(), rollRun('sha256:0000111122223333444455'));
+      expect(report.before.imageId).toBe('sha256:abcdef0123456789abcdef');
+      expect(report.after).toMatchObject({ imageId: 'sha256:0000111122223333444455', kept: { image: 'forge-retained/hub-api:previous', imageId: 'sha256:0000111122223333444455' } });
+    });
+    it('ISS-2323: a container that runs another image than the kept one fails by name, and the kept image stays kept', async () => {
+      const { report, log } = await order(dc('rollback', { target: 'hub-api' }), docker(), rollRun('sha256:0000111122223333444455', { stays: true }));
+      expect(report.ok).toBe(false);
+      expect(report.result).toContain('AGENT_ROLLBACK_IMAGE_MISMATCH');
+      expect(log.filter((a) => a[1] === 'tag' && a.at(-1) === 'forge-retained/hub-api:previous')).toEqual([]);
+    });
     it('tags the retained image back as the started reference and brings the service up without pulling', async () => {
       const { report, log } = await order(dc('rollback', { target: 'hub-api' }), docker(), rollRun('sha256:0000111122223333444455'));
       expect(report.ok).toBe(true);
