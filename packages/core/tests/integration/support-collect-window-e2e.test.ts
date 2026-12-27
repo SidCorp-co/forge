@@ -217,6 +217,30 @@ describe('a door collects a window of a room through the receiver (D1)', () => {
     ]);
   });
 
+  it('queues again a collected message whose turn never started, and leaves one the receiver judged', async () => {
+    const [notStarted, judged] = await rows<{ id: string }>(sql`
+      SELECT id FROM support_actions WHERE kind = 'message_in' AND input->>'text' LIKE 'window probe a%'
+       ORDER BY created_at LIMIT 2`);
+    await rows(sql`DELETE FROM conversation_placements p USING conversation_messages cm, support_actions m
+                    WHERE p.message_id = cm.id AND cm.conversation_id = m.conversation_id
+                      AND cm.external_id = m.external_id AND m.id IN (${notStarted?.id}::uuid, ${judged?.id}::uuid)`);
+    const failed = (cause: string, collected: number) =>
+      sql`jsonb_set(output, '{receiver}', (output->'receiver') || jsonb_build_object('state', 'failed', 'cause', ${cause}::text, 'collected', ${collected}::int, 'at', (now() - interval '5 minutes')::text))`;
+    await rows(
+      sql`UPDATE support_actions SET output = ${failed('no-device: no box of the project can run a turn', 1)} WHERE id = ${notStarted?.id}::uuid`,
+    );
+    await rows(
+      sql`UPDATE support_actions SET output = ${failed('the receiver ended its turn with the message unplaced', 1)} WHERE id = ${judged?.id}::uuid`,
+    );
+    expect(await resumeCollected()).toEqual([notStarted?.id]);
+    await rows(
+      sql`UPDATE support_actions SET output = ${failed('in-flight: a receiver turn runs', 5)} WHERE id = ${notStarted?.id}::uuid`,
+    );
+    expect(await resumeCollected()).toEqual([]);
+  });
+});
+
+describe('a collected chunk spread over a long thread (D1)', () => {
   it('places a chunk whose unplaced messages sit more turns apart than one read shows', async () => {
     const first = await chat.say(chat.bob, 'span probe early');
     await expect.poll(() => placedOf('span probe early'), { timeout: 40_000 }).toBe(1);
@@ -245,32 +269,13 @@ describe('a door collects a window of a room through the receiver (D1)', () => {
         WHERE output->'receiver'->>'state' = 'failed' AND input->>'text' LIKE 'span probe %'`),
     ).toEqual([]);
     await expect
-      .poll(async () => (await placedOf('span probe early')) + (await placedOf('span probe late')), {
-        timeout: 30_000,
-      })
+      .poll(
+        async () => (await placedOf('span probe early')) + (await placedOf('span probe late')),
+        {
+          timeout: 30_000,
+        },
+      )
       .toBe(2);
     expect(placing.filter((t) => t.includes('span probe'))).toHaveLength(2);
-  });
-
-  it('queues again a collected message whose turn never started, and leaves one the receiver judged', async () => {
-    const [notStarted, judged] = await rows<{ id: string }>(sql`
-      SELECT id FROM support_actions WHERE kind = 'message_in' AND input->>'text' LIKE 'window probe a%'
-       ORDER BY created_at LIMIT 2`);
-    await rows(sql`DELETE FROM conversation_placements p USING conversation_messages cm, support_actions m
-                    WHERE p.message_id = cm.id AND cm.conversation_id = m.conversation_id
-                      AND cm.external_id = m.external_id AND m.id IN (${notStarted?.id}::uuid, ${judged?.id}::uuid)`);
-    const failed = (cause: string, collected: number) =>
-      sql`jsonb_set(output, '{receiver}', (output->'receiver') || jsonb_build_object('state', 'failed', 'cause', ${cause}::text, 'collected', ${collected}::int, 'at', (now() - interval '5 minutes')::text))`;
-    await rows(
-      sql`UPDATE support_actions SET output = ${failed('no-device: no box of the project can run a turn', 1)} WHERE id = ${notStarted?.id}::uuid`,
-    );
-    await rows(
-      sql`UPDATE support_actions SET output = ${failed('the receiver ended its turn with the message unplaced', 1)} WHERE id = ${judged?.id}::uuid`,
-    );
-    expect(await resumeCollected()).toEqual([notStarted?.id]);
-    await rows(
-      sql`UPDATE support_actions SET output = ${failed('in-flight: a receiver turn runs', 5)} WHERE id = ${notStarted?.id}::uuid`,
-    );
-    expect(await resumeCollected()).toEqual([]);
   });
 });
