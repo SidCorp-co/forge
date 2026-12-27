@@ -132,7 +132,6 @@ async function alarmOne(m: Waiting, now: Date): Promise<void> {
   const masters = voiced(m) ? (m.masters as string[]) : [m.projectId];
   const slugs = await findProjectSlugs(masters);
   const absent: string[] = [];
-  // a session answers an unvoiced room, so no master's absence is why it waits
   for (const projectId of voiced(m) ? masters : []) {
     const why = await masterAbsence(projectId);
     if (why) absent.push(`${slugs.get(projectId) ?? projectId}: ${why}`);
