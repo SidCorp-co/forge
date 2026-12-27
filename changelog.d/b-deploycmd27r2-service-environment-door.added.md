@@ -1,0 +1,1 @@
+- An existing service's environment can be set (`PATCH /api/projects/:id/servers/:server/services/:service`, written on the command history; lowering it from prod waits for approval, and an agent cannot remove a prod service to declare it again lower), and each service lists the acts an order for it meets with the ones that wait.

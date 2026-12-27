@@ -21,7 +21,7 @@ export async function deployRoutesOf(projectId: string): Promise<DeployRoute[]> 
         server: m.name,
         service: s.name,
         environment: m.environment,
-        acts: m.actions
+        acts: s.actions
           .filter((a) => a.action === 'deploy' || a.action === 'restart')
           .map((a) => ({ action: a.action, needsApproval: a.needsApproval })),
       })),

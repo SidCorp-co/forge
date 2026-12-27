@@ -13,9 +13,8 @@ import {
   serverActionsOf,
 } from '@forge/contracts/servers';
 import { tierOfResource } from '@forge/contracts/tiers';
-import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { users } from '../db/schema-auth.js';
 import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
 import { readTierFacts, tierDecisionFrom } from '../project-config/index.js';
@@ -24,10 +23,10 @@ import { orderReach } from './approval.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
+import { kindsOf, viewsOf } from './command-views.js';
 import { dataReadFault } from './data-read-shape.js';
 import { grantFor } from './grant-cover.js';
 import { machineStanding } from './machine-standing.js';
-import { maskedByOrderRules, maskedObject } from './masking.js';
 import { orderParamsFault } from './order-shapes.js';
 import { withheldFailure, withheldObject, withheldText } from './report-shapes.js';
 import {
@@ -51,78 +50,12 @@ import {
   unsupportedActionRefusal,
 } from './rules.js';
 import { resolveServer, type ServerOutcome } from './service.js';
+import { applyServiceEnvironment } from './service-environment.js';
 import { type SignedCommand, signatureMatches, signCommand } from './signature.js';
 
 export type CommandActor = { id: string; agency: 'human' | 'agent' };
 
 type Row = typeof serverCommands.$inferSelect;
-
-async function namesOf(ids: (string | null)[]): Promise<Map<string, string>> {
-  const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
-  if (wanted.length === 0) return new Map();
-  const rows = await db
-    .select({ id: users.id, name: users.displayName, email: users.email })
-    .from(users)
-    .where(inArray(users.id, wanted));
-  return new Map(rows.map((r) => [r.id, r.name ?? r.email ?? r.id]));
-}
-
-/** The kind of each named machine, for the placeholder a withheld value is replaced by. */
-async function kindsOf(names: string[]): Promise<Map<string, string>> {
-  const wanted = [...new Set(names)];
-  if (wanted.length === 0) return new Map();
-  const rows = await db
-    .select({ name: servers.name, kind: servers.kind })
-    .from(servers)
-    .where(inArray(servers.name, wanted));
-  return new Map(rows.map((r) => [r.name, r.kind]));
-}
-
-function viewOf(
-  row: Row,
-  names: Map<string, string>,
-  kinds: Map<string, string> = new Map(),
-): ServerCommandView {
-  const at = (field: string) => ({ kind: kinds.get(row.serverName), action: row.action, field });
-  return {
-    id: row.id,
-    projectId: row.projectId,
-    server: row.serverName,
-    service: row.serviceName,
-    environment: row.environment,
-    serviceEnvironment: row.serviceEnvironment ?? 'unknown',
-    action: row.action,
-    params: maskedObject(row.params, at('params')),
-    state: row.state,
-    mode: row.mode,
-    actor: {
-      id: row.actorId,
-      name: row.actorId ? (names.get(row.actorId) ?? null) : null,
-      agency: row.actorAgency,
-    },
-    approver: row.approverId
-      ? { id: row.approverId, name: names.get(row.approverId) ?? row.approverId }
-      : null,
-    decisionNote:
-      row.decisionNote === null ? null : maskedByOrderRules(row.decisionNote, at('note')),
-    grantId: row.grantId,
-    before: row.before === null ? null : withheldObject(row.before, at('before')),
-    after: row.after === null ? null : withheldObject(row.after, at('after')),
-    result:
-      row.result === null
-        ? null
-        : (row.state === 'failed' ? withheldFailure : withheldText)(row.result, at('result')),
-    createdAt: row.createdAt.toISOString(),
-    decidedAt: row.decidedAt?.toISOString() ?? null,
-    finishedAt: row.finishedAt?.toISOString() ?? null,
-  };
-}
-
-async function viewsOf(rows: Row[]): Promise<ServerCommandView[]> {
-  const names = await namesOf(rows.flatMap((r) => [r.actorId, r.approverId]));
-  const kinds = await kindsOf(rows.map((r) => r.serverName));
-  return rows.map((r) => viewOf(r, names, kinds));
-}
 
 function signedOf(row: Row): SignedCommand {
   return {
@@ -338,15 +271,20 @@ async function decide(
   }
   const outside = await approverFault([row.serverId], approver.id);
   if (outside) return { ok: false, refusals: [outside] };
+  // no machine runs a service environment change: the approval is what applies it
+  const applies = row.action === 'set_service_environment' && decision === 'approved';
+  const applied = applies ? await applyServiceEnvironment(row) : null;
+  if (applied && 'refusal' in applied) return { ok: false, refusals: [applied.refusal] };
   const [done] = await db
     .update(serverCommands)
     .set({
-      state: decision,
+      state: applied ? 'succeeded' : decision,
       mode: 'approved',
       approverId: approver.id,
       decisionNote: note ?? null,
       decidedAt: now,
-      finishedAt: decision === 'rejected' ? now : null,
+      finishedAt: decision === 'rejected' || applied ? now : null,
+      ...applied?.set,
     })
     .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'waiting_approval')))
     .returning();

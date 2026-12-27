@@ -15,8 +15,9 @@ import { serverServices, servers } from '../db/schema-servers.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import type { Refusal } from '../lib/refusal.js';
-import { serverLooseningRefusals } from '../project-config/index.js';
+import { readTierFacts, serverLooseningRefusals } from '../project-config/index.js';
 import { listProjectHeads } from '../projects/index.js';
+import { serviceActions } from './approval.js';
 import { recordSetChange, recordStandingChange } from './approvers.js';
 import { serverNamed, serversOfProject } from './read.js';
 import {
@@ -26,6 +27,7 @@ import {
   modeFault,
   nameTakenRefusal,
   otherProjectRefusal,
+  prodServiceHeldRefusal,
   serviceNameTakenRefusal,
   serviceNoneRefusal,
   serviceOtherProjectRefusal,
@@ -220,12 +222,16 @@ export async function removeServer(
     now: null,
   });
   if (opened.length > 0) return { ok: false, refusals: opened };
+  const prod = found.server.services.filter((v) => v.environment === 'prod');
+  if (by?.agency === 'agent' && prod.length > 0) {
+    return { ok: false, refusals: [prodServiceHeldRefusal(prod.map((v) => v.name))] };
+  }
   await db.delete(servers).where(eq(servers.id, found.server.id));
   return { ok: true, removed: name };
 }
 
 /** The machine `name` as its responsible project's admin may change it: another project's is refused by name. */
-async function resolveOwnMachine(
+export async function resolveOwnMachine(
   projectId: string,
   name: string,
 ): Promise<ServerOutcome<{ server: ServerView }>> {
@@ -247,6 +253,7 @@ export async function addService(
   if (!found.ok) return found;
   const [head] = await listProjectHeads([request.projectId]);
   if (!head) return { ok: false, refusals: [serviceProjectRefusal(request.projectId)] };
+  const facts = await readTierFacts(request.projectId);
   return db.transaction(async (tx) => {
     await lockXact(tx, 'servers', `${found.server.id}/${request.name}`);
     if (found.server.standingFullRights) {
@@ -289,6 +296,7 @@ export async function addService(
         projectId: row.projectId,
         projectSlug: head.slug,
         environment: row.environment,
+        actions: serviceActions(facts, found.server, row.environment),
       },
     };
   });
@@ -298,10 +306,15 @@ export async function removeService(
   machineProjectId: string,
   machine: string,
   service: string,
+  by: { agency: 'human' | 'agent' },
 ): Promise<ServerOutcome<{ removed: string }>> {
   const found = await resolveOwnMachine(machineProjectId, machine);
   if (!found.ok) return found;
   const slug = await slugOf(machineProjectId);
+  const held = found.server.services.find((v) => v.name === service);
+  if (by.agency === 'agent' && held?.environment === 'prod') {
+    return { ok: false, refusals: [prodServiceHeldRefusal([service])] };
+  }
   const [gone] = await db
     .delete(serverServices)
     .where(and(eq(serverServices.serverId, found.server.id), eq(serverServices.name, service)))
