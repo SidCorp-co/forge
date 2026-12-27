@@ -82,7 +82,6 @@ interface DevicesPorts {
     answerOf(questionId: string): Promise<unknown>;
     /** Tell the project's admins of a dialog the box answered on a resident session (ISS-1268 C2). */
     raiseSessionPrompt(raised: {
-      /** Null only for an interactive pane, which is its box owner's and no project's. */
       projectId: string | null;
       ownerId: string;
       session: string;

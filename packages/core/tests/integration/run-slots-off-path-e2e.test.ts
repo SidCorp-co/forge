@@ -181,7 +181,6 @@ describe('a run declaration and what a box gives', () => {
     const { admissibleLine, runSlotsOf } = await import('../../src/masters/admissible-line.js');
     const next = { issueId: 'i', issueKey: 'ISS-3', priority: 'medium' };
     const line = async () => admissibleLine([next], await runSlotsOf(boxId, mine));
-    // every holder a standing run: the count is the runs standing, with nothing more to say
     expect(await line()).toContain("all 2 of the project's in use: ISS-3");
 
     // one run is over and its session never ended: standing lists one run, the slots still hold two
@@ -196,7 +195,6 @@ describe('a run declaration and what a box gives', () => {
       /all 2 of the project's in use \(1 run\(s\) standing; 1 run session\(s\) still running on this box that runs\/standing does not list: "run: ISS-1" \(box run [0-9a-f-]{36}, run completed\)\)/,
     );
 
-    // a session ended since the box was worked out holds nothing, whatever the kept row says
     await kernelWrite(sql`
       UPDATE agent_sessions SET status = 'completed' WHERE device_id = ${boxId} AND kind = 'run_session'`);
     expect(await line()).toContain('open for you to build');

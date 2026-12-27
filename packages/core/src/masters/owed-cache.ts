@@ -20,7 +20,6 @@ export interface OwedCacheDeps {
   compose: (deviceId: string, projectId: string) => Promise<OwedComposed>;
   now: () => number;
   budgetMs: number;
-  /** What a kept composition can be wrong about by the time it is served, read again then. */
   openBuilderRuns: (projectId: string) => Promise<readonly string[]>;
   slots: (deviceId: string, projectId: string) => Promise<RunSlotsNow>;
 }
@@ -89,10 +88,7 @@ const defaults: OwedCacheDeps = {
   slots: runSlotsOf,
 };
 
-/**
- * A kept composition as it may still be said: a builder run that has finished since is not open, and
- * a full slot count is read again, so no line names work or holders that have gone (ISS-2284).
- */
+// a kept composition never names a finished builder run or a gone slot holder (ISS-2284)
 async function asNow(
   deps: OwedCacheDeps,
   deviceId: string,
@@ -110,7 +106,9 @@ async function asNow(
   return {
     ...composed,
     ...(slots ? { slots } : {}),
-    owedNow: open ? { ...composed.owedNow, builderRuns: runs.filter((r) => !gone.has(r.id)) } : composed.owedNow,
+    owedNow: open
+      ? { ...composed.owedNow, builderRuns: runs.filter((r) => !gone.has(r.id)) }
+      : composed.owedNow,
     waits: composed.waits.filter((w) => !(w.act === BUILDER_RUN_ACT && gone.has(w.on))),
   };
 }

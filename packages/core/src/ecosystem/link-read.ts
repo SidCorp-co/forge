@@ -106,7 +106,6 @@ export async function listBuilderRunsAs(userId: string, projectId: string) {
   return rows.map(builderRunView);
 }
 
-/** A builder run as read, saying in one field whether it is still owed (ISS-2284, FB-1446). */
 function builderRunView(row: StoredRecord) {
   const document = storedBuilderRun(row);
   return { ...recordView({ row, document }), standing: runStanding(document) };

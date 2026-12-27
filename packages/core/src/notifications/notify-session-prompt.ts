@@ -29,10 +29,10 @@ export function sessionPromptTitle(r: SessionPromptRaised): string {
     r.by === 'parked'
       ? `it is stuck and no key was pressed; ${r.answer}`
       : r.by === 'stuck'
-      ? `it is stuck, one key left it standing; ${r.answer}`
-      : r.by === 'unread'
-        ? `the runner could not read it (${r.answer}) and pressed nothing`
-        : `the runner answered ${r.answer}${r.by === 'catalog' ? ' from its dialog catalog' : ', the safe answer to a dialog it does not know'}`;
+        ? `it is stuck, one key left it standing; ${r.answer}`
+        : r.by === 'unread'
+          ? `the runner could not read it (${r.answer}) and pressed nothing`
+          : `the runner answered ${r.answer}${r.by === 'catalog' ? ' from its dialog catalog' : ', the safe answer to a dialog it does not know'}`;
   const title = `${r.session} stood on «${firstLine.trim()}»: ${did}`;
   return title.length > TITLE_MAX ? `${title.slice(0, TITLE_MAX - 1).trimEnd()}…` : title;
 }

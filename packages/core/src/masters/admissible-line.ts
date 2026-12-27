@@ -29,14 +29,10 @@ export interface AdmissibleNamed {
 export interface RunSlotsNow {
   held: number;
   inUse: number;
-  /** What holds them where the count is not the runs standing alone (ISS-2284). */
   holders?: Awaited<ReturnType<typeof readSlotHolders>>;
 }
 
-/**
- * The project's run slots on its master's box. A full or unknown reading is counted again now, as the
- * declare door counts it, so the line names no closed run and every slot it counts has a holder.
- */
+// a full or unknown reading is counted again, as the declare door counts it (ISS-2284)
 export async function runSlotsOf(deviceId: string, projectId: string): Promise<RunSlotsNow> {
   const known = await readSubagentSlots(deviceId, projectId);
   if (known && !slotsFull(known)) return known;
@@ -45,10 +41,8 @@ export async function runSlotsOf(deviceId: string, projectId: string): Promise<R
   return { held: known?.held ?? 1, inUse, holders };
 }
 
-/** How many unlisted sessions a line names; the rest are counted. */
 const HOLDERS_NAMED = 20;
 
-/** What holds the slots beside the runs standing, so the count never reads as more runs than stand. */
 function holderWords(slots: RunSlotsNow): string {
   const h = slots.holders;
   if (!h || (h.jobs === 0 && h.unlisted.length === 0)) return '';

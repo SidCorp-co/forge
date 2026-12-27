@@ -1,5 +1,4 @@
-//! The Origin a sign-in is sent with: the secret's `signInOrigin`, else the judged environment's
-//! web origin, and what a refusal of it says (ISS-1576, ISS-1967, ISS-2221).
+//! The sign-in Origin and what its refusal says (ISS-1967, ISS-2221).
 
 use super::*;
 
@@ -30,7 +29,6 @@ async fn a_sign_in_origin_is_sent_as_the_logins_origin_and_a_login_without_it_is
         async move { login_into(&a, &dir, "dev", "member").await.unwrap_err() }
     };
 
-    // neither names an origin: none is sent, and the refusal says where one is set
     let err = refused(at(None, json!({})), "bare").await;
     assert!(
         err.contains("403") && err.contains("UNTRUSTED_ORIGIN"),
@@ -42,7 +40,6 @@ async fn a_sign_in_origin_is_sent_as_the_logins_origin_and_a_login_without_it_is
         "{err}"
     );
 
-    // the environment's origin is refused: it is named as sent, from the environment
     let err = refused(at(Some("https://other.forge.test/app"), json!({})), "env").await;
     assert!(
         err.contains("the environment's origin https://other.forge.test was sent"),
@@ -60,7 +57,6 @@ async fn a_sign_in_origin_is_sent_as_the_logins_origin_and_a_login_without_it_is
         "{err}"
     );
 
-    // no signInOrigin: the judged environment's own web origin signs in
     login_into(
         &at(Some("https://web.forge.test/app"), json!({})),
         &root.0.join("from-env"),

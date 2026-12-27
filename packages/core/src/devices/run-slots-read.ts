@@ -149,7 +149,6 @@ export async function readSubagentSlots(
   return box && known(box) ? subagentSlotsOf(box, projectId) : null;
 }
 
-/** What holds the project's slots now, counted as the declare door counts them (ISS-2284). */
 export async function readSlotHolders(
   deviceId: string,
   projectId: string,

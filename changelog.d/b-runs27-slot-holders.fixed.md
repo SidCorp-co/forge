@@ -1,1 +1,1 @@
-**A master told its run slots are full is told what holds them.** The count is read now, and any slot no standing run accounts for is named: a steward job, or a run session still running after its run ended (ISS-2284).
+**A master told its run slots are full is told what holds them.** The count is read now, and a slot no standing run accounts for is named (ISS-2284).

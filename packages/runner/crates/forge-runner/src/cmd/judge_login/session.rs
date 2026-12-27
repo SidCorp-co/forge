@@ -25,9 +25,7 @@
 //!   each value read from the sign-in's answer (ISS-1145), and `storageOrigin`, the origin they are
 //!   written for; without it, an absolute route's origin, else the deployment's (ISS-1146,
 //!   `session/storage.rs`).
-//!   Where it names none, the path of its `loginUrl` is the route (ISS-2275).
-//! - `signInOrigin`, optional: the login request's Origin; without it, the judged environment's own
-//!   web origin, and none where the deployment names no `url`.
+//!   Without it, `loginUrl`'s path. `signInOrigin` else the environment's origin is the Origin.
 //! - `loginBody` and `tokenPath`, optional, for a sign-in that is no `{<account field>, password}`
 //!   POST (ISS-1141, epod's GraphQL mutation): `loginBody` is the JSON object sent as the body, each
 //!   string leaf that is exactly `$account` or `$password` replaced (a `$email` inside a string is
@@ -92,7 +90,6 @@ pub(crate) struct Secret {
     body: Option<Value>,
     token_path: Option<String>,
     sign_in_origin: Option<String>,
-    /// The route is `loginUrl`'s path: the secret names no `loginRoute` (ISS-2275).
     from_login_url: bool,
 }
 
@@ -298,8 +295,6 @@ pub(crate) fn parse_secret(value: &str) -> Result<Secret, String> {
     })
 }
 
-/// The path of the secret's `loginUrl`, sent to the judged environment as a `loginRoute` path is;
-/// none where it has no path beyond `/`.
 fn login_url_path(o: &Map<String, Value>) -> Option<Target> {
     let raw = o.get("loginUrl").and_then(Value::as_str)?.trim();
     let path = if raw.starts_with('/') {

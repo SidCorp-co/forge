@@ -209,18 +209,14 @@ describe("the project's master replaces an invalid run through its own project (
     });
     const open = await openRun('plugin');
     expect(open?.document.id).toBe(done.opened.document.id);
-    const standings = new Map(
-      (await runsList('plugin')).map((r) => [r.document.id, r.standing]),
-    );
+    const standings = new Map((await runsList('plugin')).map((r) => [r.document.id, r.standing]));
     expect(standings.get(run.document.id)).toBe('superseded');
     expect(standings.get(done.opened.document.id)).toBe('open');
     const read = ok(await say('masterPlugin', 'GET', `${runsOf('plugin')}/${run.document.id}`));
     expect(read.standing).toBe('superseded');
     await finishOpenRun('plugin');
     const after = await runsList('plugin');
-    expect(after.find((r) => r.document.id === done.opened.document.id)?.standing).toBe(
-      'finished',
-    );
+    expect(after.find((r) => r.document.id === done.opened.document.id)?.standing).toBe('finished');
   });
 
   it('refuses a run already superseded by name, opening nothing', async () => {

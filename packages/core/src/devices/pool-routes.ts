@@ -92,22 +92,6 @@ type AskBody = z.infer<typeof askBodySchema>;
 
 const answerQuerySchema = z.object({ runId: z.string().optional() });
 
-/** A dialog the box read on a resident session and answered itself (ISS-1268 C2). */
-const sessionPromptSchema = z
-  .strictObject({
-    projectId: z.string().min(1).nullish(),
-    session: z.string().trim().min(1).max(200),
-    text: z.string().min(1).max(4000),
-    needs: z.string().max(1000).nullish(),
-    by: z.enum(['catalog', 'safe', 'unread', 'stuck', 'parked']),
-    answer: z.string().trim().min(1).max(200),
-  })
-  .refine((b) => b.by === 'parked' || Boolean(b.projectId), {
-    path: ['projectId'],
-    message:
-      'projectId is required unless by is `parked`, an interactive pane told its box owner alone',
-  });
-
 /** The box ending a relayed permission prompt it denied at its own bound (ISS-1268 B3). */
 const expireBodySchema = z.strictObject({
   runId: z.string().min(1),
@@ -129,6 +113,7 @@ import { readPool } from './pool.js';
 import { devicesPorts } from './ports.js';
 import { readRunSessionTerminal, releaseIssueLease } from './run-session.js';
 import { deviceRunSessionRoutes } from './run-session-routes.js';
+import { sessionPromptSchema } from './session-prompt-schema.js';
 
 const DEVICE_OWN = requiresNoPermission(
   'a paired box’s device credential admits it; each read and write is selected by that device, which the service holds to the projects, sessions and requests it serves',

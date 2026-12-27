@@ -15,10 +15,6 @@
 //! the hook waits on a person (measured on 2.1.322), so the box leaves a session whose relay marks
 //! it in flight (`permission_relay::inflight`) to the relay: that prompt is on Forge already.
 //!
-//! An interactive pane (an assistant, a room bot, a setup session) has no short id to attach to:
-//! one that stands at a dialog for [`PARKED_FOR`] is told to the box's owner once, with how to
-//! resume it, and gets no key (ISS-2284).
-//!
 //! This replaces the keystroke refusal over the box's tmux panes (`terminal::deny`, ISS-280), which
 //! served panes no master runs in any more.
 
@@ -42,7 +38,6 @@ use runner_workspace::terminal::MASTER_PREFIX;
 /// How often the roster is read: a prompt is raised within seconds of standing.
 pub const EVERY: Duration = Duration::from_secs(5);
 
-/// How long an interactive pane stands at one dialog before nobody is taken to be answering it.
 pub const PARKED_FOR: Duration = Duration::from_secs(5 * 60);
 
 /// What the box tells core: the account's limit, and a dialog it answered.
@@ -240,7 +235,6 @@ fn account_dialog(text: &str) -> bool {
     .any(|m| t.contains(m))
 }
 
-/// An interactive pane at a dialog it cannot leave by itself, as the roster names it.
 fn parked(s: &BgSession) -> bool {
     s.kind.as_deref() == Some("interactive")
         && s.is_live()
@@ -505,7 +499,6 @@ impl PromptWatch {
         }
     }
 
-    /// Told once while it stands, and only after `after`: a person may be at an open menu.
     async fn tell_parked(
         &mut self,
         s: &BgSession,

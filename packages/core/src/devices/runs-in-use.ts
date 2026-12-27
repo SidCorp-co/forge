@@ -33,11 +33,8 @@ export async function runsInUse(
   return new Map(rows.map((r) => [r.project_id, { runs: r.runs, builders: r.builders }]));
 }
 
-/** What holds a project's slots on a box, told apart from its runs standing (ISS-2284). */
 export interface RunHolders {
-  /** Run sessions whose run is live, so `runs/standing` lists them. */
   standing: number;
-  /** Run sessions still running on the box whose run is over or gone, so `runs/standing` lists none. */
   unlisted: { name: string; run: string }[];
 }
 
@@ -46,7 +43,12 @@ export async function runHolders(
   deviceId: string,
   projectId: string,
 ): Promise<RunHolders> {
-  const rows = rowsOf<{ name: string; status: string | null; box_run: string | null; run: string | null }>(
+  const rows = rowsOf<{
+    name: string;
+    status: string | null;
+    box_run: string | null;
+    run: string | null;
+  }>(
     await executor.execute(sql`
       SELECT COALESCE(s.run_name, s.title, s.id::text) AS name, r.status,
              r.metadata ->> 'boxRunId' AS box_run, r.id::text AS run
@@ -69,7 +71,12 @@ export async function runHolders(
       out.standing += 1;
       continue;
     }
-    const why = r.run === null ? 'no run' : listed.has(r.run) ? 'a second session of one run' : `run ${r.status}`;
+    const why =
+      r.run === null
+        ? 'no run'
+        : listed.has(r.run)
+          ? 'a second session of one run'
+          : `run ${r.status}`;
     out.unlisted.push({ name: r.name, run: r.box_run ? `box run ${r.box_run}, ${why}` : why });
   }
   return out;

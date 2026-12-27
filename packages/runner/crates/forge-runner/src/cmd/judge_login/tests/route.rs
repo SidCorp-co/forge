@@ -26,7 +26,6 @@ async fn a_secret_with_a_login_url_and_no_login_route_signs_in_at_its_path() {
         "{sent:?}"
     );
 
-    // a page that is no sign-in route: the refusal names the field used and how to set the other
     let err = login_into(
         &with("/api/sign-in-page"),
         &root.0.join("page"),
