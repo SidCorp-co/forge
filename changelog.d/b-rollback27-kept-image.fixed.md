@@ -1,1 +1,1 @@
-- A server rollback records the image it kept and fails by name when another one runs; on Kubernetes a tagged image is restored by the digest its pods ran.
+**A server rollback records the image it kept.** It fails by name when another image runs, and Kubernetes restores a tagged image by the digest its pods ran (ISS-2323).
