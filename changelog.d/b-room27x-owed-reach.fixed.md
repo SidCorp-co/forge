@@ -1,0 +1,1 @@
+**A waiting room message is owed only to a project that can post in its room.** A room taken out of a binding hands its waiting messages to the project whose binding names it, and where none does they are listed as undeliverable, naming the room (ISS-2288).

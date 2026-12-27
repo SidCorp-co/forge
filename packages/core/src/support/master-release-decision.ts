@@ -10,11 +10,12 @@
 
 import type { SupportMasterReleaseDecisionRequest } from '@forge/contracts/support-channel';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
-import { masterReach, roomRefusal } from './master-post.js';
+import { roomRefusal } from './master-post.js';
 import { masterVoiceOf } from './master-voice.js';
 import { projectInScope } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { no } from './outcome.js';
+import { masterReach } from './post-reach.js';
 import { decideReleaseFromMessage } from './release-decision.js';
 
 export async function decideReleaseAsMaster(

@@ -14,9 +14,10 @@ import { whoConfirms } from './confirm-role.js';
 import { decidersOfAct } from './deciders.js';
 import { type Agreed, agreeTo } from './fixes.js';
 import { grantsOf, supportConfigOf } from './grants.js';
-import { masterReach, roomRefusal } from './master-post.js';
+import { roomRefusal } from './master-post.js';
 import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
+import { masterReach } from './post-reach.js';
 import { askerOf, type Proposed, proposeFix } from './propose.js';
 import type { RoomRow } from './store.js';
 

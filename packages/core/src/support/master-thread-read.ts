@@ -16,18 +16,12 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { actorFor, projectResource, requireCan, requiresOnParam } from '../permissions/index.js';
 import { type ImageRead, imagesOfInput, type RecordedImage, readImage } from './images.js';
-import {
-  isShared,
-  masterReach,
-  roomOfThread,
-  roomRecording,
-  roomRefusal,
-  TOOL,
-} from './master-post.js';
+import { roomOfThread, roomRecording, roomRefusal, TOOL } from './master-post.js';
 import { scrubUnlessVoiced } from './master-voice.js';
 import { type Answerer, answererIn } from './one-answerer.js';
 import type { Outcome } from './outcome.js';
 import { placedProjectsOf } from './placed-owner.js';
+import { isShared, masterReach } from './post-reach.js';
 import { sharedReach } from './shared-thread.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { type TreeFact, treeFactsOf } from './tree-facts.js';

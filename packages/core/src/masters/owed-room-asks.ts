@@ -142,9 +142,23 @@ function pushedBlock(rid: string, thread: string, c: PushedRoomContext): string 
  * (the addressee, then the thread's project, then the named project, then the room's clarifier).
  */
 function heardLine(everything: readonly RoomAskOwed[]): string {
-  const all = everything.filter((a) => !a.heard?.answeredBy);
+  const open = everything.filter((a) => !a.heard?.answeredBy);
+  const all = open.filter((a) => !a.heard?.undeliverable);
   const answered = everything.filter((a) => a.heard?.answeredBy);
-  return waitingLine(all) + answeredLine(answered);
+  return (
+    waitingLine(all) +
+    undeliverableLine(open.filter((a) => a.heard?.undeliverable)) +
+    answeredLine(answered)
+  );
+}
+
+function undeliverableLine(all: readonly RoomAskOwed[]): string {
+  if (all.length === 0) return '';
+  const named = cappedNames(
+    all,
+    (a) => `${a.id} in thread ${a.thread} of room ${a.rid}: ${a.heard?.undeliverable}`,
+  );
+  return ` UNDELIVERABLE: ${all.length} waiting message${agrees(all.length, '', 's')} that no post can answer (${named.join('; ')}). Post nothing for ${agrees(all.length, 'it', 'them')}: have an admin bind the room, or settle ${agrees(all.length, 'it', 'them')} with master-settles naming why.`;
 }
 
 function answeredLine(all: readonly RoomAskOwed[]): string {

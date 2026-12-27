@@ -17,9 +17,10 @@ import {
   noticeLinesOfThread,
   noticeMissingNote,
 } from './master-draft-notice.js';
-import { type Actor, masterReach } from './master-post.js';
+import type { Actor } from './master-post.js';
 import { toldNote } from './master-post-matter.js';
 import { no, type Outcome } from './outcome.js';
+import { masterReach } from './post-reach.js';
 import { keyPrefixesFor } from './screen.js';
 import { untrackedInThread, untrackedTakeNote } from './untracked-take.js';
 

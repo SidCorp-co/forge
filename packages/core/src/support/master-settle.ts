@@ -217,6 +217,7 @@ export interface OwedListed {
   core: boolean;
   answeredBy?: { project: string; at: string };
   claimedBy?: string[];
+  undeliverable?: string;
 }
 
 // the pass line names only the newest owed messages; this lists every one, oldest first (ISS-2193 c1)
@@ -240,5 +241,6 @@ export async function owedListOf(
       core: Boolean(m.core),
       ...(m.answeredBy ? { answeredBy: m.answeredBy } : {}),
       ...(m.claimedBy?.length ? { claimedBy: m.claimedBy } : {}),
+      ...(m.undeliverable ? { undeliverable: m.undeliverable } : {}),
     }));
 }

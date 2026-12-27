@@ -4,9 +4,10 @@ import { projects } from '../db/schema-projects.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { personsReading } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
+import { boundRidsOf, owedByReach } from './owed-reach.js';
 import { ownThreadsOf } from './own-threads.js';
 import { placedAsExchange } from './placed-exchange.js';
-import { keepPlacedOn, placedTreeAny, placedTreeOn } from './placed-owner.js';
+import { placedTreeAny, placedTreeOn } from './placed-owner.js';
 import { NOT_IN_RECEIVER } from './receiver-state.js';
 import {
   answersOfRow,
@@ -90,6 +91,8 @@ export interface HeardMessage {
    * beside the claimer, and a post of this project answers it as one of the claimer's does.
    */
   claimedBy?: string[];
+  /** Why nothing can be posted for it: no binding names its room (`owed-reach.ts`). */
+  undeliverable?: string;
 }
 
 export const ANSWERED_BY_OTHER_SHOWN_MS = 6 * 60 * 60_000;
@@ -127,9 +130,18 @@ export const roomMessagesOwed = async (
     own.length === 0
       ? sql`false`
       : sql`(${sql.join(own, sql` OR `)}) AND (jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0 OR ${placedTreeAny})`;
+  const bound = await boundRidsOf(projectId);
+  const takenOver =
+    bound.length === 0
+      ? sql`false`
+      : and(
+          eq(supportActions.actorKind, 'member'),
+          inArray(supportRooms.rid, bound),
+          sql`(jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0 OR ${placedTreeAny})`,
+        );
   signal?.throwIfAborted();
   return owedRead(
-    sql`(${placedOnIt} OR (${claimedElsewhere}))`,
+    sql`(${placedOnIt} OR (${claimedElsewhere}) OR (${takenOver}))`,
     now,
     projectId,
     ownThreads,
@@ -160,6 +172,20 @@ function claimedByOf(
     }
   }
   return claimedBy;
+}
+
+const whyUndeliverable = (why: ReadonlyMap<string, string>, id: string) => {
+  const reason = why.get(id);
+  return reason ? { undeliverable: reason } : {};
+};
+
+async function nameProjects(names: Map<string, string>): Promise<void> {
+  if (names.size === 0) return;
+  const named = await db
+    .select({ id: projects.id, name: projects.name })
+    .from(projects)
+    .where(inArray(projects.id, [...names.keys()]));
+  for (const n of named) names.set(n.id, n.name);
 }
 
 async function owedRead(
@@ -223,7 +249,9 @@ async function owedRead(
     )
     .orderBy(asc(supportActions.createdAt));
   signal?.throwIfAborted();
-  if (forProject) await keepPlacedOn(rows, forProject, ownThreads);
+  const undeliverable = forProject
+    ? await owedByReach(rows, forProject, ownThreads)
+    : new Map<string, string>();
   if (rows.length === 0) return [];
   const claimedBy = claimedByOf(rows, forProject);
   const answers = await db
@@ -287,6 +315,7 @@ async function owedRead(
         createdAt: r.createdAt,
         other,
         claimedBy: claimedBy.get(r.id) ?? [],
+        ...whyUndeliverable(undeliverable, r.id),
         answered: core
           ? answers.some((a) => a.rid === r.rid && a.thread === r.thread && a.at > r.createdAt)
           : settlers(r).length > 0,
@@ -294,13 +323,7 @@ async function owedRead(
       };
     })
     .filter((m) => !m.answered || m.other);
-  if (projectNames.size > 0) {
-    const named = await db
-      .select({ id: projects.id, name: projects.name })
-      .from(projects)
-      .where(inArray(projects.id, [...projectNames.keys()]));
-    for (const n of named) projectNames.set(n.id, n.name);
-  }
+  await nameProjects(projectNames);
   // only a person's open question is a wait (`master-voice-person.ts`), read here for live rows as for swept ones
   const keep = new Set<string>();
   for (const rid of new Set(unanswered.map((m) => m.rid))) {

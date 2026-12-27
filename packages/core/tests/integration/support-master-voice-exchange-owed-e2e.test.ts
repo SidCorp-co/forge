@@ -12,6 +12,7 @@ import { roomMessagesOwed, roomMessagesOwedOn } from '../../src/support/master-v
 import { roomById } from '../../src/support/store.js';
 import { createTestProject, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { voicedSibling } from '../helpers/support-reach.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-person.ts
@@ -120,7 +121,7 @@ beforeAll(async () => {
     sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${w.projectId}::uuid`,
   );
   roomId = String(r?.id);
-  EPOD = (await createTestProject(w.ownerId, { name: 'Epod Test' })).id;
+  EPOD = await voicedSibling(w, roomId, { name: 'Epod Test' });
   EPOD2 = (await createTestProject(w.ownerId, { name: 'Other Test' })).id;
   await seedConversation();
 }, 120_000);
@@ -426,7 +427,7 @@ describe('ISS-2207: the boot sweep carries only what is genuinely owed (the 460 
     await seedPlaced({
       text: 'epod only',
       created: ago(29),
-      projects: [EPOD],
+      projects: [EPOD2],
       ...placed,
       voiced: null,
       thread: 'fresh',

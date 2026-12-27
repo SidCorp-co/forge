@@ -11,8 +11,9 @@ import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { actorFor, projectResource, requireCan, requiresOnParam } from '../permissions/index.js';
-import { postableRoomsOf, roomOfThread } from './master-post.js';
+import { roomOfThread } from './master-post.js';
 import { no, type Outcome } from './outcome.js';
+import { postableRoomsOf } from './post-reach.js';
 import { nameReportThread } from './report-thread.js';
 
 const roomParam = zValidator(

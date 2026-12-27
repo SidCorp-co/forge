@@ -1,7 +1,7 @@
 // Which room a thread's first message is in, by the chat server's word (split from master-post.ts).
 
 import { fetchMessage } from '../integrations/rocketchat/index.js';
-import type { Postable } from './master-post.js';
+import type { Postable } from './post-reach.js';
 import { roomAuth } from './thread.js';
 
 /** The chat server's word on a thread: the room its first message is in, a reply's own thread, or nothing. */

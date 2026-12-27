@@ -12,6 +12,7 @@ import { roomById } from '../../src/support/store.js';
 import { roomAuth } from '../../src/support/thread.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { voicedSibling } from '../helpers/support-reach.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-person.ts
@@ -68,6 +69,7 @@ beforeAll(async () => {
     sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${w.projectId}::uuid`,
   );
   roomId = String(r?.id);
+  await voicedSibling(w, roomId, { id: EPOD });
   const { namespace } = await roomAuth((await roomById(roomId)) as never);
   await db.execute(
     sql`INSERT INTO assistant_speaker_links (source, external_namespace, external_id, user_id, confirmed_via)

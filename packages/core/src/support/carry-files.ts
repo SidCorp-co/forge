@@ -22,8 +22,9 @@ import { isRefusal } from '../lib/refusal.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { filesOfInput } from './files.js';
 import { fetchRecordedImage, imagesOfInput } from './images.js';
-import { masterReach, roomRefusal } from './master-post.js';
+import { roomRefusal } from './master-post.js';
 import { no, type Outcome } from './outcome.js';
+import { masterReach } from './post-reach.js';
 import type { RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
 

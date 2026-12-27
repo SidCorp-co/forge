@@ -19,14 +19,16 @@ export async function heardWithContext(projectId: string, signal?: AbortSignal) 
   signal?.throwIfAborted();
   const listed = new Set(
     owed
-      .filter((m) => !m.answeredBy)
+      .filter((m) => !m.answeredBy && !m.undeliverable)
       .sort((a, b) => a.sinceMs - b.sinceMs)
       .slice(0, HEARD_LISTED_MAX)
       .map((m) => m.id),
   );
-  const askedOfOwed = await askedOf(owed.filter((m) => !m.answeredBy));
+  const askedOfOwed = await askedOf(owed.filter((m) => !m.answeredBy && !m.undeliverable));
   signal?.throwIfAborted();
-  await recordStatusDue(owed.filter((m) => !askedOfOwed.has(m.id) && !m.answeredBy));
+  await recordStatusDue(
+    owed.filter((m) => !askedOfOwed.has(m.id) && !m.answeredBy && !m.undeliverable),
+  );
   for (const m of owed) {
     const at = `${m.rid}\u0000${m.thread}`;
     if (listed.has(m.id) && !pushed.has(at)) {
@@ -55,12 +57,13 @@ export async function heardWithContext(projectId: string, signal?: AbortSignal) 
         ...(asked ? { asked } : {}),
         ...(m.answeredBy ? { answeredBy: m.answeredBy } : {}),
         ...(m.claimedBy?.length ? { claimedBy: m.claimedBy } : {}),
-        ...(!asked && !m.answeredBy && m.sinceMs >= STATUS_DUE_AFTER_MS
+        ...(!asked && !m.answeredBy && !m.undeliverable && m.sinceMs >= STATUS_DUE_AFTER_MS
           ? { statusDue: true as const }
           : {}),
-        ...(!asked && !m.answeredBy && m.sinceMs >= OVERDUE_AFTER_MS
+        ...(!asked && !m.answeredBy && !m.undeliverable && m.sinceMs >= OVERDUE_AFTER_MS
           ? { overdue: true as const }
           : {}),
+        ...(m.undeliverable ? { undeliverable: m.undeliverable } : {}),
         ...(m.core ? { core: true as const } : {}),
       },
     });

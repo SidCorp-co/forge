@@ -2,8 +2,8 @@
 // (ISS-872, ISS-1568): split from `master-post.ts`, which places the post.
 
 import { findBindingWithConnectionById } from '../integrations/index.js';
-import type { Postable } from './master-post.js';
 import { no, type Outcome } from './outcome.js';
+import type { Postable } from './post-reach.js';
 import { heldElsewhere } from './rooms.js';
 import { isQuestionThread, questionIdOfThread } from './rules.js';
 import type { RoomRow } from './store.js';

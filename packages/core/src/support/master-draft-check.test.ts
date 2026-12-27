@@ -3,7 +3,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({ reach: vi.fn() }));
-vi.mock('./master-post.js', () => ({ masterReach: m.reach, TOOL: 'master_post' }));
+vi.mock('./master-post.js', () => ({ TOOL: 'master_post' }));
+vi.mock('./post-reach.js', () => ({ masterReach: m.reach }));
 vi.mock('../issues/record-events/decision-read.js', () => ({
   reasonedDecisionsOn: async () => [],
 }));

@@ -8,7 +8,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { actorFor, can, projectResource } from '../permissions/index.js';
-import { masterReach } from './master-post.js';
+import { masterReach } from './post-reach.js';
 import type { RoomRow } from './store.js';
 
 /** The room of the project's reach whose record holds the firing `check`, for a caller who may write the project; else null. */

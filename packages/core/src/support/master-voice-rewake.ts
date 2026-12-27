@@ -11,7 +11,9 @@ import { roomMessagesOwed } from './master-voice-owed.js';
 export async function rewakeOwedMasters(projectIds: readonly string[]): Promise<string[]> {
   const woken: string[] = [];
   for (const projectId of projectIds) {
-    const newest = (await roomMessagesOwed(projectId)).filter((m) => !m.answeredBy).at(-1);
+    const newest = (await roomMessagesOwed(projectId))
+      .filter((m) => !m.answeredBy && !m.undeliverable)
+      .at(-1);
     if (!newest) continue;
     await db.transaction((tx) => wakeMasters(tx, [projectId], newest.id));
     woken.push(projectId);

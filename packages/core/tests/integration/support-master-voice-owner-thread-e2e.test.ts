@@ -16,6 +16,7 @@ import { roomById } from '../../src/support/store.js';
 import { roomAuth } from '../../src/support/thread.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { voicedSibling } from '../helpers/support-reach.js';
 import { untilReceived } from '../helpers/support-receiver-turn.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -239,12 +240,13 @@ describe('ISS-2043: the owner writes in a thread its master owns', () => {
 
   it('owes the master a message only where it is voiced for its project', async () => {
     await clear();
+    const other = await voicedSibling(w, roomId);
     await seedMember({
       key: OWNER,
       text: 'for the other project',
       at: at(10),
       addressed: 'nobody',
-      voiced: { projects: ['00000000-0000-4000-8000-000000000001'], basis: 'thread' },
+      voiced: { projects: [other], basis: 'thread' },
     });
     await seedMember({
       key: OWNER,

@@ -39,14 +39,7 @@ import {
 import { mountMasterDraftRoutes } from './master-draft-route.js';
 import { mountMasterFixRoutes } from './master-fix-route.js';
 import { mountMasterLedgerRoutes } from './master-ledger-routes.js';
-import {
-  isShared,
-  masterReach,
-  type Postable,
-  roomOfThread,
-  roomRecording,
-  roomRefusal,
-} from './master-post.js';
+import { roomOfThread, roomRecording, roomRefusal } from './master-post.js';
 import { mountMasterRecordRoutes } from './master-record-route.js';
 import {
   mountMasterThreadImageRoute,
@@ -55,6 +48,7 @@ import {
 } from './master-thread-read.js';
 import { scrubUnlessVoiced } from './master-voice.js';
 import type { Outcome } from './outcome.js';
+import { isShared, masterReach, type Postable } from './post-reach.js';
 import { mountRoomDecisionRoutes } from './room-decision-route.js';
 import { recentThreadsNamed } from './room-reads.js';
 import { ROOM_SESSION_THREAD } from './room-session-watch.js';
