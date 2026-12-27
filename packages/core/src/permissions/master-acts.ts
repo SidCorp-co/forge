@@ -123,17 +123,13 @@ export function masterFacts(facts: PermissionFacts, ask: MasterAsk): PermissionF
   return { ...facts, grants: [...new Set([...facts.grants, ...MASTER_GRANTS])] };
 }
 
-/** The seat of the project's placed master: what an account is read at when the question is the master's own. */
 export const placedMasterSeat = (projectId: string): CallerSeat => ({
   kind: 'master',
   projectId,
   what: "the project's placed master",
 });
 
-/**
- * `permissionFactsOf` for an actor of this agency, the master's grant read in: at `seat` where the
- * caller names one, else at the seat this request's token arrived from.
- */
+/** `permissionFactsOf` for an actor of this agency, the master's grant read in at `seat`, else the request's. */
 export async function masterFactsOf(
   userId: string | null | undefined,
   projectId: string,

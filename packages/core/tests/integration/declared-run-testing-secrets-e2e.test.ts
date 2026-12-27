@@ -77,7 +77,6 @@ describe('a run a master declared reads the testing secrets of the environment i
       profile: 'stg',
     });
     expect(JSON.stringify(audit)).not.toContain(VALUE);
-    // ISS-2321 c3: the read is on the variables audit, as a reveal is, naming the run that took it
     const events = await api(
       await userToken(world.ownerId),
       'GET',

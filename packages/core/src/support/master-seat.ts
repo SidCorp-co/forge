@@ -15,7 +15,8 @@ export function masterDoorsSeat(): MiddlewareHandler<{ Variables: AuthVars }> {
     const door = MASTER_DOOR.exec(c.req.path);
     if (door && c.get('agency') === 'agent') {
       const seat = currentPatScope()?.seat;
-      const admitted = seat?.kind === 'person' || (seat?.kind === 'master' && seat.projectId === door[1]);
+      const admitted =
+        seat?.kind === 'person' || (seat?.kind === 'master' && seat.projectId === door[1]);
       if (!admitted) {
         const out = no(
           'SUPPORT_MASTER_SEAT_REQUIRED',

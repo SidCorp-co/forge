@@ -1,1 +1,1 @@
-**A person's chat session on a box reads a room's master context as that person.** It holds the person's role at the master doors and no master grant beyond it, and a refusal says so instead of pointing it at a dispatching master.
+**A person's chat session on a box reads a room's master context as that person.** It holds the person's role at master doors, never a master grant beyond it, and its refusal says so.

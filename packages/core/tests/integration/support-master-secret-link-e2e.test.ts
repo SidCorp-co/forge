@@ -6,10 +6,10 @@ vi.hoisted(() => {
   process.env.CORS_ORIGINS ??= 'http://web.forge.test';
 });
 
-import { app } from '../../src/index.js';
 import { randomUUID } from 'node:crypto';
 import { mintPat } from '../../src/credentials/pat.js';
 import { PAT_GRANT_EPOCH } from '../../src/credentials/pat-permissions.js';
+import { app } from '../../src/index.js';
 import { api, patToken } from '../helpers/api.js';
 import { createTestDevice, createTestProject, rows } from '../helpers/factories.js';
 import { supportMaster } from '../helpers/support-master.js';
@@ -122,8 +122,7 @@ describe('a master asks for a credential in a room it voices', () => {
     expect(await asks()).toEqual([]);
   });
 
-  // ISS-2095 r2: a run or job shares the master's checkout credential, and any agent token may
-  // write the project; neither is the master's seat
+  // ISS-2095 r2: a run or job shares the master's checkout credential; neither is the master's seat
   it('refuses a run’s, a job’s and an unplaced agent’s token at the master doors, by name', async () => {
     const notes = (as: string, headers: Record<string, string> = {}) =>
       api(
@@ -172,9 +171,7 @@ describe('a master asks for a credential in a room it voices', () => {
     expect(await asks()).toEqual([]);
   });
 
-  // rule decision-authority: a channel agent in owner mode holds the master's power. Since ISS-2027
-  // that agent is the master voicing the room, so the seat keeps every master door for it; a
-  // person's own chat session on a box reads as that person, as their own sign-in would
+  // rule decision-authority: the owner-mode channel agent is the master voicing the room (ISS-2027)
   it('keeps the master doors for the master voicing an owner-mode room, and a person’s session reads as them', async () => {
     const chat = w.chat as NonNullable<typeof w.chat>;
     const owned = await w.retarget({
@@ -185,13 +182,16 @@ describe('a master asks for a credential in a room it voices', () => {
       },
     });
     expect(owned.status, JSON.stringify(owned.body)).toBe(200);
-    // the binding is the home project's, so its records are written by the home's master
     const home = (await supportMaster(w.projectId)).token;
     const notes = (as: string, text: string) =>
       api(as, 'POST', `/api/projects/${w.projectId}/support/master-notes`, { rid: chat.rid, text });
     const byMaster = await notes(home, 'the owner decides releases here');
     expect(byMaster.status, JSON.stringify(byMaster.body)).toBe(201);
-    const context = await api(token, 'GET', `/api/projects/${hubId}/support/context?rid=${chat.rid}`);
+    const context = await api(
+      token,
+      'GET',
+      `/api/projects/${hubId}/support/context?rid=${chat.rid}`,
+    );
     expect(context.status, JSON.stringify(context.body)).toBe(200);
 
     const session = (
@@ -204,8 +204,11 @@ describe('a master asks for a credential in a room it voices', () => {
         grantEpoch: PAT_GRANT_EPOCH,
       })
     ).plaintext;
-    // its writes wait on the person's confirm card as every chat write does (REQ-30 BC-4); its read is theirs
-    const read = await api(session, 'GET', `/api/projects/${w.projectId}/support/context?rid=${chat.rid}`);
+    const read = await api(
+      session,
+      'GET',
+      `/api/projects/${w.projectId}/support/context?rid=${chat.rid}`,
+    );
     expect(read.status, JSON.stringify(read.body)).toBe(200);
   });
 

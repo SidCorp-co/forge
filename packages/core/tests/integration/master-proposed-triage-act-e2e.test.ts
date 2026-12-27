@@ -92,8 +92,6 @@ describe('a proposed feedback triage on a master’s wake (ISS-1273)', () => {
     expect(line).not.toContain(ACCEPT);
   });
 
-  // ISS-2095: what the master's account holds is the master's, whichever seat the request asking
-  // arrived from: a run under the same account reading it is not the master, and must not make it one less
   it('reads the master’s grant on its own account even while a run of that account asks', async () => {
     await addProjectMember(projectId, masterId, 'member');
     await pairTestBox(projectId, { pairedBy: masterId, actsAs: masterId });

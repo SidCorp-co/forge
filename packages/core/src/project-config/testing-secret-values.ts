@@ -66,11 +66,9 @@ export function judgedDeployment(
 
 export type Refused = { ok: false; refusal: TestingSecretsRefusal };
 
-/** Who read, as the audit row every read writes names them (`testing-secrets.ts:resolveTestingSecrets`). */
 export interface TestingReader {
   projectId: string;
   reader: 'job' | 'run' | 'master';
-  /** The session whose output the values are scrubbed from; null for a job, scrubbed by its id. */
   session: string | null;
   run?: string;
   job?: string;

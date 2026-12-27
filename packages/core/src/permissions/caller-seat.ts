@@ -30,7 +30,6 @@ export async function callerSeatOf(
   if (holder === 'steward') return { kind: 'steward', projectId: fenced, what: 'the steward' };
   const checkout = CHECKOUT.exec(caller.name);
   if (!checkout) {
-    // a person's session on a box runs as that person (ISS-27): their role, never a master's seat
     if (isTurnTokenName(caller.name) && caller.agentUserId === null)
       return { kind: 'person', projectId: fenced, what: 'a chat session acting as a person' };
     if (isTurnTokenName(caller.name)) return other("a chat session's turn token");

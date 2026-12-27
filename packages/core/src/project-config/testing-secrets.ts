@@ -10,7 +10,6 @@ import { projectConfigPorts } from './ports.js';
 import { resolveForRequirementRun } from './requirement-run-secrets.js';
 import { resolveForReviewRun } from './review-run-secrets.js';
 import { readProjectConfig } from './service.js';
-import { insertEvents } from './variables-store.js';
 import {
   type DeclaredRun,
   decryptedValues,
@@ -21,6 +20,7 @@ import {
   type SecretChoice,
   type TestingSecretsOutcome,
 } from './testing-secret-values.js';
+import { insertEvents } from './variables-store.js';
 
 const JOB_CREDENTIAL_SHAPE =
   'The credential that reaches this route is the one a running job holds: issued to the box the job runs on and bound to the job’s project, so it names exactly one live job; or a box’s own credential with the id of a run a master on that box declared (its run id, or core’s session or run id for it) in place of the job id.';
@@ -91,10 +91,6 @@ interface TestingRead {
   project?: string | null;
 }
 
-/**
- * The read, and the audit row a person's reveal writes, one `delivered` per value handed out,
- * whichever reader took it (ISS-2321): `GET /api/projects/:id/variables/events` names every read.
- */
 export async function resolveTestingSecrets(args: TestingRead): Promise<TestingSecretsOutcome> {
   const outcome = await resolveRead(args);
   if (!outcome.ok) return outcome;

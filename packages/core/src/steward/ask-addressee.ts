@@ -145,9 +145,10 @@ async function masterStanding(
 ): Promise<{ holds: boolean; unread: string[] }> {
   const { accounts, unread } = await stewardPorts().masterAccounts(projectId);
   for (const id of accounts) {
-    // its pane writes as an agent from the master's seat, so outside strict it holds the master's
-    // grant (REQ-79 r6 BC-11), whichever seat the request asking this arrived from (ISS-2095)
-    if (holds(await masterFactsOf(id, projectId, 'agent', placedMasterSeat(projectId)), permission)) {
+    // read at the master's seat, never the asking request's: outside strict it holds the master's grant (REQ-79 r6 BC-11)
+    if (
+      holds(await masterFactsOf(id, projectId, 'agent', placedMasterSeat(projectId)), permission)
+    ) {
       return { holds: true, unread };
     }
   }
