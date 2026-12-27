@@ -10,6 +10,8 @@ vi.mock('../db/client.js', () => ({
     select: () => ({
       from: () => ({
         innerJoin: () => ({ where: () => ({ orderBy: () => ({ limit: m.rows }) }) }),
+        // modules imported beside it build a query at load
+        where: () => ({}),
       }),
     }),
   },
