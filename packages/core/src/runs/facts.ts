@@ -2,9 +2,9 @@ import {
   RUN_ISSUE_STATUSES_METADATA_KEY,
   RUN_LENT_METADATA_KEY,
   RUN_REQUIREMENT_METADATA_KEY,
-  runRequirementsOf,
   RUN_SESSION_KIND,
   readReviewRun,
+  runRequirementsOf,
 } from '@forge/contracts/agent-sessions';
 import type { IssueStatus } from '@forge/contracts/issue-machine';
 import type { WorkStep } from '@forge/contracts/issue-vocabulary';

@@ -110,7 +110,6 @@ export const RUN_LENT_METADATA_KEY = "runLent";
 /** On a run over requirements rather than issues, their keys (`["REQ-76"]`, ISS-735, ISS-2094). */
 export const RUN_REQUIREMENT_METADATA_KEY = "runRequirement";
 
-/** The keys under {@link RUN_REQUIREMENT_METADATA_KEY}: a list, or the one string a run opened before the list carries. */
 export function runRequirementsOf(value: unknown): string[] {
 	const said = Array.isArray(value) ? value : [value];
 	return said.filter((k): k is string => typeof k === "string" && k !== "");

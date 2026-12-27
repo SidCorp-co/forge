@@ -410,7 +410,6 @@ export interface RunStanding
 	title: string;
 	issue: RunIssueRef | null;
 	issues: string[];
-	/** The requirements a run over requirements was declared at, in place of issues (ISS-2094). */
 	requirements: string[];
 	work: RunWorkIssue[];
 	name: string | null;

@@ -1,12 +1,7 @@
 /**
- * ISS-735 (FB-327): a judge of a shipped requirement at the requirement could not be declared, since
- * a run took at least one issue, and the only issue near REQ-76 was held by another judge. A run
- * declared with a judging role over a requirement and no issue now opens, taking no lease; a builder
- * over a requirement, a requirement beside issues, and a requirement the project does not hold are
- * refused by name, and a run with neither is refused as before.
- *
- * ISS-2094 criterion 22 (FB-1619): one run over several requirements, under the role that does the
- * work, lists every one on its record; only a judging role records verdicts on them.
+ * ISS-735 (FB-327): a run over shipped requirements takes no issue and no lease. ISS-2094 criterion
+ * 22: it may name several, under the role that does the work, and only a judge records on them. No
+ * role, issues beside them and an unheld requirement are refused by name.
  *
  * @direct-test-of packages/core/src/devices/run-requirement.ts
  * @direct-test-of packages/core/src/issues/criteria/recording-session.ts
@@ -31,7 +26,6 @@ import { projectBuiltFrom } from '../helpers/pattern-world.js';
 
 let projectId = '';
 let box = '';
-/** A second requirement, agreed, so a verdict on its criterion reaches the run it names. */
 let agreed = '';
 
 beforeAll(async () => {
@@ -144,12 +138,17 @@ describe('ISS-735 a judge run declared over a requirement', () => {
        WHERE id = ${(opened.body as Doc).runId}`)) as unknown as Array<{ requirements: string[] }>;
     expect(run?.requirements).toEqual(['REQ-76', agreed]);
 
-    const verdict = await api(box, 'POST', `/api/projects/${projectId}/requirements/${agreed}/verdicts`, {
-      criterion: 'BC-1',
-      verdict: 'skipped',
-      reason: 'no running build',
-      run: (opened.body as Doc).runId,
-    });
+    const verdict = await api(
+      box,
+      'POST',
+      `/api/projects/${projectId}/requirements/${agreed}/verdicts`,
+      {
+        criterion: 'BC-1',
+        verdict: 'skipped',
+        reason: 'no running build',
+        run: (opened.body as Doc).runId,
+      },
+    );
     expect([codes(verdict.body), JSON.stringify(verdict.body)]).toEqual([
       ['VERDICT_RUN_NOT_JUDGE'],
       expect.stringContaining(`REQ-76, ${agreed} as general-purpose`),

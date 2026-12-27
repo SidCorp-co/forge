@@ -52,9 +52,8 @@ const runRoleSchema = z
   .max(60);
 
 /**
- * A run over shipped requirements carries their keys instead of an issue (ISS-735, ISS-2094); one
- * carrying neither is refused by name (`run-requirement.ts:requirementSubject`). `requirement` is
- * the one key an installed runner sends.
+ * A run over shipped requirements carries their keys instead of an issue (ISS-735, ISS-2094);
+ * `requirement` is an installed runner's one key (`run-requirement.ts:requirementSubject`).
  */
 const requirementKeySchema = z
   .string()

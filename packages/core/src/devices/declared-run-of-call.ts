@@ -9,9 +9,9 @@ import {
   type ReviewRunDeclaration,
   RUN_GROUP_METADATA_KEY,
   RUN_REQUIREMENT_METADATA_KEY,
-  runRequirementsOf,
   RUN_SESSION_KIND,
   readReviewRun,
+  runRequirementsOf,
 } from '@forge/contracts/agent-sessions';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -33,7 +33,6 @@ export type DeclaredRunRead =
       issueIds: string[];
       /** The requirements the run was declared over in place of any issue (ISS-735, ISS-2094). */
       requirements: string[];
-      /** The role the run was declared as; null where it named none. */
       role: string | null;
       /** Where a person declared it for review (`devices/review-run.ts`): who, its profile, its end. */
       review: ReviewRunDeclaration | null;

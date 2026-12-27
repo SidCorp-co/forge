@@ -4,11 +4,9 @@ import { RefusalError } from '../lib/refusal.js';
 import { devicesPorts } from './ports.js';
 
 /**
- * A run over requirements rather than issues (ISS-735, ISS-2094): the standing acts of shipped
- * requirements, under the role that does the work, or a judge of them. It takes no issue, so it
- * holds no lease and moves no step; it must name its role, no issue beside them, and only
- * requirements its project holds. Refused by name otherwise. Answers the keys, none for a run
- * over issues.
+ * A run over requirements rather than issues (ISS-735, ISS-2094): it takes no issue, so it holds
+ * no lease and moves no step; it must name its role, no issue beside them, and only requirements
+ * its project holds. Refused by name otherwise. Answers the keys, none for a run over issues.
  */
 export async function requirementSubject(args: {
   projectId: string;

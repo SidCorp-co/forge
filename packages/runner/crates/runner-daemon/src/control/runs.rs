@@ -168,9 +168,8 @@ fn draining_refusal(ctl: &Control, project_id: &str) -> Option<String> {
     ))
 }
 
-/// Why a run over `requirements` cannot be declared, or `None` (ISS-735, ISS-2094): a run over
-/// requirements takes no issue, so it names none beside them, and it names the role that does the
-/// work. What that role may do on them is core's to hold.
+/// Why a run over `requirements` cannot be declared, or `None` (ISS-735, ISS-2094): it takes no
+/// issue and names its role; what that role may do on them is core's to hold.
 pub(crate) fn requirement_refusal(
     requirements: &[String],
     issue_keys: &[String],
@@ -621,11 +620,9 @@ async fn close_with<C: crate::run_record::SessionCloser>(
     }
 }
 
-/// The run a close acts on, the run standing in its tree if any, and who had ended it before
-/// this close where somebody had.
+/// The run a close acts on, the run now standing in its tree, and who had already ended it.
 type Ending = (runner_core::ledger::Run, Option<String>, Option<String>);
 
-/// The run standing in `run`'s tree after it, if one does.
 fn standing_over(
     led: &runner_core::ledger::Ledger,
     run: &runner_core::ledger::Run,
@@ -637,8 +634,7 @@ fn standing_over(
         .filter(|next| next != &run.run_id)
 }
 
-/// Whether an already ended run's core session can still be closed by this close, or the refusal
-/// saying why this close has nothing to send, naming who can act where core still holds it.
+/// Whether an ended run's core session is still this close's to send, or why it is not.
 fn stands_open_at_core(
     run_id: &str,
     by: &str,
@@ -666,7 +662,6 @@ fn stands_open_at_core(
     Ok(())
 }
 
-/// Who can end a run session core still holds open where the box cannot.
 fn who_ends_it(session: &str) -> String {
     format!(
         "A project admin or the session's owner ends it in core with `forge-runner api agent-sessions/{session}/cancel -X POST`, which frees the issues it holds"
@@ -704,8 +699,7 @@ fn end_by_master(
             if let Some(w) = writing {
                 reason.push_str(&w.cut_note());
             }
-            // An ending is recorded once (ISS-1312). A run the box already ended whose core
-            // session is still open holds its issues all the same, so the close goes to core.
+            // An ending is recorded once (ISS-1312); a core session still open is closed anyway.
             if let Some(by) = run.ended_by.clone() {
                 return match stands_open_at_core(run_id, &by, &run) {
                     Ok(()) => {
@@ -1636,9 +1630,7 @@ mod tree_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// ISS-2094 criterion 4: a run whose box run already exited was ended without core taking
-    /// its close, so `run close` sends it and frees the issues rather than saying only that an
-    /// ending stands.
+    /// ISS-2094 criterion 4: a run ended before core took its close.
     #[tokio::test]
     async fn a_close_of_a_run_the_box_already_ended_sends_its_core_close() {
         let dir = scratch();

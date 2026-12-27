@@ -132,7 +132,6 @@ export async function requirementRecordingSessionOf(
   return { ok: true, session };
 }
 
-/** Why a run declared over requirements records no verdict: its role does not judge (ISS-2094). */
 async function notAJudge(
   tx: Pick<Tx, 'execute'>,
   session: string,

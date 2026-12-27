@@ -148,11 +148,7 @@ pub struct ReleaseArgs {
 /// The way back from a release this box decided it could not make.
 ///
 /// A release refused for longer than the grace window is not retried: its
-/// leases go back, its run ends, and its checkout stays where it is. Before
-/// ISS-1188 there was nothing to do about the state that left — and nothing to
-/// do about the loop it replaced either, which is why the only routes out were
-/// editing `ledger.sqlite` or editing git state by hand, both of them somebody
-/// working around a safety check.
+/// leases go back, its run ends, and its checkout stays where it is.
 ///
 /// This verb does not release anything itself. The sweep is the one writer of a
 /// release, and a second process removing the same checkout is the race the

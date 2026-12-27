@@ -71,10 +71,7 @@ async function judgeAtRequirement(): Promise<{ boxRunId: string; session: string
   return { boxRunId, session: String((opened.body as Doc).sessionId) };
 }
 
-async function declaredOver(
-  requirements: string[],
-  role: string,
-): Promise<{ boxRunId: string }> {
+async function declaredOver(requirements: string[], role: string): Promise<{ boxRunId: string }> {
   const boxRunId = randomUUID();
   const opened = await api(world.boxToken, 'POST', '/api/devices/me/run-sessions', {
     projectId: world.projectId,

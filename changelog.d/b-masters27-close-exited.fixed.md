@@ -1,1 +1,1 @@
-`run close` on a run the box had already ended sends its core close and frees its issues; where core keeps it, the reply names the session, the reason and who can end it.
+**Closing a run the box already ended frees its issues.** `run close` sends its core close; where core keeps the session, the reply names it, why and who can end it.

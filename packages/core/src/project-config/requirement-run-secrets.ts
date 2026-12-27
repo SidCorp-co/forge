@@ -97,11 +97,10 @@ async function requirementEnvironment(args: {
 }
 
 /**
- * A judge run declared over requirements: it reads the testing secrets of the environment they are
- * weighed on, and the read is audited on each requirement whose environment names the profile,
- * naming the run, the box that declared it and the person its credential acts for. A run under a
- * role that does not judge is no judge and reads none. Its values are scrubbed from what the run's
- * session posts, as a run over issues' are.
+ * A judge run declared over requirements reads the testing secrets of the environment they are
+ * weighed on, audited on each requirement whose environment names the profile, with the run, its
+ * box and the declarer. A role that does not judge reads none. The values are scrubbed from what
+ * the run's session posts.
  */
 export async function resolveForRequirementRun(args: {
   principal: PatPrincipal;
@@ -149,7 +148,8 @@ export async function resolveForRequirementRun(args: {
   }
   const [lead] = weighed;
   if (!lead) {
-    if (!first) throw new Error(`requirement-run-secrets: ${judge} was declared over no requirement`);
+    if (!first)
+      throw new Error(`requirement-run-secrets: ${judge} was declared over no requirement`);
     return first;
   }
   const { environment } = lead.named;
