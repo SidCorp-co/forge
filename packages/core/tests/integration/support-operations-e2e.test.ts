@@ -486,7 +486,6 @@ describe('ISS-1432: a speaker declared by chat identity has an issue moved at th
            WHERE k.entity = 'issue' AND i.project_id = ${home.catalog}::uuid AND i.iss_seq = 6
            ORDER BY k.created_at DESC LIMIT 1`,
     );
-    // her own reason leads the generated citation, which alone fills the history row (ISS-2314 c7)
     expect(moved?.reason).toMatch(/^paused from the operations room\n\nAt @carol's word/);
     expect(moved?.reason).toContain('knowledge:catalog-moves');
     expect(moved?.actor_agency).toBe('agent');

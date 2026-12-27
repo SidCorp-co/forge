@@ -188,7 +188,6 @@ async function moveAsDeclared(
   if (!turn?.userId) throw new Error('support: a declared move ran with no session to make it');
   const sessionUserId = turn.userId;
   const cited = `At ${mover.who}'s word (message ${input.message} in thread ${input.thread}), whom the project declares by chat identity to decide ${actsWords(['reopen'])} [knowledge:${mover.declaration.ruling}]`;
-  // their own words lead: the issue's history shows the first two lines of the reason
   const why = input.reason ? `${input.reason}\n\n${cited}` : cited;
   return refusalsOf(async () => {
     if (issue.status === 'dropped' && !input.reason?.trim()) {

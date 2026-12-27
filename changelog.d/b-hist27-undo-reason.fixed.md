@@ -1,1 +1,1 @@
-- The issue history opens a long drop or undo reason on tap, and a declared chat speaker's own reason comes before the generated citation (ISS-2314).
+**A long drop or undo reason opens on tap.** In the issue history, a declared chat speaker's own reason now comes before the generated citation (ISS-2314).
