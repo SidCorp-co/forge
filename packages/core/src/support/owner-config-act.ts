@@ -106,6 +106,7 @@ export const CONFIG_GROUP_WORDS: Record<string, string> = {
   keepTermsInEnglish: 'the terms kept in English',
   userFacingCodes: 'the codes the project\u2019s people read as their own',
   technicalChannel: 'where agents raise what they need from the owner',
+  testProject: 'whether the project is a test kept off the rooms people read',
   waitReminder: 'the morning reminder of what still waits',
   agentDeny: 'which acts the room agents are kept from',
   actingSecrets: 'which secrets the project\u2019s runs act with',

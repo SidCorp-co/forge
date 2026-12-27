@@ -205,6 +205,26 @@ describe('ISS-2288 c103: in a room its binding answers by mention only, an untag
       });
       const after = (await roomMessagesOwed(epod)).filter((m) => m.thread === T).map((m) => m.id);
       expect(after, 'the follow-up in an answered thread is left out').toEqual([followUp]);
+
+      const T2 = 'MENTIONSthread002';
+      await db.execute(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id, created_at)
+        VALUES (${epodRoom}::uuid, ${epod}::uuid, ${T2}, 'reply', 'session',
+                ${JSON.stringify({ text: 'đã nhận' })}::jsonb, 'sent-agent-reply', ${new Date(now - 130 * MIN).toISOString()}::timestamptz)`);
+      const agentFollowUp = await message({
+        roomId: epodRoom,
+        projectId: epod,
+        thread: T2,
+        text: 'thế bao giờ xong',
+        voiced: [epod],
+        min: 120,
+        addressed: 'nobody',
+      });
+      const afterAgent = (await roomMessagesOwed(epod))
+        .filter((m) => m.thread === T2)
+        .map((m) => m.id);
+      expect(afterAgent, 'the follow-up in a thread the room agent answered').toEqual([
+        agentFollowUp,
+      ]);
     } finally {
       await db.execute(
         sql`UPDATE integration_bindings SET config = ${JSON.stringify(binding?.config)}::jsonb WHERE id = ${String(binding?.id)}::uuid`,

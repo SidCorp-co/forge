@@ -16,9 +16,8 @@ import { supportChannelSwitches } from '../db/schema-support-switches.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { roomsOnRid } from './store.js';
 import {
-  answersThread,
-  MASTER_SETTLE,
   postAnswersOf,
+  postedAnswer,
   postProjectOf,
   postPromisedOf,
   postReadOf,
@@ -99,8 +98,7 @@ async function botAnsweredFrom(
         inArray(supportActions.roomId, [...roomIds]),
         inArray(supportActions.thread, [...threads]),
         isNotNull(supportActions.externalId),
-        answersThread,
-        ne(supportActions.tool, MASTER_SETTLE),
+        postedAnswer,
       ),
     )
     .groupBy(supportActions.thread);
