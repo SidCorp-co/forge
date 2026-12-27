@@ -5307,6 +5307,13 @@
       "when": 1855094400000,
       "tag": "0835_a_ruling_on_any_basis_carries_the_message_it_stands_on",
       "breakpoints": true
+    },
+    {
+      "idx": 836,
+      "version": "7",
+      "when": 1855180800000,
+      "tag": "0836_a_reversible_case_with_a_recommendation_is_settled_without_the_owner",
+      "breakpoints": true
     }
   ]
 }

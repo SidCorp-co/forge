@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/src/support/case-cards.ts
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/room-cards.ts
+// @direct-test-of packages/core/drizzle/migrations/0832_a_reversible_case_with_a_recommendation_is_settled_without_the_owner.sql
 // ISS-1484 (REQ-107 BC-3, BC-4; owner ruling 2026-11-28): a case is decided by its impact, against a
 // written list of permitted categories, and a decision the owner agrees in the technical group is kept
 // as a precedent the agent and master read. The list and the precedents are project knowledge rules:
@@ -44,6 +45,16 @@ describe('a case is decided by its impact, against a written list and the owner�
     expect(MASTER).toContain(`\`${SUPPORT_LOW_IMPACT_SLUG}\``);
     expect(MASTER).toContain(`\`${SUPPORT_PRECEDENT_PREFIX}*\``);
     expect(MASTER).toContain('only the owner’s agreement writes either');
+  });
+
+  // ISS-2092 c11 (FB: SidGrowth view-only account, mail-vault key rotation): no list is not "ask the owner"
+  it('settles a reversible case with a recommendation where there is no list, and keeps the irreversible for him', () => {
+    for (const taught of [AGENT, MASTER, actCard('case_read').practice.join(' ')]) {
+      expect(taught).toContain('can be undone and has');
+      expect(taught).toMatch(/cannot be undone[^.]{0,200}los(e|es) data/);
+    }
+    expect(AGENT).not.toContain('or one the list does not name, goes to the owner');
+    expect(MASTER).not.toContain('any other goes to the owner');
   });
 
   it('hands both to the agent on the card of the act that reads a master’s answer in the case', () => {

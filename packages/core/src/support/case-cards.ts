@@ -87,7 +87,7 @@ export const CASE_ACT_CARDS = {
     practice: [
       'Read what the master said before you ask it again; the log is the whole of the need; an answered message gets only what changed, or silence.',
       'A person’s later message about the same need goes in its case: name the thread with support.case_say { case, thread, body } to link it, and support.case_read { case } then shows, under threads, what members wrote in each linked thread since; a related message is never a second case.',
-      `Where the owner agreed a case like this one it is a precedent (support.search, slugs starting ${SUPPORT_PRECEDENT_PREFIX}): apply it and ask no one again; a case outside [knowledge:${SUPPORT_LOW_IMPACT_SLUG}] is not yours to settle alone, and goes to the owner as options and your recommendation.`,
+      `A precedent the owner agreed (support.search, ${SUPPORT_PRECEDENT_PREFIX}*) is applied, asking no one. Else one [knowledge:${SUPPORT_LOW_IMPACT_SLUG}] names, or that can be undone and has your recommendation, you settle and report the undo; one that cannot be undone, loses data, spends or needs a credential is the owner’s.`,
     ],
     example: { case: CASE, after: 2 },
     redFlag: 'Asking the master again for what its message in the case already answered.',

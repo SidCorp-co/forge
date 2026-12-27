@@ -1,0 +1,1 @@
+- A reversible case with a recommendation is settled and reported even where a project keeps no low-impact list; only what a person is asked, or what could lose data, goes to the owner first.
