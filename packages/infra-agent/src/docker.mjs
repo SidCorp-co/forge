@@ -300,7 +300,6 @@ const dockerActionsRaw = {
     if (up.code !== 0) return { ok: false, before, result: `docker compose up ${service} exited ${up.code}: ${up.stderr.trim()}` };
     const after = { ...(await inspect(ctx, p.target)), kept: { image: tag, imageId: retainedId } };
     if (after.imageId !== retainedId) {
-      // the retained tag is not moved: the kept image is still the one to roll back to
       return { ok: false, before, after, result: `AGENT_ROLLBACK_IMAGE_MISMATCH: ${p.target} was asked to run the kept image ${retainedId} and its container runs ${after.imageId || 'none that could be read'}; the rollback is not recorded as done` };
     }
     // the image just left becomes the retained one, so a second rollback goes forward again

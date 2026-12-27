@@ -73,9 +73,7 @@ const KIND_NAME = /^[a-z0-9][a-z0-9._-]{0,62}(?:\/[a-z0-9][a-z0-9._-]{0,62}){1,4
 const USER_AT_HOST = /^[a-z][a-z0-9._-]{0,31}@[a-z0-9][a-z0-9.-]{0,62}$/;
 // an environment variable's NAME and an image digest name a thing and hold no value (ISS-1960)
 const ENV_NAME = /^[A-Z][A-Z0-9_]{1,63}$/;
-// 12 hex is docker's own short image id
 const DIGEST = /^(?:sha256|sha512):[0-9a-f]{12,128}$/;
-// an image a host built, tagged by the commit it was built from (ISS-2323)
 const COMMIT_TAGGED = /^[a-z0-9][a-z0-9._/-]{0,127}:[0-9a-f]{32,128}$/;
 const FLAG = /^(?:-[A-Za-z]|--[a-z][a-z0-9-]{1,30})$/;
 // a grant's id and a credential's opaque handle name a record, never hold a value (ISS-1960)
@@ -350,13 +348,11 @@ function isDeployTagValue(key: string, value: unknown): value is string {
 /** The keys an argument vector rides in; one the order door's client rows pass is a typed shape, shown whole. */
 const ARGV_KEYS: ReadonlySet<string> = new Set(['argv', 'command', 'args']);
 
-/** What sits under an image field: the image's identity, or the mark that says it is none. */
 function reportedImage(value: unknown, ctx: ReportContext, depth: number): unknown {
   if (typeof value !== 'string') return withheldObject(value, ctx, depth);
   return isImageIdentity(value) ? value : withheldMark(ctx, 'not an image reference');
 }
 
-/** A per-container map of images: its keys are container names, so `auth` there names no secret. */
 function reportedImages(value: unknown, ctx: ReportContext, depth: number): unknown {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return reportedImage(value, ctx, depth);

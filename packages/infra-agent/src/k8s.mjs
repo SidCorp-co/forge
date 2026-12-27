@@ -69,7 +69,6 @@ export async function podsOf(ctx, target) {
   return ownedPodNames(target, await json(ctx, ['get', 'pods', '-l', sel], `get pods of ${target}`));
 }
 
-/** The image id each container's pods run, where every serving pod that reports one agrees. */
 function runningImageIds(pods) {
   const seen = new Map();
   for (const s of pods.flatMap((pod) => pod.status?.containerStatuses ?? [])) {

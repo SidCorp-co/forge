@@ -77,11 +77,6 @@ export function recordedSpec(ctx, target) {
 const DIGEST = /@(sha256:[0-9a-f]{64})$/;
 const repoOf = (ref) => (ref.includes('@') ? ref.slice(0, ref.indexOf('@')) : ref.replace(/:[^:/]*$/, ''));
 
-/**
- * The template a rollback applies: a container named by a tag is pinned to the digest its pods ran
- * when the spec was recorded, since the tag may point elsewhere by now (ISS-2323, BC-9). One whose
- * record holds no repository digest is applied as named and listed in `byTagOnly`.
- */
 export function keptOf(record) {
   const template = structuredClone(record.template);
   const digests = {};
@@ -98,7 +93,6 @@ export function keptOf(record) {
   return { template, images, digests, byTagOnly };
 }
 
-/** The first container whose pods run another digest than the one kept, said; null where none does. */
 export function mismatchOf(kept, running) {
   for (const [name, digest] of Object.entries(kept.digests)) {
     const ran = running?.[name];
