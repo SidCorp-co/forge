@@ -60,6 +60,7 @@ import {
 } from '../helpers/close-scope-world.js';
 import { ok } from '../helpers/ecosystem-world.js';
 import { classAsCodeProperty, completeIssueReadyRecord, rows } from '../helpers/factories.js';
+import { releaseMove } from '../helpers/release-move.js';
 import { TRIAGE_ANSWERS } from '../helpers/triage-answers.js';
 
 useCloseScopeWorld();
@@ -313,11 +314,7 @@ describe('whether the work is live is read from the release record, never from c
     await rows(sql`UPDATE issues SET merged_at = now() WHERE id = ${id}`);
     await lease(id);
     ok(await call('holder', 'POST', `/api/issues/${id}/transition`, { toStatus: 'in_progress' }));
-    ok(
-      await call('holder', 'POST', `/api/issues/${id}/transition`, {
-        toStatus: 'awaiting_release',
-      }),
-    );
+    ok(await releaseMove(id));
     ok(await close(id));
     expect(await statusOf(id)).toBe('closed');
     expect(await shippedIn(id)).toBeNull();

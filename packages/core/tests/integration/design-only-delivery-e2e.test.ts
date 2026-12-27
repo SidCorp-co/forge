@@ -21,6 +21,7 @@ import {
   rows,
   truncateAll,
 } from '../helpers/factories.js';
+import { releaseMove } from '../helpers/release-move.js';
 import { SKIP_NOTE, seedProduction, seedProjectDocument } from '../helpers/release-world.js';
 
 let projectId: string;
@@ -174,9 +175,7 @@ describe('a design stamp alone does not enter awaiting_release', () => {
     const id = await issueAt('in_progress', 'design');
     await drawRevision(id, 'approve');
 
-    const res = await api(token, 'POST', `/api/issues/${id}/transition`, {
-      toStatus: 'awaiting_release',
-    });
+    const res = await releaseMove(id);
 
     expect(res.status, JSON.stringify(res.body)).toBe(422);
     expect(refusalCodes(res)).toEqual(['MERGE_DESIGN_ONLY']);
@@ -191,9 +190,7 @@ describe('a design stamp alone does not enter awaiting_release', () => {
     // a live criterion stands before awaiting_release (ISS-1748); unjudged, it is a watch and holds no close
     await replaceCriteria(id, [{ n: 1, statement: 'the change holds on the running build' }]);
 
-    const res = await api(token, 'POST', `/api/issues/${id}/transition`, {
-      toStatus: 'awaiting_release',
-    });
+    const res = await releaseMove(id);
 
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(await statusOf(id)).toBe('awaiting_release');

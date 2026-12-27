@@ -37,6 +37,7 @@ import {
   statusOf,
 } from '../helpers/pattern-world.js';
 import { declareControls } from '../helpers/project-controls.js';
+import { releaseMove } from '../helpers/release-move.js';
 
 interface World {
   id: string;
@@ -368,9 +369,7 @@ describe('an issue that names no pattern', () => {
           },
         }),
       );
-      const moved = await call(adminToken, 'POST', `/api/issues/${id}/transition`, {
-        toStatus: 'awaiting_release',
-      });
+      const moved = await releaseMove(id);
       seen.push(moved);
       expect([moved.status, codes(moved)]).toEqual([200, []]);
       expect(await statusOf(id)).toBe('awaiting_release');

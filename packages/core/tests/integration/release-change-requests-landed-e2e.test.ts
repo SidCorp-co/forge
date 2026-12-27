@@ -24,6 +24,7 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 import { declareControls, enforceGates } from '../helpers/project-controls.js';
+import { releaseMove } from '../helpers/release-move.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 // the repository host as the binding reads it: which branches hold a commit, or a read that fails
@@ -215,9 +216,7 @@ describe('REQ-71: on a change-request project a local stamp is not a landing', (
 
   it('refuses awaiting_release on the local stamp alone, naming the host merge it waits for', async () => {
     const id = await iss12('in_progress');
-    const res = await api(world.token, 'POST', `/api/issues/${id}/transition`, {
-      toStatus: 'awaiting_release',
-    });
+    const res = await releaseMove(id);
     expect(res.status, JSON.stringify(res.body)).toBe(422);
     expect(JSON.stringify(res.body)).toContain('MERGE_NOT_RECORDED');
     expect(JSON.stringify(res.body)).toContain('change request');
@@ -247,9 +246,7 @@ describe('REQ-71: on a change-request project a local stamp is not a landing', (
       SELECT id, ${id}, 'description' FROM repo_pull_requests WHERE project_id = ${world.projectId} AND number = 1015
       ON CONFLICT DO NOTHING
     `);
-    const res = await api(world.token, 'POST', `/api/issues/${id}/transition`, {
-      toStatus: 'awaiting_release',
-    });
+    const res = await releaseMove(id);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
   });
 
@@ -459,9 +456,7 @@ describe('ISS-672 c1 (judge K65): only the project’s target branch on the host
       UPDATE issues SET merged_commit_sha = ${HOST_MERGE}, merged_target = 'release/production'
        WHERE id = ${id}
     `);
-    const res = await api(world.token, 'POST', `/api/issues/${id}/transition`, {
-      toStatus: 'awaiting_release',
-    });
+    const res = await releaseMove(id);
     expect(res.status, JSON.stringify(res.body)).toBe(422);
     expect(JSON.stringify(res.body)).toContain('MERGE_NOT_RECORDED');
   });

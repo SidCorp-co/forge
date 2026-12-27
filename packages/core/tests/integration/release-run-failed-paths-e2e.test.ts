@@ -161,7 +161,7 @@ describe('every failed end of a release run names its code and reason', () => {
     const issue = await fx.insertIssue('awaiting_release');
     const holder = await fx.claim([issue]);
     const runId = await openRelease('0.7.2');
-    await expect(claimRoster(projectId, [issue], runId)).rejects.toThrow(/CLAIM_CONFLICT/);
+    await expect(claimRoster(projectId, [issue], runId, ownerId)).rejects.toThrow(/CLAIM_CONFLICT/);
     const run = await ended(runId);
     expect(run.status).toBe('failed');
     expect(run.failure).toMatchObject({ code: 'CLAIM_CONFLICT' });

@@ -23,6 +23,7 @@ import {
   createTestUser,
   rows,
 } from '../helpers/factories.js';
+import { releaseMove } from '../helpers/release-move.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const DELIVERY = 'Silo bucket `flexcore-media` and its key, handed over as flexcore variables';
@@ -94,7 +95,7 @@ describe('ISS-2281 a project with no repository records an ops delivery and clos
         },
       }),
     );
-    ok(await move(id, 'awaiting_release'));
+    ok(await releaseMove(id));
     ok(await move(id, 'closed'));
     const [row] = await rows<{ status: string; merged_landing: string | null }>(
       sql`SELECT status, merged_landing FROM issues WHERE id = ${id}`,
@@ -152,7 +153,7 @@ describe('ISS-2281 a project with no repository records an ops delivery and clos
   it('takes an issue still at open from the delivery mark to closed with no claim (Silo ISS-1)', async () => {
     const id = await opsIssue('open');
     ok(await call('box', 'POST', `/api/issues/${id}/merge`, { landing: DELIVERY }));
-    ok(await move(id, 'awaiting_release'));
+    ok(await releaseMove(id));
     ok(await move(id, 'closed'));
     const [row] = await rows<{ status: string }>(sql`SELECT status FROM issues WHERE id = ${id}`);
     expect(row?.status).toBe('closed');
@@ -174,7 +175,7 @@ describe('ISS-2281 a project with no repository records an ops delivery and clos
 
   it('asks an open issue for its mark, and leaves one a run holds to that run', async () => {
     const id = await opsIssue('open');
-    expect(refusalOf(await move(id, 'awaiting_release')).code).toBe('MERGE_NOT_RECORDED');
+    expect(refusalOf(await releaseMove(id)).code).toBe('MERGE_NOT_RECORDED');
     ok(await call('box', 'POST', `/api/issues/${id}/merge`, { landing: DELIVERY }));
     ok(
       await call('owner', 'PATCH', `/api/issues/${id}`, {
@@ -183,7 +184,7 @@ describe('ISS-2281 a project with no repository records an ops delivery and clos
         },
       }),
     );
-    expect(refusalOf(await move(id, 'awaiting_release')).code).toBe('NOT_THE_HOLDER');
+    expect(refusalOf(await releaseMove(id)).code).toBe('NOT_THE_HOLDER');
   });
 
   it('a project that lands in a repository is refused open to awaiting_release, naming the claim', async () => {
@@ -191,7 +192,7 @@ describe('ISS-2281 a project with no repository records an ops delivery and clos
     ok(await call('box', 'POST', `/api/issues/${id}/merge`, { landing: DELIVERY }));
     await seedProjectDocument(projectId, ownerId, { environments: {} });
     try {
-      const refused = refusalOf(await move(id, 'awaiting_release'));
+      const refused = refusalOf(await releaseMove(id));
       expect(refused.code).toBe('ILLEGAL_TRANSITION');
       expect(refused.detail).toContain('claim it first');
       expect(refused.detail).toContain('`in_progress`');

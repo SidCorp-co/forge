@@ -32,6 +32,7 @@ import {
   statusOf,
 } from '../helpers/pattern-world.js';
 import { declareControls } from '../helpers/project-controls.js';
+import { releaseMove } from '../helpers/release-move.js';
 
 /** What the stand-in host answers for `<ref>:<path>`; anything unset is missing at that ref. */
 const host = vi.hoisted(() => ({
@@ -162,8 +163,7 @@ async function judged(issue: string): Promise<void> {
   );
 }
 
-const toAwaitingRelease = (issue: string) =>
-  call('reviewer', 'POST', `/api/issues/${issue}/transition`, { toStatus: 'awaiting_release' });
+const toAwaitingRelease = (issue: string) => releaseMove(issue);
 
 const decisionOf = async (patternId: string) =>
   (

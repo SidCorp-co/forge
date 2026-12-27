@@ -21,6 +21,7 @@ import {
   rows,
   truncateAll,
 } from '../helpers/factories.js';
+import { releaseMove } from '../helpers/release-move.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import { guideAsRead } from '../helpers/room-agent-guide.fixture.js';
 
@@ -115,7 +116,7 @@ describe('landed work moves on without verdicts (REQ-45 BC-1)', () => {
       tx.execute(sql`UPDATE issues SET merged_at = now() WHERE id = ${id}`),
     );
 
-    const res = await move(id, { toStatus: 'awaiting_release' });
+    const res = await releaseMove(id);
 
     expect(res.status).toBe(422);
     expect(refusalCodes(res)).toEqual(['AWAITING_RELEASE_NO_CRITERIA']);
@@ -131,7 +132,7 @@ describe('landed work moves on without verdicts (REQ-45 BC-1)', () => {
       tx.execute(sql`UPDATE issues SET merged_at = now() WHERE id = ${id}`),
     );
 
-    const res = await move(id, { toStatus: 'awaiting_release' });
+    const res = await releaseMove(id);
 
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(await statusOf(id)).toBe('awaiting_release');
@@ -140,7 +141,7 @@ describe('landed work moves on without verdicts (REQ-45 BC-1)', () => {
   it('still refuses it while no merge is recorded', async () => {
     const id = await issueAt('in_progress');
 
-    const res = await move(id, { toStatus: 'awaiting_release' });
+    const res = await releaseMove(id);
 
     expect(res.status).toBe(422);
     expect(refusalCodes(res)).toEqual(['MERGE_NOT_RECORDED']);
@@ -153,7 +154,7 @@ describe('a move that is not an edge is refused by name, with nothing written', 
     await seedProjectDocument(projectId, ownerId, { environments: {} });
     const id = await issueAt('open');
 
-    const res = await move(id, { toStatus: 'awaiting_release' });
+    const res = await releaseMove(id);
 
     expect(res.status).toBe(422);
     expect(refusalCodes(res)).toEqual(['ILLEGAL_TRANSITION']);

@@ -37,6 +37,7 @@ import {
   statusOf,
 } from '../helpers/pattern-world.js';
 import { declareControls } from '../helpers/project-controls.js';
+import { releaseMove } from '../helpers/release-move.js';
 
 let readAdmissibleIssues: typeof import('../../src/devices/admissible.js').readAdmissibleIssues;
 
@@ -117,8 +118,7 @@ async function judged(issue: string): Promise<void> {
   );
 }
 
-const toAwaitingRelease = (issue: string) =>
-  call('reviewer', 'POST', `/api/issues/${issue}/transition`, { toStatus: 'awaiting_release' });
+const toAwaitingRelease = (issue: string) => releaseMove(issue);
 
 /** A mark naming the landed commit, with the files the box read it changed. */
 const mark = (

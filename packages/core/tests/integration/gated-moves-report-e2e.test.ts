@@ -33,6 +33,7 @@ import {
   rows,
   seedIssueStatus,
 } from '../helpers/factories.js';
+import { releaseMove } from '../helpers/release-move.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 let token = '';
@@ -198,7 +199,7 @@ describe('the move checks, counted by the gate that refused', () => {
 
     const pending = await issueIn(forge, 'in_progress');
     // no merge recorded: the merged guard refuses first, and that refusal is no gate's
-    expect(codes(await move(pending, 'awaiting_release'))).toEqual(['MERGE_NOT_RECORDED']);
+    expect(codes(await releaseMove(pending))).toEqual(['MERGE_NOT_RECORDED']);
     expect(await refusedRows(pending)).toEqual([]);
     await db.execute(
       sql`UPDATE issues SET merged_at = now(), merged_commit_sha = ${'c'.repeat(40)} WHERE id = ${pending}`,
@@ -215,7 +216,7 @@ describe('the move checks, counted by the gate that refused', () => {
       'PATTERN_REVIEW_PENDING',
     );
     expect(await refusedRows(pending)).toEqual([]);
-    expect(codes(await move(pending, 'awaiting_release'))).toEqual(['PATTERN_REVIEW_PENDING']);
+    expect(codes(await releaseMove(pending))).toEqual(['PATTERN_REVIEW_PENDING']);
     expect(await refusedRows(pending)).toEqual([
       { gate: 'patterns', code: 'PATTERN_REVIEW_PENDING' },
     ]);

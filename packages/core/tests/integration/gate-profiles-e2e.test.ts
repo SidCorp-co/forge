@@ -24,6 +24,7 @@ import {
   seedIssueStatus,
   truncateAll,
 } from '../helpers/factories.js';
+import { releaseMove } from '../helpers/release-move.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 let projectId: string;
@@ -344,9 +345,7 @@ describe('BC-10: the kernel holds under yolo', () => {
 
   it('still refuses awaiting_release with no recorded merge, and a close with none either', async () => {
     const working = await issueAt('in_progress');
-    const unmerged = await api(owner, 'POST', `/api/issues/${working}/transition`, {
-      toStatus: 'awaiting_release',
-    });
+    const unmerged = await releaseMove(working);
     expect(codes(unmerged)).toContain('MERGE_NOT_RECORDED');
 
     const waiting = await issueAt('awaiting_release');

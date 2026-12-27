@@ -38,6 +38,7 @@ import {
 } from '../helpers/factories.js';
 import { plantLiveBuild } from '../helpers/live-build.js';
 import { declareControls } from '../helpers/project-controls.js';
+import { releaseMove } from '../helpers/release-move.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const NEW = '2222222222222222222222222222222222222222';
@@ -428,9 +429,7 @@ describe('c2: the independent judge on the release is the verdict that counts', 
       tx.execute(sql`UPDATE issues SET merged_at = now() WHERE id = ${issue.id}`),
     );
 
-    const moved = await api(token, 'POST', `/api/issues/${issue.id}/transition`, {
-      toStatus: 'awaiting_release',
-    });
+    const moved = await releaseMove(issue.id);
 
     expect(moved.status, JSON.stringify(moved.body)).toBe(200);
   });

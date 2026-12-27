@@ -37,6 +37,7 @@ import {
 } from '../helpers/ecosystem-world.js';
 import { createTestDevice, createTestProject, rows } from '../helpers/factories.js';
 import { boxToken } from '../helpers/preview-world.js';
+import { releaseMove } from '../helpers/release-move.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const LIVE = { live: { tier: 'production' as const, deployment: { mode: 'external' as const } } };
@@ -171,7 +172,7 @@ describe('an issue that only adopted a contract version lands on its adoption re
     const held = await markOf(id);
     expect(held.at).not.toBeNull();
     expect(held.sha).toBeNull();
-    ok(await move(id, 'awaiting_release'));
+    ok(await releaseMove(id));
     ok(await move(id, 'closed'));
     expect(await statusOf(id)).toBe('closed');
   });
@@ -181,14 +182,14 @@ describe('an issue that only adopted a contract version lands on its adoption re
     ok(await mark(id, { adoptions: [ADOPTED] }));
     await pinLink('2026-09-20');
     try {
-      const refused = refusalOf(await move(id, 'awaiting_release'));
+      const refused = refusalOf(await releaseMove(id));
       expect(refused.code).toBe('MERGE_NOT_RECORDED');
       expect(refused.detail).toContain(`adoption record of ${ADOPTED}`);
       expect(refused.detail).toContain('not pinned at 2026-10-01');
     } finally {
       await pinLink('2026-10-01');
     }
-    ok(await move(id, 'awaiting_release'));
+    ok(await releaseMove(id));
     await pinLink('2026-09-20');
     try {
       const refused = refusalOf(await move(id, 'closed'));
@@ -260,7 +261,7 @@ describe('an adoption record never stands in for a commit (REQ-5 BC-18)', () => 
     ok(await say('plugin', 'POST', `/api/issues/${id}/merge`, { target: 'dev' }));
     // a live criterion stands before awaiting_release (ISS-1748); unjudged, it is a watch and holds no close
     await replaceCriteria(id, [{ n: 1, statement: 'the change holds on the running build' }]);
-    ok(await move(id, 'awaiting_release'));
+    ok(await releaseMove(id));
     ok(
       await say('plugin', 'PATCH', `/api/issues/${id}`, {
         releaseNotes: { section: 'Skip', userFacing: '-' },
@@ -315,6 +316,6 @@ describe('an adoption that holds lands whatever its provider approved since (REQ
       sql`SELECT body FROM comments WHERE issue_id = ${id} ORDER BY created_at`,
     );
     expect(notes.map((n) => n.body).join('\n')).toContain('2026-10-10');
-    ok(await move(id, 'awaiting_release'));
+    ok(await releaseMove(id));
   });
 });

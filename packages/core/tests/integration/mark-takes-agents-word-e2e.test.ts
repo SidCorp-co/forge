@@ -42,6 +42,7 @@ import {
 } from '../helpers/ecosystem-world.js';
 import { createTestDevice, createTestProject, createTestUser, rows } from '../helpers/factories.js';
 import { boxToken, liveRun } from '../helpers/preview-world.js';
+import { releaseMove } from '../helpers/release-move.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 /** epod's production: deployed outside Forge by its own door, so a release is its agent's record. */
@@ -278,7 +279,7 @@ describe('epod ISS-74 end to end: artifacts and a live reading, no commit (outco
 
     // a live criterion stands before awaiting_release (ISS-1748)
     await criterionPassed(id);
-    ok(await move(id, 'awaiting_release'));
+    ok(await releaseMove(id));
     expect((await row(id))?.status).toBe('awaiting_release');
     const recorded = ok(await release(gitProject, [id], '1.43.0'), 201);
     expect(recorded.closed).toEqual([id]);
@@ -342,14 +343,14 @@ describe('a close rests on the mark alone (outcome 4)', () => {
     expect(r.json.error?.refusals?.[0]?.code ?? null).not.toBe('LANDING_REQUIRED');
     ok(r);
     await criterionPassed(id);
-    ok(await move(id, 'awaiting_release'));
+    ok(await releaseMove(id));
     ok(await release(outsideGit, [id], '2.0.0'), 201);
     expect((await row(id))?.status).toBe('closed');
   });
 
   it('still refuses an issue with no mark at all, by name', async () => {
     const { id } = await issue(gitProject);
-    expect(refusalOf(await move(id, 'awaiting_release')).code).toBe('MERGE_NOT_RECORDED');
+    expect(refusalOf(await releaseMove(id)).code).toBe('MERGE_NOT_RECORDED');
     expect((await row(id))?.status).toBe('in_progress');
   });
 
@@ -358,7 +359,7 @@ describe('a close rests on the mark alone (outcome 4)', () => {
     const { id } = await issue(gitProject);
     ok(await mark(agent, id, { liveReading: READ_LIVE }));
     await criterionLive(id);
-    ok(await move(id, 'awaiting_release'));
+    ok(await releaseMove(id));
     ok(
       await agent('PATCH', `/api/issues/${id}`, {
         releaseNotes: { section: 'Skip', userFacing: '-' },

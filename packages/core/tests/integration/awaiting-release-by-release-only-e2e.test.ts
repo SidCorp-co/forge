@@ -37,7 +37,11 @@ import { declareControls } from '../helpers/project-controls.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const SHA = 'ab12'.repeat(10);
-const NOTE = { section: 'Changed', title: 'Weekly totals', userFacing: 'The timesheet totals the week.' };
+const NOTE = {
+  section: 'Changed',
+  title: 'Weekly totals',
+  userFacing: 'The timesheet totals the week.',
+};
 
 let projectId = '';
 let ownerId = '';
@@ -114,10 +118,7 @@ describe('only a release moves an issue to awaiting_release', () => {
   it('a release record moves landed work there and closes it', async () => {
     const id = await landed();
     expect((await record([id], 'v1.0.0')).status).toBe(201);
-    expect(await movesOf(id)).toEqual([
-      'in_progress>awaiting_release',
-      'awaiting_release>closed',
-    ]);
+    expect(await movesOf(id)).toEqual(['in_progress>awaiting_release', 'awaiting_release>closed']);
   });
 
   it('never moves before the required note is saved, and the corrected retry goes through', async () => {
@@ -134,10 +135,7 @@ describe('only a release moves an issue to awaiting_release', () => {
     ok(await call('owner', 'PATCH', `/api/issues/${id}`, { releaseNotes: NOTE }));
     expect(await statusOf(id)).toBe('in_progress');
     expect((await record([id], 'v2.0.1', strict)).status).toBe(201);
-    expect(await movesOf(id)).toEqual([
-      'in_progress>awaiting_release',
-      'awaiting_release>closed',
-    ]);
+    expect(await movesOf(id)).toEqual(['in_progress>awaiting_release', 'awaiting_release>closed']);
   });
 
   it('a release that claimed an issue holding no note cannot move it', async () => {

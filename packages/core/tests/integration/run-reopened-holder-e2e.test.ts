@@ -36,6 +36,7 @@ import {
   createTestIssue,
   createTestProject,
   createTestUser,
+  seedIssueStatus,
 } from '../helpers/factories.js';
 
 const SHA = '58'.repeat(20);
@@ -208,7 +209,12 @@ describe('ISS-589 a run declared over a closed issue holds it once it reopens', 
       sql`UPDATE issues SET merged_at = now(), merged_commit_sha = ${SHA} WHERE id = ${issue.id}`,
     );
 
-    const refused = await move(world.otherPat, issue.id, 'awaiting_release');
+    await replaceCriteria(issue.id, [{ n: 1, statement: 'the change holds on the running build' }]);
+    await db.execute(sql`
+      UPDATE issues SET release_notes = '{"section":"Skip","userFacing":"Nothing a user sees."}'::jsonb
+       WHERE id = ${issue.id}`);
+    await seedIssueStatus(issue.id, 'awaiting_release');
+    const refused = await move(world.otherPat, issue.id, 'closed');
     expect([refused.status, codeOf(refused.body)], JSON.stringify(refused.body)).toEqual([
       403,
       'NOT_THE_HOLDER',
@@ -218,13 +224,12 @@ describe('ISS-589 a run declared over a closed issue holds it once it reopens', 
       ['run-session', holder.sessionId, world.box],
     ]);
 
-    await replaceCriteria(issue.id, [{ n: 1, statement: 'the change holds on the running build' }]);
-    const released = await move(world.boxPat, issue.id, 'awaiting_release');
+    const released = await move(world.boxPat, issue.id, 'closed');
     expect([released.status, codeOf(released.body)], JSON.stringify(released.body)).toEqual([
       200,
       null,
     ]);
-    expect(await statusOf(issue.id)).toBe('awaiting_release');
+    expect(await statusOf(issue.id)).toBe('closed');
   });
 });
 

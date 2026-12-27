@@ -105,10 +105,18 @@ async function iss8(): Promise<string> {
 
 async function merged(issueId: string): Promise<void> {
   await db.execute(
-    sql`UPDATE issues SET merged_at = now(), merged_commit_sha = ${SHA} WHERE id = ${issueId}`,
+    sql`UPDATE issues SET merged_at = now(), merged_commit_sha = ${SHA},
+          release_notes = '{"section":"Skip","userFacing":"Nothing a user sees."}'::jsonb
+        WHERE id = ${issueId}`,
   );
   // a live criterion stands before awaiting_release (ISS-1748); unjudged, it is a watch and holds no close
   await replaceCriteria(issueId, [{ n: 1, statement: 'the change holds on the running build' }]);
+}
+
+/** The holder's move on landed work a release has moved: its close (`awaiting_release` → `closed`). */
+async function finish(issueId: string, token: string) {
+  await seedIssueStatus(issueId, 'awaiting_release');
+  return move(issueId, token, 'closed');
 }
 
 async function statusOf(issueId: string): Promise<string | undefined> {
@@ -121,18 +129,18 @@ async function statusOf(issueId: string): Promise<string | undefined> {
 describe('a declared run is the run holding its issue', () => {
   beforeEach(seedWorld);
 
-  it('moves ISS-8 reopen → in_progress → awaiting_release from the box that declared it', async () => {
+  it('moves ISS-8 reopen → in_progress → closed from the box that declared it', async () => {
     const id = await iss8();
     await declare(id, world.boxPat);
     const taken = await move(id, world.boxPat, 'in_progress');
     expect(taken.status, JSON.stringify(taken.body)).toBe(200);
     await merged(id);
-    const released = await move(id, world.boxPat, 'awaiting_release');
+    const released = await finish(id, world.boxPat);
     expect([released.status, codeOf(released.body)], JSON.stringify(released.body)).toEqual([
       200,
       null,
     ]);
-    expect(await statusOf(id)).toBe('awaiting_release');
+    expect(await statusOf(id)).toBe('closed');
   });
 
   it('stays the holder when a person rewrites the lease it declared', async () => {
@@ -141,7 +149,7 @@ describe('a declared run is the run holding its issue', () => {
     expect((await move(id, world.boxPat, 'in_progress')).status).toBe(200);
     await declare(id, world.owner, 30);
     await merged(id);
-    const released = await move(id, world.boxPat, 'awaiting_release');
+    const released = await finish(id, world.boxPat);
     expect([released.status, codeOf(released.body)], JSON.stringify(released.body)).toEqual([
       200,
       null,
@@ -153,13 +161,13 @@ describe('a declared run is the run holding its issue', () => {
     await declare(id, world.boxPat);
     expect((await move(id, world.boxPat, 'in_progress')).status).toBe(200);
     await merged(id);
-    const refused = await move(id, world.otherPat, 'awaiting_release');
+    const refused = await finish(id, world.otherPat);
     expect([refused.status, codeOf(refused.body)]).toEqual([403, 'NOT_THE_HOLDER']);
     const text = JSON.stringify(refused.body);
     expect(text).toContain(HOLDER);
     expect(text).toContain(world.box);
     expect(text).toContain(world.otherBox);
-    expect(await statusOf(id)).toBe('in_progress');
+    expect(await statusOf(id)).toBe('awaiting_release');
   });
 
   it('refuses the declaring box once its lease has lapsed', async () => {
@@ -171,7 +179,7 @@ describe('a declared run is the run holding its issue', () => {
       UPDATE issue_work_state
          SET lease = jsonb_set(lease, '{renewedAt}', to_jsonb((now() - interval '2 hours')::text))
        WHERE issue_id = ${id}`);
-    const refused = await move(id, world.boxPat, 'awaiting_release');
+    const refused = await finish(id, world.boxPat);
     expect([refused.status, codeOf(refused.body)]).toEqual([403, 'NOT_THE_HOLDER']);
   });
 
@@ -190,7 +198,7 @@ describe('a declared run is the run holding its issue', () => {
       VALUES (${world.projectId}, 'ISS-8', ${world.box}, ${sessionId}, ${runId})`);
     await seedIssueStatus(id, 'in_progress');
     await merged(id);
-    const refused = await move(id, world.boxPat, 'awaiting_release');
+    const refused = await finish(id, world.boxPat);
     expect([refused.status, codeOf(refused.body)]).toEqual([403, 'NOT_THE_HOLDER']);
   });
 });
@@ -210,7 +218,7 @@ describe('an issue nobody holds names the claim door on its refusal', () => {
     const id = await iss8();
     await seedIssueStatus(id, 'in_progress');
     await merged(id);
-    const refused = await move(id, world.boxPat, 'awaiting_release');
+    const refused = await finish(id, world.boxPat);
     expect([refused.status, codeOf(refused.body)]).toEqual([403, 'NOT_THE_HOLDER']);
     const said = detailOf(refused.body);
     expect(said).toContain('no run holds it');
@@ -222,10 +230,10 @@ describe('an issue nobody holds names the claim door on its refusal', () => {
     );
 
     await declare(id, world.boxPat);
-    const moved = await move(id, world.boxPat, 'awaiting_release');
+    const moved = await finish(id, world.boxPat);
     expect([moved.status, codeOf(moved.body)], JSON.stringify(moved.body)).toEqual([200, null]);
     await declare(id, world.boxPat, 1);
-    expect(await statusOf(id)).toBe('awaiting_release');
+    expect(await statusOf(id)).toBe('closed');
   });
 
   it('names the same door on NO_HOLDER, for a claim into in_progress', async () => {
@@ -240,7 +248,7 @@ describe('an issue nobody holds names the claim door on its refusal', () => {
     await declare(id, world.boxPat);
     expect((await move(id, world.boxPat, 'in_progress')).status).toBe(200);
     await merged(id);
-    const refused = await move(id, world.otherPat, 'awaiting_release');
+    const refused = await finish(id, world.otherPat);
     expect(codeOf(refused.body)).toBe('NOT_THE_HOLDER');
     const said = detailOf(refused.body);
     expect(said).toContain('Make the move from the holding run');
