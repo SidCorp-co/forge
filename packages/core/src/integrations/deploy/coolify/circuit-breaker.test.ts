@@ -8,6 +8,7 @@ let conn: Conn | null = null;
 const patches: unknown[] = [];
 
 vi.mock('../../index.js', () => ({
+  BREAKER_COOLDOWN_MS: 10 * 60_000,
   findBindingById: vi.fn(),
   recentOutboundDeliveries: vi.fn(),
   findConnectionById: async () => conn,

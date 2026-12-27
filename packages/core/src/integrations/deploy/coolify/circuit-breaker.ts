@@ -1,12 +1,12 @@
 import { reportCondition } from '../../../lib/error-tracking.js';
 import { logger } from '../../../lib/logger.js';
 import {
+  BREAKER_COOLDOWN_MS,
   findBindingById,
   findConnectionById,
   recentOutboundDeliveries,
   updateConnection,
 } from '../../index.js';
-import { BREAKER_COOLDOWN_MS } from '../../open-breakers.js';
 
 /** Per the issue's AC: 3 consecutive failed outbound deliveries within 5 minutes trips the breaker. */
 const BREAKER_FAILURE_THRESHOLD = 3;

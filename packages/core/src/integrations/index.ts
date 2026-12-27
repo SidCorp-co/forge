@@ -80,6 +80,7 @@ export {
 } from './mcp-relay.js';
 export { applyGrantedMcpServers } from './mcp-resolver.js';
 export {
+  BREAKER_COOLDOWN_MS,
   breakerLastClosed,
   breakerStanding,
   type OpenBreaker,
