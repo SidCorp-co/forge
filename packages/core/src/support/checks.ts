@@ -111,7 +111,7 @@ export async function checkResult(
   input: {
     check: string;
     finding: string | null;
-    direct?: ReminderDirect[];
+    direct?: ReminderDirect[] | undefined;
     master?: CheckMaster;
   },
 ): Promise<Outcome<{ posted: string | null; told?: string[]; untold?: string[] }>> {
