@@ -59,6 +59,8 @@ export { addOccurrenceIn } from './occurrences.js';
 export { owedTriages } from './owed-triage.js';
 export { confirmsOwedByShip, type OwedAgentConfirm, owedAgentConfirms } from './owed-verify.js';
 export { detailAs, rowIn } from './read.js';
+export { type OwnItem, reporterItems, reporterSettles } from './reporter-items.js';
+export { openClarificationsOf } from './clarification-open.js';
 export { forgeRecordingTool } from './recording-tool.js';
 export { feedbackRefIn, issueRefIn, requirementRefIn } from './refs.js';
 export {

@@ -1,4 +1,5 @@
 // Every module's non-422 refusal codes in one table, read by both doors of core.
+import { CLIENT_SEAT_REFUSAL_STATUSES } from "./client-seat.js";
 import { ACTING_SECRET_REFUSAL_STATUSES } from "./acting-secrets.js";
 import { AGENT_SESSION_REFUSAL_STATUSES } from "./agent-sessions.js";
 import { AGREEMENT_REFUSAL_STATUSES } from "./agreements.js";
@@ -149,6 +150,7 @@ const DECLARED: ReadonlyArray<
 	TIER_REFUSAL_STATUSES,
 	VARIABLE_REFUSAL_STATUSES,
 	WHATS_NEW_REFUSAL_STATUSES,
+	CLIENT_SEAT_REFUSAL_STATUSES,
 	WIDGET_REFUSAL_STATUSES,
 ];
 

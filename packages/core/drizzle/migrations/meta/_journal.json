@@ -5314,6 +5314,13 @@
       "when": 1855180800000,
       "tag": "0836_a_reversible_case_with_a_recommendation_is_settled_without_the_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 843,
+      "version": "7",
+      "when": 1855785600000,
+      "tag": "0843_a_client_seat_is_its_own_membership",
+      "breakpoints": true
     }
   ]
 }

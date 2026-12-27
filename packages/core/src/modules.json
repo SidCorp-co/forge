@@ -1466,6 +1466,12 @@
       "context": "platform",
       "serves": ["core-components#door-rest", "REQ-23", "REQ-39"]
     },
+    "client-seat": {
+      "kind": "domain",
+      "context": "access",
+      "owns": ["clientSeats"],
+      "serves": ["REQ-123"]
+    },
     "whats-new": {
       "kind": "domain",
       "context": "release",

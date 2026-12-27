@@ -48,6 +48,7 @@ export * from './schema-notifications.js';
 export * from './schema-org-agent-accounts.js';
 export * from './schema-org-secrets.js';
 export * from './schema-orgs.js';
+export * from './schema-client-seats.js';
 export * from './schema-permissions.js';
 export * from './schema-pipeline.js';
 export * from './schema-poc-rooms.js';

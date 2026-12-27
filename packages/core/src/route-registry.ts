@@ -207,6 +207,7 @@ import { suggestionRoutes } from './suggestions/routes.js';
 import { mountSupportDoors } from './support/index.js';
 import { uploadRoutes } from './uploads/routes.js';
 import { hostTheWeb } from './web-host/index.js';
+import { clientSeatGrantRoutes, clientSeatRoutes } from './client-seat/index.js';
 import { whatsNewRoutes } from './whats-new/routes.js';
 import { widgetFrameAncestors } from './widget/index.js';
 import { widgetRoutes } from './widget/routes.js';
@@ -446,6 +447,8 @@ function mountAgentRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
   app.route('/api/me', meHomeRoutes);
   app.route('/api/me', productStateRoutes);
   app.route('/api/me', whatsNewRoutes);
+  app.route('/api/client', clientSeatRoutes);
+  app.route('/api/projects', clientSeatGrantRoutes);
   app.route('/api/questions', questionRoutes);
   app.route('/api', speakerLinkProjectRoutes);
   app.route('/api/conversations', conversationRoutes);
