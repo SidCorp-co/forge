@@ -16,6 +16,7 @@ export {
   fetchCoolifyDeploymentLogs,
   fetchCoolifyRuntimeLogs,
 } from './coolify/log-fetch.js';
+export { runtimeLogHint } from './coolify/runtime-log-hint.js';
 export {
   type DeployCaller,
   type SentDeploy,

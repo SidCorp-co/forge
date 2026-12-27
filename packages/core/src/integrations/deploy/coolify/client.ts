@@ -248,10 +248,6 @@ export class CoolifyClient {
     });
   }
 
-  /**
-   * The application's variable values, for blanking them out of its own log and for nothing else: no
-   * caller hands one on. A token without `read:sensitive` is answered none.
-   */
   async listApplicationEnvSecrets(resourceUuid: string): Promise<{ key: string; value: string }[]> {
     const list = await withoutBody(this.request<unknown>('GET', envsPath(resourceUuid)));
     return (Array.isArray(list) ? list : []).flatMap((raw) => {

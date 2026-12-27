@@ -196,7 +196,6 @@ const refuseLogAct = (asked: string) =>
     `the running log door only reads: it exposes no write, restart or exec, and refuses ${asked}. GET it with ${RUNTIME_LOG_KEYS.join(', ')}`,
   );
 
-/** A write, or a verb under the door, is refused by name before any handler. */
 const readOnlyLog: MiddlewareHandler<{ Variables: AuthVars }> = async (c, next) => {
   const verb = c.req.path.split('/runtime-logs')[1]?.replace(/^\/|\/$/g, '');
   const asked = [
@@ -218,13 +217,11 @@ function registerLogRoutes(routes: Routes): void {
     zValidator('query', logsQuerySchema),
     (c) => answer(c, () => coolifyDeploymentLogs(c.req.param('projectId'), c.req.valid('query'))),
   );
-  // `/*` matches the bare path too, so this stands before every method and verb on it
   routes.all(`${RUNTIME_LOG_PATH}/*`, readOnlyLog);
   routes.get(
     RUNTIME_LOG_PATH,
     projectMember,
     zValidator('query', runtimeLogsQuerySchema, (r) => {
-      // an ask the door does not take (`action`, `command`) is refused under the read-only rule
       const asked = r.success
         ? []
         : r.error.issues.flatMap((i) => (i.code === 'unrecognized_keys' ? i.keys : []));

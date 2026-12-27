@@ -605,11 +605,8 @@ export const COOLIFY_REFUSAL_CODES = [
 	"COOLIFY_REFUSED",
 	"COOLIFY_INTEGRATION_UNRESOLVED",
 	"COOLIFY_TARGET_UNRESOLVED",
-	/** A running-log read whose project, or named environment, has no Coolify deploy binding with a target. */
 	"COOLIFY_LOG_BINDING_MISSING",
-	/** A running-log read naming an application its binding does not deploy. */
 	"COOLIFY_LOG_TARGET_NOT_BOUND",
-	/** A write, restart or exec asked of the running-log door. */
 	"COOLIFY_LOG_READ_ONLY",
 	"COOLIFY_DEPLOYMENT_UNNAMED",
 	"COOLIFY_CONTROL_FAILED",

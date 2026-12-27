@@ -41,7 +41,6 @@ export async function coolifyDeploymentLogs(projectId: string, input: LogsInput)
   };
 }
 
-/** What a running-log read takes. Anything else asked of its door is refused `COOLIFY_LOG_READ_ONLY`. */
 export const RUNTIME_LOG_KEYS = ['integrationId', 'environment', 'resourceUuid', 'lines'] as const;
 
 const ADD_BINDING =
@@ -49,7 +48,6 @@ const ADD_BINDING =
 const ADD_TARGET =
   "add the Coolify application it deploys to that binding's targets (GET /api/projects/:projectId/integrations/coolify/applications lists them)";
 
-/** The bindings of the named environment, or all of them where none is named. */
 async function logBindings(projectId: string, environment: string | undefined) {
   const rows = await activeCoolifyIntegrations(projectId);
   const inEnvironment = environment ? rows.filter((r) => r.environment === environment) : rows;
@@ -66,8 +64,7 @@ async function logBindings(projectId: string, environment: string | undefined) {
 }
 
 /**
- * The live container log of one target: the named resourceUuid where the binding deploys it, else
- * the binding's sole target. Read-only, and only an application the project's own binding names.
+ * The live container log of one application the project's binding deploys, and of no other.
  * For a docker-compose application Coolify returns one container's log, whichever target is named.
  */
 export async function coolifyRuntimeLogs(
@@ -75,7 +72,6 @@ export async function coolifyRuntimeLogs(
   input: LogsInput & { environment?: string | undefined },
 ) {
   const rows = await logBindings(projectId, input.environment);
-  // never null: `logBindings` answered at least one row, so anything unresolved is refused inside
   const row = resolveIntegrationRow(rows, input) as (typeof rows)[number];
   const targets = (row.config as CoolifyConfig | null)?.targets ?? [];
   if (targets.length === 0) {

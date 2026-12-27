@@ -3,6 +3,7 @@
 
 import { JOB_ACT_HEADER } from '@forge/contracts/jobs';
 import { OWNER_ASK_LIST } from '../guides/index.js';
+import { runtimeLogHint } from '../integrations/deploy/index.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { describeCrossings, type ReleasePath } from '../project-config/index.js';
 import { FINISH_ACCOUNT_KEY } from './finish-body.js';
@@ -196,15 +197,9 @@ The method is where this project keeps it. Read it there:
 - what this session already knows about this project.
 Say which of those you read and what you took from each in your account, \`${FINISH_ACCOUNT_KEY}\` on \`finish\`.`;
 
-/** The read a run diagnoses a dead container with, taught where a Coolify binding deploys (ISS-2319). */
-function renderRuntimeLog(plan: ReleasePlan, projectId: string): string {
-  if (!plan.channels.some((c) => c.provider === 'coolify')) return '';
-  return `Read why first, from the running container's own log: \`forge-runner api "projects/${projectId}/integrations/coolify/runtime-logs?integrationId=<binding id above>&lines=200"\` (read-only, secrets blanked; \`resourceUuid\` picks one of several targets). `;
-}
-
 function renderRepairForward(plan: ReleasePlan, projectId: string): string {
   return `### If the deploy comes up dead
-${renderRuntimeLog(plan, projectId)}REPAIR FORWARD. You may push a fix and deploy again. You may NOT \`git revert\`, \`reset --hard\` or force-push a shared branch, and you may NOT restore an earlier build — not by hand, not through Coolify, not by redeploying an older tag. From inside this session you cannot tell an outage you caused from one that was already there, and undoing reviewed work does not end an outage that survives it. A deploy that breaks health, smoke or Sentry within about ten minutes opens an urgent hotfix issue by itself (it goes first in the queue), so the repair is filed even where you cannot make it here. Before shipping, read only for harm that cannot be undone (\`POST /api/projects/:projectId/releases/harm-check\` with the changed files: a leaked secret, a movement of money, destroyed data; a destructive migration is run first against a copy). Do NOT judge the roster from this session: \`POST /api/projects/:projectId/releases/:version/roster-judgement\` is refused \`ROSTER_RELEASE_NOT_SHIPPED\` until your \`finish\` has stamped the release shipped, and \`finish\` ends this session. Put what you read on the served build in your finish account; the live judge judges the whole roster once at the commit you finished with, after the finish. A criterion that needs live traffic becomes a watch (\`POST /api/issues/:id/watches\`), never a hold. A red CI check unrelated to the build and the deploy's health holds nothing: it is recorded as cleanup debt.
+${runtimeLogHint(plan.channels, projectId)}REPAIR FORWARD. You may push a fix and deploy again. You may NOT \`git revert\`, \`reset --hard\` or force-push a shared branch, and you may NOT restore an earlier build — not by hand, not through Coolify, not by redeploying an older tag. From inside this session you cannot tell an outage you caused from one that was already there, and undoing reviewed work does not end an outage that survives it. A deploy that breaks health, smoke or Sentry within about ten minutes opens an urgent hotfix issue by itself (it goes first in the queue), so the repair is filed even where you cannot make it here. Before shipping, read only for harm that cannot be undone (\`POST /api/projects/:projectId/releases/harm-check\` with the changed files: a leaked secret, a movement of money, destroyed data; a destructive migration is run first against a copy). Do NOT judge the roster from this session: \`POST /api/projects/:projectId/releases/:version/roster-judgement\` is refused \`ROSTER_RELEASE_NOT_SHIPPED\` until your \`finish\` has stamped the release shipped, and \`finish\` ends this session. Put what you read on the served build in your finish account; the live judge judges the whole roster once at the commit you finished with, after the finish. A criterion that needs live traffic becomes a watch (\`POST /api/issues/:id/watches\`), never a hold. A red CI check unrelated to the build and the deploy's health holds nothing: it is recorded as cleanup debt.
 
 Where you cannot repair forward inside this run: \`abort\` with the reason, and comment on each issue with what failed and what state production is in. The abort closes nothing, and its answer says where each issue now is.
 
