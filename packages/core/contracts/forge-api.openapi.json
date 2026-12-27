@@ -5605,6 +5605,15 @@
                 }
               ]
             }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "pattern": "^REQ-[1-9]\\d{0,8}$",
+              "type": "string"
+            }
           }
         ],
         "responses": {

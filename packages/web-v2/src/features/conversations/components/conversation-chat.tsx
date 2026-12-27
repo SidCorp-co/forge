@@ -198,6 +198,7 @@ export function ConversationChat({
       onMembers={() => setMembersOpen(true)}
       actions={headerActions}
       stage={stage}
+      opening={!!resolvedId && outbox.length === 0 && !roomQ.data}
     />
   );
 

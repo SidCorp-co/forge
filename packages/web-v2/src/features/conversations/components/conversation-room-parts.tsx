@@ -21,7 +21,10 @@ export function RoomHeader({
   onMembers,
   actions,
   stage,
+  opening = false,
 }: {
+  /** A room that exists and is still being read: it has a title already, so none is claimed for it. */
+  opening?: boolean;
   room: ConversationListItem | undefined;
   firstSaid: string | undefined;
   projectId: string;
@@ -36,9 +39,11 @@ export function RoomHeader({
     <header className="@container flex-none border-b border-line bg-app/95 px-3 py-2 @2xl:px-4 @2xl:py-3">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-14 font-bold leading-snug text-fg @2xl:text-24 @2xl:leading-tight">
-            {room ? conversationTitle(room, firstSaid, untitled) : untitled}
-          </h2>
+          {(room || !opening) && (
+            <h2 className="truncate text-14 font-bold leading-snug text-fg @2xl:text-24 @2xl:leading-tight">
+              {room ? conversationTitle(room, firstSaid, untitled) : untitled}
+            </h2>
+          )}
           <ThreadSub kind={room?.kind} status={roomStatusOf(room?.threadStatus, stage)} projectId={projectId} />
         </div>
         {room && <IconButton icon="users" size="sm" aria-label={t("shell.chat.members")} onClick={onMembers} />}

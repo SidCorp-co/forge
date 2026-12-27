@@ -73,6 +73,12 @@ export const conversationsApi = {
       })}`,
     ),
 
+  /** The rooms about one record (`REQ-74`), however old among the project's rooms. */
+  about: (projectId: string, subject: string, archived = false) =>
+    apiClientList<ConversationListItem>(
+      `/conversations?${new URLSearchParams({ projectId, subject, page: "1", pageSize: "100", archived: archived ? "1" : "0" })}`,
+    ),
+
   /** `GET /api/conversations/:id` — the room, its people, its messages and its window decisions. */
   detail: (id: string) => apiClient<ConversationDetail>(`/conversations/${id}`),
 

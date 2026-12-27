@@ -8,7 +8,7 @@ import { ErrorState, StatusBadge } from "@/design";
 import { type ChatTarget, openingTarget, waitingRoom } from "@/features/chat-dock";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy } from "@/lib/i18n/interface-language";
-import { useProjectConversations } from "../hooks";
+import { usePageRooms, useProjectConversations, withPageRooms } from "../hooks";
 import { conversationTitle } from "../types";
 
 /** Reads the project's rooms and hands the dock the one to open; a read that fails says so, and opens nothing in its place. */
@@ -25,11 +25,12 @@ export function DockOpening({
   onResolved: (target: ChatTarget) => void;
 }) {
   const q = useProjectConversations(projectId);
+  const page = usePageRooms(projectId, pageKey);
   const t = useCopy();
   const rows = q.data;
   useEffect(() => {
-    if (rows) onResolved(openingTarget(rows, { projectId, pageKey, kept }));
-  }, [rows, projectId, pageKey, kept, onResolved]);
+    if (rows && page.settled) onResolved(openingTarget(withPageRooms(rows, page.rows), { projectId, pageKey, kept }));
+  }, [rows, page.settled, page.rows, projectId, pageKey, kept, onResolved]);
   if (q.isError) {
     return (
       <ErrorState
