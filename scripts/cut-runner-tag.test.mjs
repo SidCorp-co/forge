@@ -9,7 +9,7 @@
 // one whose build failed stands with no release; the next run builds under that same tag.
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -198,5 +198,44 @@ describe('a tag whose build never published is not a release', () => {
     expect(() => cutRunnerTag({ cwd: work, tag: 'runner-v0.18.9', commit: shared })).toThrow(
       /published releases are required/,
     );
+  });
+});
+
+describe('ISS-2337: a tag GitHub refuses as a workflow write', () => {
+  it('names the workflow files that differ from the head and the act that clears it', () => {
+    const remote = join(root, 'guarded.git');
+    const here = join(root, 'guarded');
+    git(root, 'init', '-q', '--bare', remote);
+    const hook = join(remote, 'hooks', 'pre-receive');
+    mkdirSync(join(remote, 'hooks'), { recursive: true });
+    writeFileSync(
+      hook,
+      '#!/bin/sh\necho "refusing to allow a GitHub App to create or update workflow ' +
+        '\\`.github/workflows/ci.yml\\` without \\`workflows\\` permission" >&2\nexit 1\n',
+    );
+    chmodSync(hook, 0o755);
+    git(root, 'init', '-q', here);
+    git(here, 'remote', 'add', 'origin', remote);
+    mkdirSync(join(here, '.github', 'workflows'), { recursive: true });
+    writeFileSync(join(here, '.github', 'workflows', 'ci.yml'), 'old\n');
+    git(here, 'add', '.');
+    git(here, 'commit', '-q', '-m', 'runner change carrying an old ci.yml');
+    const runner = git(here, 'rev-parse', 'HEAD');
+    writeFileSync(join(here, '.github', 'workflows', 'ci.yml'), 'new\n');
+    git(here, 'commit', '-q', '-am', 'ci.yml taken back');
+    const head = git(here, 'rev-parse', 'HEAD');
+
+    let said = '';
+    try {
+      cutRunnerTag({ cwd: here, tag: 'runner-v0.18.0-dev.75', commit: runner, published: [] });
+    } catch (err) {
+      said = String(err instanceof Error ? err.message : err);
+    }
+    expect(said).toMatch(/\.github\/workflows\/ci\.yml\) that differ from/);
+    expect(said).toContain(head);
+    expect(said).toContain('`workflows` permission');
+    expect(said).toContain(`git tag runner-v0.18.0-dev.75 ${runner} && git push origin`);
+    expect(said).toContain('land the next runner change');
+    expect(git(here, 'tag', '--list', 'runner-v0.18.0-dev.75')).toBe('');
   });
 });

@@ -114,15 +114,42 @@ export function cutRunnerTag({
   try {
     git(cwd, ['push', remote, `refs/tags/${tag}`]);
   } catch (err) {
-    // Somebody else cut it between the read above and this push. Take the local tag
-    // back off so a rerun sees the world rather than a half-made release.
+    // Somebody else cut it between the read above and this push, or the host refused it. Take
+    // the local tag back off so a rerun sees the world rather than a half-made release.
     git(cwd, ['tag', '-d', tag]);
+    const said = err instanceof Error ? err.message.trim() : String(err);
     throw new Error(
-      `pushing ${tag} to ${remote} was refused, so no release was cut: ` +
-        `${err instanceof Error ? err.message.trim() : String(err)}`,
+      WORKFLOW_REFUSAL.test(said)
+        ? workflowRefusal({ cwd, tag, commit, said })
+        : `pushing ${tag} to ${remote} was refused, so no release was cut: ${said}`,
     );
   }
   return { tag, commit, reused: false };
+}
+
+const WORKFLOW_REFUSAL = /refusing to allow a GitHub App to create or update workflow/;
+
+function workflowRefusal({ cwd, tag, commit, said }) {
+  let head = 'the branch head';
+  let differ = '';
+  try {
+    head = git(cwd, ['rev-parse', 'HEAD']).trim();
+    differ = git(cwd, ['diff', '--name-only', commit, 'HEAD', '--', '.github/workflows'])
+      .split('\n')
+      .filter(Boolean)
+      .join(', ');
+  } catch {
+    differ = '';
+  }
+  return (
+    `GitHub refused ${tag} at ${commit}: that commit carries workflow files ` +
+    `${differ ? `(${differ}) ` : ''}that differ from ${head}, the head this run checked out, and ` +
+    `this workflow's token has no \`workflows\` permission, so a tag over it is refused as a ` +
+    `workflow write. Nothing was pushed. Either push the tag with a credential that holds ` +
+    `\`workflows\` permission (\`git tag ${tag} ${commit} && git push origin refs/tags/${tag}\`) ` +
+    `and rerun this workflow, which releases under that tag without moving it; or land the next ` +
+    `runner change, whose commit carries the branch's own workflow files. GitHub said: ${said}`
+  );
 }
 
 function main() {
