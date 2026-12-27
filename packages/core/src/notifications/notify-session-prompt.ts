@@ -9,12 +9,14 @@ import { projectAdminUserIds } from './project-admins.js';
 
 /** What the runner read and did, as its device door validated it. */
 export interface SessionPromptRaised {
-  projectId: string;
+  projectId: string | null;
+  /** The box's owner, rung where no project is named. */
+  ownerId: string;
   session: string;
   text: string;
   needs: string | null;
-  /** `catalog`: the dialog was known to the pinned version; `safe`: unknown, Escape; `unread`: no key pressed; `stuck`: a key left it standing. */
-  by: 'catalog' | 'safe' | 'unread' | 'stuck';
+  /** `catalog`: the dialog was known to the pinned version; `safe`: unknown, Escape; `unread`: no key pressed; `stuck`: a key left it standing; `parked`: an interactive pane, never keyed. */
+  by: 'catalog' | 'safe' | 'unread' | 'stuck' | 'parked';
   answer: string;
 }
 
@@ -24,7 +26,9 @@ const TITLE_MAX = 300;
 export function sessionPromptTitle(r: SessionPromptRaised): string {
   const firstLine = r.text.split('\n').find((l) => l.trim()) ?? 'a dialog';
   const did =
-    r.by === 'stuck'
+    r.by === 'parked'
+      ? `it is stuck and no key was pressed; ${r.answer}`
+      : r.by === 'stuck'
       ? `it is stuck, one key left it standing; ${r.answer}`
       : r.by === 'unread'
         ? `the runner could not read it (${r.answer}) and pressed nothing`
@@ -33,9 +37,9 @@ export function sessionPromptTitle(r: SessionPromptRaised): string {
   return title.length > TITLE_MAX ? `${title.slice(0, TITLE_MAX - 1).trimEnd()}…` : title;
 }
 
-/** Rings the project's admins; `nobody` where the project has none. */
+/** Rings the project's admins, or the box's owner where no project is named; `nobody` where there is none. */
 export async function tellSessionPrompt(r: SessionPromptRaised): Promise<'told' | 'nobody'> {
-  const recipients = await projectAdminUserIds(r.projectId);
+  const recipients = r.projectId ? await projectAdminUserIds(r.projectId) : [r.ownerId];
   if (recipients.length === 0) return 'nobody';
   await emitNotification({
     recipients,

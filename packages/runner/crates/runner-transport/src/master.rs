@@ -334,9 +334,11 @@ pub async fn report_limit(
 }
 
 /// A dialog this box read on a resident session and answered itself (ISS-1268 C2), told to the
-/// project's admins: `by` is `catalog`, `safe` (Escape on a dialog it does not know) or `unread`.
+/// project's admins: `by` is `catalog`, `safe` (Escape on a dialog it does not know), `unread`,
+/// `stuck`, or `parked` (an interactive pane no key is pressed on, told the box owner).
 pub struct SessionPrompt<'a> {
-    pub project_id: &'a str,
+    /// None only for a `parked` pane, which belongs to the box's owner and no project.
+    pub project_id: Option<&'a str>,
     pub session: &'a str,
     pub text: &'a str,
     pub needs: Option<&'a str>,

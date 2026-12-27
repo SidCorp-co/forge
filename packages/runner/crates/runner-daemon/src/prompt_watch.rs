@@ -15,6 +15,10 @@
 //! the hook waits on a person (measured on 2.1.322), so the box leaves a session whose relay marks
 //! it in flight (`permission_relay::inflight`) to the relay: that prompt is on Forge already.
 //!
+//! An interactive pane (an assistant, a room bot, a setup session) has no short id to attach to:
+//! one that stands at a dialog for [`PARKED_FOR`] is told to the box's owner once, with how to
+//! resume it, and gets no key (ISS-2284).
+//!
 //! This replaces the keystroke refusal over the box's tmux panes (`terminal::deny`, ISS-280), which
 //! served panes no master runs in any more.
 
@@ -37,6 +41,9 @@ use runner_workspace::terminal::MASTER_PREFIX;
 
 /// How often the roster is read: a prompt is raised within seconds of standing.
 pub const EVERY: Duration = Duration::from_secs(5);
+
+/// How long an interactive pane stands at one dialog before nobody is taken to be answering it.
+pub const PARKED_FOR: Duration = Duration::from_secs(5 * 60);
 
 /// What the box tells core: the account's limit, and a dialog it answered.
 #[expect(
@@ -181,6 +188,7 @@ pub struct Box_<'a> {
     pub config_dir: Option<&'a Path>,
     pub job: &'a (dyn Fn(&str) -> JobState + Sync),
     pub project: &'a (dyn Fn(&str) -> Option<String> + Sync),
+    pub parked_after: Duration,
 }
 
 /// The watcher, holding what it last raised per session so one standing prompt is told once.
@@ -188,6 +196,7 @@ pub struct Box_<'a> {
 pub struct PromptWatch {
     raised: HashMap<String, String>,
     held: HashMap<String, Held>,
+    parked: HashMap<String, Instant>,
     unread_said: Option<String>,
 }
 
@@ -229,6 +238,19 @@ fn account_dialog(text: &str) -> bool {
     ]
     .iter()
     .any(|m| t.contains(m))
+}
+
+/// An interactive pane at a dialog it cannot leave by itself, as the roster names it.
+fn parked(s: &BgSession) -> bool {
+    s.kind.as_deref() == Some("interactive")
+        && s.is_live()
+        && s.status.as_deref() == Some("waiting")
+        && s.waiting_for.as_deref() == Some("dialog open")
+        && s.state.as_deref() == Some("blocked")
+}
+
+fn parked_key(s: &BgSession) -> String {
+    format!("pane:{}", s.session_id)
 }
 
 /// A resident master's session that waits on something only a person or this box answers.
@@ -283,6 +305,7 @@ impl PromptWatch {
             config_dir: dir.as_deref(),
             job: &prompt::job_state,
             project: &project_of,
+            parked_after: PARKED_FOR,
         };
         self.over(&roster, &box_, &mut Pty::default(), core).await
     }
@@ -299,6 +322,11 @@ impl PromptWatch {
         let mut out = Vec::new();
         let mut standing = Vec::new();
         for s in roster {
+            if parked(s) {
+                standing.push(parked_key(s));
+                out.extend(self.tell_parked(s, b.parked_after, core).await);
+                continue;
+            }
             let (Some(id), Some(name)) = (s.id.as_deref(), s.name.as_deref()) else {
                 continue;
             };
@@ -327,6 +355,7 @@ impl PromptWatch {
             out.push(o);
         }
         self.raised.retain(|id, _| standing.contains(id));
+        self.parked.retain(|id, _| standing.contains(id));
         self.held
             .retain(|id, h| standing.contains(id) || h.at.elapsed() < HELD_FOR);
         out
@@ -476,6 +505,51 @@ impl PromptWatch {
         }
     }
 
+    /// Told once while it stands, and only after `after`: a person may be at an open menu.
+    async fn tell_parked(
+        &mut self,
+        s: &BgSession,
+        after: Duration,
+        core: &impl Core,
+    ) -> Option<Outcome> {
+        let key = parked_key(s);
+        let since = *self.parked.entry(key.clone()).or_insert_with(Instant::now);
+        if since.elapsed() < after || self.raised.contains_key(&key) {
+            return None;
+        }
+        let name = s.name.clone().unwrap_or_else(|| s.session_id.clone());
+        let folder = s
+            .cwd
+            .as_deref()
+            .map_or_else(|| "an unnamed folder".into(), |c| c.display().to_string());
+        let text = format!(
+            "{name}, an interactive Claude pane in {folder}, stands at a dialog only a person \
+             answers (account or login): `claude agents` reads it waiting, dialog open, blocked"
+        );
+        let answer = format!(
+            "answer it in its terminal, or carry it on with `claude --resume {}` in its folder",
+            s.session_id
+        );
+        let p = SessionPrompt {
+            project_id: None,
+            session: &name,
+            text: &text,
+            needs: None,
+            by: "parked",
+            answer: &answer,
+        };
+        if let Err(e) = core.raised(&p).await {
+            tracing::error!("[prompt] {name}: Forge was not told ({e}) it is stuck");
+            return None;
+        }
+        tracing::warn!("[prompt] {text}; no key pressed");
+        self.raised.insert(key, text.clone());
+        Some(Outcome::Stuck {
+            session: name,
+            text,
+        })
+    }
+
     async fn still_stuck(
         &mut self,
         id: &str,
@@ -524,7 +598,7 @@ impl PromptWatch {
         };
         let answer = format!("a person at this box answers it with `claude attach {id}`");
         let p = SessionPrompt {
-            project_id: project,
+            project_id: Some(project),
             session: name,
             text,
             needs: state.needs.as_deref(),
@@ -564,7 +638,7 @@ impl PromptWatch {
             return;
         };
         let p = SessionPrompt {
-            project_id: project,
+            project_id: Some(project),
             session: name,
             text,
             needs: state.needs.as_deref(),

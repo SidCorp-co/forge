@@ -94,6 +94,7 @@ fn on(config_dir: Option<&Path>) -> Box_<'_> {
         config_dir,
         job: &needs,
         project: &placed,
+        parked_after: Duration::ZERO,
     }
 }
 
@@ -310,4 +311,54 @@ fn the_usage_limit_list_is_core_s_before_any_key() {
         plan("2.1.322", screen)
     );
     assert_eq!(plan("2.1.322", "\n\n"), Plan::Unread);
+}
+
+fn pane(kind: &str, waiting_for: &str, state: &str) -> BgSession {
+    serde_json::from_value(serde_json::json!({
+        "sessionId": "2c755609-5774-477b-bbbc-7ea1277b9b0e", "kind": kind, "name": "roto-sidchat",
+        "cwd": "/p/roto", "pid": 7, "status": "waiting", "waitingFor": waiting_for, "state": state,
+    }))
+    .unwrap()
+}
+
+#[tokio::test]
+async fn an_interactive_pane_at_a_dialog_is_reported_stuck_once_and_gets_no_key() {
+    let roster = [pane("interactive", "dialog open", "blocked")];
+    let mut screens = Drawn::default();
+    let core = Told::default();
+    let mut w = PromptWatch::default();
+    let out = w.over(&roster, &on(None), &mut screens, &core).await;
+    assert!(matches!(&out[..], [Outcome::Stuck { .. }]), "{out:?}");
+    w.over(&roster, &on(None), &mut screens, &core).await;
+    let raised = core.raised.borrow().clone();
+    assert_eq!(raised.len(), 1, "told once while it stands: {raised:?}");
+    let (session, text, _, by, answer) = &raised[0];
+    assert_eq!((session.as_str(), by.as_str()), ("roto-sidchat", "parked"));
+    assert!(text.contains("/p/roto"), "{text}");
+    assert!(
+        answer.contains("claude --resume 2c755609-5774-477b-bbbc-7ea1277b9b0e"),
+        "how to resume it: {answer}"
+    );
+    assert!(answer.chars().count() <= 200, "core refuses a longer answer");
+    assert!(screens.pressed.is_empty(), "no key: {:?}", screens.pressed);
+}
+
+#[tokio::test]
+async fn a_pane_not_yet_at_the_parked_bound_or_waiting_on_something_else_is_not_reported() {
+    let core = Told::default();
+    let mut w = PromptWatch::default();
+    let later = Box_ {
+        parked_after: Duration::from_secs(3600),
+        ..on(None)
+    };
+    let fresh = [pane("interactive", "dialog open", "blocked")];
+    w.over(&fresh, &later, &mut Drawn::default(), &core).await;
+    for s in [
+        pane("interactive", "permission prompt", "blocked"),
+        pane("interactive", "dialog open", "working"),
+        pane("background", "dialog open", "blocked"),
+    ] {
+        w.over(&[s], &on(None), &mut Drawn::default(), &core).await;
+    }
+    assert!(core.raised.borrow().is_empty(), "{:?}", core.raised.borrow());
 }
