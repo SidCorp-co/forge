@@ -283,7 +283,7 @@ export async function runOverOtherIssues(
     args.run === elsewhere.declared ? '' : `\`run\` ${args.run} is run ${elsewhere.declared}; `;
   const way =
     listedOver(over) ??
-    `this box has no live run over ${over.key} that core holds: declare one over it (\`forge-runner run declare\`)`;
+    `this box has no live run over ${over.key} that core holds. One run can be declared over several issues in one call (\`forge-runner run declare --issue ${[...elsewhere.keys, over.key].join(',')}\`): a judge dispatched under a run reports the missing issues to its master, who closes that run and puts it on one run over all of them, instead of declaring another run itself`;
   return `${sent}run ${elsewhere.declared} was declared over ${elsewhere.keys.join(', ')}, not ${over.key}, so it records nothing on ${over.key}; ${way}`;
 }
 

@@ -1,0 +1,1 @@
+- A verdict read on an issue names the run that recorded it, and a release's roster judgement takes the judging `run`, refusing an issue that run was not declared over, so one QA run declared over a whole batch is readable on every issue it judged (ISS-2329).

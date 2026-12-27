@@ -329,6 +329,7 @@ releaseVersionRoutes.post(
 
 const rosterJudgementSchema = z.strictObject({
   commit: z.string().min(7).max(64),
+  run: z.string().trim().min(1).max(200).optional(),
   verdicts: z
     .array(
       z.strictObject({
@@ -350,7 +351,7 @@ releaseVersionRoutes.post(
     'json',
     rosterJudgementSchema,
     invalid(
-      'the request is { commit: <the commit the release shipped>, verdicts: [{ issue, criterion, verdict, reason }] }',
+      'the request is { commit: <the commit the release shipped>, run?: <the judging run, declared over every issue named>, verdicts: [{ issue, criterion, verdict, reason }] }',
       'ROSTER_JUDGEMENT_SHAPE',
     ),
   ),
@@ -363,6 +364,7 @@ releaseVersionRoutes.post(
         version,
         commit: body.commit,
         verdicts: body.verdicts,
+        run: body.run,
         author: {
           userId: c.get('userId'),
           deviceId: c.get('patDeviceId') ?? null,
