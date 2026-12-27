@@ -42,7 +42,6 @@ const settledList = sql.join(
 // already dropped is read the same way. The admissible set, every claim door and the issue reads
 // (through blockingEdgesIn) ask this, so none can release what another holds.
 export function blockerUnsettledSql(blocker: SQL): SQL {
-  // a landed blocker settles at its merge, not at the release that later moves it (REQ-45 BC-3)
   return sql`(${blocker}.status <> ${DROPPED} AND ((${blocker}.status NOT IN (${settledList}) AND NOT ${landedUnclaimedSql(blocker)}) OR ${designHeldSql(sql`${blocker}.id`)}))`;
 }
 

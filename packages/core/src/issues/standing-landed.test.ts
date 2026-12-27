@@ -142,9 +142,7 @@ describe('a landed in_progress issue nothing holds (ISS-2164)', () => {
 
   it('is swept with the same reason', () => {
     const evidence = { merged: true, mergedSinceReopen: false, judge: 'self' as const };
-    expect(landedWait('in_progress', evidence)?.waitingFor).toBe(
-      'the master to release it',
-    );
+    expect(landedWait('in_progress', evidence)?.waitingFor).toBe('the master to release it');
   });
 
   it('still reads stuck where nothing landed', () => {

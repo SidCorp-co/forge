@@ -13,7 +13,6 @@ import {
   CLAIMABLE_COMMIT,
   claimIssuesForRelease,
   currentTrailRecordSql,
-  draftMissingReleaseNotes,
   filingAnsweredBy,
   heldByEndedRelease,
   issueDisplayIds,
@@ -25,13 +24,12 @@ import {
   waitingRows,
 } from '../issues/index.js';
 import { emitEvent } from '../outbox/index.js';
-import { readGateProfile } from '../project-config/index.js';
 import { blocker } from './blocker-kit.js';
 import type { ReleaseBlocker } from './blocker-sentences.js';
 import { shippedIntoCloseReason } from './close-reason.js';
 import { closeRoster } from './close-roster.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
-import { moveClaimedToGate } from './gate-move.js';
+import { moveOneToGate } from './gate-move.js';
 import { clearReleaseHolds, RELEASE_SHIPPED_IN_OWED, type ReleaseHold } from './hold.js';
 import { refuseRelease } from './refuse.js';
 import { releaseClaims } from './releasing-recovery.js';
@@ -351,14 +349,7 @@ export async function shipInto(args: {
   }
   try {
     // a landed row the record takes is the release's to move first (REQ-137 BC-2)
-    if ((await readGateProfile(args.projectId)) !== 'strict')
-      await draftMissingReleaseNotes(args.projectId, [row.id]);
-    const [moved] = await moveClaimedToGate(
-      [{ id: row.id, status: row.status }],
-      release.runId,
-      args.authorId,
-    );
-    const status = (moved?.status ?? row.status) as IssueStatus;
+    const status = await moveOneToGate(row, release.runId, args.authorId);
     const outcome = await closeRoster(
       [{ id: row.id, status, reopenCount: row.reopenCount, projectId: args.projectId }],
       release.runId,

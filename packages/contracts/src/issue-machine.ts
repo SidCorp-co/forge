@@ -1,8 +1,7 @@
 // The issue machine: workflow `issue-lifecycle`. A status answers only "who is it waiting on"; a
 // run's step is progress inside `in_progress`, kept in `issue_work_state`. A landing moves no
-// status: it records the merge, and only the release that claims the issue moves it on to
-// `awaiting_release` (REQ-137 BC-2), no verdict asked there since verdicts are judged on the
-// release that carries the work (REQ-45 BC-2). An issue closes when its criteria are met in scope: from
+// status: only the release that claims the issue moves it to `awaiting_release` (REQ-137 BC-2),
+// verdicts judged on that release (REQ-45 BC-2). An issue closes when met in scope: from
 // `awaiting_release` by the run holding it, its merge recorded and each criterion it did not meet
 // moved out on the record first, or by a release that claimed it; where its only deliverable is a
 // design, once its design revisions are approved (REQ-45 BC-4). Whether its work is live is the
@@ -61,9 +60,7 @@ export const ISSUE_TRANSITION_REFUSAL_CODES = [
 	"PERMISSION_FORBIDDEN",
 	"MERGE_NOT_RECORDED",
 	"MERGE_DESIGN_ONLY",
-	/** A move to awaiting_release no release made: only a release that claimed the issue makes it (REQ-137 BC-2). */
 	"AWAITING_RELEASE_BY_RELEASE_ONLY",
-	/** A release's move to awaiting_release of an issue holding no placeable release note. */
 	"AWAITING_RELEASE_NOTE_MISSING",
 	/** The holding run's move into awaiting_release of an issue with no live criterion: a release could not close it (ISS-1748). */
 	"AWAITING_RELEASE_NO_CRITERIA",

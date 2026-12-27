@@ -1,13 +1,5 @@
+// Only a release moves an issue to `awaiting_release` (REQ-137 BC-2, ISS-2324).
 /**
- * Only a release moves an issue to `awaiting_release` (REQ-137 BC-2, ISS-2324).
- *
- * - a hand move there is refused by name, naming the release as the mover, and writes nothing;
- * - a release record naming landed work moves it there and closes it;
- * - a release never moves an issue whose required release note is not saved: a strict project's record
- *   is refused with the status unchanged, a refused note stores nothing, and the retry goes through;
- * - a claim with no saved note cannot move either;
- * - a blocker that landed holds its dependents no longer, though no release has moved it.
- *
  * @direct-test-of packages/core/src/issues/release-move-guard.ts
  * @direct-test-of packages/core/src/release-batch/gate-move.ts
  * @direct-test-of packages/core/src/issues/waiting-for-release.ts
@@ -145,9 +137,14 @@ describe('only a release moves an issue to awaiting_release', () => {
       INSERT INTO pipeline_runs (id, project_id, kind, status, started_at, created_at)
       VALUES (${runId}, ${projectId}, 'system', 'running', now(), now())`);
     await rows(sql`UPDATE issues SET release_batch_run_id = ${runId} WHERE id = ${id}`);
-    const { moveClaimedToGate } = await import('../../src/release-batch/gate-move.js');
+    const { accountActor, transitionIssueStatus } = await import('../../src/issues/index.js');
     await expect(
-      moveClaimedToGate([{ id, status: 'in_progress' }], runId, ownerId),
+      transitionIssueStatus(
+        { id, projectId, status: 'in_progress', reopenCount: 0 },
+        'awaiting_release',
+        await accountActor(ownerId),
+        { release: { runId } },
+      ),
     ).rejects.toThrow('AWAITING_RELEASE_NOTE_MISSING');
     expect(await statusOf(id)).toBe('in_progress');
   });

@@ -422,7 +422,7 @@ function carriesUnreleasedSentence(list: unknown[]): string {
     .join('; ');
   return (
     `${each}, which this release does not carry, so merging it would ship work nobody was asked ` +
-    'to accept. Record each such issue\'s landing and name it in this release, or take ' +
+    "to accept. Record each such issue's landing and name it in this release, or take " +
     "its key out of the request's branch or description, then cut again."
   );
 }

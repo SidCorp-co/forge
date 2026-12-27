@@ -59,8 +59,8 @@ import { type MoveEntryFacts, moveEntryRefusal, readMoveEntryFacts } from './pat
 import type { CatalogReading } from './pattern-rules.js';
 import { catalogOf, patternReleaseRefusal } from './patterns.js';
 import { readProjectDocument } from './ports.js';
-import { byReleaseFault, releaseNoteFault } from './release-move-guard.js';
 import { releaseClaimRefusal } from './release-claim-guard.js';
+import { byReleaseFault, releaseNoteFault } from './release-move-guard.js';
 import { readClearedLanding, reopenPassFault, withPassRoute } from './reopen-close.js';
 import { runHoldersOf } from './run-holder.js';
 import { isBlankPlan } from './transition-evidence.js';

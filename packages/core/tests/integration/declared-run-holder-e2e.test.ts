@@ -113,7 +113,6 @@ async function merged(issueId: string): Promise<void> {
   await replaceCriteria(issueId, [{ n: 1, statement: 'the change holds on the running build' }]);
 }
 
-/** The holder's move on landed work a release has moved: its close (`awaiting_release` → `closed`). */
 async function finish(issueId: string, token: string) {
   await seedIssueStatus(issueId, 'awaiting_release');
   return move(issueId, token, 'closed');

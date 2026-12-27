@@ -1,10 +1,8 @@
-// What waits for a release (ISS-1062): every landed issue no release has moved yet, every issue at
-// `awaiting_release`, and every issue its holder
-// closed met in scope from there, its merge recorded, that no shipped release holds yet. `closed`
-// says the criteria were met in scope, never that the work is live, so a release carries such an
-// issue as it carries one at the gate: the roster it claims, the draft, the sweep and the record door
-// all read this one predicate. A release over a closed issue moves no status; it records the release,
-// and `releasedSql` then reads the issue as released.
+// What waits for a release (ISS-1062): landed work, `awaiting_release`, and an issue closed met in
+// scope from there, merge recorded, that no shipped release holds yet. `closed` says the criteria
+// were met, never that the work is live, so a release carries such an issue as one at the gate: the
+// claim, draft, sweep and record door read this one predicate, and over a closed issue a release
+// moves no status; `releasedSql` then reads it released.
 //
 // Only a close on the machine that has the holder's close counts (`IN_SCOPE_CLOSE_SINCE`): a row
 // closed under the release-only rule keeps what it holds and joins no roster. A design-only or
@@ -93,12 +91,7 @@ export function closedMetInScopeSql(i: SQL): SQL {
        ORDER BY c.created_at DESC, c.id DESC LIMIT 1), false))`;
 }
 
-/**
- * The issue row aliased `i` has landed and no release has taken it yet: at `in_progress` with this
- * round's landing (or, where only the host's merge lands, an open change request linked to it), or
- * at `open` as an ops delivery of a project with no repository. A design-only mark ships nothing a
- * release carries. The release that claims it moves it to `awaiting_release` (REQ-137 BC-2). Never NULL.
- */
+/** Landed, and no release has moved it to `awaiting_release` yet (REQ-137 BC-2). Never NULL. */
 export function landedUnclaimedSql(i: SQL): SQL {
   return sql`coalesce((
     (${i}.status = 'in_progress' AND NOT ${designOnlyMarkSql(i)}

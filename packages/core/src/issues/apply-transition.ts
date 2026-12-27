@@ -110,9 +110,7 @@ interface ApplyStatusTransitionOptions {
   evidence?: DefectEvidence | undefined;
   unmet?: readonly UnmetInput[] | undefined;
   undo?: UndoAct | undefined;
-  /** The release run that claimed the issue: what lets it enter `awaiting_release`. */
   release?: { runId: string } | undefined;
-  /** Write inside the caller's transaction, so several moves stand or fall together. */
   tx?: Tx | undefined;
 }
 

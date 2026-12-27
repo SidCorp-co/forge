@@ -10,10 +10,7 @@ import {
 import { isRefusal } from '../../src/lib/refusal.js';
 import { rows } from './factories.js';
 
-/**
- * A release claiming one issue and moving it to `awaiting_release`, the only mover there is
- * (REQ-137 BC-2). Answers as the transition route would, so a guard's refusal reads the same.
- */
+// A release claims and moves one issue (REQ-137 BC-2), answering as the transition route would.
 // biome-ignore lint/suspicious/noExplicitAny: one answer read through every suite's own reply type
 export async function releaseMove(issueId: string): Promise<any> {
   const [row] = await rows<{
