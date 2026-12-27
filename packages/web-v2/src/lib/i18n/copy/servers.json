@@ -27,6 +27,8 @@
     "servers.detail.who": "Who",
     "servers.detail.when": "When",
     "servers.detail.service": "Service",
+    "servers.detail.environment": "Environment",
+    "servers.env.unknown": "Unknown (machine {env})",
     "servers.detail.result": "Result",
     "servers.detail.approver": "Approved by",
     "servers.detail.rejector": "Rejected by",

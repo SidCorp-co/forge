@@ -273,12 +273,23 @@ export async function addService(
     }
     const [row] = await tx
       .insert(serverServices)
-      .values({ serverId: found.server.id, projectId: request.projectId, name: request.name })
+      .values({
+        serverId: found.server.id,
+        projectId: request.projectId,
+        name: request.name,
+        environment: request.environment ?? null,
+      })
       .returning();
     if (!row) throw new Error('a service insert returned no row');
     return {
       ok: true as const,
-      service: { id: row.id, name: row.name, projectId: row.projectId, projectSlug: head.slug },
+      service: {
+        id: row.id,
+        name: row.name,
+        projectId: row.projectId,
+        projectSlug: head.slug,
+        environment: row.environment,
+      },
     };
   });
 }

@@ -356,17 +356,20 @@ export type ServerServiceView = {
 	name: string;
 	projectId: string;
 	projectSlug: string;
+	/** What this service serves; null where nobody declared it. */
+	environment: ServerEnvironment | null;
 };
 
 /** `POST /api/projects/:id/servers/:server/services`: `:id` is the machine's responsible project; `projectId` owns the service. */
 export const serverServiceCreateSchema = z.strictObject({
 	name: nameField,
 	projectId: z.uuid(),
+	environment: z.enum(SERVER_ENVIRONMENTS).optional(),
 });
 export type ServerServiceCreateRequest = z.infer<
 	typeof serverServiceCreateSchema
 >;
-export const SERVER_SERVICE_CREATE_SHAPE = `{ name: the service's lower-case name on this machine, projectId: the project that owns it }`;
+export const SERVER_SERVICE_CREATE_SHAPE = `{ name: the service's lower-case name on this machine, projectId: the project that owns it, environment?: ${SERVER_ENVIRONMENTS.join(" | ")}, what the service serves (left out, its commands read the environment as unknown) }`;
 
 export type ServerView = {
 	id: string;
@@ -517,7 +520,10 @@ export type ServerCommandView = {
 	server: string;
 	/** The service the command was ordered for; null for a command that predates services or a machine-level one. */
 	service: string | null;
+	/** The machine's environment: what approval and the infra agent's config go by. */
 	environment: ServerEnvironment;
+	/** What the service serves, as declared on it when the command was ordered. */
+	serviceEnvironment: ServerEnvironment | "unknown";
 	action: ServerAction | ServerAccessAction;
 	params: Record<string, unknown>;
 	state: ServerCommandState;

@@ -40,6 +40,9 @@ function Changes({ of, names }: { of: Record<string, unknown>; names: ReadonlyMa
   );
 }
 
+const environmentWord = (t: ReturnType<typeof useCopy>, of: NonNullable<HistoryRow["environment"]>): string =>
+  of.service === "unknown" ? t("servers.env.unknown", { env: of.machine }) : of.service;
+
 function Detail({ row, names }: { row: HistoryRow; names: ReadonlyMap<string, string> }) {
   const t = useCopy();
   return (
@@ -47,6 +50,7 @@ function Detail({ row, names }: { row: HistoryRow; names: ReadonlyMap<string, st
       <Property label={t("servers.detail.who")}>{row.who || t("servers.unknown")}</Property>
       <Property label={t("servers.detail.when")}>{when(row.at)}</Property>
       {row.service ? <Property label={t("servers.detail.service")}>{row.service}</Property> : null}
+      {row.environment ? <Property label={t("servers.detail.environment")}>{environmentWord(t, row.environment)}</Property> : null}
       <Property label={t("servers.detail.state")}>{words(t, "state", stateOf(row))}</Property>
       {row.tokenGrant ? <Property label={t("servers.detail.tokenGrant")}><span className="min-w-0 break-words" data-testid="token-grant">{words(t, "what", row.tokenGrant.kind)} · {row.tokenGrant.who}{row.tokenGrant.apps.length ? ` · ${row.tokenGrant.apps.join(", ")}` : ""} · {when(row.tokenGrant.at)}</span></Property> : null}
       {row.mode ? <Property label={t("servers.detail.mode")}>{t(`servers.mode.${row.mode}` as ProductCopyKey)}</Property> : null}
@@ -86,6 +90,7 @@ function Line({ row, names }: { row: HistoryRow; names: ReadonlyMap<string, stri
       <span className="min-w-0 truncate text-14 font-medium">
         {words(t, "what", row.what)}
         {row.service ? <span className="text-muted"> · {row.service}</span> : null}
+        {row.environment ? <span className="text-muted"> · {environmentWord(t, row.environment)}</span> : null}
       </span>
       <span className="min-w-0 flex-1 truncate text-12 text-subtle">
         {row.who || t("servers.unknown")}

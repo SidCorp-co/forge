@@ -110,6 +110,7 @@ async function servicesOf(
       name: serverServices.name,
       projectId: serverServices.projectId,
       projectSlug: projects.slug,
+      environment: serverServices.environment,
     })
     .from(serverServices)
     .innerJoin(projects, eq(projects.id, serverServices.projectId))
