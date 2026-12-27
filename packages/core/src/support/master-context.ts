@@ -12,6 +12,7 @@
 // as the thread read does. Another project's shared operations room shows this project's own thread
 // alone (ISS-1242).
 
+import { masterLedgerThreadSchema } from '@forge/contracts/support-channel';
 import { SUPPORT_KEPT_PREFIX } from '@forge/contracts/support-keep';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Hono } from 'hono';
@@ -25,6 +26,7 @@ import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { actorFor, projectResource, requireCan, requiresOnParam } from '../permissions/index.js';
 import { mountCarryRoute } from './carry-route.js';
 import { sessionChannelView } from './channel-read.js';
+import { checkNoticeRead } from './check-notice-read.js';
 import { readersOf } from './grants.js';
 import {
   asLine,
@@ -52,7 +54,7 @@ import { isShared, masterReach, type Postable } from './post-reach.js';
 import { mountRoomDecisionRoutes } from './room-decision-route.js';
 import { recentThreadsNamed } from './room-reads.js';
 import { ROOM_SESSION_THREAD } from './room-session-watch.js';
-import { QUESTION_THREAD_PREFIX, REPLAY_THREAD } from './rules.js';
+import { isCheckThread, QUESTION_THREAD_PREFIX, REPLAY_THREAD } from './rules.js';
 import { sharedReach } from './shared-thread.js';
 import { STALL_THREAD_PREFIX } from './stall-wake.js';
 import { type RoomRow, roomsOnRid } from './store.js';
@@ -312,7 +314,16 @@ export async function readContextAsMaster(
     return roomRefusal(actor.projectId, input.rid, rooms, nothing);
   }
   let at: Postable | null = null;
-  if (input.thread) {
+  let notice: ContextLine | null = null;
+  if (input.thread && isCheckThread(input.thread)) {
+    const held = await checkNoticeRead(actor.projectId, rooms, input.rid, input.thread);
+    if (held && !held.ok) return held;
+    if (held) {
+      at = held.value.at;
+      notice = held.value.lines[0] ?? null;
+    }
+  }
+  if (input.thread && !at) {
     at = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
     if (!at) {
       const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing);
@@ -340,7 +351,7 @@ export async function readContextAsMaster(
     kept: await keptOf(actor.projectId),
   };
   if (at && input.thread) {
-    base.root = await rootOf(at.room, input.thread);
+    base.root = notice ?? (await rootOf(at.room, input.thread));
     const holders = await roomsOnRid(at.room.rid);
     const here = holders.some((r) => r.id === at.room.id) ? holders : [at.room, ...holders];
     base.quoted = await quotedIn(reachable, at.room, input.thread);
@@ -388,11 +399,11 @@ export function mountMasterReadRoutes(routes: Hono<{ Variables: AuthVars }>): vo
       'query',
       z.strictObject({
         rid: CHAT_ID.optional(),
-        thread: CHAT_ID.optional(),
+        thread: masterLedgerThreadSchema.optional(),
         q: z.string().trim().min(2).max(100).optional(),
       }),
       invalid(
-        'invalid query: { rid?: the room, thread?: the chat message id that opens the thread, q?: words to find in the project’s other groups }',
+        "invalid query: { rid?: the room, thread?: the chat message id that opens the thread or a check notice's check:<name>:<firing>, q?: words to find in the project's other groups }",
       ),
     ),
     async (c) => {

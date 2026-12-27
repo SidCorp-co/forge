@@ -5372,6 +5372,13 @@
       "breakpoints": true
     },
     {
+      "idx": 853,
+      "version": "7",
+      "when": 1856649600000,
+      "tag": "0853_the_agent_setup_guide_says_which_sessions_reach_the_project_over_rest",
+      "breakpoints": true
+    },
+    {
       "idx": 855,
       "version": "7",
       "when": 1856822400000,

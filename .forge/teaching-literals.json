@@ -70,7 +70,7 @@
     },
     "packages/core/src/prompt/checkout-orientation.ts": {
       "literals": 2,
-      "bytes": 1604
+      "bytes": 1579
     },
     "packages/core/src/prompt/facts/affordance-cards.ts": {
       "literals": 7,

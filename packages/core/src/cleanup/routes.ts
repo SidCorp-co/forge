@@ -81,7 +81,7 @@ cleanupProjectRoutes.post(
   requiresOnParam('project.write'),
   strictBody(
     recordDebtsRequestSchema,
-    '{ issue?, items: [{ kind: red | debt | simplify, check?, where, detail, impact: { type, rating, reason } }] } records cleanup debt (REQ-79 BC-3)',
+    '{ issue?, items: [{ kind: red | debt | simplify, check?, where, detail, impact: { type, rating, reason } }] } records cleanup debt (REQ-79 BC-3); a `red` is a check, suite or CI job that ended red and names it in `check`; a defect found by reading code is `debt`',
   ),
   async (c) =>
     c.json(

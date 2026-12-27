@@ -174,7 +174,7 @@ function toolsLine(names: readonly string[]): string {
 
 /** The line a map ends on where it merged a family's acts into their tools: how to find each act. */
 export const mergedLine =
-  '- a tool.* (n) is n acts: forge_find { query: "<your situation>" } names the one to use';
+  '- a tool.* (n) is n acts: guides/doors.md?door=<tool> lists them, forge_find { query } finds one';
 
 /** The line a map ends on where it could not carry every card: how many, and where to find them. */
 export const moreLine = (left: number) =>

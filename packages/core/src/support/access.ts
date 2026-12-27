@@ -39,6 +39,8 @@ const READS_DOOR =
   "reads a thread of a room it reaches with GET /api/projects/:id/support/master-posts/threads/:thread?rid=<room> (the thread's recent posts) and GET /api/projects/:id/support/context?rid=<room>&thread=<thread> (its first message, what it quotes and its files), each taking the room and the thread";
 const RELEASE_DOOR =
   "records a declared decider's go or hold on a release, said in a room it voices, with POST /api/projects/:id/support/master-release-decisions { rid, thread, message, project, version, decision }";
+const SETTLES_DOOR =
+  'settles with no post a message or a fact a post in its thread already covers with POST /api/projects/:id/support/master-settles { rid, thread, messages, answer, reason }';
 const NEEDS_DOOR = 'puts a need to the owner with POST /api/projects/:id/support/technical-needs';
 
 const SECRET_DOOR =
@@ -54,7 +56,7 @@ export const masterDoors = (voicing: RoomVoicing): string => {
       : voicing === 'relayed'
         ? `, ${TELLS_DOOR}`
         : `, ${TELLS_DOOR} in a room still relayed, and in a room its binding converted ${POSTS_DOOR}`;
-  const fixes = voicing === 'relayed' ? '' : ` ${FIXES_DOOR}, ${SECRET_DOOR}, ${RELEASE_DOOR},`;
+  const fixes = voicing === 'relayed' ? '' : ` ${FIXES_DOOR}, ${SECRET_DOOR}, ${RELEASE_DOOR}, ${SETTLES_DOOR},`;
   return `${ANSWER_DOOR}${room},${fixes} ${READS_DOOR}, ${DRAFT_DOOR}, and ${NEEDS_DOOR}.`;
 };
 

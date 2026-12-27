@@ -224,12 +224,16 @@ export async function stewardJobCredential(
       );
     });
   const base = env.PUBLIC_API_BASE_URL ?? env.APP_BASE_URL;
-  return [
-    "You act as this project's steward account, not as this box. Make every Forge call this act names over HTTP:",
-    `  curl -sS -H "Authorization: Bearer ${credential.token}" -H 'content-type: application/json' ${base}/api/...`,
-    "The token reaches this project alone, holds only the steward's grants, and is revoked when this job ends. Never write it anywhere.",
-  ].join('\n');
+  return stewardCredentialBrief(base, credential.token);
 }
+
+export const stewardCredentialBrief = (base: string, token: string): string =>
+  [
+    "You act as this project's steward account, not as this box. Make every Forge call this act names over HTTP:",
+    `  curl -sS -H "Authorization: Bearer ${token}" -H 'content-type: application/json' ${base}/api/...`,
+    "The token reaches this project alone, holds only the steward's grants, and is revoked when this job ends. Never write it anywhere.",
+    'One script making several calls takes it from a variable given on the command that runs it, so the file never holds it: `STEWARD_TOKEN=<the token above> sh calls.sh`, and in calls.sh each call sends `-H "Authorization: Bearer $STEWARD_TOKEN"`.',
+  ].join('\n');
 
 /** The queued job still held under this prepare's stamp, its row locked to the mint; else refused. */
 async function assertHoldStands(

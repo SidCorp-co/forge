@@ -61101,10 +61101,19 @@
             "name": "thread",
             "required": false,
             "schema": {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
+              "anyOf": [
+                {
+                  "description": "the thread: the id the message you answer carries as `thread` in what you were handed",
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "pattern": "^check:[a-z0-9][a-z0-9-]{1,79}:(?:\\d{4}-\\d{2}-\\d{2}(?:-[0-9a-f]{8})?|[0-9a-f]{12})$",
+                  "type": "string"
+                }
+              ]
             }
           },
           {
@@ -62429,10 +62438,19 @@
             "name": "thread",
             "required": true,
             "schema": {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
+              "anyOf": [
+                {
+                  "description": "the thread: the id the message you answer carries as `thread` in what you were handed",
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "pattern": "^check:[a-z0-9][a-z0-9-]{1,79}:(?:\\d{4}-\\d{2}-\\d{2}(?:-[0-9a-f]{8})?|[0-9a-f]{12})$",
+                  "type": "string"
+                }
+              ]
             }
           },
           {
@@ -62493,10 +62511,19 @@
             "name": "thread",
             "required": true,
             "schema": {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
+              "anyOf": [
+                {
+                  "description": "the thread: the id the message you answer carries as `thread` in what you were handed",
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "pattern": "^check:[a-z0-9][a-z0-9-]{1,79}:(?:\\d{4}-\\d{2}-\\d{2}(?:-[0-9a-f]{8})?|[0-9a-f]{12})$",
+                  "type": "string"
+                }
+              ]
             }
           },
           {

@@ -420,16 +420,18 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
     ],
     practice: [
       'Name where, what and its impact.',
+      'A `red` is a check, suite or CI job that ended red and names it in `check`; a defect found by reading code is `debt`.',
       "A red you rate high stays the issue's to fix: it is recorded, and its RED_RATED_HIGH warning says so.",
     ],
     redFlag: 'A red rated high left as debt while the issue that met it lands.',
     example: {
       items: [
         {
-          kind: 'simplify',
-          where: 'packages/core/src/orders/cache.ts:readOrder',
-          detail: 'Two cache reads repeat one query; one read would do.',
-          impact: { rating: 'low', type: 'logic', reason: 'One extra query per order page.' },
+          kind: 'red',
+          check: 'core-integration',
+          where: 'packages/core/tests/integration/orders-e2e.test.ts',
+          detail: 'The reorder case failed in the run on dev: expected 1 cache row, got 2.',
+          impact: { rating: 'medium', type: 'data', reason: 'A reorder may show a stale row.' },
         },
       ],
     },
