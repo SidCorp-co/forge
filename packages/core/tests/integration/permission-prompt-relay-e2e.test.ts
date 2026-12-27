@@ -11,6 +11,7 @@
  */
 
 // @direct-test-of packages/core/src/devices/pool-routes.ts
+// @direct-test-of packages/core/src/devices/session-prompt-schema.ts
 // @direct-test-of packages/core/src/questions/permission-prompt.ts
 // @direct-test-of packages/core/src/questions/owed.ts
 // @direct-test-of packages/core/src/notifications/notify-questions.ts
