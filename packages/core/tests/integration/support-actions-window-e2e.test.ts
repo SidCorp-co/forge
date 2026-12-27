@@ -77,7 +77,15 @@ describe('ISS-1717 c29: one read compares room sessions with old Babo per room',
       VALUES (${conversationId}::uuid, ${seq}, ${role}, 'the export is empty', 'MEM', ${proof}::jsonb, ${t(s)}::timestamptz)`);
   }
 
+  /** The project's chat binding names these groups too: the read covers bound rooms alone. */
+  const bindRooms = (...rids: string[]) =>
+    db.execute(sql`
+      UPDATE integration_bindings
+         SET config = jsonb_set(config, '{rids}', COALESCE(config->'rids', '[]'::jsonb) || ${JSON.stringify(rids)}::jsonb)
+       WHERE project_id = ${w.projectId}::uuid`);
+
   it('reads each room and kind from the recorded messages of the project, by the door and the handle', async () => {
+    await bindRooms('RIDS', 'RIDB', 'RIDX');
     const venue = (externalId: string) => ({
       adapter: 'rocketchat' as const,
       externalId,
@@ -95,6 +103,10 @@ describe('ISS-1717 c29: one read compares room sessions with old Babo per room',
       INSERT INTO conversations (adapter, external_id, shape) VALUES ('rocketchat', 'chat.example RIDX thr3', 'group') RETURNING id`);
     await say(String(other?.id), 1, 'user', 0);
     await say(String(other?.id), 2, 'assistant', 10, 'support-reply');
+    // the project's own handle in a room it is bound to nowhere is not its room
+    const unbound = await openConversation(venue('chat.example RIDUNBOUND thr7'));
+    await say(unbound.id, 1, 'user', 0);
+    await say(unbound.id, 2, 'assistant', 10, 'support-reply');
 
     const path = `/api/projects/${w.projectId}/support/room-kinds?since=${t(-60)}&until=${t(3600)}`;
     const read = await api(w.owner, 'GET', path);
@@ -120,6 +132,7 @@ describe('ISS-1717 c29: one read compares room sessions with old Babo per room',
   });
 
   it("reads a thread several projects' handles share only under the project the receiver placed it on, and a doorless transcript reply as old Babo", async () => {
+    await bindRooms('RIDSH', 'RIDT');
     const other = (await createTestProject(w.ownerId, { name: 'Other desk' })).id;
     const venue = (externalId: string) => ({
       adapter: 'rocketchat' as const,

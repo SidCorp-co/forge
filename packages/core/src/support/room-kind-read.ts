@@ -9,7 +9,7 @@ import {
   type RoomKindMetrics,
   roomKindMetricsOf,
 } from './room-kind-metrics.js';
-import { heldRoomsOfProject } from './rooms.js';
+import { boundRidsOfProject, heldRoomsOfProject } from './rooms.js';
 
 export const ROOM_KIND_DEFAULT_DAYS = 7;
 
@@ -78,7 +78,10 @@ export async function readRoomKindMetrics(
   const until = window.until ?? new Date();
   const since =
     window.since ?? new Date(until.getTime() - ROOM_KIND_DEFAULT_DAYS * 24 * 60 * 60_000);
-  const messages = await recordedRoomMessages(projectId, since, until);
+  const bound = await boundRidsOfProject(projectId);
+  const messages = (await recordedRoomMessages(projectId, since, until)).filter((m) =>
+    bound.has(m.room),
+  );
   return {
     since: since.toISOString(),
     until: until.toISOString(),
