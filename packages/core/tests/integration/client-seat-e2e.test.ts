@@ -107,6 +107,47 @@ describe('a client seat', () => {
     expect(elsewhere.body.code).toBe('CLIENT_SEAT_REQUIRED');
   });
 
+  it('lets the person answer what they are asked and say their request works or not', async () => {
+    // a clarification is asked before an item is routed
+    await createTestFeedback(w.projectId, seat.id, 4);
+    const asked = await api(w.token, 'POST', `/api/projects/${w.projectId}/feedback/FB-4/clarification`, {
+      prompt: 'Does it stop on every export or only large ones?',
+      needed: 'Which exports stop',
+      recommended: 'Only large ones',
+    });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(200);
+    const question = (((await home()).body.waiting as Body).questions as Body[])[0] as Body;
+    expect(question).toMatchObject({ request: 'feedback 4' });
+    const answered = await api(
+      seat.token,
+      'POST',
+      `/api/client/projects/${slug}/questions/${question.id}/answer`,
+      { round: question.round, text: 'Only large ones' },
+    );
+    expect(answered.status, JSON.stringify(answered.body)).toBe(200);
+    expect((answered.body.waiting as Body).questions).toEqual([]);
+
+    const shipped = await issue(w, { status: 'closed', createdAt: ago(5), mergedAt: ago(1) });
+    await shipRelease(w, [shipped.id], new Date());
+    await createTestFeedback(w.projectId, seat.id, 3, [shipped.id]);
+    const test = (((await home()).body.waiting as Body).tests as Body[])[0] as Body;
+    expect(test).toMatchObject({ title: 'feedback 3' });
+    const verdict = `/api/client/projects/${slug}/requests/${test.id}/verdict`;
+    const settled = await api(seat.token, 'POST', verdict, { verdict: 'works' });
+    expect(settled.status, JSON.stringify(settled.body)).toBe(200);
+    expect((settled.body.waiting as Body).tests).toEqual([]);
+    const theirs = await rows<{ id: string }>(
+      sql`SELECT id FROM feedback WHERE project_id = ${w.projectId} AND fb_seq = 2`,
+    );
+    const another = await api(
+      seat.token,
+      'POST',
+      `/api/client/projects/${slug}/requests/${theirs[0]?.id}/verdict`,
+      { verdict: 'works' },
+    );
+    expect(another.body.code).toBe('CLIENT_SEAT_ITEM_UNKNOWN');
+  });
+
   it('is not granted to a member, and is gone once taken back', async () => {
     const own = await rows<{ email: string }>(sql`SELECT email FROM users WHERE id = ${w.userId}`);
     const refused = await api(w.token, 'POST', `/api/projects/${w.projectId}/client-seats`, {

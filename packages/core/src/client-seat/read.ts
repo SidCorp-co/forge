@@ -48,7 +48,10 @@ export async function readClientHome(
     : null;
   const lines = new Map(forecasts?.items.map((f) => [f.key, f]) ?? []);
   const requests = own.map((o) => requestOf(o, lines.get(o.summary.key)?.delivery ?? null));
-  const titles = new Map(own.map((o) => [o.summary.id, plainText(o.summary.title)]));
+  // a clarification asks the person who filed, never one who only met the same thing
+  const titles = new Map(
+    own.filter((o) => o.filed).map((o) => [o.summary.id, plainText(o.summary.title)]),
+  );
   return {
     project: { slug: head.slug, name: head.name },
     waiting: { questions: await questionsOf(titles), tests: testsOf(own) },

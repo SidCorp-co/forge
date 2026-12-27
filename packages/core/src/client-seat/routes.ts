@@ -103,7 +103,7 @@ clientSeatRoutes.post(
     const { round, text } = c.req.valid('json');
     const projectId = await seatProject(slug, viewer.userId);
     const own = await reporterItems(projectId, viewer);
-    const asked = await openClarificationsOf(own.map((o) => o.summary.id));
+    const asked = await openClarificationsOf(own.filter((o) => o.filed).map((o) => o.summary.id));
     if (!asked.some((q) => q.id === id)) throw unknownItem(id);
     await answerQuestion({
       questionId: id,
@@ -112,6 +112,7 @@ clientSeatRoutes.post(
       by: viewer.userId,
       agency: viewer.agency,
       facts: { projectId, role: null, grants: [] },
+      askedReporter: true,
       via: 'web',
     });
     return c.json(await readClientHome(projectId, viewer));
