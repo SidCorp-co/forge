@@ -366,3 +366,34 @@ describe('the effective-decisions ledger (BC-6)', () => {
     );
   });
 });
+
+describe('a branch read past the list cap (ISS-2288)', () => {
+  it('reads the newest decision and the newest child point where more than 100 stand', async () => {
+    const said = await say(w.groupA, { userId: w.ownerId }, 'where do the archive exports go');
+    const placed = await call(w.ownerTok, 'POST', room(w.groupA, '/asks'), {
+      person: w.memberId,
+      subject: 'Where the archive exports go',
+      statement: 'Asking where the archive exports go',
+    });
+    expect(placed.status, detail(placed)).toBe(201);
+    const node = String(placed.body.node);
+    await db.execute(sql`
+      INSERT INTO conversation_decisions (conversation_id, project_id, scope_key, subject, subject_key, statement,
+                                          decided_by_key, decided_by_user_id, evidence, source_message_id, said_at, visibility, created_at)
+      SELECT ${w.groupA}::uuid, ${w.project}::uuid, 'project', 'branch cap ' || g, 'branch cap ' || g, 'decided ' || g,
+             'user:' || ${w.ownerId}::text, ${w.ownerId}::uuid, ARRAY[${said}::uuid], ${said}::uuid, now(), 'group',
+             now() - ((200 - g) * interval '1 second')
+        FROM generate_series(1, 101) g`);
+    await db.execute(sql`
+      INSERT INTO conversation_nodes (conversation_id, project_id, parent_id, kind, state, statement, visibility, born_message_id, created_at)
+      SELECT n.conversation_id, n.project_id, n.id, n.kind, 'open', 'detail ' || g, n.visibility, n.born_message_id,
+             now() - ((200 - g) * interval '1 second')
+        FROM conversation_nodes n, generate_series(1, 101) g WHERE n.id = ${node}::uuid`);
+    const read = await call(w.ownerTok, 'GET', `${room(w.groupA, '/branch')}?node=${node}`);
+    expect(read.status, detail(read)).toBe(200);
+    const statements = (read.body.decisions as { statement: string }[]).map((d) => d.statement);
+    expect(statements, 'the 101st, newest, decision').toContain('decided 101');
+    const details = (read.body.details as { statement: string }[]).map((d) => d.statement);
+    expect(details, 'the 101st, newest, child point').toContain('detail 101');
+  });
+});

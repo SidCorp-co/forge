@@ -278,9 +278,10 @@ export async function readBranch(
     }
     nodeId = row.id;
   }
+  // every one: a cut list hides the newest decision, and the person it names is asked again
   const [asks, decisions] = await Promise.all([
-    readOpenAsks(viewer),
-    readEffectiveDecisions(viewer, opts.cited),
+    readOpenAsks(viewer, { every: true }),
+    readEffectiveDecisions(viewer, opts.cited, { every: true }),
   ]);
   const view = (m: typeof message) => (m ? { ...m, placed: nodeId !== null } : null);
   if (!nodeId) {
@@ -313,8 +314,7 @@ export async function readBranch(
     .select()
     .from(conversationNodes)
     .where(and(eq(conversationNodes.parentId, nodeId), isNull(conversationNodes.closedAt)))
-    .orderBy(asc(conversationNodes.createdAt))
-    .limit(TREE_LIMITS.listMax);
+    .orderBy(asc(conversationNodes.createdAt));
   const details = detailRows.map(nodeView);
   const shown = opts.archived === 'include' ? details : details.filter((d) => !d.archived);
   return {
