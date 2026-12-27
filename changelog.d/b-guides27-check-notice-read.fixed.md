@@ -1,0 +1,1 @@
+- **A check notice can be read where a master is told to read it.** The context read and the thread read take a `check:<name>:<firing>` thread and answer with the notice held, to the project it is owed to.

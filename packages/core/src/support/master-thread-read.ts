@@ -5,9 +5,12 @@
 // thread's recent posts (who, when, what) in any room the master's post reaches (`masterReach`),
 // across every binding's record of the group, each text screened as a master's post is.
 
+import { masterLedgerThreadSchema } from '@forge/contracts/support-channel';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { z } from 'zod';
+import { checkNoticeRead } from './check-notice-read.js';
+import { isCheckThread } from './rules.js';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { forgeReads } from '../integrations/index.js';
@@ -259,6 +262,22 @@ export async function readThreadAsMaster(
   if (input.rid && !rooms.some((r) => r.room.rid === input.rid)) {
     return roomRefusal(actor.projectId, input.rid, rooms, nothing);
   }
+  if (isCheckThread(input.thread)) {
+    const notice = await checkNoticeRead(actor.projectId, rooms, input.rid, input.thread);
+    if (notice && !notice.ok) return notice;
+    if (notice) {
+      const { at: held, lines } = notice.value;
+      return {
+        ok: true,
+        value: {
+          rid: held.room.rid,
+          thread: input.thread,
+          readers: held.team ? 'team' : 'users',
+          posts: lines,
+        },
+      };
+    }
+  }
   const recording = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
   let at = recording;
   if (!at) {
@@ -321,8 +340,10 @@ const CHAT_ID = z
 
 const threadParam = zValidator(
   'param',
-  z.object({ id: z.uuid(), thread: CHAT_ID }),
-  invalid('invalid path: a project uuid and the chat message id that opens the thread'),
+  z.object({ id: z.uuid(), thread: masterLedgerThreadSchema }),
+  invalid(
+    "invalid path: a project uuid, then the chat message id that opens the thread or a check notice's check:<name>:<firing>",
+  ),
 );
 
 const threadQuery = zValidator(
