@@ -65,6 +65,15 @@ export const supportCaseSayRequestSchema = z.strictObject({
 		.describe(
 			"ends the case: the outcome, in a sentence you can give the person",
 		),
+	withdraw: z
+		.strictObject({
+			reason: z.string().trim().max(CASE_LIMITS.evidenceMax).optional(),
+			evidence: z.string().trim().max(CASE_LIMITS.evidenceMax).optional(),
+		})
+		.optional()
+		.describe(
+			"with case: takes back the wait you raised yourself; reason says why, evidence is a message id, link or record id",
+		),
 	ownerMessage: z
 		.string()
 		.trim()

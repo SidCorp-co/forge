@@ -186,6 +186,13 @@ async function say(
   }
   const held = await threadOfSay(room, input.thread, projectId);
   if (!held.ok) return held;
+  if (input.withdraw) {
+    return no(
+      'SUPPORT_REFUSED',
+      '/withdraw',
+      'a case that is only being opened has no wait yet to withdraw: name the case with `case`',
+    );
+  }
   if (input.resolve) {
     return no(
       'SUPPORT_REFUSED',
@@ -294,9 +301,9 @@ async function ownersWordIn(
 async function masterWaitFor(
   actor: CaseActor,
   caseId: string,
-  message: { waitOn?: unknown; followUpAt?: unknown; resolve?: unknown },
+  message: { waitOn?: unknown; followUpAt?: unknown; resolve?: unknown; withdraw?: unknown },
 ): Promise<{ waitOn: { role: 'master' } } | Record<string, never>> {
-  if (message.waitOn || message.followUpAt || message.resolve) return {};
+  if (message.waitOn || message.followUpAt || message.resolve || message.withdraw) return {};
   const read = await readCase(actor, caseId, 2_000_000_000);
   if (!read.ok) return {};
   const c = read.value as {

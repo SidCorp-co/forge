@@ -33,7 +33,13 @@ export const CASE_STATES = ["open", "waiting", "resolved"] as const;
 export type CaseState = (typeof CASE_STATES)[number];
 
 /** What a message did to the case. */
-export const CASE_MOVES = ["say", "wait", "resolve", "overtaken"] as const;
+export const CASE_MOVES = [
+	"say",
+	"wait",
+	"resolve",
+	"overtaken",
+	"withdrawn",
+] as const;
 export type CaseMove = (typeof CASE_MOVES)[number];
 
 /** The permission a seat's say needs, on the project the seat acts for. */
@@ -83,6 +89,12 @@ export const CASE_REFUSAL_CODES = [
 	"CASE_OVERTAKEN_EVIDENCE_REQUIRED",
 	"CASE_OVERTAKEN_NO_OWNER_WAIT",
 	"CASE_NOTHING_TO_TAKE_UP",
+	/** Only the seat that raised the current wait withdraws it. */
+	"CASE_WITHDRAW_NOT_RAISER",
+	/** No current wait to withdraw: answered, moved on, or already withdrawn. */
+	"CASE_WITHDRAW_NO_WAIT",
+	"CASE_WITHDRAW_REASON_REQUIRED",
+	"CASE_WITHDRAW_EVIDENCE_REQUIRED",
 ] as const;
 export type CaseRefusalCode = (typeof CASE_REFUSAL_CODES)[number];
 
@@ -97,6 +109,8 @@ export const CASE_REFUSAL_STATUSES = {
 	CASE_SEAT_TAKEN: 409,
 	CASE_OVERTAKEN_NO_OWNER_WAIT: 409,
 	CASE_NOTHING_TO_TAKE_UP: 409,
+	CASE_WITHDRAW_NOT_RAISER: 409,
+	CASE_WITHDRAW_NO_WAIT: 409,
 } as const satisfies RefusalStatuses<CaseRefusalCode>;
 
 export interface CaseRefusal {
@@ -153,7 +167,7 @@ export const openCaseRequestSchema = z.strictObject({
 export type OpenCaseRequest = z.infer<typeof openCaseRequestSchema>;
 
 export const SAY_CASE_SHAPE =
-	"{ as, projectId? (a peer master's own), body, waitOn?: { role, projectId? }, options?: [{ label, detail? }], recommendation?, followUpAt?, resolve?: { outcome }, answeredIn?: <seq>, overtaken?: { evidence }, takeUp?: true }";
+	"{ as, projectId? (a peer master's own), body, waitOn?: { role, projectId? }, options?: [{ label, detail? }], recommendation?, followUpAt?, resolve?: { outcome }, answeredIn?: <seq>, overtaken?: { evidence }, takeUp?: true, withdraw?: { reason, evidence } }";
 export const sayCaseRequestSchema = z.strictObject({
 	as: asSchema,
 	projectId: z.uuid().optional(),
@@ -193,6 +207,15 @@ export const sayCaseRequestSchema = z.strictObject({
 		.optional()
 		.describe(
 			"the owner takes up his wait recorded as overtaken: it is listed again and stays his to answer",
+		),
+	withdraw: z
+		.strictObject({
+			reason: z.string().trim().max(CASE_LIMITS.evidenceMax).optional(),
+			evidence: z.string().trim().max(CASE_LIMITS.evidenceMax).optional(),
+		})
+		.optional()
+		.describe(
+			"the seat that raised the current wait takes it back: reason says why it no longer holds, evidence is a message id, link or record id showing it; both required, and it stands alone",
 		),
 });
 export type SayCaseRequest = z.infer<typeof sayCaseRequestSchema>;
@@ -234,6 +257,8 @@ export interface CaseMessageView {
 	options: CaseOption[] | null;
 	recommendation: string | null;
 	evidence: string | null;
+	/** Why a wait was withdrawn; present on a `withdrawn` entry only. */
+	reason?: string;
 	at: string;
 }
 
