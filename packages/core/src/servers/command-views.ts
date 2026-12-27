@@ -1,5 +1,3 @@
-// A command row as its history reads it: who by name, and every stored value withheld or masked.
-
 import type { ServerCommandView } from '@forge/contracts/servers';
 import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -20,7 +18,7 @@ async function namesOf(ids: (string | null)[]): Promise<Map<string, string>> {
   return new Map(rows.map((r) => [r.id, r.name ?? r.email ?? r.id]));
 }
 
-/** The kind of each named machine, for the placeholder a withheld value is replaced by. */
+// Every stored value is withheld or masked in a view.
 export async function kindsOf(names: string[]): Promise<Map<string, string>> {
   const wanted = [...new Set(names)];
   if (wanted.length === 0) return new Map();

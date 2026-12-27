@@ -360,7 +360,6 @@ export type ServerServiceView = {
 	projectId: string;
 	projectSlug: string;
 	environment: ServerEnvironment | null;
-	/** What an order for this service meets under its project's tier policy: the machine's acts, each waiting where the machine or the service asks. */
 	actions: ServerActionEntry[];
 };
 
@@ -375,7 +374,6 @@ export type ServerServiceCreateRequest = z.infer<
 >;
 export const SERVER_SERVICE_CREATE_SHAPE = `{ name: the service's lower-case name on this machine, projectId: the project that owns it, environment?: ${SERVER_ENVIRONMENTS.join(" | ")}, what the service serves (left out, its commands read the environment as unknown and take the machine's tier) }`;
 
-/** `PATCH /api/projects/:id/servers/:server/services/:service`: what the service serves. */
 export const serverServiceUpdateSchema = z.strictObject({
 	environment: z.enum(SERVER_ENVIRONMENTS),
 });

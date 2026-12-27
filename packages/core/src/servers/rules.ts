@@ -189,7 +189,6 @@ export function sameServiceEnvironmentRefusal(service: string, environment: stri
   };
 }
 
-/** An agent may not drop a declared prod service: declared again, it could name a lower environment or none. */
 export function prodServiceHeldRefusal(services: string[]): Refusal {
   return {
     code: 'SERVER_SERVICE_PROD_HELD',

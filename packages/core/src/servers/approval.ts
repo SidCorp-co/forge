@@ -15,7 +15,6 @@ import {
 import type { Refusal } from '../lib/refusal.js';
 import { type TierDecision, tierActRefusal, tierDecisionFrom } from '../project-config/index.js';
 
-/** A service that declares no environment (null) takes its machine's tier. */
 function serviceReach(
   entry: Pick<ServerActionEntry, 'writes' | 'needsApproval'>,
   service: ServerEnvironment | null,
@@ -49,7 +48,6 @@ export function orderReach(
   return { refusal: tierActRefusal(refusing, 'a holder of servers.approve') };
 }
 
-/** What an order for this service meets, action by action: the refused ones are left out. */
 export function serviceActions(
   facts: TierFacts,
   server: { name: string; kind: ServerKind; environment: ServerEnvironment },

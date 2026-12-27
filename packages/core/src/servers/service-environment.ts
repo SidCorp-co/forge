@@ -1,5 +1,4 @@
-// What a service serves (ISS-2280): set through its own door and written on the history. Lowering it
-// from prod is not done by the door: it is a command waiting for approval, applied by the approval.
+// Lowering a service from prod is a command waiting for approval, applied by the approval (ISS-2280).
 
 import type {
   ServerCommandView,
@@ -17,7 +16,6 @@ import { viewsOf } from './command-views.js';
 import { sameServiceEnvironmentRefusal, serviceUnknownRefusal } from './rules.js';
 import { resolveOwnMachine, type ServerOutcome } from './service.js';
 
-/** A service environment's history row: the change itself where `state` is succeeded, else the order waiting for its approval. */
 async function recordServiceEnvironment(
   machine: { id: string; projectId: string; name: string; environment: 'dev' | 'stg' | 'prod' },
   service: { name: string; environment: 'dev' | 'stg' | 'prod' | null },
@@ -53,10 +51,6 @@ async function recordServiceEnvironment(
   return row;
 }
 
-/**
- * Set what a service serves. Lowering it from prod is not done here: it is written as a command
- * waiting for approval, and `approveCommand` applies it (ISS-2280).
- */
 export async function setServiceEnvironment(
   machineProjectId: string,
   machine: string,
@@ -98,7 +92,6 @@ export async function setServiceEnvironment(
   };
 }
 
-/** Apply an approved change to the service, and what the command row then records; refused where the service is gone. */
 export async function applyServiceEnvironment(
   row: typeof serverCommands.$inferSelect,
 ): Promise<{ refusal: Refusal } | { set: { after: Record<string, unknown>; result: string } }> {

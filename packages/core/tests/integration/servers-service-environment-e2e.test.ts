@@ -199,7 +199,7 @@ describe("an existing service's environment is set through its own door", () => 
       state: 'waiting_approval',
     });
     expect(await environmentOf(staging, 'side-api')).toBe('prod');
-    const decide = `/api/projects/${projectId}/servers/commands/${res.body.command.id}/approve`;
+    const decide = `/api/projects/${projectId}/servers/commands/${(res.body.command as { id: string }).id}/approve`;
     const self = await api(agent, 'POST', decide, {});
     expect(JSON.stringify(self.body)).toContain('SERVER_COMMAND_SELF_APPROVAL');
     expect(await environmentOf(staging, 'side-api')).toBe('prod');

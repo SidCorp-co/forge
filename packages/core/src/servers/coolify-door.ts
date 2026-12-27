@@ -2,10 +2,9 @@
 // Coolify machine's API through Forge. Every call is passed only for an application that is one of
 // THIS project's own (the resource uuids of its active Coolify deploy bindings); another project's
 // application is refused by name with the project that owns it, and a route outside the passed set is
-// refused naming the set. A read runs at once; a write `orderReach` lets run leaves a history row, and
-// one it holds for approval is never passed here, it waits through the command door. The door holds
-// the project's Coolify credential inside core only: the answer is typed, so a secret value of
-// an application (env values, build log secrets) never comes back.
+// refused naming the set. A read runs at once; a write `orderReach` holds for approval is not passed
+// here. The door holds the project's Coolify credential inside core only: the answer is typed, so a
+// secret value of an application (env values, build log secrets) never comes back.
 
 import {
   type ServerCoolifyCall,
@@ -155,7 +154,6 @@ async function deploymentsOf(
   };
 }
 
-/** Why a restart or a deploy is not passed here, by the rule a command order follows; null where it runs at once. */
 async function writeFault(
   projectId: string,
   server: { name: string; environment: ServerEnvironment },

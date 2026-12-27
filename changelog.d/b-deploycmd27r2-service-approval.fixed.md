@@ -1,1 +1,1 @@
-- A write to a service declared prod now waits for approval even where its machine would let it run at once, through a command order and through the Coolify door alike; a service that declares no environment takes its machine's tier.
+**A prod service now holds its writes for approval, even on a staging machine.** This covers command orders and the Coolify door; a service declaring no environment follows its machine.

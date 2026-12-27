@@ -50,7 +50,6 @@ type Row = {
   updatedAt: Date;
 };
 
-/** A service as the table holds it, before its project's policy says what an order for it meets. */
 type HeldService = Omit<ServerServiceView, 'actions'>;
 
 export function serverView(
