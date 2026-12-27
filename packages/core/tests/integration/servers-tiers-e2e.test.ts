@@ -36,6 +36,14 @@ async function declare(server: string, environment: string) {
   expect(res.status, JSON.stringify(res.body)).toBe(201);
 }
 
+/** A machine's own service declares no environment until someone names one. */
+async function declareServiceEnvironment(server: string, environment: string) {
+  const services = `/api/projects/${projectId}/servers/${server}/services`;
+  await api(owner, 'DELETE', `${services}/${server}`);
+  const res = await api(owner, 'POST', services, { name: server, projectId, environment });
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+}
+
 const order = (server: string, action: string) =>
   api(member, 'POST', `/api/projects/${projectId}/servers/commands`, {
     server,
@@ -56,6 +64,7 @@ beforeAll(async () => {
   await declare(name('dev'), 'dev');
   await declare(name('stg'), 'stg');
   await declare(name('prod'), 'prod');
+  await declareServiceEnvironment(name('stg'), 'stg');
 }, 120_000);
 
 describe("the org's starting policy: each machine reads its environment's tier", () => {

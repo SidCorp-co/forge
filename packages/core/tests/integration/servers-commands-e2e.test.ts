@@ -78,6 +78,12 @@ beforeAll(async () => {
   await declare(projectId, name('prod-k8s'), 'k8s', 'prod');
   await declare(projectId, name('prod-host'), 'host', 'prod');
   await declare(otherProjectId, name('hub-api'), 'k8s', 'prod');
+  // the machine's own service declares no environment until someone names one (ISS-2280)
+  const stg = name('stg-k8s');
+  const services = `/api/projects/${projectId}/servers/${stg}/services`;
+  await api(owner, 'DELETE', `${services}/${stg}`);
+  const named = await api(owner, 'POST', services, { name: stg, projectId, environment: 'stg' });
+  expect(named.status, JSON.stringify(named.body)).toBe(201);
 }, 120_000);
 
 describe('reads and dev or stg writes run at once, each with a ledger row (BC-4, BC-5, BC-7)', () => {

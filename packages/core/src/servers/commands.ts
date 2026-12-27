@@ -20,6 +20,7 @@ import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.
 import { env } from '../lib/env.js';
 import { readTierFacts, tierActRefusal, tierDecisionFrom } from '../project-config/index.js';
 import { rowOf as accessRowOf } from './access-rows.js';
+import { serviceReach } from './approval.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
@@ -243,8 +244,8 @@ export async function orderCommand(
     facts,
   ).tier;
   const offered = serverActionsOf(server.kind, server.environment, facts.allows[tier]);
-  const entry = offered.find((a) => a.action === request.action);
-  if (!entry) {
+  const offeredEntry = offered.find((a) => a.action === request.action);
+  if (!offeredEntry) {
     return {
       ok: false,
       refusals: [
@@ -260,11 +261,21 @@ export async function orderCommand(
   const decision = tierDecisionFrom(
     facts,
     { kind: 'server', name: server.name, serverEnvironment: server.environment },
-    entry.writes ? 'write' : 'read',
+    offeredEntry.writes ? 'write' : 'read',
   );
-  if (decision.reach === 'refuse') {
-    return { ok: false, refusals: [tierActRefusal(decision, 'a holder of servers.approve')] };
+  const reach = serviceReach(offeredEntry, tier, service.environment, facts.allows);
+  if (decision.reach === 'refuse' || reach === 'refuse') {
+    const refusing =
+      decision.reach === 'refuse'
+        ? decision
+        : tierDecisionFrom(
+            facts,
+            { kind: 'server', name: null, serverEnvironment: service.environment as string },
+            decision.act,
+          );
+    return { ok: false, refusals: [tierActRefusal(refusing, 'a holder of servers.approve')] };
   }
+  const entry = { ...offeredEntry, needsApproval: reach === 'approval' };
   const isApprovalAct = (SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action);
   const params = request.params ?? {};
   const versionFault = deployVersionRefusal(server.kind, request.action, params);

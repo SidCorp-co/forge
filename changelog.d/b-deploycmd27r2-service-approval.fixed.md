@@ -1,0 +1,1 @@
+- A write to a service declared prod, or to a service of no declared environment on a machine that is not dev, now waits for approval even where the machine's own tier would let it run at once.
