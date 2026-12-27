@@ -25,6 +25,7 @@ import { automationRoutes } from './automation/routes.js';
 import { boxRoutes, projectBoxRoutes } from './boxes/routes.js';
 import { caseRoutes } from './cases/index.js';
 import { cleanupIssueRoutes, cleanupProjectRoutes } from './cleanup/index.js';
+import { clientSeatRoutes } from './client-door/index.js';
 import {
   commentRoutes,
   entityCommentRoutes,
@@ -364,8 +365,7 @@ function mountProjectAndOrgRoutes(app: Hono<{ Variables: RequestIdVars }>): void
   app.route('/api/projects', integrationsRoutes);
   app.route('/api/projects', githubConnectRoutes);
   app.route('/api', githubCallbackRoutes);
-  // before the connections router, whose `/:id` routes would read `github` as an id
-  app.route('/api/integration-connections', githubAppRoutes);
+  app.route('/api/integration-connections', githubAppRoutes); // first: `/:id` below would read `github`
   app.route('/api/integration-connections', integrationConnectionsRoutes);
   app.route('/api/projects', memberRoutes);
   app.route('/api/projects', skillStudioRoutes);
@@ -446,6 +446,7 @@ function mountAgentRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
   app.route('/api/me', meHomeRoutes);
   app.route('/api/me', productStateRoutes);
   app.route('/api/me', whatsNewRoutes);
+  app.route('/api', clientSeatRoutes);
   app.route('/api/questions', questionRoutes);
   app.route('/api', speakerLinkProjectRoutes);
   app.route('/api/conversations', conversationRoutes);
@@ -483,8 +484,7 @@ function mountRemainingRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
   app.route('/api/projects', releasePageRoutes);
   app.route('/api/schedules', scheduleRoutes);
   app.route('/api/forge/feedback', forgeFeedbackRoutes);
-  // retired by REQ-47 BC-8: each route answers where reports about Forge go now
-  app.route('/api/agent-reports', agentReportsRetiredRoutes);
+  app.route('/api/agent-reports', agentReportsRetiredRoutes); // retired by REQ-47 BC-8
   app.route('/api/shares', shareOpenRoutes);
   app.route('/api/projects', knowledgeRoutes);
   app.route('/api', teachingRoutes);

@@ -24,6 +24,7 @@ export * from './schema-builder-facts.js';
 export * from './schema-capabilities.js';
 export * from './schema-cases.js';
 export * from './schema-cleanup.js';
+export * from './schema-client-seats.js';
 export * from './schema-comments.js';
 export * from './schema-config-changes.js';
 export * from './schema-conversation-tree.js';

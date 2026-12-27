@@ -22,6 +22,10 @@ export const UNCARDED_WHY = {
 /** Each REST write no agent reaches for, by why. */
 export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly string[]>> = {
   person: [
+    'POST /api/client/projects/:slug/questions/:id/answer',
+    'POST /api/client/projects/:slug/requests/:id/verdict',
+    'POST /api/projects/:projectId/client-seats',
+    'DELETE /api/projects/:projectId/client-seats/:userId',
     'POST /api/admin/forge-feedback/carry-agent-reports',
     'PATCH /api/admin/instance-settings',
     'POST /api/admin/outbox/deliveries/:did/replay',

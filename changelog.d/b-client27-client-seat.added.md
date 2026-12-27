@@ -1,0 +1,1 @@
+**Client seats.** A project admin can give a customer a seat that shows only that person's requests in plain statuses with expected dates, what waits on them and what was released, and nothing technical.

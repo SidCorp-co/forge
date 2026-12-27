@@ -16,6 +16,7 @@ import casesCopy from "./copy/cases.json";
 import channelsCopy from "./copy/channels.json";
 import chatCopy from "./copy/chat.json";
 import checklistsCopy from "./copy/checklists.json";
+import clientSeatCopy from "./copy/client-seat.json";
 import commentsCopy from "./copy/comments.json";
 import contractsCopy from "./copy/contracts.json";
 import conversationsCopy from "./copy/conversations.json";
@@ -80,6 +81,7 @@ export const COPY_FILES = {
   "lib/i18n/copy/channels.json": channelsCopy,
   "lib/i18n/copy/chat.json": chatCopy,
   "lib/i18n/copy/checklists.json": checklistsCopy,
+  "lib/i18n/copy/client-seat.json": clientSeatCopy,
   "lib/i18n/copy/comments.json": commentsCopy,
   "lib/i18n/copy/contracts.json": contractsCopy,
   "lib/i18n/copy/conversations.json": conversationsCopy,

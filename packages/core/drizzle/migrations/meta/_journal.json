@@ -5337,6 +5337,13 @@
       "breakpoints": true
     },
     {
+      "idx": 843,
+      "version": "7",
+      "when": 1855785600000,
+      "tag": "0843_a_client_seat_is_its_own_membership",
+      "breakpoints": true
+    },
+    {
       "idx": 846,
       "version": "7",
       "when": 1856044800000,

@@ -57,3 +57,15 @@ export function oldestOpenOf(
     }),
   );
 }
+
+export function openClarificationsOf(feedbackIds: readonly string[]) {
+  return db
+    .select({
+      id: agentQuestions.id,
+      feedbackId: agentQuestions.feedbackId,
+      steps: agentQuestions.steps,
+    })
+    .from(agentQuestions)
+    .where(clarificationOpenOn(inIds(agentQuestions.feedbackId, feedbackIds)))
+    .orderBy(agentQuestions.createdAt);
+}

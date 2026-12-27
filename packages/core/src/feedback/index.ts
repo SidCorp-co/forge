@@ -9,6 +9,7 @@ export {
 export { FEEDBACK_REST_CARDS } from './cards.js';
 export { carryFeedbackFilesToIssues } from './carry-files.js';
 export { feedbackTriageRecord } from './checklist-record.js';
+export { openClarificationsOf } from './clarification-open.js';
 export { meetRoomConfirmWaits, type RoomMessage, setConfirmWait } from './confirm-wait.js';
 export type { ConfirmWaitRequest } from './confirm-wait-facts.js';
 export { confirmWaitMetsOf, confirmWaitsOf } from './confirm-wait-read.js';
@@ -69,6 +70,7 @@ export {
 } from './relations.js';
 export { feedbackAnsweredBy } from './release-feedback.js';
 export { replyOwnForgeFeedback } from './reply.js';
+export { type OwnItem, reporterItems, reporterSettles } from './reporter-items.js';
 export { reporterLanguagesOf } from './reporter-language.js';
 export { reporterMasterProject } from './reporter-master.js';
 export { shippedNotice, verifyAskNotice } from './reporter-notices.js';
