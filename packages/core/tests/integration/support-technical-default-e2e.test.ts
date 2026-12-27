@@ -7,10 +7,10 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { raiseLoginFailure } from '../../src/support/login-failed.js';
-import { masterReach } from '../../src/support/master-post.js';
 import { tellTechnicalNeed } from '../../src/support/master-technical-tell.js';
 import { mastersOfVoicedRoom } from '../../src/support/master-voice.js';
 import { handOwnerNotice } from '../../src/support/owner-notice.js';
+import { masterReach } from '../../src/support/post-reach.js';
 import { projectThreadFor, workingRoomOf } from '../../src/support/project-thread.js';
 import { declareSupportRooms } from '../../src/support/rooms.js';
 import { roomsOfProject } from '../../src/support/store.js';

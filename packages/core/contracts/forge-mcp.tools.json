@@ -3511,7 +3511,7 @@
             "type": "string"
           },
           "answer": {
-            "description": "for a question asked in words, the answer",
+            "description": "for a question asked in words, the answer; for a choice with no `option`, the words of `message` verbatim, which pick none of the options",
             "maxLength": 4000,
             "minLength": 1,
             "type": "string"
@@ -5506,5 +5506,5 @@
       }
     }
   ],
-  "version": "17.7.0"
+  "version": "17.7.1"
 }
