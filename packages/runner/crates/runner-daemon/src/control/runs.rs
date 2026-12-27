@@ -604,11 +604,17 @@ async fn close_with<C: crate::run_record::SessionCloser>(
     session_id: &str,
     closer: Option<&C>,
 ) -> ClaimReply {
-    let (run, standing) = match end_by_master(ctl, run_id, ask, session_id) {
+    let (run, standing, ended_before) = match end_by_master(ctl, run_id, ask, session_id) {
         Ok(ended) => ended,
         Err(refused) => return refused,
     };
-    let at_core = close_at_core_now(ctl, closer, &run, standing.as_deref()).await;
+    let mut at_core = close_at_core_now(ctl, closer, &run, standing.as_deref()).await;
+    if let Some(by) = ended_before {
+        at_core = format!(
+            "it was already ended by {by}: \u{ab}{}\u{bb}, and that ending is unchanged; {at_core}",
+            run.ended_reason.as_deref().unwrap_or("no reason recorded")
+        );
+    }
     ClaimReply {
         ok: true,
         job_id: Some(run_id.to_string()),
@@ -619,6 +625,58 @@ async fn close_with<C: crate::run_record::SessionCloser>(
     }
 }
 
+/// The run a close acts on, the run standing in its tree if any, and who had ended it before
+/// this close where somebody had.
+type Ending = (runner_core::ledger::Run, Option<String>, Option<String>);
+
+/// The run standing in `run`'s tree after it, if one does.
+fn standing_over(
+    led: &runner_core::ledger::Ledger,
+    run: &runner_core::ledger::Run,
+) -> Option<String> {
+    led.open_run_at_tree(&run.worktree_path)
+        .ok()
+        .flatten()
+        .map(|next| next.run_id)
+        .filter(|next| next != &run.run_id)
+}
+
+/// Whether an already ended run's core session can still be closed by this close, or the refusal
+/// saying why this close has nothing to send, naming who can act where core still holds it.
+fn stands_open_at_core(
+    run_id: &str,
+    by: &str,
+    run: &runner_core::ledger::Run,
+) -> Result<(), String> {
+    let ended = format!(
+        "run {run_id} is already ended by {by}: \u{ab}{}\u{bb}. An ending is recorded once, so this close changed nothing",
+        run.ended_reason.as_deref().unwrap_or("no reason recorded")
+    );
+    let Some(session) = run.session_id.as_deref() else {
+        return Err(format!(
+            "{ended}. It never opened a session at core, so no core session holds its issues"
+        ));
+    };
+    if run.session_terminal_at.is_some() {
+        return Err(format!("{ended}. Its core session {session} is closed"));
+    }
+    if run.close_refused_at.is_some() {
+        return Err(format!(
+            "{ended}. Its core session {session} is still open: core refused the box's close as malformed ({}) and would refuse it again unchanged. {}",
+            run.close_refusal.as_deref().unwrap_or("no reason recorded"),
+            who_ends_it(session)
+        ));
+    }
+    Ok(())
+}
+
+/// Who can end a run session core still holds open where the box cannot.
+fn who_ends_it(session: &str) -> String {
+    format!(
+        "A project admin or the session's owner ends it in core with `forge-runner api agent-sessions/{session}/cancel -X POST`, which frees the issues it holds"
+    )
+}
+
 /// End the run on this box as its master's close, answering the row as it now reads and the run
 /// standing in its tree, if any; or the refusal the pane is told.
 fn end_by_master(
@@ -626,7 +684,7 @@ fn end_by_master(
     run_id: &str,
     ask: CloseAsk<'_>,
     session_id: &str,
-) -> Result<(runner_core::ledger::Run, Option<String>), ClaimReply> {
+) -> Result<Ending, ClaimReply> {
     let mut held = ctl.ledger.lock().expect("ledger poisoned");
     let Some(led) = held.as_mut() else {
         return Err(ClaimReply::refused(
@@ -650,14 +708,16 @@ fn end_by_master(
             if let Some(w) = writing {
                 reason.push_str(&w.cut_note());
             }
-            // An ending is recorded once. A second close answered `ok` and
-            // wrote its own reason over the first, so the row said whatever
-            // the last caller typed (ISS-1312).
-            if let Some(by) = run.ended_by.as_deref() {
-                return Err(ClaimReply::refused(format!(
-                    "run {run_id} is already ended by {by}: \u{ab}{}\u{bb}. An ending is recorded once, so this close changed nothing",
-                    run.ended_reason.as_deref().unwrap_or("no reason recorded")
-                )));
+            // An ending is recorded once (ISS-1312). A run the box already ended whose core
+            // session is still open holds its issues all the same, so the close goes to core.
+            if let Some(by) = run.ended_by.clone() {
+                return match stands_open_at_core(run_id, &by, &run) {
+                    Ok(()) => {
+                        let standing = standing_over(led, &run);
+                        Ok((run, standing, Some(by)))
+                    }
+                    Err(why) => Err(ClaimReply::refused(why)),
+                };
             }
             // The id its claims were taken under, read before anything else
             // can stand in its tree: the next run's brief writes its own
@@ -675,13 +735,8 @@ fn end_by_master(
                 Ok(Some(ended)) => ended,
                 _ => run,
             };
-            let standing = led
-                .open_run_at_tree(&ended.worktree_path)
-                .ok()
-                .flatten()
-                .map(|next| next.run_id)
-                .filter(|next| next != run_id);
-            Ok((ended, standing))
+            let standing = standing_over(led, &ended);
+            Ok((ended, standing, None))
         }
         Ok(Some(run)) => Err(ClaimReply::refused(another_master(ctl, run_id, &run))),
         Ok(None) => Err(ClaimReply::refused(format!("no run {run_id} on this box"))),
@@ -801,10 +856,12 @@ async fn close_at_core_now<C: crate::run_record::SessionCloser>(
             format!("its core session {session} is closed, and the issue leases it held with it")
         }
         CloseAtCore::Owed(why) => format!(
-            "its core session {session} is still open: core did not take the close ({why}). The next sweep sends it again; until core takes it, the session holds its issue leases"
+            "its core session {session} is still open: core did not take the close ({why}). The next sweep sends it again; until core takes it, the session holds its issue leases. {}",
+            who_ends_it(session)
         ),
         CloseAtCore::Refused(why) => format!(
-            "its core session {session} is still open: core refused the close as malformed ({why}) and will refuse it again unchanged, so it stays open until core reaps it"
+            "its core session {session} is still open: core refused the close as malformed ({why}) and will refuse it again unchanged, so it stays open until core reaps it. {}",
+            who_ends_it(session)
         ),
         CloseAtCore::NoSession => {
             "it never opened a session at core, so no core session holds its issues".into()
@@ -1579,6 +1636,84 @@ mod tree_tests {
         );
         assert!(row(&ctl, &run_id).session_terminal_at.is_none());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// ISS-2094 criterion 4: a run whose box run already exited was ended without core taking
+    /// its close, so `run close` sends it and frees the issues rather than saying only that an
+    /// ending stands.
+    #[tokio::test]
+    async fn a_close_of_a_run_the_box_already_ended_sends_its_core_close() {
+        let dir = scratch();
+        let (_repo, tree) = repo_with_tree(&dir);
+        let ctl = ctl(&dir);
+        let run_id = opened_run(&ctl, &tree).await;
+        exited(&ctl, &run_id);
+        let core = Closer {
+            sent: 0.into(),
+            answer: || Ok(()),
+        };
+        let reply = run_close_with(&ctl, &run_id, Some("done"), MASTER, Some(&core)).await;
+        assert!(reply.ok, "{reply:?}");
+        assert_eq!(core.sent.load(std::sync::atomic::Ordering::SeqCst), 1);
+        let said = reply.reason.unwrap_or_default();
+        assert!(said.contains("already ended by box"), "{said}");
+        assert!(said.contains("session-1 is closed"), "{said}");
+        let run = row(&ctl, &run_id);
+        assert_eq!(run.ended_reason.as_deref(), Some("its process exited"));
+        assert!(run.session_terminal_at.is_some());
+        let again = run_close_with(&ctl, &run_id, Some("done"), MASTER, Some(&core)).await;
+        assert!(!again.ok, "{again:?}");
+        assert_eq!(core.sent.load(std::sync::atomic::Ordering::SeqCst), 1);
+        let why = again.reason.unwrap_or_default();
+        assert!(why.contains("session-1 is closed"), "{why}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn a_close_core_cannot_take_names_the_session_the_reason_and_who_can_act() {
+        let dir = scratch();
+        let (_repo, tree) = repo_with_tree(&dir);
+        let ctl = ctl(&dir);
+        let run_id = opened_run(&ctl, &tree).await;
+        exited(&ctl, &run_id);
+        let core = Closer {
+            sent: 0.into(),
+            answer: || {
+                Err(runner_platform::error::Error::Other(
+                    "run-session close 503 Service Unavailable".into(),
+                ))
+            },
+        };
+        let reply = run_close_with(&ctl, &run_id, None, MASTER, Some(&core)).await;
+        let said = reply.reason.unwrap_or_default();
+        assert!(said.contains("session-1 is still open"), "{said}");
+        assert!(said.contains("503"), "{said}");
+        assert!(said.contains("agent-sessions/session-1/cancel"), "{said}");
+        {
+            let held = ctl.ledger.lock().unwrap();
+            held.as_ref()
+                .unwrap()
+                .mark_close_refused(&run_id, "detail too long")
+                .unwrap();
+        }
+        let refused = run_close_with(&ctl, &run_id, None, MASTER, Some(&core)).await;
+        assert!(!refused.ok, "{refused:?}");
+        let why = refused.reason.unwrap_or_default();
+        assert!(
+            why.contains("session-1") && why.contains("detail too long"),
+            "{why}"
+        );
+        assert!(why.contains("agent-sessions/session-1/cancel"), "{why}");
+        assert_eq!(core.sent.load(std::sync::atomic::Ordering::SeqCst), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn exited(ctl: &Arc<Control>, run_id: &str) {
+        let held = ctl.ledger.lock().unwrap();
+        held.as_ref()
+            .unwrap()
+            .end_run(run_id, "box", "its process exited")
+            .unwrap();
     }
 
     /// A run that never opened at core has no session there to close, and the close says so
