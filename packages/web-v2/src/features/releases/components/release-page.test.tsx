@@ -1,6 +1,6 @@
 // The release page in the approved report shape (ISS-1001): its one proof number, What's new and Fixed
 // with no key, commit, branch or change request on its face, what needs attention (absent when
-// nothing does), everything technical behind one collapsed section, and the one act once, at the top.
+// nothing does), everything technical behind one collapsed section, and the one act once, beside the hero.
 // @direct-test-of packages/web-v2/src/features/releases/proof.ts
 // @direct-test-of packages/web-v2/src/features/releases/release-report.ts
 // @direct-test-of packages/web-v2/src/features/releases/components/release-proof.tsx
@@ -10,7 +10,7 @@
 // @direct-test-of packages/web-v2/src/features/releases/components/release-bits.tsx
 
 import type { ReleasePage as Page } from "@forge/contracts/release-page";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { releasePage, TECHNICAL } from "@/test/release-page";
 import { fakeCore, renderWithQuery } from "@/test/render";
@@ -96,49 +96,54 @@ afterEach(() => {
 });
 
 describe("the release page in the report shape (ISS-1001)", () => {
-  it("draws its one proof number from the release's own count: proven of total, where it was judged", async () => {
+  it("draws its one proof count in the hero, from the release's own count, where it was judged (REQ-40 BC-5)", async () => {
     serve();
     renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
-    await screen.findByTestId("release-report");
-    const bars = screen.getAllByTestId("release-proof");
-    expect(bars).toHaveLength(1);
-    expect(bars[0]).toHaveAttribute("data-proven", "2");
-    expect(bars[0]).toHaveAttribute("data-total", "3");
-    // a mark, not a figure: the one count is the attention line's "m criteria, not all proven" (REQ-43 BC-5, BC-10)
-    expect(bars[0]).not.toHaveTextContent(/\d\/\d/);
-    expect(bars[0]).toHaveTextContent("on production");
-    // no second count beside it, in the words either retired source used
+    const count = await screen.findByTestId("hero-criteria");
+    expect(count).toHaveTextContent("2/3Criteria passed");
+    expect(count).toHaveAttribute("title", "on production");
+    expect(screen.queryByTestId("release-proof")).toBeNull();
+    expect(screen.getByTestId("release-detail").textContent?.match(/(?<![\d/])\d+\/\d+(?![\d/])|\d+ of \d+/g)).toEqual(["2/3"]);
     expect(document.body).not.toHaveTextContent(/checks met|criteria proven/);
   });
 
-  it("draws What's new and Fixed in the notes' words, a change's screen beside it, with no key, commit, branch or change request on its face", async () => {
+  it("draws What's new and Fixed in the notes' words, a change under its screen, with no key, commit, branch or change request on its face", async () => {
     serve();
     const { container } = renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
     await screen.findByTestId("whats-new");
     const row = screen.getByTestId("whats-new-row");
-    expect(row).toHaveTextContent(/New.*Releases.*Releases read as pages/);
+    expect(row).toHaveTextContent(/New.*Releases read as pages/);
+    expect(screen.getByTestId("whats-new")).toContainElement(screen.getAllByTestId("screen-name")[0] ?? null);
     expect(screen.getByTestId("fixed-row")).toHaveTextContent("Dates show correctly.");
     expect(rawKeysOnFace(container)).toEqual([]);
     for (const word of ["!2070", "feat(release): page"]) expect(within(screen.getByTestId("release-detail")).queryByText(word, { exact: false })).toBeNull();
   });
 
-  it("says what needs attention, the steps before it goes out and what is unproven, in one list", async () => {
-    serve();
+  it("names the unproven criteria and an unapproved release under Needs attention, with no count of them (REQ-40 BC-8)", async () => {
+    const issue = (standing: "fail" | "short" | "not_judged", statement: string) => ({ issueKey: "ISS-1", requirementKey: null, bc: null, statement, standing, reason: null, elsewhere: null });
+    serve(
+      userPage({
+        actionRequired: [],
+        knownIssues: [issue("fail", "The page prints."), issue("short", "The list loads."), issue("not_judged", "A phone reads it.")],
+        header: { ...userPage().header, state: "awaiting_approval", approval: { required: true, state: "pending", by: null, at: null } },
+      }),
+    );
     renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
-    const items = (await screen.findAllByTestId("page-attention-item")).map((i) => i.dataset.kind);
-    expect(items).toEqual(["step", "step"]);
-    // the criteria count lives in one filter pill beside the marks, never in a sentence (REQ-43 BC-10)
-    expect(screen.getByTestId("page-attention")).not.toHaveTextContent(/not all proven/);
-    expect(screen.getByTestId("criterion-filter")).toHaveTextContent("2 of 3");
+    const items = await screen.findAllByTestId("page-attention-item");
+    expect(items.map((i) => i.textContent)).toEqual(["Criteria failing", "Criteria unproven", "Criteria not judged", "Not approved"]);
+    fireEvent.click(within(items[2]).getByRole("button"));
+    expect(screen.getByTestId("page-attention-detail")).toHaveTextContent("A phone reads it.");
+    // the toggle beside the marks still shows only the unproven ones, and says no number
+    expect(screen.getByTestId("criterion-filter").textContent).not.toMatch(/\d/);
     const all = screen.getAllByTestId("criterion-mark").length;
     fireEvent.click(screen.getByTestId("criterion-filter"));
     const opened = screen.getAllByTestId("criterion-mark");
-    expect(opened.length).toBeLessThan(all);
+    expect(opened.length).toBeLessThanOrEqual(all);
     for (const m of opened) expect(m).toHaveAttribute("data-proven", "false");
   });
 
   it("leaves Needs attention out entirely when nothing needs it", async () => {
-    serve(userPage({ actionRequired: [], header: { ...userPage().header, verified: { level: "criteria", proven: 3, total: 3, check: null, provider: null, judgedOn: null }, approval: { required: false, state: "not_asked", by: null, at: null } } }), {
+    serve(userPage({ actionRequired: [], knownIssues: [], header: { ...userPage().header, verified: { level: "criteria", proven: 3, total: 3, check: null, provider: null, judgedOn: null }, approval: { required: false, state: "not_asked", by: null, at: null } } }), {
       ...DETAIL,
       verified: { level: "criteria", proven: 3, total: 3, check: null, provider: null, judgedOn: null },
     });
@@ -153,13 +158,13 @@ describe("the release page in the report shape (ISS-1001)", () => {
     const calls = serve();
     renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
     await screen.findByTestId("release-technical-fold");
-    // its progress drawn first: where it stands on its own lifecycle, then its proof
+    // its progress drawn first: where it stands on its own lifecycle, then its hero
     const steps = within(screen.getByTestId("release-steps")).getByTestId("step-bar");
-    expect(steps.compareDocumentPosition(screen.getByTestId("release-proof")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(steps.compareDocumentPosition(await screen.findByTestId("release-hero")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId("release-technical-summary")).toHaveAttribute("aria-expanded", "false");
     // the issue count sits on the fold that lists them, never as "Issues 2" with no list (ISS-1179 item 6)
     expect(screen.getByTestId("release-technical-summary")).toHaveTextContent("Technical · Issues 2 · Change requests 1");
-    expect(screen.getByTestId("release-proof")).not.toHaveTextContent("Issues");
+    expect(screen.getByTestId("release-hero")).not.toHaveTextContent("Issues");
     expect(screen.queryByTestId("release-technical-body")).toBeNull();
     // the developer view is not read until the section is opened
     expect(calls.some((c) => c.path.endsWith("view=developer"))).toBe(false);
@@ -197,16 +202,16 @@ describe("the release page in the report shape (ISS-1001)", () => {
     expect(screen.getByTestId("standing-approver")).toBeTruthy();
   });
 
-  it("offers the one act once, in the header, and nowhere in the page under it", async () => {
+  it("offers the one act once, with the hero, and not in the header (REQ-40 BC-2)", async () => {
     serve();
     renderWithQuery(<ReleaseItemScreen projectId="p1" slug="forge" version="0.4.0" />);
-    await screen.findByTestId("release-report");
+    const hero = await screen.findByTestId("release-hero");
     expect(screen.getAllByTestId("release-actions")).toHaveLength(1);
     expect(screen.getAllByTestId("release-cut")).toHaveLength(1);
-    expect(within(screen.getByTestId("release-detail")).queryByTestId("release-actions")).toBeNull();
+    expect(hero).toContainElement(screen.getByTestId("release-cut"));
   });
 
-  it("says the next step once at the top only where the reader has no act to take on it", async () => {
+  it("says the next step in the hero only where the reader has no act to take on it, shipped releases too", async () => {
     serve(userPage(), { ...DETAIL, state: "landed", landedOn: "release/stg", approvalRequired: true, can: { cut: false, decide: false, split: false } });
     const { unmount } = renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
     expect(await screen.findByTestId("standing-next")).toHaveTextContent("Next: Have it judged on production first");
@@ -215,6 +220,10 @@ describe("the release page in the report shape (ISS-1001)", () => {
     renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
     await screen.findByTestId("release-report");
     expect(screen.queryByTestId("standing-next")).toBeNull();
+    cleanup();
+    serve(userPage(), { ...DETAIL, state: "shipped", releasedAt: "2026-12-27T00:00:00.000Z", can: { cut: false, decide: false, split: false } });
+    renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
+    expect(await screen.findByTestId("standing-next")).toHaveTextContent("Next: none.");
   });
 });
 
@@ -243,15 +252,14 @@ describe("the proof number and the Technical section's roster say one count (BC-
     untraced: { proven: [{ code: null, statement: "the list loads in a second", short: false, issueKey: "ISS-3", n: 1, countedUnderCutover: false }], unproven: 0 },
   });
 
-  it("reads the same proven and total in the proof bar and the roster's rows", async () => {
+  it("reads the same proven and total in the hero and the roster's rows", async () => {
     serve(page, { ...DETAIL, verified, criteria: { proven: 4, failing: 1, open: 1, unproven: 0, total: 6 } });
     renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
     await screen.findByTestId("release-technical-fold");
-    expect(screen.getByTestId("release-proof")).toHaveAttribute("data-proven", "4");
-    expect(screen.getByTestId("release-proof")).toHaveAttribute("data-total", "6");
+    expect(await screen.findByTestId("hero-criteria")).toHaveTextContent("4/6");
     fireEvent.click(screen.getByTestId("release-technical-summary"));
     await screen.findByTestId("page-requirements");
-    // the requirement's 3 proven rows, the untraced one, and the 2 still open sum to the bar's 6
+    // the requirement's 3 proven rows, the untraced one, and the 2 still open sum to the hero's 6
     expect(screen.getByTestId("page-requirement")).toHaveTextContent("3 checks trace to REQ-1");
     const open = screen.getAllByTestId("page-known-issue").map((r) => Number(r.querySelector("[data-open]")?.getAttribute("data-open")));
     expect(screen.queryByText(/^\d+ open$/)).toBeNull();

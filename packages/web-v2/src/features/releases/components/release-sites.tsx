@@ -1,6 +1,6 @@
 // ISS-1077: a release over a production of several sites names each site and where it stands, so a
 // site the release did not reach reads as not shipped, by its name. A name and a status per site;
-// what it serves and where opens on hover or focus (the ui-copy rule). One site says nothing here.
+// where it is opens on hover or focus (the ui-copy rule). One site says nothing here.
 
 import { RELEASE_SITE_STATE_TONES } from "@forge/contracts/releases";
 import { StatusChip } from "@/design";
@@ -14,7 +14,8 @@ export function ReleaseSites({ r }: { r: Pick<ReleaseDetail, "sites"> }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-2 text-13" aria-label={t("releases.sites.label")} data-testid="release-sites">
       {sites.map((s) => {
-        const detail = [s.serves ? t("releases.sites.serves", { what: s.serves }) : null, s.url].filter(Boolean).join(" · ");
+        // what it serves names a commit, so it reads in Technical (REQ-40 BC-15)
+        const detail = s.url;
         return (
           <li key={s.name} className="flex items-center gap-2" data-testid="release-site" data-site={s.name} data-state={s.state}>
             <span className="font-medium text-fg">{s.name}</span>

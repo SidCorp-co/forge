@@ -4,7 +4,6 @@ import { useCopy } from "@/lib/i18n/interface-language";
 import { useRelease } from "../hooks";
 import type { ReleaseDetail } from "../types";
 import { RELEASES_LIST, releasesListHref } from "@/lib/routes/releases";
-import { ReleaseActions } from "./release-actions";
 import { ReleaseVersion } from "./release-bits";
 import { heldBadgeOf } from "./release-held";
 import { ReleasePage } from "./release-page";
@@ -29,7 +28,6 @@ export function ReleaseItemScreen({ projectId, slug, version }: { projectId: str
         back={{ href: back, label: t("releases.title") }}
         title={r ? <ReleaseVersion version={r.version} /> : t("releases.releaseVersion", { version })}
         badge={r ? <ReleaseBadge r={r} /> : null}
-        action={r ? <ReleaseActions projectId={projectId} r={r} /> : null}
       />
       {/* below the wide column the bar's acts leave the title no room: the page heads itself */}
       {r ? <DetailMobileTitle title={<ReleaseVersion version={r.version} />} badge={<ReleaseBadge r={r} />} /> : null}

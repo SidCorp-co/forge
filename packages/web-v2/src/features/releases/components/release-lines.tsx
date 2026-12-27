@@ -1,19 +1,15 @@
-// A release's lines as mockup MK-13 draws them (ISS-1308): a hero with its name, cover clip and
-// counts, its summary opening under the name; What's new as feature rows, each beside the clip or
-// shots its judge marked; Fixed as compact rows with thumbnails, a line whose landing touched no
-// screen saying so; and, on the developer view, the lines that touched a screen and show nothing,
-// counted. No issue key, commit or file name is on the reader's face: a line is its note's words and
-// its picture. A line's sentence opens in a card over the page on a click, a tap, Enter or Space, never
-// on hover alone and never in place (REQ-43 r3 BC-15), and so does the release's summary from its name:
-// the first view holds no paragraph and stays within its word budget (ISS-1368).
+// A release's lines (mockup MK-13, ISS-1308): the hero, What's new and Fixed by screen, and the
+// developer view's lines that owe a visual. No issue key, commit or file name is on the reader's face.
+// A sentence opens in a card over the page, never on hover alone or in place (REQ-43 r3 BC-15).
 
 import type { ReleasePage } from "@forge/contracts/release-page";
 import { releaseVisualCounts } from "@forge/contracts/release-visual";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { Badge, DeviceFrame, Icon, Popover, ToneBadge } from "@/design";
-import { useCopy } from "@/lib/i18n/interface-language";
+import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
 import { cn } from "@/lib/utils/cn";
-import { unseenCount } from "../release-report";
+import { byScreen, faceDateOf, firstSentenceOf, faceWhereOf, noCoverKeyOf, noVisualKeyOf } from "../release-face";
+import type { ReleaseDetail } from "../types";
 import { LineVisual, VisualThumb, VisualTile } from "./release-visual";
 
 type Change = ReleasePage["improvements"][number];
@@ -28,48 +24,76 @@ export const coverLineOf = (page: Pick<ReleasePage, "improvements" | "fixes">): 
   return lines.find(hasClip) ?? lines.find((c) => c.visual) ?? null;
 };
 
-function Count({ n, label, testId }: { n: string | number; label: string; testId: string }) {
+function Count({ n, label, title, testId }: { n: string | number; label: string; title?: string | undefined; testId: string }) {
   return (
-    <div className="grid pr-5" data-testid={testId}>
+    <div className="grid pr-5" title={title} data-testid={testId}>
       <b className="text-20 font-semibold tabular-nums text-fg">{n}</b>
       <span className="text-12 text-muted">{label}</span>
     </div>
   );
 }
 
-/**
- * The release's name, its summary on demand over the page, and its counts beside its cover clip: what
- * is new and fixed, and its clips and shots. Its criteria are the page's one proof bar above it
- * (ISS-1001), never said here again.
- */
-export function ReleaseHero({ page, authed }: { page: ReleasePage; authed: boolean }) {
+/** What a signed-in release page puts in its hero beside the page read's own words; a share passes none. */
+export interface HeroExtras {
+  record?: Pick<ReleaseDetail, "at" | "deployed" | "ownerDeploys"> | undefined;
+  act?: ReactNode;
+}
+
+/** The hero (REQ-40 BC-1..3). Its criteria count is the record's one weighing, the page's only one (BC-5). */
+export function ReleaseHero({ page, authed, record, act }: { page: ReleasePage; authed: boolean } & HeroExtras) {
   const t = useCopy();
+  const time = useTimeFormat();
+  const lines = [...page.improvements, ...page.fixes];
   const cover = coverLineOf(page);
-  const media = releaseVisualCounts([...page.improvements, ...page.fixes]);
-  if (!page.header.name && !page.header.summary && !cover && page.improvements.length + page.fixes.length === 0) return null;
+  const media = releaseVisualCounts(lines);
+  const { header } = page;
+  const date = faceDateOf(header.releasedAt, record?.at, t, time.date);
+  const where = faceWhereOf({ state: header.state, deployed: record?.deployed, ownerDeploys: record?.ownerDeploys ?? false, environment: header.environment }, t);
+  const { proven, total, judgedOn } = header.verified;
   return (
-    <section className={cn("grid border border-line bg-surface", cover?.visual && "md:grid-cols-2")} data-testid="release-hero">
+    <section className={cn("grid border border-line bg-surface", lines.length > 0 && "md:grid-cols-2")} data-testid="release-hero">
       <div className="flex min-w-0 flex-col gap-3 p-5">
-        {/* a summary runs two or three sentences: it opens from the name, or the version where none is given */}
-        {page.header.name || page.header.summary ? (
-          <LineWords
-            line={page.header.name ?? page.header.version}
-            detail={page.header.summary}
-            heading="h2"
-            title="text-22 font-bold leading-tight text-fg"
-            sentence="max-w-prose text-14 text-muted"
-            testId="hero-summary"
-          />
+        {header.name ? <h2 className="text-22 font-bold leading-tight text-fg">{header.name}</h2> : null}
+        <p className="flex flex-wrap gap-x-3 text-13 text-muted" data-testid="hero-meta">
+          {date ? <span data-testid="hero-date">{date}</span> : null}
+          <span data-testid="hero-where">
+            {where.href && authed ? (
+              <a className="text-link hover:underline" href={where.href} target="_blank" rel="noreferrer">
+                {where.text}
+              </a>
+            ) : (
+              where.text
+            )}
+          </span>
+        </p>
+        {header.summary ? (
+          <div data-testid="hero-summary">
+            <LineWords
+              line={firstSentenceOf(header.summary)}
+              detail={firstSentenceOf(header.summary) === header.summary.trim() ? null : header.summary}
+              title="max-w-prose text-14 text-fg"
+              sentence="max-w-prose text-14 text-muted"
+              testId="hero-summary"
+            />
+          </div>
         ) : null}
         <div className="mt-auto flex flex-wrap border-t border-line-subtle pt-2.5">
           <Count n={page.improvements.length} label={t("releases.hero.new")} testId="hero-new" />
           <Count n={page.fixes.length} label={t("releases.hero.fixed")} testId="hero-fixed" />
+          {total > 0 ? (
+            <Count n={`${proven}/${total}`} label={t("releaseFace.hero.criteria")} title={judgedOn ? t("releases.proof.on", { env: judgedOn }) : undefined} testId="hero-criteria" />
+          ) : null}
           {media.clips + media.shots > 0 ? <Count n={`${media.clips} · ${media.shots}`} label={t("releases.hero.media")} testId="hero-media" /> : null}
         </div>
+        {act ? <div className="flex flex-wrap items-center gap-2" data-testid="hero-act">{act}</div> : null}
       </div>
       {cover?.visual ? (
         <div className="min-w-0 bg-sunken" data-testid="hero-cover">
           <VisualTile visual={cover.visual} frame={cover.visual.desktop ? "desktop" : "phone"} authed={authed} label={cover.line} lead={t("releases.hero.watch")} />
+        </div>
+      ) : lines.length > 0 ? (
+        <div className="flex min-h-24 min-w-0 items-center justify-center bg-sunken p-5 text-13 text-muted" data-testid="hero-cover-none">
+          {t(noCoverKeyOf(lines))}
         </div>
       ) : null}
     </section>
@@ -148,13 +172,38 @@ function NewLine({ c, authed }: { c: Change; authed: boolean }) {
       <div className="grid min-w-0 content-start gap-1.5">
         <div className="flex flex-wrap items-center gap-2 text-12 text-muted">
           <Badge tone={KIND_TONE[c.kind]}>{t(`releases.line.${c.kind}`)}</Badge>
-          {c.screen ? <span data-testid="whats-new-screen">{c.screen}</span> : null}
           <ProofTag proof={c.proof} />
         </div>
         <LineWords line={c.line} detail={c.detail} heading="h3" title="text-16 font-semibold leading-snug text-fg" sentence="max-w-prose text-14 text-muted" testId="whats-new" />
       </div>
-      {c.visual ? <LineVisual visual={c.visual} authed={authed} label={c.line} /> : null}
+      {c.visual ? (
+        <LineVisual visual={c.visual} authed={authed} label={c.line} />
+      ) : (
+        <p className="text-12 text-muted" data-testid="line-no-visual">
+          {t(noVisualKeyOf(c.ui))}
+        </p>
+      )}
     </li>
+  );
+}
+
+function ByScreen({ changes, testId, children }: { changes: Change[]; testId?: string; children: (c: Change) => ReactNode }) {
+  const t = useCopy();
+  const groups = byScreen(changes);
+  const named = groups.some((g) => g.screen !== null);
+  return (
+    <div data-testid={testId}>
+      {groups.map((g) => (
+        <div key={g.screen ?? ""} data-testid="screen-group" data-screen={g.screen ?? ""}>
+          {named ? (
+            <h3 className="mt-3 text-13 font-semibold text-fg first:mt-0" data-testid="screen-name">
+              {g.screen ?? t("releaseFace.screen.other")}
+            </h3>
+          ) : null}
+          <ul>{g.changes.map(children)}</ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -164,11 +213,9 @@ export function WhatsNew({ page, authed }: { page: ReleasePage; authed: boolean 
   return (
     <section aria-label={t("releases.whatsNew.title")} data-testid="page-users" data-tour="rel-users">
       <h2 className={HEAD}>{t("releases.whatsNew.title")}</h2>
-      <ul data-testid="whats-new">
-        {page.improvements.map((c) => (
-          <NewLine key={c.issueKey} c={c} authed={authed} />
-        ))}
-      </ul>
+      <ByScreen changes={page.improvements} testId="whats-new">
+        {(c) => <NewLine key={c.issueKey} c={c} authed={authed} />}
+      </ByScreen>
     </section>
   );
 }
@@ -180,7 +227,7 @@ function NoThumb({ ui }: { ui: boolean | null | undefined }) {
   return (
     <div className="w-18 flex-none" data-testid="fixed-thumb-none" data-ui={String(ui ?? "unknown")}>
       <DeviceFrame kind="thumb">
-        <span className="absolute inset-0 flex items-center justify-center text-11 text-muted">{ui === false ? t("releases.line.noUi") : "—"}</span>
+        <span className="absolute inset-0 flex items-center justify-center text-center text-11 text-muted">{t(noVisualKeyOf(ui))}</span>
       </DeviceFrame>
     </div>
   );
@@ -188,13 +235,14 @@ function NoThumb({ ui }: { ui: boolean | null | undefined }) {
 
 export function FixedRows({ page, authed }: { page: ReleasePage; authed: boolean }) {
   const t = useCopy();
-  const unseen = unseenCount(page);
-  if (page.fixes.length === 0 && unseen === 0) return null;
+  const unseen = page.internal.count;
+  const unnoted = page.withoutNotes.length;
+  if (page.fixes.length === 0 && unseen + unnoted === 0) return null;
   return (
     <section aria-label={t("releases.fixed.title")} data-testid="page-fixed">
       {page.fixes.length > 0 ? <h2 className={HEAD}>{t("releases.fixed.title")}</h2> : null}
-      <ul>
-        {page.fixes.map((c) => (
+      <ByScreen changes={page.fixes}>
+        {(c) => (
           <li key={c.issueKey} className="flex items-center gap-3 border-t border-line-subtle py-2 first:border-t-0" data-testid="fixed-row">
             {c.visual ? <VisualThumb visual={c.visual} authed={authed} label={c.line} /> : <NoThumb ui={c.ui} />}
             <div className="grid min-w-0 justify-items-start gap-0.5">
@@ -202,11 +250,16 @@ export function FixedRows({ page, authed }: { page: ReleasePage; authed: boolean
             </div>
             <ProofTag proof={c.proof} />
           </li>
-        ))}
-      </ul>
+        )}
+      </ByScreen>
       {unseen > 0 ? (
         <p className="mt-2 text-13 text-muted" data-testid="page-unseen">
           {t("releases.users.unseen")} · {t("releases.users.unseenCount", { n: unseen })}
+        </p>
+      ) : null}
+      {unnoted > 0 ? (
+        <p className="mt-2 text-13 text-muted" data-testid="page-unwritten">
+          {t("releaseFace.unnoted")} · {t("releaseFace.unnotedCount", { n: unnoted })}
         </p>
       ) : null}
     </section>

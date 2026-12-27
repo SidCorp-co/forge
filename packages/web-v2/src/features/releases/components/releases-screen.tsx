@@ -87,7 +87,7 @@ function ReleaseLineView({ line, slug, acts }: { line: ReleaseLine; slug: string
             <ReleaseVersion version={r.version} className="text-14 font-semibold" />
             {r.name ? <span className="truncate text-14 font-medium">{r.name}</span> : null}
           </Link>
-          {shipped ? null : <ReleaseProofBar proof={releaseProofOf(r.verified)} issues={r.issueCount} />}
+          <ReleaseProofBar proof={releaseProofOf(r.verified)} issues={shipped ? undefined : r.issueCount} />
           <ReleaseTags tags={listTagsOf(r, t)} />
         </span>
         <span className="relative z-1 flex items-center gap-3">

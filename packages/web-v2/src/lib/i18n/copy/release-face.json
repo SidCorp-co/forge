@@ -1,0 +1,27 @@
+{
+  "en": {
+    "releaseFace.date.released": "Released {at}",
+    "releaseFace.date.changed": "Changed {at}",
+    "releaseFace.where.on": "On {env}",
+    "releaseFace.where.to": "To {env}",
+    "releaseFace.where.notDeployed": "Not deployed",
+    "releaseFace.where.owner": "Owner deploys",
+    "releaseFace.where.unknown": "No environment",
+    "releaseFace.hero.criteria": "Criteria passed",
+    "releaseFace.cover.owed": "Not shot",
+    "releaseFace.cover.noUi": "No screen",
+    "releaseFace.cover.none": "None marked",
+    "releaseFace.visual.owed": "Not shot",
+    "releaseFace.visual.none": "None marked",
+    "releaseFace.screen.other": "Other",
+    "releaseFace.next.none": "Next: none.",
+    "releaseFace.next.held": "Next: judge them.",
+    "releaseFace.attention.failing": "Criteria failing",
+    "releaseFace.attention.unproven": "Criteria unproven",
+    "releaseFace.attention.notJudged": "Criteria not judged",
+    "releaseFace.attention.notApproved": "Not approved",
+    "releaseFace.marks.open": "Unproven",
+    "releaseFace.unnoted": "Unwritten",
+    "releaseFace.unnotedCount": "Changes {n}"
+  }
+}

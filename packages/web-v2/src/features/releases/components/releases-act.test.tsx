@@ -32,7 +32,7 @@ describe("the Releases list's face (REQ-11 BC-19, ISS-1001)", () => {
     ]);
   });
 
-  it("leads each row with its version, gives the draft one proof bar, and the one act only where it waits on the reader", () => {
+  it("leads each row with its version, gives each one proof bar, and the one act only where it waits on the reader", () => {
     releases();
     const [draft, shipped] = screen.getAllByTestId("list-row");
     expect(draft.textContent).toMatch(/^0\.1\.0/);
@@ -44,6 +44,7 @@ describe("the Releases list's face (REQ-11 BC-19, ISS-1001)", () => {
     expect(within(draft).queryByTestId("release-tags")).toBeNull();
     expect(within(draft).getAllByTestId("release-row-act")).toHaveLength(1);
     expect(within(shipped).queryByTestId("release-row-act")).toBeNull();
+    expect(within(shipped).getAllByTestId("release-proof")).toHaveLength(1);
   });
 
   // REQ-43 r3 BC-14 (owner, 2026-11-10): the page opens on its overview, above the list, and each

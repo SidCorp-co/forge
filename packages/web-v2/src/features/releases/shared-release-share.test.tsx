@@ -37,7 +37,7 @@ describe("a shared release page", () => {
     expect(screen.getByTestId("whats-new")).toHaveTextContent("Releases read as pages");
     // its clip and shots play from the tickets the share was opened with
     expect(within(screen.getByTestId("whats-new")).getAllByTestId("visual-frame").map((f) => f.dataset.kind)).toEqual(["clip", "picture"]);
-    expect(screen.getByTestId("page-unseen")).toHaveTextContent("Changes 1");
+    expect(screen.getByTestId("page-unwritten")).toHaveTextContent("Changes 1");
     expect(screen.queryByTestId("page-known-issue")).toBeNull();
     expect(rawKeysOnFace(container)).toEqual([]);
     // a reader may not be a member: no link into the project (only the page's own anchors), and no share or export acts

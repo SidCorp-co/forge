@@ -1,5 +1,5 @@
 // A release page in the approved report shape (ISS-1001), witnessed at phone and desktop width in
-// both themes over adminhub-fe's draft 0.56.0: its one act at the top, its one proof bar, what users
+// both themes over adminhub-fe's draft 0.56.0: its one act beside the hero, its one proof count in it, what users
 // see by screen with no key or sha on the face, Needs attention naming the release it ships with and
 // what it removes, and everything technical behind one drawer. Opened, the Technical drawer's roster still
 // draws seven criteria of one issue as seven lines a reader tells apart (REQ-40 BC-5, ISS-492). Its
@@ -71,12 +71,12 @@ function reads(): string[] {
   const page = detail();
   if (!page) return ["no release page is drawn"];
   if (document.querySelectorAll("[data-testid=release-actions]").length !== 1) wrong.push("the act is not drawn exactly once");
-  if (page.querySelector("[data-testid=release-actions]")) wrong.push("the act is repeated under the header");
-  const bars = page.querySelectorAll("[data-testid=release-proof]");
-  if (bars.length !== 1 || bars[0]?.getAttribute("data-proven") !== "22") wrong.push(`the page draws ${bars.length} proof bars, not one of 22`);
+  if (!page.querySelector("[data-testid=release-hero] [data-testid=release-actions]")) wrong.push("the act does not sit with the hero");
+  const proof = page.querySelector("[data-testid=hero-criteria] b")?.textContent;
+  if (proof !== "22/22" || page.querySelector("[data-testid=release-proof]")) wrong.push(`the hero reads ${proof ?? "no count"}, not the one count 22/22`);
   const keys = rawKeysOnFace(page);
   if (keys.length > 0) wrong.push(`raw keys on the face: ${keys.join("; ")}`);
-  const screens = [...page.querySelectorAll("[data-testid=page-screen] dt")].map((d) => d.textContent);
+  const screens = [...page.querySelectorAll("[data-testid=screen-name]")].map((d) => d.textContent);
   if (screens[0] !== "Supplier · Mapping") wrong.push(`the first screen reads ${screens[0] ?? "nothing"}`);
   wrong.push(...named("0.56.0"));
   const kinds = [...page.querySelectorAll("[data-testid=page-attention-item]")].map((i) => i.getAttribute("data-kind"));
@@ -85,12 +85,12 @@ function reads(): string[] {
   return [...wrong, ...sideways()];
 }
 
-/** Technical's still-open list agrees with the header's bar: a release proven whole lists nothing open (ISS-1001). */
+/** Technical's still-open list agrees with the hero's count: a release proven whole lists nothing open (ISS-1001). */
 function stillOpenAgrees(): string[] {
-  const bar = document.querySelector("[data-testid=release-detail] [data-testid=release-proof]");
-  const unproven = Number(bar?.getAttribute("data-total")) - Number(bar?.getAttribute("data-proven"));
+  const [proven, total] = (document.querySelector("[data-testid=hero-criteria] b")?.textContent ?? "").split("/").map(Number);
+  const unproven = (total ?? Number.NaN) - (proven ?? Number.NaN);
   const open = document.querySelectorAll("[data-testid=page-known-issue]").length;
-  return unproven === 0 && open > 0 ? [`the header proves every criterion and Technical lists ${open} issues still open`] : [];
+  return unproven === 0 && open > 0 ? [`the hero proves every criterion and Technical lists ${open} issues still open`] : [];
 }
 
 async function technical(): Promise<string[]> {
@@ -142,7 +142,7 @@ window.__witness = {
     { name: "phone", width: 420 },
     { name: "desktop", width: 1440 },
   ],
-  ready: () => detail()?.querySelector("[data-testid=page-screens]") != null,
+  ready: () => detail()?.querySelector("[data-testid=release-hero]") != null,
   stages: [
     { name: "light", run: async () => (theme("light"), await settle(), reads()) },
     { name: "dark", run: async () => (theme("dark"), await settle(), reads()) },

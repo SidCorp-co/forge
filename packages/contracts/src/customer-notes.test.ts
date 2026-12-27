@@ -221,6 +221,16 @@ describe("release notes a customer can be handed", () => {
 		expect(ended.unwritten).toEqual([]);
 	});
 
+	it("never shows a note drafted from its issue's title, even on a release that ended (REQ-40 BC-6, BC-17)", () => {
+		const title = "GET /reports answers 500 where a filter is empty";
+		const ended = customerNotes(
+			[{ section: "Fixed", entries: [entry("ISS-9", title, title)] }],
+			{ ended: true },
+		);
+		expect(ended.sections).toEqual([]);
+		expect(ended.unwritten).toEqual([{ key: "ISS-9", why: "untitled" }]);
+	});
+
 	it("keeps each section's order and drops an empty one", () => {
 		expect(view.sections.map((s) => s.section)).toEqual(["Added", "Fixed"]);
 		expect(

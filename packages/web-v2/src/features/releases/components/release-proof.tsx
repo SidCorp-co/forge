@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils/cn";
 import type { ReleaseProof } from "../proof";
 
 /** The bar is a mark; its count is the bar's tooltip and the filter pill on the release page, never row text (REQ-43 BC-5, BC-10). */
-export function ReleaseProofBar({ proof, issues, className }: { proof: ReleaseProof | null; issues?: number; className?: string }) {
+export function ReleaseProofBar({ proof, issues, className }: { proof: ReleaseProof | null; issues?: number | undefined; className?: string }) {
   const t = useCopy();
   const parts = [
     ...(proof?.on ? [t("releases.proof.on", { env: proof.on })] : []),
