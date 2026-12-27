@@ -295,7 +295,6 @@
     "releases.job.working": "Release job, started {ago}",
     "releases.show": "Show",
     "releases.hide": "Hide",
-    "releases.marks.pill": "{proven} of {total}",
     "releases.marks.label": "Criteria",
     "releases.proof.on": "on {env}",
     "releases.proof.label": "{proven} of {total} criteria proven",
