@@ -106,7 +106,7 @@ describe('the upload migration moves only what a row references (ISS-1364 criter
     for (const row of rows) await attachmentRow(row.path);
     await local.put('issues/i0/orphan.png', Buffer.alloc(100, 1), 'image/png');
     const s3 = getStorage() as S3Storage;
-    const report = await migrateUploads(env.UPLOADS_DIR, s3, await uploadReferences());
+    const report = await migrateUploads(env.UPLOADS_DIR, s3, uploadReferences);
     expect(report).toEqual({
       migrated: { files: 2, bytes: 2052 },
       dropped: { files: 1, bytes: 100, keys: ['issues/i0/orphan.png'] },
