@@ -177,7 +177,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
   'the file name of a renderer core serves a room render’s box page (ISS-1526), matched against a fixed list of two; no credential rides in it': words`
     param:name`,
   [ROW_KEYS]: words`
-    param:bindingId param:fb param:file param:id param:projectId param:provider param:questionId param:slug param:target
+    param:bindingId param:fb param:file param:id param:projectId param:provider param:questionId param:slug param:target param:userId
     param:templateId param:version query:projectId
     field:param:agentUserId field:param:aid field:param:approvalId field:param:at
     field:param:attachmentId field:param:bid field:param:bindingId field:param:code

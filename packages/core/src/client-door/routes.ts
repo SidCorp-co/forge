@@ -52,7 +52,7 @@ const itemParam = z.strictObject({ slug: z.string().min(1), id: z.uuid() });
 
 export const clientSeatRoutes = new Hono<{ Variables: AuthVars }>();
 clientSeatRoutes.use('/client/projects', requireAuth(), assertEmailVerified());
-clientSeatRoutes.use('/projects/*', requireAuth(), assertEmailVerified());
+clientSeatRoutes.use('/client/projects/*', requireAuth(), assertEmailVerified());
 
 clientSeatRoutes.get('/client/projects', SELF, noQuery, async (c) =>
   c.json(await readSeatProjects(c.get('userId'))),
