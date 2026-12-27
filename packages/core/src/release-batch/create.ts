@@ -215,7 +215,7 @@ export async function openClaimedRun(args: {
     await emitEvent(tx, 'release.cut', { projectId, runId: row.id, version: cut });
     return { run: row, version: cut, chose };
   });
-  const claimed = await claimRoster(projectId, issueIds, run.id);
+  const claimed = await claimRoster(projectId, issueIds, run.id, args.userId);
   // a closed issue the release carries has no work left to step through: its status stays `closed`
   const stepping = claimed.filter((r) => r.status !== 'closed').map((r) => r.id);
   await markReleaseSteps(stepping, run.id);

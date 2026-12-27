@@ -219,7 +219,7 @@ async function arrivals(issueIds: readonly string[]): Promise<Map<string, Date>>
  */
 function landedEarned(s: SiblingRow, projectId: string, eligible: ReadonlySet<string>): boolean {
   if (s.claimed || eligible.has(s.id)) return true;
-  if (s.status !== 'awaiting_release' && s.status !== 'closed') return false;
+  if (!s.waiting && s.status !== 'awaiting_release' && s.status !== 'closed') return false;
   return !s.waiting || s.project_id !== projectId;
 }
 

@@ -249,7 +249,7 @@ export async function recordPerformedRelease(
     return { run: row, version: given };
   });
 
-  await claimRoster(projectId, issueIds, run.id);
+  await claimRoster(projectId, issueIds, run.id, userId);
 
   await writeLedger(run.id, {
     commit,

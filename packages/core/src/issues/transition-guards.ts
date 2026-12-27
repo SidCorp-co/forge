@@ -50,7 +50,6 @@ import {
   heldTakeGuard,
   holderGuard,
   notTheHolder,
-  runHolderGuard,
 } from './holder-guards.js';
 import { mergeNotRecorded } from './merged-at.js';
 import type { ObservedMerge } from './observed-merges.js';
@@ -60,6 +59,7 @@ import { type MoveEntryFacts, moveEntryRefusal, readMoveEntryFacts } from './pat
 import type { CatalogReading } from './pattern-rules.js';
 import { catalogOf, patternReleaseRefusal } from './patterns.js';
 import { readProjectDocument } from './ports.js';
+import { byReleaseFault, releaseNoteFault } from './release-move-guard.js';
 import { releaseClaimRefusal } from './release-claim-guard.js';
 import { readClearedLanding, reopenPassFault, withPassRoute } from './reopen-close.js';
 import { runHoldersOf } from './run-holder.js';
@@ -119,7 +119,7 @@ interface IssueMoveFacts {
 
 type HoldOverride = (typeof HOLD_OVERRIDES)[number];
 
-const ASKS_FOR_HOLDER: readonly IssueStatus[] = ['in_progress', 'awaiting_release', 'closed'];
+const ASKS_FOR_HOLDER: readonly IssueStatus[] = ['in_progress', 'closed'];
 
 async function holdOverrideOf(
   actorUserId: string,
@@ -257,6 +257,8 @@ type IssueGuardContext = Omit<GuardContext, 'from' | 'to' | 'executor'> & {
   undo?: UndoAct | undefined;
   dropUndone?: { value: DropUndo | null } | undefined;
   recoveringRunId?: string | null | undefined;
+  /** The release run making this move, where a release makes it. */
+  releaseRunId?: string | undefined;
   failReturned?: { note: string | null } | undefined;
   closeMoves?: { moves: MovedCriterion[] } | undefined;
   /** Set by the guard that closes a reopened issue on its passes, for the close to write back. */
@@ -292,7 +294,8 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
     },
     plan_checkpoint: async (input) => refusalOf(await planGuard(ctxOf(input))),
     design: async (input) => refusalOf(await designGuard(ctxOf(input))),
-    run_holder: async (input) => refusalOf(await runHolderGuard(ctxOf(input))),
+    by_release: async (input) => refusalOf(await byReleaseFault(ctxOf(input), base.releaseRunId)),
+    release_note: async (input) => refusalOf(await releaseNoteFault(ctxOf(input))),
     merged: async (input) => {
       // the cleared stamp is written before the status is, so the mark stands when the row closes
       if (base.restoreLanding?.merge) return null;

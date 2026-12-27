@@ -1,4 +1,5 @@
-// What waits for a release (ISS-1062): every issue at `awaiting_release`, and every issue its holder
+// What waits for a release (ISS-1062): every landed issue no release has moved yet, every issue at
+// `awaiting_release`, and every issue its holder
 // closed met in scope from there, its merge recorded, that no shipped release holds yet. `closed`
 // says the criteria were met in scope, never that the work is live, so a release carries such an
 // issue as it carries one at the gate: the roster it claims, the draft, the sweep and the record door
@@ -13,6 +14,11 @@
 import { ISSUE_MACHINE } from '@forge/contracts/issue-machine';
 import { type SQL, sql } from 'drizzle-orm';
 import { designOnlyMarkSql } from './design-delivery.js';
+import {
+  landedSql,
+  mergeSinceLastReopenSql,
+  releasesThroughChangeRequestsSql,
+} from './host-landing.js';
 import { markClaimsCommitSql } from './mark-trail.js';
 import { releasedSql } from './release-evidence.js';
 
@@ -88,11 +94,33 @@ export function closedMetInScopeSql(i: SQL): SQL {
 }
 
 /**
- * The issue row aliased `i` waits for a release: at `awaiting_release`, or `closedUnreleasedSql`.
+ * The issue row aliased `i` has landed and no release has taken it yet: at `in_progress` with this
+ * round's landing (or, where only the host's merge lands, an open change request linked to it), or
+ * at `open` as an ops delivery of a project with no repository. A design-only mark ships nothing a
+ * release carries. The release that claims it moves it to `awaiting_release` (REQ-137 BC-2). Never NULL.
+ */
+export function landedUnclaimedSql(i: SQL): SQL {
+  return sql`coalesce((
+    (${i}.status = 'in_progress' AND NOT ${designOnlyMarkSql(i)}
+      AND ((${landedSql(i)} AND ${mergeSinceLastReopenSql(i)})
+        OR (${releasesThroughChangeRequestsSql(i)} AND EXISTS (
+              SELECT 1 FROM repo_pull_request_issues l
+                JOIN repo_pull_requests pr ON pr.id = l.pull_request_id
+               WHERE l.issue_id = ${i}.id AND pr.state = 'open' AND NOT pr.draft))))
+    OR (${i}.status = 'open' AND ${i}.merged_at IS NOT NULL
+      AND coalesce(trim(${i}.merged_commit_sha), '') = '' AND ${i}.merged_paths IS NULL
+      AND NOT EXISTS (SELECT 1 FROM project_config_documents d
+                       WHERE d.project_id = ${i}.project_id
+                         AND coalesce(d.document -> 'source' ->> 'type', 'none') <> 'none'))
+  ), false)`;
+}
+
+/**
+ * The issue row aliased `i` waits for a release: landed and unclaimed (`landedUnclaimedSql`), at `awaiting_release`, or `closedUnreleasedSql`.
  * Claimed or not: a reader asking for the unclaimed roster adds `release_batch_run_id IS NULL`.
  */
 export function waitingForReleaseSql(i: SQL): SQL {
-  return sql`(${i}.status = 'awaiting_release' OR ${closedUnreleasedSql(i)})`;
+  return sql`(${i}.status = 'awaiting_release' OR ${landedUnclaimedSql(i)} OR ${closedUnreleasedSql(i)})`;
 }
 
 /**

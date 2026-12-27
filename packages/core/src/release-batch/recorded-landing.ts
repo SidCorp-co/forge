@@ -197,7 +197,7 @@ export async function recordLanding(
     if (commit) await oweReleaseTag(row.id, commit, 'record', tx);
     return { run: row, version: cut };
   });
-  await claimRoster(projectId, issueIds, run.id);
+  await claimRoster(projectId, issueIds, run.id, userId);
   await writeLedger(run.id, {
     commit,
     outcome: { identity: commit, readings, health: null },

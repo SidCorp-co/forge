@@ -18,7 +18,9 @@ import { db } from '../db/client.js';
 import { issues, pipelineRuns } from '../db/schema.js';
 import { claimIssuesForRelease, setWorkStep } from '../issues/index.js';
 import { writeRunMetadata } from '../pipeline/index.js';
+import { projectCreatorOf } from '../projects/index.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
+import { moveClaimedToGate } from './gate-move.js';
 import type { OutsideIssue } from './range-outside.js';
 
 /** One issue a cut took in at the head it reported. */
@@ -80,8 +82,11 @@ export async function joinAtHead(args: {
     gateStatus: RELEASE_GATE_STATUS,
     runId: args.runId,
   });
-  for (const row of claimed) if (row.status !== 'closed') await setWorkStep(db, row.id, 'release');
-  const took = new Set(claimed.map((r) => r.id));
+  const creator = await projectCreatorOf(args.projectId);
+  if (!creator) throw new Error(`project ${args.projectId} has no creator to move its landing`);
+  const moved = await moveClaimedToGate(claimed, args.runId, creator);
+  for (const row of moved) if (row.status !== 'closed') await setWorkStep(db, row.id, 'release');
+  const took = new Set(moved.map((r) => r.id));
   const at = new Date().toISOString();
   const named: RosterJoined[] = joining
     .filter((i) => took.has(i.id))

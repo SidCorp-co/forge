@@ -16,7 +16,8 @@ import { formatIssueRef } from '../lib/issue-ref.js';
 import { agrees, counted } from '../lib/plural.js';
 import { closeRunIfOneShot, writeRunMetadata } from '../pipeline/index.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
-import { blockerRefusal, reasonOf, refuseRelease } from './refuse.js';
+import { moveClaimedToGate } from './gate-move.js';
+import { blockerRefusal, reasonOf, refusalCodeOf, refuseRelease } from './refuse.js';
 import { RELEASE_RECORD_SOURCE } from './version-rule.js';
 
 /**
@@ -298,6 +299,7 @@ export async function claimRoster(
   projectId: string,
   issueIds: string[],
   runId: string,
+  userId: string,
 ): Promise<Array<{ id: string; status: string }>> {
   const gateStatus = RELEASE_GATE_STATUS;
   const claimed = await claimIssuesForRelease({ projectId, issueIds, gateStatus, runId });
@@ -306,7 +308,16 @@ export async function claimRoster(
     if (carried.length > 0) {
       await writeRunMetadata(runId, { merge: { carriedClosed: carried }, touch: false });
     }
-    return claimed;
+    try {
+      return await moveClaimedToGate(claimed, runId, userId);
+    } catch (err) {
+      await releaseRunClaims(runId);
+      await closeRunIfOneShot(runId, 'failed', {
+        code: refusalCodeOf(err) ?? 'RELEASE_MOVE_REFUSED',
+        detail: reasonOf(err),
+      });
+      throw err;
+    }
   }
   await releaseRunClaims(runId);
   const lost = issueIds.filter((id) => !claimed.some((r) => r.id === id));

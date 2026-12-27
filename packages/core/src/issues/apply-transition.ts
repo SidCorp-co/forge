@@ -110,6 +110,10 @@ interface ApplyStatusTransitionOptions {
   evidence?: DefectEvidence | undefined;
   unmet?: readonly UnmetInput[] | undefined;
   undo?: UndoAct | undefined;
+  /** The release run that claimed the issue: what lets it enter `awaiting_release`. */
+  release?: { runId: string } | undefined;
+  /** Write inside the caller's transaction, so several moves stand or fall together. */
+  tx?: Tx | undefined;
 }
 
 export interface StatusTransitionResult {
@@ -350,6 +354,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         transitionReason: options.transitionReason,
         waitingKind: options.waitingKind,
         recoveringRunId: options.recoveringRunId,
+        releaseRunId: options.release?.runId,
         failReturned,
         closeMoves,
         restoreLanding,
@@ -446,7 +451,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         await lockXact(tx, 'workflows', issue.projectId);
         return write(tx);
       })
-    : await write(db);
+    : await write(options.tx ?? db);
   const lead: Refusal | undefined = moved.refusals[0];
   if (lead && isStale(lead)) {
     throw transitionRefused('STALE_TRANSITION', lead.detail, {
