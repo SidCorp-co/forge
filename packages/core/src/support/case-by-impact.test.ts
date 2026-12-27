@@ -57,6 +57,17 @@ describe('a case is decided by its impact, against a written list and the ownerâ
     expect(MASTER).not.toContain('any other goes to the owner');
   });
 
+  // ISS-2092 c10 (FB-1223, FB-1068): each correction of a room reply is taught to both who answer
+  it('teaches the agent and the master to ground what they answer', () => {
+    for (const taught of [AGENT, MASTER]) {
+      expect(taught).toContain('where you read none, you say you did not read them');
+      expect(taught).toContain('Before you advise a new issue, search the open issues');
+      expect(taught).toContain('A count you did not take exactly is worded as inferred');
+      expect(taught).toContain('One update is posted once');
+      expect(taught).toContain('where this one would refuse it, say where it will land');
+    }
+  });
+
   it('hands both to the agent on the card of the act that reads a masterâ€™s answer in the case', () => {
     const card = actCard('case_read').practice.join(' ');
     expect(card).toContain(`knowledge:${SUPPORT_LOW_IMPACT_SLUG}`);

@@ -1,0 +1,1 @@
+- The room agent and the project master are taught to ground what they answer: read an item's notes or say they did not, find the open issue before advising a new one, word an inexact count as inferred, post one update once, and promise a result only where the thread takes it.
