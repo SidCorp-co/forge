@@ -785,9 +785,9 @@
     "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/master-tells": {
-    "hash": "4fbf8a1d67b9d19e",
-    "on": "2026-12-25",
-    "by": "ISS-2199"
+    "hash": "fcea7685a3b92587",
+    "on": "2026-12-27",
+    "by": "ISS-2287"
   },
   "POST /api/projects/:id/support/owner-asks": {
     "hash": "931174af3f0c819b",

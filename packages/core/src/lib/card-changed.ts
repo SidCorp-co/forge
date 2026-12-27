@@ -33,7 +33,12 @@ function canonical(value: unknown): string {
 /** The hash of what a card says: everything a reader is taught, not when it was stamped. */
 export function cardHash(body: Omit<CapabilityCardFields, 'changed'>): string {
   const { changed: _derived, ...text } = body as CapabilityCardFields;
-  return createHash('sha256').update(canonical(text)).digest('hex').slice(0, 16);
+  // a card may spell the deployment's own web address (ISS-2287); one text has one hash on every host
+  const said = canonical(text).replace(
+    /https?:\/\/[^\s"`()[\]]+(?=\/projects\/<slug>\/)/g,
+    '<web>',
+  );
+  return createHash('sha256').update(said).digest('hex').slice(0, 16);
 }
 
 /** The card's `changed` while the ledger's hash is this text's; absent otherwise. */
