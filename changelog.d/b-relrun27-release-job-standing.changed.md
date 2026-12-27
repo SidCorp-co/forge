@@ -1,0 +1,1 @@
+- A running release says whether its release job waits for a slot or which job and session work it, on its page, its read and its state, and that the cut dispatched that job, so no second release run is sent (ISS-2279).

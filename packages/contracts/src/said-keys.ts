@@ -1179,6 +1179,27 @@ export const SAID = {
 		en: "split this release into smaller releases",
 	},
 	"standing.act.starting": { en: "starting" },
+	"standing.act.releaseJobDispatched": {
+		en: "release job {job} dispatched since {since}, no session yet",
+		vars: { job: "code", since: "instant" },
+	},
+	"standing.act.releaseJobEnded": {
+		en: "release job ended {status} at {since}",
+		vars: { status: "code", since: "instant" },
+	},
+	"standing.act.releaseJobHeld": {
+		en: "release job held since {since}",
+		vars: { since: "instant" },
+	},
+	"standing.act.releaseJobNone": { en: "no release job queued" },
+	"standing.act.releaseJobQueued": {
+		en: "waiting for a free slot since {since}",
+		vars: { since: "instant" },
+	},
+	"standing.act.releaseJobWorking": {
+		en: "release job {job} working in session {session} since {since}",
+		vars: { job: "code", session: "code", since: "instant" },
+	},
 	"standing.act.takeOverSchedule": {
 		en: "take over a schedule whose owner is gone",
 	},
@@ -1953,6 +1974,9 @@ export const SAID = {
 	},
 	"releases.rule.inProgress": {
 		en: "the release run is working on production",
+	},
+	"releases.rule.jobCarriesRun": {
+		en: "the cut dispatched the release job, which carries this run; send no release run of your own",
 	},
 	"releases.rule.awaitsProdConfirm": {
 		en: "its production deploy waits on a person's confirm, given with {route}; the run stays open until then",

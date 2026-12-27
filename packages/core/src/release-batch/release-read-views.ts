@@ -54,6 +54,7 @@ import {
   viewerDecides,
 } from './release-view.js';
 import { runAccountOf } from './run-account.js';
+import type { ReleaseJob } from './release-job.js';
 
 const NOBODY = nobodyWaits(say('releases.rule.issueShipped'));
 
@@ -93,6 +94,8 @@ export interface Part {
   draftDecidable: boolean;
   /** The production deploy its run parked for a person's confirm (`coolify-prod-gate.ts`, ISS-1096); null or absent where none waits. */
   prodConfirm?: { bindingId: string } | null;
+  /** A cut run's release job (`release-job.ts`). */
+  job?: ReleaseJob;
   /** Its run's metadata, which its production sites are read off (`release-sites.ts`, ISS-1077); absent on a draft. */
   runMetadata?: unknown;
 }

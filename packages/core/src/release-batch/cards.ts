@@ -116,6 +116,7 @@ export const RELEASE_REST_CARDS = {
     ],
     practice: [
       'Adding or dropping an issue makes a new release, never a changed one.',
+      'The cut dispatches the release job, which carries the run: send no release run of your own.',
       'A release cut by hand names you as its cutter; the sweep’s cut names no person.',
     ],
     example: { issueIds: [ISSUE], version: '0.27.0', name: 'Reorder in one tap' },

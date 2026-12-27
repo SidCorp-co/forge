@@ -19,6 +19,7 @@ import {
 } from '@forge/contracts/standing';
 import type { VerifiedJudge } from '@forge/contracts/verified-rule';
 import { agrees } from '../lib/plural.js';
+import { type ReleaseJob, releaseJobAct } from './release-job.js';
 import type { ReleaseOwes } from './release-owes.js';
 import { heldOver, type ReleaseStandingRecord } from './release-standing.js';
 
@@ -75,6 +76,8 @@ interface TurnFacts {
   viewer: ViewerFacts | null;
   gates: readonly { code: string; owner: ReleaseGateOwner }[];
   inFlight: ReleaseAttemptStage | null;
+  /** Where the running run's release job stands (`release-job.ts`); absent where it was not read. */
+  job?: ReleaseJob | null;
   prodConfirm?: { bindingId: string } | null;
   confirmsProduction?: boolean;
   testing: {
@@ -387,6 +390,16 @@ function recordTurn(
   return turn('waiting', 'person', { who: holdersWho(approvers), act, rule });
 }
 
+function runningTurn(f: TurnFacts): Turn {
+  const carried = f.job && f.job.state !== 'none';
+  const waits = f.job ? releaseJobAct(f.job) : say('standing.act.starting');
+  return turn('moving', 'agent', {
+    who: RELEASE_RUN,
+    act: f.inFlight ? IN_FLIGHT_ACT[f.inFlight] : waits,
+    rule: say(carried ? 'releases.rule.jobCarriesRun' : 'releases.rule.inProgress'),
+  });
+}
+
 function baseTurnOf(f: TurnFacts): Turn {
   switch (f.state) {
     case 'draft':
@@ -424,11 +437,7 @@ function baseTurnOf(f: TurnFacts): Turn {
           rule: say('releases.rule.mergedAwaitsMarks', { issues: f.unmarked.join(', ') }),
         });
       }
-      return turn('moving', 'agent', {
-        who: RELEASE_RUN,
-        act: f.inFlight ? IN_FLIGHT_ACT[f.inFlight] : say('standing.act.starting'),
-        rule: say('releases.rule.inProgress'),
-      });
+      return runningTurn(f);
     case 'shipped':
       return { attentionGroup: 'done', waitingOn: NOBODY };
     case 'landed':

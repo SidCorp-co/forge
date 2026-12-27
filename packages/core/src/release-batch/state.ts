@@ -15,6 +15,8 @@ import { residueOf } from './residue.js';
 import { type LiveState, readLiveState, type VerifyConfig } from './verify.js';
 import { readLineageRun } from './version-store.js';
 import { attemptsOf } from './versions.js';
+import { type ReleaseJob, releaseJobAct, releaseJobsOf } from './release-job.js';
+import { sayEn } from '@forge/contracts/said';
 
 interface ReleaseRunState {
   runId: string;
@@ -33,6 +35,10 @@ interface ReleaseRunState {
   /** The version this release cut. `null` only on a release row nothing versioned. */
   version: string | null;
   roster: ReleaseRoster;
+  /** Where the run's release job stands, apart from the production acts in `attempts` (FB-1621). */
+  releaseJob: ReleaseJob & { says: string };
+  /** What `attempts` holds, so an empty one is never read as "no job". */
+  attemptsList: typeof ATTEMPTS_LIST;
   /** The production acts the ledger recorded for this run (`deploy`, `verify`); none for a deploy still waiting on a person's confirm. */
   attempts: ReleaseAttemptRow[];
   /** Read at request time from the probes the close reads; `null` where there are none to read. */
@@ -49,6 +55,8 @@ interface ReleaseRunState {
   /** The last finish attempt, `null` before the first `finish` call. */
   finish: ReleaseFinishRecord | null;
 }
+
+const ATTEMPTS_LIST = 'deploy and verify acts only; the release job is `releaseJob`';
 
 /** The probes production declares, read for this state's live line only: no close reads them. */
 function liveProbes(channels: ReleaseChannel[]): VerifyConfig | null {
@@ -106,11 +114,13 @@ export async function readReleaseRunState(runId: string): Promise<ReleaseRunStat
 
   const channels = await resolveReleaseChannels(first.projectId);
   const verify = liveProbes(channels);
-  const [roster, attempts, live] = await Promise.all([
+  const [roster, attempts, live, jobsBy] = await Promise.all([
     loadReleaseRoster(first.projectId),
     attemptsOf([runId]),
     verify ? readLiveState(verify) : Promise.resolve(null),
+    releaseJobsOf([runId]),
   ]);
+  const releaseJob = jobsBy.get(runId) ?? { state: 'none' as const };
   const run = (await readRun(runId)) ?? first;
   const meta = (run.metadata ?? {}) as Record<string, unknown>;
   const method = readMethod(meta);
@@ -125,6 +135,8 @@ export async function readReleaseRunState(runId: string): Promise<ReleaseRunStat
     residue: residueOf(meta),
     version: run.releaseVersion,
     roster,
+    releaseJob: { ...releaseJob, says: sayEn(releaseJobAct(releaseJob)) },
+    attemptsList: ATTEMPTS_LIST,
     attempts,
     live,
     verification: recordedVerification(meta, runId),

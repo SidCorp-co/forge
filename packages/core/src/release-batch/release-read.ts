@@ -68,6 +68,7 @@ import { type CorrectionEntry, correctionsIn, correctionViews } from './shipped-
 import { parseReleaseVersion, RELEASE_VERSION_SHAPE } from './version.js';
 import type { LineageRun } from './version-rule.js';
 import { currentReleaseVersion, decideRosterVersion, readLineage } from './version-store.js';
+import { releaseJobsOf } from './release-job.js';
 import {
   attemptsOf,
   issueIdsOf,
@@ -345,11 +346,12 @@ export async function weighWentOut(
   required: boolean,
 ): Promise<Part[]> {
   const ids = placed.flatMap((p) => (p.runId ? [p.runId] : []));
-  const [runs, deploysFrom, attempts, rows] = await Promise.all([
+  const [runs, deploysFrom, attempts, rows, jobsBy] = await Promise.all([
     releaseRunsByIds(projectId, ids),
     deploysFromOf(projectId),
     attemptsOf(ids),
     approvalsOfRuns(ids),
+    releaseJobsOf(ids),
   ]);
   const approvals = await approvalViews(rows);
   const byId = new Map(runs.map((r) => [r.id, r]));
@@ -364,6 +366,7 @@ export async function weighWentOut(
         required,
         deploysFrom,
       ),
+      job: jobsBy.get(run.id),
       continuedAs: p.continuedAs,
     };
   });
@@ -381,17 +384,22 @@ export async function runParts(
     requiredRead,
   ]);
   const ids = runs.map((r) => r.id);
-  const [attempts, rows] = await Promise.all([attemptsOf(ids), approvalsOfRuns(ids)]);
+  const [attempts, rows, jobsBy] = await Promise.all([
+    attemptsOf(ids),
+    approvalsOfRuns(ids),
+    releaseJobsOf(ids),
+  ]);
   const approvals = await approvalViews(rows);
-  return runs.map((run) =>
-    runPart(
+  return runs.map((run) => ({
+    ...runPart(
       run,
       attempts.filter((a) => a.runId === run.id),
       approvals.filter((a) => a.runId === run.id),
       required,
       deploysFrom,
     ),
-  );
+    job: jobsBy.get(run.id),
+  }));
 }
 
 const REWORKED: IssueLandingReading = {
