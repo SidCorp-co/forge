@@ -98,7 +98,6 @@ export async function metadataWithCard(
   return { ...(input.metadata ?? {}), ...cardChange(before, parsed.card, input, writer, now) };
 }
 
-/** `ruleCard` and its log as a write of `card` over `before` leaves them: an unchanged card adds nothing. */
 export function cardChange(
   before: Record<string, unknown>,
   card: RuleCard,
@@ -119,10 +118,6 @@ export function cardChange(
   return { ruleCard: card, ruleCardLog: moved ? [...log, entry].slice(-RULE_CARD_LOG_MAX) : log };
 }
 
-/**
- * A card sent to a project slug that holds no entry, over an org ruling of that slug: the write would
- * create a project copy that takes the ruling's place, so it is refused with where the card goes.
- */
 export async function orgRulingCardRefusal(
   input: RuleCardInput & { projectId: string },
 ): Promise<RefusalError | null> {
@@ -217,8 +212,7 @@ async function orgLogOf(entryIds: string[]): Promise<Map<string, RuleCardLogEntr
  * Every rule applied to the project: its own live rules with the card, owner and log each holds, and
  * the org's always-injected rulings (`org-knowledge.ts:orgAlwaysInjectOf`, the read the prompt's rules
  * block composes from), less one the project holds under the same slug, which takes its place as it
- * does in the prompt. An org ruling's card and owner are the ones it holds at the org layer; with none it
- * is owned by the org and unheld (`orgRulingCardRefusal` keeps a project write from copying it).
+ * does in the prompt. An org ruling's card is the org layer's; with none it is unheld.
  */
 export async function readLedgerRules(projectId: string): Promise<LedgerRule[]> {
   const [rows, org, held] = await Promise.all([

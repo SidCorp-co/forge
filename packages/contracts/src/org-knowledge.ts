@@ -1,6 +1,4 @@
-// An organisation's own knowledge (ISS-861): a ruling written once for every project of the org.
-// Each always-on entry reaches every project's prompt ahead of the project's own, and a project entry
-// under the same slug takes its place. Served at `/api/orgs/:orgId/knowledge/:slug`, org admin.
+// An org's own ruling (ISS-861), in every project's prompt unless a project entry takes its slug.
 
 import { z } from "zod";
 import {
@@ -27,12 +25,9 @@ export const orgKnowledgeWriteSchema = z.strictObject({
 		.refine((s) => s.trim().length > 0, "body must contain more than whitespace"),
 	injection: z.enum(ORG_KNOWLEDGE_INJECTIONS).default("always"),
 	orderIndex: z.number().int().min(0).max(10_000).default(0),
-	// Optional here so that one left out is refused by name, `KNOWLEDGE_PROVENANCE_MISSING`, with the
-	// shape, rather than as a generic body fault (ISS-1064): every org entry is a ruling or a guide.
 	source: z.string().max(KNOWLEDGE_SOURCE_MAX).nullish(),
 	scope: z.string().max(KNOWLEDGE_SCOPE_MAX).nullish(),
 	recheckWhen: z.string().max(KNOWLEDGE_RECHECK_WHEN_MAX).nullish(),
-	// judged by the rule card parser, so a wrong shape is refused by name; an always-injected ruling only
 	ruleCard: z.unknown().optional(),
 	ruleCardWhy: z.string().trim().min(1).max(500).optional(),
 });
@@ -49,9 +44,7 @@ export interface OrgKnowledgeEntry extends KnowledgeProvenance {
 	updatedBy: string | null;
 	createdAt: string;
 	updatedAt: string;
-	/** A re-check a landing or a rule change flagged on it (REQ-89 BC-5); null where none stands. */
 	recheckDue: RecheckDue | null;
-	/** The ruling's spec card and the log of its changes, absent where it holds none. */
 	ruleCard?: unknown;
 	ruleCardLog?: unknown[];
 }

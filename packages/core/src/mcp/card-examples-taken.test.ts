@@ -6,8 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { doorReportRequestSchema } from '@forge/contracts/door-use';
 import { referenceSearchQuerySchema } from '@forge/contracts/references';
-import addFormats from 'ajv-formats';
 import Ajv2020 from 'ajv/dist/2020.js';
+import addFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
 import { channelBodySchemas } from '../ecosystem/channel-schema.js';
 import { FORGE_RECORD_FIELD_BUDGET, overBudget } from '../messaging/forge-record.js';
@@ -61,7 +61,10 @@ describe('every card example is a call its door takes (ISS-2286)', () => {
       readFileSync(new URL('../../contracts/forge-api.openapi.json', import.meta.url), 'utf8'),
     );
     const served = (await servedDoorCatalog()).doors.filter((d) => d.surface === 'rest');
-    const cards = [...served.flatMap((d) => (d.card ? [{ ...d.card, id: d.id }] : [])), ...AFFORDANCE_CARDS];
+    const cards = [
+      ...served.flatMap((d) => (d.card ? [{ ...d.card, id: d.id }] : [])),
+      ...AFFORDANCE_CARDS,
+    ];
     const wrong: string[] = [];
     for (const card of cards) {
       const [method = '', path = ''] = card.id.split(' ');
@@ -85,7 +88,10 @@ describe('every card example is a call its door takes (ISS-2286)', () => {
 
   it('a channel card’s body is one its document type takes', () => {
     for (const id of ['channel.draft', 'channel.reply', 'channel.edit']) {
-      const example = entry(id).card?.example as { type: keyof typeof channelBodySchemas; body: unknown };
+      const example = entry(id).card?.example as {
+        type: keyof typeof channelBodySchemas;
+        body: unknown;
+      };
       const parsed = channelBodySchemas[example.type].safeParse(example.body);
       expect(parsed.error?.issues ?? [], id).toEqual([]);
     }

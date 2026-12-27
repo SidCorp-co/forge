@@ -1,1 +1,1 @@
-- The product guides and the BA assistant say how a waiting breakdown slice is held, to read a requirement revision back before proposing it, which goal lines the agree reads, and the rule card's shape and owner. (ISS-2286)
+**Product guides say what their doors expect.** Held breakdown slices, reading a revision back, the goal lines an agree reads, and who cards an organization rule. (ISS-2286)

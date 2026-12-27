@@ -89,7 +89,6 @@ export async function writeOrgKnowledge(
     .values({ orgId, slug, ...fields, ...carded, updatedBy: userId, updatedAt: now })
     .onConflictDoUpdate({
       target: [orgKnowledgeEntries.orgId, orgKnowledgeEntries.slug],
-      // a rewrite sending no card writes no metadata, so the ruling keeps its card and log
       set: { ...fields, ...carded, updatedBy: userId, updatedAt: now },
     })
     .returning();
@@ -103,7 +102,6 @@ export async function writeOrgKnowledge(
   return viewOf(row);
 }
 
-/** The metadata column a write sending a card stores; nothing where it sends none. */
 async function orgCardOf(
   orgId: string,
   slug: string,

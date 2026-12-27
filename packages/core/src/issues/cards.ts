@@ -1,7 +1,6 @@
 // The capability cards of the issue doors a run, a judge and a master call over REST (ISS-1251),
 // beside the routes they teach (`merge-routes.ts`, `criteria/routes.ts`, `design-routes.ts`,
-// `record-events/routes.ts`, `check-run-routes.ts`, `pattern-routes.ts`, `attachment-routes.ts`,
-// `dependency-routes.ts`). Each is keyed by its door as the published contract lists it, and
+// `record-events/routes.ts`, `check-run-routes.ts`, `pattern-routes.ts`, `attachment-routes.ts`, `dependency-routes.ts`). Each is keyed by its door as the published contract lists it, and
 // `mcp/rest-cards.ts` builds them into the door catalog. Written from how runs and masters used each
 // door on forge's issues and from the refusals each door was given for the wrong use.
 
@@ -187,8 +186,7 @@ export const ISSUE_REST_CARDS = {
       },
     ],
     practice: [
-      'One record per fact, in the closed set of kinds; a comment names it in a sentence, never repeats it.',
-      `Each field value is at most ${FORGE_RECORD_FIELD_BUDGET} characters, a decision and its why included: say less, or move what belongs elsewhere to its own field.`,
+      `One record per fact, in the closed set of kinds, never repeated in a comment. Each field value, a decision and its why included, is at most ${FORGE_RECORD_FIELD_BUDGET} characters.`,
     ],
     example: {
       kind: 'decision',

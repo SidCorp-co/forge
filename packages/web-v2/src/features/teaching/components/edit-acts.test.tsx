@@ -1,5 +1,3 @@
-// What a project admin does with an edit from its drawer (ISS-2102): activate the waiting one, roll back
-// the one in force with a reason, and read core's refusal where it refuses.
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

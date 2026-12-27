@@ -267,7 +267,6 @@ export async function upsertKnowledgeEntries(
   });
 }
 
-/** The spec card and log the stored entry holds after the write, so the writer can tell it landed. */
 function cardAnswerOf(metadata: unknown) {
   const m = (metadata ?? {}) as { ruleCard?: unknown; ruleCardLog?: unknown[] };
   return m.ruleCard ? { ruleCard: m.ruleCard, ruleCardLog: m.ruleCardLog ?? [] } : {};

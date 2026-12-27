@@ -45,7 +45,7 @@ createRoot(document.getElementById("root") as HTMLElement).render(
             <main className="min-h-0 flex-1 overflow-y-auto bg-app pb-[calc(56px+env(safe-area-inset-bottom))] window-md:pb-0" data-witness="main">
               <div className="flex min-h-full min-w-0 flex-col">
                 <AgreementsScreen projectId={P} slug="hop" canManage>
-                  <TaughtTexts projectId={P} />
+                  <TaughtTexts projectId={P} canManage />
                 </AgreementsScreen>
               </div>
             </main>
@@ -94,6 +94,7 @@ function editOpen(): string[] {
   const wrong: string[] = [];
   if (!d.querySelector("ins")?.textContent) wrong.push("the edit marks nothing added");
   if (d.querySelectorAll("[data-testid=edit-change]").length !== 2) wrong.push("the edit does not draw its two changed texts");
+  if (!d.querySelector("[data-testid=edit-acts] button")) wrong.push("the edit in force offers no act");
   return wrong;
 }
 
@@ -112,6 +113,7 @@ window.__witness = {
     { name: "section-dark", run: async () => (theme("dark"), await settle(), sideways()) },
     { name: "edit-light", run: async () => (theme("light"), press("[data-testid=teaching-edit]", 1), await settle(900), [...editOpen(), ...sideways(), ...words("edit", drawer())]) },
     { name: "edit-dark", run: async () => (theme("dark"), await settle(), editOpen()) },
+    { name: "waiting-light", run: async () => (theme("light"), shut(), await settle(), press("[data-testid=teaching-edit]", 0), await settle(900), [...(q("[data-testid=edit-acts] button")?.textContent === "Activate" ? [] : ["the waiting edit offers no Activate"]), ...sideways()]) },
     { name: "text-light", run: async () => (theme("light"), shut(), await settle(), press("[data-testid=taught-text]", 1), await settle(900), [...textOpen(), ...sideways()]) },
   ],
 };

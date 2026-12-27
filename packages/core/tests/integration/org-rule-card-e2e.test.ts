@@ -1,12 +1,6 @@
-/**
- * ISS-2286 (ISS-1563 c4, c5): a ruling of the organization keeps its own spec card, a project write
- * carrying a card never copies the ruling into the project, and every write answers the card it left.
- * Against real Postgres.
- *
- * @direct-test-of packages/core/src/knowledge/rule-ledger.ts
- * @direct-test-of packages/core/src/knowledge/org-knowledge.ts
- * @direct-test-of packages/core/src/knowledge/upsert.ts
- */
+// @direct-test-of packages/core/src/knowledge/rule-ledger.ts
+// @direct-test-of packages/core/src/knowledge/org-knowledge.ts
+// @direct-test-of packages/core/src/knowledge/upsert.ts
 
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
