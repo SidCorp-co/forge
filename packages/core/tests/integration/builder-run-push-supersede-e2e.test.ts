@@ -126,6 +126,7 @@ describe('a push opens a builder run only on the branch the project builds from 
       sha: COMMIT(3),
       head: { ref: 'refs/heads/dev', via: 'source-host' },
     });
+    expect(open?.standing, 'FB-1446: the read says the run is open').toBe('open');
     const { composeOwed } = await import('../../src/masters/owed-compose.js');
     const { createTestDevice } = await import('../helpers/factories.js');
     const owed = await composeOwed(await createTestDevice(w.user.platform), w.project.forge);
@@ -208,6 +209,18 @@ describe("the project's master replaces an invalid run through its own project (
     });
     const open = await openRun('plugin');
     expect(open?.document.id).toBe(done.opened.document.id);
+    const standings = new Map(
+      (await runsList('plugin')).map((r) => [r.document.id, r.standing]),
+    );
+    expect(standings.get(run.document.id)).toBe('superseded');
+    expect(standings.get(done.opened.document.id)).toBe('open');
+    const read = ok(await say('masterPlugin', 'GET', `${runsOf('plugin')}/${run.document.id}`));
+    expect(read.standing).toBe('superseded');
+    await finishOpenRun('plugin');
+    const after = await runsList('plugin');
+    expect(after.find((r) => r.document.id === done.opened.document.id)?.standing).toBe(
+      'finished',
+    );
   });
 
   it('refuses a run already superseded by name, opening nothing', async () => {

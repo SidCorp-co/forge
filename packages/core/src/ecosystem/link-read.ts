@@ -3,7 +3,7 @@ import { db } from '../db/client.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import { holds, requireDeclaredOn } from '../permissions/index.js';
 import { forbidden, notFound, readerProjects } from './access.js';
-import { stepsStale } from './builder-run-rules.js';
+import { runStanding, stepsStale } from './builder-run-rules.js';
 import { type LinkImpact, linkImpact } from './contract/impact.js';
 import { currentVersion, type StoredVersion, versionsOf } from './contract/store.js';
 import { loadGraph } from './graph.js';
@@ -97,13 +97,19 @@ export async function readBuilderRunAs(userId: string, projectId: string, runId:
   if (!row || row.projectId !== projectId) {
     throw notFound(`project ${projectId} holds no builder run ${runId}`);
   }
-  return recordView({ row, document: storedBuilderRun(row) });
+  return builderRunView(row);
 }
 
 export async function listBuilderRunsAs(userId: string, projectId: string) {
   await requireDeclaredOn(projectId, userId, 'project.read');
   const rows = await builderRunsOf(db, projectId);
-  return rows.map((row) => recordView({ row, document: storedBuilderRun(row) }));
+  return rows.map(builderRunView);
+}
+
+/** A builder run as read, saying in one field whether it is still owed (ISS-2284, FB-1446). */
+function builderRunView(row: StoredRecord) {
+  const document = storedBuilderRun(row);
+  return { ...recordView({ row, document }), standing: runStanding(document) };
 }
 
 // the bus carries each project's latest builder run as its step states and counts only: the findings and their call sites stay behind the run's own read, which the project's members hold
