@@ -18,6 +18,7 @@ import { askQuestion } from '../../src/questions/index.js';
 import { api } from '../helpers/api.js';
 import { closeWorld, settleOutbox, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { placedMasterToken } from '../helpers/support-master.js';
 
 const PLAIN =
   'Customers get an Export CSV button on the orders page.\nSales waits on it for the weekly report.\nI recommend turning it on now.';
@@ -47,7 +48,7 @@ beforeAll(async () => {
   tok.owner = await mint(ownerId, projectId, 'owner-cli');
   tok.asker = await mint(askerId, projectId, 'run-session');
   tok.member = await mint(memberId, projectId, 'member-cli');
-  tok.master = await mint(masterId, projectId, 'master-box');
+  tok.master = await placedMasterToken(masterId, projectId);
   tok.stranger = await mint(strangerId, elsewhere, 'stranger-cli');
 }, 120_000);
 

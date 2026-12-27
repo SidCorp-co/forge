@@ -25,6 +25,7 @@ import { testEnv } from '../helpers/ecosystem-world.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
 import { type World, world } from '../helpers/forecast-world.js';
 import { TRIAGE_ANSWERS } from '../helpers/triage-answers.js';
+import { placedMasterToken } from '../helpers/support-master.js';
 
 let w: World;
 let agent = '';
@@ -127,7 +128,8 @@ beforeAll(async () => {
       })
     ).plaintext;
   agentPat = await pat(agent);
-  otherPat = await pat(other);
+  // another account that is the master of the reporter's project: it reads the item and may not reply
+  otherPat = await placedMasterToken(other, client);
   const elsewhere = (await createTestProject(w.userId)).id;
   const stranger = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(elsewhere, stranger);

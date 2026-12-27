@@ -38,6 +38,7 @@ import {
   rows,
 } from '../helpers/factories.js';
 import { resetScript, script } from '../helpers/scripted-chat.js';
+import { placedMasterToken } from '../helpers/support-master.js';
 
 vi.mock('../../src/integrations/llm/chat.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/integrations/llm/chat.js')>()),
@@ -174,15 +175,8 @@ beforeAll(async () => {
   await addProjectMember(projectId, masterId, 'member');
   const deviceId = await createTestDevice(masterId);
   await bindTestRunner(projectId, deviceId);
-  const { mintPat } = await import('../../src/credentials/pat.js');
-  const { deviceTokenNameFor } = await import('../../src/credentials/pat-format.js');
-  const pat = await mintPat({
-    userId: masterId,
-    name: deviceTokenNameFor(deviceId),
-    permissions: ['*'],
-    deviceId,
-  });
-  say = requester(app, { owner: await signUserToken(ownerId), master: pat.plaintext });
+  const master = await placedMasterToken(masterId, projectId, deviceId);
+  say = requester(app, { owner: await signUserToken(ownerId), master });
   const { readMasterWork } = await import('../../src/masters/owed-compose.js');
   nudge = async () => (await readMasterWork(deviceId, projectId)).work.nudge;
 }, 120_000);

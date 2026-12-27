@@ -14,9 +14,13 @@ import { PAT_GRANT_EPOCH } from '../../src/credentials/pat-permissions.js';
 import { createTestDevice } from './factories.js';
 
 /** The checkout token of a box whose live master session of `projectId` acts as `userId`. */
-export async function placedMasterToken(userId: string, projectId: string): Promise<string> {
+export async function placedMasterToken(
+  userId: string,
+  projectId: string,
+  onDevice?: string,
+): Promise<string> {
   const { ensureMasterSession } = await import('../../src/devices/index.js');
-  const deviceId = await createTestDevice(userId);
+  const deviceId = onDevice ?? (await createTestDevice(userId));
   await ensureMasterSession({ deviceId, projectId, name: 'forge-master' });
   const pat = await mintPat({
     permissions: ['*'],

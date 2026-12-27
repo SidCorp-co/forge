@@ -27,6 +27,7 @@ import {
 } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import { setTierPolicy } from '../helpers/tier-policy.js';
+import { ensureMasterSession } from '../../src/devices/index.js';
 
 const DECLARED = { 'server:scratch-sandbox': 'sandbox' };
 const TIERS = ['sandbox', 'development', 'staging', 'production'] as const;
@@ -85,6 +86,7 @@ beforeAll(async () => {
     onBehalfOf: ownerUser.id,
     deviceId: box,
   });
+  await ensureMasterSession({ deviceId: box, projectId, name: 'forge-master' });
   master = (
     await mintPat({
       userId: agentUser.id,

@@ -29,6 +29,7 @@ import {
 } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import { setTierPolicy } from '../helpers/tier-policy.js';
+import { ensureMasterSession } from '../../src/devices/index.js';
 
 const world = {
   ownerId: '',
@@ -138,6 +139,7 @@ const setTiers = (policy: Record<string, unknown>) =>
 async function masterOf(projectId: string, role: 'member' | 'viewer' = 'member') {
   const agent = await createTestUser({ kind: 'agent' });
   await addProjectMember(projectId, agent.id, role);
+  await ensureMasterSession({ deviceId: world.box, projectId, name: 'forge-master' });
   const token = (
     await mintPat({
       userId: agent.id,
