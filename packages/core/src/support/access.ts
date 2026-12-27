@@ -56,7 +56,10 @@ export const masterDoors = (voicing: RoomVoicing): string => {
       : voicing === 'relayed'
         ? `, ${TELLS_DOOR}`
         : `, ${TELLS_DOOR} in a room still relayed, and in a room its binding converted ${POSTS_DOOR}`;
-  const fixes = voicing === 'relayed' ? '' : ` ${FIXES_DOOR}, ${SECRET_DOOR}, ${RELEASE_DOOR}, ${SETTLES_DOOR},`;
+  const fixes =
+    voicing === 'relayed'
+      ? ''
+      : ` ${FIXES_DOOR}, ${SECRET_DOOR}, ${RELEASE_DOOR}, ${SETTLES_DOOR},`;
   return `${ANSWER_DOOR}${room},${fixes} ${READS_DOOR}, ${DRAFT_DOOR}, and ${NEEDS_DOOR}.`;
 };
 

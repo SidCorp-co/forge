@@ -233,7 +233,6 @@ export interface LiveCheckOwed {
   issueId: string;
   key: string;
   unreached?: string[];
-  /** When the release's roster was judged once, which the door takes no second time. */
   judgedAt?: string;
   build?: string;
 }
@@ -323,7 +322,6 @@ export interface MastersPorts {
     documents: { id: string; number: string | null }[];
     builderRuns: { id: string; ecosystem: string }[];
   }>;
-  /** The builder runs still open now, by the rule `channelOwed` counts them with. */
   openBuilderRunIds(projectId: string): Promise<string[]>;
   breakdownsOwed(projectId: string): Promise<{ key: string; overdue: boolean }[]>;
   revisionsOwed(projectId: string): Promise<{ key: string; revision: number }[]>;

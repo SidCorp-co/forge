@@ -15,7 +15,6 @@ import type { IssueStatus, WaitingKind } from '../db/schema.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { gateRefusal } from '../lib/gated.js';
 import type { Refusal } from '../lib/refusal.js';
-import { isRefusal } from '../lib/refusal.js';
 import type { Guard, GuardInput } from '../lifecycle/index.js';
 import {
   actorFor,
@@ -25,7 +24,6 @@ import {
   permissionRefusal,
   projectResource,
 } from '../permissions/index.js';
-import { refuseHeldTake } from './blocked-by.js';
 import { type CallerBox, callerBoxOf } from './caller-box.js';
 import {
   type CloseScopeFacts,
@@ -47,14 +45,16 @@ import {
 } from './fail-return.js';
 import { filingReleasedGuard } from './filing-close-guard.js';
 import type { IssueGates } from './gates.js';
-import { mergeNotRecorded } from './merged-at.js';
 import {
-  closeRouteFrom,
-  isOpsDelivery,
-  opsDeliveryGuard,
-  readOpsDelivery,
-} from './ops-delivery.js';
+  HOLD_OVERRIDES,
+  heldTakeGuard,
+  holderGuard,
+  notTheHolder,
+  runHolderGuard,
+} from './holder-guards.js';
+import { mergeNotRecorded } from './merged-at.js';
 import type { ObservedMerge } from './observed-merges.js';
+import { isOpsDelivery, opsDeliveryGuard, readOpsDelivery } from './ops-delivery.js';
 import { filingAnsweredBy, type OwedFiling } from './owed-merges.js';
 import { type MoveEntryFacts, moveEntryRefusal, readMoveEntryFacts } from './pattern-entry.js';
 import type { CatalogReading } from './pattern-rules.js';
@@ -62,15 +62,9 @@ import { catalogOf, patternReleaseRefusal } from './patterns.js';
 import { readProjectDocument } from './ports.js';
 import { releaseClaimRefusal } from './release-claim-guard.js';
 import { readClearedLanding, reopenPassFault, withPassRoute } from './reopen-close.js';
-import {
-  callerHolds,
-  holderSentence,
-  holderShown,
-  type RunHolder,
-  runHoldersOf,
-} from './run-holder.js';
+import { runHoldersOf } from './run-holder.js';
 import { isBlankPlan } from './transition-evidence.js';
-import { claimDoor, edgeFault, quote } from './transition-faults.js';
+import { edgeFault, quote } from './transition-faults.js';
 import { type UndoAct, undoFault, undoNote } from './undo-guard.js';
 import { issueHolder } from './work-state.js';
 
@@ -123,7 +117,6 @@ interface IssueMoveFacts {
   clearedLanding?: ObservedMerge | null;
 }
 
-const HOLD_OVERRIDES = ['releases.approve', 'project.admin'] as const;
 type HoldOverride = (typeof HOLD_OVERRIDES)[number];
 
 const ASKS_FOR_HOLDER: readonly IssueStatus[] = ['in_progress', 'awaiting_release', 'closed'];
@@ -186,76 +179,6 @@ async function patternEntryGuard(
 ): Promise<Refusal | null> {
   if (!facts) return null;
   return moveEntryRefusal(tx, issueId, facts);
-}
-
-async function heldTakeGuard(ctx: GuardContext): Promise<GuardFault | null> {
-  try {
-    await refuseHeldTake(ctx.executor, ctx.issue.id, 'a move to `in_progress`', ctx.facts.gates);
-    return null;
-  } catch (err) {
-    if (isRefusal(err, 'ISSUE_BLOCKED')) {
-      return {
-        code: 'ISSUE_BLOCKED',
-        detail: err.refusals.map((r) => r.detail).join(' '),
-        details: { from: ctx.from, to: ctx.to },
-      };
-    }
-    throw err;
-  }
-}
-
-async function holderGuard(ctx: GuardContext): Promise<GuardFault | null> {
-  const holders = await runHoldersOf(ctx.executor, ctx.issue);
-  if (holders.length > 0) return notTheHolder(ctx, holders);
-  const holder = await issueHolder(ctx.executor, ctx.issue);
-  if (holder) return null;
-  const delivery = await readOpsDelivery(ctx.executor, ctx.issue.id);
-  const route = isOpsDelivery(delivery)
-    ? ` ${closeRouteFrom(ctx.issue.id, ctx.from, delivery)}`
-    : '';
-  return {
-    code: 'NO_HOLDER',
-    detail: `\`in_progress\` says a run is working this issue, and nothing holds it: no live lease on its work state, no live run session over it, and no job or run over it. To take it, ${claimDoor(ctx.issue.id)}, or declare a run session over it; an issue nobody holds stays at ${quote(ctx.from)} where a master can take it.${ctx.from === 'reopen' ? ' Held, and with every criterion passing, its next move is `awaiting_release`.' : ''}${route}`,
-    details: { from: ctx.from, to: ctx.to },
-  };
-}
-
-async function runHolderGuard(ctx: GuardContext): Promise<GuardFault | null> {
-  return notTheHolder(ctx, await runHoldersOf(ctx.executor, ctx.issue));
-}
-
-function notTheHolder(ctx: GuardContext, holders: readonly RunHolder[]): GuardFault | null {
-  if (ctx.facts.holdOverride) return null;
-  const caller = ctx.facts.caller;
-  if (callerHolds(holders, caller)) return null;
-  const held =
-    holders.length > 0
-      ? `${holders.map(holderSentence).join(' and ')} holds it`
-      : 'no run holds it';
-  const asking = caller?.deviceId
-    ? `the caller is device ${caller.deviceId}`
-    : caller?.tokenId
-      ? 'the caller is a token bound to no box that wrote no lease held here'
-      : 'the caller is not a paired box or its token';
-  const session = holders.find((h) => h.kind === 'run-session');
-  const from =
-    holders.length > 0
-      ? 'Make the move from the holding run'
-      : `Nobody holds it, so ${claimDoor(ctx.issue.id)}`;
-  return {
-    code: 'NOT_THE_HOLDER',
-    detail: `${quote(ctx.to)} is the move of the run holding the issue, and ${held} while ${asking}. ${from}; or make it as someone holding ${HOLD_OVERRIDES.map(quote).join(' or ')} on the project.`,
-    details: {
-      from: ctx.from,
-      to: ctx.to,
-      holder: session
-        ? { deviceId: session.deviceId, sessionId: session.sessionId, runId: session.runId }
-        : null,
-      holders: holders.map(holderShown),
-      callerDeviceId: caller?.deviceId ?? null,
-      permissions: HOLD_OVERRIDES,
-    },
-  };
 }
 
 async function planGuard(ctx: GuardContext): Promise<GuardFault | null> {

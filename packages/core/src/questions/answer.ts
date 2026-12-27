@@ -48,7 +48,6 @@ export type AnswerInput = {
   /** Recorded on the move; who may answer is `facts`'s. */
   agency: ActorAgency;
   facts: PermissionFacts;
-  /** The answerer is the reporter this clarification asks, found so by the door: no role is needed. */
   askedReporter?: boolean;
   note?: string;
   /** The door the answerer came through, which a channel gate records as the decider's via. */

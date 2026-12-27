@@ -11,10 +11,10 @@ import {
 } from '../permissions/index.js';
 import { listProjectHeads } from '../projects/index.js';
 import { roomRefusal } from './master-post.js';
-import { masterReach } from './post-reach.js';
 import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
 import { projectInScope } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
+import { masterReach } from './post-reach.js';
 import { type SecretLink, secretLink } from './secret-link.js';
 
 const NOTHING = 'Nothing was made.';
