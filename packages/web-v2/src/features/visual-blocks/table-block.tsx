@@ -1,8 +1,8 @@
 
 import type { ReportField } from "@forge/contracts/report-queries";
 import { cellText, type VisualBlockOf, tableRows } from "@forge/contracts/visual-blocks";
-import { type ReactNode, useState, useSyncExternalStore } from "react";
-import { Table, TBody, TD, TH, THead, TR, keyedByContent } from "@/design";
+import { useState, useSyncExternalStore } from "react";
+import { ClampedText, Table, TBody, TD, TH, THead, TR, keyedByContent } from "@/design";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { cn } from "@/lib/utils/cn";
 import { Cell } from "./cells";
@@ -23,29 +23,6 @@ function cellClass(f: ReportField): string {
   if (NUMERIC.has(f.type)) return "whitespace-nowrap text-right tabular-nums";
   if (f.type === "string") return "";
   return "whitespace-nowrap";
-}
-
-/**
- * A text cell: a readable minimum width, two lines at most, the whole text on hover, and a tap or a
- * key that opens it in place, so a reader without a pointer still reaches its last sentence.
- */
-function ClampedText({ text, children }: { text: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <button
-      type="button"
-      className={cn(
-        "block min-w-40 max-w-80 cursor-text text-left focus-visible:outline-none focus-visible:shadow-focus",
-        !open && "line-clamp-2 print:line-clamp-none",
-      )}
-      title={text}
-      aria-expanded={open}
-      onClick={() => setOpen((o) => !o)}
-      data-testid="table-text"
-    >
-      {children}
-    </button>
-  );
 }
 
 /**
@@ -126,7 +103,7 @@ export function TableBlockView({ block }: { block: VisualBlockOf<"table"> }) {
               {fields.map((f, c) => (
                 <TD key={f.name} className={cn("py-1.5 pl-0 pr-4 align-top text-13", cellClass(f), c === 0 && STICKY)} data-type={f.type}>
                   {f.type === "string" ? (
-                    <ClampedText text={cellText(f, row[f.name], instants)}>
+                    <ClampedText className="min-w-40 max-w-80" testId="table-text" text={cellText(f, row[f.name], instants)}>
                       <Cell field={f} cell={row[f.name]} />
                     </ClampedText>
                   ) : (

@@ -31,6 +31,18 @@ describe("undoing a drop from the issue page", () => {
     expect(screen.getByText("a duplicate")).toBeInTheDocument();
   });
 
+  it("a tap opens a long reason in full, for a reader with no pointer to hover with (c7)", async () => {
+    const reason = "I dropped this by mistake while clearing duplicates: the weekly file is still needed";
+    const item = { id: "a", action: "issue.statusChanged", actorType: "user", actorId: "u1", payload: { from: "dropped", to: "open", reason }, createdAt: "2026-12-26T00:00:00Z" };
+    const user = userEvent.setup();
+    renderWithQuery(<ActivityFeed items={[item as unknown as ActivityItem]} />);
+    const line = screen.getByRole("button", { name: reason });
+    expect(line).toHaveClass("line-clamp-2");
+    await user.click(line);
+    expect(line).toHaveAttribute("aria-expanded", "true");
+    expect(line).not.toHaveClass("line-clamp-2");
+  });
+
   it("sends nothing without a reason, then sends the drop act with the reason typed", async () => {
     const calls = fakeCore(() => ({ body: { id: "i1", status: "open" } }));
     const user = userEvent.setup();

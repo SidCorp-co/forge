@@ -5,7 +5,7 @@
 // show by action only; the Comments tab is the source for those.
 
 import { formatFieldPath, isIssueUpdatedPayload } from "@forge/contracts/field-changes";
-import { Badge, EmptyState, EnumBadge, Icon, MonoTag, sentenceCase, StatusBadge, useRecordView, type IconName } from "@/design";
+import { Badge, ClampedText, EmptyState, EnumBadge, Icon, MonoTag, sentenceCase, StatusBadge, useRecordView, type IconName } from "@/design";
 import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
 import type { ActivityItem } from "../types";
@@ -38,7 +38,7 @@ function describe(item: ActivityItem, t: Copy, developer: boolean): Node {
               {t("issues.field.status")} {from && <StatusBadge family="issue" value={from} />} <Icon name="arrowRight" size={12} />{" "}
               {to && <StatusBadge family="issue" value={to} />}
             </span>
-            {reason ? <p className="fg-caption mt-0.5 line-clamp-2 break-words text-subtle" title={reason}>{reason}</p> : null}
+            {reason ? <ClampedText text={reason} className="fg-caption mt-0.5 w-full break-words text-subtle">{reason}</ClampedText> : null}
           </>
         ),
       };

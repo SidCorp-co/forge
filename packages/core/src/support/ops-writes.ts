@@ -175,8 +175,8 @@ export async function move(room: RoomRow, input: MoveInput): Promise<OpsOutcome<
 /**
  * The move a declared speaker asked for (REQ-90 BC-15): made by the room's own session under the
  * project admin's declaration, the kernel's guards on the edge applying as to anyone, and recorded
- * with their identity, the declaration and their message as its reason, so the issue says at whose
- * word it moved.
+ * with their own reason first, then their identity, the declaration and their message, so the issue
+ * says at whose word it moved.
  */
 async function moveAsDeclared(
   input: MoveInput,
@@ -187,7 +187,9 @@ async function moveAsDeclared(
   const turn = currentPatScope();
   if (!turn?.userId) throw new Error('support: a declared move ran with no session to make it');
   const sessionUserId = turn.userId;
-  const why = `At ${mover.who}'s word (message ${input.message} in thread ${input.thread}), whom the project declares by chat identity to decide ${actsWords(['reopen'])} [knowledge:${mover.declaration.ruling}]${input.reason ? `: ${input.reason}` : ''}`;
+  const cited = `At ${mover.who}'s word (message ${input.message} in thread ${input.thread}), whom the project declares by chat identity to decide ${actsWords(['reopen'])} [knowledge:${mover.declaration.ruling}]`;
+  // their own words lead: the issue's history shows the first two lines of the reason
+  const why = input.reason ? `${input.reason}\n\n${cited}` : cited;
   return refusalsOf(async () => {
     if (issue.status === 'dropped' && !input.reason?.trim()) {
       const undo = await dropUndoVerdict(db, issue, input.reason);

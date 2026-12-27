@@ -38,6 +38,7 @@ export { Toggle } from "./primitives/toggle";
 export { SegmentedControl, type SegmentOption } from "./primitives/segmented-control";
 export { Textarea } from "./primitives/textarea";
 export { Checkbox } from "./primitives/checkbox";
+export { ClampedText } from "./primitives/clamped-text";
 export { HollowCheck } from "./primitives/hollow-check";
 export { Radio, RadioGroup } from "./primitives/radio";
 export { Select, NativeSelect, type SelectOption } from "./primitives/select";
