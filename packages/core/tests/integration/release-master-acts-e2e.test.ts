@@ -27,6 +27,7 @@ import {
   world,
 } from '../helpers/landed-world.js';
 import { declareControls } from '../helpers/project-controls.js';
+import { placedMasterToken } from '../helpers/support-master.js';
 
 vi.mock('../../src/release-batch/ancestry-source.js', async (importOriginal) => {
   const { reader } = await import('../helpers/landed-history.js');
@@ -40,20 +41,14 @@ const ACCOUNT = 'Landed on release/stg by the master; nothing deploys from there
 
 let agentToken = '';
 let memberToken = '';
+let agentId = '';
 
 beforeEach(async () => {
   await seedLandedWorld();
   // the project's own agent: an agent account holding the member role, as a handle is minted
-  const agentId = (await createTestUser({ kind: 'agent' })).id;
+  agentId = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(world.projectId, agentId, 'member');
-  agentToken = (
-    await mintPat({
-      userId: agentId,
-      name: 'master',
-      projectIds: [world.projectId],
-      permissions: ['*'],
-    })
-  ).plaintext;
+  agentToken = await placedMasterToken(agentId, world.projectId);
   // a person holding the same role: no master, whatever the profile
   const memberId = (await createTestUser({ verified: true })).id;
   await addProjectMember(world.projectId, memberId, 'member');
@@ -102,6 +97,36 @@ describe('BC-17: outside strict the master records the release that closes a lan
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body).toMatchObject({ closed: [issue] });
     expect(await statusOf(issue)).toBe('closed');
+  });
+
+  // ISS-2095 r2: a run shares the checkout credential, and an agent's own token is no seat
+  it('refuses a run’s call and an unplaced agent token at the record door, saying what it is', async () => {
+    const issue = await judgedLanding(9);
+    const asRun = await api(
+      agentToken,
+      'POST',
+      `/api/projects/${world.projectId}/release-records`,
+      { issueIds: [issue], commit: F4, account: ACCOUNT },
+      { 'x-forge-run': '53077902-cb16-408f-904c-e0e4b762a1c9' },
+    );
+    const unplaced = await recordAs(
+      (
+        await mintPat({
+          userId: agentId,
+          name: 'own',
+          projectIds: [world.projectId],
+          permissions: ['*'],
+        })
+      ).plaintext,
+      [issue],
+    );
+
+    for (const res of [asRun, unplaced]) {
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(refusalsOf(res.body)[0]?.code).toBe('PERMISSION_FORBIDDEN');
+      expect(refusalsOf(res.body)[0]?.detail).toContain('the master that dispatched it');
+    }
+    expect(await statusOf(issue)).toBe('awaiting_release');
   });
 
   it('passes the cut door to the next reason, which is no permission', async () => {

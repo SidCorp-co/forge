@@ -1,5 +1,15 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
+/**
+ * What an agent's credential is on the box it arrived from (`middleware/caller-seat.ts`): the
+ * project's placed master, a release job, core's steward, or anything else, named for a refusal.
+ */
+export interface CallerSeat {
+  readonly kind: 'master' | 'release-job' | 'steward' | 'other';
+  readonly projectId: string | null;
+  readonly what: string;
+}
+
 export type PatScope = {
   readonly projectIds: readonly string[] | null;
   readonly tokenId: string;
@@ -11,6 +21,8 @@ export type PatScope = {
   /** The token's grant: names or `['*']`; null only for a box token stating none, which then holds no explicit permission. */
   readonly grant?: readonly string[] | null;
   readonly scopes?: readonly string[];
+  /** Set by the request doors for an agent's token; absent where core acts in its own process. */
+  readonly seat?: CallerSeat;
 };
 
 const storage = new AsyncLocalStorage<PatScope>();

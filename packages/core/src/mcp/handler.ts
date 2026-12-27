@@ -8,6 +8,7 @@ import type { Context } from 'hono';
 import { logger } from '../lib/logger.js';
 import type { McpContext } from '../lib/tool.js';
 import type { PrincipalVars } from '../middleware/require-pat.js';
+import { callerSeatOf } from '../permissions/index.js';
 import { createMcpServer } from './server.js';
 
 function mcpContextOf(c: Context<{ Variables: PrincipalVars }>): McpContext {
@@ -162,6 +163,8 @@ const modern = createMcpHandler(
  */
 export async function mcpHandler(c: Context<{ Variables: PrincipalVars }>): Promise<Response> {
   const ctx = mcpContextOf(c);
+  const seat = await callerSeatOf(ctx.principal, (name) => c.req.header(name));
+  if (seat) ctx.seat = seat;
   const asked = messagesIn(await c.req.raw.clone().text());
   const res = await serve(c, ctx);
   logExchange(c, ctx, asked, res);

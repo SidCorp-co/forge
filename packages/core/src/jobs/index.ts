@@ -72,3 +72,4 @@ export { heartbeatBeatSql, heartbeatReapedSql } from './session-kinds.js';
 export { runStaleSweep } from './stale-detector.js';
 export { insertJobRow } from './writes.js';
 export { reapZombieSessions } from './zombie-session-reaper.js';
+export { readJob } from './job-queries.js';

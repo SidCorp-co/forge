@@ -1,6 +1,7 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import { z } from 'zod';
 import type { PatPermission, PatRoute } from '../credentials/pat-permissions.js';
+import type { CallerSeat } from '../credentials/pat-scope.js';
 import { type TokenFence, tokenFence } from '../credentials/token-fence.js';
 import type { ToolPermission } from '../middleware/declared-permission.js';
 import type { McpPrincipal } from '../middleware/require-pat.js';
@@ -85,6 +86,8 @@ export type McpContext = {
   requestId?: string;
   ip?: string | null;
   userAgent?: string | null;
+  /** The seat an agent's token arrived from (`middleware/caller-seat.ts`). */
+  seat?: CallerSeat;
 };
 
 export type ContextScopedMcpToolFactory = (ctx: McpContext) => McpTool;

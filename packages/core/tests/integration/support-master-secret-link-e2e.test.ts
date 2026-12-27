@@ -7,13 +7,15 @@ vi.hoisted(() => {
 });
 
 import { app } from '../../src/index.js';
-import { api } from '../helpers/api.js';
+import { api, patToken } from '../helpers/api.js';
 import { createTestProject, rows } from '../helpers/factories.js';
 import { supportMaster } from '../helpers/support-master.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-secret-link.ts
 // @direct-test-of packages/core/src/support/master-fix-route.ts
+// @direct-test-of packages/core/src/support/master-seat.ts
+// @direct-test-of packages/core/src/middleware/caller-seat.ts
 // @direct-test-of packages/core/src/support/secret-link.ts
 // @direct-test-of packages/core/src/support/secret-receipts.ts
 // @direct-test-of packages/core/src/support/master-voice-notes.ts
@@ -114,6 +116,56 @@ describe('a master asks for a credential in a room it voices', () => {
     expect(refusalCodes(noThread.body)).toContain('SUPPORT_THREAD_UNKNOWN');
     const person = await ask({}, hubId, w.owner);
     expect(refusalCodes(person.body)).toContain('SUPPORT_SECRET_NOT_A_MASTER');
+    expect(await asks()).toEqual([]);
+  });
+
+  // ISS-2095 r2: a run or job shares the master's checkout credential, and any agent token may
+  // write the project; neither is the master's seat
+  it('refuses a run’s, a job’s and an unplaced agent’s token at the master doors, by name', async () => {
+    const notes = (as: string, headers: Record<string, string> = {}) =>
+      api(
+        as,
+        'POST',
+        `/api/projects/${hubId}/support/master-notes`,
+        { rid: w.chat?.rid, text: 'a note' },
+        headers,
+      );
+    const secretAs = (as: string, headers: Record<string, string> = {}) =>
+      api(
+        as,
+        'POST',
+        door(hubId),
+        {
+          rid: w.chat?.rid,
+          thread,
+          why: 'w',
+          kind: 'testing',
+          profile: 'staging',
+          actor: 'admin',
+          presign: true,
+        },
+        headers,
+      );
+    const run = { 'x-forge-run': '53077902-cb16-408f-904c-e0e4b762a1c9' };
+    const job = { 'x-forge-job': '53077902-cb16-408f-904c-e0e4b762a1c9' };
+    const { resolveProjectHandle } = await import('../../src/conversations/index.js');
+    const { db } = await import('../../src/db/client.js');
+    const handle = await db.transaction((tx) => resolveProjectHandle(tx, hubId));
+    const unplaced = await patToken(handle.userId, [hubId]);
+    for (const [who, res] of [
+      ['run at the secret link', await secretAs(token, run)],
+      ['job at the secret link', await secretAs(token, job)],
+      ['unplaced at the secret link', await secretAs(unplaced)],
+      ['run at master notes', await notes(token, run)],
+      ['unplaced at master notes', await notes(unplaced)],
+    ] as const) {
+      expect([who, res.status, refusalCodes(res.body)]).toEqual([
+        who,
+        403,
+        ['SUPPORT_MASTER_SEAT_REQUIRED'],
+      ]);
+      expect(JSON.stringify(res.body)).toContain('Return the act to the master');
+    }
     expect(await asks()).toEqual([]);
   });
 

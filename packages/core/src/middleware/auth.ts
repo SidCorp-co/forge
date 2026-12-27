@@ -9,6 +9,7 @@ import { isPatLike } from '../credentials/pat-format.js';
 import { runWithPatScope } from '../credentials/pat-scope.js';
 import { db } from '../db/client.js';
 import { users } from '../db/schema.js';
+import { callerSeatOf } from '../permissions/index.js';
 import { readPresentedCredential } from './bearer.js';
 import { admitChatWrite } from './chat-write-hold.js';
 import { declareGate } from './declared-gate.js';
@@ -114,7 +115,8 @@ async function admitPat(
       ? { kind: 'device', id: principal.deviceId }
       : { kind: 'token', id: principal.tokenId },
   );
-  return runWithPatScope(scope, async () => {
+  const seat = await callerSeatOf(principal, (name) => c.req.header(name));
+  return runWithPatScope(seat ? { ...scope, seat } : scope, async () => {
     // a chat credential's write is held, passed or refused here, before any route sees it (REQ-30 BC-4)
     await admitChatWrite(c);
     await recordingPatAct(c, principal, next);

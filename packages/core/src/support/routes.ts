@@ -49,6 +49,7 @@ import { mountChannelRoutes } from './channel-routes.js';
 import { mountMasterReadRoutes } from './master-context.js';
 import { masterPostAnswer } from './master-post-answer.js';
 import { mountMasterPostEditRoutes } from './master-post-edit.js';
+import { masterDoorsSeat } from './master-seat.js';
 import { ownerGitCredential } from './owner-git.js';
 import { mountOwnerRoutes } from './owner-routes.js';
 import { mountReportThreadRoutes } from './report-thread-route.js';
@@ -88,6 +89,7 @@ export const supportRoutes = new Hono<{ Variables: AuthVars }>();
 for (const path of ['/:id/support/*', '/:id/agent-roles', '/:id/ops-reads/*', '/:id/self-audits']) {
   supportRoutes.use(path, requireAuth(), assertEmailVerified());
 }
+supportRoutes.use('/:id/support/*', masterDoorsSeat());
 
 const projectParam = zValidator(
   'param',
