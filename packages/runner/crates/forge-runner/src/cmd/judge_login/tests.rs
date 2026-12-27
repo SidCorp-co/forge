@@ -10,8 +10,10 @@ use tokio::net::TcpListener;
 
 use super::*;
 
+mod egress;
 mod graphql;
 mod strapi;
+use egress::login_into;
 
 const EMAIL: &str = "qa-member@forge.test";
 const PASSWORD: &str = "Corr3ct-H0rse-Battery-959";
@@ -300,9 +302,8 @@ async fn no_file_judge_login_writes_holds_the_password() {
     assert!(line.ends_with("recorded on run x"), "{line}");
 }
 
-/// The dev QA secret's own shape (forge-core-61's re-write, 2026-11-04; key names only, fake values
-/// here): `kind`, `loginRoute`, `email` and `password`. The route is a bare path or a URL with no
-/// method, and either signs in with a POST.
+/// The dev QA secret's shape (`kind`, `loginRoute`, `email`, `password`, fake values): its route is
+/// a bare path or a URL with no method, and either signs in with a POST.
 #[tokio::test]
 async fn the_dev_secrets_own_shape_signs_in() {
     let (api, seen) = stub(Answers::TokenAndCookies).await;
@@ -341,8 +342,7 @@ async fn the_dev_secrets_own_shape_signs_in() {
         .all(|s| s.line.starts_with("POST /api/auth/local ")));
 }
 
-/// curl as a judge runs it, or — on a box with none — the header sent as curl sends a `-H @file`
-/// line. Answers the status `GET <base>/api/me` got.
+/// The status `GET <base>/api/me` got: from curl, or on a box with none the header sent as it sends it.
 async fn get_me_with(header: &Path, base: &str) -> String {
     let url = format!("{base}/api/me");
     if which::which("curl").is_ok() {
