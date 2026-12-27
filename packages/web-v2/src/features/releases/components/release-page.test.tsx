@@ -10,7 +10,7 @@
 // @direct-test-of packages/web-v2/src/features/releases/components/release-bits.tsx
 
 import type { ReleasePage as Page } from "@forge/contracts/release-page";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { releasePage, TECHNICAL } from "@/test/release-page";
 import { fakeCore, renderWithQuery } from "@/test/render";
@@ -220,10 +220,22 @@ describe("the release page in the report shape (ISS-1001)", () => {
     renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
     await screen.findByTestId("release-report");
     expect(screen.queryByTestId("standing-next")).toBeNull();
-    cleanup();
-    serve(userPage(), { ...DETAIL, state: "shipped", releasedAt: "2026-12-27T00:00:00.000Z", can: { cut: false, decide: false, split: false } });
+  });
+
+  // ISS-2326 c2: 0.4.0-dev.1165 read "Next: none." over 3 of 8 criteria skipped, and 0.4.0-dev.1160 at 0/31 passed
+  it.each([
+    ["criteria still to judge", { total: 8, proven: 5, failing: 0, open: 3, unproven: 0 }, "Next: the live judge reads the open criteria (3)."],
+    ["none judged yet", { total: 31, proven: 0, failing: 0, open: 31, unproven: 0 }, "Next: the live judge reads the open criteria (31)."],
+    ["a criterion failing", { total: 4, proven: 3, failing: 1, open: 0, unproven: 0 }, "Next: fix the failing criteria (1)."],
+    ["nothing owed", { total: 3, proven: 3, failing: 0, open: 0, unproven: 0 }, "Next: none."],
+    ["no criteria at all", { total: 0, proven: 0, failing: 0, open: 0, unproven: 0 }, "Next: none."],
+  ])("a shipped release with %s says its next step once, beside the hero", async (_case, criteria, words) => {
+    serve(userPage(), { ...DETAIL, state: "shipped", releasedAt: "2026-12-27T00:00:00.000Z", criteria, can: { cut: false, decide: false, split: false } });
     renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
-    expect(await screen.findByTestId("standing-next")).toHaveTextContent("Next: none.");
+    const next = await screen.findAllByTestId("standing-next");
+    expect(next).toHaveLength(1);
+    expect(next[0]).toHaveTextContent(words);
+    expect(screen.getByTestId("release-hero")).toContainElement(next[0] ?? null);
   });
 });
 

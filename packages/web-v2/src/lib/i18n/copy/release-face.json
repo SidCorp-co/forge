@@ -16,6 +16,8 @@
     "releaseFace.screen.other": "Other",
     "releaseFace.next.none": "Next: none.",
     "releaseFace.next.held": "Next: judge them.",
+    "releaseFace.next.judge": "Next: the live judge reads the open criteria ({n}).",
+    "releaseFace.next.fix": "Next: fix the failing criteria ({n}).",
     "releaseFace.attention.failing": "Criteria failing",
     "releaseFace.attention.unproven": "Criteria unproven",
     "releaseFace.attention.notJudged": "Criteria not judged",
