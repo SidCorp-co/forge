@@ -13,6 +13,9 @@ export const REPLY_MAX_LINES = 5;
 
 export const OPTION_WORDS_MAX = 14;
 
+// the skill room-reply in short, carried in the text every posting role is handed (ISS-2318 c1)
+export const ROOM_REPLY_SHAPE = `outcome first, at most ${REPLY_MAX_LINES} lines (operations room ${OPERATIONS_REPLY_MAX_LINES}); a question is one block: an option and cost per line, then \`I recommend <option>: <why>\`; a screen gets a marked screenshot, a flow or choice a picture`;
+
 // an operations room holds its own lower bar (ISS-1955); REQ-112 BC-3 allows any room 5 at most
 export const roomReplyMaxLines = (kind: string): number =>
   kind === 'operations' ? OPERATIONS_REPLY_MAX_LINES : REPLY_MAX_LINES;

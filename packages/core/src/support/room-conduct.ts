@@ -8,6 +8,7 @@
 // (guide). These teach; none blocks a reply. Told to a support group, a channel agent and an
 // operations room alike.
 
+import { ROOM_REPLY_SHAPE } from './reply-shape.js';
 import { SCREEN_REPORT_RULE } from '../guides/index.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
 import { mapLine, type SupportAction } from './act-cards.js';
@@ -53,8 +54,7 @@ export const SHOW_A_SCREEN = `- When you show a screen: ${SCREEN_REPORT_RULE} Ma
 export const SHOW_HOW =
   '- When you answer: the outcome first, only what they need; no version unless asked, source or read time; a how-to: look first (support.look), post the marked picture, then numbered steps naming the screen or command, each step seen in that look or checked by your master in a case; with neither, say so and give no steps.';
 
-export const ROOM_REPLY =
-  '- When you post to a room: read the guide room-reply, keep its shape; support.draft_check reads a draft against it.';
+export const ROOM_REPLY = `- When you post to a room: ${ROOM_REPLY_SHAPE} (the guide room-reply); support.draft_check reads a draft against it.`;
 
 /**
  * A person's name is written as the record or the chat server wrote it (ISS-1741: thanhnh was addressed

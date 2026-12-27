@@ -1,9 +1,12 @@
 // @direct-test-of packages/core/src/support/reply-shape.ts
 
 import { describe, expect, it } from 'vitest';
+import { DIRECT_NUDGE, NUDGE } from '../masters/pass-order.js';
 import { draftFacts } from './draft-check.js';
+import { operationsBrief } from './ops-prompt.js';
+import { supportBrief } from './prompt.js';
 import { REPLAYED } from './reply-shape.fixture.js';
-import { roomReplyMaxLines, shapeFindingsIn } from './reply-shape.js';
+import { ROOM_REPLY_SHAPE, roomReplyMaxLines, shapeFindingsIn } from './reply-shape.js';
 
 const rules = (text: string, max?: number) => shapeFindingsIn(text, max).map((f) => f.rule);
 
@@ -111,5 +114,20 @@ describe('a link and a status list ask nothing (ISS-2287 c43, c44, FB-1504)', ()
     expect(rules('Which rule?\n- Flat fee - simple\n- By weight - fair')).toEqual([
       'ROOM_REPLY_NO_RECOMMENDATION',
     ]);
+  });
+});
+
+describe('every posting role is handed the skill itself, not only its name (ISS-2318 c1)', () => {
+  it('a room agent, an operations agent and a direct master each read the shape', () => {
+    const operations = operationsBrief({
+      role: { name: 'ops', persona: 'You are ops.', grants: ['read'] } as unknown as Parameters<
+        typeof operationsBrief
+      >[0]['role'],
+      scope: 'org',
+      reach: [],
+    });
+    const room = supportBrief({ projectName: 'P', product: null, tools: [] });
+    for (const text of [room, operations, DIRECT_NUDGE]) expect(text).toContain(ROOM_REPLY_SHAPE);
+    expect(NUDGE).toContain('at most 5 lines');
   });
 });
