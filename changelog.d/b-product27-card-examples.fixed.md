@@ -1,0 +1,1 @@
+- Every example a capability card teaches is now one its door takes, and the triage and events cards say the limits their doors refuse on. (ISS-2286)

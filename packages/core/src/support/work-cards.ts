@@ -44,7 +44,7 @@ export const WORK_ACT_CARDS = {
       'Pick from the reads your brief lists: an undeclared read is refused SUPPORT_READ_UNDECLARED, an argument outside its pattern SUPPORT_READ_ARGS.',
       'Tell the person what you found in their terms; how you looked (a read, a check, a checkout) and anything noted on the project’s side (a debt item, a record) are not said to them.',
     ],
-    example: { name: 'orders_by_code', args: { code: 'RIV-68493' }, thread: THREAD },
+    example: { name: 'orders-by-code', args: { code: 'RIV-68493' }, thread: THREAD },
     // ISS-1243 item 11: the adminhub bot said it could not read Catalog's logs or data (13/11 02:43),
     // though catalog-api is a project it follows
     redFlag:

@@ -187,7 +187,15 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
     // GATES_WRITTEN_THROUGH_THEIR_DOOR, and the client learned the shape from a deliberately invalid write
     redFlag:
       'Sending a patch ({ base, patch } or only the keys that change), or gates changed in the document: refused CONFIG_WRITE_SHAPE and GATES_WRITTEN_THROUGH_THEIR_DOOR.',
-    example: { baseRevision: 7, document: { description: 'Storefront for the shop.' } },
+    example: {
+      projectId: '<project uuid>',
+      baseRevision: 7,
+      document: '<the whole document get answered, with your change>',
+    },
+    restExample: {
+      baseRevision: 7,
+      document: '<the whole document get answered, with your change>',
+    },
     family: 'setup',
     audience: ['master', 'person'],
     scenarios: ['a patch sent as { base, patch } to the project document: ISS-767, FB-596'],
@@ -335,7 +343,13 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
       'An issue that builds the design is dispatched whatever its review stands at; a build run is given the approved revision.',
       'A design resting on another one is approved only once its base is approved at the revision it names.',
     ],
-    example: { workflowId: '3d2b8c4e-1a5f-4e7d-9b6c-0f1e2d3c4b5a', revision: 3, issue: 'ISS-640' },
+    example: {
+      projectId: '<project uuid>',
+      workflowId: '3d2b8c4e-1a5f-4e7d-9b6c-0f1e2d3c4b5a',
+      revision: 3,
+      issue: 'ISS-640',
+    },
+    restExample: { revision: 3, issue: 'ISS-640' },
     redFlag: 'Filing the build of a design before any revision of it is proposed.',
     family: 'design',
     audience: ['master', 'run', 'person'],

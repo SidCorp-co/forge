@@ -6,6 +6,7 @@
 // door on forge's issues and from the refusals each door was given for the wrong use.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
+import { FORGE_RECORD_FIELD_BUDGET } from '../messaging/forge-record.js';
 import { SETTLE_CARDS } from './settle-cards.js';
 
 const SHA = 'c82e7d7c3a339c5035efea3bcbb8b6f45c9510ee';
@@ -187,6 +188,7 @@ export const ISSUE_REST_CARDS = {
     ],
     practice: [
       'One record per fact, in the closed set of kinds; a comment names it in a sentence, never repeats it.',
+      `Each field value is at most ${FORGE_RECORD_FIELD_BUDGET} characters, a decision and its why included: say less, or move what belongs elsewhere to its own field.`,
     ],
     example: {
       kind: 'decision',

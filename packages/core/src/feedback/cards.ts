@@ -68,9 +68,9 @@ export const FEEDBACK_REST_CARDS = {
       },
     ],
     practice: [
-      'answers: criterion (REQ-n BC-m, or none), severity, reproduced; route: issue, revision, new_requirement, answer or duplicate.',
-      'One item, as few issues as do the whole job, often one.',
-      'An answer to a reopened item names its reopen in inReplyTo; a decline is route decline with a note the reporter reads.',
+      'answers: criterion (REQ-n BC-m, or none), severity, reproduced, on every route but decline, duplicate included; route: issue, revision, new_requirement, answer or duplicate.',
+      'duplicateOf names a root, neither declined nor itself a duplicate (FEEDBACK_DUPLICATE_CHAIN names the root); an item others point at stays the root.',
+      'One item, as few issues as do the whole job. A reopened item’s answer names the reopen in inReplyTo; a decline carries a note the reporter reads.',
     ],
     example: {
       route: 'issue',
