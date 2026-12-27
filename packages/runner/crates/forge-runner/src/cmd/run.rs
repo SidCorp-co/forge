@@ -72,7 +72,9 @@ pub struct DeclareArgs {
     /// Without it the run reads by its issue's title.
     #[arg(long, value_name = "TEXT")]
     pub name: Option<String>,
-    /// The worktree the subagent will work in.
+    /// The worktree the subagent will work in: a tree of this project's repository, or of a paired
+    /// project's, one this box is bound to with its checkout here (the other half of a two-repo
+    /// change). A tree of any other repository is refused naming the bind that pairs it.
     #[arg(long)]
     pub worktree: String,
     /// Have the box cut the worktree for this run, on a new branch of this name: the path must not
@@ -82,7 +84,8 @@ pub struct DeclareArgs {
     /// from does not hold.
     #[arg(long, value_name = "BRANCH")]
     pub cut: Option<String>,
-    /// The branch `--cut` starts from, in the master's checkout, and the base the run's release reads
+    /// The branch `--cut` starts from, in the checkout the path lies in (a paired project's, or the
+    /// master's), and the base the run's release reads
     /// landed work against: the branch the work lands on. `origin`'s default branch (`origin/HEAD`)
     /// where not given; a checkout naming none is refused. Taken only with `--cut`: given alone, the declare is refused.
     #[arg(long, value_name = "REF", requires = "cut")]
@@ -563,6 +566,7 @@ mod tests {
                 name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Adopted,
                 worktree_base: None,
+                tree_project: None,
             })
             .unwrap();
         }

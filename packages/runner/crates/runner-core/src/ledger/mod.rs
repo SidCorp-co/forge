@@ -117,6 +117,10 @@ impl Run {
             && matches!(self.work, Work::Blocked)
             && matches!(self.blocker_kind, Some(BlockerKind::Human))
     }
+
+    pub fn repository_project(&self) -> Option<&str> {
+        self.tree_project.as_deref().or(self.project_id.as_deref())
+    }
 }
 
 impl BlockerKind {
@@ -264,6 +268,7 @@ pub struct Run {
     /// The ref a created tree was cut from, which its release reads to tell work that landed from
     /// work that did not. `None` for an adopted tree, which no release reads.
     pub worktree_base: Option<String>,
+    pub tree_project: Option<String>,
 }
 
 /// A run's host ended because this box started a new master pane for its
@@ -568,6 +573,7 @@ pub struct NewRun {
     pub worktree_origin: TreeOrigin,
     /// The ref a cut tree was cut from (`--from`, or the remote's default branch).
     pub worktree_base: Option<String>,
+    pub tree_project: Option<String>,
 }
 
 /// The ledger, open on one box.
@@ -598,7 +604,7 @@ const SELECT_RUN: &str = "SELECT run_id, project_id, master_session_id, session_
         turn_ended_at_ms, agent_transcript, kept_notice, created_at, host_ended_at_ms,
         host_ended_by, host_pid, host_start, close_refused_at, close_refusal,
         session_refused_at, session_refusal, session_retry_at, role, requirement, claim_holder,
-        worktree_origin, worktree_base, name
+        worktree_origin, worktree_base, name, tree_project
  FROM runs";
 
 /// Every read of an episode selects these columns in this order, so one mapper
@@ -725,6 +731,7 @@ fn map_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<Run> {
         worktree_origin: TreeOrigin::from_wire(row.get::<_, Option<String>>(41)?.as_deref()),
         worktree_base: row.get(42)?,
         name: row.get(43)?,
+        tree_project: row.get(44)?,
     })
 }
 

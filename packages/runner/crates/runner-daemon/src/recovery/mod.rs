@@ -124,6 +124,7 @@ pub struct RunWatch<'a> {
 pub struct Recovered {
     pub run_id: String,
     pub project_id: Option<String>,
+    pub repository_project: Option<String>,
     pub session_id: Option<String>,
     pub state: CloseState,
     /// Core owes this run's checkout back, for the reason its ended row keeps.
@@ -294,6 +295,7 @@ async fn obey(
         Verdict::Exit { because, .. } => Ok(Some(Recovered {
             run_id: run.run_id.clone(),
             project_id: run.project_id.clone(),
+            repository_project: run.repository_project().map(str::to_string),
             session_id: run.session_id.clone(),
             state: close_loop::state(ledger, &run.run_id)?,
             release: None,
@@ -331,8 +333,7 @@ async fn close_and_settle(
     }
     let closing = &ports.closing;
     let repo = run
-        .project_id
-        .as_deref()
+        .repository_project()
         .and_then(|p| closing.roots.root_for(p));
     let state = close_loop::close(
         ledger,
@@ -388,6 +389,7 @@ async fn close_and_settle(
     Ok(Some(Recovered {
         run_id: run.run_id.clone(),
         project_id: run.project_id.clone(),
+        repository_project: run.repository_project().map(str::to_string),
         session_id: run.session_id.clone(),
         state,
         release: release.map(|r| r.reason),
@@ -643,8 +645,7 @@ async fn checkout_gone(run: &Run, closing: &Closing<'_>) -> bool {
     run.worktree_gone_at.is_some()
         || (!worktree.exists()
             && match run
-                .project_id
-                .as_deref()
+                .repository_project()
                 .and_then(|p| closing.roots.root_for(p))
             {
                 Some(repo) => matches!(

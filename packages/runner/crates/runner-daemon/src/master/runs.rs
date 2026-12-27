@@ -29,7 +29,7 @@ pub(crate) async fn release_held_tree(
     sessions: &dyn close_loop::SessionReader,
     leases: &dyn close_loop::LeaseKeeper,
 ) -> bool {
-    let Some(project) = r.project_id.as_deref() else {
+    let Some(project) = r.repository_project.as_deref() else {
         tracing::warn!(
             "[master] run {} is owed its worktree back but names no project, so no repo can be resolved for it",
             r.run_id
@@ -259,3 +259,7 @@ pub(crate) async fn give_back_lost_runs(
         Err(e) => tracing::warn!("[master] reconcile failed: {e}"),
     }
 }
+
+#[cfg(test)]
+#[path = "runs_tests.rs"]
+mod tests;

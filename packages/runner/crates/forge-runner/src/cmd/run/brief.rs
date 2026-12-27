@@ -392,8 +392,15 @@ pub fn no_base_branch(project_id: &str, config: Option<&Value>) -> String {
     }
 }
 
-/// What a declared run is briefed over: its tree, project, issue keys and any requirement it judges.
-pub type Declared = (PathBuf, String, Vec<String>, Vec<String>, TreeOrigin);
+/// What a declared run is briefed over: its tree, project, issue keys, requirements and paired project.
+pub type Declared = (
+    PathBuf,
+    String,
+    Vec<String>,
+    Vec<String>,
+    TreeOrigin,
+    Option<String>,
+);
 
 /// The refusal for a run this box cannot brief, or the run with its project, issue keys and the
 /// requirement a judge run judges.
@@ -423,21 +430,47 @@ pub fn declared(led: &Ledger, run_id: &str) -> anyhow::Result<Declared> {
         keys,
         run.requirements,
         run.worktree_origin,
+        run.tree_project,
     ))
+}
+
+pub fn paired_base(worktree: &Path, paired: &str) -> Result<String, String> {
+    git(
+        worktree,
+        &[
+            "symbolic-ref",
+            "--quiet",
+            "--short",
+            "refs/remotes/origin/HEAD",
+        ],
+    )
+    .as_deref()
+    .and_then(|head| head.trim().strip_prefix("origin/"))
+    .filter(|b| !b.is_empty())
+    .map(str::to_string)
+    .ok_or_else(|| {
+        format!(
+            "{} is a tree of paired project {paired}'s repository, whose `origin` names no default \
+             branch (`refs/remotes/origin/HEAD`), so there is no branch to read the run's work \
+             against. Run `git remote set-head origin --auto` in that checkout and brief again",
+            worktree.display()
+        )
+    })
 }
 
 pub async fn brief(client: &CoreClient, run_id: &str) -> anyhow::Result<String> {
     let led = Ledger::open_read_only(&Ledger::default_path()?)?;
     let run_id = &super::full_id(&led, run_id)?;
-    let (worktree, project_id, keys, requirements, tree_origin) = declared(&led, run_id)?;
+    let (worktree, project_id, keys, requirements, tree_origin, paired) = declared(&led, run_id)?;
 
     let project_path = format!("/api/projects/{project_id}");
     let project = get_json(client, &project_path)
         .await
         .map_err(anyhow::Error::msg)?;
-    let base = match text_field(&project, "baseBranch", &project_path) {
-        Ok(base) => base,
-        Err(_) => {
+    let base = match (&paired, text_field(&project, "baseBranch", &project_path)) {
+        (Some(paired), _) => paired_base(&worktree, paired).map_err(anyhow::Error::msg)?,
+        (None, Ok(base)) => base,
+        (None, Err(_)) => {
             let config = get_json(client, &format!("/api/projects/{project_id}/config")).await;
             anyhow::bail!("{}", no_base_branch(&project_id, config.as_ref().ok()));
         }
@@ -705,6 +738,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    #[test]
+    fn a_paired_tree_is_read_against_its_own_repositorys_default_branch() {
+        let root = scratch_repo();
+        let tree = root.join("one");
+        assert_eq!(paired_base(&tree, "proj-plugin"), Ok("main".to_string()));
+        git_in(
+            &root.join("repo"),
+            &["symbolic-ref", "--delete", "refs/remotes/origin/HEAD"],
+        );
+        let why = paired_base(&tree, "proj-plugin").unwrap_err();
+        assert!(why.contains("proj-plugin"), "{why}");
+        assert!(why.contains("git remote set-head origin --auto"), "{why}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     fn git_in(dir: &Path, args: &[&str]) {
         let out = Command::new("git")
             .arg("-C")
@@ -832,6 +880,7 @@ mod tests {
                 name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Created,
                 worktree_base: None,
+                tree_project: None,
             })
             .unwrap();
         let (path, project, keys, ..) = declared(&led, &run.run_id).unwrap();

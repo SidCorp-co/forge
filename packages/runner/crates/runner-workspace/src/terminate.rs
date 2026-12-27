@@ -822,6 +822,7 @@ mod holder_tests {
             name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: Some("main".into()),
+            tree_project: None,
         })
         .unwrap();
     }

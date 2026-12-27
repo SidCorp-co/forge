@@ -371,6 +371,7 @@ mod tests {
             name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,
+            tree_project: None,
         })
         .unwrap();
     }

@@ -19,6 +19,25 @@ pub(crate) async fn fake_core_silent_on(
     silent: Option<&'static str>,
     answer: fn(&str) -> (u16, &'static str),
 ) -> (CoreClient, Seen) {
+    answering(
+        silent,
+        Arc::new(move |path| {
+            let (status, body) = answer(path);
+            (status, body.to_string())
+        }),
+    )
+    .await
+}
+
+pub(crate) async fn fake_core_owned(
+    answer: impl Fn(&str) -> (u16, String) + Send + Sync + 'static,
+) -> (CoreClient, Seen) {
+    answering(None, Arc::new(answer)).await
+}
+
+type Answer = Arc<dyn Fn(&str) -> (u16, String) + Send + Sync>;
+
+async fn answering(silent: Option<&'static str>, answer: Answer) -> (CoreClient, Seen) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

@@ -107,6 +107,7 @@ mod tests {
             name: None,
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
+            tree_project: None,
         }
     }
 

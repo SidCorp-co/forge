@@ -70,6 +70,7 @@ fn a_closed_run(
         name: None,
         worktree_origin: origin,
         worktree_base: None,
+        tree_project: None,
     })
     .unwrap();
     led.end_run(run_id, "master", "the master said so").unwrap();

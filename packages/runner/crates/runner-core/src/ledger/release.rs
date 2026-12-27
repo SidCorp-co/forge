@@ -349,6 +349,7 @@ mod rearm_tests {
             name: None,
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
+            tree_project: None,
         })
         .unwrap();
         led.note_release_refusal(run_id, why, 100).unwrap();

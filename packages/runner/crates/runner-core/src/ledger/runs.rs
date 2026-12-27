@@ -88,8 +88,8 @@ impl Ledger {
             )));
         }
         tx.execute(
-            "INSERT INTO runs (run_id, project_id, master_session_id, worktree_path, pid, boot_id, incarnation, work, created_at, role, requirement, worktree_origin, worktree_base, name)
-             VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            "INSERT INTO runs (run_id, project_id, master_session_id, worktree_path, pid, boot_id, incarnation, work, created_at, role, requirement, worktree_origin, worktree_base, name, tree_project)
+             VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
             params![
                 new.run_id,
                 new.project_id,
@@ -103,7 +103,8 @@ impl Ledger {
                 (!new.requirements.is_empty()).then(|| new.requirements.join(",")),
                 new.worktree_origin.wire(),
                 new.worktree_base,
-                new.name
+                new.name,
+                new.tree_project
             ],
         )
         .map_err(sql_err)?;
@@ -711,6 +712,7 @@ mod role_tests {
             name: None,
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
+            tree_project: None,
         })
         .unwrap();
     }
@@ -777,6 +779,7 @@ mod role_tests {
             name: Some("Judge the room chat requirement".into()),
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
+            tree_project: None,
         };
         let run = led
             .create_run_group(req(Vec::new(), Some("REQ-76")))
@@ -823,6 +826,7 @@ mod shared_issue_tests {
             name: None,
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
+            tree_project: None,
         }
     }
 

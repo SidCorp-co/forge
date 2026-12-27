@@ -280,14 +280,18 @@ pub(crate) async fn run_declare_as(
     let checkout = peer
         .and_then(|p| ctl.hosts.above(p))
         .and_then(|host| ctl.hosts.cwd(host.pid));
-    // A tree to be cut must not stand yet; any other must already be a tree of this checkout.
-    let refused = match cut {
-        Some(_) => super::cut::cut_refusal(worktree_path, checkout.as_deref()),
-        None => tree_refusal(worktree_path, checkout.as_deref()).await,
+    let paired = match tree_of(
+        ctl,
+        project_id,
+        worktree_path,
+        cut.is_some(),
+        checkout.as_deref(),
+    )
+    .await
+    {
+        Ok(paired) => paired,
+        Err(refused) => return ClaimReply::refused(refused),
     };
-    if let Some(refused) = refused {
-        return ClaimReply::refused(refused);
-    }
     let said = Said {
         role,
         requirements,
@@ -300,7 +304,8 @@ pub(crate) async fn run_declare_as(
     }
     // Cut last, once every refusal that needs no tree has been taken, so a refused declaration
     // leaves nothing behind; one the ledger then refuses has its tree taken back below.
-    let cut_from = cut.zip(checkout.as_deref());
+    let cut_in = paired.as_ref().map(|p| p.checkout.clone()).or(checkout);
+    let cut_from = cut.zip(cut_in.as_deref());
     let mut base = None;
     if let Some((c, from)) = cut_from {
         match super::cut::cut_tree(from, worktree_path, c).await {
@@ -323,22 +328,92 @@ pub(crate) async fn run_declare_as(
             None => TreeOrigin::Adopted,
         },
         worktree_base: base,
+        tree_project: paired.as_ref().map(|p| p.project_id.clone()),
     };
     let mut reply = record_declaration(ctl, holder, template, (scope, agent), session_id, peer);
     if let (false, Some((c, from))) = (reply.ok, cut_from) {
         super::cut::uncut_tree(from, worktree_path, c.branch).await;
     }
     if let (true, Some(run_id)) = (reply.ok, reply.job_id.clone()) {
-        reply.reason = Some(
-            super::declare_open::open_at_declare(
-                ctl,
-                &crate::run_record::CoreSessions::of(ctl.core.as_deref()),
-                &run_id,
-            )
-            .await,
-        );
+        let opened = super::declare_open::open_at_declare(
+            ctl,
+            &crate::run_record::CoreSessions::of(ctl.core.as_deref()),
+            &run_id,
+        )
+        .await;
+        reply.reason = Some(super::pair::said_over(paired.as_ref(), opened));
     }
     reply
+}
+
+// A tree to be cut must not stand yet; any other must already be a tree of this checkout.
+async fn tree_of(
+    ctl: &Control,
+    project_id: &str,
+    worktree: &str,
+    cut: bool,
+    checkout: Option<&Path>,
+) -> Result<Option<super::pair::Paired>, String> {
+    if cut {
+        if let Some(refused) = super::cut::cut_refusal(worktree, checkout) {
+            return Err(refused);
+        }
+        return Ok(cut_in_pair(ctl, project_id, worktree, checkout).await);
+    }
+    match tree_check(worktree, checkout).await {
+        TreeCheck::Own => Ok(None),
+        TreeCheck::Refused(refused) => Err(refused),
+        TreeCheck::Other { tree, own } => {
+            let checkout = checkout.unwrap_or(Path::new(""));
+            pair_over(ctl, project_id, worktree, (&tree, &own), checkout)
+                .await
+                .map(Some)
+        }
+    }
+}
+
+async fn pair_over(
+    ctl: &Control,
+    project_id: &str,
+    worktree: &str,
+    (tree, own): (&Path, &Path),
+    checkout: &Path,
+) -> Result<super::pair::Paired, String> {
+    let refuse = |why: &str| super::pair::unpaired(worktree, tree, checkout, own, why);
+    let Some(core) = ctl.core.as_deref() else {
+        return Err(refuse(
+            "This box has no core to read its bindings from, so no pair can be confirmed.",
+        ));
+    };
+    let rows = runner_transport::runners::list_me(core)
+        .await
+        .map_err(|e| {
+            refuse(&format!(
+                "The bindings that would pair it could not be read from core ({e}); declare again \
+             once core answers."
+            ))
+        })?;
+    let paired = super::pair::paired_by_repository(&rows, project_id, tree).await;
+    paired.ok_or_else(|| refuse("No project this box is bound to has its checkout there."))
+}
+
+async fn cut_in_pair(
+    ctl: &Control,
+    project_id: &str,
+    worktree: &str,
+    checkout: Option<&Path>,
+) -> Option<super::pair::Paired> {
+    let core = ctl.core.as_deref()?;
+    let rows = match runner_transport::runners::list_me(core).await {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::warn!(
+                "[control] {project_id}: the bindings were not read for the cut at {worktree} ({e}); it is cut in the master's checkout"
+            );
+            return None;
+        }
+    };
+    super::pair::paired_by_place(&rows, project_id, Path::new(worktree), checkout)
 }
 
 /// Write the declared run, under the master session the pane holds at the moment of writing, and
@@ -402,12 +477,16 @@ fn record_declaration(
     match written {
         Ok(run) => {
             tracing::info!(
-                "[control] {}: run {} declared over {:?}, its tree {} ({})",
+                "[control] {}: run {} declared over {:?}, its tree {} ({}){}",
                 template.project_id,
                 run.run_id,
                 template.issue_keys,
                 run.worktree_path.display(),
-                run.worktree_origin.wire()
+                run.worktree_origin.wire(),
+                run.tree_project
+                    .as_deref()
+                    .map(|p| format!(", in the repository of paired project {p}"))
+                    .unwrap_or_default()
             );
             note_host(ctl, led, &run.run_id, peer);
             ClaimReply {
@@ -437,7 +516,14 @@ fn named_left_run(
     }
 }
 
-/// Why `worktree` is no tree a run can be declared over, or `None`.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum TreeCheck {
+    Own,
+    Other { tree: PathBuf, own: PathBuf },
+    Refused(String),
+}
+
+/// Why `worktree` is no tree a run can be declared over, or that it is another repository's.
 ///
 /// A declaration names the tree its subagent works in, and the brief, the
 /// held-tree readings and the release all read that tree later. Accepted
@@ -445,12 +531,12 @@ fn named_left_run(
 /// plugin's brief noticed it was gone (orbit-forge, 2026-10-29). Git is asked
 /// at the path itself: a linked worktree or a repository's main working tree
 /// is a tree; anything else is refused naming the path and how to cut one.
-/// Where `checkout`, the declaring master's own checkout, was read, the tree
-/// must be of the same repository. Where it was not — off Linux, or a peer
+/// Where `checkout`, the declaring master's own checkout, was read, the tree's
+/// repository is compared with it. Where it was not — off Linux, or a peer
 /// whose process could not be read — the comparison is not made and that is
 /// logged, not refused: the box failing to read its own process table is no
 /// fault of the declaration.
-pub(crate) async fn tree_refusal(worktree: &str, checkout: Option<&Path>) -> Option<String> {
+pub(crate) async fn tree_check(worktree: &str, checkout: Option<&Path>) -> TreeCheck {
     use runner_workspace::worktree::{kind_at, repository_of, Kind};
     let cut = format!(
         "Declare again with `--cut <branch>` to have this box cut it there for the run, or cut it \
@@ -459,7 +545,7 @@ pub(crate) async fn tree_refusal(worktree: &str, checkout: Option<&Path>) -> Opt
     );
     let path = Path::new(worktree);
     if !path.is_absolute() {
-        return Some(format!(
+        return TreeCheck::Refused(format!(
             "`{worktree}` is not an absolute path, and the tree a run works in is named by one: the \
              brief and the release read it from any directory. Nothing was recorded"
         ));
@@ -480,23 +566,17 @@ pub(crate) async fn tree_refusal(worktree: &str, checkout: Option<&Path>) -> Opt
         )),
     };
     if let Some(what) = what {
-        return Some(format!("{what}. {cut}"));
+        return TreeCheck::Refused(format!("{what}. {cut}"));
     }
     let Some(checkout) = checkout else {
         tracing::warn!(
             "[control] the declaring master's checkout could not be read, so the repository of {worktree} was not compared with it"
         );
-        return None;
+        return TreeCheck::Own;
     };
     match (repository_of(path).await, repository_of(checkout).await) {
-        (Ok(tree), Ok(project)) if tree != project => Some(format!(
-            "{worktree} is a worktree of the repository at {}, and this project's master works in \
-             {}, a checkout of {}. A run works in a tree of its own project's repository: {cut}",
-            tree.display(),
-            checkout.display(),
-            project.display()
-        )),
-        (Ok(_), Ok(_)) => None,
+        (Ok(tree), Ok(own)) if tree != own => TreeCheck::Other { tree, own },
+        (Ok(_), Ok(_)) => TreeCheck::Own,
         (tree, project) => {
             tracing::warn!(
                 "[control] the repository of {worktree} was not compared with the master's checkout {}: {:?} / {:?}",
@@ -504,7 +584,7 @@ pub(crate) async fn tree_refusal(worktree: &str, checkout: Option<&Path>) -> Opt
                 tree.err(),
                 project.err()
             );
-            None
+            TreeCheck::Own
         }
     }
 }
@@ -1427,28 +1507,28 @@ mod tree_tests {
     }
 
     /// The master works in its project's checkout; a tree of another
-    /// repository is refused, and one of its own, main or linked, is taken.
+    /// repository is told apart, and one of its own, main or linked, is its own.
     #[tokio::test]
-    async fn a_tree_of_another_repository_is_refused_naming_both() {
+    async fn a_tree_of_another_repository_is_told_apart_from_the_masters_own() {
         let dir = scratch();
         let (repo, tree) = repo_with_tree(&dir);
         let other = dir.join("other");
         std::fs::create_dir_all(&other).unwrap();
         let (_, foreign) = repo_with_tree(&other);
         assert_eq!(
-            tree_refusal(&tree.to_string_lossy(), Some(&repo)).await,
-            None
+            tree_check(&tree.to_string_lossy(), Some(&repo)).await,
+            TreeCheck::Own
         );
         assert_eq!(
-            tree_refusal(&repo.to_string_lossy(), Some(&tree)).await,
-            None
+            tree_check(&repo.to_string_lossy(), Some(&tree)).await,
+            TreeCheck::Own
         );
-        let why = tree_refusal(&foreign.to_string_lossy(), Some(&repo))
-            .await
-            .expect("a worktree of another repository was taken for this project's");
-        assert!(why.contains(&*foreign.to_string_lossy()), "{why}");
-        assert!(why.contains(&*repo.to_string_lossy()), "{why}");
-        assert!(why.contains("git worktree add"), "{why}");
+        let TreeCheck::Other { tree: theirs, own } =
+            tree_check(&foreign.to_string_lossy(), Some(&repo)).await
+        else {
+            panic!("a worktree of another repository was taken for this project's");
+        };
+        assert_ne!(theirs, own);
         let _ = std::fs::remove_dir_all(dir);
     }
 

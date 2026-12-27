@@ -141,6 +141,7 @@ fn declare_on(led: &mut Ledger, run_id: &str, wt: &Path, origin: TreeOrigin, bas
         name: None,
         worktree_origin: origin,
         worktree_base: base.map(str::to_string),
+        tree_project: None,
     })
     .unwrap();
 }

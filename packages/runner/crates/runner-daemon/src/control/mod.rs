@@ -34,6 +34,8 @@ mod declare_open;
 #[cfg(unix)]
 mod hooks;
 #[cfg(unix)]
+mod pair;
+#[cfg(unix)]
 mod runs;
 pub const RESUME_CHOICES: &[&str] = &["continue", "restart", "leave"];
 #[cfg(unix)]

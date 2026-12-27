@@ -693,6 +693,7 @@ mod resumed_brief_tests {
                 name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Created,
                 worktree_base: None,
+                tree_project: None,
             })
             .unwrap();
             led.bind_agent(run, &format!("agent-{n}")).unwrap();
