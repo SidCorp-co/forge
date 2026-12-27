@@ -885,9 +885,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:projectId/debts": {
-    "hash": "5bfdfc4ddbbb8175",
-    "on": "2026-11-20",
-    "by": "ISS-1371"
+    "hash": "6b21421e4cc29451",
+    "on": "2026-12-27",
+    "by": "ISS-2285"
   },
   "POST /api/projects/:projectId/debts/:debt/carry": {
     "hash": "7d6d7832f59e14eb",

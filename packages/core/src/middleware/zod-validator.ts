@@ -109,25 +109,26 @@ function strictQuery<S>(schema: S): S {
     : schema;
 }
 
+const sentences = (first: string, next: string | undefined): string =>
+  next === undefined ? first : `${first}${first.endsWith('.') ? '' : '.'} ${next}`;
+
 /**
- * A body the schema refuses is answered with the body it accepts, read off that schema
- * (`lib/body-shape.ts`), beside a route's own `hint`: the hint keeps the rules a schema cannot say
- * in a type (a word limit, a pairing), the generated shape is what the schema itself holds, so it
- * is never the stale half. Without a hint the sentence leads with each fault at its path.
+ * A body the schema refuses is answered with each fault at its path, then a route's own `hint`,
+ * then the body it accepts, read off that schema (`lib/body-shape.ts`): the hint keeps the rules a
+ * schema cannot say in a type (a word limit, a pairing), the generated shape is what the schema
+ * itself holds, so it is never the stale half.
  */
 function inputRefusal(error: unknown, { hint, code }: Shape, bodySchema?: unknown): HTTPException {
   const accepted = bodySchema === undefined ? null : acceptedBodySentence(bodySchema);
   const issues = (error as Partial<z.core.$ZodError> | undefined)?.issues;
-  let message = hint ?? 'Invalid input';
-  if (accepted !== null) {
-    const lead =
-      hint === undefined && issues && issues.length > 0
-        ? `The body has ${issues.length === 1 ? 'one fault' : `${issues.length} faults`}: ${issues
-            .map((i) => `at ${jsonPointer(i.path) || '/'}, ${i.message}`)
-            .join('; ')}`
-        : (hint ?? 'Invalid body');
-    message = `${lead}${lead.endsWith('.') ? '' : '.'} ${accepted}`;
-  }
+  const faults =
+    bodySchema !== undefined && issues && issues.length > 0
+      ? `The body has ${issues.length === 1 ? 'one fault' : `${issues.length} faults`}: ${issues
+          .map((i) => `at ${jsonPointer(i.path) || '/'}, ${i.message}`)
+          .join('; ')}`
+      : null;
+  let message = faults === null ? (hint ?? 'Invalid input') : sentences(faults, hint);
+  if (accepted !== null) message = sentences(faults === null && !hint ? 'Invalid body' : message, accepted);
   return new HTTPException(400, { message, cause: { code, details: error } });
 }
 

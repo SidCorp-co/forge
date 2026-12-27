@@ -1,0 +1,1 @@
+- **A refused body says each fault first.** The refusal's detail names every fault at its path before a route's hint and the accepted shape, and the debts door and its card say a `red` is a check that ended red, named in `check`, with a red example the door takes.
