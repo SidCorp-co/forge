@@ -66,10 +66,10 @@ export const requirementCriterionVerdicts = pgTable(
       'requirement_criterion_verdicts_release_chk',
       sql`${t.releaseVersion} IS NULL OR ${t.releaseVersion} ~ '^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}(-[a-z][a-z0-9]{0,15}\\.[0-9]{1,9})?$'`,
     ),
-    // a judgement names exactly one of the commit or the release it was judged on; a skip neither
+    // a judgement names exactly one of the commit or the release it was judged on; a skip at most one
     judgedChk: check(
       'requirement_criterion_verdicts_judged_chk',
-      sql`(${t.verdict} = 'skipped' AND ${t.commitSha} IS NULL AND ${t.releaseVersion} IS NULL) OR (${t.verdict} <> 'skipped' AND (${t.commitSha} IS NULL) <> (${t.releaseVersion} IS NULL) AND cardinality(${t.evidence}) > 0)`,
+      sql`(${t.verdict} = 'skipped' AND (${t.commitSha} IS NULL OR ${t.releaseVersion} IS NULL)) OR (${t.verdict} <> 'skipped' AND (${t.commitSha} IS NULL) <> (${t.releaseVersion} IS NULL) AND cardinality(${t.evidence}) > 0)`,
     ),
     skippedReasonChk: check(
       'requirement_criterion_verdicts_skipped_reason_chk',

@@ -5307,6 +5307,13 @@
       "when": 1856044800000,
       "tag": "0846_a_drafted_release_keeps_its_own_hold",
       "breakpoints": true
+    },
+    {
+      "idx": 855,
+      "version": "7",
+      "when": 1856822400000,
+      "tag": "0855_a_skipped_requirement_verdict_keeps_the_identity_it_named",
+      "breakpoints": true
     }
   ]
 }

@@ -694,7 +694,7 @@ export type RecordRequirementVerdictRequest = z.infer<
 	typeof recordRequirementVerdictRequestSchema
 >;
 export const RECORD_REQUIREMENT_VERDICT_SHAPE =
-	"{ criterion: 'BC-n', verdict: pass | short | fail | skipped, reason?, identity?: { kind: 'commit', sha: <40 hex> } | { kind: 'release', version: <a version the project recorded as shipped, e.g. 0.76.0>, only where production declares no source probe }, evidence?: [link or repository path], run?: <the run recording it, as on an issue verdict> } — a pass, short or fail names what it judged and cites evidence; a skip gives its reason. A release judgement counts the release the record says is live where production declares no source probe, else the commit the live build serves";
+	"{ criterion: 'BC-n', verdict: pass | short | fail | skipped, reason?, identity?: { kind: 'commit', sha: <40 hex> } | { kind: 'release', version: <a version the project recorded as shipped, e.g. 0.76.0>, only where production declares no source probe }, evidence?: [link or repository path], run?: <the run recording it, as on an issue verdict> } — a pass, short or fail names what it judged and cites evidence; a skip gives its reason and keeps the identity it names, counting nothing. The verdict list answers `run` as the id of the run's session, not the run id sent. A release judgement counts the release the record says is live where production declares no source probe, else the commit the live build serves";
 
 /** What a verdict at the requirement names as judged: a whole commit, or a release version (ISS-900). */
 export type RequirementVerdictIdentity = NonNullable<
@@ -708,7 +708,9 @@ export type RequirementVerdictIdentity = NonNullable<
  * (`CoverageRequirementVerdict.countsAt`), null where none can be named yet.
  */
 export interface RequirementVerdictWarning {
-	code: "REQUIREMENT_VERDICT_COUNTS_ON_NO_RELEASE";
+	code:
+		| "REQUIREMENT_VERDICT_COUNTS_ON_NO_RELEASE"
+		| "REQUIREMENT_VERDICT_IDENTITY_NOT_KEPT";
 	/** The identity it named, as a JSON pointer into the write. */
 	path: "/identity";
 	detail: string;
@@ -725,8 +727,14 @@ export interface RequirementVerdictRow {
 	commit: string | null;
 	/** The release version it was judged on, where it names one instead of a commit (ISS-900). */
 	release: string | null;
-	/** The run session that recorded it, as the call's `run` named it; null for a call naming none. */
+	/** The session of the run that recorded it, not the run id the call sent; null for a call naming none. */
 	run: string | null;
+	/** What `run` identifies; null where there is none. */
+	runIs: "session" | null;
+	/** Whether it counts toward its criterion now, as the requirement's coverage reads it. */
+	counts: boolean;
+	/** Why it does not count, in the coverage's words; null where it counts. */
+	notCounted: string | null;
 	/** Who wrote it: a person or an agent account; null where the account is gone. */
 	by: { id: string; name: string | null; agency: "human" | "agent" } | null;
 	at: string;

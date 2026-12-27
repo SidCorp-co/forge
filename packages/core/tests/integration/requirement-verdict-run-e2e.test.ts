@@ -210,3 +210,51 @@ describe('a verdict at the requirement names the run that took it, as an issue v
     expect((await recordedRuns()).slice(before)).toEqual([null]);
   });
 });
+
+describe('the verdict list says what each row is worth (ISS-2276, FB-1500)', () => {
+  const list = async () =>
+    (
+      (await ok(api(person, 'GET', `/api/projects/${projectId}/requirements/${req}/verdicts`)))
+        .verdicts as Array<Record<string, unknown>>
+    ).reverse();
+
+  it('keeps the identity a skip names and displaces no pass with it', async () => {
+    expect((await judge(person)).status).toBe(201);
+    const skip = await judge(person, {
+      verdict: 'skipped',
+      evidence: [],
+      identity: { kind: 'commit', sha: SHIPPED },
+    });
+    expect(skip.status, JSON.stringify(skip.body)).toBe(201);
+    expect((skip.body as Doc).counts).toBe(false);
+
+    const rows = await list();
+    const [pass, kept] = rows.slice(-2);
+    expect(kept).toMatchObject({ verdict: 'skipped', commit: SHIPPED, counts: false });
+    expect(String(kept?.notCounted)).toContain('judges nothing');
+    expect(pass).toMatchObject({ verdict: 'pass', counts: true, notCounted: null });
+  });
+
+  it("gives the coverage's reason on a pass it does not count, and says `run` is a session", async () => {
+    const elsewhere = '3'.repeat(40);
+    expect((await judge(person, { identity: { kind: 'commit', sha: elsewhere } })).status).toBe(
+      201,
+    );
+    const rows = await list();
+    expect(rows.at(-1)).toMatchObject({ counts: false, runIs: null });
+    expect(rows.at(-1)?.notCounted).toEqual(expect.any(String));
+    expect(rows.find((r) => r.run !== null)).toMatchObject({ runIs: 'session' });
+  });
+
+  it('warns where a skip names an identity it cannot keep', async () => {
+    const skip = await judge(person, {
+      verdict: 'skipped',
+      evidence: [],
+      identity: { kind: 'release', version: '9.9.9' },
+    });
+    expect(skip.status, JSON.stringify(skip.body)).toBe(201);
+    expect((skip.body as Doc).warnings).toMatchObject([
+      { code: 'REQUIREMENT_VERDICT_IDENTITY_NOT_KEPT' },
+    ]);
+  });
+});
