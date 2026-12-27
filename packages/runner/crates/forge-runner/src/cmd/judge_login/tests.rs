@@ -518,7 +518,7 @@ fn refusals(api: &str, redirecting: &str) -> Vec<(&'static str, Value, &'static 
         (
             "no sign-in route",
             answer(api, &with(json!({ "loginRoute": null }))),
-            "add `loginRoute` without retyping the value: PATCH /api/projects/<id>/secrets/<scope>/<name> {\"set\":{\"loginRoute\":\"<https URL or /path>\"}}",
+            "add `loginRoute` without retyping the value: PATCH /api/projects/<id>/variables/secrets/<scope>/<name> {\"set\":{\"loginRoute\":\"<https URL or /path>\"}}",
         ),
         (
             "a route under a key no real secret uses",
@@ -704,11 +704,11 @@ fn a_read_names_one_actor_and_never_the_whole_profile() {
 #[test]
 fn the_path_asks_for_the_one_actor_as_self_or_the_run() {
     assert_eq!(
-        secret_path("stg", "self", "admin", None),
+        secret_path("stg", "self", &Choice::Actor("admin".into()), None),
         "/api/jobs/self/testing-profiles/stg/secrets?actor=admin"
     );
     assert_eq!(
-        secret_path("stg", RUN, "admin", None),
+        secret_path("stg", RUN, &Choice::Actor("admin".into()), None),
         format!("/api/jobs/{RUN}/testing-profiles/stg/secrets?actor=admin")
     );
 }
@@ -718,7 +718,12 @@ fn the_path_asks_for_the_one_actor_as_self_or_the_run() {
 #[test]
 fn an_investigation_names_the_environment_it_reads() {
     assert_eq!(
-        secret_path("prod", "self", "ops", Some("production")),
+        secret_path(
+            "prod",
+            "self",
+            &Choice::Actor("ops".into()),
+            Some("production")
+        ),
         "/api/jobs/self/testing-profiles/prod/secrets?actor=ops&environment=production"
     );
     assert_eq!(environment_named(None), Ok(None));
@@ -797,4 +802,38 @@ fn the_line_says_where_the_session_is_recorded_or_why_it_is_not() {
         nobody.contains("no run's close removes it (no run)"),
         "{nobody}"
     );
+}
+
+#[tokio::test]
+async fn judge_exec_hands_a_command_the_session_and_prints_no_part_of_it() {
+    let (api, _) = stub(Answers::TokenAndCookies).await;
+    let handoff = exec::handoff_of(
+        &answer(&api, &forge_secret()),
+        &Choice::Actor("member".into()),
+        &exec::as_vars(&["SIDDESK_TOKEN=token".to_string()]).unwrap(),
+        false,
+    )
+    .await
+    .unwrap();
+    let script = format!(
+        r#"test "$SIDDESK_TOKEN" = "$FORGE_SESSION_TOKEN" || exit 9
+        curl -sv -H "$FORGE_SESSION_HEADER" "{api}/api/me"; env; env >&2"#
+    );
+    let command = ["sh", "-c", script.as_str()].map(str::to_string);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = exec::spawn(&command, handoff, &mut out, &mut err)
+        .await
+        .unwrap();
+    assert_eq!(code, 0);
+    assert!(
+        holds(&out, r#"{"email":"seen"}"#),
+        "not signed in as the actor"
+    );
+    for (i, planted) in [PASSWORD, TOKEN, COOKIE_JWT, REFRESH]
+        .into_iter()
+        .enumerate()
+    {
+        assert!(!holds(&out, planted), "planted value {i} reached stdout");
+        assert!(!holds(&err, planted), "planted value {i} reached stderr");
+    }
 }

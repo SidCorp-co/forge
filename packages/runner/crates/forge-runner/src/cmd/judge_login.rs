@@ -12,8 +12,9 @@
 //!
 //! A `--service` is refused by name: a service's credential (an API key, a database login) is the
 //! key itself, not a sign-in, and cannot be narrowed to a session; writing it to a file is the defect
-//! this command was rebuilt to remove.
+//! this command was rebuilt to remove. [`exec`] hands it to one command instead (ISS-2322).
 
+pub mod exec;
 mod session;
 
 use std::path::{Path, PathBuf};
@@ -88,7 +89,8 @@ pub(crate) fn named(
             (None, Some(s)) => {
                 return Err(format!(
                     "--service `{s}` names a service's credential, which is the key itself and no \
-                 sign-in; judge-login hands a judge only a session and writes no key to a file. \
+                 sign-in; judge-login hands a judge only a session and writes no key to a file: run the \
+                 command that needs it with `judge-exec {profile} --service {s} -- <command>`. \
                  Nothing was read or written"
                 ))
             }
@@ -104,6 +106,29 @@ pub(crate) fn named(
         ));
     }
     Ok(actor.to_string())
+}
+
+/// The one actor or service a read names.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Choice {
+    Actor(String),
+    Service(String),
+}
+
+/// `judge-exec`'s choice: an actor or a service, held to the same names as [`named`].
+pub(crate) fn named_choice(
+    profile: &str,
+    actor: Option<&str>,
+    service: Option<&str>,
+    run: &str,
+) -> Result<Choice, String> {
+    match (actor, service) {
+        (None, Some(s)) => {
+            named(profile, Some(s), None, run)?;
+            Ok(Choice::Service(s.to_string()))
+        }
+        _ => named(profile, actor, service, run).map(Choice::Actor),
+    }
 }
 
 /// The environment `--environment` names, as core declares environment names: a lower-case
@@ -130,11 +155,15 @@ pub(crate) fn environment_named(environment: Option<&str>) -> Result<Option<Stri
 pub(crate) fn secret_path(
     profile: &str,
     run: &str,
-    actor: &str,
+    choice: &Choice,
     environment: Option<&str>,
 ) -> String {
     let on = environment.map_or(String::new(), |e| format!("&environment={e}"));
-    format!("/api/jobs/{run}/testing-profiles/{profile}/secrets?actor={actor}{on}")
+    let one = match choice {
+        Choice::Actor(a) => format!("actor={a}"),
+        Choice::Service(s) => format!("service={s}"),
+    };
+    format!("/api/jobs/{run}/testing-profiles/{profile}/secrets?{one}{on}")
 }
 
 /// The one secret's value in core's answer, or the line saying what came back instead.
@@ -232,25 +261,17 @@ fn record_on(run: &str, dir: &Path) -> Result<PathBuf, String> {
     judge_dir::record(&led, run, dir)
 }
 
-pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
-    let actor = match named(
-        &args.profile,
-        args.actor.as_deref(),
-        args.service.as_deref(),
-        &args.run,
-    ) {
-        Ok(a) => a,
-        Err(why) => return refuse(&why),
-    };
-    let environment = match environment_named(args.environment.as_deref()) {
-        Ok(e) => e,
-        Err(why) => return refuse(&why),
-    };
-    let client = match rest_client(&ctx)? {
-        Ok(c) => c,
-        Err(why) => return refuse(&why),
-    };
-    let asked = secret_path(&args.profile, &args.run, &actor, environment.as_deref());
+/// Read the one secret `choice` names as the run declared over this checkout, and the run read as.
+/// A refusal from core names the profile's actors and services, never a value, so it is said whole.
+pub(crate) async fn read(
+    ctx: &Ctx,
+    profile: &str,
+    run: &str,
+    choice: &Choice,
+    environment: Option<&str>,
+) -> Result<(Value, String), String> {
+    let client = rest_client(ctx).map_err(|e| e.to_string())??;
+    let asked = secret_path(profile, run, choice, environment);
     let (path, run_label) = match std::env::current_dir() {
         Ok(here) => match run_self::name_self(&asked, &here, || {
             Ledger::default_path()
@@ -269,14 +290,39 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
             }
             run_self::SelfNamed::AsWritten(note) => {
                 eprintln!("{note}");
-                (asked, args.run.clone())
+                (asked, run.to_string())
             }
-            run_self::SelfNamed::Untouched => (asked, args.run.clone()),
+            run_self::SelfNamed::Untouched => (asked, run.to_string()),
         },
-        Err(_) => (asked, args.run.clone()),
+        Err(_) => (asked, run.to_string()),
     };
-    // a refusal from core names the profile's actors and services, never a value, so it is said whole
-    let answer = match get_json(&client, &path).await {
+    Ok((get_json(&client, &path).await?, run_label))
+}
+
+pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
+    let actor = match named(
+        &args.profile,
+        args.actor.as_deref(),
+        args.service.as_deref(),
+        &args.run,
+    ) {
+        Ok(a) => a,
+        Err(why) => return refuse(&why),
+    };
+    let environment = match environment_named(args.environment.as_deref()) {
+        Ok(e) => e,
+        Err(why) => return refuse(&why),
+    };
+    let choice = Choice::Actor(actor.clone());
+    let read = read(
+        &ctx,
+        &args.profile,
+        &args.run,
+        &choice,
+        environment.as_deref(),
+    )
+    .await;
+    let (answer, run_label) = match read {
         Ok(a) => a,
         Err(why) => return refuse(&why),
     };

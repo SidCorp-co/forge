@@ -31,6 +31,9 @@ enum Command {
     /// storage state); prints their paths, never a value.
     #[command(name = "judge-login")]
     JudgeLogin(cmd::judge_login::Args),
+    /// Run one command with a testing service's credential or an actor's session, never shown.
+    #[command(name = "judge-exec")]
+    JudgeExec(cmd::judge_login::exec::Args),
     /// Pair this device with Forge via browser approval (OAuth device flow).
     Login(cmd::login::Args),
     /// Bind a project slug to a local repo path.
@@ -117,6 +120,7 @@ async fn main() -> anyhow::Result<()> {
     match cli.command {
         Command::Api(a) => cmd::api::run(ctx, a).await,
         Command::JudgeLogin(a) => cmd::judge_login::run(ctx, a).await,
+        Command::JudgeExec(a) => cmd::judge_login::exec::run(ctx, a).await,
         Command::Login(a) => cmd::login::run(ctx, a).await,
         Command::Bind(a) => cmd::bind::run(ctx, a).await,
         Command::Box(a) => cmd::forge_box::run(ctx, a).await,

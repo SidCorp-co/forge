@@ -248,10 +248,10 @@ pub(crate) fn parse_secret(value: &str) -> Result<Secret, String> {
         return Err(format!(
             "the secret{kind} names no sign-in route (it holds {}), and a testing profile declares \
              none, so where to sign in is not known and nothing is guessed; add `loginRoute` \
-             without retyping the value: PATCH /api/projects/<id>/secrets/<scope>/<name> \
+             without retyping the value: PATCH /api/projects/<id>/variables/secrets/<scope>/<name> \
              {{\"set\":{{\"loginRoute\":\"<https URL or /path>\"}}}}; a sign-in that is no \
              `{{<account field>, password}}` POST also sets `loginBody` and `tokenPath`, a GraphQL \
-             one as PATCH /api/projects/<id>/secrets/<scope>/<name> {GRAPHQL_SET}",
+             one as PATCH /api/projects/<id>/variables/secrets/<scope>/<name> {GRAPHQL_SET}",
             keys_of(&o)
         ));
     };
@@ -588,6 +588,30 @@ pub(crate) fn header_line(session: &Session) -> String {
                 .join("; ")
         ),
     }
+}
+
+/// The session's bearer token, or else its cookies as a `Cookie:` value.
+pub(crate) fn parts_of(session: &Session) -> (Option<String>, Option<String>) {
+    let cookie = (!session.cookies.is_empty()).then(|| {
+        session
+            .cookies
+            .iter()
+            .map(|c| format!("{}={}", c.name, c.value))
+            .collect::<Vec<_>>()
+            .join("; ")
+    });
+    (session.bearer.clone(), cookie)
+}
+
+/// Every value of the session that signs a request in, for a caller that replaces them in output.
+pub(crate) fn values_of(session: &Session) -> Vec<String> {
+    let (token, cookie) = parts_of(session);
+    token
+        .into_iter()
+        .chain(cookie)
+        .chain(session.cookies.iter().map(|c| c.value.clone()))
+        .chain(session.local_storage.iter().map(|(_, v)| v.clone()))
+        .collect()
 }
 
 /// The session as Playwright's `storageState`: `{ cookies, origins }`.
