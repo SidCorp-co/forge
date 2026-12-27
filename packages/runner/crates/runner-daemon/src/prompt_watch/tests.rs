@@ -339,7 +339,10 @@ async fn an_interactive_pane_at_a_dialog_is_reported_stuck_once_and_gets_no_key(
         answer.contains("claude --resume 2c755609-5774-477b-bbbc-7ea1277b9b0e"),
         "how to resume it: {answer}"
     );
-    assert!(answer.chars().count() <= 200, "core refuses a longer answer");
+    assert!(
+        answer.chars().count() <= 200,
+        "core refuses a longer answer"
+    );
     assert!(screens.pressed.is_empty(), "no key: {:?}", screens.pressed);
 }
 
@@ -360,5 +363,9 @@ async fn a_pane_not_yet_at_the_parked_bound_or_waiting_on_something_else_is_not_
     ] {
         w.over(&[s], &on(None), &mut Drawn::default(), &core).await;
     }
-    assert!(core.raised.borrow().is_empty(), "{:?}", core.raised.borrow());
+    assert!(
+        core.raised.borrow().is_empty(),
+        "{:?}",
+        core.raised.borrow()
+    );
 }
