@@ -639,6 +639,7 @@ export const supportMasterPostAttachmentSchema = z.strictObject({
 		.min(1)
 		.max(200)
 		.regex(
+			// biome-ignore lint/suspicious/noControlCharactersInRegex: the point is to refuse them
 			/^[^/\\\u0000-\u001f]+$/u,
 			"a file name has no slash, backslash or control character",
 		)
