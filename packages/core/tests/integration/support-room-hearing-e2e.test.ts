@@ -8,6 +8,7 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { warmColdRooms } from '../../src/support/index.js';
+import { resetHearingForTest } from '../../src/support/room-hearing.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -215,5 +216,77 @@ describe('a member message nobody answers', () => {
     await writtenAgo(id, 6 * 60_000);
     await warmColdRooms();
     expect(await bellsNaming(id)).toHaveLength(0);
+  });
+});
+
+describe('a read-back message is answered only by evidence that answers it', () => {
+  const taken = (ext: string) =>
+    rows<{ context: string | null }>(
+      sql`SELECT input->>'context' AS context FROM support_actions
+           WHERE external_id = ${ext} AND kind = 'message_in'`,
+    );
+  /** A member's message the record holds, and a message of the same thread the stream has not carried. */
+  const earlierAndUnheard = async (writtenAgoMs: number) => {
+    const earlier = await chat.say(chat.bob, 'Đơn 50 đâu rồi ạ?');
+    await expect.poll(async () => (await recorded(earlier)).length, { timeout: 15_000 }).toBe(1);
+    await untilReceived();
+    const later = chat.wroteWhileAway(
+      chat.rid,
+      chat.bob,
+      'Còn đơn 51 nữa ạ',
+      new Date(Date.now() - writtenAgoMs),
+      { tmid: earlier },
+    );
+    return { earlier, later };
+  };
+  /** A post Forge makes and records, answering the earlier message only. */
+  const answerEarlier = async (earlier: string) => {
+    const [row] = await recorded(earlier);
+    const post = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
+      rid: chat.rid,
+      thread: earlier,
+      text: 'Đơn 50 đang giao ạ.',
+      answers: [row?.id],
+    });
+    expect(post.status, JSON.stringify(post.body)).toBe(201);
+  };
+  const liveCarries = async (later: string, earlier: string) => {
+    await chat.resend(later, chat.bob, 'Còn đơn 51 nữa ạ', earlier);
+    await chat.say(chat.bob, 'mốc');
+    await w.settleMoving();
+  };
+
+  it('planted: a new message the sweep read first, under a recorded post answering an earlier one, is handed on once', async () => {
+    const { earlier, later } = await earlierAndUnheard(0);
+    await answerEarlier(earlier);
+    await warmColdRooms();
+    await liveCarries(later, earlier);
+    expect(await taken(later)).toEqual([{ context: null }]);
+  });
+
+  it('planted: a message still in the reach of the stream is never taken as context, whatever bot line follows it', async () => {
+    const { earlier, later } = await earlierAndUnheard(0);
+    chat.wroteWhileAway(
+      chat.rid,
+      { userId: chat.bot.userId, username: 'supportbot' },
+      'Release check: all green',
+      new Date(Date.now() + 1000),
+      { tmid: earlier },
+    );
+    await warmColdRooms();
+    await liveCarries(later, earlier);
+    expect(await taken(later)).toEqual([{ context: null }]);
+  });
+
+  it('planted: a message the stream missed, under a recorded post answering an earlier one, is owed and alarmed once', async () => {
+    const { earlier, later } = await earlierAndUnheard(10 * 60_000);
+    await answerEarlier(earlier);
+    resetHearingForTest();
+    await warmColdRooms();
+    await untilReceived();
+    await warmColdRooms();
+    await warmColdRooms();
+    expect(await taken(later)).toEqual([{ context: null }]);
+    expect(await bellsNaming(later)).toHaveLength(1);
   });
 });

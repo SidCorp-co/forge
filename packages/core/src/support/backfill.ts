@@ -13,7 +13,12 @@ import { logger } from '../lib/logger.js';
 import { type CheckFailure, failedHere, refusedByChat } from './backfill-failure.js';
 import { recordCaseEvent } from './case-events.js';
 import { handleSupportMessage, UNHANDLED_TOOL } from './inbound.js';
-import { recordedInRoom, recordedMessageIdsOn, recordedResultsOn } from './replay-store.js';
+import {
+  recordedInRoom,
+  recordedMessageIdsOn,
+  recordedPostsOn,
+  recordedResultsOn,
+} from './replay-store.js';
 import { noteReadRoom, noteUnreadRoom } from './room-unread.js';
 import { threadOf } from './rules.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -26,6 +31,8 @@ export const LATE_AFTER_MS = 24 * 60 * 60_000;
 export const LATE_GATHERED_TOOL = 'room_backfill_late';
 export const BACKFILL_COUNT = 200;
 export const BACKFILL_PAGES = 10;
+// the stream queues a room's frames, so a message this young may still be on its way: never context
+export const LIVE_PATH_LAG_MS = 2 * 60_000;
 
 export const BACKFILL_TOOL = 'room_backfill';
 export const BACKFILL_UNREADABLE = 'ROOM_BACKFILL_UNREADABLE';
@@ -73,13 +80,9 @@ async function recordAnsweredHeld(
   bots: readonly Replayed[],
 ): Promise<void> {
   if (held.length === 0 || bots.length === 0) return;
-  const known = await recordedInRoom(
-    room.id,
-    bots.map((b) => b.id),
-  );
   const latest = new Map<string, Replayed>();
   for (const b of bots) {
-    if (!b.tmid || !b.ts || known.has(b.id)) continue;
+    if (!b.tmid || !b.ts) continue;
     if (b.ts > (latest.get(b.tmid)?.ts ?? '')) latest.set(b.tmid, b);
   }
   const todo = [...latest.entries()].filter(([thread, b]) =>
@@ -194,17 +197,28 @@ export async function backfillRoom(
     room.rid,
     person.map((m) => m.id),
   );
+  const bots = read.filter((m) => m.isBot || m.userId === auth.userId);
+  // a post Forge recorded was made for what Forge held, never for a message it had not recorded
+  const ours = await recordedPostsOn(
+    room.rid,
+    bots.map((b) => b.id),
+  );
+  const unrecorded = bots.filter((b) => !ours.has(b.id));
   const botSaid = new Map<string, string>();
-  for (const m of read) {
-    if (!(m.isBot || m.userId === auth.userId) || !m.ts) continue;
+  for (const m of unrecorded) {
+    if (!m.ts) continue;
     const thread = m.tmid ?? '';
     if (thread && m.ts > (botSaid.get(thread) ?? '')) botSaid.set(thread, m.ts);
   }
-  // a result on the record stands for a thread whether or not the history read shows its post (FB-1611)
+  // a late message is never a turn: a result on its thread's record keeps it out of the note (FB-1611)
   const results = await recordedResultsOn(room.rid, [...new Set(person.map(threadOf))]);
+  const lateBefore = new Date(now.getTime() - LATE_AFTER_MS).toISOString();
+  const isLate = (m: Replayed) => Boolean(m.ts && m.ts < lateBefore);
+  const liveAfter = new Date(now.getTime() - LIVE_PATH_LAG_MS).toISOString();
   const answered = (m: Replayed) =>
-    (botSaid.get(m.tmid ?? m.id) ?? '') > (m.ts ?? '') ||
-    (results.get(threadOf(m))?.toISOString() ?? '') > (m.ts ?? '~');
+    !(m.ts && m.ts > liveAfter) &&
+    ((botSaid.get(m.tmid ?? m.id) ?? '') > (m.ts ?? '') ||
+      (isLate(m) && (results.get(threadOf(m))?.toISOString() ?? '') > (m.ts ?? '~')));
   const missed = person.filter((m) => !recorded.has(m.id));
   const routed = (await buildRoutes(room.connectionId)).get(room.rid);
   const route = routed
@@ -215,8 +229,6 @@ export async function backfillRoom(
     await recordFailure(room, since, failedHere('no route of this connection serves the room now'));
     return null;
   }
-  const lateBefore = new Date(now.getTime() - LATE_AFTER_MS).toISOString();
-  const isLate = (m: Replayed) => Boolean(m.ts && m.ts < lateBefore);
   for (const m of missed) {
     if (!route || !shape) break;
     await handleSupportMessage({
@@ -232,7 +244,7 @@ export async function backfillRoom(
   await recordAnsweredHeld(
     room,
     person.filter((m) => recorded.has(m.id) || (route && shape && answered(m))),
-    read.filter((m) => m.isBot || m.userId === auth.userId),
+    unrecorded,
   );
   // a late message a newer one of its thread followed is that one's context; the rest are gathered once
   const followed = (m: Replayed) =>

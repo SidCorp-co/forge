@@ -10,6 +10,7 @@ const state = {
   cased: [] as Record<string, unknown>[],
   recorded: new Set<string>(),
   knownIds: new Set<string>(),
+  posted: new Set<string>(),
   results: new Map<string, Date>(),
   writtenAt: new Map<string, Date | undefined>(),
   unread: [] as unknown[],
@@ -59,6 +60,8 @@ vi.mock('./replay-store.js', () => ({
   recordedResultsOn: async () => state.results,
   recordedInRoom: async (_r: string, ids: string[]) =>
     new Set(ids.filter((i) => state.knownIds.has(i))),
+  recordedPostsOn: async (_r: string, ids: string[]) =>
+    new Set(ids.filter((i) => state.posted.has(i))),
 }));
 vi.mock('./case-events.js', () => ({
   recordCaseEvent: async (a: Record<string, unknown>) => void state.cased.push(a),
@@ -79,6 +82,7 @@ beforeEach(() => {
   state.unread.length = 0;
   state.recorded = new Set();
   state.knownIds = new Set();
+  state.posted = new Set();
   state.results = new Map();
   state.serve = null;
   resetBackfillForTest();
@@ -244,7 +248,7 @@ describe('a message older than a day the restart found is gathered, never answer
     expect(note.thread).toBe('t9');
     expect(note.input.note).toMatch(/ONE post/);
   });
-  it('a thread whose result is on the record is context, never a turn or a line of the note (FB-1611)', async () => {
+  it('a late thread whose result is on the record is no line of the note (FB-1611), a day-fresh one is handed on', async () => {
     state.history = [
       { id: 'settled', ts: ago(30), tmid: 't1', userId: 'u1', isBot: false },
       { id: 'settled-today', ts: ago(3), tmid: 't2', userId: 'u1', isBot: false },
@@ -255,7 +259,7 @@ describe('a message older than a day the restart found is gathered, never answer
       ['t2', new Date(ago(1))],
     ]);
     expect(await backfillRoom(room, now)).toBe(3);
-    expect([...state.late].sort()).toEqual(['open', 'settled', 'settled-today']);
+    expect([...state.late].sort()).toEqual(['open', 'settled']);
     const note = state.cased[0] as { input: { note: string; late: string[] } };
     expect(note.input.late).toEqual(['open']);
     expect(note.input.note).toMatch(/never tell a person their request is stuck or unchanged/);
