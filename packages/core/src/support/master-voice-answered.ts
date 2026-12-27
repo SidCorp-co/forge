@@ -76,16 +76,6 @@ async function questionOrCaseSettled(of: string): Promise<boolean> {
   return Boolean(row);
 }
 
-export async function repliedSince(rid: string, thread: string, at: Date): Promise<boolean> {
-  const [replied] = await db
-    .select({ id: supportActions.id })
-    .from(supportActions)
-    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
-    .where(memberWroteAfter(rid, thread, at))
-    .limit(1);
-  return Boolean(replied);
-}
-
 const memberWroteAfter = (rid: string, thread: string, at: Date) =>
   and(
     eq(supportRooms.rid, rid),

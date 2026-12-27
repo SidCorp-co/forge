@@ -4,8 +4,7 @@
 // ISS-1238). The bot's credential goes only to the connection's own server, as every REST call's does.
 
 import type { RocketChatRestAuth } from './rest-client.js';
-
-const apiBase = (auth: RocketChatRestAuth) => `${auth.serverUrl.replace(/\/+$/, '')}/api/v1`;
+import { apiBase } from './rest-get.js';
 
 /** An image staged on the chat server and not yet posted, or why the server took none. */
 export type StagedMedia = { ok: true; fileId: string } | { ok: false; why: string };
