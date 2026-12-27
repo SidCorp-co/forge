@@ -1,0 +1,1 @@
+- Every row of the release list, released ones included, carries its proof bar (ISS-2326).
