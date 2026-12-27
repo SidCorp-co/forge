@@ -1,7 +1,13 @@
 import { feedbackKey } from '@forge/contracts/feedback';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
-import { feedback, feedbackAttachments, feedbackDecisions } from '../db/schema-feedback.js';
+import {
+  feedback,
+  feedbackAttachments,
+  feedbackDecisions,
+  feedbackMessages,
+  feedbackOccurrences,
+} from '../db/schema-feedback.js';
 import { getStorage } from '../integrations/index.js';
 import { deleteFeedbackEmbedding } from '../knowledge/index.js';
 import { logger } from '../lib/logger.js';
@@ -23,7 +29,8 @@ import {
 } from './service.js';
 
 /**
- * UC15: a project admin person deletes what the reporter gave — the text, the attachments and
+ * UC15: a project admin person deletes what the reporter gave — the text, its messages and repeat
+ * reports, the attachments and
  * mockups with their bytes, the embedding, the clarification answers, the suggestion payloads
  * quoting it, and every reproduce recording of it with its events and timeline (REQ-41) — and keeps
  * the keyed row as a tombstone so every link to it still resolves.
@@ -99,6 +106,17 @@ export async function redactReporterData(input: {
             inArray(feedbackDecisions.decision, ['verified', 'reopened', 'replied']),
           ),
         ),
+      );
+    // a message or a repeat report is free text about the reporter, whoever typed it
+    await tx
+      .update(feedbackMessages)
+      .set({ body: REDACTED })
+      .where(eq(feedbackMessages.feedbackId, row.id));
+    await tx
+      .update(feedbackOccurrences)
+      .set({ said: REDACTED })
+      .where(
+        and(eq(feedbackOccurrences.feedbackId, row.id), sql`${feedbackOccurrences.said} IS NOT NULL`),
       );
     await tx
       .update(feedback)
