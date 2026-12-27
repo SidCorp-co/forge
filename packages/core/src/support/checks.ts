@@ -87,6 +87,21 @@ async function recordUnposted(
   });
 }
 
+/** A project's master answering a check, so it can edit or delete its own answer (FB-1441). */
+export type CheckMaster = { userId: string; projectId: string };
+
+const masterAnswer = (room: RoomRow, master: CheckMaster | undefined, text: string) =>
+  master
+    ? {
+        tool: 'master_post',
+        input: {
+          text,
+          by: master.userId,
+          ...(room.projectId === master.projectId ? {} : { for: master.projectId }),
+        },
+      }
+    : { input: { text } };
+
 /**
  * The agent's one result for one firing of a check: a finding is posted as one message in the
  * room's report thread (`findingThreadOf`), screened for its readers; none posts nothing. A second
@@ -94,7 +109,12 @@ async function recordUnposted(
  */
 export async function checkResult(
   room: RoomRow,
-  input: { check: string; finding: string | null; direct?: ReminderDirect[] },
+  input: {
+    check: string;
+    finding: string | null;
+    direct?: ReminderDirect[];
+    master?: CheckMaster;
+  },
 ): Promise<Outcome<{ posted: string | null; told?: string[]; untold?: string[] }>> {
   const empty =
     (input.finding !== null ? noContentRefusal(input.finding, '/finding') : null) ??
@@ -179,7 +199,7 @@ export async function checkResult(
     thread: input.check,
     kind: 'check_posted',
     actorKind: 'core',
-    input: { text: admitted.value.text },
+    ...masterAnswer(room, input.master, admitted.value.text),
     externalId: posted.messageId,
   });
   return { ok: true, value: { posted: posted.messageId } };
