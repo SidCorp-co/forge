@@ -63,10 +63,8 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // ISS-1732 trades 60 more (to 15_610) for the draft_check act's entry, a signature and a one-line purpose,
     // plus its `draft` field; the cost is a map 0.4% longer on every turn, for the check a room agent makes of
     // a reply before it posts; it ends with the same trim of the cards' purposes
-    // ISS-2016 trades 10 more (to 15_620) for `project?` on the move_issue signature, so a key several followed
-    // projects share can be named; the cost is a map 0.06% longer on every turn; it ends with the same trim
-    // ISS-2282 trades 11 more (to 15_761) for `withdraw?` on the case_say signature, so the seat that raised a
-    // wait can take it back; the cost is a map 0.07% longer on every turn; it ends with the same trim
+    // ISS-2016 trades 10 more (to 15_620) for `project?` on move_issue (a key several projects share), ISS-2282 11
+    // more (to 15_761) for `withdraw?` on case_say (a raiser takes its wait back); each costs under 0.1% a turn; same trim
     expect(tool.description.length).toBeLessThan(15_761);
   });
 });
