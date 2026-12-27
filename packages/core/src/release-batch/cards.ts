@@ -365,7 +365,7 @@ export const RELEASE_REST_CARDS = {
     redFlag: 'Editing a shipped note on the issue, which records no reason.',
     family: 'release',
     audience: ['master'],
-    scenarios: ['a shipped release’s notes could not be corrected: ISS-2093 c7'],
+    scenarios: ['a shipped release’s note was wrong and could not be corrected: ISS-2093 c7'],
   },
   'POST /api/projects/:projectId/release-batches/:runId/finish': {
     purpose: 'Records that a release run released its roster, naming the commit production serves.',

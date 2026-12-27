@@ -19,6 +19,15 @@ export const RELEASE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/git evidence the head holds/i],
   },
   {
+    name: 'a shipped release’s note was wrong and could not be corrected: ISS-2093 c7',
+    card: 'POST /api/projects/:projectId/releases/:version/note-corrections',
+    source: 'ISS-2093 c7: agenfold 0.396.0 and 0.397.0 shipped notes no door could correct',
+    situation: 'A shipped release says something wrong of a change it carries',
+    bad: 'the note was left wrong, or edited on the issue with no reason kept',
+    good: 'send the issue, the whole corrected note and why to the release’s correction door',
+    teaches: [/the whole corrected note and why/i],
+  },
+  {
     name: 'issues held at awaiting_release for dev to stop moving: ISS-1638',
     card: 'POST /api/projects/:projectId/releases/:version/roster-judgement',
     source:
