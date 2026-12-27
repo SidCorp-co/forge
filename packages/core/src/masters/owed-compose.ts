@@ -135,6 +135,7 @@ export async function composeOwed(
       async () => (await ports.requestSlipsOwed?.(projectId)) ?? [],
     ),
     ownerWaits: part('owner-waits', async () => (await ports.ownerWaitsOwed?.(projectId)) ?? []),
+    productDebt: part('product-debt', async () => (await ports.productDebtOwed?.(projectId)) ?? []),
     roomIncidents: part('room-incidents', () => readRoomIncidents(projectId)),
     staleWork: part('stale-work', async () => (await ports.staleWorkOwed?.(projectId)) ?? []),
     unaskedWaits: part(
@@ -205,6 +206,7 @@ export async function composeOwed(
     personQuestions: p.personQuestions,
     parkAnswers: p.parkAnswers,
     ruleFindings: p.ruleFindings,
+    productDebt: p.productDebt,
     reviews: p.reviews,
     ...p.liveChecks,
     releaseHolds: p.releaseHolds,

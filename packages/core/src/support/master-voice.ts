@@ -7,7 +7,7 @@
 // and one binding's rooms convert together.
 
 import type { MasterVoiceConfig } from '@forge/contracts/support';
-import { heldBindingWithConnection } from '../integrations/index.js';
+import { heldBindingWithConnection, listActiveBindingsForProvider } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { emitEvent } from '../outbox/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
@@ -52,6 +52,18 @@ export async function mastersOfVoicedRoom(
     return project.id;
   });
   return [...new Set([room.projectId, ...named])];
+}
+
+/** Whether `projectId`'s master voices a room: an active chat binding of its organization carries `masterVoice` and reaches it, by `mastersOfVoicedRoom`'s rule. */
+export async function voicesARoom(projectId: string): Promise<boolean> {
+  const siblings = new Set((await orgSiblingProjects(projectId)).map((p) => p.id));
+  for (const { binding } of await listActiveBindingsForProvider('rocketchat')) {
+    const terms = masterVoiceTermsOf(binding.config);
+    const home = binding.projectId;
+    if (!terms || !home || !siblings.has(home)) continue;
+    if ((await mastersOfVoicedRoom({ projectId: home }, terms)).includes(projectId)) return true;
+  }
+  return false;
 }
 
 /**

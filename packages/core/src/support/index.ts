@@ -67,6 +67,7 @@ export { projectReadBox, runOpsCall, secretEnvOf, withoutSecrets } from './decla
 export { mountSupportDoors } from './doors.js';
 export { forgetMemberships } from './health.js';
 export { provideSupportLivePorts } from './live-ports.js';
+export { masterProductDebtOwed } from './master-product-debt.js';
 export { roomPromisesOwed } from './master-promise.js';
 export { askedOf } from './master-voice-asked.js';
 export { openAsksOutsideOwed } from './master-voice-asked-open.js';

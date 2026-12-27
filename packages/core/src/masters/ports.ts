@@ -152,6 +152,13 @@ export interface RequestSlipOwed {
   slips: ('no-reaction-in-10-min' | 'no-result-yet' | 'more-than-one-result')[];
 }
 
+/** A voicing master's share of the product debt, one per UTC day (ISS-2325). */
+export interface ProductDebtOwed {
+  day: string;
+  total: number;
+  figures: string;
+}
+
 export interface OwnerWaitOwed {
   wait: string;
   ask: string;
@@ -374,6 +381,7 @@ export interface MastersPorts {
   casesOwed?(projectId: string): Promise<CaseOwed[]>;
   roomAsksOwed?(projectId: string, signal?: AbortSignal): Promise<RoomAskOwed[]>;
   requestSlipsOwed?(projectId: string): Promise<RequestSlipOwed[]>;
+  productDebtOwed?(projectId: string): Promise<ProductDebtOwed[]>;
   ownerWaitsOwed?(projectId: string): Promise<OwnerWaitOwed[]>;
   parkAnswersOwed?(projectId: string): Promise<ParkAnswerOwed[]>;
   staleWorkOwed?(projectId: string): Promise<StaleWorkOwed[]>;
