@@ -1,12 +1,7 @@
 // @direct-test-of packages/core/src/mcp/scenarios-room-grounding.ts
 // @direct-test-of packages/core/src/support/rest-cards.ts
 // @direct-test-of packages/core/src/support/reply-audit/judge.ts
-// ISS-2092 c10 and c11, replayed: each correction of a room reply that FB-1223 and FB-1068 carry, the
-// SidGrowth view-only account case and the mail-vault key rotation, paraphrased from their records.
-// A scenario is replayed on the text each who answers reads (the draft-check card the master reads
-// before a post, the master's room guide, the room agent's guide); a reply is replayed through the
-// code lines of the room audit, bad and good. Each `it` names one expectation, so the run's report
-// reads as the replay's pass or fail line by line.
+// ISS-2092 c10, c11: each correction replayed on what each who answers reads, and through the room audit.
 
 import { describe, expect, it } from 'vitest';
 import {

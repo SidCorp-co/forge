@@ -1,13 +1,9 @@
-// The room corrections ISS-2092 c10 and c11 replay (FB-1223, FB-1068, the SidGrowth and mail-vault
-// cases), as card scenarios: each a correction a person made of a room reply, paraphrased from its
-// feedback record, with what the teaching must say for the next reply to take the good use. Core
-// replays them on their cards at boot and keeps each result on the card (`card-replay.ts`).
+// ISS-2092 c10 and c11: room corrections (FB-1223, FB-1068, SidGrowth, mail-vault) as card scenarios.
 
 import type { CardScenario } from '../lessons/index.js';
 
 const DRAFT_CHECK = 'POST /api/projects/:id/support/master-draft-checks';
 
-/** c10: one scenario per correction of a room reply that FB-1223 and FB-1068 carry. */
 export const GROUNDING_SCENARIOS: readonly CardScenario[] = [
   {
     name: 'a reply says an item’s notes give no reason, from a lookup that read only its title: FB-1223',
@@ -66,7 +62,6 @@ export const GROUNDING_SCENARIOS: readonly CardScenario[] = [
   },
 ];
 
-/** c11: a case is the owner's only where it is his to decide. */
 export const OWNER_DECISION_SCENARIOS: readonly CardScenario[] = [
   {
     name: 'a reversible case with a recommendation, on a project with no low-impact list: SidGrowth',

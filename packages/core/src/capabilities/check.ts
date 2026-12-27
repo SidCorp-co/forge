@@ -132,7 +132,6 @@ export function missingGrantsOf(
 
 /** The kinds a sentence names, in the order of `CAPABILITY_KINDS`; empty where it names none. */
 export function kindsOfWords(want: string): Exclude<CapabilityKind, 'other'>[] {
-  // an identifier's parts are words too: SENTRY_AUTH_TOKEN asks a key
   const words = want.replace(/_/g, ' ');
   return (['account', 'browser', 'key', 'environment'] as const).filter((k) =>
     WORDS[k].test(words),
@@ -268,11 +267,8 @@ const STOP = new Set([
 ]);
 
 /**
- * The specific thing a want names, minus the kind words and filler: what no held item's name may match,
- * which the check then says out loud. It is read in any word order: after "for/of" ("an API key for
- * Sentry"), the words just before a key or account word ("the Sentry auth token"), a proper noun
- * anywhere ("a token to call Sentry's API"); an identifier ("SENTRY_AUTH_TOKEN") is a name whole.
- * Empty where the want names a kind and nothing more.
+ * The specific thing a want names, minus the kind words and filler, which no held item's name may match:
+ * after "for/of", the words before a key or account word, a proper noun anywhere, an identifier whole.
  */
 export function namedThingsOf(want: string): string[] {
   const isKind = (w: string) => Object.values(WORDS).some((re) => re.test(w));
@@ -397,7 +393,6 @@ export function answerOf(
     kinds.includes('key') && VALUE_READ.test(want) ? `${said}${valueReaderLine(projectId)}` : said;
   const missingGrants = missingGrantsOf(want, holdings, projectId);
   const missing = missingGrants[0];
-  // a named thing nothing carries is not held, as a one-time code is: no list to pick from, the kind counted missing
   const notHeld = unnamed.length > 0 && variablesHeld.length === 0;
   return {
     projectId,

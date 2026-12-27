@@ -1,9 +1,5 @@
 // @direct-test-of packages/core/src/lessons/consumers.ts
-// ISS-2092 c13, the three threads forge L-356 learned from, replayed (ISS-1887, FB-1179): roto's
-// answer to the agent's own question, a mistake of gwork's master the agent passed on from a case,
-// and one of Orbit's master passed on by a tell. Paraphrased from the issue's record, no message
-// copied. What a model reads is replayed as the prompt it is given; what core keeps of its verdict,
-// and whose project it is charged to, is replayed through the same functions the consumer calls.
+// ISS-2092 c13: the three threads forge L-356 learned from (ISS-1887), paraphrased; verdicts planted.
 
 import { describe, expect, it } from 'vitest';
 import { type ChatVerdict, chargedTo, chatClassifyPrompt, keepsCorrection } from './consumers.js';

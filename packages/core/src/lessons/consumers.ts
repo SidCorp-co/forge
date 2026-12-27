@@ -105,7 +105,6 @@ export const keepsCorrection = (v: ChatVerdict | null): v is ChatVerdict =>
   v.confidence >= CHAT_CORRECTION_THRESHOLD &&
   v.what.trim() !== '';
 
-/** Whose a kept correction is: the master's project whose words the agent passed on, else the room's. */
 export function chargedTo(
   verdict: ChatVerdict,
   relayed: { projectId: string; caseId: string | null } | null,

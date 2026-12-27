@@ -14,11 +14,8 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/room-incident-feedback.ts
 // @direct-test-of packages/core/src/support/room-incident-record.ts
 // @direct-test-of packages/core/src/support/room-incident-tell.ts
-//
-// ISS-2092 c12, the #SidCRM replay (REQ-138): a day shaped as that room's was, in our own words and
-// with no one's data. The agent that read it records the three kinds it judged; core raises nothing
-// by itself, tells the binding owner each with its quote and thread link, refuses no post, and keeps
-// repeated incidents of one kind as one feedback item whose occurrences count them.
+// ISS-2092 c12, the #SidCRM replay (REQ-138) in our own words: the agent records what it judged; core
+// tells the binding owner, refuses no post, and counts repeats of a kind on one feedback item.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
@@ -82,7 +79,6 @@ describe('the #SidCRM replay (ISS-2092 c12)', () => {
   let complained = '';
 
   it('raises the three named incidents, each quoted with a thread link to the binding owner, none on ordinary answers', async () => {
-    // an ordinary exchange: an ask, the agent's answer, thanks
     const ask = await chat.say(chat.bob, 'Màn khách hàng cần thêm cột nguồn đơn.');
     await recorded(ask);
     await post(ask, 'Dạ, cột nguồn đơn đứng sau cột trạng thái được không anh?');
@@ -90,17 +86,14 @@ describe('the #SidCRM replay (ISS-2092 c12)', () => {
     await recorded(thanks);
     ordinary.push(ask, thanks);
 
-    // 1: the answer was given already
     const quote = await chat.say(chat.bob, 'Gửi giúp mình báo giá tháng này.');
     await recorded(quote);
     await post(quote, 'Anh gửi giúp em danh sách sản phẩm cần báo giá nhé?');
     named.answer_already_given = await chat.say(chat.bob, 'danh sách anh gửi hôm qua rồi', quote);
-    // 2: a complaint about the agent, in words no list holds
     const lane = await chat.say(chat.bob, 'Phần liên hệ làm tới đâu rồi?');
     await recorded(lane);
     complained = lane;
     named.complaint = await chat.say(chat.bob, 'giao việc mà làm chậm quá, mệt ghê', lane);
-    // 3: one open question asked again, reworded
     const cols = await chat.say(chat.bob, 'Sắp xếp lại cột giúp mình.');
     await recorded(cols);
     const first = await post(cols, 'Anh chọn giúp em: cột tên trước hay cột ngày trước?');
