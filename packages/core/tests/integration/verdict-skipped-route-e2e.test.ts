@@ -367,6 +367,28 @@ describe('a skip at a release build after an earned landing pass (ISS-1355)', ()
     expect(after, `${r.status} ${JSON.stringify(after)}`).toMatchObject({ earned: true });
   });
 
+  // ISS-2220 (adminhub-fe ISS-173): skips recorded at a release before the door refused them
+  it('a skip already on the record takes no landing pass away', async () => {
+    await seedLandedWorld({ verdictsRequired: true });
+    const issueId = await landedIssue(5, F4);
+    await verdict(issueId, 1, 'pass', F4);
+    await shipped('0.29.0', LATER, [issueId], world.projectId);
+    await db.execute(sql`
+      INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, identity_kind,
+                                      release_version, author_user_id, author_agency, judge, created_at)
+      SELECT id, issue_id, 'skipped', 'no route on the release', 'release', '0.29.0',
+             ${world.ownerId}, 'agent', 'qa', now() + interval '1 second'
+        FROM issue_criteria WHERE issue_id = ${issueId} AND n = 1 AND retired_at IS NULL
+    `);
+
+    const rows = await api(world.token, 'GET', `/api/issues/${issueId}/criteria`);
+    const [first] = rows.body.criteria as Array<{
+      latest: { verdict: string };
+      weighing: { earned: boolean | null; reason: string };
+    }>;
+    expect(first?.weighing, JSON.stringify(first)).toMatchObject({ earned: true });
+  });
+
   it('is taken where the project judges releases on its testing environment', async () => {
     await seedLandedWorld({ verdictsRequired: true });
     const issueId = await landedIssue(5, F4);

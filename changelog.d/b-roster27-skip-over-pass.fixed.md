@@ -1,0 +1,1 @@
+- A later `skipped` verdict no longer takes a judge's `pass` or `fail` off a criterion, so a criterion passed at a commit and skipped at a release reads earned again (ISS-2276).
