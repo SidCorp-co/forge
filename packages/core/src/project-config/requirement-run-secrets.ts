@@ -3,7 +3,6 @@
 // issue walk that names a run's environment found nothing, and every requirement judge was refused
 // TESTING_SECRETS_NOT_LANDED claiming it named no issue (REQ-35 BC-3 and BC-7, run b2bd9ecb).
 
-import { judgesOnly } from '../issues/index.js';
 import type { PatPrincipal } from '../middleware/require-pat.js';
 import {
   judgedEnvironment,
@@ -110,7 +109,7 @@ export async function resolveForRequirementRun(args: {
 }): Promise<TestingSecretsOutcome> {
   const { principal, profileId, run } = args;
   const judge = `run ${run.boxRunId ?? run.runId}`;
-  if (!run.role || !judgesOnly(run.role)) {
+  if (!run.judges) {
     return refuse(
       422,
       'TESTING_SECRETS_RUN_NOT_JUDGE',

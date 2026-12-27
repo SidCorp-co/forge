@@ -35,6 +35,7 @@ export type DeclaredRunRead =
       /** The requirements the run was declared over in place of any issue (ISS-735, ISS-2094). */
       requirements: string[];
       role: string | null;
+      judges: boolean;
       /** Where a person declared it for review: who, the one profile it reads, its end. */
       review: ReviewRunDeclaration | null;
     };

@@ -16,6 +16,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { terminalAgentSessionStatuses } from '../db/session-vocabulary.js';
+import { judgesOnly } from '../issues/index.js';
 import { canonicalIssueKeySql } from '../lib/issue-run-group.js';
 
 export type DeclaredRunRead =
@@ -34,6 +35,7 @@ export type DeclaredRunRead =
       /** The requirements the run was declared over in place of any issue (ISS-735, ISS-2094). */
       requirements: string[];
       role: string | null;
+      judges: boolean;
       /** Where a person declared it for review (`devices/review-run.ts`): who, its profile, its end. */
       review: ReviewRunDeclaration | null;
     };
@@ -160,6 +162,7 @@ export async function declaredRunOfCall(
     issueIds: issues.map((i) => i.id),
     requirements: runRequirementsOf(row.requirements),
     role: row.role,
+    judges: row.role !== null && judgesOnly(row.role),
     review,
   };
 }
