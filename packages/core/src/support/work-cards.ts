@@ -151,7 +151,10 @@ export const WORK_ACT_CARDS = {
         do: 'support.check_result { check, finding, direct: [{ to, text }] }: a direct message to each owner marked outside, in your words, where they read; leave them out of the thread post',
       },
     ],
-    practice: ['One result per check; it never posts at the top level.'],
+    practice: [
+      'One result per check; it never posts at the top level.',
+      'Publish once, with its content: the first result is the only one, so never send a placeholder to fill in later.',
+    ],
     example: {
       check: 'check:stock-sync:2026-11-16',
       finding: 'The 06:00 stock sync left 12 SKUs unmatched, all from the new supplier sheet.',
