@@ -1,1 +1,0 @@
-**A mobile app's store release reads as released, even one made outside Forge.** Each app keeps what it is on in each Play and App Store track; masters and room agents read it before speaking of a store release.

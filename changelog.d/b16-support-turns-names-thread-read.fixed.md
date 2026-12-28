@@ -1,1 +1,0 @@
-**Asking the turns read for a thread points at the thread read.** `support/turns` given a room or a thread still refuses `UNKNOWN_QUERY_PARAMETER`, and now names the read a master wants there: `GET /api/projects/:id/support/master-posts/threads/:thread?rid=<room>`.

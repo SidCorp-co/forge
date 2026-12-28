@@ -1,1 +1,0 @@
-**Product debt says how a master hands it to a subagent.** Drafts and links: one run over their requirements. Stale designs: one design-only issue, or the issue each was last drawn under. A declare naming no issue points there.

@@ -1,1 +1,0 @@
-**A master told a result may be owed finds the owed list.** The pass line, the rooms guide, the map and the settle card name it; nothing owed is not "no answer yet"; support.thread names the master's thread read (ISS-2288).

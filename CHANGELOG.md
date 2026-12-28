@@ -9,6 +9,58 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1171] - 2026-12-28
+
+One judging run covers several issues, plus room, guide and server fixes
+
+### Added
+
+- **A room promise can wait on what Forge reads.** A merge, branch move, question, case, variable or release: it is not due until that happens. Every open promise is read at `support/master-promises`.
+- **A design a landed issue left unchanged leaves product debt.** `POST /api/projects/:id/workflows/:workflow/unchanged { issue, reason }` records it on the issue, for that issue alone.
+- **A mobile app's store release reads as released, even one made outside Forge.** Each app keeps what it is on in each Play and App Store track; masters and room agents read it before speaking of a store release.
+- **A new compose service by order.** A master adds a compose service for its project on a docker machine, its config files filled from the project's `secret://` values on the machine only; prod waits for an approval.
+- **Declared app-level reads.** A project names read-only reads for its own services under `serviceReads`; its master lists them and runs one by name, answered scrubbed and recorded on the service history. A read that could write is refused when declared.
+- **An added service is the project's own.** Later orders reach a service a master added with no agent config change, and `remove_service` takes away its container, files and record; on prod it waits for approval. A failed add leaves nothing.
+- **A project's own read command, approved once.** A declared read off the built-in read-only list runs only after the machine's approvers approve its declaration; later runs go at once, and a changed declaration asks again.
+
+### Changed
+
+- **Product debt says how a master hands it to a subagent.** Drafts and links: one run over their requirements. Stale designs: one design-only issue, or the issue each was last drawn under. A declare naming no issue points there.
+- **Every workflow call takes the flow name as well as the id.** A name the project does not hold is refused as not found.
+- **The room-reply check names a question block with no reply line, a greeting-only first line, and a screen or flow posted without its picture.** The guide teaches the reply line (`Reply 1a 2a`) and the Vietnamese recommending line.
+- **`productionRead` is retired.** A write naming it is refused `PRODUCTION_READ_RETIRED`; a document still storing one reads without error, and the acting-secrets read names the value dropped (ISS-2095).
+- **How a master marks an issue no user sees is taught for every open issue.** Parked: from its own session. Any other: under a run declared in a role that does not build, then closed.
+
+### Fixed
+
+- **A master that ran its start brief is not sent it again.** A brief turn reported before the box records the brief as its nudge now answers that nudge; a nudge whose turn never began is still retried.
+- **A requirement the intake could not draft is named only while nobody has written it.** A proposed or current revision, or a decision holding it, takes it off the brief and places no master.
+- **A nudge reads a decision written since the last reading.** A decision recorded over 30 seconds earlier makes the nudge and start brief compose again, so the item it holds is not named as the master's.
+- **A dated decision naming a person the room's way holds the issue.** "Anh Thanh's look" or "waits on Gray" keeps it off the silent-work list until its date; one naming nobody is listed held, with its date.
+- **A release follow-through brief says one thing about production.** A project deployed outside Forge is told to judge owed criteria on the judged build, never that it has no production; an unreadable release target is said with its reason.
+- **The brief's ask for a person nobody asked is one Forge takes.** On light and standard projects it says the matter is the master's and shows the room ask and its record; on strict, a serious question.
+- **A park nobody was asked no longer reads "asked in Needs you".** It says nobody has been asked, or, under a dated decision naming the person, that it waits on them; the brief asks for the question.
+- **A design's approve call is found.** A POST to `design/approve` is pointed at `design/decision`, and the guides name it.
+- **A run declared before a reboot no longer holds a draining master.** Its successor is placed and inherits it; a run on the current boot still holds the drain. Needs the next runner release (ISS-2284).
+- **A server order's claim is never cached.** The claim answer, which can carry a project secret's value for the machine's agent, is sent with `Cache-Control: no-store`, refusals included.
+- **A server order's `secret://<name>` writes the secret the machine holds.** Docker, Kubernetes and Coolify get the value the machine's `secrets` maps, never the reference text; an unresolvable name fails the order `AGENT_HELD_VALUE_UNRESOLVED` before anything is written.
+- **A fact Forge records in a shared room for a project reaches that project's master**, not whichever project its words or link name first. One handed to the wrong master moves, keeping its age; one answered or settled stays put.
+- **An ask refused because the person holds one names how to ask about a different matter**, and calls the earlier ask this project's only when it is. The tree ask and master-posts cards state the same rule (ISS-2288).
+- **A master told a result may be owed finds the owed list.** The pass line, the rooms guide, the map and the settle card name it; nothing owed is not "no answer yet"; support.thread names the master's thread read (ISS-2288).
+- **A project's master decides a suggested change to a requirement revision.** Outside strict the placed master accepts or rejects it; under strict, or from a run's seat, it is refused by name (ISS-2095).
+- **The operations room reads a project that deploys through a server agent.** For epod it names each service with its agent, last deploy and last status read, instead of "no active deploy binding" (ISS-2095).
+- **The capability check, its held-asks count and a project's box list refuse a stranger.** Each checks the project read grant at the door, so a signed-in user without one reads nothing the project holds (ISS-2095).
+- **A requirement held on a failed steward check says when the next try starts.** Its standing names how the last check ended and why, which only the start-delivery refusal said before.
+- **A steward note can cite the version its item waits to have cut.** A requirement waiting on "cut 1.36.0" took no note before that release existed, so its check never finished.
+- **Every exec keeps its exit code.** A server command's history shows the exit code its run reported as its own field, for a succeeded run as for a failed one.
+- **A store or deploy state Forge holds no record of is said as unknown, never as not released.** Masters and room agents say whether an app is out only from a live read, naming where they read it.
+- **The release-flow method is a served guide.** A reader with no credential finds it in the guide index and at /api/guides/release-flow.md; the master's release page says the cut carries the release run (ISS-2279).
+- **The suggestion guides and cards say which suggestions a master decides.** Outside strict, it accepts or rejects a requirement revision's suggestion and no other kind; a proposed feedback triage it settles by routing the item (ISS-2095).
+- **The room-reply check reads a greeting in any words.** A first line carrying no outcome is named whatever its words, and an English flow or a choice in a sentence owes a diagram or table.
+- **Asking the turns read for a thread points at the thread read.** `support/turns` given a room or a thread still refuses `UNKNOWN_QUERY_PARAMETER`, and now names the read a master wants there: `GET /api/projects/:id/support/master-posts/threads/:thread?rid=<room>`.
+- **The room-reply check reads more drafts right.** An announcing first line is no outcome, a Vietnamese flow or choice is named like an English one, a page named steps is no flow, and a choice has its own code.
+- **The owed read stops waiting on every part beside it.** A read of one project sends its people read as asked, no longer held for the request's quiet point (ISS-2304).
+
 ## [0.4.0-dev.1170] - 2026-12-28
 
 Masters stop repeating asks, secret proposals stand on the ask, release verdicts stay honest

@@ -1,1 +1,0 @@
-**A new compose service by order.** A master adds a compose service for its project on a docker machine, its config files filled from the project's `secret://` values on the machine only; prod waits for an approval.

@@ -1,1 +1,0 @@
-**A release follow-through brief says one thing about production.** A project deployed outside Forge is told to judge owed criteria on the judged build, never that it has no production; an unreadable release target is said with its reason.

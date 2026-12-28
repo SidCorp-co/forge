@@ -1,1 +1,0 @@
-**A project's own read command, approved once.** A declared read off the built-in read-only list runs only after the machine's approvers approve its declaration; later runs go at once, and a changed declaration asks again.

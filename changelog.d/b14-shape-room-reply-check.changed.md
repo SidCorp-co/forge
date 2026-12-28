@@ -1,1 +1,0 @@
-**The room-reply check names a question block with no reply line, a greeting-only first line, and a screen or flow posted without its picture.** The guide teaches the reply line (`Reply 1a 2a`) and the Vietnamese recommending line.

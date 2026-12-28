@@ -1,1 +1,0 @@
-**A nudge reads a decision written since the last reading.** A decision recorded over 30 seconds earlier makes the nudge and start brief compose again, so the item it holds is not named as the master's.

@@ -1,1 +1,0 @@
-**The brief's ask for a person nobody asked is one Forge takes.** On light and standard projects it says the matter is the master's and shows the room ask and its record; on strict, a serious question.

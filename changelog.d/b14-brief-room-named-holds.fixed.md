@@ -1,1 +1,0 @@
-**A dated decision naming a person the room's way holds the issue.** "Anh Thanh's look" or "waits on Gray" keeps it off the silent-work list until its date; one naming nobody is listed held, with its date.

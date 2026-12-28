@@ -1,1 +1,0 @@
-**The operations room reads a project that deploys through a server agent.** For epod it names each service with its agent, last deploy and last status read, instead of "no active deploy binding" (ISS-2095).
