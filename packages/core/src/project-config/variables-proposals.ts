@@ -64,7 +64,7 @@ function proposalView(p: ProposalRow): VariableProposalView {
   };
 }
 
-/** `POST /api/projects/:id/variables/proposals`: a change an issue or a person's ask needs, held until decided (BC-6). */
+/** `POST /api/projects/:id/variables/proposals`: a change an issue needs, held until decided (BC-6). */
 export async function proposeVariable(
   projectId: string,
   userId: string,
@@ -187,12 +187,7 @@ export async function readVariableProposals(projectId: string, userId: string) {
   return { proposals: (await listProposals(projectId)).map(proposalView) };
 }
 
-/**
- * `POST /api/projects/:id/variables/proposals/:proposal/decision` (BC-6). The reason is optional
- * (FB-1695). Where the person approving is the one who asked for it, the value put in place is read
- * back through the reveal door in the same act and audited as a reveal (FB-1696); `from` is where the
- * request came from, as the reveal door keeps it.
- */
+/** `POST /api/projects/:id/variables/proposals/:proposal/decision` (BC-6); the asker approving reads the value back through the reveal door. */
 export async function decideVariableProposal(
   projectId: string,
   userId: string,

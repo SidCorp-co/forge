@@ -1,13 +1,8 @@
-/**
- * A set_env order names a project's own secret by `secret://<scope>/<name>` (REQ-146 BC-3, FB-1696
- * part 3, epod ISS-521; ISS-2321 c12): core hands the value to the machine's agent beside the claim,
- * audited as delivered, and the value is in no order row, history read, kept report, audit row or log.
- *
- * @direct-test-of packages/core/src/servers/commands.ts
- * @direct-test-of packages/core/src/servers/order-secrets.ts
- * @direct-test-of packages/core/src/servers/order-values.ts
- * @direct-test-of packages/core/src/project-config/variables-machine-door.ts
- */
+// ISS-2321 c12: a set_env order's `secret://<scope>/<name>` value reaches the agent at claim, in no record or log.
+// @direct-test-of packages/core/src/servers/commands.ts
+// @direct-test-of packages/core/src/servers/order-secrets.ts
+// @direct-test-of packages/core/src/servers/order-values.ts
+// @direct-test-of packages/core/src/project-config/variables-machine-door.ts
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -36,7 +31,6 @@ const order = (env: Record<string, string>) =>
     params: { target: 'deployment/api', env },
   });
 
-/** Everything written to stdout and stderr while `run` runs: the log is searched for the value. */
 async function logged(run: () => Promise<void>): Promise<string> {
   const lines: string[] = [];
   const tap = (stream: NodeJS.WriteStream) =>
@@ -94,13 +88,11 @@ describe('a set_env order names a project secret and the machine gets its value 
         {},
       );
       expect(claim.status, JSON.stringify(claim.body)).toBe(200);
-      // the signed order holds the reference; the value rides beside it, keyed by that reference
       expect(
         (claim.body.command as { params: { env: Record<string, string> } }).params.env.DB_PASSWORD,
       ).toBe(REF);
       expect(claim.body.values).toEqual({ [REF]: PLANTED });
       expect(JSON.stringify(claim.body.command)).not.toContain(PLANTED);
-      // a machine that echoes the value back has it cut before the report is kept
       const report = await api(
         member,
         'POST',

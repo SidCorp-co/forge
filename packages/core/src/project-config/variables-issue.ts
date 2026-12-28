@@ -42,10 +42,6 @@ export interface ProposalAnchor {
   asked: { kind: VariableAskKind; id: string; by: string | null } | null;
 }
 
-/**
- * What a proposal stands on (ISS-2321 c11): the issue that needs it, the room message or case a person
- * asked in, or both. One naming neither is refused by name, and so is an ask this project does not hold.
- */
 export async function anchorOf(
   projectId: string,
   req: { issue?: string | undefined; asked?: { kind: VariableAskKind; id: string } | undefined },

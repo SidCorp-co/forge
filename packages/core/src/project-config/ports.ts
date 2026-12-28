@@ -76,10 +76,6 @@ type JobCredentialRead =
 interface ProjectConfigPorts {
   tierPolicyInForce(projectId: string): Promise<TeachingText | null>;
   serversHeld(projectId: string): Promise<{ name: string; environment: string }[]>;
-  /**
-   * The room message or case of this project a person asked in, and who asked where core can tell
-   * (a linked author); null where the project holds none (ISS-2321 c11).
-   */
   askOf(
     projectId: string,
     ask: { kind: VariableAskKind; id: string },

@@ -137,10 +137,6 @@ export async function listCases(
   return rows.map(summaryOf);
 }
 
-/**
- * A case of this project and the person who opened its ask: the first entry a person wrote as the
- * asker or the owner (ISS-2321 c11); null where the project holds no such case.
- */
 export async function askingCaseOf(
   projectId: string,
   caseId: string,

@@ -1,7 +1,5 @@
 // @direct-test-of packages/infra-agent/src/handed-values.mjs
 // @direct-test-of packages/infra-agent/src/agent.mjs
-// ISS-2321 c12: a project secret an order names reaches the agent beside the claim; the agent puts it
-// in place of its reference for the run and scrubs it from everything it reports.
 
 import { describe, expect, it } from 'vitest';
 import { createAgent } from './agent.mjs';

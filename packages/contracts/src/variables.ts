@@ -68,9 +68,7 @@ export const VARIABLE_REFUSAL_CODES = [
 	"VARIABLE_VAULT_NOT_CONFIGURED",
 	/** A proposal names an issue this project does not hold. */
 	"VARIABLE_PROPOSAL_ISSUE_UNKNOWN",
-	/** A proposal names neither the issue that needs it nor the message or case a person asked in. */
 	"VARIABLE_PROPOSAL_UNANCHORED",
-	/** A proposal names a message or case this project does not hold. */
 	"VARIABLE_PROPOSAL_ASK_UNKNOWN",
 	/** A proposal to set a value carries none, or one to delete carries one. */
 	"VARIABLE_PROPOSAL_SHAPE",
@@ -140,7 +138,6 @@ export type UpdateVariableRequest = z.infer<typeof updateVariableRequestSchema>;
 export const VARIABLE_PROPOSAL_ACTS = ["set", "delete", "request"] as const;
 export type VariableProposalAct = (typeof VARIABLE_PROPOSAL_ACTS)[number];
 
-/** Where a person asked for a change (FB-1697): a room message by its id or chat id, or a case by its id. */
 export const VARIABLE_ASK_KINDS = ["message", "case"] as const;
 export type VariableAskKind = (typeof VARIABLE_ASK_KINDS)[number];
 const variableAsk = z.strictObject({
@@ -148,10 +145,7 @@ const variableAsk = z.strictObject({
 	id: z.string().trim().min(1).max(200),
 });
 
-/**
- * `POST /api/projects/:id/variables/proposals`: a change an issue needs, or one a person asked for,
- * held until decided (BC-6). It names the issue, the ask, or both; core refuses one naming neither.
- */
+/** `POST /api/projects/:id/variables/proposals`: a change an issue or a person's ask needs, held until decided (BC-6). */
 export const proposeVariableRequestSchema = z.strictObject({
 	issue: z.string().trim().min(1).max(200).optional(),
 	asked: variableAsk.optional(),
@@ -171,7 +165,6 @@ export type VariableDecision = (typeof VARIABLE_DECISIONS)[number];
 
 export const decideVariableProposalRequestSchema = z.strictObject({
 	decision: z.enum(VARIABLE_DECISIONS),
-	/** Optional: a decision needs no words (FB-1695); an empty one is kept as none. */
 	reason: z.string().trim().max(REASON_TEXT_MAX).optional(),
 	/** Approving a `request` grants it: the value, with its type, is what the approver gives. */
 	value: value.optional(),
@@ -232,7 +225,6 @@ export type VariableProposalStatus = (typeof VARIABLE_PROPOSAL_STATUSES)[number]
 export interface VariableProposalView {
 	id: string;
 	issueId: string | null;
-	/** The ask it stands on, and the person who asked where core could tell (a linked author). */
 	asked: { kind: VariableAskKind; id: string; by: string | null } | null;
 	act: VariableProposalAct;
 	key: string;
@@ -250,10 +242,6 @@ export interface VariableProposalView {
 	decidedAt: string | null;
 }
 
-/**
- * A decision's answer. Where the person approving is the one who asked, the value it put in place
- * comes back with it, read through the reveal door and audited as a reveal (FB-1696).
- */
 export interface VariableProposalDecisionView extends VariableProposalView {
 	revealed?: { id: string; key: string; environment: string | null; value: string };
 }

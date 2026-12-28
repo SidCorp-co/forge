@@ -95,7 +95,6 @@ export const projectVariableProposals = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     issueId: uuid('issue_id').references(() => issues.id, { onDelete: 'cascade' }),
-    /** The room message or case a person asked in, standing in for an issue (ISS-2321 c11). */
     askedKind: text('asked_kind', { enum: VARIABLE_ASK_KINDS }),
     askedRef: uuid('asked_ref'),
     askedBy: uuid('asked_by').references(() => users.id, { onDelete: 'set null' }),

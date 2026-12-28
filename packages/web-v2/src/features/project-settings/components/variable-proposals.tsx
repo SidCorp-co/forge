@@ -1,6 +1,5 @@
 // What agents proposed for a project's variables, waiting on a holder of env.manage (REQ-80 BC-6),
-// and the audit of every act on them by fingerprint (BC-2). A decision's reason is optional; the one
-// value shown is the one core answers when the person approving asked for it (FB-1696).
+// and the audit of every act on them by fingerprint (BC-2), showing only a value the approver asked for.
 import { useState } from "react";
 import { Button, Disclosure, IconButton, Input, Table, TBody, TD, TH, THead, TR } from "@/design";
 import { useCopy } from "@/lib/i18n/interface-language";
@@ -75,7 +74,6 @@ export function VariableProposals({ projectId, canManage }: { projectId: string;
 	);
 }
 
-/** The value an approval put in place, shown to the person who asked for it, until they hide it. */
 function PlacedValue({ placed, onHide }: { placed: { key: string; value: string }; onHide: () => void }) {
 	const t = useCopy();
 	const [copied, setCopied] = useState(false);

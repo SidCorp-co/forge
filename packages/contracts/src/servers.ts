@@ -183,7 +183,6 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_NO_INFRA_AGENT",
 	"SERVER_COMMAND_PARAM_SECRET",
 	"SERVER_COMMAND_PARAM_SHAPE",
-	/** An order names a project secret (`secret://<scope>/<name>`) the project does not hold. */
 	"SERVER_COMMAND_SECRET_UNKNOWN",
 	"SERVER_COMMAND_ARGV_DENYLISTED",
 	"SERVER_DATA_READ_UNLISTED",
@@ -485,18 +484,13 @@ export function isServerDeployTag(value: unknown): value is string {
 	);
 }
 
-/**
- * A value that names where a secret is, not the secret: `secret://<name>`, a secret the machine
- * already holds, or `secret://<scope>/<name>`, a project's named secret that core hands the machine's
- * agent at claim (ISS-2321 c12). Neither is ever the value.
- */
+/** Where a secret is, never the secret: `secret://<name>` on the machine, `secret://<scope>/<name>` in the project (handed over at claim). */
 export const SERVER_SECRET_REFERENCE_PATTERN =
 	/^secret:\/\/(?:[A-Za-z0-9][A-Za-z0-9._-]{0,79}|[a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{0,62})$/;
 export function isServerSecretReference(value: string): boolean {
 	return SERVER_SECRET_REFERENCE_PATTERN.test(value);
 }
 
-/** A reference to a project's named secret (`secret://<scope>/<name>`), handed over at claim. */
 export const SERVER_PROJECT_SECRET_PATTERN =
 	/^secret:\/\/[a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{0,62}$/;
 export function isServerProjectSecret(value: string): boolean {
@@ -585,10 +579,6 @@ export type ServerCommandClaimResponse = {
 	command: ServerCommandView;
 	signature: string;
 	machine: ServerMachineStanding;
-	/**
-	 * The value of each project secret the order names (`secret://<scope>/<name>`), keyed by that
-	 * reference, for the agent to put in place of it; never stored, never in the signed order.
-	 */
 	values?: Record<string, string>;
 };
 

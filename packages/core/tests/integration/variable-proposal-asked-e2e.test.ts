@@ -1,15 +1,9 @@
-/**
- * A credential a person asked an agent for (REQ-146 BC-2; FB-1695, FB-1696, FB-1697, ISS-2321 c9-c11):
- * the agent's proposal stands on the room message or case the person asked in, with no issue; one
- * naming neither is refused by name; a decision needs no reason; and the person who asked, approving
- * it, gets the value back in that one act, audited as a reveal.
- *
- * @direct-test-of packages/core/src/project-config/variables-proposals.ts
- * @direct-test-of packages/core/src/project-config/variables-issue.ts
- * @direct-test-of packages/core/src/project-config/variables-routes.ts
- * @direct-test-of packages/core/src/conversations/asking-message.ts
- * @direct-test-of packages/core/src/cases/read.ts
- */
+// ISS-2321 c9-c11: a proposal stands on a person's ask, needs no decision reason, and shows its asker the value.
+// @direct-test-of packages/core/src/project-config/variables-proposals.ts
+// @direct-test-of packages/core/src/project-config/variables-issue.ts
+// @direct-test-of packages/core/src/project-config/variables-routes.ts
+// @direct-test-of packages/core/src/conversations/asking-message.ts
+// @direct-test-of packages/core/src/cases/read.ts
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -58,7 +52,6 @@ const codeOf = (body: unknown): string | undefined => {
 
 const base = () => `/api/projects/${w.projectId}/variables`;
 
-/** A room of `projectId` where `authorId` wrote one message, its chat id `externalId`. */
 async function roomMessage(projectId: string, authorId: string, externalId: string) {
   const [room] = await db
     .insert(conversations)
@@ -190,7 +183,6 @@ describe('approving needs no reason, and the asker sees the value in the same ac
     });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body).toMatchObject({ status: 'approved', decisionReason: null });
-    // the owner did not ask for it: no value comes back, the Reveal stays the one way to read it
     expect(res.body).not.toHaveProperty('revealed');
     expect(JSON.stringify(res.body)).not.toContain(PLANTED);
   });
