@@ -15,7 +15,8 @@
 // Honest limits, stated where they are decided: a value that is a legal shape AND a secret (a
 // numeric PIN under a password name, an `admin:pw` that reads as image `name:tag` is closed by the
 // tag grammar, a dictionary word as a prose-note password) cannot be told apart by shape. The vault
-// holds secrets; an order names them by `secret://<name>`.
+// holds secrets; an order names them by `secret://<name>` (the machine's) or `secret://<scope>/<name>`
+// (the project's, handed over at claim: `order-secrets.ts`).
 //
 // A refusal names the (kind, action), the field and the legal shapes, and never echoes the value.
 
@@ -301,13 +302,13 @@ function envFault(at: string, where: string, value: unknown): Refusal | null {
     if (isSecretNamed(k) && BARE_SCALARS.has(envValueType(v) ?? '')) {
       return refuse(
         `${where}/${shown}`,
-        `${at}: ${shown} is a secret-named variable, so its value is only a secret reference: secret://<name> (a secret the machine already holds). A secret is never typed in an order; keep it on the machine and order it as secret://<name>`,
+        `${at}: ${shown} is a secret-named variable, so its value is only a secret reference: secret://<name> (a secret the machine already holds) or secret://<scope>/<name> (a secret this project holds, handed to the machine at claim). A secret is never typed in an order; keep it on the machine or in the project, and order it by its reference`,
       );
     }
     if (envValueType(v, k) === null) {
       return refuse(
         `${where}/${shown}`,
-        `${at}: the value of ${shown} is an unknown shape and is refused unclassified; ${isIpNamed(k) ? `an address list is ${IP_LIST_LEGAL}; ` : ''}a value is one of ${ENV_LEGAL} (a path only under a name ending FILE, PATH, DIR, HOME, ROOT or CONFIG). A secret is never typed here: keep it on the machine and order it as secret://<name>`,
+        `${at}: the value of ${shown} is an unknown shape and is refused unclassified; ${isIpNamed(k) ? `an address list is ${IP_LIST_LEGAL}; ` : ''}a value is one of ${ENV_LEGAL} (a path only under a name ending FILE, PATH, DIR, HOME, ROOT or CONFIG). A secret is never typed here: keep it on the machine (secret://<name>) or in the project (secret://<scope>/<name>) and order it by that reference`,
       );
     }
   }

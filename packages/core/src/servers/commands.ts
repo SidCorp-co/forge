@@ -31,6 +31,7 @@ import { execPathOf } from './exec-argv.js';
 import { storedArgvDenial } from './exec-denylist.js';
 import { grantFor } from './grant-cover.js';
 import { machineStanding } from './machine-standing.js';
+import { claimHandOver, cutHandedValues, orderSecretFault } from './order-secrets.js';
 import { orderParamsFault } from './order-shapes.js';
 import { withheldFailure, withheldObject, withheldText } from './report-shapes.js';
 import {
@@ -242,7 +243,8 @@ export async function orderCommand(
       : noInfraAgentFault(server, now, await lastClaimOn(server.name))) ??
     paramsSizeFault(params, 'params') ??
     dataReadFault(request.action, params) ??
-    orderParamsFault(server.kind, request.action, params);
+    orderParamsFault(server.kind, request.action, params) ??
+    (await orderSecretFault(projectId, request.action, params));
   if (fault) return { ok: false, refusals: [fault] };
   // an approval act, or an argv that can write, is never Auto: no grant is looked for
   const grant =
@@ -408,6 +410,8 @@ export async function claimCommand(
       return { ok: false, refusals: [refusal] };
     }
   }
+  const handed = await claimHandOver(row, now);
+  if (!handed.ok) return { ok: false, refusals: [handed.refusal] };
   const [claimed] = await db
     .update(serverCommands)
     .set({ state: 'running', claimedAt: now })
@@ -429,6 +433,7 @@ export async function claimCommand(
     command,
     signature: signCommand(env.JWT_SECRET, signedOf(claimed)),
     machine: await machineStanding(claimed.serverName),
+    ...(await handed.delivered(claimed.serverName)),
   };
 }
 
@@ -457,6 +462,7 @@ export async function reportCommand(
     if (!again) throw new Error('a reported command has no view');
     return { ok: true, command: again };
   }
+  report = await cutHandedValues(row.projectId, row.action, row.params, report);
   for (const label of ['before', 'after'] as const) {
     const given = report[label];
     const fault = given ? paramsSizeFault(given, label) : null;

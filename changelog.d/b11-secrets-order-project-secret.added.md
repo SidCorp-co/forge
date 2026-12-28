@@ -1,0 +1,1 @@
+**A server set_env order can use a secret the project holds.** Name it `secret://<scope>/<name>`: the machine's agent receives the value when it claims the order, and the order, its history and its report keep only the name. A name the project does not hold is refused `SERVER_COMMAND_SECRET_UNKNOWN`.
