@@ -72,12 +72,14 @@ async function usualLanguage() {
   return roomLanguage(room, []);
 }
 
+const VIETNAMESE =
+  'Anh ơi, đơn PN-0412 bị trùng phiếu nhập, kiểm tra giúp anh.|Dạ phiếu PN-0412 bị trùng, em đã ghi lại ạ.|Dạ phiếu PN-0418 bị trùng, em đã ghi lại ạ.'.split(
+    '|',
+  ); // i18n-allow: a Vietnamese writer and two replies
+
 describe('a reply is judged for language against the message it answers', () => {
   it('fails the language line on an English reply to a Vietnamese writer in an English room, and passes a Vietnamese one', async () => {
-    const [asked = '', inKind = ''] =
-      'Anh ơi, đơn PN-0412 bị trùng phiếu nhập, kiểm tra giúp anh.|Dạ phiếu PN-0412 bị trùng, em đã ghi lại ạ.'.split(
-        '|',
-      ); // i18n-allow: a Vietnamese writer and reply
+    const [asked = '', inKind = ''] = VIETNAMESE;
     expect(await usualLanguage()).toBe('en');
     expect(await judged(asked, inKind)).toMatchObject({ verdict: 'pass', failed: [] });
     const en = await judged(asked, 'I noted the duplicate receipt PN-0412.');
@@ -97,7 +99,7 @@ describe('a reply is judged for language against the message it answers', () => 
       verdict: 'pass',
       failed: [],
     });
-    const inVi = await judged(asked, 'Dạ phiếu PN-0418 bị trùng, em đã ghi lại ạ.'); // i18n-allow: a Vietnamese reply
+    const inVi = await judged(asked, VIETNAMESE[2] ?? '');
     expect(inVi).toMatchObject({ verdict: 'fail', failed: ['language'] });
     expect(inVi.findings[0]?.why).toContain("the room's usual language is no ground");
     expect(handed.at(-1)).toContain(`The message answered:\n${asked}`);

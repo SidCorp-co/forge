@@ -2998,7 +2998,6 @@
     "packages/core/src/support/master-voice-stale.ts": 21,
     "packages/core/src/support/master-voice-status.ts": 13,
     "packages/core/src/support/master-voice.ts": 19,
-    "packages/core/src/support/member-cap.test.ts": 2,
     "packages/core/src/support/member-cap.ts": 15,
     "packages/core/src/support/not-checked.ts": 23,
     "packages/core/src/support/one-raise.ts": 11,
