@@ -1,12 +1,15 @@
-// When a machine's infra agent last made its pass (ISS-1225 c7). The agent holds no machine identity
-// in a poll: each pass lists the project's approved commands (`?state=approved&limit=100`, no machine,
-// no page) under its own agent credential, so that listing is its heartbeat for the machines the
-// project is responsible for. A person's or a master's read of the history names a machine or a page
-// and does not count.
+// When a machine's infra agent last showed it holds the machine (ISS-1225 c7, ISS-2280). The agent
+// holds no machine identity in a poll: one agent runs per project, and each pass lists that
+// project's approved commands (`?state=approved&limit=100`, no machine, no page) under its own agent
+// credential. That listing is its heartbeat for every machine the project reaches: those it is
+// responsible for and those it runs a service on, since a shared cluster's responsible project
+// often has no agent of its own there. A person's or a master's read of the history names a machine
+// or a page and does not count. A claim or report of a command on a machine is that machine's proof
+// too: only the agent holding it claims there.
 
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { servers } from '../db/schema-servers.js';
+import { serverServices, servers } from '../db/schema-servers.js';
 
 /** A pass is not written twice inside this; the agent polls every few seconds. */
 export const HEARTBEAT_MIN_GAP_MS = 10_000;
@@ -19,18 +22,29 @@ export function isAgentPass(
   return agency === 'agent' && query.state === 'approved' && !query.server && !query.before;
 }
 
-/** Stamps the project's machines with this pass; a stamp younger than the gap is left as it is. */
+const unstamped = (now: Date) =>
+  sql`(${servers.agentSeenAt} IS NULL OR ${servers.agentSeenAt} < ${new Date(now.getTime() - HEARTBEAT_MIN_GAP_MS).toISOString()}::timestamptz)`;
+
+/** Stamps every machine the project reaches with this pass; a stamp younger than the gap is left as it is. */
 export async function recordAgentPass(projectId: string, now: Date = new Date()): Promise<number> {
-  const stale = new Date(now.getTime() - HEARTBEAT_MIN_GAP_MS);
+  const servicedHere = db
+    .select({ id: serverServices.serverId })
+    .from(serverServices)
+    .where(eq(serverServices.projectId, projectId));
   const rows = await db
     .update(servers)
     .set({ agentSeenAt: now })
     .where(
-      and(
-        eq(servers.projectId, projectId),
-        sql`(${servers.agentSeenAt} IS NULL OR ${servers.agentSeenAt} < ${stale.toISOString()}::timestamptz)`,
-      ),
+      and(or(eq(servers.projectId, projectId), inArray(servers.id, servicedHere)), unstamped(now)),
     )
     .returning({ id: servers.id });
   return rows.length;
+}
+
+/** Stamps the one machine a command was just claimed or reported on. */
+export async function recordAgentHold(serverName: string, now: Date = new Date()): Promise<void> {
+  await db
+    .update(servers)
+    .set({ agentSeenAt: now })
+    .where(and(eq(servers.name, serverName), unstamped(now)));
 }

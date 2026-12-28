@@ -20,6 +20,7 @@ import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.
 import { env } from '../lib/env.js';
 import { readTierFacts, tierDecisionFrom } from '../project-config/index.js';
 import { rowOf as accessRowOf } from './access-rows.js';
+import { recordAgentHold } from './agent-heartbeat.js';
 import { orderReach } from './approval.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
@@ -413,6 +414,7 @@ export async function claimCommand(
     const again = await rowOf(projectId, id);
     return { ok: false, refusals: [notReadyRefusal(id, again?.state ?? 'gone')] };
   }
+  await recordAgentHold(claimed.serverName, now);
   const [view] = await viewsOf([claimed]);
   if (!view) throw new Error('a claimed command has no view');
   // the order's params were typed by the door when it was ordered (`order-shapes.ts`), so the agent
@@ -475,6 +477,7 @@ export async function reportCommand(
     const again = await rowOf(projectId, id);
     return { ok: false, refusals: [notRunningRefusal(id, again?.state ?? 'gone')] };
   }
+  await recordAgentHold(done.serverName, now);
   const [command] = await viewsOf([done]);
   if (!command) throw new Error('a reported command has no view');
   return { ok: true, command };
