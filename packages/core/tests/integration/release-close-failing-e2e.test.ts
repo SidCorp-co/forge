@@ -6,8 +6,11 @@
  * - a release record over such an issue leaves it at `awaiting_release`, named in the record's
  *   `failed` with the criterion and the way on, while the rest of its roster closes;
  * - a finished batch closes through the same move, and leaves it the same way;
- * - an issue whose criteria are open, passing, or failed before its latest reopen still closes.
+ * - an issue whose criteria are open, passing, or failed before its latest reopen still closes;
+ * - a record's close writes no verdict no judge read, and its answer names each criterion of a
+ *   closed issue that no judge passed (ISS-2093, FB-1679: proxy v0.7.0 stamped ISS-34 passed).
  *
+ * @direct-test-of packages/core/src/issues/criteria/close-verdicts.ts
  * @direct-test-of packages/core/src/issues/release-close-failing.ts
  * @direct-test-of packages/core/src/issues/close-in-scope.ts
  * @direct-test-of packages/core/src/release-batch/recorded.ts
@@ -28,6 +31,7 @@ import {
 } from '../helpers/ecosystem-world.js';
 import {
   classAsCodeProperty,
+  completeIssueReadyRecord,
   createTestProject,
   createTestUser,
   rows,
@@ -100,7 +104,11 @@ const recordRelease = async (issueIds: string[], version: string) =>
       account: `adminhub-api ${version} deployed by its own pipeline; read live at /health.`,
     }),
     201,
-  ) as { closed: string[]; failed: Array<{ id: string; reason: string }> };
+  ) as {
+    closed: string[];
+    failed: Array<{ id: string; reason: string }>;
+    notJudged: Array<{ id: string; key: string; criteria: number[] }>;
+  };
 
 describe('a release closes no issue over a failing criterion (ISS-1397)', () => {
   it('leaves an issue whose criterion fails at awaiting_release, named in the record with the way on', async () => {
@@ -160,5 +168,47 @@ describe('a release closes no issue over a failing criterion (ISS-1397)', () => 
 
     expect(r).toMatchObject({ closed: [id], failed: [] });
     expect(await statusOf(id)).toBe('closed');
+  });
+});
+
+describe('a release record writes no verdict no judge read (ISS-2093)', () => {
+  const verdictsOn = (id: string) =>
+    rows<{ verdict: string }>(sql`SELECT verdict FROM criterion_verdicts WHERE issue_id = ${id}`);
+
+  it('closes an issue with no verdict leaving its criteria unjudged, names them, and takes a skip after', async () => {
+    const unjudged = await landed([]);
+    // its one criterion traces a requirement and is live, as proxy ISS-34's were
+    await completeIssueReadyRecord(projectId, ownerId, unjudged, seq);
+    const partly = await landed(['orders list the store', 'orders sort by store']);
+    await judged(partly, 1, 'pass');
+
+    const r = await recordRelease([unjudged, partly], '0.7.0');
+
+    expect(r.closed.sort()).toEqual([unjudged, partly].sort());
+    expect(await verdictsOn(unjudged)).toEqual([]);
+    expect(r.notJudged.map((n) => [n.id, n.criteria]).sort()).toEqual(
+      [
+        [unjudged, [1]],
+        [partly, [2]],
+      ].sort(),
+    );
+    expect(r.notJudged.every((n) => /^ISS-\d+$/.test(n.key))).toBe(true);
+    const skip = await call('owner', 'POST', `/api/issues/${unjudged}/verdicts`, {
+      criterion: 1,
+      verdict: 'skipped',
+      reason: 'No route on the release build: the credential lapsed.',
+      identity: { kind: 'commit', sha: SHA },
+      evidence: [],
+    });
+    expect(skip.status, JSON.stringify(skip.json)).toBe(201);
+  });
+
+  it('names nothing for an issue whose criteria all passed', async () => {
+    const met = await landed(['stores list their orders']);
+    await judged(met, 1, 'pass');
+
+    const r = await recordRelease([met], '0.7.1');
+
+    expect(r).toMatchObject({ closed: [met], failed: [], notJudged: [] });
   });
 });

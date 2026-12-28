@@ -430,7 +430,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         if (toStatus === 'closed' && closeMoves.moves.length > 0) {
           movedOut = await postMovedOut(tx, issue.id, by, closeMoves.moves);
         }
-        // the close is its builder's verdict where the project judges its own work: each traced criterion it did not move out, holding no verdict, is recorded passing at its landing
+        // the close is its builder's verdict where the project judges its own work: each traced criterion it did not move out, holding no verdict, is recorded passing at its landing; a release's close records none
         if (toStatus === 'closed' && !options.undo && closeRecordsVerdicts(closeJudge)) {
           await recordCloseVerdicts(tx, issue.id, { userId: by, agency: actorAgency(actor) });
         }

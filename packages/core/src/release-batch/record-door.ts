@@ -3,6 +3,7 @@
 
 import { resolveReleaseDeclaration } from './gate.js';
 import { recordPromotionRelease } from './promotion-release.js';
+import { notJudgedOf } from './record-not-judged.js';
 import { recordPerformedRelease } from './recorded.js';
 import { recordLanding } from './recorded-landing.js';
 import { refuseRelease } from './refuse.js';
@@ -23,7 +24,7 @@ function recordedVersion(sent: string | undefined): string {
 }
 
 async function recordEmptyRelease(
-  sent: Parameters<typeof recordRelease>[0],
+  sent: RecordSent,
   kind: string | null,
 ): Promise<Awaited<ReturnType<typeof recordPerformedRelease>>> {
   if (kind === 'no-release' || kind === 'promotion') {
@@ -45,13 +46,7 @@ async function recordEmptyRelease(
   return recordPerformedRelease({ ...sent, version: givenVersionOrRefuse(sent.version) });
 }
 
-/**
- * One release-record. Against a release that shipped and still carries a residue, it closes that
- * residue into it (ISS-928). With no production environment the landing is the delivery, under the
- * agent's version or one Forge cuts; anywhere else a release is the agent's record under the version
- * it shipped (owner, 2026-11-01), through its promotion where the project declares one.
- */
-export async function recordRelease(sent: {
+interface RecordSent {
   projectId: string;
   userId: string;
   issueIds: string[];
@@ -61,7 +56,24 @@ export async function recordRelease(sent: {
   providerRef?: string | undefined;
   branch?: string | undefined;
   sites?: SiteRecord[] | undefined;
-}) {
+}
+
+/**
+ * One release-record, its answer naming each criterion of an issue it closed that no judge passed
+ * (`record-not-judged.ts`, ISS-2093).
+ */
+export async function recordRelease(sent: RecordSent) {
+  const recorded = await recordReleaseOf(sent);
+  return { ...recorded, notJudged: await notJudgedOf(recorded.closed) };
+}
+
+/**
+ * Against a release that shipped and still carries a residue, it closes that residue into it
+ * (ISS-928). With no production environment the landing is the delivery, under the agent's version
+ * or one Forge cuts; anywhere else a release is the agent's record under the version it shipped
+ * (owner, 2026-11-01), through its promotion where the project declares one.
+ */
+async function recordReleaseOf(sent: RecordSent) {
   const { projectId } = sent;
   const declared = await resolveReleaseDeclaration(projectId);
   if (sent.issueIds.length === 0) return recordEmptyRelease(sent, declared?.kind ?? null);

@@ -70,7 +70,9 @@ const insertCloseVerdicts = (where: ReturnType<typeof sql>, by: ReturnType<typeo
 /**
  * Records the close's verdicts on `issueId`, inside the close's own transaction, after its move.
  * Returns how many it recorded. An issue whose mark names no whole commit records none: nothing names
- * the build the close met its criteria on, so they stay owed.
+ * the build the close met its criteria on, so they stay owed. Nor does a release's close (the issue
+ * claimed by a release run, as `close-in-scope.ts:inScopeGuard` reads it): the release record is
+ * no builder's word on any criterion, so what no judge read stays unjudged (ISS-2093).
  */
 export async function recordCloseVerdicts(
   tx: Tx,
@@ -80,7 +82,7 @@ export async function recordCloseVerdicts(
   const rows = rowsOf<{ issue_id: string }>(
     await tx.execute(
       insertCloseVerdicts(
-        sql`c.issue_id = ${issueId}`,
+        sql`c.issue_id = ${issueId} AND i.release_batch_run_id IS NULL`,
         sql`${closer.userId}::uuid, ${closer.agency}`,
       ),
     ),
