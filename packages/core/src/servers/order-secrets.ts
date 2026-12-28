@@ -1,4 +1,4 @@
-// A set_env order may name a project secret (`secret://<scope>/<name>`); its value rides beside the claim, never in the order or its report (ISS-2321 c12).
+// A set_env order, or an add_service's config file, may name a project secret (`secret://<scope>/<name>`); its value rides beside the claim, never in the order or its report (ISS-2321 c12, REQ-152 BC-8).
 
 import { isServerProjectSecret } from '@forge/contracts/servers';
 import { and, eq } from 'drizzle-orm';
@@ -10,11 +10,16 @@ import {
   machineValues,
   recordMachineDelivery,
 } from '../project-config/index.js';
+import { composeServiceRefs } from './compose-service.js';
 
 const FILTERED = '[FILTERED]';
 
 export function orderSecretRefs(action: string, params: unknown): string[] {
-  if (action !== 'set_env' || params === null || typeof params !== 'object') return [];
+  if (params === null || typeof params !== 'object') return [];
+  if (action === 'add_service') {
+    return [...new Set(composeServiceRefs(params as Record<string, unknown>))];
+  }
+  if (action !== 'set_env') return [];
   const envOf = (params as { env?: unknown }).env;
   if (envOf === null || typeof envOf !== 'object' || Array.isArray(envOf)) return [];
   const refs = Object.values(envOf).filter(
@@ -23,10 +28,15 @@ export function orderSecretRefs(action: string, params: unknown): string[] {
   return [...new Set(refs)];
 }
 
-const unknownRefusal = (refs: readonly string[], projectId: string, why: string): Refusal => ({
+const unknownRefusal = (
+  refs: readonly string[],
+  projectId: string,
+  why: string,
+  action: string,
+): Refusal => ({
   code: 'SERVER_COMMAND_SECRET_UNKNOWN',
-  path: '/params/env',
-  detail: `${refs.join(', ')}: ${why}. A set_env value secret://<scope>/<name> names a secret this project holds, which a person writes at PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> (a set_env order never carries the value itself); a secret the machine already holds is named secret://<name>. Nothing was ordered.`,
+  path: action === 'add_service' ? '/params/files' : '/params/env',
+  detail: `${refs.join(', ')}: ${why}. ${action === 'add_service' ? 'A config file' : 'A set_env value'} names secret://<scope>/<name>, a secret this project holds, which a person writes at PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> (an order never carries the value itself)${action === 'add_service' ? '' : '; a secret the machine already holds is named secret://<name>'}. Nothing was ordered.`,
 });
 
 export async function orderSecretFault(
@@ -38,7 +48,7 @@ export async function orderSecretFault(
   if (refs.length === 0) return null;
   const missing = await machineRefsMissing(projectId, refs);
   return missing.length > 0
-    ? unknownRefusal(missing, projectId, 'this project holds no such named secret')
+    ? unknownRefusal(missing, projectId, 'this project holds no such named secret', action)
     : null;
 }
 
@@ -57,7 +67,7 @@ export async function claimHandOver(
   if (refs.length === 0) return { ok: true, delivered: async () => ({}) };
   const read = await machineValues(row.projectId, refs);
   if (!read.ok) {
-    const refusal = unknownRefusal(read.refs, row.projectId, read.why);
+    const refusal = unknownRefusal(read.refs, row.projectId, read.why, row.action);
     await db
       .update(serverCommands)
       .set({ state: 'rejected', result: `${refusal.code}: ${refusal.detail}`, finishedAt: now })

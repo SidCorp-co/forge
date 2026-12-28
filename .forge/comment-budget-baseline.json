@@ -2759,7 +2759,6 @@
     "packages/core/src/servers/approvers.ts": 9,
     "packages/core/src/servers/broker-relay.ts": 20,
     "packages/core/src/servers/broker-routes.ts": 3,
-    "packages/core/src/servers/cards.ts": 3,
     "packages/core/src/servers/commands.ts": 29,
     "packages/core/src/servers/coolify-door.ts": 10,
     "packages/core/src/servers/grants.ts": 8,

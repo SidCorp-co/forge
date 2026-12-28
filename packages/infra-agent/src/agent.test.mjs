@@ -539,7 +539,30 @@ describe('ISS-2338: an exec reports its exit code, readable in the history after
     const run = async () => ({ code, stdout: 'done', stderr: '' });
     await createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run }).tick();
     expect(core.reports[0].after).toEqual({ exitCode: code, timedOut: false });
+    expect(core.reports[0].exitCode).toBe(code);
     expect(core.reports[0].ok).toBe(code === 0);
+  });
+
+  it('a succeeded exec reports its exit code as its own field, kept when core refuses the report and it is sent again without before and after (c3)', async () => {
+    const core = fakeCore(cmd({ action: 'exec', params: { target: 'hub-api', command: ['ls', '-la'] } }));
+    const fetch = async (url, init = {}) => {
+      if (new URL(url).pathname.endsWith('/report') && JSON.parse(init.body).after) {
+        core.reports.push({ refused: true });
+        return new Response(JSON.stringify({ code: 'SERVER_COMMAND_PARAM_SHAPE' }), { status: 422 });
+      }
+      return core.fetch(url, init);
+    };
+    const run = async () => ({ code: 0, stdout: 'total 0', stderr: '' });
+    await createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch, run, sleep: async () => {} }).tick();
+    const kept = core.reports[core.reports.length - 1];
+    expect(kept).toMatchObject({ ok: true, after: null, exitCode: 0 });
+  });
+
+  it('a status order started no process, so its report carries no exit code', async () => {
+    const core = fakeCore(cmd({ action: 'restart', params: { target: 'hub-api' } }));
+    const run = async () => ({ code: 0, stdout: '', stderr: '' });
+    await createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run }).tick();
+    expect(core.reports[0]).not.toHaveProperty('exitCode');
   });
 });
 

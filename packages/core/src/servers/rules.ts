@@ -209,18 +209,31 @@ export function emptyUpdateRefusal(): Refusal {
 
 export type CommandRoute = {
   state: 'approved' | 'waiting_approval';
-  mode: 'immediate' | 'auto' | null;
+  mode: 'immediate' | 'auto' | 'approved' | null;
 };
 
 /**
  * How an order is routed. A read, or a write on dev or stg, runs at once. A write on prod waits for
  * the approval permission holder, unless the orderer holds an active Auto grant for its cell.
  */
-export function routeOf(entry: { needsApproval: boolean }, hasActiveGrant: boolean): CommandRoute {
+export function routeOf(
+  entry: { needsApproval: boolean },
+  hasActiveGrant: boolean,
+  declarationApproved = false,
+): CommandRoute {
+  if (declarationApproved) return { state: 'approved', mode: 'approved' };
   if (!entry.needsApproval) return { state: 'approved', mode: 'immediate' };
   if (hasActiveGrant) return { state: 'approved', mode: 'auto' };
   return { state: 'waiting_approval', mode: null };
 }
+
+export const approvedThrough = (by?: { id: string; approverId: string | null }) =>
+  by
+    ? {
+        approverId: by.approverId,
+        decisionNote: `its declared read was approved in command ${by.id}`,
+      }
+    : {};
 
 export function unsupportedActionRefusal(
   serverName: string,

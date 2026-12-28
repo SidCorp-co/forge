@@ -695,14 +695,24 @@
     "by": "ISS-2038"
   },
   "POST /api/projects/:id/servers/commands": {
-    "hash": "6a5ef882237ef8b8",
+    "hash": "43feedebbf2c6723",
     "on": "2026-12-28",
-    "by": "ISS-2321"
+    "by": "ISS-2280"
   },
   "POST /api/projects/:id/servers/data-reads": {
     "hash": "236f15329b109d13",
     "on": "2026-12-23",
     "by": "ISS-1847"
+  },
+  "POST /api/projects/:id/servers/reads/:name": {
+    "hash": "3c15a5672b15db4e",
+    "on": "2026-12-28",
+    "by": "ISS-2280"
+  },
+  "POST /api/projects/:id/servers/reads/:name/approval": {
+    "hash": "e2305de9e2022a41",
+    "on": "2026-12-28",
+    "by": "ISS-2280"
   },
   "POST /api/projects/:id/servers/resolve": {
     "hash": "e9bd5f616522ce13",

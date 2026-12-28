@@ -26,6 +26,11 @@ import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
 import { kindsOf, viewsOf } from './command-views.js';
+import {
+  composeServiceOwnerFault,
+  serviceOrderedFor,
+  settleServiceRecord,
+} from './compose-service.js';
 import { dataReadFault } from './data-read-shape.js';
 import { execPathOf } from './exec-argv.js';
 import { storedArgvDenial } from './exec-denylist.js';
@@ -36,6 +41,7 @@ import { orderParamsFault } from './order-shapes.js';
 import { fittedObject, withheldFailure, withheldObject, withheldText } from './report-shapes.js';
 import {
   agentHeld,
+  approvedThrough,
   claimCutoff,
   commandUnknownRefusal,
   deployVersionRefusal,
@@ -195,8 +201,9 @@ export async function orderCommand(
   actor: CommandActor,
   request: ServerCommandRequest,
   now: Date = new Date(),
+  declared: { readName?: string; approvedIn?: { id: string; approverId: string | null } } = {},
 ): Promise<ServerOutcome<{ command: ServerCommandView }>> {
-  const found = await resolveServer(projectId, request.server, request.service);
+  const found = await resolveServer(projectId, request.server, serviceOrderedFor(request));
   if (!found.ok) return found;
   const { server, service } = found;
   const facts = await readTierFacts(projectId);
@@ -244,6 +251,7 @@ export async function orderCommand(
     paramsSizeFault(params, 'params') ??
     dataReadFault(request.action, params) ??
     orderParamsFault(server.kind, request.action, params) ??
+    (await composeServiceOwnerFault(projectId, server, service.name, request.action, params)) ??
     (await orderSecretFault(projectId, request.action, params));
   if (fault) return { ok: false, refusals: [fault] };
   // an approval act, or an argv that can write, is never Auto: no grant is looked for
@@ -262,7 +270,7 @@ export async function orderCommand(
           now,
         )
       : null;
-  const route = routeOf(entry, grant !== null);
+  const route = routeOf(entry, grant !== null, declared.approvedIn !== undefined);
   const [row] = await db
     .insert(serverCommands)
     .values({
@@ -279,6 +287,8 @@ export async function orderCommand(
       actorId: actor.id,
       actorAgency: actor.agency,
       grantId: grant?.id ?? null,
+      readName: declared.readName ?? null,
+      ...approvedThrough(declared.approvedIn),
       decidedAt: route.state === 'approved' ? now : null,
     })
     .returning();
@@ -437,6 +447,12 @@ export async function claimCommand(
   };
 }
 
+function exitCodeOf(report: ServerCommandReport): number | null {
+  if (report.exitCode !== undefined) return report.exitCode;
+  const inAfter = report.after?.exitCode;
+  return Number.isInteger(inAfter) ? (inAfter as number) : null;
+}
+
 /** The infra agent's result: the before and after it saw and what happened, under core's signature. */
 export async function reportCommand(
   projectId: string,
@@ -468,17 +484,22 @@ export async function reportCommand(
   const at = (field: string) => ({ kind, action: row.action, field });
   const kept = (given: Record<string, unknown> | null | undefined, field: string) =>
     given ? fittedObject(withheldObject(given, at(field)), at(field)) : null;
-  const [done] = await db
-    .update(serverCommands)
-    .set({
-      state: report.ok ? 'succeeded' : 'failed',
-      before: kept(report.before, 'before'),
-      after: kept(report.after, 'after'),
-      result: (report.ok ? withheldText : withheldFailure)(report.result, at('result')),
-      finishedAt: now,
-    })
-    .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'running')))
-    .returning();
+  const done = await db.transaction(async (tx) => {
+    const [reported] = await tx
+      .update(serverCommands)
+      .set({
+        state: report.ok ? 'succeeded' : 'failed',
+        before: kept(report.before, 'before'),
+        after: kept(report.after, 'after'),
+        result: (report.ok ? withheldText : withheldFailure)(report.result, at('result')),
+        exitCode: exitCodeOf(report),
+        finishedAt: now,
+      })
+      .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'running')))
+      .returning();
+    if (reported) await settleServiceRecord(tx, reported);
+    return reported;
+  });
   if (!done) {
     const again = await rowOf(projectId, id);
     return { ok: false, refusals: [notRunningRefusal(id, again?.state ?? 'gone')] };

@@ -39,6 +39,14 @@ export const SERVERS_REST_CARDS = {
         when: 'a command has to run in a service (a migration, a script, a look at a file)',
         do: 'order exec with params.command as words: a read-only argv (ls, tail, migrate:status, --version) runs at once, any other waits for a person who sees it; a credential in it is refused SERVER_COMMAND_PARAM_SECRET, and migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / SERVER_COMMAND_ARGV_DENYLISTED, whoever approves',
       },
+      {
+        when: 'the project needs a new service on a docker machine (a monitoring agent)',
+        do: 'order add_service with params { name, image, ports?, volumes?, files?: [{ path, mount, content }] }, each secret in a file named secret://scope/name; a prod machine waits for a person. Once it succeeds the service is the project’s: later orders name it as service, with the target its result names',
+      },
+      {
+        when: 'a service an add_service created has to go',
+        do: 'order remove_service with params { name }: its container, files and record go; a service no add created is refused SERVER_SERVICE_NOT_ADDED, and a prod machine waits for a person',
+      },
     ],
     practice: [
       'Each action takes only its typed fields, no free text; a refusal (SERVER_COMMAND_PARAM_SHAPE) names the kind, action, field and legal shapes. set_env values are typed (number, boolean, enum, URL, path, host, IP list, image, secret://name, secret://scope/name); set_command and exec take any argv.',
@@ -78,6 +86,53 @@ export const SERVERS_REST_CARDS = {
     redFlag:
       'Ordering exec to run a query, or asking a person for a dump, for what one of these reads answers.',
     scenarios: ['a master asked for a shell to read a site’s status'],
+    family: 'setup',
+    audience: ['master'],
+  },
+  'POST /api/projects/:id/servers/reads/:name': {
+    purpose:
+      'Runs an app-level read the project declared for its own service (an artisan or ops read) by name, read-only, answered in the call with the output scrubbed.',
+    situations: [
+      {
+        when: 'a production question needs a look from inside the app (a queue size, a pool check)',
+        do: 'GET /api/projects/:id/servers/reads lists the declared names and what each reads; POST the name with an empty body',
+      },
+      {
+        when: 'the read you need is not declared',
+        do: 'the refusal SERVER_READ_UNDECLARED lists the declared names; a project admin adds one under `serviceReads` in the project document, and an argv the exec door never runs is refused there',
+      },
+      {
+        when: 'a read is listed with approval needed (its argv is off the read-only form, a project’s own artisan command)',
+        do: 'POST /api/projects/:id/servers/reads/:name/approval once: the machine’s approvers approve that declaration, and every run after runs at once; until then a run is refused SERVER_READ_NOT_APPROVED naming them, and a changed declaration asks again',
+      },
+    ],
+    practice: [
+      'It takes no argument: the argv is the declaration’s, so nothing you send reaches the command.',
+      'Each run is a history row naming the read, who ran it, the service, its outcome and exit code; `cut` names what the output limit left out.',
+    ],
+    example: {},
+    redFlag:
+      'Handing a person a probe script, or ordering an exec, for what a declared read answers.',
+    scenarios: ['a master asked to re-check a production symptom from inside the app'],
+    family: 'setup',
+    audience: ['master'],
+  },
+  'POST /api/projects/:id/servers/reads/:name/approval': {
+    purpose:
+      'Asks the machine’s approvers once to approve a declared read off the read-only form; once approved, each run of it as written runs at once.',
+    situations: [
+      {
+        when: 'a declared read is listed with approval needed, or its run was refused SERVER_READ_NOT_APPROVED',
+        do: 'POST it with an empty body: one exec of it waits for the approvers the answer names, and asking again answers the same one; a read on the read-only form is refused SERVER_READ_NEEDS_NO_APPROVAL',
+      },
+    ],
+    practice: [
+      'The approval is of the declaration as written: a changed argv, target or container asks again.',
+      'The approved request is the first run; it is on the service history like any run.',
+    ],
+    example: {},
+    redFlag: 'Ordering the argv as an exec for each run, which waits for a person every time.',
+    scenarios: ['a master’s declared read is the project’s own artisan command'],
     family: 'setup',
     audience: ['master'],
   },

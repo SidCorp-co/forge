@@ -292,7 +292,7 @@ export async function writeProjectDocument(input: {
         const held = reread(projectDocumentSchema, current, `project document of ${projectId}`);
         refusals.push(...(await agentDocumentRefusals(projectId, held.document, document)));
       }
-      return refusals;
+      return [...refusals, ...(await projectConfigPorts().serviceReadFaults(projectId, document))];
     },
     warn: async (document) => [
       ...productionWarningsOf(document, await drizzleConfigStore.listActiveBindings(projectId)),

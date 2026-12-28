@@ -53,6 +53,8 @@ export const SERVER_WRITE_ACTIONS = [
 	"deploy",
 	"backup_db",
 	"rollback",
+	"add_service",
+	"remove_service",
 ] as const;
 /**
  * Acts that wait for the approval permission holder on EVERY environment, dev and stg included, and
@@ -123,6 +125,8 @@ const WRITE_ACTION_KINDS: Record<
 	deploy: ["docker", "k8s", "coolify", "host"],
 	backup_db: ["docker", "k8s", "coolify"],
 	rollback: ["docker", "k8s", "coolify"],
+	add_service: ["docker"],
+	remove_service: ["docker"],
 };
 
 export type ServerActionEntry = {
@@ -186,6 +190,9 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_COMMAND_SECRET_UNKNOWN",
 	"SERVER_COMMAND_ARGV_DENYLISTED",
 	"SERVER_DATA_READ_UNLISTED",
+	"SERVER_READ_UNDECLARED",
+	"SERVER_READ_NOT_APPROVED",
+	"SERVER_READ_NEEDS_NO_APPROVAL",
 	"SERVER_COMMAND_VERSION_INVALID",
 	"SERVER_COMMAND_UNKNOWN",
 	"SERVER_COMMAND_NOT_WAITING",
@@ -236,6 +243,7 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_SERVICE_NAME_TAKEN",
 	"SERVER_SERVICE_PROJECT_UNKNOWN",
 	"SERVER_SERVICE_PROD_HELD",
+	"SERVER_SERVICE_NOT_ADDED",
 	"AGENT_BROKER_GRANT_UNKNOWN",
 	"AGENT_BROKER_GRANT_NOT_APP_TOKEN",
 	"AGENT_BROKER_GRANT_NOT_YOURS",
@@ -259,6 +267,9 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_COMMAND_NOT_WAITING: 409,
 	SERVER_COMMAND_NOT_READY: 409,
 	SERVER_COMMAND_SECRET_UNKNOWN: 409,
+	SERVER_READ_UNDECLARED: 404,
+	SERVER_READ_NOT_APPROVED: 409,
+	SERVER_READ_NEEDS_NO_APPROVAL: 409,
 	SERVER_COMMAND_NOT_RUNNING: 409,
 	SERVER_COMMAND_SIGNATURE_MISMATCH: 403,
 	SERVER_COMMAND_GRANT_ENDED: 409,
@@ -295,6 +306,7 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_SERVICE_NAME_TAKEN: 409,
 	SERVER_SERVICE_PROJECT_UNKNOWN: 404,
 	SERVER_SERVICE_PROD_HELD: 403,
+	SERVER_SERVICE_NOT_ADDED: 409,
 	AGENT_BROKER_GRANT_UNKNOWN: 404,
 	AGENT_BROKER_GRANT_NOT_APP_TOKEN: 409,
 	AGENT_BROKER_GRANT_NOT_YOURS: 403,
@@ -530,10 +542,11 @@ export const serverCommandReportSchema = z.strictObject({
 	before: jsonObject.nullable().optional(),
 	after: jsonObject.nullable().optional(),
 	result: z.string().trim().min(1).max(SERVER_COMMAND_LIMITS.resultChars),
+	exitCode: z.number().int().min(-1).max(255).optional(),
 });
 export type ServerCommandReport = z.infer<typeof serverCommandReportSchema>;
 export const SERVER_COMMAND_REPORT_SHAPE =
-	"{ signature: the 64 hex characters the claim returned, ok: boolean, before?: object, after?: object, result: what happened, up to 4000 characters }";
+	"{ signature: the 64 hex characters the claim returned, ok: boolean, before?: object, after?: object, result: what happened, up to 4000 characters, exitCode?: the exit code of the process it started, -1 to 255 }";
 
 export type ServerCommandView = {
 	id: string;
@@ -559,6 +572,8 @@ export type ServerCommandView = {
 	before: Record<string, unknown> | null;
 	after: Record<string, unknown> | null;
 	result: string | null;
+	exitCode: number | null;
+	read: string | null;
 	createdAt: string;
 	decidedAt: string | null;
 	finishedAt: string | null;
@@ -1084,4 +1099,67 @@ export type ServerParityResponse = {
 	/** True when every target is carried with no gap: the tool it replaces can be switched off for them. */
 	complete: boolean;
 	targets: ServerParityRow[];
+};
+
+
+export const SERVER_DECLARED_READ_LIMITS = {
+	reads: 30,
+	outputChars: SERVER_COMMAND_LIMITS.resultChars,
+} as const;
+
+export const SERVER_DECLARED_READ_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+
+export const serverDeclaredReadSchema = z.strictObject({
+	name: z.string().regex(SERVER_DECLARED_READ_NAME),
+	server: nameField,
+	service: nameField,
+	summary: z.string().trim().min(3).max(200),
+	command: z.array(z.string().min(1).max(500)).min(1).max(40),
+	target: z.string().trim().min(1).max(200).optional(),
+	container: nameField.optional(),
+});
+export type ServerDeclaredRead = z.infer<typeof serverDeclaredReadSchema>;
+
+export const SERVER_DECLARED_READ_APPROVALS = [
+	"none",
+	"needed",
+	"waiting",
+	"approved",
+] as const;
+export type ServerDeclaredReadApproval =
+	(typeof SERVER_DECLARED_READ_APPROVALS)[number];
+export type ServerDeclaredReadView = {
+	name: string;
+	server: string;
+	service: string;
+	summary: string;
+	approval: ServerDeclaredReadApproval;
+};
+export type ServerDeclaredReadListResponse = {
+	reads: ServerDeclaredReadView[];
+	howToDeclare: string | null;
+};
+
+export const serverDeclaredReadRunSchema = z.strictObject({});
+export const SERVER_DECLARED_READ_RUN_SHAPE =
+	"{} (the read is the project's declared one, run as declared; it takes no argument)";
+
+export type ServerDeclaredReadRunResponse = {
+	read: string;
+	commandId: string;
+	server: string;
+	service: string;
+	state: ServerCommandState;
+	exitCode: number | null;
+	output: string | null;
+	outputLimit: number;
+	cut: string | null;
+	finishedAt: string | null;
+};
+
+export type ServerDeclaredReadApprovalResponse = {
+	read: string;
+	commandId: string;
+	state: ServerCommandState;
+	approvers: string[];
 };

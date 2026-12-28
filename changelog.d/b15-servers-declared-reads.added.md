@@ -1,0 +1,1 @@
+**Declared app-level reads.** A project names read-only reads for its own services under `serviceReads`; its master lists them and runs one by name, answered scrubbed and recorded on the service history. A read that could write is refused when declared.

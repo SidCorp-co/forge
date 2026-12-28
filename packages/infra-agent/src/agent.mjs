@@ -6,6 +6,7 @@
 
 import { dropAccess, mintAccess } from './access.mjs';
 import { brokerActions } from './broker.mjs';
+import { withAddedServices } from './compose-service.mjs';
 import { coolifyActions } from './coolify.mjs';
 import { dockerActions } from './docker.mjs';
 import { digestOfFile, runFile, runToFile } from './exec.mjs';
@@ -23,6 +24,11 @@ const SECRET_KEY = /secret|passw|token|credential|private[_-]?key|api[_-]?key|au
 const RESULT_MAX = 4000;
 const REPORT_RETRY_MS = [2_000, 5_000, 15_000, 30_000, 60_000, 120_000, 240_000, 300_000, 300_000, 300_000, 120_000];
 const ORDER_BOUND_MS = 20 * 60_000;
+
+export function exitCodeOf(outcome) {
+  const code = outcome?.after?.exitCode;
+  return Number.isInteger(code) && code >= -1 && code <= 255 ? { exitCode: code } : {};
+}
 
 /** An object safe to report: keys named like a secret dropped, strings scrubbed, shape kept. */
 export function reportable(value, held) {
@@ -74,7 +80,7 @@ export function createAgent(config, deps = {}) {
     const executor = EXECUTORS[server.kind];
     const action = executor?.[command.action];
     if (!executor || typeof action !== 'function') throw unsupported(server.kind, command.action);
-    const ctx = { server: scopeToService(server, command.service), mode: command.mode, env, projectId: command.projectId, params: command.params ?? {}, run, toFile, digest, fetch: fetchImpl, now };
+    const ctx = { server: scopeToService(withAddedServices(server), command.service), mode: command.mode, env, projectId: command.projectId, params: command.params ?? {}, run, toFile, digest, fetch: fetchImpl, now };
     return action(ctx);
   }
 
@@ -125,6 +131,7 @@ export function createAgent(config, deps = {}) {
       before: outcome.before ? reportable(outcome.before, secrets) : null,
       after: outcome.after ? reportable(outcome.after, secrets) : null,
       result: tailChars(scrub(outcome.result || '(no output)', secrets), RESULT_MAX),
+      ...exitCodeOf(outcome),
     };
     let sent = await reportUntilAccepted(project, command.id, report);
     if (!sent.ok) log(`report ${command.id} refused: ${sent.status} ${sent.text.slice(0, 200)}`);
@@ -135,7 +142,7 @@ export function createAgent(config, deps = {}) {
   async function reportBare(project, id, report, refused) {
     const code = refused.data?.code ?? refused.data?.refusals?.[0]?.code ?? `HTTP_${refused.status}`;
     const note = `AGENT_REPORT_REFUSED: core refused this order's report (${code}), so its before and after are not kept`;
-    const bare = { signature: report.signature, ok: report.ok, before: null, after: null, result: tailChars(`${report.result}\n${note}`, RESULT_MAX) };
+    const bare = { signature: report.signature, ok: report.ok, before: null, after: null, result: tailChars(`${report.result}\n${note}`, RESULT_MAX), ...(report.exitCode === undefined ? {} : { exitCode: report.exitCode }) };
     const sent = await reportUntilAccepted(project, id, bare);
     if (!sent.ok) log(`report ${id} without before and after refused: ${sent.status} ${sent.text.slice(0, 200)}`);
     return sent;
@@ -268,7 +275,7 @@ export function createAgent(config, deps = {}) {
 
   /** One session line, run under the same guards as a named command: a kubectl argv through its classifier, an exec through the executor's own. */
   async function executeLine(server, order, mode) {
-    const scoped = scopeToService(server, order.service);
+    const scoped = scopeToService(withAddedServices(server), order.service);
     const ctx = { server: scoped, mode, env, params: {}, run, toFile, digest, fetch: fetchImpl, now };
     if (order.kind === 'kubectl') {
       if (server.kind !== 'k8s') throw new AgentRefusal('AGENT_SESSION_LINE_KIND', `a kubectl line is for a k8s machine; ${server.name} is ${server.kind}`);

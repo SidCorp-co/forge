@@ -17,6 +17,7 @@ import {
 } from '@forge/contracts/servers';
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   check,
   index,
@@ -95,6 +96,9 @@ export const serverServices = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     environment: text('environment', { enum: SERVER_ENVIRONMENTS }),
+    addedByCommandId: uuid('added_by_command_id').references((): AnyPgColumn => serverCommands.id, {
+      onDelete: 'set null',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
@@ -146,6 +150,8 @@ export const serverCommands = pgTable(
     before: jsonb('before').$type<Record<string, unknown>>(),
     after: jsonb('after').$type<Record<string, unknown>>(),
     result: text('result'),
+    exitCode: integer('exit_code'),
+    readName: text('read_name'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     /** When the infra agent took it to run; a claim with no report within the lease is closed failed. */

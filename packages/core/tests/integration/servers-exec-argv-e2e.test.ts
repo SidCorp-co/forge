@@ -29,6 +29,7 @@ type View = {
   approver: { id: string } | null;
   after: Record<string, unknown> | null;
   result: string | null;
+  exitCode: number | null;
 };
 
 const base = () => `/api/projects/${projectId}/servers/commands`;
@@ -109,6 +110,7 @@ describe('each planted exec argv takes its own path on a prod machine (criterion
       actor: { id: agentId, agency: 'agent' },
       approver: null,
       after: { exitCode: 0, timedOut: false },
+      exitCode: 0,
     });
     expect(row?.result).toContain('2026_12_01_create_items  Yes');
     expect(row?.result).not.toContain('Zq7fakePw41xyz');
@@ -156,6 +158,47 @@ describe('each planted exec argv takes its own path on a prod machine (criterion
     expect(body).toContain('secret://<name>');
     expect(body).not.toContain('Zq7fakePw41');
     expect(await count()).toBe(before);
+  });
+});
+
+describe('every run keeps its exit code as its own field, read back afterwards (criterion 3)', () => {
+  async function ran(report: Record<string, unknown>) {
+    const res = await exec(['ls', '-la', '/var/www']);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const id = (res.body.command as View).id;
+    expect((res.body.command as View).exitCode).toBeNull();
+    const claim = await api(agent, 'POST', `${base()}/${id}/claim`, {});
+    expect(claim.status, JSON.stringify(claim.body)).toBe(200);
+    const done = await api(agent, 'POST', `${base()}/${id}/report`, {
+      signature: claim.body.signature,
+      ...report,
+    });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    return history(id);
+  }
+
+  it('a succeeded exec reads its exit code 0, not only its state', async () => {
+    const row = await ran({ ok: true, exitCode: 0, result: 'total 0' });
+    expect(row).toMatchObject({ state: 'succeeded', exitCode: 0 });
+  });
+
+  it('a failed exec reads its exit code as a number, not only inside its result text', async () => {
+    const row = await ran({
+      ok: false,
+      exitCode: 2,
+      result: 'exec in api-0 exited 2: no such file',
+    });
+    expect(row).toMatchObject({ state: 'failed', exitCode: 2 });
+  });
+
+  it('an agent that reported the code only in after still has it read as the field', async () => {
+    const row = await ran({ ok: true, after: { exitCode: 0, timedOut: false }, result: 'total 0' });
+    expect(row).toMatchObject({ state: 'succeeded', exitCode: 0 });
+  });
+
+  it('a report naming no exit code reads null, never a guessed 0', async () => {
+    const row = await ran({ ok: true, result: 'total 0' });
+    expect(row).toMatchObject({ state: 'succeeded', exitCode: null });
   });
 });
 

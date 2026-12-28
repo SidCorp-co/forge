@@ -4,12 +4,14 @@
 // root fills them at boot (`provideProjectOrg` is the pattern).
 
 import type { ReviewRunDeclaration } from '@forge/contracts/agent-sessions';
+import type { ServerDeclaredRead } from '@forge/contracts/servers';
 import type { SupportReadResult, SupportReadSecret } from '@forge/contracts/support';
 import type { TeachingText } from '@forge/contracts/teaching';
 import type { VariableAskKind } from '@forge/contracts/variables';
 import type { Tx } from '../db/client.js';
 import { portSlot } from '../lib/port-slot.js';
 import type { PatPrincipal } from '../middleware/require-pat.js';
+import type { ApiRefusal } from './documents.js';
 import type { DecisionNamingProduction } from './variables-rules.js';
 
 export interface SecretResolveAudit {
@@ -75,6 +77,10 @@ type JobCredentialRead =
 
 interface ProjectConfigPorts {
   tierPolicyInForce(projectId: string): Promise<TeachingText | null>;
+  serviceReadFaults(
+    projectId: string,
+    document: { serviceReads?: readonly ServerDeclaredRead[] | undefined },
+  ): Promise<ApiRefusal[]>;
   serversHeld(projectId: string): Promise<{ name: string; environment: string }[]>;
   askOf(
     projectId: string,

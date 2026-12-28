@@ -383,6 +383,18 @@ bring the service up with it.
   keeps the image it replaces as the rollback image, then pulls and brings up. A `deploy` without `version` drops the
   pin, so the compose file's own tag rules again.
 - `rollback` is unchanged: it runs the kept image, and the pin and variables stay in the file.
+- `add_service { name, image, ports?, volumes?, files? }` adds a new compose service of the project (REQ-152 BC-8). Each
+  file's `secret://<scope>/<name>` is replaced by the value core handed at claim, written mode 0600 under
+  `<envDir>/services/<compose project>-<name>/files/` and mounted read-only; the service gets its own `compose.json` there,
+  in the scope's compose project (`forge-<slug>` with the scope's label, for a label scope), and is brought up. A service
+  that already stands fails `AGENT_SERVICE_EXISTS`, a reference without its value `AGENT_PROJECT_VALUE_NOT_HANDED`, both
+  before anything is written; one that does not come up has its container and files removed. The result names files,
+  never values. On success a `forge-service.json` ledger beside its `compose.json` makes its container
+  (`<compose project>-<name>-1`) a target of the machine, and a service of its own where the config lists `services`, so
+  later orders reach it with no config edit; core records it as a service of the project.
+- `remove_service { name }` stops and removes a service an `add_service` created (`docker compose rm --stop --force`)
+  and then its folder, files and ledger included. A service without that ledger fails `AGENT_SERVICE_NOT_ADDED`
+  with nothing run; a container that will not go fails the order and keeps the files, so it can be ordered again.
 
 ## Logs and stopping
 

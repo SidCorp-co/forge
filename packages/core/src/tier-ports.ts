@@ -5,12 +5,13 @@
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
 import { provideTierPolicyPorts, textInForce } from './knowledge/index.js';
 import { tierPolicyLooseningRefusals, tierPolicyUnknownRefusals } from './project-config/index.js';
-import { serversOfProject } from './servers/index.js';
+import { serversOfProject, serviceReadFaults } from './servers/index.js';
 
-/** What project-config's own ports read for a tier. */
+/** What project-config's own ports read of servers: a tier's machines, and whether a declared read stands. */
 export const TIER_READS = {
   tierPolicyInForce: (projectId: string) => textInForce(projectId, TIER_POLICY_SLUG),
   serversHeld: serversOfProject,
+  serviceReadFaults,
 };
 
 export function provideTierPorts(): void {
