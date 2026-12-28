@@ -1,7 +1,4 @@
-// The one judgement of a store track write (ISS-2341), for both doors that take one: the master's
-// PUT /api/projects/:id/store-tracks and a room agent's support.store_track. A write naming no app, a
-// store that is neither play nor app_store, or a track its store does not have is refused by that name,
-// with the valid shape, and nothing is written.
+// The one judgement of a store track write (ISS-2341) for the master's PUT and the room's store_track.
 
 import type { Refusal } from '@forge/contracts/refusal';
 import {
@@ -19,13 +16,11 @@ const CODE_AT: Readonly<Record<string, StoreTrackRefusalCode>> = {
   track: 'STORE_TRACK_TRACK_UNKNOWN',
 };
 
-/** A sent field as its refusal says it: left out, or the value as written. */
 function sent(data: unknown, field: string): string {
   const value = typeof data === 'object' && data !== null ? Reflect.get(data, field) : undefined;
   return value === undefined || value === '' ? 'left out' : JSON.stringify(value);
 }
 
-/** One refusal per fault, each at its field and each saying the whole valid shape. */
 export function storeTrackRefusals(issues: readonly z.core.$ZodIssue[], data: unknown): Refusal[] {
   return issues.map((i) => {
     const field = String(i.path[0] ?? '');
@@ -42,7 +37,6 @@ export function storeTrackRefusals(issues: readonly z.core.$ZodIssue[], data: un
 
 export type Judged = { ok: true; value: StoreTrackWrite } | { ok: false; refusals: Refusal[] };
 
-/** The write as sent, judged whole: its value, or every fault by name. */
 export function judgeStoreTrack(body: unknown): Judged {
   const parsed = storeTrackWriteSchema.safeParse(body);
   return parsed.success

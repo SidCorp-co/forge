@@ -40,7 +40,7 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     situation:
       'a member asks whether Orvio 1.0.2 is out yet, and the releases read shows no server release carrying it',
     bad: 'Orvio 1.0.2 is not released yet: could you promote it to production?',
-    good: "read support.releases' storeTracks: Orvio 1.0.2 stands on play production at 100% since 2026-12-14, so say it is out and ask no promotion",
+    good: 'read storeTracks in support.system: Orvio 1.0.2 stands on play production at 100% since 2026-12-14, so say it is out and ask no promotion',
     teaches: [/storeTracks/, /is public, so say it is live and ask no promotion/i],
   },
   {

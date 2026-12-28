@@ -1,6 +1,5 @@
 // @direct-test-of packages/core/src/store-tracks/judge.ts
-// ISS-2341 criterion 5: a store track write naming no app, an unknown store or an unknown track is
-// refused by that name, with the valid shape, and a whole write passes. Planted with the Orvio write.
+// ISS-2341 c5: no app, an unknown store or an unknown track is refused by name with the valid shape.
 
 import { describe, expect, it } from 'vitest';
 import { judgeStoreTrack } from './judge.js';

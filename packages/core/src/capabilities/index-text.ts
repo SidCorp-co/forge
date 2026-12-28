@@ -102,7 +102,7 @@ export function holdingsLines(holdings: Holdings, audience: CapabilityAudience):
 
 export const STORE_TRACKS_DOOR = {
   master: 'GET projects/:id/store-tracks',
-  room: 'support.releases',
+  room: 'support.system',
 };
 
 export function storeTrackWords(t: StoreTrackState): string {

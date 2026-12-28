@@ -1,7 +1,4 @@
-// A room agent's write of a store track (ISS-2341): the same write a master sends to
-// PUT /api/projects/:id/store-tracks, with the thread it was said in. Its app, store and track are read
-// as sent and judged by the store track door itself, so a wrong one is refused by its own name
-// (STORE_TRACK_APP_MISSING, _STORE_UNKNOWN, _TRACK_UNKNOWN) with the valid shape, never a bare type fault.
+// A room agent's store track write (ISS-2341): app, store and track judged by the store track door itself.
 
 import { z } from "zod";
 import {

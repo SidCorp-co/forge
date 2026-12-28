@@ -1,8 +1,4 @@
-// A room agent writes what a mobile app of its project is on in a store track (ISS-2341, FB-1700),
-// a release made outside Forge included, where a person says it or a store read shows it. It runs the
-// store track door's own judgement and write (`store-tracks/index.ts`), the twin of the master's
-// PUT /api/projects/:id/store-tracks: a write naming no app, an unknown store or an unknown track is
-// refused by that name with the valid shape, and nothing is written. No server release is touched.
+// A room agent writes a store track (ISS-2341, FB-1700) through the store track door's judgement and write.
 
 import type { SupportStoreTrackRequest } from '@forge/contracts/support-store-track';
 import { judgeStoreTrack, writeStoreTrack } from '../store-tracks/index.js';

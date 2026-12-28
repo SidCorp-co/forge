@@ -1,6 +1,4 @@
-// ISS-2341 (REQ-159), owned by the `store-tracks` domain: what each mobile app of a project is on in
-// each store track, one row per app, store and track. No column points at a release: a store track is
-// kept apart from the project's server release sequence.
+// ISS-2341 (REQ-159), owned by `store-tracks`: no column points at a release, kept apart from them.
 
 import { STORE_TRACKS, STORES } from '@forge/contracts/store-tracks';
 import { sql } from 'drizzle-orm';

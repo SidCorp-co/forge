@@ -1,6 +1,4 @@
-// The store tracks a project holds (ISS-2341): one row per app, store and track, replaced on each write.
-// It reads and writes `store_tracks` alone, so writing a store state creates, moves or renumbers no
-// server release of the project.
+// The store tracks of a project (ISS-2341): it touches `store_tracks` alone, so no server release moves.
 
 import {
   PUBLIC_TRACK,
@@ -41,7 +39,6 @@ function stateOf(row: Row): StoreTrackState {
   };
 }
 
-/** Every store track of the project: by app, then store, then the track's place in its store. */
 export async function listStoreTracks(projectId: string): Promise<StoreTrackState[]> {
   const rows = await db
     .select()
@@ -58,10 +55,6 @@ export async function listStoreTracks(projectId: string): Promise<StoreTrackStat
     );
 }
 
-/**
- * The state of one app on one store track, replacing what stood there. An app is matched by its name
- * without regard to case, and keeps the spelling it was first written with.
- */
 export async function writeStoreTrack(
   projectId: string,
   write: StoreTrackWrite,

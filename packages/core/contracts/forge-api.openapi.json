@@ -59787,7 +59787,7 @@
         ],
         "x-forge-permission": {
           "on": {
-            "resolved": "the project the path names"
+            "param": "id"
           },
           "permission": "project.read"
         },
@@ -59914,7 +59914,7 @@
         ],
         "x-forge-permission": {
           "on": {
-            "resolved": "the project the path names"
+            "param": "id"
           },
           "permission": "project.write"
         },

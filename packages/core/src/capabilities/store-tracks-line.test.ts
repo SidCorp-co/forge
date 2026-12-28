@@ -1,8 +1,5 @@
 // @direct-test-of packages/core/src/capabilities/index-text.ts
-// ISS-2341 criteria 3 and 4, replayed on the Orvio case (FB-1700): with Orvio 1.0.2 recorded on Play
-// production since 2026-12-14, the index a master's orientation and a room's brief both carry says it is
-// public, names the door to read every track, and teaches reading it before calling a build unreleased
-// or asking for a promotion. A project that records no store track carries no line.
+// ISS-2341 c3 and c4 on the Orvio case (FB-1700): the index a master and a room agent read says 1.0.2 is public.
 
 import { describe, expect, it } from 'vitest';
 import { agentGuides } from './for-prompt.js';
@@ -44,7 +41,7 @@ describe('the store tracks a master and a room agent read (ISS-2341)', () => {
 
   it('points a room agent at its releases read, never a REST path', () => {
     const line = storeTracksLine(ORVIO_TRACKS, 'room') ?? '';
-    expect(line).toContain('support.releases');
+    expect(line).toContain('support.system');
     expect(line).not.toContain('projects/');
   });
 
