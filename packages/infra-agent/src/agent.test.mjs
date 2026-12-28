@@ -533,6 +533,16 @@ describe('ISS-2189: an exec result longer than the shown limit says it was cut',
   });
 });
 
+describe('ISS-2338: an exec reports its exit code, readable in the history afterwards', () => {
+  it.each([0, 3])('reports exit %i as after.exitCode', async (code) => {
+    const core = fakeCore(cmd({ action: 'exec', params: { target: 'hub-api', command: ['php', 'artisan', 'catalog:sync'] } }));
+    const run = async () => ({ code, stdout: 'done', stderr: '' });
+    await createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run }).tick();
+    expect(core.reports[0].after).toEqual({ exitCode: code, timedOut: false });
+    expect(core.reports[0].ok).toBe(code === 0);
+  });
+});
+
 describe('coolify: the API token is the host’s and never reported', () => {
   it('restarts an application with the host’s token and says nothing of it', async () => {
     const core = fakeCore(cmd({ server: 'sso', environment: 'dev', action: 'restart', params: { target: 'app-uuid' } }));
