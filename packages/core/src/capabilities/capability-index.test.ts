@@ -17,6 +17,7 @@ import {
   type IndexedGuide,
   indexGaps,
 } from './index-text.js';
+import { ORVIO_TRACKS } from './orvio-tracks.fixture.js';
 
 const PROJECT = 'd1bb4907-74d9-4228-85ff-76121523af7d';
 
@@ -31,6 +32,7 @@ const HELD: Holdings = {
     { name: 'live', tier: 'production', url: 'https://growth.example.test', testing: 'live' },
   ],
   boxes: [{ mode: 'browser', devices: 1, online: 1 }],
+  storeTracks: [],
 };
 
 const build = (
@@ -158,6 +160,7 @@ describe('the capability index (ISS-1693)', () => {
       { mode: 'android', devices: 1, online: 1 },
       { mode: 'desktop', devices: 2, online: 0 },
     ],
+    storeTracks: ORVIO_TRACKS,
   };
 
   for (const audience of ['master', 'room'] as const) {
@@ -195,6 +198,7 @@ describe('the capability index (ISS-1693)', () => {
         variables: [],
         environments: [],
         boxes: [],
+        storeTracks: [],
       },
       'master',
     ).join('\n');
