@@ -1,19 +1,10 @@
-// A project's master, placed the way the product places one (ISS-1041, ISS-2095). A box a person
-// pairs carries the project's own agent in its checkout
-// (`devices/workspace-credential.ts:workspaceHolderFor`), which
-// `conversations/handles.ts:resolveProjectHandle` mints with a handle on its org membership: that
-// agent is also the handle every conversation of the project opens with. A bare agent user added as
-// a member, with no org membership and so no handle, is a shape no door makes; it is taken for the
-// project's handle while it is the oldest agent member, and every new thread is then refused
-// HANDLE_HAS_NO_NAME and its message dropped, which is what hid ISS-1041's first message.
-// Its seat is the box's checkout credential while core holds a live master session for it.
+// A project's master as the product places one: its checkout credential and a live master session.
 
 import { mintPat } from '../../src/credentials/pat.js';
 import { workspaceTokenNameFor } from '../../src/credentials/pat-format.js';
 import { PAT_GRANT_EPOCH } from '../../src/credentials/pat-permissions.js';
 import { createTestDevice } from './factories.js';
 
-/** The checkout token of a box whose live master session of `projectId` acts as `userId`. */
 export async function placedMasterToken(
   userId: string,
   projectId: string,
@@ -33,7 +24,6 @@ export async function placedMasterToken(
   return pat.plaintext;
 }
 
-/** The project's master: its own agent, placed on a box of its own. */
 export async function supportMaster(
   projectId: string,
 ): Promise<{ userId: string; token: string; deviceId: string }> {
@@ -48,7 +38,6 @@ export async function supportMaster(
   };
 }
 
-/** A run declared under the box's live master of `projectId`, still open; its session id. */
 export async function openRunUnderMaster(projectId: string, deviceId: string): Promise<string> {
   const { RUN_SESSION_KIND } = await import('@forge/contracts/agent-sessions');
   const { db } = await import('../../src/db/client.js');
@@ -77,7 +66,6 @@ export async function openRunUnderMaster(projectId: string, deviceId: string): P
   });
 }
 
-/** The run ends, through the kernel transition a box's close takes. */
 export async function endRunUnderMaster(sessionId: string): Promise<void> {
   const { eq } = await import('drizzle-orm');
   const { db } = await import('../../src/db/client.js');
@@ -93,7 +81,6 @@ export async function endRunUnderMaster(sessionId: string): Promise<void> {
   });
 }
 
-/** The box's runner declares that its panes name their seat on every call (`paneSeats`). */
 export async function declarePaneSeats(deviceId: string): Promise<void> {
   const { sql } = await import('drizzle-orm');
   const { db } = await import('../../src/db/client.js');

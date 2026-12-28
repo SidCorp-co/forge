@@ -44,16 +44,12 @@ export async function liveMasterSessionOf(args: {
   return (await liveMasterOn(db, args))?.id ?? null;
 }
 
-/** A live master's pane on a box, as a call's seat is read from it (`permissions/caller-seat.ts`). */
 export interface MasterPane {
   sessionId: string;
-  /** The runs declared under it that have not ended, by session id, oldest first. */
   openRuns: string[];
-  /** Whether the box's runner declared that its panes name their seat on every call. */
   speaksSeats: boolean;
 }
 
-/** The live master pane of `projectId` on the box `deviceId`, or null where it holds none. */
 export async function masterPaneOf(args: {
   deviceId: string;
   projectId: string;

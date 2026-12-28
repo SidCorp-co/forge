@@ -57,8 +57,6 @@ export async function callerSeatOf(
     return other(
       `a call from inside the master's pane that is not its own (it names seat ${seat.slice(0, 32)} in ${RUN_CONTEXT_SEAT_HEADER}, and only \`lead\` is the master's)`,
     );
-  // Priced amnesty: a box whose runner predates pane seats cannot tell its master from a run that
-  // calls from outside its own checkout, and reads as the master. Ends once it declares paneSeats.
   if (pane.openRuns.length === 0 || !pane.speaksSeats) return master;
   return other(
     `a call on the master's checkout credential naming no seat in ${RUN_CONTEXT_SEAT_HEADER} while ${pane.openRuns.length} run(s) are open under the master (${pane.openRuns.slice(0, 3).join(', ')}), so it may be one of theirs; this box declared ${PANE_SEATS_CAPABILITY}, and the master's own calls through \`forge-runner api\` in its pane name seat lead`,
