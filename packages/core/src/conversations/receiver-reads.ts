@@ -102,10 +102,6 @@ export async function messageReadsOf(
   return reads;
 }
 
-/**
- * Several messages of one room, each as {@link messageReadsOf} reads it: the room and its open asks and
- * decisions are read once for all of them, and the branches side by side (ISS-2304).
- */
 export async function messagesReadsOf(
   conversationId: string,
   messages: readonly string[],

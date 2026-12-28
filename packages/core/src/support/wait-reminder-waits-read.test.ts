@@ -2,9 +2,7 @@ import type { NeedsYouDecision } from '@forge/contracts/needs-you-decisions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // @direct-test-of packages/core/src/support/wait-reminder-waits.ts
-//
-// ISS-2304: a master's owed read lists the owner's waits from each holder's Needs you read (`projectWaits`).
-// Read one holder after another, a project of three holders waited three whole reads end to end.
+// ISS-2304: one holder's Needs you read after another, three holders waited three whole reads end to end.
 
 const reads = vi.hoisted(() => ({ inFlight: 0, most: 0 }));
 

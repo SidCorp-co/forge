@@ -215,7 +215,6 @@ export async function readUnplaced(viewer: Channel): Promise<UnplacedView> {
   };
 }
 
-/** Every open ask and effective decision `viewer` reads: what each branch of the room is answered with. */
 export function roomStanding(
   viewer: Channel,
   cited?: readonly string[],
@@ -232,7 +231,6 @@ export async function readBranch(
   opts: {
     archived?: 'include' | undefined;
     cited?: readonly string[];
-    /** The room's open asks and decisions already read for this viewer: several branches of one room read them once. */
     standing?: Promise<readonly [TreeAskView[], TreeDecisionView[]]>;
   } = {},
 ): Promise<TreeOutcome<TreeBranchView>> {

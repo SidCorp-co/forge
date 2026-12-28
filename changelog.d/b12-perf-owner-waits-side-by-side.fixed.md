@@ -1,1 +1,1 @@
-**The owner's waits read every holder's Needs you side by side.** A master's owed read, the morning reminder and the surfacing sweep read each holder's Needs you at once, sharing one project's reads between them, where they read one holder after another and the sweeps read every project read again for each holder.
+**The owner's waits read every holder's Needs you at once.** A master's owed read and the reminder sweeps read each holder's Needs you side by side, sharing one project's reads, not one holder after another.

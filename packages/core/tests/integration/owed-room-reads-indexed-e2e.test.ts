@@ -4,12 +4,8 @@
 // @direct-test-of packages/core/src/support/master-promise.ts
 // @direct-test-of packages/core/src/support/owner-wait-day.ts
 // @direct-test-of packages/core/src/db/schema-support.ts
-//
-// ISS-2304 r9: a master's owed read finds the room rows it owes through an index on what it filters by,
-// never by reading all of `support_actions`, which holds every room line of every project. Live, the
-// owed read's room parts were its slowest (owner waits 3.7 s, room asks 2.1 s of a 3.7 s read); over
-// 300k lines their whole-table reads took 60 to 223 ms each. The plan is the planner's own, over a
-// table of 60k lines mostly another project's: a scan with no index condition reads the whole table.
+// ISS-2304 r9: `support_actions` holds every room line of every project; over 300k lines each owed room read
+// that scanned it whole took 60 to 223 ms. A scan with no index condition here is one that reads it whole.
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -37,7 +33,6 @@ type Plan = {
 };
 type Client = { unsafe: (...args: unknown[]) => Promise<unknown[]> };
 
-/** The room parts whose reads scanned the whole table on forge-dev. */
 const ROOM_PARTS = new Set(['owed-room-asks', 'owed-owner-waits']);
 const LINES = 60_000;
 
@@ -65,8 +60,6 @@ beforeAll(async () => {
           FROM support_rooms WHERE id = ${room?.id}::uuid
         RETURNING id`,
   );
-  // nine lines in ten another project's, a fifth of them member lines older than any owed one, a fifth
-  // written by a tool: the asks, promises, posts and owner waits the owed read looks for among them
   await db.execute(sql`
     INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, tool, input, external_id, delivered_at, created_at)
     SELECT CASE WHEN g % 10 = 0 THEN ${room?.id}::uuid ELSE ${otherRoom?.id}::uuid END,

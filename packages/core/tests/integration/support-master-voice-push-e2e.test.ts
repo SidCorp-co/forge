@@ -235,7 +235,6 @@ describe('the reads behind the context an owed read hands (ISS-2304)', () => {
     const reads = {
       room: count(/from "conversations" where "conversations"."id" =/),
       asks: count(/from "conversation_asks"/),
-      // the tree facts' read of the decisions citing these messages is one statement apart
       decisions: sent.filter((t) => /from "conversation_decisions"/.test(t) && !/&& ARRAY/.test(t))
         .length,
     };

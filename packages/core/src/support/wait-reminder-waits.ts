@@ -185,7 +185,6 @@ export function projectWaits(
   namespace: string | null,
   now: Date,
 ): Promise<Wait[]> {
-  // a sweep outside a request shares one project's reads between its holders as a request does
   const read = () => waitsOf(projectId, slug, namespace, now);
   return inReadMemo() ? read() : withReadMemo(read);
 }
@@ -205,8 +204,6 @@ async function waitsOf(
   for (const h of holders.flat()) if (h.kind === 'human') people.set(h.id, h.name);
   const mentionsRead = mentionsOf([...people.keys()], namespace);
   mentionsRead.catch(() => undefined);
-  // each person's Needs you read side by side: one after another, a project of several holders
-  // waited for each in turn (ISS-2304)
   const reads = await Promise.all(
     [...people.keys()].map(async (userId) => ({
       userId,

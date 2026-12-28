@@ -19,7 +19,6 @@ export interface OpenAskOutsideOwed {
   asked: AskedOf;
 }
 
-/** `text` as a uuid where it is one, else null: a cast a malformed value would fail the whole read on. */
 const uuidOrNull = (text: SQL): SQL =>
   sql`CASE WHEN ${text} ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (${text})::uuid END`;
 
@@ -46,7 +45,6 @@ export async function openAsksOutsideOwed(
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
-    // by the asked message's own id, so its key finds it; its id read as text matched every line of every room
     .leftJoin(waiting, sql`${waiting.id} = ${uuidOrNull(sql`${supportActions.input}->>'of'`)}`)
     .where(
       and(

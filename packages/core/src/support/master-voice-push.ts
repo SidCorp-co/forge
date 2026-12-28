@@ -75,7 +75,6 @@ export async function pushedContextOf(
   const linkedRead = linkedTo(projectId, holders, thread);
   linkedRead.catch(() => undefined);
   const posts = turnsPushed(await threadPosts(room, thread, PUSHED_WINDOW));
-  // the tree, the linked records and their decisions side by side: none waits on another (ISS-2304)
   const [tree, linked, decided] = await Promise.all([
     pushedTreeOf(posts),
     linkedRead,
