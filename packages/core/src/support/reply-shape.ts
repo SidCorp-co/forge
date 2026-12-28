@@ -10,7 +10,9 @@ import {
   REPLY_SHAPE_LINE,
 } from './reply-audit/hard-shape.js';
 import { median } from './reply-burst.js';
+import { outcomeNotFirst } from './reply-lead.js';
 import { decisionsIn } from './reply-patterns.js';
+import { choiceIn, flowIn } from './reply-pictured.js';
 
 export { REPLY_MAX_LINES, ROOM_REPLY_SHAPE };
 
@@ -108,69 +110,10 @@ export interface ShapeFinding {
   problem: string;
 }
 
-// biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const VI = { address: 'anh|chị|em|bạn|ạ|mọi người|cả nhà|nhé|nha', greet: 'xin|chào|dạ|vâng|cảm|ơn|ơi|kính|gửi', courtesy: 'xin\\s+chào|chào|kính\\s+gửi|cảm\\s+ơn|cám\\s+ơn|xin\\s+lỗi|chúc|xin\\s+phép', outcome: 'xong|lên|sửa|chạy|lỗi|hỏng|hoàn\\s+thành|phát\\s+hành|khắc\\s+phục', narrate: '(?:em|mình|tôi)\\s+(?:đã\\s+|vừa\\s+)?(?:kiểm\\s+tra|xem|rà|đọc|tìm\\s+hiểu)|về\\s+(?:việc|vấn\\s+đề|câu\\s+hỏi)|theo\\s+yêu\\s+cầu|bối\\s+cảnh', reason: 'vì|để|bởi|do', announce: '(?:(?:mình|tôi|bên\\s+em)\\s+)?(?:cập\\s+nhật|báo\\s+lại|gửi(?:\\s+\\S+){0,3}?\\s+(?:thông\\s+tin|cập\\s+nhật|tình\\s+hình|báo\\s+cáo))' }; // i18n-allow: the Vietnamese words of an address, a greeting, a courtesy, an outcome, a preamble, a reason and an announcement
-const GREETING_WORDS = new Set(
-  `hi|hello|hey|thanks|thank|you|dear|good|morning|afternoon|evening|all|team|there|everyone|guys|folks|ok|okay|${VI.greet}|${VI.address}`.split(
-    /[|\s]+/u,
-  ),
-);
-const COURTESY_LEAD = new RegExp(
-  `^(?:(?:${[...GREETING_WORDS].join('|')})\\s+)*(?:hi|hello|hey|dear|good\\s+(?:morning|afternoon|evening|day|night)|(?:many\\s+)?thanks|thank\\s+you|sorry|apologies|hope|happy|have\\s+a|${VI.courtesy})(?![\\p{L}\\p{N}_])`,
-  'iu',
-);
-const OUTCOME_WORD = new RegExp(
-  `(?<![\\p{L}\\p{N}_])(?:fixed|done|live|deployed|merged|shipped|released|ready|resolved|works|working|failed|broken|finished|landed|sent|saved|synced|restored|${VI.outcome})(?![\\p{L}\\p{N}_])`,
-  'iu',
-);
-const PICTOGRAPH =
-  /\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200D|\uFE0F|:[a-z][a-z0-9_+-]*:/gu;
-const CLAUSE_BREAK = /[,.!?;:…—–]+|\s-\s/u;
-const NAMED = /^\p{Lu}\p{Ll}*$/u;
-
-const UPDATE_NOUN = '(?:status\\s+)?(?:update|news|recap|summary|rundown|report|heads[-\\s]up)s?';
-const ANNOUNCE_LEAD = new RegExp(
-  `^(?:(?:${[...GREETING_WORDS].join('|')})\\s+)*(?:${[
-    `(?:just\\s+)?(?:a\\s+)?(?:quick|short|brief|small|little|daily|weekly|today['’]s)\\s+${UPDATE_NOUN}`,
-    `(?:status\\s+)?(?:update|heads[-\\s]up|recap)s?(?:\\s+(?:for|on|from)(?![\\p{L}\\p{N}_])|$)`,
-    `here(?:['’]s|\\s+is|\\s+are)\\s+(?:\\S+\\s+){0,2}?(?:${UPDATE_NOUN}|latest|where)`,
-    'let\\s+me\\s+(?:give|share|update|bring|fill|catch|send|tell)',
-    "(?:(?:i|we)(?:['’]d|\\s+would)?\\s+)?(?:just\\s+)?(?:wanted|want|like)\\s+to\\s+(?:let|update|give|share|check|report|send|tell|bring|fill|catch|loop)",
-    '(?:just\\s+)?check(?:ing)?\\s+in',
-    VI.announce,
-  ].join('|')})(?![\\p{L}\\p{N}_])`,
-  'iu',
-);
-
-// a clause of address, greeting or filler words alone, or one opening on a courtesy or an announcement that names no outcome
-function courtesyOnly(clause: string): boolean {
-  const words = clause.trim().split(/\s+/u).filter(Boolean);
-  const lower = words.map((w) => w.toLocaleLowerCase('vi'));
-  const polite = (w: string, i: number) =>
-    GREETING_WORDS.has(lower[i] as string) || w.startsWith('@') || (i > 0 && NAMED.test(w));
-  const said = lower.join(' ');
-  return (
-    words.every(polite) ||
-    ((COURTESY_LEAD.test(said) || ANNOUNCE_LEAD.test(said)) && !OUTCOME_WORD.test(clause))
-  );
-}
-
-const greetingOnly = (line: string): boolean =>
-  line.replace(PICTOGRAPH, ' ').split(CLAUSE_BREAK).every(courtesyOnly);
-
-const PREAMBLE = new RegExp(
-  `^(?:(?:i|we)(?:\\s+have|['’]ve)?\\s+(?:just\\s+)?(?:checked|looked|read|reviewed|investigated|went\\s+through)|regarding|about\\s+your|as\\s+you\\s+asked|following\\s+up|(?:to\\s+give\\s+(?:you\\s+)?|some\\s+|for\\s+)(?:context|background)|${VI.narrate})(?![\\p{L}\\p{N}_])`,
-  'iu',
-);
-
-function outcomeNotFirst(lines: readonly string[]): boolean {
-  const first = lines[0]?.trim() ?? '';
-  if (greetingOnly(first)) return lines.length > 1;
-  return PREAMBLE.test(first) && !first.includes(':');
-}
+const VI_REASON = 'vì|để|bởi|do'; // i18n-allow: the Vietnamese words of a reason
 
 const REASONED = new RegExp(
-  `[:—–]|\\s-\\s|,\\s*\\S|(?<![\\p{L}\\p{N}_])(?:because|since|as|so|${VI.reason})(?![\\p{L}\\p{N}_])`,
+  `[:—–]|\\s-\\s|,\\s*\\S|(?<![\\p{L}\\p{N}_])(?:because|since|as|so|${VI_REASON})(?![\\p{L}\\p{N}_])`,
   'iu',
 );
 const COSTED = /\s[-:]\s|[—–]|:\s|,\s|\s\(/u;
@@ -186,7 +129,7 @@ function replyShapeShown(lines: readonly string[], several: boolean): boolean {
 }
 
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const PICTURED = { screen: /(?<![\p{L}\p{N}_])(?:button|field|icon|tab|menu|dropdown|checkbox|screen|top\s+(?:left|right)|bottom\s+(?:left|right)|(?:left|right)\s+of|marked|nút|màn\s+hình|biểu\s+tượng|góc\s+(?:trên|dưới)|ô\s+(?:nhập|tìm|chọn)|đánh\s+dấu)(?![\p{L}\p{N}_])/iu, flow: /(?<![\p{L}\p{N}_])(?:(?:two|three|four|five|six|[2-9])\s+steps|step\s+by\s+step|shows?\s+how|(?:the|these|following)\s+steps(?!\s+(?:page|screen|tab|view|menu|panel|form|section|list|field|button))|(?:work)?flows?\b[^.\n]*?(?::|\bthen\b)|first\b[^\n]*(?:\n[^\n]*)?\bthen|then\b[^\n]*\b(?:then|finally)|(?:hai|ba|bốn|năm|sáu|[2-9])\s+bước|các\s+bước|từng\s+bước|quy\s+trình[^.\n]*?(?::|(?<![\p{L}\p{N}_])(?:rồi|sau\s+đó|tiếp\s+theo))|(?:,\s*rồi|rồi\s+(?:sang|đến|tới|qua|chuyển))[^\n]*?(?:,\s*rồi|rồi\s+(?:sang|đến|tới|qua|chuyển))|đầu\s+tiên[^\n]*sau\s+đó|sau\s+đó[^\n]*(?:sau\s+đó|cuối\s+cùng))(?![\p{L}\p{N}_])|(?:→|->)[^\n]*(?:→|->)/iu, choice: /(?<![\p{L}\p{N}_])(?:either\b[^.\n]*\bor|(?:two|three|2|3)\s+(?:ways|options|plans|choices|paths|approaches)|(?:plan|option)\s+(?:a|1|one)\b[\s\S]*?\b(?:plan|option)\s+(?:b|2|two)|one\s+way\b[^\n]*\b(?:another|the\s+other)\s+way|alternatively|we\s+(?:can|could)\s[^.\n?]*\bor|hoặc\s+là[^\n]*hoặc|(?:mình|chúng\s+(?:ta|em|tôi)|bên\s+em|em|ta)\s+(?:cũng\s+)?có\s+thể\s[^.\n?]*?(?<![\p{L}\p{N}_])hoặc|(?:hai|ba|2|3)\s+(?:cách|phương\s+án|lựa\s+chọn|hướng)|(?:phương\s+án|cách)\s+(?:1|một|a)\b[\s\S]*?(?:phương\s+án|cách)\s+(?:2|hai|b)|một\s+là[^\n]*hai\s+là)(?![\p{L}\p{N}_])/iu }; // i18n-allow: the Vietnamese words of a screen, of a flow and of a choice
+const PICTURED = { screen: /(?<![\p{L}\p{N}_])(?:button|field|icon|tab|menu|dropdown|checkbox|screen|top\s+(?:left|right)|bottom\s+(?:left|right)|(?:left|right)\s+of|marked|nút|màn\s+hình|biểu\s+tượng|góc\s+(?:trên|dưới)|ô\s+(?:nhập|tìm|chọn)|đánh\s+dấu)(?![\p{L}\p{N}_])/iu }; // i18n-allow: the Vietnamese words of a screen
 
 export type ReplayVisual = (typeof SUPPORT_DRAFT_PICTURES)[number];
 
@@ -205,13 +148,13 @@ function pictureFindingsIn(
     });
   }
   if (pictures.some((p) => p === 'diagram' || p === 'table')) return found;
-  if (PICTURED.flow.test(said)) {
+  if (flowIn(said)) {
     found.push({
       rule: 'ROOM_REPLY_FLOW_NO_PICTURE',
       problem:
         'it walks a flow with no diagram or table: draw the steps as an image (`support.render`) and attach it',
     });
-  } else if (!asks && PICTURED.choice.test(said)) {
+  } else if (!asks && choiceIn(said)) {
     found.push({
       rule: 'ROOM_REPLY_CHOICE_NO_PICTURE',
       problem:
@@ -254,11 +197,11 @@ export function shapeFindingsIn(
 ): ShapeFinding[] {
   const found: ShapeFinding[] = [];
   const lines = linesOf(text);
-  if (outcomeNotFirst(lines)) {
+  if (outcomeNotFirst(lines, asksIn(text))) {
     found.push({
       rule: 'ROOM_REPLY_OUTCOME_NOT_FIRST',
       problem:
-        'it opens on a greeting, an announcement or what you did: the first line is the outcome',
+        'its first line states no outcome (a greeting, an announcement, a topic or what you did): lead with what is now true',
     });
   }
   const tooLong = lengthProblemIn(text, maxLines);

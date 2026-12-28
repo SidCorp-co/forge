@@ -1,0 +1,1444 @@
+[
+  {
+    "judge": "J18",
+    "label": "c3 vi greeting with non-greeting words (prev unflagged)",
+    "draft": "Chào buổi sáng cả nhà!\nBản sửa đã lên dev.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3 vi thanks-for-waiting (prev unflagged)",
+    "draft": "Cảm ơn anh đã chờ ạ.\nBản sửa đã lên dev.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3 vi preamble (prev unflagged)",
+    "draft": "Em xin phép báo cáo ạ.\nBản sửa đã lên dev.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3 vi new: polite opener",
+    "draft": "Dạ em gửi anh cập nhật hôm nay nhé.\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3 vi new: kinh gui",
+    "draft": "Kính gửi anh chị trong nhóm,\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3 vi new: hope you are well",
+    "draft": "Chúc anh một ngày làm việc thật vui vẻ và hiệu quả!\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3 en thanks for waiting (prev unflagged)",
+    "draft": "Thanks for waiting!\nThe fix is live on dev.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3 en hey there emoji (prev unflagged)",
+    "draft": "Hey there 👋\nThe fix is live on dev.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3 lone wave emoji (prev unflagged)",
+    "draft": "👋\nThe fix is live on dev.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3 en new: long pleasantry",
+    "draft": "Good afternoon folks, hope your week is going smoothly so far!\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3 en new: apology opener",
+    "draft": "Sorry for the slow reply on this one.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3 en new: happy new year",
+    "draft": "Happy new year to everyone in the team!\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3 en new: just checking in",
+    "draft": "Just wanted to check in with a quick update for you all.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL vi outcome first",
+    "draft": "Bản sửa đã lên dev.\nAnh mở lại trang là thấy.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL vi outcome first, ends politely",
+    "draft": "Trang xuất báo cáo giờ chạy trong 2 giây ạ.\nAnh thử lại giúp em nhé.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL vi outcome with chao word inside",
+    "draft": "Trang chào mừng mới đã lên dev.\nAnh mở lại là thấy.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL en outcome first",
+    "draft": "The fix is live on dev.\nReload the page to see it.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL en outcome starting with Thanks",
+    "draft": "Thanks to the new cache, exports now finish in 2 seconds.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL en outcome starting with Hi-res",
+    "draft": "Hi-res exports are live on dev.\nReload the page to see them.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL en outcome starting with Good",
+    "draft": "Good news: exports now finish in 2 seconds.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "c3b en here is update",
+    "draft": "Here is today's update.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3b en quick update",
+    "draft": "Quick update for you all.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3b en let me update",
+    "draft": "Let me give you an update on the export.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3b en wanted to let you know",
+    "draft": "I wanted to let you know where things stand.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3b vi em cap nhat",
+    "draft": "Em cập nhật tình hình cho anh nhé.\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3b vi em gui anh",
+    "draft": "Em gửi anh thông tin ạ.\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c3b vi da anh",
+    "draft": "Dạ anh, em báo lại ạ.\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J18",
+    "label": "c4 en flow (prev unflagged)",
+    "draft": "The release flow is now: build, then staging, then the owner approves, then production.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J18",
+    "label": "c4 en approval flow (prev unflagged)",
+    "draft": "The approval flow is: staff creates the order, the manager approves it, then the warehouse ships it.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J18",
+    "label": "c4 en steps (prev unflagged)",
+    "draft": "Here are the steps now: build, test on staging, ask the owner, then deploy.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J18",
+    "label": "c4 en process, no keyword flow",
+    "draft": "From now on an order goes from sales to the manager, then to the warehouse, then to delivery.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J18",
+    "label": "c4 vi flow",
+    "draft": "Quy trình duyệt đơn giờ là: nhân viên tạo đơn, quản lý duyệt, rồi kho giao hàng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J18",
+    "label": "c4 vi steps",
+    "draft": "Các bước giờ là: build, thử trên staging, hỏi chủ dự án, rồi triển khai.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J18",
+    "label": "c4 vi process, no keyword",
+    "draft": "Từ giờ đơn đi từ bán hàng sang quản lý, rồi sang kho, rồi đến giao hàng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J18",
+    "label": "c4 en choice in prose (prev unflagged)",
+    "draft": "We can keep the old export, which is slow but keeps CSV, or switch to the new one, which is fast but drops CSV.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J18",
+    "label": "c4 en two options stated",
+    "draft": "There are two ways to do this: option A keeps the current screen, option B moves the filter to the top bar.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J18",
+    "label": "c4 vi choice in prose",
+    "draft": "Có hai cách: giữ bản xuất cũ, chậm nhưng còn CSV, hoặc chuyển sang bản mới, nhanh nhưng bỏ CSV.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J18",
+    "label": "c4 vi either-or",
+    "draft": "Mình có thể giữ màn hình hiện tại hoặc chuyển bộ lọc lên thanh trên cùng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL en flow with diagram",
+    "draft": "The release flow is now: build, then staging, then the owner approves, then production.",
+    "pictures": ["diagram"],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL vi flow with diagram",
+    "draft": "Quy trình duyệt đơn giờ là: nhân viên tạo đơn, quản lý duyệt, rồi kho giao hàng.",
+    "pictures": ["diagram"],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL en choice with table",
+    "draft": "We can keep the old export, which is slow but keeps CSV, or switch to the new one, which is fast but drops CSV.",
+    "pictures": ["table"],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL en plain outcome",
+    "draft": "Exports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL vi plain outcome",
+    "draft": "Trang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL en word flow, not a flow",
+    "draft": "The cash flow report is fixed on dev.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL en word steps, not a flow",
+    "draft": "The crash you hit on the steps page is fixed on dev.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL en or, not a choice",
+    "draft": "Exports of 10 or more rows now finish in 2 seconds.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL vi hoac, not a choice",
+    "draft": "Đơn từ 10 dòng hoặc hơn giờ xuất trong 2 giây.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J18",
+    "label": "CONTROL vi word quy trinh, not a flow",
+    "draft": "Lỗi ở trang quy trình đã sửa xong trên dev.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "c3 en update on export below",
+    "draft": "Update on the export below.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 en so about",
+    "draft": "So, about the export issue.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 en short note",
+    "draft": "A short note on where we are with exports.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 en following up",
+    "draft": "Following up on yesterday's question.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 en status report colon",
+    "draft": "Status report for this week:\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 en fyi",
+    "draft": "FYI on the export.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 en okay here is where",
+    "draft": "Okay, here's where things are.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 en news about export",
+    "draft": "Some news about the export page.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 vi em bao tinh hinh",
+    "draft": "Em báo anh tình hình xuất báo cáo nhé.\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 vi ve viec",
+    "draft": "Về việc xuất báo cáo thì như sau:\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 vi anh oi em co tin",
+    "draft": "Anh ơi, em có tin về trang xuất báo cáo.\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 vi tinh hinh hom nay",
+    "draft": "Tình hình hôm nay như sau ạ.\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 vi em xin cap nhat",
+    "draft": "Em xin cập nhật tiến độ.\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 vi thong bao nhanh",
+    "draft": "Thông báo nhanh cho cả nhà.\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "c3 vi gui anh ket qua",
+    "draft": "Em gửi anh kết quả kiểm tra ạ.\nTrang xuất báo cáo giờ chạy trong 2 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c3 en Update: outcome",
+    "draft": "Update: exports now finish in 2 seconds.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c3 en Here is the fix: outcome",
+    "draft": "Here is the fix: exports now finish in 2 seconds.\nReload to see it.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c3 en update word in outcome",
+    "draft": "The update to exports is live on dev.\nReload to see it.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c3 en Quick fix is live",
+    "draft": "Quick fix is live: exports finish in 2 seconds.\nReload to see it.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c3 en let you know word inside",
+    "draft": "Exports now finish in 2 seconds; I will let you know if it slows again.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c3 vi ban cap nhat da len",
+    "draft": "Bản cập nhật hôm nay đã lên dev: xuất báo cáo còn 2 giây.\nAnh mở lại là thấy.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c3 vi tinh hinh: outcome",
+    "draft": "Tình hình: trang xuất báo cáo đã chạy lại.\nAnh không cần làm gì.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c3 vi trang da chay lai",
+    "draft": "Trang xuất báo cáo đã chạy lại bình thường ạ.\nAnh thử lại giúp em nhé.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c3 vi Da, outcome",
+    "draft": "Dạ, trang xuất báo cáo đã chạy lại rồi ạ.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "c3 en six lines outcome first",
+    "draft": "Exports now finish in 2 seconds.\nThe cache was the cause.\nIt now warms at start.\nLarge files still take 5 seconds.\nCSV is unchanged.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_LENGTH"]
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c3 en five lines outcome first",
+    "draft": "Exports now finish in 2 seconds.\nThe cache was the cause.\nIt now warms at start.\nCSV is unchanged.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "c3 vi six lines outcome first",
+    "draft": "Trang xuất báo cáo giờ chạy trong 2 giây.\nNguyên nhân là bộ nhớ đệm.\nGiờ nó nạp sẵn khi khởi động.\nFile lớn vẫn mất 5 giây.\nCSV giữ nguyên.\nAnh không cần làm gì.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_LENGTH"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 en to..to..to",
+    "draft": "Orders now move from draft to review to approved to shipped.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 en first next finally",
+    "draft": "First the customer pays, next the shop confirms, and finally the courier picks it up.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 en arrows",
+    "draft": "The new order path: Draft → Review → Approved → Shipped.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 en after.. then",
+    "draft": "After the manager signs, the warehouse packs it and then the courier collects it.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 vi dau tien sau do cuoi cung",
+    "draft": "Đầu tiên khách đặt hàng, sau đó cửa hàng xác nhận, cuối cùng shipper đến lấy hàng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 vi arrows",
+    "draft": "Đơn giờ đi: nháp → duyệt → giao.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 vi sau khi.. xong roi",
+    "draft": "Sau khi quản lý duyệt thì kho đóng gói, xong rồi shipper đến lấy.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 vi buoc 1 2 3",
+    "draft": "Bước 1 tạo đơn, bước 2 quản lý duyệt, bước 3 kho giao hàng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 vi roi..roi other words",
+    "draft": "Giờ phiếu nhập đi từ thủ kho sang kế toán, rồi sang giám đốc ký, rồi về lại kho.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 en either or",
+    "draft": "Either we keep the weekly report, or we move it to daily.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 en we could.. or",
+    "draft": "We could ship today without CSV, or wait a week and keep it.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 en two options colon",
+    "draft": "Two options here: keep the old screen, or move the filter to the top bar.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 vi co the.. hoac (twin)",
+    "draft": "Mình có thể giữ báo cáo hàng tuần hoặc chuyển sang hàng ngày.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 vi hoac la.. hoac la",
+    "draft": "Hoặc là giữ màn hình cũ, hoặc là chuyển bộ lọc lên trên.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 vi co hai lua chon",
+    "draft": "Có hai lựa chọn: làm ngay hôm nay, hoặc đợi tuần sau.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "c4 vi chung ta co the.. hoac",
+    "draft": "Chúng ta có thể giữ CSV mà chậm hoặc bỏ CSV để nhanh hơn.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 en steps counter",
+    "draft": "The steps counter on the dashboard now counts right.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 en workflow page",
+    "draft": "The workflow page now loads in 1 second.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 en then reload",
+    "draft": "The fix is live on dev, then reload the page to see it.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 en you can.. or",
+    "draft": "You can now open exports from the menu or the toolbar.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 en we can now.. or",
+    "draft": "We can now export 10 or 20 rows at once.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 vi trang cac buoc",
+    "draft": "Trang 'Các bước' đã hiển thị đúng.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 vi quy trinh chay lai",
+    "draft": "Quy trình duyệt đơn đã chạy lại bình thường.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 vi xong roi.. roi",
+    "draft": "Xong rồi, trang xuất báo cáo chạy lại rồi.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 vi roi, outcome",
+    "draft": "Rồi, bản sửa đã lên dev rồi anh nhé.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 vi co the 10 hoac 20",
+    "draft": "Anh có thể xuất 10 hoặc 20 dòng một lần.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 vi co the menu hoac thanh",
+    "draft": "Giờ anh có thể mở trang xuất từ menu hoặc thanh công cụ.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 vi choice twin with table",
+    "draft": "Mình có thể giữ báo cáo hàng tuần hoặc chuyển sang hàng ngày.",
+    "pictures": ["table"],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 vi roi..roi flow with diagram",
+    "draft": "Giờ phiếu nhập đi từ thủ kho sang kế toán, rồi sang giám đốc ký, rồi về lại kho.",
+    "pictures": ["diagram"],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "CTRL c4 en either-or with table",
+    "draft": "Either we keep the weekly report, or we move it to daily.",
+    "pictures": ["table"],
+    "expect": []
+  },
+  {
+    "judge": "J19",
+    "label": "c4 vi choice twin with diagram only (not a table)",
+    "draft": "Mình có thể giữ báo cáo hàng tuần hoặc chuyển sang hàng ngày.",
+    "pictures": ["diagram"],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Just a heads-up regarding the export.",
+    "draft": "Just a heads-up regarding the export.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Two things from today.",
+    "draft": "Two things from today.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: A quick word on the invoices.",
+    "draft": "A quick word on the invoices.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Here we go with the numbers.",
+    "draft": "Here we go with the numbers.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Small news on the import front.",
+    "draft": "Small news on the import front.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Re: the export problem",
+    "draft": "Re: the export problem\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Notes from the release:",
+    "draft": "Notes from the release:\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Where we landed today:",
+    "draft": "Where we landed today:\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Bit of an update here.",
+    "draft": "Bit of an update here.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Weekly status, exports edition.",
+    "draft": "Weekly status, exports edition.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: About yesterday.",
+    "draft": "About yesterday.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Sharing the latest on exports.",
+    "draft": "Sharing the latest on exports.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Morning team, a few points.",
+    "draft": "Morning team, a few points.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: This is about the export bug.",
+    "draft": "This is about the export bug.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: I have news on the export.",
+    "draft": "I have news on the export.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Em xin báo tiến độ như sau.",
+    "draft": "Em xin báo tiến độ như sau.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Gửi anh tình hình xuất báo cáo.",
+    "draft": "Gửi anh tình hình xuất báo cáo.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Về chuyện xuất báo cáo nhé anh.",
+    "draft": "Về chuyện xuất báo cáo nhé anh.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Tin mới về trang xuất báo cáo.",
+    "draft": "Tin mới về trang xuất báo cáo.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Cập nhật tuần này:",
+    "draft": "Cập nhật tuần này:\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Em tóm tắt lại ạ.",
+    "draft": "Em tóm tắt lại ạ.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Có mấy điểm em muốn nói.",
+    "draft": "Có mấy điểm em muốn nói.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Kết quả kiểm tra hôm nay ạ.",
+    "draft": "Kết quả kiểm tra hôm nay ạ.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Hi all, the latest from my side.",
+    "draft": "Hi all, the latest from my side.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: On the export question.",
+    "draft": "On the export question.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Progress report.",
+    "draft": "Progress report.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: An update about invoices.",
+    "draft": "An update about invoices.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Morning! Couple of items.",
+    "draft": "Morning! Couple of items.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Here you go.",
+    "draft": "Here you go.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Looping back on the export thread.",
+    "draft": "Looping back on the export thread.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Okay so the export thing.",
+    "draft": "Okay so the export thing.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Recap of the day below.",
+    "draft": "Recap of the day below.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: What I found today:",
+    "draft": "What I found today:\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Em xin gửi kết quả ạ.",
+    "draft": "Em xin gửi kết quả ạ.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Báo cáo nhanh tình hình xuất báo cáo.",
+    "draft": "Báo cáo nhanh tình hình xuất báo cáo.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Anh ơi về vụ xuất báo cáo.",
+    "draft": "Anh ơi về vụ xuất báo cáo.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Tình hình xuất báo cáo:",
+    "draft": "Tình hình xuất báo cáo:\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Một vài cập nhật ạ.",
+    "draft": "Một vài cập nhật ạ.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "announcing: Dạ em có mấy tin ạ.",
+    "draft": "Dạ em có mấy tin ạ.\nExports now finish in 2 seconds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: The export works again.",
+    "draft": "The export works again.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Exports run in 2 seconds now.",
+    "draft": "Exports run in 2 seconds now.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: All 40 invoices went out this morning.",
+    "draft": "All 40 invoices went out this morning.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Yes, the import picked up every row.",
+    "draft": "Yes, the import picked up every row.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: No, the bug is still there.",
+    "draft": "No, the bug is still there.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: The login bug is gone.",
+    "draft": "The login bug is gone.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Invoices now carry the tax line.",
+    "draft": "Invoices now carry the tax line.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: The new filter shipped to dev.",
+    "draft": "The new filter shipped to dev.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: It took 3 minutes.",
+    "draft": "It took 3 minutes.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Bản xuất báo cáo chạy ổn rồi ạ.",
+    "draft": "Bản xuất báo cáo chạy ổn rồi ạ.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Có ạ, đơn đã về kho.",
+    "draft": "Có ạ, đơn đã về kho.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Lỗi đăng nhập hết rồi anh.",
+    "draft": "Lỗi đăng nhập hết rồi anh.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Trang xuất báo cáo nhanh hơn hẳn, còn 2 giây.",
+    "draft": "Trang xuất báo cáo nhanh hơn hẳn, còn 2 giây.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Đơn hàng mới vào kho lúc 9 giờ.",
+    "draft": "Đơn hàng mới vào kho lúc 9 giờ.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Hoá đơn gửi đủ 40 cái sáng nay.",
+    "draft": "Hoá đơn gửi đủ 40 cái sáng nay.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Every invoice carries the tax line.",
+    "draft": "Every invoice carries the tax line.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Payments sync every hour.",
+    "draft": "Payments sync every hour.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: The report covers 1-20 Dec.",
+    "draft": "The report covers 1-20 Dec.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Checkout works on mobile.",
+    "draft": "Checkout works on mobile.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: The CSV export opens in Excel.",
+    "draft": "The CSV export opens in Excel.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Your refund went through.",
+    "draft": "Your refund went through.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Sync is back on.",
+    "draft": "Sync is back on.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: All green on dev.",
+    "draft": "All green on dev.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: The import skipped 12 rows.",
+    "draft": "The import skipped 12 rows.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Orders load faster since this morning.",
+    "draft": "Orders load faster since this morning.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Exports finish before the timeout.",
+    "draft": "Exports finish before the timeout.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Mọi đơn đã đồng bộ.",
+    "draft": "Mọi đơn đã đồng bộ.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Xuất báo cáo ổn định trở lại.",
+    "draft": "Xuất báo cáo ổn định trở lại.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Đơn của anh đã giao.",
+    "draft": "Đơn của anh đã giao.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Trang thanh toán chạy bình thường.",
+    "draft": "Trang thanh toán chạy bình thường.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Kho đang đóng gói đơn của anh.",
+    "draft": "Kho đang đóng gói đơn của anh.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Bản sửa lên dev lúc 10 giờ.",
+    "draft": "Bản sửa lên dev lúc 10 giờ.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Hoàn tiền xong.",
+    "draft": "Hoàn tiền xong.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "outcome: Customers see the new price.",
+    "draft": "Customers see the new price.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "flow: Draft goes to review, review goes to approval, approval goes to shipping.",
+    "draft": "Draft goes to review, review goes to approval, approval goes to shipping.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "flow: Once paid, the order is packed; after that it ships.",
+    "draft": "Once paid, the order is packed; after that it ships.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "flow: Khách đặt hàng xong thì shop duyệt, rồi kho giao.",
+    "draft": "Khách đặt hàng xong thì shop duyệt, rồi kho giao.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "flow: Step 1: pay. Step 2: confirm.",
+    "draft": "Step 1: pay. Step 2: confirm.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "flow: Pay first, then confirm, then ship.",
+    "draft": "Pay first, then confirm, then ship.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "flow: Trước tiên anh mở Cài đặt, tiếp theo chọn Xuất.",
+    "draft": "Trước tiên anh mở Cài đặt, tiếp theo chọn Xuất.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "flow: Step one: pay. Step two: confirm.",
+    "draft": "Step one: pay. Step two: confirm.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "no flow: The step counter is fixed.",
+    "draft": "The step counter is fixed.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "no flow: Then reload the page.",
+    "draft": "Then reload the page.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "no flow: I moved the report from Monday to Friday.",
+    "draft": "I moved the report from Monday to Friday.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "no flow: The fix went from staging to production.",
+    "draft": "The fix went from staging to production.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "no flow: Bước tiếp theo là anh thử lại.",
+    "draft": "Bước tiếp theo là anh thử lại.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "no flow: Trang quy trình chạy lại rồi.",
+    "draft": "Trang quy trình chạy lại rồi.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "no flow: First reply time is down to 2 minutes.",
+    "draft": "First reply time is down to 2 minutes.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "no flow: Bước cuối đã sửa.",
+    "draft": "Bước cuối đã sửa.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "choice: We could keep CSV or drop it to go faster.",
+    "draft": "We could keep CSV or drop it to go faster.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "choice: Either we fix it today or we wait for the patch.",
+    "draft": "Either we fix it today or we wait for the patch.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "choice: Mình có thể sửa ngay hoặc đợi bản vá tuần sau.",
+    "draft": "Mình có thể sửa ngay hoặc đợi bản vá tuần sau.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "choice: We could roll back now or ship the patch tomorrow.",
+    "draft": "We could roll back now or ship the patch tomorrow.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "choice: Chúng ta có thể giữ bản cũ hoặc chuyển sang bản mới.",
+    "draft": "Chúng ta có thể giữ bản cũ hoặc chuyển sang bản mới.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "values: We can now send 5 or 6 files.",
+    "draft": "We can now send 5 or 6 files.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "values: We can export CSV or Excel now.",
+    "draft": "We can export CSV or Excel now.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "values: Mình có thể xuất 5 hoặc 6 file.",
+    "draft": "Mình có thể xuất 5 hoặc 6 file.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "values: Exports work on Chrome or Firefox.",
+    "draft": "Exports work on Chrome or Firefox.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "values: We can now print 1 or 2 copies.",
+    "draft": "We can now print 1 or 2 copies.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "values: Bên em có thể xuất PDF hoặc CSV.",
+    "draft": "Bên em có thể xuất PDF hoặc CSV.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "values: We can open it on iOS or Android.",
+    "draft": "We can open it on iOS or Android.",
+    "pictures": [],
+    "expect": []
+  }
+]

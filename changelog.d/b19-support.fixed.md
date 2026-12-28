@@ -1,0 +1,1 @@
+**The room-reply check passes a first line only when it states an outcome.** An opener that announces, frames a topic or points ahead is named in any words; flows read from ordered steps, choices only where or joins actions.
