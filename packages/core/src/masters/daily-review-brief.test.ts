@@ -155,9 +155,6 @@ describe("the daily review brief's Sentry reads", () => {
   });
 });
 
-// ISS-2288 (owner 2026-12-28, #Forge-Dev): a project's work goes in its own dev room, read from its
-// binding; the shared Forge-Communicate thread only where it has none. Planted red on the old brief,
-// which named the Forge-Communicate thread whatever the binding said.
 describe('the daily review brief of a project with its own dev room', () => {
   const withDev = (thread: string | null) =>
     dailyReviewBrief({

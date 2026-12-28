@@ -43,7 +43,6 @@ export async function routeScheduleDailyReviewFire(
       project.slug,
       (await orgSiblingProjects(projectId)).map((p) => p.id),
     ),
-    // the project's own dev room, read from its binding, takes the review before the shared thread (owner 2026-12-28)
     devRooms: await projectDevRoomsOf(projectId, project.slug),
     // the Sentry read's target labels, resolved as the read resolves them (ISS-973)
     sentryTargets: await sentryReadTargets(projectId),

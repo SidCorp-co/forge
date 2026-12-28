@@ -58,11 +58,6 @@ export async function namedWorkingRoom(projectId: string): Promise<RoomRow | nul
   return null;
 }
 
-/**
- * The project's own dev room, bound now (owner 2026-12-28, ISS-2288: a project's work goes in its own
- * dev room, #Forge-Dev for forge, not the shared room): the first room its binding keeps to it alone
- * (`projectDevRoomsOf`), or null where it binds none.
- */
 export async function devRoomOf(projectId: string): Promise<RoomRow | null> {
   const slug = (await findProjectSlugs([projectId])).get(projectId);
   if (!slug) return null;
@@ -76,7 +71,6 @@ export async function devRoomOf(projectId: string): Promise<RoomRow | null> {
   return null;
 }
 
-/** The room the project works in: the one its document names, else its own dev room, else the shared room. */
 export async function workingRoomOf(projectId: string): Promise<RoomRow | null> {
   const named = await namedWorkingRoom(projectId);
   if (named !== undefined) return named;

@@ -30,7 +30,6 @@ const QUOTE_MAX = 400;
 const quoted = (l: RoomIncidentLine) =>
   `${l.author ?? 'the agent'}, ${l.at}: "${l.text.slice(0, QUOTE_MAX)}"`;
 
-// the thread's own project where its master is placed to take it, never the shared room's by default (ISS-2288)
 async function noticeProject(incident: IncidentRow): Promise<string> {
   const room = await roomById(incident.roomId);
   return room ? noticeProjectOf(room, incident.thread) : incident.projectId;

@@ -25,11 +25,7 @@ import { supportMaster } from '../helpers/support-master.js';
 // @direct-test-of packages/core/src/support/room-incident-tell.ts
 // @direct-test-of packages/core/src/support/technical-channel.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/binding.ts
-// ISS-2288 (owner 2026-12-28, "không làm việc bên cái #Forge-Dev"): a project's work goes in its own
-// dev room, read from its binding (a room it keeps to itself alone, operations scope `project`), and
-// in its thread of the organization's shared room only where it binds none. A notice about a thread
-// of the shared room goes to the project whose thread it is, and to the room's own project only
-// where nobody of that project is placed to take it.
+// ISS-2288 (owner 2026-12-28): a project's own dev room, read from its binding, before the shared room.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
@@ -41,7 +37,6 @@ let slug = '';
 const dev = () => w.stand.rid4;
 const OWN_THREAD = 'T-iss2288-own';
 
-/** Where each owner notice of `kind` naming `needle` was handed: its room's rid and the project it is about. */
 const handed = (kind: string, needle: string) =>
   rows<{ rid: string; about: string }>(sql`
     SELECT r.rid, a.input->'ownerNotice'->>'projectId' AS about
@@ -66,7 +61,6 @@ beforeAll(async () => {
   await db.execute(
     sql`UPDATE project_config_documents SET document = document - 'technicalChannel', revision = revision + 1 WHERE project_id = ${w.projectId}`,
   );
-  // the project's own thread of the shared room, as forge's binding records orvio's
   await db.execute(sql`UPDATE integration_bindings
     SET config = jsonb_set(config, '{operations,threads}', ${JSON.stringify({ [shared]: { [slug]: OWN_THREAD } })}::jsonb)
     WHERE id = ${sharedBinding}::uuid`);
@@ -88,7 +82,6 @@ describe('before any dev room is bound', () => {
 });
 
 describe("the shared room's home project, whose one binding keeps a dev room to it alone", () => {
-  // forge's binding names Forge-Communicate and #Forge-Dev, the second under operations.rooms scope project
   beforeAll(async () => {
     await db.execute(sql`UPDATE integration_bindings SET config = jsonb_set(jsonb_set(config,
       '{rids}', ${JSON.stringify([shared, dev()])}::jsonb),

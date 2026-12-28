@@ -17,7 +17,6 @@ export interface ProjectThreadRef {
   thread: string;
 }
 
-/** A room the project's own binding keeps to it alone, its dev room, and its thread there where one is recorded. */
 export interface ProjectDevRoomRef {
   rid: string;
   thread: string | null;
@@ -101,7 +100,6 @@ export function dailyReviewBrief(args: {
   since: Date;
   until: Date;
   threads: readonly ProjectThreadRef[];
-  /** The project's own dev rooms (`projectDevRoomsOf`): where bound, the review goes there, not to `threads`. */
   devRooms?: readonly ProjectDevRoomRef[] | undefined;
   /** The Sentry read's target labels (`sentryReadTargets`): null with no binding, empty for one bare read. */
   sentryTargets: readonly string[] | null;
@@ -165,10 +163,6 @@ function postLine(door: string, slug: string, threads: readonly ProjectThreadRef
   return `Post: POST ${door} { text, report: "daily review <date>", rid, thread }, rid naming the Forge-Communicate room and thread this project's own there: it lands in ${where}, never at the room's top level and never in a room whose readers are users.`;
 }
 
-/**
- * Where the review is posted when the project's own binding keeps a dev room to it (owner
- * 2026-12-28): there, in its recorded thread where one is, never in the shared room's thread.
- */
 function devRoomPostLine(door: string, rooms: readonly ProjectDevRoomRef[]): string {
   const where = rooms
     .map((r) =>

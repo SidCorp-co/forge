@@ -64,19 +64,12 @@ export async function projectThreadsOf(
   return out;
 }
 
-/** A room the project's own binding keeps to the project alone: its dev room (#Forge-Dev for forge). */
 export interface ProjectDevRoom {
   bindingId: string;
   rid: string;
-  /** The project's thread there, where the binding records one; else null. */
   thread: string | null;
 }
 
-/**
- * The project's own dev rooms (owner 2026-12-28: a project's work goes in its own dev room, not the
- * organization's shared room): each room an active Rocket.Chat binding of the project makes an
- * operations room of scope `project`, read from the binding so a newly split room needs no code.
- */
 export async function projectDevRoomsOf(
   projectId: string,
   slug: string,

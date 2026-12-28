@@ -133,7 +133,6 @@ async function alarmOne(m: Waiting, now: Date): Promise<void> {
   await claimAndWake(m, masters);
   const room = await roomById(m.roomId);
   await raiseRoomAlarm({
-    // the thread's own project where its master is placed, never the shared room's by default (ISS-2288)
     projectId: room ? await noticeProjectOf(room, m.thread, voiced(m) ? masters : []) : m.projectId,
     kind: 'room-unanswered',
     key: m.id,
