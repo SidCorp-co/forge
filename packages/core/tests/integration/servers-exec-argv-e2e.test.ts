@@ -1,0 +1,170 @@
+/**
+ * An exec argv an agent places takes its own path through the command ledger (ISS-2338, REQ-150):
+ * read-only runs at once, writing waits for a person who sees the exact argv, a denylisted one is
+ * refused by name and never runs whoever approves, a credential-bearing one is refused before it is
+ * saved. Every run is read back with its argv, placer, approver, masked output and exit code.
+ *
+ * @direct-test-of packages/core/src/servers/commands.ts
+ * @direct-test-of packages/core/src/servers/exec-argv.ts
+ * @direct-test-of packages/core/src/servers/exec-denylist.ts
+ */
+
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { api, type Body, patToken, userToken } from '../helpers/api.js';
+import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+
+const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
+const prod = `prod-k8s-${tag}`;
+let projectId: string;
+let owner: string;
+let ownerId: string;
+let agent: string;
+let agentId: string;
+
+type View = {
+  id: string;
+  state: string;
+  mode: string;
+  params: { command?: unknown };
+  actor: { id: string | null; agency: string | null };
+  approver: { id: string } | null;
+  after: Record<string, unknown> | null;
+  result: string | null;
+};
+
+const base = () => `/api/projects/${projectId}/servers/commands`;
+const exec = (command: string[]) =>
+  api(agent, 'POST', base(), {
+    server: prod,
+    action: 'exec',
+    params: { target: 'deployment/api', command },
+  });
+const count = async () =>
+  Number(
+    (
+      await rows(
+        sql`SELECT count(*)::int AS n FROM server_commands WHERE project_id = ${projectId} AND action = 'exec'`,
+      )
+    )[0]?.n,
+  );
+const history = async (id: string) => {
+  const res = await api(owner, 'GET', `${base()}?server=${prod}`);
+  return (res.body.commands as View[]).find((c) => c.id === id);
+};
+
+async function run(id: string, ok: boolean, exitCode: number, result: string) {
+  const claim = await api(agent, 'POST', `${base()}/${id}/claim`, {});
+  expect(claim.status, JSON.stringify(claim.body)).toBe(200);
+  const done = await api(agent, 'POST', `${base()}/${id}/report`, {
+    signature: claim.body.signature,
+    ok,
+    after: { exitCode, timedOut: false },
+    result,
+  });
+  expect(done.status, JSON.stringify(done.body)).toBe(200);
+}
+
+beforeAll(async () => {
+  const ownerUser = await createTestUser({ verified: true });
+  const agentUser = await createTestUser({ kind: 'agent' });
+  projectId = (await createTestProject(ownerUser.id)).id;
+  await addProjectMember(projectId, agentUser.id, 'member');
+  ownerId = ownerUser.id;
+  agentId = agentUser.id;
+  owner = await userToken(ownerUser.id);
+  agent = await patToken(agentUser.id, [projectId]);
+  const res = await api(owner, 'POST', `/api/projects/${projectId}/servers`, {
+    name: prod,
+    approverIds: [ownerId],
+    role: 'api',
+    kind: 'k8s',
+    mode: 'direct_key',
+    environment: 'prod',
+  });
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+}, 120_000);
+
+describe('each planted exec argv takes its own path on a prod machine (criterion 5)', () => {
+  it('a read-only argv runs at once and is read back with its argv, placer, masked output and exit code', async () => {
+    const argv = ['php', 'artisan', 'migrate:status'];
+    const res = await exec(argv);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const command = res.body.command as View;
+    expect(command).toMatchObject({ state: 'approved', mode: 'immediate', approver: null });
+    await run(command.id, true, 0, 'Migration name  Ran?\nDB_PASSWORD=Zq7fakePw41xyz\n2026_12_01_create_items  Yes');
+    const row = await history(command.id);
+    expect(row).toMatchObject({
+      state: 'succeeded',
+      params: { command: argv },
+      actor: { id: agentId, agency: 'agent' },
+      approver: null,
+      after: { exitCode: 0, timedOut: false },
+    });
+    expect(row?.result).toContain('2026_12_01_create_items  Yes');
+    expect(row?.result).not.toContain('Zq7fakePw41xyz');
+  });
+
+  it('a writing argv no list ever named waits, shows the exact argv to the approver, and is read back with who approved and its exit code', async () => {
+    const argv = ['php', 'artisan', 'catalog:migrate', '--force', '--chunk=500'];
+    const res = await exec(argv);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const command = res.body.command as View;
+    expect(command).toMatchObject({ state: 'waiting_approval', params: { command: argv } });
+    const early = await api(agent, 'POST', `${base()}/${command.id}/claim`, {});
+    expect(early.status).toBe(409);
+    const self = await api(agent, 'POST', `${base()}/${command.id}/approve`, {});
+    expect(JSON.stringify(self.body)).toMatch(/SERVER_COMMAND_SELF_APPROVAL|servers\.approve/);
+    const ok = await api(owner, 'POST', `${base()}/${command.id}/approve`, {});
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    await run(command.id, false, 2, 'exec in api-0 exited 2: table items is locked');
+    const row = await history(command.id);
+    expect(row).toMatchObject({
+      state: 'failed',
+      mode: 'approved',
+      params: { command: argv },
+      actor: { id: agentId },
+      approver: { id: ownerId },
+      after: { exitCode: 2, timedOut: false },
+    });
+  });
+
+  it('a denylisted argv is refused by name and nothing is saved', async () => {
+    const before = await count();
+    const res = await exec(['sh', '-c', 'cd /var/www && php artisan migrate:fresh --force']);
+    expect(res.status).toBe(422);
+    expect(JSON.stringify(res.body)).toContain('SERVER_COMMAND_ARGV_DENYLISTED');
+    expect(JSON.stringify(res.body)).toContain('migrate:fresh');
+    expect(await count()).toBe(before);
+  });
+
+  it('a credential-bearing argv is refused before saving, naming the secret-reference way', async () => {
+    const before = await count();
+    const res = await exec(['mysql', '-uroot', '-pZq7fakePw41', 'hub']);
+    expect(res.status).toBe(422);
+    const body = JSON.stringify(res.body as Body);
+    expect(body).toContain('SERVER_COMMAND_PARAM_SECRET');
+    expect(body).toContain('secret://<name>');
+    expect(body).not.toContain('Zq7fakePw41');
+    expect(await count()).toBe(before);
+  });
+});
+
+describe('a denylisted argv never runs, whoever approves (criterion 4)', () => {
+  it('refuses the approval of a stored one and closes an approved one at its claim', async () => {
+    const waiting = ((await exec(['php', 'artisan', 'queue:retry', 'all'])).body.command as View).id;
+    await rows(
+      sql`UPDATE server_commands SET params = ${JSON.stringify({ target: 'deployment/api', command: ['php', 'artisan', 'db:wipe'] })}::jsonb WHERE id = ${waiting}`,
+    );
+    const approve = await api(owner, 'POST', `${base()}/${waiting}/approve`, {});
+    expect(JSON.stringify(approve.body)).toContain('SERVER_COMMAND_ARGV_DENYLISTED');
+
+    await rows(
+      sql`UPDATE server_commands SET state = 'approved', mode = 'approved', decided_at = now() WHERE id = ${waiting}`,
+    );
+    const claim = await api(agent, 'POST', `${base()}/${waiting}/claim`, {});
+    expect(JSON.stringify(claim.body)).toContain('SERVER_COMMAND_ARGV_DENYLISTED');
+    expect((await history(waiting))?.state).toBe('rejected');
+  });
+});
