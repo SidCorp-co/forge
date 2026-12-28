@@ -84,7 +84,6 @@ const newestFirst = (a: DeliverableRow, b: DeliverableRow) => b.createdAt.locale
 
 const ROUND_GAP_MS = 6 * 60 * 60_000;
 
-/** Where the newest round starts, read once over every shown picture: after the earliest option less a gap, else the newest run of pictures no gap apart. */
 function roundStart(items: GalleryItem[]): number {
   const at = (i: GalleryItem) => Date.parse(i.row.createdAt);
   const options = items.filter((i) => i.option);
@@ -101,7 +100,6 @@ function inRounds(items: GalleryItem[], start: number): GalleryItem[] {
   return [...current, ...before.map((i) => ({ ...i, before: true }))];
 }
 
-/** The words that say which picture a file is, every one of them: two shots sharing their first three words are two pictures. */
 function pictureKey(item: GalleryItem): string {
   return `${item.side ?? ""}/${item.option ?? (nameWords(item.row.name).join(" ") || item.row.name)}`;
 }
@@ -132,7 +130,6 @@ export function galleryOf(images: DeliverableRow[]): Gallery {
   const newest = (side: Side | null) => current.filter((i) => i.side === side).map((i) => i.row.createdAt).sort().at(-1) ?? "";
   const rank = (side: Side | null) => (side === null ? SIDES.length : SIDES.indexOf(side));
   sides.sort((a, b) => newest(b).localeCompare(newest(a)) || rank(a) - rank(b));
-  // one round over every group: a group holding only an older round is marked earlier, never read as current
   const start = roundStart(current);
   const groups = sides.map((side) => ({
     side,

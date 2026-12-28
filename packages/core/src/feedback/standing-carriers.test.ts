@@ -444,10 +444,9 @@ describe('a request delivered only by a spec or plan issue is not delivered (ISS
     expect(phaseOf(carriers(['in_progress', true]))).toBe('planned');
   });
 
-  it('resolves once a build round beside the spec shipped, and plans while one is open', () => {
+  it('resolves once every build round beside the spec shipped, and plans while one is open (ISS-2096 c15)', () => {
     expect(phaseOf(carriers(['closed', true], ['closed', false]))).toBe('resolved');
     expect(phaseOf(carriers(['closed', true], ['open', false]))).toBe('planned');
-    // ISS-2096 c15: one joined round still open holds it planned, however many shipped
     expect(phaseOf(carriers(['closed', true], ['closed', false], ['open', false]))).toBe('planned');
     expect(phaseOf(carriers(['closed', true], ['closed', false], ['closed', false]))).toBe(
       'resolved',
