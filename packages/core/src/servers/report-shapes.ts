@@ -9,7 +9,11 @@
 // SERVED, so a row stored before this rule reads withheld with no migration. No word, client or
 // language table: the rows are value shapes (order-values.ts) and the shared scrubber.
 
-import { isServerDeployTag, isServerSecretReference } from '@forge/contracts/servers';
+import {
+  isServerDeployTag,
+  isServerSecretReference,
+  SERVER_COMMAND_LIMITS,
+} from '@forge/contracts/servers';
 import { scrubLogText } from '@forge/observability';
 import { base } from './exec-denylist.js';
 import { IMAGE_KEYS, IMAGE_MAP_KEYS, isImageIdentity } from './image-identity.js';
@@ -456,6 +460,21 @@ export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
           : withheldObject(inner, ctx, depth + 1);
   }
   return out as T;
+}
+
+export function fittedObject(
+  value: Record<string, unknown>,
+  ctx: ReportContext,
+  max: number = SERVER_COMMAND_LIMITS.paramsBytes,
+): Record<string, unknown> {
+  const out = { ...value };
+  const size = (v: unknown) => JSON.stringify(v)?.length ?? 0;
+  const longest = Object.keys(out).sort((a, b) => size(out[b]) - size(out[a]));
+  for (const key of longest) {
+    if (size(out) <= max) return out;
+    out[key] = withheldMark({ ...ctx, field: `${ctx.field}.${key}` }, 'too long');
+  }
+  return size(out) <= max ? out : { withheld: withheldMark(ctx, 'too long') };
 }
 
 const FAILURE_CODE =

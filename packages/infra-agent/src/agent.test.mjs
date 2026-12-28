@@ -945,3 +945,83 @@ describe('a result report core did not take is sent again until it is (ISS-2158)
     expect(reportCalls).toBe(1);
   });
 });
+
+describe('an order on a workload of many containers ends by name, never claimed and silent (ISS-2280 c91)', () => {
+  const target = 'deployment/catalog-lsm-worker-deploy-handle';
+  const rke2 = server({ kind: 'k8s', environment: 'prod', mode: 'in_cluster', namespace: 'catalog', targets: [target] });
+  const shards = ['shopify', 'bigcommerce', 'magento', 'dodgeprint'].flatMap((p) => ['catalog', 'design'].flatMap((t) => [0, 1, 2, 3, 4].map((i) => `handle-deploy-${p}-${t}-${i}`)));
+  const image = 'registry.gitlab.com/sidcorp-it/canawan-api-reference:production';
+  const deployHandle = JSON.stringify({
+    metadata: { generation: 41 },
+    spec: { replicas: 1, selector: { matchLabels: { app: 'catalog-lsm-worker-deploy-handle' } }, template: { spec: { containers: shards.map((s) => ({ name: s, image, command: ['php', 'artisan', 'queue:work', `--queue=${s}`, '--tries=3', '--timeout=900'] })) } } },
+    status: { readyReplicas: 1 },
+  });
+  const pods = JSON.stringify({ items: [{ metadata: { name: 'catalog-lsm-worker-deploy-handle-7c9f-x2' }, status: { containerStatuses: shards.map((s) => ({ name: s, restartCount: 0, imageID: `${image}@sha256:${'c'.repeat(64)}` })) } }] });
+  const cluster = async (_f, args) => {
+    if (args.includes('pods')) return { code: 0, stdout: pods, stderr: '' };
+    if (args.includes('json')) return { code: 0, stdout: deployHandle, stderr: '' };
+    return { code: 0, stdout: 'ok', stderr: '' };
+  };
+  const env = { T: 'tok-secret-value', KUBERNETES_SERVICE_HOST: '10.43.0.1', KUBERNETES_SERVICE_PORT: '443' };
+
+  /** core as it answered before ISS-2280: a before or after over 8192 characters refused the whole report, 422. */
+  const sizeRefusingCore = (command) => {
+    const core = fakeCore(command);
+    const fetch = async (url, init = {}) => {
+      if (new URL(url).pathname.endsWith('/report')) {
+        const body = JSON.parse(init.body);
+        const over = ['before', 'after'].find((k) => body[k] && JSON.stringify(body[k]).length > 8192);
+        if (over) {
+          core.reports.push({ refused: true, ...body });
+          return new Response(JSON.stringify({ code: 'SERVER_COMMAND_PARAM_SHAPE', refusals: [{ code: 'SERVER_COMMAND_PARAM_SHAPE', path: `/${over}` }] }), { status: 422 });
+        }
+      }
+      return core.fetch(url, init);
+    };
+    return { ...core, fetch };
+  };
+
+  it('a status order whose snapshot core refuses for size is reported again without it, naming the refusal', async () => {
+    const core = sizeRefusingCore(cmd({ server: 'rke2-sidcorp', environment: 'prod', action: 'status', params: { target } }));
+    const agent = createAgent(configOf({ 'rke2-sidcorp': rke2 }), { env, fetch: core.fetch, run: cluster, sleep: async () => {} });
+    const done = await agent.tick();
+    expect(done).toEqual([{ id: cmd().id, action: 'status', ok: true, reported: true }]);
+    expect(core.reports[0].refused).toBe(true);
+    const kept = core.reports[core.reports.length - 1];
+    expect(kept).toMatchObject({ signature: 'ab'.repeat(32), ok: true, before: null, after: null });
+    expect(kept.result).toContain(`${target}: 1/1 ready, 0 restarts`);
+    expect(kept.result).toContain('AGENT_REPORT_REFUSED');
+    expect(kept.result).toContain('SERVER_COMMAND_PARAM_SHAPE');
+  });
+
+  it('a restart that ran is reported as it ran, its before and after dropped, never left to the claim lease', async () => {
+    const core = sizeRefusingCore(cmd({ server: 'rke2-sidcorp', environment: 'prod', action: 'restart', mode: 'approved', params: { target } }));
+    const agent = createAgent(configOf({ 'rke2-sidcorp': rke2 }), { env, fetch: core.fetch, run: cluster, sleep: async () => {} });
+    expect((await agent.tick())[0]).toMatchObject({ ok: true, reported: true });
+    expect(core.reports.at(-1).result).toMatch(/^deployment\/catalog-lsm-worker-deploy-handle restarted; rollout complete/);
+  });
+
+  it('an order whose run never returns is reported failed by name at the order bound', async () => {
+    const core = fakeCore(cmd({ server: 'rke2-sidcorp', environment: 'prod', action: 'status', params: { target } }));
+    const agent = createAgent(configOf({ 'rke2-sidcorp': rke2 }), { env, fetch: core.fetch, run: () => new Promise(() => {}), orderBoundMs: 50 });
+    expect((await agent.tick())[0]).toMatchObject({ ok: false, reported: true });
+    expect(core.reports[0].result).toContain('AGENT_COMMAND_TIMEOUT: status on deployment/catalog-lsm-worker-deploy-handle did not finish');
+  }, 5_000);
+
+  it('a killed process ends its run even while a process it started still holds its output', async () => {
+    const holder = "require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(()=>{}, 4000)'], { stdio: 'inherit' }); setTimeout(()=>{}, 4000)";
+    const started = Date.now();
+    const r = await runFile(process.execPath, ['-e', holder], { timeoutMs: 200, killGraceMs: 200 });
+    expect(r.timedOut).toBe(true);
+    expect(Date.now() - started).toBeLessThan(2_500);
+    const dir = mkdtempSync(join(tmpdir(), 'infra-agent-'));
+    try {
+      const at = Date.now();
+      const f = await runToFile(process.execPath, ['-e', holder], join(dir, 'o'), { timeoutMs: 200, killGraceMs: 200 });
+      expect(f.timedOut).toBe(true);
+      expect(Date.now() - at).toBeLessThan(2_500);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 10_000);
+});

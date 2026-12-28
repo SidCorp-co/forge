@@ -20,6 +20,7 @@ const EXECUTORS = { docker: dockerActions, k8s: k8sActions, coolify: { ...coolif
 const SECRET_KEY = /secret|passw|token|credential|private[_-]?key|api[_-]?key|auth/i;
 const RESULT_MAX = 4000;
 const REPORT_RETRY_MS = [2_000, 5_000, 15_000, 30_000, 60_000, 120_000, 240_000, 300_000, 300_000, 300_000, 120_000];
+const ORDER_BOUND_MS = 20 * 60_000;
 
 /** An object safe to report: keys named like a secret dropped, strings scrubbed, shape kept. */
 export function reportable(value, held) {
@@ -106,7 +107,7 @@ export function createAgent(config, deps = {}) {
     const { signature, command: claimed, machine } = claim.data;
     let outcome;
     try {
-      outcome = await execute(withStanding(server, machine, log), claimed);
+      outcome = await bounded(execute(withStanding(server, machine, log), claimed), claimed);
     } catch (e) {
       outcome =
         e instanceof AgentRefusal
@@ -121,9 +122,31 @@ export function createAgent(config, deps = {}) {
       after: outcome.after ? reportable(outcome.after, secrets) : null,
       result: tailChars(scrub(outcome.result || '(no output)', secrets), RESULT_MAX),
     };
-    const sent = await reportUntilAccepted(project, command.id, report);
+    let sent = await reportUntilAccepted(project, command.id, report);
     if (!sent.ok) log(`report ${command.id} refused: ${sent.status} ${sent.text.slice(0, 200)}`);
+    if (sent.status === 422 && (report.before || report.after)) sent = await reportBare(project, command.id, report, sent);
     return { id: command.id, action: command.action, ok: report.ok, reported: sent.ok };
+  }
+
+  async function reportBare(project, id, report, refused) {
+    const code = refused.data?.code ?? refused.data?.refusals?.[0]?.code ?? `HTTP_${refused.status}`;
+    const note = `AGENT_REPORT_REFUSED: core refused this order's report (${code}), so its before and after are not kept`;
+    const bare = { signature: report.signature, ok: report.ok, before: null, after: null, result: tailChars(`${report.result}\n${note}`, RESULT_MAX) };
+    const sent = await reportUntilAccepted(project, id, bare);
+    if (!sent.ok) log(`report ${id} without before and after refused: ${sent.status} ${sent.text.slice(0, 200)}`);
+    return sent;
+  }
+
+  function bounded(running, command) {
+    const ms = deps.orderBoundMs ?? ORDER_BOUND_MS;
+    let timer;
+    const late = new Promise((resolve) => {
+      timer = setTimeout(
+        () => resolve({ ok: false, result: `AGENT_COMMAND_TIMEOUT: ${command.action} on ${command.params?.target ?? command.server} did not finish within ${Math.round(ms / 1000)} s; what it changed is unknown, so read its state before ordering it again` }),
+        ms,
+      );
+    });
+    return Promise.race([running, late]).finally(() => clearTimeout(timer));
   }
 
   async function accessCore(project, method, path, body) {

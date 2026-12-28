@@ -132,4 +132,76 @@ describe('a machine role and an agent report are screened like the order (ISS-18
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.command).toMatchObject(legal);
   });
+
+  it('keeps the outcome of a workload whose snapshot is over the size bound, withholding the long fields by name (ISS-2280 c91)', async () => {
+    const queues = ['bigcommerce', 'shopify', 'magento', 'dodgeprint'].flatMap((p) =>
+      [
+        'update',
+        'delete',
+        'partial-update',
+        'update-image',
+        'update-name',
+        'update-status',
+        'update-custom-label',
+        'insert',
+        'update-attribute',
+        'update-design',
+        'update-variant',
+        'update-price',
+      ].flatMap((a) => [0, 1, 2, 3, 4].map((i) => `handle-deploy-${p}-${a}-${i}`)),
+    );
+    const image = 'registry.gitlab.com/sidcorp-it/canawan-api-reference:production';
+    const argv = (queue: string) => [
+      'php',
+      'artisan',
+      'queue:work',
+      `--queue=${queue}`,
+      '--tries=3',
+      '--timeout=900',
+    ];
+    const deployHandle = (restarts: number) => ({
+      replicas: 1,
+      ready: 1,
+      restarts,
+      pods: 1,
+      images: { worker: image },
+      commands: { worker: argv(queues.join(',')) },
+      generation: 41,
+    });
+    const wide = (restarts: number) => ({
+      ...deployHandle(restarts),
+      images: Object.fromEntries(queues.map((q) => [q, image])),
+      commands: Object.fromEntries(queues.map((q) => [q, argv(q)])),
+    });
+    expect(JSON.stringify(deployHandle(0)).length).toBeGreaterThan(8192);
+    const target = 'deployment/catalog-lsm-worker-deploy-handle';
+    const restarted = `${target} restarted; rollout complete. Restarts of the 1 pods that served before: 2. Restarts of the 1 pods serving now: 0`;
+    for (const [action, report, snapshot] of [
+      ['status', { after: deployHandle(0), result: `${target}: 1/1 ready, 0 restarts` }, 'one'],
+      ['restart', { before: deployHandle(2), after: deployHandle(0), result: restarted }, 'one'],
+      ['status', { after: wide(0), result: `${target}: 1/1 ready, 0 restarts` }, 'wide'],
+    ] as const) {
+      const ordered = await order(owner, name('dev-k8s'), action, { target });
+      const id = (ordered.body.command as { id: string }).id;
+      const base = `/api/projects/${projectId}/servers/commands/${id}`;
+      if ((ordered.body.command as { state: string }).state !== 'approved') {
+        expect((await api(owner, 'POST', `${base}/approve`, {})).status).toBe(200);
+      }
+      const claim = await api(member, 'POST', `${base}/claim`, {});
+      const res = await api(member, 'POST', `${base}/report`, {
+        signature: claim.body.signature as string,
+        ok: true,
+        ...report,
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const command = res.body.command as Record<string, Record<string, unknown> | string | null>;
+      expect(command).toMatchObject({ state: 'succeeded', result: report.result });
+      const after = command.after as Record<string, unknown>;
+      expect(after).toMatchObject({ replicas: 1, ready: 1, restarts: 0, generation: 41 });
+      expect(JSON.stringify(after).length).toBeLessThanOrEqual(8192);
+      expect(after.commands).toBe(`[withheld: k8s ${action} after.commands, too long]`);
+      if (snapshot === 'one') expect(after.images).toEqual({ worker: image });
+      if (action === 'restart') expect(command.before).toMatchObject({ restarts: 2 });
+    }
+  });
 });
