@@ -25,7 +25,7 @@ import { projectVariableEvents } from '../db/schema-project-variables.js';
 import { decryptSecret, isVaultConfigured } from '../integrations/index.js';
 import { refuser } from '../lib/refusal.js';
 import type { PatPrincipal } from '../middleware/require-pat.js';
-import type { ActingSecretDeclaration } from './acting-secrets-schema.js';
+import { type ActingSecretDeclaration, productionReadDropped } from './acting-secrets-schema.js';
 import { projectTestingSecretRefsOfSession } from './master-testing-secrets.js';
 import { declaredSharedByName } from './org-secrets-store.js';
 import { type DeclaredRunRead, projectConfigPorts } from './ports.js';
@@ -307,11 +307,9 @@ export async function readActingSecretRecord(projectId: string): Promise<ActingS
       .limit(200),
   ]);
   const reads = rows.flatMap((r) => recordOf(r) ?? []);
-  const path = (await readProjectConfig(projectId))?.document.productionRead;
+  const held = await readProjectConfig(projectId);
   return {
-    productionRead: path
-      ? { secret: path.secret, role: path.role, valueAt: actingSecretDoor(projectId, path.secret) }
-      : null,
+    productionReadDropped: held ? productionReadDropped(held.document) : null,
     declared: declared.map((d) => ({
       secret: d.secret,
       readers: d.readers,

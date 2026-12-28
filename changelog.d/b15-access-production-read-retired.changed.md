@@ -1,0 +1,1 @@
+**`productionRead` is retired from the project document.** A master reaches production through what it is granted, never a read path it declares: a write naming the key is refused `PRODUCTION_READ_RETIRED` with the value it names, a document still storing one reads without error, and the acting-secrets read names the value it dropped (ISS-2095).
