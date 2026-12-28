@@ -2500,6 +2500,10 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_ASK_NOT_HERE",
 	"SUPPORT_OWNER_WORD_ALREADY_CITED",
 	"SUPPORT_OWNER_WORD_BEFORE_WAIT",
+	/** A schedule.change naming no schedule of the project, or a name two schedules share (ISS-2288 c131). */
+	"SUPPORT_SCHEDULE_UNKNOWN",
+	/** The schedule door refused the owner's schedule act (a cron, a time zone, a kind's shape), by its own words. */
+	"SUPPORT_SCHEDULE_REFUSED",
 ] as const;
 export type SupportRefusalCode = (typeof SUPPORT_REFUSAL_CODES)[number];
 
@@ -2530,6 +2534,8 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_ASK_NOT_HERE: 409,
 	SUPPORT_OWNER_WORD_ALREADY_CITED: 409,
 	SUPPORT_OWNER_WORD_BEFORE_WAIT: 409,
+	SUPPORT_SCHEDULE_UNKNOWN: 404,
+	SUPPORT_SCHEDULE_REFUSED: 400,
 	SUPPORT_ASKER_NOT_IN_THREAD: 409,
 	SUPPORT_TOOL_UNDECLARED: 404,
 	SUPPORT_TOOL_KIND: 409,

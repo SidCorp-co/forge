@@ -299,6 +299,7 @@ const inputSchema = z.strictObject({
   set: supportForgeActRequestSchema.shape.set,
   rule: supportForgeActRequestSchema.shape.rule,
   ruling: supportForgeActRequestSchema.shape.ruling,
+  schedule: supportForgeActRequestSchema.shape.schedule,
   // a picture's place in its message; the message is the agreement's own field (ISS-1010)
   n: supportImageRequestSchema.shape.n,
   // an issue move's status, or a route's destination: each action's own request judges which

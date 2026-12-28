@@ -45,6 +45,7 @@ import { isMembershipAct, membershipAct } from './owner-membership-act.js';
 import { promoteAsOwner } from './owner-promote-act.js';
 import { writeOwnerRule } from './owner-rule-act.js';
 import { recordIssueRuling, recordProductionRuling, rulingReasonOf } from './owner-ruling-act.js';
+import { scheduleAsOwner } from './owner-schedule-act.js';
 import { insertAction, type RoomRow } from './store.js';
 
 /** How much of his message the act's reason quotes. */
@@ -148,7 +149,7 @@ const ITEM_ACT = new Set<string>(ITEM_ACT_NAMES);
 
 /** Which act each field belongs to: a field on any other act is the request's shape, refused. */
 const FIELD_OF: Record<
-  'carry' | 'commit' | 'document' | 'baseRevision' | 'set' | 'rule' | 'ruling',
+  'carry' | 'commit' | 'document' | 'baseRevision' | 'set' | 'rule' | 'ruling' | 'schedule',
   readonly string[]
 > = {
   carry: ['release.approve'],
@@ -158,6 +159,7 @@ const FIELD_OF: Record<
   set: ['config.set'],
   rule: ['rule.write'],
   ruling: ['issue.rule_production', 'issue.rule'],
+  schedule: ['schedule.create', 'schedule.change'],
 };
 
 const FORGE_ACT = new Set<string>(SUPPORT_FORGE_ACTS);
@@ -409,7 +411,9 @@ async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOut
                         ? archiveProjectAsOwner(input, { ...at, projectSlug: project.value.slug })
                         : input.act === 'config.set'
                           ? setProjectConfigAsOwner(input, at, reason)
-                          : writeDocument(input, at),
+                          : input.act === 'schedule.create' || input.act === 'schedule.change'
+                            ? scheduleAsOwner(input, { ...at, account: asker.label ?? asker.key })
+                            : writeDocument(input, at),
   );
   if (!made.ok) return made;
   return {
@@ -421,6 +425,7 @@ async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOut
       madeBy: asker.label ?? asker.key,
       recorded: made.value.recorded,
       ...('changed' in made.value ? { changed: made.value.changed } : {}),
+      ...('schedule' in made.value ? { schedule: made.value.schedule } : {}),
     },
   };
 }

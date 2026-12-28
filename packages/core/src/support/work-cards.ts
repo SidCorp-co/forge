@@ -358,10 +358,10 @@ export const WORK_ACT_CARDS = {
           'only the owner’s own message counts (else SUPPORT_FORGE_ACT_NOT_THE_OWNER) and he must admin the organization; a live release or a deploy waiting on a confirm is refused SUPPORT_ARCHIVE_RELEASE_IN_FLIGHT or SUPPORT_ARCHIVE_DEPLOY_AWAITING_CONFIRM, nothing done; tell him what was done and what was left, and that archive is undone on its page',
       },
       {
-        when: 'the owner says how his project runs, such as releasing on its own once the work is done',
-        do: 'change it with support.owner_forge_act { act: config.set, item: the project’s slug, set: [{ path: release.approval.required, value: false }] }: core reads the document itself',
+        when: 'the owner says how his project runs, such as releasing on its own once the work is done, or says yes to a schedule (a prompt schedule, a daily review) or a change to one',
+        do: 'change it with support.owner_forge_act { act: config.set, item: the project’s slug, set: [{ path: release.approval.required, value: false }] }: core reads the document itself. A schedule: { act: schedule.create, item: its name, schedule: { kind, cron, timeZone, prompt } }, or { act: schedule.change, item: its id or name, schedule: { cron?, enabled?, remove? } }; it runs under his account, so tell him its name, kind, times and that account from the answer',
         watch:
-          'it takes project.admin on his own account (else PERMISSION_FORBIDDEN) and keeps his message, quoted, with the change; the document’s own refusal comes by its name and text, nothing written, so tell him what could not change and why, in plain words from that name and text; when it is done, tell him what now holds, never a setting’s key, a revision or a message id',
+          'each takes project.admin on his own account (else PERMISSION_FORBIDDEN) and keeps his message, quoted, with the change; the document’s own refusal comes by its name and text, nothing written, so tell him what could not change and why, in plain words from that name and text; when it is done, tell him what now holds, never a setting’s key, a revision or a message id',
       },
       {
         when: 'someone other than the owner accepts a requirement revision in the room, in any words',

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { reserveAskRequestSchema } from "./conversation-tree.js";
 import { REASON_LINE_MAX, REASON_NOTE_MAX } from "./reason-text.js";
+import { SCHEDULE_KINDS } from "./schedules.js";
 import {
 	chatUsernameSchema,
 	masterVoiceSchema,
@@ -429,6 +430,9 @@ export const SUPPORT_FORGE_ACTS = [
 	"suggestion.reject",
 	"mockup.accept",
 	"mockup.return",
+	// a schedule the owner asks for in the room, made or changed as him through the schedule doors, his project.admin deciding (ISS-2288 c131)
+	"schedule.create",
+	"schedule.change",
 ] as const;
 export type SupportForgeAct = (typeof SUPPORT_FORGE_ACTS)[number];
 
@@ -459,7 +463,7 @@ export const supportForgeActRequestSchema = z.strictObject({
 		.min(1)
 		.max(200)
 		.describe(
-			"the item: REQ-n, FB-n, a workflow's flow such as chat-turn, a release version such as 0.19.0, an issue ISS-n, the project's own slug for project.archive, a suggestion's id, a mockup's key, a binding's id, the project's slug for config.write and config.set, the rule's slug for rule.write, or the ecosystem's slug for membership.* (project is then the member project)",
+			"the item: REQ-n, FB-n, a workflow's flow such as chat-turn, a release version such as 0.19.0, an issue ISS-n, the project's own slug for project.archive, a suggestion's id, a mockup's key, a binding's id, the project's slug for config.write and config.set, the rule's slug for rule.write, the schedule's name for schedule.create and its id or name for schedule.change, or the ecosystem's slug for membership.* (project is then the member project)",
 		),
 	reason: z
 		.string()
@@ -543,6 +547,19 @@ export const supportForgeActRequestSchema = z.strictObject({
 		.optional()
 		.describe(
 			"rule.write only: the rule as he ruled it, { title, body, module?, injection?, scope?, recheckWhen? }; an amend keeps each field you leave out, a new rule needs title, scope and recheckWhen. His own account writes it under project.write: one that may not write the project is refused PERMISSION_FORBIDDEN, nothing written. A slug that is a rule of the project's ORGANIZATION (the project holds no entry under it) amends that org rule whole, for every project of the org, and needs his account to be an org admin, else PERMISSION_FORBIDDEN and nothing written; it never writes a project twin",
+		),
+	schedule: z
+		.strictObject({
+			kind: z.enum(SCHEDULE_KINDS).optional(),
+			cron: z.string().trim().min(1).max(200).optional(),
+			timeZone: z.string().trim().min(1).max(64).optional(),
+			prompt: z.string().trim().min(1).max(20_000).optional(),
+			enabled: z.boolean().optional(),
+			remove: z.literal(true).optional(),
+		})
+		.optional()
+		.describe(
+			"schedule.create and schedule.change only: the schedule as he asked for it. schedule.create, item its name: { kind (prompt by default, or daily_review and every other kind the schedule door takes), cron, timeZone?, prompt (a prompt schedule's task) }; schedule.change, item its id or name: only what he changed ({ cron?, timeZone?, prompt?, enabled: true to turn it on, false to turn it off }) or { remove: true }. Made through the schedule doors as him, so it runs under his account; his own account needs project.admin, else PERMISSION_FORBIDDEN and nothing written. The answer names the schedule, its kind, its times and whose account it runs under: tell him that",
 		),
 	ruling: z
 		.strictObject({

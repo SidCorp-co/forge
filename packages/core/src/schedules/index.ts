@@ -17,5 +17,6 @@ export {
 } from './ports.js';
 export { loadCreatedBy } from './release-batch-dispatch.js';
 export { cutWaitingRelease } from './release-batch-run.js';
+export { createSchedule, deleteSchedule, listSchedules, updateSchedule } from './service.js';
 export { readScheduleStreaks, type ScheduleStreak, streakFails } from './streak.js';
 export { startTimers, stopTimers, type Timer } from './timers.js';
