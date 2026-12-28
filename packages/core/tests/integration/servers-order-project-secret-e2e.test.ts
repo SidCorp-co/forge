@@ -3,6 +3,7 @@
 // @direct-test-of packages/core/src/servers/order-secrets.ts
 // @direct-test-of packages/core/src/servers/order-values.ts
 // @direct-test-of packages/core/src/project-config/variables-machine-door.ts
+// @direct-test-of packages/core/src/servers/routes.ts
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -88,6 +89,7 @@ describe('a set_env order names a project secret and the machine gets its value 
         {},
       );
       expect(claim.status, JSON.stringify(claim.body)).toBe(200);
+      expect(claim.headers.get('cache-control')).toBe('no-store');
       expect(
         (claim.body.command as { params: { env: Record<string, string> } }).params.env.DB_PASSWORD,
       ).toBe(REF);
@@ -154,5 +156,13 @@ describe('a set_env order names a project secret and the machine gets its value 
     );
     expect(claim.status, JSON.stringify(claim.body)).toBe(200);
     expect(claim.body).not.toHaveProperty('values');
+    const again = await api(
+      member,
+      'POST',
+      `/api/projects/${projectId}/servers/commands/${id}/claim`,
+      {},
+    );
+    expect(again.status, JSON.stringify(again.body)).toBeGreaterThanOrEqual(400);
+    expect(again.headers.get('cache-control')).toBe('no-store');
   });
 });
