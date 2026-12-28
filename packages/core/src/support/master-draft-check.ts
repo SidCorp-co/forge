@@ -48,6 +48,7 @@ export async function masterDraftCheck(
     now,
     roles: [],
     keyPrefixes: await keyPrefixesFor(actor.projectId),
+    pictures: input.attached,
   });
   const unserved = await postClaimRefusal(actor.projectId, { text: input.draft }, '');
   const claimed =

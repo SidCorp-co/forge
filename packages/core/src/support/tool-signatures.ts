@@ -71,7 +71,7 @@ export const SIGNATURES = [
   'render { thread, form: diagram | chart | drawing, spec }',
   'attach_file { message, n? | file? | picture?, thread?, attachTo: ISS-n | FB-n, project? }',
   'file_text { message, n?, thread? }',
-  'draft_check { thread, draft }',
+  'draft_check { thread, draft, attached? }',
   'holds { thread, want } (what Forge holds: accounts, boxes, keys)',
   'store_track { thread, app, store, track, version, since, build?, rollout?, note? }',
   "tree { thread, door: place|ask|sent|settle|decision|branch|precedents|incident, askId?, payload } (the room's tree of points, guide channel-tree)",

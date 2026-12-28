@@ -62186,6 +62186,19 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "attached": {
+                    "description": "the pictures the post attaches, by kind; none named is none attached",
+                    "items": {
+                      "enum": [
+                        "marked_screenshot",
+                        "diagram",
+                        "table"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
                   "draft": {
                     "description": "the post exactly as you would send it",
                     "maxLength": 8000,
@@ -67587,6 +67600,19 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "attached": {
+                    "description": "the pictures the post attaches, by kind; none named is none attached",
+                    "items": {
+                      "enum": [
+                        "marked_screenshot",
+                        "diagram",
+                        "table"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
                   "draft": {
                     "description": "the reply exactly as you would post it",
                     "maxLength": 8000,
