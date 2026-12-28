@@ -60219,7 +60219,7 @@
         ],
         "x-forge-permission": {
           "rule": "suggestions/accept-gate.ts:acceptGateOf",
-          "why": "the suggestion's kind decides: suggestions.approve, or the person a breakdown waits on"
+          "why": "the suggestion's kind decides: suggestions.approve (for a revision_diff also the project's master outside strict), or the person a breakdown waits on"
         },
         "x-forge-validated": [
           "json",
@@ -60287,8 +60287,8 @@
           "assertEmailVerified"
         ],
         "x-forge-permission": {
-          "rule": "suggestions/service.ts:rejectSuggestion",
-          "why": "suggestions.approve, refused by name in the SUGGESTION_REFUSED envelope"
+          "rule": "suggestions/decide-gate.ts:suggestionDecideRefusal",
+          "why": "suggestions.approve (for a revision_diff also the project's master outside strict), refused by name in the SUGGESTION_REFUSED envelope"
         },
         "x-forge-validated": [
           "json",

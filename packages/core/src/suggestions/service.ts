@@ -38,6 +38,7 @@ import {
 import { lockRequirements } from '../requirements/index.js';
 import { acceptFenceRefusal } from './accept-fence.js';
 import { acceptGateOf } from './accept-gate.js';
+import { suggestionDecideRefusalFor } from './decide-gate.js';
 import { breakdownChecklistRecord } from './breakdown-checklist-record.js';
 import { keepRejectionAsCorrection } from './correction.js';
 import { type AcceptChannel, type Effect, type EffectWritten, writeEffect } from './effects.js';
@@ -250,12 +251,15 @@ export async function acceptSuggestion(input: {
   const reason = input.reason?.trim() || null;
   const first = await rowOf(db, projectId, input.id);
   const gate = await acceptGateOf(projectId, first.kind);
-  const forbidden = await permissionRefusalFor(
-    actorFor(actor.userId, actor.agency),
-    gate.permission,
-    projectResource(projectId),
-    gate.act,
-  );
+  const forbidden =
+    gate.permission === 'suggestions.approve'
+      ? await suggestionDecideRefusalFor(projectId, actor, first.kind, gate.act)
+      : await permissionRefusalFor(
+          actorFor(actor.userId, actor.agency),
+          gate.permission,
+          projectResource(projectId),
+          gate.act,
+        );
   if (forbidden) return { ok: false, refusals: [forbidden] };
   const fenced = await acceptFenceRefusal(actor.agency, {
     projectId,
@@ -316,10 +320,11 @@ export async function rejectSuggestion(input: {
   reason: string | null | undefined;
 }): Promise<SuggestionOutcome> {
   const { projectId, actor } = input;
-  const forbidden = await permissionRefusalFor(
-    actorFor(actor.userId, actor.agency),
-    'suggestions.approve',
-    projectResource(projectId),
+  const kind = (await rowOf(db, projectId, input.id)).kind;
+  const forbidden = await suggestionDecideRefusalFor(
+    projectId,
+    actor,
+    kind,
     'rejecting a suggestion',
   );
   if (forbidden) return { ok: false, refusals: [forbidden] };
