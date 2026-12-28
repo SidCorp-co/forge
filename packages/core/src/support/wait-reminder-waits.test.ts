@@ -126,3 +126,26 @@ describe('whether work is done is read from production before a person is asked'
     );
   });
 });
+
+// ISS-2282 c47 (FB-1614): sid-sso ISS-35's hand-over said "he has not been asked here yet" though the park cited the
+// master's post of the ask in that thread (329oq8zDna3BdwZm6).
+describe('the owner-wait hand-over says truly whether he was asked here (ISS-2282 c47)', () => {
+  const ask = { at: '2026-12-26T12:52:00.000Z', messageId: '329oq8zDna3BdwZm6', replied: false };
+
+  it('with an ask on record, names when and by which message, no answer yet, and asks nothing again', () => {
+    const note = surfaceNote(wait('iss35', '2026-12-26T10:00:00Z'), MORNING, ask);
+    expect(note).toContain(
+      'at 2026-12-26T12:52:00.000Z, by message 329oq8zDna3BdwZm6, and no answer came yet',
+    );
+    expect(note).toContain('Do not ask him again');
+    expect(note).not.toContain('not been asked');
+    expect(note).not.toContain('put it to the owner in this thread yourself');
+  });
+
+  it('with none on record, says so and to read the thread first, never flatly that he was not asked', () => {
+    const note = surfaceNote(wait('iss35', '2026-12-26T10:00:00Z'), MORNING);
+    expect(note).toContain('no ask of it in this thread is on record: read the thread first');
+    expect(note).not.toContain('has not been asked here yet');
+    expect(note).toContain('put it to the owner in this thread yourself, once');
+  });
+});
