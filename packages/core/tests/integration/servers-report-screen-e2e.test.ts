@@ -132,4 +132,58 @@ describe('a machine role and an agent report are screened like the order (ISS-18
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.command).toMatchObject(legal);
   });
+
+  it('keeps the outcome of a workload whose snapshot is over the size bound, withholding the long fields by name (ISS-2280 c91)', async () => {
+    // catalog-lsm-worker-deploy-handle's shape: one container per handle-deploy queue shard
+    const shards = ['shopify', 'bigcommerce', 'magento', 'dodgeprint'].flatMap((p) =>
+      ['catalog', 'design'].flatMap((t) => [0, 1, 2, 3, 4].map((i) => `handle-deploy-${p}-${t}-${i}`)),
+    );
+    const image = 'registry.gitlab.com/sidcorp-it/canawan-api-reference:production';
+    const snapshot = (restarts: number) => ({
+      replicas: 1,
+      ready: 1,
+      restarts,
+      pods: 1,
+      images: Object.fromEntries(shards.map((s) => [s, image])),
+      commands: Object.fromEntries(
+        shards.map((s) => [s, ['php', 'artisan', 'queue:work', `--queue=${s}`, '--tries=3', '--timeout=900']]),
+      ),
+      generation: 41,
+    });
+    expect(JSON.stringify(snapshot(0)).length).toBeGreaterThan(8192);
+    const target = 'deployment/catalog-lsm-worker-deploy-handle';
+    for (const [action, report] of [
+      ['status', { after: snapshot(0), result: `${target}: 1/1 ready, 0 restarts` }],
+      [
+        'restart',
+        {
+          before: snapshot(2),
+          after: snapshot(0),
+          result: `${target} restarted; rollout complete. Restarts of the 1 pods that served before: 2. Restarts of the 1 pods serving now: 0`,
+        },
+      ],
+    ] as const) {
+      const ordered = await order(owner, name('dev-k8s'), action, { target });
+      const id = (ordered.body.command as { id: string }).id;
+      const base = `/api/projects/${projectId}/servers/commands/${id}`;
+      if ((ordered.body.command as { state: string }).state !== 'approved') {
+        expect((await api(owner, 'POST', `${base}/approve`, {})).status).toBe(200);
+      }
+      const claim = await api(member, 'POST', `${base}/claim`, {});
+      const res = await api(member, 'POST', `${base}/report`, {
+        signature: claim.body.signature as string,
+        ok: true,
+        ...report,
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const command = res.body.command as Record<string, Record<string, unknown> | string | null>;
+      expect(command).toMatchObject({ state: 'succeeded', result: report.result });
+      expect(command.after).toMatchObject({ replicas: 1, ready: 1, restarts: 0, generation: 41 });
+      expect((command.after as Record<string, unknown>).commands).toBe(
+        `[withheld: k8s ${action} after.commands, too long]`,
+      );
+      expect(JSON.stringify(command.after).length).toBeLessThanOrEqual(8192);
+      if (action === 'restart') expect(command.before).toMatchObject({ restarts: 2 });
+    }
+  });
 });

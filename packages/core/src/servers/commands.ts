@@ -32,7 +32,7 @@ import { storedArgvDenial } from './exec-denylist.js';
 import { grantFor } from './grant-cover.js';
 import { machineStanding } from './machine-standing.js';
 import { orderParamsFault } from './order-shapes.js';
-import { withheldFailure, withheldObject, withheldText } from './report-shapes.js';
+import { fittedObject, withheldFailure, withheldObject, withheldText } from './report-shapes.js';
 import {
   agentHeld,
   claimCutoff,
@@ -457,20 +457,18 @@ export async function reportCommand(
     if (!again) throw new Error('a reported command has no view');
     return { ok: true, command: again };
   }
-  for (const label of ['before', 'after'] as const) {
-    const given = report[label];
-    const fault = given ? paramsSizeFault(given, label) : null;
-    if (fault) return { ok: false, refusals: [fault] };
-  }
-  // the machine already ran the action: what it reported is kept in typed shapes only, never refused
+  // the machine already ran the action: what it reported is kept in typed shapes and within the
+  // stored bound, never refused
   const kind = (await kindsOf([row.serverName])).get(row.serverName);
   const at = (field: string) => ({ kind, action: row.action, field });
+  const kept = (given: Record<string, unknown> | null | undefined, field: string) =>
+    given ? fittedObject(withheldObject(given, at(field)), at(field)) : null;
   const [done] = await db
     .update(serverCommands)
     .set({
       state: report.ok ? 'succeeded' : 'failed',
-      before: report.before ? withheldObject(report.before, at('before')) : null,
-      after: report.after ? withheldObject(report.after, at('after')) : null,
+      before: kept(report.before, 'before'),
+      after: kept(report.after, 'after'),
       result: (report.ok ? withheldText : withheldFailure)(report.result, at('result')),
       finishedAt: now,
     })
