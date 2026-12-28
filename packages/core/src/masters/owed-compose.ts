@@ -4,7 +4,7 @@ import { withQueryLeg } from '../db/query-timing.js';
 import { readAdmissibleIssues, readOwedComments } from '../devices/index.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { withHandover } from './carried.js';
-import { heldQuiet, watchedStandings } from './hold-watch.js';
+import { heldQuiet, releaseHoldsLapsed, watchedStandings } from './hold-watch.js';
 import { lastFinishedPassStart } from './last-pass.js';
 import { type Admissible, masterWork, type Owed } from './owed.js';
 import { actionableOwed } from './owed-actionable.js';
@@ -61,6 +61,15 @@ async function together<T extends Record<string, Promise<unknown>>>(
   };
 }
 
+/** The release acts owed, and those a hold kept off the line until the event its condition names happened (FB-1661). */
+async function releaseActsRead(ports: ReturnType<typeof mastersPorts>, projectId: string) {
+  const [owed, lapsed] = await Promise.all([
+    ports.releaseActsOwed(projectId),
+    releaseHoldsLapsed(ports, projectId),
+  ]);
+  return [...owed, ...lapsed];
+}
+
 export async function composeOwed(
   deviceId: string,
   projectId: string,
@@ -96,7 +105,7 @@ export async function composeOwed(
     landedWork: part('landed-work', () => ports.landedWorkOwed(projectId)),
     wedgedWork: part('wedged-work', () => ports.wedgedWorkOwed(projectId)),
     merges: part('merges', () => ports.mergesOwed(projectId)),
-    releaseActs: part('release-acts', () => ports.releaseActsOwed(projectId)),
+    releaseActs: part('release-acts', () => releaseActsRead(ports, projectId)),
     standings: standingsRead,
     slots: part('run-slots', () => runSlotsOf(deviceId, projectId)),
     held: part('held', () => ports.breakdownsHeldBySteward(projectId)),

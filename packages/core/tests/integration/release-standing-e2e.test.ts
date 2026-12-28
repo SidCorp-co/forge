@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { releaseActsOwed } from '../../src/release-batch/master-owed-acts.js';
+import { releaseActsHeld, releaseActsOwed } from '../../src/release-batch/master-owed-acts.js';
 import { api, patToken, userToken } from '../helpers/api.js';
 import { plantSource } from '../helpers/cleanup-source.js';
 import {
@@ -210,6 +210,18 @@ describe('a hold on the act a release waits on (ISS-1318)', () => {
     expect((await releaseActsOwed(projectId)).map((a) => a.version)).toContain('0.28.0');
     const none = await standing('0.28.0', { decision: 'lift', why: 'again' });
     expect(codeOf(none.body)).toBe('RELEASE_HOLD_NONE');
+  });
+
+  it('FB-1661: a hold on a condition is read back with its act and words, so the master read can lapse it; a dated one is not', async () => {
+    const condition = 'release/production moves from 63634c3f (owner merges merge request !351)';
+    expect(
+      (await standing('0.28.0', { decision: 'hold', why: 'owner merges', condition })).status,
+    ).toBe(201);
+    const [held] = await releaseActsHeld(projectId);
+    expect(held).toMatchObject({ version: '0.28.0', condition });
+    expect(held?.key).toMatch(/^standing\.act\./);
+    await standing('0.28.0', { decision: 'hold', why: 'later', until: '2099-01-01' });
+    expect(await releaseActsHeld(projectId)).toEqual([]);
   });
 
   it('refuses a hold with both or neither bound, a date already past, and a release that waits on nobody', async () => {

@@ -5,6 +5,8 @@ import type {
   HeldEvents,
   IssueHold,
   MastersPorts,
+  ReleaseActHeld,
+  ReleaseActOwed,
   ReleaseWatched,
 } from './ports.js';
 
@@ -62,6 +64,24 @@ const releaseEvent = (r: ReleaseWatched): EventWatched => ({
   state: r.state,
   open: r.open,
 });
+type Watching = { watch: EventWatched[]; happened: EventWatched[] } | null;
+function watchOne(
+  condition: string | null,
+  byVersion: ReadonlyMap<string, ReleaseWatched>,
+  byWhat: ReadonlyMap<string, EventWatched>,
+  own: string | null = null,
+): Watching {
+  const versions = versionsNamed(condition).filter((v) => v !== own);
+  const released = versions.flatMap((v) => byVersion.get(v) ?? []);
+  const named = eventsNamed(condition);
+  const others = KINDS.flatMap((k) => named[k].flatMap((ref) => byWhat.get(`${k} ${ref}`) ?? []));
+  if (released.length === 0 && others.length === 0) return null;
+  const happened = others.filter((e) => !e.open && !e.unread);
+  if (released.length > 0 && released.every((r) => !r.open)) {
+    happened.push(...released.map(releaseEvent));
+  }
+  return { watch: [...released.map(releaseEvent), ...others], happened };
+}
 // FB-1536, FB-1543: a hold whose condition names events Forge sees waits on them, and lapses once one happens.
 export function watchHolds<S extends Held>(
   standings: S,
@@ -74,35 +94,77 @@ export function watchHolds<S extends Held>(
   const holds = new Map(standings.holds);
   for (const [id, hold] of standings.holds) {
     if (!heldIssues.has(id) || hold.until) continue;
-    const released = versionsNamed(hold.condition).flatMap((v) => byVersion.get(v) ?? []);
-    const named = eventsNamed(hold.condition);
-    const others = KINDS.flatMap((k) => named[k].flatMap((ref) => byWhat.get(`${k} ${ref}`) ?? []));
-    if (released.length === 0 && others.length === 0) continue;
-    const happened =
-      others.some((e) => !e.open && !e.unread) ||
-      (released.length > 0 && released.every((r) => !r.open));
-    if (happened) {
+    const seen = watchOne(hold.condition, byVersion, byWhat);
+    if (!seen) continue;
+    if (seen.happened.length > 0) {
       heldIssues.delete(id);
       holds.delete(id);
     } else {
-      holds.set(id, { ...hold, watch: [...released.map(releaseEvent), ...others] });
+      holds.set(id, { ...hold, watch: seen.watch });
     }
   }
   return { ...standings, heldIssues, holds };
 }
-async function watchEvents<S extends Held>(
-  ports: Pick<MastersPorts, 'releasesNamed' | 'eventsNamed'>,
-  projectId: string,
-  standings: S,
-): Promise<S> {
-  const versions = versionsHeldOn(standings.holds);
-  const events = eventsHeldOn(standings.holds);
-  if (versions.length === 0 && !events) return standings;
+
+const named = (es: readonly EventWatched[]) =>
+  es.map((e) => `${e.said ?? e.what} (${e.state})`).join(', ');
+// FB-1661: a release act held on a condition is owed again once what it names happens, or said where Forge cannot read it
+export function watchReleaseHolds(
+  held: readonly ReleaseActHeld[],
+  releases: readonly ReleaseWatched[],
+  events: readonly EventWatched[],
+): ReleaseActOwed[] {
+  const byVersion = new Map(releases.map((r) => [r.version, r]));
+  const byWhat = new Map(events.map((e) => [e.what, e]));
+  return held.flatMap(({ condition, ...act }): ReleaseActOwed[] => {
+    const seen = watchOne(condition, byVersion, byWhat, act.version);
+    if (!seen) return [];
+    const lift = `\`{"decision":"lift","why":"…"}\` at its standing door`;
+    if (seen.happened.length > 0) {
+      return [
+        {
+          ...act,
+          act: `${act.act}; your hold on it lapsed, ${named(seen.happened)}: lift it (${lift}) and take the act`,
+        },
+      ];
+    }
+    if (seen.watch.some((e) => !e.unread)) return [];
+    const unread = seen.watch.map((e) => `${e.said ?? e.what} (${e.unread})`).join(', ');
+    return [
+      {
+        ...act,
+        act: `${act.act}; Forge cannot read what your hold on it waits on, ${unread}, so no wake comes by itself: hold it to a date instead`,
+      },
+    ];
+  });
+}
+type Reads = Pick<MastersPorts, 'releasesNamed' | 'eventsNamed'>;
+async function readWatched(ports: Reads, projectId: string, holds: ReadonlyMap<string, IssueHold>) {
+  const versions = versionsHeldOn(holds);
+  const events = eventsHeldOn(holds);
+  if (versions.length === 0 && !events) return null;
   const [releases, happened] = await Promise.all([
     versions.length > 0 ? ports.releasesNamed?.(projectId, versions) : [],
     events ? ports.eventsNamed?.(projectId, events, new Date()) : [],
   ]);
-  return watchHolds(standings, releases ?? [], happened ?? []);
+  return { releases: releases ?? [], events: happened ?? [] };
+}
+async function watchEvents<S extends Held>(ports: Reads, projectId: string, standings: S) {
+  const read = await readWatched(ports, projectId, standings.holds);
+  return read ? watchHolds(standings, read.releases, read.events) : standings;
+}
+
+export async function releaseHoldsLapsed(
+  ports: Reads & Pick<MastersPorts, 'releaseActsHeld'>,
+  projectId: string,
+): Promise<ReleaseActOwed[]> {
+  const held = (await ports.releaseActsHeld?.(projectId)) ?? [];
+  const asHold = (condition: string): IssueHold => ({
+    ...{ decision: null, why: '', until: null, condition, by: null },
+  });
+  const holds = new Map(held.map((h, i): [string, IssueHold] => [`${i}`, asHold(h.condition)]));
+  const read = held.length > 0 ? await readWatched(ports, projectId, holds) : null;
+  return read ? watchReleaseHolds(held, read.releases, read.events) : [];
 }
 
 export function readHolds<S extends Held>(standings: S, lastPass: Date | null): S {

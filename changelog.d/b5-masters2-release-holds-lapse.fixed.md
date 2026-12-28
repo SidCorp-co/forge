@@ -1,0 +1,1 @@
+- A master's hold on a release or draft release whose condition names a merge request, a branch move, a question, a case, a variable or another release now lapses when that happens and wakes the master once; until then the held release places no master and sends no nudge, and a condition Forge cannot read is said with why (ISS-2283).

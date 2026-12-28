@@ -268,6 +268,11 @@ export interface ReleaseActOwed {
   act: string;
 }
 
+/** A release act the master's own hold keeps off its line while `condition` stands (FB-1661). */
+export interface ReleaseActHeld extends ReleaseActOwed {
+  condition: string;
+}
+
 export interface StandingActOwed {
   subject: StandingSubject;
   key: string;
@@ -352,6 +357,7 @@ export interface MastersPorts {
   releaseNamer(projectId: string): Promise<ReleaseNamer>;
   releaseMergesOwed(projectId: string): Promise<ReleaseMergeOwed[]>;
   releaseActsOwed(projectId: string): Promise<ReleaseActOwed[]>;
+  releaseActsHeld?(projectId: string): Promise<ReleaseActHeld[]>;
   masterStandingsOwed(projectId: string): Promise<{
     acts: StandingActOwed[];
     heldIssues: ReadonlySet<string>;
