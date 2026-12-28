@@ -154,3 +154,36 @@ describe("the daily review brief's Sentry reads", () => {
     expect(brief).not.toContain('Watches (ISS-1638)');
   });
 });
+
+// ISS-2288 (owner 2026-12-28, #Forge-Dev): a project's work goes in its own dev room, read from its
+// binding; the shared Forge-Communicate thread only where it has none. Planted red on the old brief,
+// which named the Forge-Communicate thread whatever the binding said.
+describe('the daily review brief of a project with its own dev room', () => {
+  const withDev = (thread: string | null) =>
+    dailyReviewBrief({
+      projectId: 'p-1',
+      slug: 'forge',
+      since: new Date('2026-11-01T01:00:00Z'),
+      until: new Date('2026-11-02T01:00:00Z'),
+      threads: [{ rid: 'rid-communicate', thread: 'XQHEiGjSv8HTytmpY' }],
+      devRooms: [{ rid: 'rid-forge-dev', thread }],
+      sentryTargets: null,
+    });
+
+  it('posts the review in the dev room the binding names, never the shared thread', () => {
+    const text = withDev('WxbDyfMj73kNuFsqF');
+    expect(text).toContain("in the project's own dev room (room rid-forge-dev");
+    expect(text).toContain('rid rid-forge-dev with thread WxbDyfMj73kNuFsqF');
+    expect(text).not.toContain('XQHEiGjSv8HTytmpY');
+    expect(text).not.toContain('Forge-Communicate');
+  });
+
+  it('names the dev room without a thread where the binding records none', () => {
+    expect(withDev(null)).toContain('rid rid-forge-dev with no thread');
+  });
+
+  it('keeps the Forge-Communicate thread for a project with no dev room', () => {
+    expect(brief).toContain("in the project's Forge-Communicate thread");
+    expect(brief).not.toContain('dev room');
+  });
+});

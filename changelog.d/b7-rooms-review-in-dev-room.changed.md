@@ -1,0 +1,1 @@
+**The daily review goes to the project's own dev room.** A project whose chat binding keeps a room to itself alone (#Forge-Dev for forge) is told to post its review and owner decisions there; a project with none keeps its Forge-Communicate thread. (ISS-2288)

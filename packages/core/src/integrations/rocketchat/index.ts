@@ -8,7 +8,9 @@ export {
 export {
   activeRocketChatBinding,
   isRocketChatConnection,
+  type ProjectDevRoom,
   type ProjectThread,
+  projectDevRoomsOf,
   projectThreadsOf,
   rocketChatBindingOfProject,
 } from './binding.js';

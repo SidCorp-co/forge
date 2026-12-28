@@ -1,4 +1,4 @@
-import { scopeOfOperationsRoom } from '@forge/contracts/support-operations';
+import { operationsCovers, scopeOfOperationsRoom } from '@forge/contracts/support-operations';
 import type { BindingWithConnection } from '../index.js';
 import { findBindingWithConnectionById, listActiveBindingsForProjectProvider } from '../index.js';
 import type { RocketChatBindingConfig } from './types.js';
@@ -59,6 +59,36 @@ export async function projectThreadsOf(
         const thread = config?.operations?.threads?.[rid]?.[slug];
         if (thread) out.push({ bindingId: binding.id, rid, thread });
       }
+    }
+  }
+  return out;
+}
+
+/** A room the project's own binding keeps to the project alone: its dev room (#Forge-Dev for forge). */
+export interface ProjectDevRoom {
+  bindingId: string;
+  rid: string;
+  /** The project's thread there, where the binding records one; else null. */
+  thread: string | null;
+}
+
+/**
+ * The project's own dev rooms (owner 2026-12-28: a project's work goes in its own dev room, not the
+ * organization's shared room): each room an active Rocket.Chat binding of the project makes an
+ * operations room of scope `project`, read from the binding so a newly split room needs no code.
+ */
+export async function projectDevRoomsOf(
+  projectId: string,
+  slug: string,
+): Promise<ProjectDevRoom[]> {
+  const out: ProjectDevRoom[] = [];
+  for (const { binding } of await listActiveBindingsForProjectProvider(projectId, 'rocketchat')) {
+    const config = binding.config as RocketChatBindingConfig | null;
+    const ops = config?.operations;
+    if (!ops) continue;
+    for (const rid of config?.rids ?? []) {
+      if (!operationsCovers(ops, rid) || scopeOfOperationsRoom(ops, rid) !== 'project') continue;
+      out.push({ bindingId: binding.id, rid, thread: ops.threads?.[rid]?.[slug] ?? null });
     }
   }
   return out;

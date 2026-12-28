@@ -17,6 +17,12 @@ export interface ProjectThreadRef {
   thread: string;
 }
 
+/** A room the project's own binding keeps to it alone, its dev room, and its thread there where one is recorded. */
+export interface ProjectDevRoomRef {
+  rid: string;
+  thread: string | null;
+}
+
 /** What one daily review fire came to. */
 export type DailyReviewDelivery =
   | { kind: 'delivered'; sessionId: string; published: boolean }
@@ -95,6 +101,8 @@ export function dailyReviewBrief(args: {
   since: Date;
   until: Date;
   threads: readonly ProjectThreadRef[];
+  /** The project's own dev rooms (`projectDevRoomsOf`): where bound, the review goes there, not to `threads`. */
+  devRooms?: readonly ProjectDevRoomRef[] | undefined;
   /** The Sentry read's target labels (`sentryReadTargets`): null with no binding, empty for one bare read. */
   sentryTargets: readonly string[] | null;
   /** The day's reply metrics line (`support/reply-metrics.ts:replyMetricsLine`), carried in the review (ISS-1524). */
@@ -103,6 +111,11 @@ export function dailyReviewBrief(args: {
   unwitnessedWatches?: string | null | undefined;
 }): string {
   const at = (path: string) => `/api/projects/${args.projectId}${path}`;
+  const devRooms = args.devRooms ?? [];
+  const home =
+    devRooms.length > 0
+      ? `the project's own dev room (${devRooms.map((r) => `room ${r.rid}`).join(' or ')}, which its binding keeps to this project alone)`
+      : "the project's Forge-Communicate thread";
   const facts = [
     at('/releases'),
     at('/runs/standing?scope=finished'),
@@ -116,9 +129,9 @@ export function dailyReviewBrief(args: {
   ];
   return [
     `Daily review for ${args.slug}, ${args.since.toISOString()} to ${args.until.toISOString()} (ISS-862).`,
-    "Goal: tell the owner how the project's day went, short, in Vietnamese, in your own words, in the project's Forge-Communicate thread: what shipped and is live, what is in flight, what is blocked and on whom, and what you found and folded into the next batch.",
+    `Goal: tell the owner how the project's day went, short, in Vietnamese, in your own words, in ${home}: what shipped and is live, what is in flight, what is blocked and on whom, and what you found and folded into the next batch.`,
     'Then hunt on your own for what to fix, optimise or build: Sentry errors, production logs and slow endpoints, failed or flaky runs, UX rough edges, debt, and your own backlog. File or fix what you find, and fold it into the running batch.',
-    "Audit (owner, 2026-11-02, product-delivery-audit-loop): read the day's channel conversations and how each ended (who asked, what the agent answered, what was left open or answered wrong), turn what you find into product items (feedback, a requirement revision) folded into the next batch, and raise a decision only the owner can take in this project's Forge-Communicate thread, never in a room its users read.",
+    `Audit (owner, 2026-11-02, product-delivery-audit-loop): read the day's channel conversations and how each ended (who asked, what the agent answered, what was left open or answered wrong), turn what you find into product items (feedback, a requirement revision) folded into the next batch, and raise a decision only the owner can take in ${home.replace("the project's", "this project's")}, never in a room its users read.`,
     `Facts: ${facts.join(' · ')}.`,
     `Learning (ISS-867): say what the day taught, the lessons approved and the approved lessons whose mistake was made again, from ${at(`/lessons/learned?since=${args.since.toISOString()}&until=${args.until.toISOString()}`)}; read a lesson by its slug at ${at('/knowledge/<slug>')}. A repeat is a lesson an agent did not apply: find why (not read, unclear, wrongly scoped) and fix that, or report a confusion on it.`,
     `Module map (ISS-1256): read ${at('/modules/map')}. For each module the day's work touched that gained no term or rule, write what that work named (${guideRef('issue-flow')}, Land, mark, move, step 5); place each Unplaced record whose home you know by what it is about (PUT ${at('/modules/placements')} { type, ref, module }), and leave one you are unsure of.`,
@@ -133,7 +146,9 @@ export function dailyReviewBrief(args: {
         ]
       : []),
     `Open product questions: read ${`/api/questions?projectId=${args.projectId}&status=open`}; each carries \`facts\` (age, duplicateOf, heardSince, owedBy, namedDecider, onIssue). Core posts none of them to any room: settle a duplicate or one the thread already answered, and ask the rest yourself, once, in the room's language, through the room's bot.`,
-    postLine(at('/support/master-posts'), args.slug, args.threads),
+    devRooms.length > 0
+      ? devRoomPostLine(at('/support/master-posts'), devRooms)
+      : postLine(at('/support/master-posts'), args.slug, args.threads),
   ].join('\n');
 }
 
@@ -150,6 +165,21 @@ function postLine(door: string, slug: string, threads: readonly ProjectThreadRef
   return `Post: POST ${door} { text, report: "daily review <date>", rid, thread }, rid naming the Forge-Communicate room and thread this project's own there: it lands in ${where}, never at the room's top level and never in a room whose readers are users.`;
 }
 
+/**
+ * Where the review is posted when the project's own binding keeps a dev room to it (owner
+ * 2026-12-28): there, in its recorded thread where one is, never in the shared room's thread.
+ */
+function devRoomPostLine(door: string, rooms: readonly ProjectDevRoomRef[]): string {
+  const where = rooms
+    .map((r) =>
+      r.thread
+        ? `rid ${r.rid} with thread ${r.thread}, the project's thread there`
+        : `rid ${r.rid} with no thread, which lands in the report thread of that room`,
+    )
+    .join(', or ');
+  return `Post: POST ${door} { text, report: "daily review <date>", rid, thread? } in this project's own dev room: ${where}; never in the organization's shared room and never in a room whose readers are users.`;
+}
+
 /** Hand the project's master its review brief, or say by name why no master took it. */
 export async function deliverDailyReview(args: {
   projectId: string;
@@ -158,6 +188,7 @@ export async function deliverDailyReview(args: {
   wakeNote?: string | null;
   at: Date;
   threads: readonly ProjectThreadRef[];
+  devRooms?: readonly ProjectDevRoomRef[] | undefined;
   sentryTargets: readonly string[] | null;
 }): Promise<DailyReviewDelivery> {
   // one review per project per UTC day, whatever fired it (ISS-1813): the intent is the day's, so a
@@ -217,6 +248,7 @@ export async function deliverDailyReview(args: {
       since: new Date(args.at.getTime() - DAILY_REVIEW_WINDOW_MS),
       until: args.at,
       threads: args.threads,
+      devRooms: args.devRooms,
       sentryTargets: args.sentryTargets,
       unwitnessedWatches: await unwitnessedWatchLine(
         new Date(args.at.getTime() - DAILY_REVIEW_WINDOW_MS),
