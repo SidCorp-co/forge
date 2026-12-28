@@ -34,10 +34,11 @@ function waitPatterns(people: readonly string[]): { may: RegExp; until: RegExp }
 export const namesWhatItWaitsOn = (
   d: { condition: string | null; decision: string | null; why: string },
   people: readonly string[] = [],
-): boolean => d.condition !== null || claimsAWait(`${d.decision ?? ''} ${d.why}`, people);
+  agents: readonly string[] = [],
+): boolean => d.condition !== null || claimsAWait(`${d.decision ?? ''} ${d.why}`, people, agents);
 
-function claimsAWait(text: string, people: readonly string[]): boolean {
+function claimsAWait(text: string, people: readonly string[], agents: readonly string[]): boolean {
   const { may, until } = waitPatterns(people);
-  if (until.test(text) || roomNameIn(text) !== null) return true;
+  if (until.test(text) || roomNameIn(text, agents) !== null) return true;
   return [...text.matchAll(may)].some((m) => !NEGATED.test(text.slice(0, m.index)));
 }

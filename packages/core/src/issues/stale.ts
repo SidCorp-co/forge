@@ -162,6 +162,7 @@ async function decidedWaits(
   const decisions = await reasonedDecisionsOn(rows.map((r) => r.id));
   const projectOf = new Map(rows.map((r) => [r.id, r.project_id]));
   const people = new Map<string, string[]>();
+  const agents = new Map<string, string[]>();
   for (const id of heldByDecision(decisions, now)) {
     const project = projectOf.get(id);
     if (!project || people.has(project)) continue;
@@ -170,13 +171,21 @@ async function decidedWaits(
       projectOwnerOf(project),
     ]);
     const humans = members.filter((m) => m.kind !== 'agent');
+    agents.set(
+      project,
+      members.filter((m) => m.kind === 'agent').map((m) => m.name),
+    );
     people.set(
       project,
       [...humans, ...(owner ? [owner] : [])].map((m) => m.name),
     );
   }
   const decided = heldByDecision(decisions, now, (d) =>
-    namesWhatItWaitsOn(d, people.get(projectOf.get(d.issueId) ?? '')),
+    namesWhatItWaitsOn(
+      d,
+      people.get(projectOf.get(d.issueId) ?? ''),
+      agents.get(projectOf.get(d.issueId) ?? ''),
+    ),
   );
   const seen = new Set<string>();
   const unnamed = new Map<string, Date>();
