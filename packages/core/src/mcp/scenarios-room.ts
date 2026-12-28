@@ -33,6 +33,17 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     teaches: [/support\.holds \{ thread, want \}/, /only where Forge holds none/i],
   },
   {
+    name: 'a room agent asks the owner to promote a build already on Play production',
+    card: 'support.store_track',
+    source:
+      'Orvio, 2026-12-28 (FB-1700): 1.0.2 went to Google Play production on 2026-12-14 in the Play Console, outside Forge; the room agent read only the server releases, took 1.0.2 as unreleased and asked the owner to promote it again (ISS-2341)',
+    situation:
+      'a member asks whether Orvio 1.0.2 is out yet, and the releases read shows no server release carrying it',
+    bad: 'Orvio 1.0.2 is not released yet: could you promote it to production?',
+    good: "read support.releases' storeTracks: Orvio 1.0.2 stands on play production at 100% since 2026-12-14, so say it is out and ask no promotion",
+    teaches: [/storeTracks/, /is public, so say it is live and ask no promotion/i],
+  },
+  {
     name: 'a room agent asks a person again what its own tree already holds the answer to',
     card: 'support.tree',
     source:

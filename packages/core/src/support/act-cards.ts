@@ -26,6 +26,7 @@ import { RENDER_ACT_CARDS } from './render-cards.js';
 import { ROOM_ACT_CARDS } from './room-cards.js';
 import { SECRET_ACT_CARDS } from './secret-cards.js';
 import { SHEET_ACT_CARDS } from './sheet-cards.js';
+import { STORE_TRACK_ACT_CARDS } from './store-track-cards.js';
 import { SYSTEM_ACT_CARDS } from './system-cards.js';
 import { TERM_ACT_CARDS } from './term-cards.js';
 import { TREE_ACT_CARDS } from './tree-cards.js';
@@ -53,6 +54,7 @@ export const SUPPORT_ACT_CARDS: Readonly<Partial<Record<SupportAction, Capabilit
   ...DATA_READ_ACT_CARDS,
   ...DRAFT_ACT_CARDS,
   ...HOLDS_ACT_CARDS,
+  ...STORE_TRACK_ACT_CARDS,
   ...TREE_ACT_CARDS,
   ...SYSTEM_ACT_CARDS,
   ...OPS_ACT_CARDS,

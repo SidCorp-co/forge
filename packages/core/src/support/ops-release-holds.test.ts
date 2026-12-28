@@ -17,6 +17,7 @@ const world = vi.hoisted(() => ({
   release: {} as Record<string, unknown>,
   taker: {} as Record<string, unknown>,
   rulings: [] as { member: string; acts: string[] }[],
+  tracks: [] as Record<string, unknown>[],
 }));
 
 vi.mock('./grants.js', () => ({ readersOf: async () => world.readers }));
@@ -31,6 +32,7 @@ vi.mock('../release-batch/index.js', () => ({
   }),
   readRelease: async () => world.release,
 }));
+vi.mock('../store-tracks/index.js', () => ({ listStoreTracks: async () => world.tracks }));
 vi.mock('../steward/index.js', async (orig) => ({
   ...(await orig<typeof import('../steward/index.js')>()),
   heldStewardOf: async () => null,
@@ -88,6 +90,7 @@ beforeEach(() => {
   world.rulings = [];
   world.release = page();
   world.taker = { to: 'nobody', act: APPROVE, why: STEWARD_DEAD_END, unread: [] };
+  world.tracks = [];
 });
 
 describe('the dead-end guard reads the old text', () => {
@@ -233,5 +236,49 @@ describe("a users' room's releases answer carries no version number (ISS-1534)",
     world.readers = 'team';
     const team = await releasesRead({ id: 'r1', projectId: 'p1' } as unknown as RoomRow, 'sidpeak');
     expect(JSON.stringify(team)).toMatch(/\d+ days?/);
+  });
+});
+
+describe('a releases answer carries the store tracks beside the releases, FB-1700 (ISS-2341)', () => {
+  const ORVIO_PRODUCTION = {
+    app: 'Orvio',
+    store: 'play',
+    track: 'production',
+    version: '1.0.2',
+    build: '6',
+    rollout: 100,
+    since: '2026-12-14T16:13:00.000Z',
+    note: 'promoted in the Play Console by the owner',
+    public: true,
+    writtenVia: 'room',
+    updatedAt: '2026-12-28T10:00:00.000Z',
+  };
+  const room = { id: 'r1', projectId: 'p1' } as unknown as RoomRow;
+
+  it('planted: a team room reads Orvio 1.0.2 public on Play production, and is told not to ask its promotion', async () => {
+    world.tracks = [ORVIO_PRODUCTION];
+    const out = await releasesRead(room, 'sidpeak');
+    if (!out.ok) throw new Error(JSON.stringify(out.refusals));
+    expect(out.value).toMatchObject({
+      storeTracks: [{ app: 'Orvio', track: 'production', version: '1.0.2', public: true }],
+    });
+    expect((out.value as { storeSay: string }).storeSay).toMatch(
+      /never call it unreleased or ask for its promotion/,
+    );
+  });
+
+  it("a users' room reads the app on its public track with no version or build", async () => {
+    world.tracks = [ORVIO_PRODUCTION];
+    world.readers = 'users';
+    const out = await releasesRead(room, 'sidpeak');
+    if (!out.ok) throw new Error(JSON.stringify(out.refusals));
+    expect(out.value).toMatchObject({ storeTracks: [{ app: 'Orvio', public: true }] });
+    expect(JSON.stringify(out.value)).not.toContain('1.0.2');
+  });
+
+  it('carries no store tracks where the project records none', async () => {
+    const out = await releasesRead(room, 'sidpeak');
+    if (!out.ok) throw new Error(JSON.stringify(out.refusals));
+    expect(out.value).not.toHaveProperty('storeTracks');
   });
 });
