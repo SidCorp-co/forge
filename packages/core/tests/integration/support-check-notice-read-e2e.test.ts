@@ -65,6 +65,11 @@ const context = (thread: string) =>
 const posts = (thread: string) =>
   read(`/api/projects/${w.projectId}/support/master-posts/threads/${thread}?rid=${chat.rid}`);
 
+const images = (thread: string) =>
+  read(
+    `/api/projects/${w.projectId}/support/master-posts/threads/${thread}/images?rid=${chat.rid}&message=m1`,
+  );
+
 describe('the reads an owed line prints take a check notice (FB-1527)', () => {
   it('answers the context read and the thread read with the notice held', async () => {
     for (const res of [await context(THREAD), await posts(THREAD)]) {
@@ -74,7 +79,7 @@ describe('the reads an owed line prints take a check notice (FB-1527)', () => {
   });
 
   it('refuses another project’s notice by name, holding its words back', async () => {
-    for (const res of [await context(OTHERS), await posts(OTHERS)]) {
+    for (const res of [await context(OTHERS), await posts(OTHERS), await images(OTHERS)]) {
       expect(res.status, res.body).not.toBe(200);
       expect(res.body).toContain('a check notice of another project');
       expect(res.body).not.toContain(NOTE);

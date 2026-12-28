@@ -325,6 +325,13 @@ export async function readThreadImageAsMaster(
   if (input.rid && !rooms.some((r) => r.room.rid === input.rid)) {
     return roomRefusal(actor.projectId, input.rid, rooms, nothing);
   }
+  const picture = { message: input.message, n: input.n, thread: input.thread };
+  // a check notice is read only by the project it is owed to, as the thread read holds it
+  if (isCheckThread(input.thread)) {
+    const notice = await checkNoticeRead(actor.projectId, rooms, input.rid, input.thread);
+    if (notice && !notice.ok) return notice;
+    if (notice) return readImage(notice.value.at.room, picture);
+  }
   let at = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
   if (!at) {
     const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing);
@@ -337,7 +344,7 @@ export async function readThreadImageAsMaster(
       at = found.value.at;
     }
   }
-  return readImage(at.room, { message: input.message, n: input.n, thread: input.thread });
+  return readImage(at.room, picture);
 }
 
 const CHAT_ID = z
