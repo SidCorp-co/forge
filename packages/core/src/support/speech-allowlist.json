@@ -678,5 +678,10 @@
     "file": "mcp/scenarios-support.ts",
     "text": "say the person need not resend only of what the answer lists complete",
     "why": "a scenario for the file door's card: the agent speaks after the answer lists what is complete, so the result exists first"
+  },
+  {
+    "file": "support/reply-pictured.ts",
+    "text": "(?:goes|go|went|moves|move|moved|passes|pass|passed|sent|handed|forwarded|routed)",
+    "why": "a detector regex that reads a flow's transitions in a draft; it is matched against text, never said to anyone"
   }
 ]
