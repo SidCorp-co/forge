@@ -143,6 +143,9 @@ pub enum Holding {
 pub struct HeldRun {
     pub name: String,
     pub subagent: super::run_verdict::Subagent,
+    /// Sent only when true, so a core that predates it still takes the facts.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub boot_ended: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -319,16 +322,25 @@ mod tests {
     #[test]
     fn facts_are_sent_in_the_shape_core_validates() {
         let holding = serde_json::to_value(Holding::These {
-            runs: vec![HeldRun {
-                name: "r1".into(),
-                subagent: ("turn_ended", Some(5)).into(),
-            }],
+            runs: vec![
+                HeldRun {
+                    name: "r1".into(),
+                    subagent: ("turn_ended", Some(5)).into(),
+                    boot_ended: false,
+                },
+                HeldRun {
+                    name: "r2".into(),
+                    subagent: ("no_turn_end", Some(0)).into(),
+                    boot_ended: true,
+                },
+            ],
         })
         .unwrap();
         assert_eq!(
             holding,
             serde_json::json!({ "kind": "these", "runs": [
-                { "name": "r1", "subagent": { "kind": "turn_ended", "silentMs": 5 } }
+                { "name": "r1", "subagent": { "kind": "turn_ended", "silentMs": 5 } },
+                { "name": "r2", "subagent": { "kind": "no_turn_end", "silentMs": 0 }, "bootEnded": true }
             ] })
         );
         let turn = serde_json::to_value(Turn::InTurn {

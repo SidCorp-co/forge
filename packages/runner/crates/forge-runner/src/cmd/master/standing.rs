@@ -133,7 +133,8 @@ across restarts, until `forge-runner master stand-up {}`.",
     }
 
     let row = led.master_for_project(&project_id)?;
-    match master_exit::holding(&led, row.as_ref())? {
+    let boot = runner_core::inflight::boot_identity();
+    match master_exit::holding(&led, row.as_ref(), boot.as_deref())? {
         Holding::Nothing => {
             resident::kill(&pane).await.map_err(anyhow::Error::msg)?;
             println!("Ended {pane}; it held no open run.");
