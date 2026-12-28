@@ -1,1 +1,1 @@
-- After three master passes in a row that took no action (each dispatched nothing and left every line it read owed), the interval before the next wake on owed lines lengthens, from an hour doubling to at most eight; the verdict and the next brief say so, and a person's answer, message or case, an issue to build or a pool job still wake the master at once (ISS-2283).
+**Idle master passes stretch the interval.** After three passes in a row that took no action, the next wake on owed work waits an hour, doubling up to eight, and the brief says so.
