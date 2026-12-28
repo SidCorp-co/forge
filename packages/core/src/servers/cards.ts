@@ -99,7 +99,11 @@ export const SERVERS_REST_CARDS = {
       },
       {
         when: 'the read you need is not declared',
-        do: 'the refusal SERVER_READ_UNDECLARED lists the declared names; a project admin adds one under `serviceReads` in the project document, and an argv that could write is refused there',
+        do: 'the refusal SERVER_READ_UNDECLARED lists the declared names; a project admin adds one under `serviceReads` in the project document, and an argv the exec door never runs is refused there',
+      },
+      {
+        when: 'a read is listed with approval needed (its argv is off the read-only form, a project’s own artisan command)',
+        do: 'POST /api/projects/:id/servers/reads/:name/approval once: the machine’s approvers approve that declaration, and every run after runs at once; until then a run is refused SERVER_READ_NOT_APPROVED naming them, and a changed declaration asks again',
       },
     ],
     practice: [
@@ -110,6 +114,25 @@ export const SERVERS_REST_CARDS = {
     redFlag:
       'Handing a person a probe script, or ordering an exec, for what a declared read answers.',
     scenarios: ['a master asked to re-check a production symptom from inside the app'],
+    family: 'setup',
+    audience: ['master'],
+  },
+  'POST /api/projects/:id/servers/reads/:name/approval': {
+    purpose:
+      'Asks the machine’s approvers once to approve a declared read off the read-only form; once approved, each run of it as written runs at once.',
+    situations: [
+      {
+        when: 'a declared read is listed with approval needed, or its run was refused SERVER_READ_NOT_APPROVED',
+        do: 'POST it with an empty body: one exec of it waits for the approvers the answer names, and asking again answers the same one; a read on the read-only form is refused SERVER_READ_NEEDS_NO_APPROVAL',
+      },
+    ],
+    practice: [
+      'The approval is of the declaration as written: a changed argv, target or container asks again.',
+      'The approved request is the first run; it is on the service history like any run.',
+    ],
+    example: {},
+    redFlag: 'Ordering the argv as an exec for each run, which waits for a person every time.',
+    scenarios: ['a master’s declared read is the project’s own artisan command'],
     family: 'setup',
     audience: ['master'],
   },

@@ -240,6 +240,16 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/SERVER_READ_UNDECLARED/, /serviceReads/],
   },
   {
+    name: 'a master’s declared read is the project’s own artisan command',
+    card: 'POST /api/projects/:id/servers/reads/:name/approval',
+    source:
+      'adminhub-api, 2026-12-28: proxy-pool-check is the project’s own artisan command, off the read-only form (REQ-152 c92, master decision d5dcdef3, ISS-2280)',
+    situation: 'a declared read is listed with approval needed',
+    bad: 'it ordered the argv as an exec on each run, each waiting for a person',
+    good: 'ask the approval once; after the approvers approve, every run of it runs at once',
+    teaches: [/SERVER_READ_NOT_APPROVED/, /asking again answers the same one/],
+  },
+  {
     name: 'a master tried to scope one machine’s approvals with a permission grant',
     card: 'PATCH /api/projects/:id/servers/:server',
     source: 'ISS-1847, the card’s own red flag (scenario written under the batch gate of ISS-1885)',

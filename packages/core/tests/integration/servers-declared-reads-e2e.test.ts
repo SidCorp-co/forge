@@ -118,24 +118,25 @@ describe('BC-2: a master lists what its project declared, never an argument valu
     expect(written.status, JSON.stringify(written.body)).toBe(200);
     const res = await api(master, 'GET', reads());
     expect(res.body).toEqual({
-      reads: [{ name: READ.name, server: hub, service: hub, summary: READ.summary }],
+      reads: [
+        { name: READ.name, server: hub, service: hub, summary: READ.summary, approval: 'none' },
+      ],
       howToDeclare: null,
     });
     expect(JSON.stringify(res.body)).not.toContain('queue:failed');
   });
 });
 
-describe('BC-5: a declared read that would write is refused when declared', () => {
+describe('BC-5: a declared read the exec door never runs is refused when declared', () => {
   it('names why, and nothing is saved', async () => {
     const res = await declare([
       READ,
-      { ...READ, name: 'pool-reset', command: ['php', 'artisan', 'proxy:reset', '--force'] },
+      { ...READ, name: 'pool-wipe', command: ['php', 'artisan', 'migrate:fresh', '--force'] },
     ]);
     expect(res.status).toBe(422);
     const body = JSON.stringify(res.body);
-    expect(body).toContain('SERVICE_READ_WRITES');
-    expect(body).toContain('/serviceReads/1/command');
-    expect(body).toContain('read-only');
+    expect(body).toContain('SERVICE_READ_REFUSED');
+    expect(body).toContain('SERVER_COMMAND_ARGV_DENYLISTED');
     const listed = await api(master, 'GET', reads());
     expect((listed.body.reads as { name: string }[]).map((r) => r.name)).toEqual([READ.name]);
   });

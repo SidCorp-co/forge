@@ -705,7 +705,12 @@
     "by": "ISS-1847"
   },
   "POST /api/projects/:id/servers/reads/:name": {
-    "hash": "d2282eb1cbe7e96f",
+    "hash": "3c15a5672b15db4e",
+    "on": "2026-12-28",
+    "by": "ISS-2280"
+  },
+  "POST /api/projects/:id/servers/reads/:name/approval": {
+    "hash": "e2305de9e2022a41",
     "on": "2026-12-28",
     "by": "ISS-2280"
   },

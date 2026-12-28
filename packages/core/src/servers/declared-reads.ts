@@ -1,5 +1,5 @@
-// REQ-152: an argv that could write is refused when declared and again before it runs, so this door
-// never orders an exec that waits for an approval.
+// REQ-152: a declared read runs by name; one off the read-only form runs only once its declaration is
+// approved (`declared-read-approval.ts`).
 
 import {
   SERVER_DECLARED_READ_LIMITS,
@@ -12,31 +12,25 @@ import { scrubLogText } from '@forge/observability';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { serverCommands } from '../db/schema-servers.js';
+import type { Refusal } from '../lib/refusal.js';
 import { readProjectDocument } from '../project-config/index.js';
 import { REPLY_WAIT_MS, repliedRow } from './command-wait.js';
 import { type CommandActor, orderCommand } from './commands.js';
-import { execPathOf } from './exec-argv.js';
+import {
+  askReadApproval,
+  declarationApproval,
+  declaredParamsOf,
+  needsApproval,
+  notApprovedRefusal,
+} from './declared-read-approval.js';
 import { orderParamsFault } from './order-shapes.js';
 import { withheldFailure, withheldText } from './report-shapes.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 
 const HOW_TO_DECLARE =
-  'this project declares no read. A project admin adds one to the project document under `serviceReads` (PUT /api/projects/<id>/config): { name, server, service, summary: what it reads, command: the read-only argv, target?, container? }; an argv the exec door does not read as read-only is refused there';
+  "this project declares no read. A project admin adds one to the project document under `serviceReads` (PUT /api/projects/<id>/config): { name, server, service, summary: what it reads, command: the argv, target?, container? }; an argv off the exec door's read-only form runs only once the machine's approvers approve the declaration";
 
-const WRITES_WHY =
-  'the exec door does not read this argv as read-only, and a declared read never waits for an approval; a command that writes is ordered as an exec, which waits for a person (REQ-126)';
-
-type ReadFault = {
-  code: 'SERVICE_READ_WRITES' | 'SERVICE_READ_REFUSED';
-  path: string;
-  detail: string;
-};
-
-const paramsOf = (read: ServerDeclaredRead) => ({
-  ...(read.target ? { target: read.target } : {}),
-  command: read.command,
-  ...(read.container ? { container: read.container } : {}),
-});
+type ReadFault = { code: 'SERVICE_READ_REFUSED'; path: string; detail: string };
 
 async function declaredOf(projectId: string): Promise<ServerDeclaredRead[]> {
   return (await readProjectDocument(projectId))?.document.serviceReads ?? [];
@@ -49,17 +43,9 @@ export async function serviceReadFaults(
   const out: ReadFault[] = [];
   for (const [i, read] of (document.serviceReads ?? []).entries()) {
     const at = `/serviceReads/${i}`;
-    if (execPathOf(read.command) !== 'read') {
-      out.push({
-        code: 'SERVICE_READ_WRITES',
-        path: `${at}/command`,
-        detail: `read ${read.name}: ${WRITES_WHY}. Nothing was saved.`,
-      });
-      continue;
-    }
     const found = await resolveServer(projectId, read.server, read.service);
     const fault = found.ok
-      ? orderParamsFault(found.server.kind, 'exec', paramsOf(read), 'command')
+      ? orderParamsFault(found.server.kind, 'exec', declaredParamsOf(read), 'command')
       : found.refusals[0];
     if (fault) {
       out.push({
@@ -75,16 +61,45 @@ export async function serviceReadFaults(
 export async function listDeclaredReads(
   projectId: string,
 ): Promise<ServerDeclaredReadListResponse> {
-  const reads: ServerDeclaredReadView[] = (await declaredOf(projectId)).map((r) => ({
-    name: r.name,
-    server: r.server,
-    service: r.service,
-    summary: r.summary,
-  }));
+  const reads: ServerDeclaredReadView[] = [];
+  for (const r of await declaredOf(projectId)) {
+    const { approval } = await declarationApproval(projectId, r);
+    reads.push({
+      name: r.name,
+      server: r.server,
+      service: r.service,
+      summary: r.summary,
+      approval,
+    });
+  }
   return { reads, howToDeclare: reads.length === 0 ? HOW_TO_DECLARE : null };
 }
 
 const CUT_MARK = /^\[cut: [^\]\n]*\]/;
+
+async function declaredNamed(
+  projectId: string,
+  name: string,
+): Promise<ServerDeclaredRead | { refusal: Refusal }> {
+  const declared = await declaredOf(projectId);
+  const read = declared.find((r) => r.name === name);
+  if (read) return read;
+  const names = declared.map((r) => r.name).join(', ') || 'none';
+  return {
+    refusal: {
+      code: 'SERVER_READ_UNDECLARED',
+      path: '/name',
+      detail: `this project declares no read named ${name}; it declares ${names} (GET /api/projects/<id>/servers/reads lists them). Nothing ran.`,
+    },
+  };
+}
+
+export async function requestReadApproval(projectId: string, actor: CommandActor, name: string) {
+  const read = await declaredNamed(projectId, name);
+  return 'refusal' in read
+    ? { ok: false as const, refusals: [read.refusal] }
+    : askReadApproval(projectId, actor, read);
+}
 
 export async function runServiceRead(
   projectId: string,
@@ -92,39 +107,18 @@ export async function runServiceRead(
   name: string,
   waitMs: number = REPLY_WAIT_MS,
 ): Promise<ServerOutcome<{ answer: ServerDeclaredReadRunResponse }>> {
-  const declared = await declaredOf(projectId);
-  const read = declared.find((r) => r.name === name);
-  if (!read) {
-    const names = declared.map((r) => r.name).join(', ') || 'none';
-    return {
-      ok: false,
-      refusals: [
-        {
-          code: 'SERVER_READ_UNDECLARED',
-          path: '/name',
-          detail: `this project declares no read named ${name}; it declares ${names} (GET /api/projects/<id>/servers/reads lists them). Nothing ran.`,
-        },
-      ],
-    };
-  }
-  if (execPathOf(read.command) !== 'read') {
-    return {
-      ok: false,
-      refusals: [
-        {
-          code: 'SERVER_READ_WRITES',
-          path: '/name',
-          detail: `${name}: ${WRITES_WHY}. Nothing ran.`,
-        },
-      ],
-    };
+  const read = await declaredNamed(projectId, name);
+  if ('refusal' in read) return { ok: false, refusals: [read.refusal] };
+  const held = needsApproval(read) ? await declarationApproval(projectId, read) : null;
+  if (held && held.approval !== 'approved') {
+    return { ok: false, refusals: [await notApprovedRefusal(projectId, read, held.row)] };
   }
   const ordered = await orderCommand(
     projectId,
     actor,
-    { server: read.server, service: read.service, action: 'exec', params: paramsOf(read) },
+    { server: read.server, service: read.service, action: 'exec', params: declaredParamsOf(read) },
     new Date(),
-    { readName: name },
+    { readName: name, ...(held?.row ? { approvedIn: held.row } : {}) },
   );
   if (!ordered.ok) return ordered;
   const [queued] = await db

@@ -41,6 +41,7 @@ import { orderParamsFault } from './order-shapes.js';
 import { fittedObject, withheldFailure, withheldObject, withheldText } from './report-shapes.js';
 import {
   agentHeld,
+  approvedThrough,
   claimCutoff,
   commandUnknownRefusal,
   deployVersionRefusal,
@@ -200,7 +201,7 @@ export async function orderCommand(
   actor: CommandActor,
   request: ServerCommandRequest,
   now: Date = new Date(),
-  declared: { readName?: string } = {},
+  declared: { readName?: string; approvedIn?: { id: string; approverId: string | null } } = {},
 ): Promise<ServerOutcome<{ command: ServerCommandView }>> {
   const found = await resolveServer(projectId, request.server, serviceOrderedFor(request));
   if (!found.ok) return found;
@@ -269,7 +270,7 @@ export async function orderCommand(
           now,
         )
       : null;
-  const route = routeOf(entry, grant !== null);
+  const route = routeOf(entry, grant !== null, declared.approvedIn !== undefined);
   const [row] = await db
     .insert(serverCommands)
     .values({
@@ -287,6 +288,7 @@ export async function orderCommand(
       actorAgency: actor.agency,
       grantId: grant?.id ?? null,
       readName: declared.readName ?? null,
+      ...approvedThrough(declared.approvedIn),
       decidedAt: route.state === 'approved' ? now : null,
     })
     .returning();

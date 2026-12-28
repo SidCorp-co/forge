@@ -191,7 +191,8 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_COMMAND_ARGV_DENYLISTED",
 	"SERVER_DATA_READ_UNLISTED",
 	"SERVER_READ_UNDECLARED",
-	"SERVER_READ_WRITES",
+	"SERVER_READ_NOT_APPROVED",
+	"SERVER_READ_NEEDS_NO_APPROVAL",
 	"SERVER_COMMAND_VERSION_INVALID",
 	"SERVER_COMMAND_UNKNOWN",
 	"SERVER_COMMAND_NOT_WAITING",
@@ -267,6 +268,8 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_COMMAND_NOT_READY: 409,
 	SERVER_COMMAND_SECRET_UNKNOWN: 409,
 	SERVER_READ_UNDECLARED: 404,
+	SERVER_READ_NOT_APPROVED: 409,
+	SERVER_READ_NEEDS_NO_APPROVAL: 409,
 	SERVER_COMMAND_NOT_RUNNING: 409,
 	SERVER_COMMAND_SIGNATURE_MISMATCH: 403,
 	SERVER_COMMAND_GRANT_ENDED: 409,
@@ -1117,11 +1120,20 @@ export const serverDeclaredReadSchema = z.strictObject({
 });
 export type ServerDeclaredRead = z.infer<typeof serverDeclaredReadSchema>;
 
+export const SERVER_DECLARED_READ_APPROVALS = [
+	"none",
+	"needed",
+	"waiting",
+	"approved",
+] as const;
+export type ServerDeclaredReadApproval =
+	(typeof SERVER_DECLARED_READ_APPROVALS)[number];
 export type ServerDeclaredReadView = {
 	name: string;
 	server: string;
 	service: string;
 	summary: string;
+	approval: ServerDeclaredReadApproval;
 };
 export type ServerDeclaredReadListResponse = {
 	reads: ServerDeclaredReadView[];
@@ -1143,4 +1155,11 @@ export type ServerDeclaredReadRunResponse = {
 	outputLimit: number;
 	cut: string | null;
 	finishedAt: string | null;
+};
+
+export type ServerDeclaredReadApprovalResponse = {
+	read: string;
+	commandId: string;
+	state: ServerCommandState;
+	approvers: string[];
 };
