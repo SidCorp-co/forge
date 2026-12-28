@@ -1,7 +1,5 @@
-// A project's declared app-level reads (REQ-152): each a fixed argv its document names for one of its
-// own services, run by name as an exec the door reads as read-only, recorded on the service history
-// with the read's name, and answered scrubbed. An argv that could write is refused when declared, and
-// again before it runs, so this door never orders one that waits for an approval.
+// REQ-152: an argv that could write is refused when declared and again before it runs, so this door
+// never orders an exec that waits for an approval.
 
 import {
   SERVER_DECLARED_READ_LIMITS,
@@ -44,7 +42,6 @@ async function declaredOf(projectId: string): Promise<ServerDeclaredRead[]> {
   return (await readProjectDocument(projectId))?.document.serviceReads ?? [];
 }
 
-/** Why each declared read cannot stand, checked when the project document is written. */
 export async function serviceReadFaults(
   projectId: string,
   document: { serviceReads?: readonly ServerDeclaredRead[] | undefined },
@@ -75,7 +72,6 @@ export async function serviceReadFaults(
   return out;
 }
 
-/** The reads a project declares: name, service and what it reads, never the argv. */
 export async function listDeclaredReads(
   projectId: string,
 ): Promise<ServerDeclaredReadListResponse> {
@@ -90,7 +86,6 @@ export async function listDeclaredReads(
 
 const CUT_MARK = /^\[cut: [^\]\n]*\]/;
 
-/** Run the declared read `name` on its service and answer with what it printed, scrubbed. */
 export async function runServiceRead(
   projectId: string,
   actor: CommandActor,

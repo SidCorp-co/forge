@@ -235,7 +235,7 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     source:
       'adminhub-api, 2026-12-24: asked to read the proxy pool and a queue size from Hub prod pods, its master left a probe script for a person to run (REQ-152, ISS-2280)',
     situation: 'a master needs an artisan or ops read of its own production service',
-    bad: 'it wrote a probe script and handed it to a person',
+    bad: 'it wrote a probe script and left the re-check undone',
     good: 'list the declared reads, POST the one that answers by name, and answer from its scrubbed output',
     teaches: [/SERVER_READ_UNDECLARED/, /serviceReads/],
   },

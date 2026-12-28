@@ -1,7 +1,4 @@
-// A new compose service of the ordering project on a scoped docker machine (REQ-152 BC-8): its config
-// files written under the machine's envDir with the values core handed at claim, a compose file of
-// its own, and `docker compose up`. A service that already stands is never replaced, and what failed
-// to come up leaves no file behind. Results and history carry names, never a value.
+// REQ-152 BC-8: a service that already stands is never replaced, and one that fails to come up leaves no file holding a value.
 
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -18,7 +15,6 @@ const noDots = (p) => !p.split(/[/:]/).some((s) => s === '..' || s === '.');
 
 const invalid = (what) => new AgentRefusal('AGENT_PARAM_INVALID', `add_service ${what}`);
 
-/** The order's params, checked again here: the agent runs only the shape core typed. */
 function paramsOfService(params) {
   const extra = Object.keys(params).find((k) => !['name', 'image', 'ports', 'volumes', 'files'].includes(k));
   if (extra !== undefined) throw new AgentRefusal('AGENT_PARAM_UNKNOWN', `add_service takes name, image, ports, volumes and files, not "${extra}"`);
@@ -32,7 +28,6 @@ function paramsOfService(params) {
   return { name, image, ports, volumes, files };
 }
 
-/** Where the scoped machine keeps a project's services: its compose project, and the label that keeps it in scope. */
 function projectOf(server) {
   if (server.scope.composeProject) return { project: server.scope.composeProject, labels: {} };
   const [key, value] = server.scope.label.split('=');

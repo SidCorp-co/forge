@@ -24,7 +24,6 @@ const RESULT_MAX = 4000;
 const REPORT_RETRY_MS = [2_000, 5_000, 15_000, 30_000, 60_000, 120_000, 240_000, 300_000, 300_000, 300_000, 120_000];
 const ORDER_BOUND_MS = 20 * 60_000;
 
-/** The exit code of the process an order started, as its own report field (ISS-2338 c3); nothing where it started none. */
 export function exitCodeOf(outcome) {
   const code = outcome?.after?.exitCode;
   return Number.isInteger(code) && code >= -1 && code <= 255 ? { exitCode: code } : {};

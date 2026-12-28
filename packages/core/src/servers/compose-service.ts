@@ -1,7 +1,5 @@
-// The shape an `add_service` order takes on a docker machine (REQ-152 BC-8): a new compose service of
-// the ordering project, its image, ports and volumes, and config files whose secret values are named
-// `secret://<scope>/<name>`, handed to the agent at claim (`order-secrets.ts`) and written only on the
-// machine. A file carrying a value itself is refused, as an argv carrying one is.
+// REQ-152 BC-8: a file's secrets are named secret://<scope>/<name>, handed at claim (`order-secrets.ts`),
+// so a file carrying a value itself is refused, as an argv carrying one is.
 
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -19,7 +17,6 @@ export const COMPOSE_SERVICE_LIMITS = {
   fileChars: 6000,
 } as const;
 
-/** A project secret named inside a config file's text; `g` for every one of them. */
 export const PROJECT_SECRET_IN_TEXT = /secret:\/\/[a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{0,62}/g;
 
 const SERVICE = /^[a-z0-9][a-z0-9_-]{0,62}$/;
@@ -81,7 +78,6 @@ function fileFault(file: unknown, where: string): Refusal | null {
   return null;
 }
 
-/** The refusal for `add_service` params that are not exactly its shape; null when they are. */
 export function composeServiceFault(
   params: Record<string, unknown>,
   label = 'params',
@@ -132,7 +128,6 @@ export function composeServiceFault(
   return null;
 }
 
-/** Every project secret the config files of an `add_service` name. */
 export function composeServiceRefs(params: Record<string, unknown>): string[] {
   const files = Array.isArray(params.files) ? params.files : [];
   return files.flatMap((f) =>
@@ -142,7 +137,6 @@ export function composeServiceRefs(params: Record<string, unknown>): string[] {
   );
 }
 
-/** An `add_service` naming a service another project owns on this machine is refused; null otherwise. */
 export async function composeServiceOwnerFault(
   projectId: string,
   server: { id: string; name: string },

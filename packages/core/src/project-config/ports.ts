@@ -77,7 +77,6 @@ type JobCredentialRead =
 
 interface ProjectConfigPorts {
   tierPolicyInForce(projectId: string): Promise<TeachingText | null>;
-  /** Why a declared service read cannot stand: one that would write, or a service not the project's own (servers). */
   serviceReadFaults(
     projectId: string,
     document: { serviceReads?: readonly ServerDeclaredRead[] | undefined },

@@ -441,7 +441,6 @@ export async function claimCommand(
   };
 }
 
-/** The exit code a report carries: its own field, or the `after.exitCode` an agent before it reported. */
 function exitCodeOf(report: ServerCommandReport): number | null {
   if (report.exitCode !== undefined) return report.exitCode;
   const inAfter = report.after?.exitCode;

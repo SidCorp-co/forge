@@ -312,7 +312,6 @@ const projectDocumentObject = z.strictObject({
   agentDeny: agentDenySchema.optional(),
   actingSecrets: actingSecretsSchema.optional(),
   productionRead: productionReadSchema.optional(),
-  /** The app-level reads its master runs by name on its own services (REQ-152); each argv read-only. */
   serviceReads: z
     .array(serverDeclaredReadSchema)
     .max(SERVER_DECLARED_READ_LIMITS.reads)

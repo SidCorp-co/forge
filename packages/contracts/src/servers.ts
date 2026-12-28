@@ -53,7 +53,6 @@ export const SERVER_WRITE_ACTIONS = [
 	"deploy",
 	"backup_db",
 	"rollback",
-	/** A new compose service of the ordering project, its files filled from the project's secrets (REQ-152 BC-8). */
 	"add_service",
 ] as const;
 /**
@@ -536,7 +535,6 @@ export const serverCommandReportSchema = z.strictObject({
 	before: jsonObject.nullable().optional(),
 	after: jsonObject.nullable().optional(),
 	result: z.string().trim().min(1).max(SERVER_COMMAND_LIMITS.resultChars),
-	/** The exit code of the process the run started; left out where it started none. */
 	exitCode: z.number().int().min(-1).max(255).optional(),
 });
 export type ServerCommandReport = z.infer<typeof serverCommandReportSchema>;
@@ -567,9 +565,7 @@ export type ServerCommandView = {
 	before: Record<string, unknown> | null;
 	after: Record<string, unknown> | null;
 	result: string | null;
-	/** The exit code of the process the run started; null while it waits, or where it started none or the agent reported none. */
 	exitCode: number | null;
-	/** The declared read the order ran, by name; null for any other order. */
 	read: string | null;
 	createdAt: string;
 	decidedAt: string | null;
@@ -1098,9 +1094,7 @@ export type ServerParityResponse = {
 	targets: ServerParityRow[];
 };
 
-// ---- Declared app-level reads: a fixed read-only argv a project names for its service (REQ-152) ----
 
-/** How much of a declared read's output its record keeps: the command result's own limit. */
 export const SERVER_DECLARED_READ_LIMITS = {
 	reads: 30,
 	outputChars: SERVER_COMMAND_LIMITS.resultChars,
@@ -1108,25 +1102,17 @@ export const SERVER_DECLARED_READ_LIMITS = {
 
 export const SERVER_DECLARED_READ_NAME = /^[a-z][a-z0-9-]{0,39}$/;
 
-/**
- * One read a project declares in its document's `serviceReads`: a name, the machine and service it
- * runs on, what it reads in words, and the fixed argv, run as an exec. The argv must be one the exec
- * door reads as read-only, checked when the document is written.
- */
 export const serverDeclaredReadSchema = z.strictObject({
 	name: z.string().regex(SERVER_DECLARED_READ_NAME),
 	server: nameField,
 	service: nameField,
 	summary: z.string().trim().min(3).max(200),
 	command: z.array(z.string().min(1).max(500)).min(1).max(40),
-	/** The workload an exec on a k8s or docker machine runs in (`deployment/api`, a container name). */
 	target: z.string().trim().min(1).max(200).optional(),
-	/** The container of a multi-container pod. */
 	container: nameField.optional(),
 });
 export type ServerDeclaredRead = z.infer<typeof serverDeclaredReadSchema>;
 
-/** What a master reads of a declared read: never its argv, so no argument value. */
 export type ServerDeclaredReadView = {
 	name: string;
 	server: string;
@@ -1135,11 +1121,9 @@ export type ServerDeclaredReadView = {
 };
 export type ServerDeclaredReadListResponse = {
 	reads: ServerDeclaredReadView[];
-	/** Set when none is declared: how a project declares one. */
 	howToDeclare: string | null;
 };
 
-/** `POST /api/projects/:id/servers/reads/:name`: takes no body. */
 export const serverDeclaredReadRunSchema = z.strictObject({});
 export const SERVER_DECLARED_READ_RUN_SHAPE =
 	"{} (the read is the project's declared one, run as declared; it takes no argument)";
@@ -1151,11 +1135,8 @@ export type ServerDeclaredReadRunResponse = {
 	service: string;
 	state: ServerCommandState;
 	exitCode: number | null;
-	/** What it printed, scrubbed of every secret; null while it has not reported. */
 	output: string | null;
-	/** The most characters of output the record keeps. */
 	outputLimit: number;
-	/** What was cut from the output to keep it within the limit; null when nothing was. */
 	cut: string | null;
 	finishedAt: string | null;
 };
