@@ -6,6 +6,7 @@
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import type { SupportAction } from './act-cards.js';
+import { UNRECORDED_STATE_SITUATION } from './store-track-cards.js';
 
 const THREAD = 'w2NZNL75fXT83G3WB';
 const MESSAGE = 'pX4cQe9TnB2wLs7Rk';
@@ -177,6 +178,7 @@ export const WORK_ACT_CARDS = {
         when: 'someone asks why a release has not shipped',
         do: "read support.releases' `holds` for what the release waits for; tell the person only live, not live yet, or when, never a wait time or a count of issues or criteria, and in a users' room a reaction until that outcome, and one line of what is known where they ask",
       },
+      UNRECORDED_STATE_SITUATION,
     ],
     practice: [
       'A deploy or change asked for is answered only after a read this turn shows it can, may and need be made; what no read reached is not confirmed.',

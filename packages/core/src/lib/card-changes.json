@@ -2125,9 +2125,9 @@
     "by": "ISS-1717"
   },
   "support.releases": {
-    "hash": "b3959113ff9d64df",
-    "on": "2026-12-09",
-    "by": "ISS-1727"
+    "hash": "3064b941d52eca38",
+    "on": "2026-12-28",
+    "by": "ISS-2092"
   },
   "support.render": {
     "hash": "4aa17dcbe9f68daf",
@@ -2190,9 +2190,9 @@
     "by": "ISS-2341"
   },
   "support.system": {
-    "hash": "4b01ba85fe5472e6",
-    "on": "2026-12-14",
-    "by": "ISS-1819"
+    "hash": "a86f3f837d825985",
+    "on": "2026-12-28",
+    "by": "ISS-2092"
   },
   "support.technical": {
     "hash": "da9fee5e91292dc0",

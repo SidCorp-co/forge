@@ -5482,6 +5482,13 @@
       "when": 1859155200000,
       "tag": "0882_the_master_rooms_guide_names_the_owed_list_and_the_thread_read",
       "breakpoints": true
+    },
+    {
+      "idx": 870,
+      "version": "7",
+      "when": 1859241600000,
+      "tag": "0883_a_store_or_deploy_state_no_record_proves_is_taught_as_unknown_never_unreleased",
+      "breakpoints": true
     }
   ]
 }

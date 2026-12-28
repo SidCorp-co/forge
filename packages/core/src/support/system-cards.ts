@@ -7,6 +7,7 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import type { SupportAction } from './act-cards.js';
 import { NEVER_NAME_THE_HAND } from './room-voice.js';
+import { UNRECORDED_STATE_SITUATION } from './store-track-cards.js';
 
 const THREAD = 'w2NZNL75fXT83G3WB';
 const MESSAGE = 'pX4cQe9TnB2wLs7Rk';
@@ -29,6 +30,7 @@ export const SYSTEM_ACT_CARDS = {
         when: 'a thread you were handed lists work that made no progress and no one asked (a timed wake)',
         do: 'make the acts first, read support.system again, do not narrate each act while the work moves, put what only a person can settle to the decider with support.ask_owner, and tell a room only where a person there waits on it and has not been told: once, now, what blocks it and the next step with when, and once more with the outcome',
       },
+      UNRECORDED_STATE_SITUATION,
     ],
     practice: [
       'Each call is a fresh read; read again before you give a result, never repeat one you read turns ago.',
@@ -40,7 +42,10 @@ export const SYSTEM_ACT_CARDS = {
       'Saying nothing is running from the issue record alone, or answering where work stands without reading support.system this turn.',
     family: 'room.facts',
     audience: ['bot'],
-    scenarios: ['work waiting 18 hours on a decision, answered “no step is running”'],
+    scenarios: [
+      'work waiting 18 hours on a decision, answered “no step is running”',
+      'a room agent reads a missing release row as an app not released',
+    ],
   },
   keep_moving: {
     purpose:

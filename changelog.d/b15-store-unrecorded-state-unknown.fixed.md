@@ -1,0 +1,1 @@
+**A store or deploy state nothing in Forge records is said as unknown, never as not released.** Masters and room agents say whether an app or build is out only from a live read and name where they read it; asked about an app or version no release or store track holds, the read answers unknown.
