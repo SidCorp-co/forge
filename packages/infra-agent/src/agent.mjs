@@ -20,7 +20,6 @@ const EXECUTORS = { docker: dockerActions, k8s: k8sActions, coolify: { ...coolif
 const SECRET_KEY = /secret|passw|token|credential|private[_-]?key|api[_-]?key|auth/i;
 const RESULT_MAX = 4000;
 const REPORT_RETRY_MS = [2_000, 5_000, 15_000, 30_000, 60_000, 120_000, 240_000, 300_000, 300_000, 300_000, 120_000];
-// Above the longest bounded run (a script's 15 minutes and its two checks), below core's 30-minute claim lease.
 const ORDER_BOUND_MS = 20 * 60_000;
 
 /** An object safe to report: keys named like a secret dropped, strings scrubbed, shape kept. */
@@ -129,7 +128,6 @@ export function createAgent(config, deps = {}) {
     return { id: command.id, action: command.action, ok: report.ok, reported: sent.ok };
   }
 
-  /** The order's outcome without its before and after, once core refused the report's shape (422), so the order ends with the refusal named instead of waiting out its lease. */
   async function reportBare(project, id, report, refused) {
     const code = refused.data?.code ?? refused.data?.refusals?.[0]?.code ?? `HTTP_${refused.status}`;
     const note = `AGENT_REPORT_REFUSED: core refused this order's report (${code}), so its before and after are not kept`;
@@ -139,7 +137,6 @@ export function createAgent(config, deps = {}) {
     return sent;
   }
 
-  /** An order's run, held to the order bound: past it the order is reported failed by name, whatever the run still does. */
   function bounded(running, command) {
     const ms = deps.orderBoundMs ?? ORDER_BOUND_MS;
     let timer;

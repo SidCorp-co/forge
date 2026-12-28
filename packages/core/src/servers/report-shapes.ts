@@ -462,10 +462,6 @@ export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
   return out as T;
 }
 
-/**
- * A reported snapshot kept within the stored bound: its longest fields withheld by name, one by one,
- * until it fits, so a workload of many containers still closes its order (ISS-2280).
- */
 export function fittedObject(
   value: Record<string, unknown>,
   ctx: ReportContext,

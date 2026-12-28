@@ -457,8 +457,7 @@ export async function reportCommand(
     if (!again) throw new Error('a reported command has no view');
     return { ok: true, command: again };
   }
-  // the machine already ran the action: what it reported is kept in typed shapes and within the
-  // stored bound, never refused
+  // the machine already ran the action: what it reported is kept typed and within bound, never refused
   const kind = (await kindsOf([row.serverName])).get(row.serverName);
   const at = (field: string) => ({ kind, action: row.action, field });
   const kept = (given: Record<string, unknown> | null | undefined, field: string) =>

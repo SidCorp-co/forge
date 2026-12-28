@@ -7,7 +7,6 @@ import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 
 const KEEP_ENV = ['PATH', 'HOME', 'LANG', 'TMPDIR', 'XDG_RUNTIME_DIR'];
-// A killed child's pipes stay open while a process it started holds them; past this the run ends anyway.
 const KILL_GRACE_MS = 5_000;
 
 /** The environment a child gets: the few ordinary variables and the ones the machine's config names. */

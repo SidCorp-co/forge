@@ -134,8 +134,6 @@ describe('a machine role and an agent report are screened like the order (ISS-18
   });
 
   it('keeps the outcome of a workload whose snapshot is over the size bound, withholding the long fields by name (ISS-2280 c91)', async () => {
-    // catalog-lsm-worker-deploy-handle as its catalog-cnw neighbours read: one worker whose --queue
-    // holds every platform's handle-deploy shards, four platforms where a neighbour holds one
     const queues = ['bigcommerce', 'shopify', 'magento', 'dodgeprint'].flatMap((p) =>
       [
         'update',
@@ -170,7 +168,6 @@ describe('a machine role and an agent report are screened like the order (ISS-18
       commands: { worker: argv(queues.join(',')) },
       generation: 41,
     });
-    // a workload of one container per shard: no one string is long, the whole is
     const wide = (restarts: number) => ({
       ...deployHandle(restarts),
       images: Object.fromEntries(queues.map((q) => [q, image])),
