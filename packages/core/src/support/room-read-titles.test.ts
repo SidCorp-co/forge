@@ -119,8 +119,19 @@ function rawReads(file: string, source: string): Raw[] {
   return out;
 }
 
+const PRODUCT_DEBT_SCREEN =
+  "the product-debt list (ISS-2336) served to the project's product screen and product door (project-status/routes.ts, product-door/project-tool.ts), a title a person reads there and never one a room is handed";
+
 /** Reads reviewed as safe: `at` is a fragment of the line, `why` is what makes it not an agent's words about a record. */
 const RAW_READS: { file: string; at: string; why: string }[] = [
+  { file: 'product-debt-list.ts', at: 'title: t.title', why: PRODUCT_DEBT_SCREEN },
+  { file: 'product-debt-list.ts', at: 'title: feedback.title', why: PRODUCT_DEBT_SCREEN },
+  { file: 'product-debt-list.ts', at: 'title: issues.title', why: PRODUCT_DEBT_SCREEN },
+  { file: 'product-debt-list.ts', at: 'title: requirements.title', why: PRODUCT_DEBT_SCREEN },
+  { file: 'product-debt-list.ts', at: 'i.title, r.req_seq', why: PRODUCT_DEBT_SCREEN },
+  { file: 'product-debt-list.ts', at: 'title: d.title', why: PRODUCT_DEBT_SCREEN },
+  { file: 'product-debt-list.ts', at: 'title: r.title', why: PRODUCT_DEBT_SCREEN },
+
   {
     file: 'room-alarm.ts',
     at: 'title: alarm.title',
