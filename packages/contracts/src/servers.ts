@@ -989,7 +989,6 @@ export type ServerSessionLineView = {
 	finishedAt: string | null;
 };
 export type ServerSessionLineListResponse = { lines: ServerSessionLineView[] };
-/** A read-only line runs in the session; an exec line that can write is placed as an exec command waiting for approval. */
 export type ServerSessionLineResponse =
 	| { line: ServerSessionLineView }
 	| { command: ServerCommandView };
