@@ -187,7 +187,7 @@ function waitingLine(all: readonly RoomAskOwed[]): string {
     ? ' A person sees nothing yet in a thread marked NO STATUS LINE YET or OVERDUE: post one line there first, in your own words, saying what you are doing or waiting for (name a `promise` in that post when the result will take longer, so the result stays owed after the line).'
     : '';
   const stuck = overdue
-    ? ' Forge never drops a waiting message: one past 2 hours stays listed until a post answers its thread. Answer it first; if you cannot, say so in the thread and put the blocker to the owner through your master-ask route.'
+    ? ' Forge never drops a waiting message: one past 2 hours stays listed until a post answers its thread. Answer it first; if you cannot, say so in the thread and put the blocker to the owner as a case waiting on him (`forge-runner api projects/<projectId>/cases -X POST -d \'{"title":"<the blocker in a few words>","as":"master","message":"<what blocks the answer, and the thread>","seats":[{"role":"owner"}],"waitOn":{"role":"owner"},"options":[{"label":"<one way>"},{"label":"<another>"}],"recommendation":"<yours, and why>"}\'`): his answer comes back to you as that case.'
     : '';
   const waiting = heard.some((h) => h.heard?.asked)
     ? ' One marked ALREADY ASKED is still waiting on that person, and still owed: do not post the ask again, in this or any other post, until they answer on the record; past about 4 hours core puts it to the owner once and you do not post it to the person. A reply, or a summary of what is owed, that speaks to that person names it once, briefly (what was asked and since when), and never tells them that nothing is waiting on them while it stands.'

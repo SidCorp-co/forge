@@ -71,6 +71,7 @@ export {
   type SurfaceMap,
 } from './landing-surfaces.js';
 export { type LiveRelease, latestLive } from './live-releases.js';
+export { type ReleaseActHeld, releaseActsHeld } from './master-held-acts.js';
 export {
   masterTakesReleaseAct,
   type ReleaseActOwed,

@@ -4,7 +4,7 @@ import { withQueryLeg } from '../db/query-timing.js';
 import { readAdmissibleIssues, readOwedComments } from '../devices/index.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { withHandover } from './carried.js';
-import { heldQuiet, watchedStandings } from './hold-watch.js';
+import { heldQuiet, releaseHoldsLapsed, watchedStandings } from './hold-watch.js';
 import { lastFinishedPassStart } from './last-pass.js';
 import { type Admissible, masterWork, type Owed } from './owed.js';
 import { actionableOwed } from './owed-actionable.js';
@@ -15,7 +15,8 @@ import { releasesTheMasterNames } from './owed-release-gate.js';
 import { readRoomIncidents } from './owed-room-incidents.js';
 import { standingActsDue } from './owed-standings.js';
 import { triagesTheMasterTakes } from './owed-triages.js';
-import { mastersPorts } from './ports.js';
+import type { PassesQuiet } from './pass-read.js';
+import { type IssueHold, mastersPorts, type ReleaseHoldOwed } from './ports.js';
 import type { OwedWait } from './verdict.js';
 import { addedSince, issueLine, workLines } from './work-lines.js';
 import { workLinesAt } from './work-lines-seen.js';
@@ -27,6 +28,8 @@ export type MasterRead = {
   lines: readonly string[];
   listed: ReadonlySet<string>;
   waiting: number;
+  /** The lines of rows a hold keeps quiet: never new work to wake a master for. */
+  quietLines?: ReadonlySet<string>;
 };
 
 export async function readMasterWork(
@@ -59,6 +62,15 @@ async function together<T extends Record<string, Promise<unknown>>>(
   return Object.fromEntries(keys.map((k, i) => [k, values[i]])) as {
     [K in keyof T]: Awaited<T[K]>;
   };
+}
+
+/** The release acts owed, and those a hold kept off the line until the event its condition names happened (FB-1661). */
+async function releaseActsRead(ports: ReturnType<typeof mastersPorts>, projectId: string) {
+  const [owed, lapsed] = await Promise.all([
+    ports.releaseActsOwed(projectId),
+    releaseHoldsLapsed(ports, projectId),
+  ]);
+  return [...owed, ...lapsed];
 }
 
 export async function composeOwed(
@@ -96,7 +108,7 @@ export async function composeOwed(
     landedWork: part('landed-work', () => ports.landedWorkOwed(projectId)),
     wedgedWork: part('wedged-work', () => ports.wedgedWorkOwed(projectId)),
     merges: part('merges', () => ports.mergesOwed(projectId)),
-    releaseActs: part('release-acts', () => ports.releaseActsOwed(projectId)),
+    releaseActs: part('release-acts', () => releaseActsRead(ports, projectId)),
     standings: standingsRead,
     slots: part('run-slots', () => runSlotsOf(deviceId, projectId)),
     held: part('held', () => ports.breakdownsHeldBySteward(projectId)),
@@ -214,12 +226,25 @@ export async function composeOwed(
     stoppedDeploys: p.stoppedDeploys,
     reviews: p.reviews,
     ...p.liveChecks,
-    releaseHolds: p.releaseHolds,
+    ...heldApart(p.releaseHolds, p.standings),
     endedRunHolds: p.endedRunHolds,
     contentLanguage: p.contentLanguage,
   });
   const waits = waitsOf(p.releaseActs, standingDue, p.channel.builderRuns);
   return { admissibleNow, owedNow, mode: p.mode, slots: p.slots, waits };
+}
+
+/** FB-1484: a release-gate row the master's own decision holds is said as held, not owed, until that decision lapses. */
+export function heldApart(
+  holds: readonly ReleaseHoldOwed[],
+  standings: { heldIssues: ReadonlySet<string>; holds: ReadonlyMap<string, IssueHold> },
+): { releaseHolds: ReleaseHoldOwed[]; releaseHoldsHeld: ReleaseHoldOwed[] } {
+  const held = holds.flatMap((h) => {
+    const hold = standings.heldIssues.has(h.issueId) ? standings.holds.get(h.issueId) : undefined;
+    return hold ? [{ ...h, hold }] : [];
+  });
+  const ids = new Set(held.map((h) => h.issueId));
+  return { releaseHolds: holds.filter((h) => !ids.has(h.issueId)), releaseHoldsHeld: held };
 }
 
 export const BUILDER_RUN_ACT = 'work the ecosystem builder run, which names no issue';
@@ -261,10 +286,18 @@ export async function workOf(
     lines,
     listed: new Set(admissibleNow.map((a) => a.issueId)),
     waiting: waitingLines.size,
+    quietLines: waitingLines,
   };
 }
 
-export function judgedWorkOf(read: MasterRead) {
+export function judgedWorkOf(read: MasterRead, quiet?: PassesQuiet) {
   const { work, waits, added, waiting } = read;
-  return { ...work, admissible: work.admissible - waiting, waiting, waits, added };
+  return {
+    ...work,
+    admissible: work.admissible - waiting,
+    waiting,
+    waits,
+    added,
+    ...(quiet ? { quiet } : {}),
+  };
 }

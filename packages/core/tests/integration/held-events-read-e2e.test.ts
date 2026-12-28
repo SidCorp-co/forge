@@ -36,6 +36,8 @@ describe('heldEventsOf (FB-1543)', () => {
       question: [question.slice(0, 8)],
       case: [caseId.slice(0, 8)],
       variable: ['SID_SSO_CLIENT_ID', 'NOT_A_TABLE'],
+      merge: [],
+      branch: [],
     };
     const before = new Date('2026-12-26T16:00:00Z');
     expect(await heldEventsOf(projectId, named, before)).toEqual([
@@ -67,7 +69,11 @@ describe('heldEventsOf (FB-1543)', () => {
       ['variable', true],
     ]);
     expect(
-      await heldEventsOf(projectId, { question: ['deadbeef'], case: [], variable: [] }, before),
+      await heldEventsOf(
+        projectId,
+        { question: ['deadbeef'], case: [], variable: [], merge: ['7'], branch: [] },
+        before,
+      ),
     ).toEqual([]);
   });
 });

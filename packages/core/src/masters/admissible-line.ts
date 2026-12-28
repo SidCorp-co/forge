@@ -90,8 +90,8 @@ const holdWords = (a: AdmissibleNamed): string => {
   return `${a.issueKey ?? a.issueId} ${a.issueId}${a.priority ? ` (${a.priority})` : ''}: ${said.join(', ')}`;
 };
 
-const WATCHED =
-  'A hold whose condition names what it waits on in a form Forge reads waits on that, and you are not woken for it before: a release of this project by its version (`0.28.0 shipped or aborted`) until it ships, lands, fails or is aborted; `question <id> answered`; `case <id> due`, its follow-up time; `variable <KEY> set` on this project. Name several with `or`: the first to happen lapses the hold, and its row then reads as an ordinary one above.';
+export const WATCHED =
+  'A hold whose condition names what it waits on in a form Forge reads waits on that, and you are not woken for it before: a release of this project by its version (`0.28.0 shipped or aborted`) until it ships, lands, fails or is aborted; `question <id> answered`; `case <id> due`, its follow-up time; `variable <KEY> set` on this project; `merge request <number> merged` (also lapsed by its closing unmerged), or `branch <name> moves from <commit>`, read on the source host. Name several with `or`: the first to happen lapses the hold, and its row is yours to take again.';
 
 /** How many held rows a line spells out; the rest are counted, each still on the line. */
 const HELD_NAMED = 20;

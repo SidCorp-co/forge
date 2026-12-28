@@ -230,6 +230,8 @@ export const MASTER_WITHHOLD_REASONS = [
 	"conversation_elsewhere",
 	"conversation_unaskable",
 	"project_archived",
+	"read_by_last_pass",
+	"quiet_interval",
 ] as const;
 export type MasterWithholdReason = (typeof MASTER_WITHHOLD_REASONS)[number];
 

@@ -119,6 +119,7 @@ import {
   owedReleaseNotes,
   provideReleaseBatchPorts,
   readEndedRunHolds,
+  releaseActsHeld,
   releaseActsOwed,
   releaseApprovalsOwed,
   releaseMergesOwed,
@@ -448,6 +449,7 @@ export function provideExecutionPorts(): void {
     releaseApprovalsOwed,
     releasesNamed,
     releaseActsOwed,
+    releaseActsHeld,
     masterStandingsOwed,
     answersSince: async (projectId, after) =>
       (await answeredOnIssuesSince(projectId, after)).map((a) => ({

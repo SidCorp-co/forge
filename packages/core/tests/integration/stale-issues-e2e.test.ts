@@ -505,3 +505,42 @@ describe("a parked issue's own master notes (FB-1547, FB-1489)", () => {
     expect((await named()).find((p) => p.key === 'ISS-80')?.comments).toBe(2);
   });
 });
+
+describe('a park whose owner was asked stops waking once a pass has read its notes (FB-1605, FB-1528)', () => {
+  it('names no agent note a finished pass read, written before the question, or by its timer turn; a person still counts', async () => {
+    const { parksAnsweredByComment } = await import('../../src/issues/park-answer-landed.js');
+    const device = await createTestDevice(ownerId);
+    const issue = await createTestIssue(projectId, ownerId, 90, {
+      status: 'needs_info',
+      createdAt: hoursAgo(10),
+      waitingKind: 'needs_answer',
+    });
+    await db.execute(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
+      VALUES ('issue', ${issue.id}, 'in_progress', 'needs_info', 'user', 'agent', 'test', ${hoursAgo(9).toISOString()})`);
+    const note = (h: number) =>
+      db.execute(sql`INSERT INTO comments (issue_id, author_id, author_device_id, body, created_at)
+        VALUES (${issue.id}, ${ownerId}, ${device}, 'condition not met', ${hoursAgo(h).toISOString()})`);
+    for (const h of [8, 7.5, 7]) await note(h);
+    await db.execute(sql`
+      INSERT INTO agent_questions (id, project_id, issue_id, status, blocker_kind, steps, created_at)
+      VALUES (${randomUUID()}, ${projectId}, ${issue.id}, 'open', 'human', '[]'::jsonb, ${hoursAgo(6).toISOString()})`);
+    for (const h of [5, 4, 3.5]) await note(h);
+    const named = async () =>
+      (await parksAnsweredByComment(projectId)).filter((p) => p.key === 'ISS-90');
+    const run = randomUUID();
+    await db.execute(sql`INSERT INTO pipeline_runs (id, project_id, kind, status, metadata)
+      VALUES (${run}, ${projectId}, 'system', 'running', '{}'::jsonb)`);
+    const [session] = (await db.execute(sql`
+      INSERT INTO agent_sessions (project_id, device_id, pipeline_run_id, kind, status, started_at)
+      VALUES (${projectId}, ${device}, ${run}, 'master', 'completed', ${hoursAgo(3).toISOString()})
+      RETURNING id::text AS id`)) as unknown as { id: string }[];
+    await db.execute(sql`INSERT INTO master_passes (project_id, master_session_id, verb, started_at, ended_at)
+      VALUES (${projectId}, ${session?.id}, 'triage', ${hoursAgo(3).toISOString()}, ${hoursAgo(2.9).toISOString()})`);
+    expect(await named()).toEqual([]);
+
+    await db.execute(sql`INSERT INTO comments (issue_id, author_id, body, created_at)
+      VALUES (${issue.id}, ${ownerId}, 'the owner ruled: go', ${hoursAgo(1).toISOString()})`);
+    expect((await named()).map((p) => p.comments)).toEqual([1]);
+  });
+});

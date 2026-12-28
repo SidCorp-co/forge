@@ -1,0 +1,1 @@
+**A master's hold can wait on a merge or a branch move.** Forge reads `merge request <n> merged` and `branch <name> moves from <commit>` on the source host; a release-gate row held so wakes its master once.

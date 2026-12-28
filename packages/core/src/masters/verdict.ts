@@ -9,6 +9,7 @@ import { type Said, say, sayEn, verbatim } from '@forge/contracts/said';
 import { mcpLostVerdict } from './mcp-lost.js';
 import { retryOwed } from './nudge-retry.js';
 import { heldRuns, paneNeedsReplacing } from './pane-spent.js';
+import type { PassesQuiet } from './pass-read.js';
 import { retireBecause } from './retire-because.js';
 
 export interface OwedWait {
@@ -22,6 +23,7 @@ export interface JudgedWork {
   liveChecks: number;
   waits: readonly OwedWait[];
   waiting?: number;
+  quiet?: PassesQuiet;
 }
 
 export type MasterJudged = Omit<MasterFacts, 'work' | 'nudge'> & {
@@ -46,6 +48,7 @@ export function judged(
       liveChecks: work.liveChecks,
       waits: work.waits,
       waiting: work.waiting ?? 0,
+      ...(work.quiet ? { quiet: work.quiet } : {}),
     },
     nudge: {
       ...facts.nudge,
@@ -84,6 +87,25 @@ export function limitHeld(limit: MasterFacts['limit']): boolean {
   const { refusal, hooks, turnStartedAgoMs } = limit;
   if (refusal === null || refusal.reason === 'auth' || hooks === 'other') return false;
   return turnStartedAgoMs === null || turnStartedAgoMs >= refusal.agoMs;
+}
+
+// ISS-2283: an issue to build, pool work or a person's line wakes at once; owed lines alone wait for news
+export function quietHeld(
+  facts: MasterJudged,
+): { reason: 'read_by_last_pass' | 'quiet_interval'; says: Said } | null {
+  const q = facts.work.quiet;
+  if (!q || facts.work.admissible > 0 || facts.work.poolWaits) return null;
+  if (q.sincePass === 0)
+    return { reason: 'read_by_last_pass', says: say('masters.verdict.readByLastPass') };
+  const i = q.interval;
+  if (!i || i.leftSeconds <= 0 || q.personWaits) return null;
+  return {
+    reason: 'quiet_interval',
+    says: say('masters.verdict.quietInterval', {
+      n: q.noAction,
+      m: minutes(i.seconds),
+    }),
+  };
 }
 
 function passAsked(facts: MasterJudged): boolean {
@@ -320,6 +342,8 @@ export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean
       ? due(true, say('masters.verdict.nudgeLimitPassed'))
       : due(false, say('masters.verdict.nudgeLimitInside'));
   }
+  const quiet = quietHeld(facts);
+  if (quiet?.reason === 'quiet_interval') return due(false, quiet.says);
   if (last.digest !== digest) {
     if (added === 0) return due(false, say('masters.verdict.nudgeOnlyGone'));
     return passOpen
@@ -343,6 +367,8 @@ function placeVerdict(facts: MasterJudged, model: MasterPassModel): MasterVerdic
       ...because(say('masters.verdict.nothingClaimable')),
     };
   }
+  const quiet = quietHeld(facts);
+  if (quiet) return { act: 'withhold', reason: quiet.reason, ...because(quiet.says) };
   if (facts.conversation.elsewhere === 'running') {
     return {
       act: 'withhold',

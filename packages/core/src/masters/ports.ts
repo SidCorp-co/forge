@@ -33,13 +33,15 @@ export interface ReleaseWatched {
   open: boolean;
 }
 
-export type HeldEventKind = 'question' | 'case' | 'variable';
+export type HeldEventKind = 'question' | 'case' | 'variable' | 'merge' | 'branch';
 export type HeldEvents = Record<HeldEventKind, string[]>;
 
 export interface EventWatched {
   what: string;
   state: string;
   open: boolean;
+  said?: string;
+  unread?: string;
 }
 
 export interface UnhandledRoomMessages {
@@ -266,6 +268,10 @@ export interface ReleaseActOwed {
   act: string;
 }
 
+export interface ReleaseActHeld extends ReleaseActOwed {
+  condition: string;
+}
+
 export interface StandingActOwed {
   subject: StandingSubject;
   key: string;
@@ -306,6 +312,7 @@ export interface ReleaseHoldOwed {
   key: string;
   code: string;
   waitingFor: string;
+  hold?: IssueHold;
 }
 
 export interface DesignApprovalOwed {
@@ -349,6 +356,7 @@ export interface MastersPorts {
   releaseNamer(projectId: string): Promise<ReleaseNamer>;
   releaseMergesOwed(projectId: string): Promise<ReleaseMergeOwed[]>;
   releaseActsOwed(projectId: string): Promise<ReleaseActOwed[]>;
+  releaseActsHeld?(projectId: string): Promise<ReleaseActHeld[]>;
   masterStandingsOwed(projectId: string): Promise<{
     acts: StandingActOwed[];
     heldIssues: ReadonlySet<string>;

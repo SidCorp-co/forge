@@ -1,0 +1,1 @@
+**A parked issue stops waking its master once a pass has read its notes.** An agent's note counts only until a finished pass reads it, and never when written before the question it waits on; a person's comment always counts.

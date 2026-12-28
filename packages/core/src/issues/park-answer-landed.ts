@@ -10,7 +10,7 @@
  * the master's owed line (`masters/owed-parks.ts`) teaches the act.
  */
 
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
@@ -25,6 +25,14 @@ const BY_ITS_MASTER_IN_A_PASS = sql`EXISTS (
   SELECT 1 FROM master_passes mp JOIN agent_sessions ms ON ms.id = mp.master_session_id
    WHERE mp.project_id = i.project_id AND ms.device_id = m.author_device_id
      AND m.created_at >= mp.started_at AND (mp.ended_at IS NULL OR m.created_at <= mp.ended_at))`;
+
+const mayAnswer = (asked: SQL) => sql`(
+  (m.author_device_id IS NULL AND EXISTS (SELECT 1 FROM users u WHERE u.id = m.author_id AND u.kind = 'human'))
+  OR (NOT ${BY_ITS_MASTER_IN_A_PASS}
+      AND m.created_at > COALESCE((SELECT max(mp.started_at) FROM master_passes mp
+                                    WHERE mp.project_id = i.project_id AND mp.ended_at IS NOT NULL), 'epoch'::timestamptz)
+      AND m.created_at > COALESCE(${asked}, 'epoch'::timestamptz)))`;
+const OPEN_ASKED = sql`(SELECT min(q.created_at) FROM agent_questions q WHERE q.issue_id = i.id AND q.status = 'open')`;
 
 const KEPT_AT = sql`(SELECT max((q.steps -> -1 -> 'kept' ->> 'at')::timestamptz) FROM agent_questions q
   WHERE q.issue_id = i.id AND q.status = 'open')`;
@@ -66,7 +74,7 @@ export async function parksAnsweredByComment(
                            WHERE k.entity = 'issue' AND k.entity_id = i.id
                              AND k.to_status = 'needs_info') p
       CROSS JOIN LATERAL (SELECT max(m.created_at) AS last_at, count(*)::int AS n FROM comments m
-                           WHERE m.issue_id = i.id AND NOT ${BY_ITS_MASTER_IN_A_PASS}
+                           WHERE m.issue_id = i.id AND ${mayAnswer(OPEN_ASKED)}
                              AND m.created_at > GREATEST(p.parked_at, ${KEPT_AT}) + make_interval(secs => ${PARK_REASON_WINDOW_SECONDS})) c
      WHERE i.project_id = ${projectId}::uuid
        AND i.status = 'needs_info'
@@ -88,7 +96,7 @@ export async function parksAnsweredByComment(
                              AND (q.steps -> -1 ->> 'answeredAt')::timestamptz > p.parked_at
                            ORDER BY (q.steps -> -1 ->> 'answeredAt')::timestamptz DESC LIMIT 1) a
       CROSS JOIN LATERAL (SELECT max(m.created_at) AS last_at, count(*)::int AS n FROM comments m
-                           WHERE m.issue_id = i.id AND NOT ${BY_ITS_MASTER_IN_A_PASS}
+                           WHERE m.issue_id = i.id AND ${mayAnswer(sql`a.answered_at`)}
                              AND m.created_at > a.answered_at + make_interval(secs => ${PARK_REASON_WINDOW_SECONDS})) c
      WHERE i.project_id = ${projectId}::uuid
        AND i.status = 'needs_info'

@@ -3217,6 +3217,13 @@ export const SAID = {
 		en: "its last nudge read {since}",
 		vars: { since: "code" },
 	},
+	"masters.verdict.readByLastPass": {
+		en: "nothing was added since its last finished pass read the owed work",
+	},
+	"masters.verdict.quietInterval": {
+		en: "its last {n} passes took no action; next wake waits {m} minutes",
+		vars: { n: "count", m: "count" },
+	},
 	"masters.verdict.nothingClaimable": {
 		en: "it has nothing claimable and no pane of its own running",
 	},
