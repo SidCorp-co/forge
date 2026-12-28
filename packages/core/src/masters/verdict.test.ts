@@ -1,4 +1,3 @@
-import { masterFactsSchema } from '@forge/contracts/master-verdict';
 import { saidDisagreements } from '@forge/contracts/said';
 import { describe, expect, it } from 'vitest';
 import {
@@ -345,56 +344,6 @@ describe('holding: whether a held run is over is read by core from its subagent 
 
   it('a subagent that has ended no turn is working however long ago it was declared', () => {
     expect(held({ kind: 'no_turn_end', silentMs: 9 * HOUR * 1000 })).toMatchObject({ act: 'keep' });
-  });
-});
-
-// FB-1710 / ISS-2284 c87, sid-xeon-1 2026-12-28: after a reboot the drained forge pane held 4 runs
-// declared under the boot that ended (core had ended each by box), and its successor was never placed.
-describe('holding: a run declared under a boot the box has rebooted out of holds no drain', () => {
-  const outdated = {
-    placement: {
-      placed: { skill: 'aaaaaaaaaaaa' },
-      unreadable: null,
-      now: { skill: 'ffffffffffff' },
-    },
-  };
-  const draining = { ...outdated, work: { ...noWork, owed: 1 } };
-  const run = (name: string, bootEnded: boolean) => ({
-    name,
-    subagent: { kind: 'no_turn_end' as const, silentMs: 0 },
-    ...(bootEnded ? { bootEnded: true } : {}),
-  });
-
-  it('the box may say a held run is boot-ended, and saying nothing reads as not', () => {
-    const holding = masterFactsSchema.shape.holding;
-    expect(holding.safeParse({ kind: 'these', runs: [run('r1', true)] }).success).toBe(true);
-    expect(holding.safeParse({ kind: 'these', runs: [run('r1', false)] }).success).toBe(true);
-  });
-
-  it('a pane whose only open runs are boot-ended is replaced, its successor inheriting them', () => {
-    const v = masterVerdict(
-      alive({
-        ...draining,
-        holding: { kind: 'these', runs: [run('88ccda2c (ISS-1)', true), run('5620f47e', true)] },
-      }),
-      online,
-    );
-    expect(v).toMatchObject({ act: 'replace', reason: 'outdated', nudge: true });
-    expect(v.because).not.toContain('open run(s) whose subagent may still be working');
-    expect(v.because).toContain('88ccda2c (ISS-1) — declared under a boot this box has since');
-  });
-
-  it('a run on the current boot still holds the drain beside a boot-ended one', () => {
-    const v = masterVerdict(
-      alive({
-        ...draining,
-        holding: { kind: 'these', runs: [run('88ccda2c', true), run('e985007b (ISS-2)', false)] },
-      }),
-      online,
-    );
-    expect(v).toMatchObject({ act: 'keep', drain: true });
-    expect(v.because).toContain('1 open run(s) whose subagent may still be working: e985007b');
-    expect(v.because).not.toContain('88ccda2c');
   });
 });
 

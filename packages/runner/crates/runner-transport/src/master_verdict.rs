@@ -137,13 +137,12 @@ pub enum Holding {
     Unknown { why: String },
 }
 
-/// A run the pane holds, and what its subagent's own evidence says.
+/// A run the pane holds, what its subagent's own evidence says, and `boot_ended`, sent only when true since an older core refuses the field.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HeldRun {
     pub name: String,
     pub subagent: super::run_verdict::Subagent,
-    /// Sent only when true, so a core that predates it still takes the facts.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub boot_ended: bool,
 }
