@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/src/servers/report-shapes.ts
 // @direct-test-of packages/core/src/servers/masking.ts
 // @direct-test-of packages/core/src/servers/output-mask.ts
+// @direct-test-of packages/core/src/servers/prose-words.ts
 // ISS-1847 BC-8, round 12: what a machine reports back is kept only in typed shapes and WITHHELD
 // otherwise (a report is never refused); the same read-time rule serves rows stored raw before it.
 // Every value below is fake. The plants are the judge's (r12-c8-secret-plants-b1b19c5f).

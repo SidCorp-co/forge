@@ -1,6 +1,5 @@
 // @direct-test-of packages/core/src/servers/order-shapes.ts
 // @direct-test-of packages/core/src/servers/screen-text.ts
-// @direct-test-of packages/core/src/servers/prose-words.ts
 // ISS-1889: the order door decides by the shape each (kind, action) allows. Every rule below has a
 // case that goes red without it, and every seeded shape has its own test.
 import { describe, expect, it } from 'vitest';
