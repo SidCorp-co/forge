@@ -9,6 +9,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0822_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept.sql
 // @direct-test-of packages/core/drizzle/migrations/0850_a_batch_judge_is_declared_once_over_every_issue_it_judges.sql
 // @direct-test-of packages/core/drizzle/migrations/0853_the_agent_setup_guide_says_which_sessions_reach_the_project_over_rest.sql
+// @direct-test-of packages/core/drizzle/migrations/0875_the_master_rooms_guide_teaches_recording_an_ask_so_it_is_not_put_again.sql
 
 import { randomUUID } from 'node:crypto';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
@@ -34,6 +35,7 @@ const DOORS_ACCEPT = '0822_the_builder_master_and_judge_guides_teach_only_calls_
 const ONE_JUDGE = '0850_a_batch_judge_is_declared_once_over_every_issue_it_judges';
 const CHECKOUT_PICTURE =
   '0823_the_master_rooms_guide_teaches_a_checkout_picture_posted_by_its_path';
+const ASK_RECORDED = '0875_the_master_rooms_guide_teaches_recording_an_ask_so_it_is_not_put_again';
 const WHICH_SESSION = '0853_the_agent_setup_guide_says_which_sessions_reach_the_project_over_rest';
 const TIERS = { allows: { staging: { configure: true } } };
 
@@ -308,6 +310,31 @@ describe('0823: the master rooms guide teaches a checkout picture posted by its 
     await m.migrate();
     const after = await platform();
     expect(after[guide]?.body).toContain('post by `attachments` of `master-posts`');
+    expect(after[guide]?.body).toContain('{"target":"checkout","path"}');
+    expect(after[guide]?.version).toBe((before[guide]?.version ?? 0) + 1);
+    expect({ ...after, [guide]: null }).toEqual({ ...before, [guide]: null });
+  });
+
+  it('leaves a guide an administrator has since written as theirs', async () => {
+    const before = await platform();
+    const theirs = { ...(before[guide] as Entry), body: 'ours', version: 9 };
+    await setPlatform({ ...before, [guide]: theirs });
+    await m.migrate();
+    expect((await platform())[guide]).toEqual(theirs);
+  });
+});
+
+describe('0875: the master rooms guide teaches recording an ask, so it is not put again', () => {
+  standingBefore(ASK_RECORDED);
+  const guide = 'guide-forge-master-rooms';
+
+  it('names `asks` for an open question and drops "ask again", changing no other text', async () => {
+    const before = await platform();
+    expect(before[guide]?.body).toContain('Unanswered, you ask again; never silent.');
+    await m.migrate();
+    const after = await platform();
+    expect(after[guide]?.body).toContain('`"asks":"<question id>"`');
+    expect(after[guide]?.body).not.toContain('Unanswered, you ask again');
     expect(after[guide]?.body).toContain('{"target":"checkout","path"}');
     expect(after[guide]?.version).toBe((before[guide]?.version ?? 0) + 1);
     expect({ ...after, [guide]: null }).toEqual({ ...before, [guide]: null });
