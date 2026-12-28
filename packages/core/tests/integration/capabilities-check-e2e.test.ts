@@ -148,9 +148,10 @@ describe('the capability check answers what Forge holds, and counts the asks tha
     ] as const;
     for (const [method, path, body] of asks) {
       const res = await api(stranger, method, path, body);
-      expect([403, 404], `${method} ${path} -> ${res.status} ${JSON.stringify(res.body)}`).toContain(
-        res.status,
-      );
+      expect(
+        [403, 404],
+        `${method} ${path} -> ${res.status} ${JSON.stringify(res.body)}`,
+      ).toContain(res.status);
       expect(JSON.stringify(res.body)).not.toContain('forge-box');
     }
   });
