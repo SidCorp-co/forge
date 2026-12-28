@@ -145,6 +145,17 @@ describe('a change request delivered only by a spec is not delivered (ISS-1818)'
     expect((await read(fb)).route.carriers.map((c: Doc) => c.key)).toContain(late.key);
   });
 
+  it('does not link a round that names the spec only in its words (ISS-2096 c15)', async () => {
+    const made = ok(
+      await say('owner', 'POST', at('/issues'), {
+        title: `Workbench round for ${spec.key}`,
+        description: `Builds part of ${spec.key}; see ${spec.key} for the plan.`,
+      }),
+      201,
+    );
+    expect((await read(fb)).route.carriers.map((c: Doc) => c.key)).not.toContain(made.displayId);
+  });
+
   it('does not link the spec side of a blocks edge that runs from the round to the spec', async () => {
     const early = await filed('Not a round: it blocks the spec');
     ok(
