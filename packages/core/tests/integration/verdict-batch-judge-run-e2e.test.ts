@@ -165,7 +165,7 @@ describe('ISS-2329 the roster judgement records under its run by the same rule',
     await rows(sql`
       INSERT INTO pipeline_runs (id, project_id, kind, status, started_at, finished_at, release_version, release_released_at, metadata)
       VALUES (${runId}, ${projectId}, 'system', 'completed', ${at}, ${at}, ${version}, ${at},
-              ${JSON.stringify({ source: 'release-batch', finish: { commit: BUILT }, roster: seqs.map((s) => ids.get(s)) })}::jsonb)`);
+              ${JSON.stringify({ source: 'release-batch', finish: { requestId: randomUUID(), state: 'finished', commit: BUILT, requestedBy: { type: 'user', id: randomUUID(), agency: 'agent' }, version: 1 }, roster: seqs.map((s) => ids.get(s)) })}::jsonb)`);
     return version;
   }
   const roster = (version: string, seqs: number[], run: string) =>

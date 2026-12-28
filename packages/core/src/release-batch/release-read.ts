@@ -46,6 +46,7 @@ import { releaseJobsOf } from './release-job.js';
 import { type DraftPart, placeDraft, weighDraft } from './release-read-draft.js';
 import {
   detailOf,
+  headOf,
   type Part,
   reworkedIn,
   type Shared,
@@ -332,6 +333,17 @@ export async function runParts(
     ),
     job: jobsBy.get(run.id),
   }));
+}
+
+/** The head release run `runId` of `version` shows on its page (`headOf`); null where it names none. */
+export async function releaseHeadOf(
+  projectId: string,
+  version: string,
+  runId: string,
+): Promise<string | null> {
+  const parts = await runParts(projectId, version, approvalRequired(projectId));
+  const part = parts.find((p) => p.runId === runId);
+  return part ? headOf(part) : null;
 }
 
 const REWORKED: IssueLandingReading = {

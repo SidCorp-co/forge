@@ -165,8 +165,8 @@ function lastChange(p: Part, s: Shared): string {
   return new Date(Math.max(0, ...times.map((t) => t.getTime()))).toISOString();
 }
 
-/** The commit the release was cut at and deploys, as the record names it. */
-function headOf(p: Part): string | null {
+/** The commit the release was cut at and deploys, as its page names it: what roster judgement compares. */
+export function headOf(p: Part): string | null {
   return (
     p.commit ??
     p.approvals[0]?.evidence.commit ??

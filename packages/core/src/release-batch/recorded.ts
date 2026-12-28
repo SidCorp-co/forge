@@ -27,6 +27,7 @@ import {
 import { admitRoster } from './blockers.js';
 import { type RecordedVerification, resolveReleaseSites } from './channel.js';
 import { claimRoster, RELEASE_RECORD_SOURCE } from './claim-conflicts.js';
+import { recordRoster } from './close-roster.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import { carryNaming } from './naming.js';
 import { RECORDED_VERIFICATIONS } from './plan.js';
@@ -137,6 +138,8 @@ export async function closeRecorded(
   const { projectId, userId, account, note, runId } = ctx;
   const closed: string[] = [];
   const failed: UnclosedIssue[] = [];
+  // the roster its one judgement reads, on the run as a batch's finish keeps it (ISS-2093)
+  await recordRoster(runId, roster);
   const carried = await closedAmong(roster.map((r) => r.id));
 
   for (const issue of roster) {

@@ -28,6 +28,7 @@ import {
   createTestUser,
   rows,
 } from '../helpers/factories.js';
+import { seedProjectDocument } from '../helpers/release-world.js';
 
 const SHA = 'ab12'.repeat(10);
 let token = '';
@@ -55,6 +56,15 @@ afterAll(async () => {
   await closeWorld();
 });
 
+/** A finish record as a batch's finish leaves it, naming `commit`. */
+const finishedAt = (commit: string) => ({
+  requestId: randomUUID(),
+  state: 'finished',
+  commit,
+  requestedBy: { type: 'user', id: userId, agency: 'agent' },
+  version: 1,
+});
+
 /** A shipped release run of one rostered issue with one live criterion; `agoMin` minutes since it shipped. */
 async function shipped(agoMin: number, realShip = false, criteria = 1) {
   ver += 1;
@@ -64,7 +74,7 @@ async function shipped(agoMin: number, realShip = false, criteria = 1) {
   await rows(sql`
     INSERT INTO pipeline_runs (id, project_id, kind, status, started_at, finished_at, release_version, release_released_at, metadata)
     VALUES (${runId}, ${projectId}, 'system', 'completed', ${at}, ${at}, ${version}, ${at},
-            ${JSON.stringify({ source: 'release-batch', finish: { commit: SHA } })}::jsonb)`);
+            ${JSON.stringify({ source: 'release-batch', finish: finishedAt(SHA) })}::jsonb)`);
   seq += 1;
   const issue = await createTestIssue(projectId, userId, seq, {
     status: 'awaiting_release',
@@ -162,6 +172,50 @@ describe('a release is judged once for its whole roster, on its served build', (
     expect(body).toContain('None of the 5 verdicts of this call was written');
     const ok = await judge(r.version, { commit: SHA, verdicts: four });
     expect([ok.status, (ok.body as Doc).verdicts?.length]).toEqual([201, 4]);
+  });
+
+  // proxy v0.7.0 (ISS-2093): refused ROSTER_NOT_RELEASE_HEAD while its page showed head c3ce095, since
+  // a recorded release keeps its head on its ledger and no finish names one
+  it('judges a recorded release at the head its page names, a whole commit extending it', async () => {
+    const proxy = (await createTestProject(userId)).id;
+    await seedProjectDocument(proxy, userId, {
+      environments: {
+        live: { tier: 'production', deployment: { mode: 'external', target: 'proxy-deploy' } },
+      },
+      defaultBranch: 'main',
+    });
+    const at = (path: string) => `/api/projects/${proxy}${path}`;
+    const judge = (body: Doc) => api(token, 'POST', at('/releases/0.7.0/roster-judgement'), body);
+    seq += 1;
+    const issue = await createTestIssue(proxy, userId, seq, {
+      status: 'awaiting_release',
+      createdAt: new Date(),
+      mergedAt: new Date(),
+    });
+    await rows(
+      sql`INSERT INTO issue_criteria (issue_id, n, statement, position) VALUES (${issue.id}, 1, 'it works', 0)`,
+    );
+    const recorded = await api(token, 'POST', at('/release-records'), {
+      issueIds: [issue.id],
+      version: '0.7.0',
+      commit: SHA.slice(0, 7),
+      account: 'proxy 0.7.0 deployed by its own pipeline; read live at /health.',
+    });
+    expect(recorded.status, JSON.stringify(recorded.body)).toBe(201);
+    const page = await api(token, 'GET', at('/releases/0.7.0'));
+    expect((page.body as Doc).release?.head).toBe(SHA.slice(0, 7));
+
+    const ok = await judge({
+      commit: SHA,
+      verdicts: [{ issue: issue.key, criterion: 1, verdict: 'pass', reason: 'seen live' }],
+    });
+
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    const other = await judge({
+      commit: 'f'.repeat(40),
+      verdicts: [{ issue: issue.key, criterion: 1, verdict: 'pass', reason: 'x' }],
+    });
+    expect(JSON.stringify(other.body)).toContain('ROSTER_NOT_RELEASE_HEAD');
   });
 
   it('judges a shipped release whose issues no longer point at its run, and names a run that kept no roster', async () => {

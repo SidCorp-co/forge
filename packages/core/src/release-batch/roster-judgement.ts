@@ -10,7 +10,9 @@ import { db } from '../db/client.js';
 import { issues, pipelineRuns } from '../db/schema.js';
 import { addVerdicts } from '../issues/index.js';
 import { refuser } from '../lib/refusal.js';
+import { sameIdentity } from '../messaging/verdict-identity.js';
 import { writeRunMetadata } from '../pipeline/index.js';
+import { releaseHeadOf } from './release-read.js';
 
 export type RosterJudgementCode =
   | 'ROSTER_JUDGEMENT_REFUSED'
@@ -21,6 +23,7 @@ export type RosterJudgementCode =
   | 'ROSTER_ISSUE_NOT_ROSTERED'
   | 'ROSTER_JUDGEMENT_EMPTY';
 const refuse = refuser<RosterJudgementCode>('ROSTER_JUDGEMENT_REFUSED');
+const WHOLE = /^[0-9a-f]{40}$/;
 
 export interface RosterVerdict {
   /** An issue of the release's roster, by uuid or `ISS-n` key. */
@@ -88,16 +91,19 @@ export async function judgeRoster(input: RosterJudgementInput) {
     );
   }
   const meta = (run.metadata ?? {}) as {
-    finish?: { commit?: string };
     roster?: string[];
     rosterJudgement?: { at: string };
   };
-  const shipped = meta.finish?.commit?.trim().toLowerCase() ?? '';
+  // the head its page shows (ISS-2093): a recorded release keeps none on a finish, only on its ledger
+  const head = await releaseHeadOf(input.projectId, input.version, run.id);
+  const shipped = head?.trim().toLowerCase() ?? '';
   const commit = input.commit.trim().toLowerCase();
-  if (shipped === '' || shipped !== commit) {
+  // a head an agent recorded short is the build a whole commit extending it names
+  const extended = WHOLE.test(commit) && sameIdentity(shipped, commit, { abbreviating: true });
+  if (shipped === '' || (shipped !== commit && !extended)) {
     throw refuse(
       'ROSTER_NOT_RELEASE_HEAD',
-      `a roster is judged at the commit its release shipped${shipped ? ` (${shipped.slice(0, 12)})` : ', which this release recorded none of'}, not ${commit.slice(0, 12)}: a verdict on another build counts on no release.`,
+      `a roster is judged at the head its release's page names${shipped ? ` (${shipped.slice(0, 12)})` : ', and this release names none'}, not ${commit.slice(0, 12)}: a verdict on another build counts on no release.`,
       'commit',
     );
   }
