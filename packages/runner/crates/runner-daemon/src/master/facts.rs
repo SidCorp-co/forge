@@ -209,7 +209,12 @@ pub(crate) fn placement_facts(
         (Some(served), Some(recorded)) if served != recorded => Holding::Unknown(format!(
             "its ledger row names session {recorded} and this box serves it as {served}, so the runs either one names are not all it holds; the sweep writes the row before it judges again"
         )),
-        _ => master_exit::holding(led, row.as_ref()).unwrap_or_else(|e| {
+        _ => master_exit::holding(
+            led,
+            row.as_ref(),
+            runner_core::inflight::boot_identity().as_deref(),
+        )
+        .unwrap_or_else(|e| {
             Holding::Unknown(format!(
                 "the ledger could not be read ({e}), so which runs it holds is not known"
             ))
@@ -252,6 +257,7 @@ fn holding_wire(holding: &Holding) -> wire::Holding {
                 .map(|r| wire::HeldRun {
                     name: name(r),
                     subagent: r.subagent.wire().into(),
+                    boot_ended: r.boot_ended,
                 })
                 .collect(),
         },
