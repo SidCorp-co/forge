@@ -131,25 +131,28 @@ describe('the capability check answers what Forge holds, and counts the asks tha
     expect((other.body as { days: unknown[] }).days).toEqual([]);
   });
 
-  it('refuses a body that is not the check by name, and holds a stranger to the project read gate', async () => {
+  it('refuses a body that is not the check by name', async () => {
     const bad = await check(world.projectId, { want: '' });
     expect(bad.status).toBe(400);
     const extra = await check(world.projectId, { want: 'x', surprise: true });
     expect(extra.status).toBe(400);
-    const outsider = (await createTestUser({ verified: true })).id;
-    const stranger = await api(
-      await userToken(outsider),
-      'POST',
-      `/api/projects/${world.projectId}/capabilities/check`,
-      { want: 'a browser' },
-    );
-    // the same gate as the project's other read doors: a person who may not read the project's boxes may not read this
-    const sibling = await api(
-      await userToken(outsider),
-      'GET',
-      `/api/projects/${world.projectId}/boxes`,
-    );
-    expect(stranger.status, JSON.stringify(stranger.body)).toBe(sibling.status);
+  });
+
+  // debt 7ec2349a: each route declared its read `resolved` and no handler checked it, so any signed-in user read any project
+  it('refuses a signed-in user with no grant on the project at each read door, naming nothing it holds', async () => {
+    const stranger = await userToken((await createTestUser({ verified: true })).id);
+    const asks = [
+      ['POST', `/api/projects/${world.projectId}/capabilities/check`, { want: 'a browser' }],
+      ['GET', `/api/projects/${world.projectId}/capabilities/held-asks`, undefined],
+      ['GET', `/api/projects/${world.projectId}/boxes`, undefined],
+    ] as const;
+    for (const [method, path, body] of asks) {
+      const res = await api(stranger, method, path, body);
+      expect([403, 404], `${method} ${path} -> ${res.status} ${JSON.stringify(res.body)}`).toContain(
+        res.status,
+      );
+      expect(JSON.stringify(res.body)).not.toContain('forge-box');
+    }
   });
 });
 
