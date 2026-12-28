@@ -51,7 +51,6 @@ async function latest(
   return row ?? null;
 }
 
-/** The run that approved this declaration as written, or the request still waiting for it. */
 export async function declarationApproval(
   projectId: string,
   read: ServerDeclaredRead,
@@ -88,7 +87,6 @@ export async function notApprovedRefusal(
   };
 }
 
-/** Asks the machine's approvers to approve the declaration: one exec of it waiting for them, or the one already waiting. */
 export async function askReadApproval(
   projectId: string,
   actor: CommandActor,
