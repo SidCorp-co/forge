@@ -340,7 +340,11 @@ async function attemptOf(tx: Tx, row: CheckedRow): Promise<DeliveryCheckAttempt 
   };
 }
 
-async function lastTriesOf(ids: readonly string[]): Promise<Map<string, DeliveryLastTry>> {
+function lastTriesOf(ids: readonly string[]): Promise<Map<string, DeliveryLastTry>> {
+  return memoizedPerId('deliveryLastTries', ids, lastTriesRead);
+}
+
+async function lastTriesRead(ids: readonly string[]): Promise<Map<string, DeliveryLastTry>> {
   if (ids.length === 0) return new Map();
   const rows = rowsOf<{
     id: string;
