@@ -1,3 +1,4 @@
+import { OWNER_ASK_LIST } from '../guides/index.js';
 import { agrees } from '../lib/plural.js';
 import type { PersonQuestionOwed, StaleWorkOwed, UnaskedWaitOwed } from './ports.js';
 
@@ -33,7 +34,7 @@ export function unaskedWaitLine(waits: readonly UnaskedWaitOwed[] | undefined): 
   const profile = waits[0]?.profile ?? 'standard';
   const ask =
     profile === 'strict'
-      ? ` Where the matter is serious (irreversible, real money, credentials or product direction), ask it as a question on the issue, \`${SERIOUS_ASK}\`, and the owner reads it on his Needs you; anything else is yours to decide on this strict project.`
+      ? ` Where the matter is serious (${OWNER_ASK_LIST}), ask it as a question on the issue, \`${SERIOUS_ASK}\`, and the owner reads it on his Needs you; anything else is yours to decide on this strict project.`
       : ` Forge leaves the matter to you on this \`${profile}\` project: a question to the person is refused \`QUESTION_AGENT_DECIDES\` unless a rule of this project names their act.`;
   return ` Rule \`${waits[0]?.rule ?? 'person-wait-unasked'}\`: ${waits.length} issue${agrees(waits.length, ' waits', 's wait')} on a named person and nobody has asked them (${named.join('; ')}).${ask} Where it is a choice, decide it and record the decision on the issue. Where only that person can make the check (their own account or device, such as their mailbox), put it to them in the project's room in one block (guide \`room-reply\`, \`${ROOM_ASK}\`), then record the ask as a decision citing the post's chat message id (the post's reply names it as \`messageId\`), \`${RECORD_ASK}\`, and the issue reads as asked from then on; where you already asked them in chat, only record that ask. The owner is told at 12 hours of silence; if the issue does not wait on a person, record a decision that says what it does wait on.`;
 }
