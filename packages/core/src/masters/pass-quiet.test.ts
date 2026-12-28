@@ -83,7 +83,7 @@ describe('FB-1507 c1: a finished pass that read everything owed places no master
     const read = { d1: first.read.lines };
     const after = await sweep(owed, [pass('d1', 65)], read);
     expect(after.verdict).toMatchObject({ act: 'withhold', reason: 'read_by_last_pass' });
-    expect(after.verdict.because).toContain('nothing has been added since');
+    expect(after.verdict.because).toContain('nothing was added since its last finished pass');
 
     const more = { ...owed, questions: [asked(1)] } as Partial<Owed>;
     const added = await sweep(more, [pass('d1', 65)], read);
@@ -129,7 +129,7 @@ describe('ISS-2223 c2: three no-action passes in a row lengthen the interval, an
     expect(held.quiet).toMatchObject({ noAction: 3, sincePass: 1 });
     expect(held.verdict).toMatchObject({ act: 'withhold', reason: 'quiet_interval' });
     expect(held.verdict.because).toContain('its last 3 passes took no action');
-    expect(held.verdict.because).toContain('lengthened to 60 minutes');
+    expect(held.verdict.because).toContain('next wake waits 60 minutes');
     const alive = await sweep(owed, passes, read, { pane: 'alive' });
     expect(alive.verdict).toMatchObject({ act: 'keep', nudge: false });
 

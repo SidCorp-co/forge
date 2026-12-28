@@ -13,7 +13,7 @@ import { judged, masterVerdict } from './verdict.js';
 import { workLines } from './work-lines.js';
 
 // @direct-test-of packages/core/src/masters/owed-compose.ts
-// @direct-test-of packages/core/src/release-batch/master-owed-acts.ts
+// @direct-test-of packages/core/src/release-batch/master-held-acts.ts
 
 const owedNone = {
   ...{ designs: [], designApprovals: [], revisions: [], breakdowns: [], triages: [] },

@@ -44,7 +44,6 @@ export const masterPasses = pgTable(
     closeReason: text('close_reason', { enum: MASTER_PASS_CLOSE_REASONS }),
     // the tier the pass's session was started on (REQ-122 BC-5); null where the box did not say
     model: text('model', { enum: MASTER_PASS_MODELS }),
-    // the digest of the owed work the pass read, stamped by the first verdict that finds it open (ISS-2283)
     readDigest: text('read_digest'),
   },
   (t) => ({

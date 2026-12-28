@@ -268,7 +268,6 @@ export interface ReleaseActOwed {
   act: string;
 }
 
-/** A release act the master's own hold keeps off its line while `condition` stands (FB-1661). */
 export interface ReleaseActHeld extends ReleaseActOwed {
   condition: string;
 }

@@ -5,14 +5,10 @@
 
 import type { Said } from '@forge/contracts/said';
 import { owedActOfSaid } from '@forge/contracts/who-owes';
-import { memoizedRead } from '../db/read-memo.js';
 import { innermostAct, waitNamesMaster } from '../lib/master-wait.js';
-import { releaseRunsByVersion } from '../pipeline/index.js';
-import { readDraftHold } from './draft-hold.js';
 import { waitingIssueIds } from './queries.js';
 import { listReleasesInPlay } from './release-list-read.js';
 import { readReleaseOwes } from './release-owes.js';
-import { readReleaseStanding } from './release-standing.js';
 
 const HELD_RULE = 'releases.rule.heldByDecision';
 
@@ -47,7 +43,7 @@ export async function masterTakesReleaseAct(projectId: string, act: Said): Promi
  * shipped was most of the owed read's time (ISS-2304).
  */
 export async function releaseActsOwed(projectId: string): Promise<ReleaseActOwed[]> {
-  const { releases } = await inPlay(projectId);
+  const { releases } = await listReleasesInPlay(projectId, null);
   return releases.flatMap((r) => {
     const w = r.waitingOn;
     // a wait the master recorded why it keeps, by a date to come or a condition, is not owed again (ISS-1318)
@@ -55,33 +51,4 @@ export async function releaseActsOwed(projectId: string): Promise<ReleaseActOwed
     const act = w.says.rule.key === 'releases.rule.joinedSinceHold' ? `${w.act}; ${w.rule}` : w.act;
     return [{ version: r.version, key: innermostAct(w.says.act).key, act }];
   });
-}
-
-const inPlay = (projectId: string) =>
-  memoizedRead(`releases-in-play:${projectId}`, () => listReleasesInPlay(projectId, null));
-
-/** A release act the master's own hold keeps off its line while a condition stands. */
-export interface ReleaseActHeld extends ReleaseActOwed {
-  condition: string;
-}
-
-/** FB-1661: each release act held on a condition, so the master's read can lapse it on the event the condition names. */
-export async function releaseActsHeld(projectId: string): Promise<ReleaseActHeld[]> {
-  const { releases } = await inPlay(projectId);
-  const held = releases.filter(
-    (r) => waitNamesMaster(r.waitingOn) && r.waitingOn.says.rule.key === HELD_RULE,
-  );
-  const read = await Promise.all(
-    held.map(async (r): Promise<ReleaseActHeld[]> => {
-      const hold =
-        r.state === 'draft'
-          ? (await readDraftHold(projectId, []))?.hold
-          : readReleaseStanding((await releaseRunsByVersion(projectId, r.version))[0]?.metadata)
-              .hold;
-      if (!hold?.condition || hold.until) return [];
-      const key = innermostAct(r.waitingOn.says.act).key;
-      return [{ version: r.version, key, act: r.waitingOn.act, condition: hold.condition }];
-    }),
-  );
-  return read.flat();
 }

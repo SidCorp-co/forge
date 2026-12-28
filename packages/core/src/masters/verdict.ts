@@ -23,7 +23,6 @@ export interface JudgedWork {
   liveChecks: number;
   waits: readonly OwedWait[];
   waiting?: number;
-  /** What the finished passes read against what is owed now (ISS-2283); absent where not read. */
   quiet?: PassesQuiet;
 }
 
@@ -90,11 +89,7 @@ export function limitHeld(limit: MasterFacts['limit']): boolean {
   return turnStartedAgoMs === null || turnStartedAgoMs >= refusal.agoMs;
 }
 
-/**
- * Why no wake is due on owed lines alone (ISS-2283): the last finished pass read all of it and nothing
- * was added (FB-1507), or passes that took no action lengthened the interval and it has not ended
- * (ISS-2223 c2). An issue to build, work waiting in the pool, or a person's line still wakes at once.
- */
+// ISS-2283: an issue to build, pool work or a person's line wakes at once; owed lines alone wait for news
 export function quietHeld(
   facts: MasterJudged,
 ): { reason: 'read_by_last_pass' | 'quiet_interval'; says: Said } | null {
@@ -109,7 +104,6 @@ export function quietHeld(
     says: say('masters.verdict.quietInterval', {
       n: q.noAction,
       m: minutes(i.seconds),
-      at: i.endsAt,
     }),
   };
 }

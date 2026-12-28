@@ -1,49 +1,32 @@
-// What the project's finished passes read (ISS-2283): the owed work a pass was looking at is kept by its
-// digest, so placement can tell a board that gained nothing since the last pass from one that did
-// (FB-1507), and a run of passes that left what they read as they found it lengthens the interval
-// before the next wake (ISS-2223 c2), as the owner's rule on scheduled runs asks of every wake.
+// ISS-2283: a pass keeps the digest it read, so a wake waits for news (FB-1507) and idle passes stretch it (ISS-2223 c2).
 
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { addedSince } from './work-lines.js';
 import { workLinesAt } from './work-lines-seen.js';
 
-/** How many no-action passes in a row lengthen the interval, as for a scheduled run. */
 export const NO_ACTION_PASSES = 3;
 const rowsOf = <T>(r: unknown) => [...(r as Iterable<T>)];
 const BASE_SECONDS = 60 * 60;
 const MAX_SECONDS = 8 * BASE_SECONDS;
-/** How far back a run of no-action passes is read. */
 const PASSES_READ = 8;
 
-/** Lines a person wrote or waits on: a lengthened interval never delays them. */
+// a person's line is never held behind a stretched interval
 const PERSON_LINES = ['answer:', 'room-ask:', 'room-unhandled:', 'case:', 'park-answer:'];
 
 export interface FinishedPass {
   readDigest: string | null;
   endedAt: Date;
-  /** It ended on its own turn's end with the account answering, not cut off by a refusal or a lost pane. */
   finished: boolean;
   dispatched: boolean;
 }
 
 export interface PassesQuiet {
-  /** Lines owed now that the newest pass did not read; null where it did not finish or what it read is not known. */
   sincePass: number | null;
-  /** Of those, whether any is a person's. */
   personWaits: boolean;
-  /** Finished passes in a row, newest first, that dispatched nothing and left every line they read owed. */
   noAction: number;
-  /** The interval those passes lengthened, and when it ends; null under {@link NO_ACTION_PASSES}. */
   interval: { seconds: number; endsAt: string; leftSeconds: number } | null;
 }
-
-export const quietNone: PassesQuiet = {
-  sincePass: null,
-  personWaits: false,
-  noAction: 0,
-  interval: null,
-};
 
 export async function finishedPasses(projectId: string): Promise<FinishedPass[]> {
   const rows = rowsOf<{
@@ -68,7 +51,6 @@ export async function finishedPasses(projectId: string): Promise<FinishedPass[]>
   }));
 }
 
-/** The interval after `noAction` passes that took no action: doubling from an hour, at most eight. */
 export function lengthenedSeconds(noAction: number): number | null {
   if (noAction < NO_ACTION_PASSES) return null;
   return Math.min(MAX_SECONDS, BASE_SECONDS * 2 ** (noAction - NO_ACTION_PASSES));
@@ -130,14 +112,12 @@ export async function passesQuiet(
   return quietOf(passes, new Map(digests.map((d, i) => [d, lines[i] ?? null])), now);
 }
 
-/** Stamps the open pass of a master with the digest of the work it reads, once. */
 export async function stampPassRead(sessionId: string, digest: string): Promise<void> {
   await db.execute(sql`
     UPDATE master_passes SET read_digest = ${digest}
      WHERE master_session_id = ${sessionId} AND ended_at IS NULL AND read_digest IS NULL`);
 }
 
-/** The pass reads which happened (ISS-2223 c2): its interval was lengthened, and how it ends. */
 export function withInterval<W extends { nudge: string; owedLine: string }>(
   work: W,
   quiet: PassesQuiet | undefined,

@@ -14,7 +14,8 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { releaseActsHeld, releaseActsOwed } from '../../src/release-batch/master-owed-acts.js';
+import { releaseActsHeld } from '../../src/release-batch/master-held-acts.js';
+import { releaseActsOwed } from '../../src/release-batch/master-owed-acts.js';
 import { api, patToken, userToken } from '../helpers/api.js';
 import { plantSource } from '../helpers/cleanup-source.js';
 import {

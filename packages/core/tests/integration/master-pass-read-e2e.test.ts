@@ -21,9 +21,7 @@ import {
 // @direct-test-of packages/core/src/masters/pass-read.ts
 // @direct-test-of packages/core/src/masters/service.ts
 
-// FB-1507 (SidPeak, 2026-12-26: a fresh master about every 65 minutes while what it owed waited on a
-// person) and ISS-2223 c2: a pass names the work it read, so placement waits for something new, and a
-// run of passes that took no action lengthens the interval before the next wake.
+// FB-1507: SidPeak got a fresh master about every 65 minutes on 2026-12-26 while all it owed waited on a person.
 
 type Who = 'box' | 'owner';
 let say: (who: Who, method: string, path: string, body?: unknown) => Promise<Reply>;

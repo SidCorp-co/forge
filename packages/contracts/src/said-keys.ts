@@ -3218,11 +3218,11 @@ export const SAID = {
 		vars: { since: "code" },
 	},
 	"masters.verdict.readByLastPass": {
-		en: "its last finished pass read everything it is owed, and nothing has been added since: no new row, message, answer, due date or lapsed hold",
+		en: "nothing was added since its last finished pass read the owed work",
 	},
 	"masters.verdict.quietInterval": {
-		en: "its last {n} passes took no action (each dispatched nothing and left every line it read owed), so the interval before its next wake is lengthened to {m} minutes, ending {at}",
-		vars: { n: "count", m: "count", at: "instant" },
+		en: "its last {n} passes took no action; next wake waits {m} minutes",
+		vars: { n: "count", m: "count" },
 	},
 	"masters.verdict.nothingClaimable": {
 		en: "it has nothing claimable and no pane of its own running",
