@@ -3,6 +3,7 @@
 import type {
 	CreateVariableRequest,
 	DecideVariableProposalRequest,
+	VariableProposalDecisionView,
 	UpdateVariableRequest,
 	VariableEventView,
 	VariableProposalView,
@@ -37,7 +38,7 @@ export const variablesApi = {
 	events: (id: string) => apiClient<{ events: VariableEventView[] }>(`${base(id)}/events`),
 	proposals: (id: string) => apiClient<{ proposals: VariableProposalView[] }>(`${base(id)}/proposals`),
 	decide: (id: string, proposal: string, body: DecideVariableProposalRequest) =>
-		apiClient<VariableProposalView>(`${base(id)}/proposals/${proposal}/decision`, {
+		apiClient<VariableProposalDecisionView>(`${base(id)}/proposals/${proposal}/decision`, {
 			method: "POST",
 			body: JSON.stringify(body),
 		}),
