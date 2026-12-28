@@ -65,7 +65,7 @@ const releaseEvent = (r: ReleaseWatched): EventWatched => ({
   open: r.open,
 });
 type Watching = { watch: EventWatched[]; happened: EventWatched[] } | null;
-function watchOne(
+export function watchOne(
   condition: string | null,
   byVersion: ReadonlyMap<string, ReleaseWatched>,
   byWhat: ReadonlyMap<string, EventWatched>,

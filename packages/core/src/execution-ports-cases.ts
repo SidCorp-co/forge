@@ -8,9 +8,16 @@ import { heldHostEventsOf } from './execution-ports-held-host.js';
 import { idleStretchOf } from './idle-master-sweep.js';
 import { parksAnsweredByComment, staleIssuesOf, unaskedPersonWaitsOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
-import { heldEventsOf, type MastersPorts } from './masters/index.js';
+import {
+  heldEventsOf,
+  type MastersPorts,
+  promiseWaitDue,
+  promiseWaitsRead,
+  type RoomAskOwed,
+} from './masters/index.js';
 import { readGateProfile } from './project-config/index.js';
 import { questionsOwedToPerson } from './questions/index.js';
+import { releasesNamed } from './release-batch/index.js';
 import {
   masterProductDebtOwed,
   ownerWaitsPastADay,
@@ -18,6 +25,41 @@ import {
   roomPromisesOwed,
   ruleFindingsOwed,
 } from './support/index.js';
+
+const eventsOf: NonNullable<MastersPorts['eventsNamed']> = async (projectId, named, now) =>
+  (
+    await Promise.all([
+      heldEventsOf(projectId, named, now),
+      heldHostEventsOf(projectId, named, now),
+    ])
+  ).flat();
+
+// FB-1682: a promise waiting on what a hold names is due once that happens, said with what happened
+async function roomPromisesDue(projectId: string, now = new Date()): Promise<RoomAskOwed[]> {
+  const promises = await roomPromisesOwed(projectId, now);
+  const { versions, events } = promiseWaitsRead(promises.flatMap((p) => p.waitsOn ?? []));
+  const [releases, happened] = await Promise.all([
+    versions.length > 0 ? releasesNamed(projectId, versions) : [],
+    events ? eventsOf(projectId, events, now) : [],
+  ]);
+  return promises.flatMap((p) => {
+    const seen = p.waitsOn
+      ? promiseWaitDue(p.waitsOn, p.sinceMs > 0, releases, happened)
+      : { due: true, said: null };
+    if (!seen.due) return [];
+    const question = seen.said ? `${p.what}; ${seen.said}` : p.what;
+    return [
+      {
+        id: p.id,
+        rid: p.rid,
+        thread: p.thread,
+        question,
+        sinceMs: p.sinceMs,
+        promise: true as const,
+      },
+    ];
+  });
+}
 
 export const casesOwedPorts: Pick<
   MastersPorts,
@@ -34,24 +76,11 @@ export const casesOwedPorts: Pick<
   | 'personQuestionsOwed'
   | 'eventsNamed'
 > = {
-  eventsNamed: async (projectId, named, now) =>
-    (
-      await Promise.all([
-        heldEventsOf(projectId, named, now),
-        heldHostEventsOf(projectId, named, now),
-      ])
-    ).flat(),
+  eventsNamed: eventsOf,
   casesOwed: (projectId) => casesOwedMaster(projectId),
   roomAsksOwed: async (projectId, signal) => [
-    // a promise the master made in a room thread, past its time and not yet kept by a delivered post (ISS-1885)
-    ...(await roomPromisesOwed(projectId)).map((p) => ({
-      id: p.id,
-      rid: p.rid,
-      thread: p.thread,
-      question: p.what,
-      sinceMs: p.sinceMs,
-      promise: true as const,
-    })),
+    // a promise the master made in a room thread, due and not yet kept by a delivered post (ISS-1885)
+    ...(await roomPromisesDue(projectId)),
     // a message in a room this master voices, which core woke it for (ISS-1885)
     ...(await heardWithContext(projectId, signal)),
   ],

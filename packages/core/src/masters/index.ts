@@ -17,6 +17,12 @@ export {
   type RoomAskOwed,
 } from './ports.js';
 export {
+  PROMISE_WAIT_FORMS,
+  promiseWaitDue,
+  promiseWaitReadable,
+  promiseWaitsRead,
+} from './promise-hold.js';
+export {
   liveMasterSessions,
   type MasterGlance,
   masterServingOf,

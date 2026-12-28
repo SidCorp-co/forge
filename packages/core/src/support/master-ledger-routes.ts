@@ -10,9 +10,10 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
-import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
+import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { movePromise } from './master-promise.js';
+import { openPromisesOf } from './master-promise-read.js';
 import {
   owedListOf,
   reopenSettle,
@@ -41,7 +42,7 @@ export function mountMasterLedgerRoutes(routes: Hono<{ Variables: AuthVars }>): 
       invalid('invalid path: /:id/support/master-promises/:promise, both uuids'),
     ),
     requiresOnParam('project.write', 'id'),
-    strictBody(supportMasterPromiseMoveRequestSchema, '{ to?, reason }'),
+    strictBody(supportMasterPromiseMoveRequestSchema, '{ to?, waitsOn?, reason }'),
     async (c) => {
       const { id, promise } = c.req.valid('param');
       const out = await movePromise(
@@ -52,6 +53,14 @@ export function mountMasterLedgerRoutes(routes: Hono<{ Variables: AuthVars }>): 
       if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
       return c.json(out.value);
     },
+  );
+  // every open promise charged to the project, due or not, with its moves (FB-1682)
+  routes.get(
+    '/:id/support/master-promises',
+    projectParam,
+    requiresOnParam('project.read', 'id'),
+    noQuery,
+    async (c) => c.json({ promises: await openPromisesOf(c.req.valid('param').id) }),
   );
   routes.post(
     '/:id/support/master-settles',
