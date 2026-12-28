@@ -10,7 +10,7 @@ the agent only runs what it can run as a named command and refuses the rest by n
 | Held on the host, per project | Never held by core |
 |---|---|
 | the config (`/etc/forge-infra/<project>.json`): which machines that project reaches, their targets and services | a machine's key, kubeconfig or API token |
-| the env file (`/etc/forge-infra/<project>.env`): that project's token and each key its config names | any value the env file holds |
+| the env file (`/etc/forge-infra/<project>.env`): that project's token, each key its config names, and each secret a machine's `secrets` maps | any value the env file holds |
 
 Core is told none of the config: a command names a machine and a service, and the agent finds the way
 here. A config key named token, password, secret, key or apiKey is refused when the agent starts
@@ -369,6 +369,13 @@ bring the service up with it.
   service, not set through the agent: the project's own compose files set it) is refused `AGENT_ENV_NOT_HELD` before any
   change. The result and history list names only, and never a secret-named one. Core refuses nothing here: the same
   approval and Auto rules as a set apply.
+- A `set_env` value `secret://<name>` is a secret this machine holds, on docker, k8s and coolify alike. The machine's
+  config maps the name to a variable of the project's env file, `"secrets": { "hub-db-pw": "HUB_DB_PW" }`, and the agent
+  writes that variable's value, never the reference; the value is scrubbed from every result like the agent's own
+  tokens. A name the config does not map, or a variable left empty, fails the order `AGENT_HELD_VALUE_UNRESOLVED`
+  naming the reference and the cause before anything is written. The agent's own token is refused as a `secrets`
+  variable when it starts. A project secret, `secret://<scope>/<name>`, is handed by core beside the claim; one that
+  arrives without its value fails `AGENT_PROJECT_VALUE_NOT_HANDED` the same way.
 - Core refuses a `deploy` whose `version` is not a docker image tag (or is `latest`) at order time (`SERVER_COMMAND_VERSION_INVALID`), before the
   command exists; the agent keeps the same check at run time.
 - `deploy { target, version }` takes an optional `version` that is any registry tag (`v1.4.2`, `2024-12-01.3`: 1 to 128 of letters, digits, `_` `.` `-`, not starting `.` or `-`;
