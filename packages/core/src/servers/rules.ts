@@ -395,7 +395,6 @@ export const AGENT_HELD_MS = CLAIM_LEASE_MS;
 export const agentHeld = (seenAt: string | null, since: string, now: Date): boolean =>
   new Date(seenAt ?? since).getTime() > now.getTime() - AGENT_HELD_MS;
 
-/** What is recorded of an agent on a machine no agent holds now: never "none" while a command on it was claimed. */
 function agentRecordOf(
   seenAt: string | null,
   lastClaim: { action: string; state: string; claimedAt: string } | null,
