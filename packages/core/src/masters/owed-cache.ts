@@ -1,11 +1,13 @@
-// The verdict shows a kept composition of the owed work (ISS-2207 c8), never waiting for the whole composer, unless a decision postdates it (ISS-2283 c113).
+// The verdict (ISS-2207 c8) and the owed read (ISS-2304 r13) answer from a kept composition unless a counted write postdates it (ISS-2283 c113).
 
+import { newQueryTiming, withoutQueryTiming, withQueryTiming } from '../db/query-timing.js';
 import { withReadMemo } from '../db/read-memo.js';
 import { decisionWrittenBetween } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import type { OwedComposed } from './owed-compose.js';
 import { BUILDER_RUN_ACT, composeOwed, type MasterRead, workOf } from './owed-compose.js';
+import { owedWrittenBetween } from './owed-written.js';
 import { mastersPorts } from './ports.js';
 
 export const OWED_FRESH_MS = 30_000;
@@ -25,10 +27,13 @@ export interface OwedCacheDeps {
   openBuilderRuns: (projectId: string) => Promise<readonly string[]>;
   slots: (deviceId: string, projectId: string) => Promise<RunSlotsNow>;
   decidedBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
+  writtenBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
 }
 
+type WrittenBetween = OwedCacheDeps['writtenBetween'];
+
 const kept = new Map<string, Kept>();
-const composing = new Map<string, Promise<Kept | null>>();
+const composing = new Map<string, Promise<Kept>>();
 
 const keyOf = (deviceId: string, projectId: string) => `${deviceId}:${projectId}`;
 
@@ -37,28 +42,65 @@ export function resetOwedCache(): void {
   composing.clear();
 }
 
-function refresh(deps: OwedCacheDeps, deviceId: string, projectId: string): Promise<Kept | null> {
+function refresh(
+  deps: OwedCacheDeps,
+  deviceId: string,
+  projectId: string,
+  behind = false,
+): Promise<Kept> {
   const key = keyOf(deviceId, projectId);
   const running = composing.get(key);
   if (running) return running;
   const from = deps.now();
-  const run = deps
-    .compose(deviceId, projectId)
-    .then((composed): Kept => {
-      const fresh = { at: deps.now(), from, composed };
-      kept.set(key, fresh);
-      return fresh;
-    })
-    .catch((err): null => {
-      logger.warn(
-        { err, projectId },
-        'owed-cache: composing the owed work failed; the verdict reads it pending',
-      );
-      return null;
-    })
-    .finally(() => composing.delete(key));
+  const compose = () => deps.compose(deviceId, projectId);
+  const started = behind
+    ? withoutQueryTiming(() => withQueryTiming(newQueryTiming(), compose))
+    : compose();
+  const run = started.then((composed): Kept => {
+    const fresh = { at: deps.now(), from, composed };
+    kept.set(key, fresh);
+    return fresh;
+  });
   composing.set(key, run);
+  run
+    .catch((err: unknown) => {
+      logger.warn({ err, projectId }, 'owed-cache: composing the owed work failed');
+    })
+    .finally(() => {
+      if (composing.get(key) === run) composing.delete(key);
+    });
   return run;
+}
+
+// one rule for both readers: no older than OWED_STALE_MS, no counted write since it began (up to lagMs ago), refreshed behind once past OWED_FRESH_MS
+async function servable(
+  deps: OwedCacheDeps,
+  deviceId: string,
+  projectId: string,
+  written: WrittenBetween,
+  lagMs: number,
+): Promise<Kept | null> {
+  const held = kept.get(keyOf(deviceId, projectId));
+  if (!held) return null;
+  const now = deps.now();
+  const age = now - held.at;
+  if (age > OWED_STALE_MS) return null;
+  if (await writtenSince(written, projectId, held.from, now - lagMs)) return null;
+  if (age > OWED_FRESH_MS) void refresh(deps, deviceId, projectId, true).catch(() => {});
+  return held;
+}
+
+async function writtenSince(
+  written: WrittenBetween,
+  projectId: string,
+  since: number,
+  until: number,
+): Promise<boolean> {
+  if (!written || until <= since) return false;
+  return written(projectId, new Date(since), new Date(until)).catch((err: unknown) => {
+    logger.warn({ err, projectId }, 'owed-cache: the write read failed; composing again');
+    return true;
+  });
 }
 
 export const PENDING_DIGEST = 'pending';
@@ -91,6 +133,7 @@ const defaults: OwedCacheDeps = {
   openBuilderRuns: (projectId) => mastersPorts().openBuilderRunIds(projectId),
   slots: runSlotsOf,
   decidedBetween: decisionWrittenBetween,
+  writtenBetween: owedWrittenBetween,
 };
 
 // a kept composition never names a finished builder run or a gone slot holder (ISS-2284)
@@ -125,27 +168,12 @@ export async function readMasterWorkForVerdict(
   whole: boolean,
   deps: OwedCacheDeps = defaults,
 ): Promise<MasterRead> {
-  const key = keyOf(deviceId, projectId);
-  const held = kept.get(key);
-  const age = held ? deps.now() - held.at : Number.POSITIVE_INFINITY;
-  const decided =
-    held && age > OWED_FRESH_MS && age <= OWED_STALE_MS
-      ? await deps
-          .decidedBetween?.(projectId, new Date(held.from), new Date(deps.now() - OWED_FRESH_MS))
-          .catch((err) => {
-            logger.warn(
-              { err, projectId },
-              'owed-cache: the decision read failed; composing again',
-            );
-            return true;
-          })
-      : false;
-  if (held && age <= OWED_STALE_MS && !decided) {
-    if (age > OWED_FRESH_MS) void refresh(deps, deviceId, projectId);
+  const held = await servable(deps, deviceId, projectId, deps.decidedBetween, OWED_FRESH_MS);
+  if (held) {
     const served = await asNow(deps, deviceId, projectId, held.composed);
     return workOf(served, projectId, lastDigest, whole);
   }
-  const pending = refresh(deps, deviceId, projectId);
+  const pending = refresh(deps, deviceId, projectId).catch((): null => null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const budget = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), deps.budgetMs);
@@ -155,4 +183,29 @@ export async function readMasterWorkForVerdict(
   return composed
     ? workOf(composed.composed, projectId, lastDigest, whole)
     : pendingWork(projectId);
+}
+
+export interface OwedKeptRead {
+  composed: OwedComposed;
+  composedAt: Date;
+}
+
+export async function readOwedKept(
+  deviceId: string,
+  projectId: string,
+  signal?: AbortSignal,
+  deps: OwedCacheDeps = defaults,
+): Promise<OwedKeptRead> {
+  const held = await servable(deps, deviceId, projectId, deps.writtenBetween, 0);
+  signal?.throwIfAborted();
+  if (held) {
+    const composed = await asNow(deps, deviceId, projectId, held.composed);
+    return { composed, composedAt: new Date(held.from) };
+  }
+  const asked = deps.now();
+  let got = await refresh(deps, deviceId, projectId);
+  if (got.from < asked && (await writtenSince(deps.writtenBetween, projectId, got.from, asked)))
+    got = await refresh(deps, deviceId, projectId);
+  signal?.throwIfAborted();
+  return { composed: got.composed, composedAt: new Date(got.from) };
 }

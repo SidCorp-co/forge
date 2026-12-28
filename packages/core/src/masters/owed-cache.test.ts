@@ -20,9 +20,8 @@ vi.mock('./owed-compose.js', () => ({
 }));
 vi.mock('../db/read-memo.js', () => ({ withReadMemo: (fn: () => unknown) => fn() }));
 
-const { OWED_FRESH_MS, PENDING_DIGEST, readMasterWorkForVerdict, resetOwedCache } = await import(
-  './owed-cache.js'
-);
+const { OWED_FRESH_MS, PENDING_DIGEST, readMasterWorkForVerdict, readOwedKept, resetOwedCache } =
+  await import('./owed-cache.js');
 
 const composed = (n: number): OwedComposed =>
   ({
@@ -159,5 +158,84 @@ describe('a decision written after the keep and over 30 s before the nudge is re
     await readMasterWorkForVerdict('d', 'p', null, false, deps);
     expect(decidedBetween).not.toHaveBeenCalled();
     expect(compose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the owed read answers from the keep under the verdict rule, with no lag (ISS-2304 r13)', () => {
+  beforeEach(resetOwedCache);
+
+  const deps = (over: Partial<Parameters<typeof readOwedKept>[3]> & { clock: { t: number } }) => ({
+    compose: vi.fn(async () => composed(1)),
+    now: () => over.clock.t,
+    budgetMs: 50,
+    writtenBetween: vi.fn(async () => false),
+    ...current,
+    ...over,
+  });
+
+  it('a second read within the fresh window composes nothing and names when the answer was composed', async () => {
+    const clock = { t: 10_000 };
+    const d = deps({ clock });
+    await readOwedKept('d', 'p', undefined, d);
+    clock.t += OWED_FRESH_MS - 1;
+    const again = await readOwedKept('d', 'p', undefined, d);
+    expect(d.compose).toHaveBeenCalledTimes(1);
+    expect(again.composedAt.getTime()).toBe(10_000);
+  });
+
+  it('composes again once a write landed after the keep was begun, even inside the fresh window', async () => {
+    const clock = { t: 10_000 };
+    let wroteAt = Number.POSITIVE_INFINITY;
+    const writtenBetween = vi.fn(
+      async (_p: string, since: Date, until: Date) =>
+        wroteAt > since.getTime() && wroteAt <= until.getTime(),
+    );
+    const d = deps({ clock, writtenBetween });
+    await readOwedKept('d', 'p', undefined, d);
+    clock.t += 1_000;
+    wroteAt = clock.t;
+    clock.t += 1;
+    const after = await readOwedKept('d', 'p', undefined, d);
+    expect(d.compose).toHaveBeenCalledTimes(2);
+    expect(after.composedAt.getTime()).toBe(clock.t);
+  });
+
+  it('answers a stale keep at once and composes it again once behind the answer', async () => {
+    const clock = { t: 10_000 };
+    let land: (c: OwedComposed) => void = () => {};
+    const compose = vi
+      .fn()
+      .mockResolvedValueOnce(composed(7))
+      .mockImplementationOnce(() => new Promise<OwedComposed>((r) => (land = r)));
+    const d = deps({ clock, compose });
+    await readOwedKept('d', 'p', undefined, d);
+    clock.t += OWED_FRESH_MS + 1;
+    const a = await readOwedKept('d', 'p', undefined, d);
+    const b = await readOwedKept('d', 'p', undefined, d);
+    expect(a.composed.admissibleNow).toHaveLength(7);
+    expect(b.composedAt.getTime()).toBe(10_000);
+    expect(compose).toHaveBeenCalledTimes(2);
+    land(composed(8));
+    await new Promise((r) => setTimeout(r, 5));
+    expect((await readOwedKept('d', 'p', undefined, d)).composed.admissibleNow).toHaveLength(8);
+  });
+
+  it('does not answer from a composition begun before a write, joined while it was running', async () => {
+    const clock = { t: 10_000 };
+    let land: (c: OwedComposed) => void = () => {};
+    const compose = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<OwedComposed>((r) => (land = r)))
+      .mockResolvedValueOnce(composed(9));
+    const writtenBetween = vi.fn(async () => true);
+    const d = deps({ clock, compose, writtenBetween });
+    void readMasterWorkForVerdict('d', 'p', null, false, d);
+    await new Promise((r) => setTimeout(r, 0));
+    clock.t += 2_000;
+    const read = readOwedKept('d', 'p', undefined, d);
+    await new Promise((r) => setTimeout(r, 0));
+    land(composed(3));
+    expect((await read).composed.admissibleNow).toHaveLength(9);
+    expect(compose).toHaveBeenCalledTimes(2);
   });
 });

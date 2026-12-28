@@ -503,6 +503,7 @@ export interface MasterAdmissionRefusal {
 
 export interface MasterOwedRead {
 	generatedAt: string;
+	composedAt: string;
 	projectId: string;
 	/** The box the line is composed for: the live master's, else the project's runner box seen last. */
 	device: { id: string; name: string | null };

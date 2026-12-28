@@ -1,0 +1,1 @@
+**A master's owed read answers from the composition core already keeps.** A second read within 30 s composes nothing, a stale one answers at once and refreshes behind it, and any owed-changing write forces a fresh composition (ISS-2304).
