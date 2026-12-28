@@ -67,6 +67,10 @@ export const PROJECT_CONFIG_REST_CARDS = {
         when: 'your work needs a variable set or removed on an environment',
         do: 'propose it on the issue that needs it, with the reason; it takes effect once approved',
       },
+      {
+        when: 'a person asked you in a room or case for a credential, with no issue behind it',
+        do: 'propose it with `asked: { kind: message | case, id }` in place of `issue`; when they approve it, they see the value at once',
+      },
     ],
     practice: [
       'An agent proposes; the project master writes directly where its policy lets an agent configure the environment’s tier (org start: sandbox, development); every other environment, the every-environment scope and any other project stay proposals (TIER_ACT_EXCEEDS names the tier and who grants).',
@@ -85,7 +89,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     // forge: both proposals in the window were refused, each naming no issue of the project
     // (VARIABLE_PROPOSAL_ISSUE_UNKNOWN)
     redFlag:
-      'Proposing a change with no issue that needs it, or a secret value in a plain variable.',
+      'Proposing a change with neither the issue nor the ask behind it (VARIABLE_PROPOSAL_UNANCHORED), or a secret value in a plain variable.',
     family: 'setup',
     audience: ['master', 'run'],
     scenarios: ['a variable proposal naming no issue: VARIABLE_PROPOSAL_ISSUE_UNKNOWN'],
@@ -212,6 +216,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     practice: [
       'A proposal already decided is refused VARIABLE_PROPOSAL_DECIDED.',
       'Approving a `request` grants it: send `value` and `type` with the decision; the grant is recorded as an approval of the request.',
+      'The reason is optional. Approving a proposal you asked for answers its value, recorded as a reveal.',
     ],
     example: { decision: 'approve', reason: 'Staging only; the value is not secret.' },
     // forge: both decisions in the window were the steward's, forbidden: a person decides

@@ -13,6 +13,7 @@ import { hostActions } from './host.mjs';
 import { k8sActions } from './k8s.mjs';
 import { runKubectl } from './kubectl-argv.mjs';
 import { AgentRefusal, scopeToService, unsupported } from './params.mjs';
+import { withHandedValues } from './handed-values.mjs';
 import { scrub, tailChars } from './scrub.mjs';
 import { withStanding } from './standing.mjs';
 
@@ -104,7 +105,8 @@ export function createAgent(config, deps = {}) {
       log(`claim ${command.id} refused: ${code}`);
       return { id: command.id, skipped: `claim refused ${code}` };
     }
-    const { signature, command: claimed, machine } = claim.data;
+    const { signature, command: signed, machine, values } = claim.data;
+    const { command: claimed, secrets: handed } = withHandedValues(signed, values);
     let outcome;
     try {
       outcome = await bounded(execute(withStanding(server, machine, log), claimed), claimed);
@@ -114,7 +116,7 @@ export function createAgent(config, deps = {}) {
           ? { ok: false, result: e.message }
           : { ok: false, result: `AGENT_COMMAND_ERROR: ${e?.message ?? e}` };
     }
-    const secrets = held();
+    const secrets = [...held(), ...handed];
     const report = {
       signature,
       ok: outcome.ok === true,

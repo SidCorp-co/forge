@@ -6,13 +6,15 @@ import { randomUUID } from 'node:crypto';
 import type {
   DecideVariableProposalRequest,
   ProposeVariableRequest,
+  VariableProposalDecisionView,
   VariableProposalView,
   VariableType,
 } from '@forge/contracts/variables';
 import { db, type Tx } from '../db/client.js';
 import { encryptSecret, fingerprintSecret } from '../integrations/index.js';
 import { requireDeclaredOn } from '../permissions/index.js';
-import { issueOf } from './variables-issue.js';
+import { anchorOf } from './variables-issue.js';
+import { revealVariable } from './variables-read.js';
 import { type DeclaredEnvironment, proposedProtection, writeRefusals } from './variables-rules.js';
 import {
   type Caller,
@@ -45,6 +47,7 @@ function proposalView(p: ProposalRow): VariableProposalView {
   return {
     id: p.id,
     issueId: p.issueId,
+    asked: p.askedKind && p.askedRef ? { kind: p.askedKind, id: p.askedRef, by: p.askedBy } : null,
     act: p.act,
     key: p.key,
     environment: p.environment,
@@ -91,7 +94,7 @@ export async function proposeVariable(
     );
   }
   if (req.value !== undefined) requireVault();
-  const issueId = await issueOf(projectId, req.issue);
+  const { issueId, asked } = await anchorOf(projectId, req);
   const environments = req.act !== 'delete' ? await declaredEnvironments(projectId) : [];
   const row = await db.transaction(async (tx) => {
     const held = await variableAt(tx, projectId, req.key, req.environment);
@@ -150,6 +153,9 @@ export async function proposeVariable(
       id,
       projectId,
       issueId,
+      askedKind: asked?.kind ?? null,
+      askedRef: asked?.id ?? null,
+      askedBy: asked?.by ?? null,
       act: req.act,
       key: req.key,
       environment: req.environment,
@@ -163,7 +169,12 @@ export async function proposeVariable(
     await insertEvents(tx, [
       eventOf(caller, proposal, 'proposed', {
         newFingerprint: fingerprint,
-        detail: { proposal: id, issue: issueId, proposedAct: req.act },
+        detail: {
+          proposal: id,
+          issue: issueId,
+          ...(asked ? { asked: { kind: asked.kind, id: asked.id } } : {}),
+          proposedAct: req.act,
+        },
       }),
     ]);
     return proposal;
@@ -176,17 +187,19 @@ export async function readVariableProposals(projectId: string, userId: string) {
   return { proposals: (await listProposals(projectId)).map(proposalView) };
 }
 
-/** `POST /api/projects/:id/variables/proposals/:proposal/decision` (BC-6). */
+/** `POST /api/projects/:id/variables/proposals/:proposal/decision` (BC-6); the asker approving reads the value back through the reveal door. */
 export async function decideVariableProposal(
   projectId: string,
   userId: string,
   id: string,
   req: DecideVariableProposalRequest,
-) {
+  from: string,
+): Promise<VariableProposalDecisionView> {
   const caller = await callerOf(projectId, userId);
   await requireWriter(caller, 'deciding a variable proposal');
+  const reason = req.reason ? req.reason : null;
   const environments = await declaredEnvironments(projectId);
-  const row = await db.transaction(async (tx) => {
+  const { row, placed } = await db.transaction(async (tx) => {
     const proposal = await proposalById(tx, projectId, id);
     if (!proposal)
       throw refuse('VARIABLE_PROPOSAL_NOT_FOUND', `this project holds no variable proposal ${id}.`);
@@ -200,10 +213,11 @@ export async function decideVariableProposal(
       proposal: id,
       issue: proposal.issueId,
       proposedBy: proposal.proposedBy,
-      reason: req.reason,
+      reason,
     };
+    let placed: string | null = null;
     if (proposal.act === 'request' && req.decision === 'approve') {
-      await grantIn(tx, projectId, caller, proposal, environments, detail, req);
+      placed = await grantIn(tx, projectId, caller, proposal, environments, detail, req);
     } else if (req.decision === 'approve') {
       if (req.value !== undefined || req.type !== undefined) {
         throw refuse(
@@ -212,7 +226,7 @@ export async function decideVariableProposal(
           '/value',
         );
       }
-      await approveIn(tx, projectId, caller, proposal, environments, detail);
+      placed = await approveIn(tx, projectId, caller, proposal, environments, detail);
     }
     if (req.decision === 'reject') {
       await insertEvents(tx, [
@@ -220,13 +234,22 @@ export async function decideVariableProposal(
       ]);
     }
     if (proposal.secretName) await dropValue(tx, projectId, proposal.secretName);
-    return closeProposal(tx, id, {
+    const row = await closeProposal(tx, id, {
       status: req.decision === 'approve' ? 'approved' : 'rejected',
       decidedBy: userId,
-      reason: req.reason,
+      reason,
     });
+    return { row, placed };
   });
-  return proposalView(row);
+  const view = proposalView(row);
+  if (!placed || row.askedBy !== userId || caller.agency !== 'human') return view;
+  const {
+    id: variableId,
+    key,
+    environment,
+    value,
+  } = await revealVariable(projectId, userId, placed, from);
+  return { ...view, revealed: { id: variableId, key, environment, value } };
 }
 
 /** Approving a request is the grant: the approver gives the value, recorded as an approval of the request (ISS-1635). */
@@ -238,7 +261,7 @@ async function grantIn(
   environments: readonly DeclaredEnvironment[],
   detail: Record<string, unknown>,
   req: DecideVariableProposalRequest,
-): Promise<void> {
+): Promise<string> {
   if (req.value === undefined || req.type === undefined) {
     throw refuse(
       'VARIABLE_PROPOSAL_SHAPE',
@@ -264,11 +287,12 @@ async function grantIn(
     value: req.value,
   };
   throwAll(writeRefusals(input, environments));
-  await setIn(tx, projectId, caller, input, {
+  const placed = await setIn(tx, projectId, caller, input, {
     create: 'approved',
     update: 'approved',
     detail: { ...detail, proposedAct: 'request' },
   });
+  return placed.id;
 }
 
 async function approveIn(
@@ -278,7 +302,7 @@ async function approveIn(
   proposal: ProposalRow,
   environments: readonly DeclaredEnvironment[],
   detail: Record<string, unknown>,
-): Promise<void> {
+): Promise<string | null> {
   if (proposal.act === 'delete') {
     const held = await variableAt(tx, projectId, proposal.key, proposal.environment);
     if (!held) {
@@ -295,7 +319,7 @@ async function approveIn(
         detail: { ...detail, proposedAct: 'delete' },
       }),
     ]);
-    return;
+    return null;
   }
   requireVault();
   const enc = proposal.secretName
@@ -320,9 +344,10 @@ async function approveIn(
   };
   // the project document may have changed since the proposal: it is judged again as a direct write
   throwAll(writeRefusals(input, environments));
-  await setIn(tx, projectId, caller, input, {
+  const placed = await setIn(tx, projectId, caller, input, {
     create: 'approved',
     update: 'approved',
     detail: { ...detail, proposedAct: 'set' },
   });
+  return placed.id;
 }

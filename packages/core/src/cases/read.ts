@@ -8,7 +8,7 @@ import type {
   CaseSummary,
   CaseView,
 } from '@forge/contracts/cases';
-import { and, asc, desc, eq, exists, gt, inArray, or } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gt, inArray, isNotNull, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import {
   type CaseMessageRow,
@@ -135,4 +135,25 @@ export async function listCases(
     )
     .orderBy(desc(cases.updatedAt), desc(cases.id));
   return rows.map(summaryOf);
+}
+
+export async function askingCaseOf(
+  projectId: string,
+  caseId: string,
+): Promise<{ id: string; by: string | null } | null> {
+  const row = await caseRowOf(caseId);
+  if (!row || row.projectId !== projectId) return null;
+  const [first] = await db
+    .select({ by: caseMessages.authorUserId })
+    .from(caseMessages)
+    .where(
+      and(
+        eq(caseMessages.caseId, caseId),
+        inArray(caseMessages.authorRole, ['asker', 'owner']),
+        isNotNull(caseMessages.authorUserId),
+      ),
+    )
+    .orderBy(asc(caseMessages.seq))
+    .limit(1);
+  return { id: row.id, by: first?.by ?? null };
 }

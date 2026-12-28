@@ -183,6 +183,7 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_NO_INFRA_AGENT",
 	"SERVER_COMMAND_PARAM_SECRET",
 	"SERVER_COMMAND_PARAM_SHAPE",
+	"SERVER_COMMAND_SECRET_UNKNOWN",
 	"SERVER_COMMAND_ARGV_DENYLISTED",
 	"SERVER_DATA_READ_UNLISTED",
 	"SERVER_COMMAND_VERSION_INVALID",
@@ -257,6 +258,7 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_COMMAND_UNKNOWN: 404,
 	SERVER_COMMAND_NOT_WAITING: 409,
 	SERVER_COMMAND_NOT_READY: 409,
+	SERVER_COMMAND_SECRET_UNKNOWN: 409,
 	SERVER_COMMAND_NOT_RUNNING: 409,
 	SERVER_COMMAND_SIGNATURE_MISMATCH: 403,
 	SERVER_COMMAND_GRANT_ENDED: 409,
@@ -482,11 +484,17 @@ export function isServerDeployTag(value: unknown): value is string {
 	);
 }
 
-/** A value that names where a secret is, not the secret: `secret://<name>` (the vault holds the name, the machine reads it). */
+/** Where a secret is, never the secret: `secret://<name>` on the machine, `secret://<scope>/<name>` in the project (handed over at claim). */
 export const SERVER_SECRET_REFERENCE_PATTERN =
-	/^secret:\/\/[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+	/^secret:\/\/(?:[A-Za-z0-9][A-Za-z0-9._-]{0,79}|[a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{0,62})$/;
 export function isServerSecretReference(value: string): boolean {
 	return SERVER_SECRET_REFERENCE_PATTERN.test(value);
+}
+
+export const SERVER_PROJECT_SECRET_PATTERN =
+	/^secret:\/\/[a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{0,62}$/;
+export function isServerProjectSecret(value: string): boolean {
+	return SERVER_PROJECT_SECRET_PATTERN.test(value);
 }
 
 export const SERVER_AUTO_LIMITS = { maxDays: 90 } as const;
@@ -571,6 +579,7 @@ export type ServerCommandClaimResponse = {
 	command: ServerCommandView;
 	signature: string;
 	machine: ServerMachineStanding;
+	values?: Record<string, string>;
 };
 
 export const serverCommandListQuerySchema = z.strictObject({

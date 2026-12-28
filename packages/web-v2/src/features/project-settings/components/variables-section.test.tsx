@@ -38,9 +38,12 @@ const row = (over: Partial<VariableView>): VariableView => ({
 	...over,
 });
 
+const ASKED_VALUE = "planted-asked-credential";
+
 const proposal: VariableProposalView = {
 	id: "44444444-4444-4444-8444-444444444444",
 	issueId: "55555555-5555-4555-8555-555555555555",
+	asked: null,
 	act: "set",
 	key: "LOG_LEVEL",
 	environment: null,
@@ -56,7 +59,7 @@ const proposal: VariableProposalView = {
 	decidedAt: null,
 };
 
-function core(canManage: boolean, proposals: VariableProposalView[] = [], named = false): Call[] {
+function core(canManage: boolean, proposals: VariableProposalView[] = [], named = false, decided: Record<string, unknown> = { ...proposal, status: "rejected" }): Call[] {
 	const variables = [
 		row({}),
 		row({ id: PLAIN_ID, key: "LOG_LEVEL", environment: null, type: "plain", protected: false, sensitive: false, value: canManage ? "info" : null }),
@@ -68,7 +71,7 @@ function core(canManage: boolean, proposals: VariableProposalView[] = [], named 
 		if (c.method === "GET" && c.path === `/projects/${P}/variables/proposals`) return { body: { proposals } };
 		if (c.method === "POST" && c.path === `/projects/${P}/variables/${SECRET_ID}/reveal`) return { body: { id: SECRET_ID, key: "DATABASE_URL", value: PLANTED } };
 		if (c.method === "PUT" && c.path === `/projects/${P}/variables/${PLAIN_ID}`) return { body: row({ id: PLAIN_ID, key: "LOG_LEVEL", version: 4 }) };
-		if (c.method === "POST" && c.path.endsWith("/decision")) return { body: { ...proposal, status: "rejected" } };
+		if (c.method === "POST" && c.path.endsWith("/decision")) return { body: decided };
 		return undefined;
 	});
 }
@@ -132,16 +135,39 @@ describe("the Variables section", () => {
 		expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
 	});
 
-	it("decides an agent's proposal only with a reason, and sends that reason", async () => {
+	it("approves an agent's proposal with the reason left empty, never a faded button (FB-1695)", async () => {
+		const calls = core(true, [proposal], false, { ...proposal, status: "approved" });
+		mount();
+		const table = await screen.findByTestId("variable-proposals");
+		const approve = within(table).getByRole("button", { name: "Approve" });
+		expect(approve).toBeEnabled();
+		fireEvent.click(approve);
+		await waitFor(() => expect(calls.find((c) => c.path.endsWith("/decision"))).toBeDefined());
+		expect(calls.find((c) => c.path.endsWith("/decision"))?.body).toEqual({ decision: "approve" });
+	});
+
+	it("sends a reason when one is typed", async () => {
 		const calls = core(true, [proposal]);
 		mount();
 		const table = await screen.findByTestId("variable-proposals");
-		const reject = within(table).getByRole("button", { name: "Reject" });
-		expect(reject).toBeDisabled();
-		fireEvent.change(screen.getByRole("textbox", { name: "Reason for the decision" }), { target: { value: "not on prod" } });
-		fireEvent.click(reject);
+		fireEvent.change(screen.getByRole("textbox", { name: "Reason (optional)" }), { target: { value: "not on prod" } });
+		fireEvent.click(within(table).getByRole("button", { name: "Reject" }));
 		await waitFor(() => expect(calls.find((c) => c.path.endsWith("/decision"))).toBeDefined());
 		expect(calls.find((c) => c.path.endsWith("/decision"))?.body).toEqual({ decision: "reject", reason: "not on prod" });
+	});
+
+	it("shows the value ready to copy when the person approving asked for it (FB-1696)", async () => {
+		const asked = { ...proposal, issueId: null, asked: { kind: "message" as const, id: "77777777-7777-4777-8777-777777777777", by: "me" } };
+		core(true, [asked], false, {
+			...asked,
+			status: "approved",
+			revealed: { id: SECRET_ID, key: "LOG_LEVEL", environment: null, value: ASKED_VALUE },
+		});
+		mount();
+		fireEvent.click(within(await screen.findByTestId("variable-proposals")).getByRole("button", { name: "Approve" }));
+		const shown = await screen.findByTestId("approved-value");
+		expect(shown).toHaveTextContent(ASKED_VALUE);
+		expect(within(shown.parentElement as HTMLElement).getByRole("button", { name: "Copy" })).toBeInTheDocument();
 	});
 
 	it("lists a named secret by its scope and name, masked, with reveal, copy, edit and delete like any value (ISS-2321)", async () => {

@@ -165,7 +165,8 @@ export const ENV_VALUE_TYPES: readonly ValueType[] = [
   { name: 'digest', legal: 'sha256:<64 hex>', test: (v) => DIGEST.test(v) },
   {
     name: 'secret',
-    legal: 'secret://<name> (a secret the machine already holds)',
+    legal:
+      'secret://<name> (a secret the machine already holds) or secret://<scope>/<name> (a secret this project holds, handed to the machine at claim)',
     test: isServerSecretReference,
   },
 ];

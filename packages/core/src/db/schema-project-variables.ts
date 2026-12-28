@@ -1,4 +1,5 @@
 import {
+  VARIABLE_ASK_KINDS,
   VARIABLE_EVENT_ACTS,
   VARIABLE_PROPOSAL_ACTS,
   VARIABLE_PROPOSAL_STATUSES,
@@ -93,9 +94,10 @@ export const projectVariableProposals = pgTable(
     projectId: uuid('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
-    issueId: uuid('issue_id')
-      .notNull()
-      .references(() => issues.id, { onDelete: 'cascade' }),
+    issueId: uuid('issue_id').references(() => issues.id, { onDelete: 'cascade' }),
+    askedKind: text('asked_kind', { enum: VARIABLE_ASK_KINDS }),
+    askedRef: uuid('asked_ref'),
+    askedBy: uuid('asked_by').references(() => users.id, { onDelete: 'set null' }),
     act: text('act', { enum: VARIABLE_PROPOSAL_ACTS }).notNull(),
     key: text('key').notNull(),
     environment: text('environment'),
@@ -124,6 +126,14 @@ export const projectVariableProposals = pgTable(
     decidedChk: check(
       'project_variable_proposals_decided_chk',
       sql`(${t.status} = 'proposed') = (${t.decidedAt} IS NULL)`,
+    ),
+    askedChk: check(
+      'project_variable_proposals_asked_chk',
+      sql`(${t.askedKind} IS NULL) = (${t.askedRef} IS NULL) AND (${t.askedKind} IS NULL OR ${t.askedKind} IN (${inList(VARIABLE_ASK_KINDS)}))`,
+    ),
+    anchorChk: check(
+      'project_variable_proposals_anchor_chk',
+      sql`${t.issueId} IS NOT NULL OR ${t.askedRef} IS NOT NULL`,
     ),
   }),
 );

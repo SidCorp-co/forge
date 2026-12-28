@@ -5440,6 +5440,13 @@
       "when": 1858032000000,
       "tag": "0869_a_master_pass_names_the_work_it_read",
       "breakpoints": true
+    },
+    {
+      "idx": 863,
+      "version": "7",
+      "when": 1858636800000,
+      "tag": "0876_a_variable_proposal_stands_on_the_ask_a_person_made",
+      "breakpoints": true
     }
   ]
 }

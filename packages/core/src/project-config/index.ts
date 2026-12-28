@@ -137,6 +137,11 @@ export {
 export { type UnboundBinding, unbindForArchive } from './unbind-for-archive.js';
 export { readVariableForApp, type VariableForApp } from './variable-for-app.js';
 export { variableHeld, writeVariableByGrant } from './variables-grant.js';
+export {
+  machineRefsMissing,
+  machineValues,
+  recordMachineDelivery,
+} from './variables-machine-door.js';
 export { protectedReaders, RULING_ON_PAGE, RULING_ROOM_ACT } from './variables-rules.js';
 export { declaredEnvironments } from './variables-service.js';
 export { slotKeyOf } from './variables-store.js';

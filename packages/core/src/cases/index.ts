@@ -9,7 +9,7 @@ export {
   projectsWithCases,
   readCaseQuestionFacts,
 } from './question-counts.js';
-export { listCases, projectsOfCaseId } from './read.js';
+export { askingCaseOf, listCases, projectsOfCaseId } from './read.js';
 export { REPOINTED_NOTE, repointCasesToMaster } from './repoint.js';
 export { caseRoutes } from './routes.js';
 export { provideCaseSeatAbsence, type SeatAbsence } from './seat-absence.js';

@@ -695,9 +695,9 @@
     "by": "ISS-2038"
   },
   "POST /api/projects/:id/servers/commands": {
-    "hash": "08ba99bb7a8ffe9e",
+    "hash": "31d551085a30b17e",
     "on": "2026-12-28",
-    "by": "ISS-2338"
+    "by": "ISS-2321"
   },
   "POST /api/projects/:id/servers/data-reads": {
     "hash": "236f15329b109d13",
@@ -855,14 +855,14 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/variables/proposals": {
-    "hash": "7cafe38c630b7548",
-    "on": "2026-12-21",
-    "by": "ISS-2034"
+    "hash": "16aabed45213fb22",
+    "on": "2026-12-28",
+    "by": "ISS-2321"
   },
   "POST /api/projects/:id/variables/proposals/:proposal/decision": {
-    "hash": "62d9dff34950401f",
-    "on": "2026-12-06",
-    "by": "ISS-1635"
+    "hash": "b2de0594999e90ed",
+    "on": "2026-12-28",
+    "by": "ISS-2321"
   },
   "POST /api/projects/:id/workflows/:workflow/builds": {
     "hash": "112e0db72320466f",

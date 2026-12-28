@@ -414,7 +414,7 @@ export async function listProposals(projectId: string): Promise<ProposalRow[]> {
 export async function closeProposal(
   tx: Tx,
   id: string,
-  set: { status: 'approved' | 'rejected'; decidedBy: string | null; reason: string },
+  set: { status: 'approved' | 'rejected'; decidedBy: string | null; reason: string | null },
 ): Promise<ProposalRow> {
   const [row] = await tx
     .update(projectVariableProposals)
