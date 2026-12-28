@@ -21,7 +21,7 @@ const first: ProductDebtList = {
     feedback: { count: 3, items: [item(1)], more: { remaining: 2, next: "/api/projects/p/product-debt?group=feedback&offset=1&limit=1" } },
     issues: empty,
     requirements: empty,
-    designs: empty,
+    designs: { ...empty, clearedBy: [] },
   },
 };
 const calls: unknown[] = [];
