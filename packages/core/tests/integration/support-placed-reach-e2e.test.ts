@@ -270,3 +270,146 @@ describe('ISS-2227 c1: the tree doors answer the placed project by its own crede
     expect(unplacedMine.status).toBe(403);
   });
 });
+
+async function roomThread(room: string, thread: string, scope: string[]) {
+  const [c] = await rows<{ id: string }>(
+    sql`INSERT INTO conversations (adapter, external_id, shape) VALUES ('rocketchat', ${`srv ${room} ${thread}`}, 'group') RETURNING id`,
+  );
+  const conv = String(c?.id);
+  await widenConversationScope(conv, scope);
+  return conv;
+}
+
+async function said(conv: string, text: string) {
+  const [m] = await rows<{ id: string }>(
+    sql`INSERT INTO conversation_messages (conversation_id, seq, role, content, external_id, author_key)
+        VALUES (${conv}::uuid, (SELECT COALESCE(MAX(seq), 0) + 1 FROM conversation_messages WHERE conversation_id = ${conv}::uuid), 'user', ${text}, ${`ext-${conv}-${text}`}, 'u-x') RETURNING id`,
+  );
+  return String(m?.id);
+}
+
+async function pointOn(conv: string, born: string, project: string, statement: string) {
+  const [n] = await rows<{ id: string }>(
+    sql`INSERT INTO conversation_nodes (conversation_id, kind, state, statement, visibility, born_message_id, project_id)
+        VALUES (${conv}::uuid, 'wait', 'open', ${statement}, 'group', ${born}::uuid, ${project}::uuid) RETURNING id`,
+  );
+  return String(n?.id);
+}
+
+async function placeOn(conv: string, message: string, node: string) {
+  await db.execute(
+    sql`INSERT INTO conversation_placements (conversation_id, message_id, revision, ord, act, node_id, fingerprint)
+        VALUES (${conv}::uuid, ${message}::uuid, 1, 0, 'attach', ${node}::uuid, ${`f-${message}`})`,
+  );
+}
+
+const tokenOf = async (project: string, name: string) =>
+  (
+    await mintPat({
+      permissions: ['*'],
+      userId: w.ownerId,
+      name,
+      projectIds: [project],
+      grantEpoch: PAT_GRANT_EPOCH,
+    })
+  ).plaintext;
+
+// @direct-test-of packages/core/src/conversations/tree-ledgers.ts
+describe('ISS-2288 c132: a seat that may place also reads precedents and asks, and reserves an ask', () => {
+  it('a placed master of another project reads both and reserves; a project placed on nothing is refused with nothing written', async () => {
+    const conv = await roomThread('PRECroom', 'PRECthread1', [epod]);
+    const msg = await said(conv, 'PRECEDENTS hỏi bên mail');
+    await placeOn(conv, msg, await pointOn(conv, msg, mail, 'mail answers this'));
+    await db.execute(sql`
+      INSERT INTO conversation_decisions (conversation_id, project_id, scope_key, subject, subject_key, statement, decided_by_key, evidence, basis, visibility, source_message_id, said_at)
+      VALUES (${conv}::uuid, ${mail}::uuid, 'project', 'mail sender name', 'mail-sender-name', 'mail sends as Sidcorp',
+              'receiver', ARRAY[${msg}::uuid], 'stated', 'group', ${msg}::uuid, now())`);
+    await db.execute(sql`
+      INSERT INTO conversation_participants (conversation_id, kind, external_key, label)
+      VALUES (${conv}::uuid, 'person', 'u-thanh', 'thanhnh')`);
+    const base = `/api/conversations/${conv}/tree`;
+    const mailToken = await tokenOf(mail, 'mail-placed-c132');
+
+    const precedents = await api(mailToken, 'GET', `${base}/precedents?subject=mail%20sender%20name`);
+    expect(precedents.status, JSON.stringify(precedents.body)).toBe(200);
+    expect(JSON.stringify(precedents.body)).toContain('mail sends as Sidcorp');
+    const reserve = await api(mailToken, 'POST', `${base}/asks`, {
+      person: 'u-thanh',
+      subject: 'mail sender name change',
+      statement: 'Should mail send as Sidcorp Mail instead?',
+    });
+    expect(reserve.status, JSON.stringify(reserve.body)).toBe(201);
+    expect(reserve.body).toMatchObject({ project: mail });
+    const asks = await api(mailToken, 'GET', `${base}/asks`);
+    expect(asks.status, JSON.stringify(asks.body)).toBe(200);
+    expect(asks.body.asks).toEqual([expect.objectContaining({ subject: 'mail sender name change' })]);
+
+    const [org] = await rows<{ org_id: string }>(
+      sql`SELECT org_id FROM projects WHERE id = ${epod}::uuid`,
+    );
+    const third = (await createTestProject(w.ownerId, { orgId: String(org?.org_id), name: 'Third' }))
+      .id;
+    await addProjectMember(third, w.ownerId, 'owner');
+    const thirdToken = await tokenOf(third, 'third-unplaced-c132');
+    const before = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM conversation_asks WHERE conversation_id = ${conv}::uuid`,
+    );
+    for (const [method, path, body] of [
+      ['GET', `${base}/precedents?subject=mail%20sender%20name`, undefined],
+      ['GET', `${base}/asks`, undefined],
+      ['POST', `${base}/asks`, { person: 'u-thanh', subject: 'third asks', statement: 'Third asks here?' }],
+    ] as const) {
+      const r = await api(thirdToken, method, path, body);
+      expect(r.status, `${method} ${path} ${JSON.stringify(r.body)}`).toBe(404);
+      expect(JSON.stringify(r.body)).toMatch(/not found/);
+    }
+    const after = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM conversation_asks WHERE conversation_id = ${conv}::uuid`,
+    );
+    expect(after[0]?.n).toBe(before[0]?.n);
+  });
+});
+
+describe('ISS-2288 c128: a placed master closes and reads its own point opened in another thread of the chat room', () => {
+  it('closes with the call the advice names; another project’s point and another room’s point stay refused', async () => {
+    const one = await roomThread('SHAREDroom', 'threadOne', [epod]);
+    const two = await roomThread('SHAREDroom', 'threadTwo', [epod]);
+    const elsewhere = await roomThread('OTHERroom', 'threadOne', [epod]);
+    const opener = await said(two, 'OPENED-IN-TWO mail owes a reply');
+    const mailPoint = await pointOn(two, opener, mail, 'mail owes a reply');
+    const epodPoint = await pointOn(two, opener, epod, 'EPOD owes its own part');
+    const farMsg = await said(elsewhere, 'FAR mail point');
+    const farPoint = await pointOn(elsewhere, farMsg, mail, 'mail point of another room');
+    const msg = await said(one, 'IN-ONE the same ask again');
+    await placeOn(one, msg, mailPoint);
+    const base = `/api/conversations/${one}/tree`;
+    const mailToken = await tokenOf(mail, 'mail-placed-c128');
+
+    const branch = await api(mailToken, 'GET', `${base}/branch?node=${mailPoint}`);
+    expect(branch.status, JSON.stringify(branch.body)).toBe(200);
+    for (const node of [epodPoint, farPoint]) {
+      const refused = await api(mailToken, 'POST', `${base}/place`, {
+        message: msg,
+        revision: 2,
+        acts: [{ act: 'close', node, state: 'closed' }],
+      });
+      expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+      expect(JSON.stringify(refused.body)).toContain(`point ${node} is not one of them`);
+      expect((await api(mailToken, 'GET', `${base}/branch?node=${node}`)).status).toBe(403);
+    }
+    const [{ state: untouched = '' } = { state: '' }] = await rows<{ state: string }>(
+      sql`SELECT state FROM conversation_nodes WHERE id = ${epodPoint}::uuid`,
+    );
+    expect(untouched).toBe('open');
+    const close = await api(mailToken, 'POST', `${base}/place`, {
+      message: msg,
+      revision: 2,
+      acts: [{ act: 'close', node: mailPoint, state: 'closed' }],
+    });
+    expect(close.status, JSON.stringify(close.body)).toBe(201);
+    const [{ state = '' } = { state: '' }] = await rows<{ state: string }>(
+      sql`SELECT state FROM conversation_nodes WHERE id = ${mailPoint}::uuid`,
+    );
+    expect(state).toBe('closed');
+  });
+});

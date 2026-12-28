@@ -195,7 +195,7 @@ conversationTreeRoutes.get(
 conversationTreeRoutes.get(
   '/:id/tree/precedents',
   roomParam,
-  READ,
+  READ_PLACED,
   zValidator(
     'query',
     treePrecedentsQuerySchema,
@@ -203,8 +203,8 @@ conversationTreeRoutes.get(
   ),
   async (c) => {
     const { id } = c.req.valid('param');
-    await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
-    return answer(c, await readPrecedents(await viewerOf(id), c.req.valid('query')));
+    const { placed } = await readableOrPlaced(id, c.get('userId'), c.get('onBehalfOf'));
+    return answer(c, await readPrecedents(await viewerOf(id, placed), c.req.valid('query')));
   },
 );
 
@@ -253,22 +253,26 @@ conversationTreeRoutes.get('/:id/tree/unplaced', roomParam, READ, noQuery, async
   return c.json(await readUnplaced(await viewerOf(id)));
 });
 
-conversationTreeRoutes.get('/:id/tree/asks', roomParam, READ, noQuery, async (c) => {
+conversationTreeRoutes.get('/:id/tree/asks', roomParam, READ_PLACED, noQuery, async (c) => {
   const { id } = c.req.valid('param');
-  await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
-  return c.json({ asks: await readOpenAsks(await viewerOf(id)) });
+  const { placed } = await readableOrPlaced(id, c.get('userId'), c.get('onBehalfOf'));
+  return c.json({ asks: await readOpenAsks(await viewerOf(id, placed)) });
 });
 
 conversationTreeRoutes.post(
   '/:id/tree/asks',
   roomParam,
-  WRITE,
+  WRITE_PLACED,
   strictBody(reserveAskRequestSchema, RESERVE_ASK_SHAPE),
   async (c) => {
     const { id } = c.req.valid('param');
     const userId = c.get('userId');
-    await writableConversation(id, userId, c.get('onBehalfOf'));
-    return answer(c, await reserveAsk(userId, id, c.req.valid('json')), true);
+    const body = c.req.valid('json');
+    const { placed } = await writableOrPlaced(id, userId, c.get('onBehalfOf'));
+    if (placed && body.node && !(await nodeOfPlaced(id, body.node, placed)))
+      outsidePlacement(id, placed, `point ${body.node}`);
+    const within = placed ? { scope: placed.projects } : {};
+    return answer(c, await reserveAsk(userId, id, body, within), true);
   },
 );
 

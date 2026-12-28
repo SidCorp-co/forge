@@ -100,11 +100,13 @@ export async function reserveAsk(
   actorUserId: string,
   conversationId: string,
   req: ReserveAskRequest,
+  within: { scope?: string[] } = {},
 ): Promise<TreeOutcome<TreeAskView>> {
   try {
     return await db.transaction(async (tx) => {
       await lockXact(tx, 'conversationTree', conversationId);
-      const channel = await channelOf(tx, conversationId);
+      const room = await channelOf(tx, conversationId);
+      const channel = room && within.scope ? { ...room, scope: within.scope } : room;
       if (!channel) {
         return refuse(
           'TREE_ASK_UNKNOWN',
