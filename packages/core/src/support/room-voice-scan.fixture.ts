@@ -52,19 +52,19 @@ export const ALLOWED: readonly Allowed[] = [
       'a refusal of the setup door (ISS-2327), answered to the admin or master calling it, never posted in a room',
   },
   {
-    file: 'support/room-unanswered.ts',
+    file: 'support/notice-project.ts',
     phrase: 'its master is ',
     reason:
       "a fact of the owners' alarm (ISS-2327), read on their bell and in the technical channel, never relayed to a users' room: the owner acts on which master is absent",
   },
   {
-    file: 'support/room-unanswered.ts',
+    file: 'support/notice-project.ts',
     phrase: 'no master is placed for it',
     reason:
       "a fact of the owners' alarm (ISS-2327), read on their bell and in the technical channel, never relayed to a users' room: the owner acts on which master is absent",
   },
   {
-    file: 'support/room-unanswered.ts',
+    file: 'support/notice-project.ts',
     phrase: "its master's box has gone silent",
     reason:
       "a fact of the owners' alarm (ISS-2327), read on their bell and in the technical channel, never relayed to a users' room: the owner acts on which master is absent",
