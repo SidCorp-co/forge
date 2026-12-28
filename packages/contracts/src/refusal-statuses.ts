@@ -1,5 +1,5 @@
 // Every module's non-422 refusal codes in one table, read by both doors of core.
-import { CLIENT_SEAT_REFUSAL_STATUSES } from "./client-seat.js";
+
 import { ACTING_SECRET_REFUSAL_STATUSES } from "./acting-secrets.js";
 import { AGENT_SESSION_REFUSAL_STATUSES } from "./agent-sessions.js";
 import { AGREEMENT_REFUSAL_STATUSES } from "./agreements.js";
@@ -11,6 +11,7 @@ import { CASE_REFUSAL_STATUSES } from "./cases.js";
 import { CHAT_PROPOSAL_REFUSAL_STATUSES } from "./chat-proposals.js";
 import { CHECK_RUN_REFUSAL_STATUSES } from "./check-runs.js";
 import { CHECKLIST_REFUSAL_STATUSES } from "./checklists.js";
+import { CLIENT_SEAT_REFUSAL_STATUSES } from "./client-seat.js";
 import { TREE_REFUSAL_STATUSES } from "./conversation-tree.js";
 import { CONVERSATION_REFUSAL_STATUSES } from "./conversations.js";
 import { DEVICE_REFUSAL_STATUSES } from "./devices.js";
@@ -38,6 +39,7 @@ import { MCP_AUTH_REFUSAL_STATUSES } from "./mcp-auth.js";
 import { MCP_DOOR_REFUSAL_STATUSES } from "./mcp-tools.js";
 import { MEMORY_REFUSAL_STATUSES } from "./memory.js";
 import { MONITORING_REFUSAL_STATUSES } from "./monitoring.js";
+import { ORG_SECRET_REFUSAL_STATUSES } from "./org-secrets.js";
 import { ORG_REFUSAL_STATUSES } from "./orgs.js";
 import { PATTERN_REFUSAL_STATUSES } from "./patterns.js";
 import { PIPELINE_REFUSAL_STATUSES } from "./pipeline.js";
@@ -46,7 +48,6 @@ import { PLUGIN_ARCHIVE_REFUSAL_STATUSES } from "./plugins.js";
 import { ROOM_REFUSAL_STATUSES } from "./poc-room.js";
 import { PREVIEW_REFUSAL_STATUSES } from "./preview.js";
 import { PRODUCT_STATE_REFUSAL_STATUSES } from "./product-state.js";
-import { ORG_SECRET_REFUSAL_STATUSES } from "./org-secrets.js";
 import { PROJECT_CONFIG_REFUSAL_STATUSES } from "./project-config.js";
 import { PROJECT_REFUSAL_STATUSES } from "./projects.js";
 import { QUESTION_REFUSAL_STATUSES } from "./questions.js";
@@ -65,6 +66,7 @@ import { SHARE_REFUSAL_STATUSES } from "./shares.js";
 import { STATE_MACHINE_REFUSAL_STATUSES } from "./state-machine.js";
 import { STATUS_REPORT_REFUSAL_STATUSES } from "./status-reports.js";
 import { STEWARD_REFUSAL_STATUSES } from "./steward.js";
+import { STORE_TRACK_REFUSAL_STATUSES } from "./store-tracks.js";
 import { SUGGESTION_REFUSAL_STATUSES } from "./suggestions.js";
 import { SUPPORT_REFUSAL_STATUSES } from "./support.js";
 import { TEACHING_REFUSAL_STATUSES } from "./teaching.js";
@@ -142,6 +144,7 @@ const DECLARED: ReadonlyArray<
 	SHARE_REFUSAL_STATUSES,
 	STATE_MACHINE_REFUSAL_STATUSES,
 	STEWARD_REFUSAL_STATUSES,
+	STORE_TRACK_REFUSAL_STATUSES,
 	SUPPORT_REFUSAL_STATUSES,
 	TEACHING_REFUSAL_STATUSES,
 	STATUS_REPORT_REFUSAL_STATUSES,
