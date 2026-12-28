@@ -1,9 +1,6 @@
-//! ISS-2340: a span's clip and its own stop reach one recorder. Core orders the cut on the end's
-//! mark report, and each frame runs on its own task, so the cut can reach the device before or
-//! while the span's stop runs; whichever comes first, the clip is cut from that span's recording.
-//! agent-browser here is a script that numbers its recordings, refuses a stop with none running as
-//! the real one does, holds a stop while `hold` exists and takes 0.3 s over one while `slow` does;
-//! ffmpeg copies what it was given.
+//! ISS-2340: a span's cut and its own stop reach one recorder, in either order. agent-browser here
+//! numbers its recordings, refuses a stop with none running, holds one while `hold` exists and
+//! slows one while `slow` does; ffmpeg copies `$input` to `$last`, `$still` set for one frame.
 
 use super::tests::{boxes, Said};
 use super::*;
@@ -23,8 +20,6 @@ impl Rig {
         Self::with_ffmpeg(r#"sleep 0.3; cat "$input" > "$last""#).await
     }
 
-    /// A browser box opened recording nothing, its ffmpeg running `ffmpeg` with `$input` (what
-    /// follows `-i`), `$last` (its output) and `$still` (set where it is asked for one frame).
     async fn with_ffmpeg(ffmpeg: &str) -> Self {
         let id = box_id();
         let root = Scratch::new("race");
@@ -73,7 +68,6 @@ exit 0"#
         json!({ "boxId": self.id, "spanId": span, "fromMs": from, "toMs": from + 1000, "maxSeconds": 20, "maxBytes": 1_000_000 })
     }
 
-    /// The span's start, which begins its recording: the offset it landed at.
     async fn start(&self, span: &str) -> u64 {
         self.b
             .handle("box.span.mark", self.mark(span, "start", "start"))
@@ -203,12 +197,9 @@ async fn a_cut_that_reaches_the_device_before_the_spans_stop_is_cut_from_that_sp
     assert_eq!(off.map(|k| k["state"].clone()), Some(json!("off")));
 }
 
-/// Core orders each cut on the end's mark report, as `spans.ts:recordMark` does, while the
-/// device's mark goes on to stop the recording the span began.
 #[tokio::test]
 async fn two_spans_in_a_row_each_yield_their_own_clip_cut_as_core_orders_it() {
     let r = Rig::open().await;
-    // a stop that takes as long as a real one, so a cut ordered on the end's report meets it running
     std::fs::write(r.root.path().join("slow"), b"").unwrap();
     for (n, span) in [SPAN, NEXT].into_iter().enumerate() {
         let from = r.start(span).await;
@@ -233,8 +224,7 @@ async fn two_spans_in_a_row_each_yield_their_own_clip_cut_as_core_orders_it() {
     assert_eq!(r.log().matches("record start").count(), 2, "{}", r.log());
 }
 
-/// agent-browser stopped at once leaves a couple of frames, and ffmpeg asked for a picture past
-/// them exits 0 and writes nothing (ISS-2340).
+/// ffmpeg asked for a picture past a recording's last frame exits 0 and writes nothing.
 #[tokio::test]
 async fn a_recording_with_no_picture_at_the_spans_start_fails_the_span_in_plain_words() {
     let r = Rig::with_ffmpeg(r#"[ -n "$still" ] && exit 0; cat "$input" > "$last""#).await;

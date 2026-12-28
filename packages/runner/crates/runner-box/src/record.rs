@@ -176,7 +176,6 @@ pub async fn cut(
         "-t".into(),
         secs(length),
     ];
-    // the still first: a recording with no picture at the span's start fails before any encode
     let still = still_of(ffmpeg, &[secs(start)], recording, &still_path).await?;
     let clip = encode(ffmpeg, &input, &clip_path, max_bytes, CUT_WITHIN).await?;
     if clip.len() as u64 > max_bytes {
@@ -284,8 +283,7 @@ async fn encode(
     Ok(clip)
 }
 
-/// The frame at `seek` (none: the first) of `recording`, as a png at `out`. ffmpeg asked for a
-/// frame past a recording's last exits 0 and writes nothing, which is said as what it is.
+/// The frame at `seek` (none: the first) of `recording`, as a png at `out`; none written is said.
 async fn still_of(
     ffmpeg: &Path,
     seek: &[String],

@@ -433,7 +433,7 @@ describe('a box opened for a person (ISS-1315)', () => {
 });
 
 describe("a criterion's span becomes its evidence", () => {
-  it('cuts the span into a clip and still attached to the issue under the criterion', async () => {
+  it('cuts the span into a clip and still attached to the issue, which a verdict rests on', async () => {
     const id = await runningBox(2);
     const start = await say('agent', 'POST', `/api/boxes/${id}/spans`, {
       criterion: 2,
@@ -492,7 +492,6 @@ describe("a criterion's span becomes its evidence", () => {
       ].sort((a, b) => (String(a.name) < String(b.name) ? -1 : 1)),
     );
 
-    // ISS-2340 c3: the verdict on the observable criterion rests on the span's clip, kept after it
     await db.execute(sql`
       INSERT INTO issue_criteria (issue_id, n, statement, position)
       VALUES (${issueId}, 2, 'Points redeem at the counter', 0)`);

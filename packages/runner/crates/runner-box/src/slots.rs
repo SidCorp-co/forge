@@ -28,8 +28,7 @@ pub(crate) struct Slot {
     clock: record::Clock,
     /// Whether its recording runs now: nothing records until core asks (ISS-1321).
     recording: bool,
-    /// Held by whatever reads and changes the recording, so a span's cut never runs beside its
-    /// stop (ISS-2340).
+    /// Held while the recording is read or changed, so a cut never runs beside a stop (ISS-2340).
     recorder: Arc<tokio::sync::Mutex<()>>,
     /// Started warm and not handed out yet: the health sweep checks its device answers (ISS-1324).
     warm: bool,
@@ -46,8 +45,7 @@ pub(crate) struct Inner {
     wanted: watch::Sender<bool>,
     record: Option<PathBuf>,
     probe: health::Probe,
-    /// A warm sweep runs: a heartbeat's sweep started meanwhile returns at once rather than
-    /// checking twice.
+    /// A warm sweep runs: a heartbeat's sweep started meanwhile returns at once.
     sweeping: std::sync::atomic::AtomicBool,
     unmeasured: Mutex<Option<String>>,
 }
@@ -317,7 +315,6 @@ impl Boxes {
         self.report(id, body).await;
     }
 
-    /// The lock that owns the box's recording, while the box is held here.
     pub(crate) fn recorder(&self, id: &str) -> Option<Arc<tokio::sync::Mutex<()>>> {
         self.slots().get(id).map(|s| s.recorder.clone())
     }
@@ -500,7 +497,7 @@ pub(super) fn cut(detail: &str) -> String {
 mod attach;
 mod recording;
 
-// every test in these two drives tools that are shell scripts, so neither compiles elsewhere
+// every test in these three drives tools that are shell scripts, so neither compiles elsewhere
 #[cfg(all(test, unix))]
 mod race_tests;
 #[cfg(all(test, unix))]

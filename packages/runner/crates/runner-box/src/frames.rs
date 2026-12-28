@@ -91,8 +91,7 @@ pub struct Mark {
     pub criterion: u32,
     pub edge: String,
     /// `start`: the box was not recording, so its recording starts before this mark; `stop`: this
-    /// end closes the recording a span began, after its offset is taken and before it is reported
-    /// (ISS-1321, ISS-2340).
+    /// end closes the recording a span began before the end is reported (ISS-1321, ISS-2340).
     #[serde(default)]
     pub recording: Option<String>,
 }
