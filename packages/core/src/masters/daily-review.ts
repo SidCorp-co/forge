@@ -143,7 +143,7 @@ export function dailyReviewBrief(args: {
           `Watches (ISS-1638): ${args.unwitnessedWatches} Carry it as one line in the report, in your own words: a watch nobody saw is an expectation to re-aim or retire, never a block.`,
         ]
       : []),
-    `Open product questions: read ${`/api/questions?projectId=${args.projectId}&status=open`}; each carries \`facts\` (age, duplicateOf, heardSince, owedBy, namedDecider, onIssue). Core posts none of them to any room: settle a duplicate or one the thread already answered, and ask the rest yourself, once, in the room's language, through the room's bot.`,
+    `Open product questions: read ${`/api/questions?projectId=${args.projectId}&status=open`}; each carries \`facts\` (age, duplicateOf, heardSince, owedBy, namedDecider, onIssue, asked). Core posts none of them to any room: settle a duplicate or one the thread already answered, leave one \`asked\` names as put, and ask the rest yourself, once, in the room's language, through the room's bot, naming each in that post's \`asks\`.`,
     devRooms.length > 0
       ? devRoomPostLine(at('/support/master-posts'), devRooms)
       : postLine(at('/support/master-posts'), args.slug, args.threads),

@@ -2134,8 +2134,10 @@ export const SUPPORT_REFUSAL_CODES = [
 	/** A master's post naming a promise to make or to close in a room no master voices: a promise is recorded only in a thread of a voiced room (ISS-1885). */
 	"SUPPORT_PROMISE_NOT_VOICED",
 	"SUPPORT_ASK_NOT_VOICED",
-	/** A master post's `asks` naming no waiting message of its project (ISS-1985). */
+	/** A master post's `asks` naming no waiting message or open question of its project (ISS-1985). */
 	"SUPPORT_ASKS_UNKNOWN",
+	/** A master post's `asks` naming another project's question (ISS-2282 c35). */
+	"SUPPORT_ASKS_OTHER_PROJECT",
 	/** A master post's `settles` the post cannot carry out, each named: no message cited, an unknown or closed question, a choice with no option (ISS-2229). */
 	"SUPPORT_SETTLES_NEEDS_ANSWERS",
 	"SUPPORT_SETTLES_QUESTION_UNKNOWN",
@@ -2618,6 +2620,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_PROMISE_NOT_VOICED: 409,
 	SUPPORT_ASK_NOT_VOICED: 409,
 	SUPPORT_ASKS_UNKNOWN: 404,
+	SUPPORT_ASKS_OTHER_PROJECT: 403,
 	SUPPORT_SETTLES_NEEDS_ANSWERS: 400,
 	SUPPORT_SETTLES_QUESTION_UNKNOWN: 404,
 	SUPPORT_SETTLES_QUESTION_NOT_OPEN: 409,

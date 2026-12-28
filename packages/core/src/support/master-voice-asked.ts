@@ -12,6 +12,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
+import { askableQuestion, QUESTION_ASKED_TOOL } from '../questions/index.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
 import { answeredSince, answerTo } from './master-voice-answered.js';
@@ -47,10 +48,13 @@ export interface AskedOf {
 }
 
 /**
- * The refusal text for an `asks` naming no waiting message of this project's master, else null. Checked
- * before anything is posted, as `closes` is: the id is the one the owed line named.
+ * The refusal for an `asks` naming no waiting message of this project's master and no open question of
+ * this project, else null. Checked before anything is posted, as `closes` is.
  */
-export async function asksRefusal(projectId: string, asks: string): Promise<string | null> {
+export async function asksRefusal(
+  projectId: string,
+  asks: string,
+): Promise<{ code: 'SUPPORT_ASKS_UNKNOWN' | 'SUPPORT_ASKS_OTHER_PROJECT'; detail: string } | null> {
   const [row] = await db
     .select({ id: supportActions.id })
     .from(supportActions)
@@ -62,9 +66,54 @@ export async function asksRefusal(projectId: string, asks: string): Promise<stri
       ),
     )
     .limit(1);
-  return row
-    ? null
-    : `${asks} is no waiting message of this project's master: name the id its owed line listed as \`asks\`. Nothing was posted.`;
+  if (row) return null;
+  const question = await askableQuestion(projectId, asks);
+  if (question === 'open') return null;
+  if (question === 'other_project')
+    return {
+      code: 'SUPPORT_ASKS_OTHER_PROJECT',
+      detail: `${asks} is another project's question: a post names in \`asks\` only an open question of its own project, or a waiting message its owed line listed. Nothing was posted.`,
+    };
+  return {
+    code: 'SUPPORT_ASKS_UNKNOWN',
+    detail:
+      question === 'not_open'
+        ? `${asks} is a question no longer open: an answered or voided question is not put again. Nothing was posted.`
+        : `${asks} is no waiting message of this project's master and no question of this project: name the id its owed line or the open questions line listed as \`asks\`. Nothing was posted.`,
+  };
+}
+
+/**
+ * Records that a delivered master post put an open question to its person (ISS-2282 c35), on the room and
+ * thread the post went to, naming its chat message; the question stays open and unanswered.
+ */
+async function recordQuestionAsked(
+  projectId: string,
+  questionId: string,
+  messageId: string,
+): Promise<void> {
+  const [post] = await db
+    .select({
+      roomId: supportActions.roomId,
+      thread: supportActions.thread,
+      conversationId: supportActions.conversationId,
+    })
+    .from(supportActions)
+    .where(and(eq(supportActions.externalId, messageId), eq(supportActions.tool, 'master_post')))
+    .limit(1);
+  if (!post) return;
+  await insertAction({
+    roomId: post.roomId,
+    projectId,
+    conversationId: post.conversationId,
+    thread: post.thread,
+    kind: 'routed',
+    actorKind: 'core',
+    tool: QUESTION_ASKED_TOOL,
+    input: { of: questionId },
+    output: { messageId },
+    externalId: `question-asked:${questionId}:${messageId}`,
+  });
 }
 
 export async function isOwnThreadOf(asks: string, thread: string | undefined): Promise<boolean> {
@@ -159,6 +208,11 @@ export async function askedNote(
   posted: { ok: boolean; value?: { messageId: string | null; thread?: string; rid?: string } },
 ): Promise<string | undefined> {
   if (!posted.ok || !posted.value || !input.asks) return undefined;
+  if ((await askableQuestion(projectId, input.asks)) === 'open') {
+    if (posted.value.messageId)
+      await recordQuestionAsked(projectId, input.asks, posted.value.messageId);
+    return undefined;
+  }
   const kept = await recordAsked(
     projectId,
     input.asks,

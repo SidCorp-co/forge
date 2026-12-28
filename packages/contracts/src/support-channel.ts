@@ -746,7 +746,9 @@ export const supportMasterPostRequestSchema = z.strictObject({
 	/**
 	 * The waiting message (its id, as the owed line named it) this post asks the person about, in a thread
 	 * other than the message's own (ISS-1985): core records it as asked and waiting, and the owed line stops
-	 * listing it overdue until the person answers or the reminder time passes. It refuses no post.
+	 * listing it overdue until the person answers or the reminder time passes. Or an open Forge question of
+	 * this project the post puts to its person (ISS-2282 c35): the question holds when, where and by which
+	 * message it was asked, and the brief lists it as asked, not to ask again.
 	 */
 	asks: z.uuid().optional(),
 	answers: z.array(z.uuid()).min(1).max(50).optional(),
