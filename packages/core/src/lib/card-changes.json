@@ -1080,7 +1080,7 @@
     "by": "ISS-1251"
   },
   "PUT /api/issues/:id/user-visible": {
-    "hash": "643a06be543338d1",
+    "hash": "c5d9f9031b3bb853",
     "on": "2026-12-28",
     "by": "ISS-2325"
   },

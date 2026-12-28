@@ -119,9 +119,7 @@ describe('an agreed requirement whose issues shipped and whose criteria all pass
     expect(s.waitingOn.rule).toContain('steward-runs?subject=');
   });
 
-  // ISS-2096 c29 (FB-1678): the retry an hour after a failed check was told only by the refusal of
-  // start-delivery; the standing read "finish its check" with no failure and no time
-  it('says the last check failed and when the next one starts, due then', () => {
+  it('says the last check failed and when the next one starts, due then (ISS-2096 c29, FB-1678)', () => {
     const lastTry = {
       state: 'failed' as const,
       at: '2026-09-27T22:00:00.000Z',
@@ -135,7 +133,7 @@ describe('an agreed requirement whose issues shipped and whose criteria all pass
       dueAt: '2026-09-27T23:00:00.000Z',
     });
     expect(s.waitingOn.rule).toContain(
-      'its last check ended failed at 2026-09-27T22:00:00.000Z: intake_check: the turn did not finish: timeout',
+      'last check ended failed at 2026-09-27T22:00:00.000Z: intake_check: the turn did not finish: timeout',
     );
     expect(s.waitingOn.rule).toContain('steward-runs?subject=');
   });

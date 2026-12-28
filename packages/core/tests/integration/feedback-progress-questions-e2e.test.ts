@@ -152,9 +152,7 @@ describe('a feedback item always says whether work runs and when it is done', ()
     expect(p.estimate).toMatchObject({ kind: 'none', reason: 'no_issues' });
   });
 
-  // ISS-2096 c8: once the requirement is agreed, the issue cut for it links to it, and the
-  // requester's item shows that requirement and the issue cut for it
-  it('shows the issue cut for the agreed requirement it routed to, linked to that requirement', async () => {
+  it('shows the issue cut for the agreed requirement it routed to, linked to it (ISS-2096 c8)', async () => {
     const other = await file('The board forgets which column was sorted');
     const req = ok(
       await say('owner', 'POST', at('/requirements'), {

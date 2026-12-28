@@ -340,10 +340,6 @@ async function attemptOf(tx: Tx, row: CheckedRow): Promise<DeliveryCheckAttempt 
   };
 }
 
-/**
- * The last try of each of `ids` whose check is owed, where it ended failed or skipped and nothing is
- * taking it since (ISS-2096 c29, FB-1678): the standing says so and when the sweep starts the next.
- */
 async function lastTriesOf(ids: readonly string[]): Promise<Map<string, DeliveryLastTry>> {
   if (ids.length === 0) return new Map();
   const rows = rowsOf<{

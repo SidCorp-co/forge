@@ -2171,7 +2171,7 @@ export const SAID = {
 		en: "start refused until the steward's check ends; runs at GET /api/projects/:id/steward-runs?subject=REQ-n",
 	},
 	"requirements.rule.deliveryCheckFailed": {
-		en: "start refused until the steward's check ends; its last check ended {state} at {ended}: {why}; runs at GET /api/projects/:id/steward-runs?subject=REQ-n",
+		en: "last check ended {state} at {ended}: {why}; runs at GET /api/projects/:id/steward-runs?subject=REQ-n",
 		vars: { state: "code", ended: "instant", why: "text" },
 	},
 	"requirements.rule.heldByDecision": {

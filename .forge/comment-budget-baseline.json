@@ -2806,7 +2806,6 @@
     "packages/core/src/steward-notes/service.ts": 7,
     "packages/core/src/steward-notes/store.ts": 13,
     "packages/core/src/steward-notes/tool.ts": 3,
-    "packages/core/src/steward-notes/vet.test.ts": 2,
     "packages/core/src/steward-notes/vet.ts": 11,
     "packages/core/src/steward-ports.ts": 8,
     "packages/core/src/steward/account.ts": 8,

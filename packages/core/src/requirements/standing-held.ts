@@ -19,11 +19,9 @@ export interface DeliveryHold {
   person: boolean;
   /** The steward's check is owed and unfinished (`REQUIREMENT_UNCHECKED`). */
   unchecked: boolean;
-  /** Where the check is owed and nothing is taking it: its last try, which ended without finishing. */
   lastTry: DeliveryLastTry | null;
 }
 
-/** A check that ended failed or skipped, and when the standing sweep starts the next one (`CHECK_RETRY_MS`). */
 export interface DeliveryLastTry {
   state: 'failed' | 'skipped';
   at: string;
@@ -72,7 +70,7 @@ export function heldTurn(
           ? say('requirements.rule.deliveryCheckFailed', {
               state: tried.state,
               ended: tried.at,
-              why: tried.why ?? 'no reason recorded',
+              why: tried.why ?? 'none recorded',
             })
           : say('requirements.rule.deliveryUnchecked'),
       },

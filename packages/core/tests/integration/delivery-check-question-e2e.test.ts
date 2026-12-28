@@ -371,7 +371,6 @@ describe('a check finishes on its own, and one owed is taken (FB-548)', () => {
               now() - interval '20 minutes', now() - interval '10 minutes')`);
     const refused = await say('POST', `/requirements/${req.key}/start-delivery`, {});
     expect(refusalsOf(refused)[0]?.detail).toMatch(/the turn did not finish/);
-    // ISS-2096 c29 (FB-1678): the standing says the last try failed and when the next one starts
     const [ended] = await rows<{ at: Date }>(sql`
       SELECT ended_at AS at FROM steward_runs WHERE subject_id = ${req.id} AND state = 'failed'`);
     const next = new Date(new Date(ended?.at ?? 0).getTime() + 60 * 60_000).toISOString();

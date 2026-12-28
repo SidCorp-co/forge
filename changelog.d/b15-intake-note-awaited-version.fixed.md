@@ -1,1 +1,1 @@
-**A steward note can cite the version an item waits to have cut.** A requirement whose landed issue waits on "cut 1.36.0" took no note before that release existed, so its steward check never finished. Any other version no release holds is still refused.
+**A steward note can cite the version its item waits to have cut.** A requirement waiting on "cut 1.36.0" took no note before that release existed, so its check never finished.

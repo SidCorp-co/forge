@@ -33,10 +33,6 @@ const shown = (v: unknown) => (v === null ? 'null' : JSON.stringify(v));
 export const claimsOfStanding = (s: ItemStanding): StewardClaims =>
   claimsOf(basisFieldsOf({ ...s, waitingOn: s.waitingOn }));
 
-/**
- * A release cite naming the version the standing itself waits to be cut (ISS-2096 c28, FB-1678): no
- * release holds it yet, and the note must cite it all the same.
- */
 const awaitedVersion = (c: StewardCite, s: ItemStanding) =>
   c.kind === 'release' && s.waitingOn.ref !== null && c.ref === s.waitingOn.ref;
 

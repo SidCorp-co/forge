@@ -1,1 +1,1 @@
-**The master's marking of an issue no user sees is taught for every open issue.** The user-visible and product debt cards and the product debt guide say: a parked issue is marked from the master's own session; any other is marked under a run declared in a role that does not build, named in the call, then closed.
+**How a master marks an issue no user sees is taught for every open issue.** Parked: from its own session. Any other: under a run declared in a role that does not build, then closed.

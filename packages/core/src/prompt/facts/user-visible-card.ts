@@ -16,9 +16,9 @@ export const USER_VISIBLE_CARD = card('PUT /api/issues/:id/user-visible', 'issue
     },
     {
       when: 'You are the project master and mark an issue from your box',
-      do: 'On a parked issue (`needs_info` or `on_hold`), which no run can be declared over, send `run: "master"` from your own session. On any other open issue, a draft included, declare a run over it in a role that does not build (`forge-runner run declare --issue ISS-n --role reviewer`), name that run as `run` in the call, then close the run (`forge-runner run close <run>`).',
+      do: 'On a parked issue (`needs_info`, `on_hold`) send `run: "master"` from your own session. On any other open issue, a draft included, declare a run over it in a role that does not build, name that run as `run` in the call, then close the run.',
       watch:
-        '`run: "master"` on an issue that is not parked is refused `USER_VISIBLE_RUN_UNKNOWN`, and a run declared `--role runner` is refused `USER_VISIBLE_BY_BUILDER`',
+        '`run: "master"` off a parked issue is refused `USER_VISIBLE_RUN_UNKNOWN`. Declare with `forge-runner run declare --project <slug> --issue ISS-n --role reviewer --worktree <tree>`, close with `forge-runner run close <run>`',
       for: ['master'],
     },
   ],

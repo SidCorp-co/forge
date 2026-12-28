@@ -106,10 +106,7 @@ describe('the steward note vet', () => {
   });
 });
 
-// ISS-2096 c28 (FB-1678): an agreed requirement whose landed issue waits on "cut 1.36.0", a version no
-// release holds yet, refused every note: the version cited named no record, and leaving it out
-// missed the citation the standing requires, so the steward's check of it could never end done.
-describe('a note on an item waiting for a version not cut yet', () => {
+describe('a note on an item waiting for a version not cut yet (ISS-2096 c28, FB-1678)', () => {
   const cutWait = waitingOn(
     'agent',
     {
