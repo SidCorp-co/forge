@@ -84,7 +84,7 @@ export async function supportTurnsOf(viewer: string, projectId: string): Promise
 }
 
 const THREAD_READ =
-  "This route lists each room's turn and reads no room or thread: a master reads a thread's recent posts, one where nothing is owed included, with GET /api/projects/:id/support/master-posts/threads/:thread?rid=<room>.";
+  "This route lists each room's turn and reads no room or thread: a thread's recent posts, one where nothing is owed included, are read at GET /api/projects/:id/support/master-posts/threads/:thread?rid=<room>.";
 
 export const turnsQuery = zValidator(
   'query',
