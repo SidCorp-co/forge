@@ -9,7 +9,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
-import { requiresOnResolved } from '../permissions/index.js';
+import { requiresOnParam } from '../permissions/index.js';
 import { checkHoldings } from './check.js';
 import { readHeldAsks } from './held-asks.js';
 
@@ -26,7 +26,7 @@ capabilityRoutes.use('/:id/capabilities/*', requireAuth(), assertEmailVerified()
 capabilityRoutes.post(
   '/:id/capabilities/check',
   projectParam,
-  requiresOnResolved('project.read', 'the project the path names'),
+  requiresOnParam('project.read', 'id'),
   strictBody(capabilityCheckRequestSchema, CAPABILITY_CHECK_SHAPE),
   async (c) => {
     const { want, kind } = c.req.valid('json');
@@ -48,7 +48,7 @@ const heldAsksQuery = z.strictObject({
 capabilityRoutes.get(
   '/:id/capabilities/held-asks',
   projectParam,
-  requiresOnResolved('project.read', 'the project the path names'),
+  requiresOnParam('project.read', 'id'),
   zValidator('query', heldAsksQuery, invalid('invalid query: ?days=<1..90>, 14 when omitted')),
   async (c) =>
     c.json({
