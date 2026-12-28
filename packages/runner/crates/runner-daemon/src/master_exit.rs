@@ -35,8 +35,6 @@ pub struct HeldRun {
     /// core's (`devices/run-verdict.ts:subagentOver`): a pane ended over a run
     /// whose subagent is over ends no work, and its successor inherits the run.
     pub subagent: subagent_end::Evidence,
-    /// Declared under a boot this box has since rebooted out of, so its
-    /// subagent ended with that boot; core reads it over (ISS-2284).
     pub boot_ended: bool,
 }
 
@@ -57,8 +55,7 @@ pub enum Holding {
     Unknown(String),
 }
 
-/// The runs a project's master holds, from the `masters` row that names it,
-/// each marked where it was declared under a boot other than `this_boot`.
+/// The runs a project's master holds, from the `masters` row that names it.
 pub fn holding(
     ledger: &Ledger,
     row: Option<&MasterRow>,
@@ -152,8 +149,6 @@ mod tests {
             .unwrap();
     }
 
-    // FB-1710 / ISS-2284 c87, sid-xeon-1 2026-12-28: four runs declared before the reboot, each
-    // ended by box, held the drained forge pane's successor; the box sent them as any other run.
     #[test]
     fn a_run_declared_under_a_boot_the_box_rebooted_out_of_is_marked_and_one_on_this_boot_is_not() {
         let dir = std::env::temp_dir().join(format!("forge-held-{}", uuid::Uuid::new_v4()));
