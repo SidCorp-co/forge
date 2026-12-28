@@ -118,8 +118,7 @@ export function paramsOf(action, params, table) {
 
 /**
  * What a `set_env` changes: `env` sets, `unset` removes by name, at least one of the two, and a name
- * in both is refused so one command never says two things about a variable. A `secret://<name>` value
- * becomes the secret the machine holds (held-secrets.mjs) before any driver writes. Returns both.
+ * in both is refused; a `secret://<name>` value becomes the value the machine holds before any write.
  */
 export function envChangeOf(p, ctx) {
   const unset = p.unset ?? [];
