@@ -191,7 +191,7 @@ const dockerActionsRaw = {
   // The values go to that file (mode 0600) and nowhere else: results and history carry names only.
   async set_env(ctx) {
     const p = paramsOf('set_env', ctx.params, { ...T, env: ['env', false], unset: ['unset', false] });
-    const change = envChangeOf(p);
+    const change = envChangeOf(p, ctx);
     if (!ctx.server.scope) throw unsupported('docker', 'set_env');
     targetAllowed(ctx.server, p.target);
     if (!ctx.server.envDir) {

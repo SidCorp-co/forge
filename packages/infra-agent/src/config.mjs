@@ -27,6 +27,8 @@
 //                          // the team token (by env NAME) and the docker socket, makes only calls on the listed application
 //                          // uuids, and `exec` is docker exec into those applications' own containers
 //       }
+//       // a docker, k8s or coolify machine may add "secrets": { "hub-db-pw": "HUB_DB_PW" }: a set_env value
+//       // secret://hub-db-pw is then the value of HUB_DB_PW in the env file (held-secrets.mjs)
 //     }]
 //   }
 //   // app_token grants of Coolify machines (deploy and logs of the named apps only) need no config key: the grantee calls core,
@@ -62,6 +64,7 @@
 
 import { readFileSync } from 'node:fs';
 import { dataReadsFault } from './data-reads.mjs';
+import { heldSecretsFault } from './held-secrets.mjs';
 import { commandTableFault } from './scripts.mjs';
 import { SERVER_ENVIRONMENTS, SERVER_KINDS } from './vocabulary.mjs';
 
@@ -237,6 +240,11 @@ export function parseConfig(raw) {
     const servers = Object.fromEntries(
       Object.entries(p.servers).map(([name, s]) => [name, withDockerHost(serverOf(`${where}.servers.${name}`, name, s), dockerHost)]),
     );
+    const tokens = [p.tokenEnv, ...Object.values(servers).map((s) => s.tokenEnv).filter(Boolean)];
+    for (const [name, s] of Object.entries(servers)) {
+      const fault = heldSecretsFault(s, `${where}.servers.${name}`, tokens);
+      if (fault) fail(fault[0], fault[1]);
+    }
     return { id: p.id, tokenEnv: p.tokenEnv, servers };
   });
   return { coreUrl: raw.coreUrl.replace(/\/$/, ''), pollSeconds, projects, ...(dockerHost ? { dockerHost } : {}) };
