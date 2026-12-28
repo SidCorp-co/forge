@@ -62,7 +62,7 @@ export const WORKFLOW_REST_CARDS = {
       'Writing a revision nobody needed, or removing a correct build link, to clear the count.',
     family: 'design',
     audience: ['master', 'run'],
-    scenarios: [],
+    scenarios: ['a deploy fix kept the message-list design in product debt: FB-1693'],
   },
   'POST /api/projects/:id/workflows/:workflow/observations': {
     purpose:

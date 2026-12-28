@@ -35,6 +35,16 @@ export const PRODUCT_SCENARIOS: readonly CardScenario[] = [
     ],
   },
   {
+    name: 'a deploy fix kept the message-list design in product debt: FB-1693',
+    card: 'POST /api/projects/:id/workflows/:workflow/unchanged',
+    source:
+      'FB-1693 (sidcorp-mail ISS-11, 2026-12-28): a deploy fix delivered the requirement the design links',
+    situation: 'A landed issue of a requirement a design links changed none of the design’s steps',
+    bad: 'no door cleared it, and a revision nobody needed was the only way',
+    good: 'record it naming the issue and the reason',
+    teaches: [/record it naming the issue and the reason/i, /Writing a revision nobody needed/i],
+  },
+  {
     name: 'REQ-75 revised with only the reworded BC-12, which would retire 37 criteria',
     card: 'requirements.revise',
     source: `REQ-75, 2026-11-01; ISS-855, ISS-856, ISS-865; ${WINDOW}: 47 of 146 refused`,
