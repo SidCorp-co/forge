@@ -12,7 +12,12 @@ import { PAT_GRANT_EPOCH } from '../../src/credentials/pat-permissions.js';
 import { app } from '../../src/index.js';
 import { api, patToken } from '../helpers/api.js';
 import { createTestDevice, createTestProject, rows } from '../helpers/factories.js';
-import { supportMaster } from '../helpers/support-master.js';
+import {
+  declarePaneSeats,
+  endRunUnderMaster,
+  openRunUnderMaster,
+  supportMaster,
+} from '../helpers/support-master.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-secret-link.ts
@@ -34,6 +39,7 @@ let strayId = '';
 let straySlug = '';
 let thread = '';
 let token = '';
+let masterBox = '';
 const SECRET = 'sk_test_the_master_never_reads_this_41c9';
 
 const door = (projectId: string) => `/api/projects/${projectId}/support/master-secret-links`;
@@ -88,7 +94,7 @@ beforeAll(async () => {
   });
   await testingProfile(hubId, 'secret://testing/hub-admin');
   await testingProfile(w.projectId, 'secret://testing/home-admin');
-  token = (await supportMaster(hubId)).token;
+  ({ token, deviceId: masterBox } = await supportMaster(hubId));
 });
 
 afterAll(async () => {
@@ -245,5 +251,61 @@ describe('a master asks for a credential in a room it voices', () => {
     const all = await rows(sql`SELECT input::text, output::text FROM support_actions`);
     expect(JSON.stringify(all)).not.toContain(SECRET);
     expect(JSON.stringify(made.body)).not.toContain(SECRET);
+  });
+});
+
+describe('a master pane with runs open under it', () => {
+  // ISS-2095 r3: a run's subagent calling from outside its own checkout names no run; while runs are
+  // open under the master, only a call naming the pane's lead seat is the master's
+  it('gives the master seat to the pane’s lead alone while a run is open under it', async () => {
+    const notes = (headers: Record<string, string>) =>
+      api(
+        token,
+        'POST',
+        `/api/projects/${hubId}/support/master-notes`,
+        { rid: w.chat?.rid, text: 'a note' },
+        headers,
+      );
+    const context = (headers: Record<string, string>) =>
+      api(
+        token,
+        'GET',
+        `/api/projects/${hubId}/support/context?rid=${w.chat?.rid}`,
+        undefined,
+        headers,
+      );
+    const run = await openRunUnderMaster(hubId, masterBox);
+    try {
+      const before = await context({});
+      expect(['runner predating pane seats', before.status]).toEqual([
+        'runner predating pane seats',
+        200,
+      ]);
+
+      await declarePaneSeats(masterBox);
+      for (const [who, headers] of [
+        ['a call naming no seat', {}],
+        ['a subagent of the pane', { 'x-forge-seat': 'subagent' }],
+        ['a seat no pane names', { 'x-forge-seat': 'master' }],
+        ['the lead naming a run', { 'x-forge-seat': 'lead', 'x-forge-run': run }],
+      ] as const) {
+        const res = await notes(headers);
+        expect([who, res.status, refusalCodes(res.body)]).toEqual([
+          who,
+          403,
+          ['SUPPORT_MASTER_SEAT_REQUIRED'],
+        ]);
+      }
+      const unseated = JSON.stringify((await notes({})).body);
+      expect(unseated).toContain(`1 run(s) are open under the master (${run})`);
+      expect(unseated).toContain('forge-runner api');
+
+      const lead = await context({ 'x-forge-seat': 'lead' });
+      expect(['the pane’s lead', lead.status]).toEqual(['the pane’s lead', 200]);
+    } finally {
+      await endRunUnderMaster(run);
+    }
+    const after = await context({});
+    expect(['no run open', after.status]).toEqual(['no run open', 200]);
   });
 });

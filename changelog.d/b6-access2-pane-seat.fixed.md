@@ -1,0 +1,1 @@
+**A run cannot act as its master by calling from outside its own checkout.** While runs are open under a master, on a box whose runner names each call's pane seat, only the master pane's own calls (`x-forge-seat: lead`) hold the master's doors; a subagent's call, or one naming no seat, is refused by name.

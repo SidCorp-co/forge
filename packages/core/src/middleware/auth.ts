@@ -1,6 +1,6 @@
 import { JOB_ACT_HEADER } from '@forge/contracts/jobs';
 import type { ActorAgency } from '@forge/contracts/permissions';
-import { RUN_CONTEXT_RUN_HEADER } from '@forge/contracts/run-context';
+import { RUN_CONTEXT_RUN_HEADER, RUN_CONTEXT_SEAT_HEADER } from '@forge/contracts/run-context';
 import { eq } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -120,6 +120,7 @@ async function admitPat(
   const seat = await callerSeatOf(principal, {
     job: c.req.header(JOB_ACT_HEADER),
     run: c.req.header(RUN_CONTEXT_RUN_HEADER),
+    seat: c.req.header(RUN_CONTEXT_SEAT_HEADER),
   });
   return runWithPatScope(seat ? { ...scope, seat } : scope, async () => {
     // a chat credential's write is held, passed or refused here, before any route sees it (REQ-30 BC-4)

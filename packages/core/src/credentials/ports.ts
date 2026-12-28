@@ -29,7 +29,7 @@ interface CredentialsPorts {
   /** The seat an agent's token arrived from (`permissions/caller-seat.ts:callerSeatOf`, ISS-2095). */
   callerSeatOf(
     caller: PatPrincipal,
-    said: { job: string | undefined; run: string | undefined },
+    said: { job: string | undefined; run: string | undefined; seat?: string | undefined },
   ): Promise<CallerSeat | undefined>;
 }
 

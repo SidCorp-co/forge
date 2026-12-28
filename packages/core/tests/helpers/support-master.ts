@@ -34,9 +34,70 @@ export async function placedMasterToken(
 }
 
 /** The project's master: its own agent, placed on a box of its own. */
-export async function supportMaster(projectId: string): Promise<{ userId: string; token: string }> {
+export async function supportMaster(
+  projectId: string,
+): Promise<{ userId: string; token: string; deviceId: string }> {
   const { db } = await import('../../src/db/client.js');
   const { resolveProjectHandle } = await import('../../src/conversations/index.js');
   const handle = await db.transaction((tx) => resolveProjectHandle(tx, projectId));
-  return { userId: handle.userId, token: await placedMasterToken(handle.userId, projectId) };
+  const deviceId = await createTestDevice(handle.userId);
+  return {
+    userId: handle.userId,
+    token: await placedMasterToken(handle.userId, projectId, deviceId),
+    deviceId,
+  };
+}
+
+/** A run declared under the box's live master of `projectId`, still open; its session id. */
+export async function openRunUnderMaster(projectId: string, deviceId: string): Promise<string> {
+  const { RUN_SESSION_KIND } = await import('@forge/contracts/agent-sessions');
+  const { db } = await import('../../src/db/client.js');
+  const { insertSessionRow } = await import('../../src/agent-sessions/index.js');
+  const { insertOneShotRun } = await import('../../src/pipeline/index.js');
+  const { liveMasterSessionOf } = await import('../../src/devices/index.js');
+  const master = await liveMasterSessionOf({ deviceId, projectId });
+  return db.transaction(async (tx) => {
+    const run = await insertOneShotRun(tx, {
+      projectId,
+      kind: 'system',
+      metadata: { type: RUN_SESSION_KIND, deviceId },
+    });
+    const row = await insertSessionRow(tx, {
+      projectId,
+      deviceId,
+      pipelineRunId: run.id,
+      title: 'run: a builder',
+      kind: RUN_SESSION_KIND,
+      parentSessionId: master,
+      status: 'running',
+      startedAt: new Date(),
+      lastHeartbeatAt: new Date(),
+    });
+    return row.id;
+  });
+}
+
+/** The run ends, through the kernel transition a box's close takes. */
+export async function endRunUnderMaster(sessionId: string): Promise<void> {
+  const { eq } = await import('drizzle-orm');
+  const { db } = await import('../../src/db/client.js');
+  const { agentSessions } = await import('../../src/db/schema.js');
+  const { transitionSessions } = await import('../../src/agent-sessions/index.js');
+  await transitionSessions(db, {
+    to: 'completed',
+    set: { updatedAt: new Date() },
+    where: eq(agentSessions.id, sessionId),
+    reason: 'run_session_closed',
+    actor: { type: 'system' },
+    source: 'test',
+  });
+}
+
+/** The box's runner declares that its panes name their seat on every call (`paneSeats`). */
+export async function declarePaneSeats(deviceId: string): Promise<void> {
+  const { sql } = await import('drizzle-orm');
+  const { db } = await import('../../src/db/client.js');
+  await db.execute(sql`UPDATE devices
+    SET capabilities = coalesce(capabilities, '{}'::jsonb) || '{"paneSeats": true}'::jsonb
+    WHERE id = ${deviceId}::uuid`);
 }

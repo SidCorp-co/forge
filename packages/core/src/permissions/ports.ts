@@ -17,8 +17,12 @@ interface PermissionsPorts {
   agentAccountsAmong(userIds: readonly string[], executor?: Tx): Promise<Set<string>>;
   /** The project's gate profile (`project-config:readGateProfile`). */
   gateProfileOf(projectId: string): Promise<GateProfile>;
-  /** The live resident master session of a project on a box, or null (`devices`). */
-  liveMasterSessionOf(args: { deviceId: string; projectId: string }): Promise<string | null>;
+  /** The live master pane of a project on a box: its session, open runs and seat speech, or null (`devices`). */
+  masterPaneOf(args: { deviceId: string; projectId: string }): Promise<{
+    sessionId: string;
+    openRuns: string[];
+    speaksSeats: boolean;
+  } | null>;
   /** The job a call names, or null where none has that id (`jobs`). */
   jobOf(jobId: string): Promise<{ type: string; projectId: string; status: string } | null>;
 }

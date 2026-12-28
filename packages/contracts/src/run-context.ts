@@ -50,6 +50,22 @@ export interface RunContextSource {
  */
 export const RUN_CONTEXT_RUN_HEADER = "x-forge-run";
 
+/**
+ * The header a call made in a box's placed pane names its seat by (ISS-2095): `lead` for the pane's
+ * own session, `subagent` for a subagent working inside it. The box's `PreToolUse` hook reads which
+ * one made the tool call (a subagent's payload carries its `agent_id`), and `forge-runner api` sends
+ * what it said; one checkout credential serves both, so nothing else tells them apart.
+ */
+export const RUN_CONTEXT_SEAT_HEADER = "x-forge-seat";
+export const PANE_SEATS = ["lead", "subagent"] as const;
+export type PaneSeat = (typeof PANE_SEATS)[number];
+
+/**
+ * The device capability a runner declares once its panes name their seat on every call
+ * (`capabilities.paneSeats: true`): a call on that box naming none did not come through its pane.
+ */
+export const PANE_SEATS_CAPABILITY = "paneSeats";
+
 /** The text of a source as a revision, where the read carried no timestamp. */
 export const RUN_CONTEXT_DIGEST_PREFIX = "sha256:";
 
