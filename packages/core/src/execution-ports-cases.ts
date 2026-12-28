@@ -9,6 +9,7 @@ import { idleStretchOf } from './idle-master-sweep.js';
 import { parksAnsweredByComment, staleIssuesOf, unaskedPersonWaitsOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import { heldEventsOf, type MastersPorts } from './masters/index.js';
+import { readGateProfile } from './project-config/index.js';
 import { questionsOwedToPerson } from './questions/index.js';
 import {
   masterProductDebtOwed,
@@ -78,8 +79,11 @@ export const casesOwedPorts: Pick<
       parkUnasked: s.parkUnasked,
     })),
   personQuestionsOwed: (projectId) => questionsOwedToPerson(projectId),
-  unaskedWaitsOwed: async (projectId) =>
-    (await unaskedPersonWaitsOf(projectId)).map((u) => ({
+  unaskedWaitsOwed: async (projectId) => {
+    const waits = await unaskedPersonWaitsOf(projectId);
+    const profile = waits.length > 0 ? await readGateProfile(projectId) : undefined;
+    return waits.map((u) => ({
+      profile,
       issueId: u.issueId,
       key: u.key,
       status: u.status,
@@ -87,7 +91,8 @@ export const casesOwedPorts: Pick<
       hours: u.hours,
       since: u.since,
       rule: u.rule,
-    })),
+    }));
+  },
   ruleFindingsOwed: async (projectId) =>
     ruleFindingsOwed(projectId, await readRuleLedgerCheck(projectId)),
 };

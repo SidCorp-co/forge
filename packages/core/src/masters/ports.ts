@@ -1,5 +1,5 @@
 import type { FeedbackConfirmWaitMetView } from '@forge/contracts/feedback';
-import type { ResolvedGate } from '@forge/contracts/gate-profiles';
+import type { GateProfile, ResolvedGate } from '@forge/contracts/gate-profiles';
 import type { MasterMode } from '@forge/contracts/master-mode';
 import type { AnswerResume } from '@forge/contracts/questions';
 import type { ReleaseNamer } from '@forge/contracts/release-naming';
@@ -196,6 +196,8 @@ export interface StaleWorkOwed {
 
 /** A row waiting on a named person nobody asked (REQ-130 BC-8): the rule it names is `person-wait-unasked`. */
 export interface UnaskedWaitOwed {
+  /** Its project's gate profile, which decides whether a question to the person is taken (ISS-2283 c119). */
+  profile?: GateProfile;
   issueId: string;
   key: string;
   status: string;
