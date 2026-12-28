@@ -1,6 +1,4 @@
-// The list of what a project's product debt counts (ISS-2336, ISS-2325 c1): its figures at a glance,
-// then each group shut to its label and count, its items oldest first with their dates, and a design's
-// landed issues opening in a drawer. A long group reads its next page on demand.
+// What product debt counts (ISS-2336): each group shut to its count, a design's issues in a drawer.
 
 import {
   PRODUCT_DEBT_GROUPS,
@@ -19,7 +17,7 @@ import { feedbackHref } from "@/lib/routes/feedback";
 import { issueHref } from "@/lib/routes/issues";
 import { requirementHref } from "@/lib/routes/requirements";
 import { workflowHref } from "@/lib/routes/workflows";
-import { useProductDebt, useProductDebtPage } from "../hooks";
+import { useProductDebt, useProductDebtPage } from "../product-debt-hooks";
 
 const ROW = "flex flex-wrap items-baseline gap-x-3 border-b border-line-subtle px-5 py-2 text-13";
 const TITLE_LINK = "min-w-0 flex-1 text-fg hover:text-link hover:underline";
@@ -89,7 +87,6 @@ function Items({ slug, group, items }: { slug: string; group: ProductDebtGroupNa
   );
 }
 
-/** One page past the first, then its own next page, each read on demand. */
 function MorePage({ projectId, slug, group, offset }: { projectId: string; slug: string; group: ProductDebtGroupName; offset: number }) {
   const q = useProductDebtPage(projectId, group, offset);
   const page = q.data?.groups[group];

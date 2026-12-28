@@ -1,4 +1,4 @@
-// @direct-test-of packages/web-v2/src/features/project-status/hooks.ts
+// @direct-test-of packages/web-v2/src/features/project-status/product-debt-hooks.ts
 // @direct-test-of packages/web-v2/src/features/project-status/api.ts
 // @direct-test-of packages/web-v2/src/routes/_workspace/projects/$slug/product-debt/index.tsx
 import type { ProductDebtList } from "@forge/contracts/product-debt";

@@ -172,7 +172,6 @@ const CARDS = {
     ],
     practice: ['A group’s count is the status figure; more.next reads the rest of a long group.'],
     example: { projectId: '<project uuid>', group: 'issues', limit: 20 },
-    // FB-1651: an agent told to clear the debt searched feedback, issues and designs by hand
     redFlag:
       'Searching feedback, issues, requirements and designs by hand to guess what the debt counts.',
     family: 'product.status',

@@ -112,10 +112,6 @@ issueUserVisibleRoutes.put(
   },
 );
 
-/**
- * The master's own session marks only a parked issue, and only while no building run holds the issue's
- * lease on the box (ISS-2325 c3): on a working issue it declares a run as the master instead.
- */
 async function refuseMasterOffPark(issue: { id: string; projectId: string }, box: string) {
   if (!(await isParked(issue.id))) {
     throw refuse(

@@ -1,6 +1,5 @@
 
 import { PROJECT_STATUS_DAYS_DEFAULT } from "@forge/contracts/project-status";
-import type { ProductDebtGroupName } from "@forge/contracts/product-debt";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { readOf, useWrite } from "@/lib/api/query-kit";
 import { saveFile } from "@/lib/utils/save-file";
@@ -12,18 +11,6 @@ const PROJECT_STATUS_ROOT = ["project-status"] as const;
 
 export const useProjectStatus = (projectId: string | undefined, days: number = PROJECT_STATUS_DAYS_DEFAULT) =>
   useQuery(readOf([...PROJECT_STATUS_ROOT, projectId, days], () => projectStatusApi.read(projectId as string, days)));
-
-/** The items product debt counts, every group's first page. */
-export const useProductDebt = (projectId: string | undefined) =>
-  useQuery(readOf([...PROJECT_STATUS_ROOT, projectId, "product-debt"], () => projectStatusApi.productDebt(projectId as string)));
-
-/** One group's next page, read only once asked for. */
-export const useProductDebtPage = (projectId: string, group: ProductDebtGroupName, offset: number | null) =>
-  useQuery(
-    readOf([...PROJECT_STATUS_ROOT, projectId, "product-debt", group, offset ?? undefined], () =>
-      projectStatusApi.productDebt(projectId, { group, offset: offset ?? 0 }),
-    ),
-  );
 
 export const useStatusReports = (projectId: string) => useQuery(readOf([...STATUS_REPORTS_ROOT, projectId], () => projectStatusApi.reports(projectId)));
 

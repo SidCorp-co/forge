@@ -114,12 +114,10 @@ describe('product debt over the real records', () => {
       VALUES (${wf}::uuid, ${projectId}::uuid, 'checkout', 'flow', 1, '{}'::jsonb, ${userId}::uuid, now() - interval '2 days')`);
     await db.execute(sql`INSERT INTO workflow_builds (issue_id, workflow_id, project_id, linked_by_user)
       VALUES (${issueId}::uuid, ${wf}::uuid, ${projectId}::uuid, ${userId}::uuid)`);
-    // a build linked before it landed built the design as it stood: no debt (FB-1653)
     expect(await readProductDebt(projectId)).toMatchObject({ workflowsNotUpdated: 0, total: 2 });
     await db.execute(
       sql`UPDATE issues SET merged_at = now() - interval '1 day' WHERE id = ${issueId}::uuid`,
     );
-    // landed a day ago, linked now: the link was made after the landing, a change the design never drew
     expect(await readProductDebt(projectId)).toMatchObject({ workflowsNotUpdated: 1, total: 3 });
     await db.execute(
       sql`UPDATE project_workflows SET updated_at = now() + interval '1 minute' WHERE id = ${wf}::uuid`,

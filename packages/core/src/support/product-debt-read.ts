@@ -1,6 +1,4 @@
-// The counts behind a project's product debt (`product-debt.ts`), and the items they count
-// (`product-debt-list.ts`), read from the feedback, issue, requirement and workflow records. Each
-// group's condition is written once here, so a count and its list cannot drift apart (ISS-2336).
+// The counts behind product debt; each group's condition is written once, for its count and its list.
 
 import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { and, count, eq, isNull, notInArray, type SQL, sql } from 'drizzle-orm';
@@ -34,7 +32,6 @@ export const openIssues = (projectId: string): SQL =>
     isNull(issues.archivedAt),
   ) as SQL;
 
-/** An issue marked not user-visible needs no requirement (REQ-137 BC-1): unmarked still counts. */
 export const unlinkedIssues = (projectId: string): SQL =>
   and(
     openIssues(projectId),
@@ -45,14 +42,7 @@ export const unlinkedIssues = (projectId: string): SQL =>
 export const draftRequirements = (projectId: string): SQL =>
   and(eq(requirements.projectId, projectId), eq(requirements.status, 'draft')) as SQL;
 
-/**
- * Each landed issue that changed a design's flow after the design's last update (FB-1653), one row
- * per design and issue. An issue changes the flows it was not drawn into: one linked as a build after
- * it landed, or one delivering a requirement the design is linked to, with no build link and not the
- * issue a revision of the design was drawn under. A build linked before its landing built the design
- * as it stood (the workflow-design guide's order), so it counts nowhere; whether the code still
- * matches is the design's health, not debt.
- */
+// A landed issue a design was not drawn for (FB-1653): a build linked after it landed, or one of a linked requirement.
 export const staleTouches = (projectId: string): SQL => sql`
   SELECT t.workflow_id, t.issue_id, t.via, t.requirement_id, t.linked_at, t.merged_at
   FROM (

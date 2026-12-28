@@ -1,6 +1,4 @@
-// A build link made by mistake is removed with a reason (ISS-2335): the row goes, so the design's
-// build list, its health, the design handed to the issue's run and product debt stop reading it at
-// once, and a core decision on the issue keeps who removed it, when, from which design and why.
+// A mistaken build link is removed with its reason, kept as a core decision on the issue (ISS-2335).
 
 import { db } from '../db/client.js';
 import { resolveIssueRouteRef, writeCoreRecord } from '../issues/index.js';

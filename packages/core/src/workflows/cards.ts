@@ -39,7 +39,6 @@ export const WORKFLOW_REST_CARDS = {
       'The removal is kept as a decision on the issue: who removed it, when, from which design and why.',
     ],
     example: { issue: 'ISS-104', reason: 'It builds the site screens, not this design.' },
-    // FB-1650: a mistaken link kept a design in product debt, cleared only by a revision nobody needed
     redFlag:
       'Revising a design or recording an observation only to clear a link that was a mistake.',
     family: 'design',

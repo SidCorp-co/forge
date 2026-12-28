@@ -492,7 +492,6 @@ export async function setBuildSteps(
   await tx.update(workflowBuilds).set(set).where(eq(workflowBuilds.issueId, issueId));
 }
 
-/** Removes an issue's link to the workflow it builds; answers the link removed, or null where it held none to that workflow. */
 export async function unlinkBuild(
   tx: Tx,
   issueId: string,

@@ -15,7 +15,6 @@ export interface ProductDebtFacts {
   feedbackOpen: number;
   feedbackUnlinked: number;
   issuesOpen: number;
-  /** Of the open issues, those with no requirement and not marked not user-visible. */
   issuesUnlinked: number;
   /** Requirements in play: still `draft`, and agreed or further on. */
   requirementsDraft: number;

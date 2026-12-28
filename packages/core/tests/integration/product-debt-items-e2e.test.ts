@@ -1,15 +1,5 @@
 /**
- * The items product debt counts, over the real records and doors.
- *
- * ISS-2336: `GET /api/projects/:id/product-debt` lists each group from its count's own condition, so a
- * group's count is the status figure at the same moment, oldest first, paged with the read for the
- * rest; a project with none answers empty groups and a stranger is refused.
- * FB-1653 (ISS-2336): a design counts when a landed issue changed its flow after its last update: a
- * build linked before its landing (the workflow-design guide's order) is not stale, and a requirement's
- * landings with no build link are.
- * ISS-2335: a mistaken build link is removed with a reason, kept as a decision on the issue.
- * ISS-2325 c2: an open issue marked not user-visible leaves the issues with no requirement.
- *
+ * Product debt's list and rule (ISS-2336, FB-1653), build link removal (ISS-2335), ISS-2325 c2.
  * @direct-test-of packages/core/src/support/product-debt-read.ts
  * @direct-test-of packages/core/src/support/product-debt-list.ts
  * @direct-test-of packages/core/src/project-status/routes.ts
