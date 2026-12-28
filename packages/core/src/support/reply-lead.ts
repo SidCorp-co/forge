@@ -100,23 +100,21 @@ export function readLead(line: string): LeadReading {
     if (courtesyOnly(clause)) continue;
     if (SPEAKER_ACT.test(clause) || POINTS_AHEAD.test(clause) || TOPIC.test(clause))
       lead.act = true;
-    else if (
-      STEP_LEAD.test(clause) ||
-      OUTCOME_WORD.test(clause) ||
-      STATE.test(clause.replace(SUBORDINATE, 'that'))
-    ) {
+    else if (STEP_LEAD.test(clause) || statesIn(clause.replace(SUBORDINATE, 'that'))) {
       return { ...lead, outcome: true };
     } else lead.content = true;
   }
   return lead;
 }
 
+const statesIn = (clause: string): boolean => OUTCOME_WORD.test(clause) || STATE.test(clause);
+
 const pointsOnward = (line: string): boolean => /:\s*$/u.test(line) || POINTS_AHEAD.test(line);
 
 export function outcomeNotFirst(lines: readonly string[], asks: boolean): boolean {
   const first = lines[0]?.trim() ?? '';
   if (greetingOnly(first)) return lines.length > 1;
-  if (asks || !/\p{L}{2}/u.test(first)) return false;
+  if (asks || (!/\p{L}{2}\S*\s+\S/u.test(first) && !pointsOnward(first))) return false;
   const lead = readLead(first);
   if (lead.outcome) return false;
   return lines.length > 1 || pointsOnward(first) || (lead.act && !lead.content);
