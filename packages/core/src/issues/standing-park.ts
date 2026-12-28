@@ -1,11 +1,4 @@
-/**
- * A park at `needs_info` for a person's answer or decision that no open question carries (ISS-2283
- * c118, FB-1684): it never reads "asked in Needs you". Its newest decision naming whom it waits on,
- * by a date or a condition, makes it that person's until then; else nobody has been asked, and the
- * act left is the master's: ask, or record whom it waits on and until when. The pass brief reads the
- * same rule (`stale.ts:staleIssuesOf`, `parkUnasked`).
- */
-
+// A needs_info park no open question carries never reads asked (ISS-2283 c118, FB-1684); the brief reads the same rule.
 import { type Said, say } from '@forge/contracts/said';
 import { heldByDecision } from '../lib/held-by-decision.js';
 import { personNamedBy } from './park-owed.js';
@@ -50,6 +43,5 @@ export function unaskedParkTurn(input: IssueStandingInput): Turn | null {
   };
 }
 
-/** A park at `needs_info`: an open question's answer, else the unasked turn above. */
 export const needsInfoTurn = (input: IssueStandingInput, owed: Said): Turn =>
   unaskedParkTurn(input) ?? answerTurn(input, owed, say('issues.rule.needsInfo'));
