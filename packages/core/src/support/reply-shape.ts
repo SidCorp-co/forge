@@ -110,14 +110,18 @@ export interface ShapeFinding {
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
 const VI = { address: 'anh|chị|em|bạn|ạ|mọi người|cả nhà', greet: 'xin|chào|dạ|vâng|cảm|ơn|ơi|kính|gửi', narrate: '(?:em|mình|tôi)\\s+(?:đã\\s+|vừa\\s+)?(?:kiểm\\s+tra|xem|rà|đọc|tìm\\s+hiểu)|về\\s+(?:việc|vấn\\s+đề|câu\\s+hỏi)|theo\\s+yêu\\s+cầu|bối\\s+cảnh', reason: 'vì|để|bởi|do' }; // i18n-allow: the Vietnamese words of an address, a greeting, a preamble and a reason
 const GREETING_WORDS = new Set(
-  `hi|hello|hey|thanks|thank|you|dear|good|morning|afternoon|evening|all|team|there|everyone|${VI.greet}|${VI.address}`
-    .split(/[|\s]+/u),
+  `hi|hello|hey|thanks|thank|you|dear|good|morning|afternoon|evening|all|team|there|everyone|${VI.greet}|${VI.address}`.split(
+    /[|\s]+/u,
+  ),
 );
 const GREETS = /^(?:hi|hello|hey|thanks|thank|dear|morning|afternoon|evening|chào|dạ|vâng|ơn|ơi)$/u; // i18n-allow: the Vietnamese words of a greeting
 const NAMED = /^(?:@\S+|\p{Lu}\p{Ll}*)$/u;
 
 function greetingOnly(line: string): boolean {
-  const words = line.replace(/[,.!:;…?]+/gu, ' ').trim().split(/\s+/u);
+  const words = line
+    .replace(/[,.!:;…?]+/gu, ' ')
+    .trim()
+    .split(/\s+/u);
   const lower = words.map((w) => w.toLocaleLowerCase('vi'));
   return (
     lower.some((w) => GREETS.test(w)) &&
@@ -156,19 +160,25 @@ const PICTURED = { screen: /(?<![\p{L}\p{N}_])(?:button|field|icon|tab|menu|drop
 
 export type ReplayVisual = (typeof SUPPORT_DRAFT_PICTURES)[number];
 
-function pictureFindingsIn(text: string, asks: boolean, pictures: readonly ReplayVisual[]): ShapeFinding[] {
+function pictureFindingsIn(
+  text: string,
+  asks: boolean,
+  pictures: readonly ReplayVisual[],
+): ShapeFinding[] {
   const said = wordsOnly(text);
   const found: ShapeFinding[] = [];
   if (!asks && PICTURED.screen.test(said) && !pictures.includes('marked_screenshot')) {
     found.push({
       rule: 'ROOM_REPLY_SCREEN_NO_PICTURE',
-      problem: 'it points at a screen with no marked screenshot: take it from a look (`support.look` with `mark`) and attach it',
+      problem:
+        'it points at a screen with no marked screenshot: take it from a look (`support.look` with `mark`) and attach it',
     });
   }
   if (PICTURED.flow.test(said) && !pictures.some((p) => p === 'diagram' || p === 'table')) {
     found.push({
       rule: 'ROOM_REPLY_FLOW_NO_PICTURE',
-      problem: 'it walks a flow with no diagram or table: draw the steps as an image (`support.render`) and attach it',
+      problem:
+        'it walks a flow with no diagram or table: draw the steps as an image (`support.render`) and attach it',
     });
   }
   return found;
@@ -200,7 +210,6 @@ function contextOnTheQuestionLine(head: readonly string[]): boolean {
   return asking > 0;
 }
 
-/** `pictures`: what the post attaches; unset where it is not known, and then no picture rule is read. */
 export function shapeFindingsIn(
   text: string,
   maxLines: number = REPLY_MAX_LINES,
@@ -263,8 +272,8 @@ export function shapeFindingsIn(
     found.push({
       rule: 'ROOM_REPLY_NO_ANSWER_SHAPE',
       problem: several
-        ? 'it asks several questions and shows no reply line: end the block with how to answer, `Reply 1a 2b`, in the room\'s language'
-        : 'its block shows no reply line: end it with how to answer, `Reply 1 or 2`, in the room\'s language',
+        ? "it asks several questions and shows no reply line: end the block with how to answer, `Reply 1a 2b`, in the room's language"
+        : "its block shows no reply line: end it with how to answer, `Reply 1 or 2`, in the room's language",
     });
   }
   const long = choices.filter((l) => wordsIn(l) > OPTION_WORDS_MAX);

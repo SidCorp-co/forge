@@ -61,8 +61,7 @@ export function draftFacts(input: {
   now: Date;
   roles: readonly string[];
   keyPrefixes: readonly string[];
-  /** What the post attaches; none named is none attached, so a screen or a flow is named for its picture. */
-  pictures?: readonly ReplayVisual[];
+  pictures?: readonly ReplayVisual[] | undefined;
 }): SupportDraftCheck {
   const lines = input.text.split('\n').filter((l) => l.trim().length > 0).length;
   const chars = input.text.trim().length;
@@ -112,7 +111,7 @@ export function draftFacts(input: {
 
 export async function draftCheck(
   room: RoomRow,
-  input: { thread: string; draft: string; attached?: readonly ReplayVisual[] },
+  input: { thread: string; draft: string; attached?: readonly ReplayVisual[] | undefined },
   now = new Date(),
 ): Promise<Outcome<SupportDraftCheck>> {
   if (!(await knownThread(room, input.thread))) return threadUnknown(input.thread);

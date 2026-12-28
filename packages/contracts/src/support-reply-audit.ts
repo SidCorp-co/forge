@@ -116,7 +116,6 @@ export type SupportAuditRequest = z.infer<typeof supportAuditRequestSchema>;
 /** The most characters of a draft the check reads: a reply a room posts is far shorter. */
 export const SUPPORT_DRAFT_MAX = 8000;
 
-/** What a drafted post attaches, by kind: the draft check names a screen or a flow posted with no picture (REQ-112 BC-4). */
 export const SUPPORT_DRAFT_PICTURES = [
 	"marked_screenshot",
 	"diagram",
@@ -195,7 +194,7 @@ export interface SupportDraftCheck {
 }
 
 export interface SupportDraftAnswered {
-		messageId: string | null;
+	messageId: string | null;
 	by: string | null;
 	at: string;
 	text: string;

@@ -12,7 +12,7 @@ import { ASK_BLOCK, ROOM_REPLY_SHAPE, roomReplyMaxLines, shapeFindingsIn } from 
 const rules = (text: string, max?: number) => shapeFindingsIn(text, max).map((f) => f.rule);
 
 // biome-ignore format: the planted Vietnamese stays on the one line the language directive covers
-const VI = ['Remap hay chờ?', 'Đề xuất: 1 vì hoàn tác được.', 'Chào anh Chương,\nBản sửa đã chạy.', 'Em đã kiểm tra lại toàn bộ đơn hàng.\nĐơn đã lưu.', 'Dạ đã sửa xong.\nAnh thử lại giúp em.'] as const; // i18n-allow: planted Vietnamese replies
+const VI = ['Remap hay chờ?', 'Đề xuất: 1 vì hoàn tác được.', 'Chào anh Chương,\nBản sửa đã chạy.', 'Em đã kiểm tra lại toàn bộ đơn hàng.\nĐơn đã lưu.', 'Dạ đã sửa xong.\nAnh thử lại giúp em.'] as const, J11 = { one: 'Anh muốn chạy lại bản dựng lúc nào?\n1) Ngay hôm nay\n2) Tối mai - chậm một ngày\nĐề xuất: 1 vì máy đã rảnh.', reply: 'Trả lời: 1 hoặc 2', two: 'Hai việc cần anh chọn.\n1. Bản nào?\na) Mới - phải map lại\nb) Cũ - thiếu dòng\n2. Khi nào?\na) Ngay - khóa một lúc\nb) Tối nay - dữ liệu muộn\nĐề xuất: 1a, 2b vì tối không ai làm.', twoReply: 'Trả lời: 1a 2b', greet: ['Xin chào anh!', 'Em chào anh.', 'Dạ anh ơi,', 'Chào cả nhà ạ!', 'Hello team,'], outcome: 'Bản sửa đã lên dev.', screen: 'Nút Hoàn tiền nằm góc trên bên phải đơn hàng.\nBấm vào, chọn món, xác nhận.', flow: 'Đổi trả đi qua bốn bước.\nKhách gửi yêu cầu, cửa hàng duyệt, hàng về, hoàn tiền.' } as const; // i18n-allow: planted Vietnamese replies, the J11 judge's among them
 
 const block = (head: string, rec = 'I recommend 1: it can be reverted.') =>
   `${head}\n1) Remap - minutes, reversible\n2) Wait - nothing changes\n${rec}\nReply 1 or 2`;
@@ -32,10 +32,14 @@ describe('a question to a person is one block, and each break names its rule (IS
 
   it('each option that is not recommended says its cost', () => {
     expect(
-      rules('Remap or wait?\n1) Remap - minutes\n2) Wait\nI recommend 1: it can be reverted.\nReply 1 or 2'),
+      rules(
+        'Remap or wait?\n1) Remap - minutes\n2) Wait\nI recommend 1: it can be reverted.\nReply 1 or 2',
+      ),
     ).toEqual(['ROOM_REPLY_OPTION_NO_COST']);
     expect(
-      rules('Remap or wait?\n1) Remap\n2) Wait - a day\nI recommend 1: it can be reverted.\nReply 1 or 2'),
+      rules(
+        'Remap or wait?\n1) Remap\n2) Wait - a day\nI recommend 1: it can be reverted.\nReply 1 or 2',
+      ),
     ).toEqual([]);
   });
 
@@ -137,9 +141,6 @@ describe('every posting role is handed the skill itself, not only its name (ISS-
   });
 });
 
-// biome-ignore format: the planted Vietnamese stays on the one line the language directive covers
-const J11 = { one: 'Anh muốn chạy lại bản dựng lúc nào?\n1) Ngay hôm nay\n2) Tối mai - chậm một ngày\nĐề xuất: 1 vì máy đã rảnh.', reply: 'Trả lời: 1 hoặc 2', two: 'Hai việc cần anh chọn.\n1. Bản nào?\na) Mới - phải map lại\nb) Cũ - thiếu dòng\n2. Khi nào?\na) Ngay - khóa một lúc\nb) Tối nay - dữ liệu muộn\nĐề xuất: 1a, 2b vì tối không ai làm.', twoReply: 'Trả lời: 1a 2b', greet: ['Xin chào anh!', 'Em chào anh.', 'Dạ anh ơi,', 'Chào cả nhà ạ!', 'Hello team,'], outcome: 'Bản sửa đã lên dev.', screen: 'Nút Hoàn tiền nằm góc trên bên phải đơn hàng.\nBấm vào, chọn món, xác nhận.', flow: 'Đổi trả đi qua bốn bước.\nKhách gửi yêu cầu, cửa hàng duyệt, hàng về, hoàn tiền.' } as const; // i18n-allow: planted Vietnamese replies the J11 judge sent
-
 describe('a question block shows how to answer it on its own line (ISS-2318 c2, J11)', () => {
   it('names a one-question block with no reply line', () => {
     expect(rules(J11.one)).toEqual(['ROOM_REPLY_NO_ANSWER_SHAPE']);
@@ -194,7 +195,9 @@ describe('a screen gets a marked screenshot, a flow a diagram (ISS-2318 c4, REQ-
       expect(
         shapeFindingsIn(r.text, undefined, []).map((f) => f.rule),
         r.id,
-      ).toContain(r.about === 'screen' ? 'ROOM_REPLY_SCREEN_NO_PICTURE' : 'ROOM_REPLY_FLOW_NO_PICTURE');
+      ).toContain(
+        r.about === 'screen' ? 'ROOM_REPLY_SCREEN_NO_PICTURE' : 'ROOM_REPLY_FLOW_NO_PICTURE',
+      );
     }
     for (const r of REPLAYED.filter((x) => x.about === 'plain')) {
       expect(shapeFindingsIn(r.text, undefined, r.images), r.id).toEqual([]);
@@ -203,7 +206,15 @@ describe('a screen gets a marked screenshot, a flow a diagram (ISS-2318 c4, REQ-
 
   it('the draft check reads the pictures it is told the post carries', () => {
     const facts = (pictures?: ('marked_screenshot' | 'diagram' | 'table')[]) =>
-      draftFacts({ text: J11.screen, operations: false, previous: null, now: new Date(), roles: [], keyPrefixes: [], pictures }).flags.join();
+      draftFacts({
+        text: J11.screen,
+        operations: false,
+        previous: null,
+        now: new Date(),
+        roles: [],
+        keyPrefixes: [],
+        pictures,
+      }).flags.join();
     expect(facts()).toContain('(ROOM_REPLY_SCREEN_NO_PICTURE)');
     expect(facts(['marked_screenshot'])).not.toContain('NO_PICTURE');
   });
