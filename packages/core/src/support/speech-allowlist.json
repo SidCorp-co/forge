@@ -681,7 +681,7 @@
   },
   {
     "file": "support/reply-pictured.ts",
-    "text": "(?:goes|go|went|moves|move|moved|passes|pass|passed|sent|handed|forwarded|routed)",
-    "why": "a detector regex that reads a flow's transitions in a draft; it is matched against text, never said to anyone"
+    "text": "goes|go|went|moves|move|moved|passes|pass|passed|sends|send|sent|hands|hand|handed",
+    "why": "the verbs of a detector regex that reads a flow's handovers in a draft; it is matched against text, never said to anyone"
   }
 ]

@@ -18,15 +18,20 @@ const judged = (draft: string, pictures: readonly string[]) =>
     .map((f) => f.rule)
     .filter((r) => JUDGED.has(r));
 
-describe('every draft the judges sent, and lines of the same class no judge sent, read as expected (ISS-2318 c3, c4)', () => {
+describe('every draft the judges sent, and lines of the same class no judge sent, read as expected, an asked choice by the block rule (ISS-2318 c3, c4)', () => {
   it.each(corpus.map((c) => [`${c.judge} ${c.label}`, c] as const))('%s', (_, c) => {
     expect(judged(c.draft, c.pictures)).toEqual(c.expect);
+    if ('asked' in c) {
+      const rules = shapeFindingsIn(c.draft, undefined, []).map((f) => f.rule);
+      expect(rules).toContain('ROOM_REPLY_CHOICE_IN_PROSE');
+    }
   });
 
-  it('the corpus holds both judges, announcing lines and their controls alike', () => {
+  it('the corpus holds every judge, announcing lines and their controls alike', () => {
     const judges = corpus.filter((c) => c.judge !== 'unseen');
     expect(judges.filter((c) => c.judge === 'J18')).toHaveLength(48);
-    expect(judges).toHaveLength(106);
-    expect(corpus.filter((c) => c.judge === 'unseen').length).toBeGreaterThan(90);
+    expect(judges.filter((c) => c.judge === 'J21')).toHaveLength(112);
+    expect(judges).toHaveLength(218);
+    expect(corpus.filter((c) => c.judge === 'unseen').length).toBeGreaterThan(180);
   });
 });

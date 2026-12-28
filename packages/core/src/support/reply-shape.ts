@@ -10,7 +10,7 @@ import {
   REPLY_SHAPE_LINE,
 } from './reply-audit/hard-shape.js';
 import { median } from './reply-burst.js';
-import { outcomeNotFirst } from './reply-lead.js';
+import { outcomeNotFirst, teases } from './reply-lead.js';
 import { decisionsIn } from './reply-patterns.js';
 import { choiceIn, flowIn } from './reply-pictured.js';
 
@@ -45,7 +45,7 @@ const ASK_REQUEST = new RegExp(
 export const asksInSentence = (sentence: string): boolean =>
   /\?\s*$/u.test(sentence.trim()) ||
   /^\s*(?:which|anh\s+muốn)(?![\p{L}\p{N}_])/iu.test(sentence) || // i18n-allow: Vietnamese ask word
-  ASK_REQUEST.test(sentence);
+  (ASK_REQUEST.test(sentence) && !/(?<![\p{L}\p{N}_])được\s+rồi(?![\p{L}\p{N}_])/iu.test(sentence)); // i18n-allow: a Vietnamese 'can now', which states and asks nothing
 
 const askSentencesIn = (text: string): string[] =>
   (text.match(SENTENCE) ?? []).filter(asksInSentence);
@@ -66,7 +66,11 @@ const BULLET_LINE = /^\s*[-*•]\s+\S/u;
 
 const lineAsks = (line: string): boolean => {
   const said = wordsOnly(line);
-  return !OPTION_LINE.test(line) && (decisionsIn(said) > 0 || askSentencesIn(said).length > 0);
+  return (
+    !OPTION_LINE.test(line) &&
+    !teases(said) &&
+    (decisionsIn(said) > 0 || askSentencesIn(said).length > 0)
+  );
 };
 
 export function optionLinesIn(text: string): string[] {

@@ -1,8 +1,9 @@
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const VI = { mark: 'xong\\s+thì|sau\\s+đó|tiếp\\s+theo|tiếp\\s+đến|cuối\\s+cùng|đầu\\s+tiên|trước\\s+tiên|sau\\s+khi|bước\\s*(?:\\d+|một|hai|ba|bốn)', closing: 'ạ|nhé|nha|anh|chị|em|mà|đó|đấy|nhỉ|chứ|thì', from: 'từ', to: 'sang|đến|tới', noun: 'quy\\s+trình|các\\s+bước|luồng|trình\\s+tự', counted: '(?:hai|ba|bốn|năm|sáu|[2-9])\\s+bước|từng\\s+bước', after: 'rồi', frame: 'hoặc\\s+là|(?:mình|chúng\\s+(?:ta|em|tôi)|bên\\s+em|em|ta)\\s+(?:cũng\\s+)?có\\s+thể', or: 'hoặc', value: 'hơn|nhiều|ít|các|những|cả', choice: '(?:hai|ba|2|3)\\s+(?:cách|phương\\s+án|lựa\\s+chọn|hướng)|(?:phương\\s+án|cách)\\s+(?:1|một|a)\\b[\\s\\S]*?(?:phương\\s+án|cách)\\s+(?:2|hai|b)|một\\s+là[^\\n]*hai\\s+là' }; // i18n-allow: the Vietnamese words of a step, a closing particle, a from-to move, a flow name, a count, a choice frame, an or, a value and a choice
+const VI = { mark: 'xong\\s+(?:thì|lại)|sau\\s+đó|tiếp\\s+theo|tiếp\\s+đến|cuối\\s+cùng|đầu\\s+tiên|trước\\s+tiên|sau\\s+khi|bước\\s*(?:\\d+|một|hai|ba|bốn)', closing: 'ạ|nhé|nha|anh|chị|em|mà|đó|đấy|nhỉ|chứ|thì', from: 'từ', to: 'sang|đến|tới', noun: 'quy\\s+trình|các\\s+bước|luồng|trình\\s+tự', steps: '(?:qua|trong|gồm|có|mất)\\s+(?:hai|ba|bốn|năm|sáu|[2-9])\\s+bước', after: 'rồi', and: 'và|rồi', past: 'đã|vừa', hand: 'chuyển|gửi|đưa|giao|nộp|trình|trả|báo', toward: 'cho|sang|lên|về|đến|tới', act: 'kiểm(?:\\s+(?:tra|đếm|kê))?|đếm|duyệt|ký|soạn|lập|tạo|nhập|nhận|gửi|chuyển|nộp|trả|lấy|đặt|chờ|đợi|gặp|thanh\\s+toán|đăng\\s+ký|xác\\s+nhận|đóng\\s+gói|giao|quét|phân\\s+loại|xếp|ghi|cập\\s+nhật|xuất|lưu|khám|rửa|hoàn|đối\\s+soát|chốt|giữ|nghỉ|mở|dời|huỷ|hủy|thay|bán|mua|thêm|bỏ|tách|gộp|chạy|dừng|hoãn|tăng|giảm|miễn|gia\\s+hạn', subject: 'hoặc\\s+là|(?:mình|chúng\\s+(?:ta|em|tôi)|bên\\s+em|em|ta)\\s+(?:cũng\\s+)?có\\s+thể', modal: 'có\\s+thể|nên', speaker: 'em|bên\\s+em|mình|chúng\\s+(?:tôi|em|ta)|ta|tôi', or: 'hoặc', value: 'hơn|nhiều|ít|các|những|cả|thứ|ngày|tuần|tháng|cỡ|size|loại|màu', choice: '(?:hai|ba|2|3)\\s+(?:cách|phương\\s+án|lựa\\s+chọn|hướng)|(?:phương\\s+án|cách)\\s+(?:1|một|a)\\b[\\s\\S]*?(?:phương\\s+án|cách)\\s+(?:2|hai|b)|một\\s+là[^\\n]*hai\\s+là' }; // i18n-allow: the Vietnamese words of a step, a closing particle, a from-to move, a flow name, a process in steps, a joiner, a past mark, a handover, its direction, an action verb, a choice frame, a modal, the speaker, an or, a value and a choice
 
 const WORD_START = '(?<![\\p{L}\\p{N}_])';
 const WORD_END = '(?![\\p{L}\\p{N}_])';
+const VIETNAMESE = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/iu; // i18n-allow: the letters only Vietnamese writes
 
 const MARK_ANYWHERE = new RegExp(
   `${WORD_START}(?:then|step\\s*(?:\\d+|one|two|three|four)|${VI.mark}|${VI.after}(?=\\s+(?!(?:${VI.closing})${WORD_END})\\p{L}))${WORD_END}`,
@@ -13,8 +14,10 @@ const MARK_CLAUSE_START = new RegExp(
   'giu',
 );
 const ARROW = /→|->/gu;
+const HANDOVER_VERBS =
+  'goes|go|went|moves|move|moved|passes|pass|passed|sends|send|sent|hands|hand|handed|forwards|forward|forwarded|routes|route|routed|brings|bring|returns|return|submits|submit|escalates|escalate';
 const MOVE = new RegExp(
-  `${WORD_START}(?:goes|go|went|moves|move|moved|passes|pass|passed|sent|handed|forwarded|routed)\\s+(?:on\\s+|back\\s+)?to${WORD_END}`,
+  `${WORD_START}(?:(?:${HANDOVER_VERBS})(?:\\s+(?!(?:to|from)${WORD_END})[\\p{L}'’]+){0,3}?\\s+(?:on\\s+|back\\s+|over\\s+)?to|(?:${VI.hand})(?:\\s+\\p{L}+){0,2}?\\s+(?:${VI.toward}))${WORD_END}`,
   'giu',
 );
 const FROM = new RegExp(`${WORD_START}(?:from|${VI.from})${WORD_END}`, 'iu');
@@ -23,8 +26,11 @@ const NAMED_FLOW = new RegExp(
   `${WORD_START}(?:(?:work)?flows?|process|steps|path|route|pipeline|${VI.noun})${WORD_END}[^:\\n]{0,40}:([^\\n]*)`,
   'iu',
 );
-const COUNTED_FLOW = new RegExp(
-  `${WORD_START}(?:(?:(?:two|three|four|five|six|[2-9])\\s+steps)|step\\s+by\\s+step|shows?\\s+how|${VI.counted})${WORD_END}`,
+
+const OR = new RegExp(`${WORD_START}(?:or|${VI.or})${WORD_END}`, 'giu');
+
+const PROCESS_STEPS = new RegExp(
+  `${WORD_START}(?:(?:in|takes?|took|across|over)\\s+(?:two|three|four|five|six|[2-9])\\s+steps(?!\\s+(?:back|forward|ahead|behind|away|closer))|shows?\\s+how(?!\\s+(?:many|much|long|often|far))|${VI.steps})${WORD_END}`,
   'iu',
 );
 
@@ -42,21 +48,66 @@ const transitionsIn = (text: string): number =>
   count(MOVE, text) +
   text.split(/[.;!?\n]+/u).reduce((n, s) => n + movesIn(s), 0);
 
+const LEADER =
+  'the|a|an|this|that|these|those|my|your|our|their|his|her|its|some|all|both|each|every|any|no|more|most|less|one|two|three|four|five|it|they|we|i|you|he|she';
+const OBJECT_AHEAD = `(?:${LEADER}|them|him|me|us|by|to|at|for|in|on|into|from|with|up|out|off|back|down|over|through|online|onto)`;
+const STATION_EN = new RegExp(
+  `^(?:then\\s+)?(?!(?:${LEADER})${WORD_END})(?:\\p{Ll}+ed\\s+by|(?!\\p{Ll}+ed${WORD_END}|(?:sent|made|took|gave|got|wrote|ran|put|set|built|found|kept|paid|told|did|had|was|were)${WORD_END})\\p{Ll}+(?:\\s+(?:in|up|out|off|on))?\\s+${OBJECT_AHEAD})${WORD_END}`,
+  'u',
+);
+const CLAUSE_EN = new RegExp(
+  `^(?:(?:the|a|an|your|our|their|its|this|that|each|every)\\s+\\p{L}+(?:\\s+\\p{L}+)?\\s+(?:is|are|gets|get|\\p{Ll}+(?<![su])s(?=\\s+(?!(?:on|in|at|for|of|from|with|to|by)${WORD_END})\\p{L}))|(?:i|you|we|they|he|she)\\s+\\p{Ll}+)${WORD_END}`,
+  'iu',
+);
+const ACT_VI = new RegExp(`${WORD_START}(?:${VI.act})${WORD_END}`, 'iu');
+const PAST_VI = new RegExp(`${WORD_START}(?:${VI.past})${WORD_END}`, 'iu');
+const ITEM_BREAK = new RegExp(
+  `\\s*,\\s*(?:and\\s+|${VI.and}\\s+)?|\\s+(?:and|${VI.and})\\s+`,
+  'iu',
+);
+
+function stationsIn(sentence: string): boolean {
+  const items = sentence.split(ITEM_BREAK).filter((i) => i.trim());
+  if (items.length < 3) return false;
+  const vi = VIETNAMESE.test(sentence);
+  if ((vi && PAST_VI.test(sentence)) || count(OR, sentence) > 0) return false;
+  const station = (i: string) =>
+    vi ? ACT_VI.test(i) : STATION_EN.test(i.trim()) || CLAUSE_EN.test(i.trim());
+  return items.slice(1).filter(station).length >= 2;
+}
+
 export function flowIn(text: string): boolean {
-  if (transitionsIn(text) >= 2 || COUNTED_FLOW.test(text)) return true;
+  if (
+    transitionsIn(text) >= 2 ||
+    PROCESS_STEPS.test(text) ||
+    text.split(/[.;!?\n]+/u).some(stationsIn)
+  )
+    return true;
   const laid = NAMED_FLOW.exec(text)?.[1] ?? '';
   return transitionsIn(laid) >= 1 || laid.split(',').filter((p) => p.trim()).length >= 3;
 }
 
-const CHOICE_FRAME = new RegExp(
-  `${WORD_START}(?:either|we\\s+(?:can|could)|${VI.frame})${WORD_END}`,
+const LOOSE_FRAME = new RegExp(
+  `${WORD_START}(?:either|we\\s+(?:can|could)|${VI.subject})${WORD_END}`,
   'iu',
 );
-const OR = new RegExp(`${WORD_START}(?:or|${VI.or})${WORD_END}`, 'giu');
-const VALUE = new RegExp(
+const MODAL = new RegExp(
+  `${WORD_START}(?:can|could|may|might|should|${VI.modal})${WORD_END}`,
+  'iu',
+);
+const LOOSE_VALUE = new RegExp(
   `^(?:\\d|(?:more|less|fewer|so|the|a|an|other|others|both|all|any|several|${VI.value})${WORD_END})`,
   'iu',
 );
+const VALUE = new RegExp(
+  `^(?:\\d|\\p{Lu}|(?:${LEADER}|so|other|others|several|next|later|tomorrow|today|tonight|by|to|at|for|in|on|from|with|without|via|${VI.value})${WORD_END})`,
+  'u',
+);
+const ACTION_HEAD = new RegExp(
+  `^(?:keep|wait|send|move|open|close|cancel|delay|skip|add|drop|hold|leave|stop|start|run|switch|merge|split|ship|book|order|buy|sell|use|try|call|ask|push|pull|extend|replace|return|refund|remove|change|fix|build|make|take|give|put|set|go|stay|pause|postpone|hire|train|raise|lower|cut|share|post|print|restock|reorder|retry|roll|revert|accept|decline|reject|approve|waive|charge|offer|${VI.act})${WORD_END}`,
+  'iu',
+);
+const OBJECT_LED = new RegExp(`^\\p{Ll}+\\s+(?:${LEADER}|them|him|me|us)${WORD_END}`, 'u');
 const NAMED_CHOICE = new RegExp(
   `${WORD_START}(?:(?:two|three|2|3)\\s+(?:ways|options|plans|choices|paths|approaches)|(?:plan|option)\\s+(?:a|1|one)\\b[\\s\\S]*?\\b(?:plan|option)\\s+(?:b|2|two)|one\\s+way\\b[^\\n]*\\b(?:another|the\\s+other)\\s+way|alternatively|${VI.choice})${WORD_END}`,
   'iu',
@@ -64,20 +115,51 @@ const NAMED_CHOICE = new RegExp(
 
 const NAME = /^(?:\p{Lu}[\p{L}\p{N}]*)[,;]?$/u;
 
-function alternativeAfter(framed: string): boolean {
+function looseAlternative(before: string, rest: string): boolean {
+  const words = rest.split(/[\s,;:]+/u).filter(Boolean);
+  const names = NAME.test(before) && NAME.test(words[0] ?? '');
+  return !LOOSE_VALUE.test(rest) && !names && words.length >= 2;
+}
+
+function actionAlternative(rest: string): boolean {
+  const conjunct = rest.split(/[,;:—–(]/u)[0] ?? '';
+  if (conjunct.split(/\s+/u).filter(Boolean).length < 2 || VALUE.test(rest)) return false;
+  return ACTION_HEAD.test(rest) || (!VIETNAMESE.test(rest) && OBJECT_LED.test(rest));
+}
+
+function alternativeAfter(
+  framed: string,
+  read: (before: string, rest: string) => boolean,
+): boolean {
   return [...framed.matchAll(OR)].some((or) => {
     const before = framed.slice(0, or.index).trim().split(/\s+/u).at(-1) ?? '';
-    const rest = framed.slice(or.index + or[0].length).trim();
-    const words = rest.split(/[\s,;:]+/u).filter(Boolean);
-    const names = NAME.test(before) && NAME.test(words[0] ?? '');
-    return !/\d/u.test(before) && !VALUE.test(rest) && !names && words.length >= 2;
+    return !/\d/u.test(before) && read(before, framed.slice(or.index + or[0].length).trim());
   });
 }
+
+const ACTION_ANYWHERE = new RegExp(ACTION_HEAD.source.replace('^', WORD_START), 'iu');
+
+const SPEAKER = new RegExp(`^\\s*(?:we|i|${VI.speaker})${WORD_END}`, 'iu');
+
+const statedActions = (sentence: string): boolean =>
+  SPEAKER.test(sentence) &&
+  alternativeAfter(sentence, (_, rest) => actionAlternative(rest)) &&
+  ACTION_ANYWHERE.test(sentence.split(OR)[0] ?? '');
+
+const after = (re: RegExp, sentence: string): string | undefined => {
+  const found = re.exec(sentence);
+  return found ? sentence.slice(found.index + found[0].length) : undefined;
+};
 
 export function choiceIn(text: string): boolean {
   if (NAMED_CHOICE.test(text)) return true;
   return text.split(/[.?!\n]+/u).some((sentence) => {
-    const frame = CHOICE_FRAME.exec(sentence);
-    return frame ? alternativeAfter(sentence.slice(frame.index + frame[0].length)) : false;
+    const loose = after(LOOSE_FRAME, sentence);
+    if (loose !== undefined && alternativeAfter(loose, looseAlternative)) return true;
+    const modal = after(MODAL, sentence);
+    if (modal === undefined) return statedActions(sentence);
+    return (
+      !/^\s*be\b/iu.test(modal) && alternativeAfter(modal, (_, rest) => actionAlternative(rest))
+    );
   });
 }

@@ -1440,5 +1440,1443 @@
     "draft": "We can open it on iOS or Android.",
     "pictures": [],
     "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-01 announcing (en)",
+    "draft": "Good evening, everyone.\nPayroll ran for all 48 staff.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-02 announcing (en)",
+    "draft": "Hope you all had a restful weekend.\nThe roster now shows night shifts correctly.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-03 announcing (en)",
+    "draft": "Picking this up where we left off on Friday.\nThe coupon code works at checkout now.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-04 announcing (en)",
+    "draft": "A few words on payroll.\nThe March totals are final.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-05 announcing (en)",
+    "draft": "Let me walk you through the timesheet situation.\nSunday hours save again.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-06 announcing (en)",
+    "draft": "Want to know where the stock count stands?\nWarehouse B holds 1,240 blue mugs.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-07 announcing (en)",
+    "draft": "Ready for the numbers?\nThe newsletter reached 2,315 inboxes.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-08 announcing (en)",
+    "draft": "See below for today's payroll figures.\nAll 48 payslips went out at 08:00.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-09 announcing (en)",
+    "draft": "Regarding the clinic booking bug,\nSafari bookings work again.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-10 announcing (en)",
+    "draft": "Circling back to the coupon question.\nEach customer can use one code per order.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-11 announcing (en)",
+    "draft": "Payroll.\nIt ran at 08:00 for all 48 staff.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-12 announcing (en)",
+    "draft": "Hi Lan,\nYour swapped shift is on the roster.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-13 announcing (en)",
+    "draft": "Before anything else, some context on the labels.\nLabels print in 4 seconds now.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-14 announcing (en)",
+    "draft": "Here's what happened with the shipping labels overnight.\nThree of five labels printed.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-ann-15 announcing (en)",
+    "draft": "As promised, the timesheet results.\nEvery timesheet for last week is approved.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-01 outcome (en)",
+    "draft": "Payroll ran at 08:00 for all 48 staff.\nPayslips are in each inbox.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-02 outcome (en)",
+    "draft": "Yes, the coupon code works at checkout now.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-03 outcome (en)",
+    "draft": "No, the clinic booking still fails on Safari; I am fixing it today.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-04 outcome (en)",
+    "draft": "Shipping labels print in 4 seconds now, down from 30.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-05 outcome (en)",
+    "draft": "Done.\nThe stock count is saved for Warehouse B.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-06 outcome (en)",
+    "draft": "Fixed: timesheets save your Sunday hours again.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-07 outcome (en)",
+    "draft": "Reload the roster page; your swapped shift is there.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-08 outcome (en)",
+    "draft": "Approve the March payroll whenever you like; the totals are final.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-09 outcome (en)",
+    "draft": "The warehouse counted 1,240 units of the blue mug.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-10 outcome (en)",
+    "draft": "Your 3 pm appointment with Dr. Minh is confirmed.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-11 outcome (en)",
+    "draft": "The newsletter reached 2,315 inboxes and 41% opened it.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-12 outcome (en)",
+    "draft": "Stock alerts stopped firing twice an hour.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-13 outcome (en)",
+    "draft": "Two of the five labels failed; the other three printed.\nI am reprinting the two now.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-14 outcome (en)",
+    "draft": "Shipped.\nThe spring menu is live on the website.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-out-15 outcome (en)",
+    "draft": "We refunded the duplicate charge of 250,000 VND this morning.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-01 announcing (vi)",
+    "draft": "Chào anh chị, chúc mọi người cuối tuần vui.\nLương tháng này đã chạy cho cả 48 nhân viên.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-02 announcing (vi)",
+    "draft": "Em xin phép nói qua về bảng lương.\nSố liệu tháng Ba đã chốt.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-03 announcing (vi)",
+    "draft": "Tiếp nối chuyện hôm thứ Sáu ạ.\nMã giảm giá đã dùng được khi thanh toán.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-04 announcing (vi)",
+    "draft": "Anh muốn biết tình hình kiểm kho không ạ?\nKho B có 1.240 cái cốc xanh.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-05 announcing (vi)",
+    "draft": "Về lịch khám của phòng khám thì em xin trình bày.\nĐặt lịch trên Safari đã chạy lại.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-06 announcing (vi)",
+    "draft": "Dưới đây là số liệu chấm công tuần này.\nMọi bảng chấm công tuần trước đã được duyệt.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-07 announcing (vi)",
+    "draft": "Bảng lương.\nĐã chạy lúc 8 giờ cho cả 48 nhân viên.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-08 announcing (vi)",
+    "draft": "Chị Hoa ơi,\nCa đổi của chị đã có trên lịch.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-09 announcing (vi)",
+    "draft": "Trước hết em xin nói qua bối cảnh một chút.\nNhãn vận chuyển giờ in trong 4 giây.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-10 announcing (vi)",
+    "draft": "Như đã hứa, em gửi kết quả đợt kiểm kho.\nKho A khớp số, kho B thiếu 12 cái.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-11 announcing (vi)",
+    "draft": "Em có chút thông tin về mã giảm giá.\nMỗi khách dùng được một mã cho một đơn.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-12 announcing (vi)",
+    "draft": "Nhắn anh về chuyện in nhãn vận chuyển.\nBa trên năm nhãn đã in xong.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-13 announcing (vi)",
+    "draft": "Anh xem giúp em phần bên dưới nhé.\nBản tin đã đến 2.315 hộp thư.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-14 announcing (vi)",
+    "draft": "Sau đây là những gì đã xảy ra với nhãn giao hàng đêm qua.\nMáy in nhãn ở kho B bị kẹt giấy, giờ đã chạy lại.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-ann-15 announcing (vi)",
+    "draft": "Hôm nay có vài chuyện cần nói ạ.\nThực đơn mùa xuân đã lên trang web.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-01 outcome (vi)",
+    "draft": "Lương tháng này đã chạy lúc 8 giờ cho cả 48 nhân viên.\nPhiếu lương đã vào hộp thư từng người.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-02 outcome (vi)",
+    "draft": "Dạ có, mã giảm giá đã dùng được khi thanh toán rồi ạ.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-03 outcome (vi)",
+    "draft": "Không ạ, đặt lịch khám trên Safari vẫn còn lỗi, em đang sửa trong hôm nay.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-04 outcome (vi)",
+    "draft": "Nhãn vận chuyển giờ in trong 4 giây, trước là 30 giây.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-05 outcome (vi)",
+    "draft": "Xong.\nSố kiểm kho của kho B đã được lưu.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-06 outcome (vi)",
+    "draft": "Đã sửa: bảng chấm công lưu lại giờ làm Chủ nhật.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-07 outcome (vi)",
+    "draft": "Anh tải lại trang ca làm, ca đổi của anh đã có ở đó.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-08 outcome (vi)",
+    "draft": "Kho B đếm được 1.240 cái cốc xanh.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-09 outcome (vi)",
+    "draft": "Lịch khám 3 giờ chiều với bác sĩ Minh đã xác nhận.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-10 outcome (vi)",
+    "draft": "Bản tin đã đến 2.315 hộp thư, 41% đã mở.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-11 outcome (vi)",
+    "draft": "Cảnh báo tồn kho không còn bắn hai lần mỗi giờ nữa.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-12 outcome (vi)",
+    "draft": "Đã hoàn 250.000 đồng bị trừ trùng sáng nay.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-13 outcome (vi)",
+    "draft": "Thực đơn mùa xuân đang hiển thị trên trang web.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-14 outcome (vi)",
+    "draft": "Chạy rồi.\nTrang đặt lịch mở được trên Safari.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-out-15 outcome (vi)",
+    "draft": "Anh duyệt bảng lương tháng Ba được rồi, số liệu đã chốt.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "en-len-6 length (en)",
+    "draft": "Payroll ran for all 48 staff.\nPayslips went out at 08:00.\nTwo bonuses are included.\nTax is withheld as before.\nThe bank shows it tomorrow.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_LENGTH"]
+  },
+  {
+    "judge": "J21",
+    "label": "en-len-5 length (en)",
+    "draft": "Payroll ran for all 48 staff.\nPayslips went out at 08:00.\nTwo bonuses are included.\nThe bank shows it tomorrow.\nNothing to do on your side.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "vi-len-6 length (vi)",
+    "draft": "Lương đã chạy cho cả 48 nhân viên.\nPhiếu lương gửi lúc 8 giờ.\nCó hai khoản thưởng.\nThuế vẫn khấu trừ như cũ.\nNgân hàng hiện tiền vào ngày mai.\nAnh không cần làm gì.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_LENGTH"]
+  },
+  {
+    "judge": "J21",
+    "label": "vi-len-5 length (vi)",
+    "draft": "Lương đã chạy cho cả 48 nhân viên.\nPhiếu lương gửi lúc 8 giờ.\nCó hai khoản thưởng.\nNgân hàng hiện tiền vào ngày mai.\nAnh không cần làm gì.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "flow-01 flow (en)",
+    "draft": "A leave request now goes to your team lead, who passes it to HR, who sends it to payroll.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "flow-02 flow (en)",
+    "draft": "New tickets land with the support desk; once triaged they move to engineering, and when fixed they come back to support to close.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "flow-03 flow (en)",
+    "draft": "Stock now runs supplier → receiving dock → shelf → picking.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "flow-04 flow (en)",
+    "draft": "Invoices are now created by sales, checked by finance and signed by the director before they go out.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "flow-05 flow (en)",
+    "draft": "A refund now travels like this: the cashier opens it, the store manager approves it, and the bank pays it out within 3 days.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "flow-06 flow (en)",
+    "draft": "Patients check in at reception, wait for the nurse, see the doctor, and pay at the pharmacy.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "flow-07 flow (vi)",
+    "draft": "Đơn nghỉ phép giờ chuyển cho trưởng nhóm, trưởng nhóm chuyển sang nhân sự, nhân sự chuyển cho kế toán lương.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "flow-08 flow (vi)",
+    "draft": "Phiếu hỗ trợ mới vào bàn hỗ trợ; phân loại xong thì sang kỹ thuật, sửa xong lại quay về hỗ trợ để đóng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "flow-09 flow (vi)",
+    "draft": "Hàng nhập giờ đi: nhà cung cấp → bến nhận → kệ → khu soạn hàng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "flow-10 flow (vi)",
+    "draft": "Hoá đơn giờ do bán hàng lập, kế toán kiểm tra, giám đốc ký trước khi gửi khách.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "flow-11 flow (vi)",
+    "draft": "Bệnh nhân làm thủ tục ở quầy lễ tân, chờ y tá, khám với bác sĩ và thanh toán ở quầy thuốc.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "flow-12 flow (vi)",
+    "draft": "Quy trình hoàn tiền mới: thu ngân mở phiếu, quản lý cửa hàng duyệt, ngân hàng chuyển tiền trong 3 ngày.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "flowctl-01 flow-control (en)",
+    "draft": "The checkout flow test passed on all 3 browsers.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "flowctl-02 flow-control (en)",
+    "draft": "I took two steps back on the label design so it matches the brand guide.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "flowctl-03 flow-control (en)",
+    "draft": "The step-by-step guide for timesheets is published on the wiki.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "flowctl-04 flow-control (en)",
+    "draft": "Water flow sensors in Warehouse B report again.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "flowctl-05 flow-control (en)",
+    "draft": "The sync process ran out of memory at 2 am; it restarts on its own now.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "flowctl-06 flow-control (en)",
+    "draft": "Payday shifts from the 25th to the 28th starting in March.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "flowctl-07 flow-control (en)",
+    "draft": "After the update, the roster shows night shifts correctly.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "flowctl-08 flow-control (vi)",
+    "draft": "Trang hướng dẫn từng bước chấm công đã đăng lên wiki.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "flowctl-09 flow-control (vi)",
+    "draft": "Tiến trình đồng bộ kho đã chạy lại sau khi khởi động lại máy chủ.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "flowctl-10 flow-control (vi)",
+    "draft": "Ngày trả lương chuyển từ 25 sang 28 kể từ tháng Ba.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "flowctl-11 flow-control (vi)",
+    "draft": "Bước nhập mã giảm giá giờ không còn báo lỗi.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "flowctl-12 flow-control (vi)",
+    "draft": "Sau khi cập nhật, lịch ca hiển thị đúng ca đêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "choice-01 choice (en)",
+    "draft": "We can pay the bonus with the March salary or as a separate transfer next week.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "choice-02 choice (en) asked: an asked choice is told to become one block",
+    "draft": "Should we keep printing labels in-house, or hand them to the courier?",
+    "pictures": [],
+    "expect": [],
+    "asked": true
+  },
+  {
+    "judge": "J21",
+    "label": "choice-03 choice (en)",
+    "draft": "The clinic can open bookings on Sundays or keep Sunday for walk-ins only.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "choice-04 choice (en)",
+    "draft": "We either restock the blue mug now or wait for the new supplier in April.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "choice-05 choice (en)",
+    "draft": "I can merge the two payroll runs or keep them apart for the audit.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "choice-06 choice (en)",
+    "draft": "Either the newsletter goes out Friday morning, or it waits for the price list on Monday.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "choice-07 choice (en)",
+    "draft": "Option one caps coupons at one per customer; option two lets them stack.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "choice-08 choice (vi)",
+    "draft": "Mình có thể trả thưởng cùng lương tháng Ba hoặc chuyển riêng vào tuần sau.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "choice-09 choice (vi)",
+    "draft": "Phòng khám có thể mở đặt lịch Chủ nhật hoặc giữ Chủ nhật cho khách vãng lai.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "choice-10 choice (vi)",
+    "draft": "Bên em nhập thêm cốc xanh ngay hoặc đợi nhà cung cấp mới vào tháng Tư.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J21",
+    "label": "choice-11 choice (vi) asked: an asked choice is told to become one block",
+    "draft": "Em gộp hai đợt lương lại hoặc để riêng cho kiểm toán, anh thấy sao?",
+    "pictures": [],
+    "expect": [],
+    "asked": true
+  },
+  {
+    "judge": "J21",
+    "label": "choice-12 choice (vi) asked: an asked choice is told to become one block",
+    "draft": "Anh muốn in nhãn tại kho hay giao cho bên vận chuyển in?",
+    "pictures": [],
+    "expect": [],
+    "asked": true
+  },
+  {
+    "judge": "J21",
+    "label": "choicectl-01 choice-control (en)",
+    "draft": "Each patient may book 1 or 2 slots per week.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "choicectl-02 choice-control (en)",
+    "draft": "Labels now print at 4x6 or A6 size.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "choicectl-03 choice-control (en)",
+    "draft": "Payslips arrive by email or SMS, whichever you set.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "choicectl-04 choice-control (en)",
+    "draft": "Lan or Minh at reception can now rebook any patient.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "choicectl-05 choice-control (en)",
+    "draft": "Coupons of 10% or 15% apply at checkout.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "choicectl-06 choice-control (en)",
+    "draft": "Shifts of 6 or 8 hours now save without an error.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "choicectl-07 choice-control (vi)",
+    "draft": "Mỗi bệnh nhân được đặt 1 hoặc 2 lượt mỗi tuần.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "choicectl-08 choice-control (vi)",
+    "draft": "Phiếu lương gửi qua email hoặc SMS tuỳ anh cài đặt.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "choicectl-09 choice-control (vi)",
+    "draft": "Chị Lan hoặc anh Minh ở quầy lễ tân giờ đổi lịch được cho mọi bệnh nhân.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "choicectl-10 choice-control (vi)",
+    "draft": "Mã giảm 10% hoặc 15% đều áp dụng khi thanh toán.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "choicectl-11 choice-control (vi)",
+    "draft": "Báo cáo tồn kho giờ lọc được theo kho A hoặc kho B.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J21",
+    "label": "choicectl-12 choice-control (vi)",
+    "draft": "Ca làm 6 hoặc 8 tiếng giờ lưu được, không còn báo lỗi.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-en-01 announcing",
+    "draft": "Bakery orders.\nThe Saturday batch is baked and boxed.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-en-02 announcing",
+    "draft": "Gym schedule.\nThe 6 am spin class runs again from Monday.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-en-03 announcing",
+    "draft": "A couple of notes on the library fines.\nOverdue fees stop at 5 dollars per book.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-en-04 announcing",
+    "draft": "As discussed, the hotel booking figures.\nRoom 12 is booked through Sunday.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-en-05 announcing",
+    "draft": "Following on from yesterday's call.\nThe garage invoice prints with the VAT line.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-en-06 announcing",
+    "draft": "Below are the delivery figures for this week.\nAll 64 parcels reached their customers.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-en-07 announcing",
+    "draft": "Curious how the school enrolment went?\nThe form took 212 sign-ups.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-en-08 announcing",
+    "draft": "Do you want to hear what happened with the farm sensors?\nThe humidity readings arrive every minute again.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-en-09 announcing",
+    "draft": "The accountant sent over the quarterly results.\nProfit is up 8% on last quarter.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-en-10 announcing",
+    "draft": "First, a little background on the menu prices.\nThe lunch menu shows the new prices.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-en-11 announcing",
+    "draft": "Quick recap of the tram timetable issue.\nThe evening trams appear in the app again.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-vi-01 announcing",
+    "draft": "Đơn hàng tiệm bánh.\nMẻ bánh thứ Bảy đã nướng xong và đóng hộp.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-vi-02 announcing",
+    "draft": "Lịch phòng gym.\nLớp đạp xe 6 giờ sáng chạy lại từ thứ Hai.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-vi-03 announcing",
+    "draft": "Như đã bàn hôm qua, em gửi số liệu đặt phòng khách sạn.\nPhòng 12 kín lịch đến Chủ nhật.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-vi-04 announcing",
+    "draft": "Dưới đây là kết quả giao hàng tuần này ạ.\nCả 64 kiện đã tới tay khách.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-vi-05 announcing",
+    "draft": "Sau đây là tình hình cảm biến ở trang trại.\nSố đo độ ẩm về mỗi phút như cũ.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-vi-06 announcing",
+    "draft": "Tiếp nối buổi họp sáng thứ Ba ạ.\nHoá đơn gara in kèm dòng VAT rồi.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-vi-07 announcing",
+    "draft": "Chị có muốn biết đợt tuyển sinh thế nào không ạ?\nForm nhận được 212 lượt đăng ký.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-vi-08 announcing",
+    "draft": "Trước tiên em xin tóm tắt bối cảnh giá thực đơn.\nThực đơn trưa hiện giá mới.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-vi-09 announcing",
+    "draft": "Kế toán đã gửi báo cáo quý.\nLợi nhuận tăng 8% so với quý trước.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ann-vi-10 announcing",
+    "draft": "Vài ý về tiền phạt thư viện.\nPhí quá hạn tối đa 5 đô một cuốn.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-en-01 outcome",
+    "draft": "Done.\nThe Saturday batch is boxed for pickup.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-en-02 outcome",
+    "draft": "Fixed.\nThe tram app lists evening trams again.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-en-03 outcome",
+    "draft": "The garage invoice now prints the VAT line.\nOld invoices keep their layout.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-en-04 outcome",
+    "draft": "The accountant sent the results: profit is up 8%.\nThe full sheet is in the shared folder.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-en-05 outcome",
+    "draft": "Yes, the 6 am spin class runs from Monday.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-en-06 outcome",
+    "draft": "All 64 parcels reached their customers this week.\nTwo arrived a day late.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-en-07 outcome",
+    "draft": "Enrolment closed with 212 sign-ups.\nThe waiting list holds 14 names.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-en-08 outcome",
+    "draft": "As promised, the school form now accepts sibling discounts.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-en-09 outcome",
+    "draft": "Here is the short version: room 12 is booked through Sunday.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-en-10 outcome",
+    "draft": "Sorted.\nThe humidity readings arrive every minute.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-vi-01 outcome",
+    "draft": "Xong rồi ạ.\nMẻ bánh thứ Bảy đã đóng hộp chờ khách lấy.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-vi-02 outcome",
+    "draft": "Hoá đơn gara giờ in kèm dòng VAT.\nHoá đơn cũ giữ nguyên mẫu.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-vi-03 outcome",
+    "draft": "Kế toán đã gửi kết quả: lợi nhuận tăng 8%.\nBảng đầy đủ nằm trong thư mục chung.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-vi-04 outcome",
+    "draft": "Có ạ, lớp đạp xe 6 giờ sáng chạy lại từ thứ Hai.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-vi-05 outcome",
+    "draft": "Cả 64 kiện đã tới tay khách trong tuần.\nHai kiện tới trễ một ngày.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-vi-06 outcome",
+    "draft": "Như đã hứa, form tuyển sinh giờ nhận giảm giá anh chị em.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-vi-07 outcome",
+    "draft": "Đợt tuyển sinh chốt với 212 lượt đăng ký.\nDanh sách chờ có 14 em.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-out-vi-08 outcome",
+    "draft": "Ổn rồi anh.\nSố đo độ ẩm về đều mỗi phút.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-flow-en-01 flow",
+    "draft": "A refund request now goes to the shift manager, who hands it to the store owner, who sends it to the bank.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-flow-en-02 flow",
+    "draft": "Library books are now scanned at the desk, sorted by the volunteers and shelved by the librarian each evening.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-flow-en-03 flow",
+    "draft": "Guests now book online, get a code by email, collect the key at the locker and leave it in the box on checkout.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-flow-en-04 flow",
+    "draft": "Cars now come in at the front desk, go to the mechanic for the check, move to the wash bay and wait in the lot for pickup.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-flow-en-05 flow",
+    "draft": "The harvest report is now written by the field lead, reviewed by the agronomist and approved by the owner before it is filed.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-flow-en-06 flow",
+    "draft": "Students now hand the form to their tutor, the tutor passes it on to the office, and the office forwards it to the bursar.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-flow-vi-01 flow",
+    "draft": "Yêu cầu hoàn tiền giờ chuyển cho quản lý ca, quản lý ca chuyển sang chủ cửa hàng, rồi chủ cửa hàng gửi sang ngân hàng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-flow-vi-02 flow",
+    "draft": "Sách thư viện giờ được quét ở quầy, tình nguyện viên phân loại và thủ thư xếp lên kệ mỗi tối.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-flow-vi-03 flow",
+    "draft": "Khách giờ đặt phòng online, nhận mã qua email, lấy chìa ở tủ khoá và trả chìa vào hộp khi trả phòng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-flow-vi-04 flow",
+    "draft": "Xe giờ vào ở quầy lễ tân, sang thợ máy kiểm tra, qua khu rửa xe rồi chờ ở bãi để khách lấy.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-flow-vi-05 flow",
+    "draft": "Báo cáo thu hoạch giờ do trưởng ruộng soạn, kỹ sư nông nghiệp duyệt và chủ trang trại ký trước khi lưu.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-flow-vi-06 flow",
+    "draft": "Học sinh nộp đơn cho giáo viên chủ nhiệm, giáo viên chuyển lên văn phòng, văn phòng gửi tiếp cho phòng tài vụ.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-en-01 flow-control",
+    "draft": "The tram app took two steps back after the update: evening trams vanished again.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-en-02 flow-control",
+    "draft": "The bakery now sells rye loaves, seeded rolls and plain croissants on Sundays.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-en-03 flow-control",
+    "draft": "The gym's 4-step signup guide page is live on the website.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-en-04 flow-control",
+    "draft": "The parcel went to the wrong depot on Tuesday and arrived a day late.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-en-05 flow-control",
+    "draft": "Room 12, room 14 and room 20 are booked through Sunday.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-en-06 flow-control",
+    "draft": "We fixed the menu prices, updated the opening hours and refreshed the photos.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-vi-01 flow-control",
+    "draft": "Ứng dụng tàu điện lùi lại hai bước sau bản cập nhật: chuyến tối lại biến mất.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-vi-02 flow-control",
+    "draft": "Tiệm bánh giờ bán bánh mì đen, bánh cuộn hạt và bánh sừng bò vào Chủ nhật.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-vi-03 flow-control",
+    "draft": "Thủ thư đang hướng dẫn từng bước cho tình nguyện viên mới.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-vi-04 flow-control",
+    "draft": "Kiện hàng đi nhầm kho hôm thứ Ba nên tới trễ một ngày.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-vi-05 flow-control",
+    "draft": "Phòng 12, phòng 14 và phòng 20 đã kín lịch đến Chủ nhật.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-vi-06 flow-control",
+    "draft": "Em đã sửa giá thực đơn, cập nhật giờ mở cửa và thay ảnh mới.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-en-01 choice",
+    "draft": "The bakery can bake the extra batch tonight or deliver the order a day later.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-en-02 choice",
+    "draft": "I could move the spin class to 7 am or cancel it for the holiday week.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-en-03 choice",
+    "draft": "The school might extend the enrolment window or open a second intake in May.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-en-04 choice",
+    "draft": "The library should waive the old fines or send reminders to every member first.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-en-05 choice",
+    "draft": "Your team may keep the paper rota or switch to the shared calendar next month.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-en-06 choice",
+    "draft": "The farm can replace the faulty sensor now or wait for the spring service.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-vi-01 choice",
+    "draft": "Tiệm có thể nướng thêm mẻ bánh tối nay hoặc giao đơn trễ một ngày.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-vi-02 choice",
+    "draft": "Lớp đạp xe có thể dời sang 7 giờ hoặc nghỉ trong tuần lễ.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-vi-03 choice",
+    "draft": "Nhà trường nên gia hạn đợt tuyển sinh hoặc mở thêm đợt hai vào tháng Năm.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-vi-04 choice",
+    "draft": "Thư viện có thể miễn phí phạt cũ hoặc gửi nhắc nhở cho mọi thành viên trước.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-vi-05 choice",
+    "draft": "Anh chị nên giữ lịch trực giấy hoặc chuyển sang lịch chung từ tháng sau.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-vi-06 choice",
+    "draft": "Trang trại có thể thay cảm biến hỏng ngay hoặc đợi đợt bảo trì mùa xuân.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-en-01 choice-control",
+    "draft": "Guests can pay by card or cash at the front desk.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-en-02 choice-control",
+    "draft": "The spin class can hold 12 or 15 riders.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-en-03 choice-control",
+    "draft": "The mugs could be small or large; both sizes are in stock.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-en-04 choice-control",
+    "draft": "Parcels may go out with Lan or Minh on Friday.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-en-05 choice-control",
+    "draft": "Students can collect the form from the office or the library.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-en-06 choice-control",
+    "draft": "The report should take two or three days to arrive.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-vi-01 choice-control",
+    "draft": "Khách có thể trả bằng thẻ hoặc tiền mặt ở quầy.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-vi-02 choice-control",
+    "draft": "Lớp đạp xe có thể nhận 12 hoặc 15 người.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-vi-03 choice-control",
+    "draft": "Cốc có thể cỡ nhỏ hoặc cỡ lớn, kho còn cả hai.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-vi-04 choice-control",
+    "draft": "Kiện hàng có thể đi với Lan hoặc Minh vào thứ Sáu.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-vi-05 choice-control",
+    "draft": "Học sinh có thể lấy đơn ở văn phòng hoặc thư viện.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-vi-06 choice-control",
+    "draft": "Báo cáo nên mất hai hoặc ba ngày để tới.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-en-07 choice",
+    "draft": "We restock the oat milk this week or wait for the cheaper supplier in March.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-ch-vi-07 choice",
+    "draft": "Mình giữ ca sáng như cũ hoặc dời hẳn sang ca chiều từ tuần sau.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-en-07 choice-control",
+    "draft": "Orders that ship late or stay unpaid now land in the review list.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-vi-07 choice-control",
+    "draft": "Đơn giao trễ hoặc chưa thanh toán giờ nằm trong danh sách xem lại.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-cc-en-08 choice-control",
+    "draft": "We now take orders by phone or email.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "d-fc-vi-07 flow-control",
+    "draft": "Xong rồi ạ, bảng lương tháng Ba đã chốt và gửi kế toán.",
+    "pictures": [],
+    "expect": []
   }
 ]

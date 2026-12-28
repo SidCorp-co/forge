@@ -1,7 +1,7 @@
 // What the first line of a room post states (guide `room-reply`): it passes only on an outcome, never on a word list of openers.
 
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const VI = { address: 'anh|chị|em|bạn|ạ|mọi người|cả nhà|nhé|nha', greet: 'xin|chào|dạ|vâng|cảm|ơn|ơi|kính|gửi', courtesy: 'xin\\s+chào|chào|kính\\s+gửi|cảm\\s+ơn|cám\\s+ơn|xin\\s+lỗi|chúc|xin\\s+phép', outcome: 'xong|lên|sửa|chạy|lỗi|hỏng|hoàn\\s+thành|phát\\s+hành|khắc\\s+phục|ổn|bình\\s+thường|trở\\s+lại', state: 'đã|xong|được|rồi|giờ|là|có\\s+thể|đang|vẫn|chưa|không|sẽ|nằm|hết', yes: 'có|không|chưa|đúng|rồi', count: 'hai|ba|bốn|năm|sáu|bảy|tám|chín|mười', item: 'điểm|việc|ý|tin|vấn\\s+đề|chuyện|thông\\s+tin', speak: '(?:em|mình|tôi|chúng\\s+(?:em|tôi)|bên\\s+em)\\s+(?:xin\\s+(?:phép\\s+)?)?(?:(?:muốn|sẽ|đã|vừa)\\s+)?(?:báo|gửi|cập\\s+nhật|thông\\s+báo|chia\\s+sẻ|có\\s+tin|nhắn|nói|tóm\\s+tắt|kiểm\\s+tra|xem|rà|đọc|tìm\\s+hiểu)', ahead: 'như\\s+sau|sau\\s+đây|dưới\\s+đây|bên\\s+dưới', tail: 'ạ|nhé|nha|anh|chị', step: 'đầu\\s+tiên|trước\\s+tiên|sau\\s+đó|bước\\s*\\d' }; // i18n-allow: the Vietnamese words of an address, a greeting, a courtesy, a state, an answer, a count, a message item, a speaker's own act, a pointer ahead and a step
+const VI = { address: 'anh|chị|em|bạn|ạ|mọi người|cả nhà|nhé|nha', greet: 'xin|chào|dạ|vâng|cảm|ơn|ơi|kính|gửi', courtesy: 'xin\\s+chào|chào|kính\\s+gửi|cảm\\s+ơn|cám\\s+ơn|xin\\s+lỗi|chúc|xin\\s+phép', outcome: 'xong|lên|sửa|chạy|lỗi|hỏng|hoàn\\s+thành|phát\\s+hành|khắc\\s+phục|ổn|bình\\s+thường|trở\\s+lại', state: 'đã|xong|được|rồi|giờ|là|có\\s+thể|đang|vẫn|chưa|không|sẽ|nằm|hết', yes: 'có|không|chưa|đúng|rồi|chuẩn', count: 'hai|ba|bốn|năm|sáu|bảy|tám|chín|mười', item: 'điểm|việc|ý|tin|vấn\\s+đề|chuyện|thông\\s+tin', speak: '(?:em|mình|tôi|chúng\\s+(?:em|tôi)|bên\\s+em)\\s+(?:xin\\s+(?:phép\\s+)?)?(?:(?:muốn|sẽ|đã|vừa)\\s+)?(?:báo|gửi|cập\\s+nhật|thông\\s+báo|chia\\s+sẻ|có\\s+tin|nhắn|nói|tóm\\s+tắt|kiểm\\s+tra|xem|rà|đọc|tìm\\s+hiểu)', ahead: 'như\\s+sau|sau\\s+đây|dưới\\s+đây|bên\\s+dưới', tail: 'ạ|nhé|nha|anh|chị', step: 'sau\\s+đó|bước\\s*\\d', first: 'trước\\s+(?:hết|tiên)|đầu\\s+tiên', frame: 'như\\s+đã\\s+\\p{L}+|tiếp\\s+(?:nối|theo)|(?:dưới|sau)\\s+đây|nhân\\s+tiện', report: 'gửi|chia\\s+sẻ|chuyển|nộp', info: 'kết\\s+quả|số\\s+liệu|báo\\s+cáo|thông\\s+tin|tóm\\s+tắt|bảng|danh\\s+sách', want: '(?:muốn|tò\\s+mò)\\s+(?:biết|nghe|xem)|sẵn\\s+sàng|đoán\\s+xem', weekday: 'thứ' }; // i18n-allow: the Vietnamese words of an address, a greeting, a courtesy, a state, an answer, a count, a message item, a speaker's own act, a pointer ahead, a step, a frame, a report of information, a teaser and a weekday
 
 const WORD_END = '(?![\\p{L}\\p{N}_])';
 const WORD_START = '(?<![\\p{L}\\p{N}_])';
@@ -25,17 +25,17 @@ const PREPOSITION = '(?:on|of|in|for|about|with|to|from|at|by|over|into|re)';
 const NOT_PREP = `(?!${PREPOSITION}${WORD_END})`;
 const VERB_BARE = `${NOT_PREP}\\p{L}+(?=\\s+\\S)`;
 const VERB_S = `${NOT_PREP}\\p{L}+(?<![su])s(?=\\s+\\S)`;
-const COUNTED = `(?:\\d+(?:[.,:]\\d+)?\\s*(?:%|(?!(?:things|points|items|updates|notes|topics|questions|matters|bits|${VI.item})${WORD_END})\\p{L})|(?:two|three|four|five|six|seven|eight|nine|ten|${VI.count})\\s+(?!(?:things|points|items|updates|notes|topics|questions|matters|bits|${VI.item})${WORD_END})\\p{L})`;
+const COUNTED = `(?:\\d+(?:[.,:]\\d+)?\\s*(?:%|(?!(?:things|points|items|updates|notes|topics|questions|matters|bits|${VI.item})${WORD_END})\\p{L})|(?<!(?:${VI.weekday})\\s)(?:two|three|four|five|six|seven|eight|nine|ten|${VI.count})\\s+(?!(?:${VI.tail}|things|points|items|updates|notes|topics|questions|matters|bits|${VI.item})${WORD_END})\\p{L})`;
 const STATE = new RegExp(
   [
     `${WORD_START}(?:is|are|was|were|be|been|has|have|had|will|can|could|does|did|should|would|may|might|must|cannot|now|still|already|again|no\\s+longer|nothing|none)${WORD_END}`,
     `${WORD_START}(?:\\p{L}+n['’]t|\\p{L}+['’](?:re|ve|ll)|(?:it|that|there|everything|nothing)['’]s)${WORD_END}`,
     `${WORD_START}(?:\\p{L}{3,}ed|done|gone|broken|written|shown|taken|given|seen|sent|built|made|found|lost|paid|kept|stuck|went|came|ran|got|took|began|fell|rose|broke|became|gave|held|stood)${WORD_END}`,
-    `${WORD_START}(?:(?:the|a|an|this|that|your|our|its|their|my|every|each|no)\\s+${NOT_PREP}\\p{L}+(?:\\s+${NOT_PREP}\\p{L}+)?|it|this|that|everything|nothing|one)\\s+${VERB_S}`,
+    `${WORD_START}(?:(?:the|a(?!\\s+(?:few|couple|lot|bit|little|number|handful)${WORD_END})|an|this|that|your|our|its|their|my|every|each|no)\\s+${NOT_PREP}\\p{L}+(?:\\s+${NOT_PREP}\\p{L}+)?|it|this|that|everything|nothing|one)\\s+${VERB_S}`,
     `^\\p{L}+(?<![su])s\\s+${VERB_BARE}`,
     `${WORD_START}${COUNTED}`,
     `${WORD_START}(?:${VI.state})${WORD_END}`,
-    `^(?:yes|yeah|yep|no|nope|${VI.yes})(?:\\s+(?:${VI.tail}))*$`,
+    `^(?:yes|yeah|yep|no|nope|correct|right|sure|true|exactly|indeed|absolutely|\\d+|one|two|three|four|five|six|seven|eight|nine|ten|${VI.yes}|${VI.count})(?:\\s+(?:${VI.tail}))*$`,
   ].join('|'),
   'iu',
 );
@@ -60,9 +60,34 @@ const POINTS_AHEAD = new RegExp(
   'iu',
 );
 const STEP_LEAD = new RegExp(
-  `^(?:(?:first(?:ly)?|then|next|finally|step\\s*\\d|${VI.step})${WORD_END}|\\d+[.)]\\s)`,
+  `^(?:(?:then|next|finally|step\\s*\\d|${VI.step})${WORD_END}|\\d+[.)]\\s)`,
   'iu',
 );
+const FIRST_LEAD = new RegExp(
+  `^(?:first(?:ly)?|to\\s+(?:start|begin)|${VI.first})${WORD_END}\\s*`,
+  'iu',
+);
+const FRAME_HEAD = new RegExp(
+  `^(?:just\\s+)?(?:as\\s+(?:(?:you|we|i)\\s+)?(?:\\p{L}+ed|said|told|known|know|shown|usual)|(?:following|further)\\s+(?:up|on|to)|picking\\s+(?:this|it)\\s+up|(?:below|attached|enclosed|here)\\s+(?:is|are)|${VI.frame})${WORD_END}`,
+  'iu',
+);
+const INFO_PASSED = new RegExp(
+  `${WORD_START}(?:sent|sends|shared|shares|forwarded|posted|passed\\s+on|delivered|${VI.report})(?:\\s+[\\p{L}'’-]+){0,4}?\\s+(?:results?|numbers|figures|reports?|summary|details|data|findings|breakdown|${VI.info})${WORD_END}`,
+  'iu',
+);
+const TEASER = new RegExp(
+  `${WORD_START}(?:(?:want|wanna|like|care|keen|curious|wondering|ready)${WORD_END}.{0,30}?${WORD_START}(?:know|hear|see|find\\s+out|learn)|ready\\s+for|curious|guess\\s+what|${VI.want})${WORD_END}`,
+  'iu',
+);
+
+export const teases = (line: string): boolean => /\?\s*$/u.test(line.trim()) && TEASER.test(line);
+
+const framesIn = (clause: string): boolean =>
+  SPEAKER_ACT.test(clause) ||
+  FRAME_HEAD.test(clause) ||
+  POINTS_AHEAD.test(clause) ||
+  TOPIC.test(clause) ||
+  (INFO_PASSED.test(clause) && !/\d/u.test(clause));
 const SUBORDINATE = new RegExp(`${WORD_START}(?:where|what|how|whether|why|when)\\s.*$`, 'iu');
 
 const PICTOGRAPH =
@@ -97,9 +122,14 @@ export function readLead(line: string): LeadReading {
   const lead = { outcome: false, act: false, content: false };
   for (const clause of clausesOf(line)) {
     if (courtesyOnly(clause)) continue;
-    if (SPEAKER_ACT.test(clause) || POINTS_AHEAD.test(clause) || TOPIC.test(clause))
-      lead.act = true;
-    else if (STEP_LEAD.test(clause) || statesIn(clause.replace(SUBORDINATE, 'that'))) {
+    const rest = clause.replace(FIRST_LEAD, '');
+    if (!rest) continue;
+    if (framesIn(rest)) lead.act = true;
+    else if (
+      rest !== clause ||
+      STEP_LEAD.test(rest) ||
+      statesIn(rest.replace(SUBORDINATE, 'that'))
+    ) {
       return { ...lead, outcome: true };
     } else lead.content = true;
   }
@@ -113,7 +143,8 @@ const pointsOnward = (line: string): boolean => /:\s*$/u.test(line) || POINTS_AH
 export function outcomeNotFirst(lines: readonly string[], asks: boolean): boolean {
   const first = lines[0]?.trim() ?? '';
   if (greetingOnly(first)) return lines.length > 1;
-  if (asks || (!/\p{L}{2}\S*\s+\S/u.test(first) && !pointsOnward(first))) return false;
+  if (teases(first)) return true;
+  if (asks || !/\p{L}{2}/u.test(first)) return false;
   const lead = readLead(first);
   if (lead.outcome) return false;
   return lines.length > 1 || pointsOnward(first) || (lead.act && !lead.content);
