@@ -367,6 +367,7 @@ const inputSchema = z.strictObject({
   payload: supportTreeRequestSchema.shape.payload.optional(),
   // the reply checked before it posts (ISS-1732)
   draft: supportDraftCheckRequestSchema.shape.draft.optional(),
+  attached: supportDraftCheckRequestSchema.shape.attached,
   // a diagram, chart or drawing rendered to a picture (ISS-1526): the fields its act takes beside the ones above
   form: supportRenderRequestSchema.shape.form.optional(),
   spec: supportRenderRequestSchema.shape.spec.optional(),

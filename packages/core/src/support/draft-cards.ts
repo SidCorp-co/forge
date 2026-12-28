@@ -7,7 +7,7 @@ import type { SupportAction } from './act-cards.js';
 
 export const DRAFT_ACT_CARDS = {
   draft_check: {
-    purpose: 'Checks a draft against the 3-line shape and post budget before you post.',
+    purpose: "Checks a draft's shape and post budget before you post.",
     situations: [
       {
         when: 'you have a reply drafted and are about to call support.reply',
@@ -18,6 +18,7 @@ export const DRAFT_ACT_CARDS = {
     ],
     practice: [
       'Send the reply exactly as you would post it; the lines it counts are the ones a person reads.',
+      'Name the pictures the post attaches in `attached`: a screen with no marked screenshot, or a flow with no diagram or table, is named.',
       'In an operations room a reply is its outcome or ask in the first line and at most 3 lines; one post per 15 minutes in a thread unless the person wrote again.',
     ],
     example: {

@@ -198,7 +198,8 @@ export const SUPPORT_REST_CARDS = {
     ],
     practice: [
       'The outcome is the first line, at most 5 lines; longer goes in a picture or a page you link.',
-      'A question: the question, an option per line with its cost in a few words, one line recommending and why.',
+      'A question: the question, an option per line with its cost in a few words, one line recommending and why, a last line with how to answer (`Reply 1 or 2`, several `Reply 1a 2a`).',
+      'Name what the post attaches in `attached`: a screen with no marked screenshot, or a flow with no diagram or table, is named.',
     ],
     example: { draft: 'Done: the fix is live.\nNothing else is open.' },
     redFlag:
