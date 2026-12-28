@@ -24,6 +24,13 @@ export async function heardWithContext(projectId: string, signal?: AbortSignal) 
       .slice(0, HEARD_LISTED_MAX)
       .map((m) => m.id),
   );
+  // the asks outside the owed rows rest on their ids alone: sent beside the asked read, never a wave after
+  // it, where each waited behind the whole owed read (ISS-2304 r11)
+  const outside = openAsksOutsideOwed(
+    projectId,
+    owed.map((m) => m.id),
+  );
+  outside.catch(() => undefined);
   const askedOfOwed = await askedOf(owed.filter((m) => !m.answeredBy && !m.undeliverable));
   signal?.throwIfAborted();
   await recordStatusDue(
@@ -69,10 +76,7 @@ export async function heardWithContext(projectId: string, signal?: AbortSignal) 
     });
   }
   signal?.throwIfAborted();
-  for (const a of await openAsksOutsideOwed(
-    projectId,
-    owed.map((m) => m.id),
-  )) {
+  for (const a of await outside) {
     out.push({
       id: a.id,
       rid: a.rid,

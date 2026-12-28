@@ -55,26 +55,31 @@ export async function openAsksOutsideOwed(
     )
     .orderBy(desc(supportActions.createdAt))
     .limit(50);
-  const out: OpenAskOutsideOwed[] = [];
   const seen = new Set<string>(owedIds);
-  for (const m of marks) {
-    if (seen.has(m.of)) continue;
+  const fresh = marks.filter((m) => {
+    if (seen.has(m.of)) return false;
     seen.add(m.of);
-    if (await answeredSince({ ...m, projectId })) continue;
-    const sinceMs = Math.max(0, now.getTime() - m.at.getTime());
-    out.push({
-      id: m.of,
-      rid: m.rid,
-      thread: m.thread,
-      text: m.text ?? '',
-      to: await askedPersonOf(m),
-      asked: {
-        at: m.at.toISOString(),
-        messageId: m.messageId,
-        sinceMs,
-        ...(sinceMs >= ASKED_NO_ANSWER_AFTER_MS ? { noAnswer: true as const } : {}),
-      },
-    });
-  }
-  return out;
+    return true;
+  });
+  // each ask read side by side: one after another, every read waited behind the whole owed read (ISS-2304 r11)
+  const read = await Promise.all(
+    fresh.map(async (m): Promise<OpenAskOutsideOwed | null> => {
+      if (await answeredSince({ ...m, projectId })) return null;
+      const sinceMs = Math.max(0, now.getTime() - m.at.getTime());
+      return {
+        id: m.of,
+        rid: m.rid,
+        thread: m.thread,
+        text: m.text ?? '',
+        to: await askedPersonOf(m),
+        asked: {
+          at: m.at.toISOString(),
+          messageId: m.messageId,
+          sinceMs,
+          ...(sinceMs >= ASKED_NO_ANSWER_AFTER_MS ? { noAnswer: true as const } : {}),
+        },
+      };
+    }),
+  );
+  return read.filter((a): a is OpenAskOutsideOwed => a !== null);
 }

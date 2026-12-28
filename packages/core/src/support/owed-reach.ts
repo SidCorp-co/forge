@@ -15,11 +15,10 @@ interface ReachRow {
 }
 
 export async function boundRidsOf(projectId: string): Promise<string[]> {
-  const rids = new Set<string>();
-  for (const room of await heldRoomsOfProject(projectId)) {
-    if (await roomIsBound(room)) rids.add(room.rid);
-  }
-  return [...rids];
+  const rooms = await heldRoomsOfProject(projectId);
+  // each room read side by side (ISS-2304 r11)
+  const bound = await Promise.all(rooms.map((room) => roomIsBound(room)));
+  return [...new Set(rooms.filter((_, i) => bound[i]).map((room) => room.rid))];
 }
 
 function memo<T>(read: (key: string) => Promise<T>): (key: string) => Promise<T> {

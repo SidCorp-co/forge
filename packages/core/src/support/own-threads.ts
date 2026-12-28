@@ -9,16 +9,21 @@ import { heldRoomsOfProject } from './rooms.js';
 import { projectThreadOfRoom } from './thread.js';
 
 export async function ownThreadsOf(projectId: string): Promise<{ rid: string; thread: string }[]> {
-  const rooms = [...(await heldRoomsOfProject(projectId))];
-  const shared = await db
-    .select()
-    .from(supportRooms)
-    .where(and(eq(supportRooms.kind, 'operations'), eq(supportRooms.scope, 'forge')));
+  // read side by side: one after another, each read waited behind the whole owed read (ISS-2304 r11)
+  const [held, shared] = await Promise.all([
+    heldRoomsOfProject(projectId),
+    db
+      .select()
+      .from(supportRooms)
+      .where(and(eq(supportRooms.kind, 'operations'), eq(supportRooms.scope, 'forge'))),
+  ]);
+  const rooms = [...held];
   for (const room of shared) if (!rooms.some((r) => r.id === room.id)) rooms.push(room);
+  const threads = await Promise.all(rooms.map((room) => projectThreadOfRoom(room, projectId)));
   const out = new Map<string, { rid: string; thread: string }>();
-  for (const room of rooms) {
-    const thread = await projectThreadOfRoom(room, projectId);
+  rooms.forEach((room, i) => {
+    const thread = threads[i];
     if (thread) out.set(`${room.rid}\u0000${thread}`, { rid: room.rid, thread });
-  }
+  });
   return [...out.values()];
 }

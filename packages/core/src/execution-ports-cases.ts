@@ -77,12 +77,16 @@ export const casesOwedPorts: Pick<
 > = {
   eventsNamed: eventsOf,
   casesOwed: (projectId) => casesOwedMaster(projectId),
-  roomAsksOwed: async (projectId, signal) => [
-    // a promise the master made in a room thread, due and not yet kept by a delivered post (ISS-1885)
-    ...(await roomPromisesDue(projectId)),
-    // a message in a room this master voices, which core woke it for (ISS-1885)
-    ...(await heardWithContext(projectId, signal)),
-  ],
+  roomAsksOwed: async (projectId, signal) => {
+    // read side by side: one after the other, each waited behind the owed read's every statement (ISS-2304 r11)
+    const [promised, heard] = await Promise.all([
+      // a promise the master made in a room thread, due and not yet kept by a delivered post (ISS-1885)
+      roomPromisesDue(projectId),
+      // a message in a room this master voices, which core woke it for (ISS-1885)
+      heardWithContext(projectId, signal),
+    ]);
+    return [...promised, ...heard];
+  },
   requestSlipsOwed: async (projectId) =>
     (await projectRequestSlips(projectId)).map((r) => ({
       id: r.id,

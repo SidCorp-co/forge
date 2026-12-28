@@ -124,7 +124,8 @@ export const roomMessagesOwed = async (
   const placedOnIt = sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text) OR ${placedTreeOn(projectId)})`;
   // a message of the project's own recorded thread stays owed here when the receiver placed it on another project alone (ISS-2227);
   // the thread's rooms include a shared room another project holds
-  const ownThreads = await ownThreadsOf(projectId);
+  // the thread and the bound rooms read side by side, each a wave behind the whole owed read (ISS-2304 r11)
+  const [ownThreads, bound] = await Promise.all([ownThreadsOf(projectId), boundRidsOf(projectId)]);
   const own = ownThreads.map(
     (t) => sql`(${supportRooms.rid} = ${t.rid} AND ${supportActions.thread} = ${t.thread})`,
   );
@@ -132,7 +133,6 @@ export const roomMessagesOwed = async (
     own.length === 0
       ? sql`false`
       : sql`(${sql.join(own, sql` OR `)}) AND (jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0 OR ${placedTreeAny})`;
-  const bound = await boundRidsOf(projectId);
   const takenOver =
     bound.length === 0
       ? sql`false`
@@ -188,6 +188,33 @@ async function nameProjects(names: Map<string, string>): Promise<void> {
     .from(projects)
     .where(inArray(projects.id, [...names.keys()]));
   for (const n of named) names.set(n.id, n.name);
+}
+
+/** What answers a thread of these rooms after `since`: a post, a settle, a carried note's close. */
+function answersAfter(rids: string[], since: Date | undefined) {
+  return Promise.resolve(
+    db
+      .select({
+        rid: supportRooms.rid,
+        thread: supportActions.thread,
+        at: supportActions.createdAt,
+        tool: supportActions.tool,
+        named: sql<unknown>`${postAnswersOf}`,
+        project: sql<string | null>`${postProjectOf}`,
+        promised: sql<boolean>`${postPromisedOf}`,
+        post: sql<boolean>`${answersThread}`,
+      })
+      .from(supportActions)
+      .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+      .where(
+        and(
+          // an answer stored on any record of the chat room answers it: a room several projects bind has one each
+          inArray(supportRooms.rid, rids),
+          gt(supportActions.createdAt, since as Date),
+          closesCarriedNote,
+        ),
+      ),
+  );
 }
 
 async function owedRead(
@@ -251,32 +278,19 @@ async function owedRead(
     )
     .orderBy(asc(supportActions.createdAt));
   signal?.throwIfAborted();
+  // the answers rest on the rows' rooms and times alone: sent beside the reach, never a wave after it,
+  // where it waited behind the whole owed read (ISS-2304 r11)
+  const answersRead =
+    rows.length === 0
+      ? null
+      : answersAfter([...new Set(rows.map((r) => r.rid))], rows[0]?.createdAt);
+  answersRead?.catch(() => undefined);
   const undeliverable = forProject
     ? await owedByReach(rows, forProject, ownThreads)
     : new Map<string, string>();
-  if (rows.length === 0) return [];
+  if (!answersRead) return [];
   const claimedBy = claimedByOf(rows, forProject);
-  const answers = await db
-    .select({
-      rid: supportRooms.rid,
-      thread: supportActions.thread,
-      at: supportActions.createdAt,
-      tool: supportActions.tool,
-      named: sql<unknown>`${postAnswersOf}`,
-      project: sql<string | null>`${postProjectOf}`,
-      promised: sql<boolean>`${postPromisedOf}`,
-      post: sql<boolean>`${answersThread}`,
-    })
-    .from(supportActions)
-    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
-    .where(
-      and(
-        // an answer stored on any record of the chat room answers it: a room several projects bind has one each
-        inArray(supportRooms.rid, [...new Set(rows.map((r) => r.rid))]),
-        gt(supportActions.createdAt, rows[0]?.createdAt as Date),
-        closesCarriedNote,
-      ),
-    );
+  const answers = await answersRead;
   const settlers = (r: (typeof rows)[number]) =>
     answers.filter(
       (a) =>
@@ -328,14 +342,22 @@ async function owedRead(
   await nameProjects(projectNames);
   // only a person's open question is a wait (`master-voice-person.ts`), read here for live rows as for swept ones
   const keep = new Set<string>();
-  for (const rid of new Set(unanswered.map((m) => m.rid))) {
-    signal?.throwIfAborted();
-    const ofRid = rows
-      .filter((r) => r.rid === rid && r.actorKind !== 'core')
-      .map((r) => ({ ...r, handedAt: handedOf(r), projects: answersOfRow(r.projects) }));
-    const { persons, open } = await personsReading(rid, ofRid, forProject);
+  signal?.throwIfAborted();
+  const shown = new Set(unanswered.filter((m) => m.other).map((m) => m.id));
+  // each room's persons read side by side (ISS-2304 r11)
+  const readings = await Promise.all(
+    [...new Set(unanswered.map((m) => m.rid))].map((rid) =>
+      personsReading(
+        rid,
+        rows
+          .filter((r) => r.rid === rid && r.actorKind !== 'core')
+          .map((r) => ({ ...r, handedAt: handedOf(r), projects: answersOfRow(r.projects) })),
+        forProject,
+      ),
+    ),
+  );
+  for (const { persons, open } of readings) {
     for (const id of open) keep.add(id);
-    const shown = new Set(unanswered.filter((m) => m.other).map((m) => m.id));
     for (const p of persons) if (shown.has(p.id)) keep.add(p.id);
   }
   const seen = new Set<string>();

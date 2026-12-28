@@ -260,14 +260,21 @@ export async function askedOf(
       ),
     )
     .orderBy(desc(supportActions.createdAt));
-  for (const o of owed) {
-    const mark = marks.find((m) => m.of === o.id);
-    if (!mark) continue;
-    if (await answeredSince({ ...mark, rid: o.rid, thread: o.thread })) continue;
-    const sinceMs = Math.max(0, now.getTime() - mark.at.getTime());
-    out.set(o.id, {
-      at: mark.at.toISOString(),
-      messageId: mark.messageId,
+  // each row's answer read side by side, set in the order of the rows (ISS-2304 r11)
+  const read = await Promise.all(
+    owed.map(async (o) => {
+      const mark = marks.find((m) => m.of === o.id);
+      if (!mark) return null;
+      if (await answeredSince({ ...mark, rid: o.rid, thread: o.thread })) return null;
+      return { o, mark };
+    }),
+  );
+  for (const r of read) {
+    if (!r) continue;
+    const sinceMs = Math.max(0, now.getTime() - r.mark.at.getTime());
+    out.set(r.o.id, {
+      at: r.mark.at.toISOString(),
+      messageId: r.mark.messageId,
       sinceMs,
       ...(sinceMs >= ASKED_NO_ANSWER_AFTER_MS ? { noAnswer: true as const } : {}),
     });
