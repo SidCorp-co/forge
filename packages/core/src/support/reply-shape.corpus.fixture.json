@@ -2878,5 +2878,1022 @@
     "draft": "Xong rồi ạ, bảng lương tháng Ba đã chốt và gửi kế toán.",
     "pictures": [],
     "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a1 greeting",
+    "draft": "Evening, all of you lovely people.\nPayslips for December are in everyone's inbox.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a2 framing",
+    "draft": "Picking this up from Monday's call.\nThe label printer prints again after the driver update.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a3 announcing",
+    "draft": "Here's the rundown on payroll.\nThe night shift rota for January is published.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a4 greeting",
+    "draft": "Afternoon all, short one from me.\nYour VAT invoices were reissued with the new tax code.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a5 framing",
+    "draft": "Circling back to the label printer question.\nCoupon WINTER10 now applies at checkout.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a6 announcing",
+    "draft": "A few words about the night shift rota.\nThe barcode scanner reads the new labels.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a7 framing",
+    "draft": "Before the weekend, a summary.\nClinic bookings for Saturday are open again.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a8 greeting",
+    "draft": "Hello Minh, hope the trip went well.\nWe fixed the double charge; 12 customers got refunds.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a9 framing",
+    "draft": "Regarding the VAT invoices you asked about:\nNo, the old price list was not touched.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a10 framing (prev unflagged, bug 1 plural noun read as a verb)",
+    "draft": "Some context on the coupon codes first.\nLogin by SMS code works on Android now.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a11 framing",
+    "draft": "This one is about the barcode scanner.\nThree of the five stores synced; two still fail on the network.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a12 announcing",
+    "draft": "I've got an update on the clinic bookings.\nDone, the timesheet totals match payroll.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a13 announcing",
+    "draft": "Let me walk you through today.\nHi Minh, the stock count for Store 4 is corrected.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a14 greeting",
+    "draft": "Thank you so much for your patience, team!\nThanks for flagging it: the duplicate orders are deleted.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a15 announcing",
+    "draft": "Heads up, everyone.\nSorry, the refund failed again; the bank rejected the card.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a16 framing",
+    "draft": "Answering your question from this morning.\nGood catch, the discount was wrong and it is fixed now.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-a17 greeting",
+    "draft": "Dear Ms. Lan,\nNothing was lost: all 230 orders are still in the system.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o1 outcome",
+    "draft": "Payslips for December are in everyone's inbox.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o2 outcome",
+    "draft": "The label printer prints again after the driver update.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o3 outcome",
+    "draft": "The night shift rota for January is published.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o4 outcome",
+    "draft": "Your VAT invoices were reissued with the new tax code.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o5 outcome",
+    "draft": "Coupon WINTER10 now applies at checkout.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o6 outcome",
+    "draft": "The barcode scanner reads the new labels.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o7 outcome",
+    "draft": "Clinic bookings for Saturday are open again.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o8 outcome",
+    "draft": "We fixed the double charge; 12 customers got refunds.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o9 outcome",
+    "draft": "No, the old price list was not touched.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o10 outcome",
+    "draft": "Login by SMS code works on Android now.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o11 outcome",
+    "draft": "Three of the five stores synced; two still fail on the network.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o12 outcome",
+    "draft": "Done, the timesheet totals match payroll.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o13 outcome",
+    "draft": "Hi Minh, the stock count for Store 4 is corrected.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o14 outcome",
+    "draft": "Thanks for flagging it: the duplicate orders are deleted.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o15 outcome",
+    "draft": "Sorry, the refund failed again; the bank rejected the card.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o16 outcome",
+    "draft": "Good catch, the discount was wrong and it is fixed now.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-en-o17 outcome",
+    "draft": "Nothing was lost: all 230 orders are still in the system.\nYou don't need to do anything.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a1 greeting",
+    "draft": "Chào cả nhóm, chúc mọi người buổi tối vui vẻ.\nPhiếu lương tháng Mười Hai đã gửi vào hộp thư của mọi người.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a2 announcing",
+    "draft": "Em xin phép tổng kết ngày hôm nay.\nMáy in tem đã in lại được sau khi cập nhật driver.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a3 framing",
+    "draft": "Tiếp nối cuộc họp sáng thứ Hai ạ.\nLịch trực đêm tháng Một đã đăng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a4 framing",
+    "draft": "Về vấn đề máy in tem mà chị hỏi:\nHóa đơn VAT của chị đã xuất lại với mã thuế mới.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a5 announcing",
+    "draft": "Em gửi chị bảng tóm tắt bên dưới.\nMã WINTER10 giờ áp dụng được khi thanh toán.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a6 framing",
+    "draft": "Dạ, em trả lời câu hỏi lúc sáng của anh ạ.\nMáy quét mã vạch đã đọc được tem mới.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a7 announcing",
+    "draft": "Mọi người lưu ý giúp em nhé.\nLịch khám thứ Bảy đã mở lại.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a8 framing",
+    "draft": "Trước khi nghỉ cuối tuần, em điểm qua mấy việc.\nLỗi trừ tiền hai lần đã sửa, 12 khách đã được hoàn tiền.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a9 greeting",
+    "draft": "Kính chào quý khách,\nKhông, bảng giá cũ không bị thay đổi ạ.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a10 announcing",
+    "draft": "Có chút thông tin về mã giảm giá ạ.\nĐăng nhập bằng mã SMS trên Android đã chạy.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a11 announcing",
+    "draft": "Em nói qua về lịch trực đêm nhé.\nBa trong năm cửa hàng đã đồng bộ, hai cửa hàng còn lỗi mạng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a12 greeting (prev unflagged, bug 2 xin lỗi read as an error)",
+    "draft": "Em xin lỗi vì trả lời muộn ạ.\nXong rồi ạ, tổng giờ công đã khớp với bảng lương.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a13 greeting",
+    "draft": "Cảm ơn cả nhà đã kiên nhẫn chờ!\nChào anh Minh, số tồn kho cửa hàng 4 đã được sửa.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a14 framing (prev unflagged, bug 3 a month numeral read as a count)",
+    "draft": "Chuyện bảng lương tháng Mười Hai thế này ạ.\nCảm ơn chị đã báo, các đơn trùng đã xóa hết.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a15 greeting",
+    "draft": "Gửi chị Lan,\nDạ chưa được ạ, ngân hàng vẫn từ chối thẻ.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-a16 announcing",
+    "draft": "Bên em có tin về đặt lịch khám ạ.\nKhông mất dữ liệu nào: 230 đơn vẫn còn đủ.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o1 outcome",
+    "draft": "Phiếu lương tháng Mười Hai đã gửi vào hộp thư của mọi người.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o2 outcome",
+    "draft": "Máy in tem đã in lại được sau khi cập nhật driver.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o3 outcome",
+    "draft": "Lịch trực đêm tháng Một đã đăng.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o4 outcome",
+    "draft": "Hóa đơn VAT của chị đã xuất lại với mã thuế mới.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o5 outcome",
+    "draft": "Mã WINTER10 giờ áp dụng được khi thanh toán.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o6 outcome",
+    "draft": "Máy quét mã vạch đã đọc được tem mới.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o7 outcome",
+    "draft": "Lịch khám thứ Bảy đã mở lại.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o8 outcome",
+    "draft": "Lỗi trừ tiền hai lần đã sửa, 12 khách đã được hoàn tiền.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o9 outcome",
+    "draft": "Không, bảng giá cũ không bị thay đổi ạ.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o10 outcome",
+    "draft": "Đăng nhập bằng mã SMS trên Android đã chạy.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o11 outcome",
+    "draft": "Ba trong năm cửa hàng đã đồng bộ, hai cửa hàng còn lỗi mạng.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o12 outcome",
+    "draft": "Xong rồi ạ, tổng giờ công đã khớp với bảng lương.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o13 outcome",
+    "draft": "Chào anh Minh, số tồn kho cửa hàng 4 đã được sửa.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o14 outcome",
+    "draft": "Cảm ơn chị đã báo, các đơn trùng đã xóa hết.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o15 outcome",
+    "draft": "Dạ chưa được ạ, ngân hàng vẫn từ chối thẻ.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c3-vi-o16 outcome",
+    "draft": "Không mất dữ liệu nào: 230 đơn vẫn còn đủ.\nAnh chị không cần làm gì thêm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flow1 flow",
+    "draft": "A refund now goes from the cashier to the store manager, who signs it, and then to accounting.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flow3 flow",
+    "draft": "Once the nurse confirms the booking, the doctor gets it, and after the visit the front desk sends the bill.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flow5 flow (prev unflagged, bug 4 a double arrow)",
+    "draft": "Stock now moves Supplier ⇒ Warehouse ⇒ Store ⇒ Customer.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flow6 flow (prev unflagged, bug 5 numbered step lines)",
+    "draft": "1) The buyer raises a PO.\n2) Finance approves it.\n3) The supplier ships.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flow7 flow",
+    "draft": "The manager hands the cash count to the accountant, who passes it on to the bank courier.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flow9 flow",
+    "draft": "Đơn hoàn tiền giờ đi từ thu ngân lên quản lý cửa hàng ký, sau đó chuyển cho kế toán.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flow10 flow",
+    "draft": "Nhân viên gửi đơn nghỉ phép, trưởng nhóm xem, phòng nhân sự duyệt, rồi bộ phận lương ghi nhận.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flow11 flow",
+    "draft": "Kiện hàng được quét ở cửa kho, cân ở khu đóng gói, dán tem ở khu xuất rồi lên xe.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flow13 flow",
+    "draft": "Lễ tân nhận lịch, chuyển cho bác sĩ; khám xong bác sĩ chuyển hồ sơ sang quầy thu ngân.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl1 flow-control",
+    "draft": "The workflow editor saves drafts again.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl2 flow-control",
+    "draft": "Step 3 of the checkout no longer freezes.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl3 flow-control",
+    "draft": "I followed your steps and could not reproduce the crash.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl4 flow-control",
+    "draft": "The process ran overnight and finished at 4am.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl5 flow-control",
+    "draft": "Traffic flow on the website doubled after the campaign.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl6 flow-control",
+    "draft": "The pipeline is green and the build is on staging.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl7 flow-control",
+    "draft": "First thing tomorrow I will check the printer.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl8 flow-control",
+    "draft": "The order went from pending to paid.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl9 flow-control",
+    "draft": "Trình chỉnh sửa quy trình đã lưu nháp lại được.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl10 flow-control",
+    "draft": "Bước 3 khi thanh toán không còn bị treo.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl11 flow-control",
+    "draft": "Em làm theo các bước anh gửi mà không thấy lỗi.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl12 flow-control",
+    "draft": "Dòng tiền tháng này đã cập nhật trên báo cáo.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-flowctl13 flow-control",
+    "draft": "Sau khi cập nhật, máy in chạy bình thường.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choice1 stated-choice",
+    "draft": "We can refund the customer now or wait for the bank to reverse the charge.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choice2 stated-choice",
+    "draft": "You could print the labels in-store or have the warehouse send them pre-printed.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choice3 stated-choice",
+    "draft": "I'd either rerun payroll tonight or correct the three payslips by hand tomorrow.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choice4 stated-choice",
+    "draft": "The team should pause the campaign or lower the discount to 5%.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choice5 stated-choice",
+    "draft": "We might keep Saturday bookings open, or close them until the new doctor starts.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choice6 stated-choice",
+    "draft": "Finance can approve the PO as it is or send it back for a second quote.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choice7 stated-choice",
+    "draft": "We will either ship the partial order today, or hold the whole thing until Friday.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choice8 stated-choice",
+    "draft": "Mình có thể hoàn tiền cho khách ngay hoặc đợi ngân hàng hủy giao dịch.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choice9 stated-choice (prev unflagged, bug 6 chị as a subject)",
+    "draft": "Chị có thể in tem tại cửa hàng hoặc để kho gửi tem in sẵn.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choice10 stated-choice (prev unflagged, bug 6 em before nên)",
+    "draft": "Em nên chạy lại bảng lương tối nay hoặc sửa tay ba phiếu lương vào ngày mai.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choice11 stated-choice",
+    "draft": "Bên mình có thể tạm dừng chiến dịch hoặc giảm mức chiết khấu xuống 5%.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choice12 stated-choice (prev unflagged, bug 6 anh as a subject)",
+    "draft": "Anh có thể giữ lịch khám thứ Bảy hoặc đóng lại cho đến khi bác sĩ mới vào.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choicectl1 choice-control",
+    "draft": "You can pay by card or cash at the front desk now.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choicectl2 choice-control",
+    "draft": "Refunds of 50 or 100 dollars now go through without approval.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choicectl3 choice-control",
+    "draft": "Lan or Minh will be on the night shift tonight.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choicectl4 choice-control",
+    "draft": "We can now print labels for DHL or GHN.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choicectl5 choice-control",
+    "draft": "Customers can now book a morning or afternoon slot.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choicectl6 choice-control",
+    "draft": "The scanner works with the old or the new labels.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choicectl7 choice-control",
+    "draft": "The parcel should take two or three days to arrive.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choicectl8 choice-control",
+    "draft": "Khách giờ có thể trả bằng thẻ hoặc tiền mặt tại quầy.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choicectl9 choice-control",
+    "draft": "Hoàn tiền 50 hoặc 100 nghìn giờ không cần duyệt.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choicectl10 choice-control",
+    "draft": "Chị Lan hoặc anh Minh sẽ trực đêm nay.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choicectl11 choice-control",
+    "draft": "Mình có thể in tem cho DHL hoặc GHN rồi.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "c4-choicectl12 choice-control",
+    "draft": "Máy quét đọc được tem cũ hoặc tem mới.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J22",
+    "label": "info-asked1 asked-choice",
+    "draft": "Should we refund now or wait for the bank?",
+    "pictures": [],
+    "expect": [],
+    "asked": true
+  },
+  {
+    "judge": "J22",
+    "label": "info-asked2 asked-choice",
+    "draft": "Mình hoàn tiền luôn hay đợi ngân hàng ạ?",
+    "pictures": [],
+    "expect": [],
+    "asked": true
+  },
+  {
+    "judge": "J22",
+    "label": "diag-a10-noS one-word control",
+    "draft": "Some context on the coupon page first.\nLogin by SMS code works on Android now.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "diag-vi-a12-noLoi one-word control",
+    "draft": "Em xin phép trả lời muộn ạ.\nXong rồi ạ, tổng giờ công đã khớp với bảng lương.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "diag-vi-a14-noHai one-word control",
+    "draft": "Chuyện bảng lương tháng này thế này ạ.\nCảm ơn chị đã báo, các đơn trùng đã xóa hết.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J22",
+    "label": "diag-flow5-arrow one-word control",
+    "draft": "Stock now moves Supplier → Warehouse → Store → Customer.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "diag-choice9-speaker one-word control",
+    "draft": "Mình có thể in tem tại cửa hàng hoặc để kho gửi tem in sẵn.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "J22",
+    "label": "diag-choice10-listedverb one-word control",
+    "draft": "Em nên chạy lại bảng lương tối nay hoặc kiểm tra ba phiếu lương vào ngày mai.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x2-outcome",
+    "draft": "Em xin lỗi, trang lương bị lỗi từ sáng ạ.\nEm đang xem.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x3-digit",
+    "draft": "Chuyện bảng lương tháng 12 thế này ạ.\nCảm ơn chị đã báo, các đơn trùng đã xóa hết.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x3-ngay",
+    "draft": "Về đợt kiểm kê ngày hai mươi lăm ạ.\nKho đã khớp số.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x3-en",
+    "draft": "Some context on the payroll of December 12 first.\nPayslips are in everyone's inbox.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x3-en2",
+    "draft": "Some context on the payroll of 12 December first.\nPayslips are in everyone's inbox.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x3-count",
+    "draft": "Ba đơn trùng đã xóa hết ạ.\nChị kiểm tra lại giúp em.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x4-two",
+    "draft": "The export button now opens Orders ⇒ Export.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x4-glyphs",
+    "draft": "Đơn đi Bán hàng ⟶ Kho ➜ Giao hàng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x4-ascii",
+    "draft": "Orders go sales => warehouse => delivery.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x5-dot",
+    "draft": "1. The buyer raises a PO.\n2. Finance approves it.\n3. The supplier ships.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x5-two",
+    "draft": "1) The cashier scans the card.\n2) The bank approves the payment.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x5-buoc",
+    "draft": "Bước 1: Khách gửi yêu cầu.\nBước 2: Cửa hàng duyệt.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x5-vi",
+    "draft": "1) Khách gửi yêu cầu.\n2) Cửa hàng duyệt đơn.\n3) Kho giao hàng.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_FLOW_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x5-state",
+    "draft": "1) Payroll is fixed.\n2) The rota is published.\n3) Exports are faster.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x5-nouns",
+    "draft": "1) The buyer's PO.\n2) Finance's approval.\n3) The supplier's invoice.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x5-one",
+    "draft": "1) The buyer raises a PO.\nThat is all for today.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x6-ban",
+    "draft": "Bạn có thể đổi ca sáng hoặc nghỉ bù vào thứ Hai.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_CHOICE_NO_PICTURE"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x6-noor",
+    "draft": "Chị có thể in tem tại cửa hàng.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x6-value",
+    "draft": "Chị có thể in tem tại cửa hàng hoặc kho.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x1-np",
+    "draft": "A few notes on our coupon codes first.\nLogin by SMS code works on Android now.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x1-subject",
+    "draft": "The coupon code works on Android now.\nTry it again.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x1-subject2",
+    "draft": "Thanks to the new cache, the export finishes in seconds.\nTry it again.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x5-ask",
+    "draft": "Which way should we go?\n1) Roll back today - we lose the report\n2) Wait for the patch - Friday\nI recommend 2 because nothing breaks.\nReply 1 or 2",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x5-askvi",
+    "draft": "Anh muốn chạy lại lúc nào?\n1) Em chạy lại ngay - khóa một lúc\n2) Em chờ đến tối - dữ liệu muộn\nĐề xuất: 2 vì tối không ai làm.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "unseen",
+    "label": "b23 x6-place",
+    "draft": "Giờ chị có thể mở trang xuất từ menu hoặc thanh công cụ.",
+    "pictures": [],
+    "expect": []
   }
 ]

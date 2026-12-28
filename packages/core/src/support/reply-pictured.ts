@@ -1,5 +1,5 @@
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const VI = { mark: 'xong\\s+(?:thì|lại)|sau\\s+đó|tiếp\\s+theo|tiếp\\s+đến|cuối\\s+cùng|đầu\\s+tiên|trước\\s+tiên|sau\\s+khi|bước\\s*(?:\\d+|một|hai|ba|bốn)', closing: 'ạ|nhé|nha|anh|chị|em|mà|đó|đấy|nhỉ|chứ|thì', from: 'từ', to: 'sang|đến|tới', noun: 'quy\\s+trình|các\\s+bước|luồng|trình\\s+tự', steps: '(?:qua|trong|gồm|có|mất)\\s+(?:hai|ba|bốn|năm|sáu|[2-9])\\s+bước', after: 'rồi', and: 'và|rồi', past: 'đã|vừa', hand: 'chuyển|gửi|đưa|giao|nộp|trình|trả|báo', toward: 'cho|sang|lên|về|đến|tới', act: 'kiểm(?:\\s+(?:tra|đếm|kê))?|đếm|duyệt|ký|soạn|lập|tạo|nhập|nhận|gửi|chuyển|nộp|trả|lấy|đặt|chờ|đợi|gặp|thanh\\s+toán|đăng\\s+ký|xác\\s+nhận|đóng\\s+gói|giao|quét|phân\\s+loại|xếp|ghi|cập\\s+nhật|xuất|lưu|khám|rửa|hoàn|đối\\s+soát|chốt|giữ|nghỉ|mở|dời|huỷ|hủy|thay|bán|mua|thêm|bỏ|tách|gộp|chạy|dừng|hoãn|tăng|giảm|miễn|gia\\s+hạn', subject: 'hoặc\\s+là|(?:mình|chúng\\s+(?:ta|em|tôi)|bên\\s+em|em|ta)\\s+(?:cũng\\s+)?có\\s+thể', modal: 'có\\s+thể|nên', speaker: 'em|bên\\s+em|mình|chúng\\s+(?:tôi|em|ta)|ta|tôi', or: 'hoặc', value: 'hơn|nhiều|ít|các|những|cả|thứ|ngày|tuần|tháng|cỡ|size|loại|màu', choice: '(?:hai|ba|2|3)\\s+(?:cách|phương\\s+án|lựa\\s+chọn|hướng)|(?:phương\\s+án|cách)\\s+(?:1|một|a)\\b[\\s\\S]*?(?:phương\\s+án|cách)\\s+(?:2|hai|b)|một\\s+là[^\\n]*hai\\s+là' }; // i18n-allow: the Vietnamese words of a step, a closing particle, a from-to move, a flow name, a process in steps, a joiner, a past mark, a handover, its direction, an action verb, a choice frame, a modal, the speaker, an or, a value and a choice
+const VI = { mark: 'xong\\s+(?:thì|lại)|sau\\s+đó|tiếp\\s+theo|tiếp\\s+đến|cuối\\s+cùng|đầu\\s+tiên|trước\\s+tiên|sau\\s+khi|bước\\s*(?:\\d+|một|hai|ba|bốn)', closing: 'ạ|nhé|nha|anh|chị|em|mà|đó|đấy|nhỉ|chứ|thì', from: 'từ', to: 'sang|đến|tới', noun: 'quy\\s+trình|các\\s+bước|luồng|trình\\s+tự', steps: '(?:qua|trong|gồm|có|mất)\\s+(?:hai|ba|bốn|năm|sáu|[2-9])\\s+bước', after: 'rồi', and: 'và|rồi', past: 'đã|vừa', hand: 'chuyển|gửi|đưa|giao|nộp|trình|trả|báo', toward: 'cho|sang|lên|về|đến|tới', act: 'kiểm(?:\\s+(?:tra|đếm|kê))?|đếm|duyệt|ký|soạn|lập|tạo|nhập|nhận|gửi|chuyển|nộp|trả|lấy|đặt|chờ|đợi|gặp|thanh\\s+toán|đăng\\s+ký|xác\\s+nhận|đóng\\s+gói|giao|quét|phân\\s+loại|xếp|ghi|cập\\s+nhật|xuất|lưu|khám|rửa|hoàn|đối\\s+soát|chốt|giữ|nghỉ|mở|dời|huỷ|hủy|thay|bán|mua|thêm|bỏ|tách|gộp|chạy|dừng|hoãn|tăng|giảm|miễn|gia\\s+hạn', subject: 'hoặc\\s+là|(?:anh|chị|em|bạn|mình|tôi|ta|chúng\\s+(?:ta|em|tôi|mình)|bên\\s+(?:em|mình)|ông|bà|cô|chú)\\s+(?:cũng\\s+)?(?:có\\s+thể|nên)', numbered: 'bước', place: 'từ|ở|tại|trên|trong|qua|bằng|với|vào', modal: 'có\\s+thể|nên', speaker: 'em|bên\\s+em|mình|chúng\\s+(?:tôi|em|ta)|ta|tôi', or: 'hoặc', value: 'hơn|nhiều|ít|các|những|cả|thứ|ngày|tuần|tháng|cỡ|size|loại|màu', choice: '(?:hai|ba|2|3)\\s+(?:cách|phương\\s+án|lựa\\s+chọn|hướng)|(?:phương\\s+án|cách)\\s+(?:1|một|a)\\b[\\s\\S]*?(?:phương\\s+án|cách)\\s+(?:2|hai|b)|một\\s+là[^\\n]*hai\\s+là' }; // i18n-allow: the Vietnamese words of a step, a closing particle, a from-to move, a flow name, a process in steps, a joiner, a past mark, a handover, its direction, an action verb, a choice frame, a modal, the speaker, an or, a value, a choice, a numbered step and a place
 
 const WORD_START = '(?<![\\p{L}\\p{N}_])';
 const WORD_END = '(?![\\p{L}\\p{N}_])';
@@ -13,7 +13,7 @@ const MARK_CLAUSE_START = new RegExp(
   `(?:^|[\\n,.;:!?—–]|${WORD_START}and)\\s*(?:first(?:ly)?|next|finally|lastly|afterwards|after|once)${WORD_END}(?!\\s+(?:week|month|year|day|time|release|sprint)${WORD_END})`,
   'giu',
 );
-const ARROW = /→|->/gu;
+const ARROW = /->|=>|[→⇒⇨⟶⟹➔➜➝➞➡⮕⭢]/gu;
 const HANDOVER_VERBS =
   'goes|go|went|moves|move|moved|passes|pass|passed|sends|send|sent|hands|hand|handed|forwards|forward|forwarded|routes|route|routed|brings|bring|returns|return|submits|submit|escalates|escalate';
 const MOVE = new RegExp(
@@ -76,9 +76,42 @@ function stationsIn(sentence: string): boolean {
   return items.slice(1).filter(station).length >= 2;
 }
 
+const NUMBERED_STEP = new RegExp(
+  `^\\s*(?:\\d+[.)]|(?:step|${VI.numbered})\\s*\\d+\\s*:)\\s*(\\S.*)$`,
+  'iu',
+);
+const COSTED = /\s-\s|[—–]/u;
+const SUBJECT_ACTS = new RegExp(
+  `^(?:(?:the|a|an|your|our|their|its|this|that|each|every)\\s+)?\\p{L}+(?:\\s+\\p{L}+)?\\s+(?!(?:is|was|has|does)${WORD_END})\\p{L}+(?<![su])s${WORD_END}`,
+  'iu',
+);
+
+function actingStep(line: string): boolean {
+  const step = NUMBERED_STEP.exec(line)?.[1] ?? '';
+  if (!step || COSTED.test(step)) return false;
+  return (
+    CLAUSE_EN.test(step) ||
+    SUBJECT_ACTS.test(step) ||
+    count(MOVE, step) > 0 ||
+    ACT_VI.test(step.replace(/^\S+/u, ''))
+  );
+}
+
+function numberedSteps(text: string): boolean {
+  let run = 0;
+  return text
+    .split('\n')
+    .filter((l) => l.trim())
+    .some((l) => {
+      run = actingStep(l) ? run + 1 : 0;
+      return run >= 2;
+    });
+}
+
 export function flowIn(text: string): boolean {
   if (
     transitionsIn(text) >= 2 ||
+    numberedSteps(text) ||
     PROCESS_STEPS.test(text) ||
     text.split(/[.;!?\n]+/u).some(stationsIn)
   )
@@ -115,10 +148,14 @@ const NAMED_CHOICE = new RegExp(
 
 const NAME = /^(?:\p{Lu}[\p{L}\p{N}]*)[,;]?$/u;
 
-function looseAlternative(before: string, rest: string): boolean {
+const PLACE_HEAD = new RegExp(`${WORD_START}(?:${VI.place})(?:\\s+\\S+){1,2}\\s*$`, 'iu');
+
+function looseAlternative(head: string, rest: string): boolean {
+  const before = head.trim().split(/\s+/u).at(-1) ?? '';
   const words = rest.split(/[\s,;:]+/u).filter(Boolean);
   const names = NAME.test(before) && NAME.test(words[0] ?? '');
-  return !LOOSE_VALUE.test(rest) && !names && words.length >= 2;
+  const place = PLACE_HEAD.test(head) && words.length <= 3 && !ACT_VI.test(rest);
+  return !LOOSE_VALUE.test(rest) && !names && !place && words.length >= 2;
 }
 
 function actionAlternative(rest: string): boolean {
@@ -127,13 +164,11 @@ function actionAlternative(rest: string): boolean {
   return ACTION_HEAD.test(rest) || (!VIETNAMESE.test(rest) && OBJECT_LED.test(rest));
 }
 
-function alternativeAfter(
-  framed: string,
-  read: (before: string, rest: string) => boolean,
-): boolean {
+function alternativeAfter(framed: string, read: (head: string, rest: string) => boolean): boolean {
   return [...framed.matchAll(OR)].some((or) => {
-    const before = framed.slice(0, or.index).trim().split(/\s+/u).at(-1) ?? '';
-    return !/\d/u.test(before) && read(before, framed.slice(or.index + or[0].length).trim());
+    const head = framed.slice(0, or.index);
+    const before = head.trim().split(/\s+/u).at(-1) ?? '';
+    return !/\d/u.test(before) && read(head, framed.slice(or.index + or[0].length).trim());
   });
 }
 

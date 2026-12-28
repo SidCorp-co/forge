@@ -31,7 +31,8 @@ describe('every draft the judges sent, and lines of the same class no judge sent
     const judges = corpus.filter((c) => c.judge !== 'unseen');
     expect(judges.filter((c) => c.judge === 'J18')).toHaveLength(48);
     expect(judges.filter((c) => c.judge === 'J21')).toHaveLength(112);
-    expect(judges).toHaveLength(218);
-    expect(corpus.filter((c) => c.judge === 'unseen').length).toBeGreaterThan(180);
+    expect(judges.filter((c) => c.judge === 'J22')).toHaveLength(120);
+    expect(judges).toHaveLength(338);
+    expect(corpus.filter((c) => c.judge === 'unseen').length).toBeGreaterThan(210);
   });
 });
