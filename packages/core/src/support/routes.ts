@@ -74,7 +74,7 @@ import { mountRedactRoute } from './secret-redact.js';
 import { act, SESSION_ONLY } from './session-door.js';
 import { mountSessionRoutes } from './session-routes.js';
 import { mountTermSessionRoutes } from './term-routes.js';
-import { supportTurnsOf } from './turns.js';
+import { supportTurnsOf, turnsQuery } from './turns.js';
 
 /**
  * A support group's and an operations room's doors (REQ-75). The session's acts, under
@@ -502,6 +502,6 @@ supportRoutes.get('/:id/support/rooms', projectParam, SUPPORT_READ, noQuery, asy
 });
 
 // each room's turn, for the bar that says what runs on the project now (REQ-15 BC-10)
-supportRoutes.get('/:id/support/turns', projectParam, SUPPORT_READ, noQuery, async (c) =>
+supportRoutes.get('/:id/support/turns', projectParam, SUPPORT_READ, turnsQuery, async (c) =>
   c.json(await supportTurnsOf(c.get('userId'), c.req.valid('param').id)),
 );
