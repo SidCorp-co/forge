@@ -8,10 +8,11 @@
 import { db } from '../../src/db/client.js';
 import { currentLegName, currentQueryTiming } from '../../src/db/query-timing.js';
 
-type Lazy = PromiseLike<unknown> & {
+type Settle = ((v: unknown) => unknown) | null | undefined;
+type Lazy = {
   handle: () => unknown;
   executed?: boolean;
-  then: (f?: (v: unknown) => unknown, r?: (e: unknown) => unknown) => Promise<unknown>;
+  then: (f?: Settle, r?: Settle) => Promise<unknown>;
 };
 
 export interface Depths {
@@ -43,7 +44,7 @@ export async function statementDepths(run: () => Promise<unknown>, delayMs = 250
       return handle.call(this);
     };
     const then = q.then;
-    q.then = function (this: Lazy, f, r) {
+    q.then = function (this: Lazy, f?: Settle, r?: Settle) {
       const late = (settle: () => void) =>
         new Promise<void>((done) =>
           setTimeout(() => {

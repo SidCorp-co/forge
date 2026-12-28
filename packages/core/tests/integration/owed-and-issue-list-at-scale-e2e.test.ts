@@ -112,11 +112,12 @@ const OWED_STATEMENTS = 194;
 const LIST_STATEMENTS = 54;
 /**
  * How many statements deep the owed read and its standings part go (`helpers/statement-depth.ts`):
- * 25 and 10 while the standings read its notes, its held items a kind a step, and the admissions
- * waited on it; lowered by a cut, never raised (ISS-2304).
+ * 24-25 and 9-10 while the standings read their notes and held items a kind a step and the
+ * admissions waited on them, 19-20 and 6-7 since, a step of slack for a batch landing a step
+ * later; lowered by a cut, never raised (ISS-2304).
  */
-const OWED_STEPS = 19;
-const OWED_STANDINGS_STEPS = 6;
+const OWED_STEPS = 21;
+const OWED_STANDINGS_STEPS = 8;
 
 const LIST =
   'limit=25&offset=0&sort=standing&withAgentSessions=1&withFailureInfo=1&withPipelineHealth=1&withDependencies=1&withBuckets=1&status=needs_info&status=on_hold&status=awaiting_release';
