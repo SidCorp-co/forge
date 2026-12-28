@@ -39,6 +39,10 @@ export const SERVERS_REST_CARDS = {
         when: 'a command has to run in a service (a migration, a script, a look at a file)',
         do: 'order exec with params.command as words: a read-only argv (ls, tail, migrate:status, --version) runs at once, any other waits for a person who sees it; a credential in it is refused SERVER_COMMAND_PARAM_SECRET, and migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / SERVER_COMMAND_ARGV_DENYLISTED, whoever approves',
       },
+      {
+        when: 'the project needs a new service on a docker machine (a monitoring agent)',
+        do: 'order add_service with params { name, image, ports?, volumes?, files?: [{ path, mount, content }] }, each secret in a file named secret://scope/name; a prod machine waits for a person',
+      },
     ],
     practice: [
       'Each action takes only its typed fields, no free text; a refusal (SERVER_COMMAND_PARAM_SHAPE) names the kind, action, field and legal shapes. set_env values are typed (number, boolean, enum, URL, path, host, IP list, image, secret://name, secret://scope/name); set_command and exec take any argv.',

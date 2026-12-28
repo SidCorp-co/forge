@@ -695,9 +695,9 @@
     "by": "ISS-2038"
   },
   "POST /api/projects/:id/servers/commands": {
-    "hash": "6a5ef882237ef8b8",
+    "hash": "f082a342288dc480",
     "on": "2026-12-28",
-    "by": "ISS-2321"
+    "by": "ISS-2280"
   },
   "POST /api/projects/:id/servers/data-reads": {
     "hash": "236f15329b109d13",

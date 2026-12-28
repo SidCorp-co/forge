@@ -26,6 +26,7 @@ import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
 import { kindsOf, viewsOf } from './command-views.js';
+import { composeServiceOwnerFault } from './compose-service.js';
 import { dataReadFault } from './data-read-shape.js';
 import { execPathOf } from './exec-argv.js';
 import { storedArgvDenial } from './exec-denylist.js';
@@ -245,6 +246,7 @@ export async function orderCommand(
     paramsSizeFault(params, 'params') ??
     dataReadFault(request.action, params) ??
     orderParamsFault(server.kind, request.action, params) ??
+    (await composeServiceOwnerFault(projectId, server, request.action, params)) ??
     (await orderSecretFault(projectId, request.action, params));
   if (fault) return { ok: false, refusals: [fault] };
   // an approval act, or an argv that can write, is never Auto: no grant is looked for

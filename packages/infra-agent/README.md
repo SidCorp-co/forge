@@ -383,6 +383,12 @@ bring the service up with it.
   keeps the image it replaces as the rollback image, then pulls and brings up. A `deploy` without `version` drops the
   pin, so the compose file's own tag rules again.
 - `rollback` is unchanged: it runs the kept image, and the pin and variables stay in the file.
+- `add_service { name, image, ports?, volumes?, files? }` adds a new compose service of the project (REQ-152 BC-8). Each
+  file's `secret://<scope>/<name>` is replaced by the value core handed at claim, written mode 0600 under
+  `<envDir>/services/<compose project>-<name>/files/` and mounted read-only; the service gets its own `compose.json` there,
+  in the scope's compose project (`forge-<slug>` with the scope's label, for a label scope), and is brought up. A service
+  that already stands fails `AGENT_SERVICE_EXISTS`, a reference without its value `AGENT_PROJECT_VALUE_NOT_HANDED`, both
+  before anything is written; one that does not come up has its files removed. The result names files, never values.
 
 ## Logs and stopping
 

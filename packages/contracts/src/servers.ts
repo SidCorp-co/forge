@@ -53,6 +53,8 @@ export const SERVER_WRITE_ACTIONS = [
 	"deploy",
 	"backup_db",
 	"rollback",
+	/** A new compose service of the ordering project, its files filled from the project's secrets (REQ-152 BC-8). */
+	"add_service",
 ] as const;
 /**
  * Acts that wait for the approval permission holder on EVERY environment, dev and stg included, and
@@ -123,6 +125,7 @@ const WRITE_ACTION_KINDS: Record<
 	deploy: ["docker", "k8s", "coolify", "host"],
 	backup_db: ["docker", "k8s", "coolify"],
 	rollback: ["docker", "k8s", "coolify"],
+	add_service: ["docker"],
 };
 
 export type ServerActionEntry = {
