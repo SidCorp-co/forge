@@ -55,7 +55,6 @@ export function productionOf(document: ProjectDocument): NamedEnvironment | null
  */
 export interface EnvironmentSite {
   name: string;
-  /** The environment the site belongs to. */
   environment: string;
   deployment: EnvironmentDeclaration['deployment'];
   /** The deploy binding; null where the site is deployed outside Forge. */
@@ -120,6 +119,23 @@ export function deployedPlacesOf(env: NamedEnvironment): NamedEnvironment[] {
 
 export function defaultBranchOf(document: ProjectDocument | null | undefined): string | null {
   return document?.source.type === 'git' ? document.source.git.defaultBranch : null;
+}
+
+const BASE_TARGET = 'base';
+
+/** The branch a merge mark's target names: `base`, as the merge door teaches, is the base branch (ISS-2342). */
+export function markedBranchOf(
+  document: ProjectDocument | null | undefined,
+  target: string,
+): string {
+  return target === BASE_TARGET ? (defaultBranchOf(document) ?? target) : target;
+}
+
+export function markTargetsOf(
+  document: ProjectDocument | null | undefined,
+  branch: string,
+): string[] {
+  return [...new Set([branch, BASE_TARGET])].filter((t) => markedBranchOf(document, t) === branch);
 }
 
 /**

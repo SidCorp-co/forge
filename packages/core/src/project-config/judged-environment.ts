@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import { projectConfigPorts } from './ports.js';
+import { markedBranchOf } from './promotion-path.js';
 import { environmentsOf, productionOf } from './release-path.js';
 import type { ProjectDocument } from './schema.js';
 import { type Refused, refuse } from './testing-secret-values.js';
@@ -181,15 +182,16 @@ async function landedEnvironment(
       `issue ${issueId}: ${why}, so no environment deploying it can be named. ${wayOut}`,
     );
   }
-  const target = issue.target;
-  const namedBy = `its merge-mark target \`${target}\``;
+  const target = markedBranchOf(document, issue.target);
+  const marked = target === issue.target ? '' : `\`${issue.target}\`, the base branch `;
+  const namedBy = `its merge-mark target ${marked}\`${target}\``;
   const deploying = environmentsOf(document).filter((e) => e.declaration.deploysFrom === target);
   const [only, ...others] = deploying;
   if (!only) {
     return refuse(
       422,
       'TESTING_SECRETS_NO_ENVIRONMENT_FOR_TARGET',
-      `issue ${issueId} landed on \`${target}\`, and no environment of this project deploys from it.`,
+      `issue ${issueId} landed on ${marked}\`${target}\`, and no environment of this project deploys from it.`,
       { target },
     );
   }

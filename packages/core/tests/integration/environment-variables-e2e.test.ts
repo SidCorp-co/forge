@@ -493,6 +493,11 @@ describe('a declared run receives the effective variables of the environment it 
     const prodRun = await declaredRun(23);
     const res = await runVariables(prodRun.boxRunId, 'production', ['STRIPE_KEY']);
     expect(res.body).toMatchObject({ variables: [{ key: 'STRIPE_KEY', value: STRIPE }] });
+
+    await landedIssue(25, 'base');
+    const baseRun = await declaredRun(25);
+    const based = await runVariables(baseRun.boxRunId, 'production', ['STRIPE_KEY']);
+    expect(based.body).toMatchObject({ variables: [{ key: 'STRIPE_KEY', value: STRIPE }] });
   });
 
   it('refuses an environment the project does not declare, and a person session', async () => {

@@ -73,14 +73,18 @@ export async function judgedProject(projectId: string): Promise<void> {
   });
 }
 
-/** ISS-`seq`, landed on `release/stg` and standing at awaiting_release. */
-export async function landedIssue(projectId: string, seq: number): Promise<string> {
+/** ISS-`seq`, landed on `target` (`release/stg` unless named) and standing at awaiting_release. */
+export async function landedIssue(
+  projectId: string,
+  seq: number,
+  target = 'release/stg',
+): Promise<string> {
   const { id } = await createTestIssue(projectId, world.ownerId, seq, {
     status: 'awaiting_release',
     createdAt: new Date(),
     mergedAt: new Date(),
   });
-  await db.execute(sql`UPDATE issues SET merged_target = 'release/stg' WHERE id = ${id}`);
+  await db.execute(sql`UPDATE issues SET merged_target = ${target} WHERE id = ${id}`);
   return id;
 }
 

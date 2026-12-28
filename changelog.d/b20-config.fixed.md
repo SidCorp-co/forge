@@ -1,0 +1,1 @@
+**A judge signs in on an issue marked merged with target `base`.** The mark now names the project's base branch, so the environment deploying it gives its test account, and a landed run its protected variables (ISS-2342).

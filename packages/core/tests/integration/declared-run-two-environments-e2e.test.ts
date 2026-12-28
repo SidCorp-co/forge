@@ -69,3 +69,47 @@ describe('where two environments deploy the branch the work landed on', () => {
     expect(JSON.stringify(res.body)).not.toContain(VALUE);
   });
 });
+
+describe('where the merge mark names the base branch as `base` (ISS-2342)', () => {
+  const stgIsBase = () =>
+    seedProjectDocument(world.projectId, world.ownerId, {
+      defaultBranch: 'release/stg',
+      environments: {
+        stg: {
+          tier: 'staging',
+          deploysFrom: 'release/stg',
+          deployment: { mode: 'external' },
+          testing: 'stg',
+        },
+      },
+    });
+
+  it('answers the environment deploying the base branch', async () => {
+    await stgIsBase();
+    await landedIssue(world.projectId, 83, 'base');
+    const run = await declaredRun(world.projectId, 83);
+    const res = await secrets(world.boxToken, run.boxRunId);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({ environment: 'stg', profileId: 'stg' });
+  });
+
+  it('refuses by name a `base` no environment deploys, naming the base branch', async () => {
+    await landedIssue(world.projectId, 84, 'base');
+    const run = await declaredRun(world.projectId, 84);
+    const res = await secrets(world.boxToken, run.boxRunId);
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(codeOf(res.body)).toBe('TESTING_SECRETS_NO_ENVIRONMENT_FOR_TARGET');
+    expect(JSON.stringify(res.body)).toContain('`main`');
+  });
+
+  it('refuses by name a branch no environment deploys from', async () => {
+    await stgIsBase();
+    await landedIssue(world.projectId, 85, 'release/hotfix');
+    const run = await declaredRun(world.projectId, 85);
+    const res = await secrets(world.boxToken, run.boxRunId);
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(codeOf(res.body)).toBe('TESTING_SECRETS_NO_ENVIRONMENT_FOR_TARGET');
+    expect(JSON.stringify(res.body)).toContain('`release/hotfix`');
+    expect(JSON.stringify(res.body)).not.toContain(VALUE);
+  });
+});

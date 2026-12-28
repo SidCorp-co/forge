@@ -25,7 +25,9 @@ import type { PatPrincipal } from '../middleware/require-pat.js';
 import { namedHolders } from '../permissions/index.js';
 import { masterProjectOf } from './master-testing-secrets.js';
 import { projectConfigPorts } from './ports.js';
+import { markTargetsOf } from './promotion-path.js';
 import { environmentsOf } from './release-path.js';
+import type { ProjectDocument } from './schema.js';
 import { readProjectConfig } from './service.js';
 import { type Refused, refuse as refuseRun } from './testing-secret-values.js';
 import {
@@ -159,7 +161,11 @@ async function callingRun(
  * given on, as GitLab gives one only to a protected ref (BC-8). Read off each issue's merge mark, the
  * same mark the testing-profile door names the judged environment by.
  */
-async function landedOn(run: CallingRun, deploysFrom: string | undefined): Promise<boolean> {
+async function landedOn(
+  run: CallingRun,
+  document: ProjectDocument,
+  deploysFrom: string | undefined,
+): Promise<boolean> {
   if (!deploysFrom || run.issueIds.length === 0) return false;
   const [hit] = await db
     .select({ id: issues.id })
@@ -167,7 +173,7 @@ async function landedOn(run: CallingRun, deploysFrom: string | undefined): Promi
     .where(
       and(
         inArray(issues.id, run.issueIds),
-        eq(issues.mergedTarget, deploysFrom),
+        inArray(issues.mergedTarget, markTargetsOf(document, deploysFrom)),
         isNotNull(issues.mergedAt),
       ),
     )
@@ -243,7 +249,8 @@ export async function deliverRunVariables(args: {
     );
   }
   const landed =
-    environment.tier === 'production' && (await landedOn(run, environment.deploysFrom));
+    environment.tier === 'production' &&
+    (await landedOn(run, held.document, environment.deploysFrom));
   const listed = await listVariables(run.projectId);
   let read = effectiveVariables(listed, environment, landed);
   // a production key still withheld is opened by a person's ruling on the run's issue, or the run
