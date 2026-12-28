@@ -1,11 +1,7 @@
 // What core recorded for a thread of a room its project's master voices, carried to that master instead of
-// to a room session that does not exist (ISS-1885, REQ-128 BC-11). A result of a followed item, a promised
-// piece of work that reached production: core records each as a `message_in` of its own with no
-// `deliveredAt`, to be handed to the room's session. A voiced room has none, so the note waited for a turn
-// that never came and `turn-retry.ts:dropHeldTooLong` dropped it two hours later: sidpeak's member was
-// never told her work was live. Here the same row gets the `voiced` block a member's message gets, so the
-// one owed read (`master-voice-owed.ts:roomMessagesOwed`) lists it until a post answers its thread, and the
-// masters are woken the way a member's message wakes them. Core writes no words for the master.
+// to a room session that does not exist (ISS-1885, REQ-128 BC-11): a voiced room has no session, so the row
+// gets the `voiced` block a member's message gets, the one owed read (`master-voice-owed.ts:roomMessagesOwed`)
+// lists it until a post answers its thread, and the masters are woken. Core writes no words for the master.
 
 import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -29,13 +25,14 @@ import { closesCarriedNote } from './thread-answer.js';
  */
 const droppedByAgeBound = sql`${supportActions.output}->'dropped'->>'why' LIKE 'it waited more than % with no turn answering it'`;
 
-/**
- * Tools whose fact is recorded for one project, `input.for` where it is not the room record's own (FB-1633):
- * `OWNER_WAIT_TOOL`, `STALE_NOTES_TOOL`, `UNANSWERED_ASKS_TOOL`, spelled here since their modules import this one.
- */
-const PROJECT_FACT_TOOLS = ['owner_wait_surface', 'stale_notes_escalation', 'unanswered_asks_escalation'];
+// OWNER_WAIT_TOOL, STALE_NOTES_TOOL, UNANSWERED_ASKS_TOOL: recorded for `input.for`, else the record's project
+const PROJECT_FACT_TOOLS = [
+  'owner_wait_surface',
+  'stale_notes_escalation',
+  'unanswered_asks_escalation',
+];
 
-/** The project a core fact records, read from the fact itself; null where it names none and its words decide. */
+/** The project a core fact records, read from the fact itself (FB-1633); null where its words decide. */
 const noticeProject = sql<string | null>`COALESCE(
   ${supportActions.input}->'askedBy'->>'projectId',
   ${supportActions.input}->'ownerNotice'->>'projectId',
@@ -49,11 +46,7 @@ const noticeProject = sql<string | null>`COALESCE(
     WHERE ${supportActions.input}->>'check' = (${supportActions.input}->'ownerNotice'->>'kind') || '-' || p.slug
     HAVING count(*) = 1))`;
 
-/**
- * Moves each fact still owed to a master other than the one of the project it records to that project's,
- * keeping its row and its age, and wakes that master alone. One its thread answered, or whose wait the
- * record settled, stays where it is: moving it would raise it again.
- */
+/** Moves each fact owed to another master to its project's, age kept; one answered or settled stays put. */
 export async function moveCheckNoticesToTheirProjects(): Promise<string[]> {
   const misplaced = await db
     .select({
