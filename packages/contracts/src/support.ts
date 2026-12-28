@@ -18,6 +18,7 @@ import {
 } from "./reason-text.js";
 import type { RefusalStatuses } from "./refusal.js";
 import { secretShapeSchema } from "./secret-slots.js";
+import { STORE_TRACK_REFUSAL_CODES } from "./store-tracks.js";
 import type { OperationsScope, SupportRoomKind } from "./support-operations.js";
 
 /** The limits a support group runs under unless its binding names its own. */
@@ -1018,6 +1019,7 @@ export const SUPPORT_ACTIONS = [
 	"case_say",
 	"case_read",
 	"case_wait",
+	"store_track",
 ] as const;
 
 /** The kinds of slot the one secret door opens (ISS-1348). */
@@ -1569,7 +1571,10 @@ export const supportMoveIssueRequestSchema = z.strictObject({
 	reason: z
 		.string()
 		.trim()
-		.min(1, "`reason` is blank: a reason is required, in the words of who asked")
+		.min(
+			1,
+			"`reason` is blank: a reason is required, in the words of who asked",
+		)
 		.max(REASON_PARAGRAPH_MAX)
 		.optional(),
 	voidQuestions: z
@@ -1986,6 +1991,7 @@ export const SUPPORT_REFUSAL_CODES = [
 	"ROOM_SETUP_PROBE_NOT_REMOVED",
 	"ROOM_SETUP_INVITE_REFUSED",
 	"SUPPORT_REFUSED",
+	...STORE_TRACK_REFUSAL_CODES,
 	"SUPPORT_ROOM_UNKNOWN",
 	"SUPPORT_NOT_THE_ROOM_SESSION",
 	"SUPPORT_THREAD_UNKNOWN",

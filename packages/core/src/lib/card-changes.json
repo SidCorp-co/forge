@@ -2184,6 +2184,11 @@
     "on": "2026-12-25",
     "by": "ISS-2043"
   },
+  "support.store_track": {
+    "hash": "2e24eaf618b87ab4",
+    "on": "2026-12-28",
+    "by": "ISS-2341"
+  },
   "support.system": {
     "hash": "4b01ba85fe5472e6",
     "on": "2026-12-14",

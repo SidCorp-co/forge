@@ -4,6 +4,7 @@
 // holding no value: a name, a role and a place, so the same read can stand in a prompt.
 
 import { BOX_MODES, type BoxMode } from '@forge/contracts/boxes';
+import type { StoreTrackState } from '@forge/contracts/store-tracks';
 import { modeReportOf, projectBoxDevices } from '../devices/index.js';
 import {
   environmentsOf,
@@ -62,6 +63,7 @@ export interface Holdings {
   variables: HeldVariable[];
   environments: HeldEnvironment[];
   boxes: HeldBoxMode[];
+  storeTracks: StoreTrackState[];
 }
 
 export const NO_HOLDINGS: Holdings = {
@@ -72,17 +74,20 @@ export const NO_HOLDINGS: Holdings = {
   variables: [],
   environments: [],
   boxes: [],
+  storeTracks: [],
 };
 
 export async function readHoldings(projectId: string): Promise<Holdings> {
-  const [document, profiles, stored, devices, intakeKeys, variableRows] = await Promise.all([
-    readProjectDocument(projectId),
-    listTestingProfiles(projectId),
-    listSecretNames(projectId),
-    projectBoxDevices(projectId),
-    capabilityPorts().liveIntakeKeysOf(projectId),
-    listVariables(projectId),
-  ]);
+  const [document, profiles, stored, devices, intakeKeys, variableRows, storeTracks] =
+    await Promise.all([
+      readProjectDocument(projectId),
+      listTestingProfiles(projectId),
+      listSecretNames(projectId),
+      projectBoxDevices(projectId),
+      capabilityPorts().liveIntakeKeysOf(projectId),
+      listVariables(projectId),
+      capabilityPorts().storeTracksOf(projectId),
+    ]);
   const environments = document ? environmentsOf(document.document) : [];
   const accounts: HeldAccount[] = profiles.flatMap((p) =>
     Object.entries(p.document.actors).map(([actor, a]) => ({
@@ -125,5 +130,6 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
       const serving = devices.filter((d) => modeReportOf(d.health, mode)?.serves === true);
       return { mode, devices: serving.length, online: serving.filter((d) => d.online).length };
     }).filter((b) => b.devices > 0),
+    storeTracks,
   };
 }

@@ -12,6 +12,7 @@ import { findIssueById, listIssues, readIssueAttachments } from '../issues/index
 import { getIssueContexts } from '../pipeline/index.js';
 import { holdsAnAct, listReleases } from '../release-batch/index.js';
 import { listRowsOf } from '../requirements/index.js';
+import { listStoreTracks } from '../store-tracks/index.js';
 import { readersOf } from './grants.js';
 import { assigneesOf } from './ops-assignees.js';
 import { releaseHoldOf, UNSEEN, USERS_UNSEEN, withoutVersions } from './ops-release-holds.js';
@@ -159,6 +160,9 @@ export async function issuesRead(
 export const USERS_ROOM_RELEASES =
   'say what changed for the person and whether it is live now; never a version number, "release ledger", record or date you read it by';
 
+export const STORE_TRACKS_SAY =
+  'a mobile build on a public store track (play production, app_store release) is out to the users its rollout reaches: never call it unreleased or ask for its promotion';
+
 export async function releasesRead(room: RoomRow, slug: string): Promise<OpsOutcome<unknown>> {
   const project = await projectInScope(room, slug);
   if (!project.ok) return project;
@@ -188,11 +192,22 @@ export async function releasesRead(room: RoomRow, slug: string): Promise<OpsOutc
         : {}),
     })),
   );
+  const tracks = await listStoreTracks(project.value.id);
+  const storeTracks = forUsers
+    ? tracks.map(({ app, store, track, public: out, since }) => ({
+        app,
+        store,
+        track,
+        public: out,
+        since,
+      }))
+    : tracks;
   return {
     ok: true,
     value: {
       project: project.value.slug,
       releases,
+      ...(storeTracks.length > 0 ? { storeTracks, storeSay: STORE_TRACKS_SAY } : {}),
       ...(forUsers ? { say: USERS_ROOM_RELEASES } : {}),
       ...(releases.some((r) => 'holds' in r) ? { unseen: forUsers ? USERS_UNSEEN : UNSEEN } : {}),
     },

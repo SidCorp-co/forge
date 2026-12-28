@@ -323,7 +323,7 @@
   },
   "REQ-80": {
    "title": "Forge holds and applies each project's environment variables, per environment, with audit and drift",
-   "status": "in_delivery"
+   "status": "accepted"
   },
   "REQ-81": {
    "title": "JUDGE PROBE ISS-766 scratch, withdraw me",
@@ -431,7 +431,7 @@
   },
   "REQ-107": {
    "title": "A room agent owns each case with its master and learns the owner's technical decisions",
-   "status": "in_delivery"
+   "status": "accepted"
   },
   "REQ-108": {
    "title": "The owner can amend an org rule from the operations room as his own ruling",
@@ -475,7 +475,7 @@
   },
   "REQ-118": {
    "title": "A release run reads the target's running container log, read-only, through the deploy integration",
-   "status": "agreed"
+   "status": "accepted"
   },
   "REQ-119": {
    "title": "A shipped release's notes and roster can be corrected, and a cut records only issues landed since the previous release tag",
@@ -495,7 +495,7 @@
   },
   "REQ-123": {
    "title": "A client user works their project on forge dev without meeting the technical side, piloted with two SidGrowth users",
-   "status": "agreed"
+   "status": "in_delivery"
   },
   "REQ-124": {
    "title": "The owner adds a server once and then asks for a service on it by request; Forge reads servers and their load through Coolify and Prometheus instead of managing them itself",
@@ -603,7 +603,7 @@
   },
   "REQ-150": {
    "title": "An agent may place any exec argv: a read-only shape runs at once, anything that can write waits for a person who sees the exact argv, every run is logged, and a short denylist never runs",
-   "status": "agreed"
+   "status": "in_delivery"
   },
   "REQ-151": {
    "title": "A criterion whose only gap is a past timing can be closed as accepted-missed, with its reason, instead of being refused CLOSE_CRITERION_UNPLACED",
@@ -627,7 +627,19 @@
   },
   "REQ-156": {
    "title": "A judge can run a command with a testing service's credential or a signed-in session, without the value being shown or written to a file",
-   "status": "draft"
+   "status": "in_delivery"
+  },
+  "REQ-157": {
+   "title": "Every bound room is heard: the receiver never goes deaf silently, an unanswered room is alarmed, and a room is set up in one proven step",
+   "status": "in_delivery"
+  },
+  "REQ-158": {
+   "title": "A cleanup window's landings reach production",
+   "status": "in_delivery"
+  },
+  "REQ-159": {
+   "title": "A project records what each of its mobile apps is on in each store track, and masters and room agents read it before they speak of a store release",
+   "status": "in_delivery"
   }
  },
  "workflows": {

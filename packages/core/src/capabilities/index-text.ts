@@ -8,15 +8,16 @@
 // registry cannot grow past what a prompt can carry in silence.
 
 import type { CapabilityAudience } from '@forge/contracts/capability-check';
+import type { StoreTrackState } from '@forge/contracts/store-tracks';
 import type { Holdings } from './holdings.js';
 
 /**
- * The most characters the index takes in any prompt (ISS-1693 criterion 1). The guide lines are
- * whole and take about 3.8k; the head, the tail and the bounded holdings (NAMED_MAX names a kind, the
- * rest counted) take the rest. Priced (ISS-2032): 4800, not 4500, for the room-reply and channel-tree
- * guides, about 75 tokens in every master and room prompt; it ends when two guides fold into others.
+ * Most characters the index takes in any prompt (ISS-1693 c1): whole guide lines take about 3.8k, the
+ * head, tail and bounded holdings the rest. Priced: 4800 not 4500 for the room-reply and channel-tree
+ * guides (ISS-2032, ~75 tokens a prompt, ends when two guides fold); 5100 for the store tracks line
+ * (ISS-2341, at most ~65 tokens, only where a project records a track; ends with a section of its own).
  */
-export const CAPABILITY_INDEX_MAX_CHARS = 4800;
+export const CAPABILITY_INDEX_MAX_CHARS = 5100;
 
 /** How many of one kind of holding a line names before it counts the rest and points at the check door. */
 const NAMED_MAX = 2;
@@ -94,7 +95,29 @@ export function holdingsLines(holdings: Holdings, audience: CapabilityAudience):
           .join('; ')}; ${audience === 'master' ? 'guide boxes' : 'support.look'}.`
       : '- Forge Box: no bound device reports a mode it serves.',
   );
+  const store = storeTracksLine(holdings.storeTracks ?? [], audience);
+  if (store) lines.push(store);
   return lines;
+}
+
+export const STORE_TRACKS_DOOR = {
+  master: 'GET projects/:id/store-tracks',
+  room: 'support.system',
+};
+
+export function storeTrackWords(t: StoreTrackState): string {
+  const build = t.build ? ` (${t.build})` : '';
+  const rollout = t.rollout === null ? '' : ` ${t.rollout}%`;
+  return `${t.app} ${t.store} ${t.track} ${t.version}${build}${rollout} since ${t.since.slice(0, 10)}`;
+}
+
+export function storeTracksLine(
+  tracks: readonly StoreTrackState[],
+  audience: CapabilityAudience,
+): string | null {
+  if (tracks.length === 0) return null;
+  const shown = [...tracks.filter((t) => t.public), ...tracks.filter((t) => !t.public)];
+  return `- Store tracks (public is released; read before calling a build unreleased or asking a promotion): ${counted(shown.map(storeTrackWords))} → ${STORE_TRACKS_DOOR[audience]}.`;
 }
 
 export interface CapabilityIndexInput {

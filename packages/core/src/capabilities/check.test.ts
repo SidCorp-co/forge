@@ -26,6 +26,7 @@ const HELD: Holdings = {
     { name: 'live', tier: 'production', url: 'https://growth.example.test', testing: 'live' },
   ],
   boxes: [{ mode: 'browser', devices: 1, online: 1 }],
+  storeTracks: [],
 };
 const NONE: Holdings = {
   intakeKeys: [],
@@ -35,6 +36,7 @@ const NONE: Holdings = {
   variables: [],
   environments: [],
   boxes: [],
+  storeTracks: [],
 };
 
 describe('the capability check (ISS-1693)', () => {

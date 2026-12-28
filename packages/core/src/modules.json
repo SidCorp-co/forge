@@ -1411,6 +1411,12 @@
       "owns": ["stewardNotes"],
       "serves": ["REQ-48"]
     },
+    "store-tracks": {
+      "kind": "domain",
+      "context": "release",
+      "owns": ["storeTracks"],
+      "serves": ["REQ-159"]
+    },
     "suggestions": {
       "kind": "domain",
       "context": "design",
