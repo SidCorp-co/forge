@@ -27,8 +27,6 @@
 //                          // the team token (by env NAME) and the docker socket, makes only calls on the listed application
 //                          // uuids, and `exec` is docker exec into those applications' own containers
 //       }
-//       // a docker, k8s or coolify machine may add "secrets": { "hub-db-pw": "HUB_DB_PW" }: a set_env value
-//       // secret://hub-db-pw is then the value of HUB_DB_PW in the env file (held-secrets.mjs)
 //     }]
 //   }
 //   // app_token grants of Coolify machines (deploy and logs of the named apps only) need no config key: the grantee calls core,
