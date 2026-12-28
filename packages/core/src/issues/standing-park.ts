@@ -6,11 +6,12 @@
  * same rule (`stale.ts:staleIssuesOf`, `parkUnasked`).
  */
 
-import { say } from '@forge/contracts/said';
+import { type Said, say } from '@forge/contracts/said';
 import { heldByDecision } from '../lib/held-by-decision.js';
 import { personNamedBy } from './park-owed.js';
 import { roomNameIn } from './room-name.js';
 import type { IssueStandingInput, Turn } from './standing.js';
+import { answerTurn } from './standing-answer.js';
 import { wait } from './standing-wait.js';
 import { namesWhatItWaitsOn } from './wait-words.js';
 
@@ -48,3 +49,7 @@ export function unaskedParkTurn(input: IssueStandingInput): Turn | null {
     ),
   };
 }
+
+/** A park at `needs_info`: an open question's answer, else the unasked turn above. */
+export const needsInfoTurn = (input: IssueStandingInput, owed: Said): Turn =>
+  unaskedParkTurn(input) ?? answerTurn(input, owed, say('issues.rule.needsInfo'));
