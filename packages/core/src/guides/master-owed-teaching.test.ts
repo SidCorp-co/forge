@@ -1,5 +1,5 @@
 // @direct-test-of packages/core/src/support/master-ledger-cards.ts
-// @direct-test-of packages/core/drizzle/migrations/0881_the_master_rooms_guide_names_the_owed_list_and_the_thread_read.sql
+// @direct-test-of packages/core/drizzle/migrations/0882_the_master_rooms_guide_names_the_owed_list_and_the_thread_read.sql
 // @direct-test-of packages/core/src/support/room-cards.ts
 // @direct-test-of packages/core/src/masters/owed-request-slips.ts
 // ISS-2288 c49, c117, c130 (ISS-2251, FB-1551, FB-1639): what a master reads names the owed list and the thread read.

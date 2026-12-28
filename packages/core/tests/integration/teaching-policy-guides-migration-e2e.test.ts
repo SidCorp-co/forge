@@ -10,7 +10,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0850_a_batch_judge_is_declared_once_over_every_issue_it_judges.sql
 // @direct-test-of packages/core/drizzle/migrations/0853_the_agent_setup_guide_says_which_sessions_reach_the_project_over_rest.sql
 // @direct-test-of packages/core/drizzle/migrations/0878_the_master_rooms_guide_teaches_recording_an_ask_so_it_is_not_put_again.sql
-// @direct-test-of packages/core/drizzle/migrations/0881_the_master_rooms_guide_names_the_owed_list_and_the_thread_read.sql
+// @direct-test-of packages/core/drizzle/migrations/0882_the_master_rooms_guide_names_the_owed_list_and_the_thread_read.sql
 
 import { randomUUID } from 'node:crypto';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
@@ -37,7 +37,7 @@ const ONE_JUDGE = '0850_a_batch_judge_is_declared_once_over_every_issue_it_judge
 const CHECKOUT_PICTURE =
   '0823_the_master_rooms_guide_teaches_a_checkout_picture_posted_by_its_path';
 const ASK_RECORDED = '0878_the_master_rooms_guide_teaches_recording_an_ask_so_it_is_not_put_again';
-const OWED_LIST = '0881_the_master_rooms_guide_names_the_owed_list_and_the_thread_read';
+const OWED_LIST = '0882_the_master_rooms_guide_names_the_owed_list_and_the_thread_read';
 const WHICH_SESSION = '0853_the_agent_setup_guide_says_which_sessions_reach_the_project_over_rest';
 const TIERS = { allows: { staging: { configure: true } } };
 
@@ -351,7 +351,7 @@ describe('0875: the master rooms guide teaches recording an ask, so it is not pu
   });
 });
 
-describe('0881: the master rooms guide names the owed list and the thread read', () => {
+describe('0882: the master rooms guide names the owed list and the thread read', () => {
   standingBefore(OWED_LIST);
   const guide = 'guide-forge-master-rooms';
 
