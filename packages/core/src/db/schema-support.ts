@@ -108,6 +108,7 @@ export const supportActions = pgTable(
   },
   (t) => ({
     roomCreatedIdx: index('support_actions_room_created_idx').on(t.roomId, t.createdAt),
+    projectCreatedIdx: index('support_actions_project_created_idx').on(t.projectId, t.createdAt),
     // the owed read's rows by the tool that wrote them, and its member lines by age (ISS-2304, 0877)
     toolCreatedIdx: index('support_actions_tool_created_idx')
       .on(t.tool, t.createdAt)

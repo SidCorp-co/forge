@@ -4,9 +4,11 @@
 // @direct-test-of packages/core/src/support/master-promise.ts
 // @direct-test-of packages/core/src/support/owner-wait-day.ts
 // @direct-test-of packages/core/src/db/schema-support.ts
+// @direct-test-of packages/core/src/masters/owed-written.ts
 // ISS-2304 r9: `support_actions` holds every room line of every project; over 300k lines each owed room read
 // that scanned it whole took 60 to 223 ms. A scan with no index condition here is one that reads it whole.
 
+import { appendFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -16,6 +18,7 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { currentLegName, currentQueryTiming } from '../../src/db/query-timing.js';
+import { owedWrittenBetween } from '../../src/masters/owed-written.js';
 import { api } from '../helpers/api.js';
 import { createTestProject, createTestUser, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -119,5 +122,35 @@ describe("a master's owed read over the room lines of every project", () => {
         );
     }
     expect(whole, 'a read of the room lines read every line of every room').toEqual([]);
+  });
+
+  it("checks the project's room writes since a kept composition through an index on project and age (r13, 0892)", async () => {
+    const client = (db as unknown as { $client: Client }).$client;
+    const unsafe = client.unsafe;
+    const sent: { text: string; args: unknown[] }[] = [];
+    client.unsafe = (...args: unknown[]) => {
+      if (/FROM support_actions/.test(String(args[0])))
+        sent.push({ text: String(args[0]), args: (args[1] as unknown[]) ?? [] });
+      return unsafe(...args);
+    };
+    try {
+      await owedWrittenBetween(w.projectId, new Date(Date.now() - 60_000), new Date());
+    } finally {
+      client.unsafe = unsafe;
+    }
+    expect(sent).toHaveLength(1);
+    const [row] = (await client.unsafe(
+      `EXPLAIN (FORMAT JSON) ${sent[0]?.text}`,
+      sent[0]?.args,
+    )) as {
+      'QUERY PLAN': { Plan: Plan }[];
+    }[];
+    const plan = row?.['QUERY PLAN'][0]?.Plan as Plan;
+    const nodes = (p: Plan): Plan[] => [p, ...(p.Plans ?? []).flatMap(nodes)];
+    const used = nodes(plan).find((p) => p['Index Name'] === 'support_actions_project_created_idx');
+    if (process.env.OWED_SCALE_OUT)
+      appendFileSync(process.env.OWED_SCALE_OUT, `${JSON.stringify(used)}\n`);
+    expect(wholeTable(plan)).toEqual([]);
+    expect(used?.['Index Cond'], JSON.stringify(plan)).toMatch(/project_id/);
   });
 });
