@@ -88,7 +88,6 @@ async function staleNotes(now: Date): Promise<StaleNote[]> {
         // a note that never reached a master (no block) is a room session's own while that room is not voiced
         sql`${supportActions.output}->'voiced' IS NOT NULL`,
         lt(supportActions.createdAt, new Date(now.getTime() - CARRIED_NOTE_BOUND_MS)),
-        // the record it cites is read first: a question answered or on a closed issue, or a resolved case, is no wait (ISS-2288)
         sql`NOT ${asksNothing}`,
         sql`NOT ${ofResolvedCase}`,
         sql`NOT ${ofSettledQuestion}`,
@@ -133,7 +132,6 @@ async function staleNotes(now: Date): Promise<StaleNote[]> {
   return open;
 }
 
-/** The projects whose active binding names the chat room: the only ones its stale notes are told to. */
 async function boundProjectsOn(rid: string): Promise<string[]> {
   const out = new Set<string>();
   for (const room of await roomsOnRid(rid)) if (await roomIsBound(room)) out.add(room.projectId);

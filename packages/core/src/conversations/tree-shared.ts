@@ -96,7 +96,6 @@ async function siblingsOf(
   return rows.map((r) => r.id).sort();
 }
 
-/** `within` narrows the scope to the projects a placed credential reaches (`tree-placed.ts`). */
 export async function channelOf(
   tx: Executor,
   conversationId: string,

@@ -84,7 +84,6 @@ export function outsidePlacement(id: string, placed: PlacedReach, what: string):
   );
 }
 
-/** A point of a placed project in this thread or another thread of its chat room, as `tree-service.ts:nodeIn` places on (ISS-2288 c128). */
 export async function nodeOfPlaced(
   conversationId: string,
   node: string,

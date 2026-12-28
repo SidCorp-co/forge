@@ -13,10 +13,8 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
 // @direct-test-of packages/core/src/support/owner-schedule-act.ts
 // @direct-test-of packages/core/src/support/owner-forge-act.ts
-//
-// ISS-2288 c131 (FB-1642, GetContent 2026-12-27): the master prepared a prompt schedule at 07:30 and a
-// daily review at 08:00 and held them for the owner's OK; his OK in chat had no act to make them
-// (SUPPORT_FORGE_ACT_NO_CONSENT_PATH), and POST /api/schedules refused the master PERMISSION_FORBIDDEN.
+// ISS-2288 c131 (FB-1642, GetContent 2026-12-27): the owner's OK for a prompt schedule at 07:30 and a daily review at
+// 08:00 had no act to make them (SUPPORT_FORGE_ACT_NO_CONSENT_PATH).
 
 const w = new AgentWorld();
 let chat: StandInRocketChat;

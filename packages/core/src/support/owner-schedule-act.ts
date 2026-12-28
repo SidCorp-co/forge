@@ -1,8 +1,4 @@
-// The owner's plain yes in a room puts a schedule in force (ISS-2288 c131, FB-1642): a prompt schedule
-// or a daily review needs project.admin, which a project's master does not hold, so his OK in chat had
-// no door. These acts make it as him through the schedule doors (`schedules/service.ts`), his own
-// project.admin deciding, so the schedule is his and runs under his account; the answer names it, its
-// kind, its times and that account, for the agent to tell him.
+// The owner's yes puts a schedule in force as him through the schedule doors, his project.admin deciding (ISS-2288 c131).
 
 import type { SupportForgeActRequest } from '@forge/contracts/support-channel';
 import { HTTPException } from 'hono/http-exception';
@@ -69,7 +65,6 @@ function madeOf(row: Row, runsAs: string, verb: string): ScheduleMade {
   };
 }
 
-/** A refusal the schedule doors throw, passed on by its own words with nothing written. */
 function doorRefused(err: unknown): OpsOutcome<never> {
   if (isRefusal(err)) return { ok: false, refusals: [...err.refusals] };
   if (err instanceof HTTPException && err.status < 500) {
@@ -82,7 +77,6 @@ function doorRefused(err: unknown): OpsOutcome<never> {
   throw err;
 }
 
-/** `schedule.create` and `schedule.change`, as the owner, through the schedule doors. */
 export async function scheduleAsOwner(
   input: SupportForgeActRequest,
   at: { projectId: string; userId: string; account: string },

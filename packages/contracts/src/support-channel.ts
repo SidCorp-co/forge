@@ -430,7 +430,6 @@ export const SUPPORT_FORGE_ACTS = [
 	"suggestion.reject",
 	"mockup.accept",
 	"mockup.return",
-	// a schedule the owner asks for in the room, made or changed as him through the schedule doors, his project.admin deciding (ISS-2288 c131)
 	"schedule.create",
 	"schedule.change",
 ] as const;
