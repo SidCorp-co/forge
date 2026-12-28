@@ -1282,6 +1282,10 @@ export const SAID = {
 		vars: { n: "count" },
 	},
 	"standing.act.finishDeliveryCheck": { en: "finish its check" },
+	"standing.act.retryDeliveryCheck": {
+		en: "try its check again from {at}",
+		vars: { at: "instant" },
+	},
 	"standing.act.verdictsNotReread": { en: "verdicts not re-read" },
 	"standing.act.verifyFix": { en: "verify the fix" },
 	"standing.act.writeRevision": { en: "write a revision" },
@@ -2165,6 +2169,10 @@ export const SAID = {
 	},
 	"requirements.rule.deliveryUnchecked": {
 		en: "start refused until the steward's check ends; runs at GET /api/projects/:id/steward-runs?subject=REQ-n",
+	},
+	"requirements.rule.deliveryCheckFailed": {
+		en: "start refused until the steward's check ends; its last check ended {state} at {ended}: {why}; runs at GET /api/projects/:id/steward-runs?subject=REQ-n",
+		vars: { state: "code", ended: "instant", why: "text" },
 	},
 	"requirements.rule.heldByDecision": {
 		en: "{rule}; a decision holds it {until}: {why}",
