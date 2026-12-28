@@ -9,6 +9,7 @@ import { buildMessagePermalink } from '../integrations/rocketchat/index.js';
 import { logger } from '../lib/logger.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { emitNotification } from '../notifications/index.js';
+import { noticeProjectOf } from './notice-project.js';
 import { handOwnerNotice } from './owner-notice.js';
 import {
   type IncidentRow,
@@ -28,6 +29,12 @@ const TITLE: Record<RoomIncidentSignal, string> = {
 const QUOTE_MAX = 400;
 const quoted = (l: RoomIncidentLine) =>
   `${l.author ?? 'the agent'}, ${l.at}: "${l.text.slice(0, QUOTE_MAX)}"`;
+
+// the thread's own project where its master is placed to take it, never the shared room's by default (ISS-2288)
+async function noticeProject(incident: IncidentRow): Promise<string> {
+  const room = await roomById(incident.roomId);
+  return room ? noticeProjectOf(room, incident.thread) : incident.projectId;
+}
 
 async function linkOf(incident: IncidentRow): Promise<string | null> {
   if (incident.threadLink) return incident.threadLink;
@@ -71,7 +78,7 @@ export async function tellIncident(id: string): Promise<void> {
   }
   if (!incident.toldInChatAt) {
     const reached = await handOwnerNotice({
-      projectId,
+      projectId: await noticeProject(incident),
       kind: 'room-incident',
       key: `room-incident:${id}`,
       lines: [
@@ -112,7 +119,7 @@ async function tellPostsAnyway(
     });
   }
   await handOwnerNotice({
-    projectId,
+    projectId: await noticeProject(incident),
     kind: 'room-incident',
     key: `room-incident:${id}:posts:${postsAnyway.length}`,
     lines: [`${title} (incident ${id})`, ...untold.map(quoted), ...where],

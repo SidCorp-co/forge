@@ -1,0 +1,190 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
+
+import { db } from '../../src/db/client.js';
+import { projectDevRoomsOf } from '../../src/integrations/rocketchat/index.js';
+import { handOwnerNotice } from '../../src/support/owner-notice.js';
+import { ownerRoundPort } from '../../src/support/owner-round.js';
+import { workingRoomOf } from '../../src/support/project-thread.js';
+import { tellIncident } from '../../src/support/room-incident-tell.js';
+import { alarmUnanswered } from '../../src/support/room-unanswered.js';
+import { declareSupportRooms } from '../../src/support/rooms.js';
+import { insertAction, type RoomRow, roomsOfProject } from '../../src/support/store.js';
+import { rows } from '../helpers/factories.js';
+import { AgentWorld } from '../helpers/support-agent-world.js';
+import { supportMaster } from '../helpers/support-master.js';
+
+// @direct-test-of packages/core/src/support/project-thread.ts
+// @direct-test-of packages/core/src/support/owner-round.ts
+// @direct-test-of packages/core/src/support/notice-project.ts
+// @direct-test-of packages/core/src/support/room-unanswered.ts
+// @direct-test-of packages/core/src/support/room-incident-tell.ts
+// @direct-test-of packages/core/src/support/technical-channel.ts
+// @direct-test-of packages/core/src/integrations/rocketchat/binding.ts
+// ISS-2288 (owner 2026-12-28, "không làm việc bên cái #Forge-Dev"): a project's work goes in its own
+// dev room, read from its binding (a room it keeps to itself alone, operations scope `project`), and
+// in its thread of the organization's shared room only where it binds none. A notice about a thread
+// of the shared room goes to the project whose thread it is, and to the room's own project only
+// where nobody of that project is placed to take it.
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+
+const w = new AgentWorld();
+let shared = '';
+let sharedBinding = '';
+let sibling = '';
+let slug = '';
+const dev = () => w.stand.rid4;
+const OWN_THREAD = 'T-iss2288-own';
+
+/** Where each owner notice of `kind` naming `needle` was handed: its room's rid and the project it is about. */
+const handed = (kind: string, needle: string) =>
+  rows<{ rid: string; about: string }>(sql`
+    SELECT r.rid, a.input->'ownerNotice'->>'projectId' AS about
+      FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
+     WHERE a.kind = 'message_in' AND a.input->'ownerNotice'->>'kind' = ${kind}
+       AND a.input::text LIKE ${`%${needle}%`}`);
+
+const notice = (projectId: string, needle: string) =>
+  handOwnerNotice({ projectId, kind: 'room-notice', key: needle, lines: [needle], ask: 'tell' });
+
+beforeAll(async () => {
+  await w.openAgent({ sharedRoom: true });
+  shared = w.stand.rid3;
+  sharedBinding = w.sharedBindingId;
+  [{ slug } = { slug: '' }] = await rows<{ slug: string }>(
+    sql`SELECT slug FROM projects WHERE id = ${w.projectId}::uuid`,
+  );
+  const [home] = await rows<{ project_id: string }>(
+    sql`SELECT project_id FROM integration_bindings WHERE id = ${sharedBinding}::uuid`,
+  );
+  sibling = String(home?.project_id);
+  await db.execute(
+    sql`UPDATE project_config_documents SET document = document - 'technicalChannel', revision = revision + 1 WHERE project_id = ${w.projectId}`,
+  );
+  // the project's own thread of the shared room, as forge's binding records orvio's
+  await db.execute(sql`UPDATE integration_bindings
+    SET config = jsonb_set(config, '{operations,threads}', ${JSON.stringify({ [shared]: { [slug]: OWN_THREAD } })}::jsonb)
+    WHERE id = ${sharedBinding}::uuid`);
+}, 120_000);
+
+afterAll(() => w.stop());
+
+describe('before any dev room is bound', () => {
+  it("keeps each project's owner round and notices in its thread of the shared room", async () => {
+    expect(await projectDevRoomsOf(sibling, 'any')).toEqual([]);
+    expect((await workingRoomOf(sibling))?.rid).toBe(shared);
+    expect((await workingRoomOf(w.projectId))?.rid).toBe(shared);
+    expect(await ownerRoundPort.threadOf(w.projectId)).toMatchObject({ ok: true, rid: shared });
+    await notice(w.projectId, 'no-dev-room-notice');
+    expect(await handed('room-notice', 'no-dev-room-notice')).toEqual([
+      { rid: shared, about: w.projectId },
+    ]);
+  });
+});
+
+describe("the shared room's home project, whose one binding keeps a dev room to it alone", () => {
+  // forge's binding names Forge-Communicate and #Forge-Dev, the second under operations.rooms scope project
+  beforeAll(async () => {
+    await db.execute(sql`UPDATE integration_bindings SET config = jsonb_set(jsonb_set(config,
+      '{rids}', ${JSON.stringify([shared, dev()])}::jsonb),
+      '{operations,rooms}', ${JSON.stringify({ [dev()]: { scope: 'project' } })}::jsonb)
+      WHERE id = ${sharedBinding}::uuid`);
+    await declareSupportRooms(sibling);
+    expect(
+      (await roomsOfProject(sibling)).find((r) => r.rid === dev())?.scope,
+      'the dev room is declared kept to its home',
+    ).toBe('project');
+  });
+
+  it('planted: reads the dev room from the binding, and takes its owner round and notices there', async () => {
+    expect(await projectDevRoomsOf(sibling, 'any')).toEqual([
+      { bindingId: sharedBinding, rid: dev(), thread: null },
+    ]);
+    expect((await workingRoomOf(sibling))?.rid).toBe(dev());
+    const round = await ownerRoundPort.threadOf(sibling);
+    expect(round, JSON.stringify(round)).toMatchObject({ ok: true, rid: dev() });
+    await notice(sibling, 'kept-room-notice');
+    expect(await handed('room-notice', 'kept-room-notice')).toEqual([
+      { rid: dev(), about: sibling },
+    ]);
+  });
+
+  it('leaves another project, which binds no dev room, in its thread of the shared room', async () => {
+    expect((await workingRoomOf(w.projectId))?.rid).toBe(shared);
+    expect(await ownerRoundPort.threadOf(w.projectId)).toMatchObject({ ok: true, rid: shared });
+    await notice(w.projectId, 'other-project-notice');
+    expect(await handed('room-notice', 'other-project-notice')).toEqual([
+      { rid: shared, about: w.projectId },
+    ]);
+  });
+});
+
+describe("a notice about another project's thread of the shared room", () => {
+  let room: RoomRow | undefined;
+  beforeAll(async () => {
+    room = (await roomsOfProject(sibling)).find((r) => r.rid === shared);
+    await supportMaster(w.projectId);
+  });
+  afterAll(() =>
+    db.execute(sql`DELETE FROM master_stand_downs WHERE project_id = ${w.projectId}::uuid`),
+  );
+
+  /** A member's message in the project's own thread of the shared room, waiting six minutes. */
+  async function waiting(external: string): Promise<void> {
+    if (!room) throw new Error('the shared room was not declared for its home project');
+    await insertAction({
+      roomId: room.id,
+      projectId: room.projectId,
+      conversationId: null,
+      thread: OWN_THREAD,
+      kind: 'message_in',
+      actorKind: 'member',
+      actorKey: 'U-bob',
+      actorLabel: 'bob',
+      externalId: external,
+    });
+    await db.execute(sql`UPDATE support_actions SET created_at = now() - interval '6 minutes'
+      WHERE external_id = ${external} AND kind = 'message_in'`);
+  }
+
+  it("planted: an unanswered message goes to the project whose thread it is, never the room's project", async () => {
+    expect(room?.projectId).toBe(sibling);
+    await waiting('M-iss2288-placed');
+    await alarmUnanswered();
+    const told = await handed('room-unanswered', 'M-iss2288-placed');
+    expect(told.map((t) => t.about)).toEqual([w.projectId]);
+    expect(told.map((t) => t.about)).not.toContain(sibling);
+  });
+
+  it("goes to the room's project only where nobody of the thread's project is placed to take it", async () => {
+    await db.execute(sql`
+      INSERT INTO master_stand_downs (project_id, stood_down_by, stood_down_at, why, seen_at)
+      VALUES (${w.projectId}::uuid, 'the owner', now(), 'quota', now())`);
+    try {
+      await waiting('M-iss2288-absent');
+      await alarmUnanswered();
+      expect(await handed('room-unanswered', 'M-iss2288-absent')).toEqual([
+        { rid: dev(), about: sibling },
+      ]);
+    } finally {
+      await db.execute(sql`DELETE FROM master_stand_downs WHERE project_id = ${w.projectId}::uuid`);
+    }
+  });
+
+  it("planted: a room incident in another project's thread is told to that project", async () => {
+    if (!room) throw new Error('the shared room was not declared for its home project');
+    const [incident] = await rows<{ id: string }>(sql`
+      INSERT INTO support_room_incidents (project_id, room_id, binding_id, rid, thread, signal, subject_key, quotes, thread_link)
+      VALUES (${sibling}::uuid, ${room.id}::uuid, ${sharedBinding}::uuid, ${shared}, ${OWN_THREAD}, 'complaint',
+              'iss2288-incident', '[]'::jsonb, 'https://chat.example/thread')
+      RETURNING id`);
+    await tellIncident(String(incident?.id));
+    const told = await handed('room-incident', String(incident?.id));
+    expect(told.map((t) => t.about)).toEqual([w.projectId]);
+  });
+});

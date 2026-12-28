@@ -1,0 +1,1 @@
+**A notice about a chat thread goes to the project whose thread it is.** An unanswered message or a room incident in another project's thread of Forge-Communicate is told to that project, not to forge; forge hears it only where nobody of that project is placed to take it. (ISS-2288)

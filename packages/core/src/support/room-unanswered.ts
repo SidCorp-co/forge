@@ -3,14 +3,14 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
-import { masterServingOf, readStandDown, standDownSaid } from '../masters/index.js';
 import { findProjectSlugs } from '../projects/index.js';
 import { wakeMasters } from './master-voice.js';
 import { roomMessagesOwedOn } from './master-voice-owed.js';
+import { masterAbsence, noticeProjectOf } from './notice-project.js';
 import { placedAsExchange } from './placed-exchange.js';
 import { REACT_TOOL } from './react-act.js';
 import { raiseRoomAlarm } from './room-alarm.js';
-import { insertAction } from './store.js';
+import { insertAction, roomById } from './store.js';
 import { settlesThread } from './thread-answer.js';
 
 // A master stood down, absent or silent is named: nobody else says why the room waits (ISS-2327).
@@ -120,14 +120,6 @@ async function stillOwed(rows: readonly Waiting[], now: Date): Promise<Set<strin
   return owed;
 }
 
-export async function masterAbsence(projectId: string): Promise<string | null> {
-  const down = await readStandDown(projectId);
-  if (down) return `its master is ${standDownSaid(down)}`;
-  const serving = await masterServingOf(projectId);
-  if (serving === 'none') return 'no master is placed for it';
-  return serving === 'silent' ? "its master's box has gone silent" : null;
-}
-
 async function alarmOne(m: Waiting, now: Date): Promise<void> {
   const masters = voiced(m) ? (m.masters as string[]) : [m.projectId];
   const slugs = await findProjectSlugs(masters);
@@ -139,8 +131,10 @@ async function alarmOne(m: Waiting, now: Date): Promise<void> {
   const minutes = Math.floor((now.getTime() - m.createdAt.getTime()) / 60_000);
   const fact = `A message in Rocket.Chat room ${m.rid} has had no answer and no acknowledgement for ${minutes} min: message ${m.messageId ?? m.id} by ${m.author ?? 'a member'}, thread ${m.thread}.`;
   await claimAndWake(m, masters);
+  const room = await roomById(m.roomId);
   await raiseRoomAlarm({
-    projectId: m.projectId,
+    // the thread's own project where its master is placed, never the shared room's by default (ISS-2288)
+    projectId: room ? await noticeProjectOf(room, m.thread, voiced(m) ? masters : []) : m.projectId,
     kind: 'room-unanswered',
     key: m.id,
     title: `A chat message is unanswered: room ${m.rid}`,

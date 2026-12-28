@@ -31,8 +31,8 @@ import {
   writeBinding,
 } from '../project-config/index.js';
 import { findProjectSlugs } from '../projects/index.js';
+import { masterAbsence } from './notice-project.js';
 import { provenAtOf, roundTrip } from './room-probe.js';
-import { masterAbsence } from './room-unanswered.js';
 import { ensureSupportRoom } from './rooms.js';
 
 const SECOND_LABEL = 'voiced-rooms';
