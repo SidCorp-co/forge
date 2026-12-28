@@ -96,9 +96,6 @@ pub(crate) const RUN_HEADER: &str = "x-forge-run";
 /// run this box declared over the checkout `here` stands in. A subagent building a declared run shares
 /// its master's pane, so only its checkout says which run it is; a ledger that cannot be read names
 /// none, and the call goes as the box's.
-///
-/// The pane's own session (`seat` lead) names no run by its checkout: a run declared over the
-/// master's own checkout made every call of the master's read as that run's (FB-1665).
 pub(crate) fn run_of_call(
     headers: &[(String, String)],
     env_run: Option<&str>,
@@ -261,9 +258,6 @@ mod tests {
         assert_eq!(named(&[], None, &here), None);
     }
 
-    /// FB-1665 part 2: adminhub-fe's master declared a run over its own checkout, and its pane's
-    /// calls named that run, so core refused it its own doors; the lead's seat names none, and a
-    /// subagent's call there still names the run.
     #[test]
     fn the_pane_s_lead_names_no_run_by_its_checkout_and_a_subagent_still_does() {
         let (root, _led) = box_with_a_run("lead");

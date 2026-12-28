@@ -146,8 +146,6 @@ fn refused_on(exit_code: i32, sent_as: &str) -> Option<String> {
     })
 }
 
-/// The run a call is made in and the pane seat it is made from, each as its header, where the call
-/// names neither itself (`run_self::run_of_call`, `pane_seat`).
 fn name_run_and_seat(headers: &mut Vec<(String, String)>) {
     let seat_env = std::env::var(super::pane_seat::SEAT_ENV).ok();
     let seat = super::pane_seat::seat_of(seat_env.as_deref());

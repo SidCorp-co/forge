@@ -373,7 +373,6 @@ pub async fn run(args: Args) {
         Payload::NotADispatch => {
             // an ordinary tool call may carry an answer to the session's own feedback (REQ-47 BC-11)
             let told = super::answers::told(&args.event, &payload).await;
-            // a placed pane's Bash call names its seat, so core tells its master from a run (ISS-2095)
             let seated = session_tokens::token_from_env()
                 .ok()
                 .and_then(|_| serde_json::from_slice(&payload).ok())

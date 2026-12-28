@@ -1,23 +1,13 @@
-//! Which seat in a placed pane a call is made from: the pane's own session (`lead`) or a subagent
-//! working inside it (`subagent`), ISS-2095.
-//!
-//! One checkout credential serves a master and every run it declared, and a subagent's shell is the
-//! master's: same environment, its working directory reset to the master's checkout between calls.
-//! Only the `PreToolUse` payload says who made a tool call (a subagent's carries its `agent_id`), so
-//! the pane's gate prefixes each Bash command with the seat, and `forge-runner api` sends it to core
-//! as `x-forge-seat` (`packages/contracts/src/run-context.ts:RUN_CONTEXT_SEAT_HEADER`). Core gives the
-//! master's doors to `lead` alone while runs are open under it.
+//! The seat in a placed pane a call is made from (ISS-2095): only a `PreToolUse` payload tells the
+//! pane's own session (`lead`) from a subagent (`subagent`, it carries `agent_id`).
 
 use serde_json::Value;
 
-/// The variable the gate exports in front of a pane's Bash command.
 pub(crate) const SEAT_ENV: &str = "FORGE_SEAT";
-/// The header `forge-runner api` names the seat by.
 pub(crate) const SEAT_HEADER: &str = "x-forge-seat";
 pub(crate) const LEAD: &str = "lead";
 pub(crate) const SUBAGENT: &str = "subagent";
 
-/// The seat `$FORGE_SEAT` names, where it names one of the two.
 pub(crate) fn seat_of(env: Option<&str>) -> Option<&'static str> {
     match env.map(str::trim) {
         Some(LEAD) => Some(LEAD),
@@ -26,8 +16,6 @@ pub(crate) fn seat_of(env: Option<&str>) -> Option<&'static str> {
     }
 }
 
-/// The Bash input of `payload` with its seat exported in front of the command; none for any other
-/// tool or a payload that carries no command.
 pub(crate) fn seated_input(payload: &Value) -> Option<Value> {
     if payload.get("tool_name").and_then(Value::as_str) != Some("Bash") {
         return None;
@@ -47,7 +35,6 @@ pub(crate) fn seated_input(payload: &Value) -> Option<Value> {
     Some(Value::Object(seated))
 }
 
-/// The gate's answer with the seated input in it, beside whatever `told` already said.
 pub(crate) fn said_with(told: Option<&str>, seated: Value) -> String {
     let mut out = told
         .and_then(|t| serde_json::from_str::<Value>(t).ok())
@@ -82,8 +69,6 @@ mod tests {
         p
     }
 
-    /// The judge's case: a run's subagent calls from outside its checkout, so only its seat says
-    /// it is not the master.
     #[test]
     fn a_subagent_s_command_says_subagent_and_the_pane_s_own_says_lead() {
         let sub = seated_input(&bash(Some("a1b2"))).unwrap();

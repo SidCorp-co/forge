@@ -1,1 +1,1 @@
-**A placed pane's calls say whether the master or a subagent made them.** The runner's tool-call hook marks each Bash command of a placed pane with its seat, and `forge-runner api` sends it as `x-forge-seat`; the master's own calls no longer name a run declared over its checkout. Ships with the next runner release.
+**A placed pane's calls say whether the master or a subagent made them.** `forge-runner api` sends the seat, and the master's own calls no longer name a run declared over its checkout. Ships with the next runner release.
