@@ -40,13 +40,12 @@ import { postForTopLevel, postInThread, scrubbedForRoom, TOP_LEVEL } from './thr
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
 const PHONE_RUN = /\+?\(?\d[\d\s().-]{7,}\d/g;
 const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
-// a calendar date standing alone, never a dashed run of a longer number
 const ISO_DATE_TIME =
   /(?<![\d-])(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:[ T](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?Z?)?(?![\d-])/g;
 
 /**
  * What a channel record must never keep (BC-40), named: a secret, an email address, a phone number.
- * Null for text that holds none. An IPv4 address, or an ISO date with or without its time, is not a phone number.
+ * Null for text that holds none. An IPv4 address, or a real calendar date standing alone with or without its time, is not a phone number.
  */
 export function privateDataIn(text: string): string | null {
   if (containsSecret(text)) return 'a secret';
