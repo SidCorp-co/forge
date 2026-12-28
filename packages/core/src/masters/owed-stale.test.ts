@@ -78,14 +78,12 @@ describe('unaskedWaitLine teaches recording an ask made in chat (ISS-2282 c34)',
   it('names a decision on the issue citing the post’s message id, at the events door', () => {
     const line = unaskedWaitLine([
       {
-        projectId: 'p',
         issueId: 'i',
         key: 'ISS-226',
         status: 'needs_info',
         who: 'the owner',
         since: '2026-12-25T11:00:00Z',
         hours: 2,
-        stage: 'master',
         rule: 'person-wait-unasked',
       },
     ]);
