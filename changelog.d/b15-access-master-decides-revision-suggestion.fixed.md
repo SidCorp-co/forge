@@ -1,1 +1,1 @@
-**A project's master decides a builder's suggested change to a requirement revision.** Outside strict, the placed master accepts or rejects a revision suggestion by the right that lets it accept the revision, so the suggestion no longer waits on an approver the project does not have; under strict, or from a run's seat, it is refused by name (ISS-2095).
+**A project's master decides a suggested change to a requirement revision.** Outside strict the placed master accepts or rejects it; under strict, or from a run's seat, it is refused by name (ISS-2095).

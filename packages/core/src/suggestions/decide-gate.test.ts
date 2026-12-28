@@ -1,11 +1,8 @@
 // @direct-test-of packages/core/src/suggestions/decide-gate.ts
-// ISS-2095 c29 (FB-1694, REQ-122 BC-56): outside strict the project's master decides a suggested change
-// to a requirement revision (revision_diff) by the right that lets it accept that revision, so a builder's
-// suggestion never waits on an approver the project does not have. Under strict, or from a run's seat,
-// it is refused by name, saying who holds it.
+// ISS-2095 c29 (FB-1694): the master decides a revision_diff outside strict; strict or a run's seat is refused.
 
-import type { CallerSeat } from '../credentials/pat-scope.js';
 import { describe, expect, it } from 'vitest';
+import type { CallerSeat } from '../credentials/pat-scope.js';
 import { suggestionDecideRefusal } from './decide-gate.js';
 
 const P = '22222222-2222-4222-8222-222222222222';

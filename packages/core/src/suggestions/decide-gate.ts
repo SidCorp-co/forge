@@ -1,7 +1,4 @@
-// Who decides a suggestion (ISS-2095 c29, FB-1694, REQ-122 BC-56): a holder of suggestions.approve,
-// and for a suggested change to a requirement revision (revision_diff) also the project's master outside
-// strict, by the same right that lets it return, accept or sign off that revision. Under strict, or from
-// a run's or job's seat, the refusal names who holds it (`permissions/master-acts.ts:masterActRefusal`).
+// Who decides a suggestion (ISS-2095 c29): a revision_diff also the master outside strict (`masterActRefusal`).
 
 import type { PermissionRefusal } from '@forge/contracts/permissions';
 import {

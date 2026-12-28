@@ -33,10 +33,7 @@ import {
 import { z } from 'zod';
 import { agentAccessValues, bindingRoles } from '../db/release-axes.js';
 import { servedSchemaUrl } from '../lib/served-schema.js';
-import {
-  actingSecretsSchema,
-  retiredProductionReadSchema,
-} from './acting-secrets-schema.js';
+import { actingSecretsSchema, retiredProductionReadSchema } from './acting-secrets-schema.js';
 import { routesFaults } from './environment-routes.js';
 import { executionSchema } from './execution-schema.js';
 import { releaseRuleSchema } from './release-rule-schema.js';
@@ -309,7 +306,6 @@ const projectDocumentObject = z.strictObject({
   waitReminder: waitReminderSchema.optional(),
   agentDeny: agentDenySchema.optional(),
   actingSecrets: actingSecretsSchema.optional(),
-  // `productionRead` is retired: still parsed so a stored document reads, refused on write, never read.
   productionRead: retiredProductionReadSchema.optional(),
   security: securityConfigSchema.optional(),
   execution: executionSchema,

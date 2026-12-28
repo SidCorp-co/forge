@@ -1,8 +1,6 @@
 // @direct-test-of packages/core/src/project-config/acting-secrets-schema.ts
 // @direct-test-of packages/core/src/project-config/rules.ts
-// ISS-2095 c4: `productionRead` is retired (owner 12-17 22:58Z: a master reaches production through what
-// it is granted, never a declared read path). A stored value reads without error and the reader names
-// what it dropped; a write naming it is refused by name.
+// ISS-2095 c4: a stored productionRead reads and is named as dropped; a write naming it is refused.
 
 import { SCHEMA_BASE } from '@forge/contracts/project-config';
 import { describe, expect, it } from 'vitest';

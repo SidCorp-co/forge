@@ -1,6 +1,4 @@
-// The deploy state of a project's own services on the machines a server agent runs (ISS-2095 c3): what
-// an operations room reads for a project that deploys through a server agent rather than a Coolify
-// binding. Read-only: it orders nothing and closes no lapsed command, so a read never changes a row.
+// What an operations room reads of a server-agent project's services (ISS-2095 c3); it writes no row.
 
 import type { ServerCommandView, ServerEnvironment } from '@forge/contracts/servers';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -21,11 +19,8 @@ export type ServiceDeployState = {
   server: string;
   service: string;
   environment: ServerEnvironment;
-  /** Whether the machine's server agent was seen within its claim lease, and when it last was. */
   agent: { online: boolean; seenAt: string | null };
-  /** The newest deploy, restart or rollback ordered for the service, as its history row reads. */
   lastDeploy: Shown | null;
-  /** The newest status read of the service, the live state as of that read. */
   lastStatus: Shown | null;
 };
 
@@ -42,7 +37,6 @@ const shown = (v: ServerCommandView | undefined): Shown | null =>
       }
     : null;
 
-/** The newest command of each kind per (machine, service) of the project, one row each. */
 async function newestOf(projectId: string, actions: readonly string[]) {
   const rows = await db
     .selectDistinctOn([serverCommands.serverName, serverCommands.serviceName])

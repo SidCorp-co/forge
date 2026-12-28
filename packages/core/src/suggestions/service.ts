@@ -38,9 +38,9 @@ import {
 import { lockRequirements } from '../requirements/index.js';
 import { acceptFenceRefusal } from './accept-fence.js';
 import { acceptGateOf } from './accept-gate.js';
-import { suggestionDecideRefusalFor } from './decide-gate.js';
 import { breakdownChecklistRecord } from './breakdown-checklist-record.js';
 import { keepRejectionAsCorrection } from './correction.js';
+import { suggestionDecideRefusalFor } from './decide-gate.js';
 import { type AcceptChannel, type Effect, type EffectWritten, writeEffect } from './effects.js';
 import { reviseSuggestion as reviseProposed } from './propose.js';
 import {

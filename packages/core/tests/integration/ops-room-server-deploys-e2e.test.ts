@@ -1,6 +1,4 @@
-// ISS-2095 c3 against real Postgres: an operations room asked about a project that deploys through a
-// server agent (epod on .10) reads its services' deploy state, never "no active deploy binding"; a deploy
-// through it stays refused by name (`support/system-read-deploys.test.ts`).
+// ISS-2095 c3 against real Postgres: the ops room reads epod's services, never "no active deploy binding".
 // @direct-test-of packages/core/src/servers/deploy-state.ts
 // @direct-test-of packages/core/src/support/system-read.ts
 // @direct-test-of packages/core/src/support-ports.ts
@@ -92,10 +90,11 @@ describe('the ops room reads a project deploying through a server agent (ISS-209
   it("names no other project's service on the same machine", async () => {
     const out = (await deploysPart(ops, epod)) as { service: string }[];
     expect(out.map((s) => s.service)).not.toContain(`shop-${tag}`);
-    const theirs = (await deploysPart(ops, neighbour)) as { service: string; lastDeploy: unknown }[];
-    expect(theirs).toEqual([
-      expect.objectContaining({ service: `shop-${tag}`, lastDeploy: null }),
-    ]);
+    const theirs = (await deploysPart(ops, neighbour)) as {
+      service: string;
+      lastDeploy: unknown;
+    }[];
+    expect(theirs).toEqual([expect.objectContaining({ service: `shop-${tag}`, lastDeploy: null })]);
   });
 
   it('says a project with neither a binding nor a service has no deploy route', async () => {
@@ -103,5 +102,4 @@ describe('the ops room reads a project deploying through a server agent (ISS-209
       unread: expect.stringContaining('no service on a machine a server agent runs'),
     });
   });
-
 });

@@ -1,6 +1,4 @@
-// ISS-2095 c29 (FB-1694, REQ-122 BC-56) through the app against real Postgres: outside strict a project's
-// placed master accepts or rejects a builder's suggested change to a requirement revision, with no
-// approver the project does not have; a member agent with no master seat is still refused by name.
+// ISS-2095 c29 (FB-1694) against real Postgres: the placed master decides a revision suggestion.
 // @direct-test-of packages/core/src/suggestions/decide-gate.ts
 // @direct-test-of packages/core/src/suggestions/service.ts
 
