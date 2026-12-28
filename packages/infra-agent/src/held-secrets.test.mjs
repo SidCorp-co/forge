@@ -1,3 +1,4 @@
+// @direct-test-of packages/infra-agent/src/held-secrets.mjs
 // @direct-test-of packages/infra-agent/src/params.mjs
 // @direct-test-of packages/infra-agent/src/config.mjs
 // @direct-test-of packages/infra-agent/src/agent.mjs
