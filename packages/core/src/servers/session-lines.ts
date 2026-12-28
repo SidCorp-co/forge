@@ -8,6 +8,7 @@
 
 import {
   SERVER_SESSION_LINE_KIND_OF,
+  type ServerCommandView,
   type ServerKind,
   type ServerSessionLineClaimResponse,
   type ServerSessionLineKind,
@@ -21,9 +22,9 @@ import { db } from '../db/client.js';
 import { serverSessionLines, serverSessions, servers } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
 import type { Refusal } from '../lib/refusal.js';
-import type { CommandActor } from './commands.js';
+import { type CommandActor, orderCommand } from './commands.js';
+import { execArgvFault, execPathOf } from './exec-argv.js';
 import { machineStanding } from './machine-standing.js';
-import { lineShapeFault } from './order-shapes.js';
 import { claimCutoff } from './rules.js';
 import type { ServerOutcome } from './service.js';
 import { appendEntries, maskedByOrderRules, sessionStanding, storedText } from './sessions.js';
@@ -43,6 +44,19 @@ const unknownRefusal = (id: string) =>
     '/line',
     `this project has no session line ${id}; GET /api/projects/<id>/servers/session-lines lists them`,
   );
+
+const argvOf = (line: ServerSessionLineOrder['line']): string[] =>
+  line.kind === 'exec'
+    ? line.command
+    : line.argv[0] === 'kubectl'
+      ? line.argv
+      : ['kubectl', ...line.argv];
+
+const kubectlWriteRefusal = refusal(
+  'SERVER_SESSION_LINE_WRITES',
+  '/line/argv',
+  'this kubectl line can write, and a session runs only a read-only line at once; order the typed command that does it (restart, scale, set_env, set_command, deploy, delete, exec) at POST /api/projects/<id>/servers/commands, which waits for a person who sees it',
+);
 
 /** What the history shows of a line: the words as typed, scrubbed. */
 function textOf(line: ServerSessionLineOrder['line']): string {
@@ -96,7 +110,7 @@ export async function orderLine(
   actor: CommandActor,
   order: ServerSessionLineOrder,
   now: Date = new Date(),
-): Promise<ServerOutcome<{ line: ServerSessionLineView }>> {
+): Promise<ServerOutcome<{ line: ServerSessionLineView } | { command: ServerCommandView }>> {
   const [session] = await db
     .select()
     .from(serverSessions)
@@ -143,9 +157,16 @@ export async function orderLine(
       ],
     };
   }
-  // the allowlist an order's argv gets, run on the typed line: a refusal here is the person's to answer at once
-  const leak = lineShapeFault(order.line as { kind: string; argv?: unknown; command?: unknown });
+  const words = argvOf(order.line);
+  const leak = execArgvFault(
+    `session ${order.line.kind} line`,
+    order.line.kind === 'kubectl' ? '/line/argv' : '/line/command',
+    words,
+  );
   if (leak) return { ok: false, refusals: [leak] };
+  const writes = execPathOf(words) === 'write';
+  if (writes && order.line.kind === 'kubectl')
+    return { ok: false, refusals: [kubectlWriteRefusal] };
   // the session must still stand: appending the line's own entry cuts a session whose grant ended
   const recorded = await appendEntries(
     projectId,
@@ -154,6 +175,24 @@ export async function orderLine(
     now,
   );
   if (!recorded.ok) return recorded;
+  if (writes && order.line.kind === 'exec') {
+    const { service, target, command, index } = order.line;
+    return orderCommand(
+      projectId,
+      actor,
+      {
+        server: session.serverName,
+        ...(service === undefined ? {} : { service }),
+        action: 'exec',
+        params: {
+          target,
+          command,
+          ...(index === undefined || machine?.kind === 'docker' ? {} : { index }),
+        },
+      },
+      now,
+    );
+  }
   const [row] = await db
     .insert(serverSessionLines)
     .values({

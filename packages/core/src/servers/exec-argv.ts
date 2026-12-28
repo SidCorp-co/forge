@@ -1,10 +1,9 @@
-// No client list admits an exec argv (ISS-2338): read-only runs at once, else a person approves; the
+// No client list admits an argv (ISS-2338): read-only runs at once, else a person approves; the
 // read-only table only routes, so a gap in it costs an approval, never a leak.
 
-import { isServerSecretReference } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
-import { base, deniedOperation, deniedRefusal } from './exec-denylist.js';
-import { logValueHoldsSecret } from './report-shapes.js';
+import { deniedOperation, deniedRefusal } from './exec-denylist.js';
+import { argvCredential } from './report-shapes.js';
 import { screenText } from './screen-text.js';
 
 export type ExecPath = 'read' | 'write';
@@ -15,43 +14,6 @@ const isArgv = (v: unknown): v is string[] =>
   v.length > 0 &&
   v.length <= 40 &&
   v.every((w) => typeof w === 'string' && w.length > 0 && w.length <= 500);
-
-const PASSWORD_NEXT = /^(?:-[pPwkN]|--pass(?:word)?|-passout|-passin)$/;
-
-export function argvCredential(raw: readonly string[]): { index: number; rule: string } | null {
-  const argv = raw.map((w) =>
-    /^-[pP]\d{1,5}(?::\d{1,5})?(?:\/(?:tcp|udp))?$/.test(w)
-      ? '--publish'
-      : screenText(w).replace(/\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/g, 'envref'),
-  );
-  const head = base(argv[0] ?? '');
-  for (const [index, word] of argv.entries()) {
-    const prev = index > 0 ? (argv[index - 1] as string) : '';
-    const flagged = prev.startsWith('-') && !prev.includes('=') && !word.startsWith('-');
-    const rule = isServerSecretReference(word)
-      ? null
-      : logValueHoldsSecret(word)
-        ? 'a secret-shaped value'
-        : flagged && !isServerSecretReference(word) && logValueHoldsSecret(`${prev} ${word}`)
-          ? 'the value of a credential flag'
-          : flagged &&
-              PASSWORD_NEXT.test(prev) &&
-              /[A-Za-z]/.test(word) &&
-              /\d/.test(word) &&
-              !/\.[A-Za-z0-9]{1,5}$|\//.test(word)
-            ? 'a password after its flag'
-            : /^-p\d{6,}$/.test(word) || /^-p(?=.*[A-Za-z])(?=.*[^a-z]).{4,}$/.test(word)
-              ? 'a password glued to -p'
-              : ((prev === '-u' || prev === '--user') && word.includes(':')) ||
-                  /^--user=[^:]+:./.test(word)
-                ? 'a user:password pair'
-                : head === 'redis-cli' && prev === '-a'
-                  ? 'a redis password'
-                  : null;
-    if (rule) return { index, rule };
-  }
-  return null;
-}
 
 const READ_ANY_ARGS = new Set([
   'ls',
@@ -88,6 +50,18 @@ const READ_ARTISAN = new Set([
   'list',
   '--version',
 ]);
+const KUBECTL_READS = new Set([
+  'get',
+  'describe',
+  'logs',
+  'top',
+  'version',
+  'explain',
+  'api-resources',
+  'rollout status',
+  'rollout history',
+  'auth can-i',
+]);
 const VERSION_FLAGS = new Set(['-v', '-V', '--version']);
 const FIND_WRITES = /^-(?:delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/;
 
@@ -103,6 +77,8 @@ function readOnly(argv: string[]): boolean {
     return rest.length === 2 && READ_ARTISAN.has(rest[1] as string);
   if (['php', 'node', 'psql', 'python3', 'composer'].includes(head))
     return rest.length === 1 && VERSION_FLAGS.has(rest[0] as string);
+  if (head === 'kubectl')
+    return KUBECTL_READS.has(rest.slice(0, 2).join(' ')) || KUBECTL_READS.has(rest[0] ?? '');
   if (head === 'git') return ['status', 'log', 'show', 'diff', 'rev-parse'].includes(rest[0] ?? '');
   if (head === 'redis-cli') {
     const words = rest.filter((w, i) => !/^-[hpn]$/.test(w) && !/^-[hpn]$/.test(rest[i - 1] ?? ''));
@@ -125,7 +101,7 @@ export function execArgvFault(at: string, where: string, value: unknown): Refusa
     return {
       code: 'SERVER_COMMAND_PARAM_SHAPE',
       path: where,
-      detail: `${at}: command is ${ARGV_LEGAL}`,
+      detail: `${at}: ${where.split('/').pop()} is ${ARGV_LEGAL}`,
     };
   }
   const leak = argvCredential(value);

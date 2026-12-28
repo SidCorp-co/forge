@@ -164,16 +164,26 @@ async function rowOf(projectId: string, id: string): Promise<Row | null> {
   return row ?? null;
 }
 
-function readOnlyExec(
+const ARGV_ACTIONS: readonly string[] = ['exec', 'set_command'];
+
+function argvReads(request: ServerCommandRequest): boolean {
+  const command = request.params?.command;
+  return (
+    Array.isArray(command) &&
+    command.every((w) => typeof w === 'string') &&
+    execPathOf(command as string[]) === 'read'
+  );
+}
+
+function argvRouted(
   entry: ServerActionEntry | undefined,
   request: ServerCommandRequest,
   read: TierReach,
 ): ServerActionEntry | undefined {
-  const command = request.params?.command;
-  if (entry?.action !== 'exec' || !Array.isArray(command)) return entry;
-  const argv = command.filter((w): w is string => typeof w === 'string');
-  if (argv.length !== command.length || execPathOf(argv) !== 'read') return entry;
-  return { ...entry, writes: false, needsApproval: read === 'approval' };
+  if (!entry || !ARGV_ACTIONS.includes(entry.action)) return entry;
+  const reads = argvReads(request);
+  if (entry.action === 'set_command') return reads ? entry : { ...entry, needsApproval: true };
+  return reads ? { ...entry, writes: false, needsApproval: read === 'approval' } : entry;
 }
 
 /** Order a command: resolved against the project's machines, routed, and written as one ledger row. */
@@ -192,7 +202,7 @@ export async function orderCommand(
     facts,
   ).tier;
   const offered = serverActionsOf(server.kind, server.environment, facts.allows[tier]);
-  const offeredEntry = readOnlyExec(
+  const offeredEntry = argvRouted(
     offered.find((a) => a.action === request.action),
     request,
     facts.allows[tier].read,
@@ -218,7 +228,9 @@ export async function orderCommand(
   const reached = orderReach(facts, decision, offeredEntry, service.environment);
   if ('refusal' in reached) return { ok: false, refusals: [reached.refusal] };
   const { entry } = reached;
-  const isApprovalAct = (SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action);
+  const isApprovalAct =
+    (SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action) ||
+    (ARGV_ACTIONS.includes(request.action) && !argvReads(request));
   const params = request.params ?? {};
   const versionFault = deployVersionRefusal(server.kind, request.action, params);
   if (versionFault) return { ok: false, refusals: [versionFault] };
@@ -228,7 +240,7 @@ export async function orderCommand(
     dataReadFault(request.action, params) ??
     orderParamsFault(server.kind, request.action, params);
   if (fault) return { ok: false, refusals: [fault] };
-  // an approval act (exec, delete_pod, scale, delete) is never Auto: no grant is looked for
+  // an approval act, or an argv that can write, is never Auto: no grant is looked for
   const grant =
     entry.needsApproval && !isApprovalAct
       ? await grantFor(

@@ -224,6 +224,7 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_SESSION_LINE_NOT_RUNNING",
 	"SERVER_SESSION_LINE_SIGNATURE_MISMATCH",
 	"SERVER_SESSION_LINE_NOT_YOURS",
+	"SERVER_SESSION_LINE_WRITES",
 	"SERVER_COOLIFY_NO_CONNECTION",
 	"SERVER_COOLIFY_APP_OF_OTHER_PROJECT",
 	"SERVER_COOLIFY_ROUTE_NOT_PASSED",
@@ -504,7 +505,7 @@ export const serverCommandRequestSchema = z.strictObject({
 	params: jsonObject.optional(),
 });
 export type ServerCommandRequest = z.infer<typeof serverCommandRequestSchema>;
-export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS, ...SERVER_APPROVAL_ACTIONS].join(" | ")} (the last four wait for approval on every environment and take no Auto grant, except an exec whose argv only reads, which runs at once), params?: exactly the typed fields of that action on that kind (a target, a number, a version tag, an image reference; set_env values typed; set_command argv a listed client with its listed flags; exec argv any command with no credential in it, migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / refused in every form); no free text }`;
+export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS, ...SERVER_APPROVAL_ACTIONS].join(" | ")} (the last four wait for approval on every environment and take no Auto grant, except an exec whose argv only reads, which runs at once; a set_command whose argv can write waits the same way), params?: exactly the typed fields of that action on that kind (a target, a number, a version tag, an image reference; set_env values typed; set_command and exec argv any command with no credential in it, migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / refused in every form); no free text }`;
 
 /** `POST .../commands/:command/approve` and `/reject`. */
 export const serverCommandDecisionSchema = z.strictObject({
@@ -954,7 +955,7 @@ export type ServerSessionLineOrder = z.infer<
 	typeof serverSessionLineOrderSchema
 >;
 export const SERVER_SESSION_LINE_ORDER_SHAPE =
-	"{ sessionId: an open session's uuid, line: { kind: kubectl, argv: [kubectl words] } | { kind: exec, target: the application or container, command: [argv], index?: which container } }";
+	"{ sessionId: an open session's uuid, line: { kind: kubectl, argv: [kubectl words] } | { kind: exec, target: the application or container, command: [argv], index?: which container } }; a read-only line runs at once, an exec line that can write becomes an exec command waiting for approval, a kubectl line that can write is refused";
 
 export const serverSessionLineReportSchema = z.strictObject({
 	signature: z.string().regex(/^[0-9a-f]{64}$/),
@@ -988,7 +989,10 @@ export type ServerSessionLineView = {
 	finishedAt: string | null;
 };
 export type ServerSessionLineListResponse = { lines: ServerSessionLineView[] };
-export type ServerSessionLineResponse = { line: ServerSessionLineView };
+/** A read-only line runs in the session; an exec line that can write is placed as an exec command waiting for approval. */
+export type ServerSessionLineResponse =
+	| { line: ServerSessionLineView }
+	| { command: ServerCommandView };
 /** What the claim hands the agent: the raw line (the only place it is read from) under core's signature. */
 export type ServerSessionLineClaimResponse = {
 	line: ServerSessionLineView;

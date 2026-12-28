@@ -141,7 +141,8 @@ export function registerSessionRoutes(projectServerRoutes: Hono<{ Variables: Aut
     strictBody(serverSessionLineOrderSchema, SERVER_SESSION_LINE_ORDER_SHAPE),
     async (c) => {
       const out = await orderLine(c.req.valid('param').id, restActor(c), c.req.valid('json'));
-      return out.ok ? c.json(out, 201) : refused(c, out.refusals, 'SERVER_REFUSED');
+      if (!out.ok) return refused(c, out.refusals, 'SERVER_REFUSED');
+      return c.json(out, 'command' in out ? 202 : 201);
     },
   );
 

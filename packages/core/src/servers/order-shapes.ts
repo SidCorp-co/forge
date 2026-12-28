@@ -7,8 +7,8 @@
 //            version tag, an image reference, ...). Restart, scale, deploy and every other
 //            structured action carry no free text: an unknown field is refused whatever its name.
 //   env      a `set_env` value is one of ENV_VALUE_TYPES; anything else is an unknown shape.
-//   argv     a `set_command` / session-line argv names a client and its flags (CLIENT_ROWS), else
-//            refused offering the human-read route; an `exec` argv is classified (exec-argv.ts).
+//   argv     any argv, refused only for a credential or a denylisted operation and routed by what
+//            it does (exec-argv.ts, ISS-2338); no client list admits it.
 //   prose    a note is a reason: words, up to NOTE_MAX characters; a value shape is refused with
 //            "write a reason, not a value".
 //
@@ -24,7 +24,6 @@ import { isServerDeployTag, type ServerKind } from '@forge/contracts/servers';
 import { registerKeyScreen } from '../lib/key-screen.js';
 import type { Refusal } from '../lib/refusal.js';
 import { execArgvFault } from './exec-argv.js';
-import { argvFault } from './order-argv.js';
 import {
   ENV_KEY,
   ENV_LEGAL,
@@ -38,7 +37,6 @@ import {
 } from './order-values.js';
 import { isProseWord, NOTE_MAX } from './prose-words.js';
 
-export { argvFault, CLIENT_ROWS, lineShapeFault } from './order-argv.js';
 export {
   ENV_VALUE_TYPES,
   envValueType,
@@ -85,7 +83,7 @@ const FIELD_LEGAL: Record<FieldType, string> = {
   image: 'an image reference with a version tag or a sha256 digest',
   env: `an object of up to 50 NAME: value pairs; each value one of ${ENV_LEGAL}`,
   unset: 'a list of up to 50 different variable names',
-  argv: 'a list of up to 40 words: for set_command a listed client, its listed flags and typed values; for exec any command with no credential in it',
+  argv: 'a list of up to 40 words: any command with no credential in it',
   dataRead: SERVER_DATA_READS.join(', '),
   site: `a site's id, or for site_status part of its name: letters, digits, spaces and . _ ' & - (up to ${SERVER_DATA_READ_LIMITS.site})`,
   alertState: 'open or all',
@@ -238,9 +236,7 @@ export function orderParamsFault(
         : type === 'unset'
           ? unsetFault(at, where, value)
           : type === 'argv'
-            ? action === 'exec'
-              ? execArgvFault(at, where, value)
-              : argvFault(at, where, value, 'set_command')
+            ? execArgvFault(at, where, value)
             : FIELD_TEST[type](value)
               ? null
               : refuse(where, `${at}: ${key} is not a legal value. ${key}: ${FIELD_LEGAL[type]}`);
