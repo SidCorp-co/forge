@@ -18,6 +18,7 @@ export function patPrincipalOf({ row, ownerKind }: VerifiedPat): PatPrincipal {
     agentUserId: ownerKind === 'agent' ? row.userId : null,
     userId: row.userId,
     tokenId: row.id,
+    name: row.name,
     scopes: row.scopes,
     projectIds: row.projectIds ?? null,
     permissions: statedPatGrant(row.permissions, row.tokenPrefix),

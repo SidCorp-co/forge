@@ -1,5 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
+export interface CallerSeat {
+  readonly kind: 'master' | 'release-job' | 'steward' | 'person' | 'other';
+  readonly projectId: string | null;
+  readonly what: string;
+}
+
 export type PatScope = {
   readonly projectIds: readonly string[] | null;
   readonly tokenId: string;
@@ -11,6 +17,7 @@ export type PatScope = {
   /** The token's grant: names or `['*']`; null only for a box token stating none, which then holds no explicit permission. */
   readonly grant?: readonly string[] | null;
   readonly scopes?: readonly string[];
+  readonly seat?: CallerSeat;
 };
 
 const storage = new AsyncLocalStorage<PatScope>();

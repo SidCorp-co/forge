@@ -12,7 +12,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { backgroundRefreshesSettled } from '../../src/release-page/index.js';
-import { api, patToken, userToken } from '../helpers/api.js';
+import { api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
   createTestProject,
@@ -22,6 +22,7 @@ import {
 import { plantLiveBuild } from '../helpers/live-build.js';
 import { declareControls } from '../helpers/project-controls.js';
 import { declareProductionDocument, releaseWorld } from '../helpers/release-world.js';
+import { placedMasterToken } from '../helpers/support-master.js';
 
 let projectId: string;
 let ownerId: string;
@@ -46,7 +47,7 @@ beforeEach(async () => {
   tokens.member = await userToken(member.id);
   const masterId = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(projectId, masterId, 'member');
-  tokens.master = await patToken(masterId, [projectId], 'master');
+  tokens.master = await placedMasterToken(masterId, projectId);
   await fx.seedReleaseRunner();
   const bindingId = await fx.declareProduction({}, 'none');
   await declareProductionDocument({ projectId, ownerId, bindingId, probes: 'source' });

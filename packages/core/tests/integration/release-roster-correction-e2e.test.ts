@@ -13,7 +13,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { type ProductionHead, productionHead } from '../../src/release-batch/sweep-head.js';
-import { api, patToken, userToken } from '../helpers/api.js';
+import { api, userToken } from '../helpers/api.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
@@ -25,6 +25,7 @@ import {
 import { A, C1, C2, markTrailWorld } from '../helpers/mark-trail-world.js';
 import { declareControls } from '../helpers/project-controls.js';
 import { releaseWorld, seedProductionDeployTrigger, stubProbe } from '../helpers/release-world.js';
+import { placedMasterToken } from '../helpers/support-master.js';
 
 const planted = vi.hoisted(() => ({ calls: 0 }));
 
@@ -197,7 +198,7 @@ describe("the project's master settles a release roster (ISS-1681, FB-997)", () 
     vi.spyOn(productionHead, 'read').mockImplementation(async () => prod);
     const masterId = (await createTestUser({ kind: 'agent' })).id;
     await addProjectMember(projectId, masterId, 'member');
-    master = await patToken(masterId, [projectId], 'master');
+    master = await placedMasterToken(masterId, projectId);
     const memberId = (await createTestUser({ verified: true })).id;
     await addProjectMember(projectId, memberId, 'member');
     member = await userToken(memberId);

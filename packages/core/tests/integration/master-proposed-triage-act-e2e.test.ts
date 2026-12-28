@@ -10,10 +10,13 @@
  * @direct-test-of packages/core/src/masters/owed.ts
  * @direct-test-of packages/core/src/execution-ports.ts
  * @direct-test-of packages/core/src/steward/ask-addressee.ts
+ * @direct-test-of packages/core/src/permissions/master-acts.ts
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
+import { runWithPatScope } from '../../src/credentials/pat-scope.js';
 import { readMasterWork } from '../../src/masters/owed-compose.js';
+import { masterHolds } from '../../src/steward/index.js';
 import { api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
@@ -87,5 +90,23 @@ describe('a proposed feedback triage on a master’s wake (ISS-1273)', () => {
     const { line } = await wakeOf('admin', null);
     expect(line).not.toContain(suggestion);
     expect(line).not.toContain(ACCEPT);
+  });
+
+  it('reads the master’s grant on its own account even while a run of that account asks', async () => {
+    await addProjectMember(projectId, masterId, 'member');
+    await pairTestBox(projectId, { pairedBy: masterId, actsAs: masterId });
+    const asRun = {
+      projectIds: [projectId],
+      tokenId: 'run-token',
+      userId: masterId,
+      agency: 'agent' as const,
+      grant: ['*'],
+      scopes: ['read', 'write'],
+      seat: { kind: 'other' as const, projectId, what: 'a run’s call' },
+    };
+    expect(await masterHolds(projectId, 'requirements.approve')).toBe(true);
+    expect(await runWithPatScope(asRun, () => masterHolds(projectId, 'requirements.approve'))).toBe(
+      true,
+    );
   });
 });

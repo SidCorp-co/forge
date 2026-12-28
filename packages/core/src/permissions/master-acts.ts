@@ -3,13 +3,9 @@
  * 2026-10-31): agents decide and implement by default, so the acts a project's control asked of an
  * admin or an approver are its master's too, unless the project asked for control. The approvals it
  * holds are a grant on its facts (`MASTER_GRANTS`), read wherever the facts are; the release cut and
- * record, which ask project.admin, it holds by that one act (`requireMasterAct`), never project.admin. The master is an
- * agent's credential that writes the project: an agent account's own token, or a paired box's, whose
- * checkout acts as the project's own agent (`devices/workspace-credential.ts:workspaceHolderFor`). It is
- * read off the credential, never a user id; a person's token holds only what its role and grant hold.
- *
- * Under strict nothing is added: the act asks its own permission exactly as it did. Who acted stays
- * recorded as an agent's by each door, from the same agency.
+ * record, which ask project.admin, it holds by that one act (`requireMasterAct`), never project.admin. The master is
+ * the placed master session (`permissions/caller-seat.ts`), never a user id; a person's token holds
+ * only what its role and grant hold. Under strict nothing is added.
  */
 
 import type { GateProfile } from '@forge/contracts/gate-profiles';
@@ -18,6 +14,7 @@ import type {
   PermissionRefusal,
   ProjectPermission,
 } from '@forge/contracts/permissions';
+import { type CallerSeat, currentPatScope } from '../credentials/pat-scope.js';
 import { RefusalError } from '../lib/refusal.js';
 import { forbidden } from '../middleware/route-errors.js';
 import { holds, type PermissionFacts, permissionFactsOf, permissionRefusal } from './can.js';
@@ -39,19 +36,31 @@ export const MASTER_GRANTS: readonly ProjectPermission[] = [
 export interface MasterAsk {
   agency: ActorAgency;
   profile: GateProfile;
+  seat?: CallerSeat | null;
+}
+
+function seatOf(asked: CallerSeat | null | undefined): CallerSeat | null {
+  return asked === undefined ? (currentPatScope()?.seat ?? null) : asked;
 }
 
 /**
- * Whether the credential is the project's master, whatever the project's profile: an agent's that
- * writes it. What it holds beyond its role is `actsAsMaster`'s; who it acts for is the caller's.
+ * Whether the credential is the project's master, whatever its profile: an agent's that writes it
+ * from the master's seat, or core's steward.
  */
-export function isMasterCredential(facts: PermissionFacts, agency: ActorAgency): boolean {
-  return agency === 'agent' && holds(facts, 'project.write');
+export function isMasterCredential(
+  facts: PermissionFacts,
+  agency: ActorAgency,
+  asked?: CallerSeat | null,
+): boolean {
+  if (agency !== 'agent' || !holds(facts, 'project.write')) return false;
+  const seat = seatOf(asked);
+  if (!seat) return true;
+  return (seat.kind === 'master' || seat.kind === 'steward') && seat.projectId === facts.projectId;
 }
 
 /** Whether the caller acts as the project's master on a project that is not strict. */
 export function actsAsMaster(facts: PermissionFacts, ask: MasterAsk): boolean {
-  return ask.profile !== 'strict' && isMasterCredential(facts, ask.agency);
+  return ask.profile !== 'strict' && isMasterCredential(facts, ask.agency, ask.seat);
 }
 
 /**
@@ -67,11 +76,29 @@ export function masterActRefusal(
 ): PermissionRefusal | null {
   const refusal = permissionRefusal(facts, permission, act);
   if (refusal === null || actsAsMaster(facts, ask)) return null;
+  if (releaseJobActs(facts, permission, ask)) return null;
+  const seat = seatOf(ask.seat);
   const why =
     ask.profile === 'strict'
       ? 'This project is strict (gates.profile), so its master holds nothing beyond its role.'
-      : "Outside strict the project's master holds it too: an agent's token, or a paired box's, that writes the project.";
+      : `Outside strict the project's placed master session holds it too${seat && ask.agency === 'agent' && seat.kind !== 'master' ? `, and this is ${seat.what}${seat.kind === 'person' ? ", which holds that person's role and no more: the person, or the project's master, makes the act" : ': a run or job returns the act to the master that dispatched it, which makes it from its own pane'}` : ''}.`;
   return { ...refusal, detail: `${refusal.detail} ${why}` };
+}
+
+function releaseJobActs(
+  facts: PermissionFacts,
+  permission: ProjectPermission,
+  ask: MasterAsk,
+): boolean {
+  const seat = seatOf(ask.seat);
+  return (
+    permission === 'project.admin' &&
+    ask.profile !== 'strict' &&
+    ask.agency === 'agent' &&
+    seat?.kind === 'release-job' &&
+    seat.projectId === facts.projectId &&
+    holds(facts, 'project.write')
+  );
 }
 
 /** Throw unless the act is held, as `requireHeld` throws: 403 with no role, else the refusal. */
@@ -96,14 +123,26 @@ export function masterFacts(facts: PermissionFacts, ask: MasterAsk): PermissionF
   return { ...facts, grants: [...new Set([...facts.grants, ...MASTER_GRANTS])] };
 }
 
-/** `permissionFactsOf` for an actor of this agency, the master's grant read in. */
+export const placedMasterSeat = (projectId: string): CallerSeat => ({
+  kind: 'master',
+  projectId,
+  what: "the project's placed master",
+});
+
+/** `permissionFactsOf` for an actor of this agency, the master's grant read in at `seat`, else the request's. */
 export async function masterFactsOf(
   userId: string | null | undefined,
   projectId: string,
   agency: ActorAgency,
+  seat?: CallerSeat,
 ): Promise<PermissionFacts> {
   const facts = await permissionFactsOf(userId, projectId);
   if (agency !== 'agent' || facts.role === null) return facts;
   const profile = await permissionsPort('gateProfileOf')(projectId);
-  return masterFacts(facts, { agency, profile });
+  const scope = currentPatScope();
+  return masterFacts(facts, {
+    agency,
+    profile,
+    seat: seat ?? (scope && scope.userId === userId ? (scope.seat ?? null) : null),
+  });
 }

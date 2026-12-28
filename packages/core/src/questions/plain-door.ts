@@ -3,8 +3,8 @@
 // open round of a question already asked. A run's question or a steward decision raised before its
 // asker was taught reads "No summary" where the person decides; this is how it gains its text
 // without being asked again. It is the agents' door, never a person's word: the asker itself (the
-// run's session, the steward), the project's master (an agent's credential that writes the project,
-// `isMasterCredential`), or a project admin writes it. A settled question is refused by name, and a
+// run's session, the steward), the project's placed master
+// (`isMasterCredential`), or a project admin writes it. A settled question is refused by name, and a
 // caller with no role on the question's project is answered not found, as every question door does.
 
 import type { ActorAgency } from '@forge/contracts/permissions';

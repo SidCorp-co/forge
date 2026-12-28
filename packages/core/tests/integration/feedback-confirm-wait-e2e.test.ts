@@ -24,6 +24,7 @@ import { api, type Body } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
 import { ago, feedback, issue, type World, world } from '../helpers/forecast-world.js';
 import { declareControls } from '../helpers/project-controls.js';
+import { placedMasterToken } from '../helpers/support-master.js';
 
 /** The Forge home project, and the reporter's own project with its master box. */
 let home: World;
@@ -58,7 +59,7 @@ beforeAll(async () => {
   await db.execute(sql`UPDATE users SET display_name = 'agenfold-chat' WHERE id = ${channel}`);
   const master = (await createTestUser({ kind: 'agent' })).id;
   for (const id of [channel, master]) await addProjectMember(own.projectId, id);
-  tokens.master = await pat(master, own.projectId, own.deviceId);
+  tokens.master = await placedMasterToken(master, own.projectId, own.deviceId);
   tokens.box = (
     await mintPat({
       permissions: ['*'],

@@ -256,6 +256,7 @@ pub fn run_sandbox(view: &RunView, handed: &RunHanded<'_>) -> Sandbox {
     for p in writes.into_iter().filter(present) {
         mounts.push(Mount::Write(p));
     }
+    mounts.extend(channel_state(view).map(Mount::Empty));
     mounts.push(Mount::Write(handed.cwd.to_path_buf()));
     for dir in handed.git_dirs.iter().filter(|d| present(d)) {
         mounts.push(Mount::Write(dir.clone()));
@@ -281,6 +282,36 @@ pub fn run_sandbox(view: &RunView, handed: &RunHanded<'_>) -> Sandbox {
         cwd: handed.cwd.to_path_buf(),
         egress: None,
     }
+}
+
+pub fn channel_state(view: &RunView) -> Option<PathBuf> {
+    let claude_dir = view
+        .var("CLAUDE_CONFIG_DIR")
+        .map_or_else(|| view.home_path(".claude"), PathBuf::from);
+    Some(claude_dir.join("channels")).filter(|p| p.is_dir())
+}
+
+#[cfg(target_os = "linux")]
+pub fn mask_prefix(view: &RunView) -> Option<Vec<String>> {
+    let hidden = channel_state(view)?;
+    Some(
+        [
+            "bwrap",
+            "--dev-bind",
+            "/",
+            "/",
+            "--tmpfs",
+            &hidden.to_string_lossy(),
+            "--",
+        ]
+        .map(String::from)
+        .to_vec(),
+    )
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn mask_prefix(_view: &RunView) -> Option<Vec<String>> {
+    None
 }
 
 /// `bwrap` and its arguments, up to and including the `--` the program follows, as a shell word
@@ -434,6 +465,46 @@ mod tests {
         assert!(
             ok && !said.contains(".ssh"),
             "the home still lists .ssh: {said}"
+        );
+    }
+
+    #[test]
+    fn a_placed_run_reads_no_other_sessions_channel_token() {
+        if !can_confine() {
+            return;
+        }
+        let s = Scratch::new("channel");
+        let (view, repo, env) = fake_box(&s);
+        let other = view.home.join(".claude/channels/rocketchat-other");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join(".env"), KEY).unwrap();
+        std::fs::write(view.home.join(".claude/settings.json"), "{}").unwrap();
+        let script = "cat \"$HOME/.claude/channels/rocketchat-other/.env\"";
+        let (ok, said) = run_in(None, &view, script);
+        assert!(
+            ok && said == KEY,
+            "the planted token must be readable bare: {said}"
+        );
+
+        let confined = sandbox_for(&view, &repo, &env);
+        let (ok, said) = run_in(Some(&confined), &view, script);
+        assert!(!ok && !said.contains(KEY), "a confined run read it: {said}");
+
+        let mut words = mask_prefix(&view).expect("there is channel state to hide");
+        words.extend(["sh", "-c"].map(String::from));
+        words.push(format!(
+            "{script} 2>/dev/null; cat \"$HOME/.claude/settings.json\"; echo x > \"$HOME/kept\""
+        ));
+        let out = Command::new(&words[0])
+            .args(&words[1..])
+            .env("HOME", &view.home)
+            .output()
+            .expect("runs");
+        let said = String::from_utf8_lossy(&out.stdout);
+        assert!(!said.contains(KEY), "an unconfined run read it: {said}");
+        assert!(
+            said.contains("{}") && view.home.join("kept").exists(),
+            "the rest of the box stays: {said}"
         );
     }
 

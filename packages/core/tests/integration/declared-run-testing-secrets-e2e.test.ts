@@ -77,6 +77,30 @@ describe('a run a master declared reads the testing secrets of the environment i
       profile: 'stg',
     });
     expect(JSON.stringify(audit)).not.toContain(VALUE);
+    const events = await api(
+      await userToken(world.ownerId),
+      'GET',
+      `/api/projects/${world.projectId}/variables/events`,
+    );
+    expect(events.status, JSON.stringify(events.body)).toBe(200);
+    const delivered = (events.body.events as Record<string, unknown>[]).filter(
+      (e) => e.act === 'delivered' && e.key === REF,
+    );
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]).toMatchObject({
+      environment: 'stg',
+      agency: 'agent',
+      detail: {
+        testingRead: {
+          reader: 'run',
+          session: run.session,
+          run: run.runId,
+          issue: issueId,
+          profile: 'stg',
+        },
+      },
+    });
+    expect(JSON.stringify(events.body)).not.toContain(VALUE);
   });
 
   it("answers to core's session id and run id for the run as well", async () => {

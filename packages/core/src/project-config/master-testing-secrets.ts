@@ -111,34 +111,18 @@ export async function resolveForMaster(args: {
   const values = await decryptedValues(projectId, profileId, refs.wanted, environment);
   if (!values.ok) return values;
 
-  await db.insert(projectVariableEvents).values(
-    refs.wanted.map((ref) => ({
-      projectId,
-      variableId: null,
-      act: 'delivered' as const,
-      key: ref,
-      environment,
-      actorId: principal.userId,
-      actorTokenId: principal.tokenId,
-      agency: principal.agency,
-      detail: {
-        testingRead: {
-          reader: 'master',
-          box: principal.deviceId,
-          session,
-          ...(args.run ? { run: args.run } : {}),
-          profile: profileId,
-          environment,
-        },
-      },
-    })),
-  );
   projectConfigPorts().rememberHandedOut(
     session,
     values.secrets.map((s) => s.value),
   );
   return {
     ok: true,
+    reader: {
+      projectId,
+      reader: 'master',
+      session,
+      ...(args.run ? { run: args.run } : {}),
+    },
     resolved: {
       jobId: null,
       master: { session },

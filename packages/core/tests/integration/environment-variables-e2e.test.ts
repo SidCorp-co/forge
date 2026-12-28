@@ -28,6 +28,7 @@ import { agentSessionsPorts } from '../../src/agent-sessions/ports.js';
 import { mintPat } from '../../src/credentials/pat.js';
 import { deviceTokenNameFor, workspaceTokenNameFor } from '../../src/credentials/pat-format.js';
 import { db } from '../../src/db/client.js';
+import { ensureMasterSession } from '../../src/devices/index.js';
 import { api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
@@ -153,6 +154,11 @@ beforeEach(async () => {
       deviceId: world.box,
     })
   ).plaintext;
+  await ensureMasterSession({
+    deviceId: world.box,
+    projectId: world.projectId,
+    name: 'forge-master',
+  });
   world.agent = (
     await mintPat({
       userId: world.ownerId,

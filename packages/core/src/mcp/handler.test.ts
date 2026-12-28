@@ -24,6 +24,7 @@ const principal = {
   kind: 'pat',
   agency: 'agent',
   agentUserId: null,
+  name: 'mcp-client',
   userId: '00000000-0000-4000-8000-000000000768',
   tokenId: 'tok-768',
   scopes: ['read', 'write'],

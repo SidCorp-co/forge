@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { api, patToken, userToken } from '../helpers/api.js';
+import { api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
   createTestFeedback,
@@ -18,6 +18,7 @@ import {
 } from '../helpers/factories.js';
 import { declareControls, enforceGates } from '../helpers/project-controls.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+import { placedMasterToken } from '../helpers/support-master.js';
 
 type Res = { status: number; body: Record<string, unknown> };
 
@@ -38,7 +39,7 @@ beforeEach(async () => {
   member = await userToken(memberId);
   const bot = await createTestUser({ kind: 'agent' });
   await addProjectMember(projectId, bot.id, 'member');
-  agent = await patToken(bot.id, [projectId]);
+  agent = await placedMasterToken(bot.id, projectId);
   await seedProjectDocument(projectId, ownerId, {
     environments: {
       beta: { tier: 'staging', deploysFrom: 'main', deployment: { mode: 'external' } },

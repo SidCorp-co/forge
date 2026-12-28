@@ -15,6 +15,7 @@ vi.hoisted(() => {
 
 import { mintPat } from '../../src/credentials/pat.js';
 import { deviceTokenNameFor, workspaceTokenNameFor } from '../../src/credentials/pat-format.js';
+import { ensureMasterSession } from '../../src/devices/index.js';
 import { api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
@@ -85,6 +86,7 @@ beforeAll(async () => {
     onBehalfOf: ownerUser.id,
     deviceId: box,
   });
+  await ensureMasterSession({ deviceId: box, projectId, name: 'forge-master' });
   master = (
     await mintPat({
       userId: agentUser.id,

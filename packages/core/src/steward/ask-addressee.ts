@@ -28,7 +28,13 @@ import type { ItemStanding } from '@forge/contracts/steward';
 import { FEEDBACK_TRIAGE_ACTS } from '@forge/contracts/steward';
 import { type OwedBy, owedActOfSaid, whoOwes } from '@forge/contracts/who-owes';
 import { innerActKey } from '../lib/standing-act-class.js';
-import { holds, masterFactsOf, type NamedHolder, namedHolders } from '../permissions/index.js';
+import {
+  holds,
+  masterFactsOf,
+  type NamedHolder,
+  namedHolders,
+  placedMasterSeat,
+} from '../permissions/index.js';
 import { readOwedPolicy } from '../project-config/index.js';
 import { heldStewardOf } from './account.js';
 import { stewardPorts } from './ports.js';
@@ -139,8 +145,10 @@ async function masterStanding(
 ): Promise<{ holds: boolean; unread: string[] }> {
   const { accounts, unread } = await stewardPorts().masterAccounts(projectId);
   for (const id of accounts) {
-    // its pane writes as an agent, so outside strict it holds the master's grant (REQ-79 r6 BC-11)
-    if (holds(await masterFactsOf(id, projectId, 'agent'), permission)) {
+    // read at the master's seat, never the asking request's: outside strict it holds the master's grant (REQ-79 r6 BC-11)
+    if (
+      holds(await masterFactsOf(id, projectId, 'agent', placedMasterSeat(projectId)), permission)
+    ) {
       return { holds: true, unread };
     }
   }

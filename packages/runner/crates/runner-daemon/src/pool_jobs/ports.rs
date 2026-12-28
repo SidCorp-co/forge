@@ -415,7 +415,10 @@ pub(crate) fn job_pane_argv(
             ))
         })?;
     let plugins = runner_workspace::plugin_source::pane_launch().map_err(Error::Other)?;
-    let sandbox = confine.map_or_else(Vec::new, |c| c.prefix(config.as_deref()));
+    let sandbox = match confine {
+        Some(c) => c.prefix(config.as_deref()),
+        None => channel_mask(name),
+    };
     Ok(terminal::job_argv(
         config.as_deref(),
         None,
@@ -425,6 +428,23 @@ pub(crate) fn job_pane_argv(
         &plugins,
         &sandbox,
     ))
+}
+
+fn channel_mask(name: &str) -> Vec<String> {
+    use runner_platform::confine::{availability, run, Availability};
+    let Ok(view) = run::RunView::current() else {
+        return Vec::new();
+    };
+    match (availability(), run::mask_prefix(&view)) {
+        (Availability::Available, Some(words)) => words,
+        (Availability::Unavailable(why), Some(_)) => {
+            tracing::error!(
+                "[pool] {name} starts able to read every chat channel token on this box: {why}"
+            );
+            Vec::new()
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// What a confined run's sandbox is cut from, read once at `open` where the policy says confine.

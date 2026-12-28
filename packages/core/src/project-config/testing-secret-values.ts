@@ -66,7 +66,18 @@ export function judgedDeployment(
 
 export type Refused = { ok: false; refusal: TestingSecretsRefusal };
 
-export type TestingSecretsOutcome = { ok: true; resolved: ResolvedTestingSecrets } | Refused;
+export interface TestingReader {
+  projectId: string;
+  reader: 'job' | 'run' | 'master';
+  session: string | null;
+  run?: string;
+  job?: string;
+  issue?: string;
+}
+
+export type TestingSecretsOutcome =
+  | { ok: true; resolved: ResolvedTestingSecrets; reader: TestingReader }
+  | Refused;
 
 export const refuse = (
   status: TestingSecretsRefusal['status'],

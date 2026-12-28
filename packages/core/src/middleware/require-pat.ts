@@ -25,6 +25,7 @@ export type PatPrincipal = {
   agentUserId: string | null;
   userId: string;
   tokenId: string;
+  name: string;
   scopes: readonly string[];
   projectIds: readonly string[] | null;
   boundProjectId: string | null;

@@ -6,14 +6,19 @@ vi.hoisted(() => {
   process.env.CORS_ORIGINS ??= 'http://web.forge.test';
 });
 
+import { randomUUID } from 'node:crypto';
+import { mintPat } from '../../src/credentials/pat.js';
+import { PAT_GRANT_EPOCH } from '../../src/credentials/pat-permissions.js';
 import { app } from '../../src/index.js';
-import { api } from '../helpers/api.js';
-import { createTestProject, rows } from '../helpers/factories.js';
+import { api, patToken } from '../helpers/api.js';
+import { createTestDevice, createTestProject, rows } from '../helpers/factories.js';
 import { supportMaster } from '../helpers/support-master.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-secret-link.ts
 // @direct-test-of packages/core/src/support/master-fix-route.ts
+// @direct-test-of packages/core/src/support/master-seat.ts
+// @direct-test-of packages/core/src/permissions/caller-seat.ts
 // @direct-test-of packages/core/src/support/secret-link.ts
 // @direct-test-of packages/core/src/support/secret-receipts.ts
 // @direct-test-of packages/core/src/support/master-voice-notes.ts
@@ -115,6 +120,96 @@ describe('a master asks for a credential in a room it voices', () => {
     const person = await ask({}, hubId, w.owner);
     expect(refusalCodes(person.body)).toContain('SUPPORT_SECRET_NOT_A_MASTER');
     expect(await asks()).toEqual([]);
+  });
+
+  // ISS-2095 r2: a run or job shares the master's checkout credential; neither is the master's seat
+  it('refuses a run’s, a job’s and an unplaced agent’s token at the master doors, by name', async () => {
+    const notes = (as: string, headers: Record<string, string> = {}) =>
+      api(
+        as,
+        'POST',
+        `/api/projects/${hubId}/support/master-notes`,
+        { rid: w.chat?.rid, text: 'a note' },
+        headers,
+      );
+    const secretAs = (as: string, headers: Record<string, string> = {}) =>
+      api(
+        as,
+        'POST',
+        door(hubId),
+        {
+          rid: w.chat?.rid,
+          thread,
+          why: 'w',
+          kind: 'testing',
+          profile: 'staging',
+          actor: 'admin',
+          presign: true,
+        },
+        headers,
+      );
+    const run = { 'x-forge-run': '53077902-cb16-408f-904c-e0e4b762a1c9' };
+    const job = { 'x-forge-job': '53077902-cb16-408f-904c-e0e4b762a1c9' };
+    const { resolveProjectHandle } = await import('../../src/conversations/index.js');
+    const { db } = await import('../../src/db/client.js');
+    const handle = await db.transaction((tx) => resolveProjectHandle(tx, hubId));
+    const unplaced = await patToken(handle.userId, [hubId]);
+    for (const [who, res] of [
+      ['run at the secret link', await secretAs(token, run)],
+      ['job at the secret link', await secretAs(token, job)],
+      ['unplaced at the secret link', await secretAs(unplaced)],
+      ['run at master notes', await notes(token, run)],
+      ['unplaced at master notes', await notes(unplaced)],
+    ] as const) {
+      expect([who, res.status, refusalCodes(res.body)]).toEqual([
+        who,
+        403,
+        ['SUPPORT_MASTER_SEAT_REQUIRED'],
+      ]);
+      expect(JSON.stringify(res.body)).toContain('Return the act to the master');
+    }
+    expect(await asks()).toEqual([]);
+  });
+
+  // rule decision-authority: the owner-mode channel agent is the master voicing the room (ISS-2027)
+  it('keeps the master doors for the master voicing an owner-mode room, and a person’s session reads as them', async () => {
+    const chat = w.chat as NonNullable<typeof w.chat>;
+    const owned = await w.retarget({
+      masterVoice: {
+        projects: [homeSlug, hubSlug],
+        readers: 'users',
+        grants: { abilities: ['owner_mode'], owner: chat.alice.userId },
+      },
+    });
+    expect(owned.status, JSON.stringify(owned.body)).toBe(200);
+    const home = (await supportMaster(w.projectId)).token;
+    const notes = (as: string, text: string) =>
+      api(as, 'POST', `/api/projects/${w.projectId}/support/master-notes`, { rid: chat.rid, text });
+    const byMaster = await notes(home, 'the owner decides releases here');
+    expect(byMaster.status, JSON.stringify(byMaster.body)).toBe(201);
+    const context = await api(
+      token,
+      'GET',
+      `/api/projects/${hubId}/support/context?rid=${chat.rid}`,
+    );
+    expect(context.status, JSON.stringify(context.body)).toBe(200);
+
+    const session = (
+      await mintPat({
+        permissions: ['*'],
+        userId: w.ownerId,
+        name: `turn:${randomUUID()}`,
+        deviceId: await createTestDevice(w.ownerId),
+        projectIds: [w.projectId],
+        grantEpoch: PAT_GRANT_EPOCH,
+      })
+    ).plaintext;
+    const read = await api(
+      session,
+      'GET',
+      `/api/projects/${w.projectId}/support/context?rid=${chat.rid}`,
+    );
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
   });
 
   it('fills the asking project’s slot once and tells that master, never the value', async () => {

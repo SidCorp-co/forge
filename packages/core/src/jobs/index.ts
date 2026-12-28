@@ -7,6 +7,7 @@ export { type HoldState, holdReleasesItself, readHoldState, releaseHeldJobs } fr
 export { countInFlightByRunner } from './in-flight.js';
 export { insertInterventionEvent } from './intervention-event.js';
 export { extractStageStatus, resolveJobPolicy } from './job-policy.js';
+export { readJob } from './job-queries.js';
 export {
   jobsOfSession,
   recordSecretResolve,

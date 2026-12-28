@@ -3,7 +3,7 @@
  * master of the project it reported from is asked to confirm its shipped fix (`owed-verify.ts`), and
  * the doors that read and settle the item admit that master as they admit its reporter. The project is
  * read by the rule the owed line lists the item by (`owed-verify.ts:agentReportedFrom`); the master is
- * an agent's credential that writes that project (`permissions/master-acts.ts:isMasterCredential`). A
+ * that project's placed master (`permissions/master-acts.ts:isMasterCredential`). A
  * person, an agent of another project, or an item a person reported admits nobody here.
  */
 

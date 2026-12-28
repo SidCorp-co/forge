@@ -198,7 +198,7 @@ export function createMcpServer(ctx: McpContext): Server {
       grant: principal.permissions,
       scopes: principal.scopes,
     };
-    return runWithPatScope(patScope, async () => {
+    return runWithPatScope(ctx.seat ? { ...patScope, seat: ctx.seat } : patScope, async () => {
       const undeclared = actionRefusal(tool, args);
       if (undeclared) {
         const answer = thrownEnvelope(undeclared);

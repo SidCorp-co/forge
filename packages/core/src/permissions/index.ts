@@ -7,6 +7,7 @@ export {
   regrantAgentCredentials,
   withAgentFenceLock,
 } from './agent-fence.js';
+export { callerSeatOf, type SeatCaller } from './caller-seat.js';
 export {
   can,
   heldPermissions,
@@ -70,6 +71,7 @@ export {
   masterActRefusal,
   masterFacts,
   masterFactsOf,
+  placedMasterSeat,
   requireMasterAct,
 } from './master-acts.js';
 export {

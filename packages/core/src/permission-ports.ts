@@ -1,8 +1,11 @@
 // The permission kernel's ports, filled at boot from the modules above it (`permissions/ports.ts`):
 // where a project sits (projects), which accounts are agents (auth), and a project's gate profile
-// (project-config), which says what its master holds beyond its role (`permissions/master-acts.ts`).
+// (project-config), which says what its master holds beyond its role (`permissions/master-acts.ts`),
+// and the master session and job a call's seat is read from (`permissions/caller-seat.ts`).
 
 import { agentAccountsAmong } from './auth/index.js';
+import { liveMasterSessionOf } from './devices/index.js';
+import { readJob } from './jobs/index.js';
 import { providePermissionsPorts } from './permissions/index.js';
 import { readGateProfile } from './project-config/index.js';
 import { projectOrgIdSql } from './projects/index.js';
@@ -12,5 +15,7 @@ export function providePermissionPorts(): void {
     projectOrgIdSql,
     agentAccountsAmong,
     gateProfileOf: readGateProfile,
+    liveMasterSessionOf,
+    jobOf: readJob,
   });
 }

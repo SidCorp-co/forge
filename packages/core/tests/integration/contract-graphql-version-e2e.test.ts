@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mintPat } from '../../src/credentials/pat.js';
 import { api } from '../helpers/api.js';
 import {
   closeWorld,
@@ -13,6 +12,7 @@ import {
 } from '../helpers/ecosystem-world.js';
 import { addProjectMember, createTestUser } from '../helpers/factories.js';
 import { declareControls } from '../helpers/project-controls.js';
+import { placedMasterToken } from '../helpers/support-master.js';
 
 // @direct-test-of packages/core/vitest.integration.config.ts
 // FB-283's change rebuilt: autoflow's shop-mcp-graphql 1.1.0 added a mutation, an optional
@@ -174,13 +174,7 @@ describe('a recorded GraphQL version is decided by a holder of contracts.approve
     beforeAll(async () => {
       const agentId = (await createTestUser({ kind: 'agent' })).id;
       await addProjectMember(w.project.internal, agentId, 'member');
-      const minted = await mintPat({
-        userId: agentId,
-        name: 'master',
-        projectIds: [w.project.internal],
-        permissions: ['*'],
-      });
-      agentToken = minted.plaintext;
+      agentToken = await placedMasterToken(agentId, w.project.internal);
     });
 
     it('is refused under strict, naming the profile', async () => {

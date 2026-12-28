@@ -20,6 +20,7 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+import { placedMasterToken } from '../helpers/support-master.js';
 import { setTierPolicy, writeTierPolicy } from '../helpers/tier-policy.js';
 
 const CODE = 'TIER_LOOSENING_NEEDS_PERSON';
@@ -79,15 +80,7 @@ beforeEach(async () => {
   await addProjectMember(w.projectId, person.id, 'admin');
   await addProjectMember(w.projectId, agent.id, 'admin');
   w.person = await userToken(person.id);
-  w.agent = (
-    await mintPat({
-      userId: agent.id,
-      name: 'agent:tier-probe',
-      scopes: ['read', 'write'],
-      permissions: ['*'],
-      projectIds: [w.projectId],
-    })
-  ).plaintext;
+  w.agent = await placedMasterToken(agent.id, w.projectId);
   await seedProjectDocument(w.projectId, person.id, {
     defaultBranch: 'main',
     environments: {

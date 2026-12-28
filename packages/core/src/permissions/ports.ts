@@ -1,6 +1,7 @@
 // What the permission kernel needs from modules above it: where a project sits, owned by the
-// projects domain, which accounts are agents, owned by auth, and a project's gate profile, owned by
-// project-config (what its master holds beyond its role, `master-acts.ts`). The kernel reads only its
+// projects domain, which accounts are agents, owned by auth, a project's gate profile, owned by
+// project-config (what its master holds beyond its role, `master-acts.ts`), and the master session
+// and job a call's seat is read from (`caller-seat.ts`). The kernel reads only its
 // membership tables (ADR 0008); the composition root fills these at boot (`provideProjectOrg` is
 // the pattern).
 
@@ -16,6 +17,10 @@ interface PermissionsPorts {
   agentAccountsAmong(userIds: readonly string[], executor?: Tx): Promise<Set<string>>;
   /** The project's gate profile (`project-config:readGateProfile`). */
   gateProfileOf(projectId: string): Promise<GateProfile>;
+  /** The live resident master session of a project on a box, or null (`devices`). */
+  liveMasterSessionOf(args: { deviceId: string; projectId: string }): Promise<string | null>;
+  /** The job a call names, or null where none has that id (`jobs`). */
+  jobOf(jobId: string): Promise<{ type: string; projectId: string; status: string } | null>;
 }
 
 const slot = portSlot<PermissionsPorts>('permissions', 'providePermissionsPorts');
