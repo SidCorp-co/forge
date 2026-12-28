@@ -1,1 +1,1 @@
-**An agent may place any exec command on a granted machine.** A read-only one runs at once, one that can write waits for a person who sees it, a credential in it or migrate:fresh, db:wipe and the like are refused, and the exit code is kept.
+**An agent may place any exec command on a granted machine.** Read-only runs at once, a write waits for a person who sees it, a credential or migrate:fresh-like command is refused, and the exit code is kept.
