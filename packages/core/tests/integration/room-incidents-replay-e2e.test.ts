@@ -11,7 +11,9 @@ import { boxToken } from '../helpers/preview-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
-// @direct-test-of packages/core/src/support/room-incident-feedback.ts
+// @direct-test-of packages/core/src/feedback/signal-item.ts
+// @direct-test-of packages/core/src/feedback/service.ts
+// @direct-test-of packages/core/src/support/room-incident-cards.ts
 // @direct-test-of packages/core/src/support/room-incident-record.ts
 // @direct-test-of packages/core/src/support/room-incident-tell.ts
 // ISS-2092 c12, the #SidCRM replay (REQ-138) in our own words: the agent records what it judged; core
