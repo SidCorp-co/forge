@@ -44,7 +44,7 @@ const exec = (command: string[]) =>
 const count = async () =>
   Number(
     (
-      await rows(
+      await rows<{ n: number }>(
         sql`SELECT count(*)::int AS n FROM server_commands WHERE project_id = ${projectId} AND action = 'exec'`,
       )
     )[0]?.n,
