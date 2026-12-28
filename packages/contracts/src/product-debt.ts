@@ -23,10 +23,8 @@ export const PRODUCT_DEBT_QUERY_SHAPE = `group? — one of ${PRODUCT_DEBT_GROUPS
 export const productDebtPath = (projectId: string) =>
 	`/api/projects/${projectId}/product-debt`;
 
-/** The issue decision field naming, by id, a design that issue changed no step of (ISS-2289). */
 export const DESIGN_UNCHANGED_FIELD = "design-unchanged";
 
-/** How a counted design leaves the list, each act beside the case it answers. */
 export const PRODUCT_DEBT_DESIGN_CLEARED_BY = [
 	"the landed issue changed its steps: PUT /api/projects/:id/workflows/:workflow { baseRevision, document, issue }",
 	"the landed issue changed none of its steps: POST /api/projects/:id/workflows/:workflow/unchanged { issue, reason }",

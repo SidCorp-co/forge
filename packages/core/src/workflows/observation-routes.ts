@@ -1,5 +1,4 @@
-// The observation calls of a workflow (`POST`/`GET …/workflows/:workflow/observations`), which take
-// a workflow by its uuid or its flow and resolve it in the service, behind the workflow routes' auth.
+// A workflow's observation calls, taking it by uuid or flow and resolving it in the service.
 
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';

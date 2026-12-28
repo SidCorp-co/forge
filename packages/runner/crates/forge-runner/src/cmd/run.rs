@@ -6,10 +6,6 @@
 //! exactly as it does today, inside its own session. `run close` says the row is
 //! finished, including when the subagent it was declared for never started.
 //!
-//! The whole of why it exists: before ISS-1050 nothing wrote that row, so a
-//! master dying took its issues with it — they stayed marked as being worked on
-//! with no process behind them, and nothing on disk said what to put back.
-//!
 //! Unlike `hook`, this verb DOES fail loudly. A hook must never break the agent
 //! that runs it, so it swallows everything; a declaration that was refused and
 //! reported success would let the master dispatch believing its work is
@@ -58,16 +54,14 @@ pub struct DeclareArgs {
     /// The project this run is for. Refused unless this pane is its master.
     #[arg(long)]
     pub project: String,
-    /// The issues the subagent is being given, repeated or comma-separated; work no open issue
-    /// covers is declared with `--requirement` instead.
+    /// The issues the subagent is being given, repeated or comma-separated; else `--requirement`.
     #[arg(long, value_delimiter = ',')]
     pub issue: Vec<String>,
     /// The requirements the run works in place of any issue, repeated or comma-separated: their
-    /// standing acts (trace, retie, judge on the running build) and their product debt, with no
-    /// issue filed: a draft checked against the code and brought to an accepted revision, issues,
-    /// feedback and designs linked to them, a stale design they link revised (Product debt,
-    /// `forge-runner api guides/room-agent-record.md`). Takes `--role`, the role that does the
-    /// work; only a `qa` or `reviewer` run judges them and reads testing secrets.
+    /// standing acts (trace, retie, judge) and their product debt with no issue filed: a draft checked
+    /// against the code and brought to an accepted revision, issues, feedback and designs linked
+    /// (Product debt, `forge-runner api guides/room-agent-record.md`). Takes `--role`, the role that
+    /// does the work; only a `qa` or `reviewer` run judges them and reads testing secrets.
     #[arg(long, value_delimiter = ',', conflicts_with = "issue")]
     pub requirement: Vec<String>,
     /// What this run does, in a few plain words of the project's language ("Room chat goes through
@@ -799,8 +793,6 @@ mod tests {
         assert!(tree_said(Err("locked".into())).contains("could not be read (locked)"));
     }
 
-    /// ISS-2289 c86, c89: a declare naming no issue reaches the refusal that names the Product debt
-    /// section, and the help says a requirement run brings drafts to an accepted revision.
     #[test]
     fn a_declare_with_no_issue_is_sent_to_the_product_debt_section() {
         use clap::Args as _;

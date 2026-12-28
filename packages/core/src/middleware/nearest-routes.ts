@@ -31,7 +31,6 @@ function served(): Served[] {
 
 const isParam = (segment: string) => segment.startsWith('{');
 
-/** A word a caller reaches for that a served route says in its body: `design/approve` is `design/decision { decision: approve }`. */
 const SAID_AS: Readonly<Record<string, string>> = {
   approve: 'decision',
   return: 'decision',

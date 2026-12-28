@@ -1,1 +1,1 @@
-**Product debt says how a master hands it to a subagent.** Draft requirements and links go to one run over the requirements; stale designs go under one design-only issue, or, where a project files no such issue, under a run over their requirements and the issue each design was last drawn under. A declare naming no issue now points there.
+**Product debt says how a master hands it to a subagent.** Drafts and links: one run over their requirements. Stale designs: one design-only issue, or the issue each was last drawn under. A declare naming no issue points there.

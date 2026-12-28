@@ -1,7 +1,5 @@
 use super::*;
 
-/// Why a declare naming neither an issue nor a requirement is refused, and where work no open issue
-/// covers is taught: the pane's CLI and the daemon refuse it in the same words.
 pub const DECLARE_NO_SUBJECT: &str = "a run is declared over at least one issue (`--issue`), or over the requirements it works (`--requirement REQ-n --role <role>`). Work no open issue covers (stale designs, draft requirements, links to requirements) is handed over as the Product debt section of `forge-runner api guides/room-agent-record.md` says, with no issue filed. Nothing was recorded";
 
 /// What `run declare` asks the daemon to record, as the pane typed it.

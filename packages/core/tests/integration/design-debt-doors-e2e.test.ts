@@ -1,7 +1,5 @@
 /**
- * The doors a master clears a design's product debt through (ISS-2289): a workflow named by its flow
- * on every call (c91), a landed issue recorded as changing none of a design's steps (c90), and the
- * issue a design write names once the one its last revision was drawn under is closed (c92).
+ * ISS-2289 c90-c92: the doors a master clears a design's product debt through.
  * @direct-test-of packages/core/src/workflows/workflow-ref.ts
  * @direct-test-of packages/core/src/workflows/routes.ts
  * @direct-test-of packages/core/src/workflows/build-unlink-routes.ts
