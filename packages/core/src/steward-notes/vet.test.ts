@@ -105,3 +105,61 @@ describe('the steward note vet', () => {
     expect(refused[0]?.detail).toContain(basis);
   });
 });
+
+// ISS-2096 c28 (FB-1678): an agreed requirement whose landed issue waits on "cut 1.36.0", a version no
+// release holds yet, refused every note: the version cited named no record, and leaving it out
+// missed the citation the standing requires, so the steward's check of it could never end done.
+describe('a note on an item waiting for a version not cut yet', () => {
+  const cutWait = waitingOn(
+    'agent',
+    {
+      who: say('standing.who.master'),
+      act: say('standing.act.cut', { v: '1.36.0', more: null }),
+      rule: say('requirements.rule.allLanded', {
+        n: 1,
+        reason: say('issues.standing.act.nextRelease'),
+      }),
+    },
+    { ref: '1.36.0' },
+  );
+  const cutTimes = { ...times, stuck: null, actClass: 'master_take' as const };
+  const cutBasis = standingBasisOf(
+    basisFieldsOf({ ...cutTimes, group: 'moving', waitingOn: cutWait }),
+  );
+  const waiting: ItemStanding = {
+    subject: { kind: 'requirement', id: 'r48', key: 'REQ-48' },
+    title: 'A steward note reads where an item stands',
+    group: 'moving',
+    waitingOn: cutWait,
+    note: null,
+    ...cutTimes,
+    basis: cutBasis,
+  };
+  const cut = { kind: 'release' as const, ref: '1.36.0' };
+  const write = (cites: StewardNoteWrite['cites']): StewardNoteWrite => ({
+    lines: ['Its one issue landed; the master cuts 1.36.0 next.', 'Next: cut 1.36.0.'],
+    cites,
+    claims: claimsOfStanding(waiting),
+    basis: cutBasis,
+    runId: null,
+  });
+
+  it('passes a note citing the very version the standing waits on, though no release holds it yet', () => {
+    const cites = [{ kind: 'requirement' as const, ref: 'REQ-48' }, cut];
+    expect(vetNote(write(cites), waiting, [cut])).toEqual([]);
+  });
+
+  it('still refuses a note that leaves the awaited version out', () => {
+    const refused = vetNote(write([{ kind: 'requirement', ref: 'REQ-48' }]), waiting, []);
+    expect(refused[0]).toMatchObject({ code: 'STEWARD_NOTE_CITE_MISSING', path: '/cites' });
+  });
+
+  it('still refuses a version no release holds that the item does not wait for', () => {
+    const other = { kind: 'release' as const, ref: '1.37.0' };
+    const cites = [{ kind: 'requirement' as const, ref: 'REQ-48' }, cut, other];
+    const refused = vetNote(write(cites), waiting, [cut, other]);
+    expect(refused).toEqual([
+      expect.objectContaining({ code: 'STEWARD_NOTE_CITE_UNKNOWN', path: '/cites/2' }),
+    ]);
+  });
+});
