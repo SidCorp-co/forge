@@ -1,0 +1,1 @@
+**The owner's waits read every holder's Needs you at once.** A master's owed read and the reminder sweeps read each holder's Needs you side by side, sharing one project's reads, not one holder after another.

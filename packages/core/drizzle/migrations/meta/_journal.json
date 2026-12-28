@@ -5447,6 +5447,13 @@
       "when": 1858636800000,
       "tag": "0876_a_variable_proposal_stands_on_the_ask_a_person_made",
       "breakpoints": true
+    },
+    {
+      "idx": 864,
+      "version": "7",
+      "when": 1858723200000,
+      "tag": "0877_a_masters_owed_read_finds_its_room_rows_through_an_index",
+      "breakpoints": true
     }
   ]
 }

@@ -215,10 +215,24 @@ export async function readUnplaced(viewer: Channel): Promise<UnplacedView> {
   };
 }
 
+export function roomStanding(
+  viewer: Channel,
+  cited?: readonly string[],
+): Promise<readonly [TreeAskView[], TreeDecisionView[]]> {
+  return Promise.all([
+    readOpenAsks(viewer, { every: true }),
+    readEffectiveDecisions(viewer, cited, { every: true }),
+  ]);
+}
+
 export async function readBranch(
   viewer: Channel,
   by: { message: string } | { node: string },
-  opts: { archived?: 'include' | undefined; cited?: readonly string[] } = {},
+  opts: {
+    archived?: 'include' | undefined;
+    cited?: readonly string[];
+    standing?: Promise<readonly [TreeAskView[], TreeDecisionView[]]>;
+  } = {},
 ): Promise<TreeOutcome<TreeBranchView>> {
   let message: { id: string; seq: number; content: string } | null = null;
   let nodeId: string | null = null;
@@ -278,10 +292,7 @@ export async function readBranch(
     }
     nodeId = row.id;
   }
-  const [asks, decisions] = await Promise.all([
-    readOpenAsks(viewer, { every: true }),
-    readEffectiveDecisions(viewer, opts.cited, { every: true }),
-  ]);
+  const [asks, decisions] = await (opts.standing ?? roomStanding(viewer, opts.cited));
   const view = (m: typeof message) => (m ? { ...m, placed: nodeId !== null } : null);
   if (!nodeId) {
     return {

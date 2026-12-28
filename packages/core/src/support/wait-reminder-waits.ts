@@ -14,6 +14,7 @@ import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { readNeedsYouDecisions } from '../assistant/index.js';
 import { casesWaitingOnOwner } from '../cases/index.js';
 import { db } from '../db/client.js';
+import { inReadMemo, withReadMemo } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 import { agentQuestions } from '../db/schema-questions.js';
 import { assistantSpeakerLinks } from '../db/schema-speaker-links.js';
@@ -178,32 +179,53 @@ async function mentionsOf(
  * Every decision of `projectId` a person owes, once each with everyone it waits on: read as each
  * person who may owe one (a member or a release approver), the Needs you read each of them sees.
  */
-export async function projectWaits(
+export function projectWaits(
+  projectId: string,
+  slug: string,
+  namespace: string | null,
+  now: Date,
+): Promise<Wait[]> {
+  const read = () => waitsOf(projectId, slug, namespace, now);
+  return inReadMemo() ? read() : withReadMemo(read);
+}
+
+async function waitsOf(
   projectId: string,
   slug: string,
   namespace: string | null,
   now: Date,
 ): Promise<Wait[]> {
   const people = new Map<string, string>();
-  for (const permission of ['project.write', 'releases.approve'] as const) {
-    for (const h of await namedHolders(permission, projectId)) {
-      if (h.kind === 'human') people.set(h.id, h.name);
-    }
-  }
+  const cases = casesWaitingOnOwner(projectId);
+  cases.catch(() => undefined);
+  const holders = await Promise.all(
+    (['project.write', 'releases.approve'] as const).map((p) => namedHolders(p, projectId)),
+  );
+  for (const h of holders.flat()) if (h.kind === 'human') people.set(h.id, h.name);
+  const mentionsRead = mentionsOf([...people.keys()], namespace);
+  mentionsRead.catch(() => undefined);
+  const reads = await Promise.all(
+    [...people.keys()].map(async (userId) => ({
+      userId,
+      decisions: await readNeedsYouDecisions(projectId, userId),
+    })),
+  );
   const byId = new Map<string, { d: NeedsYouDecision; owes: string[] }>();
-  for (const userId of people.keys()) {
-    for (const d of await readNeedsYouDecisions(projectId, userId)) {
+  for (const { userId, decisions } of reads) {
+    for (const d of decisions) {
       const held = byId.get(d.id);
       if (held) held.owes.push(userId);
       else byId.set(d.id, { d, owes: [userId] });
     }
   }
-  for (const c of await casesWaitingOnOwner(projectId)) {
+  for (const c of await cases) {
     if (c.overtaken) byId.delete(`case:${c.id}`);
   }
   const held = [...byId.values()];
-  const issueOf = await questionIssues(held.map(({ d }) => d.key));
-  const mentions = await mentionsOf([...people.keys()], namespace);
+  const [issueOf, mentions] = await Promise.all([
+    questionIssues(held.map(({ d }) => d.key)),
+    mentionsRead,
+  ]);
   return held.map(({ d, owes }) => {
     const recommendedLabel = d.answers.find((a) => a.id === d.recommended?.answerId)?.label;
     return {
