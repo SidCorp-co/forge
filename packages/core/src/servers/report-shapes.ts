@@ -245,7 +245,6 @@ function secretAssignment(line: string): boolean {
   return false;
 }
 
-/** Whether a value read as a log line looks like it holds a credential: the rule exec output and an exec argv share. */
 export const logValueHoldsSecret = (value: string): boolean =>
   outputRuleOf(value) !== null || secretAssignment(value) || proseCredential(value);
 
@@ -350,7 +349,6 @@ function isDeployTagValue(key: string, value: unknown): value is string {
 /** The keys an argument vector rides in; one the order door's client rows pass is a typed shape, shown whole. */
 const ARGV_KEYS: ReadonlySet<string> = new Set(['argv', 'command', 'args']);
 
-/** An exec order's argv is admitted by no client list (ISS-2338): the approver and the history read it whole unless a word looks like a credential. */
 const execArgvShown = (argv: unknown[], ctx: ReportContext): boolean =>
   ctx.field === 'params' &&
   ctx.action === 'exec' &&

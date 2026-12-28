@@ -7,11 +7,8 @@
 //            version tag, an image reference, ...). Restart, scale, deploy and every other
 //            structured action carry no free text: an unknown field is refused whatever its name.
 //   env      a `set_env` value is one of ENV_VALUE_TYPES; anything else is an unknown shape.
-//   argv     a `set_command` / session-line argv names a client and the flags that client may
-//            carry (CLIENT_ROWS); an unlisted client, subcommand, flag or value is refused and the
-//            refusal offers the human-read route. An `exec` argv is admitted by no list: it is
-//            refused only for a credential or a denylisted operation, and routed by what it does
-//            (`exec-argv.ts`, ISS-2338).
+//   argv     a `set_command` / session-line argv names a client and its flags (CLIENT_ROWS), else
+//            refused offering the human-read route; an `exec` argv is classified (exec-argv.ts).
 //   prose    a note is a reason: words, up to NOTE_MAX characters; a value shape is refused with
 //            "write a reason, not a value".
 //

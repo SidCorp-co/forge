@@ -164,10 +164,6 @@ async function rowOf(projectId: string, id: string): Promise<Row | null> {
   return row ?? null;
 }
 
-/**
- * An exec whose argv only reads is routed as a read (ISS-2338, REQ-150 BC-2): it runs at once where
- * the tier runs reads at once. Any other exec stays an approval act that waits for a person.
- */
 function readOnlyExec(
   entry: ServerActionEntry | undefined,
   request: ServerCommandRequest,
@@ -350,7 +346,6 @@ export async function claimCommand(
   const row = await rowOf(projectId, id);
   if (!row) return { ok: false, refusals: [commandUnknownRefusal(id)] };
   if (row.state !== 'approved') return { ok: false, refusals: [notReadyRefusal(id, row.state)] };
-  // a denylisted argv never runs, whoever approved it: it is closed rejected, naming the operation
   const denied = storedArgvDenial(row.action, row.params);
   if (denied) {
     await db

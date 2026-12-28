@@ -1,8 +1,5 @@
-// An exec argv takes one of three paths by what it does, never by a list of admitted clients
-// (ISS-2338, REQ-150): a read-only shape runs at once, anything that can write or cannot be told
-// waits for a person who sees the exact argv, and a short hard denylist never runs whoever approves.
-// An argument holding a credential is refused before the order is saved. The read-only table only
-// routes; an argv it does not know is a write, so a gap in it costs an approval, never a leak.
+// No client list admits an exec argv (ISS-2338): read-only runs at once, else a person approves; the
+// read-only table only routes, so a gap in it costs an approval, never a leak.
 
 import { isServerSecretReference } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
@@ -19,18 +16,9 @@ const isArgv = (v: unknown): v is string[] =>
   v.length <= 40 &&
   v.every((w) => typeof w === 'string' && w.length > 0 && w.length <= 500);
 
-// ---- credentials: a value the order would carry to the machine and the history -----------------
-
-/** Flags whose next word is the password itself, by the clients that take one so. */
 const PASSWORD_NEXT = /^(?:-[pPwkN]|--pass(?:word)?|-passout|-passin)$/;
 
-/**
- * The rule an argument breaks by holding a credential, with its index; null when none does. Each
- * word is read as a log line is read (`logValueHoldsSecret`: structure, the shared scrubber, a
- * secret-named assignment, a generated-looking value), alone and with the flag before it.
- */
 export function argvCredential(raw: readonly string[]): { index: number; rule: string } | null {
-  // a port (`-p5432`, `-p3306:3306`, `-P3306`) is no password; an environment reference (`$API_KEY`) is the right way to pass one
   const argv = raw.map((w) =>
     /^-[pP]\d{1,5}(?::\d{1,5})?(?:\/(?:tcp|udp))?$/.test(w)
       ? '--publish'
@@ -64,8 +52,6 @@ export function argvCredential(raw: readonly string[]): { index: number; rule: s
   }
   return null;
 }
-
-// ---- read-only shapes: what runs at once -------------------------------------------------------
 
 const READ_ANY_ARGS = new Set([
   'ls',
@@ -105,7 +91,6 @@ const READ_ARTISAN = new Set([
 const VERSION_FLAGS = new Set(['-v', '-V', '--version']);
 const FIND_WRITES = /^-(?:delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/;
 
-/** Whether the argv only reads, by a shape the table knows; anything else is a write. */
 function readOnly(argv: string[]): boolean {
   const [first = '', ...rest] = argv;
   const head = first.includes('/') ? '' : first;
@@ -126,22 +111,15 @@ function readOnly(argv: string[]): boolean {
   return false;
 }
 
-/** The path an admitted argv takes: read-only runs at once, every other waits for a person. */
 export function execPathOf(raw: readonly string[]): ExecPath {
   const argv = [...raw];
   if (argv.some((w) => screenText(w) !== w)) return 'write';
   return readOnly(argv) ? 'read' : 'write';
 }
 
-// ---- the door ----------------------------------------------------------------------------------
-
 const SECRET_WAY =
   'A credential is never typed in an argv: keep it on the machine as secret://<name> (a set_env value) and let the command read it from its environment';
 
-/**
- * The refusal for an exec argv that is malformed, carries a credential or reaches a denylisted
- * operation; null when it may be ordered, whatever its client.
- */
 export function execArgvFault(at: string, where: string, value: unknown): Refusal | null {
   if (!isArgv(value)) {
     return {

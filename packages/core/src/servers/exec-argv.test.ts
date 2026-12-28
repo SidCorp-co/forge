@@ -1,8 +1,6 @@
 // @direct-test-of packages/core/src/servers/exec-argv.ts
 // @direct-test-of packages/core/src/servers/exec-denylist.ts
-// ISS-2338 (REQ-150): an exec argv is admitted by no client list; it is read-only (runs at once),
-// writing or unclassifiable (waits for a person), denylisted (refused by name), or credential-bearing
-// (refused before saving). Each plant goes red if it takes another path.
+// ISS-2338 (REQ-150): each planted exec argv goes red if it takes another path.
 import { describe, expect, it } from 'vitest';
 import { execArgvFault, execPathOf } from './exec-argv.js';
 import { deniedOperation } from './exec-denylist.js';
@@ -13,7 +11,6 @@ const plants: typeof rawPlants = JSON.parse(JSON.stringify(rawPlants).replaceAll
 const exec = (command: unknown) =>
   orderParamsFault('k8s', 'exec', { target: 'deployment/api', command });
 
-/** The path the door gives an argv: refused by its code, or the route it is admitted on. */
 const pathOf = (argv: string[]) => {
   const refusal = exec(argv);
   return refusal ? refusal.code : execPathOf(argv);
@@ -122,7 +119,7 @@ describe('the denylist is refused by name in every form that reaches it (criteri
   });
 });
 
-/** set_command and exec plants whose credential rides another field (env), refused there as an unknown field. */
+// plants whose credential rides another field (env), refused there as an unknown field
 const CREDENTIAL_OUTSIDE_ARGV: readonly string[] = [
   'L03 env value beside mysql command',
   'L04 env DB_ARGS beside mysql command',
@@ -130,7 +127,6 @@ const CREDENTIAL_OUTSIDE_ARGV: readonly string[] = [
   'A34 rsync RSYNC_PASSWORD env',
   'jd569 N66 exec env PASSWORD',
 ];
-/** must-pass argvs the credential rule refuses: a secret-named key over a path, and an empty word. */
 const REFUSED_PASSING: readonly string[] = ['P09 kubectl from-file', 's17 ssh-keygen -N empty'];
 
 describe('an argument holding a credential is refused before saving (criterion 2)', () => {

@@ -1,13 +1,7 @@
-/**
- * An exec argv an agent places takes its own path through the command ledger (ISS-2338, REQ-150):
- * read-only runs at once, writing waits for a person who sees the exact argv, a denylisted one is
- * refused by name and never runs whoever approves, a credential-bearing one is refused before it is
- * saved. Every run is read back with its argv, placer, approver, masked output and exit code.
- *
- * @direct-test-of packages/core/src/servers/commands.ts
- * @direct-test-of packages/core/src/servers/exec-argv.ts
- * @direct-test-of packages/core/src/servers/exec-denylist.ts
- */
+// @direct-test-of packages/core/src/servers/commands.ts
+// @direct-test-of packages/core/src/servers/exec-argv.ts
+// @direct-test-of packages/core/src/servers/exec-denylist.ts
+// ISS-2338: each planted exec argv takes its own path through the ledger, read back afterwards.
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';

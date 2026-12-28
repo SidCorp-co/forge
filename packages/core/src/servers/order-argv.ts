@@ -1,6 +1,5 @@
-// The argv a set_command order or a session line may carry: a listed client, its listed flags, typed
-// values (ISS-1889); a new legitimate command is one row of CLIENT_ROWS. An exec order is admitted by
-// no list: `exec-argv.ts` classifies it (ISS-2338). The denylist is refused by name on every route.
+// The argv a set_command or session line may carry: a listed client, its flags, typed values (ISS-1889);
+// a new legitimate command is one row of CLIENT_ROWS. An exec is classified instead (exec-argv.ts).
 
 import type { Refusal } from '../lib/refusal.js';
 import { deniedOperation, deniedRefusal } from './exec-denylist.js';
@@ -305,7 +304,7 @@ function argvProblem(argv: readonly string[]): string | null {
   return null;
 }
 
-/** The refusal for a `set_command` / session-line argv that is denylisted, or not a listed client with its listed flags and typed values. */
+/** The refusal for a `set_command` / session-line argv that is not a listed client with its listed flags and typed values. */
 export function argvFault(
   at: string,
   where: string,

@@ -1,6 +1,5 @@
 // @direct-test-of packages/core/src/servers/order-shapes.ts
-// ISS-2280: the phone-canonical scripts and the gwork inventory bot refuse by name as a set_command.
-// An exec of the same words is admitted by no list (ISS-2338) and waits for a person when it can write.
+// ISS-2280, ISS-2338: the phone and gwork rows refuse by name as a set_command, never as an exec.
 import { describe, expect, it } from 'vitest';
 import { orderParamsFault } from './order-shapes.js';
 
