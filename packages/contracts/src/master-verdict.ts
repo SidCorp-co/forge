@@ -136,7 +136,18 @@ export const masterFactsSchema = z.strictObject({
 		z.strictObject({
 			kind: z.literal("these"),
 			runs: z
-				.array(z.strictObject({ name: text, subagent: runSubagentSchema }))
+				.array(
+					z.strictObject({
+						name: text,
+						subagent: runSubagentSchema,
+						/**
+						 * The run was declared under a boot this box has since rebooted out of (both boots
+						 * read, and they differ), so its subagent ended with that boot. False or absent,
+						 * as an older box sends it, the run holds as its subagent evidence says.
+						 */
+						bootEnded: z.boolean().optional(),
+					}),
+				)
 				.max(NAME_LIST_MAX),
 		}),
 		z.strictObject({ kind: z.literal("unknown"), why: text }),

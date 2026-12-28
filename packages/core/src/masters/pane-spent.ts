@@ -3,13 +3,17 @@ import { type Said, say } from '@forge/contracts/said';
 import { subagentOver } from '../devices/index.js';
 import type { MasterJudged, MasterRecord } from './verdict.js';
 
+/** Why a run declared under an ended boot is over, as `devices/run-verdict.ts:bootEnd` ends it (ISS-2284). */
+const BOOT_ENDED =
+  'declared under a boot this box has since rebooted out of, so its subagent ended with that boot';
+
 /** The runs a pane holds, split by whether core reads each one's subagent as over, and why. */
 export function heldRuns(holding: MasterFacts['holding']): { working: string[]; over: Said[] } {
   const working: string[] = [];
   const over: Said[] = [];
   if (holding.kind !== 'these') return { working, over };
   for (const run of holding.runs) {
-    const ended = subagentOver(run.subagent);
+    const ended = run.bootEnded ? BOOT_ENDED : subagentOver(run.subagent);
     if (ended === null) working.push(run.name);
     else over.push(say('masters.verdict.inherited', { name: run.name, ended }));
   }
