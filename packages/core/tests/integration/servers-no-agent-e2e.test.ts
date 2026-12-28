@@ -94,7 +94,7 @@ describe('an order on a machine no infra agent holds is refused at once (FB-1539
     expect(refused.body.code).toBe('SERVER_NO_INFRA_AGENT');
     const said = JSON.stringify(refused.body);
     expect(said).toContain(srv);
-    expect(said).toMatch(/no agent has ever passed/);
+    expect(said).toMatch(/no agent pass and no claimed command are recorded on it/);
     expect(said).toMatch(/responsible project test-/);
     const [written] = await rows<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM server_commands WHERE server_name = ${srv} AND action = 'logs'`,
@@ -106,7 +106,7 @@ describe('an order on a machine no infra agent holds is refused at once (FB-1539
     );
     const stale = await order(member, srv, 'logs');
     expect(stale.body.code).toBe('SERVER_NO_INFRA_AGENT');
-    expect(JSON.stringify(stale.body)).toMatch(/last pass was at/);
+    expect(JSON.stringify(stale.body)).toMatch(/its agent was last seen at/);
 
     const pass = await api(
       agent,
@@ -138,6 +138,19 @@ describe('an order on a machine no infra agent holds is refused at once (FB-1539
     );
     expect(pass.status, JSON.stringify(pass.body)).toBe(200);
     expect(await heldOf(srv)).toBe(true);
+  });
+
+  it('names the last claimed command when no pass is stamped', async () => {
+    const srv = name('claimed-host');
+    await declareAged(srv);
+    await plantCommand(srv, 'succeeded', '3 days');
+    const refused = await order(member, srv, 'logs');
+    expect(refused.body.code).toBe('SERVER_NO_INFRA_AGENT');
+    const said = JSON.stringify(refused.body);
+    expect(said).toMatch(
+      /no agent pass is recorded on it; the last command an agent claimed on it was a logs at .*, now succeeded/,
+    );
+    expect(said).not.toMatch(/ever passed/);
   });
 
   it('takes a claim and a report of a command on the machine as its agent holding it', async () => {

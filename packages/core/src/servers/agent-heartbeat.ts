@@ -7,9 +7,9 @@
 // or a page and does not count. A claim or report of a command on a machine is that machine's proof
 // too: only the agent holding it claims there.
 
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { serverServices, servers } from '../db/schema-servers.js';
+import { serverCommands, serverServices, servers } from '../db/schema-servers.js';
 
 /** A pass is not written twice inside this; the agent polls every few seconds. */
 export const HEARTBEAT_MIN_GAP_MS = 10_000;
@@ -47,4 +47,23 @@ export async function recordAgentHold(serverName: string, now: Date = new Date()
     .update(servers)
     .set({ agentSeenAt: now })
     .where(and(eq(servers.name, serverName), unstamped(now)));
+}
+
+export type LastClaim = { action: string; state: string; claimedAt: string };
+
+/** The latest command any agent claimed on a machine, whichever project ordered it; null when none ever was. */
+export async function lastClaimOn(serverName: string): Promise<LastClaim | null> {
+  const [row] = await db
+    .select({
+      action: serverCommands.action,
+      state: serverCommands.state,
+      claimedAt: serverCommands.claimedAt,
+    })
+    .from(serverCommands)
+    .where(and(eq(serverCommands.serverName, serverName), isNotNull(serverCommands.claimedAt)))
+    .orderBy(desc(serverCommands.claimedAt))
+    .limit(1);
+  return row?.claimedAt
+    ? { action: row.action, state: row.state, claimedAt: row.claimedAt.toISOString() }
+    : null;
 }

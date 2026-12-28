@@ -1,7 +1,12 @@
 // @direct-test-of packages/core/src/servers/rules.ts
 import { SERVER_APPROVAL_ACTIONS, serverActionsOf } from '@forge/contracts/servers';
 import { describe, expect, it } from 'vitest';
-import { deployVersionRefusal, otherProjectRefusal, undeclaredRefusal } from './rules.js';
+import {
+  deployVersionRefusal,
+  noInfraAgentFault,
+  otherProjectRefusal,
+  undeclaredRefusal,
+} from './rules.js';
 
 describe('a command addresses only its own project\u2019s declared machines', () => {
   it('refuses a project that declared none, naming the rule (BC-2)', () => {
@@ -70,5 +75,41 @@ describe('a deploy that names a version takes a docker image tag, never latest',
     expect(deployVersionRefusal('docker', 'deploy', {})).toBeNull();
     expect(deployVersionRefusal('docker', 'restart', { version: 'latest' })).toBeNull();
     expect(deployVersionRefusal('k8s', 'deploy', { image: 'x:1' })).toBeNull();
+  });
+});
+
+// ISS-2280: rke2-sidcorp was refused "no agent has ever passed on it" while its last order had been
+// claimed and had succeeded; the refusal says what is recorded, never "none" beside a claimed command.
+describe('a machine no agent holds is refused by what is recorded of its agent', () => {
+  const now = new Date('2026-12-28T03:00:00Z');
+  const machine = {
+    name: 'rke2-sidcorp',
+    projectSlug: 'forge',
+    holder: null,
+    agentSeenAt: null,
+    createdAt: '2026-12-16T08:51:36Z',
+  };
+  const claim = { action: 'logs', state: 'succeeded', claimedAt: '2026-12-25T20:47:04Z' };
+
+  it('names the last claimed command when no pass is stamped', () => {
+    const detail = noInfraAgentFault(machine, now, claim)?.detail ?? '';
+    expect(detail).toContain('no agent pass is recorded on it');
+    expect(detail).toContain('a logs at 2026-12-25T20:47:04Z, now succeeded');
+    expect(detail).not.toMatch(/ever passed|no claimed command/);
+  });
+
+  it('says neither is recorded on a machine with no pass and no claim', () => {
+    const refusal = noInfraAgentFault(machine, now, null);
+    expect(refusal?.code).toBe('SERVER_NO_INFRA_AGENT');
+    expect(refusal?.detail).toContain('no agent pass and no claimed command are recorded on it');
+  });
+
+  it('names a stale stamp beside the claim, and refuses nothing while the agent is seen', () => {
+    const stale = { ...machine, agentSeenAt: '2026-12-27T01:00:00Z' };
+    expect(noInfraAgentFault(stale, now, claim)?.detail).toContain(
+      'its agent was last seen at 2026-12-27T01:00:00Z; the last command',
+    );
+    const seen = { ...machine, agentSeenAt: '2026-12-28T02:55:00Z' };
+    expect(noInfraAgentFault(seen, now, null)).toBeNull();
   });
 });

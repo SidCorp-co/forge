@@ -20,7 +20,7 @@ import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.
 import { env } from '../lib/env.js';
 import { readTierFacts, tierDecisionFrom } from '../project-config/index.js';
 import { rowOf as accessRowOf } from './access-rows.js';
-import { recordAgentHold } from './agent-heartbeat.js';
+import { lastClaimOn, recordAgentHold } from './agent-heartbeat.js';
 import { orderReach } from './approval.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
@@ -34,6 +34,7 @@ import { machineStanding } from './machine-standing.js';
 import { orderParamsFault } from './order-shapes.js';
 import { withheldFailure, withheldObject, withheldText } from './report-shapes.js';
 import {
+  agentHeld,
   claimCutoff,
   commandUnknownRefusal,
   deployVersionRefusal,
@@ -236,7 +237,9 @@ export async function orderCommand(
   const versionFault = deployVersionRefusal(server.kind, request.action, params);
   if (versionFault) return { ok: false, refusals: [versionFault] };
   const fault =
-    noInfraAgentFault(server, now) ??
+    (agentHeld(server.agentSeenAt, server.createdAt, now)
+      ? null
+      : noInfraAgentFault(server, now, await lastClaimOn(server.name))) ??
     paramsSizeFault(params, 'params') ??
     dataReadFault(request.action, params) ??
     orderParamsFault(server.kind, request.action, params);

@@ -1,0 +1,1 @@
+- An order on a machine no infra agent holds is refused by what is recorded: the agent's last stamp, and the last command an agent claimed on it with its outcome, never "no agent has ever passed" while a command there was claimed and succeeded (ISS-2280).
