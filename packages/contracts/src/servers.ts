@@ -57,7 +57,8 @@ export const SERVER_WRITE_ACTIONS = [
 /**
  * Acts that wait for the approval permission holder on EVERY environment, dev and stg included, and
  * are never Auto-grantable: a shell into a workload, deleting a pod, scaling, deleting a resource.
- * They are not in SERVER_WRITE_ACTIONS on purpose: an Auto grant takes only that list.
+ * They are not in SERVER_WRITE_ACTIONS on purpose: an Auto grant takes only that list. An exec whose
+ * argv only reads is routed as a read and runs at once (core `servers/exec-argv.ts`, ISS-2338).
  */
 export const SERVER_APPROVAL_ACTIONS = [
 	"exec",
