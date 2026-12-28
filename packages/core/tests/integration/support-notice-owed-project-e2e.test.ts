@@ -20,17 +20,15 @@ import { createTestProject, rows } from '../helpers/factories.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-notes.ts
-// @direct-test-of packages/core/src/support/promise-watch.ts
 
-// ISS-2327 c5 (FB-1633): an owner-wait notice recorded for getcontent in Forge-Communicate's new thread
-// "Technical · GetContent" was owed to forge, because its link's address (forge-dev.sidcorp.co) names forge
-// before getcontent and no master had posted in the thread to decide it.
+// ISS-2327 c5 (FB-1633): a notice recorded for getcontent was owed to forge, whose slug its link's address
+// (forge-dev.sidcorp.co) carries first, in a thread no master had posted in.
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
 const w = new SupportWorld();
-let A = ''; // the room's home project, whose slug the link's address carries
-let C = ''; // getcontent, which the room's binding also voices
+let A = ''; // the home project, whose slug the link's address carries
+let C = '';
 let slugA = '';
 let rec = '';
 const MIN = 60_000;
@@ -58,7 +56,6 @@ const wakesOf = async (id: string) =>
       sql`SELECT payload->>'projectId' AS project FROM pipeline_outbox WHERE type = 'roomAsk.asked' AND payload->>'askId' = ${id}`,
     )
   ).map((r) => r.project);
-/** An owner-wait notice an earlier carry handed to the home project's master. */
 async function misplaced(thread: string, at: Date) {
   const id = await ownerWait(thread, at);
   await db.execute(
@@ -94,7 +91,6 @@ describe('ISS-2327 c5: a fact recorded for a named project is owed to that proje
   it('owes the owner-wait notice of Technical · GetContent, a thread no master posted in, to getcontent alone', async () => {
     await clear();
     const id = await ownerWait('Technical · GetContent', ago(10 * MIN));
-    // a promised issue's result recorded for getcontent, its words naming the home project first
     const promised = await note(
       'Technical · GetContent',
       `${slugA} asked: getcontent ISS-9 reached production`,
