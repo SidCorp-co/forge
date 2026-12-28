@@ -315,7 +315,6 @@ describe("an issue's act on a person's Needs you", () => {
     const now = new Date();
     // ISS-1: a run asked a person a question on it; ISS-2: parked for a decision; ISS-3: a draft
     const asked = await createTestIssue(decided, writer, 1, { status: 'open', createdAt: now });
-    // a park's question is open: a park nobody was asked reads so instead (ISS-2283 c118)
     const parked = await createTestIssue(decided, writer, 2, {
       status: 'needs_info',
       waitingKind: 'needs_decision',
@@ -344,7 +343,8 @@ describe("an issue's act on a person's Needs you", () => {
       id: randomUUID(),
       projectId: decided,
       issueId: parked.id,
-      prompt: 'Which export format does the park wait on?',
+      prompt:
+        'Which export format does the park wait on? (a park nobody asked reads so, ISS-2283 c118)',
       blockerKind: 'human',
       answer: {
         shape: 'choice',
