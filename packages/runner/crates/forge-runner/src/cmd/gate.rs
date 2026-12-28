@@ -373,7 +373,16 @@ pub async fn run(args: Args) {
         Payload::NotADispatch => {
             // an ordinary tool call may carry an answer to the session's own feedback (REQ-47 BC-11)
             let told = super::answers::told(&args.event, &payload).await;
-            println!("{}", told.as_deref().unwrap_or(ALLOW));
+            let seated = session_tokens::token_from_env()
+                .ok()
+                .and_then(|_| serde_json::from_slice(&payload).ok())
+                .and_then(|p| super::pane_seat::seated_input(&p));
+            match seated {
+                Some(seated) => {
+                    println!("{}", super::pane_seat::said_with(told.as_deref(), seated))
+                }
+                None => println!("{}", told.as_deref().unwrap_or(ALLOW)),
+            }
             return;
         }
         Payload::Malformed => {

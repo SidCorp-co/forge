@@ -259,6 +259,7 @@ pub(crate) fn capabilities(confine: &runner_platform::confine::Availability) -> 
         "followUpCredential": true,
         "hostCommands": true,
         "opsReads": true,
+        "paneSeats": true,
     });
     let confines = matches!(confine, runner_platform::confine::Availability::Available);
     out["confinedChat"] = confines.into();
@@ -381,6 +382,7 @@ mod tests {
         assert_eq!(caps["supportBuilds"], true, "{caps}");
         assert_eq!(caps["hostCommands"], true, "{caps}");
         assert_eq!(caps["opsReads"], true, "{caps}");
+        assert_eq!(caps["paneSeats"], true, "{caps}");
         let caps = capabilities(&Availability::Unavailable("no bwrap".into()));
         assert_eq!(caps["chatCheckoutModes"], false, "{caps}");
         assert_eq!(caps["ownerCheckouts"], false, "{caps}");

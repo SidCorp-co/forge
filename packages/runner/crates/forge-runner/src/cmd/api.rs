@@ -146,6 +146,27 @@ fn refused_on(exit_code: i32, sent_as: &str) -> Option<String> {
     })
 }
 
+fn name_run_and_seat(headers: &mut Vec<(String, String)>) {
+    let seat_env = std::env::var(super::pane_seat::SEAT_ENV).ok();
+    let seat = super::pane_seat::seat_of(seat_env.as_deref());
+    if let Ok(here) = std::env::current_dir() {
+        let env_run = std::env::var("FORGE_RUN").ok();
+        if let Some(run) = run_self::run_of_call(headers, env_run.as_deref(), seat, &here, || {
+            Ledger::default_path()
+                .and_then(|p| Ledger::open_read_only(&p))
+                .map_err(|e| e.to_string())
+        }) {
+            headers.push((run_self::RUN_HEADER.to_string(), run));
+        }
+    }
+    let given = headers
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case(super::pane_seat::SEAT_HEADER));
+    if let (Some(seat), false) = (seat, given) {
+        headers.push((super::pane_seat::SEAT_HEADER.to_string(), seat.to_string()));
+    }
+}
+
 pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
     let (client, sent_as) = match rest_credential(&ctx)? {
         Ok(c) => c,
@@ -206,16 +227,7 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
         Ok(r) => r,
         Err(message) => return usage(&message),
     };
-    if let Ok(here) = std::env::current_dir() {
-        let env_run = std::env::var("FORGE_RUN").ok();
-        if let Some(run) = run_self::run_of_call(&req.headers, env_run.as_deref(), &here, || {
-            Ledger::default_path()
-                .and_then(|p| Ledger::open_read_only(&p))
-                .map_err(|e| e.to_string())
-        }) {
-            req.headers.push((run_self::RUN_HEADER.to_string(), run));
-        }
-    }
+    name_run_and_seat(&mut req.headers);
     if let Err(why) = read_from_checkout(&mut req) {
         return usage(&why);
     }

@@ -99,6 +99,7 @@ pub(crate) const RUN_HEADER: &str = "x-forge-run";
 pub(crate) fn run_of_call(
     headers: &[(String, String)],
     env_run: Option<&str>,
+    seat: Option<&str>,
     here: &Path,
     ledger: impl FnOnce() -> Result<Ledger, String>,
 ) -> Option<String> {
@@ -110,6 +111,9 @@ pub(crate) fn run_of_call(
     }
     if let Some(run) = env_run.map(str::trim).filter(|r| !r.is_empty()) {
         return Some(run.to_string());
+    }
+    if seat == Some(crate::cmd::pane_seat::LEAD) {
+        return None;
     }
     let tree = checkout_of(here)?;
     ledger()
@@ -237,7 +241,7 @@ mod tests {
         const RUN: &str = "53077902-cb16-408f-904c-e0e4b762a1c9";
         let here = root.0.join("run/src");
         let named = |headers: &[(String, String)], env: Option<&str>, at: &Path| {
-            run_of_call(headers, env, at, || Ok(reopen(&root)))
+            run_of_call(headers, env, None, at, || Ok(reopen(&root)))
         };
         assert_eq!(named(&[], None, &here).as_deref(), Some(RUN));
         assert_eq!(named(&[], Some(" r-env "), &here).as_deref(), Some("r-env"));
@@ -246,9 +250,26 @@ mod tests {
         // the master's checkout, a pool job's nested in the run's, and no checkout at all name none
         assert_eq!(named(&[], None, &root.0.join("run/nested")), None);
         assert_eq!(named(&[], None, &root.0), None);
-        assert_eq!(run_of_call(&[], None, &here, || Err("gone".into())), None);
+        assert_eq!(
+            run_of_call(&[], None, None, &here, || Err("gone".into())),
+            None
+        );
         led.end_run(RUN, "master", "landed").unwrap();
         assert_eq!(named(&[], None, &here), None);
+    }
+
+    #[test]
+    fn the_pane_s_lead_names_no_run_by_its_checkout_and_a_subagent_still_does() {
+        let (root, _led) = box_with_a_run("lead");
+        const RUN: &str = "53077902-cb16-408f-904c-e0e4b762a1c9";
+        let here = root.0.join("run");
+        let named = |env: Option<&str>, seat: Option<&str>| {
+            run_of_call(&[], env, seat, &here, || Ok(reopen(&root)))
+        };
+        assert_eq!(named(None, Some("lead")), None);
+        assert_eq!(named(None, Some("subagent")).as_deref(), Some(RUN));
+        assert_eq!(named(None, None).as_deref(), Some(RUN));
+        assert_eq!(named(Some("r-env"), Some("lead")).as_deref(), Some("r-env"));
     }
 
     #[test]

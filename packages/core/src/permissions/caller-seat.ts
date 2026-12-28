@@ -1,7 +1,11 @@
 // Which seat an agent's token arrived from (ISS-2095): writing a project never says "master".
 
 import { JOB_ACT_HEADER } from '@forge/contracts/jobs';
-import { RUN_CONTEXT_RUN_HEADER } from '@forge/contracts/run-context';
+import {
+  PANE_SEATS_CAPABILITY,
+  RUN_CONTEXT_RUN_HEADER,
+  RUN_CONTEXT_SEAT_HEADER,
+} from '@forge/contracts/run-context';
 import {
   isTurnTokenName,
   TOKEN_HOLDER_PREFIXES,
@@ -21,7 +25,7 @@ export type SeatCaller = Pick<
 
 export async function callerSeatOf(
   caller: SeatCaller,
-  said: { job: string | undefined; run: string | undefined },
+  said: { job: string | undefined; run: string | undefined; seat?: string | undefined },
 ): Promise<CallerSeat | undefined> {
   if (caller.agency !== 'agent') return undefined;
   const fenced = caller.boundProjectId ?? caller.projectIds?.[0] ?? null;
@@ -43,9 +47,20 @@ export async function callerSeatOf(
   const run = said.run?.trim();
   if (run)
     return other(`a run's call (it names run ${run.slice(0, 64)} in ${RUN_CONTEXT_RUN_HEADER})`);
-  return (await permissionsPort('liveMasterSessionOf')({ deviceId, projectId }))
-    ? { kind: 'master', projectId, what: "the project's placed master" }
-    : other('the checkout token of a box holding no live master session of this project');
+  const pane = await permissionsPort('masterPaneOf')({ deviceId, projectId });
+  if (!pane)
+    return other('the checkout token of a box holding no live master session of this project');
+  const master: CallerSeat = { kind: 'master', projectId, what: "the project's placed master" };
+  const seat = said.seat?.trim();
+  if (seat === 'lead') return master;
+  if (seat)
+    return other(
+      `a call from inside the master's pane that is not its own (it names seat ${seat.slice(0, 32)} in ${RUN_CONTEXT_SEAT_HEADER}, and only \`lead\` is the master's)`,
+    );
+  if (pane.openRuns.length === 0 || !pane.speaksSeats) return master;
+  return other(
+    `a call on the master's checkout credential naming no seat in ${RUN_CONTEXT_SEAT_HEADER} while ${pane.openRuns.length} run(s) are open under the master (${pane.openRuns.slice(0, 3).join(', ')}), so it may be one of theirs; this box declared ${PANE_SEATS_CAPABILITY}, and the master's own calls through \`forge-runner api\` in its pane name seat lead`,
+  );
 }
 
 async function jobSeat(jobId: string, projectId: string): Promise<CallerSeat> {

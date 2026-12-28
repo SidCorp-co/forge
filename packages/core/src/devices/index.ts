@@ -33,6 +33,8 @@ export { reapDeadMasterHolds, reapSilentMasters } from './master-reaper.js';
 export {
   ensureMasterSession,
   liveMasterSessionOf,
+  type MasterPane,
+  masterPaneOf,
   projectHasLiveMaster,
   residentMasterSql,
 } from './master-session.js';

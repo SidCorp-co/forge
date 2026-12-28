@@ -50,6 +50,11 @@ export interface RunContextSource {
  */
 export const RUN_CONTEXT_RUN_HEADER = "x-forge-run";
 
+export const RUN_CONTEXT_SEAT_HEADER = "x-forge-seat";
+export const PANE_SEATS = ["lead", "subagent"] as const;
+export type PaneSeat = (typeof PANE_SEATS)[number];
+export const PANE_SEATS_CAPABILITY = "paneSeats";
+
 /** The text of a source as a revision, where the read carried no timestamp. */
 export const RUN_CONTEXT_DIGEST_PREFIX = "sha256:";
 

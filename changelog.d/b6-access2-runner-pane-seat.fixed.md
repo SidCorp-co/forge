@@ -1,0 +1,1 @@
+**A placed pane's calls say whether the master or a subagent made them.** `forge-runner api` sends the seat, and the master's own calls no longer name a run declared over its checkout. Ships with the next runner release.

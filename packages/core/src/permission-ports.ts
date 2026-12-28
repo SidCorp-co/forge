@@ -4,7 +4,7 @@
 // and the master session and job a call's seat is read from (`permissions/caller-seat.ts`).
 
 import { agentAccountsAmong } from './auth/index.js';
-import { liveMasterSessionOf } from './devices/index.js';
+import { masterPaneOf } from './devices/index.js';
 import { readJob } from './jobs/index.js';
 import { providePermissionsPorts } from './permissions/index.js';
 import { readGateProfile } from './project-config/index.js';
@@ -15,7 +15,7 @@ export function providePermissionPorts(): void {
     projectOrgIdSql,
     agentAccountsAmong,
     gateProfileOf: readGateProfile,
-    liveMasterSessionOf,
+    masterPaneOf,
     jobOf: readJob,
   });
 }

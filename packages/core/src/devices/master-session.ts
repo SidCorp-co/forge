@@ -1,9 +1,10 @@
-import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
+import { MASTER_SESSION_KIND, RUN_SESSION_KIND } from '@forge/contracts/agent-sessions';
+import { PANE_SEATS_CAPABILITY } from '@forge/contracts/run-context';
 import { and, type Column, eq, getTableName, inArray, notInArray, sql } from 'drizzle-orm';
 import { beatSession, insertSessionRow, transitionSessions } from '../agent-sessions/index.js';
 import { db, type Tx } from '../db/client.js';
 import { onePerProject } from '../db/read-memo.js';
-import { agentSessions, terminalAgentSessionStatuses } from '../db/schema.js';
+import { agentSessions, devices, terminalAgentSessionStatuses } from '../db/schema.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
 import { insertOneShotRun, type OneShotRunSpec } from '../pipeline/index.js';
@@ -41,6 +42,46 @@ export async function liveMasterSessionOf(args: {
   projectId: string;
 }): Promise<string | null> {
   return (await liveMasterOn(db, args))?.id ?? null;
+}
+
+export interface MasterPane {
+  sessionId: string;
+  openRuns: string[];
+  speaksSeats: boolean;
+}
+
+export async function masterPaneOf(args: {
+  deviceId: string;
+  projectId: string;
+}): Promise<MasterPane | null> {
+  const live = await liveMasterOn(db, args);
+  if (!live) return null;
+  const [runs, [device]] = await Promise.all([
+    db
+      .select({ id: agentSessions.id })
+      .from(agentSessions)
+      .where(
+        and(
+          eq(agentSessions.parentSessionId, live.id),
+          eq(agentSessions.deviceId, args.deviceId),
+          eq(agentSessions.kind, RUN_SESSION_KIND),
+          notInArray(agentSessions.status, [...terminalAgentSessionStatuses]),
+        ),
+      )
+      .orderBy(agentSessions.createdAt),
+    db
+      .select({
+        speaks: sql<boolean>`coalesce(${devices.capabilities}->${PANE_SEATS_CAPABILITY} = 'true'::jsonb, false)`,
+      })
+      .from(devices)
+      .where(eq(devices.id, args.deviceId))
+      .limit(1),
+  ]);
+  return {
+    sessionId: live.id,
+    openRuns: runs.map((r) => r.id),
+    speaksSeats: device?.speaks === true,
+  };
 }
 
 /** Whether any box holds a live resident master for the project, whichever box that is. */
