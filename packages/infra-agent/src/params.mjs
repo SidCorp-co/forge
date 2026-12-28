@@ -2,6 +2,8 @@
 // REQ-126). The agent runs named commands only: every action takes a fixed set of parameters, each
 // checked here before any process starts, so an order can never become a free shell line.
 
+import { resolveHeldSecrets } from './held-secrets.mjs';
+
 export class AgentRefusal extends Error {
   constructor(code, detail) {
     super(`${code}: ${detail}`);
@@ -116,19 +118,21 @@ export function paramsOf(action, params, table) {
 
 /**
  * What a `set_env` changes: `env` sets, `unset` removes by name, at least one of the two, and a name
- * in both is refused so one command never says two things about a variable. Returns both as lists.
+ * in both is refused so one command never says two things about a variable. A `secret://<name>` value
+ * becomes the secret the machine holds (held-secrets.mjs) before any driver writes. Returns both.
  */
-export function envChangeOf(p) {
-  const set = p.env ?? {};
+export function envChangeOf(p, ctx) {
   const unset = p.unset ?? [];
   if (!p.env && !p.unset) {
     throw new AgentRefusal('AGENT_PARAM_INVALID', `set_env needs "env" (${SHAPES.env}) or "unset" (${SHAPES.unset}), or both`);
   }
-  const both = unset.filter((k) => k in set);
+  const both = unset.filter((k) => k in (p.env ?? {}));
   if (both.length) {
     throw new AgentRefusal('AGENT_PARAM_INVALID', `set_env names ${both.filter((k) => !SECRET_NAME.test(k)).join(', ') || 'a variable'} in both "env" and "unset"; a variable is set or unset, not both`);
   }
-  return { set, unset };
+  const resolved = resolveHeldSecrets(p.env ?? {}, ctx.server, ctx.env);
+  if (resolved.code) throw new AgentRefusal(resolved.code, resolved.detail);
+  return { set: resolved.set, unset };
 }
 
 /** The target must be one the host's operator listed for this machine; anything else is refused by name. */
