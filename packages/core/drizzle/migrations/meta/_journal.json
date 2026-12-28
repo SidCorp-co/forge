@@ -5517,6 +5517,13 @@
       "when": 1859587200000,
       "tag": "0887_a_service_an_order_added_is_owned_by_that_order_and_an_order_removes_it",
       "breakpoints": true
+    },
+    {
+      "idx": 875,
+      "version": "7",
+      "when": 1859673600000,
+      "tag": "0888_the_suggestion_guides_say_which_suggestions_the_master_decides",
+      "breakpoints": true
     }
   ]
 }

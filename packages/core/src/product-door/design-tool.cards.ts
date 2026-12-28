@@ -294,6 +294,7 @@ export const CARDS = {
       },
     ],
     practice: [
+      'Who decides: a holder of suggestions.approve, and outside strict the project’s master too, for a revision_diff only, from its own session. Under strict, or from a run’s or job’s call, it is refused by name, saying who holds the act.',
       'A target that moved since the suggestion was written is refused stale: read the head and propose against it.',
       'A breakdown with a gap in its checklist is refused naming it; the effect names each filed issue’s admission.',
     ],
@@ -317,7 +318,10 @@ export const CARDS = {
         do: 'reject it with their reason in their words: the reason is what the next proposal must answer',
       },
     ],
-    practice: ['Where only one part is wrong, such as a breakdown slice, revise instead.'],
+    practice: [
+      'Who decides: a holder of suggestions.approve, and outside strict the project’s master too, for a revision_diff only, from its own session. Under strict, or from a run’s or job’s call, it is refused by name, saying who holds the act.',
+      'Where only one part is wrong, such as a breakdown slice, revise instead.',
+    ],
     example: {
       projectId: '<project uuid>',
       suggestionId: '<suggestion uuid>',

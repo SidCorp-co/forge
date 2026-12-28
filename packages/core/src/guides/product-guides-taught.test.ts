@@ -1,5 +1,7 @@
 // @direct-test-of packages/core/src/knowledge/rule-ledger.ts
 // @direct-test-of packages/core/src/knowledge/teaching-seed.fixture.ts
+// @direct-test-of packages/core/drizzle/migrations/0888_the_suggestion_guides_say_which_suggestions_the_master_decides.sql
+// @direct-test-of packages/core/src/product-door/design-tool.cards.ts
 // ISS-2286: the product guides say what their doors expect, read as the newest seeded body.
 
 import { orgKnowledgeWriteSchema } from '@forge/contracts/org-knowledge';
@@ -7,6 +9,7 @@ import { parseRuleCard } from '@forge/contracts/rule-card';
 import { describe, expect, it } from 'vitest';
 import { upsertKnowledgeInputSchema } from '../knowledge/entry-input.js';
 import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
+import { CARDS } from '../product-door/design-tool.cards.js';
 
 const seeded = seededTeaching();
 const body = (slug: string) => (seeded.get(slug)?.body ?? '').replace(/\s+/g, ' ');
@@ -50,5 +53,44 @@ describe('the suggestions guide says how a waiting slice is held (FB-1518)', () 
     expect(said).toContain('leaving that slice out, its BCs listed in `uncovered`');
     expect(said).toContain('`blockedBy`');
     expect(said).toContain('`contractWaits`');
+  });
+});
+
+describe('the guides and cards say which suggestions the master decides, as the doors do (ISS-2095 c29)', () => {
+  it('the suggestions guide gives the master a revision_diff outside strict, and nothing else', () => {
+    const said = body('guide-suggestions');
+    expect(said).toContain("A `revision_diff` is also the project's master's outside strict");
+    expect(said).toContain(
+      "Under strict, or from a run's or a job's call, that is refused `PERMISSION_FORBIDDEN`",
+    );
+    expect(said).toContain('the refusal says who holds the act');
+    expect(said).toContain("No other kind is the master's");
+    expect(said).toContain("the master's seat adds nothing to it");
+  });
+
+  it('no triage page says the master accepts or rejects a proposed triage; it routes the item', () => {
+    for (const slug of [
+      'guide-feedback-triage',
+      'guide-feedback-triage-routing',
+      'guide-forge-master-intake',
+    ]) {
+      expect(body(slug)).not.toMatch(
+        /accepts? or rejects? (a proposed triage|it\.)|accept or reject a triage/,
+      );
+    }
+    expect(body('guide-feedback-triage-routing')).toContain(
+      'the master routes the item, which retires the proposal as stale',
+    );
+    expect(body('guide-forge-master-intake')).toContain(
+      'Route the item yourself, which retires the proposal as stale',
+    );
+  });
+
+  it('the accept and reject cards say who decides', () => {
+    for (const card of [CARDS.suggestion_accept, CARDS.suggestion_reject]) {
+      const said = card.practice.join(' ');
+      expect(said).toContain('outside strict the project’s master too, for a revision_diff only');
+      expect(said).toContain('refused by name, saying who holds the act');
+    }
   });
 });

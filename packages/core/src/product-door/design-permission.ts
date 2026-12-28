@@ -39,11 +39,11 @@ export const DESIGN_PERMISSION = {
     ),
     suggestion_accept: byRule(
       'suggestions/accept-gate.ts:acceptGateOf',
-      "the suggestion's kind decides: suggestions.approve, or the person a breakdown waits on",
+      "the suggestion's kind decides: suggestions.approve (for a revision_diff also the project's master outside strict), or the person a breakdown waits on",
     ),
     suggestion_reject: byRule(
-      'suggestions/service.ts:rejectSuggestion',
-      'suggestions.approve, refused by name in the SUGGESTION_REFUSED envelope',
+      'suggestions/decide-gate.ts:suggestionDecideRefusal',
+      "suggestions.approve (for a revision_diff also the project's master outside strict), refused by name in the SUGGESTION_REFUSED envelope",
     ),
     suggestion_revise: byRule(
       'suggestions/propose.ts:reviseSuggestion',

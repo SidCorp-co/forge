@@ -1460,9 +1460,9 @@
     "by": "ISS-1251"
   },
   "design.suggestion_accept": {
-    "hash": "49bae9aa60e73174",
-    "on": "2026-12-26",
-    "by": "ISS-2286"
+    "hash": "e1f944d35890670e",
+    "on": "2026-12-28",
+    "by": "ISS-2095"
   },
   "design.suggestion_create": {
     "hash": "1ded388e28445e30",
@@ -1475,9 +1475,9 @@
     "by": "ISS-1251"
   },
   "design.suggestion_reject": {
-    "hash": "7dc0083a5f300825",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "c029881cc8e191fd",
+    "on": "2026-12-28",
+    "by": "ISS-2095"
   },
   "design.suggestion_revise": {
     "hash": "93bdcf94b316d7c1",

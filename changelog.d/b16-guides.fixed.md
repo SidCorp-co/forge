@@ -1,0 +1,1 @@
+**The suggestion guides and cards say which suggestions a master decides.** Outside strict, it accepts or rejects a requirement revision's suggestion and no other kind; a proposed feedback triage it settles by routing the item (ISS-2095).
