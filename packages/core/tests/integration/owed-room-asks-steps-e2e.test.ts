@@ -6,6 +6,8 @@
 // @direct-test-of packages/core/src/support/own-threads.ts
 // @direct-test-of packages/core/src/support/owed-reach.ts
 // @direct-test-of packages/core/src/support/owner-wait-day.ts
+// @direct-test-of packages/core/src/support/request-slips.ts
+// @direct-test-of packages/core/src/support/master-voice-person.ts
 // ISS-2304 r11: each step of the owed read answers behind every part beside it, so a room part sends side by side what rests on one answer.
 
 import { sql } from 'drizzle-orm';
@@ -29,6 +31,7 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 240_000 });
 const ASKS = 8;
 const ROOM_ASKS_STEPS = 8;
 const OWNER_WAITS_STEPS = 2;
+const REQUEST_SLIPS_STEPS = 6;
 
 const w = new SupportWorld();
 let roomId = '';
@@ -94,5 +97,16 @@ describe("the room parts of a master's owed read", () => {
               now() - interval '2 days')`);
     const steps = await partSteps('owed-owner-waits');
     expect(steps, `the owner waits took ${steps} steps`).toBeLessThanOrEqual(OWNER_WAITS_STEPS);
+  });
+
+  it('reads the rooms, persons, reactions and answers of a slipped request side by side', async () => {
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, created_at)
+      VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'th-slip', 'message_in', 'member', 'u-lan', 'Lan',
+              jsonb_build_object('text', 'When does the order desk show my refund?'),
+              jsonb_build_object('voiced', jsonb_build_object('projects', jsonb_build_array(${w.projectId}::text))),
+              'msg-slip', now() - interval '3 hours')`);
+    const steps = await partSteps('owed-request-slips');
+    expect(steps, `the request slips took ${steps} steps`).toBeLessThanOrEqual(REQUEST_SLIPS_STEPS);
   });
 });

@@ -107,15 +107,16 @@ async function owedOnce(scope: SQL, now: Date, windowMs: number, forProject?: st
     return { ...r, handedAt, projects: answersOfRow(voiced) };
   });
   if (forProject) await keepPlacedOn(asked, forProject, []);
-  const persons = new Set<string>();
-  for (const rid of new Set(asked.map((a) => a.rid))) {
-    const read = await personsReading(
-      rid,
-      asked.filter((a) => a.rid === rid),
-      forProject,
-    );
-    for (const p of read.persons) persons.add(p.id);
-  }
+  const reads = await Promise.all(
+    [...new Set(asked.map((a) => a.rid))].map((rid) =>
+      personsReading(
+        rid,
+        asked.filter((a) => a.rid === rid),
+        forProject,
+      ),
+    ),
+  );
+  const persons = new Set(reads.flatMap((read) => read.persons.map((p) => p.id)));
   return asked.filter((a) => persons.has(a.id));
 }
 
@@ -129,8 +130,8 @@ async function slipsWhere(
   if (asked.length === 0) return [];
   const roomIds = [...new Set(asked.map((a) => a.roomId))];
   const messageIds = asked.flatMap((a) => (a.externalId ? [a.externalId] : []));
-  const reactions = messageIds.length
-    ? await db
+  const reactionsRead = messageIds.length
+    ? db
         .select({ messageId: supportActions.externalId, at: supportActions.createdAt })
         .from(supportActions)
         .where(
@@ -142,7 +143,7 @@ async function slipsWhere(
           ),
         )
     : [];
-  const answers = await db
+  const answersRead = db
     .select({
       id: supportActions.id,
       rid: supportRooms.rid,
@@ -166,6 +167,7 @@ async function slipsWhere(
         answersThread,
       ),
     );
+  const [reactions, answers] = await Promise.all([reactionsRead, answersRead]);
   return asked
     .map((a) => {
       const due = a.createdAt.getTime() + STATUS_DUE_AFTER_MS;

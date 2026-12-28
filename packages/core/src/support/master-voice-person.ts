@@ -116,28 +116,33 @@ export async function personsReading(
 ): Promise<{ persons: HeardRow[]; open: Set<string> }> {
   const none = { persons: [] as HeardRow[], open: new Set<string>() };
   if (rows.length === 0) return none;
-  const roomIds = (
-    await db.select({ id: supportRooms.id }).from(supportRooms).where(eq(supportRooms.rid, rid))
-  ).map((r) => r.id);
-  const outside = await db
-    .select({ key: supportChannelSwitches.outsideBotUserId })
-    .from(supportChannelSwitches)
-    .where(eq(supportChannelSwitches.rid, rid));
-  const flagged = await db
-    .selectDistinct({ key: supportActions.actorKey })
-    .from(supportActions)
-    .where(
-      and(
-        inArray(supportActions.roomId, roomIds),
-        eq(supportActions.kind, 'message_in'),
-        sql`${supportActions.input}->>'bot' = 'true'`,
+  const [roomRows, outside, records] = await Promise.all([
+    db.select({ id: supportRooms.id }).from(supportRooms).where(eq(supportRooms.rid, rid)),
+    db
+      .select({ key: supportChannelSwitches.outsideBotUserId })
+      .from(supportChannelSwitches)
+      .where(eq(supportChannelSwitches.rid, rid)),
+    roomsOnRid(rid),
+  ]);
+  const roomIds = roomRows.map((r) => r.id);
+  const [flagged, configs] = await Promise.all([
+    db
+      .selectDistinct({ key: supportActions.actorKey })
+      .from(supportActions)
+      .where(
+        and(
+          inArray(supportActions.roomId, roomIds),
+          eq(supportActions.kind, 'message_in'),
+          sql`${supportActions.input}->>'bot' = 'true'`,
+        ),
       ),
-    );
+    Promise.all(records.map((rec) => supportConfigOf(rec))),
+  ]);
   const bots = new Set([...outside, ...flagged].flatMap((b) => (b.key ? [b.key] : [])));
-  const records = await roomsOnRid(rid);
   const mentionsOnly = new Map<string, boolean>();
-  for (const rec of records)
-    mentionsOnly.set(rec.id, answersOfConfig({ rid }, await supportConfigOf(rec)) === 'mentions');
+  records.forEach((rec, i) => {
+    mentionsOnly.set(rec.id, answersOfConfig({ rid }, configs[i] ?? null) === 'mentions');
+  });
   const own = forProject ? records.find((rec) => rec.projectId === forProject) : undefined;
   const answeredFrom = [...mentionsOnly.values()].some(Boolean)
     ? await botAnsweredFrom(roomIds, [...new Set(rows.map((r) => r.thread))])
