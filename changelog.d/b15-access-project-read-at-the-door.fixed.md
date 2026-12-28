@@ -1,0 +1,1 @@
+**The capability check, its held-asks count and a project's box list refuse a stranger.** Each now checks the project read grant at the door, so a signed-in user with no grant on a project no longer reads what it holds (ISS-2095).

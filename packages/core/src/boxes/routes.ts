@@ -21,7 +21,7 @@ import { capabilityRoutes } from '../capabilities/index.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { type DeviceVars, requireDevice } from '../middleware/require-device.js';
 import { invalid, noQuery, rawBody, zValidator } from '../middleware/zod-validator.js';
-import { requiresNoPermission, requiresOnResolved } from '../permissions/index.js';
+import { requiresNoPermission, requiresOnParam, requiresOnResolved } from '../permissions/index.js';
 import type { BoxActor } from './access.js';
 import { agentAct } from './acts.js';
 import { attachBox } from './attach.js';
@@ -56,7 +56,7 @@ projectBoxRoutes.use('/:id/boxes', requireAuth(), assertEmailVerified());
 projectBoxRoutes.get(
   '/:id/boxes',
   zValidator('param', projectParam, invalid('invalid path: /api/projects/<project id>/boxes')),
-  requiresOnResolved('project.read', 'the project the path names'),
+  requiresOnParam('project.read', 'id'),
   noQuery,
   async (c) => c.json({ boxes: await projectBoxes(c.req.valid('param').id) }),
 );
