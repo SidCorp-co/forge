@@ -140,7 +140,6 @@ function postOf(row: Row): RawPost | null {
     const text = textOf(row.input);
     const forId = field(row.input, 'for');
     const projectId = typeof forId === 'string' ? forId : row.roomProject;
-    // its chat message id, so a master can cite its own earlier post in `answers` or a settle (FB-1686)
     return text === null
       ? null
       : {

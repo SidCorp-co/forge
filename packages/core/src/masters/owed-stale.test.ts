@@ -35,8 +35,6 @@ describe('personQuestionsLine (ISS-2228 c1/c2, ISS-2229 c3)', () => {
   });
 });
 
-// ISS-2282 c35 (FB-1460): adminhub-fe's brief asked twice for two questions its master had already put in the
-// release thread, unanswered; a post naming the question in `asks` is the record the line reads.
 describe('personQuestionsLine lists a question a post already put as asked (ISS-2282 c35)', () => {
   const asked = {
     at: '2026-12-25T08:07:00Z',
@@ -73,7 +71,6 @@ describe('personQuestionsLine lists a question a post already put as asked (ISS-
   });
 });
 
-// ISS-2282 c34: the text the master reads says how to record an ask made in chat, at a door it may call.
 describe('unaskedWaitLine teaches recording an ask made in chat (ISS-2282 c34)', () => {
   it('names a decision on the issue citing the post’s message id, at the events door', () => {
     const line = unaskedWaitLine([

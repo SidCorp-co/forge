@@ -29,11 +29,7 @@ const SWEEP_EVERY_MS = 5 * 60_000;
 /** The tool a surfaced wait is recorded under. */
 export const OWNER_WAIT_TOOL = 'owner_wait_surface';
 
-/**
- * The facts the technical thread's agent is handed for one wait on the owner, saying truly whether he was
- * asked in this thread (ISS-2282 c47): an ask on record is named with its time and message and is not put
- * again; with none on record, the thread is read first, never told flatly that he was not asked.
- */
+/** The facts the technical thread's agent is handed for one wait on the owner, and whether he was asked there. */
 export function surfaceNote(wait: Wait, now: Date, asked: OwnerAsked | null = null): string {
   if (asked) {
     return [

@@ -178,7 +178,6 @@ export interface OwnerWaitOwed {
   owes: string[];
   surfaced: { row: string; rid: string; thread: string; at: string };
   raisedAt: string | null;
-  /** The chat message the ask is on record by, where one is. */
   raisedBy?: string | null;
 }
 

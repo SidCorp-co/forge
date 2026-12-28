@@ -16,7 +16,6 @@ export function unaskedWaitLine(waits: readonly UnaskedWaitOwed[] | undefined): 
 
 export const PERSON_QUESTIONS_LISTED_MAX = 8;
 
-/** An open question a master post already put to its person (ISS-2282 c35): where, when, and whether a reply came. */
 function askedFact(asked: NonNullable<PersonQuestionOwed['facts']['asked']>): string {
   const where = `asked ${asked.at} in thread ${asked.thread} of room ${asked.rid} by message ${asked.messageId}`;
   return asked.replied

@@ -83,10 +83,6 @@ export async function asksRefusal(
   };
 }
 
-/**
- * Records that a delivered master post put an open question to its person (ISS-2282 c35), on the room and
- * thread the post went to, naming its chat message; the question stays open and unanswered.
- */
 async function recordQuestionAsked(
   projectId: string,
   questionId: string,

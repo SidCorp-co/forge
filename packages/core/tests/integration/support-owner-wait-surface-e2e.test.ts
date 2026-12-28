@@ -20,9 +20,6 @@ import { HOUR, reminderWorld } from '../helpers/wait-reminder-world.js';
 // stood a while, once per wait, by the same hand-over a master's tell takes; and, a DELIBERATE
 // REVERSAL of ISS-1246, a message of his that replies to the one ask waiting no longer settles it
 // unless it is a reply: it is his message in the technical thread, answered there.
-//
-// ISS-2282 c47 (FB-1614, FB-1686): the hand-over says truly whether he was already asked in that thread, and a
-// wait asked or settled there is held on him, never raised again.
 // @direct-test-of packages/core/src/support/owner-wait-asked.ts
 // @direct-test-of packages/core/src/support/owner-wait-surface.ts
 // @direct-test-of packages/core/src/support/owner-wait-day.ts
@@ -117,8 +114,6 @@ describe('ISS-1603 c6: a wait on the owner open a day after his thread was told 
     await rows(
       sql`UPDATE support_actions SET created_at = now() - interval '24 hours' - interval '30 minutes' WHERE id = ${early?.id ?? ''}::uuid`,
     );
-    // FB-1686 reverses "an ask within the day is no raise": an ask on record at any time after the thread was told
-    // is the ask, so the wait is held on him and never asked a second time
     const [held] = await owed();
     expect(held?.raisedAt).not.toBeNull();
     expect(held?.raisedBy).toBe('m-early-raise');
@@ -227,7 +222,6 @@ describe('ISS-2282 c47: the hand-over says truly whether the owner was asked in 
     expect(note).toContain(`by message ${ASKED}, and no answer came yet`);
     expect(note).toContain('Do not ask him again');
     expect(note).not.toContain('has not been asked here yet');
-    // parked again after the ask: the first park's question is closed, the new one cites nothing
     await rows(sql`UPDATE agent_questions SET status = 'void' WHERE id = ${first}::uuid`);
     await onIssue('FlexCore client: confirm the tenant before the cut-over?');
     await surfaceOwnerWaits(new Date());

@@ -1,6 +1,4 @@
 // ISS-1603 c6: an owner wait open a day after his thread was told goes to the master to raise once (`answers` names the row).
-// FB-1686 (ISS-2282): a wait already put to him counts as raised, whenever it was put: a master post naming the row,
-// a master settle of the row, or an ask on record in that thread (`owner-wait-asked.ts`); it is then held on him.
 
 import { and, eq, gt, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -23,7 +21,6 @@ export interface OwnerWaitPastADay {
   owes: string[];
   surfaced: { row: string; rid: string; thread: string; at: string };
   raisedAt: string | null;
-  /** The chat message the raise is on record by: the post, or the message a settle named. */
   raisedBy: string | null;
 }
 

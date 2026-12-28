@@ -301,8 +301,6 @@ describe('criterion 5: a decision is found by subject across the project', () =>
   });
 });
 
-// ISS-2282 c35 (FB-1460): adminhub-fe's master put two open questions in the release thread twice and its brief still
-// said "core posts none of them", asking for a third; a post naming `asks` with a question id was refused.
 describe('ISS-2282 c35: a post naming an open question in `asks` records the ask on it', () => {
   const openQuestion = async (projectId: string, prompt: string) => {
     const steps = [
@@ -368,8 +366,6 @@ describe('ISS-2282 c35: a post naming an open question in `asks` records the ask
   });
 });
 
-// ISS-2282 c34 (FB-1456): sidpeak ISS-226 was held for the owner's yes and asked in his thread, yet listed as unasked;
-// the master records the ask as a decision citing its post's message, at the door its brief names.
 describe('ISS-2282 c34: a hold whose decision names the chat ask is not listed as unasked', () => {
   const later = () => new Date(Date.now() + 13 * 3_600_000);
   const listed = async (issueId: string) =>
@@ -397,7 +393,6 @@ describe('ISS-2282 c34: a hold whose decision names the chat ask is not listed a
       text: 'Anh duyệt deploy bản sửa đăng nhập giúp em nhé?',
     });
     expect(posted.status, JSON.stringify(posted.body)).toBe(201);
-    // the stand-in server numbers its messages; a Rocket.Chat id is 17 letters and digits
     await rows(
       sql`UPDATE support_actions SET external_id = 'Hq3kd8Zr2mPwYx7aB' WHERE tool = 'master_post' AND external_id = ${(posted.body as { messageId: string }).messageId}`,
     );

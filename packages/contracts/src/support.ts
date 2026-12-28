@@ -2136,7 +2136,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_ASK_NOT_VOICED",
 	/** A master post's `asks` naming no waiting message or open question of its project (ISS-1985). */
 	"SUPPORT_ASKS_UNKNOWN",
-	/** A master post's `asks` naming another project's question (ISS-2282 c35). */
 	"SUPPORT_ASKS_OTHER_PROJECT",
 	/** A master post's `settles` the post cannot carry out, each named: no message cited, an unknown or closed question, a choice with no option (ISS-2229). */
 	"SUPPORT_SETTLES_NEEDS_ANSWERS",

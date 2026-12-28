@@ -127,8 +127,6 @@ describe('whether work is done is read from production before a person is asked'
   });
 });
 
-// ISS-2282 c47 (FB-1614): sid-sso ISS-35's hand-over said "he has not been asked here yet" though the park cited the
-// master's post of the ask in that thread (329oq8zDna3BdwZm6).
 describe('the owner-wait hand-over says truly whether he was asked here (ISS-2282 c47)', () => {
   const ask = { at: '2026-12-26T12:52:00.000Z', messageId: '329oq8zDna3BdwZm6', replied: false };
 

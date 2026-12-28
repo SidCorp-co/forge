@@ -3,16 +3,13 @@ import { db } from '../db/client.js';
 import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 
-/** The tool a master post naming an open question in `asks` is recorded under (ISS-2282 c35). */
 export const QUESTION_ASKED_TOOL = 'question_asked';
 
-/** When, where and by which message a master post put an open question to its person. */
 export interface QuestionAsked {
   at: string;
   rid: string;
   thread: string;
   messageId: string;
-  /** Whether a member wrote in that thread after the ask: a reply to read. */
   replied: boolean;
 }
 
@@ -121,7 +118,6 @@ export async function questionFactsOf(
   return out;
 }
 
-/** Whether `id` is a question a post of `projectId` may name in `asks`: open and its own. */
 export async function askableQuestion(
   projectId: string,
   id: string,
@@ -136,7 +132,6 @@ export async function askableQuestion(
   return q.status === 'open' ? 'open' : 'not_open';
 }
 
-/** The first ask on record of each question, by a master post naming it in `asks`. */
 export async function questionAsksOf(
   questionIds: readonly string[],
 ): Promise<Map<string, QuestionAsked>> {
