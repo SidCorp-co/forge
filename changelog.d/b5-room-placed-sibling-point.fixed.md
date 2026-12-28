@@ -1,1 +1,0 @@
-**A master closes its own point opened in another thread of the chat room.** The close the draft check advises is taken, and reading that point works; another project's point stays refused. (ISS-2288)

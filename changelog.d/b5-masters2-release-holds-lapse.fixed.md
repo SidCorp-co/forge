@@ -1,1 +1,0 @@
-**A release hold lapses on the merge it names.** A master's hold on a release or draft release lapses when the merge request, branch move or other event its condition names happens, and wakes the master once.

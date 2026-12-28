@@ -1,1 +1,0 @@
-**Feedback filed with a signalKey joins the open item carrying it.** A repeat of one matter, such as a room incident's kind, adds an occurrence instead of a second item; the incident card teaches agents to file it.

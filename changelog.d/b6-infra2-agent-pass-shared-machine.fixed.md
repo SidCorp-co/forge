@@ -1,1 +1,0 @@
-**An infra agent is seen on every machine its project runs a service on.** A claim or report of a command marks its machine too, so orders on a shared cluster are no longer refused as having no agent.

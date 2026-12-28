@@ -1,1 +1,0 @@
-**Owner questions and notices go to the project's own dev room.** Where a project's binding keeps a room to itself, its owner questions and notices land there; otherwise in its Forge-Communicate thread as before. (ISS-2288)

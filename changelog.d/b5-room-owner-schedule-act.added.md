@@ -1,1 +1,0 @@
-**The owner's yes in a room puts a schedule in force.** His room act creates a prompt schedule or daily review as him, or changes, turns on, turns off or removes one, his own project admin deciding. (ISS-2288)

@@ -1,1 +1,0 @@
-**Every agent read of a testing sign-in is on the variables audit.** Each job, run (`forge-runner judge-login` included) or master read writes a `delivered` row, read back at `GET /api/projects/:id/variables/events`, as a reveal is.

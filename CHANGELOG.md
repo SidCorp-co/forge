@@ -9,6 +9,61 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1169] - 2026-12-28
+
+Support notes keep their dates, and project asks land in the project's own room
+
+### Added
+
+- **The master's draft check teaches it to ground a room reply.** What an item holds, a new issue, a count, a repeat and a promise are read first; the room corrections behind it replay on the cards.
+- **Feedback filed with a signalKey joins the open item carrying it.** A repeat of one matter, such as a room incident's kind, adds an occurrence instead of a second item; the incident card teaches agents to file it.
+- **Product debt lists the items it counts.** Each group, oldest first, matches its figure; a design counts only when a landed issue changed it after its last update, and an issue marked not user-visible leaves the count.
+- **The status page shows product debt.** Each group's figure opens a list of the items it counts, oldest first, and a design shows the landed issues that changed it.
+- **A master can mark a parked issue user-visible or not from its box.** It names its own session as the run; a building run holding the issue is still refused.
+- **A build link made by mistake can be removed, with its reason.** The design, its health, the issue's runs and product debt stop reading it, and the removal stays on the issue.
+- **A cleanup window's landings release with no issue waiting.** A release cut naming the cleanup run (`cleanupRun`) with a name and summary is taken on an empty gate, under the same checks and approval, and its page lists those landings.
+- **A master can give a paired project's half of a change to a builder.** `run declare` takes a tree of a repository this box is bound to, records it, and its close reads the work there.
+- **Every response names the rows it read.** Server-Timing adds the rows each part and the whole request took beside its statement count.
+- **The owner's yes in a room puts a schedule in force.** His room act creates a prompt schedule or daily review as him, or changes, turns on, turns off or removes one, his own project admin deciding. (ISS-2288)
+- **The room-kind read now counts every assistant row per room by its door.** A room whose replies are all room sessions shows whether old Babo wrote nothing there or wrote under a door no kind maps.
+
+### Changed
+
+- **The breakdown card says how a slice waiting outside the project is held.** It is left out, its criteria listed as uncovered with the reason, and proposed once the wait is over.
+- **Idle master passes stretch the interval.** After three passes in a row that took no action, the next wake on owed work waits an hour, doubling up to eight, and the brief says so.
+- **A master's owed list waits on fewer steps.** Its standings skip the steward notes and read each held kind side by side, and the admissible line reads its admissions without waiting on them.
+- **An agent may place any command on a granted machine, as an exec, a start command or a session line.** Read-only runs at once, a write waits for a person who sees it, credentials and migrate:fresh-like commands are refused.
+- **Owner questions and notices go to the project's own dev room.** Where a project's binding keeps a room to itself, its owner questions and notices land there; otherwise in its Forge-Communicate thread as before. (ISS-2288)
+- **The daily review goes to the project's own dev room.** A project whose chat binding keeps a room to itself posts its review there; one with none keeps its Forge-Communicate thread. (ISS-2288)
+
+### Fixed
+
+- **A placed run cannot read other chat channels' tokens.** Job panes start with them hidden; a master's file tools are refused there.
+- **Only the project's placed master acts as its master.** A run's, job's or unplaced agent's token is refused by name at master doors, approvals and release records.
+- **A person's chat session on a box reads a room's master context as that person.** It holds the person's role at master doors, never a master grant beyond it, and its refusal says so.
+- **Every agent read of a testing sign-in is on the variables audit.** Each job, run (`forge-runner judge-login` included) or master read writes a `delivered` row, read back at `GET /api/projects/:id/variables/events`, as a reveal is.
+- **An ask for a key Forge does not hold is answered not held, however it is worded.** "Sentry auth token" or "the sentry credentials" now read as not held and the owner's to supply, with nothing counted as held.
+- **A shipped release says what its criteria still owe.** Its next step names the open criteria the live judge reads, or the failing ones to fix, and reads none only when nothing waits.
+- **A runner release GitHub refuses over a commit's workflow files now says why and how to clear it.** The tag job names the differing files and the two ways out.
+- **A support note naming a date and time is no longer refused as a phone number.** A note such as "asked 2026-12-27 23:07Z" is kept; a real phone number is still refused (ISS-2339).
+- **A group of older pictures reads as earlier.** The newest round is read across every group, so pictures from before it are marked Earlier wherever they sit, and two shots sharing their first words both stay shown. (ISS-2096)
+- **A master's brief no longer names the removed master-ask route.** An unasked wait is asked as a question on the issue, and a team member in the room as well; a room blocker goes to the owner as a case.
+- **A master's hold can wait on a merge or a branch move.** Forge reads `merge request <n> merged` and `branch <name> moves from <commit>` on the source host; a release-gate row held so wakes its master once.
+- **A parked issue stops waking its master once a pass has read its notes.** An agent's note counts only until a finished pass reads it, and never when written before the question it waits on; a person's comment always counts.
+- **No master is placed for work its last pass already read.** Core waits until something is added; an issue open to build or a pool job still places one.
+- **A release hold lapses on the merge it names.** A master's hold on a release or draft release lapses when the merge request, branch move or other event its condition names happens, and wakes the master once.
+- **A master placed on a room message reads its precedents and asks and reserves an ask.** The tree doors admit it as they admit placing, and a project placed on nothing is still refused. (ISS-2288)
+- **A master closes its own point opened in another thread of the chat room.** The close the draft check advises is taken, and reading that point works; another project's point stays refused. (ISS-2288)
+- **A week-old room fact reaches the owner only while its record still waits.** A fact citing an answered question, a closed issue or a resolved case is no wait, and only a project binding the room hears it. (ISS-2288)
+- **The draft check names each open ask it counts.** Every ask a thread holds for the project shows its words, time and its own close call, so a master closes the one meant. (ISS-2288)
+- **A run cannot act as its master.** While runs are open under a master on a box naming pane seats, only the master pane's own calls hold its doors; any other call is refused by name.
+- **A placed pane's calls say whether the master or a subagent made them.** `forge-runner api` sends the seat, and the master's own calls no longer name a run declared over its checkout. Ships with the next runner release.
+- **A phone number written in dashed pairs is refused again in a support note.** Only a real date standing alone reads as a date: "0912-34-56-78" is refused, "asked 2026-12-27 23:07Z" kept (ISS-2339).
+- **An infra agent is seen on every machine its project runs a service on.** A claim or report of a command marks its machine too, so orders on a shared cluster are no longer refused as having no agent.
+- **An order on a machine with no agent says what is recorded.** It names the agent's last stamp and the last command an agent claimed there, never "no agent has ever passed" beside a claimed command.
+- **The master told of a room incident can act on it.** Its stop and word doors take the incident through the told project's own route, and the notice names that route; a third project is refused. (ISS-2288)
+- **A notice about a chat thread goes to the project whose thread it is.** An unanswered message or incident in another project's Forge-Communicate thread reaches that project, and forge only where nobody of it is placed. (ISS-2288)
+
 ## [0.4.0-dev.1168] - 2026-12-27
 
 Release runs read container logs; rooms, deploys and release pages say where they stand

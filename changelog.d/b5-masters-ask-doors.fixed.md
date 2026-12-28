@@ -1,1 +1,0 @@
-**A master's brief no longer names the removed master-ask route.** An unasked wait is asked as a question on the issue, and a team member in the room as well; a room blocker goes to the owner as a case.
