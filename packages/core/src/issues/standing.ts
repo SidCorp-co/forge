@@ -37,6 +37,7 @@ import { releaseHoldWords } from './release-hold-words.js';
 import { answerTurn } from './standing-answer.js';
 import { awaitsJudge, blockerAct, blockerTurn, heldTurn, withheldTurn } from './standing-held.js';
 import { keptPersonTurn } from './standing-kept.js';
+import { unaskedParkTurn } from './standing-park.js';
 import { approvalAsked, releaseTurn } from './standing-release.js';
 import { wait } from './standing-wait.js';
 import { landedWait } from './strand-rules.js';
@@ -282,6 +283,8 @@ function personTurn(input: IssueStandingInput, edgeGroups: EdgeGroups): Turn | n
     return answeredParkTurn(input.answered, input);
   }
   if (status === 'needs_info') {
+    const unasked = unaskedParkTurn(input);
+    if (unasked) return unasked;
     return answerTurn(input, OWED[input.waitingKind ?? ''] ?? ANSWER, say('issues.rule.needsInfo'));
   }
   if (input.owesAnswer) return answerTurn(input, ANSWER, say('issues.rule.runAsked'));

@@ -1,0 +1,43 @@
+/**
+ * Whether a decision's words say what it waits on (ISS-1855, ISS-2072, ISS-2283 c110): a condition,
+ * a role or a project member before a set act or after "waits on", or a person named the way a room
+ * names them (`room-name.ts`). Pure, so the stale list and an issue's standing read one rule.
+ */
+
+import { roomNameIn } from './room-name.js';
+
+// A master's own dated "queued" names no person, so it must not hide the issue; "owner rule" is a noun (ISS-2072, ISS-1855).
+const ROLE = 'owner|orchestrator|operator|BA|vendor|customer|person';
+const NEGATED = /\b(?:no|nobody|none|not|never|nor)\b[^.;]{0,20}$/i;
+const ACTS =
+  'opens?|answers?|decides?|confirms?|approves?|names?|says?|rules|supplies|provides?|gives?|signs?|grants?';
+
+function waitPatterns(people: readonly string[]): { may: RegExp; until: RegExp } {
+  const names = people
+    .map((n) => n.trim())
+    .filter((n) => n.length >= 3)
+    .map((n) => n.replace(/[.*+?^$()|{}[\]\\]/g, '\\$&'));
+  const person = `(?<![\\p{L}\\p{N}])(?:${[ROLE, ...names].join('|')})(?![\\p{L}\\p{N}])`;
+  const subject = `${person}(?!\\s+(?:rule|ruling|policy)\\b)`;
+  return {
+    may: new RegExp(
+      `\\bwait(?:s|ing)? (?:on|for) (?:the |an? )?${person}|${subject}[^.;]{0,30}\\b(?:decides?|answers?|supplies|provides?|confirms?|approves?|rules|owes?|must|to (?:decide|answer|supply|confirm|rule))\\b`,
+      'giu',
+    ),
+    until: new RegExp(
+      `\\b(?:until|unless|before) (?:(?:the |an? )?${person}|he|she|they) (?:${ACTS})\\b`,
+      'iu',
+    ),
+  };
+}
+
+export const namesWhatItWaitsOn = (
+  d: { condition: string | null; decision: string | null; why: string },
+  people: readonly string[] = [],
+): boolean => d.condition !== null || claimsAWait(`${d.decision ?? ''} ${d.why}`, people);
+
+function claimsAWait(text: string, people: readonly string[]): boolean {
+  const { may, until } = waitPatterns(people);
+  if (until.test(text) || roomNameIn(text) !== null) return true;
+  return [...text.matchAll(may)].some((m) => !NEGATED.test(text.slice(0, m.index)));
+}

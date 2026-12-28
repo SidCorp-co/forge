@@ -10,6 +10,7 @@ import { activeIssuePrefix } from './issue-prefix-read.js';
 import { personNamedBy } from './park-owed.js';
 import { projectPeopleOf } from './project-people.js';
 import { type ReasonedDecision, reasonedDecisionsOn } from './record-events/decision-read.js';
+import { roomNameIn } from './room-name.js';
 import { namesWhatItWaitsOn } from './stale.js';
 
 export const UNASKED_MASTER_HOURS = 2;
@@ -47,7 +48,11 @@ export const unaskedStageOf = (hours: number): 'master' | 'owner' | null =>
   hours >= UNASKED_OWNER_HOURS ? 'owner' : hours >= UNASKED_MASTER_HOURS ? 'master' : null;
 
 export function waitingOnWho(text: string, people: readonly string[]): string {
-  return personNamedBy(text, people) ?? (/\bowner\b/i.test(text) ? 'the owner' : 'a person');
+  return (
+    personNamedBy(text, people) ??
+    roomNameIn(text) ??
+    (/\bowner\b/i.test(text) ? 'the owner' : 'a person')
+  );
 }
 
 const wordsOf = (d: Pick<ReasonedDecision, 'decision' | 'why' | 'condition'>) =>

@@ -1,0 +1,1 @@
+**A master's dated decision that names a person the room's way holds the issue.** "Waits on anh Thanh's look", "Lucy's verdict" or "waits on Gray" keeps the issue off the pass brief's silent-work list and the owner's digest until its date; a dated decision that names nobody is listed as held with its date, never as owing no person.

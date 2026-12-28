@@ -4,8 +4,23 @@ import type { PersonQuestionOwed, StaleWorkOwed, UnaskedWaitOwed } from './ports
 /** Unblocked work idle 12 hours: core moves none of it, it names each issue and the master decides (REQ-130 BC-2). */
 export function staleWorkLine(stale: readonly StaleWorkOwed[] | undefined): string {
   if (!stale || stale.length === 0) return '';
-  const named = stale.map((s) => `${s.key} ${s.hours} h at \`${s.status}\`, held by ${s.holder}`);
-  return ` ${stale.length} unblocked issue${agrees(stale.length, ' has', 's have')} sat 12 hours or more with no move and no run (${named.join('; ')}): none is blocked and no person owes an answer on it, so each is yours to move now. Take it, or hand it back for the next dispatch, or hold it at \`on_hold\` with the reason and what ends the hold, or, where it waits on a person or a date, record that as a decision naming who and until when (\`reason\` and \`until\`). A comment does not restart the clock; a move or a run does. At 24 hours the owner is told, one line per issue that is still silent.`;
+  const held = stale.filter((s) => s.heldUntil);
+  const parked = stale.filter((s) => !s.heldUntil && s.parkUnasked);
+  const work = stale.filter((s) => !s.heldUntil && !s.parkUnasked);
+  const at = (s: StaleWorkOwed) => `${s.key} ${s.hours} h at \`${s.status}\``;
+  const workLine =
+    work.length === 0
+      ? ''
+      : ` ${work.length} unblocked issue${agrees(work.length, ' has', 's have')} sat 12 hours or more with no move and no run (${work.map((s) => `${at(s)}, held by ${s.holder}`).join('; ')}): none is blocked and no person owes an answer on it, so each is yours to move now. Take it, or hand it back for the next dispatch, or hold it at \`on_hold\` with the reason and what ends the hold, or, where it waits on a person or a date, record that as a decision naming who and until when (\`reason\` and \`until\`). A comment does not restart the clock; a move or a run does. At 24 hours the owner is told, one line per issue that is still silent.`;
+  const heldLine =
+    held.length === 0
+      ? ''
+      : ` ${held.length} issue${agrees(held.length, ' is', 's are')} held by a dated decision that does not say whom ${agrees(held.length, 'it waits', 'they wait')} on (${held.map((s) => `${at(s)} until ${s.heldUntil}`).join('; ')}): where it waits on a person, record the decision again naming them (\`waits on <who>\`) with its \`until\`, and it leaves this list; where it only queues the issue for you, it is yours to move.`;
+  const parkLine =
+    parked.length === 0
+      ? ''
+      : ` ${parked.length} issue${agrees(parked.length, ' is', 's are')} parked at \`needs_info\` for a person's answer or decision and nobody has been asked (${parked.map(at).join('; ')}): put the question to that person, or record a decision naming whom it waits on and until when (\`reason\` and \`until\`).`;
+  return workLine + heldLine + parkLine;
 }
 
 export function unaskedWaitLine(waits: readonly UnaskedWaitOwed[] | undefined): string {

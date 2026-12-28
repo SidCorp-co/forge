@@ -74,6 +74,8 @@ export const casesOwedPorts: Pick<
       hours: s.hours,
       lastActivityAt: s.lastActivityAt,
       holder: s.holder.label,
+      heldUntil: s.heldUntil,
+      parkUnasked: s.parkUnasked,
     })),
   personQuestionsOwed: (projectId) => questionsOwedToPerson(projectId),
   unaskedWaitsOwed: async (projectId) =>

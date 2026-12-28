@@ -60,9 +60,11 @@ const input = (status: IssueStatus, writers: string[]): IssueStandingInput => ({
   now,
 });
 
+// the park's question is open: a park nobody was asked reads otherwise (`standing-park.ts`, ISS-2283 c118)
 const parked = (writers: string[], waitingKind: string) => ({
   ...input('needs_info', writers),
   waitingKind,
+  owesAnswer: true,
 });
 
 // ISS-687 round 2 (judge run 6c6e24b4 at dev.485): four parked rows still read "orchestrator, qa ·
