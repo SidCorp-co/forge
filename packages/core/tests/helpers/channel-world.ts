@@ -13,6 +13,7 @@ import {
   writeInterfaces,
 } from './ecosystem-world.js';
 import { addProjectMember, createTestUser } from './factories.js';
+import { placedMasterToken } from './support-master.js';
 
 export type Speaker =
   | 'platform'
@@ -54,9 +55,8 @@ export async function openChannelWorld(): Promise<ChannelWorld> {
       VALUES (${orgId}, ${agent}, 'member', ${handle})
     `);
     await addProjectMember(projectId, agent, 'member');
-    const token = (
-      await mintPat({ permissions: ['*'], userId: agent, name: 'master', projectIds: [projectId] })
-    ).plaintext;
+    // a master's token is its placed master session's checkout token (ISS-2095: master acts are that seat's alone)
+    const token = await placedMasterToken(agent, projectId);
     return { agent, token };
   };
   const forge = await agentOn(w.project.forge, w.org.platform, 'forge-master');
