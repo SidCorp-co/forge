@@ -3,6 +3,8 @@
 // @direct-test-of packages/core/src/support/access.ts
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MASTER_DOORS } from './access.js';
+import { roomOfThread } from './master-post.js';
 import type { RoomRow } from './store.js';
 
 const world = vi.hoisted(() => ({ handed: new Set<string>() }));
@@ -26,14 +28,12 @@ describe('a parked question thread (ISS-1977)', () => {
 
   it('resolves to its room, with no conversation, so master-tells finds it', async () => {
     world.handed.add('question-q1-1');
-    const { roomOfThread } = await import('./master-post.js');
     const found = await roomOfThread(rooms, undefined, 'question-q1-1');
     expect(found.ok).toBe(true);
     if (found.ok) expect(found.value.conversationId).toBeNull();
   });
 
   it('stays unknown where no round was handed under that name', async () => {
-    const { roomOfThread } = await import('./master-post.js');
     const found = await roomOfThread(rooms, undefined, 'question-q1-9');
     expect(found.ok).toBe(false);
     if (!found.ok) {
@@ -43,13 +43,11 @@ describe('a parked question thread (ISS-1977)', () => {
   });
 
   it('names no answer route for a thread that is no question thread', async () => {
-    const { roomOfThread } = await import('./master-post.js');
     const found = await roomOfThread(rooms, undefined, 'not-a-question');
     expect(found.ok ? '' : found.refusals[0]?.detail).not.toContain('/api/questions');
   });
 
-  it('names the master doors in the room-session refusal', async () => {
-    const { MASTER_DOORS } = await import('./access.js');
+  it('names the master doors in the room-session refusal', () => {
     expect(MASTER_DOORS).toContain('/api/questions/<id>/answer');
     expect(MASTER_DOORS).toContain('master-tells');
     expect(MASTER_DOORS).toContain('technical-needs');

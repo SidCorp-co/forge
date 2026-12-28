@@ -28,6 +28,10 @@ const NOT_AN_ANSWER_READER: Record<string, string> = {
   'master-context-thread.ts': 'lists the thread lines a master reads as context, answered or not',
   'master-settle.ts':
     'writes a settle, lists a thread’s settles with who and why, and reopens one; what a settle answers is read in thread-answer.ts',
+  'master-voice-asked.ts':
+    'finds the master post a question went out as, by its chat message id, to record where it was asked (ISS-2282)',
+  'owner-wait-asked.ts':
+    'finds the master post in the owner’s thread a wait’s record cites, as its ask; a cited reply is no ask (ISS-2282 c47)',
   'master-voice-reach.ts':
     'reads whose project a thread is by what the master posts name; it excludes reports itself',
   'owner-ask-summary.ts':

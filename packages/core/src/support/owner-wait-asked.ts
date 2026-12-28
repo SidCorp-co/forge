@@ -9,7 +9,7 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { reasonedDecisionsOn } from '../issues/index.js';
 import { citedChatIds } from '../lib/chat-ids.js';
 import { questionAsksOf } from '../questions/index.js';
-import { MASTER_POST } from './thread-answer.js';
+import { MASTER_POST, postProjectOf } from './thread-answer.js';
 
 export interface OwnerAsked {
   at: string;
@@ -98,7 +98,7 @@ export async function ownerAskedIn(
           inArray(supportActions.externalId, cited),
           eq(supportRooms.rid, at.rid),
           eq(supportActions.thread, at.thread),
-          sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text) = ${projectId}`,
+          sql`${postProjectOf} = ${projectId}`,
         ),
       );
     for (const p of posts) if (p.messageId) found.push({ at: p.at, messageId: p.messageId });

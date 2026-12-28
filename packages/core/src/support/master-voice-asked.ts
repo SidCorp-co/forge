@@ -26,6 +26,7 @@ import { ASK_BLOCK, askShapeIn, isQuestion, postShapeNote } from './reply-shape.
 import { insertAction } from './store.js';
 import { sharedThreadOf } from './technical-channel.js';
 import { roomAuth, threadConversationOf } from './thread.js';
+import { MASTER_POST } from './thread-answer.js';
 
 /** The tool an ask record is written under. */
 export const ASKED_TOOL = 'asked_waiting';
@@ -95,7 +96,7 @@ async function recordQuestionAsked(
       conversationId: supportActions.conversationId,
     })
     .from(supportActions)
-    .where(and(eq(supportActions.externalId, messageId), eq(supportActions.tool, 'master_post')))
+    .where(and(eq(supportActions.externalId, messageId), eq(supportActions.tool, MASTER_POST)))
     .limit(1);
   if (!post) return;
   await insertAction({
