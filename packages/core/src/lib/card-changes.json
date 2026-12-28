@@ -1080,9 +1080,9 @@
     "by": "ISS-1251"
   },
   "PUT /api/issues/:id/user-visible": {
-    "hash": "138c0fb9f565eeb6",
-    "on": "2026-12-20",
-    "by": "ISS-1992"
+    "hash": "643a06be543338d1",
+    "on": "2026-12-28",
+    "by": "ISS-2325"
   },
   "PUT /api/orgs/:orgId/knowledge/:slug": {
     "hash": "bcb1a99130bc2bfd",
@@ -1650,9 +1650,9 @@
     "by": "ISS-1251"
   },
   "project.product_debt": {
-    "hash": "60299229c4a8d55b",
+    "hash": "dda5e4e88232f30e",
     "on": "2026-12-28",
-    "by": "ISS-2289"
+    "by": "ISS-2325"
   },
   "project.sheet": {
     "hash": "f8009b9378ef981f",

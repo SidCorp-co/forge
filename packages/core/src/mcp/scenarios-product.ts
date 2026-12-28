@@ -22,6 +22,16 @@ export const PRODUCT_SCENARIOS: readonly CardScenario[] = [
     ],
   },
   {
+    name: 'the product debt marks of issues not parked, with no run to name: FB-1664',
+    card: 'project.product_debt',
+    source:
+      'FB-1664 (sidpeak master, 2026-12-28): 11 draft issues to mark not user-visible, `run: "master"` taught for a parked issue only',
+    situation: 'A master clears open issues no user sees from its product debt',
+    bad: 'no text said how to mark an issue that is not parked, so the master found the declare step by trial',
+    good: 'declare a run over it in a role that does not build, name that run as `run`, then close the run',
+    teaches: [/declare a run over it in a role that does not build/i, /then close the run/i],
+  },
+  {
     name: 'a mistaken build link kept a design in product debt: FB-1650',
     card: 'DELETE /api/projects/:id/workflows/:workflow/builds',
     source:

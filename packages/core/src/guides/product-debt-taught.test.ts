@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/drizzle/migrations/0860_the_product_debt_guide_names_its_list_and_a_mistaken_build_link_is_removed.sql
 // @direct-test-of packages/core/drizzle/migrations/0884_the_product_debt_guide_teaches_handing_the_backfill_to_a_subagent_and_a_design_left_unchanged.sql
+// @direct-test-of packages/core/drizzle/migrations/0885_the_product_debt_guide_says_how_a_master_marks_an_issue_that_is_not_parked.sql
 // ISS-2336, ISS-2325, ISS-2335, ISS-2289: what the product debt section and the design guides teach.
 import { describe, expect, it } from 'vitest';
 import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
@@ -20,6 +21,15 @@ describe('the product debt section of the room agent guide', () => {
     expect(p).toContain('`PUT /api/issues/:id/user-visible` `{ "userVisible": false }`');
     expect(p).toContain('run: "master"');
     expect(p).toContain('Never draft a requirement only to clear the count.');
+  });
+  it('says which issues the master marks from its own session and how it marks any other (ISS-2325 c6)', () => {
+    expect(p).toContain(
+      'On a parked issue (`needs_info` or `on_hold`), which no run can be declared over, it sends `run: "master"` from its own session.',
+    );
+    expect(p).toContain(
+      'On any other open issue, a draft included, it declares a run over it in a role that does not build',
+    );
+    expect(p).toContain('names that run as `run` in the call, then closes the run');
   });
   it('clears a mistaken build link by removing it, never by a revision', () => {
     expect(p).toContain(
