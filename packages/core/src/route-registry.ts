@@ -204,6 +204,7 @@ import { standingRoutes } from './standing/routes.js';
 import { statusReportRoutes } from './status-reports/routes.js';
 import { stewardRoutes } from './steward/index.js';
 import { stewardNoteRoutes } from './steward-notes/routes.js';
+import { storeTrackRoutes } from './store-tracks/routes.js';
 import { suggestionRoutes } from './suggestions/routes.js';
 import { mountSupportDoors } from './support/index.js';
 import { uploadRoutes } from './uploads/routes.js';
@@ -479,9 +480,8 @@ function mountAdminAndDeviceRoutes(app: Hono<{ Variables: RequestIdVars }>): voi
 /** Pipeline analytics, release batches, schedules, knowledge and the remaining resources. */
 function mountRemainingRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
   app.route('/api/pipeline', pipelineAnalyticsRoutes);
-  app.route('/api/projects', releaseBatchRoutes);
-  app.route('/api/projects', cleanupProjectRoutes);
-  app.route('/api/projects', releasePageRoutes);
+  app.route('/api/projects', releaseBatchRoutes).route('/api/projects', cleanupProjectRoutes);
+  app.route('/api/projects', releasePageRoutes).route('/api/projects', storeTrackRoutes);
   app.route('/api/schedules', scheduleRoutes);
   app.route('/api/forge/feedback', forgeFeedbackRoutes);
   app.route('/api/agent-reports', agentReportsRetiredRoutes); // retired by REQ-47 BC-8

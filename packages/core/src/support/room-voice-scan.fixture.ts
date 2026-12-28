@@ -30,12 +30,6 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
-    file: 'support/reply-shape.ts',
-    phrase: '|team|',
-    reason:
-      'the words of a greeting-only first line that the shape check reads in a post (ISS-2318): a pattern matched against what a writer said, never a sentence a room reads',
-  },
-  {
     file: 'support/room-setup-tool.ts',
     reason:
       "the rooms.setup door's description and card (ISS-2327), read by the agent calling it, never posted in a room",

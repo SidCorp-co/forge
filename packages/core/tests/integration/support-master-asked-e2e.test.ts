@@ -50,7 +50,8 @@ const owed = async () => {
   return all.map((m) => ({ ...m, asked: asked.get(m.id) }));
 };
 /** The waiting message, written 3 hours ago, so it is past the overdue mark the old line reads. */
-const block = (q: string) => `${q}\n1) Có - em làm ngay\n2) Không - em chờ\nĐề xuất 1: nhanh hơn.`;
+const block = (q: string) =>
+  `${q}\n1) Có - em làm ngay\n2) Không - em chờ\nĐề xuất 1: nhanh hơn.\nTrả lời: 1 hoặc 2`;
 
 async function waiting(text: string): Promise<{ thread: string; id: string }> {
   const thread = await chat.say(chat.bob, text);

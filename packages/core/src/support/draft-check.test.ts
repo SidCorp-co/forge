@@ -40,7 +40,7 @@ describe('the draft check before a post', () => {
   });
 
   it('planted red: an option block with no recommendation is named in any room, and once in an operations room', () => {
-    const text = 'Which rule?\n1) Flat - simple\n2) Weight - fair';
+    const text = 'Which rule? Reply 1 or 2\n1) Flat - simple\n2) Weight - fair';
     expect(draftFacts({ ...base, operations: false, text }).flags.join()).toContain(
       'option block with no line recommending',
     );

@@ -91,6 +91,7 @@ import {
   supportDraftCheckRequestSchema,
 } from '@forge/contracts/support-reply-audit';
 import { supportSheetRequestSchema } from '@forge/contracts/support-sheet';
+import { supportStoreTrackRequestSchema } from '@forge/contracts/support-store-track';
 import {
   supportKeepMovingRequestSchema,
   supportSystemRequestSchema,
@@ -227,6 +228,7 @@ export const SUPPORT_ACT_REQUESTS = {
   case_say: supportCaseSayRequestSchema,
   case_read: supportCaseReadRequestSchema,
   case_wait: supportCaseWaitRequestSchema,
+  store_track: supportStoreTrackRequestSchema,
 } as const satisfies Record<(typeof ACTIONS)[number], z.ZodType>;
 
 /** Each action's request as `forge_describe` answers it, its entry below naming exactly these (ISS-1033). */
@@ -362,11 +364,13 @@ const inputSchema = z.strictObject({
     .partial().shape,
   // what Forge holds, asked before a resource is said missing (ISS-1693): the words of the lack
   want: supportHoldsRequestSchema.shape.want.optional(),
+  ...supportStoreTrackRequestSchema.omit({ thread: true, version: true }).shape,
   door: supportTreeRequestSchema.shape.door.optional(),
   askId: supportTreeRequestSchema.shape.askId,
   payload: supportTreeRequestSchema.shape.payload.optional(),
   // the reply checked before it posts (ISS-1732)
   draft: supportDraftCheckRequestSchema.shape.draft.optional(),
+  attached: supportDraftCheckRequestSchema.shape.attached,
   // a diagram, chart or drawing rendered to a picture (ISS-1526): the fields its act takes beside the ones above
   form: supportRenderRequestSchema.shape.form.optional(),
   spec: supportRenderRequestSchema.shape.spec.optional(),
