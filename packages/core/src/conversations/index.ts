@@ -98,6 +98,7 @@ export {
   type HandedPoint,
   type MessageReads,
   messageReadsOf,
+  messagesReadsOf,
   type ReceiverState,
   receiverStateOf,
 } from './receiver-reads.js';

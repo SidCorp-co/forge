@@ -1,11 +1,18 @@
 import type {
   TreeAskView,
+  TreeBranchView,
   TreeDecisionView,
   TreeNodeView,
 } from '@forge/contracts/conversation-tree';
 import { TREE_NODE_STATES } from '@forge/contracts/conversation-tree';
 import { db } from '../db/client.js';
-import { readBranch, readEffectiveDecisions, readEveryNode, readOpenAsks } from './tree-read.js';
+import {
+  readBranch,
+  readEffectiveDecisions,
+  readEveryNode,
+  readOpenAsks,
+  roomStanding,
+} from './tree-read.js';
 import { channelOf } from './tree-shared.js';
 
 const ENDED: ReadonlySet<string> = new Set(['decided', 'closed', 'dropped']);
@@ -91,11 +98,41 @@ export async function messageReadsOf(
   conversationId: string,
   message: string,
 ): Promise<MessageReads | null> {
+  const [reads = null] = await messagesReadsOf(conversationId, [message]);
+  return reads;
+}
+
+/**
+ * Several messages of one room, each as {@link messageReadsOf} reads it: the room and its open asks and
+ * decisions are read once for all of them, and the branches side by side (ISS-2304).
+ */
+export async function messagesReadsOf(
+  conversationId: string,
+  messages: readonly string[],
+): Promise<(MessageReads | null)[]> {
+  if (messages.length === 0) return [];
   const channel = await channelOf(db, conversationId);
-  if (!channel) return null;
-  const read = await readBranch(channel, { message });
-  if (!read.ok || !read.value.message?.placed) return null;
-  const { path, details, openAsks, decisions } = read.value;
+  if (!channel) return messages.map(() => null);
+  const standing = roomStanding(channel);
+  standing.catch(() => undefined);
+  return Promise.all(
+    messages.map(async (message) => {
+      const read = await readBranch(channel, { message }, { standing });
+      if (!read.ok || !read.value.message?.placed) return null;
+      return readsOf(conversationId, read.value);
+    }),
+  );
+}
+
+function readsOf(
+  conversationId: string,
+  {
+    path,
+    details,
+    openAsks,
+    decisions,
+  }: Pick<TreeBranchView, 'path' | 'details' | 'openAsks' | 'decisions'>,
+): MessageReads {
   const on = new Set([...path, ...details].map((n) => n.id));
   const asks = [...openAsks].reverse().sort(nearFirst(conversationId, on));
   const standing = [...decisions].reverse().sort(nearFirst(conversationId, on));

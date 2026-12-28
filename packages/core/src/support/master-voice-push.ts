@@ -53,6 +53,17 @@ export function turnsPushed(posts: readonly ThreadPost[]): ThreadPost[] {
   return posts.slice(from);
 }
 
+async function decisionsOfItem(
+  projectId: string,
+  item: string,
+): Promise<PushedContext['decisions']> {
+  const target = await targetOf(projectId, item);
+  if (!target.ok) return [];
+  return (await decisionsOfTarget(target.value))
+    .filter((x: RoomDecision) => x.current)
+    .map((d) => ({ item, key: d.key, value: d.value, by: d.by, at: d.at }));
+}
+
 export async function pushedContextOf(
   projectId: string,
   rid: string,
@@ -61,19 +72,18 @@ export async function pushedContextOf(
   const holders = await roomsOnRid(rid);
   const room = holders.find((r) => r.projectId === projectId) ?? holders[0];
   if (!room) return { posts: [], linked: [], decisions: [] };
+  const linkedRead = linkedTo(projectId, holders, thread);
+  linkedRead.catch(() => undefined);
   const posts = turnsPushed(await threadPosts(room, thread, PUSHED_WINDOW));
-  const tree = await pushedTreeOf(posts);
-  const linked = await linkedTo(projectId, holders, thread);
-  const decisions: PushedContext['decisions'] = [];
-  for (const item of linked) {
-    const target = await targetOf(projectId, item.key);
-    if (!target.ok) continue;
-    for (const d of (await decisionsOfTarget(target.value)).filter(
-      (x: RoomDecision) => x.current,
-    )) {
-      decisions.push({ item: item.key, key: d.key, value: d.value, by: d.by, at: d.at });
-    }
-  }
+  // the tree, the linked records and their decisions side by side: none waits on another (ISS-2304)
+  const [tree, linked, decided] = await Promise.all([
+    pushedTreeOf(posts),
+    linkedRead,
+    linkedRead.then((items) =>
+      Promise.all(items.map((item) => decisionsOfItem(projectId, item.key))),
+    ),
+  ]);
+  const decisions: PushedContext['decisions'] = decided.flat();
   return {
     ...(posts.some((p) => p.tree) ? { treeDoor: TREE_DOOR } : {}),
     ...(tree ? { tree } : {}),

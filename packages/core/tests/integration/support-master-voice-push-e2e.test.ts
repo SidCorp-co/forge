@@ -14,6 +14,7 @@ import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
 import { PUSHED_FLOOR, pushedContextOf } from '../../src/support/master-voice-push.js';
 import { api } from '../helpers/api.js';
 import { createTestFeedback, rows } from '../helpers/factories.js';
+import { placeMessage } from '../helpers/placed-message.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -21,6 +22,8 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/masters/owed-room-asks.ts
 // @direct-test-of packages/core/src/support/master-voice.ts
 // @direct-test-of packages/core/src/support/store.ts
+// @direct-test-of packages/core/src/support/pushed-tree.ts
+// @direct-test-of packages/core/src/conversations/receiver-reads.ts
 //
 // ISS-1885 (REQ-128, roto 2026-12-18): a voiced master is handed the thread's context with each message, never
 // left to pull it. The SidCRM case of 10:40Z (a file attached to the linked feedback after the member's
@@ -196,6 +199,49 @@ describe('the context handed to a voiced master with a message', () => {
       `/api/projects/${w.projectId}/support/master-posts/threads/${second}/images?rid=${chat.rid}&message=${posted.id}&n=1`,
     );
     expect(JSON.stringify(wrong.body)).toContain('SUPPORT_MESSAGE_UNKNOWN');
+  });
+
+  it('reads the room tree of a thread once for all the placed messages it hands, not once a message (ISS-2304)', async () => {
+    const thread = 'tTree';
+    for (let i = 0; i < 5; i++) await seed({ thread, text: `tree ${i}`, at: ago((40 - i) * MIN) });
+    const [c] = await rows<{ id: string }>(
+      sql`INSERT INTO conversations (adapter, external_id, shape) VALUES ('rocketchat', 'tree-room-tTree', 'group') RETURNING id`,
+    );
+    const seeded = await rows<{ id: string }>(
+      sql`UPDATE support_actions SET conversation_id = ${c?.id}::uuid
+           WHERE room_id = ${roomId}::uuid AND thread = ${thread} AND kind = 'message_in' RETURNING id`,
+    );
+    for (const m of seeded) await placeMessage(m.id, [w.projectId]);
+    const client = (db as unknown as { $client: { unsafe: (...a: unknown[]) => unknown } }).$client;
+    const unsafe = client.unsafe;
+    const sent: string[] = [];
+    const measuring = new AsyncLocalStorage<true>();
+    client.unsafe = (...args: unknown[]) => {
+      if (measuring.getStore()) sent.push(String(args[0]));
+      return unsafe(...args);
+    };
+    let pushed: Awaited<ReturnType<typeof pushedContextOf>> | undefined;
+    try {
+      pushed = await measuring.run(true, () =>
+        withReadMemo(() => pushedContextOf(w.projectId, chat.rid, thread)),
+      );
+    } finally {
+      client.unsafe = unsafe;
+    }
+    expect(pushed?.tree?.messages).toHaveLength(5);
+    const count = (re: RegExp) => sent.filter((t) => re.test(t)).length;
+    const reads = {
+      room: count(/from "conversations" where "conversations"."id" =/),
+      asks: count(/from "conversation_asks"/),
+      // the tree facts' read of the decisions citing these messages is one statement apart
+      decisions: sent.filter((t) => /from "conversation_decisions"/.test(t) && !/&& ARRAY/.test(t))
+        .length,
+    };
+    expect(reads, `${sent.length} statements for 5 placed messages`).toEqual({
+      room: 1,
+      asks: 1,
+      decisions: 1,
+    });
   });
 
   it('reads the room and its binding once for every thread one owed read hands context for (ISS-2304)', async () => {

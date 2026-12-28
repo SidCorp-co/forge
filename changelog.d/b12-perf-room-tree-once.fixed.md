@@ -1,0 +1,1 @@
+**A master's owed read reads a thread's room tree once.** The context handed with a room message reads the room, its open asks and its decisions once for every placed message of the thread, and reads the messages side by side, where it read all three again for each message, one after another.
