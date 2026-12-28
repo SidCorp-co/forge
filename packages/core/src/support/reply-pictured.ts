@@ -1,5 +1,3 @@
-// A flow or a stated choice in a room post, read by its structure (guide `room-reply`), never by a flow word alone.
-
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
 const VI = { mark: 'xong\\s+thì|sau\\s+đó|tiếp\\s+theo|tiếp\\s+đến|cuối\\s+cùng|đầu\\s+tiên|trước\\s+tiên|sau\\s+khi|bước\\s*(?:\\d+|một|hai|ba|bốn)', closing: 'ạ|nhé|nha|anh|chị|em|mà|đó|đấy|nhỉ|chứ|thì', from: 'từ', to: 'sang|đến|tới', noun: 'quy\\s+trình|các\\s+bước|luồng|trình\\s+tự', counted: '(?:hai|ba|bốn|năm|sáu|[2-9])\\s+bước|từng\\s+bước', after: 'rồi', frame: 'hoặc\\s+là|(?:mình|chúng\\s+(?:ta|em|tôi)|bên\\s+em|em|ta)\\s+(?:cũng\\s+)?có\\s+thể', or: 'hoặc', value: 'hơn|nhiều|ít|các|những|cả', choice: '(?:hai|ba|2|3)\\s+(?:cách|phương\\s+án|lựa\\s+chọn|hướng)|(?:phương\\s+án|cách)\\s+(?:1|một|a)\\b[\\s\\S]*?(?:phương\\s+án|cách)\\s+(?:2|hai|b)|một\\s+là[^\\n]*hai\\s+là' }; // i18n-allow: the Vietnamese words of a step, a closing particle, a from-to move, a flow name, a count, a choice frame, an or, a value and a choice
 
@@ -44,7 +42,6 @@ const transitionsIn = (text: string): number =>
   count(MOVE, text) +
   text.split(/[.;!?\n]+/u).reduce((n, s) => n + movesIn(s), 0);
 
-// a flow: two or more ordered transitions, or a named flow laid out after a colon
 export function flowIn(text: string): boolean {
   if (transitionsIn(text) >= 2 || COUNTED_FLOW.test(text)) return true;
   const laid = NAMED_FLOW.exec(text)?.[1] ?? '';
@@ -67,7 +64,6 @@ const NAMED_CHOICE = new RegExp(
 
 const NAME = /^(?:\p{Lu}[\p{L}\p{N}]*)[,;]?$/u;
 
-// 'or' joins two alternatives when what follows it is an action or a state of two words or more, not a number or a value
 function alternativeAfter(framed: string): boolean {
   return [...framed.matchAll(OR)].some((or) => {
     const before = framed.slice(0, or.index).trim().split(/\s+/u).at(-1) ?? '';

@@ -93,7 +93,6 @@ export interface LeadReading {
   content: boolean;
 }
 
-// a clause states an outcome when it holds a predicate about the work (a state, a result, a number, an answer), not about the message
 export function readLead(line: string): LeadReading {
   const lead = { outcome: false, act: false, content: false };
   for (const clause of clausesOf(line)) {
