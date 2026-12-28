@@ -7,12 +7,17 @@
 // one owed read (`master-voice-owed.ts:roomMessagesOwed`) lists it until a post answers its thread, and the
 // masters are woken the way a member's message wakes them. Core writes no words for the master.
 
-import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { cases } from '../db/schema-cases.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { masterVoiceOf, wakeMasters } from './master-voice.js';
-import { asksNothing, CARRIED_NOTE_BOUND_MS, ofSettledQuestion } from './master-voice-owed.js';
+import {
+  asksNothing,
+  CARRIED_NOTE_BOUND_MS,
+  ofResolvedCase,
+  ofSettledQuestion,
+} from './master-voice-owed.js';
 import { chosenReachOf, type VoicedReach } from './master-voice-reach.js';
 import type { RoomRow } from './store.js';
 import { closesCarriedNote } from './thread-answer.js';
@@ -24,15 +29,57 @@ import { closesCarriedNote } from './thread-answer.js';
  */
 const droppedByAgeBound = sql`${supportActions.output}->'dropped'->>'why' LIKE 'it waited more than % with no turn answering it'`;
 
+/**
+ * Tools whose fact is recorded for one project, `input.for` where it is not the room record's own (FB-1633):
+ * `OWNER_WAIT_TOOL`, `STALE_NOTES_TOOL`, `UNANSWERED_ASKS_TOOL`, spelled here since their modules import this one.
+ */
+const PROJECT_FACT_TOOLS = ['owner_wait_surface', 'stale_notes_escalation', 'unanswered_asks_escalation'];
+
+/** The project a core fact records, read from the fact itself; null where it names none and its words decide. */
 const noticeProject = sql<string | null>`COALESCE(
   ${supportActions.input}->'askedBy'->>'projectId',
   ${supportActions.input}->'ownerNotice'->>'projectId',
   ${supportActions.input}->'reminder'->>'projectId',
+  ${supportActions.input}->>'for',
+  CASE WHEN ${supportActions.tool} IN (${sql.join(
+    PROJECT_FACT_TOOLS.map((t) => sql`${t}`),
+    sql`, `,
+  )}) THEN ${supportActions.projectId}::text END,
   (SELECT min(p.id::text) FROM projects p
     WHERE ${supportActions.input}->>'check' = (${supportActions.input}->'ownerNotice'->>'kind') || '-' || p.slug
     HAVING count(*) = 1))`;
 
+/**
+ * Moves each fact still owed to a master other than the one of the project it records to that project's,
+ * keeping its row and its age, and wakes that master alone. One its thread answered, or whose wait the
+ * record settled, stays where it is: moving it would raise it again.
+ */
 export async function moveCheckNoticesToTheirProjects(): Promise<string[]> {
+  const misplaced = await db
+    .select({
+      id: supportActions.id,
+      roomId: supportActions.roomId,
+      thread: supportActions.thread,
+      createdAt: supportActions.createdAt,
+    })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'core'),
+        sql`${noticeProject} IS NOT NULL`,
+        sql`jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
+        sql`NOT (${supportActions.output}->'voiced'->'projects' @> jsonb_build_array(${noticeProject}))`,
+        sql`NOT ${asksNothing}`,
+        sql`NOT ${ofResolvedCase}`,
+        sql`NOT ${ofSettledQuestion}`,
+      ),
+    );
+  const ids: string[] = [];
+  for (const n of misplaced) {
+    if (!(await answeredSince(n.roomId, n.thread, n.createdAt))) ids.push(n.id);
+  }
+  if (ids.length === 0) return [];
   const moved = await db
     .update(supportActions)
     .set({
@@ -40,10 +87,7 @@ export async function moveCheckNoticesToTheirProjects(): Promise<string[]> {
     })
     .where(
       and(
-        eq(supportActions.kind, 'message_in'),
-        eq(supportActions.actorKind, 'core'),
-        sql`${noticeProject} IS NOT NULL`,
-        sql`jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
+        inArray(supportActions.id, ids),
         sql`NOT (${supportActions.output}->'voiced'->'projects' @> jsonb_build_array(${noticeProject}))`,
       ),
     )

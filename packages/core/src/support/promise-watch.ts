@@ -148,7 +148,8 @@ async function answer(
     thread: promise.thread,
     kind: 'message_in',
     actorKind: 'core',
-    input: { note },
+    // the fact is the promised issue's project's, owed to its master however the note's words read (FB-1633)
+    input: { note, ...(room.projectId === promise.projectId ? {} : { for: promise.projectId }) },
     externalId: `promise:${promise.id}`,
   });
   await insertAction({

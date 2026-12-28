@@ -31,7 +31,7 @@ import { roomAuth, threadConversationOf } from './thread.js';
 export const ASKED_TOOL = 'asked_waiting';
 
 /** The tool the digest put to the owner is recorded under. */
-const UNANSWERED_ASKS_TOOL = 'unanswered_asks_escalation';
+export const UNANSWERED_ASKS_TOOL = 'unanswered_asks_escalation';
 
 /** How long an ask waits before it reads "no answer" and is put once to the owner; it is never re-posted to the person. */
 export const ASKED_NO_ANSWER_AFTER_MS = 4 * 60 * 60_000;

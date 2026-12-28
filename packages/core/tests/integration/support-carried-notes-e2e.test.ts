@@ -12,8 +12,10 @@ import {
   carryDroppedNotesToMasters,
   moveCheckNoticesToTheirProjects,
 } from '../../src/support/master-voice-notes.js';
+import { UNANSWERED_ASKS_TOOL } from '../../src/support/master-voice-asked.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
-import { escalateStaleNotes } from '../../src/support/master-voice-stale.js';
+import { escalateStaleNotes, STALE_NOTES_TOOL } from '../../src/support/master-voice-stale.js';
+import { OWNER_WAIT_TOOL } from '../../src/support/owner-wait-surface.js';
 import { roomById } from '../../src/support/store.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
@@ -459,5 +461,112 @@ describe('ISS-2288 (FB-1526): a check notice is owed to the master of the projec
     expect(await moveCheckNoticesToTheirProjects()).toEqual([named]);
     expect((await owedTexts(C)).length).toBe(1);
     expect((await owedTexts(A)).length).toBe(1);
+  });
+});
+
+describe('ISS-2327 c5 (FB-1633): a fact recorded for a named project is owed to that project, never guessed from its words', () => {
+  let C = '';
+  let slugA = '';
+  beforeAll(async () => {
+    const [home] = await rows<{ org_id: string; slug: string }>(
+      sql`SELECT org_id, slug FROM projects WHERE id = ${A}::uuid`,
+    );
+    slugA = String(home?.slug);
+    C = (await createTestProject(w.ownerId, { orgId: String(home?.org_id), name: 'Get Content' }))
+      .id;
+    await db.execute(sql`UPDATE projects SET slug = 'getcontent' WHERE id = ${C}::uuid`);
+  });
+  // the 2026-12-27 notice: the link's address names the room's home project before the project it is for
+  const waitText = () =>
+    `A wait on the owner has stood a while, and no ask of it in this thread is on record.\n1. Approve the serp key — https://${slugA}-dev.sidcorp.co/projects/getcontent/approvals`;
+  const ownerWait = (thread: string, at: Date, extra: object = {}) =>
+    noteWith(recA, thread, waitText(), { wait: `q-${thread}`, round: 1, for: C, ...extra }, at);
+  const tool = (id: string, name: string) =>
+    db.execute(sql`UPDATE support_actions SET tool = ${name} WHERE id = ${id}::uuid`);
+  const wakesOf = async (id: string) =>
+    (
+      await rows<{ project: string }>(
+        sql`SELECT payload->>'projectId' AS project FROM pipeline_outbox WHERE type = 'roomAsk.asked' AND payload->>'askId' = ${id}`,
+      )
+    ).map((r) => r.project);
+  const misplaced = async (thread: string, at: Date) => {
+    const id = await ownerWait(thread, at);
+    await tool(id, OWNER_WAIT_TOOL);
+    await db.execute(
+      sql`UPDATE support_actions SET delivered_at = now(), output = ${JSON.stringify({ voiced: { projects: [A], basis: 'named' } })}::jsonb WHERE id = ${id}::uuid`,
+    );
+    return id;
+  };
+
+  it('owes the owner-wait notice of Technical · GetContent, a thread no master posted in, to getcontent and not to the home project', async () => {
+    await clear();
+    const id = await ownerWait('Technical · GetContent', ago(10 * MIN));
+    await tool(id, OWNER_WAIT_TOOL);
+    // a followed item's result recorded for getcontent's promise, its words naming sid-desk first
+    const promised = await noteWith(
+      recA,
+      'Technical · GetContent',
+      'sid-desk asked: getcontent ISS-9 reached production',
+      { for: C },
+      ago(9 * MIN),
+    );
+    expect((await carry()).sort()).toEqual([id, promised].sort());
+    expect((await owedTexts(C)).length).toBe(2);
+    expect(await owedTexts(A)).toEqual([]);
+    expect(await owedTexts(B)).toEqual([]);
+    expect(await wakesOf(id)).toEqual([C]);
+    expect(await wakesOf(promised)).toEqual([C]);
+  });
+
+  it('owes a notice for the room’s own project to it, whatever project its words name first', async () => {
+    await clear();
+    const id = await noteWith(
+      recA,
+      'Technical · Home',
+      'Unanswered asks of sid-desk’s room, recorded for this project',
+      { asks: ['x'] },
+      ago(10 * MIN),
+    );
+    await tool(id, UNANSWERED_ASKS_TOOL);
+    const stale = await noteWith(recA, 'Technical · Home', 'sid-desk notes past a week', {}, ago(9 * MIN));
+    await tool(stale, STALE_NOTES_TOOL);
+    expect((await carry()).length).toBe(2);
+    expect((await owedTexts(A)).length).toBe(2);
+    expect(await owedTexts(B)).toEqual([]);
+  });
+
+  it('moves a notice still owed to the wrong master to its project, keeping its age, and wakes only that master', async () => {
+    await clear();
+    const at = ago(3 * 60 * MIN);
+    const id = await misplaced('Technical · GetContent 2', at);
+    expect(await moveCheckNoticesToTheirProjects()).toEqual([id]);
+    expect(await moveCheckNoticesToTheirProjects()).toEqual([]);
+    expect(await owedTexts(A)).toEqual([]);
+    const [owed] = await roomMessagesOwed(C);
+    expect(owed?.id).toBe(id);
+    expect(owed?.createdAt.getTime()).toBe(at.getTime());
+    expect(await wakesOf(id)).toEqual([C]);
+  });
+
+  it('leaves a misplaced notice already answered in its thread, or one whose question was settled, where it is, raising nobody', async () => {
+    await clear();
+    const answeredId = await misplaced('Technical · GetContent 3', ago(3 * 60 * MIN));
+    await answered(recA, 'Technical · GetContent 3', 'master_post', ago(2 * 60 * MIN));
+    const settledId = await misplaced('Technical · GetContent 4', ago(3 * 60 * MIN));
+    const [q] = await rows<{ id: string }>(
+      sql`INSERT INTO agent_questions (id, project_id, status, blocker_kind, steps, about)
+          VALUES (gen_random_uuid(), ${C}::uuid, 'answered', 'human', '[]'::jsonb, '{}'::jsonb) RETURNING id`,
+    );
+    await db.execute(
+      sql`UPDATE support_actions SET input = jsonb_set(input, '{wait}', to_jsonb(${String(q?.id)}::text)) WHERE id = ${settledId}::uuid`,
+    );
+    const resolved = await caseIn('resolved');
+    const caseId = await misplaced('Technical · GetContent 5', ago(3 * 60 * MIN));
+    await db.execute(
+      sql`UPDATE support_actions SET input = jsonb_set(input, '{wait}', to_jsonb(${`case:${resolved}`}::text)) WHERE id = ${caseId}::uuid`,
+    );
+    expect(await moveCheckNoticesToTheirProjects()).toEqual([]);
+    expect(await owedTexts(C)).toEqual([]);
+    for (const id of [answeredId, settledId, caseId]) expect(await wakesOf(id)).toEqual([]);
   });
 });
