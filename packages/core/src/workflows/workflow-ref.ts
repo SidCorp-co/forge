@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import type { MiddlewareHandler } from 'hono';
 import { db } from '../db/client.js';
 import { projectWorkflows } from '../db/schema-workflows.js';
+import type { AuthVars } from '../middleware/auth.js';
 import { notFound } from '../middleware/route-errors.js';
 import { requireDeclaredOn } from '../permissions/index.js';
 
@@ -26,26 +27,21 @@ export async function workflowIdOf(
   return row.id;
 }
 
-type ParamReq = {
-  valid(target: 'param'): Record<string, string>;
-  addValidatedData(target: 'param', data: Record<string, string>): void;
-};
-
 /**
  * After a path validator that took `key` as a uuid or a flow: the handler reads the id, so every
  * workflow call answers alike whichever of the two it was named by.
  */
-export function flowResolved(key = 'workflow', project = 'id'): MiddlewareHandler {
+export function flowResolved(
+  key = 'workflow',
+  project = 'id',
+): MiddlewareHandler<{ Variables: AuthVars }> {
   return async (c, next) => {
-    const req = c.req as unknown as ParamReq;
-    const param = req.valid('param');
+    const param: Record<string, string> = c.req.param();
     const ref = param[key];
     const projectId = param[project];
     if (ref !== undefined && projectId !== undefined && !UUID.test(ref)) {
-      req.addValidatedData('param', {
-        ...param,
-        [key]: await workflowIdOf(projectId, ref, c.get('userId') as string),
-      });
+      const id = await workflowIdOf(projectId, ref, c.get('userId'));
+      c.req.addValidatedData('param', { ...param, [key]: id });
     }
     await next();
   };
