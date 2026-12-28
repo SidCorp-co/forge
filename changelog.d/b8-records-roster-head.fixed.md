@@ -1,1 +1,0 @@
-**A recorded release can be judged at the head its page shows.** Roster judgement compares the head the release page names, and a recorded release keeps its roster, so it is no longer refused `ROSTER_NOT_RELEASE_HEAD`.
