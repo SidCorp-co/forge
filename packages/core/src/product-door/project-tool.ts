@@ -169,6 +169,10 @@ const CARDS = {
         when: 'a design counts and you do not know why',
         do: 'read its touchedBy: the landed issues that changed it after its last update',
       },
+      {
+        when: 'a design counts but its touching issue changed none of its steps',
+        do: 'clear it by an act the designs group’s clearedBy names, never by a revision nobody needed',
+      },
     ],
     practice: ['A group’s count is the status figure; more.next reads the rest of a long group.'],
     example: { projectId: '<project uuid>', group: 'issues', limit: 20 },

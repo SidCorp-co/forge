@@ -9,6 +9,7 @@ import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js'
 import { unlinkBuildAs } from './build-unlink.js';
 import { answerDesign, writeView } from './design-write-answer.js';
 import { WRITE } from './route-declarations.js';
+import { flowResolved } from './workflow-ref.js';
 
 export const buildUnlinkRoutes = new Hono<{ Variables: AuthVars }>();
 
@@ -16,9 +17,10 @@ buildUnlinkRoutes.delete(
   '/:id/workflows/:workflow/builds',
   zValidator(
     'param',
-    z.object({ id: z.uuid(), workflow: z.uuid() }),
-    invalid('invalid path: the project and the workflow are uuids'),
+    z.object({ id: z.uuid(), workflow: z.string().trim().min(1).max(200) }),
+    invalid('invalid path: a project uuid and a workflow uuid or flow'),
   ),
+  flowResolved(),
   writeView,
   WRITE,
   strictBody(

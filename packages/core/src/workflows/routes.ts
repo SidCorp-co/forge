@@ -22,11 +22,10 @@ import { decideDesignAs, linkBuildAs, proposeDesign, withdrawDesignAs } from './
 import { answerDesign, writeView } from './design-write-answer.js';
 import { readWorkflowHealthAs } from './health-read.js';
 import { listWorkflowsWithHealthAs } from './listed.js';
-import { WRITE_OBSERVATION_SHAPE, writeObservationSchema } from './observation-schema.js';
-import { listObservations, observationAs, writeObservation } from './observations.js';
+import { observationRoutes, workflowRefParam } from './observation-routes.js';
 import { designReadOf, workflowSummaryOf } from './projection.js';
 import { createBodyOf, type IgnoredField, ignoredByWrite, readBackOf } from './read-back.js';
-import { DESIGN, DESIGN_APPROVER, OBSERVATION_WRITE, READ, WRITE } from './route-declarations.js';
+import { DESIGN, DESIGN_APPROVER, READ, WRITE } from './route-declarations.js';
 import {
   createWorkflow,
   readWorkflowAs,
@@ -37,7 +36,9 @@ import {
 } from './service.js';
 import { readSystemGraphAs } from './system-graph-read.js';
 import { projectTemplateRoutes } from './template-routes.js';
+import { unchangedRoutes } from './unchanged-routes.js';
 import { viewerActs } from './viewer-acts.js';
+import { flowResolved } from './workflow-ref.js';
 
 export const workflowRoutes = new Hono<{ Variables: AuthVars }>();
 
@@ -53,6 +54,8 @@ for (const path of [
 // a project's own templates, merged with the built-ins, behind its access (template-routes.ts)
 workflowRoutes.route('/', projectTemplateRoutes);
 workflowRoutes.route('/', buildUnlinkRoutes);
+workflowRoutes.route('/', unchangedRoutes);
+workflowRoutes.route('/', observationRoutes);
 
 const idParam = zValidator(
   'param',
@@ -62,9 +65,10 @@ const idParam = zValidator(
 
 const workflowParam = zValidator(
   'param',
-  z.object({ id: z.uuid(), workflow: z.uuid() }),
-  invalid('invalid path: the project and the workflow are uuids'),
+  z.object({ id: z.uuid(), workflow: z.string().trim().min(1).max(200) }),
+  invalid('invalid path: a project uuid and a workflow uuid or flow'),
 );
+const byFlow = flowResolved();
 
 const envelope = zValidator('json', z.unknown());
 
@@ -146,41 +150,56 @@ workflowRoutes.get('/:id/workflows', idParam, READ, listView, async (c) => {
   });
 });
 
-workflowRoutes.get('/:id/workflows/:workflow', workflowParam, READ, headQuery, async (c) => {
-  const { id, workflow } = c.req.valid('param');
-  return c.json(
-    await egressForRequest(
-      c.get('agency'),
-      id,
-      'design',
-      await readWorkflowAs(c.get('userId'), id, workflow),
-      `workflow ${workflow}`,
-    ),
-  );
-});
+workflowRoutes.get(
+  '/:id/workflows/:workflow',
+  workflowParam,
+  byFlow,
+  READ,
+  headQuery,
+  async (c) => {
+    const { id, workflow } = c.req.valid('param');
+    return c.json(
+      await egressForRequest(
+        c.get('agency'),
+        id,
+        'design',
+        await readWorkflowAs(c.get('userId'), id, workflow),
+        `workflow ${workflow}`,
+      ),
+    );
+  },
+);
 
-workflowRoutes.put('/:id/workflows/:workflow', workflowParam, DESIGN, envelope, async (c) => {
-  const { id, workflow } = c.req.valid('param');
-  const body = readBackOf(c.req.valid('json'), workflow);
-  if (!body.ok) return refused(c, body.refusals, 'WORKFLOW_REFUSED');
-  return answer(
-    c,
-    await updateWorkflow({
-      projectId: id,
-      id: workflow,
-      writer: writerOf(c),
-      baseRevision: body.baseRevision,
-      raw: body.document,
-      issue: body.issue,
-      why: body.why,
-    }),
-    body.ignored,
-  );
-});
+workflowRoutes.put(
+  '/:id/workflows/:workflow',
+  workflowParam,
+  byFlow,
+  DESIGN,
+  envelope,
+  async (c) => {
+    const { id, workflow } = c.req.valid('param');
+    const body = readBackOf(c.req.valid('json'), workflow);
+    if (!body.ok) return refused(c, body.refusals, 'WORKFLOW_REFUSED');
+    return answer(
+      c,
+      await updateWorkflow({
+        projectId: id,
+        id: workflow,
+        writer: writerOf(c),
+        baseRevision: body.baseRevision,
+        raw: body.document,
+        issue: body.issue,
+        why: body.why,
+      }),
+      body.ignored,
+    );
+  },
+);
 
 workflowRoutes.get(
   '/:id/workflows/:workflow/design',
   workflowParam,
+  byFlow,
   READ,
   designView,
   async (c) => {
@@ -217,6 +236,7 @@ const graphQuery = zValidator(
 workflowRoutes.get(
   '/:id/workflows/:workflow/system-graph',
   workflowParam,
+  byFlow,
   READ,
   graphQuery,
   async (c) => {
@@ -237,6 +257,7 @@ workflowRoutes.get(
 workflowRoutes.post(
   '/:id/workflows/:workflow/design/propose',
   workflowParam,
+  byFlow,
   writeView,
   DESIGN,
   strictBody(
@@ -261,6 +282,7 @@ workflowRoutes.post(
 workflowRoutes.post(
   '/:id/workflows/:workflow/design/decision',
   workflowParam,
+  byFlow,
   writeView,
   DESIGN_APPROVER,
   strictBody(
@@ -293,6 +315,7 @@ workflowRoutes.post(
 workflowRoutes.post(
   '/:id/workflows/:workflow/design/withdraw',
   workflowParam,
+  byFlow,
   writeView,
   DESIGN,
   strictBody(
@@ -319,6 +342,7 @@ workflowRoutes.post(
 workflowRoutes.get(
   '/:id/workflows/:workflow/design/repins',
   workflowParam,
+  byFlow,
   READ,
   noQuery,
   async (c) => {
@@ -338,6 +362,7 @@ workflowRoutes.get(
 workflowRoutes.post(
   '/:id/workflows/:workflow/design/repins',
   workflowParam,
+  byFlow,
   DESIGN_APPROVER,
   strictBody(
     z.strictObject({
@@ -367,6 +392,7 @@ workflowRoutes.post(
 workflowRoutes.post(
   '/:id/workflows/:workflow/builds',
   workflowParam,
+  byFlow,
   writeView,
   WRITE,
   strictBody(
@@ -393,70 +419,6 @@ workflowRoutes.post(
       'link_build',
       c.req.valid('query').view,
     );
-  },
-);
-
-const workflowRefParam = zValidator(
-  'param',
-  z.object({ id: z.uuid(), workflow: z.string().trim().min(1).max(200) }),
-  invalid('invalid path: a project uuid and a workflow uuid or flow'),
-);
-
-workflowRoutes.post(
-  '/:id/workflows/:workflow/observations',
-  workflowRefParam,
-  OBSERVATION_WRITE,
-  strictBody(writeObservationSchema, WRITE_OBSERVATION_SHAPE),
-  async (c) => {
-    const { id, workflow } = c.req.valid('param');
-    const outcome = await writeObservation({
-      projectId: id,
-      workflow,
-      writer: writerOf(c),
-      write: c.req.valid('json'),
-    });
-    if (!outcome.ok) return refused(c, outcome.refusals, 'WORKFLOW_REFUSED');
-    return c.json({ observation: outcome.observation }, outcome.created ? 201 : 200);
-  },
-);
-
-workflowRoutes.get(
-  '/:id/workflows/:workflow/observations',
-  workflowRefParam,
-  READ,
-  noQuery,
-  async (c) => {
-    const { id, workflow } = c.req.valid('param');
-    return c.json(await listObservations(id, workflow));
-  },
-);
-
-workflowRoutes.get(
-  '/:id/workflows/:workflow/observations/:at',
-  zValidator(
-    'param',
-    z.object({
-      id: z.uuid(),
-      workflow: z.string().trim().min(1).max(200),
-      at: z.string().trim().min(1).max(64),
-    }),
-    invalid(
-      'invalid path: a project uuid, a workflow uuid or flow, and latest, a commit sha or an observation id',
-    ),
-  ),
-  READ,
-  noQuery,
-  async (c) => {
-    const { id, workflow, at } = c.req.valid('param');
-    return c.json({
-      observation: await egressForRequest(
-        c.get('agency'),
-        id,
-        'design',
-        await observationAs(id, workflow, at),
-        `workflow ${workflow} observation ${at}`,
-      ),
-    });
   },
 );
 

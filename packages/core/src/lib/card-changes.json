@@ -889,6 +889,11 @@
     "on": "2026-11-16",
     "by": "ISS-1251"
   },
+  "POST /api/projects/:id/workflows/:workflow/unchanged": {
+    "hash": "4d7f402fbf71d213",
+    "on": "2026-12-28",
+    "by": "ISS-2289"
+  },
   "POST /api/projects/:projectId/cleanup-reports": {
     "hash": "6a299cad1862f184",
     "on": "2026-11-17",
@@ -1645,9 +1650,9 @@
     "by": "ISS-1251"
   },
   "project.product_debt": {
-    "hash": "e7da613ffdc35da6",
-    "on": "2026-12-27",
-    "by": "ISS-2336"
+    "hash": "60299229c4a8d55b",
+    "on": "2026-12-28",
+    "by": "ISS-2289"
   },
   "project.sheet": {
     "hash": "f8009b9378ef981f",

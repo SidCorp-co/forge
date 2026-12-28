@@ -12,6 +12,7 @@ import { refused } from '../lib/refusal.js';
 import { holdChatWrite } from '../middleware/chat-write-hold.js';
 import { strictBody } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
+import { flowResolved, workflowIdOf } from '../workflows/index.js';
 import { linkContract, unlinkContract } from './contract-links.js';
 import { putCriterionSteps } from './criterion-steps.js';
 import { linkIssue, linkWorkflow, unlinkIssue, unlinkWorkflow } from './issue-links.js';
@@ -100,19 +101,20 @@ requirementLinkRoutes.post(
   viewQuery,
   requiresOnParam('project.write', 'id'),
   strictBody(
-    z.strictObject({ workflowId: z.uuid() }),
-    '{ workflowId } names a workflow of this project',
+    z.strictObject({ workflowId: z.string().trim().min(1).max(200) }),
+    '{ workflowId } names a workflow of this project, by its uuid or its flow name',
   ),
   holdChatWrite('requirement_link'),
   async (c) => {
     const { id, req } = c.req.valid('param');
+    const actor = actorOf(c);
     return answerLink(
       c,
       await linkWorkflow({
         projectId: id,
         ref: req,
-        actor: actorOf(c),
-        workflowId: c.req.valid('json').workflowId,
+        actor,
+        workflowId: await workflowIdOf(id, c.req.valid('json').workflowId, actor.userId),
       }),
       'link_design',
       c.req.valid('query').view,
@@ -170,7 +172,8 @@ requirementLinkRoutes.delete(
 
 requirementLinkRoutes.delete(
   '/:id/requirements/:req/workflows/:workflowId',
-  reqAnd({ workflowId: z.uuid() }, ' and a workflow uuid'),
+  reqAnd({ workflowId: z.string().trim().min(1).max(200) }, ' and a workflow uuid or flow'),
+  flowResolved('workflowId'),
   viewQuery,
   requiresOnParam('project.write', 'id'),
   holdChatWrite('requirement_link'),
