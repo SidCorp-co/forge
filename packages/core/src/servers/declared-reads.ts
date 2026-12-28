@@ -28,7 +28,11 @@ const HOW_TO_DECLARE =
 const WRITES_WHY =
   'the exec door does not read this argv as read-only, and a declared read never waits for an approval; a command that writes is ordered as an exec, which waits for a person (REQ-126)';
 
-type ReadFault = { code: 'SERVICE_READ_WRITES' | 'SERVICE_READ_REFUSED'; path: string; detail: string };
+type ReadFault = {
+  code: 'SERVICE_READ_WRITES' | 'SERVICE_READ_REFUSED';
+  path: string;
+  detail: string;
+};
 
 const paramsOf = (read: ServerDeclaredRead) => ({
   ...(read.target ? { target: read.target } : {}),
@@ -43,10 +47,10 @@ async function declaredOf(projectId: string): Promise<ServerDeclaredRead[]> {
 /** Why each declared read cannot stand, checked when the project document is written. */
 export async function serviceReadFaults(
   projectId: string,
-  reads: readonly ServerDeclaredRead[],
+  document: { serviceReads?: readonly ServerDeclaredRead[] | undefined },
 ): Promise<ReadFault[]> {
   const out: ReadFault[] = [];
-  for (const [i, read] of reads.entries()) {
+  for (const [i, read] of (document.serviceReads ?? []).entries()) {
     const at = `/serviceReads/${i}`;
     if (execPathOf(read.command) !== 'read') {
       out.push({
@@ -72,7 +76,9 @@ export async function serviceReadFaults(
 }
 
 /** The reads a project declares: name, service and what it reads, never the argv. */
-export async function listDeclaredReads(projectId: string): Promise<ServerDeclaredReadListResponse> {
+export async function listDeclaredReads(
+  projectId: string,
+): Promise<ServerDeclaredReadListResponse> {
   const reads: ServerDeclaredReadView[] = (await declaredOf(projectId)).map((r) => ({
     name: r.name,
     server: r.server,
@@ -110,7 +116,11 @@ export async function runServiceRead(
     return {
       ok: false,
       refusals: [
-        { code: 'SERVER_READ_WRITES', path: '/name', detail: `${name}: ${WRITES_WHY}. Nothing ran.` },
+        {
+          code: 'SERVER_READ_WRITES',
+          path: '/name',
+          detail: `${name}: ${WRITES_WHY}. Nothing ran.`,
+        },
       ],
     };
   }

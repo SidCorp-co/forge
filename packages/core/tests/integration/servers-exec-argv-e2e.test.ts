@@ -183,7 +183,11 @@ describe('every run keeps its exit code as its own field, read back afterwards (
   });
 
   it('a failed exec reads its exit code as a number, not only inside its result text', async () => {
-    const row = await ran({ ok: false, exitCode: 2, result: 'exec in api-0 exited 2: no such file' });
+    const row = await ran({
+      ok: false,
+      exitCode: 2,
+      result: 'exec in api-0 exited 2: no such file',
+    });
     expect(row).toMatchObject({ state: 'failed', exitCode: 2 });
   });
 

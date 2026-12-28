@@ -80,7 +80,7 @@ interface ProjectConfigPorts {
   /** Why a declared service read cannot stand: one that would write, or a service not the project's own (servers). */
   serviceReadFaults(
     projectId: string,
-    reads: readonly ServerDeclaredRead[],
+    document: { serviceReads?: readonly ServerDeclaredRead[] | undefined },
   ): Promise<ApiRefusal[]>;
   serversHeld(projectId: string): Promise<{ name: string; environment: string }[]>;
   askOf(

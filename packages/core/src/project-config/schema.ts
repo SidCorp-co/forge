@@ -14,10 +14,7 @@ import { SCHEMA_BASE } from '@forge/contracts/project-config';
 import { REQUIREMENT_READINESS_GATES } from '@forge/contracts/requirements';
 import { opsProgramSchema, scriptOpsSecretsSchema } from '@forge/contracts/script-sandbox';
 import { securityConfigSchema } from '@forge/contracts/security';
-import {
-  SERVER_DECLARED_READ_LIMITS,
-  serverDeclaredReadSchema,
-} from '@forge/contracts/servers';
+import { SERVER_DECLARED_READ_LIMITS, serverDeclaredReadSchema } from '@forge/contracts/servers';
 import { stewardPolicySchema } from '@forge/contracts/steward-runtime';
 import { supportApiBindingConfigSchema } from '@forge/contracts/support';
 import { rocketchatBindingTargetShape } from '@forge/contracts/support-channel';
