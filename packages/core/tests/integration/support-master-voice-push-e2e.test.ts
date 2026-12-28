@@ -200,8 +200,10 @@ describe('the context handed to a voiced master with a message', () => {
     );
     expect(JSON.stringify(wrong.body)).toContain('SUPPORT_MESSAGE_UNKNOWN');
   });
+});
 
-  it('reads the room tree of a thread once for all the placed messages it hands, not once a message (ISS-2304)', async () => {
+describe('the reads behind the context an owed read hands (ISS-2304)', () => {
+  it('reads the room tree of a thread once for all the placed messages it hands, not once a message', async () => {
     const thread = 'tTree';
     for (let i = 0; i < 5; i++) await seed({ thread, text: `tree ${i}`, at: ago((40 - i) * MIN) });
     const [c] = await rows<{ id: string }>(
