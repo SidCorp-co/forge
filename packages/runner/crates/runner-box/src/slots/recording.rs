@@ -18,6 +18,10 @@ impl Boxes {
     /// recording that runs already is not started twice; one not running is not stopped.
     pub(crate) async fn set_recording(&self, id: &str, on: bool) -> Value {
         let now = || record::iso(std::time::SystemTime::now());
+        let Some(owner) = self.recorder(id) else {
+            return recording_failed(&format!("box {id} is not running on this device"));
+        };
+        let _own = owner.lock().await;
         let Some((running, clock, was)) = self
             .slots()
             .get(id)
@@ -60,7 +64,7 @@ impl Boxes {
     }
 
     /// A span's mark. A span begun with the box not recording starts its recording before the
-    /// start's mark, and the end of the span that began it stops it after the end's (ISS-1321).
+    /// start's mark; the end of the span that began it stops it before the end's (ISS-2340).
     pub(super) async fn mark(&self, f: frames::Mark) {
         if !self.slots().contains_key(&f.box_id) {
             return tracing::warn!("[box] {}: a mark on a box not held here", f.box_id);
@@ -78,13 +82,17 @@ impl Boxes {
             f.criterion,
             f.edge
         );
+        let stopped = if f.edge == "end" && f.recording.as_deref() == Some("stop") {
+            Some(self.set_recording(&f.box_id, false).await)
+        } else {
+            None
+        };
         self.report(
             &f.box_id,
             json!({ "kind": "mark", "spanId": f.span_id, "edge": f.edge, "offsetMs": offset }),
         )
         .await;
-        if f.edge == "end" && f.recording.as_deref() == Some("stop") {
-            let r = self.set_recording(&f.box_id, false).await;
+        if let Some(r) = stopped {
             self.report(&f.box_id, r).await;
         }
     }
@@ -137,6 +145,11 @@ impl Boxes {
         dir: &Path,
         from_ms: u64,
     ) -> Result<((PathBuf, std::time::SystemTime), record::Clock), String> {
+        let owner = self.recorder(id);
+        let _own = match &owner {
+            Some(o) => Some(o.lock().await),
+            None => None,
+        };
         let slot = self.slots().get(id).map(|s| (s.clock, s.recording));
         let mut clock = slot
             .map(|(c, _)| c)

@@ -107,6 +107,7 @@ pub(super) fn plant_browser(b: &Boxes, root: &Scratch, id: &str, port: u16) -> P
             held: watch::channel(false).0,
             clock: record::Clock::started_now(),
             recording: false,
+            recorder: Default::default(),
             warm: false,
             closing: false,
             attach: None,

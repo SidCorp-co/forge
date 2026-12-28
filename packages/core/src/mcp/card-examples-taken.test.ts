@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/src/mcp/cards.ts
 // @direct-test-of packages/core/src/issues/cards.ts
 // @direct-test-of packages/core/src/feedback/cards.ts
+// @direct-test-of packages/core/src/boxes/tool.ts
 // ISS-2286: an example a card teaches is one its door takes, and describe asks no argument the door does not.
 
 import { readFileSync } from 'node:fs';
@@ -15,6 +16,7 @@ import { AFFORDANCE_CARDS } from '../prompt/index.js';
 import { actionCatalog } from './action-catalog.js';
 import { servedDoorCatalog } from './door-catalog.js';
 import { mcpTools } from './server.js';
+import { REST_TWINS } from './twins.js';
 
 const UUID = '11111111-1111-4111-8111-111111111111';
 const filled = (v: unknown): unknown =>
@@ -78,6 +80,31 @@ describe('every card example is a call its door takes (ISS-2286)', () => {
       if (why) wrong.push(`${card.id}: ${why}`);
     }
     expect([...new Set(wrong)]).toEqual([]);
+  });
+
+  it('a card names its REST twin an example that twin takes: every REST example, and every box card (ISS-2340)', () => {
+    const api = JSON.parse(
+      readFileSync(new URL('../../contracts/forge-api.openapi.json', import.meta.url), 'utf8'),
+    );
+    const wrong: string[] = [];
+    let boxTwins = 0;
+    for (const e of actions.values()) {
+      const box = e.id.startsWith('box.');
+      const shown = e.card?.restExample ?? (box ? e.card?.example : undefined);
+      if (!shown) continue;
+      for (const twin of REST_TWINS[e.id] ?? []) {
+        const [method = '', path = ''] = twin.split(' ');
+        const body =
+          api.paths[path.replace(/:(\w+)/g, '{$1}')]?.[method.toLowerCase()]?.requestBody
+            ?.content?.['application/json']?.schema;
+        if (!body) continue;
+        if (box) boxTwins += 1;
+        const why = judge({ ...body, components: api.components }, filled(shown));
+        if (why) wrong.push(`${e.id} over ${twin}: ${why}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(boxTwins, 'open, act, attach, sign_in, span, record and close').toBe(7);
   });
 
   it('a card shared with a REST door whose body differs shows that door its own example', async () => {

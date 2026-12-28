@@ -1,0 +1,1 @@
+**A Box span's clip is cut from that span's recording again.** Ending a span and cutting its clip no longer stop the recorder at once, and a recording with no picture at the span's start says so plainly.

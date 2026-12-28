@@ -176,6 +176,7 @@ pub async fn cut(
         "-t".into(),
         secs(length),
     ];
+    let still = still_of(ffmpeg, &[secs(start)], recording, &still_path).await?;
     let clip = encode(ffmpeg, &input, &clip_path, max_bytes, CUT_WITHIN).await?;
     if clip.len() as u64 > max_bytes {
         return Err(format!(
@@ -183,7 +184,6 @@ pub async fn cut(
             clip.len()
         ));
     }
-    let still = still_of(ffmpeg, &[secs(start)], recording, &still_path).await?;
     Ok(Cut { clip, still })
 }
 
@@ -283,7 +283,7 @@ async fn encode(
     Ok(clip)
 }
 
-/// The frame at `seek` (none: the first) of `recording`, as a png at `out`.
+/// The frame at `seek` (none: the first) of `recording`, as a png at `out`; none written is said.
 async fn still_of(
     ffmpeg: &Path,
     seek: &[String],
@@ -302,7 +302,15 @@ async fn still_of(
         out.to_string_lossy().into_owned(),
     ]);
     ffmpeg_run(ffmpeg, &args, CUT_WITHIN).await?;
-    std::fs::read(out).map_err(|e| format!("the still: {e}"))
+    match std::fs::read(out) {
+        Ok(png) if !png.is_empty() => Ok(png),
+        _ => Err(match seek.first() {
+            Some(at) => format!(
+                "the recording holds no picture at the span's start, {at} s into it: it ends before the span began, so no clip was cut"
+            ),
+            None => "the recording holds no picture at all, so no clip was cut".to_string(),
+        }),
+    }
 }
 
 fn secs(d: Duration) -> String {

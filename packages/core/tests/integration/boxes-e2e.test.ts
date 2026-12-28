@@ -433,7 +433,7 @@ describe('a box opened for a person (ISS-1315)', () => {
 });
 
 describe("a criterion's span becomes its evidence", () => {
-  it('cuts the span into a clip and still attached to the issue under the criterion', async () => {
+  it('cuts the span into a clip and still attached to the issue, which a verdict rests on', async () => {
     const id = await runningBox(2);
     const start = await say('agent', 'POST', `/api/boxes/${id}/spans`, {
       criterion: 2,
@@ -462,12 +462,8 @@ describe("a criterion's span becomes its evidence", () => {
     });
 
     const form = new FormData();
-    form.set(
-      'clip',
-      new File([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01])], 'c.webm', {
-        type: 'video/webm',
-      }),
-    );
+    const clip = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01]);
+    form.set('clip', new File([clip], 'c.webm', { type: 'video/webm' }));
     form.set(
       'still',
       new File([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00])], 's.png', {
@@ -495,5 +491,38 @@ describe("a criterion's span becomes its evidence", () => {
         { id: body.span.stillAttachmentId, name: `${short}.png`, mime: 'image/png' },
       ].sort((a, b) => (String(a.name) < String(b.name) ? -1 : 1)),
     );
+
+    await db.execute(sql`
+      INSERT INTO issue_criteria (issue_id, n, statement, position)
+      VALUES (${issueId}, 2, 'Points redeem at the counter', 0)`);
+    await db.execute(sql`
+      INSERT INTO issue_designs (issue_id, project_id, revision, modules, contracts, recorded_by)
+      SELECT id, project_id, 1, '{}', '{}', created_by_id FROM issues WHERE id = ${issueId}`);
+    await db.execute(sql`
+      INSERT INTO issue_design_criteria (criterion_id, issue_id, criterion_class, proof)
+      SELECT id, issue_id, 'observable', 'seen on a box' FROM issue_criteria WHERE issue_id = ${issueId}`);
+    const verdict = (evidence: string[]) =>
+      say('agent', 'POST', `/api/issues/${issueId}/verdicts`, {
+        criterion: 2,
+        verdict: 'pass',
+        reason: 'Redeemed 40 points at the counter; the balance read 60',
+        identity: { kind: 'commit', sha: '0d91ae7c74f70295ede115463b17559e650b5207' },
+        evidence,
+        probe: {
+          kind: 'request',
+          request: { method: 'GET', path: '/counter', as: 'anonymous' },
+          expect: { status: 200, bodyIncludes: ['Redeem'] },
+        },
+      });
+    const bare = await verdict(['the counter page']);
+    expect(bare.json.code, JSON.stringify(bare.json)).toBe('VERDICT_CLIP_REQUIRED');
+    const cited = await verdict([`${short}.webm`]);
+    expect(cited.status, JSON.stringify(cited.json)).toBe(201);
+    const played = await app.request(`/api/attachments/${body.span.clipAttachmentId}/download`, {
+      headers: { Authorization: `Bearer ${deviceToken}`, 'X-Forge-Lifecycle': '10' },
+    });
+    expect(played.status).toBe(200);
+    expect(played.headers.get('content-type')).toContain('video/webm');
+    expect(Buffer.from(await played.arrayBuffer())).toEqual(clip);
   });
 });
