@@ -16,7 +16,6 @@ interface ReachRow {
 
 export async function boundRidsOf(projectId: string): Promise<string[]> {
   const rooms = await heldRoomsOfProject(projectId);
-  // each room read side by side (ISS-2304 r11)
   const bound = await Promise.all(rooms.map((room) => roomIsBound(room)));
   return [...new Set(rooms.filter((_, i) => bound[i]).map((room) => room.rid))];
 }

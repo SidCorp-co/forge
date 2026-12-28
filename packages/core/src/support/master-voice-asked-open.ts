@@ -61,7 +61,6 @@ export async function openAsksOutsideOwed(
     seen.add(m.of);
     return true;
   });
-  // each ask read side by side: one after another, every read waited behind the whole owed read (ISS-2304 r11)
   const read = await Promise.all(
     fresh.map(async (m): Promise<OpenAskOutsideOwed | null> => {
       if (await answeredSince({ ...m, projectId })) return null;

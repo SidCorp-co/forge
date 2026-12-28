@@ -5,8 +5,8 @@
 // @direct-test-of packages/core/src/support/master-voice-owed.ts
 // @direct-test-of packages/core/src/support/own-threads.ts
 // @direct-test-of packages/core/src/support/owed-reach.ts
-// ISS-2304 r11: on forge-dev each statement of the owed read waits ~100 ms for a connection, so a part
-// sending its reads one after another ends last; the room asks' steps must not grow with the asks open.
+// @direct-test-of packages/core/src/support/owner-wait-day.ts
+// ISS-2304 r11: each step of the owed read answers behind every part beside it, so a room part sends side by side what rests on one answer.
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,7 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { ASKED_TOOL } from '../../src/support/master-voice-asked.js';
+import { OWNER_WAIT_TOOL } from '../../src/support/owner-wait-surface.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import { statementDepths } from '../helpers/statement-depth.js';
@@ -27,6 +28,7 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 240_000 });
 
 const ASKS = 8;
 const ROOM_ASKS_STEPS = 8;
+const OWNER_WAITS_STEPS = 2;
 
 const w = new SupportWorld();
 let roomId = '';
@@ -50,6 +52,14 @@ beforeAll(async () => {
 
 afterAll(() => w.stop());
 
+async function partSteps(part: string): Promise<number> {
+  const d = await statementDepths(async () => {
+    const res = await api(w.owner, 'GET', `/api/projects/${w.projectId}/masters/owed`);
+    expect(res.status, JSON.stringify(res.body).slice(0, 400)).toBe(200);
+  }, 50);
+  return d.parts.get(part) ?? 0;
+}
+
 async function roomAsksSteps(): Promise<{ steps: number; asks: number }> {
   let asks = 0;
   const d = await statementDepths(async () => {
@@ -60,7 +70,7 @@ async function roomAsksSteps(): Promise<{ steps: number; asks: number }> {
   return { steps: d.parts.get('owed-room-asks') ?? 0, asks };
 }
 
-describe("the room asks of a master's owed read", () => {
+describe("the room parts of a master's owed read", () => {
   it('reads every open ask side by side, its steps the same for one ask as for many', async () => {
     await db.execute(sql`
       INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
@@ -74,5 +84,15 @@ describe("the room asks of a master's owed read", () => {
       many.steps,
       `the room asks took ${many.steps} steps for ${ASKS} open asks`,
     ).toBeLessThanOrEqual(ROOM_ASKS_STEPS);
+  });
+
+  it('reads the project and its document beside the owner waits it surfaced, never a step after them', async () => {
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+      VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'th-wait', 'reply', 'core', ${OWNER_WAIT_TOOL},
+              jsonb_build_object('wait', 'question:none', 'for', ${w.projectId}::text),
+              now() - interval '2 days')`);
+    const steps = await partSteps('owed-owner-waits');
+    expect(steps, `the owner waits took ${steps} steps`).toBeLessThanOrEqual(OWNER_WAITS_STEPS);
   });
 });

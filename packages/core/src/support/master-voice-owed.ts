@@ -124,7 +124,6 @@ export const roomMessagesOwed = async (
   const placedOnIt = sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text) OR ${placedTreeOn(projectId)})`;
   // a message of the project's own recorded thread stays owed here when the receiver placed it on another project alone (ISS-2227);
   // the thread's rooms include a shared room another project holds
-  // the thread and the bound rooms read side by side, each a wave behind the whole owed read (ISS-2304 r11)
   const [ownThreads, bound] = await Promise.all([ownThreadsOf(projectId), boundRidsOf(projectId)]);
   const own = ownThreads.map(
     (t) => sql`(${supportRooms.rid} = ${t.rid} AND ${supportActions.thread} = ${t.thread})`,
@@ -190,7 +189,6 @@ async function nameProjects(names: Map<string, string>): Promise<void> {
   for (const n of named) names.set(n.id, n.name);
 }
 
-/** What answers a thread of these rooms after `since`: a post, a settle, a carried note's close. */
 function answersAfter(rids: string[], since: Date | undefined) {
   return Promise.resolve(
     db
@@ -278,8 +276,6 @@ async function owedRead(
     )
     .orderBy(asc(supportActions.createdAt));
   signal?.throwIfAborted();
-  // the answers rest on the rows' rooms and times alone: sent beside the reach, never a wave after it,
-  // where it waited behind the whole owed read (ISS-2304 r11)
   const answersRead =
     rows.length === 0
       ? null
@@ -344,7 +340,6 @@ async function owedRead(
   const keep = new Set<string>();
   signal?.throwIfAborted();
   const shown = new Set(unanswered.filter((m) => m.other).map((m) => m.id));
-  // each room's persons read side by side (ISS-2304 r11)
   const readings = await Promise.all(
     [...new Set(unanswered.map((m) => m.rid))].map((rid) =>
       personsReading(

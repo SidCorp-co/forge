@@ -28,6 +28,15 @@ export async function ownerWaitsPastADay(
   projectId: string,
   now: Date = new Date(),
 ): Promise<OwnerWaitPastADay[]> {
+  const projectRead = Promise.resolve(
+    db
+      .select({ slug: projects.slug, owner: projects.createdBy })
+      .from(projects)
+      .where(eq(projects.id, projectId)),
+  );
+  const documentRead = readProjectDocument(projectId);
+  projectRead.catch(() => undefined);
+  documentRead.catch(() => undefined);
   const surfacedAll = await db
     .select({
       row: supportActions.id,
@@ -49,12 +58,9 @@ export async function ownerWaitsPastADay(
       ),
     );
   if (surfacedAll.length === 0) return [];
-  const [project] = await db
-    .select({ slug: projects.slug, owner: projects.createdBy })
-    .from(projects)
-    .where(eq(projects.id, projectId));
+  const [project] = await projectRead;
   if (!project) return [];
-  const decider = (await readProjectDocument(projectId))?.document.productDecider?.userId;
+  const decider = (await documentRead)?.document.productDecider?.userId;
   const waits = waitsOfTheOwner(
     await projectWaits(projectId, project.slug, null, now),
     decider,

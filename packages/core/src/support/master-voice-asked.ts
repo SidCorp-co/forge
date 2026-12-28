@@ -260,7 +260,6 @@ export async function askedOf(
       ),
     )
     .orderBy(desc(supportActions.createdAt));
-  // each row's answer read side by side, set in the order of the rows (ISS-2304 r11)
   const read = await Promise.all(
     owed.map(async (o) => {
       const mark = marks.find((m) => m.of === o.id);
