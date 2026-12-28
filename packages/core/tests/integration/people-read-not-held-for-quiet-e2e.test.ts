@@ -1,7 +1,4 @@
-// ISS-2304 round 10: on forge-dev the owed read's parts all ended near 3.7 s, a part of 3 statements
-// among them. A read of one project gathered its people reads for the request's next quiet point, so
-// the requirement standings, and every part reading them, waited until no statement of the ~50
-// parts beside them was outstanding. A read of one project now sends its people read as asked.
+// A read of one project sends its people read at once, never held for the request's quiet point (ISS-2304).
 // @direct-test-of packages/core/src/lib/people.ts
 // @direct-test-of packages/core/src/db/read-memo.ts
 
@@ -25,12 +22,10 @@ beforeAll(async () => {
 
 afterAll(closeWorld);
 
-/** How long `peopleOf` takes beside one slow statement of the same read, inside `wrap`. */
 async function beside(wrap: (fn: () => Promise<number>) => Promise<number>): Promise<number> {
   return withQueryTiming(newQueryTiming(), () =>
     withReadMemo(() =>
       wrap(async () => {
-        // a query builder sends nothing until it is awaited: send it now
         const slow = Promise.resolve(db.execute(sql`SELECT pg_sleep(${SLOW_MS / 1000})`));
         await new Promise((r) => setTimeout(r, 50));
         const at = performance.now();
