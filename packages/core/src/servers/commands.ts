@@ -26,7 +26,11 @@ import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
 import { kindsOf, viewsOf } from './command-views.js';
-import { composeServiceOwnerFault } from './compose-service.js';
+import {
+  composeServiceOwnerFault,
+  serviceOrderedFor,
+  settleServiceRecord,
+} from './compose-service.js';
 import { dataReadFault } from './data-read-shape.js';
 import { execPathOf } from './exec-argv.js';
 import { storedArgvDenial } from './exec-denylist.js';
@@ -198,7 +202,7 @@ export async function orderCommand(
   now: Date = new Date(),
   declared: { readName?: string } = {},
 ): Promise<ServerOutcome<{ command: ServerCommandView }>> {
-  const found = await resolveServer(projectId, request.server, request.service);
+  const found = await resolveServer(projectId, request.server, serviceOrderedFor(request));
   if (!found.ok) return found;
   const { server, service } = found;
   const facts = await readTierFacts(projectId);
@@ -246,7 +250,7 @@ export async function orderCommand(
     paramsSizeFault(params, 'params') ??
     dataReadFault(request.action, params) ??
     orderParamsFault(server.kind, request.action, params) ??
-    (await composeServiceOwnerFault(projectId, server, request.action, params)) ??
+    (await composeServiceOwnerFault(projectId, server, service.name, request.action, params)) ??
     (await orderSecretFault(projectId, request.action, params));
   if (fault) return { ok: false, refusals: [fault] };
   // an approval act, or an argv that can write, is never Auto: no grant is looked for
@@ -478,18 +482,22 @@ export async function reportCommand(
   const at = (field: string) => ({ kind, action: row.action, field });
   const kept = (given: Record<string, unknown> | null | undefined, field: string) =>
     given ? fittedObject(withheldObject(given, at(field)), at(field)) : null;
-  const [done] = await db
-    .update(serverCommands)
-    .set({
-      state: report.ok ? 'succeeded' : 'failed',
-      before: kept(report.before, 'before'),
-      after: kept(report.after, 'after'),
-      result: (report.ok ? withheldText : withheldFailure)(report.result, at('result')),
-      exitCode: exitCodeOf(report),
-      finishedAt: now,
-    })
-    .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'running')))
-    .returning();
+  const done = await db.transaction(async (tx) => {
+    const [reported] = await tx
+      .update(serverCommands)
+      .set({
+        state: report.ok ? 'succeeded' : 'failed',
+        before: kept(report.before, 'before'),
+        after: kept(report.after, 'after'),
+        result: (report.ok ? withheldText : withheldFailure)(report.result, at('result')),
+        exitCode: exitCodeOf(report),
+        finishedAt: now,
+      })
+      .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'running')))
+      .returning();
+    if (reported) await settleServiceRecord(tx, reported);
+    return reported;
+  });
   if (!done) {
     const again = await rowOf(projectId, id);
     return { ok: false, refusals: [notRunningRefusal(id, again?.state ?? 'gone')] };

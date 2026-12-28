@@ -41,7 +41,7 @@ const ORDER = {
 };
 const base = () => `/api/projects/${projectId}/servers/commands`;
 const add = (server: string, params: Record<string, unknown>) =>
-  api(member, 'POST', base(), { server, action: 'add_service', params });
+  api(member, 'POST', base(), { server, service: server, action: 'add_service', params });
 const count = async () =>
   Number(
     (
@@ -128,6 +128,7 @@ describe('a new compose service on a machine its grant covers (BC-8)', () => {
     const before = await count();
     const res = await add(dev, {
       ...ORDER,
+      name: 'other-agent',
       files: [
         { path: 'x.yaml', mount: '/etc/x.yaml', content: 'token: secret://epod/no-such-token\n' },
       ],

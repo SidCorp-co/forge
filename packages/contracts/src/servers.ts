@@ -54,6 +54,7 @@ export const SERVER_WRITE_ACTIONS = [
 	"backup_db",
 	"rollback",
 	"add_service",
+	"remove_service",
 ] as const;
 /**
  * Acts that wait for the approval permission holder on EVERY environment, dev and stg included, and
@@ -125,6 +126,7 @@ const WRITE_ACTION_KINDS: Record<
 	backup_db: ["docker", "k8s", "coolify"],
 	rollback: ["docker", "k8s", "coolify"],
 	add_service: ["docker"],
+	remove_service: ["docker"],
 };
 
 export type ServerActionEntry = {
@@ -240,6 +242,7 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_SERVICE_NAME_TAKEN",
 	"SERVER_SERVICE_PROJECT_UNKNOWN",
 	"SERVER_SERVICE_PROD_HELD",
+	"SERVER_SERVICE_NOT_ADDED",
 	"AGENT_BROKER_GRANT_UNKNOWN",
 	"AGENT_BROKER_GRANT_NOT_APP_TOKEN",
 	"AGENT_BROKER_GRANT_NOT_YOURS",
@@ -300,6 +303,7 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_SERVICE_NAME_TAKEN: 409,
 	SERVER_SERVICE_PROJECT_UNKNOWN: 404,
 	SERVER_SERVICE_PROD_HELD: 403,
+	SERVER_SERVICE_NOT_ADDED: 409,
 	AGENT_BROKER_GRANT_UNKNOWN: 404,
 	AGENT_BROKER_GRANT_NOT_APP_TOKEN: 409,
 	AGENT_BROKER_GRANT_NOT_YOURS: 403,

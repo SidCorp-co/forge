@@ -41,7 +41,11 @@ export const SERVERS_REST_CARDS = {
       },
       {
         when: 'the project needs a new service on a docker machine (a monitoring agent)',
-        do: 'order add_service with params { name, image, ports?, volumes?, files?: [{ path, mount, content }] }, each secret in a file named secret://scope/name; a prod machine waits for a person',
+        do: 'order add_service with params { name, image, ports?, volumes?, files?: [{ path, mount, content }] }, each secret in a file named secret://scope/name; a prod machine waits for a person. Once it succeeds the service is the project’s: later orders name it as service, with the target its result names',
+      },
+      {
+        when: 'a service an add_service created has to go',
+        do: 'order remove_service with params { name }: its container, files and record go; a service no add created is refused SERVER_SERVICE_NOT_ADDED, and a prod machine waits for a person',
       },
     ],
     practice: [

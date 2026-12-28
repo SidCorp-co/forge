@@ -695,7 +695,7 @@
     "by": "ISS-2038"
   },
   "POST /api/projects/:id/servers/commands": {
-    "hash": "f082a342288dc480",
+    "hash": "43feedebbf2c6723",
     "on": "2026-12-28",
     "by": "ISS-2280"
   },

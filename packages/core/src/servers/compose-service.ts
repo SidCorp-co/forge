@@ -1,14 +1,14 @@
-// REQ-152 BC-8: a file's secrets are named secret://<scope>/<name>, handed at claim (`order-secrets.ts`),
-// so a file carrying a value itself is refused, as an argv carrying one is.
+// REQ-152 BC-8: a file's secrets are named secret://<scope>/<name>, handed at claim (`order-secrets.ts`), a file
+// carrying a value is refused; a succeeded add records the service as its project's, and only such a one is removed.
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { serverServices } from '../db/schema-servers.js';
+import { type serverCommands, serverServices } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
 import { listProjectHeads } from '../projects/index.js';
 import { isImageRef, refuse } from './order-values.js';
 import { logValueHoldsSecret } from './report-shapes.js';
-import { serviceOtherProjectRefusal } from './rules.js';
+import { serviceNameTakenRefusal, serviceOtherProjectRefusal } from './rules.js';
 
 export const COMPOSE_SERVICE_LIMITS = {
   ports: 10,
@@ -137,22 +137,116 @@ export function composeServiceRefs(params: Record<string, unknown>): string[] {
   );
 }
 
+export function removeServiceFault(
+  params: Record<string, unknown>,
+  label = 'params',
+): Refusal | null {
+  const extra = Object.keys(params).find((k) => k !== 'name');
+  const bad =
+    extra ?? (typeof params.name === 'string' && SERVICE.test(params.name) ? null : 'name');
+  if (bad === null) return null;
+  return refuse(
+    `/${label}/${bad}`,
+    'docker remove_service takes { name: the service an add_service order created }; it takes no other field',
+  );
+}
+
+export const serviceOrderedFor = (request: {
+  action: string;
+  params?: Record<string, unknown> | undefined;
+  service?: string | undefined;
+}): string | undefined =>
+  request.service ??
+  (request.action === 'remove_service' && typeof request.params?.name === 'string'
+    ? request.params.name
+    : undefined);
+
+async function heldOn(serverId: string, name: string) {
+  const [held] = await db
+    .select({
+      projectId: serverServices.projectId,
+      addedByCommandId: serverServices.addedByCommandId,
+    })
+    .from(serverServices)
+    .where(and(eq(serverServices.serverId, serverId), eq(serverServices.name, name)));
+  return held;
+}
+
+function notAddedRefusal(name: string, machine: string): Refusal {
+  return {
+    code: 'SERVER_SERVICE_NOT_ADDED',
+    path: '/params/name',
+    detail: `${name} on ${machine} was not created by an add_service order, so no order removes it; a person removes it on the machine, and DELETE /api/projects/<id>/servers/${machine}/services/${name} unregisters it`,
+  };
+}
+
 export async function composeServiceOwnerFault(
   projectId: string,
   server: { id: string; name: string },
+  service: string,
   action: string,
   params: Record<string, unknown>,
 ): Promise<Refusal | null> {
-  if (action !== 'add_service' || typeof params.name !== 'string') return null;
-  const [held] = await db
-    .select({ projectId: serverServices.projectId })
-    .from(serverServices)
-    .where(and(eq(serverServices.serverId, server.id), eq(serverServices.name, params.name)));
-  if (!held || held.projectId === projectId) return null;
+  if (action !== 'add_service' && action !== 'remove_service') return null;
+  if (typeof params.name !== 'string') return null;
+  const held = await heldOn(server.id, params.name);
+  if (action === 'remove_service') {
+    if (service !== params.name) {
+      return refuse(
+        '/service',
+        `docker remove_service is ordered for the service it removes: service ${service} and params.name ${params.name} differ`,
+      );
+    }
+    return held?.addedByCommandId ? null : notAddedRefusal(params.name, server.name);
+  }
+  if (!held) return null;
   const heads = await listProjectHeads([held.projectId, projectId]);
   const slug = (id: string) => heads.find((h) => h.id === id)?.slug ?? id;
+  if (held.projectId !== projectId) {
+    return {
+      ...serviceOtherProjectRefusal(
+        params.name,
+        server.name,
+        slug(held.projectId),
+        slug(projectId),
+      ),
+      path: '/params/name',
+    };
+  }
   return {
-    ...serviceOtherProjectRefusal(params.name, server.name, slug(held.projectId), slug(projectId)),
+    ...serviceNameTakenRefusal(params.name, server.name, slug(projectId)),
     path: '/params/name',
+    detail: `machine ${server.name} already has a service named ${params.name} of this project; an add never replaces a service, a deploy or set_env changes one`,
   };
+}
+
+export async function settleServiceRecord(
+  tx: Pick<typeof db, 'insert' | 'delete'>,
+  row: typeof serverCommands.$inferSelect,
+): Promise<void> {
+  const name = (row.params as { name?: unknown }).name;
+  if (row.state !== 'succeeded' || !row.serverId || typeof name !== 'string') return;
+  if (row.action === 'add_service') {
+    await tx
+      .insert(serverServices)
+      .values({
+        serverId: row.serverId,
+        projectId: row.projectId,
+        name,
+        environment: row.serviceEnvironment,
+        addedByCommandId: row.id,
+      })
+      .onConflictDoNothing();
+  } else if (row.action === 'remove_service') {
+    await tx
+      .delete(serverServices)
+      .where(
+        and(
+          eq(serverServices.serverId, row.serverId),
+          eq(serverServices.name, name),
+          eq(serverServices.projectId, row.projectId),
+          isNotNull(serverServices.addedByCommandId),
+        ),
+      );
+  }
 }

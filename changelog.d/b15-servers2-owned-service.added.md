@@ -1,0 +1,1 @@
+**An added service is the project's own.** A service a master adds by order is recorded as its project's, so later orders on it work with no change to the machine's agent config; `remove_service` takes it away again, container, files and record, and on prod it waits for an approval. A failed add leaves nothing behind.

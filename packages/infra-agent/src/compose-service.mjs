@@ -1,6 +1,7 @@
-// REQ-152 BC-8: a service that already stands is never replaced, and one that fails to come up leaves no file holding a value.
+// REQ-152 BC-8: a service that already stands is never replaced, one that fails to come up leaves no file or container,
+// and the agent owns what it added: a ledger beside its compose file makes it a target, and remove_service takes it away.
 
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { PROJECT_REF_IN_TEXT } from './handed-values.mjs';
 import { AgentRefusal, unsupported } from './params.mjs';
@@ -34,42 +35,113 @@ function projectOf(server) {
   return { project: `forge-${value}`, labels: { [key]: value } };
 }
 
-export async function addService(ctx, docker) {
-  const p = paramsOfService(ctx.params);
-  if (!ctx.server.scope) throw unsupported('docker', 'add_service');
+const LEDGER = 'forge-service.json';
+const serviceDir = (server, project, name) => join(server.envDir, 'services', `${project}-${name}`);
+const composeOf = (project, dir, name, ...verb) => ['compose', '-p', project, '--project-directory', dir, '-f', join(dir, 'compose.json'), ...verb, name];
+const containersOf = (project, name) => ['ps', '-a', '--filter', `label=com.docker.compose.project=${project}`, '--filter', `label=com.docker.compose.service=${name}`, '--format', '{{.Names}}'];
+
+function scopedWithDir(ctx, action) {
+  if (!ctx.server.scope) throw unsupported('docker', action);
   if (!ctx.server.envDir) {
     throw new AgentRefusal('AGENT_ENV_DIR_UNSET', `${ctx.server.name} has no envDir in this agent's config, so there is nowhere to keep a new service's files`);
   }
+}
+
+function addedOn(server) {
+  if (server.kind !== 'docker' || !server.scope || !server.envDir) return [];
+  const root = join(server.envDir, 'services');
+  if (!existsSync(root)) return [];
+  const { project } = projectOf(server);
+  return readdirSync(root).flatMap((dir) => {
+    try {
+      const held = JSON.parse(readFileSync(join(root, dir, LEDGER), 'utf8'));
+      const ok = SERVICE.test(held.service) && held.project === project && dir === `${project}-${held.service}`;
+      return ok ? [{ service: held.service, container: `${project}-${held.service}-1` }] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+export function withAddedServices(server) {
+  const added = addedOn(server);
+  if (added.length === 0) return server;
+  const targets = [...new Set([...server.targets, ...added.map((a) => a.container)])];
+  if (!server.services) return { ...server, targets };
+  const own = added.filter((a) => !Object.hasOwn(server.services, a.service));
+  return { ...server, targets, services: { ...server.services, ...Object.fromEntries(own.map((a) => [a.service, { targets: [a.container] }])) } };
+}
+
+export async function addService(ctx, docker) {
+  const p = paramsOfService(ctx.params);
+  scopedWithDir(ctx, 'add_service');
   const unhanded = p.files.filter((f) => new RegExp(PROJECT_REF_IN_TEXT.source).test(f.content)).map((f) => f.path);
   if (unhanded.length) {
     throw new AgentRefusal('AGENT_PROJECT_VALUE_NOT_HANDED', `${unhanded.join(', ')} still name a project secret core did not hand with the claim, so nothing was written`);
   }
   const { project, labels } = projectOf(ctx.server);
-  const standing = await docker(ctx, ['ps', '-a', '--filter', `label=com.docker.compose.project=${project}`, '--filter', `label=com.docker.compose.service=${p.name}`, '--format', '{{.Names}}']);
+  const standing = await docker(ctx, containersOf(project, p.name));
   if (standing.code !== 0) throw new AgentRefusal('AGENT_COMMAND_FAILED', `docker ps exited ${standing.code}: ${standing.stderr.trim()}`);
-  const dir = join(ctx.server.envDir, 'services', `${project}-${p.name}`);
+  const dir = serviceDir(ctx.server, project, p.name);
   if (standing.stdout.trim() || existsSync(dir)) {
     throw new AgentRefusal('AGENT_SERVICE_EXISTS', `${p.name} already stands in compose project ${project}; an add never replaces a service, a deploy or set_env changes one`);
   }
-  const mounts = p.files.map((f) => {
-    const path = join(dir, 'files', f.path);
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    writeFileSync(path, f.content, { mode: 0o600 });
-    return `${path}:${f.mount}:ro`;
-  });
-  const compose = join(dir, 'compose.json');
-  const service = { image: p.image, restart: 'unless-stopped', ...(p.ports.length ? { ports: p.ports } : {}), volumes: [...p.volumes, ...mounts], ...(Object.keys(labels).length ? { labels } : {}) };
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  writeFileSync(compose, JSON.stringify({ services: { [p.name]: service } }), { mode: 0o600 });
-  const up = await docker(ctx, ['compose', '-p', project, '--project-directory', dir, '-f', compose, 'up', '-d', p.name], { timeoutMs: 300_000 });
+  const container = `${project}-${p.name}-1`;
+  let up;
+  try {
+    const mounts = p.files.map((f) => {
+      const path = join(dir, 'files', f.path);
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+      writeFileSync(path, f.content, { mode: 0o600 });
+      return `${path}:${f.mount}:ro`;
+    });
+    const service = { image: p.image, container_name: container, restart: 'unless-stopped', ...(p.ports.length ? { ports: p.ports } : {}), volumes: [...p.volumes, ...mounts], ...(Object.keys(labels).length ? { labels } : {}) };
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    writeFileSync(join(dir, 'compose.json'), JSON.stringify({ services: { [p.name]: service } }), { mode: 0o600 });
+    up = await docker(ctx, composeOf(project, dir, p.name, 'up', '-d'), { timeoutMs: 300_000 });
+    if (up.code === 0) writeFileSync(join(dir, LEDGER), JSON.stringify({ service: p.name, project }), { mode: 0o600 });
+  } catch (e) {
+    await clearFailedAdd(ctx, docker, project, dir, p.name);
+    throw e;
+  }
   if (up.code !== 0) {
-    rmSync(dir, { recursive: true, force: true });
-    return { ok: false, result: `docker compose up ${p.name} exited ${up.code}: ${up.stderr.trim()}; the files written for it were removed` };
+    await clearFailedAdd(ctx, docker, project, dir, p.name);
+    return { ok: false, result: `docker compose up ${p.name} exited ${up.code}: ${up.stderr.trim()}; any container it created and the files written for it were removed` };
   }
   const files = p.files.map((f) => f.path);
   return {
     ok: true,
-    after: { service: p.name, project, image: p.image, ports: p.ports, files },
-    result: `${p.name} added to compose project ${project} from ${p.image} and started${p.ports.length ? `, ports ${p.ports.join(', ')}` : ''}; ${files.length} file(s) written${files.length ? `: ${files.join(', ')}` : ''}. Later orders reach its container ${project}-${p.name}-1 once this agent's config lists it in targets`,
+    after: { service: p.name, project, container, image: p.image, ports: p.ports, files },
+    result: `${p.name} added to compose project ${project} from ${p.image} and started${p.ports.length ? `, ports ${p.ports.join(', ')}` : ''}; ${files.length} file(s) written${files.length ? `: ${files.join(', ')}` : ''}. Later orders name service ${p.name} and target ${container}; remove_service takes it away`,
   };
+}
+
+async function clearFailedAdd(ctx, docker, project, dir, name) {
+  if (existsSync(join(dir, 'compose.json'))) {
+    await docker(ctx, composeOf(project, dir, name, 'rm', '--stop', '--force')).catch(() => null);
+  }
+  rmSync(dir, { recursive: true, force: true });
+}
+
+export async function removeService(ctx, docker) {
+  const extra = Object.keys(ctx.params).find((k) => k !== 'name');
+  if (extra !== undefined) throw new AgentRefusal('AGENT_PARAM_UNKNOWN', `remove_service takes name, not "${extra}"`);
+  const { name } = ctx.params;
+  if (typeof name !== 'string' || !SERVICE.test(name)) throw new AgentRefusal('AGENT_PARAM_INVALID', 'remove_service needs "name", a compose service name');
+  scopedWithDir(ctx, 'remove_service');
+  if (!addedOn(ctx.server).some((a) => a.service === name)) {
+    throw new AgentRefusal('AGENT_SERVICE_NOT_ADDED', `${name} was not added by this agent on ${ctx.server.name}, so nothing of it is removed; an order removes only a service an add_service created`);
+  }
+  const { project } = projectOf(ctx.server);
+  const dir = serviceDir(ctx.server, project, name);
+  const gone = await docker(ctx, composeOf(project, dir, name, 'rm', '--stop', '--force'), { timeoutMs: 120_000 });
+  if (gone.code !== 0) {
+    return { ok: false, result: `docker compose rm ${name} exited ${gone.code}: ${gone.stderr.trim()}; its files were kept, so the remove can be ordered again` };
+  }
+  const left = await docker(ctx, containersOf(project, name));
+  if (left.code !== 0 || left.stdout.trim()) {
+    return { ok: false, result: `${name} still has a container in compose project ${project} (${left.stdout.trim() || left.stderr.trim()}); its files were kept, so the remove can be ordered again` };
+  }
+  rmSync(dir, { recursive: true, force: true });
+  return { ok: true, after: { service: name, project, removed: true }, result: `${name} stopped and removed from compose project ${project}, with the files written for it` };
 }

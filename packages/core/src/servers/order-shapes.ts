@@ -24,7 +24,7 @@ import { SERVER_DATA_READ_LIMITS, SERVER_DATA_READS } from '@forge/contracts/ser
 import { isServerDeployTag, type ServerKind } from '@forge/contracts/servers';
 import { registerKeyScreen } from '../lib/key-screen.js';
 import type { Refusal } from '../lib/refusal.js';
-import { composeServiceFault } from './compose-service.js';
+import { composeServiceFault, removeServiceFault } from './compose-service.js';
 import { execArgvFault } from './exec-argv.js';
 import {
   ENV_KEY,
@@ -214,6 +214,7 @@ export function orderParamsFault(
   label = 'params',
 ): Refusal | null {
   if (kind === 'docker' && action === 'add_service') return composeServiceFault(params, label);
+  if (kind === 'docker' && action === 'remove_service') return removeServiceFault(params, label);
   const table = tableOf(kind, action);
   const at = `${kind} ${action}`;
   if (!table) return refuse(`/${label}`, `${at} takes no params in this door`);

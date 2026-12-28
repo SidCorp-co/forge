@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { backupDb } from './backup.mjs';
-import { addService } from './compose-service.mjs';
+import { addService, removeService } from './compose-service.mjs';
 import { childEnv } from './exec.mjs';
 import { AgentRefusal, envChangeOf, paramsOf, SECRET_NAME, targetAllowed, unsupported } from './params.mjs';
 import { namedRead, scriptDeploy } from './scripts.mjs';
@@ -340,12 +340,13 @@ const dockerGuarded = Object.fromEntries(
   ]),
 );
 
-// the operator's deploy script, named reads and a new service name no container, so they run ahead of the target guard
+// the operator's deploy script, named reads and an added service name no container, so they run ahead of the target guard
 export const dockerActions = {
   ...dockerGuarded,
   deploy: (ctx) => (ctx.params.script !== undefined ? scriptDeploy(ctx, ctx.run) : dockerGuarded.deploy(ctx)),
   read: (ctx) => namedRead(ctx, ctx.run),
   add_service: (ctx) => addService(ctx, docker),
+  remove_service: (ctx) => removeService(ctx, docker),
 };
 
 function targetOf(ctx) {
