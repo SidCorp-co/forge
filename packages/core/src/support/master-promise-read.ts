@@ -38,7 +38,6 @@ function moveOf(raw: unknown): PromiseMove {
   };
 }
 
-/** The open promises charged to `projectId`, soonest due first: never another project's, never one kept or released. */
 export async function openPromisesOf(projectId: string): Promise<OpenPromise[]> {
   const rows = await db
     .select({

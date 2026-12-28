@@ -54,7 +54,6 @@ export function mountMasterLedgerRoutes(routes: Hono<{ Variables: AuthVars }>): 
       return c.json(out.value);
     },
   );
-  // every open promise charged to the project, due or not, with its moves (FB-1682)
   routes.get(
     '/:id/support/master-promises',
     projectParam,

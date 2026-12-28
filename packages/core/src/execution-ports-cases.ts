@@ -34,7 +34,6 @@ const eventsOf: NonNullable<MastersPorts['eventsNamed']> = async (projectId, nam
     ])
   ).flat();
 
-// FB-1682: a promise waiting on what a hold names is due once that happens, said with what happened
 async function roomPromisesDue(projectId: string, now = new Date()): Promise<RoomAskOwed[]> {
   const promises = await roomPromisesOwed(projectId, now);
   const { versions, events } = promiseWaitsRead(promises.flatMap((p) => p.waitsOn ?? []));

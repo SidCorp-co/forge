@@ -26,11 +26,9 @@ export interface PromiseOwed {
   what: string;
   /** Milliseconds past its time. */
   sinceMs: number;
-  /** What it waits on, in a hold's words: due once that happens, not by its time (FB-1682). */
   waitsOn: string | null;
 }
 
-/** The refusal of a `waitsOn` naming nothing Forge reads, else null. */
 export const promiseWaitRefusal = (
   waitsOn: string | undefined,
   path: string,
@@ -69,7 +67,6 @@ export const askNotInVoicedThreadRefusal = (
 export const chargedTo = (projectId: string) =>
   sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text) = ${projectId}`;
 
-/** A promise neither released nor kept by a delivered post naming it. */
 export const stillOpen = () => sql`${supportActions.output}->'released' IS NULL
   AND NOT EXISTS (SELECT 1 FROM support_actions c WHERE c.tool = ${POST_TOOL}
     AND c.external_id IS NOT NULL AND c.input->>'closes' = ${supportActions.id}::text)`;
@@ -305,7 +302,6 @@ const appendMove = (move: Record<string, string>) =>
   sql`jsonb_set(COALESCE(${supportActions.output}, '{}'::jsonb), '{moves}',
     COALESCE(${supportActions.output}->'moves', '[]'::jsonb) || jsonb_build_array(${JSON.stringify(move)}::jsonb))`;
 
-/** The promise stays open and charged where it is; it is not due until what it waits on happens (FB-1682). */
 async function waitOn(
   promiseId: string,
   owner: string,

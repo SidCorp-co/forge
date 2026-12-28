@@ -684,7 +684,6 @@ export type SupportMasterPostItem =
 	| SupportMasterPostAttachment
 	| SupportMasterPostCheckoutFile;
 
-/** What a promise waits on, in a hold's words (ISS-2283 c116): core reads it and wakes the master when it happens. */
 export const promiseWaitsOnSchema = z
 	.string()
 	.trim()

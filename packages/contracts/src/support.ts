@@ -2156,9 +2156,7 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_PROMISE_CLOSED",
 	"SUPPORT_PROMISE_NOT_YOURS",
 	"SUPPORT_PROMISE_TARGET_UNKNOWN",
-	/** A promise made to wait on words naming no event or release Forge reads (ISS-2283 c116). */
 	"SUPPORT_PROMISE_WAIT_UNREAD",
-	/** One promise move naming both a hand-over and a wait (ISS-2283 c116). */
 	"SUPPORT_PROMISE_MOVE_ONE",
 	"SUPPORT_MASTER_SETTLE_NOT_OWED",
 	"SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN",
