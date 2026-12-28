@@ -1,0 +1,1 @@
+**A requirement the intake assistant could not draft is named only while nobody has written it.** One holding a proposed or current revision, or held by its newest decision with a date to come or a condition, leaves the master's brief and nudge and places no master.
