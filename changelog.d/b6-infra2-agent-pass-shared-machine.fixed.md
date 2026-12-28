@@ -1,1 +1,1 @@
-- An infra agent's pass now marks every machine its project runs a service on, not only the machines the project is responsible for, and a claim or report of a command marks that machine too. Orders on a shared cluster such as rke2-sidcorp, whose agents run under the projects of its services, are no longer refused as having no agent (ISS-2280).
+**An infra agent is seen on every machine its project runs a service on.** A claim or report of a command marks its machine too, so orders on a shared cluster are no longer refused as having no agent.
