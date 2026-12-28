@@ -116,7 +116,7 @@ import {
 } from './outbox/index.js';
 import { registerOutboxConsumers } from './outbox-consumers.js';
 import { providePermissionPorts } from './permission-ports.js';
-import { readsTechnical } from './permissions/index.js';
+import { callerSeatOf, readsTechnical } from './permissions/index.js';
 import { pipelineRunProjectId } from './pipeline/index.js';
 import { providePreferencesPorts } from './preferences/index.js';
 import {
@@ -215,6 +215,7 @@ provideEphemeralPublisher(publishEphemeralFrame);
 provideCredentialsPorts({
   tokenChanged: (change) => emitEvent(db, 'credential.tokenChanged', change),
   actSessionOf: sessionOfAct,
+  callerSeatOf,
 });
 providePermissionPorts();
 provideWorkPorts();
