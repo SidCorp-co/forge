@@ -4355,7 +4355,7 @@
     "packages/runner/crates/forge-runner/src/cmd/mod.rs": 3,
     "packages/runner/crates/forge-runner/src/cmd/question.rs": 88,
     "packages/runner/crates/forge-runner/src/cmd/release.rs": 31,
-    "packages/runner/crates/forge-runner/src/cmd/run.rs": 112,
+    "packages/runner/crates/forge-runner/src/cmd/run.rs": 115,
     "packages/runner/crates/forge-runner/src/cmd/run/brief.rs": 47,
     "packages/runner/crates/forge-runner/src/cmd/run/owner.rs": 9,
     "packages/runner/crates/forge-runner/src/cmd/runners.rs": 4,
