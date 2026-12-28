@@ -14,7 +14,12 @@ import {
   workflowEditAct,
 } from './workflow-act.js';
 
-export type SystemActInput = { action: 'system'; project?: string | undefined };
+export type SystemActInput = {
+  action: 'system';
+  project?: string | undefined;
+  app?: string | undefined;
+  version?: string | undefined;
+};
 
 export type ProjectActInput =
   | SystemActInput
@@ -27,7 +32,7 @@ export type ProjectActInput =
 export function liveWorkAct(room: RoomRow, input: ProjectActInput) {
   switch (input.action) {
     case 'system':
-      return systemRead(room, { project: input.project });
+      return systemRead(room, { project: input.project, app: input.app, version: input.version });
     case 'term':
       return termAct(room, input);
     case 'keep':

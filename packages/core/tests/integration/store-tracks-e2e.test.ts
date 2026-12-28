@@ -158,6 +158,13 @@ describe('a store track, written and read by a room agent (ISS-2341)', () => {
     expect(await tracks()).toHaveLength(2);
   });
 
+  it("carries the store tracks into the room agent's brief", async () => {
+    const next = await w.hear(() => w.stand.say(w.stand.bob, '@babo is Orvio 1.0.2 out yet?'));
+    const told = `${w.brief()}\n${next.turn.text}`;
+    expect(told).toContain('Orvio play production 1.0.2 (6) 100% since 2026-12-14');
+    expect(told).toContain('support.system');
+  });
+
   // ISS-2092 c17 (FB-1699): a version no release row and no store track holds is handed as unknown
   it('planted no-row case: support.system asked about Orvio 1.0.9 hands unknown, never unreleased', async () => {
     let none: Record<string, unknown> = {};
@@ -178,12 +185,5 @@ describe('a store track, written and read by a room agent (ISS-2341)', () => {
       recorded: true,
       storeTracks: [{ app: 'Orvio', track: 'production', version: '1.0.2' }],
     });
-  });
-
-  it("carries the store tracks into the room agent's brief", async () => {
-    const next = await w.hear(() => w.stand.say(w.stand.bob, '@babo is Orvio 1.0.2 out yet?'));
-    const told = `${w.brief()}\n${next.turn.text}`;
-    expect(told).toContain('Orvio play production 1.0.2 (6) 100% since 2026-12-14');
-    expect(told).toContain('support.system');
   });
 });
