@@ -1,0 +1,1 @@
+**A master that ran the brief it was started with is not sent it again.** Where the session reports the brief's turn beginning before the box records the brief as its nudge, the box counts that turn as the nudge's own, so it no longer reads the nudge as never begun and resends the whole brief; a nudge whose turn truly never began is still retried.

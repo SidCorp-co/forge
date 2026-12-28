@@ -58,6 +58,25 @@ pub(crate) fn since_nudge(
     }
 }
 
+/// The prompt count a nudge is judged against. A pane placed this sweep was
+/// handed its brief, which is the nudge (ISS-2283 c111): where its session
+/// already reported the brief's turn beginning after the placement, that prompt
+/// is the nudge's own, so the count from before it is kept, or the brief's turn
+/// reads as never begun and the whole brief is sent again.
+pub(crate) fn prompts_at_nudge(
+    seen: Option<&agent_activity::Activity>,
+    brief_placed_at_ms: Option<i64>,
+) -> Option<u64> {
+    let a = seen?;
+    let brief_began = brief_placed_at_ms
+        .is_some_and(|placed| a.prompts > 0 && a.turn_began_at.is_some_and(|b| b >= placed));
+    Some(if brief_began {
+        a.prompts - 1
+    } else {
+        a.prompts
+    })
+}
+
 pub(crate) struct NudgePass<'a> {
     pub(crate) client: &'a CoreClient,
     pub(crate) shared: SweepShared<'a>,
@@ -123,6 +142,46 @@ pub(crate) async fn nudge_master(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ISS-2283 c111: SidChat's master was started at 19:11Z on 27 December
+    /// 2026, its session reported the brief's prompt before the box recorded
+    /// the brief as its nudge, and the box read the nudge as never begun and sent
+    /// the whole brief again at 19:21Z and 20:41Z.
+    #[test]
+    fn a_placed_panes_brief_turn_answers_its_nudge() {
+        use runner_core::agent_activity::{Activities, Event, Report};
+        const PLACED: i64 = 1_798_398_660_000;
+        let a = Activities::new();
+        let hook = |event, at_ms| {
+            a.record(
+                "s",
+                Report {
+                    event,
+                    at: at_ms,
+                    subject: None,
+                    conversation: Some("c"),
+                    transcript: None,
+                },
+            )
+        };
+        let briefed = hook(Event::PromptSubmitted, PLACED + 2_000);
+        let at_nudge = prompts_at_nudge(Some(&briefed), Some(PLACED));
+        let stopped = hook(Event::Stopped, PLACED + 60_000);
+        assert_eq!(
+            since_nudge(Some(&stopped), at_nudge),
+            SinceNudge::Ran,
+            "the brief's own turn, begun before the box recorded the brief as its nudge, read as no turn"
+        );
+        // a typed nudge whose turn never began is still no turn, and retried
+        let typed = prompts_at_nudge(Some(&stopped), None);
+        assert_eq!(since_nudge(Some(&stopped), typed), SinceNudge::NoTurn);
+        // a brief whose prompt is not yet heard keeps the count it has
+        let silent = hook(Event::Stopped, PLACED - 1_000);
+        assert_eq!(
+            prompts_at_nudge(Some(&silent), Some(PLACED + 120_000)),
+            Some(silent.prompts)
+        );
+    }
 
     /// FB-82, dev 2026-10-06: forge-master-forge was resumed at 14:51:43 and
     /// handed its brief, and the same sweep claimed a nudge it never typed. The

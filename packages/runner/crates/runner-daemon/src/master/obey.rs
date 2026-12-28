@@ -311,10 +311,14 @@ async fn tend(t: &Turn<'_>, found: &mut Found) {
 /// pass's nudge.
 async fn drive(t: &Turn<'_>, ledger: &mut Option<Ledger>, typed: Option<&str>) {
     let (masters, project_id) = (t.masters(), t.project_id());
-    let prompts = masters
+    let seen = masters
         .get(project_id)
-        .and_then(|(s, _)| t.sw.shared.activity.get(&s))
-        .map(|a| a.prompts);
+        .and_then(|(s, _)| t.sw.shared.activity.get(&s));
+    let brief_placed = match typed {
+        None => masters.placed_at_ms(project_id),
+        Some(_) => None,
+    };
+    let prompts = prompts_at_nudge(seen.as_ref(), brief_placed);
     masters.note_nudged(project_id, &t.work.digest, prompts);
     let pass = NudgePass {
         client: t.sw.client,
