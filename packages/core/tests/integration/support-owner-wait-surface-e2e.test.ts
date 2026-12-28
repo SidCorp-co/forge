@@ -6,6 +6,7 @@ vi.hoisted(() => {
 });
 
 import { sql } from 'drizzle-orm';
+import { newQueryTiming, withQueryTiming } from '../../src/db/query-timing.js';
 import { casesOwedPorts } from '../../src/execution-ports-cases.js';
 import { ownerWaitsHeldLine } from '../../src/masters/owed-owner-waits.js';
 import { openAsksOf } from '../../src/support/owner-answer.js';
@@ -282,5 +283,37 @@ describe('ISS-2282 c47: the hand-over says truly whether the owner was asked in 
     const line = ownerWaitsHeldLine(held);
     expect(line).toContain(`by message ${ASKED}`);
     expect(line).toContain('do not ask again');
+  });
+});
+
+describe('ISS-2304 r12: the owner waits past a day read whether each was asked once for them all', () => {
+  const told = async (prompts: string[]) => {
+    const now = new Date();
+    for (const p of prompts) await rw.ask(p, new Date(now.getTime() - HOUR));
+    await surfaceOwnerWaits(now);
+    await rows(
+      sql`UPDATE support_actions SET created_at = now() - interval '25 hours'
+           WHERE tool = 'owner_wait_surface' AND created_at > now() - interval '1 day'`,
+    );
+  };
+  const statements = async () => {
+    const timing = newQueryTiming();
+    const owed = await withQueryTiming(timing, () => casesOwedPorts.ownerWaitsOwed?.(w.projectId));
+    return { sent: timing.queries, owed: owed?.length ?? 0 };
+  };
+
+  it('sends as many statements for four told waits as for one', async () => {
+    await told(['Rename the nightly export to the ledger export?']);
+    const one = await statements();
+    await told([
+      'Retire the old proxy host?',
+      'Move the weekly digest to Monday?',
+      'Archive the 2024 order rooms?',
+    ]);
+    const four = await statements();
+    expect(four.owed, 'every told wait is owed').toBe(one.owed + 3);
+    expect(four.sent, `one told wait took ${one.sent} statements, four took ${four.sent}`).toBe(
+      one.sent,
+    );
   });
 });

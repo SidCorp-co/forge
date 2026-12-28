@@ -5,7 +5,7 @@ import { db } from '../db/client.js';
 import { projects } from '../db/schema.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { readProjectDocument } from '../project-config/index.js';
-import { ownerAskedIn } from './owner-wait-asked.js';
+import { ownerAskedOf } from './owner-wait-asked.js';
 import { OWNER_WAIT_TOOL, waitsOfTheOwner } from './owner-wait-surface.js';
 import { answersOfRow, MASTER_POST, MASTER_SETTLE, postAnswersOf } from './thread-answer.js';
 import { projectWaits, type Wait } from './wait-reminder-waits.js';
@@ -98,26 +98,28 @@ export async function ownerWaitsPastADay(
         named,
       ),
     );
-  return Promise.all(
-    told.map(async ({ w, since, s }) => {
-      const onRecord = raises
-        .filter((r) => r.at.getTime() > s.at.getTime() && answersOfRow(r.named).includes(s.row))
-        .map((r) => ({ at: r.at, by: r.message }));
-      const asked = await ownerAskedIn(projectId, w, { rid: s.rid, thread: s.thread });
-      if (asked) onRecord.push({ at: new Date(asked.at), by: asked.messageId });
-      const raised = onRecord.sort((a, b) => a.at.getTime() - b.at.getTime())[0];
-      return {
-        wait: w.id,
-        ask: w.ask,
-        link: w.link,
-        since,
-        owes: w.owes.map((o) => o.name),
-        surfaced: { row: s.row, rid: s.rid, thread: s.thread, at: s.at.toISOString() },
-        raisedAt: raised ? raised.at.toISOString() : null,
-        raisedBy: raised?.by ?? null,
-      };
-    }),
+  const askedAll = await ownerAskedOf(
+    projectId,
+    told.map(({ w, s }) => ({ wait: w, at: { rid: s.rid, thread: s.thread } })),
   );
+  return told.map(({ w, since, s }, i) => {
+    const onRecord = raises
+      .filter((r) => r.at.getTime() > s.at.getTime() && answersOfRow(r.named).includes(s.row))
+      .map((r) => ({ at: r.at, by: r.message }));
+    const asked = askedAll[i];
+    if (asked) onRecord.push({ at: new Date(asked.at), by: asked.messageId });
+    const raised = onRecord.sort((a, b) => a.at.getTime() - b.at.getTime())[0];
+    return {
+      wait: w.id,
+      ask: w.ask,
+      link: w.link,
+      since,
+      owes: w.owes.map((o) => o.name),
+      surfaced: { row: s.row, rid: s.rid, thread: s.thread, at: s.at.toISOString() },
+      raisedAt: raised ? raised.at.toISOString() : null,
+      raisedBy: raised?.by ?? null,
+    };
+  });
 }
 
 function isToldOf(
